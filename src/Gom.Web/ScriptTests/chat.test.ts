@@ -6399,35 +6399,179 @@ describe('chat: the information page on a phone', () => {
   });
 
   const groupChat = { id: G, kind: 'group' as const, title: 'Nhà', peer: null, lastSeq: 0, lastReadSeq: 0, unread: 0, lastMessage: null, memberCount: 2 };
-  const startGroup = () => start({ path: `/c/${G}`, chats: [groupChat], api: { groupMembers: vi.fn(async () => ok([])) } });
 
-  it.each(['[data-group-info]', '[data-group-info-pic]'])('a group\'s %s opens its information page on a phone, as a step in the history', async (sel) => {
+  const members = (role: 'leader' | 'deputy' | 'member') => [
+    { id: 'u-mom', displayName: 'Mẹ', isMe: true, isFriend: false, gomId: 'mom', request: 'none' as const, role },
+    { id: 'u-a', displayName: 'Anh', isMe: false, isFriend: true, gomId: 'anh', request: 'none' as const, role: 'leader' as const },
+    { id: 'u-b', displayName: 'Bảo', isMe: false, isFriend: false, gomId: null, request: 'none' as const, role: 'member' as const },
+  ];
+  const startCard = (role: 'leader' | 'deputy' | 'member', api: Record<string, unknown> = {}) =>
+    start({ path: `/c/${G}`, chats: [{ ...groupChat, memberCount: 3, role }], api: { groupMembers: vi.fn(async () => ok(members(role))), joinRequests: vi.fn(async () => ok({ requests: [{ id: 'u-x', displayName: 'Xuân', by: { id: 'u-a', displayName: 'Anh' } }] })), bans: vi.fn(async () => ok({ bans: [] })), ...api } });
+  const card = () => root.querySelector<HTMLElement>('[data-group-card]');
+
+  it.each(['[data-group-info]', '[data-group-info-pic]'])('a group\'s %s opens its card, not the information page or panel; the ⓘ opens those', async (sel) => {
     vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === '(max-width: 899.98px)', media: q }));
     try {
-      const h = startGroup();
+      const h = startCard('member');
       await flush();
       root.querySelector<HTMLButtonElement>(sel)!.click();
+      await flush();
+      expect(card()).not.toBeNull();
+      expect(page()).toBeNull();
+      expect(root.querySelector('[data-info-panel]')).toBeNull();
+      expect(h.nav.push).not.toHaveBeenCalled();
+      card()!.querySelector<HTMLButtonElement>('[data-close-card]')!.click();
+      await flush();
+      expect(card()).toBeNull();
+      root.querySelector<HTMLButtonElement>('[data-info-page-open]')!.click();
       await flush();
       expect(page()).not.toBeNull();
       expect(h.nav.push).toHaveBeenLastCalledWith(`/c/${G}#info`);
     } finally { vi.unstubAllGlobals(); }
   });
 
-  it.each(['[data-group-info]', '[data-group-info-pic]'])('a group\'s %s opens the panel beside the thread on a wide screen, and a second tap leaves it open', async (sel) => {
-    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === '(min-width: 1200px)', media: q }));
-    localStorage.removeItem('gom-info');
+  it('opens the group\'s card by itself when Contacts asked for it (?card=1), once, and tidies the address', async () => {
+    window.history.replaceState(null, '', `/c/${G}?card=1`);
     try {
-      const h = startGroup();
+      const h = startCard('member');
       await flush();
-      expect(root.querySelector('[data-info-panel]')).toBeNull();
-      root.querySelector<HTMLButtonElement>(sel)!.click();
+      expect(card()).not.toBeNull();
+      expect(h.nav.replace).toHaveBeenCalledWith(`/c/${G}`);
+      card()!.querySelector<HTMLButtonElement>('[data-close-card]')!.click();
       await flush();
-      expect(root.querySelector('[data-info-panel]')).not.toBeNull();
-      root.querySelector<HTMLButtonElement>(sel)!.click();
-      await flush();
-      expect(root.querySelector('[data-info-panel]')).not.toBeNull();
-      expect(h.nav.push).not.toHaveBeenCalled();
-    } finally { vi.unstubAllGlobals(); }
+      expect(card()).toBeNull();
+    } finally { window.history.replaceState(null, '', '/'); }
+  });
+
+  it('shows a plain member the picture, name, size, first members and Rời nhóm: no camera, pencil, add or management', async () => {
+    startCard('member');
+    await flush();
+    root.querySelector<HTMLButtonElement>('[data-group-info]')!.click();
+    await flush();
+    expect(card()!.querySelector('h2')!.textContent).toBe('Nhà');
+    expect(text(card()!.querySelector('.pcard-top small')!)).toBe('3 thành viên');
+    expect(card()!.querySelector('[data-group-rename], [data-group-picture], [data-group-add], [data-card-manage]')).toBeNull();
+    expect([...card()!.querySelectorAll('[data-card-member]')].map((m) => m.getAttribute('data-card-member'))).toEqual(['u-mom', 'u-a', 'u-b']);
+    expect(card()!.querySelector('[data-card-member="u-mom"]')!.tagName).toBe('SPAN');
+    expect(text(card()!.querySelector('[data-card-leave]')!)).toBe('Rời nhóm');
+    expect(card()!.querySelector('.gnav li:last-child .danger')).not.toBeNull();
+  });
+
+  it('gives a leader or deputy the camera, the pencil at the card\'s start opposite the ✕, "Thêm người" and "Quản lý nhóm" with its waiting count', async () => {
+    startCard('leader');
+    await flush();
+    root.querySelector<HTMLButtonElement>('[data-group-info]')!.click();
+    await flush(); await flush();
+    const head = card()!.querySelector('.pcard-head')!;
+    expect([...head.querySelectorAll('button')].map((b) => b.getAttribute('data-group-rename') !== null ? 'pencil' : b.getAttribute('data-close-card') !== null ? 'close' : '?')).toEqual(['pencil', 'close']);
+    expect(card()!.querySelector('[data-group-picture]')).not.toBeNull();
+    expect(text(card()!.querySelector('[data-group-add]')!)).toContain('Thêm người');
+    expect(text(card()!.querySelector('[data-card-manage]')!)).toContain('Quản lý nhóm 1');
+  });
+
+  it('opens a member\'s own card from the strip, and the member list in the panel from the ⋯, closing the group card first', async () => {
+    startCard('member', { person: vi.fn(async () => ok({ id: 'u-a', displayName: 'Anh', gomId: 'anh', friend: 'friends', commonGroups: [] })) });
+    await flush();
+    root.querySelector<HTMLButtonElement>('[data-group-info]')!.click();
+    await flush();
+    card()!.querySelector<HTMLButtonElement>('[data-card-member="u-a"]')!.click();
+    await flush(); await flush();
+    expect(root.querySelector('[data-person-card]')).not.toBeNull();
+    root.querySelector<HTMLDialogElement>('[data-person-card]')!.dispatchEvent(new Event('close'));
+    await flush();
+    card()!.querySelector<HTMLButtonElement>('[data-card-more]')!.click();
+    await flush();
+    expect(card()).toBeNull();
+    expect(root.querySelector('[data-info-panel]')).not.toBeNull();
+    expect(root.querySelectorAll('[data-info-member]')).toHaveLength(3);
+  });
+
+  it('"Quản lý nhóm" on the card opens management in the panel', async () => {
+    startCard('leader');
+    await flush();
+    root.querySelector<HTMLButtonElement>('[data-group-info]')!.click();
+    await flush(); await flush();
+    card()!.querySelector<HTMLButtonElement>('[data-card-manage]')!.click();
+    await flush();
+    expect(card()).toBeNull();
+    expect(root.querySelector('[data-request="u-x"]')).not.toBeNull();
+  });
+
+  it('renames from the card\'s pencil in a dialog over it, and the card is still there after', async () => {
+    const renameGroup = vi.fn(async () => ok(undefined));
+    startCard('leader', { renameGroup });
+    await flush();
+    root.querySelector<HTMLButtonElement>('[data-group-info]')!.click();
+    await flush(); await flush();
+    card()!.querySelector<HTMLButtonElement>('[data-group-rename]')!.click();
+    await flush();
+    expect(root.querySelector('[data-group-dialog]')).not.toBeNull();
+    root.querySelector<HTMLButtonElement>('[data-gd-close]')!.click();
+    await flush();
+    expect(root.querySelector('[data-group-dialog]')).toBeNull();
+    expect(card()).not.toBeNull();
+  });
+
+  it('asks before leaving from the card, over it; a leader with others is told to hand over first', async () => {
+    const h = startCard('member');
+    await flush();
+    root.querySelector<HTMLButtonElement>('[data-group-info]')!.click();
+    await flush();
+    card()!.querySelector<HTMLButtonElement>('[data-card-leave]')!.click();
+    await flush();
+    expect(h.api.leaveGroup).not.toHaveBeenCalled();
+    root.querySelector<HTMLButtonElement>('[data-info-leave-yes]')!.click();
+    await flush();
+    expect(h.api.leaveGroup).toHaveBeenCalledWith(G);
+    expect(card()).toBeNull();
+  });
+
+  it('tells a leader to hand over first', async () => {
+    const h = startCard('leader');
+    await flush();
+    root.querySelector<HTMLButtonElement>('[data-group-info]')!.click();
+    await flush(); await flush();
+    card()!.querySelector<HTMLButtonElement>('[data-card-leave]')!.click();
+    await flush();
+    expect(root.querySelector('[data-info-leader-note]')).not.toBeNull();
+    expect(root.querySelector('[data-info-leave-yes]')).toBeNull();
+    expect(h.api.leaveGroup).not.toHaveBeenCalled();
+  });
+
+  it('with the camera\'s menu open, Escape closes that menu and leaves the card', async () => {
+    startCard('leader');
+    await flush();
+    root.querySelector<HTMLButtonElement>('[data-group-info]')!.click();
+    await flush(); await flush();
+    card()!.querySelector<HTMLButtonElement>('[data-group-picture]')!.click();
+    await flush();
+    const menu = card()!.querySelector<HTMLElement>('[data-row-actions]')!;
+    expect(menu).not.toBeNull();
+    const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    menu.dispatchEvent(e);
+    await flush();
+    expect(e.defaultPrevented).toBe(true);
+    expect(card()).not.toBeNull();
+    expect(card()!.querySelector('[data-row-actions]')).toBeNull();
+  });
+
+  it('closes the card on a click on the dimmed area outside it, and on Escape', async () => {
+    startCard('member');
+    await flush();
+    root.querySelector<HTMLButtonElement>('[data-group-info]')!.click();
+    await flush();
+    card()!.getBoundingClientRect = () => ({ left: 100, right: 300, top: 100, bottom: 300, width: 200, height: 200, x: 100, y: 100, toJSON: () => ({}) });
+    card()!.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 200, clientY: 200 }));
+    await flush();
+    expect(card()).not.toBeNull();
+    card()!.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 10, clientY: 10 }));
+    await flush();
+    expect(card()).toBeNull();
+    root.querySelector<HTMLButtonElement>('[data-group-info-pic]')!.click();
+    await flush();
+    card()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    await flush();
+    expect(card()).toBeNull();
   });
 
   it('opens as a step in the history, shows search and mute, and the back button steps back to the thread', async () => {

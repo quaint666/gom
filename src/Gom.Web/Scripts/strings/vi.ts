@@ -760,6 +760,7 @@ export const vi = {
     manageGroup: 'Quản lý nhóm',
     renameGroup: 'Đổi tên nhóm',
     mediaRow: 'Ảnh, video và tệp',
+    seeAllMembers: 'Xem tất cả thành viên',
     addPeople: 'Thêm người',
     addNone: 'Tất cả bạn bè của bạn đã ở trong nhóm.',
     addSearch: 'Tìm bạn bè',

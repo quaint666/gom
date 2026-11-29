@@ -346,7 +346,7 @@ describe('friends page', () => {
     it('opens from the group\'s "⋯" and from a long press or right-click on its row, and offers three things', async () => {
       await groupsTab();
       await open();
-      expect([...gmenu()!.querySelectorAll('[role="menuitem"]')].map((b) => text(b))).toEqual(['Nhắn tin', 'Tắt thông báo', 'Rời nhóm']);
+      expect([...gmenu()!.querySelectorAll('[role="menuitem"]')].map((b) => text(b))).toEqual(['Nhắn tin', 'Thông tin nhóm', 'Tắt thông báo', 'Rời nhóm']);
       expect(document.activeElement).toBe(gmenu()!.querySelector('[data-open-group]'));
       root.querySelector<HTMLElement>('[data-scrim]')!.click(); await flush();
       expect(gmenu()).toBeNull();
@@ -378,6 +378,15 @@ describe('friends page', () => {
       expect(root.querySelector('[data-group="g1"]')!.getAttribute('href')).toBe('/c/g1');
     });
 
+    it('"Thông tin nhóm" goes to the group\'s chat asking for its card', async () => {
+      const go = vi.fn();
+      mountFriends(root, api(), go, 'https://gom.test'); await flush();
+      root.querySelector<HTMLButtonElement>('[data-tab="groups"]')!.click(); await flush();
+      await open();
+      gmenu()!.querySelector<HTMLButtonElement>('[data-group-info]')!.click(); await flush();
+      expect(go).toHaveBeenCalledWith('/c/g1?card=1');
+    });
+
     it('mutes until turned back on, and offers to unmute a muted group', async () => {
       const a = await groupsTab();
       await open();
@@ -386,7 +395,7 @@ describe('friends page', () => {
       const muted = [{ ...chatsList[0]!, muted: true, mutedUntil: null }, chatsList[1]!];
       const b = await groupsTab(api({ conversations: vi.fn(async () => ok(muted)) }));
       await open();
-      expect([...gmenu()!.querySelectorAll('[role="menuitem"]')].map((x) => text(x))[1]).toBe('Bật thông báo');
+      expect([...gmenu()!.querySelectorAll('[role="menuitem"]')].map((x) => text(x))[2]).toBe('Bật thông báo');
       gmenu()!.querySelector<HTMLButtonElement>('[data-unmute-group]')!.click(); await flush();
       expect(b.setMute).toHaveBeenCalledWith('g1', false);
     });

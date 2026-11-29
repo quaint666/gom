@@ -143,13 +143,14 @@ export function mountFriends(root: HTMLElement, api: Api, go: (path: string) => 
     focusMenu(root.querySelector<HTMLElement>('[data-row-actions]'));
   }
 
-  /** A group's menu in Contacts: write in it, mute it (until turned back on), or leave it (asking first, under its row). */
+  /** A group's menu in Contacts: write in it, see its card, mute it (until turned back on), or leave it (asking first, under its row). */
   const groupMenuOf = () => {
     const c = groupMenu === null ? undefined : groups.find((g) => g.id === groupMenu!.id);
     if (c === undefined) return nothing;
     const muted = c.muted === true && (c.mutedUntil == null || new Date(c.mutedUntil).getTime() > Date.now());
     return menuView(say.friends.optionsFor(c.title ?? ''), [
       menuItem('open-group', icons.send(), say.chat.message, () => { groupMenu = null; go(`/c/${c.id}`); }),
+      menuItem('group-info', icons.info(), say.chat.groupInfo, () => { groupMenu = null; go(`/c/${c.id}?card=1`); }),
       muted ? menuItem('unmute-group', icons.bell(), say.common.unmute, () => { groupMenu = null; void act(() => api.setMute(c.id, false)); })
         : menuItem('mute-group', icons.bellOff(), say.common.mute, () => { groupMenu = null; void act(() => api.setMute(c.id, true)); }),
       menuItem('leave-group', icons.signOut(), say.common.leaveGroup, () => { groupMenu = null; leaving = c; update(); root.querySelector<HTMLElement>('[data-confirm-leave], [data-cancel-leave]')?.focus(); }, true)], closeGroupMenu);

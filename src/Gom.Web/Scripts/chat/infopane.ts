@@ -20,6 +20,8 @@ export interface InfoPaneContext {
   setMembers(conversation: string, members: GroupMember[]): void;
   /** The conversation list again (a new name or picture arrives with it). */
   refreshList(): Promise<void>;
+  /** Brings the information panel (beside the thread) or page (on a phone) into view, as a tap on its ⓘ does. */
+  showInfo(): void;
   /** Leaves the group (the server first, then the list and the page). */
   leave(conversation: string): Promise<void>;
   /** A tap outside a dialog closes it. */
@@ -65,9 +67,16 @@ export function createInfoPane(ctx: InfoPaneContext) {
   let requests: JoinRequestRow[] = [];
   let bans: BanRow[] = [];
   let loadedFor = '';
+  /** The group's card (a dialog over the thread, opened from the header's picture or name) is open. */
+  let cardOpen = false;
 
-  const reset = (id: string) => { current = id; sub = null; dialog = null; menuFor = null; pictureMenu = null; friends = null; busy = false; error = null; status = ''; requests = []; bans = []; loadedFor = ''; };
+  const reset = (id: string) => { current = id; cardOpen = false; sub = null; dialog = null; menuFor = null; pictureMenu = null; friends = null; busy = false; error = null; status = ''; requests = []; bans = []; loadedFor = ''; };
   const mine = (id: string) => ctx.members(id)?.find((m) => m.isMe);
+  /** The panel and the card show one conversation at a time: this one now (and what waits for a leader or deputy loads once the members are known). */
+  const prepare = (c: Conversation) => {
+    if (c.id !== current) reset(c.id);
+    if (c.kind === 'group' && loadedFor !== c.id && mayEdit(c.id)) void loadManage(c.id);
+  };
   const leads = (id: string) => mine(id)?.role === 'leader';
   const mayEdit = (id: string) => mine(id)?.role === 'leader' || mine(id)?.role === 'deputy';
   /** A leader acts on anyone else; a deputy only on plain members. */
@@ -133,12 +142,10 @@ export function createInfoPane(ctx: InfoPaneContext) {
 
   // ---- the top
 
-  const top = (c: Conversation) => {
+  /** The group's picture, with the camera badge and its file input for those who may change it (the panel's top and the card's). */
+  const pictureBlock = (c: Conversation) => {
     const edit = mayEdit(c.id);
     return html`
-      <div class="info-top gtop" data-group-top>
-        ${edit ? html`<button class="ib gtop-edit" type="button" data-group-rename aria-label=${say.chat.renameGroup}
-          @click=${() => { dialog = { kind: 'rename', draft: c.title ?? '' }; error = null; ctx.update(); }}>${icons.pencil()}</button>` : nothing}
         <div class="gtop-pic">
           ${avatar(c.title ?? '?', false, true, c.avatar)}
           ${edit ? html`
@@ -146,7 +153,17 @@ export function createInfoPane(ctx: InfoPaneContext) {
               @click=${(e: MouseEvent) => { pictureMenu = { at: menuPoint(e) }; showMenu(pictureMenu.at); }}>${icons.camera()}</button>
             <input class="file-input" type="file" accept="image/jpeg,image/png,image/webp" data-group-picture-file ?disabled=${busy} tabindex="-1" aria-hidden="true"
               @change=${(e: Event) => { const input = e.target as HTMLInputElement; const file = input.files?.[0]; input.value = ''; if (file) void setPicture(c, file); }}>` : nothing}
-        </div>
+        </div>`;
+  };
+
+
+  const top = (c: Conversation) => {
+    const edit = mayEdit(c.id);
+    return html`
+      <div class="info-top gtop" data-group-top>
+        ${edit ? html`<button class="ib gtop-edit" type="button" data-group-rename aria-label=${say.chat.renameGroup}
+          @click=${() => { dialog = { kind: 'rename', draft: c.title ?? '' }; error = null; ctx.update(); }}>${icons.pencil()}</button>` : nothing}
+        ${pictureBlock(c)}
         <h2 data-group-name>${c.title ?? '…'}</h2>
         <small>${say.common.members(c.memberCount ?? 0)}</small>
       </div>`;
@@ -348,8 +365,61 @@ export function createInfoPane(ctx: InfoPaneContext) {
     return dlg(say.chat.leaveQ, html`
       <p class="hint">${ask.note}</p>
       <div class="gd-foot"><button class="btn secondary" type="button" data-info-leave-no @click=${close}>${say.chat.stay}</button>
-        <button class="btn danger" type="button" data-info-leave-yes @click=${() => { dialog = null; ctx.update(); void ctx.leave(c.id); }}>${say.common.leaveGroup}</button></div>`);
+        <button class="btn danger" type="button" data-info-leave-yes @click=${() => { dialog = null; cardOpen = false; ctx.update(); void ctx.leave(c.id); }}>${say.common.leaveGroup}</button></div>`);
   };
+
+  // ---- the card: a short summary of the group, from the header's picture or name (a dialog over the thread, a sheet on a phone)
+
+  /** The first members' pictures; one opens that person's card, and the "⋯" opens the whole list in the panel. */
+  const memberStrip = (c: Conversation) => {
+    const members = ctx.members(c.id) ?? [];
+    return html`<div class="gstrip" data-card-members>
+      ${members.slice(0, 5).map((m) => m.isMe ? html`<span class="gstrip-m" data-card-member=${m.id}>${avatar(m.displayName, true, false, m.avatar)}</span>`
+        : html`<button class="gstrip-m" type="button" data-card-member=${m.id} aria-label=${m.displayName} @click=${() => ctx.openCard(m.id)}>${avatar(m.displayName, true, false, m.avatar)}</button>`)}
+      <button class="gstrip-more" type="button" data-card-more aria-label=${say.chat.seeAllMembers} @click=${() => show(c, 'members')}>${icons.more()}</button>
+    </div>`;
+  };
+
+  const cardView = (c: Conversation) => {
+    const edit = mayEdit(c.id);
+    const close = () => { cardOpen = false; pictureMenu = null; ctx.update(); };
+    // With the camera's menu open, Escape closes only that (the dialog's own Escape is held back).
+    return html`
+      <dialog class="pcard gcard" aria-labelledby="gcard-name" data-group-card data-modal @close=${close} @click=${ctx.outside(close)}
+        @keydown=${(e: KeyboardEvent) => { if (e.key !== 'Escape') return; e.preventDefault(); if (!(e.target as Element).closest('[role="menu"]')) close(); }}>
+        <div class="pcard-head gcard-head">
+          ${edit ? html`<button class="ib" type="button" data-group-rename aria-label=${say.chat.renameGroup}
+            @click=${() => { dialog = { kind: 'rename', draft: c.title ?? '' }; error = null; ctx.update(); }}>${icons.pencil()}</button>` : html`<span></span>`}
+          <button class="ib" type="button" data-close-card aria-label=${say.common.close} @click=${close}>${icons.close()}</button>
+        </div>
+        <div class="pcard-top gcard-top">
+          ${pictureBlock(c)}
+          <h2 id="gcard-name">${c.title ?? '…'}</h2>
+          <small>${say.common.members(c.memberCount ?? 0)}</small>
+        </div>
+        ${edit ? html`<div class="pcard-actions"><button class="btn small" type="button" data-group-add @click=${() => void openAdd()}>${icons.users()} ${say.chat.addPeople}</button></div>` : nothing}
+        <h3>${say.chat.membersHeading} · ${c.memberCount ?? ctx.members(c.id)?.length ?? 0}</h3>
+        ${memberStrip(c)}
+        <ul class="nav gnav">
+          ${edit ? html`<li><button type="button" data-card-manage @click=${() => show(c, 'manage')}>
+            <span class="lead-i">${icons.shield()}</span><span class="t"><b>${say.chat.manageGroup}</b></span>
+            ${requests.length === 0 ? nothing : html`<span class="badge" aria-label=${say.chat.waitingCount(requests.length)}>${requests.length}</span>`}
+            <span class="chev">${icons.chevron()}</span></button></li>` : nothing}
+          <li><button class="danger" type="button" data-card-leave @click=${() => { dialog = { kind: 'leave' }; error = null; ctx.update(); }}>
+            <span class="lead-i">${icons.signOut()}</span><span class="t"><b>${say.common.leaveGroup}</b></span><span class="chev">${icons.chevron()}</span></button></li>
+        </ul>
+        ${pictureMenuView(c)}
+      </dialog>`;
+  };
+
+  /** Brings a part of the panel into view (members, management) from the card, and closes the card. */
+  function show(c: Conversation, which: 'members' | 'manage'): void {
+    prepare(c);
+    cardOpen = false; pictureMenu = null;
+    sub = which;
+    ctx.showInfo();
+    ctx.update();
+  }
 
   // ---- the pane
 
@@ -359,11 +429,11 @@ export function createInfoPane(ctx: InfoPaneContext) {
   return {
     /** Whether a part of the panel (members, pictures, disappearing messages) is open instead of the rows. */
     inSub: (): boolean => sub !== null,
+    /** Opens the group's card (the header's picture or name). */
+    openCard(c: Conversation): void { prepare(c); cardOpen = true; ctx.update(); },
     /** What goes inside the information panel for this group. */
     view(c: Conversation): TemplateResult {
-      if (c.id !== current) reset(c.id);
-      // What waits for a leader or deputy loads once the members are known (it needs to know who you are).
-      if (c.kind === 'group' && loadedFor !== c.id && mayEdit(c.id)) void loadManage(c.id);
+      prepare(c);
       return html`
         ${sub === null ? (c.kind === 'group' ? rest(c) : plainRest(c)) : html`${subHead(sub === 'members' ? say.chat.membersHeading : sub === 'media' ? say.chat.mediaRow : sub === 'manage' ? say.chat.manageGroup : say.chat.disappear)}
           ${sub === 'members' ? membersView(c) : sub === 'media' ? ctx.media(c) : sub === 'manage' ? manageView(c) : ctx.disappear(c)}`}
@@ -372,7 +442,7 @@ export function createInfoPane(ctx: InfoPaneContext) {
     /** The menus and dialogs, drawn beside the page (not inside the scrolling panel). */
     overlays(c: Conversation): TemplateResult {
       if (c.id !== current) return html``;
-      return html`${pictureMenuView(c)}${memberMenu(c)}
+      return html`${cardOpen ? cardView(c) : nothing}${cardOpen ? nothing : pictureMenuView(c)}${memberMenu(c)}
         ${dialog === null ? nothing : dialog.kind === 'rename' ? renameDialog(c, dialog) : dialog.kind === 'add' ? addDialog(c, dialog)
           : dialog.kind === 'ask' ? askDialog(c, dialog) : dialog.kind === 'disband' ? disbandDialog(c) : leaveDialog(c)}`;
     },

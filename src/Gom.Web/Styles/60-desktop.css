@@ -124,3 +124,16 @@ button.gm-main { cursor: pointer; }
   .info-actions { gap: 20px; }
   .info-actions .btn { flex: none; }
 }
+
+/* The group's card (from the header's picture or name): the picture and name close together, the first members, rows like the panel's. */
+.pcard-head.gcard-head { justify-content: space-between; align-items: center; }
+.gcard-top h2 { margin: 8px 0 0; font-size: 19px; text-wrap: balance; overflow-wrap: anywhere; }
+.gcard .pcard-actions { margin-block: 12px 4px; }
+.gcard h3 { margin-block: 16px 6px; }
+.gstrip { display: flex; align-items: center; margin-block: 2px 12px; }
+.gstrip-m { display: flex; flex: none; padding: 0; border: 0; border-radius: 50%; background: none; line-height: 0; }
+.gstrip-m + .gstrip-m { margin-inline-start: -8px; }
+.gstrip-m .av { inline-size: 36px; block-size: 36px; font-size: 14px; border: 2px solid var(--surface); }
+.gstrip-more { display: grid; place-items: center; flex: none; inline-size: 36px; block-size: 36px; margin-inline-start: 8px; padding: 0; border: 0; border-radius: 50%; background: var(--hover); color: var(--text); }
+.gstrip-more .i { inline-size: 18px; block-size: 18px; }
+.gcard .gnav { margin-block-start: 4px; }

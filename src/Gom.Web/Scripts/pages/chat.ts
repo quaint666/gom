@@ -223,6 +223,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   /** A phone: the conversation's information shown as its own page (never remembered), and its "clear" question. */
   let infoPage = false;
   let infoClearing = false;
+  /** Contacts' "Thông tin nhóm" arrives as `/c/<id>?card=1`: the group's card opens once the list says it is a group. */
+  let wantCard = typeof location !== 'undefined' && new URLSearchParams(location.search).has('card');
   const people = new Map<string, GroupMember[]>();
   let searching: { q: string; results: ChatMessage[] | null; asked: string; ticket: number } | null = null;
   let found: string | null = null;
@@ -321,7 +323,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     ? html`<div class="av a1 ${size}" aria-hidden="true">${icons.megaphone()}</div>` : avatar(c?.title ?? '?', c ? pictureOf(c) : null, size);
   /** The header's picture: in a one-to-one chat it opens the person's card, in a group the group's information, as the name beside it does. */
   const headAvatar = (c: Conversation | undefined) => c?.peer ? html`<button class="av-btn" type="button" data-peer-card-pic aria-label=${say.chat.seeInfo(c.title ?? '')} @click=${() => openCard(c.peer!.id)}>${chatAvatar(c)}</button>`
-    : c?.kind === 'group' ? html`<button class="av-btn" type="button" data-group-info-pic aria-label=${say.chat.groupInfo} @click=${openGroupInfo}>${chatAvatar(c)}</button>` : chatAvatar(c);
+    : c?.kind === 'group' ? html`<button class="av-btn" type="button" data-group-info-pic aria-label=${say.chat.groupInfo} @click=${() => infoPane.openCard(c)}>${chatAvatar(c)}</button>` : chatAvatar(c);
   const pictureOf = (c: Conversation): string | null | undefined => c.kind === 'group' ? c.avatar : c.peer?.avatar;
   const memberPicture = (conversation: string, userId: string): string | null | undefined => people.get(conversation)?.find((m) => m.id === userId)?.avatar;
 
@@ -930,8 +932,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     update();
   }
 
-  /** The group's name or picture: beside the thread on a wide screen the panel opens (and stays), below that the page does. */
-  function openGroupInfo(): void {
+  /** Brings the information into view: beside the thread on a wide screen the panel opens (and stays), below that the page does. */
+  function showInfo(): void {
     if (typeof matchMedia !== 'function' || matchMedia('(min-width: 1200px)').matches) { if (!infoOpen) setInfo(true); return; }
     openInfoPage();
   }
@@ -1043,7 +1045,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   const infoPane = createInfoPane({
     root, api, update, openCard: (id) => openCard(id),
     members: (id) => people.get(id), setMembers: (id, m) => { people.set(id, m); },
-    refreshList: () => refreshList(), leave: (id) => leaveGroup(id), outside: (close) => outside(close),
+    refreshList: () => refreshList(), showInfo, leave: (id) => leaveGroup(id), outside: (close) => outside(close),
     picture: (c) => chatAvatar(c, 'xl'), subline: (c) => c.kind === 'announce' ? say.chat.announcementsSub : peerLine(c),
     actions: (c) => infoActions(c), pins: () => infoPins(), media: (c) => html`${media(c.id)}`, disappear: (c) => disappearRow(c),
     disband: (id) => disbandGroup(id),
@@ -1195,7 +1197,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
           ${headAvatar(c)}
           ${c?.peer ? html`<button class="th-title as-link" type="button" data-peer-card aria-label=${say.chat.seeInfo(c.title ?? '')} @click=${() => openCard(c.peer!.id)}>
               <b>${c.title ?? '…'}</b><small>${peerLine(c)}</small></button>`
-            : c?.kind === 'group' ? html`<button class="th-title as-link" type="button" data-group-info aria-label=${say.chat.groupInfo} @click=${openGroupInfo}>
+            : c?.kind === 'group' ? html`<button class="th-title as-link" type="button" data-group-info aria-label=${say.chat.groupInfo} @click=${() => infoPane.openCard(c)}>
               <b>${c.title ?? '…'}</b><small>${say.common.members(c.memberCount ?? 0)}</small></button>`
             : html`<div class="th-title"><b>${c?.title ?? '…'}</b>${c?.kind === 'announce' ? html`<small>${say.chat.announcementsSub}</small>` : nothing}</div>`}
           ${c?.disappearSeconds ? html`<span class="th-timer" role="img" data-disappear-on aria-label=${say.chat.disappearIn(say.chat.lasts(c.disappearSeconds))}
@@ -1462,6 +1464,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   function update(): void {
     dropExpired();
     render(view(), root);
+    const asked = wantCard && openId !== null ? chatOf(openId) : undefined;
+    if (asked?.kind === 'group') { wantCard = false; deps.nav.replace(`/c/${asked.id}`); infoPane.openCard(asked); return; }
     scheduleExpiry();
     placeMenu();
     showDialogs();

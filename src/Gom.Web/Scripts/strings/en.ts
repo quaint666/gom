@@ -749,6 +749,7 @@ export const en: Strings = {
     manageGroup: 'Manage group',
     renameGroup: 'Rename the group',
     mediaRow: 'Pictures, videos and files',
+    seeAllMembers: 'See all members',
     addPeople: 'Add people',
     addNone: 'All your friends are already in the group.',
     addSearch: 'Search friends',
