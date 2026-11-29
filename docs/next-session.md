@@ -186,6 +186,10 @@ the queue.
   wins; that the sheet stays open after the finger lifts, and that Android shows no link menu of its own): Chrome's touch
   emulation showed the sheet open and stay, nothing more; headless Firefox has no hover, so Firefox's mouse path (the "⋯"
   under the pointer) was not seen either. Test it on the emulator before the 1.7.0 APK goes to anyone.
+- A Chrome error after sign-in: Playwright's Chrome 158 reports an uncaught "Transition was aborted because of invalid state.
+  ViewTransition opt-in disabled" on the page change that follows sign-in (the page works; Firefox and WebKit report nothing). The
+  only view-transition code is the `@view-transition { navigation: auto; }` rule in `50-motion.css`; the cause was not found and
+  nothing was changed. Look at it again if it shows in a real Chrome's console or in the app's WebView **[not verified in either]**.
 - Helium itself: the fix follows its issue tracker and fakes in tests; neither Helium nor Brave is installed here.
 - The 62 new stickers on an iPhone, and on a slow phone line (the largest are about 60 KB).
 - The storage page and the trim placeholders in Firefox and Safari (only Chromium-based browsers were used).

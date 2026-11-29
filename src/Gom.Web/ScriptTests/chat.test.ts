@@ -2171,6 +2171,20 @@ describe('chat: muting', () => {
     expect(h.api.setMute).not.toHaveBeenCalled();
   });
 
+  it('gives focus back to the bell when the dialog it opened is closed, not to the page', async () => {
+    open();
+    await flush();
+    bell().focus();
+    bell().click();
+    await flush();
+    const panel = root.querySelector('[data-mute-panel]')!;
+    (panel.querySelector('[data-mute-for]') as HTMLElement).focus();   // focus moved into the dialog
+    panel.dispatchEvent(new Event('close'));
+    await flush();
+    expect(root.querySelector('[data-mute-panel]')).toBeNull();
+    expect(document.activeElement).toBe(bell());
+  });
+
   it('closes the dialog on a click on the dimmed area outside it, and not on a click inside it', async () => {
     const h = open();
     await flush();

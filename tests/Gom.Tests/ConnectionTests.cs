@@ -79,6 +79,36 @@ public class ConnectionTests
     }
 
     [Fact]
+    public async Task A_send_in_progress_is_let_finish_when_the_server_closes_so_the_close_code_can_go_out()
+    {
+        var sink = new FakeSink();   // a send takes 30 ms and would throw if its token were cancelled
+        var conn = Make(sink);
+        var writer = conn.RunWriter();
+        Assert.True(conn.TryEnqueue(Frame("in flight")));
+        await Task.Delay(10);        // the send has started
+        conn.Close(1013, "too many requests");
+        await writer.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(["in flight"], sink.Sent);
+        Assert.Equal(1013, sink.ClosedWith);
+    }
+
+    [Fact]
+    public async Task A_send_that_outlasts_the_grace_after_a_close_is_given_up_on()
+    {
+        var sink = new FakeSink { Blocked = true };
+        var conn = new Connection(Guid.NewGuid(), Guid.NewGuid(), sink, 3, TimeSpan.FromSeconds(30), NullLogger.Instance) { CloseGrace = TimeSpan.FromMilliseconds(100) };
+        var writer = conn.RunWriter();
+        Assert.True(conn.TryEnqueue(Frame("stuck")));
+        await Task.Delay(10);
+        conn.Close(1008, "too many bad frames");
+
+        await writer.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Empty(sink.Sent);
+        Assert.Equal(1008, sink.ClosedWith);
+    }
+
+    [Fact]
     public async Task Closing_twice_closes_once_and_with_the_first_reason()
     {
         var sink = new FakeSink();

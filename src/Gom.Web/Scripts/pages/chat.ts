@@ -1463,12 +1463,38 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   }
 
   /**
+   * A dialog is drawn away rather than closed, so the browser never gives focus back and it falls to the page. When one has gone and
+   * focus is nowhere, it goes back to what opened the dialog, if that is still on the page (a menu item that closed with its menu is not:
+   * focus then stays nowhere, as before).
+   */
+  function returnFocus(): void {
+    for (const [dialog, opener] of openers) {
+      if (dialog.isConnected) continue;
+      openers.delete(dialog);
+      const nowhere = document.activeElement === null || document.activeElement === document.body;
+      if (nowhere && opener?.isConnected === true && root.querySelector('dialog[data-modal][open]') === null) (opener as HTMLElement).focus?.();
+    }
+  }
+
+  /** The element that had focus when each open dialog opened. */
+  const openers = new Map<HTMLDialogElement, Element | null>();
+  /** The last element outside a dialog to have focus: a press on a button does not focus it in every browser, so this is the fallback. */
+  let lastFocus: Element | null = null;
+  document.addEventListener('focusin', (e) => {
+    const target = e.target as Element | null;
+    if (target !== null && target.closest?.('dialog') === null) lastFocus = target;
+  });
+
+  /**
    * A dialog drawn for the first time is opened as a modal one (the rest of the page cannot be reached, and Escape or the Back gesture
    * closes it). Then the viewer's strip is moved to the current picture, if asked for.
    */
   function showDialogs(): void {
+    returnFocus();
     for (const d of root.querySelectorAll<HTMLDialogElement>('dialog[data-modal]')) {
       if (d.open) continue;
+      // What had focus when it opened (the page's own element, not another dialog's).
+      openers.set(d, document.activeElement !== null && document.activeElement !== document.body ? document.activeElement : lastFocus);
       if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', '');
     }
     const track = root.querySelector<HTMLElement>('[data-viewer-track]');
