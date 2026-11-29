@@ -297,6 +297,7 @@ label.btn.busy { opacity: .6; pointer-events: none; }
 a.mi { text-decoration: none; }
 .mi .i { color: var(--link); }
 .mi.danger, .mi.danger .i { color: var(--err-text); }
+.mi.danger:hover, .mi.danger:active { background: color-mix(in srgb, var(--err-text) 12%, var(--surface)); }
 @media (hover: hover) and (pointer: fine) and (min-width: 600px) {
   .scrim { background: transparent; }
   .menu {
