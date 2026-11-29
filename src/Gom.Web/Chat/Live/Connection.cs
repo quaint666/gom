@@ -16,7 +16,12 @@ public interface IFrameSink
 public sealed class Connection(Guid userId, Guid sessionId, IFrameSink sink, int capacity, TimeSpan sendTimeout, ILogger logger)
 {
     private readonly Channel<byte[]> _queue = Channel.CreateBounded<byte[]>(new BoundedChannelOptions(capacity) { SingleReader = true, FullMode = BoundedChannelFullMode.Wait });
-    private readonly CancellationTokenSource _stop = new();
+    /// <summary>Cancelled by <see cref="Close"/>: the writer takes no new frame (what is still queued is dropped).</summary>
+    private readonly CancellationTokenSource _drop = new();
+    /// <summary>Cancelled <see cref="CloseGrace"/> after <see cref="Close"/>: a send still going then is given up on. Cancelling a send in
+    /// progress makes a real socket abort, so the client hears 1006 (line lost) instead of the close code; a send that is merely
+    /// in progress is let finish first.</summary>
+    private readonly CancellationTokenSource _hard = new();
     private int _closing;
     private int _closeCode = 1000;
     private string _closeReason = "";
@@ -27,6 +32,9 @@ public sealed class Connection(Guid userId, Guid sessionId, IFrameSink sink, int
     public int CloseCode => _closeCode;
     /// <summary>Why the server ended it: always one of our own fixed texts, never anything the client wrote.</summary>
     public string CloseReason => _closeReason;
+
+    /// <summary>How long a send in progress may go on after a close before it is cancelled (a client that has stopped reading never finishes it).</summary>
+    public TimeSpan CloseGrace { get; init; } = TimeSpan.FromSeconds(2);
 
     public Guid UserId { get; } = userId;
     public Guid SessionId { get; } = sessionId;
@@ -56,7 +64,8 @@ public sealed class Connection(Guid userId, Guid sessionId, IFrameSink sink, int
         _closeReason = reason;
         _closedByServer = true;
         _queue.Writer.TryComplete();
-        _stop.Cancel();
+        _drop.Cancel();
+        _hard.CancelAfter(CloseGrace);
     }
 
     /// <summary>Ends it politely: everything queued goes out first, then a normal close.</summary>
@@ -71,12 +80,12 @@ public sealed class Connection(Guid userId, Guid sessionId, IFrameSink sink, int
     {
         try
         {
-            await foreach (var frame in _queue.Reader.ReadAllAsync(_stop.Token))
+            await foreach (var frame in _queue.Reader.ReadAllAsync(_drop.Token))
             {
-                using var limit = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
+                using var limit = CancellationTokenSource.CreateLinkedTokenSource(_hard.Token);
                 limit.CancelAfter(sendTimeout);
                 try { await sink.SendAsync(frame, limit.Token); }
-                catch (OperationCanceledException) when (!_stop.IsCancellationRequested) { Close(1013, "send timed out"); }
+                catch (OperationCanceledException) when (!_hard.IsCancellationRequested) { Close(1013, "send timed out"); }
             }
         }
         catch (OperationCanceledException) { }
