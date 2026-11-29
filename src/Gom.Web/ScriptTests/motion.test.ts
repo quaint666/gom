@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { dismissMenu, leave, leaveInfo, leaveSheet, leaveThread } from '../Scripts/motion.js';
+import { dismissDialog, dismissMenu, leave, leaveInfo, leaveSheet, leaveThread } from '../Scripts/motion.js';
 
 /** An element that animates the way a browser would: `finish()` ends the last animation started on it. */
 function animated() {
@@ -113,5 +113,47 @@ describe('the information panel closing', () => {
     leaveInfo(panel.el, done);
     expect(panel.runs).toHaveLength(0);
     expect(done).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a dialog closing', () => {
+  const dialog = () => { const a = animated(); (a.el as unknown as { open: boolean }).open = true; return a; };
+
+  it('on a computer shrinks a little and fades with its shade, then closes it', async () => {
+    media();
+    const a = dialog();
+    const done = vi.fn();
+    dismissDialog(a.el, done);
+    expect(done).not.toHaveBeenCalled();
+    expect(a.runs).toHaveLength(2);   // the shade (::backdrop) and the dialog
+    expect(a.runs.map((r) => r.ms)).toEqual([120, 120]);
+    expect(a.runs[1]!.frames).toEqual([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.96)' }]);
+    await a.finish();
+    expect(done).toHaveBeenCalledTimes(1);
+  });
+
+  it('on a phone slides down as a sheet', async () => {
+    media('(max-width: 640px)');
+    const a = dialog();
+    const done = vi.fn();
+    dismissDialog(a.el, done);
+    expect(a.runs[1]!.ms).toBe(180);
+    expect(a.runs[1]!.frames[1]).toEqual({ transform: 'translateY(100%)' });
+    await a.finish();
+    expect(done).toHaveBeenCalledTimes(1);
+  });
+
+  it('goes at once for less motion, for a dialog the browser already closed, and for none', () => {
+    media('(prefers-reduced-motion: reduce)');
+    const a = dialog();
+    const d1 = vi.fn(); dismissDialog(a.el, d1);
+    expect(d1).toHaveBeenCalledTimes(1);
+    expect(a.runs).toHaveLength(0);
+    media();
+    const closed = animated();
+    const d2 = vi.fn(); dismissDialog(closed.el, d2);
+    expect(d2).toHaveBeenCalledTimes(1);
+    const d3 = vi.fn(); dismissDialog(null, d3);
+    expect(d3).toHaveBeenCalledTimes(1);
   });
 });

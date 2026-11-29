@@ -1,4 +1,5 @@
 import { html, nothing, type TemplateResult } from 'lit-html';
+import { keyed } from 'lit-html/directives/keyed.js';
 import { live } from 'lit-html/directives/live.js';
 import type { Api, BanRow, Conversation, Failure, GroupMember, JoinRequestRow, Person } from '../api.js';
 import * as icons from '../icons.js';
@@ -7,6 +8,7 @@ import { menuItem, menuPoint, menuView, placeMenu } from '../menu.js';
 import { matches } from '../search.js';
 import { say } from '../say.js';
 import { leaveAsk } from '../groupleave.js';
+import { dismissDialog } from '../motion.js';
 import { errorBox, avatar } from '../ui.js';
 
 /** What the group pane needs from the conversation page around it: the lists it keeps, and the bits of the old panel it still shows. */
@@ -109,7 +111,7 @@ export function createInfoPane(ctx: InfoPaneContext) {
     return true;
   }
 
-  const close = () => { dialog = null; error = null; ctx.update(); };
+  const close = () => dismissDialog(ctx.root.querySelector('[data-group-dialog]'), () => { dialog = null; error = null; ctx.update(); });
   /** A menu opened where it was asked for, with the keyboard in it (so Escape closes it). */
   const showMenu = (at: { x: number; y: number }) => {
     ctx.update();
@@ -382,7 +384,7 @@ export function createInfoPane(ctx: InfoPaneContext) {
 
   const cardView = (c: Conversation) => {
     const edit = mayEdit(c.id);
-    const close = () => { cardOpen = false; pictureMenu = null; ctx.update(); };
+    const close = () => dismissDialog(ctx.root.querySelector('[data-group-card]'), () => { cardOpen = false; pictureMenu = null; ctx.update(); });
     // With the camera's menu open, Escape closes only that (the dialog's own Escape is held back).
     return html`
       <dialog class="pcard gcard" aria-labelledby="gcard-name" data-group-card data-modal @close=${close} @click=${ctx.outside(close)}
@@ -435,8 +437,8 @@ export function createInfoPane(ctx: InfoPaneContext) {
     view(c: Conversation): TemplateResult {
       prepare(c);
       return html`
-        ${sub === null ? (c.kind === 'group' ? rest(c) : plainRest(c)) : html`${subHead(sub === 'members' ? say.chat.membersHeading : sub === 'media' ? say.chat.mediaRow : sub === 'manage' ? say.chat.manageGroup : say.chat.disappear)}
-          ${sub === 'members' ? membersView(c) : sub === 'media' ? ctx.media(c) : sub === 'manage' ? manageView(c) : ctx.disappear(c)}`}
+        ${keyed(sub ?? 'rest', html`<div class="info-view">${sub === null ? (c.kind === 'group' ? rest(c) : plainRest(c)) : html`${subHead(sub === 'members' ? say.chat.membersHeading : sub === 'media' ? say.chat.mediaRow : sub === 'manage' ? say.chat.manageGroup : say.chat.disappear)}
+          ${sub === 'members' ? membersView(c) : sub === 'media' ? ctx.media(c) : sub === 'manage' ? manageView(c) : ctx.disappear(c)}`}</div>`)}
         ${dialog === null && error !== null ? errorBox(error) : nothing}`;
     },
     /** The menus and dialogs, drawn beside the page (not inside the scrolling panel). */

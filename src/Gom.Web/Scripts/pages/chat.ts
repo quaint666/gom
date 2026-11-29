@@ -10,7 +10,7 @@ import * as icons from '../icons.js';
 import { endsHold, focusMenu, forgetHold, menuItem, menuPoint, openedByHold, placeMenu as placeMenuAt, pressOnShade } from '../menu.js';
 import { createInfoPane } from '../chat/infopane.js';
 import { leaveAsk } from '../groupleave.js';
-import { dismissMenu, leaveInfo, leaveSheet, leaveThread, motionAllowed } from '../motion.js';
+import { dismissDialog, dismissMenu, leaveInfo, leaveSheet, leaveThread, motionAllowed } from '../motion.js';
 import { swipeReady, swiped, SWIPE_READY } from '../swipe.js';
 import { avatarUrl, errorBox } from '../ui.js';
 import { markedExcerpt, matches, type Run } from '../search.js';
@@ -866,7 +866,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     const pictures = f.attachments.filter((a) => a.kind === 'image').length;
     const files = f.attachments.length - pictures;
     const what = [pictures > 0 ? say.chat.pictureCount(pictures) : '', files > 0 ? say.chat.fileCount(files) : ''].filter((x) => x !== '').join(', ');
-    const cancel = () => { if (!f.busy) { forwarding = null; update(); } };
+    const cancel = () => { if (!f.busy) dismissDialog(root.querySelector('[data-forward-panel]'), () => { forwarding = null; update(); }); };
     const pickRow = (c: Conversation) => {
       const on = f.picked.includes(c.id);
       return html`<li><label class="fwd-row">
@@ -1140,7 +1140,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     const name = p?.displayName ?? '';
     // A friend request to someone who is not a friend goes through a group you are both in (an id alone is no way to find people).
     const via = p?.commonGroups[0]?.id ?? null;
-    const close = () => { card = null; update(); };
+    const close = () => dismissDialog(root.querySelector('[data-person-card]'), () => { card = null; update(); });
     return html`
       <dialog class="pcard" aria-labelledby="pcard-name" data-person-card data-modal @close=${close} @click=${outside(close)}
         @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); close(); } }}>
@@ -1915,7 +1915,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   const muteView = () => {
     const c = muting === null ? undefined : chats?.find((x) => x.id === muting);
     if (c === undefined) return nothing;
-    const close = () => { muting = null; update(); };
+    const close = () => dismissDialog(root.querySelector('[data-mute-panel]'), () => { muting = null; update(); });
     return html`
       <dialog class="pcard mutes" aria-labelledby="mute-title" data-mute-panel data-modal @close=${close} @click=${outside(close)}
         @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); close(); } }}>
@@ -1932,7 +1932,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   const lookView = () => {
     const l = looking;
     if (l === null) return nothing;
-    const close = () => { looking = null; update(); };
+    const close = () => dismissDialog(root.querySelector('[data-look-panel]'), () => { looking = null; update(); });
     const save = async () => {
       l.busy = true; l.error = null; update();
       const result = await api.setLook(l.id, l.palette, l.pattern);
@@ -1976,7 +1976,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   const appFileView = () => {
     const a = appFile;
     if (a === null) return nothing;
-    const close = () => { appFile = null; update(); };
+    const close = () => dismissDialog(root.querySelector('[data-app-file-panel]'), () => { appFile = null; update(); });
     const save = () => {
       const link = document.createElement('a');
       link.href = `/api/attachments/${a.id}`;

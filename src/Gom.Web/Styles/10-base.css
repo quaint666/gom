@@ -96,7 +96,4 @@ form { display: flex; flex-direction: column; gap: 14px; }
 .card { display: flex; flex-direction: column; gap: 6px; padding: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
 .card .hint { margin: 0; }
 
-@media (prefers-reduced-motion: no-preference) {
-  .btn, .ib { transition: background-color .12s; }
-}
 

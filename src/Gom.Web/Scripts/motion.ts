@@ -31,6 +31,19 @@ export function dismissMenu(scope: ParentNode | null, done: () => void): void {
   leave(pop, sheet ? [{ transform: 'none' }, { transform: 'translateY(100%)' }] : [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.96)' }], sheet ? 180 : 100, done);
 }
 
+/**
+ * A dialog dismissed (Escape, a tap on its shade, ✕): on a phone its sheet slides down, on a computer it shrinks a little and fades, and
+ * the shade fades with it; then `done` closes it. A dialog that is already closed (the browser's own Escape got there first) goes at once.
+ */
+export function dismissDialog(dialog: Element | null, done: () => void): void {
+  const el = dialog as HTMLDialogElement | null;
+  if (el === null || el.open !== true || !motionAllowed()) { done(); return; }
+  const sheet = typeof matchMedia === 'function' && matchMedia('(max-width: 640px)').matches;
+  const ms = sheet ? 180 : 120;
+  try { el.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: ms, fill: 'forwards', pseudoElement: '::backdrop' }); } catch { /* a browser that cannot animate the shade just leaves it */ }
+  leave(el, sheet ? [{ transform: 'none' }, { transform: 'translateY(100%)' }] : [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.96)' }], ms, done);
+}
+
 /** The information panel beside a conversation, closed on a wide screen: it slides out to the right and fades, as it slid in. */
 export function leaveInfo(panel: Element | null, done: () => void): void {
   if (typeof matchMedia !== 'function' || !matchMedia('(min-width: 1200px)').matches) { done(); return; }

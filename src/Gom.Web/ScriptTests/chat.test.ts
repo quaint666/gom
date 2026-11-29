@@ -6983,7 +6983,7 @@ describe('chat: disappearing messages', () => {
     start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [line(1, 86_400), line(2, 900), line(3, 0)] } });
     await flush();
     const said = [...root.querySelectorAll('[data-notice]')].map((n) => text(n));
-    expect(said).toEqual(['Minh đã bật tin nhắn tự xoá: 1 ngày', 'Minh đã bật tin nhắn tự xoá: 15 phút', 'Minh đã tắt tin nhắn tự xoá']);
+    expect(said).toEqual(['Minh đã bật tin nhắn tự xóa: 1 ngày', 'Minh đã bật tin nhắn tự xóa: 15 phút', 'Minh đã tắt tin nhắn tự xóa']);
   });
 
   it('takes a message away at its time, with a timer for the next one due, and shows a clock in the header while it is on', async () => {
@@ -6997,7 +6997,7 @@ describe('chat: disappearing messages', () => {
     expect(shown).toContain('còn 90 giây');
     expect(shown).toContain('giữ mãi');
     expect(h.timers.filter((t) => t.live && t.ms === 90_000)).toHaveLength(1);
-    expect(root.querySelector('[data-disappear-on]')!.getAttribute('aria-label')).toBe('Tin nhắn tự xoá sau 1 giờ');
+    expect(root.querySelector('[data-disappear-on]')!.getAttribute('aria-label')).toBe('Tin nhắn tự xóa sau 1 giờ');
   });
 
   it('explains what it cannot reach in a small popup beside the label, not in the panel; a tap shows it and a tap outside, Escape or the ⓘ hides it', async () => {
@@ -7086,7 +7086,7 @@ describe('chat: a one-to-one chat\'s information has the group\'s look', () => {
     expect(text(panel().querySelector('[data-info-top] small')!)).toBe('@minh');
     expect([...panel().querySelectorAll('.info-actions .btn')].map((b) => b.getAttribute('aria-label'))).toEqual(['Tìm tin nhắn', 'Tắt thông báo', 'Màu và hình nền']);
     const rowsText = [...panel().querySelectorAll('[data-group-rows] [data-group-row]')].map((r) => [r.getAttribute('data-group-row'), text(r)]);
-    expect(rowsText).toEqual([['media', 'Ảnh, video và tệp'], ['disappear', 'Tin nhắn tự xoá1 giờ']]);
+    expect(rowsText).toEqual([['media', 'Ảnh, video và tệp'], ['disappear', 'Tin nhắn tự xóa1 giờ']]);
     expect(panel().querySelector('select')).toBeNull();
     expect(panel().querySelector('.hint')).toBeNull();
   });
@@ -7100,6 +7100,19 @@ describe('chat: a one-to-one chat\'s information has the group\'s look', () => {
     panel().querySelector<HTMLButtonElement>('[data-group-sub-back]')!.click();
     await flush();
     expect(panel().querySelector('[data-group-rows]')).not.toBeNull();
+  });
+
+  it('draws each view of the panel in a wrapper of its own, so a view that changes fades in as a new one', async () => {
+    start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [msg(1, 'minh')] } });
+    await flush();
+    const rest = panel().querySelector('.info-view')!;
+    expect(rest).not.toBeNull();
+    await openRow('media');
+    const media = panel().querySelector('.info-view')!;
+    expect(media).not.toBe(rest);
+    panel().querySelector<HTMLButtonElement>('[data-group-sub-back]')!.click();
+    await flush();
+    expect(panel().querySelector('.info-view')).not.toBe(media);
   });
 
   it('gives the announcement channel the same look with only pictures and files', async () => {
