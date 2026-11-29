@@ -63,7 +63,7 @@ RUN ConnectionStrings__Default="Host=placeholder;Database=placeholder" \
 # Vietnamese). krb5-libs: without it the database driver prints "Cannot load library libgssapi_krb5.so.2" when it connects.
 # fontconfig: the picture library's native part (SkiaSharp, for making uploaded pictures smaller) is linked against it, even though
 # no text is ever drawn; without it the first upload fails with "Unable to load shared library 'libSkiaSharp'".
-FROM mcr.microsoft.com/dotnet/aspnet:10.0.15-alpine3.24@sha256:21c3f9798416cba4c0576a947c286231cb71ea2884896cb968253f5c9668f930 AS web
+FROM mcr.microsoft.com/dotnet/aspnet:11.0.0-alpine3.24@sha256:d39b72ad1534fa0faf52b488bffb0762df7ba269d120f0338713d4dda2a41bf5 AS web
 RUN apk add --no-cache icu-libs icu-data-full tzdata krb5-libs fontconfig
 ENV DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=false
 WORKDIR /app
