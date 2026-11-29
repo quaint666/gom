@@ -46,8 +46,7 @@ public static class Mentions
         if (wanted.Count == 0) return ([], everyone);
         var members = await (from m in db.Members.AsNoTracking()
                              where m.ConversationId == conversation && wanted.Contains(m.UserId)
-                             join u in db.Users on m.UserId equals u.Id
-                             where u.DisabledAt == null && u.DeletedAt == null
+                             join u in db.Users.Unlocked() on m.UserId equals u.Id
                              select new { u.Id, u.DisplayName }).ToListAsync(ct);
         return (members.Where(p => Has(body, p.DisplayName)).Select(p => p.Id).ToArray(), everyone);
     }

@@ -35,6 +35,7 @@ public static class Announcements
             db.Conversations.Add(new Conversation { Id = channel, Kind = ConversationKind.Announce, CreatedBy = owner.Value, CreatedAt = now });
             await db.SaveChangesAsync(ct);
         }
+        // Locked people are in it too (on purpose: unlocked, they find it as it is); only a request to join and a deleted account are not.
         var missing = await db.Users.Where(u => u.RequestedAt == null && u.DeletedAt == null && !db.Members.Any(m => m.ConversationId == channel && m.UserId == u.Id))
             .Select(u => u.Id).ToListAsync(ct);
         if (missing.Count == 0) return;

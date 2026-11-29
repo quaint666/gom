@@ -66,7 +66,7 @@ public static class GroupEndpoints
 
         // Only what can be a Gom ID is looked up; anything else is simply not found (and a NUL never reaches PostgreSQL).
         var valid = wanted.Where(GomId.IsValid).ToList();
-        var people = await db.Users.Where(u => valid.Contains(u.GomId) && u.DisabledAt == null).Select(u => u.Id).ToListAsync(ct);
+        var people = await db.Users.Unlocked().Where(u => valid.Contains(u.GomId)).Select(u => u.Id).ToListAsync(ct);
         // A stranger, an ID that does not exist and a locked member all get the same answer.
         if (people.Count != wanted.Count) return Error(StatusCodes.Status403Forbidden, "not_friends");
         foreach (var person in people)
@@ -506,7 +506,7 @@ public static class GroupEndpoints
         if (await Access.Of(db, id, me, ct) is null) return Results.NotFound();
         // Only someone in this very group can be asked this way: an ID alone is not a way to find people.
         var inGroup = await (from m in db.Members where m.ConversationId == id && m.UserId == userId
-                             join u in db.Users on m.UserId equals u.Id where u.DisabledAt == null select m.UserId).AnyAsync(ct);
+                             join u in db.Users.Unlocked() on m.UserId equals u.Id select m.UserId).AnyAsync(ct);
         if (!inGroup) return Results.NotFound();
         return await FriendEndpoints.AskAsync(db, clock, me, userId, ct);
     }

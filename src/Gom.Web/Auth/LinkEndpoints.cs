@@ -132,7 +132,7 @@ public static class LinkEndpoints
     private static async Task<IResult> CreateReset(string gomId, HttpContext http, GomDbContext db, TimeProvider clock, IOptions<AuthOptions> options, CancellationToken ct)
     {
         var id = gomId.Trim().ToLowerInvariant();
-        var target = await db.Users.Where(u => u.GomId == id && u.DisabledAt == null && u.RequestedAt == null).Select(u => new { u.Id }).SingleOrDefaultAsync(ct);
+        var target = await db.Users.Usable().Where(u => u.GomId == id).Select(u => new { u.Id }).SingleOrDefaultAsync(ct);
         if (target is null) return Results.NotFound();
 
         var now = clock.GetUtcNow();
@@ -219,7 +219,7 @@ public static class LinkEndpoints
 
     private static IQueryable<ResetTarget> FindReset(GomDbContext db, string token, DateTimeOffset now) =>
         Live(db, token, LinkKind.Reset, now)
-            .Join(db.Users.Where(u => u.DisabledAt == null), l => l.TargetUserId, u => u.Id, (l, u) => new ResetTarget(l.Id, u.Id, u.GomId, u.DisplayName));
+            .Join(db.Users.Unlocked(), l => l.TargetUserId, u => u.Id, (l, u) => new ResetTarget(l.Id, u.Id, u.GomId, u.DisplayName));
 
     private sealed record ResetTarget(Guid LinkId, Guid UserId, string GomId, string DisplayName);
 

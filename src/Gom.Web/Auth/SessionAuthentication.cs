@@ -39,8 +39,8 @@ public sealed class SessionAuthenticationHandler(
         var now = clock.GetUtcNow();
         var found = await (
             from s in db.Sessions
-            join u in db.Users on s.UserId equals u.Id
-            where s.TokenHash == hash && s.RevokedAt == null && s.ExpiresAt > now && u.DisabledAt == null
+            join u in db.Users.Unlocked() on s.UserId equals u.Id
+            where s.TokenHash == hash && s.RevokedAt == null && s.ExpiresAt > now
             select new { Session = s, User = u }).SingleOrDefaultAsync(Context.RequestAborted);
         if (found is null) return AuthenticateResult.Fail("No live session.");
 
