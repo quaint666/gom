@@ -170,6 +170,48 @@ public class StickerTests(AppFixture app) : IClassFixture<AppFixture>
         }
     }
 
+    /// <summary>
+    /// A sticker is drawn from a file the server serves to everyone, so each must be plain drawing: well-formed, rooted in svg, with no
+    /// script, no foreign content, no event attribute and no reference to anything outside the file (only "#id" inside it).
+    /// </summary>
+    [Fact]
+    public void Every_sticker_file_is_a_plain_drawing_with_no_script_and_no_outside_reference()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Gom.slnx"))) dir = dir.Parent;
+        var stickers = Path.Combine(dir!.FullName, "src", "Gom.Web", "wwwroot", "stickers");
+        var files = Directory.GetFiles(stickers, "*.svg");
+        Assert.Equal(Stickers.Allowed.Count, files.Length);   // none missing, none left over
+        var settings = new System.Xml.XmlReaderSettings { DtdProcessing = System.Xml.DtdProcessing.Parse, XmlResolver = null };   // Parse reads the file's own entities; with no resolver, nothing outside is fetched
+        var bad = new List<string>();
+        foreach (var file in files)
+        {
+            System.Xml.Linq.XDocument doc;
+            using (var reader = System.Xml.XmlReader.Create(file, settings)) doc = System.Xml.Linq.XDocument.Load(reader);
+            var name = Path.GetFileName(file);
+            // Ten files from Adobe Illustrator name its namespaces as entities; any other entity is refused.
+            var text = File.ReadAllText(file);
+            var declared = System.Text.RegularExpressions.Regex.Matches(text, "<!ENTITY");
+            var adobe = System.Text.RegularExpressions.Regex.Matches(text, "<!ENTITY\\s+ns_\\w+\\s+\"http://ns\\.adobe\\.com/[^\"]*\">");
+            if (declared.Count != adobe.Count) bad.Add(name + ": declares an entity that is not Adobe's namespace");
+            if (doc.Root?.Name.LocalName != "svg") bad.Add(name + ": not svg");
+            foreach (var e in doc.Descendants())
+            {
+                if (e.Name.LocalName is "script" or "foreignObject" or "iframe" or "object" or "embed" or "animate" or "set") bad.Add(name + ": <" + e.Name.LocalName + ">");
+                foreach (var a in e.Attributes())
+                {
+                    var key = a.Name.LocalName.ToLowerInvariant();
+                    var value = a.Value.Trim();
+                    if (key.StartsWith("on", StringComparison.Ordinal)) bad.Add(name + ": " + key);
+                    if (value.Contains("javascript:", StringComparison.OrdinalIgnoreCase) || value.Contains("data:", StringComparison.OrdinalIgnoreCase)) bad.Add(name + ": " + key + " holds a script or data address");
+                    if (key == "href" && !value.StartsWith('#')) bad.Add(name + ": href outside the file");
+                    if (value.Contains("url(", StringComparison.OrdinalIgnoreCase) && !System.Text.RegularExpressions.Regex.IsMatch(value, @"^(?:[^()]*url\(#[^()]*\))+[^()]*$")) bad.Add(name + ": url() outside the file");
+                }
+            }
+        }
+        Assert.Empty(bad);
+    }
+
     /// <summary>Noto Emoji's emoji_aliases.txt (commit 99701e0): each region it draws with another region's flag, and that region.</summary>
     private static readonly (string Alias, string Target)[] NotoFlagAliases =
     [

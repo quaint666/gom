@@ -33,6 +33,21 @@ public class BlobStoreTests : IDisposable
         Assert.Null(store.OpenRead(name));
     }
 
+    [Fact]
+    public async Task A_temporary_file_an_interrupted_write_left_is_removed_when_old_and_kept_when_fresh()
+    {
+        var store = Store(); var name = Guid.NewGuid().ToString();
+        await store.WriteAsync(name, new byte[] { 1 }, default);
+        var folder = Path.Combine(_dir, name[..2]);
+        var old = Path.Combine(folder, name + ".old.tmp"); var fresh = Path.Combine(folder, name + ".fresh.tmp");
+        await File.WriteAllBytesAsync(old, new byte[] { 2 }); await File.WriteAllBytesAsync(fresh, new byte[] { 3 });
+        File.SetLastWriteTimeUtc(old, DateTime.UtcNow - DiskBlobStore.StaleTempAge - TimeSpan.FromMinutes(1));
+        _ = Store();   // a start of the server
+        Assert.False(File.Exists(old));
+        Assert.True(File.Exists(fresh));
+        Assert.True(File.Exists(Path.Combine(folder, name)));
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("../secret")]

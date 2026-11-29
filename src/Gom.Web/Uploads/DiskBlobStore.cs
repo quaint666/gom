@@ -12,6 +12,20 @@ public sealed partial class DiskBlobStore : IBlobStore
         if (string.IsNullOrWhiteSpace(root)) throw new ArgumentException("The uploads folder is not set.", nameof(root));
         _root = Path.GetFullPath(root);
         Directory.CreateDirectory(_root);
+        RemoveStaleTemps(StaleTempAge);
+    }
+
+    /// <summary>A temporary file older than this was left by a write that never finished (the process was killed); no live write takes this long.</summary>
+    public static readonly TimeSpan StaleTempAge = TimeSpan.FromHours(1);
+
+    /// <summary>Deletes the temporary files an interrupted write left behind, so they do not pile up in the uploads folder (and its backup).</summary>
+    public void RemoveStaleTemps(TimeSpan olderThan)
+    {
+        foreach (var file in Directory.EnumerateFiles(_root, "*.tmp", SearchOption.AllDirectories))
+        {
+            try { if (DateTime.UtcNow - File.GetLastWriteTimeUtc(file) > olderThan) File.Delete(file); }
+            catch (IOException) { }   // in use or already gone: the next start tries again
+        }
     }
 
     // Only what this server makes: a GUID, and optionally ".t". Anything else (a slash, "..", a drive) never reaches the disk.
