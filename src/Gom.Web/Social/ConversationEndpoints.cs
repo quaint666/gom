@@ -191,7 +191,7 @@ public static class ConversationEndpoints
             return Results.Json(new { error = "not_friends" }, statusCode: StatusCodes.Status403Forbidden);
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        await GroupEndpoints.LockGroup(db, id, ct);   // the same lock a send takes, so the notice gets its number in order
+        await Conversations.Lock(db, id, ct);   // the same lock a send takes, so the notice gets its number in order
         if (!await db.Members.AnyAsync(m => m.ConversationId == id && m.UserId == me, ct)) return Results.NotFound();
         var before = await db.Conversations.Where(c => c.Id == id).Select(c => new { c.Palette, c.Pattern }).SingleAsync(ct);
         if (before.Palette == request.Palette && before.Pattern == request.Pattern) return Results.NoContent();

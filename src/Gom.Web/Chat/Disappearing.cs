@@ -1,7 +1,6 @@
 using Gom.Web.Auth;
 using Gom.Web.Chat.Live;
 using Gom.Web.Data;
-using Gom.Web.Social;
 using Gom.Web.Uploads;
 using Microsoft.EntityFrameworkCore;
 
@@ -38,7 +37,7 @@ public static class Disappearing
             return Results.Json(new { error = "not_friends" }, statusCode: StatusCodes.Status403Forbidden);
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        await GroupEndpoints.LockGroup(db, id, ct);   // the same lock a send takes: a message is sent wholly before or after the change
+        await Conversations.Lock(db, id, ct);   // the same lock a send takes: a message is sent wholly before or after the change
         if (!await db.Members.AnyAsync(m => m.ConversationId == id && m.UserId == me, ct)) return Results.NotFound();
         var before = await db.Conversations.Where(c => c.Id == id).Select(c => c.DisappearSeconds).SingleAsync(ct);
         if (before == request.Seconds) return Results.NoContent();
@@ -65,7 +64,7 @@ public static class Disappearing
             List<MessageTrim.GoneFile> files;
             await using (var tx = await db.Database.BeginTransactionAsync(ct))
             {
-                await GroupEndpoints.LockGroup(db, conversation, ct);
+                await Conversations.Lock(db, conversation, ct);
                 // At most a batch, so the conversation is not locked for long; the next sweep takes the rest.
                 var ids = await db.Messages.Where(m => m.ConversationId == conversation && m.ExpiresAt != null && m.ExpiresAt <= now)
                     .OrderBy(m => m.Seq).Select(m => m.Id).Take(MessageTrim.Batch).ToListAsync(ct);

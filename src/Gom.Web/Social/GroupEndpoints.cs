@@ -96,7 +96,7 @@ public static class GroupEndpoints
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         // Lock the conversation row: the same lock a send takes, so "how many" and "what number we are at" cannot move under us.
-        await LockGroup(db, id, ct);
+        await Conversations.Lock(db, id, ct);
         // Read again under the lock: the role (and the setting) may have changed while this request was waiting.
         var role = await db.Members.Where(m => m.ConversationId == id && m.UserId == me).Select(m => (GroupRole?)m.Role).SingleOrDefaultAsync(ct);
         if (role is null) return Results.NotFound();
@@ -150,7 +150,7 @@ public static class GroupEndpoints
     /// </summary>
     internal static async Task<Message?> AdmitFromOwnerAsync(GomDbContext db, Guid group, Guid owner, Guid person, DateTimeOffset now, int maxMembers, CancellationToken ct)
     {
-        await LockGroup(db, group, ct);
+        await Conversations.Lock(db, group, ct);
         if (!await OwnerMayAddTo(db, group, owner, ct)) return null;
         if (await db.Bans.AnyAsync(b => b.ConversationId == group && b.UserId == person, ct)) return null;
         if (await db.Members.AnyAsync(m => m.ConversationId == group && m.UserId == person, ct)) return null;
@@ -166,7 +166,7 @@ public static class GroupEndpoints
         if (access.Kind != ConversationKind.Group) return Error(StatusCodes.Status400BadRequest, "not_a_group");
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        await LockGroup(db, id, ct);
+        await Conversations.Lock(db, id, ct);
         var everyone = await db.Members.Where(m => m.ConversationId == id).Select(m => m.UserId).ToListAsync(ct);
         if (!everyone.Contains(me)) return Results.NotFound();
         if (access.Role == GroupRole.Leader)
@@ -187,10 +187,6 @@ public static class GroupEndpoints
         await Notices.Publish(db, live, notice, ct);
         return Results.NoContent();
     }
-
-    /// <summary>The same lock a send and an add take, so who is in the group and who leads it cannot change under a decision.</summary>
-    internal static Task<int> LockGroup(GomDbContext db, Guid id, CancellationToken ct) =>
-        db.Database.ExecuteSqlAsync($"SELECT 1 FROM conversations WHERE id = {id} FOR UPDATE", ct);
 
     /// <summary>
     /// The first step of taking a group out of the database, inside the caller's transaction with the group locked, and quick:
@@ -231,7 +227,7 @@ public static class GroupEndpoints
 
         await using (var tx = await db.Database.BeginTransactionAsync(ct))
         {
-            await LockGroup(db, id, ct);
+            await Conversations.Lock(db, id, ct);
             var late = await db.Messages.Where(m => m.ConversationId == id).Select(m => m.Id).ToListAsync(ct);
             if (late.Count > 0) files.AddRange((await Uploads.MessageTrim.DeleteMessages(db, late, ct)).Select(a => a.Id));
             // The uploads of the conversation not in a message, and its picture.
@@ -257,7 +253,7 @@ public static class GroupEndpoints
         if (access.Role == GroupRole.Member) return Error(StatusCodes.Status403Forbidden, "not_allowed");
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        await LockGroup(db, id, ct);
+        await Conversations.Lock(db, id, ct);
         // Read again under the lock: the roles may have changed while this request was waiting.
         var mine = await db.Members.Where(m => m.ConversationId == id && m.UserId == me).Select(m => (GroupRole?)m.Role).SingleOrDefaultAsync(ct);
         var theirs = await db.Members.Where(m => m.ConversationId == id && m.UserId == userId).Select(m => (GroupRole?)m.Role).SingleOrDefaultAsync(ct);
@@ -289,7 +285,7 @@ public static class GroupEndpoints
         if (userId == me) return Error(StatusCodes.Status400BadRequest, "invalid_role");
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        await LockGroup(db, id, ct);
+        await Conversations.Lock(db, id, ct);
         var changed = await db.Members.Where(m => m.ConversationId == id && m.UserId == userId && m.Role != GroupRole.Leader)
             .ExecuteUpdateAsync(s => s.SetProperty(m => m.Role, role.Value), ct);
         if (changed == 0) return Results.NotFound();
@@ -309,7 +305,7 @@ public static class GroupEndpoints
         if (request.UserId is not { } next || next == me) return Error(StatusCodes.Status400BadRequest, "invalid_member");
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        await LockGroup(db, id, ct);
+        await Conversations.Lock(db, id, ct);
         if (!await db.Members.AnyAsync(m => m.ConversationId == id && m.UserId == me && m.Role == GroupRole.Leader, ct)) return Error(StatusCodes.Status403Forbidden, "not_allowed");
         if (!await db.Members.AnyAsync(m => m.ConversationId == id && m.UserId == next, ct)) return Results.NotFound();
         // Two steps, in this order: there is never a moment with two leaders (the index would refuse it).
@@ -332,7 +328,7 @@ public static class GroupEndpoints
         if (string.IsNullOrEmpty(title)) return Error(StatusCodes.Status400BadRequest, "invalid_title");
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        await LockGroup(db, id, ct);
+        await Conversations.Lock(db, id, ct);
         // Read again under the lock: the person may have been demoted or removed while this request waited.
         var role = await db.Members.Where(m => m.ConversationId == id && m.UserId == me).Select(m => (GroupRole?)m.Role).SingleOrDefaultAsync(ct);
         if (role is null) return Results.NotFound();
@@ -359,7 +355,7 @@ public static class GroupEndpoints
         if (access.Role != GroupRole.Leader) return Error(StatusCodes.Status403Forbidden, "not_allowed");
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        await LockGroup(db, id, ct);
+        await Conversations.Lock(db, id, ct);
         if (!await db.Members.AnyAsync(m => m.ConversationId == id && m.UserId == me && m.Role == GroupRole.Leader, ct)) return Error(StatusCodes.Status403Forbidden, "not_allowed");
         await db.Conversations.Where(c => c.Id == id).ExecuteUpdateAsync(s => s.SetProperty(c => c.JoinApproval, on), ct);
         // Turning it off: what is waiting is no longer waiting for anyone to say yes, so it is dropped (the people can be added directly).
@@ -396,7 +392,7 @@ public static class GroupEndpoints
         if (access.Role == GroupRole.Member) return Error(StatusCodes.Status403Forbidden, "not_allowed");
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        await LockGroup(db, id, ct);
+        await Conversations.Lock(db, id, ct);
         var role = await db.Members.Where(m => m.ConversationId == id && m.UserId == me).Select(m => (GroupRole?)m.Role).SingleOrDefaultAsync(ct);
         if (role is null) return Results.NotFound();
         if (role == GroupRole.Member) return Error(StatusCodes.Status403Forbidden, "not_allowed");
@@ -464,7 +460,7 @@ public static class GroupEndpoints
         if (access.Role != GroupRole.Leader) return Error(StatusCodes.Status403Forbidden, "not_allowed");
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        await LockGroup(db, id, ct);
+        await Conversations.Lock(db, id, ct);
         if (!await db.Members.AnyAsync(m => m.ConversationId == id && m.UserId == me && m.Role == GroupRole.Leader, ct)) return Error(StatusCodes.Status403Forbidden, "not_allowed");
         var everyone = await db.Members.Where(m => m.ConversationId == id).Select(m => m.UserId).ToListAsync(ct);
         await CloseGroup(db, id, ct);

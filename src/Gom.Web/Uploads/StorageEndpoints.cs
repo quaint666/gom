@@ -1,3 +1,4 @@
+using Gom.Web.Chat;
 using Gom.Web.Data;
 using Gom.Web.Social;
 using Microsoft.EntityFrameworkCore;
@@ -82,7 +83,7 @@ public static class StorageEndpoints
     private static async Task<IResult> DeleteEmptyGroup(Guid id, GomDbContext db, IBlobStore blobs, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        await GroupEndpoints.LockGroup(db, id, ct);
+        await Conversations.Lock(db, id, ct);
         if (!await db.Conversations.AnyAsync(c => c.Id == id && c.Kind == ConversationKind.Group, ct)) return Results.NotFound();
         if (await db.Members.AnyAsync(m => m.ConversationId == id, ct)) return Results.Json(new { error = "group_not_empty" }, statusCode: StatusCodes.Status409Conflict);
         await GroupEndpoints.CloseGroup(db, id, ct);

@@ -2,7 +2,6 @@ using System.Globalization;
 using Gom.Web.Auth;
 using Gom.Web.Chat.Live;
 using Gom.Web.Data;
-using Gom.Web.Social;
 using Gom.Web.Uploads;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -211,7 +210,7 @@ public static class MessageEndpoints
         {
             // The conversation row first, as every other change to a message takes it (edit, react, pin, trims): locked in the other
             // order, a recall and an edit of one message at the same moment deadlocked, and one of them was a 500.
-            await GroupEndpoints.LockGroup(db, id, ct);
+            await Conversations.Lock(db, id, ct);
             // Erase first, and only if it is still there: of several recalls at once exactly one gets 1 here.
             var erased = await db.Messages.Where(m => m.Id == messageId && m.DeletedAt == null)
                 .ExecuteUpdateAsync(s => s.SetProperty(m => m.DeletedAt, (DateTimeOffset?)now).SetProperty(m => m.Body, "").SetProperty(m => m.Sticker, (string?)null), ct);
@@ -337,7 +336,7 @@ public static class MessageEndpoints
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         // The conversation row is locked, so "how many are pinned" cannot change between the count and the insert.
-        await GroupEndpoints.LockGroup(db, id, ct);
+        await Conversations.Lock(db, id, ct);
         // The message may have been taken back while this request waited for the lock.
         if (!await db.Messages.AnyAsync(m => m.Id == messageId && m.DeletedAt == null, ct)) return Results.NotFound();
         if (await db.Pins.AnyAsync(p => p.ConversationId == id && p.MessageId == messageId, ct)) return Results.NoContent();
@@ -394,7 +393,7 @@ public static class MessageEndpoints
         long seq;
         await using (var tx = await db.Database.BeginTransactionAsync(ct))
         {
-            await GroupEndpoints.LockGroup(db, id, ct);
+            await Conversations.Lock(db, id, ct);
             // Only while it is still there and still yours: a recall may have come while this waited for the lock.
             var changed = await db.Messages.Where(m => m.Id == messageId && m.DeletedAt == null && m.Body != body)
                 .ExecuteUpdateAsync(s => s.SetProperty(m => m.Body, body).SetProperty(m => m.EditedAt, (DateTimeOffset?)now)
@@ -428,7 +427,7 @@ public static class MessageEndpoints
         await using (var tx = await db.Database.BeginTransactionAsync(ct))
         {
             // The conversation row is locked: reactions of one person on one message cannot race, and the number comes in order.
-            await GroupEndpoints.LockGroup(db, id, ct);
+            await Conversations.Lock(db, id, ct);
             if (!await db.Messages.AnyAsync(m => m.Id == messageId && m.DeletedAt == null, ct)) return Results.NotFound();
             var current = await db.Reactions.Where(r => r.MessageId == messageId && r.UserId == me).Select(r => r.Emoji).SingleOrDefaultAsync(ct);
             if (current == request.Emoji) return Results.NoContent();
@@ -451,7 +450,7 @@ public static class MessageEndpoints
         long seq;
         await using (var tx = await db.Database.BeginTransactionAsync(ct))
         {
-            await GroupEndpoints.LockGroup(db, id, ct);
+            await Conversations.Lock(db, id, ct);
             if (await db.Reactions.Where(r => r.MessageId == messageId && r.UserId == me).ExecuteDeleteAsync(ct) == 0) return Results.NoContent();
             seq = await NextUpdate(db, id, messageId, clock.GetUtcNow(), ct);
             await tx.CommitAsync(ct);

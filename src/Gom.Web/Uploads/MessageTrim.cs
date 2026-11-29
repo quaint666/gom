@@ -2,7 +2,6 @@ using Gom.Web.Auth;
 using Gom.Web.Chat;
 using Gom.Web.Chat.Live;
 using Gom.Web.Data;
-using Gom.Web.Social;
 using Microsoft.EntityFrameworkCore;
 
 namespace Gom.Web.Uploads;
@@ -114,7 +113,7 @@ public static class MessageTrim
                 int count, said;
                 await using (var tx = await db.Database.BeginTransactionAsync(ct))
                 {
-                    await GroupEndpoints.LockGroup(db, conversation, ct);
+                    await Conversations.Lock(db, conversation, ct);
                     var batch = await Matching(db, rule).Where(m => m.ConversationId == conversation).OrderBy(m => m.Seq)
                         .Select(m => new { m.Id, Said = m.Notice == null }).Take(Batch).ToListAsync(ct);
                     if (batch.Count == 0) break;
@@ -133,7 +132,7 @@ public static class MessageTrim
             Message notice;
             await using (var tx = await db.Database.BeginTransactionAsync(ct))
             {
-                await GroupEndpoints.LockGroup(db, conversation, ct);
+                await Conversations.Lock(db, conversation, ct);
                 notice = await Notices.Write(db, conversation, owner, NoticeKind.MessagesTrimmed, null, rule.Before.ToString("O"), now, ct);
                 await tx.CommitAsync(ct);
             }

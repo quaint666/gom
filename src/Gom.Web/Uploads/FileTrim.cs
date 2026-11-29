@@ -2,7 +2,6 @@ using Gom.Web.Auth;
 using Gom.Web.Chat;
 using Gom.Web.Chat.Live;
 using Gom.Web.Data;
-using Gom.Web.Social;
 using Microsoft.EntityFrameworkCore;
 
 namespace Gom.Web.Uploads;
@@ -101,7 +100,7 @@ public static class FileTrim
             Message notice;
             await using (var tx = await db.Database.BeginTransactionAsync(ct))
             {
-                await GroupEndpoints.LockGroup(db, conversation, ct);
+                await Conversations.Lock(db, conversation, ct);
                 var rows = await Matching(db, rule).Where(a => a.ConversationId == conversation).Select(a => new { a.Id, a.Kind, a.Size }).ToListAsync(ct);
                 if (rows.Count == 0) continue;   // taken back meanwhile
                 gone = [.. rows.Select(r => r.Id)];
