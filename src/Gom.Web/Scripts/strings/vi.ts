@@ -826,6 +826,14 @@ export const vi = {
     version: (version: string): string => `Bản ${version}`,
     latest: (version: string): string => `Mới nhất: v${version}`,
     releases: [
+      { version: '1.7.0', items: [
+        'Chạm vào ảnh hoặc tên của nhóm để xem thẻ nhóm, như thẻ của một người bạn; nút ⓘ mở bảng thông tin đầy đủ.',
+        'Thông tin của một người bạn giờ trông giống của nhóm: các nút tròn, và các dòng Ảnh, video và tệp, Tin nhắn tự xóa.',
+        'Giữ ngón tay vào một cuộc trò chuyện (hoặc một bạn, một nhóm trong Danh bạ) để mở menu. Menu có thêm Chặn và Rời nhóm, và không còn tự đóng khi nhấc tay.',
+        'Chạm ra ngoài hộp “Tắt thông báo” hoặc “Màu và hình nền” để đóng.',
+        'Lời giải thích về tin nhắn tự xóa nằm trong dấu ⓘ nhỏ, không chiếm chỗ trong bảng.',
+        'Các hộp thoại và các phần của bảng thông tin hiện ra và đóng lại mượt hơn.',
+      ] },
       { version: '1.6.0', items: [
         'Đổi tên, ảnh và thành viên của nhóm ngay trong bảng thông tin, không phải sang trang khác: chạm vào tên hoặc ảnh của nhóm để mở.',
         'Trong trò chuyện một đối một, chạm vào ảnh ở đầu trang cũng mở thẻ của người đó, như chạm vào tên.',

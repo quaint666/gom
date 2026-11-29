@@ -1,7 +1,7 @@
 # Next session: where things stand and what comes next
 
 Written 2026-11-25, brought up to date on 2026-11-26 (after #133), 2026-11-27 (after #171) and 2026-11-28 (after #193,
-and again for release 1.3.0, for the 1.4.0 stack, for what H added to it, and after the 1.4.0 release, for 1.5.0 and for the group-panel stack, on 2026-11-29).
+and again for release 1.3.0, for the 1.4.0 stack, for what H added to it, and after the 1.4.0 release, for 1.5.0, for the group-panel stack, and for the 1.7.0 stack, on 2026-11-29).
 Claims are marked **[verified]** (seen in the code or real output), **[stated]** (someone said so; who is given), or
 **[inferred]** (reasoned, not tried).
 
@@ -27,6 +27,16 @@ Claims are marked **[verified]** (seen in the code or real output), **[stated]**
   nhóm", disbanding and the deletion of the `/groups/{id}` page (#239); docs (#240) and the release (#241). Seen in Chrome at
   desktop and phone width on a local app **[verified]**; web changes, so the WebView loads them without a new APK
   **[inferred]**; not seen in the app. 1,138 page tests and 1,247 server tests pass.
+- Release 1.7.0 (#245 to #250, a stack of six; open, not merged when this was written) holds, from H's list after trying 1.6.0: a
+  group's picture or name opens a short card and the ⓘ the panel, with the pencil opposite the ✕ (#248); a friend's
+  information in the group's look, the phone page's foot as rows (#247); a long press by a half-second timer and the
+  browser's own event, Chặn and Rời nhóm in the list's menu, a group's menu in Contacts, outside-click on the mute and
+  colour dialogs, the ⓘ popup for the disappearing-messages note (#246); dialogs in and out, the panel's views fading, one
+  hover list, "xóa" everywhere (#249); the docs first (#245). Found on the way, in Chrome with touch emulation
+  **[verified]**: the click that ends a hold lands on the sheet's shade and closed the menu at once, very likely why 1.6.0's
+  long press "did nothing" for H **[inferred that this is what H saw]**; a desktop Chrome with touch emulation sends no
+  `contextmenu` for a held touch (hence the timer as well). 1,176 page tests and the server tests pass; seen in Chrome at
+  1500 and 390 px.
 - Four add migrations: #201 (`one_time_links.group_id`), #203 (`conversations.avatar_id`, notice 10 allowed), #204
   (`sticker_packs.everywhere`, `sticker_pack_chats`, `sticker_pack_people`) and #210 (`pg_trgm`, `gom_unaccent`, the
   trigram index on messages, then `ANALYZE messages`). #210's index reads every message once: seconds at Gom's size, about
@@ -54,8 +64,8 @@ Claims are marked **[verified]** (seen in the code or real output), **[stated]**
 
 Each is discussed first (design, decisions, what cannot be verified), then built.
 
-0. Nothing is waiting from the releases: 1.5.0 and 1.6.0 are out. Release notes for a version after 1.6.0 start from the
-   `v1.6.0` tag; the build VM is started and stopped with vmctl, and H deletes older APKs by hand.
+0. Release 1.7.0 waits for H to merge the stack, deploy staging and production, then `v1.7.0` is tagged and published and
+   `gom-1.7.0.apk` built (H: when asked). Release notes for a version after 1.7.0 start from the `v1.7.0` tag; the build VM is started and stopped with vmctl, and H deletes older APKs by hand.
 1. **The app on Google Play**, once Google has checked H's identity: the app created with Play's own signing key, the
    bundle in a closed test (12 testers for 14 days, `docs/testers.md`), the listing and declarations, then production.
    Uploading from Gradle with a service account limited to test tracks comes after.
@@ -154,8 +164,10 @@ the queue.
 - Swipe to reply, double tap, the "@" list with a phone's keyboard, and a mention's notification on a real phone. Seen:
   real touch events in Chrome (CDP) and an iPhone profile in WebKit, two browsers live for typing and mentions; headless
   Firefox on a computer has no touch, so its swipe was not seen. Both gestures were written to need no APK.
-- A real long press on a phone (the row menu's one second, and that Android shows no link menu of its own); headless
-  Firefox has no hover, so Firefox's mouse path (the "⋯" under the pointer) was not seen either.
+- A real long press on a phone and in the app's WebView (the half-second timer and the browser's own `contextmenu`, the first
+  wins; that the sheet stays open after the finger lifts, and that Android shows no link menu of its own): Chrome's touch
+  emulation showed the sheet open and stay, nothing more; headless Firefox has no hover, so Firefox's mouse path (the "⋯"
+  under the pointer) was not seen either. Test it on the emulator before the 1.7.0 APK goes to anyone.
 - Helium itself: the fix follows its issue tracker and fakes in tests; neither Helium nor Brave is installed here.
 - The 62 new stickers on an iPhone, and on a slow phone line (the largest are about 60 KB).
 - The storage page and the trim placeholders in Firefox and Safari (only Chromium-based browsers were used).
