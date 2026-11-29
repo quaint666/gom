@@ -23,7 +23,13 @@ if (args.Contains("--vapid-keys"))
 }
 
 var builder = WebApplication.CreateBuilder(args);
-builder.WebHost.ConfigureKestrel(o => o.AddServerHeader = false);
+var serverLimits = builder.Configuration.GetSection("Server").Get<ServerLimits>() ?? new ServerLimits();
+builder.WebHost.ConfigureKestrel(o =>
+{
+    o.AddServerHeader = false;
+    o.Limits.MaxConcurrentConnections = serverLimits.MaxConnections;
+    o.Limits.MaxConcurrentUpgradedConnections = serverLimits.MaxSockets;
+});
 
 // Behind a proxy chain the visitor's address and "https" arrive in X-Forwarded-*. ForwardedHeaders:Hops is how many
 // proxies sit in front of the app (staging and production: two, so 2). It is 0 by default, so a copy on a laptop
@@ -141,6 +147,7 @@ builder.Services.AddHostedService<OwnerSeedingService>();
 builder.Services.AddHostedService<Gom.Web.Chat.AnnouncementsSeedingService>();   // after the owner exists
 
 var app = builder.Build();
+if (serverLimits.Warning(ServerLimits.OpenFilesLimit()) is { } limitWarning) app.Logger.LogWarning("{Warning}", limitWarning);
 
 // "--two-step-off <gomId>": for an owner who lost the phone with their codes (a member gets the owner's reset link instead). Turns
 // two-step sign-in off for that account, prints what happened and stops; the server keeps running where it runs.

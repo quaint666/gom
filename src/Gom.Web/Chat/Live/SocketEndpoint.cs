@@ -40,7 +40,16 @@ public static class SocketEndpoint
     {
         if (!http.WebSockets.IsWebSocketRequest) return Results.BadRequest(new { error = "websocket_required" });
 
-        using var socket = await http.WebSockets.AcceptWebSocketAsync();
+        WebSocket socket;
+        try { socket = await http.WebSockets.AcceptWebSocketAsync(); }
+        catch (InvalidOperationException)
+        {
+            // The server holds as many sockets as it is set to (Server:MaxSockets): Kestrel refuses the upgrade by throwing, which would be a 500.
+            // The request was a proper one, so it is told to come back later; the page reconnects by itself, slowly.
+            http.Response.Headers.RetryAfter = "30";
+            return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+        }
+        using var _ = socket;
         // A page too old for this server: 4426 tells it to stop trying and reload (a refused upgrade would only be retried).
         if (Pages.TooOld(http.Request.Query["page"]))
         {
