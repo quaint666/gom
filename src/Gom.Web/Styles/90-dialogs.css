@@ -28,6 +28,7 @@ button.info-person { inline-size: 100%; padding: 4px 6px; border: 0; border-radi
 button.info-person:hover { background: color-mix(in srgb, var(--tint) 50%, var(--surface)); }
 .info-person small { margin-inline-start: auto; color: var(--muted); font-size: 12px; }
 .danger-text, .btn.danger-text { color: var(--err-text); }
+.btn.danger-text:hover, .btn.danger-text:active { background: color-mix(in srgb, var(--err-text) 12%, var(--surface)); border-color: var(--err-text); }
 /* Two-step sign-in (Settings › Account): the QR code on white, as a scanner needs it in either theme, and the key in groups of four. */
 .card .qr { align-self: center; inline-size: 200px; block-size: 200px; padding: 8px; border-radius: 12px; background: #FFFFFF; image-rendering: pixelated; }
 .card .key { margin: 0; text-align: center; }

@@ -1018,7 +1018,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     return html`
     <aside class="info" aria-label=${say.chat.info} data-info-panel>
       ${infoPane.view(c)}
-      ${page && c.kind === 'direct' && c.peer !== null && !c.peer.deleted && !infoPane.inSub() ? infoFoot(c) : nothing}
     </aside>`;
   };
 
@@ -1044,7 +1043,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   const infoPane = createInfoPane({
     root, api, update, openCard: (id) => openCard(id),
     members: (id) => people.get(id), setMembers: (id, m) => { people.set(id, m); },
-    refreshList: () => refreshList(), showInfo, leave: (id) => leaveGroup(id), outside: (close) => outside(close),
+    refreshList: () => refreshList(), showInfo, block: (c) => { openCard(c.peer!.id); card!.asking = 'block'; update(); }, leave: (id) => leaveGroup(id), outside: (close) => outside(close),
     picture: (c) => chatAvatar(c, 'xl'), subline: (c) => c.kind === 'announce' ? say.chat.announcementsSub : peerLine(c),
     actions: (c) => infoActions(c), pins: () => infoPins(), media: (c) => html`${media(c.id)}`, disappear: (c) => disappearRow(c),
     disband: (id) => disbandGroup(id),
@@ -1095,13 +1094,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
         <b>${say.chat.infoTitle}</b></header>
       ${infoPanel(c, t, true)}
     </div>`;
-
-  /** At the foot of a one-to-one chat's phone page, only Chặn (hiding and clearing are in the list's menu; a group has Rời nhóm above). */
-  const infoFoot = (c: Conversation) => html`
-    <ul class="nav gnav info-foot">
-      <li><button class="danger" type="button" data-info-block @click=${() => { openCard(c.peer!.id); card!.asking = 'block'; update(); }}>
-        <span class="lead-i">${icons.block()}</span><span class="t"><b>${say.common.block}</b></span></button></li>
-    </ul>`;
 
   /** Under a 1:1 conversation's name: their Gom ID only (H: the groups you share are in the info panel, so the line never wraps on a phone). */
   function peerLine(c: Conversation): string {

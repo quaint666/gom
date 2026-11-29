@@ -6640,13 +6640,13 @@ describe('chat: the information page on a phone', () => {
     expect(text(card)).toContain('Chặn Minh?');
   });
 
-  it('has no foot for a person whose account is gone, nor for the announcement channel', async () => {
+  it('has no Chặn row for a person whose account is gone', async () => {
     const gone = { ...chat(C1, 'Tài khoản đã xóa'), peer: { id: 'u-gone', displayName: 'Tài khoản đã xóa', gomId: null, deleted: true } };
     start({ path: `/c/${C1}`, chats: [gone], history: { [C1]: [msg(1, 'minh')] } });
     await flush();
     root.querySelector<HTMLButtonElement>('[data-info-page-open]')!.click();
     await flush();
-    expect(page()!.querySelector('.info-foot')).toBeNull();
+    expect(page()!.querySelector('[data-info-block]')).toBeNull();
   });
 
   it('offers no block in a group, and no foot at all: leaving is the row above, hiding and clearing are in the list\'s menu', async () => {
@@ -7107,17 +7107,20 @@ describe('chat: a one-to-one chat\'s information has the group\'s look', () => {
     expect([...panel().querySelectorAll('.info-actions .btn')].map((b) => b.getAttribute('aria-label'))).toEqual(['Tìm tin nhắn', 'Tắt thông báo']);
   });
 
-  it('draws the foot of a friend\'s phone page as one row, Chặn, like the rows above it, not as a boxed button', async () => {
+  it('ends a friend\'s rows with a red Chặn row, as a group\'s end with Rời nhóm: one list, no separate foot', async () => {
     start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [msg(1, 'minh')] }, api: { person: vi.fn(async () => ok({ id: 'u-minh', displayName: 'Minh', gomId: 'minh', friend: 'friends', commonGroups: [] })) } });
     await flush();
     root.querySelector<HTMLButtonElement>('[data-info-page-open]')!.click();
     await flush();
-    const foot = root.querySelector('[data-info-page] .info-foot')!;
-    expect(foot.classList.contains('nav')).toBe(true);
-    expect([...foot.querySelectorAll('button')].map((b) => text(b))).toEqual(['Chặn']);
-    expect(foot.querySelector('.btn')).toBeNull();
-    expect(foot.querySelector('[data-info-block]')!.classList.contains('danger')).toBe(true);   // red, like Rời nhóm: it is not one more place to go
-    expect(foot.querySelector('.chev')).toBeNull();
+    const list = root.querySelector('[data-info-page] [data-group-rows]')!;
+    expect([...list.querySelectorAll('button')].map((b) => text(b))).toEqual(['Ảnh, video và tệp', 'Tin nhắn tự xóaTắt', 'Chặn']);
+    const block = list.querySelector('li:last-child [data-info-block]')!;
+    expect(block.classList.contains('danger')).toBe(true);
+    expect(block.querySelector('.chev')).not.toBeNull();
+    expect(root.querySelector('.info-foot')).toBeNull();
+    (block as HTMLButtonElement).click();
+    await flush(); await flush();
+    expect(text(root.querySelector('[data-person-card]')!)).toContain('Chặn Minh?');
   });
 });
 
