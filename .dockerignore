@@ -18,3 +18,4 @@ src/Gom.Web/wwwroot/assets.json
 src/Gom.Web/wwwroot/css/gom.css
 src/Gom.Web/wwwroot/css/gom.*.css
 src/Gom.Web/wwwroot/theme-init.*.js
+tools/review

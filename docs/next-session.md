@@ -1,33 +1,13 @@
 # Next session: where things stand and what comes next
 
 Written 2026-11-25, brought up to date on 2026-11-26 (after #133), 2026-11-27 (after #171) and 2026-11-28 (after #193,
-and again for release 1.3.0, for the 1.4.0 stack, for what H added to it, and after the 1.4.0 release, for 1.5.0, for the group-panel stack, and for the 1.7.0 stack, on 2026-11-29).
+and again for release 1.3.0, for the 1.4.0 stack, for what H added to it, and after the 1.4.0 release, for 1.5.0, for the group-panel stack, and for the 1.7.0 stack, and after 1.7.1, on 2026-11-29). Releases below are listed newest first.
 Claims are marked **[verified]** (seen in the code or real output), **[stated]** (someone said so; who is given), or
 **[inferred]** (reasoned, not tried).
 
 ## 1. Where things stand
 
-- Release 1.4.0 is out (2026-11-29): `v1.4.0` is tagged on the merge of #232 (`6ca2d06`), published on GitHub, deployed to
-  staging and production, and `gom-1.4.0.apk` (a production-flavour debug build, emulator pass clean) is the only APK left
-  on Copyparty **[stated: H, 2026-11-29]**. It holds #216 to #232: the stylesheet split into files, a reaction at its
-  bubble's edge, double tap to heart, swipe to reply, "is typing", mentions, the announcement channel ("Thông báo"),
-  "Có gì mới", the copy toast and the group avatar that opens a card; migrations `Mentions` and `Announcements`. It
-  passes 1,147 page tests and 1,252 server tests. Release 1.3.0 (#199 to #211, `v1.3.0`) ran in production before it.
-- Release 1.5.0 (#233 and #234, both merged 2026-11-29; `403d503` is the merge of #234) is two looks: reactions drawn as Messenger does (a round badge
-  on the bubble's bottom corner) and the call screens without the old "Gom" label and logo, on the web and in the app
-  (`CallScreen.kt`, so it needs `gom-1.5.0.apk`). H chose to release it alone so the app's call screen updates
-  **[stated: H, 2026-11-29]**. Seen in Chrome at phone width only. `gom-1.5.0.apk` is built (versionCode 10500; emulator
-  pass clean: no crash in logcat) and uploaded **[verified]**. `v1.5.0` is tagged on `403d503` and published on GitHub (2026-11-29, after H deployed).
-- Release 1.6.0 (#235 to #241, all merged; `v1.6.0` on `0b3ddec`, published, deployed to staging and production by H;
-  `gom-1.6.0.apk` built, emulator launch clean: versionCode 10600, no crash, sign-in screen; it is the only APK on
-  Copyparty **[stated: H deleted the older ones]**) holds, from H's list: phone menus are list sheets (#235); a
-  friend's menu opens from a long press or right-click and offers "Nhắn tin" and "Tạo nhóm với …" (#236); the 1:1
-  header's picture opens the card, a group's name and picture open its information, the people icon is gone, and the info
-  page slides in and out (#237); a group's information is edited in place, in the panel, 340 px wide (#238); "Quản lý
-  nhóm", disbanding and the deletion of the `/groups/{id}` page (#239); docs (#240) and the release (#241). Seen in Chrome at
-  desktop and phone width on a local app **[verified]**; web changes, so the WebView loads them without a new APK
-  **[inferred]**; not seen in the app. 1,138 page tests and 1,247 server tests pass.
-- Release 1.7.1 (#252, merged; the release is this pull request) is two small looks on a friend's information page: Chặn is the
+- Release 1.7.1 (#252 and the release #254, merged; `v1.7.1` tagged and published 2026-11-29) is two small looks on a friend's information page: Chặn is the
   last row of its list, red, and dangerous rows go red on hover and press. `gom-1.7.0.apk` (from `v1.7.0`, `ab0b76b`, sha256
   `18b76dd7…`, versionCode 10700) and `gom-1.7.1.apk` (from the release commit `4a0d4e0`, sha256 `8802723d…`, versionCode
   10701) are built and uploaded to Copyparty **[verified]**; each installed over the other on the emulator, launched to the
@@ -35,7 +15,7 @@ Claims are marked **[verified]** (seen in the code or real output), **[stated]**
   in the app's WebView was not tried **[not verified]**. The three APKs on Copyparty's folder are `gom-1.6.0.apk` (H may
   delete it), `gom-1.7.0.apk` and `gom-1.7.1.apk`.
 - Release 1.7.0 (#245 to #250, a stack of six, all merged; `v1.7.0` on `ab0b76b`, published, deployed to staging and production
-  by H **[stated: H, 2026-11-29]**; `gom-1.7.0.apk` not built, the app's latest is 1.6.0) holds, from H's list after trying 1.6.0: a
+  by H **[stated: H, 2026-11-29]**; `gom-1.7.0.apk` is built, see 1.7.1) holds, from H's list after trying 1.6.0: a
   group's picture or name opens a short card and the ⓘ the panel, with the pencil opposite the ✕ (#248); a friend's
   information in the group's look, the phone page's foot as rows (#247); a long press by a half-second timer and the
   browser's own event, Chặn and Rời nhóm in the list's menu, a group's menu in Contacts, outside-click on the mute and
@@ -53,6 +33,26 @@ Claims are marked **[verified]** (seen in the code or real output), **[stated]**
   (opacity .56 at 71 ms, gone at 131 ms). No console errors in Chrome or Firefox; WebKit's were its own viewport notice, a
   404 on `/api/push` and Playwright's screenshot stylesheet refused by the CSP. Not seen: a real held finger (none of the
   three sends one), and the app's WebView.
+- Release 1.6.0 (#235 to #241, all merged; `v1.6.0` on `0b3ddec`, published, deployed to staging and production by H;
+  `gom-1.6.0.apk` built, emulator launch clean: versionCode 10600, no crash, sign-in screen; it is the only APK on
+  Copyparty **[stated: H deleted the older ones]**) holds, from H's list: phone menus are list sheets (#235); a
+  friend's menu opens from a long press or right-click and offers "Nhắn tin" and "Tạo nhóm với …" (#236); the 1:1
+  header's picture opens the card, a group's name and picture open its information, the people icon is gone, and the info
+  page slides in and out (#237); a group's information is edited in place, in the panel, 340 px wide (#238); "Quản lý
+  nhóm", disbanding and the deletion of the `/groups/{id}` page (#239); docs (#240) and the release (#241). Seen in Chrome at
+  desktop and phone width on a local app **[verified]**; web changes, so the WebView loads them without a new APK
+  **[inferred]**; not seen in the app. 1,138 page tests and 1,247 server tests pass.
+- Release 1.5.0 (#233 and #234, both merged 2026-11-29; `403d503` is the merge of #234) is two looks: reactions drawn as Messenger does (a round badge
+  on the bubble's bottom corner) and the call screens without the old "Gom" label and logo, on the web and in the app
+  (`CallScreen.kt`, so it needs `gom-1.5.0.apk`). H chose to release it alone so the app's call screen updates
+  **[stated: H, 2026-11-29]**. Seen in Chrome at phone width only. `gom-1.5.0.apk` is built (versionCode 10500; emulator
+  pass clean: no crash in logcat) and uploaded **[verified]**. `v1.5.0` is tagged on `403d503` and published on GitHub (2026-11-29, after H deployed).
+- Release 1.4.0 is out (2026-11-29): `v1.4.0` is tagged on the merge of #232 (`6ca2d06`), published on GitHub, deployed to
+  staging and production, and `gom-1.4.0.apk` (a production-flavour debug build, emulator pass clean) is the only APK left
+  on Copyparty **[stated: H, 2026-11-29]**. It holds #216 to #232: the stylesheet split into files, a reaction at its
+  bubble's edge, double tap to heart, swipe to reply, "is typing", mentions, the announcement channel ("Thông báo"),
+  "Có gì mới", the copy toast and the group avatar that opens a card; migrations `Mentions` and `Announcements`. It
+  passes 1,147 page tests and 1,252 server tests. Release 1.3.0 (#199 to #211, `v1.3.0`) ran in production before it.
 - Four add migrations: #201 (`one_time_links.group_id`), #203 (`conversations.avatar_id`, notice 10 allowed), #204
   (`sticker_packs.everywhere`, `sticker_pack_chats`, `sticker_pack_people`) and #210 (`pg_trgm`, `gom_unaccent`, the
   trigram index on messages, then `ANALYZE messages`). #210's index reads every message once: seconds at Gom's size, about
@@ -76,13 +76,14 @@ Claims are marked **[verified]** (seen in the code or real output), **[stated]**
 - GitHub's private vulnerability reporting is on (default settings), so `SECURITY.md`'s link works **[stated: H; verified:
   the API says `enabled: true`, 2026-11-28]**.
 
+
 ## 2. Work queue (agreed order)
 
 Each is discussed first (design, decisions, what cannot be verified), then built.
 
-0. Nothing is waiting from the releases except `gom-1.7.0.apk`, built when H asks (the long press is tried on the emulator
-   first). Release notes for a version after 1.7.0 start from the `v1.7.0` tag; #252 (merged: a friend's Chặn is the last row of
-   its list, red, and dangerous rows go red on hover and press) is not in a release yet; the build VM is started and stopped with vmctl, and H deletes older APKs by hand.
+0. Nothing is waiting from the releases: `gom-1.7.0.apk` and `gom-1.7.1.apk` are built and uploaded. Release notes for a
+   version after 1.7.1 start from the `v1.7.1` tag. The build VM is started and stopped with vmctl, and H deletes older APKs
+   by hand. Left to try: a held finger in the app's WebView, on a phone with 1.7.1 **[stated: H will try it]**.
 1. **The app on Google Play**, once Google has checked H's identity: the app created with Play's own signing key, the
    bundle in a closed test (12 testers for 14 days, `docs/testers.md`), the listing and declarations, then production.
    Uploading from Gradle with a service account limited to test tracks comes after.

@@ -29,3 +29,6 @@ src/Gom.Web/wwwroot/css/gom.*.css
 src/Gom.Web/wwwroot/theme-init.*.js
 # What the Playwright browser tool leaves behind
 .playwright-mcp/
+
+# Local review scripts (seed helpers, probes, race and load runs); they hold dev-only passwords and stay out of the repository
+tools/review/
