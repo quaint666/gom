@@ -27,6 +27,9 @@ Claims are marked **[verified]** (seen in the code or real output), **[stated]**
   nhóm", disbanding and the deletion of the `/groups/{id}` page (#239); docs (#240) and the release (#241). Seen in Chrome at
   desktop and phone width on a local app **[verified]**; web changes, so the WebView loads them without a new APK
   **[inferred]**; not seen in the app. 1,138 page tests and 1,247 server tests pass.
+- Release 1.7.1 (#252, merged; the release is this pull request) is two small looks on a friend's information page: Chặn is the
+  last row of its list, red, and dangerous rows go red on hover and press. `gom-1.7.0.apk` and `gom-1.7.1.apk` are built
+  from `v1.7.0` and the release commit, each with the emulator pass noted in "Not verified yet" **[stated below once done]**.
 - Release 1.7.0 (#245 to #250, a stack of six, all merged; `v1.7.0` on `ab0b76b`, published, deployed to staging and production
   by H **[stated: H, 2026-11-29]**; `gom-1.7.0.apk` not built, the app's latest is 1.6.0) holds, from H's list after trying 1.6.0: a
   group's picture or name opens a short card and the ⓘ the panel, with the pencil opposite the ✕ (#248); a friend's
