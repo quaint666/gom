@@ -74,8 +74,8 @@ Claims are marked **[verified]** (seen in the code or real output), **[stated]**
 Each is discussed first (design, decisions, what cannot be verified), then built.
 
 0. Nothing is waiting from the releases except `gom-1.7.0.apk`, built when H asks (the long press is tried on the emulator
-   first). Release notes for a version after 1.7.0 start from the `v1.7.0` tag; #252 (the phone info page's foot keeps only
-   Chặn) is not in a release yet; the build VM is started and stopped with vmctl, and H deletes older APKs by hand.
+   first). Release notes for a version after 1.7.0 start from the `v1.7.0` tag; #252 (merged: a friend's Chặn is the last row of
+   its list, red, and dangerous rows go red on hover and press) is not in a release yet; the build VM is started and stopped with vmctl, and H deletes older APKs by hand.
 1. **The app on Google Play**, once Google has checked H's identity: the app created with Play's own signing key, the
    bundle in a closed test (12 testers for 14 days, `docs/testers.md`), the listing and declarations, then production.
    Uploading from Gradle with a service account limited to test tracks comes after.

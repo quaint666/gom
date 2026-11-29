@@ -22,6 +22,8 @@ export interface InfoPaneContext {
   setMembers(conversation: string, members: GroupMember[]): void;
   /** The conversation list again (a new name or picture arrives with it). */
   refreshList(): Promise<void>;
+  /** Asks whether to block the one-to-one chat's person (their card, which asks first). */
+  block(c: Conversation): void;
   /** Brings the information panel (beside the thread) or page (on a phone) into view, as a tap on its ⓘ does. */
   showInfo(): void;
   /** Leaves the group (the server first, then the list and the page). */
@@ -191,6 +193,8 @@ export function createInfoPane(ctx: InfoPaneContext) {
     <ul class="nav gnav" data-group-rows>
       ${row('media', icons.image(), say.chat.mediaRow, null, () => { sub = 'media'; ctx.update(); })}
       ${c.kind === 'announce' ? nothing : row('disappear', icons.clock(), say.chat.disappear, c.disappearSeconds == null ? say.chat.disappearOffChoice : say.chat.lasts(c.disappearSeconds), () => { sub = 'disappear'; ctx.update(); })}
+      ${c.kind === 'direct' && c.peer !== null && !c.peer.deleted ? html`<li><button class="danger" type="button" data-info-block @click=${() => ctx.block(c)}>
+        <span class="lead-i">${icons.block()}</span><span class="t"><b>${say.common.block}</b></span><span class="chev">${icons.chevron()}</span></button></li>` : nothing}
     </ul>`;
 
   const rest = (c: Conversation) => {
