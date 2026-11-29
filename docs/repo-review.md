@@ -67,7 +67,7 @@ the owner approves. Then fix in small batches, one branch and pull request each,
 14. **The conversation menu.** Each switch is one person's own (nobody else's list changes); "delete for me" hides
     everything before it everywhere that person can reach a message (history, sync, search, pins, media, quotes,
     reactions, recall, live updates, files); a mark unread never moves the read position; pinned order; the "⋯" only on
-    the open row and under a mouse; the one-second press, and the click that ends it.
+    the open row and under a mouse; the long press (the browser's own `contextmenu`, no timer of ours) and the tap that may follow it; block and leave ask first, and a leader is told to hand over before leaving; a group in Contacts has its own short menu.
 15. **Stickers.** The page's packs, the server's list and the files agree; no sticker ever offered is dropped (sent ones
     must still draw); each SVG is upstream's, with no script or outside reference.
 16. **Settings and looks.** Each part's address, the owner's parts refused to a member by the server as well as the page;
@@ -78,6 +78,7 @@ the owner approves. Then fix in small batches, one branch and pull request each,
     raised for a change older pages cannot use, and what they send meanwhile kept in the outbox.
 18. **Videos and requests to join.** A video streamed to disk within its limit, kept as sent, with the sender's still
     picture; a request to join seen only by the owner until approved, and a waiting account able to do nothing else.
+19. **The group card and the dialogs.** The card shows the camera, pencil, "Thêm người" and "Quản lý nhóm" only to those who may use them, and the server refuses the rest; its member pictures open cards; every dialog comes in and goes out with the shared motion (and not at all under reduced motion), closes on the dimmed area, Escape and ✕, and puts focus back where it was; the ⓘ note is reachable by keyboard and touch; the spelling "xóa" is the only one.
 
 **Deployment items** (keep listing until fixed): forwarded headers (`ForwardedHeaders__Hops` matches the proxies in
 front; checked live on 2026-11-25), reverse proxy WebSocket upgrade, the proxy's request body limit for files,

@@ -10,7 +10,7 @@ Open the images in `mockups/` (lossless WebP; any browser or GitHub shows them).
 | 01 main chat (desktop), 02 chat list, 03 thread | The main screen: list on the left, thread on the right; on a phone one pane at a time |
 | 04 sign up, 05 sign in (wrong password), 06 invite expired | Invite and sign-in |
 | 07 new conversation, 08 add friend, 11 add friend (desktop dialog) | Starting a conversation and adding friends |
-| 09 group info, 10 add members | Group members |
+| 09 group info, 10 add members | Group members (the old group page: gone since 1.6.0, see below) |
 | 12 empty list, 13 loading list, 20 no conversation open (desktop) | Empty and loading |
 | 14 reconnecting, 15 send failed | Connection and sending |
 | 16 image viewer, 17 Ops room | Images and the staff-only Ops room |
@@ -46,6 +46,7 @@ Window sizes: phone 390 x 780 (screen 08 is 390 x 960, screens 02 and 03 are 390
 ## Things that are not obvious
 - **The mockups are a snapshot of 2026-11-24, before most of the app was built.** Stickers and emoji, profile pictures, notifications, account deletion and the owner's storage page are not drawn, and screen 17 (the "Ops room") shows a plan that changed (rule 7 in `design-notes.md`). The rules in `design-notes.md` and `docs/decisions.md` are what the app follows.
 - **The call screens (21 to 35) are a plan, drawn 2026-11-26 before any of it is built.** 21 to 30 are the Android app's, drawn in Gom's look (native or in its web view, to be decided by a test on a Samsung phone); 31 to 35 are the web's. The in-call buttons became one row (speaker, end, mic) and the minimise arrow and the call bar were added the same day (H); screen 24 is Android's own call notification, which One UI draws its own way, so only its words, picture and buttons are Gom's. The icons for calls were drawn for these mockups.
+- **Screens 09 and 10 draw the group page that went away in 1.6.0.** A group's information is now edited in its panel and card (rule 3 in `design-notes.md`), and a phone's menus are list sheets (rule 14). Those were settled in HTML mockups that are not kept; the two images stay as history.
 - **Each screen shows one moment, not behaviour.** Hover, focus and pressed looks follow the Peekbox rules in `design-notes.md` and are not drawn per screen. Animation, tablet width and the desktop message menu are not drawn.
 - **No screen shows the password reset, the list of your sessions, or the display-name field yet.** Rule 11 in `design-notes.md` says they exist; they are not drawn.
 - **The QR code is a fake pattern** and does not scan.
