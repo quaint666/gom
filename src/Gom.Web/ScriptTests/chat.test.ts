@@ -7116,6 +7116,8 @@ describe('chat: a one-to-one chat\'s information has the group\'s look', () => {
     expect(foot.classList.contains('nav')).toBe(true);
     expect([...foot.querySelectorAll('button')].map((b) => text(b))).toEqual(['Chặn']);
     expect(foot.querySelector('.btn')).toBeNull();
+    expect(foot.querySelector('[data-info-block]')!.classList.contains('danger')).toBe(true);   // red, like Rời nhóm: it is not one more place to go
+    expect(foot.querySelector('.chev')).toBeNull();
   });
 });
 

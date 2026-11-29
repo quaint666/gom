@@ -1099,8 +1099,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   /** At the foot of a one-to-one chat's phone page, only Chặn (hiding and clearing are in the list's menu; a group has Rời nhóm above). */
   const infoFoot = (c: Conversation) => html`
     <ul class="nav gnav info-foot">
-      <li><button type="button" data-info-block @click=${() => { openCard(c.peer!.id); card!.asking = 'block'; update(); }}>
-        <span class="lead-i">${icons.block()}</span><span class="t"><b>${say.common.block}</b></span><span class="chev">${icons.chevron()}</span></button></li>
+      <li><button class="danger" type="button" data-info-block @click=${() => { openCard(c.peer!.id); card!.asking = 'block'; update(); }}>
+        <span class="lead-i">${icons.block()}</span><span class="t"><b>${say.common.block}</b></span></button></li>
     </ul>`;
 
   /** Under a 1:1 conversation's name: their Gom ID only (H: the groups you share are in the info panel, so the line never wraps on a phone). */

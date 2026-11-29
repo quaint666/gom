@@ -117,6 +117,9 @@ button.gm-main { cursor: pointer; }
 .gm-btns { display: flex; gap: 8px; margin-block-start: 8px; }
 .gm-btns .btn { min-block-size: 40px; }
 .gnav .badge { flex: none; }
+/* The foot (Chặn): set apart from the rows above, a little shorter, red like Rời nhóm and with no chevron, so it does not read as one more place to go. */
+.nav.info-foot { margin-block-start: 20px; }
+.nav.info-foot button { min-block-size: 48px; }
 /* The three round actions share the width, and a long label (English) wraps under its circle instead of pushing the panel wider. Beside the
    thread the circles stand alone: each has its name as a tooltip and for a screen reader. */
 .info-actions { gap: 8px; }
