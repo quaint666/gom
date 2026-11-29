@@ -1,0 +1,51 @@
+# Weekly update pull requests, one per package system, with minor and patch updates grouped into one. Majors of the runtime's own
+# packages and images are ignored on purpose (docs/decisions.md, 2026-11-29): they move when the project moves to a new .NET.
+# Each pull request carries one type label (docs/decisions.md); "ci" for what builds the project, "enhancement" for what ships in it.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    labels: [ci]
+    groups:
+      actions: { update-types: [minor, patch] }
+
+  - package-ecosystem: nuget
+    directory: /
+    schedule: { interval: weekly }
+    labels: [enhancement]
+    groups:
+      nuget: { update-types: [minor, patch] }
+    ignore:
+      - dependency-name: "Microsoft.EntityFrameworkCore*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Npgsql.EntityFrameworkCore.PostgreSQL"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.AspNetCore.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.Extensions.*"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: npm
+    directory: /src/Gom.Web
+    schedule: { interval: weekly }
+    labels: [enhancement]
+    groups:
+      npm: { update-types: [minor, patch] }
+
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: weekly }
+    labels: [ci]
+    groups:
+      images: { update-types: [minor, patch] }
+    ignore:
+      - dependency-name: "mcr.microsoft.com/dotnet/*"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: gradle
+    directory: /android
+    schedule: { interval: weekly }
+    labels: [ci]
+    groups:
+      gradle: { update-types: [minor, patch] }
