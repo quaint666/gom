@@ -113,15 +113,15 @@ public class VideoTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Null(full.Content.Headers.ContentDisposition);   // played in the page, not downloaded
         Assert.True(full.Headers.CacheControl!.Private);
         Assert.Equal(TimeSpan.FromDays(1), full.Headers.CacheControl.MaxAge);
-        Assert.Equal(mp4, await full.Content.ReadAsByteArrayAsync());
+        Assert.Equal(mp4, await full.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken));
 
         var piece = new HttpRequestMessage(Get, $"/api/attachments/{id}");
         piece.Headers.Range = new RangeHeaderValue(100, 199);
         piece.Headers.Add("Cookie", $"{Gom.Web.Auth.SessionCookie.Name}={cookie}");
         using var client = app.Client();
-        using var part = await client.SendAsync(piece);
+        using var part = await client.SendAsync(piece, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.PartialContent, part.StatusCode);
-        Assert.Equal(mp4[100..200], await part.Content.ReadAsByteArrayAsync());
+        Assert.Equal(mp4[100..200], await part.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken));
 
         using var noStill = await app.Call(Get, $"/api/attachments/{id}/thumb", cookie: cookie);
         Assert.Equal(HttpStatusCode.NotFound, noStill.StatusCode);   // no still picture was sent
@@ -220,7 +220,7 @@ public class VideoTests(AppFixture app) : IClassFixture<AppFixture>
         using (var poster = await app.CallBytes(Put, $"/api/attachments/{id}/poster", Jpeg(1280, 720), cookie)) Assert.Equal(HttpStatusCode.NoContent, poster.StatusCode);
         using var still = await app.Call(Get, $"/api/attachments/{id}/thumb", cookie: cookie);
         Assert.Equal("image/webp", still.Content.Headers.ContentType!.MediaType);
-        using (var codec = SKCodec.Create(new MemoryStream(await still.Content.ReadAsByteArrayAsync()))!)
+        using (var codec = SKCodec.Create(new MemoryStream(await still.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken)))!)
         {
             Assert.Equal(SKEncodedImageFormat.Webp, codec.EncodedFormat);
             Assert.Equal(400, codec.Info.Width);   // the small version's longer side
@@ -285,7 +285,7 @@ public class VideoTests(AppFixture app) : IClassFixture<AppFixture>
             if (videos == 0) Assert.Equal(0, counted.GetProperty("videos").GetProperty("count").GetInt32());
         }
         await using var db = app.Db.NewContext();
-        Assert.Equal(AttachmentKind.Video, (await db.Attachments.SingleAsync(a => a.Id == id)).Kind);
+        Assert.Equal(AttachmentKind.Video, (await db.Attachments.SingleAsync(a => a.Id == id, cancellationToken: TestContext.Current.CancellationToken)).Kind);
     }
 
     [Theory]

@@ -182,7 +182,7 @@ public class DeploymentTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal(HttpStatusCode.OK, first.StatusCode);
         Assert.False(string.IsNullOrEmpty(first.Headers.ETag?.Tag));
         Assert.Equal(first.Headers.ETag?.Tag, second.Headers.ETag?.Tag);
-        Assert.Empty(await first.Content.ReadAsByteArrayAsync());
+        Assert.Empty(await first.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]

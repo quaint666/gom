@@ -130,7 +130,7 @@ public class NoticeTests(CallFixture app) : IClassFixture<CallFixture>
         var p = await Pair();
         await app.App(p.CA, "name");
         await using (var db = app.Db.NewContext())
-            await db.Users.Where(u => u.Id == p.A.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.Language, "en"));
+            await db.Users.Where(u => u.Id == p.A.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.Language, "en"), cancellationToken: TestContext.Current.CancellationToken);
         var id = await Say(p.CB, p.Chat, "chào");
         var (_, n) = await Notice(p.CA, $"c={p.Chat}&m={id}");
         Assert.Equal("New message", n.GetProperty("body").GetString());

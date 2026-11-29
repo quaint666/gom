@@ -154,9 +154,9 @@ public class DisappearingTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Contains(history, m => m.GetProperty("id").GetGuid() == later.GetProperty("id").GetGuid());
         Assert.Contains(history, m => m.TryGetProperty("notice", out var n) && n.ValueKind == JsonValueKind.Object);   // the line stays
         await using var db = app.Db.NewContext();
-        Assert.False(await db.Reactions.AnyAsync(r => r.MessageId == goingId));
-        Assert.False(await db.Pins.AnyAsync(x => x.MessageId == goingId));
-        Assert.False(await db.Events.AnyAsync(e => e.MessageId == goingId));
+        Assert.False(await db.Reactions.AnyAsync(r => r.MessageId == goingId, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.False(await db.Pins.AnyAsync(x => x.MessageId == goingId, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.False(await db.Events.AnyAsync(e => e.MessageId == goingId, cancellationToken: TestContext.Current.CancellationToken));
         var listed = await Listed(p.Chat, p.CA);
         Assert.Equal(0, listed.GetProperty("unread").GetInt32());
         Assert.Equal("gone at minute 25", listed.GetProperty("lastMessage").GetProperty("body").GetString());

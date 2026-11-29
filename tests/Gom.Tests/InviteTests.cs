@@ -32,7 +32,7 @@ public class InviteTests(AppFixture app) : IClassFixture<AppFixture>
         using var response = await app.Call(HttpMethod.Post, "/api/invites", cookie: cookie);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var json = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var json = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
         var token = json.GetProperty("token").GetString()!;
         Assert.Matches("^[A-Za-z0-9_-]{43}$", token);
         Assert.Equal("/join/" + token, json.GetProperty("path").GetString());
@@ -79,7 +79,7 @@ public class InviteTests(AppFixture app) : IClassFixture<AppFixture>
         using var response = await app.Call(HttpMethod.Get, $"/api/join/{token}");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var json = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var json = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
         Assert.Equal("the_owner", json.GetProperty("invitedBy").GetString());
     }
 
@@ -100,7 +100,7 @@ public class InviteTests(AppFixture app) : IClassFixture<AppFixture>
         {
             using var response = await app.Call(HttpMethod.Get, $"/api/join/{token}");
             Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-            bodies.Add(await response.Content.ReadAsStringAsync());
+            bodies.Add(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         }
         Assert.Single(bodies.Distinct());
         Assert.Contains("invalid_link", bodies[0]);
@@ -119,13 +119,13 @@ public class InviteTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var cookie = AppFixture.CookieValue(response)!;
         await using var db = app.Db.NewContext();
-        var user = await db.Users.SingleAsync(u => u.GomId == id);
+        var user = await db.Users.SingleAsync(u => u.GomId == id, cancellationToken: TestContext.Current.CancellationToken);
         Assert.False(user.IsOwner);
         Assert.Equal(id, user.DisplayName);
         Assert.Equal(PasswordCheck.Ok, app.Passwords.Verify(user.PasswordHash, StrongPassword));
         var link = await LinkFor(token);
         Assert.Equal(1, link.Uses);
-        var use = await db.InviteUses.SingleAsync(u => u.LinkId == link.Id);
+        var use = await db.InviteUses.SingleAsync(u => u.LinkId == link.Id, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(user.Id, use.UserId);
         Assert.Equal(app.Clock.Now, use.UsedAt);
         using var me = await app.Call(HttpMethod.Get, "/api/me", cookie: cookie);
@@ -142,7 +142,7 @@ public class InviteTests(AppFixture app) : IClassFixture<AppFixture>
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         await using var db = app.Db.NewContext();
-        var user = await db.Users.SingleAsync(u => u.GomId == id);
+        var user = await db.Users.SingleAsync(u => u.GomId == id, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal("Mẹ Lan", user.DisplayName);
     }
 
@@ -168,7 +168,7 @@ public class InviteTests(AppFixture app) : IClassFixture<AppFixture>
 
         Assert.Equal([HttpStatusCode.OK, HttpStatusCode.NotFound], responses.Select(r => r.StatusCode).Order().ToArray());
         await using var db = app.Db.NewContext();
-        Assert.Equal(1, await db.Users.CountAsync(u => u.GomId == a || u.GomId == b));
+        Assert.Equal(1, await db.Users.CountAsync(u => u.GomId == a || u.GomId == b, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -181,7 +181,7 @@ public class InviteTests(AppFixture app) : IClassFixture<AppFixture>
         using var retry = await Join(token, new { gomId = NewId(), password = StrongPassword });
 
         Assert.Equal(HttpStatusCode.Conflict, clash.StatusCode);
-        Assert.Contains("id_taken", await clash.Content.ReadAsStringAsync());
+        Assert.Contains("id_taken", await clash.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         Assert.Equal(HttpStatusCode.OK, retry.StatusCode);
     }
 
@@ -199,7 +199,7 @@ public class InviteTests(AppFixture app) : IClassFixture<AppFixture>
         using var retry = await Join(token, new { gomId = NewId(), password = StrongPassword });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Contains(error, await response.Content.ReadAsStringAsync());
+        Assert.Contains(error, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         Assert.Equal(HttpStatusCode.OK, retry.StatusCode);
     }
 
@@ -209,7 +209,7 @@ public class InviteTests(AppFixture app) : IClassFixture<AppFixture>
         var token = await app.NewInviteToken();
         using var response = await Join(token, new { gomId = NewId(), password = StrongPassword, displayName = new string('x', 61) });
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Contains("invalid_display_name", await response.Content.ReadAsStringAsync());
+        Assert.Contains("invalid_display_name", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -233,7 +233,7 @@ public class InviteTests(AppFixture app) : IClassFixture<AppFixture>
 
         using var response = await app.Call(HttpMethod.Get, "/api/invites", cookie: cookie);
 
-        var text = await response.Content.ReadAsStringAsync();
+        var text = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         Assert.DoesNotContain(pending, text);
         Assert.DoesNotContain("tokenHash", text);
         var list = JsonDocument.Parse(text).RootElement.EnumerateArray().ToList();

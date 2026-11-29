@@ -105,7 +105,7 @@ public class PinTests(AppFixture app) : IClassFixture<AppFixture>
         (await app.Call(Delete, $"/api/conversations/{t.Chat}/messages/{one}", cookie: t.CB)).Dispose();
         Assert.Empty(await Pins(t, t.CA));
         await using var db = app.Db.NewContext();
-        Assert.False(await db.Pins.AnyAsync(p => p.MessageId == one));
+        Assert.False(await db.Pins.AnyAsync(p => p.MessageId == one, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -177,7 +177,7 @@ public class PinTests(AppFixture app) : IClassFixture<AppFixture>
         using var r = await app.Call(Delete, $"/api/conversations/{t.Chat}", cookie: t.CA);
         Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
         await using var db = app.Db.NewContext();
-        Assert.False(await db.Pins.AnyAsync(p => p.ConversationId == t.Chat));
+        Assert.False(await db.Pins.AnyAsync(p => p.ConversationId == t.Chat, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]

@@ -45,7 +45,7 @@ public class MessageSchemaTests(TestDatabase database) : IClassFixture<TestDatab
     public async Task Words_in_messages_are_found_through_an_index_that_ignores_accents()
     {
         await using var db = database.NewContext();
-        await db.Database.OpenConnectionAsync();
+        await db.Database.OpenConnectionAsync(TestContext.Current.CancellationToken);
         var connection = db.Database.GetDbConnection();
         async Task<string> One(string sql)
         {
@@ -77,7 +77,7 @@ public class MessageSchemaTests(TestDatabase database) : IClassFixture<TestDatab
         await Save(message);
 
         await using var db = database.NewContext();
-        var back = await db.Messages.SingleAsync(m => m.Id == message.Id);
+        var back = await db.Messages.SingleAsync(m => m.Id == message.Id, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal("xin chào 👋", back.Body);
         Assert.Null(back.DeletedAt);
     }
@@ -140,7 +140,7 @@ public class MessageSchemaTests(TestDatabase database) : IClassFixture<TestDatab
         await Save(message);
         await using var db = database.NewContext();
         var ex = await Assert.ThrowsAsync<Npgsql.PostgresException>(() => db.Database.ExecuteSqlAsync(
-            $"INSERT INTO message_events (conversation_id, seq, kind, message_id, created_at) VALUES ({chat.Id}, 9, 'edited', {message.Id}, now())"));
+            $"INSERT INTO message_events (conversation_id, seq, kind, message_id, created_at) VALUES ({chat.Id}, 9, 'edited', {message.Id}, now())", cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal("23514", ex.SqlState);   // check_violation
     }
 }

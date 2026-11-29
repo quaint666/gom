@@ -32,7 +32,7 @@ public class AppFixture : IAsyncLifetime
     /// <summary>Where uploads go in tests: a folder of its own, removed at the end.</summary>
     public string UploadsDir { get; } = Path.Combine(Path.GetTempPath(), "gom-test-uploads-" + Guid.NewGuid().ToString("N"));
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await Db.InitializeAsync();
         Factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
@@ -64,7 +64,7 @@ public class AppFixture : IAsyncLifetime
     /// <summary>More settings for a fixture of its own (push, for one).</summary>
     protected virtual void Settings(IWebHostBuilder b) { }
 
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         await Factory.DisposeAsync();
         await Db.DisposeAsync();

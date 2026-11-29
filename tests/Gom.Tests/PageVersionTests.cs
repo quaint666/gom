@@ -35,7 +35,7 @@ public class PageVersionTests(AppFixture app) : IClassFixture<AppFixture>
         var (_, cookie) = await app.Member();
         using var old = await Me(cookie, (Pages.PageVersion - 1).ToString(System.Globalization.CultureInfo.InvariantCulture));
         Assert.Equal(HttpStatusCode.Conflict, old.StatusCode);
-        Assert.Equal("update_required", (await old.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("error").GetString());
+        Assert.Equal("update_required", (await old.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken)).GetProperty("error").GetString());
         using var current = await Me(cookie, Pages.PageVersion.ToString(System.Globalization.CultureInfo.InvariantCulture));
         Assert.Equal(HttpStatusCode.OK, current.StatusCode);
         using var silent = await Me(cookie, null);

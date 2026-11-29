@@ -262,7 +262,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
         await using (var db = app.Db.NewContext())
         {
             var (low, high) = Friendship.Order(a.Id, b.Id);
-            await db.Friendships.Where(f => f.UserLow == low && f.UserHigh == high).ExecuteDeleteAsync();
+            await db.Friendships.Where(f => f.UserLow == low && f.UserHigh == high).ExecuteDeleteAsync(TestContext.Current.CancellationToken);
         }
         using (var r = await Start(ca, chat)) { Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode); Assert.Equal("not_friends", await ErrorOf(r)); }
 
@@ -534,7 +534,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
         await using (var db = app.Db.NewContext())
         {
             var (low, high) = Friendship.Order(p.A.Id, p.B.Id);
-            await db.Friendships.Where(f => f.UserLow == low && f.UserHigh == high).ExecuteDeleteAsync();
+            await db.Friendships.Where(f => f.UserLow == low && f.UserHigh == high).ExecuteDeleteAsync(TestContext.Current.CancellationToken);
         }
         await Sweep();
         Assert.Equal("completed", (await Read(id, p.CA)).GetProperty("outcome").GetString());
@@ -544,8 +544,8 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
         using (await app.Call(Delete, "/api/session", cookie: q.CA)) { }
         await Sweep();
         await using var check = app.Db.NewContext();
-        Assert.Equal(CallOutcome.Failed, (await check.Calls.SingleAsync(k => k.Id == ringing)).Outcome);
-        Assert.False(await check.CallParties.AnyAsync(x => x.CallId == ringing));
+        Assert.Equal(CallOutcome.Failed, (await check.Calls.SingleAsync(k => k.Id == ringing, cancellationToken: TestContext.Current.CancellationToken)).Outcome);
+        Assert.False(await check.CallParties.AnyAsync(x => x.CallId == ringing, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     // ---- the phones' offers mid-call
@@ -585,8 +585,8 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
         Assert.Equal("ended", (await NextCall(survivor)).GetProperty("kind").GetString());
         using (var r = await app.Call(Delete, "/api/me", new { gomId = p.A.GomId }, p.CA)) Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
         await using var db = app.Db.NewContext();
-        Assert.False(await db.Calls.AnyAsync(k => k.Id == id || k.Id == going));
-        Assert.False(await db.Messages.AnyAsync(m => m.ConversationId == p.Chat && m.Notice == NoticeKind.Call));
+        Assert.False(await db.Calls.AnyAsync(k => k.Id == id || k.Id == going, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.False(await db.Messages.AnyAsync(m => m.ConversationId == p.Chat && m.Notice == NoticeKind.Call, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -600,7 +600,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
         using (var r = await app.Call(Post, "/api/owner/trim/messages", new { before = app.Clock.Now, where = "direct", confirm = "Delete" }, owner))
             Assert.Equal(HttpStatusCode.OK, r.StatusCode);
         await using var db = app.Db.NewContext();
-        Assert.False(await db.Calls.AnyAsync(k => k.Id == id));
+        Assert.False(await db.Calls.AnyAsync(k => k.Id == id, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     // ---- the list and notifications (2b)
@@ -669,7 +669,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
         using (await app.Call(Post, $"/api/calls/{id}/decline", cookie: p.CB)) { }
         var done = await Answered(p);
         using (await app.Call(Post, $"/api/calls/{done}/hangup", cookie: p.CA)) { }
-        await Task.Delay(300);
+        await Task.Delay(300, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Empty(app.Push.To(phone.Endpoint));
     }
 
@@ -760,7 +760,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
         await using (var db = app.Db.NewContext())
         {
             var (low, high) = Friendship.Order(stranger.Id, p.A.Id);
-            await db.Friendships.Where(f => f.UserLow == low && f.UserHigh == high).ExecuteDeleteAsync();
+            await db.Friendships.Where(f => f.UserLow == low && f.UserHigh == high).ExecuteDeleteAsync(TestContext.Current.CancellationToken);
         }
         using (var r = await app.Call(Post, "/api/calls/relay", new { conversationId = notFriends }, cs)) Assert.Equal("not_friends", await ErrorOf(r));
         using (var g = await app.Call(Post, "/api/conversations/group", new { title = "Nhà", members = new[] { p.B.GomId } }, p.CA))
@@ -814,7 +814,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
         var id = await Answered(p);
         var fresh = NameOf(await Login(p.CA, new { callId = id }));
         await using (var db = app.Db.NewContext())   // ended behind the server's back, as a fresh login racing the hang-up would leave it
-            await db.Calls.Where(k => k.Id == id).ExecuteUpdateAsync(s => s.SetProperty(k => k.State, CallState.Ended).SetProperty(k => k.Outcome, CallOutcome.Completed));
+            await db.Calls.Where(k => k.Id == id).ExecuteUpdateAsync(s => s.SetProperty(k => k.State, CallState.Ended).SetProperty(k => k.Outcome, CallOutcome.Completed), cancellationToken: TestContext.Current.CancellationToken);
         await Sweep();
         Assert.True(await app.Turn.RevokedSoon(fresh));
     }
@@ -841,7 +841,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
             Assert.Equal(45, ring.Ttl);
             Assert.True(ring.High);
         }
-        await Task.Delay(200);
+        await Task.Delay(200, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Empty(app.Fcm.To(p.AppA));   // never the caller's
     }
 
@@ -856,7 +856,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
         Assert.Equal(CallPusher.StopSeconds, stop.Ttl);
 
         using (await app.Call(Post, $"/api/calls/{id}/hangup", cookie: p.CA)) { }
-        await Task.Delay(300);
+        await Task.Delay(300, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Single(app.Fcm.To(p.AppB));   // only its ring: an answered call's end is not pushed
         Assert.Equal(2, app.Fcm.To(tablet).Count);
     }
@@ -886,7 +886,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
         var next = await app.Fcm.Next(p.AppB, 1);
         Assert.Equal("call-end", next.Data["t"]);
         Assert.Equal("busy", next.Data["outcome"]);
-        await Task.Delay(200);
+        await Task.Delay(200, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(2, app.Fcm.To(p.AppB).Count);
     }
 
@@ -897,7 +897,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
         app.Fcm.Answers[p.AppB] = () => new FcmResult(404);
         await Ringing(p);
         await app.Fcm.Next(p.AppB);
-        for (var i = 0; i < 50 && await AppCount(p.CB) > 0; i++) await Task.Delay(20);
+        for (var i = 0; i < 50 && await AppCount(p.CB) > 0; i++) await Task.Delay(20, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(0, await AppCount(p.CB));
     }
 

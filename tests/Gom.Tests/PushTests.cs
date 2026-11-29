@@ -550,7 +550,7 @@ public class PushTests(PushFixture app) : IClassFixture<PushFixture>
 
         await app.Push.Next(phoneC.Endpoint, beforeC);
         Assert.Equal(beforeC + 1, app.Push.To(phoneC.Endpoint).Count);
-        await Task.Delay(300);
+        await Task.Delay(300, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(beforeB, app.Push.To(phoneB.Endpoint).Count);   // B was named already and heard of it then
     }
 
@@ -646,7 +646,7 @@ public class PushTests(PushFixture app) : IClassFixture<PushFixture>
         try
         {
             var send = Say(p.CB, p.Chat);
-            Assert.Same(send, await Task.WhenAny(send, Task.Delay(TimeSpan.FromSeconds(5))));
+            Assert.Same(send, await Task.WhenAny(send, Task.Delay(TimeSpan.FromSeconds(5), cancellationToken: TestContext.Current.CancellationToken)));
             await send;
             await app.Push.Next(phone.Endpoint);   // the push did start, and is waiting
         }

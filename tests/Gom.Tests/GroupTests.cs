@@ -66,7 +66,7 @@ public class GroupTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var id = (await AppFixture.Json(response)).GetProperty("id").GetGuid();
         await using var db = app.Db.NewContext();
-        var chat = await db.Conversations.SingleAsync(c => c.Id == id);
+        var chat = await db.Conversations.SingleAsync(c => c.Id == id, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal((ConversationKind.Group, "Gia đình", null, k.A.Id, 0L), (chat.Kind, chat.Title, chat.DirectKey, chat.CreatedBy, chat.LastSeq));
         Assert.Equivalent(new[] { k.A.Id, k.B.Id, k.C.Id }, await MemberIds(id));
     }

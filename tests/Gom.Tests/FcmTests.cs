@@ -40,7 +40,7 @@ public class FcmTests(CallFixture app) : IClassFixture<CallFixture>
         foreach (var cookie in new[] { first, await app.SignIn(user.GomId, userAgent: "Phone") })
             using (var r = await app.Call(HttpMethod.Put, "/api/push/fcm", new { token }, cookie)) Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
         await using var db = app.Db.NewContext();
-        Assert.Equal(1, await db.FcmDevices.CountAsync(d => d.Token == token));
+        Assert.Equal(1, await db.FcmDevices.CountAsync(d => d.Token == token, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -54,7 +54,7 @@ public class FcmTests(CallFixture app) : IClassFixture<CallFixture>
         using (var r = await app.Call(HttpMethod.Put, "/api/push", laptop.Subscription(), other)) Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
         await app.App(cookie);
         await using var db = app.Db.NewContext();
-        Assert.Equal([laptop.Endpoint], await (from s in db.Sessions where s.UserId == user.Id join p in db.PushSubscriptions on s.Id equals p.SessionId select p.Endpoint).ToListAsync());
+        Assert.Equal([laptop.Endpoint], await (from s in db.Sessions where s.UserId == user.Id join p in db.PushSubscriptions on s.Id equals p.SessionId select p.Endpoint).ToListAsync(TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -96,7 +96,7 @@ public class FcmTests(CallFixture app) : IClassFixture<CallFixture>
         using var request = new HttpRequestMessage(HttpMethod.Put, "/api/push/fcm") { Content = JsonContent(new { token = "abc" }) };
         request.Headers.Add("Cookie", $"__Host-gom={cookie}");
         request.Headers.Add("Origin", AppFixture.Origin);
-        using var r = await client.SendAsync(request);
+        using var r = await client.SendAsync(request, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.NotFound, r.StatusCode);
     }
 
@@ -185,7 +185,7 @@ public class FcmTests(CallFixture app) : IClassFixture<CallFixture>
         var fcm = new GoogleFcmTransport(google, FcmAccount.Parse(CallFixture.FcmAccount), clock);
         var data = new Dictionary<string, string> { ["t"] = "call", ["id"] = "abc" };
 
-        Assert.Equal(200, (await fcm.SendAsync("device-1", data, 45, high: true, default)).Status);
+        Assert.Equal(200, (await fcm.SendAsync("device-1", data, 45, high: true, TestContext.Current.CancellationToken)).Status);
         var (login, form) = google.Seen[0];
         Assert.Equal("https://oauth2.googleapis.com/token", login.RequestUri!.ToString());
         Assert.Contains("grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer", form);
@@ -204,11 +204,11 @@ public class FcmTests(CallFixture app) : IClassFixture<CallFixture>
 
         // The login is kept: a second message within the hour asks for none.
         clock.Advance(TimeSpan.FromMinutes(50));
-        await fcm.SendAsync("device-1", data, 45, high: true, default);
+        await fcm.SendAsync("device-1", data, 45, high: true, TestContext.Current.CancellationToken);
         Assert.Equal(3, google.Seen.Count);
         // Five minutes before it runs out, a new one.
         clock.Advance(TimeSpan.FromMinutes(5));
-        await fcm.SendAsync("device-1", data, 45, high: true, default);
+        await fcm.SendAsync("device-1", data, 45, high: true, TestContext.Current.CancellationToken);
         Assert.Equal("https://oauth2.googleapis.com/token", google.Seen[3].Request.RequestUri!.ToString());
     }
 
@@ -217,7 +217,7 @@ public class FcmTests(CallFixture app) : IClassFixture<CallFixture>
     {
         var google = new FakeGoogle();
         var fcm = new GoogleFcmTransport(google, FcmAccount.Parse(CallFixture.FcmAccount), new FakeClock());
-        await fcm.SendAsync("d", new Dictionary<string, string> { ["t"] = "recall" }, 60, high: false, default);
+        await fcm.SendAsync("d", new Dictionary<string, string> { ["t"] = "recall" }, 60, high: false, TestContext.Current.CancellationToken);
         using var json = JsonDocument.Parse(google.Seen[1].Body);
         Assert.Equal("NORMAL", json.RootElement.GetProperty("message").GetProperty("android").GetProperty("priority").GetString());
     }
@@ -229,8 +229,8 @@ public class FcmTests(CallFixture app) : IClassFixture<CallFixture>
         var fcm = new GoogleFcmTransport(google, FcmAccount.Parse(CallFixture.FcmAccount), new FakeClock());
         var data = new Dictionary<string, string> { ["t"] = "call" };
         google.SendAnswers.Enqueue(HttpStatusCode.Unauthorized);
-        Assert.Equal(401, (await fcm.SendAsync("d", data, 45, high: true, default)).Status);
-        await fcm.SendAsync("d", data, 45, high: true, default);
+        Assert.Equal(401, (await fcm.SendAsync("d", data, 45, high: true, TestContext.Current.CancellationToken)).Status);
+        await fcm.SendAsync("d", data, 45, high: true, TestContext.Current.CancellationToken);
         Assert.Equal(["oauth2.googleapis.com", "fcm.googleapis.com", "oauth2.googleapis.com", "fcm.googleapis.com"], google.Seen.Select(s => s.Request.RequestUri!.Host));
     }
 }

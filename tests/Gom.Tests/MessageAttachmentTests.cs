@@ -101,7 +101,7 @@ public class MessageAttachmentTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal(1, results.Count(r => r.StatusCode == HttpStatusCode.OK));
         Assert.All(results.Where(r => r.StatusCode != HttpStatusCode.OK), r => Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode));
         await using var db = app.Db.NewContext();
-        Assert.Equal(1, await db.Messages.CountAsync(m => m.ConversationId == p.Chat));
+        Assert.Equal(1, await db.Messages.CountAsync(m => m.ConversationId == p.Chat, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -171,7 +171,7 @@ public class MessageAttachmentTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal(HttpStatusCode.NoContent, gone.StatusCode);
         Assert.Equal(before - 3, FilesOnDisk());
         await using var db = app.Db.NewContext();
-        Assert.Equal(0, await db.Attachments.CountAsync(x => x.ConversationId == group));
+        Assert.Equal(0, await db.Attachments.CountAsync(x => x.ConversationId == group, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]

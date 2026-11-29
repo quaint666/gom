@@ -63,11 +63,11 @@ public class MessageTrimTests(AppFixture app) : IClassFixture<AppFixture>
         var old = app.Clock.Now.AddDays(-2);
         await using (var db = app.Db.NewContext())
         {
-            var start = await db.Conversations.Where(c => c.Id == s.Group).Select(c => c.LastSeq).SingleAsync();
+            var start = await db.Conversations.Where(c => c.Id == s.Group).Select(c => c.LastSeq).SingleAsync(TestContext.Current.CancellationToken);
             for (var i = 1; i <= 5050; i++)
                 db.Messages.Add(new Message { Id = Guid.NewGuid(), ConversationId = s.Group, Seq = start + i, SenderId = s.A.Id, ClientId = Guid.NewGuid(), Body = $"cũ {i}", CreatedAt = old });
-            await db.SaveChangesAsync();
-            await db.Conversations.Where(c => c.Id == s.Group).ExecuteUpdateAsync(x => x.SetProperty(c => c.LastSeq, start + 5050));
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+            await db.Conversations.Where(c => c.Id == s.Group).ExecuteUpdateAsync(x => x.SetProperty(c => c.LastSeq, start + 5050), cancellationToken: TestContext.Current.CancellationToken);
         }
         var kept = await Say(s.Group, s.CA, "mới");
 
@@ -78,9 +78,9 @@ public class MessageTrimTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal(1, result.GetProperty("conversations").GetInt32());
 
         await using var after = app.Db.NewContext();
-        Assert.False(await after.Messages.AnyAsync(m => m.ConversationId == s.Group && m.CreatedAt < app.Clock.Now.AddDays(-1)));
-        Assert.True(await after.Messages.AnyAsync(m => m.Id == kept));
-        Assert.Equal(1, await after.Messages.CountAsync(m => m.ConversationId == s.Group && m.Notice == NoticeKind.MessagesTrimmed));
+        Assert.False(await after.Messages.AnyAsync(m => m.ConversationId == s.Group && m.CreatedAt < app.Clock.Now.AddDays(-1), cancellationToken: TestContext.Current.CancellationToken));
+        Assert.True(await after.Messages.AnyAsync(m => m.Id == kept, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Equal(1, await after.Messages.CountAsync(m => m.ConversationId == s.Group && m.Notice == NoticeKind.MessagesTrimmed, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -157,14 +157,14 @@ public class MessageTrimTests(AppFixture app) : IClassFixture<AppFixture>
 
         await using (var db = app.Db.NewContext())
         {
-            Assert.False(await db.Messages.AnyAsync(m => m.Id == old || m.Id == oldChat));
-            Assert.False(await db.Attachments.AnyAsync(a => a.Id == pic));
-            Assert.False(await db.Reactions.AnyAsync(x => x.MessageId == old));
-            Assert.False(await db.Pins.AnyAsync(x => x.MessageId == old));
-            Assert.False(await db.Hides.AnyAsync(x => x.MessageId == old));
-            Assert.False(await db.Events.AnyAsync(x => x.MessageId == old));
+            Assert.False(await db.Messages.AnyAsync(m => m.Id == old || m.Id == oldChat, cancellationToken: TestContext.Current.CancellationToken));
+            Assert.False(await db.Attachments.AnyAsync(a => a.Id == pic, cancellationToken: TestContext.Current.CancellationToken));
+            Assert.False(await db.Reactions.AnyAsync(x => x.MessageId == old, cancellationToken: TestContext.Current.CancellationToken));
+            Assert.False(await db.Pins.AnyAsync(x => x.MessageId == old, cancellationToken: TestContext.Current.CancellationToken));
+            Assert.False(await db.Hides.AnyAsync(x => x.MessageId == old, cancellationToken: TestContext.Current.CancellationToken));
+            Assert.False(await db.Events.AnyAsync(x => x.MessageId == old, cancellationToken: TestContext.Current.CancellationToken));
             // The group's "added" notice was older too: it went with the messages.
-            Assert.False(await db.Messages.AnyAsync(m => m.ConversationId == s.Group && m.Notice == NoticeKind.Added));
+            Assert.False(await db.Messages.AnyAsync(m => m.ConversationId == s.Group && m.Notice == NoticeKind.Added, cancellationToken: TestContext.Current.CancellationToken));
         }
         var name = pic.ToString();
         Assert.False(File.Exists(Path.Combine(app.UploadsDir, name[..2], name)));
@@ -229,6 +229,6 @@ public class MessageTrimTests(AppFixture app) : IClassFixture<AppFixture>
         using var r = await app.Call(HttpMethod.Delete, $"/api/conversations/{s.Group}", cookie: s.CA);
         Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
         await using var db = app.Db.NewContext();
-        Assert.False(await db.Conversations.AnyAsync(c => c.Id == s.Group));
+        Assert.False(await db.Conversations.AnyAsync(c => c.Id == s.Group, cancellationToken: TestContext.Current.CancellationToken));
     }
 }

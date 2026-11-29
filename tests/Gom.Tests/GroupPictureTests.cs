@@ -44,14 +44,14 @@ public class GroupPictureTests(AppFixture app) : IClassFixture<AppFixture>
         using (var seen = await app.Call(Get, $"/api/avatars/{avatar}", cookie: mc))
         {
             Assert.Equal(HttpStatusCode.OK, seen.StatusCode);
-            using var picture = SKBitmap.Decode(await seen.Content.ReadAsByteArrayAsync());
+            using var picture = SKBitmap.Decode(await seen.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken));
             Assert.Equal((256, 256), (picture.Width, picture.Height));
         }
         using (var outside = await app.Call(Get, $"/api/avatars/{avatar}", cookie: oc))
             Assert.Equal(HttpStatusCode.NotFound, outside.StatusCode);
 
         await using var db = app.Db.NewContext();
-        Assert.True(await db.Messages.AnyAsync(m => m.ConversationId == group && m.Notice == NoticeKind.Pictured && m.SenderId == leader.Id));
+        Assert.True(await db.Messages.AnyAsync(m => m.ConversationId == group && m.Notice == NoticeKind.Pictured && m.SenderId == leader.Id, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]

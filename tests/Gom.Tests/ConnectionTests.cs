@@ -39,7 +39,7 @@ public class ConnectionTests
         Assert.True(conn.TryEnqueue(Frame("2")));
         Assert.True(conn.TryEnqueue(Frame("3")));
         conn.Finish();   // a polite end: everything queued goes out first
-        await writer.WaitAsync(TimeSpan.FromSeconds(5));
+        await writer.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(["1", "2", "3"], sink.Sent);
         Assert.Equal(1000, sink.ClosedWith);
@@ -57,10 +57,10 @@ public class ConnectionTests
         // One frame is stuck in the sink, three wait in the queue; the rest are refused at once.
         Assert.Contains(false, results);
         Assert.False(results[^1]);
-        await sink.Closed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await sink.Closed.Task.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(1013, sink.ClosedWith);
         Assert.False(conn.TryEnqueue(Frame("late")));
-        await writer.WaitAsync(TimeSpan.FromSeconds(5));
+        await writer.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken: TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -72,9 +72,9 @@ public class ConnectionTests
 
         Assert.True(conn.TryEnqueue(Frame("stuck")));
 
-        await sink.Closed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await sink.Closed.Task.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(1013, sink.ClosedWith);
-        await writer.WaitAsync(TimeSpan.FromSeconds(5));
+        await writer.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken: TestContext.Current.CancellationToken);
         Assert.False(conn.TryEnqueue(Frame("after")));
     }
 
@@ -85,9 +85,9 @@ public class ConnectionTests
         var conn = Make(sink);
         var writer = conn.RunWriter();
         Assert.True(conn.TryEnqueue(Frame("in flight")));
-        await Task.Delay(10);        // the send has started
+        await Task.Delay(10, cancellationToken: TestContext.Current.CancellationToken);        // the send has started
         conn.Close(1013, "too many requests");
-        await writer.WaitAsync(TimeSpan.FromSeconds(5));
+        await writer.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(["in flight"], sink.Sent);
         Assert.Equal(1013, sink.ClosedWith);
@@ -100,10 +100,10 @@ public class ConnectionTests
         var conn = new Connection(Guid.NewGuid(), Guid.NewGuid(), sink, 3, TimeSpan.FromSeconds(30), NullLogger.Instance) { CloseGrace = TimeSpan.FromMilliseconds(100) };
         var writer = conn.RunWriter();
         Assert.True(conn.TryEnqueue(Frame("stuck")));
-        await Task.Delay(10);
+        await Task.Delay(10, cancellationToken: TestContext.Current.CancellationToken);
         conn.Close(1008, "too many bad frames");
 
-        await writer.WaitAsync(TimeSpan.FromSeconds(5));
+        await writer.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken: TestContext.Current.CancellationToken);
         Assert.Empty(sink.Sent);
         Assert.Equal(1008, sink.ClosedWith);
     }
@@ -117,7 +117,7 @@ public class ConnectionTests
 
         conn.Close(4401, "signed out");
         conn.Close(1013, "slow");
-        await writer.WaitAsync(TimeSpan.FromSeconds(5));
+        await writer.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(4401, sink.ClosedWith);
     }
@@ -132,11 +132,11 @@ public class ConnectionTests
         for (var i = 0; i < 10; i++) results.Add(conn.TryEnqueueLossy(Frame(i.ToString())));
 
         Assert.Contains(false, results);                         // some were dropped
-        await Task.Delay(200);
+        await Task.Delay(200, cancellationToken: TestContext.Current.CancellationToken);
         Assert.False(sink.Closed.Task.IsCompleted);              // but the socket was not closed for it
         sink.Gate.SetResult();
         conn.Finish();
-        await writer.WaitAsync(TimeSpan.FromSeconds(5));
+        await writer.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken: TestContext.Current.CancellationToken);
     }
 
     [Fact]

@@ -20,8 +20,8 @@ public class OwnerSeederTests : IAsyncLifetime
     private readonly ListLogger _log = new();
     private readonly PasswordService _passwords = new(1_000);
 
-    public Task InitializeAsync() => _database.InitializeAsync();
-    public Task DisposeAsync() => _database.DisposeAsync();
+    public ValueTask InitializeAsync() => _database.InitializeAsync();
+    public ValueTask DisposeAsync() => _database.DisposeAsync();
 
     private OwnerSeeder Seeder(string? gomId, string? password) =>
         new(new OwnerOptions { GomId = gomId, Password = password }, _passwords, TimeProvider.System, _log);
@@ -30,8 +30,8 @@ public class OwnerSeederTests : IAsyncLifetime
     public async Task Nothing_configured_means_nothing_happens()
     {
         await using var db = _database.NewContext();
-        Assert.Equal(SeedResult.NotConfigured, await Seeder(null, null).SeedAsync(db, default));
-        Assert.Equal(0, await db.Users.CountAsync());
+        Assert.Equal(SeedResult.NotConfigured, await Seeder(null, null).SeedAsync(db, TestContext.Current.CancellationToken));
+        Assert.Equal(0, await db.Users.CountAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -39,10 +39,10 @@ public class OwnerSeederTests : IAsyncLifetime
     {
         await using var db = _database.NewContext();
 
-        var result = await Seeder("the_boss", "a long enough password").SeedAsync(db, default);
+        var result = await Seeder("the_boss", "a long enough password").SeedAsync(db, TestContext.Current.CancellationToken);
 
         Assert.Equal(SeedResult.Created, result);
-        var owner = await db.Users.SingleAsync();
+        var owner = await db.Users.SingleAsync(TestContext.Current.CancellationToken);
         Assert.True(owner.IsOwner);
         Assert.Equal("the_boss", owner.GomId);
         Assert.Equal("the_boss", owner.DisplayName);
@@ -53,14 +53,14 @@ public class OwnerSeederTests : IAsyncLifetime
     public async Task Running_again_changes_nothing_and_reminds_you_to_remove_the_password()
     {
         await using var db = _database.NewContext();
-        await Seeder("the_boss", "a long enough password").SeedAsync(db, default);
-        var before = (await db.Users.SingleAsync()).PasswordHash;
+        await Seeder("the_boss", "a long enough password").SeedAsync(db, TestContext.Current.CancellationToken);
+        var before = (await db.Users.SingleAsync(TestContext.Current.CancellationToken)).PasswordHash;
 
-        var result = await Seeder("someone_else", "a different password").SeedAsync(db, default);
+        var result = await Seeder("someone_else", "a different password").SeedAsync(db, TestContext.Current.CancellationToken);
 
         Assert.Equal(SeedResult.AlreadySeeded, result);
-        Assert.Equal(1, await db.Users.CountAsync());
-        Assert.Equal(before, (await db.Users.SingleAsync()).PasswordHash);
+        Assert.Equal(1, await db.Users.CountAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(before, (await db.Users.SingleAsync(TestContext.Current.CancellationToken)).PasswordHash);
         Assert.Contains(_log.Lines, l => l.Level == LogLevel.Warning && l.Message.Contains("Owner__Password"));
     }
 
@@ -68,10 +68,10 @@ public class OwnerSeederTests : IAsyncLifetime
     public async Task With_no_password_left_in_the_configuration_there_is_no_warning()
     {
         await using var db = _database.NewContext();
-        await Seeder("the_boss", "a long enough password").SeedAsync(db, default);
+        await Seeder("the_boss", "a long enough password").SeedAsync(db, TestContext.Current.CancellationToken);
         _log.Lines.Clear();
 
-        await Seeder(null, null).SeedAsync(db, default);
+        await Seeder(null, null).SeedAsync(db, TestContext.Current.CancellationToken);
 
         Assert.Empty(_log.Lines);
     }
@@ -86,10 +86,10 @@ public class OwnerSeederTests : IAsyncLifetime
     {
         await using var db = _database.NewContext();
 
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => Seeder(gomId, password).SeedAsync(db, default));
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => Seeder(gomId, password).SeedAsync(db, TestContext.Current.CancellationToken));
 
         Assert.Contains("Owner__", ex.Message);
-        Assert.Equal(0, await db.Users.CountAsync());
+        Assert.Equal(0, await db.Users.CountAsync(TestContext.Current.CancellationToken));
     }
 }
 
@@ -108,6 +108,6 @@ public class OwnerSeedingAtStartTests(TestDatabase database) : IClassFixture<Tes
         using var client = factory.CreateClient(); // starting the host runs the seeding
 
         await using var db = database.NewContext();
-        Assert.Equal("boot_owner", (await db.Users.SingleAsync()).GomId);
+        Assert.Equal("boot_owner", (await db.Users.SingleAsync(TestContext.Current.CancellationToken)).GomId);
     }
 }

@@ -81,11 +81,11 @@ public class ReactionTests(AppFixture app) : IClassFixture<AppFixture>
         var m = await Say(t, t.CA, "tin");
         (await React(t, t.CB, m, "😆")).Dispose();
         await using var db = app.Db.NewContext();
-        var before = await db.Conversations.Where(c => c.Id == t.Chat).Select(c => c.LastSeq).SingleAsync();
+        var before = await db.Conversations.Where(c => c.Id == t.Chat).Select(c => c.LastSeq).SingleAsync(TestContext.Current.CancellationToken);
         using var again = await React(t, t.CB, m, "😆");
         Assert.Equal(HttpStatusCode.NoContent, again.StatusCode);
         await using var db2 = app.Db.NewContext();
-        Assert.Equal(before, await db2.Conversations.Where(c => c.Id == t.Chat).Select(c => c.LastSeq).SingleAsync());
+        Assert.Equal(before, await db2.Conversations.Where(c => c.Id == t.Chat).Select(c => c.LastSeq).SingleAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -107,11 +107,11 @@ public class ReactionTests(AppFixture app) : IClassFixture<AppFixture>
         var t = await NewTeam();
         var m = await Say(t, t.CA, "tin");
         await using var db = app.Db.NewContext();
-        var before = await db.Conversations.Where(c => c.Id == t.Chat).Select(c => c.LastSeq).SingleAsync();
+        var before = await db.Conversations.Where(c => c.Id == t.Chat).Select(c => c.LastSeq).SingleAsync(TestContext.Current.CancellationToken);
         using var r = await Unreact(t, t.CB, m);
         Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
         await using var db2 = app.Db.NewContext();
-        Assert.Equal(before, await db2.Conversations.Where(c => c.Id == t.Chat).Select(c => c.LastSeq).SingleAsync());
+        Assert.Equal(before, await db2.Conversations.Where(c => c.Id == t.Chat).Select(c => c.LastSeq).SingleAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -262,7 +262,7 @@ public class ReactionTests(AppFixture app) : IClassFixture<AppFixture>
         using var r = await app.Call(Delete, $"/api/conversations/{t.Chat}", cookie: t.CA);
         Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
         await using var db = app.Db.NewContext();
-        Assert.False(await db.Reactions.AnyAsync(x => x.MessageId == m));
+        Assert.False(await db.Reactions.AnyAsync(x => x.MessageId == m, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     private async Task<WebSocket> Connect(string cookie)

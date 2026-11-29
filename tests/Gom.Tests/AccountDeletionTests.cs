@@ -134,15 +134,15 @@ public class AccountDeletionTests(AppFixture app) : IClassFixture<AppFixture>
             setup.JoinRequests.Add(new JoinRequest { ConversationId = g, UserId = a.Id, RequestedBy = b.Id, CreatedAt = app.Clock.Now });
             setup.Bans.Add(new GroupBan { ConversationId = g, UserId = a.Id, BannedBy = c.Id, CreatedAt = app.Clock.Now });
             setup.Hides.Add(new MessageHide { UserId = a.Id, MessageId = said, CreatedAt = app.Clock.Now });
-            await setup.SaveChangesAsync();
+            await setup.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
         (await DeleteMe(ca, a.GomId)).Dispose();
         await using var db = app.Db.NewContext();
-        Assert.False(await db.JoinRequests.AnyAsync(j => j.UserId == a.Id));
-        Assert.False(await db.Bans.AnyAsync(x => x.UserId == a.Id));
-        Assert.False(await db.Hides.AnyAsync(h => h.UserId == a.Id));
-        Assert.False(await db.Friendships.AnyAsync(f => f.UserLow == a.Id || f.UserHigh == a.Id));
-        Assert.False(await db.Blocks.AnyAsync(x => x.BlockerId == a.Id || x.BlockedId == a.Id));
+        Assert.False(await db.JoinRequests.AnyAsync(j => j.UserId == a.Id, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.False(await db.Bans.AnyAsync(x => x.UserId == a.Id, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.False(await db.Hides.AnyAsync(h => h.UserId == a.Id, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.False(await db.Friendships.AnyAsync(f => f.UserLow == a.Id || f.UserHigh == a.Id, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.False(await db.Blocks.AnyAsync(x => x.BlockerId == a.Id || x.BlockedId == a.Id, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -163,11 +163,11 @@ public class AccountDeletionTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
 
         await using var db = app.Db.NewContext();
-        Assert.Equal(c.Id, await db.Members.Where(m => m.ConversationId == withDeputy && m.Role == GroupRole.Leader).Select(m => m.UserId).SingleAsync());
-        Assert.Equal(b.Id, await db.Members.Where(m => m.ConversationId == plain && m.Role == GroupRole.Leader).Select(m => m.UserId).SingleAsync());
-        Assert.False(await db.Members.AnyAsync(m => m.UserId == a.Id && (m.ConversationId == withDeputy || m.ConversationId == plain)));
+        Assert.Equal(c.Id, await db.Members.Where(m => m.ConversationId == withDeputy && m.Role == GroupRole.Leader).Select(m => m.UserId).SingleAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(b.Id, await db.Members.Where(m => m.ConversationId == plain && m.Role == GroupRole.Leader).Select(m => m.UserId).SingleAsync(TestContext.Current.CancellationToken));
+        Assert.False(await db.Members.AnyAsync(m => m.UserId == a.Id && (m.ConversationId == withDeputy || m.ConversationId == plain), cancellationToken: TestContext.Current.CancellationToken));
         foreach (var g in new[] { withDeputy, plain })
-            Assert.True(await db.Messages.AnyAsync(m => m.ConversationId == g && m.Notice == NoticeKind.Left && m.SenderId == a.Id));
+            Assert.True(await db.Messages.AnyAsync(m => m.ConversationId == g && m.Notice == NoticeKind.Left && m.SenderId == a.Id, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -180,9 +180,9 @@ public class AccountDeletionTests(AppFixture app) : IClassFixture<AppFixture>
         (await DeleteMe(cb, b.GomId)).Dispose();
         (await DeleteMe(ca, a.GomId)).Dispose();
         await using var db = app.Db.NewContext();
-        Assert.True(await db.Conversations.AnyAsync(c => c.Id == g));
-        Assert.True(await db.Messages.AnyAsync(m => m.ConversationId == g && m.Body == "tin cũ"));
-        Assert.False(await db.Members.AnyAsync(m => m.ConversationId == g));
+        Assert.True(await db.Conversations.AnyAsync(c => c.Id == g, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.True(await db.Messages.AnyAsync(m => m.ConversationId == g && m.Body == "tin cũ", cancellationToken: TestContext.Current.CancellationToken));
+        Assert.False(await db.Members.AnyAsync(m => m.ConversationId == g, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -203,7 +203,7 @@ public class AccountDeletionTests(AppFixture app) : IClassFixture<AppFixture>
         {
             var session = (await app.SessionsOf(a.Id)).First().Id;
             db.PushSubscriptions.Add(new PushSubscription { Id = Guid.NewGuid(), SessionId = session, Endpoint = "https://fcm.googleapis.com/fcm/send/x", P256dh = new byte[65], Auth = new byte[16], CreatedAt = app.Clock.Now });
-            await db.SaveChangesAsync();
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         (await DeleteMe(ca, a.GomId)).Dispose();
@@ -212,9 +212,9 @@ public class AccountDeletionTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.False(File.Exists(BlobPath(loose)));
         await using var after = app.Db.NewContext();
         Assert.Null((await Row(a.Id)).AvatarId);
-        Assert.False(await after.Attachments.AnyAsync(x => x.Id == loose));
-        Assert.False(await after.Links.AnyAsync(l => l.TargetUserId == a.Id && l.RevokedAt == null));
-        Assert.False(await after.PushSubscriptions.AnyAsync(p => after.Sessions.Any(s => s.Id == p.SessionId && s.UserId == a.Id)));
+        Assert.False(await after.Attachments.AnyAsync(x => x.Id == loose, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.False(await after.Links.AnyAsync(l => l.TargetUserId == a.Id && l.RevokedAt == null, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.False(await after.PushSubscriptions.AnyAsync(p => after.Sessions.Any(s => s.Id == p.SessionId && s.UserId == a.Id), cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -237,7 +237,7 @@ public class AccountDeletionTests(AppFixture app) : IClassFixture<AppFixture>
         var (a, ca) = await app.Member();
         (await DeleteMe(ca, a.GomId)).Dispose();
         await using var db = app.Db.NewContext();
-        var e = await Assert.ThrowsAsync<Npgsql.PostgresException>(() => db.Users.Where(u => u.Id == a.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.DisabledAt, (DateTimeOffset?)null)));
+        var e = await Assert.ThrowsAsync<Npgsql.PostgresException>(() => db.Users.Where(u => u.Id == a.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.DisabledAt, (DateTimeOffset?)null), cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal("ck_users_deleted", e.ConstraintName);
     }
 }

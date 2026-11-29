@@ -38,14 +38,14 @@ public class SocialSchemaTests(TestDatabase database) : IClassFixture<TestDataba
     {
         await using var db = database.NewContext();
         var conn = (Npgsql.NpgsqlConnection)db.Database.GetDbConnection();
-        await conn.OpenAsync();
+        await conn.OpenAsync(TestContext.Current.CancellationToken);
         for (var i = 0; i < 200; i++)
         {
             var (a, b) = (Guid.NewGuid(), Guid.NewGuid());
             await using var cmd = new Npgsql.NpgsqlCommand("SELECT @a < @b", conn);
             cmd.Parameters.AddWithValue("a", a);
             cmd.Parameters.AddWithValue("b", b);
-            var postgresSaysAFirst = (bool)(await cmd.ExecuteScalarAsync())!;
+            var postgresSaysAFirst = (bool)(await cmd.ExecuteScalarAsync(TestContext.Current.CancellationToken))!;
             Assert.Equal(postgresSaysAFirst ? (a, b) : (b, a), Friendship.Order(a, b));
         }
     }
@@ -54,7 +54,7 @@ public class SocialSchemaTests(TestDatabase database) : IClassFixture<TestDataba
     public async Task A_friendship_round_trips_and_a_pair_is_one_row()
     {
         var (a, b) = (await NewUser(), await NewUser());
-        await using (var db = database.NewContext()) { db.Friendships.Add(Pair(a, b)); await db.SaveChangesAsync(); }
+        await using (var db = database.NewContext()) { db.Friendships.Add(Pair(a, b)); await db.SaveChangesAsync(TestContext.Current.CancellationToken); }
 
         await Refused(Pair(b, a));   // the same pair, asked from the other side
     }
@@ -93,7 +93,7 @@ public class SocialSchemaTests(TestDatabase database) : IClassFixture<TestDataba
     {
         var (a, b) = (await NewUser(), await NewUser());
         await Refused(new Block { BlockerId = a.Id, BlockedId = a.Id, CreatedAt = DateTimeOffset.UtcNow });
-        await using (var db = database.NewContext()) { db.Blocks.Add(new Block { BlockerId = a.Id, BlockedId = b.Id, CreatedAt = DateTimeOffset.UtcNow }); await db.SaveChangesAsync(); }
+        await using (var db = database.NewContext()) { db.Blocks.Add(new Block { BlockerId = a.Id, BlockedId = b.Id, CreatedAt = DateTimeOffset.UtcNow }); await db.SaveChangesAsync(TestContext.Current.CancellationToken); }
         await Refused(new Block { BlockerId = a.Id, BlockedId = b.Id, CreatedAt = DateTimeOffset.UtcNow });
     }
 
@@ -113,7 +113,7 @@ public class SocialSchemaTests(TestDatabase database) : IClassFixture<TestDataba
     {
         var a = await NewUser();
         var key = Guid.NewGuid() + ":" + Guid.NewGuid();
-        await using (var db = database.NewContext()) { db.Conversations.Add(Chat(a, ConversationKind.Direct, key)); await db.SaveChangesAsync(); }
+        await using (var db = database.NewContext()) { db.Conversations.Add(Chat(a, ConversationKind.Direct, key)); await db.SaveChangesAsync(TestContext.Current.CancellationToken); }
         await Refused(Chat(a, ConversationKind.Direct, key));
     }
 
@@ -130,7 +130,7 @@ public class SocialSchemaTests(TestDatabase database) : IClassFixture<TestDataba
         {
             db.Conversations.Add(ok);
             db.Members.Add(new ConversationMember { ConversationId = ok.Id, UserId = a.Id, JoinedAt = DateTimeOffset.UtcNow });
-            await db.SaveChangesAsync();
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
         await Refused(new ConversationMember { ConversationId = ok.Id, UserId = a.Id, JoinedAt = DateTimeOffset.UtcNow });
         await Refused(new ConversationMember { ConversationId = ok.Id, UserId = (await NewUser()).Id, JoinedAt = DateTimeOffset.UtcNow, LastReadSeq = -1 });

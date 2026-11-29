@@ -81,7 +81,7 @@ public class SocketHealthTests(AppFixture app) : IClassFixture<AppFixture>
         var (_, cookie) = await app.Member();
         using var factory = With(heartbeat: 1);
         using var ws = await Connect(factory, cookie);
-        await Task.Delay(2500);
+        await Task.Delay(2500, cancellationToken: TestContext.Current.CancellationToken);
         await ws.SendAsync(Encoding.UTF8.GetBytes("{bad"), WebSocketMessageType.Text, true, CancellationToken.None);
         var seen = new List<string>();
         for (var i = 0; i < 4 && seen.Count(s => s == "error") == 0; i++) seen.Add((await Next(ws)).GetProperty("t").GetString()!);
@@ -128,7 +128,7 @@ public class SocketHealthTests(AppFixture app) : IClassFixture<AppFixture>
         var capture = new Capture();
         using var factory = With(capture);
         var ws = await Connect(factory, cookie);
-        await Task.Delay(1100);
+        await Task.Delay(1100, cancellationToken: TestContext.Current.CancellationToken);
         ws.Abort();
         var line = await FirstLine(capture, "Socket closed");
         Assert.NotNull(line);

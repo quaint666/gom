@@ -172,7 +172,7 @@ public class SearchTests(AppFixture app) : IClassFixture<AppFixture>
         (await app.Call(HttpMethod.Patch, "/api/me", new { displayName = "Bé Ba" }, t.CB)).Dispose();
         await Say(t, t.CB, "phở nhé");
         using var r = await app.Call(Get, $"/api/conversations/{t.Chat}/search?q=ph", cookie: t.CA);
-        var text = await r.Content.ReadAsStringAsync();
+        var text = await r.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         var hit = JsonDocument.Parse(text).RootElement.GetProperty("results")[0];
         Assert.Equal(t.B.Id, hit.GetProperty("sender").GetProperty("id").GetGuid());
         Assert.Equal("Bé Ba", hit.GetProperty("sender").GetProperty("displayName").GetString());

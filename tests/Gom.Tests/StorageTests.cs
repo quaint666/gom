@@ -128,8 +128,8 @@ public class StorageTests(AppFixture app) : IClassFixture<AppFixture>
         var name = pic.Id.ToString();
         Assert.False(File.Exists(Path.Combine(app.UploadsDir, name[..2], name)));
         await using var db = app.Db.NewContext();
-        Assert.False(await db.Conversations.AnyAsync(c => c.Id == group));
-        Assert.False(await db.Messages.AnyAsync(m => m.ConversationId == group));
+        Assert.False(await db.Conversations.AnyAsync(c => c.Id == group, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.False(await db.Messages.AnyAsync(m => m.ConversationId == group, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -150,7 +150,7 @@ public class StorageTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal(HttpStatusCode.NotFound, none.StatusCode);
 
         await using var db = app.Db.NewContext();
-        Assert.True(await db.Conversations.AnyAsync(c => c.Id == group));
-        Assert.Equal(2, await db.Members.CountAsync(m => m.ConversationId == group));
+        Assert.True(await db.Conversations.AnyAsync(c => c.Id == group, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Equal(2, await db.Members.CountAsync(m => m.ConversationId == group, cancellationToken: TestContext.Current.CancellationToken));
     }
 }

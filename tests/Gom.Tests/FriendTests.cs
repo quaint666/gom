@@ -401,7 +401,7 @@ public class FriendTests(AppFixture app) : IClassFixture<AppFixture>
         await app.Befriend(a, b);
 
         using var r = await app.Call(Get, "/api/friends", cookie: ca);
-        var body = await r.Content.ReadAsStringAsync();
+        var body = await r.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain("passwordHash", body, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain(b.Id.ToString(), body);

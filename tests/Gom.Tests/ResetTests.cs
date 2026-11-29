@@ -35,7 +35,7 @@ public class ResetTests(AppFixture app) : IClassFixture<AppFixture>
         using var response = await app.Call(HttpMethod.Post, $"/api/users/{member.GomId}/reset-link", cookie: cookie);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var json = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var json = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
         var token = json.GetProperty("token").GetString()!;
         Assert.Equal("/reset/" + token, json.GetProperty("path").GetString());
         var link = await LinkFor(token);
@@ -85,7 +85,7 @@ public class ResetTests(AppFixture app) : IClassFixture<AppFixture>
 
         using var response = await app.Call(HttpMethod.Get, $"/api/reset/{token}");
 
-        var json = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var json = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
         Assert.Equal(member.GomId, json.GetProperty("gomId").GetString());
     }
 
@@ -136,7 +136,7 @@ public class ResetTests(AppFixture app) : IClassFixture<AppFixture>
         using var retry = await app.Call(HttpMethod.Post, $"/api/reset/{token}", new { password = NewPassword });
 
         Assert.Equal(HttpStatusCode.BadRequest, weak.StatusCode);
-        Assert.Contains("password_too_short", await weak.Content.ReadAsStringAsync());
+        Assert.Contains("password_too_short", await weak.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         Assert.Equal(HttpStatusCode.OK, retry.StatusCode);
     }
 
@@ -156,7 +156,7 @@ public class ResetTests(AppFixture app) : IClassFixture<AppFixture>
         var member = await app.AddUser();
         var token = await ResetToken(member.GomId);
         await using (var db = app.Db.NewContext())
-            await db.Users.Where(u => u.Id == member.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.DisabledAt, app.Clock.Now));
+            await db.Users.Where(u => u.Id == member.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.DisabledAt, app.Clock.Now), cancellationToken: TestContext.Current.CancellationToken);
         using var response = await app.Call(HttpMethod.Post, $"/api/reset/{token}", new { password = NewPassword });
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
@@ -195,7 +195,7 @@ public class ResetTests(AppFixture app) : IClassFixture<AppFixture>
         using var asMember = await app.Call(HttpMethod.Get, "/api/users", cookie: memberCookie);
 
         Assert.Equal(HttpStatusCode.OK, asOwner.StatusCode);
-        var text = await asOwner.Content.ReadAsStringAsync();
+        var text = await asOwner.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         Assert.Contains(member.GomId, text);
         Assert.DoesNotContain("passwordHash", text);
         Assert.Equal(HttpStatusCode.Forbidden, asMember.StatusCode);

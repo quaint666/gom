@@ -15,8 +15,8 @@ public class InstallableTests(WebApplicationFactory<Program> factory) : IClassFi
     [InlineData("/settings/invites")]
     public async Task Every_page_names_its_icon_manifest_and_colour(string path)
     {
-        using var response = await factory.CreateClient().GetAsync(path);
-        var html = await response.Content.ReadAsStringAsync();
+        using var response = await factory.CreateClient().GetAsync(path, cancellationToken: TestContext.Current.CancellationToken);
+        var html = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
 
         Assert.Contains("<link rel=\"icon\" href=\"/icon.svg\"", html);
         Assert.Contains("<link rel=\"manifest\" href=\"/manifest.webmanifest\">", html);
@@ -42,10 +42,10 @@ public class InstallableTests(WebApplicationFactory<Program> factory) : IClassFi
     public async Task The_manifest_makes_a_standalone_app_with_icons_that_exist_and_are_the_size_they_say()
     {
         var client = factory.CreateClient();
-        using var response = await client.GetAsync("/manifest.webmanifest");
+        using var response = await client.GetAsync("/manifest.webmanifest", cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("application/manifest+json", response.Content.Headers.ContentType?.MediaType);
-        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         var m = doc.RootElement;
         Assert.Equal("standalone", m.GetProperty("display").GetString());
         Assert.Equal("/", m.GetProperty("start_url").GetString());
@@ -57,7 +57,7 @@ public class InstallableTests(WebApplicationFactory<Program> factory) : IClassFi
         Assert.Contains(icons, i => i.GetProperty("purpose").GetString() == "maskable");
         foreach (var icon in icons)
         {
-            var bytes = await client.GetByteArrayAsync(icon.GetProperty("src").GetString());
+            var bytes = await client.GetByteArrayAsync(icon.GetProperty("src").GetString(), cancellationToken: TestContext.Current.CancellationToken);
             Assert.Equal(new byte[] { 0x89, 0x50, 0x4E, 0x47 }, bytes[..4]);   // a PNG
             var side = icon.GetProperty("sizes").GetString()!.Split('x')[0];
             var width = (bytes[16] << 24) | (bytes[17] << 16) | (bytes[18] << 8) | bytes[19];
@@ -69,24 +69,24 @@ public class InstallableTests(WebApplicationFactory<Program> factory) : IClassFi
     public async Task The_icon_and_the_offline_page_are_served()
     {
         var client = factory.CreateClient();
-        using var icon = await client.GetAsync("/icon.svg");
+        using var icon = await client.GetAsync("/icon.svg", cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, icon.StatusCode);
         Assert.Equal("image/svg+xml", icon.Content.Headers.ContentType?.MediaType);
-        using var offline = await client.GetAsync("/offline.html");
+        using var offline = await client.GetAsync("/offline.html", cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, offline.StatusCode);
-        var page = await offline.Content.ReadAsStringAsync();
+        var page = await offline.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         Assert.Contains("Mất kết nối", page);
         // "Thử lại" loads the same address again through this script; the page policy allows only scripts of our own.
         Assert.Contains("<script src=\"/offline.js\"></script>", page);
-        using var script = await client.GetAsync("/offline.js");
+        using var script = await client.GetAsync("/offline.js", cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, script.StatusCode);
-        Assert.Contains("location.reload()", await script.Content.ReadAsStringAsync());
+        Assert.Contains("location.reload()", await script.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public async Task The_page_policy_lets_the_page_use_its_own_manifest_and_worker_and_nothing_else()
     {
-        using var response = await factory.CreateClient().GetAsync("/");
+        using var response = await factory.CreateClient().GetAsync("/", cancellationToken: TestContext.Current.CancellationToken);
         var csp = response.Headers.GetValues("Content-Security-Policy").Single();
         Assert.Contains("manifest-src 'self'", csp);
         Assert.Contains("worker-src 'self'", csp);
@@ -95,10 +95,10 @@ public class InstallableTests(WebApplicationFactory<Program> factory) : IClassFi
     [Fact]
     public async Task The_service_worker_is_always_checked_with_the_server_and_leaves_the_api_and_the_socket_alone()
     {
-        using var response = await factory.CreateClient().GetAsync("/sw.js");
+        using var response = await factory.CreateClient().GetAsync("/sw.js", cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("no-cache", response.Headers.CacheControl?.ToString());
-        var js = await response.Content.ReadAsStringAsync();
+        var js = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         Assert.Contains("url.pathname.startsWith('/api/')", js);
         Assert.Contains("url.pathname === '/ws'", js);
         Assert.Contains("request.method !== 'GET'", js);
@@ -108,10 +108,10 @@ public class InstallableTests(WebApplicationFactory<Program> factory) : IClassFi
     public async Task Everything_the_service_worker_keeps_in_advance_exists()
     {
         var client = factory.CreateClient();
-        var js = await (await client.GetAsync("/sw.js")).Content.ReadAsStringAsync();
+        var js = await (await client.GetAsync("/sw.js", cancellationToken: TestContext.Current.CancellationToken)).Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         var kept = Regex.Match(js, @"const KEPT = \[([^\]]*)\]").Groups[1].Value;
         var paths = Regex.Matches(kept, @"'([^']+)'").Select(x => x.Groups[1].Value).ToList();
         Assert.NotEmpty(paths);
-        foreach (var path in paths) Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(path)).StatusCode);
+        foreach (var path in paths) Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(path, cancellationToken: TestContext.Current.CancellationToken)).StatusCode);
     }
 }

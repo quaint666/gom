@@ -31,7 +31,7 @@ public class SessionTests(AppFixture app) : IClassFixture<AppFixture>
         using var response = await Call(HttpMethod.Get, "/api/me", cookie);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var json = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var json = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
         Assert.Equal(user.GomId, json.GetProperty("gomId").GetString());
         Assert.True(json.TryGetProperty("isOwner", out _));
     }
@@ -111,7 +111,7 @@ public class SessionTests(AppFixture app) : IClassFixture<AppFixture>
         var user = await app.AddUser();
         var cookie = await app.SignIn(user.GomId);
         await using (var db = app.Db.NewContext())
-            await db.Users.Where(u => u.Id == user.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.DisabledAt, app.Clock.Now));
+            await db.Users.Where(u => u.Id == user.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.DisabledAt, app.Clock.Now), cancellationToken: TestContext.Current.CancellationToken);
 
         using var response = await Call(HttpMethod.Get, "/api/me", cookie);
 
@@ -142,12 +142,12 @@ public class SessionTests(AppFixture app) : IClassFixture<AppFixture>
 
         using var response = await Call(HttpMethod.Get, "/api/sessions", phone);
 
-        var list = (await response.Content.ReadFromJsonAsync<JsonElement>()).EnumerateArray().ToList();
+        var list = (await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken)).EnumerateArray().ToList();
         Assert.Equal(2, list.Count);
         Assert.Single(list, s => s.GetProperty("current").GetBoolean());
         Assert.Contains(list, s => s.GetProperty("deviceLabel").GetString() == "Safari on iPhone" && s.GetProperty("current").GetBoolean());
         Assert.Contains(list, s => s.GetProperty("deviceLabel").GetString() == "Firefox on Windows");
-        Assert.DoesNotContain("tokenHash", await response.Content.ReadAsStringAsync());
+        Assert.DoesNotContain("tokenHash", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]

@@ -57,7 +57,7 @@ public sealed class SocketLimitTests : IClassFixture<AppFixture>, IDisposable
             again = code;
             if (code is null) { fourth.Dispose(); break; }
             fourth.Dispose();
-            await Task.Delay(50);
+            await Task.Delay(50, cancellationToken: TestContext.Current.CancellationToken);
         }
         Assert.Null(again);
         second.Dispose();
@@ -86,9 +86,9 @@ public class ServerLimitsTests
         var file = Path.GetTempFileName();
         try
         {
-            await File.WriteAllTextAsync(file, "Limit                     Soft Limit           Hard Limit           Units\nMax open files            1024                 524288               files\n");
+            await File.WriteAllTextAsync(file, "Limit                     Soft Limit           Hard Limit           Units\nMax open files            1024                 524288               files\n", cancellationToken: TestContext.Current.CancellationToken);
             Assert.Equal(1024, Gom.Web.ServerLimits.OpenFilesLimit(file));
-            await File.WriteAllTextAsync(file, "Max open files            unlimited            unlimited            files\n");
+            await File.WriteAllTextAsync(file, "Max open files            unlimited            unlimited            files\n", cancellationToken: TestContext.Current.CancellationToken);
             Assert.Equal(long.MaxValue, Gom.Web.ServerLimits.OpenFilesLimit(file));
             Assert.Null(Gom.Web.ServerLimits.OpenFilesLimit(file + ".missing"));
         }
