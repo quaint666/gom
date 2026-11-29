@@ -15,6 +15,7 @@ public sealed class SocketLimitTests : IClassFixture<AppFixture>, IDisposable
         _app = app;
         _real = app.Factory.WithWebHostBuilder(b =>
         {
+            b.UseSetting("urls", "http://127.0.0.1:0");   // its own free port: the default :5000 is taken when two real-server tests overlap
             b.UseSetting("Server:MaxSockets", "2");
             b.UseSetting("Chat:MaxSocketsPerUser", "10");
         });
