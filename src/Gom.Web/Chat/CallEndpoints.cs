@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using Gom.Web.Auth;
 using Gom.Web.Chat.Live;
 using Gom.Web.Data;
+using Gom.Web.Social;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Npgsql;
@@ -481,7 +482,7 @@ public static class CallEndpoints
         {
             var conversation = await db.Calls.Where(k => k.Id == id).Select(k => (Guid?)k.ConversationId).SingleOrDefaultAsync(ct);
             if (conversation is null) return false;
-            await db.Database.ExecuteSqlAsync($"SELECT 1 FROM conversations WHERE id = {conversation.Value} FOR UPDATE", ct);
+            await GroupEndpoints.LockGroup(db, conversation.Value, ct);
             var ended = await db.Calls.Where(k => k.Id == id && k.State != CallState.Ended).ExecuteUpdateAsync(s => s
                 .SetProperty(k => k.State, CallState.Ended).SetProperty(k => k.Outcome, outcome).SetProperty(k => k.EndedAt, at), ct);
             if (ended == 0) return false;
