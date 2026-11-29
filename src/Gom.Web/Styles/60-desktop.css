@@ -27,9 +27,6 @@
 .info { flex-direction: column; gap: 12px; padding: 20px 16px; overflow-y: auto; background: var(--surface); }
 .info-top { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
 .info-top small { color: var(--muted); }
-.info-actions { display: flex; flex-direction: column; gap: 6px; }
-.info-actions .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
-.info-actions .btn .i { inline-size: 16px; block-size: 16px; }
 /* Disappearing messages in the information panel: the name with a clock, then the choice (or what it is) under it. */
 .info-setting { position: relative; display: flex; flex-direction: column; gap: 6px; }
 .setting-head { display: flex; align-items: center; gap: 4px; }
@@ -108,10 +105,10 @@ button.gm-main { cursor: pointer; }
 .gpick-row { display: flex; align-items: center; gap: 12px; min-block-size: 56px; cursor: pointer; }
 .gpick-row input { inline-size: 20px; block-size: 20px; flex: none; accent-color: var(--btn); }
 .info > * { flex-shrink: 0; }
-/* In a group the three actions are round buttons in a row, the name under each, as the mockups drew them. */
-.info:has(.gtop) .info-actions { flex-direction: row; justify-content: center; gap: 20px; }
-.info:has(.gtop) .info-actions .btn { flex-direction: column; gap: 6px; inline-size: auto; min-block-size: 0; padding: 0; border: 0; background: none; font-size: 12.5px; font-weight: 500; color: var(--text); }
-.info:has(.gtop) .info-actions .btn .i { inline-size: 20px; block-size: 20px; box-sizing: content-box; padding: 12px; border-radius: 50%; background: var(--hover); }
+/* The three actions are round buttons in a row, the name under each, in a group and in a one-to-one chat alike. */
+.info-actions { display: flex; flex-direction: row; justify-content: center; gap: 20px; }
+.info-actions .btn { display: flex; align-items: center; flex-direction: column; gap: 6px; inline-size: auto; min-block-size: 0; padding: 0; border: 0; background: none; font-size: 12.5px; font-weight: 500; color: var(--text); }
+.info-actions .btn .i { inline-size: 20px; block-size: 20px; box-sizing: content-box; padding: 12px; border-radius: 50%; background: var(--hover); }
 .gswitch { display: flex; align-items: center; gap: 14px; min-block-size: 56px; cursor: pointer; }
 .gswitch input { inline-size: 20px; block-size: 20px; flex: none; accent-color: var(--btn); }
 .gm-ask { align-items: flex-start; padding-block: 8px; }
@@ -120,10 +117,10 @@ button.gm-main { cursor: pointer; }
 .gnav .badge { flex: none; }
 /* The three round actions share the width, and a long label (English) wraps under its circle instead of pushing the panel wider. Beside the
    thread the circles stand alone: each has its name as a tooltip and for a screen reader. */
-.info:has(.gtop) .info-actions { gap: 8px; }
-.info:has(.gtop) .info-actions .btn { flex: 1 1 0; min-inline-size: 0; text-align: center; overflow-wrap: anywhere; }
+.info-actions { gap: 8px; }
+.info-actions .btn { flex: 1 1 0; min-inline-size: 0; text-align: center; overflow-wrap: anywhere; }
 @media (min-width: 1200px) {
-  .info:has(.gtop) .info-actions .lbl { display: none; }
-  .info:has(.gtop) .info-actions { gap: 20px; }
-  .info:has(.gtop) .info-actions .btn { flex: none; }
+  .info-actions .lbl { display: none; }
+  .info-actions { gap: 20px; }
+  .info-actions .btn { flex: none; }
 }

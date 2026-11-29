@@ -8,7 +8,7 @@ import { avatarTone, buildThread, callLength, callPreview, callTitle, clock, ini
 import type { LiveControl, LiveHandlers } from '../chat/live.js';
 import * as icons from '../icons.js';
 import { endsHold, focusMenu, forgetHold, menuItem, menuPoint, openedByHold, placeMenu as placeMenuAt, pressOnShade } from '../menu.js';
-import { createGroupPane } from '../chat/grouppane.js';
+import { createInfoPane } from '../chat/infopane.js';
 import { leaveAsk } from '../groupleave.js';
 import { dismissMenu, leaveInfo, leaveSheet, leaveThread, motionAllowed } from '../motion.js';
 import { swipeReady, swiped, SWIPE_READY } from '../swipe.js';
@@ -1016,17 +1016,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     paneNow = { t, page };
     return html`
     <aside class="info" aria-label=${say.chat.info} data-info-panel>
-      ${c.kind === 'group' ? groupPane.view(c) : html`
-      <div class="info-top">
-        ${chatAvatar(c, 'xl')}
-        <h2>${c.title ?? '…'}</h2>
-        <small>${c.kind === 'announce' ? say.chat.announcementsSub : c.peer ? peerLine(c) : ''}</small>
-      </div>
-      ${infoActions(c)}
-      ${c.kind === 'announce' ? nothing : disappearRow(c)}
-      ${infoPins()}
-      ${media(c.id)}`}
-      ${page && c.kind !== 'announce' && !(c.kind === 'group' && groupPane.inSub()) ? infoFoot(c) : nothing}
+      ${infoPane.view(c)}
+      ${page && c.kind !== 'announce' && !(c.kind === 'group' && infoPane.inSub()) ? infoFoot(c) : nothing}
     </aside>`;
   };
 
@@ -1049,10 +1040,11 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
           <span>${clip(p.body, CLIP.pin)}</span></button></li>`)}</ul>`;
 
   /** A group's information: its own pane (members, changes in place), with the shared pieces handed in. */
-  const groupPane = createGroupPane({
+  const infoPane = createInfoPane({
     root, api, update, openCard: (id) => openCard(id),
     members: (id) => people.get(id), setMembers: (id, m) => { people.set(id, m); },
     refreshList: () => refreshList(), leave: (id) => leaveGroup(id), outside: (close) => outside(close),
+    picture: (c) => chatAvatar(c, 'xl'), subline: (c) => c.kind === 'announce' ? say.chat.announcementsSub : peerLine(c),
     actions: (c) => infoActions(c), pins: () => infoPins(), media: (c) => html`${media(c.id)}`, disappear: (c) => disappearRow(c),
     disband: (id) => disbandGroup(id),
   });
@@ -1104,18 +1096,22 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     </div>`;
 
   /** At the foot of the phone's page: hide, block (one to one) and clear, as the list's menu has them. */
-  const infoFoot = (c: Conversation) => html`
-    <div class="info-foot">
-      ${c.hidden ? nothing : html`<button class="btn secondary" type="button" data-info-hide @click=${() => { closeInfoPage(); void hideConversation(c); }}>${icons.eyeOff()} ${say.chat.hide}</button>`}
+  const infoFoot = (c: Conversation) => {
+    const inner = (icon: TemplateResult, label: string) => html`<span class="lead-i">${icon}</span><span class="t"><b>${label}</b></span><span class="chev">${icons.chevron()}</span>`;
+    return html`
+    <ul class="nav gnav info-foot">
+      ${c.hidden ? nothing : html`<li><button type="button" data-info-hide @click=${() => { closeInfoPage(); void hideConversation(c); }}>${inner(icons.eyeOff(), say.chat.hide)}</button></li>`}
       ${c.kind === 'group' || c.peer === null || c.peer.deleted ? nothing
-        : html`<button class="btn secondary" type="button" data-info-block @click=${() => { openCard(c.peer!.id); card!.asking = 'block'; update(); }}>${icons.block()} ${say.common.block}</button>`}
-      ${infoClearing ? html`
-        <div class="ask" role="group" aria-labelledby="clear-q" data-info-clear-ask>
-          <p id="clear-q">${say.chat.clearQ}</p>
-          <button class="btn small" type="button" data-info-clear-yes @click=${() => { closeInfoPage(); void clearConversation(c); }}>${say.chat.deleteForMe}</button>
-          <button class="btn secondary small" type="button" data-info-clear-no @click=${() => { infoClearing = false; update(); }}>${say.common.cancel}</button>
-        </div>` : html`<button class="btn secondary danger-text" type="button" data-info-clear @click=${() => { infoClearing = true; update(); }}>${icons.trash()} ${say.chat.clear}</button>`}
-    </div>`;
+        : html`<li><button type="button" data-info-block @click=${() => { openCard(c.peer!.id); card!.asking = 'block'; update(); }}>${inner(icons.block(), say.common.block)}</button></li>`}
+      ${infoClearing ? nothing : html`<li><button class="danger" type="button" data-info-clear @click=${() => { infoClearing = true; update(); }}>${inner(icons.trash(), say.chat.clear)}</button></li>`}
+    </ul>
+    ${infoClearing ? html`
+      <div class="ask" role="group" aria-labelledby="clear-q" data-info-clear-ask>
+        <p id="clear-q">${say.chat.clearQ}</p>
+        <button class="btn small" type="button" data-info-clear-yes @click=${() => { closeInfoPage(); void clearConversation(c); }}>${say.chat.deleteForMe}</button>
+        <button class="btn secondary small" type="button" data-info-clear-no @click=${() => { infoClearing = false; update(); }}>${say.common.cancel}</button>
+      </div>` : nothing}`;
+  };
 
   /** Under a 1:1 conversation's name: their Gom ID only (H: the groups you share are in the info panel, so the line never wraps on a phone). */
   function peerLine(c: Conversation): string {
@@ -1406,7 +1402,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       ${rowMenuView()}
       ${openId === null ? cardView() : nothing}
       ${muteView()}
-      ${openId !== null && chatOf(openId)?.kind === 'group' ? groupPane.overlays(chatOf(openId)!) : nothing}
+      ${openId !== null && chatOf(openId)?.kind === 'group' ? infoPane.overlays(chatOf(openId)!) : nothing}
       ${appFileView()}
       ${lookView()}
       ${undoView()}

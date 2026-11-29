@@ -10,7 +10,7 @@ import { leaveAsk } from '../groupleave.js';
 import { errorBox, avatar } from '../ui.js';
 
 /** What the group pane needs from the conversation page around it: the lists it keeps, and the bits of the old panel it still shows. */
-export interface GroupPaneContext {
+export interface InfoPaneContext {
   root: HTMLElement;
   api: Api;
   update(): void;
@@ -24,6 +24,9 @@ export interface GroupPaneContext {
   leave(conversation: string): Promise<void>;
   /** A tap outside a dialog closes it. */
   outside(close: () => void): (e: MouseEvent) => void;
+  /** A one-to-one chat's (or the announcement channel's) picture, and the line under its name; a group has its own. */
+  picture(c: Conversation): TemplateResult;
+  subline(c: Conversation): string;
   /** The shared pieces of the conversation's information: what to find in it, what is pinned, pictures and files, disappearing messages. */
   actions(c: Conversation): TemplateResult;
   pins(c: Conversation): TemplateResult | typeof nothing;
@@ -42,11 +45,13 @@ type Dialog =
   | { kind: 'disband' };
 
 /**
- * A group's information, in the panel beside the thread or on a phone's page: its picture, name and size, then rows that open inside
- * the same panel (members, pictures and files, disappearing messages), with everything a leader or deputy may do done in place, in small
- * dialogs: change the name or picture, add people, make a deputy, hand over, remove. Nothing here leaves the conversation.
+ * A conversation's information, in the panel beside the thread or on a phone's page: its picture, name and a line, three round actions,
+ * then rows that open inside the same panel. A group has members, pictures and files, disappearing messages and (for those who manage
+ * it) management, with everything a leader or deputy may do done in place, in small dialogs: change the name or picture, add people,
+ * make a deputy, hand over, remove. A one-to-one chat and the announcement channel have the same look with pictures and files, and
+ * disappearing messages (not the channel). Nothing here leaves the conversation.
  */
-export function createGroupPane(ctx: GroupPaneContext) {
+export function createInfoPane(ctx: InfoPaneContext) {
   let current = '';
   let sub: Sub | null = null;
   let dialog: Dialog | null = null;
@@ -154,6 +159,20 @@ export function createGroupPane(ctx: GroupPaneContext) {
       <span class="lead-i">${icon}</span><span class="t"><b>${label}</b></span>${value === null ? nothing : html`<span class="gval">${value}</span>`}
       ${count === 0 ? nothing : html`<span class="badge" data-group-count aria-label=${say.chat.waitingCount(count)}>${count}</span>`}
       <span class="chev">${icons.chevron()}</span></button></li>`;
+
+  /** A one-to-one chat or the announcement channel: the same look as a group's, with the rows that apply. */
+  const plainRest = (c: Conversation) => html`
+    <div class="info-top gtop" data-info-top>
+      <div class="gtop-pic">${ctx.picture(c)}</div>
+      <h2>${c.title ?? '…'}</h2>
+      <small>${ctx.subline(c)}</small>
+    </div>
+    ${ctx.actions(c)}
+    ${ctx.pins(c)}
+    <ul class="nav gnav" data-group-rows>
+      ${row('media', icons.image(), say.chat.mediaRow, null, () => { sub = 'media'; ctx.update(); })}
+      ${c.kind === 'announce' ? nothing : row('disappear', icons.clock(), say.chat.disappear, c.disappearSeconds == null ? say.chat.disappearOffChoice : say.chat.lasts(c.disappearSeconds), () => { sub = 'disappear'; ctx.update(); })}
+    </ul>`;
 
   const rest = (c: Conversation) => {
     const members = ctx.members(c.id);
@@ -344,9 +363,9 @@ export function createGroupPane(ctx: GroupPaneContext) {
     view(c: Conversation): TemplateResult {
       if (c.id !== current) reset(c.id);
       // What waits for a leader or deputy loads once the members are known (it needs to know who you are).
-      if (loadedFor !== c.id && mayEdit(c.id)) void loadManage(c.id);
+      if (c.kind === 'group' && loadedFor !== c.id && mayEdit(c.id)) void loadManage(c.id);
       return html`
-        ${sub === null ? rest(c) : html`${subHead(sub === 'members' ? say.chat.membersHeading : sub === 'media' ? say.chat.mediaRow : sub === 'manage' ? say.chat.manageGroup : say.chat.disappear)}
+        ${sub === null ? (c.kind === 'group' ? rest(c) : plainRest(c)) : html`${subHead(sub === 'members' ? say.chat.membersHeading : sub === 'media' ? say.chat.mediaRow : sub === 'manage' ? say.chat.manageGroup : say.chat.disappear)}
           ${sub === 'members' ? membersView(c) : sub === 'media' ? ctx.media(c) : sub === 'manage' ? manageView(c) : ctx.disappear(c)}`}
         ${dialog === null && error !== null ? errorBox(error) : nothing}`;
     },

@@ -112,6 +112,8 @@ function start(opts: { lastSeq?: Record<string, number>; outbox?: Harness['outbo
 }
 
 const rows = () => [...root.querySelectorAll<HTMLElement>('[data-chat]')];
+/** Opens a row of the information panel (pictures and files, disappearing messages) inside it. */
+const openRow = async (name: 'media' | 'disappear'): Promise<void> => { root.querySelector<HTMLElement>(`[data-group-row="${name}"]`)!.click(); await flush(); };
 
 /**
  * jsdom has no layout: here each element of the page is 10 px below the one before it, so where the thread was scrolled to can
@@ -2392,6 +2394,7 @@ describe('chat: deleting a message for yourself', () => {
     const picture = { attachment: { id: 'px', kind: 'image' as const, name: 'a.webp', size: 1, width: 4, height: 3 }, messageId: 'id1', seq: 1, createdAt: at(10) };
     open({ media: vi.fn(async (_c: string, kind: string) => ok({ items: kind === 'image' ? [picture] : [], hasMore: false })) });
     await flush();
+    await openRow('media');
     expect(root.querySelector('[data-info-pic="px"]')).not.toBeNull();
     await menuOf('id1');
     root.querySelector<HTMLButtonElement>('button[data-hide]')!.click();
@@ -4238,6 +4241,7 @@ describe('chat: videos', () => {
     await flush();
     root.querySelector<HTMLButtonElement>('[data-info-page-open]')!.click();
     await flush(); await flush();
+    await openRow('media');
     const tile = root.querySelector<HTMLButtonElement>('[data-info-pic="v1"]')!;
     expect(tile.classList.contains('vtile')).toBe(true);
     expect(tile.getAttribute('aria-label')).toBe('Video clip.mp4, dài 0:42');
@@ -4588,6 +4592,7 @@ describe('chat: pictures and files', () => {
       try {
         open({ media: vi.fn(async (_c: string, kind: string) => ok({ items: kind === 'image' ? [listed('p9', 9)] : [], hasMore: false })) }, [msg(1, 'minh')]);
         await flush();
+        await openRow('media');
         await click('[data-info-pic="p9"]');
         expect(current()).toBe('/api/attachments/p9');
         expect(text(viewer()!.querySelector('[data-viewer-foot]')!)).toContain('Minh');
@@ -4886,6 +4891,7 @@ describe('chat: pictures and files', () => {
       const media = served([item('p1', 9)], [item('f1', 8, 'file', 'bảng.xlsx')]);
       open({ media }, [msg(1, 'minh', 'xin chào')]);   // the thread itself has no attachment at all
       await flush();
+      await openRow('media');
       expect(media).toHaveBeenCalledWith(C1, 'image', undefined, undefined);
       expect(media).toHaveBeenCalledWith(C1, 'file', undefined, undefined);
       expect(root.querySelector('[data-info-media] [data-info-pic="p1"]')).not.toBeNull();
@@ -4900,6 +4906,7 @@ describe('chat: pictures and files', () => {
           : before === undefined ? { items: [item('p9', 9), item('p8', 8)], hasMore: true } : { items: [item('p7', 7)], hasMore: false }));
       open({ media });
       await flush();
+      await openRow('media');
       expect(root.querySelectorAll('[data-info-pic]')).toHaveLength(2);
       root.querySelector<HTMLButtonElement>('[data-info-more="image"]')!.click();
       await flush();
@@ -4926,6 +4933,7 @@ describe('chat: pictures and files', () => {
       panel();
       const h = open({ media: served([item('p1', 1)], []) }, [msg(1, 'minh', 'a')]);
       await flush();
+      await openRow('media');
       h.handlers().event(C1, { seq: 2, kind: 'created', message: { ...msg(2, 'minh', ''), attachments: [att('p2')] } });
       await flush();
       expect([...root.querySelectorAll('[data-info-pic]')].map((e) => e.getAttribute('data-info-pic'))).toEqual(['p2', 'p1']);
@@ -6471,6 +6479,7 @@ describe('chat: the information page on a phone', () => {
     const listed = { attachment: picture, messageId: shown.id, seq: 1, createdAt: shown.createdAt, sender: shown.sender, body: shown.body };
     await open(start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [shown, msg(2, 'mom')] },
       api: { person: vi.fn(async () => ok(minhCard)), media: vi.fn(async (_c: string, kind: string) => ok({ items: kind === 'image' ? [listed] : [], hasMore: false })) } }));
+    await openRow('media');
     page()!.querySelector<HTMLButtonElement>('[data-info-pic="p1"]')!.click();
     await flush();
     root.querySelector<HTMLButtonElement>('[data-viewer-goto]')!.click();
@@ -6851,6 +6860,7 @@ describe('chat: disappearing messages', () => {
     start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [msg(1, 'minh')] } });
     await flush();
     await openInfo();
+    await openRow('disappear');
     const btn = () => row().querySelector<HTMLButtonElement>('[data-disappear-note]')!;
     const pop = () => row().querySelector<HTMLElement>('#disappear-note')!;
     expect(pop().getAttribute('role')).toBe('tooltip');
@@ -6876,6 +6886,7 @@ describe('chat: disappearing messages', () => {
     start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [msg(1, 'minh')] }, api: { setDisappear } });
     await flush();
     await openInfo();
+    await openRow('disappear');
     const select = row().querySelector<HTMLSelectElement>('select')!;
     expect([...select.options].map((o) => o.textContent)).toEqual(['Tắt', '15 phút', '30 phút', '1 giờ', '3 giờ', '6 giờ', '12 giờ', '1 ngày', '1 tuần']);
     expect(select.value).toBe('');
@@ -6908,12 +6919,62 @@ describe('chat: disappearing messages', () => {
     start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [msg(1, 'minh')] }, api: { setDisappear: vi.fn(async () => fail('not_friends', 403)) } });
     await flush();
     await openInfo();
+    await openRow('disappear');
     const select = row().querySelector<HTMLSelectElement>('select')!;
     select.value = '900';
     select.dispatchEvent(new Event('change', { bubbles: true }));
     await flush();
     expect(root.querySelector('[data-disappear-on]')).toBeNull();
     expect(row().querySelector<HTMLSelectElement>('select')!.value).toBe('');
+  });
+});
+
+describe('chat: a one-to-one chat\'s information has the group\'s look', () => {
+  const A = '33333333-3333-4333-8333-333333333333';
+  const panel = () => root.querySelector<HTMLElement>('[data-info-panel]')!;
+  beforeEach(() => { try { localStorage.setItem('gom-info', '1'); } catch { /* nothing to set */ } });
+  afterEach(() => { try { localStorage.removeItem('gom-info'); } catch { /* nothing to clear */ } });
+
+  it('shows the picture, the name and the Gom ID, three round actions, then the rows Pictures and files and Disappearing messages', async () => {
+    start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh', { disappearSeconds: 3600 })], history: { [C1]: [msg(1, 'minh')] } });
+    await flush();
+    expect(panel().querySelector('[data-info-top] h2')!.textContent).toBe('Minh');
+    expect(text(panel().querySelector('[data-info-top] small')!)).toBe('@minh');
+    expect([...panel().querySelectorAll('.info-actions .btn')].map((b) => b.getAttribute('aria-label'))).toEqual(['Tìm tin nhắn', 'Tắt thông báo', 'Màu và hình nền']);
+    const rowsText = [...panel().querySelectorAll('[data-group-rows] [data-group-row]')].map((r) => [r.getAttribute('data-group-row'), text(r)]);
+    expect(rowsText).toEqual([['media', 'Ảnh, video và tệp'], ['disappear', 'Tin nhắn tự xoá1 giờ']]);
+    expect(panel().querySelector('select')).toBeNull();
+    expect(panel().querySelector('.hint')).toBeNull();
+  });
+
+  it('opens a row inside the panel with a back arrow, and the back arrow returns to the rows', async () => {
+    start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [msg(1, 'minh')] } });
+    await flush();
+    await openRow('disappear');
+    expect(panel().querySelector('[data-info-disappear] select')).not.toBeNull();
+    expect(panel().querySelector('[data-group-rows]')).toBeNull();
+    panel().querySelector<HTMLButtonElement>('[data-group-sub-back]')!.click();
+    await flush();
+    expect(panel().querySelector('[data-group-rows]')).not.toBeNull();
+  });
+
+  it('gives the announcement channel the same look with only pictures and files', async () => {
+    start({ path: `/c/${A}`, chats: [chat(A, 'Thông báo', { kind: 'announce', peer: null })], history: { [A]: [msg(1, 'minh', 'xin chào', at(10, 1), A)] } });
+    await flush();
+    expect([...panel().querySelectorAll('[data-group-rows] [data-group-row]')].map((r) => r.getAttribute('data-group-row'))).toEqual(['media']);
+    expect([...panel().querySelectorAll('.info-actions .btn')].map((b) => b.getAttribute('aria-label'))).toEqual(['Tìm tin nhắn', 'Tắt thông báo']);
+  });
+
+  it('draws the foot of a phone\'s page as rows like the ones above it, not as boxed buttons', async () => {
+    start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [msg(1, 'minh')] }, api: { person: vi.fn(async () => ok({ id: 'u-minh', displayName: 'Minh', gomId: 'minh', friend: 'friends', commonGroups: [] })) } });
+    await flush();
+    root.querySelector<HTMLButtonElement>('[data-info-page-open]')!.click();
+    await flush();
+    const foot = root.querySelector('[data-info-page] .info-foot')!;
+    expect(foot.classList.contains('nav')).toBe(true);
+    expect([...foot.querySelectorAll('button')].map((b) => text(b))).toEqual(['Ẩn trò chuyện', 'Chặn', 'Xóa hội thoại']);
+    expect(foot.querySelector('.btn')).toBeNull();
+    expect(foot.querySelector('[data-info-clear]')!.classList.contains('danger')).toBe(true);
   });
 });
 
