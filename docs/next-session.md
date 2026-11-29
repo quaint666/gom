@@ -36,7 +36,15 @@ Claims are marked **[verified]** (seen in the code or real output), **[stated]**
   **[verified]**: the click that ends a hold lands on the sheet's shade and closed the menu at once, very likely why 1.6.0's
   long press "did nothing" for H **[inferred that this is what H saw]**; a desktop Chrome with touch emulation sends no
   `contextmenu` for a held touch (hence the timer as well). 1,176 page tests and the server tests pass; seen in Chrome at
-  1500 and 390 px.
+  1500 and 390 px. The last pass ran the same 20 checks in Chrome, Firefox and WebKit (Playwright's own builds; WebKit in the
+  `pw` distrobox over https) on the top of the stack **[verified]**: the card (its pencil opposite the ✕, the 10 px gap, the
+  camera menu inside it, Escape closing only that menu, its exit animation), the ⓘ popup on hover and by tap, the friend
+  panel, the mute and colour dialogs closing on a click outside, the panel views fading, Contacts' group menu and "Thông
+  tin nhóm", a right-click on a group row, and on a 390 px page the card as a sheet, the info page and the foot rows: 20 of
+  20 in Chrome and Firefox, 19 in WebKit and the twentieth (a 60 ms sample of the card leaving) fine when sampled every frame
+  (opacity .56 at 71 ms, gone at 131 ms). No console errors in Chrome or Firefox; WebKit's were its own viewport notice, a
+  404 on `/api/push` and Playwright's screenshot stylesheet refused by the CSP. Not seen: a real held finger (none of the
+  three sends one), and the app's WebView.
 - Four add migrations: #201 (`one_time_links.group_id`), #203 (`conversations.avatar_id`, notice 10 allowed), #204
   (`sticker_packs.everywhere`, `sticker_pack_chats`, `sticker_pack_people`) and #210 (`pg_trgm`, `gom_unaccent`, the
   trigram index on messages, then `ANALYZE messages`). #210's index reads every message once: seconds at Gom's size, about
