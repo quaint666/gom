@@ -24,30 +24,39 @@ public sealed partial class DiskBlobStore : IBlobStore
         return Path.Combine(_root, name[..2], name);
     }
 
-    public async Task WriteAsync(string name, ReadOnlyMemory<byte> bytes, CancellationToken ct)
+    /// <summary>
+    /// Every way in puts a file where it belongs like this: <paramref name="fill"/> writes it beside the final place, and only if it
+    /// says true is it moved into place, so a reader never sees half a file, a crash leaves no broken upload, and a refused one (false,
+    /// or an exception) leaves nothing behind.
+    /// </summary>
+    private static async Task<bool> PlaceAsync(string path, Func<string, Task<bool>> fill)
     {
-        var path = PathOf(name);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        // Written beside it and then moved into place, so a reader never sees half a file and a crash leaves no broken upload.
         var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
-            await File.WriteAllBytesAsync(temp, bytes, ct);
+            if (!await fill(temp)) return false;
             File.Move(temp, path, overwrite: true);
+            return true;
         }
         finally { if (File.Exists(temp)) File.Delete(temp); }
     }
 
+    public async Task WriteAsync(string name, ReadOnlyMemory<byte> bytes, CancellationToken ct) =>
+        await PlaceAsync(PathOf(name), async temp =>
+        {
+            await File.WriteAllBytesAsync(temp, bytes, ct);
+            return true;
+        });
+
     public async Task<long?> WriteStreamAsync(string name, ReadOnlyMemory<byte> head, Stream rest, long limit, CancellationToken ct)
     {
-        var path = PathOf(name);
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        // Written beside it and then moved into place, like a write; over the limit, the part written is thrown away.
-        var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        try
+        long? stored = null;
+        // Over the limit, the part written is thrown away.
+        await PlaceAsync(PathOf(name), async temp =>
         {
             long written = head.Length;
-            if (written > limit) return null;
+            if (written > limit) return false;
             await using (var output = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81_920, FileOptions.Asynchronous))
             {
                 await output.WriteAsync(head, ct);
@@ -56,14 +65,14 @@ public sealed partial class DiskBlobStore : IBlobStore
                 while ((n = await rest.ReadAsync(chunk, ct)) > 0)
                 {
                     written += n;
-                    if (written > limit) return null;
+                    if (written > limit) return false;
                     await output.WriteAsync(chunk.AsMemory(0, n), ct);
                 }
             }
-            File.Move(temp, path, overwrite: true);
-            return written;
-        }
-        finally { if (File.Exists(temp)) File.Delete(temp); }
+            stored = written;
+            return true;
+        });
+        return stored;
     }
 
     public async Task<bool> CopyAsync(string from, string to, CancellationToken ct)
@@ -71,22 +80,17 @@ public sealed partial class DiskBlobStore : IBlobStore
         var source = PathOf(from);
         var path = PathOf(to);
         if (!File.Exists(source)) return false;
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        // Copied beside it and then moved into place, like a write: a reader never sees half a file.
-        var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        try
+        return await PlaceAsync(path, async temp =>
         {
             try
             {
                 await using var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read, 81_920, FileOptions.Asynchronous | FileOptions.SequentialScan);
                 await using var output = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81_920, FileOptions.Asynchronous);
                 await input.CopyToAsync(output, ct);
+                return true;
             }
             catch (FileNotFoundException) { return false; }   // taken back while it was being copied
-            File.Move(temp, path, overwrite: true);
-            return true;
-        }
-        finally { if (File.Exists(temp)) File.Delete(temp); }
+        });
     }
 
     public Stream? OpenRead(string name)
