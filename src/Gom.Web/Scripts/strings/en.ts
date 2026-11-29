@@ -812,6 +812,10 @@ export const en: Strings = {
     version: (version: string): string => `Version ${version}`,
     latest: (version: string): string => `Latest: v${version}`,
     releases: [
+      { version: '1.7.2', items: [
+        'Closing a dialog gives the keyboard back to what opened it (the bell, a name, a button), so Tab carries on from there instead of from the top of the page.',
+        'When the server has to end a connection because of too many requests, or because it is full, the page is told why and reconnects by itself later.',
+      ] },
       { version: '1.7.1', items: [
         'In a friend\u2019s information, Block is the last row of the list and is red, like Leave group in a group. Hide and Delete conversation are no longer on this page (they are still in the menu when you hold a finger on a conversation).',
         'Dangerous items (Block, Leave group, Delete\u2026) turn red under the pointer and the finger, so they are not tapped by accident; each still asks first.',

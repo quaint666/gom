@@ -826,6 +826,10 @@ export const vi = {
     version: (version: string): string => `Bản ${version}`,
     latest: (version: string): string => `Mới nhất: v${version}`,
     releases: [
+      { version: '1.7.2', items: [
+        'Đóng một hộp thoại thì con trỏ bàn phím quay lại đúng chỗ đã mở nó (chuông, tên, nút), nên bấm Tab đi tiếp từ đó thay vì từ đầu trang.',
+        'Khi máy chủ phải ngắt kết nối vì quá nhiều yêu cầu hoặc đang đầy, trang nhận được lý do và tự nối lại sau.',
+      ] },
       { version: '1.7.1', items: [
         'Trong thông tin của một người bạn, nút Chặn nằm ở cuối danh sách và có màu đỏ, giống Rời nhóm trong nhóm. Ẩn trò chuyện và Xóa hội thoại không còn ở trang này (vẫn có trong menu khi giữ ngón tay vào một cuộc trò chuyện).',
         'Các mục nguy hiểm (Chặn, Rời nhóm, Xóa…) chuyển sang màu đỏ khi rê chuột hoặc chạm giữ, để không bấm nhầm; mỗi mục vẫn hỏi lại trước khi làm.',

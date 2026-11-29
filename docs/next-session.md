@@ -7,6 +7,10 @@ Claims are marked **[verified]** (seen in the code or real output), **[stated]**
 
 ## 1. Where things stand
 
+- Release 1.7.2 (a patch: #255 to #265 and this release PR; `v1.7.2` is **not** tagged: it waits for H's word) is the third review's
+  fixes: focus returns to what opened a dialog, a closed socket tells its code (1013, not 1006), at most 2,000 sockets and a
+  503 past them, a warning at start when the open-files limit is too low, and the tests on xunit.v3 with Dependabot set up.
+  No new APK is needed **[inferred: nothing native changed]**. Not seen by a person yet: focus on a real phone, the app's WebView.
 - Release 1.7.1 (#252 and the release #254, merged; `v1.7.1` tagged and published 2026-11-29) is two small looks on a friend's information page: Chặn is the
   last row of its list, red, and dangerous rows go red on hover and press. `gom-1.7.0.apk` (from `v1.7.0`, `ab0b76b`, sha256
   `18b76dd7…`, versionCode 10700) and `gom-1.7.1.apk` (from the release commit `4a0d4e0`, sha256 `8802723d…`, versionCode

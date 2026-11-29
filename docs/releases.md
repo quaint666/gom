@@ -44,6 +44,22 @@ Between releases, staging may run newer code than its number says: the number mo
 
 ## What's new
 
+### 1.7.2 (30 November 2026)
+
+Fixes, from the third whole-repository review of the code (#255 to #265). Web and server changes: the app's page loads them,
+so an app built from 1.7.1 does not need a new APK.
+
+**Changes**
+- Closing a dialog gives the keyboard back to what opened it (the bell, a name, a button), so Tab goes on from where you
+  were instead of from the top of the page (#262).
+- A connection the server ends because it is asking for too much, or has too many, now says why, and the page comes back
+  by itself later (#262, #263). The server holds at most 2,000 live connections and warns at start when the machine's
+  limit on open files is below what it allows (#263).
+- Behind the scenes: one place for the lock a conversation takes and for who counts as a usable person, the calls code in
+  files of its own (#255 to #258); temporary files an interrupted upload left are removed at start (#261); new tests for
+  "delete for me" in search, pins and files, for the sticker files and for sockets under load (#261); the tests run on
+  xunit.v3 (#265); Dependabot proposes updates every week (#264); the review's prompt, decisions and notes (#259, #260).
+
 ### 1.7.1 (29 November 2026)
 
 Two small looks on a friend's information page (#252). Web changes: the app's page loads them, so `gom-1.7.1.apk` carries the
