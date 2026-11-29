@@ -40,7 +40,7 @@ updates:
     groups:
       images: { update-types: [minor, patch] }
     ignore:
-      - dependency-name: "mcr.microsoft.com/dotnet/*"
+      - dependency-name: "dotnet/*"   # Dependabot names these images without the registry: dotnet/sdk, dotnet/aspnet
         update-types: ["version-update:semver-major"]
 
   - package-ecosystem: gradle
