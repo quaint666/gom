@@ -112,6 +112,8 @@ function start(opts: { lastSeq?: Record<string, number>; outbox?: Harness['outbo
 }
 
 const rows = () => [...root.querySelectorAll<HTMLElement>('[data-chat]')];
+/** Opens a row of the information panel (pictures and files, disappearing messages) inside it. */
+const openRow = async (name: 'media' | 'disappear'): Promise<void> => { root.querySelector<HTMLElement>(`[data-group-row="${name}"]`)!.click(); await flush(); };
 
 /**
  * jsdom has no layout: here each element of the page is 10 px below the one before it, so where the thread was scrolled to can
@@ -2169,6 +2171,22 @@ describe('chat: muting', () => {
     expect(h.api.setMute).not.toHaveBeenCalled();
   });
 
+  it('closes the dialog on a click on the dimmed area outside it, and not on a click inside it', async () => {
+    const h = open();
+    await flush();
+    bell().click();
+    await flush();
+    const panel = root.querySelector<HTMLDialogElement>('[data-mute-panel]')!;
+    panel.getBoundingClientRect = () => ({ left: 100, right: 300, top: 100, bottom: 300, width: 200, height: 200, x: 100, y: 100, toJSON: () => ({}) });
+    panel.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 200, clientY: 200 }));
+    await flush();
+    expect(root.querySelector('[data-mute-panel]')).not.toBeNull();
+    panel.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 20, clientY: 20 }));
+    await flush();
+    expect(root.querySelector('[data-mute-panel]')).toBeNull();
+    expect(h.api.setMute).not.toHaveBeenCalled();
+  });
+
   it('mutes until turned back on at once, and asks the server with no end', async () => {
     const h = open();
     await flush();
@@ -2376,6 +2394,7 @@ describe('chat: deleting a message for yourself', () => {
     const picture = { attachment: { id: 'px', kind: 'image' as const, name: 'a.webp', size: 1, width: 4, height: 3 }, messageId: 'id1', seq: 1, createdAt: at(10) };
     open({ media: vi.fn(async (_c: string, kind: string) => ok({ items: kind === 'image' ? [picture] : [], hasMore: false })) });
     await flush();
+    await openRow('media');
     expect(root.querySelector('[data-info-pic="px"]')).not.toBeNull();
     await menuOf('id1');
     root.querySelector<HTMLButtonElement>('button[data-hide]')!.click();
@@ -4077,6 +4096,25 @@ describe('chat: the desktop shell (rail, gear menu, info panel)', () => {
     expect(root.querySelector<HTMLElement>('.thread-pane .backdrop')!.dataset['pattern']).toBe('waves');
   });
 
+  it('closes the colour dialog on a click on the dimmed area outside it, without saving', async () => {
+    const setLook = vi.fn(async () => ok(undefined));
+    start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [msg(1, 'minh')] }, api: { setLook } });
+    await flush();
+    root.querySelector<HTMLButtonElement>('[data-info]')!.click();
+    await flush();
+    root.querySelector<HTMLButtonElement>('[data-info-look]')!.click();
+    await flush();
+    const panel = root.querySelector<HTMLDialogElement>('[data-look-panel]')!;
+    panel.getBoundingClientRect = () => ({ left: 100, right: 300, top: 100, bottom: 300, width: 200, height: 200, x: 100, y: 100, toJSON: () => ({}) });
+    panel.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 200, clientY: 200 }));
+    await flush();
+    expect(root.querySelector('[data-look-panel]')).not.toBeNull();
+    panel.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 20, clientY: 20 }));
+    await flush();
+    expect(root.querySelector('[data-look-panel]')).toBeNull();
+    expect(setLook).not.toHaveBeenCalled();
+  });
+
   it('keeps the dialog open with the reason when the server says no', async () => {
     const setLook = vi.fn(async () => fail('not_friends', 403));
     start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh', { palette: 'jade', pattern: 'dots' })], history: { [C1]: [msg(1, 'minh')] }, api: { setLook } });
@@ -4203,6 +4241,7 @@ describe('chat: videos', () => {
     await flush();
     root.querySelector<HTMLButtonElement>('[data-info-page-open]')!.click();
     await flush(); await flush();
+    await openRow('media');
     const tile = root.querySelector<HTMLButtonElement>('[data-info-pic="v1"]')!;
     expect(tile.classList.contains('vtile')).toBe(true);
     expect(tile.getAttribute('aria-label')).toBe('Video clip.mp4, dài 0:42');
@@ -4553,6 +4592,7 @@ describe('chat: pictures and files', () => {
       try {
         open({ media: vi.fn(async (_c: string, kind: string) => ok({ items: kind === 'image' ? [listed('p9', 9)] : [], hasMore: false })) }, [msg(1, 'minh')]);
         await flush();
+        await openRow('media');
         await click('[data-info-pic="p9"]');
         expect(current()).toBe('/api/attachments/p9');
         expect(text(viewer()!.querySelector('[data-viewer-foot]')!)).toContain('Minh');
@@ -4851,6 +4891,7 @@ describe('chat: pictures and files', () => {
       const media = served([item('p1', 9)], [item('f1', 8, 'file', 'bảng.xlsx')]);
       open({ media }, [msg(1, 'minh', 'xin chào')]);   // the thread itself has no attachment at all
       await flush();
+      await openRow('media');
       expect(media).toHaveBeenCalledWith(C1, 'image', undefined, undefined);
       expect(media).toHaveBeenCalledWith(C1, 'file', undefined, undefined);
       expect(root.querySelector('[data-info-media] [data-info-pic="p1"]')).not.toBeNull();
@@ -4865,6 +4906,7 @@ describe('chat: pictures and files', () => {
           : before === undefined ? { items: [item('p9', 9), item('p8', 8)], hasMore: true } : { items: [item('p7', 7)], hasMore: false }));
       open({ media });
       await flush();
+      await openRow('media');
       expect(root.querySelectorAll('[data-info-pic]')).toHaveLength(2);
       root.querySelector<HTMLButtonElement>('[data-info-more="image"]')!.click();
       await flush();
@@ -4891,6 +4933,7 @@ describe('chat: pictures and files', () => {
       panel();
       const h = open({ media: served([item('p1', 1)], []) }, [msg(1, 'minh', 'a')]);
       await flush();
+      await openRow('media');
       h.handlers().event(C1, { seq: 2, kind: 'created', message: { ...msg(2, 'minh', ''), attachments: [att('p2')] } });
       await flush();
       expect([...root.querySelectorAll('[data-info-pic]')].map((e) => e.getAttribute('data-info-pic'))).toEqual(['p2', 'p1']);
@@ -5869,6 +5912,72 @@ describe('the menu of a conversation in the list', () => {
     expect(document.activeElement).toBe(root.querySelector(`[data-row-menu="${C2}"]`));
   });
 
+  it('a one-to-one chat\'s menu offers Chặn, which asks first in the person\'s card, and a group\'s offers neither', async () => {
+    const h = start({ chats: [chat(C1, 'Minh'), chat(C3, 'Nhà', { kind: 'group', peer: null, memberCount: 3 })],
+      api: { person: vi.fn(async () => ok({ id: 'u-minh', displayName: 'Minh', gomId: 'minh', friend: 'friends', commonGroups: [] })) } });
+    await flush();
+    await openMenu(C1);
+    expect(item('block-chat')).not.toBeNull();
+    expect(item('leave-chat')).toBeNull();
+    item('block-chat')!.click();
+    await flush();
+    await flush();
+    expect(menuEl()).toBeNull();
+    expect(text(root.querySelector('[data-person-card]')!)).toContain('Chặn Minh?');
+    expect(h.api.block).not.toHaveBeenCalled();
+    root.querySelector<HTMLDialogElement>('[data-person-card]')!.dispatchEvent(new Event('close'));
+    await flush();
+    await openMenu(C3);
+    expect(item('block-chat')).toBeNull();
+    expect(item('leave-chat')).not.toBeNull();
+  });
+
+  it('leaving a group asks inside the menu first, then leaves; "Ở lại" leaves nothing', async () => {
+    const h = start({ chats: [chat(C3, 'Nhà', { kind: 'group', peer: null, memberCount: 3, role: 'member' })] });
+    await flush();
+    await openMenu(C3);
+    item('leave-chat')!.click();
+    await flush();
+    expect(menuEl()!.querySelector('[data-confirm-leave]')).not.toBeNull();
+    expect(h.api.leaveGroup).not.toHaveBeenCalled();
+    menuEl()!.querySelector<HTMLButtonElement>('[data-cancel-leave]')!.click();
+    await flush();
+    expect(menuEl()).toBeNull();
+    await openMenu(C3);
+    item('leave-chat')!.click();
+    await flush();
+    menuEl()!.querySelector<HTMLButtonElement>('[data-confirm-leave]')!.click();
+    await flush();
+    expect(h.api.leaveGroup).toHaveBeenCalledWith(C3);
+  });
+
+  it('tells a leader with others to hand over first: nothing to confirm, nothing sent', async () => {
+    const h = start({ chats: [chat(C3, 'Nhà', { kind: 'group', peer: null, memberCount: 3, role: 'leader' })] });
+    await flush();
+    await openMenu(C3);
+    item('leave-chat')!.click();
+    await flush();
+    expect(text(menuEl()!.querySelector('[data-leave-note]')!)).toContain('Chuyển quyền');
+    expect(menuEl()!.querySelector('[data-confirm-leave]')).toBeNull();
+    expect(h.api.leaveGroup).not.toHaveBeenCalled();
+  });
+
+  it('the announcement channel\'s menu has neither Chặn nor Rời nhóm', async () => {
+    start({ chats: [chat(C3, 'Thông báo', { kind: 'announce', peer: null })] });
+    await flush();
+    await openMenu(C3);
+    expect(item('block-chat')).toBeNull();
+    expect(item('leave-chat')).toBeNull();
+  });
+
+  it('draws no Close button on a sheet (a tap on the dimmed area closes it), but keeps one for a keyboard', async () => {
+    start({ chats: [chat(C1, 'Minh')] });
+    await flush();
+    await openMenu(C1);
+    expect(item('close-row-menu')).not.toBeNull();
+    expect(item('close-row-menu')!.classList.contains('close-menu')).toBe(true);
+  });
+
   it('right-click on a row opens the same menu instead of the browser\'s', async () => {
     start({ chats: [chat(C1, 'Minh')] });
     await flush();
@@ -6154,24 +6263,74 @@ describe('quieter menus', () => {
     Object.assign(new Event(type, { bubbles: true, cancelable: true }), { pointerType: init.pointerType ?? 'touch', clientX: init.clientX ?? 100, clientY: init.clientY ?? 100 });
   const menuEl = () => root.querySelector('[data-conversation-menu]');
 
-  it('a finger held on a row for a second opens its menu, and the click that ends it does not open the conversation', async () => {
+  it('a finger held on a row (the browser\'s long-press event) opens its menu, and the tap that ends it does not open the conversation', async () => {
     const h = start({ chats: [chat(C1, 'Minh')] });
+    h.coarse.value = true;
     await flush();
-    rows()[0]!.dispatchEvent(pointer('pointerdown'));
-    const timer = h.timers[h.timers.length - 1]!;
-    expect(timer.ms).toBe(1000);
-    expect(menuEl()).toBeNull();
-    timer.fn();
+    const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    rows()[0]!.dispatchEvent(e);
     await flush();
+    expect(e.defaultPrevented).toBe(true);
     expect(menuEl()).not.toBeNull();
     rows()[0]!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
     await flush();
     expect(h.nav.push).not.toHaveBeenCalled();
     // The next tap opens it as usual.
     root.querySelector<HTMLElement>('[data-close-row-menu]')!.click();
+    await flush();
     rows()[0]!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
     await flush();
     expect(h.nav.push).toHaveBeenCalledWith(`/c/${C1}`);
+  });
+
+  it('a finger held on a row for half a second opens its menu too, where the browser sends no long-press event, and not before', async () => {
+    const h = start({ chats: [chat(C1, 'Minh')] });
+    await flush();
+    rows()[0]!.dispatchEvent(pointer('pointerdown'));
+    const timer = h.timers[h.timers.length - 1]!;
+    expect(timer.ms).toBe(500);
+    expect(menuEl()).toBeNull();
+    timer.fn();
+    await flush();
+    expect(menuEl()).not.toBeNull();
+    // The tap that ends it does not open the conversation.
+    rows()[0]!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    await flush();
+    expect(h.nav.push).not.toHaveBeenCalled();
+  });
+
+  it('the click that ends the hold lands on the shade and does not close the menu; a later tap outside does', async () => {
+    const h = start({ chats: [chat(C1, 'Minh')] });
+    await flush();
+    rows()[0]!.dispatchEvent(pointer('pointerdown'));
+    h.timers[h.timers.length - 1]!.fn();
+    await flush();
+    const shade = () => root.querySelector<HTMLElement>('[data-scrim]')!;
+    rows()[0]!.dispatchEvent(pointer('pointerup'));
+    shade().click();
+    await flush();
+    expect(menuEl()).not.toBeNull();
+    shade().dispatchEvent(pointer('pointerdown'));
+    shade().dispatchEvent(pointer('pointerup'));
+    shade().click();
+    await flush();
+    await new Promise((r) => setTimeout(r, 300));
+    expect(menuEl()).toBeNull();
+  });
+
+  it('the press and the browser\'s long-press event, both arriving, open the menu once', async () => {
+    const h = start({ chats: [chat(C1, 'Minh')] });
+    h.coarse.value = true;
+    await flush();
+    rows()[0]!.dispatchEvent(pointer('pointerdown'));
+    const timer = h.timers[h.timers.length - 1]!;
+    rows()[0]!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    await flush();
+    const first = menuEl();
+    expect(first).not.toBeNull();
+    timer.fn();
+    await flush();
+    expect(menuEl()).toBe(first);
   });
 
   it('a finger lifted early, or moving on to scroll, opens nothing; a mouse press is not a long press', async () => {
@@ -6192,15 +6351,14 @@ describe('quieter menus', () => {
     expect(menuEl()).toBeNull();
   });
 
-  it('on a phone the browser\'s own long-press menu is held back, and right-click opens nothing extra', async () => {
-    const h = start({ chats: [chat(C1, 'Minh')] });
-    h.coarse.value = true;
+  it('a right-click opens the menu where it was made', async () => {
+    start({ chats: [chat(C1, 'Minh')] });
     await flush();
-    const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 50, clientY: 60 });
     rows()[0]!.dispatchEvent(e);
     await flush();
     expect(e.defaultPrevented).toBe(true);
-    expect(menuEl()).toBeNull();
+    expect(menuEl()).not.toBeNull();
   });
 
   it('a press outside the emoji and sticker panel closes it; a press inside it or on its button does not', async () => {
@@ -6241,35 +6399,179 @@ describe('chat: the information page on a phone', () => {
   });
 
   const groupChat = { id: G, kind: 'group' as const, title: 'Nhà', peer: null, lastSeq: 0, lastReadSeq: 0, unread: 0, lastMessage: null, memberCount: 2 };
-  const startGroup = () => start({ path: `/c/${G}`, chats: [groupChat], api: { groupMembers: vi.fn(async () => ok([])) } });
 
-  it.each(['[data-group-info]', '[data-group-info-pic]'])('a group\'s %s opens its information page on a phone, as a step in the history', async (sel) => {
+  const members = (role: 'leader' | 'deputy' | 'member') => [
+    { id: 'u-mom', displayName: 'Mẹ', isMe: true, isFriend: false, gomId: 'mom', request: 'none' as const, role },
+    { id: 'u-a', displayName: 'Anh', isMe: false, isFriend: true, gomId: 'anh', request: 'none' as const, role: 'leader' as const },
+    { id: 'u-b', displayName: 'Bảo', isMe: false, isFriend: false, gomId: null, request: 'none' as const, role: 'member' as const },
+  ];
+  const startCard = (role: 'leader' | 'deputy' | 'member', api: Record<string, unknown> = {}) =>
+    start({ path: `/c/${G}`, chats: [{ ...groupChat, memberCount: 3, role }], api: { groupMembers: vi.fn(async () => ok(members(role))), joinRequests: vi.fn(async () => ok({ requests: [{ id: 'u-x', displayName: 'Xuân', by: { id: 'u-a', displayName: 'Anh' } }] })), bans: vi.fn(async () => ok({ bans: [] })), ...api } });
+  const card = () => root.querySelector<HTMLElement>('[data-group-card]');
+
+  it.each(['[data-group-info]', '[data-group-info-pic]'])('a group\'s %s opens its card, not the information page or panel; the ⓘ opens those', async (sel) => {
     vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === '(max-width: 899.98px)', media: q }));
     try {
-      const h = startGroup();
+      const h = startCard('member');
       await flush();
       root.querySelector<HTMLButtonElement>(sel)!.click();
+      await flush();
+      expect(card()).not.toBeNull();
+      expect(page()).toBeNull();
+      expect(root.querySelector('[data-info-panel]')).toBeNull();
+      expect(h.nav.push).not.toHaveBeenCalled();
+      card()!.querySelector<HTMLButtonElement>('[data-close-card]')!.click();
+      await flush();
+      expect(card()).toBeNull();
+      root.querySelector<HTMLButtonElement>('[data-info-page-open]')!.click();
       await flush();
       expect(page()).not.toBeNull();
       expect(h.nav.push).toHaveBeenLastCalledWith(`/c/${G}#info`);
     } finally { vi.unstubAllGlobals(); }
   });
 
-  it.each(['[data-group-info]', '[data-group-info-pic]'])('a group\'s %s opens the panel beside the thread on a wide screen, and a second tap leaves it open', async (sel) => {
-    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === '(min-width: 1200px)', media: q }));
-    localStorage.removeItem('gom-info');
+  it('opens the group\'s card by itself when Contacts asked for it (?card=1), once, and tidies the address', async () => {
+    window.history.replaceState(null, '', `/c/${G}?card=1`);
     try {
-      const h = startGroup();
+      const h = startCard('member');
       await flush();
-      expect(root.querySelector('[data-info-panel]')).toBeNull();
-      root.querySelector<HTMLButtonElement>(sel)!.click();
+      expect(card()).not.toBeNull();
+      expect(h.nav.replace).toHaveBeenCalledWith(`/c/${G}`);
+      card()!.querySelector<HTMLButtonElement>('[data-close-card]')!.click();
       await flush();
-      expect(root.querySelector('[data-info-panel]')).not.toBeNull();
-      root.querySelector<HTMLButtonElement>(sel)!.click();
-      await flush();
-      expect(root.querySelector('[data-info-panel]')).not.toBeNull();
-      expect(h.nav.push).not.toHaveBeenCalled();
-    } finally { vi.unstubAllGlobals(); }
+      expect(card()).toBeNull();
+    } finally { window.history.replaceState(null, '', '/'); }
+  });
+
+  it('shows a plain member the picture, name, size, first members and Rời nhóm: no camera, pencil, add or management', async () => {
+    startCard('member');
+    await flush();
+    root.querySelector<HTMLButtonElement>('[data-group-info]')!.click();
+    await flush();
+    expect(card()!.querySelector('h2')!.textContent).toBe('Nhà');
+    expect(text(card()!.querySelector('.pcard-top small')!)).toBe('3 thành viên');
+    expect(card()!.querySelector('[data-group-rename], [data-group-picture], [data-group-add], [data-card-manage]')).toBeNull();
+    expect([...card()!.querySelectorAll('[data-card-member]')].map((m) => m.getAttribute('data-card-member'))).toEqual(['u-mom', 'u-a', 'u-b']);
+    expect(card()!.querySelector('[data-card-member="u-mom"]')!.tagName).toBe('SPAN');
+    expect(text(card()!.querySelector('[data-card-leave]')!)).toBe('Rời nhóm');
+    expect(card()!.querySelector('.gnav li:last-child .danger')).not.toBeNull();
+  });
+
+  it('gives a leader or deputy the camera, the pencil at the card\'s start opposite the ✕, "Thêm người" and "Quản lý nhóm" with its waiting count', async () => {
+    startCard('leader');
+    await flush();
+    root.querySelector<HTMLButtonElement>('[data-group-info]')!.click();
+    await flush(); await flush();
+    const head = card()!.querySelector('.pcard-head')!;
+    expect([...head.querySelectorAll('button')].map((b) => b.getAttribute('data-group-rename') !== null ? 'pencil' : b.getAttribute('data-close-card') !== null ? 'close' : '?')).toEqual(['pencil', 'close']);
+    expect(card()!.querySelector('[data-group-picture]')).not.toBeNull();
+    expect(text(card()!.querySelector('[data-group-add]')!)).toContain('Thêm người');
+    expect(text(card()!.querySelector('[data-card-manage]')!)).toContain('Quản lý nhóm 1');
+  });
+
+  it('opens a member\'s own card from the strip, and the member list in the panel from the ⋯, closing the group card first', async () => {
+    startCard('member', { person: vi.fn(async () => ok({ id: 'u-a', displayName: 'Anh', gomId: 'anh', friend: 'friends', commonGroups: [] })) });
+    await flush();
+    root.querySelector<HTMLButtonElement>('[data-group-info]')!.click();
+    await flush();
+    card()!.querySelector<HTMLButtonElement>('[data-card-member="u-a"]')!.click();
+    await flush(); await flush();
+    expect(root.querySelector('[data-person-card]')).not.toBeNull();
+    root.querySelector<HTMLDialogElement>('[data-person-card]')!.dispatchEvent(new Event('close'));
+    await flush();
+    card()!.querySelector<HTMLButtonElement>('[data-card-more]')!.click();
+    await flush();
+    expect(card()).toBeNull();
+    expect(root.querySelector('[data-info-panel]')).not.toBeNull();
+    expect(root.querySelectorAll('[data-info-member]')).toHaveLength(3);
+  });
+
+  it('"Quản lý nhóm" on the card opens management in the panel', async () => {
+    startCard('leader');
+    await flush();
+    root.querySelector<HTMLButtonElement>('[data-group-info]')!.click();
+    await flush(); await flush();
+    card()!.querySelector<HTMLButtonElement>('[data-card-manage]')!.click();
+    await flush();
+    expect(card()).toBeNull();
+    expect(root.querySelector('[data-request="u-x"]')).not.toBeNull();
+  });
+
+  it('renames from the card\'s pencil in a dialog over it, and the card is still there after', async () => {
+    const renameGroup = vi.fn(async () => ok(undefined));
+    startCard('leader', { renameGroup });
+    await flush();
+    root.querySelector<HTMLButtonElement>('[data-group-info]')!.click();
+    await flush(); await flush();
+    card()!.querySelector<HTMLButtonElement>('[data-group-rename]')!.click();
+    await flush();
+    expect(root.querySelector('[data-group-dialog]')).not.toBeNull();
+    root.querySelector<HTMLButtonElement>('[data-gd-close]')!.click();
+    await flush();
+    expect(root.querySelector('[data-group-dialog]')).toBeNull();
+    expect(card()).not.toBeNull();
+  });
+
+  it('asks before leaving from the card, over it; a leader with others is told to hand over first', async () => {
+    const h = startCard('member');
+    await flush();
+    root.querySelector<HTMLButtonElement>('[data-group-info]')!.click();
+    await flush();
+    card()!.querySelector<HTMLButtonElement>('[data-card-leave]')!.click();
+    await flush();
+    expect(h.api.leaveGroup).not.toHaveBeenCalled();
+    root.querySelector<HTMLButtonElement>('[data-info-leave-yes]')!.click();
+    await flush();
+    expect(h.api.leaveGroup).toHaveBeenCalledWith(G);
+    expect(card()).toBeNull();
+  });
+
+  it('tells a leader to hand over first', async () => {
+    const h = startCard('leader');
+    await flush();
+    root.querySelector<HTMLButtonElement>('[data-group-info]')!.click();
+    await flush(); await flush();
+    card()!.querySelector<HTMLButtonElement>('[data-card-leave]')!.click();
+    await flush();
+    expect(root.querySelector('[data-info-leader-note]')).not.toBeNull();
+    expect(root.querySelector('[data-info-leave-yes]')).toBeNull();
+    expect(h.api.leaveGroup).not.toHaveBeenCalled();
+  });
+
+  it('with the camera\'s menu open, Escape closes that menu and leaves the card', async () => {
+    startCard('leader');
+    await flush();
+    root.querySelector<HTMLButtonElement>('[data-group-info]')!.click();
+    await flush(); await flush();
+    card()!.querySelector<HTMLButtonElement>('[data-group-picture]')!.click();
+    await flush();
+    const menu = card()!.querySelector<HTMLElement>('[data-row-actions]')!;
+    expect(menu).not.toBeNull();
+    const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    menu.dispatchEvent(e);
+    await flush();
+    expect(e.defaultPrevented).toBe(true);
+    expect(card()).not.toBeNull();
+    expect(card()!.querySelector('[data-row-actions]')).toBeNull();
+  });
+
+  it('closes the card on a click on the dimmed area outside it, and on Escape', async () => {
+    startCard('member');
+    await flush();
+    root.querySelector<HTMLButtonElement>('[data-group-info]')!.click();
+    await flush();
+    card()!.getBoundingClientRect = () => ({ left: 100, right: 300, top: 100, bottom: 300, width: 200, height: 200, x: 100, y: 100, toJSON: () => ({}) });
+    card()!.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 200, clientY: 200 }));
+    await flush();
+    expect(card()).not.toBeNull();
+    card()!.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 10, clientY: 10 }));
+    await flush();
+    expect(card()).toBeNull();
+    root.querySelector<HTMLButtonElement>('[data-group-info-pic]')!.click();
+    await flush();
+    card()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    await flush();
+    expect(card()).toBeNull();
   });
 
   it('opens as a step in the history, shows search and mute, and the back button steps back to the thread', async () => {
@@ -6321,6 +6623,7 @@ describe('chat: the information page on a phone', () => {
     const listed = { attachment: picture, messageId: shown.id, seq: 1, createdAt: shown.createdAt, sender: shown.sender, body: shown.body };
     await open(start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [shown, msg(2, 'mom')] },
       api: { person: vi.fn(async () => ok(minhCard)), media: vi.fn(async (_c: string, kind: string) => ok({ items: kind === 'image' ? [listed] : [], hasMore: false })) } }));
+    await openRow('media');
     page()!.querySelector<HTMLButtonElement>('[data-info-pic="p1"]')!.click();
     await flush();
     root.querySelector<HTMLButtonElement>('[data-viewer-goto]')!.click();
@@ -6680,7 +6983,7 @@ describe('chat: disappearing messages', () => {
     start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [line(1, 86_400), line(2, 900), line(3, 0)] } });
     await flush();
     const said = [...root.querySelectorAll('[data-notice]')].map((n) => text(n));
-    expect(said).toEqual(['Minh đã bật tin nhắn tự xoá: 1 ngày', 'Minh đã bật tin nhắn tự xoá: 15 phút', 'Minh đã tắt tin nhắn tự xoá']);
+    expect(said).toEqual(['Minh đã bật tin nhắn tự xóa: 1 ngày', 'Minh đã bật tin nhắn tự xóa: 15 phút', 'Minh đã tắt tin nhắn tự xóa']);
   });
 
   it('takes a message away at its time, with a timer for the next one due, and shows a clock in the header while it is on', async () => {
@@ -6694,7 +6997,32 @@ describe('chat: disappearing messages', () => {
     expect(shown).toContain('còn 90 giây');
     expect(shown).toContain('giữ mãi');
     expect(h.timers.filter((t) => t.live && t.ms === 90_000)).toHaveLength(1);
-    expect(root.querySelector('[data-disappear-on]')!.getAttribute('aria-label')).toBe('Tin nhắn tự xoá sau 1 giờ');
+    expect(root.querySelector('[data-disappear-on]')!.getAttribute('aria-label')).toBe('Tin nhắn tự xóa sau 1 giờ');
+  });
+
+  it('explains what it cannot reach in a small popup beside the label, not in the panel; a tap shows it and a tap outside, Escape or the ⓘ hides it', async () => {
+    start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [msg(1, 'minh')] } });
+    await flush();
+    await openInfo();
+    await openRow('disappear');
+    const btn = () => row().querySelector<HTMLButtonElement>('[data-disappear-note]')!;
+    const pop = () => row().querySelector<HTMLElement>('#disappear-note')!;
+    expect(pop().getAttribute('role')).toBe('tooltip');
+    expect(btn().getAttribute('aria-describedby')).toBe('disappear-note');
+    expect(btn().getAttribute('aria-label')).toBe('Về tin nhắn tự xóa');
+    expect(text(pop())).toContain('ảnh chụp màn hình');
+    expect(row().querySelector('.hint')).toBeNull();
+    expect(pop().hasAttribute('data-open')).toBe(false);
+    btn().click(); await flush();
+    expect(pop().hasAttribute('data-open')).toBe(true);
+    expect(btn().getAttribute('aria-expanded')).toBe('true');
+    row().querySelector<HTMLElement>('[data-note-scrim]')!.click(); await flush();
+    expect(pop().hasAttribute('data-open')).toBe(false);
+    btn().click(); await flush();
+    row().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await flush();
+    expect(pop().hasAttribute('data-open')).toBe(false);
+    btn().click(); await flush(); btn().click(); await flush();
+    expect(pop().hasAttribute('data-open')).toBe(false);
   });
 
   it('lets either person in a one-to-one chat choose how long, from the eight lengths or off', async () => {
@@ -6702,6 +7030,7 @@ describe('chat: disappearing messages', () => {
     start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [msg(1, 'minh')] }, api: { setDisappear } });
     await flush();
     await openInfo();
+    await openRow('disappear');
     const select = row().querySelector<HTMLSelectElement>('select')!;
     expect([...select.options].map((o) => o.textContent)).toEqual(['Tắt', '15 phút', '30 phút', '1 giờ', '3 giờ', '6 giờ', '12 giờ', '1 ngày', '1 tuần']);
     expect(select.value).toBe('');
@@ -6734,12 +7063,75 @@ describe('chat: disappearing messages', () => {
     start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [msg(1, 'minh')] }, api: { setDisappear: vi.fn(async () => fail('not_friends', 403)) } });
     await flush();
     await openInfo();
+    await openRow('disappear');
     const select = row().querySelector<HTMLSelectElement>('select')!;
     select.value = '900';
     select.dispatchEvent(new Event('change', { bubbles: true }));
     await flush();
     expect(root.querySelector('[data-disappear-on]')).toBeNull();
     expect(row().querySelector<HTMLSelectElement>('select')!.value).toBe('');
+  });
+});
+
+describe('chat: a one-to-one chat\'s information has the group\'s look', () => {
+  const A = '33333333-3333-4333-8333-333333333333';
+  const panel = () => root.querySelector<HTMLElement>('[data-info-panel]')!;
+  beforeEach(() => { try { localStorage.setItem('gom-info', '1'); } catch { /* nothing to set */ } });
+  afterEach(() => { try { localStorage.removeItem('gom-info'); } catch { /* nothing to clear */ } });
+
+  it('shows the picture, the name and the Gom ID, three round actions, then the rows Pictures and files and Disappearing messages', async () => {
+    start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh', { disappearSeconds: 3600 })], history: { [C1]: [msg(1, 'minh')] } });
+    await flush();
+    expect(panel().querySelector('[data-info-top] h2')!.textContent).toBe('Minh');
+    expect(text(panel().querySelector('[data-info-top] small')!)).toBe('@minh');
+    expect([...panel().querySelectorAll('.info-actions .btn')].map((b) => b.getAttribute('aria-label'))).toEqual(['Tìm tin nhắn', 'Tắt thông báo', 'Màu và hình nền']);
+    const rowsText = [...panel().querySelectorAll('[data-group-rows] [data-group-row]')].map((r) => [r.getAttribute('data-group-row'), text(r)]);
+    expect(rowsText).toEqual([['media', 'Ảnh, video và tệp'], ['disappear', 'Tin nhắn tự xóa1 giờ']]);
+    expect(panel().querySelector('select')).toBeNull();
+    expect(panel().querySelector('.hint')).toBeNull();
+  });
+
+  it('opens a row inside the panel with a back arrow, and the back arrow returns to the rows', async () => {
+    start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [msg(1, 'minh')] } });
+    await flush();
+    await openRow('disappear');
+    expect(panel().querySelector('[data-info-disappear] select')).not.toBeNull();
+    expect(panel().querySelector('[data-group-rows]')).toBeNull();
+    panel().querySelector<HTMLButtonElement>('[data-group-sub-back]')!.click();
+    await flush();
+    expect(panel().querySelector('[data-group-rows]')).not.toBeNull();
+  });
+
+  it('draws each view of the panel in a wrapper of its own, so a view that changes fades in as a new one', async () => {
+    start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [msg(1, 'minh')] } });
+    await flush();
+    const rest = panel().querySelector('.info-view')!;
+    expect(rest).not.toBeNull();
+    await openRow('media');
+    const media = panel().querySelector('.info-view')!;
+    expect(media).not.toBe(rest);
+    panel().querySelector<HTMLButtonElement>('[data-group-sub-back]')!.click();
+    await flush();
+    expect(panel().querySelector('.info-view')).not.toBe(media);
+  });
+
+  it('gives the announcement channel the same look with only pictures and files', async () => {
+    start({ path: `/c/${A}`, chats: [chat(A, 'Thông báo', { kind: 'announce', peer: null })], history: { [A]: [msg(1, 'minh', 'xin chào', at(10, 1), A)] } });
+    await flush();
+    expect([...panel().querySelectorAll('[data-group-rows] [data-group-row]')].map((r) => r.getAttribute('data-group-row'))).toEqual(['media']);
+    expect([...panel().querySelectorAll('.info-actions .btn')].map((b) => b.getAttribute('aria-label'))).toEqual(['Tìm tin nhắn', 'Tắt thông báo']);
+  });
+
+  it('draws the foot of a phone\'s page as rows like the ones above it, not as boxed buttons', async () => {
+    start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [msg(1, 'minh')] }, api: { person: vi.fn(async () => ok({ id: 'u-minh', displayName: 'Minh', gomId: 'minh', friend: 'friends', commonGroups: [] })) } });
+    await flush();
+    root.querySelector<HTMLButtonElement>('[data-info-page-open]')!.click();
+    await flush();
+    const foot = root.querySelector('[data-info-page] .info-foot')!;
+    expect(foot.classList.contains('nav')).toBe(true);
+    expect([...foot.querySelectorAll('button')].map((b) => text(b))).toEqual(['Ẩn trò chuyện', 'Chặn', 'Xóa hội thoại']);
+    expect(foot.querySelector('.btn')).toBeNull();
+    expect(foot.querySelector('[data-info-clear]')!.classList.contains('danger')).toBe(true);
   });
 });
 

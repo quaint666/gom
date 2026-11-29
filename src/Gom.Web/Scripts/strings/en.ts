@@ -664,6 +664,7 @@ export const en: Strings = {
     soundPosition: 'Position in the sound',
     lasts: (seconds: number) => seconds < 3600 ? `${seconds / 60} minutes` : seconds < 86_400 ? (seconds === 3600 ? '1 hour' : `${seconds / 3600} hours`) : seconds < 604_800 ? (seconds === 86_400 ? '1 day' : `${seconds / 86_400} days`) : (seconds === 604_800 ? '1 week' : `${seconds / 604_800} weeks`),
     disappear: 'Disappearing messages',
+    disappearAbout: 'About disappearing messages',
     disappearNote: 'Messages sent after it is turned on are deleted for everyone after this long. It cannot reach notifications already shown on a phone, screenshots or forwarded copies.',
     disappearIn: (how: string) => `Messages disappear after ${how}`,
     disappearOffChoice: 'Off',
@@ -748,6 +749,7 @@ export const en: Strings = {
     manageGroup: 'Manage group',
     renameGroup: 'Rename the group',
     mediaRow: 'Pictures, videos and files',
+    seeAllMembers: 'See all members',
     addPeople: 'Add people',
     addNone: 'All your friends are already in the group.',
     addSearch: 'Search friends',
@@ -810,6 +812,14 @@ export const en: Strings = {
     version: (version: string): string => `Version ${version}`,
     latest: (version: string): string => `Latest: v${version}`,
     releases: [
+      { version: '1.7.0', items: [
+        'Tap the picture or the name of a group to see its card, like a friend\u2019s; the \u24D8 button opens the full information panel.',
+        'A friend\u2019s information now looks like a group\u2019s: round buttons, and the rows Pictures, videos and files, and Disappearing messages.',
+        'Hold a finger on a conversation (or on a friend or group in Contacts) for a menu. It now also has Block and Leave group, and no longer closes by itself when you lift your finger.',
+        'Tap outside the \u201CMute\u201D or \u201CColours and background\u201D box to close it.',
+        'What disappearing messages cannot reach is explained in a small \u24D8, not a paragraph in the panel.',
+        'Dialogs and the parts of the information panel come in and go out more smoothly.',
+      ] },
       { version: '1.6.0', items: [
         'A group\u2019s name, picture and members are changed right in its information panel, with no other page: tap the name or the picture of a group to open it.',
         'In a one-to-one chat the picture at the top opens the person\u2019s card, as the name does.',

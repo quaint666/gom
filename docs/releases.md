@@ -44,6 +44,29 @@ Between releases, staging may run newer code than its number says: the number mo
 
 ## What's new
 
+### 1.7.0 (29 November 2026)
+
+A group has a card of its own, a friend's information looks like a group's, a long press on a phone holds, and dialogs move
+(#245 to #249). These are web changes: the app's page loads them, so `gom-1.7.0.apk` carries the new version number, not new
+native code.
+
+**Changes**
+- A group's header picture or name opens its card (a dialog, a sheet on a phone), as a friend's do; the ⓘ alone opens the
+  information panel or page. The card shows the picture and name, the size, the first five members and "Rời nhóm"; the
+  leader and deputies also have the camera, a pencil, "Thêm người" and "Quản lý nhóm" (#248).
+- A friend's information (and the announcement channel's) has the group's look: round actions, then rows Ảnh, video và
+  tệp and Tin nhắn tự xóa; a phone page's foot is rows too (#247).
+- A held finger opens a conversation's menu after half a second, in the list and in Contacts, which gets a menu for a
+  group (Nhắn tin, Thông tin nhóm, Tắt thông báo, Rời nhóm). The list's menu gains Chặn and Rời nhóm, and a sheet draws no
+  "Đóng" (#246).
+- The mute and colour dialogs close on a tap outside them; the note on disappearing messages is a small ⓘ popup (#246).
+- Dialogs, and the views inside the information panel, come in and go out with the same motion as menus; one spelling,
+  "xóa" and "khóa" (#249).
+
+**Fixed**
+- The click that ends a hold landed on the sheet's shade and closed the menu the moment the finger lifted (reproduced in
+  Chrome with touch emulation; very likely why 1.6.0's long press seemed to do nothing) (#246).
+
 ### 1.6.0 (29 November 2026)
 
 A group's information is edited where it is shown, and menus on a phone look like Messenger's (#235 to #240). These are

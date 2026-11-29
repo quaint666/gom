@@ -7,9 +7,10 @@ import { linkify } from '../linkify.js';
 import { avatarTone, buildThread, callLength, callPreview, callTitle, clock, initials, listTime, mergeMedia, mergeMessages, missedByMe, noticeText, type Shown, type ThreadItem } from '../chat/model.js';
 import type { LiveControl, LiveHandlers } from '../chat/live.js';
 import * as icons from '../icons.js';
-import { menuItem, menuPoint, placeMenu as placeMenuAt } from '../menu.js';
-import { createGroupPane } from '../chat/grouppane.js';
-import { dismissMenu, leaveInfo, leaveSheet, leaveThread, motionAllowed } from '../motion.js';
+import { endsHold, focusMenu, forgetHold, menuItem, menuPoint, openedByHold, placeMenu as placeMenuAt, pressOnShade } from '../menu.js';
+import { createInfoPane } from '../chat/infopane.js';
+import { leaveAsk } from '../groupleave.js';
+import { dismissDialog, dismissMenu, leaveInfo, leaveSheet, leaveThread, motionAllowed } from '../motion.js';
 import { swipeReady, swiped, SWIPE_READY } from '../swipe.js';
 import { avatarUrl, errorBox } from '../ui.js';
 import { markedExcerpt, matches, type Run } from '../search.js';
@@ -186,6 +187,7 @@ const MAX_RETRY_WAIT_MS = 30_000;
 
 /** The signed-in start page: the list of conversations and, beside it (or instead of it on a phone), the open thread. */
 export function mountChat(root: HTMLElement, api: Api, go: (path: string) => void, deps: ChatDeps): void {
+  forgetHold();
   let me: User | null = null;
   let chats: Conversation[] | null = null;
   let openId: string | null = idFromPath();
@@ -200,8 +202,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   let scrollAnchor: number | null = null;
   /** `at` is where it was asked for (the pointer or the button), so a mouse gets it there; a finger always gets the sheet at the bottom. */
   let menu: { id: string; confirming: boolean; hide?: boolean; at?: { x: number; y: number } } | null = null;
-  /** The "..." menu of one conversation in the list; `confirming` while it asks before deleting the conversation for you. */
-  let rowMenu: { id: string; confirming: boolean; at?: { x: number; y: number } } | null = null;
+  /** The "..." menu of one conversation in the list; `confirming` while it asks before deleting the conversation for you, or before leaving a group. */
+  let rowMenu: { id: string; confirming: 'clear' | 'leave' | null; at?: { x: number; y: number } } | null = null;
   /** The search bar of the open conversation: what was asked, and what came back (null while waiting for the first answer). */
   /** Messages that just arrived from someone else in the open chat: they rise in once, and are forgotten a moment later. */
   const fresh = new Set<string>();
@@ -221,6 +223,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   /** A phone: the conversation's information shown as its own page (never remembered), and its "clear" question. */
   let infoPage = false;
   let infoClearing = false;
+  /** Contacts' "Thông tin nhóm" arrives as `/c/<id>?card=1`: the group's card opens once the list says it is a group. */
+  let wantCard = typeof location !== 'undefined' && new URLSearchParams(location.search).has('card');
   const people = new Map<string, GroupMember[]>();
   let searching: { q: string; results: ChatMessage[] | null; asked: string; ticket: number } | null = null;
   let found: string | null = null;
@@ -319,7 +323,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     ? html`<div class="av a1 ${size}" aria-hidden="true">${icons.megaphone()}</div>` : avatar(c?.title ?? '?', c ? pictureOf(c) : null, size);
   /** The header's picture: in a one-to-one chat it opens the person's card, in a group the group's information, as the name beside it does. */
   const headAvatar = (c: Conversation | undefined) => c?.peer ? html`<button class="av-btn" type="button" data-peer-card-pic aria-label=${say.chat.seeInfo(c.title ?? '')} @click=${() => openCard(c.peer!.id)}>${chatAvatar(c)}</button>`
-    : c?.kind === 'group' ? html`<button class="av-btn" type="button" data-group-info-pic aria-label=${say.chat.groupInfo} @click=${openGroupInfo}>${chatAvatar(c)}</button>` : chatAvatar(c);
+    : c?.kind === 'group' ? html`<button class="av-btn" type="button" data-group-info-pic aria-label=${say.chat.groupInfo} @click=${() => infoPane.openCard(c)}>${chatAvatar(c)}</button>` : chatAvatar(c);
   const pictureOf = (c: Conversation): string | null | undefined => c.kind === 'group' ? c.avatar : c.peer?.avatar;
   const memberPicture = (conversation: string, userId: string): string | null | undefined => people.get(conversation)?.find((m) => m.id === userId)?.avatar;
 
@@ -388,7 +392,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     // What can still be passed on or saved: a trimmed picture or file cannot.
     const kept = (m.attachments ?? []).filter((a) => !a.removed);
     return html`
-      <div class="scrim" data-scrim @click=${dismiss}></div>
+      <div class="scrim" data-scrim @pointerdown=${pressOnShade} @click=${() => { if (!endsHold()) dismiss(); }}></div>
       <div class="menu ${mine ? 'mine' : ''}" role="menu" aria-label=${say.chat.messageOptions} @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') dismiss(); }}>
       ${menu.hide ? html`
         <p>${say.chat.hideQ}</p>
@@ -862,7 +866,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     const pictures = f.attachments.filter((a) => a.kind === 'image').length;
     const files = f.attachments.length - pictures;
     const what = [pictures > 0 ? say.chat.pictureCount(pictures) : '', files > 0 ? say.chat.fileCount(files) : ''].filter((x) => x !== '').join(', ');
-    const cancel = () => { if (!f.busy) { forwarding = null; update(); } };
+    const cancel = () => { if (!f.busy) dismissDialog(root.querySelector('[data-forward-panel]'), () => { forwarding = null; update(); }); };
     const pickRow = (c: Conversation) => {
       const on = f.picked.includes(c.id);
       return html`<li><label class="fwd-row">
@@ -928,8 +932,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     update();
   }
 
-  /** The group's name or picture: beside the thread on a wide screen the panel opens (and stays), below that the page does. */
-  function openGroupInfo(): void {
+  /** Brings the information into view: beside the thread on a wide screen the panel opens (and stays), below that the page does. */
+  function showInfo(): void {
     if (typeof matchMedia !== 'function' || matchMedia('(min-width: 1200px)').matches) { if (!infoOpen) setInfo(true); return; }
     openInfoPage();
   }
@@ -1014,17 +1018,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     paneNow = { t, page };
     return html`
     <aside class="info" aria-label=${say.chat.info} data-info-panel>
-      ${c.kind === 'group' ? groupPane.view(c) : html`
-      <div class="info-top">
-        ${chatAvatar(c, 'xl')}
-        <h2>${c.title ?? '…'}</h2>
-        <small>${c.kind === 'announce' ? say.chat.announcementsSub : c.peer ? peerLine(c) : ''}</small>
-      </div>
-      ${infoActions(c)}
-      ${c.kind === 'announce' ? nothing : disappearRow(c)}
-      ${infoPins()}
-      ${media(c.id)}`}
-      ${page && c.kind !== 'announce' && !(c.kind === 'group' && groupPane.inSub()) ? infoFoot(c) : nothing}
+      ${infoPane.view(c)}
+      ${page && c.kind !== 'announce' && !(c.kind === 'group' && infoPane.inSub()) ? infoFoot(c) : nothing}
     </aside>`;
   };
 
@@ -1047,10 +1042,11 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
           <span>${clip(p.body, CLIP.pin)}</span></button></li>`)}</ul>`;
 
   /** A group's information: its own pane (members, changes in place), with the shared pieces handed in. */
-  const groupPane = createGroupPane({
+  const infoPane = createInfoPane({
     root, api, update, openCard: (id) => openCard(id),
     members: (id) => people.get(id), setMembers: (id, m) => { people.set(id, m); },
-    refreshList: () => refreshList(), leave: (id) => leaveGroup(id), outside: (close) => outside(close),
+    refreshList: () => refreshList(), showInfo, leave: (id) => leaveGroup(id), outside: (close) => outside(close),
+    picture: (c) => chatAvatar(c, 'xl'), subline: (c) => c.kind === 'announce' ? say.chat.announcementsSub : peerLine(c),
     actions: (c) => infoActions(c), pins: () => infoPins(), media: (c) => html`${media(c.id)}`, disappear: (c) => disappearRow(c),
     disband: (id) => disbandGroup(id),
   });
@@ -1060,18 +1056,28 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     ? c.peer !== null && c.peer.deleted !== true
     : (people.get(c.id) ?? []).some((m) => m.isMe && (m.role === 'leader' || m.role === 'deputy'));
 
-  /** Disappearing messages, in the information panel: a choice for those who may set it, else what it is. */
+  /** Whether the note about disappearing messages is shown by a tap (a mouse needs only to hover on the ⓘ, or the keyboard to reach it). */
+  let disappearNoteOpen = false;
+
+  /**
+   * Disappearing messages, in the information panel: a choice for those who may set it, else what it is. What it cannot reach is a
+   * small ⓘ beside the label whose popup floats over the panel, so the layout never moves.
+   */
   const disappearRow = (c: Conversation) => {
     const now = c.disappearSeconds ?? null;
     const name = (s: number | null) => s === null ? say.chat.disappearOffChoice : say.chat.lasts(s);
+    const closeNote = () => { disappearNoteOpen = false; update(); };
     return html`
-      <div class="info-setting" data-info-disappear>
-        <label for="disappear">${icons.clock()} ${say.chat.disappear}</label>
+      <div class="info-setting" data-info-disappear @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape' && disappearNoteOpen) { e.stopPropagation(); closeNote(); } }}>
+        ${disappearNoteOpen ? html`<div class="scrim clear" data-note-scrim @click=${closeNote}></div>` : nothing}
+        <div class="setting-head"><label for="disappear">${icons.clock()} ${say.chat.disappear}</label>
+          <button class="ib note-btn" type="button" data-disappear-note aria-label=${say.chat.disappearAbout} aria-describedby="disappear-note" aria-expanded=${disappearNoteOpen ? 'true' : 'false'}
+            @click=${() => { disappearNoteOpen = !disappearNoteOpen; update(); }}>${icons.info()}</button></div>
+        <div class="note-pop" id="disappear-note" role="tooltip" ?data-open=${disappearNoteOpen}>${say.chat.disappearNote}</div>
         ${maySetDisappear(c) ? html`<select id="disappear" .value=${liveValue(String(now ?? ''))} @change=${(e: Event) => void setDisappear(c, (e.target as HTMLSelectElement).value)}>
             ${[null, ...limits().disappearChoices].map((s) => html`<option value=${s ?? ''} ?selected=${s === now}>${name(s)}</option>`)}</select>`
           : html`<b>${name(now)}</b>`}
-      </div>
-      <p class="hint">${say.chat.disappearNote}</p>`;
+      </div>`;
   };
 
   async function setDisappear(c: Conversation, value: string): Promise<void> {
@@ -1092,18 +1098,22 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     </div>`;
 
   /** At the foot of the phone's page: hide, block (one to one) and clear, as the list's menu has them. */
-  const infoFoot = (c: Conversation) => html`
-    <div class="info-foot">
-      ${c.hidden ? nothing : html`<button class="btn secondary" type="button" data-info-hide @click=${() => { closeInfoPage(); void hideConversation(c); }}>${icons.eyeOff()} ${say.chat.hide}</button>`}
+  const infoFoot = (c: Conversation) => {
+    const inner = (icon: TemplateResult, label: string) => html`<span class="lead-i">${icon}</span><span class="t"><b>${label}</b></span><span class="chev">${icons.chevron()}</span>`;
+    return html`
+    <ul class="nav gnav info-foot">
+      ${c.hidden ? nothing : html`<li><button type="button" data-info-hide @click=${() => { closeInfoPage(); void hideConversation(c); }}>${inner(icons.eyeOff(), say.chat.hide)}</button></li>`}
       ${c.kind === 'group' || c.peer === null || c.peer.deleted ? nothing
-        : html`<button class="btn secondary" type="button" data-info-block @click=${() => { openCard(c.peer!.id); card!.asking = 'block'; update(); }}>${icons.block()} ${say.common.block}</button>`}
-      ${infoClearing ? html`
-        <div class="ask" role="group" aria-labelledby="clear-q" data-info-clear-ask>
-          <p id="clear-q">${say.chat.clearQ}</p>
-          <button class="btn small" type="button" data-info-clear-yes @click=${() => { closeInfoPage(); void clearConversation(c); }}>${say.chat.deleteForMe}</button>
-          <button class="btn secondary small" type="button" data-info-clear-no @click=${() => { infoClearing = false; update(); }}>${say.common.cancel}</button>
-        </div>` : html`<button class="btn secondary danger-text" type="button" data-info-clear @click=${() => { infoClearing = true; update(); }}>${icons.trash()} ${say.chat.clear}</button>`}
-    </div>`;
+        : html`<li><button type="button" data-info-block @click=${() => { openCard(c.peer!.id); card!.asking = 'block'; update(); }}>${inner(icons.block(), say.common.block)}</button></li>`}
+      ${infoClearing ? nothing : html`<li><button class="danger" type="button" data-info-clear @click=${() => { infoClearing = true; update(); }}>${inner(icons.trash(), say.chat.clear)}</button></li>`}
+    </ul>
+    ${infoClearing ? html`
+      <div class="ask" role="group" aria-labelledby="clear-q" data-info-clear-ask>
+        <p id="clear-q">${say.chat.clearQ}</p>
+        <button class="btn small" type="button" data-info-clear-yes @click=${() => { closeInfoPage(); void clearConversation(c); }}>${say.chat.deleteForMe}</button>
+        <button class="btn secondary small" type="button" data-info-clear-no @click=${() => { infoClearing = false; update(); }}>${say.common.cancel}</button>
+      </div>` : nothing}`;
+  };
 
   /** Under a 1:1 conversation's name: their Gom ID only (H: the groups you share are in the info panel, so the line never wraps on a phone). */
   function peerLine(c: Conversation): string {
@@ -1130,7 +1140,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     const name = p?.displayName ?? '';
     // A friend request to someone who is not a friend goes through a group you are both in (an id alone is no way to find people).
     const via = p?.commonGroups[0]?.id ?? null;
-    const close = () => { card = null; update(); };
+    const close = () => dismissDialog(root.querySelector('[data-person-card]'), () => { card = null; update(); });
     return html`
       <dialog class="pcard" aria-labelledby="pcard-name" data-person-card data-modal @close=${close} @click=${outside(close)}
         @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); close(); } }}>
@@ -1187,7 +1197,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
           ${headAvatar(c)}
           ${c?.peer ? html`<button class="th-title as-link" type="button" data-peer-card aria-label=${say.chat.seeInfo(c.title ?? '')} @click=${() => openCard(c.peer!.id)}>
               <b>${c.title ?? '…'}</b><small>${peerLine(c)}</small></button>`
-            : c?.kind === 'group' ? html`<button class="th-title as-link" type="button" data-group-info aria-label=${say.chat.groupInfo} @click=${openGroupInfo}>
+            : c?.kind === 'group' ? html`<button class="th-title as-link" type="button" data-group-info aria-label=${say.chat.groupInfo} @click=${() => infoPane.openCard(c)}>
               <b>${c.title ?? '…'}</b><small>${say.common.members(c.memberCount ?? 0)}</small></button>`
             : html`<div class="th-title"><b>${c?.title ?? '…'}</b>${c?.kind === 'announce' ? html`<small>${say.chat.announcementsSub}</small>` : nothing}</div>`}
           ${c?.disappearSeconds ? html`<span class="th-timer" role="img" data-disappear-on aria-label=${say.chat.disappearIn(say.chat.lasts(c.disappearSeconds))}
@@ -1392,8 +1402,9 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       ${openId !== null && infoOpen && chatOf(openId) !== undefined ? infoPanel(chatOf(openId)!, threadOf(openId)) : nothing}
       ${openId !== null && infoPage && chatOf(openId) !== undefined ? infoSheet(chatOf(openId)!, threadOf(openId)) : nothing}
       ${rowMenuView()}
+      ${openId === null ? cardView() : nothing}
       ${muteView()}
-      ${openId !== null && chatOf(openId)?.kind === 'group' ? groupPane.overlays(chatOf(openId)!) : nothing}
+      ${openId !== null && chatOf(openId)?.kind === 'group' ? infoPane.overlays(chatOf(openId)!) : nothing}
       ${appFileView()}
       ${lookView()}
       ${undoView()}
@@ -1453,6 +1464,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   function update(): void {
     dropExpired();
     render(view(), root);
+    const asked = wantCard && openId !== null ? chatOf(openId) : undefined;
+    if (asked?.kind === 'group') { wantCard = false; deps.nav.replace(`/c/${asked.id}`); infoPane.openCard(asked); return; }
     scheduleExpiry();
     placeMenu();
     showDialogs();
@@ -1492,8 +1505,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   // ---- the person's actions
 
   function onRowClick(e: MouseEvent, id: string): void {
-    // The click that ends a long press opened the menu; it does not also open the conversation.
-    if (rowPressOpened) { rowPressOpened = false; e.preventDefault(); return; }
+    // The tap that may end a long press arrives with the menu already open; it does not also open the conversation.
+    if (rowMenu !== null) { e.preventDefault(); return; }
     if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
     open(id);
@@ -1902,9 +1915,9 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   const muteView = () => {
     const c = muting === null ? undefined : chats?.find((x) => x.id === muting);
     if (c === undefined) return nothing;
-    const close = () => { muting = null; update(); };
+    const close = () => dismissDialog(root.querySelector('[data-mute-panel]'), () => { muting = null; update(); });
     return html`
-      <dialog class="pcard mutes" aria-labelledby="mute-title" data-mute-panel data-modal @close=${close}
+      <dialog class="pcard mutes" aria-labelledby="mute-title" data-mute-panel data-modal @close=${close} @click=${outside(close)}
         @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); close(); } }}>
         <div class="pcard-head"><h2 id="mute-title">${say.common.mute}</h2><button class="ib" type="button" aria-label=${say.common.close} @click=${close}>${icons.close()}</button></div>
         <ul class="info-list">${MUTE_CHOICES.map(([key, label, end]) => html`
@@ -1919,7 +1932,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   const lookView = () => {
     const l = looking;
     if (l === null) return nothing;
-    const close = () => { looking = null; update(); };
+    const close = () => dismissDialog(root.querySelector('[data-look-panel]'), () => { looking = null; update(); });
     const save = async () => {
       l.busy = true; l.error = null; update();
       const result = await api.setLook(l.id, l.palette, l.pattern);
@@ -1947,7 +1960,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
           <span class="backdrop" data-pattern=${p} data-palette=${l.palette ?? nothing} aria-hidden="true"></span><span class="name">${say.settings.patterns[p]}</span></label>`)}
       </fieldset>`;
     return html`
-      <dialog class="pcard look" aria-labelledby="look-title" aria-describedby="look-note" data-look-panel data-modal @close=${close}
+      <dialog class="pcard look" aria-labelledby="look-title" aria-describedby="look-note" data-look-panel data-modal @close=${close} @click=${outside(close)}
         @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); close(); } }}>
         <div class="pcard-head"><button class="ib" type="button" aria-label=${say.common.close} @click=${close}>${icons.close()}</button></div>
         <h2 id="look-title">${say.chat.look}</h2>
@@ -1963,7 +1976,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   const appFileView = () => {
     const a = appFile;
     if (a === null) return nothing;
-    const close = () => { appFile = null; update(); };
+    const close = () => dismissDialog(root.querySelector('[data-app-file-panel]'), () => { appFile = null; update(); });
     const save = () => {
       const link = document.createElement('a');
       link.href = `/api/attachments/${a.id}`;
@@ -1999,25 +2012,26 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   // ---- the "..." menu of a conversation in the list: pin, mark unread, mute, make a group, hide, delete for me (all yours alone)
 
   function openRowMenu(id: string, at: { x: number; y: number }): void {
+    if (rowMenu?.id === id) return;   // the press and the browser's own long-press event both ask; the first one opens it
     menu = null;
-    rowMenu = { id, confirming: false, at: deps.coarsePointer() ? undefined : at };
+    rowMenu = { id, confirming: null, at: deps.coarsePointer() ? undefined : at };
     update();
-    root.querySelector<HTMLElement>('[data-conversation-menu] [role="menuitem"]')?.focus();
+    focusMenu(root.querySelector<HTMLElement>('[data-conversation-menu]'));
   }
 
   /**
-   * A finger held on a row for a second opens its menu (the "..." shows only on the open conversation's row, so the list stays calm).
-   * Longer than a message's 450 ms: a row is mostly tapped to open, and a held finger on a list is often the start of a scroll.
+   * A finger held on a row for half a second opens its menu, and the row takes the pressed tint meanwhile (CSS). Two things can say
+   * so, and the first wins: this timer, and the browser's own long-press event (`contextmenu`, below), which a phone sends at about
+   * the same time. Either may be missing on a given device, and a held finger that moves is scrolling.
    */
-  const ROW_PRESS_MS = 1000;
+  const ROW_PRESS_MS = 500;
   let rowPress: { timer: number; x: number; y: number } | null = null;
-  let rowPressOpened = false;
 
   function rowPressStart(e: PointerEvent, id: string): void {
     rowPressEnd();
     if (e.pointerType !== 'touch') return;
     const at = { x: e.clientX, y: e.clientY };
-    const timer = deps.timer.set(() => { rowPress = null; rowPressOpened = true; openRowMenu(id, at); }, ROW_PRESS_MS);
+    const timer = deps.timer.set(() => { rowPress = null; openedByHold(); openRowMenu(id, at); }, ROW_PRESS_MS);
     rowPress = { timer, ...at };
   }
 
@@ -2031,10 +2045,10 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     rowPress = null;
   }
 
-  /** Right-click opens the row's menu there. A finger's long press is handled above: its own menu from the browser is held back. */
+  /** A right-click opens the row's menu there; a finger's long press does too (its own link menu from the browser is held back). */
   function onRowContext(e: MouseEvent, id: string): void {
     e.preventDefault();
-    if (deps.coarsePointer()) return;
+    if (deps.coarsePointer()) openedByHold();
     openRowMenu(id, { x: e.clientX, y: e.clientY });
   }
 
@@ -2045,19 +2059,30 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     if (id !== undefined) root.querySelector<HTMLElement>(`[data-row-menu="${id}"]`)?.focus();
   }
 
+  /** Leaving a group, asked inside the list's menu: a leader with others is told to hand over first, with nothing to confirm. */
+  const leaveAsking = (c: Conversation) => {
+    const ask = leaveAsk(c.role, (c.memberCount ?? 0) > 1);
+    return ask.handOver ? html`
+        <p data-leave-note>${ask.note}</p>
+        <div class="ask"><button class="btn small" type="button" data-cancel-leave @click=${closeRowMenu}>${say.common.close}</button></div>` : html`
+        <p>${say.chat.leaveQ}</p><p class="hint">${ask.note}</p>
+        <div class="ask"><button class="btn small danger" type="button" data-confirm-leave @click=${() => { rowMenu = null; void leaveGroup(c.id); }}>${say.common.leaveGroup}</button>
+        <button class="btn secondary small" type="button" data-cancel-leave @click=${closeRowMenu}>${say.chat.stay}</button></div>`;
+  };
+
   const rowMenuView = () => {
     const c = rowMenu === null ? undefined : chatOf(rowMenu.id);
     if (c === undefined) return nothing;
     const unread = c.unread > 0 || c.markedUnread === true;
     const friend = c.kind === 'direct' && c.peer !== null && !c.peer.deleted && c.peer.gomId ? c.peer.gomId : null;
     return html`
-      <div class="scrim" data-scrim @click=${() => dismissMenu(root, closeRowMenu)}></div>
-      <div class="menu" role="menu" aria-label=${say.chat.optionsFor(c.title)} data-conversation-menu
+      <div class="scrim" data-scrim @pointerdown=${pressOnShade} @click=${() => { if (!endsHold()) dismissMenu(root, closeRowMenu); }}></div>
+      <div class="menu" role="menu" tabindex="-1" aria-label=${say.chat.optionsFor(c.title)} data-conversation-menu
         @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') dismissMenu(root, closeRowMenu); }}>
-      ${rowMenu!.confirming ? html`
+      ${rowMenu!.confirming === 'clear' ? html`
         <p>${say.chat.clearQ}</p>
         <div class="ask"><button class="btn small" type="button" data-confirm-clear @click=${() => void clearConversation(c)}>${say.chat.deleteForMe}</button>
-        <button class="btn secondary small" type="button" data-cancel-clear @click=${closeRowMenu}>${say.common.cancel}</button></div>` : html`
+        <button class="btn secondary small" type="button" data-cancel-clear @click=${closeRowMenu}>${say.common.cancel}</button></div>` : rowMenu!.confirming === 'leave' ? leaveAsking(c) : html`
         <div class="items-grid">
         ${c.kind === 'announce' ? nothing : c.pinned ? menuItem('unpin-chat', icons.pin(), say.chat.unpinChat, () => void setPinned(c, false)) : menuItem('pin-chat', icons.pin(), say.chat.pinChat, () => void setPinned(c, true))}
         ${unread ? menuItem('mark-read', icons.checks(), say.chat.markRead, () => void markAllRead(c)) : menuItem('mark-unread', icons.unread(), say.chat.markUnread, () => void setMarkedUnread(c))}
@@ -2066,7 +2091,9 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
         ${friend === null ? nothing : html`<a class="mi" role="menuitem" href=${`/groups/new?with=${encodeURIComponent(friend)}`} data-group-with>${icons.users()}<span>${say.chat.groupWith(c.title)}</span></a>`}
         ${c.kind === 'announce' ? nothing : html`${c.hidden ? menuItem('unhide-chat', icons.eye(), say.chat.unhide, () => void rowAction(api.setHidden(c.id, false)))
           : menuItem('hide-chat', icons.eyeOff(), say.chat.hide, () => void hideConversation(c))}
-        ${menuItem('clear-chat', icons.trash(), say.chat.clear, () => { rowMenu = { ...rowMenu!, confirming: true }; update(); root.querySelector<HTMLElement>('[data-confirm-clear]')?.focus(); }, true)}`}
+        ${c.kind === 'direct' && c.peer !== null && !c.peer.deleted ? menuItem('block-chat', icons.block(), say.common.block, () => { rowMenu = null; openCard(c.peer!.id); card!.asking = 'block'; update(); }) : nothing}
+        ${c.kind === 'group' ? menuItem('leave-chat', icons.signOut(), say.common.leaveGroup, () => { rowMenu = { ...rowMenu!, confirming: 'leave' }; update(); root.querySelector<HTMLElement>('[data-confirm-leave], [data-cancel-leave]')?.focus(); }, true) : nothing}
+        ${menuItem('clear-chat', icons.trash(), say.chat.clear, () => { rowMenu = { ...rowMenu!, confirming: 'clear' }; update(); root.querySelector<HTMLElement>('[data-confirm-clear]')?.focus(); }, true)}`}
         </div>
         <button class="btn secondary small close-menu" type="button" data-close-row-menu @click=${() => dismissMenu(root, closeRowMenu)}>${say.common.close}</button>`}
       </div>`;
@@ -2162,7 +2189,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   function pressStart(e: PointerEvent, m: Shown, hasMenu: boolean): void {
     pressEnd();
     if (!hasMenu || e.pointerType !== 'touch') return;
-    const timer = deps.timer.set(() => { press = null; menu = { id: m.id, confirming: false }; update(); }, LONG_PRESS_MS);
+    const timer = deps.timer.set(() => { press = null; openedByHold(); menu = { id: m.id, confirming: false }; update(); }, LONG_PRESS_MS);
     press = { timer, x: e.clientX, y: e.clientY };
   }
 

@@ -245,15 +245,50 @@ describe('friends page', () => {
       Object.assign(new Event(type, { bubbles: true }), { pointerType: 'touch', clientX: x, clientY: y }));
     const menuOpen = () => root.querySelector('[data-row-actions]') !== null;
 
-    it('opens after a finger is held for a second, and not before', async () => {
+    it('opens after a finger is held for half a second, and not before', async () => {
       vi.useFakeTimers();
       try {
         mount(); await vi.advanceTimersByTimeAsync(0);
         press('pointerdown');
-        await vi.advanceTimersByTimeAsync(900);
+        await vi.advanceTimersByTimeAsync(400);
         expect(menuOpen()).toBe(false);
         await vi.advanceTimersByTimeAsync(150);
         expect(menuOpen()).toBe(true);
+      } finally { vi.useRealTimers(); }
+    });
+
+    it('the click that ends the hold does not close the menu it opened; a later tap on the shade does', async () => {
+      vi.useFakeTimers();
+      try {
+        mount(); await vi.advanceTimersByTimeAsync(0);
+        press('pointerdown');
+        await vi.advanceTimersByTimeAsync(600);
+        expect(menuOpen()).toBe(true);
+        press('pointerup');
+        root.querySelector<HTMLElement>('[data-scrim]')!.click();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(menuOpen()).toBe(true);
+        const touch = (type: string) => root.querySelector<HTMLElement>('[data-scrim]')!.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { pointerType: 'touch' }));
+        touch('pointerdown'); touch('pointerup');
+        root.querySelector<HTMLElement>('[data-scrim]')!.click();
+        await vi.advanceTimersByTimeAsync(400);
+        expect(menuOpen()).toBe(false);
+      } finally { vi.useRealTimers(); }
+    });
+
+    it('opens from the browser\'s own long-press event too, once when both arrive', async () => {
+      vi.useFakeTimers();
+      try {
+        mount(); await vi.advanceTimersByTimeAsync(0);
+        press('pointerdown');
+        const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 5, clientY: 5 });
+        root.querySelector('[data-friend="minh"]')!.dispatchEvent(e);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(e.defaultPrevented).toBe(true);
+        expect(menuOpen()).toBe(true);
+        const first = root.querySelector('[data-row-actions]');
+        await vi.advanceTimersByTimeAsync(600);
+        expect(root.querySelector('[data-row-actions]')).toBe(first);
       } finally { vi.useRealTimers(); }
     });
 
@@ -266,6 +301,20 @@ describe('friends page', () => {
         await vi.advanceTimersByTimeAsync(1500);
         expect(menuOpen()).toBe(false);
       } finally { vi.useRealTimers(); }
+    });
+
+    it('puts the keyboard focus on the menu itself for a finger (no item looks chosen), and on its first item for a mouse', async () => {
+      const real = window.matchMedia;
+      try {
+        window.matchMedia = ((q: string) => ({ matches: q === '(pointer: coarse)' })) as typeof window.matchMedia;
+        mount(); await flush();
+        tray('minh'); await flush();
+        expect(document.activeElement).toBe(root.querySelector('[data-row-actions]'));
+        root.querySelector<HTMLElement>('[data-scrim]')!.click(); await flush();
+        window.matchMedia = ((q: string) => ({ matches: false, media: q })) as typeof window.matchMedia;
+        tray('minh'); await flush();
+        expect(document.activeElement).toBe(root.querySelector('[data-row-actions] [role="menuitem"]'));
+      } finally { window.matchMedia = real; }
     });
 
     it('opens on a right-click, with the browser\'s own menu held back', async () => {
@@ -286,6 +335,93 @@ describe('friends page', () => {
       expect(go).toHaveBeenCalledWith('/c/d1');
       tray('minh'); await flush(); choose('group-with'); await flush();
       expect(go).toHaveBeenLastCalledWith('/groups/new?with=minh');
+    });
+  });
+
+  describe('a group\'s menu in Contacts', () => {
+    const groupsTab = async (a = api()) => { mount(a); await flush(); root.querySelector<HTMLButtonElement>('[data-tab="groups"]')!.click(); await flush(); return a; };
+    const gmenu = () => root.querySelector('[data-row-actions]');
+    const open = async () => { root.querySelector<HTMLButtonElement>('[data-more-group="g1"]')!.click(); await flush(); };
+
+    it('opens from the group\'s "⋯" and from a long press or right-click on its row, and offers three things', async () => {
+      await groupsTab();
+      await open();
+      expect([...gmenu()!.querySelectorAll('[role="menuitem"]')].map((b) => text(b))).toEqual(['Nhắn tin', 'Thông tin nhóm', 'Tắt thông báo', 'Rời nhóm']);
+      expect(document.activeElement).toBe(gmenu()!.querySelector('[data-open-group]'));
+      root.querySelector<HTMLElement>('[data-scrim]')!.click(); await flush();
+      expect(gmenu()).toBeNull();
+      const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 8, clientY: 8 });
+      root.querySelector('[data-group="g1"]')!.closest('li')!.dispatchEvent(e);
+      await flush();
+      expect(e.defaultPrevented).toBe(true);
+      expect(gmenu()).not.toBeNull();
+    });
+
+    it('opens after a finger is held for half a second on the group\'s row', async () => {
+      vi.useFakeTimers();
+      try {
+        mount(); await vi.advanceTimersByTimeAsync(0);
+        root.querySelector<HTMLButtonElement>('[data-tab="groups"]')!.click(); await vi.advanceTimersByTimeAsync(0);
+        root.querySelector('[data-group="g1"]')!.closest('li')!.dispatchEvent(Object.assign(new Event('pointerdown', { bubbles: true }), { pointerType: 'touch', clientX: 5, clientY: 5 }));
+        await vi.advanceTimersByTimeAsync(600);
+        expect(gmenu()).not.toBeNull();
+      } finally { vi.useRealTimers(); }
+    });
+
+    it('"Nhắn tin" goes to the group\'s chat, and a plain tap on the row still does', async () => {
+      const go = vi.fn();
+      mountFriends(root, api(), go, 'https://gom.test'); await flush();
+      root.querySelector<HTMLButtonElement>('[data-tab="groups"]')!.click(); await flush();
+      await open();
+      gmenu()!.querySelector<HTMLButtonElement>('[data-open-group]')!.click(); await flush();
+      expect(go).toHaveBeenCalledWith('/c/g1');
+      expect(root.querySelector('[data-group="g1"]')!.getAttribute('href')).toBe('/c/g1');
+    });
+
+    it('"Thông tin nhóm" goes to the group\'s chat asking for its card', async () => {
+      const go = vi.fn();
+      mountFriends(root, api(), go, 'https://gom.test'); await flush();
+      root.querySelector<HTMLButtonElement>('[data-tab="groups"]')!.click(); await flush();
+      await open();
+      gmenu()!.querySelector<HTMLButtonElement>('[data-group-info]')!.click(); await flush();
+      expect(go).toHaveBeenCalledWith('/c/g1?card=1');
+    });
+
+    it('mutes until turned back on, and offers to unmute a muted group', async () => {
+      const a = await groupsTab();
+      await open();
+      gmenu()!.querySelector<HTMLButtonElement>('[data-mute-group]')!.click(); await flush();
+      expect(a.setMute).toHaveBeenCalledWith('g1', true);
+      const muted = [{ ...chatsList[0]!, muted: true, mutedUntil: null }, chatsList[1]!];
+      const b = await groupsTab(api({ conversations: vi.fn(async () => ok(muted)) }));
+      await open();
+      expect([...gmenu()!.querySelectorAll('[role="menuitem"]')].map((x) => text(x))[2]).toBe('Bật thông báo');
+      gmenu()!.querySelector<HTMLButtonElement>('[data-unmute-group]')!.click(); await flush();
+      expect(b.setMute).toHaveBeenCalledWith('g1', false);
+    });
+
+    it('asks before leaving, under the group\'s row, and leaves only on the yes', async () => {
+      const a = await groupsTab();
+      await open();
+      gmenu()!.querySelector<HTMLButtonElement>('[data-leave-group]')!.click(); await flush();
+      expect(root.querySelector('[data-leave-ask="g1"]')).not.toBeNull();
+      expect(a.leaveGroup).not.toHaveBeenCalled();
+      root.querySelector<HTMLButtonElement>('[data-cancel-leave]')!.click(); await flush();
+      expect(root.querySelector('[data-leave-ask]')).toBeNull();
+      await open();
+      gmenu()!.querySelector<HTMLButtonElement>('[data-leave-group]')!.click(); await flush();
+      root.querySelector<HTMLButtonElement>('[data-confirm-leave]')!.click(); await flush();
+      expect(a.leaveGroup).toHaveBeenCalledWith('g1');
+    });
+
+    it('tells a leader with others to hand over first, with nothing to confirm', async () => {
+      const lead = [{ ...chatsList[0]!, role: 'leader' }, chatsList[1]!];
+      const a = await groupsTab(api({ conversations: vi.fn(async () => ok(lead)) }));
+      await open();
+      gmenu()!.querySelector<HTMLButtonElement>('[data-leave-group]')!.click(); await flush();
+      expect(text(root.querySelector('[data-leave-ask="g1"]')!)).toContain('Chuyển quyền');
+      expect(root.querySelector('[data-confirm-leave]')).toBeNull();
+      expect(a.leaveGroup).not.toHaveBeenCalled();
     });
   });
 

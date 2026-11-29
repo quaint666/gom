@@ -275,13 +275,18 @@ label.btn.busy { opacity: .6; pointer-events: none; }
   .mrow .tools:focus-within { position: static; inline-size: auto; block-size: auto; clip-path: none; }
 }
 .scrim { position: fixed; inset: 0; z-index: 20; background: rgb(0 0 0 / .45); }
+.scrim.clear { background: transparent; }
 .menu {
   position: fixed; z-index: 21; inset-inline: 0; inset-block-end: 0; max-block-size: 85dvh; overflow-y: auto; padding: 12px 12px max(12px, env(safe-area-inset-bottom));
   background: var(--surface); border-block-start: 1px solid var(--border); border-radius: 18px 18px 0 0; box-shadow: 0 -6px 24px rgb(0 0 0 / .35);
   display: flex; flex-direction: column; gap: 10px;
 }
+.menu:focus { outline: none; }
 .menu p { text-align: center; }
 .menu .ask { display: flex; gap: 8px; justify-content: center; }
+/* A sheet has no Close button drawn (a tap on the dimmed area closes it, as Messenger's does); it stays for a keyboard and a screen reader. */
+.menu .close-menu { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+.menu .close-menu:focus-visible { position: static; inline-size: auto; block-size: auto; clip-path: none; }
 .menu .emoji-row { justify-content: space-around; padding: 6px 4px; border-radius: 26px; background: var(--bg); }
 /* A phone's menu is a sheet from the foot: a handle, then one row to a line, the icon in a column of its own (as Messenger's are). */
 .menu::before { content: ""; align-self: center; flex: none; inline-size: 40px; block-size: 4px; border-radius: 2px; background: var(--border); }
@@ -303,6 +308,5 @@ a.mi { text-decoration: none; }
   .menu::before { display: none; }
   .mi { gap: 12px; min-block-size: 36px; padding: 6px 10px; font-size: 14px; }
   .mi .i { inline-size: 18px; block-size: 18px; }
-  .menu .close-menu { display: none; }
 }
 

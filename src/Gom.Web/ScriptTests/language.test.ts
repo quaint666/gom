@@ -189,3 +189,20 @@ describe('counts of unread messages', () => {
     expect(en.chat.newMessages(100)).toBe('99+ new messages');
   });
 });
+
+describe('the Vietnamese spelling', () => {
+  /** Every string in the Vietnamese words, functions called with sample arguments. */
+  const everyString = (node: unknown, found: string[] = []): string[] => {
+    if (typeof node === 'string') found.push(node);
+    else if (typeof node === 'function') { try { everyString((node as (...a: unknown[]) => unknown)('a', 'b', 3), found); } catch { /* needs another argument: its words are checked where they are written */ } }
+    else if (Array.isArray(node)) node.forEach((n) => everyString(n, found));
+    else if (node !== null && typeof node === 'object') Object.values(node).forEach((n) => everyString(n, found));
+    return found;
+  };
+
+  it('writes xóa, khóa and hóa with the mark on the second vowel, never xoá, khoá or hoá', () => {
+    const strings = everyString(vietnamese);
+    expect(strings.length).toBeGreaterThan(500);
+    expect(strings.filter((t) => /(x|kh|h)o[áÁ]/i.test(t))).toEqual([]);
+  });
+});

@@ -27,11 +27,16 @@
 .info { flex-direction: column; gap: 12px; padding: 20px 16px; overflow-y: auto; background: var(--surface); }
 .info-top { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
 .info-top small { color: var(--muted); }
-.info-actions { display: flex; flex-direction: column; gap: 6px; }
-.info-actions .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
-.info-actions .btn .i { inline-size: 16px; block-size: 16px; }
 /* Disappearing messages in the information panel: the name with a clock, then the choice (or what it is) under it. */
-.info-setting { display: flex; flex-direction: column; gap: 6px; }
+.info-setting { position: relative; display: flex; flex-direction: column; gap: 6px; }
+.setting-head { display: flex; align-items: center; gap: 4px; }
+.note-btn { inline-size: 28px; block-size: 28px; color: var(--muted); }
+.note-btn .i { inline-size: 16px; block-size: 16px; }
+.note-btn[aria-expanded="true"] { color: var(--link); }
+/* The note about disappearing messages: a small popup over the panel (hover or keyboard focus on a computer, a tap on a phone). */
+.note-pop { position: absolute; z-index: 22; inset-inline: 0; inset-block-start: 34px; display: none; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px;
+  background: var(--surface); color: var(--text); font-size: 13px; line-height: 1.45; box-shadow: 0 8px 28px rgb(0 0 0 / .22); }
+.note-pop[data-open], .info-setting:has(.note-btn:hover) .note-pop, .info-setting:has(.note-btn:focus-visible) .note-pop { display: block; }
 .info-setting label { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
 .info-setting .i { inline-size: 16px; block-size: 16px; }
 /* In the thread's header while it is on: a small clock (its name says how long). */
@@ -100,10 +105,12 @@ button.gm-main { cursor: pointer; }
 .gpick-row { display: flex; align-items: center; gap: 12px; min-block-size: 56px; cursor: pointer; }
 .gpick-row input { inline-size: 20px; block-size: 20px; flex: none; accent-color: var(--btn); }
 .info > * { flex-shrink: 0; }
-/* In a group the three actions are round buttons in a row, the name under each, as the mockups drew them. */
-.info:has(.gtop) .info-actions { flex-direction: row; justify-content: center; gap: 20px; }
-.info:has(.gtop) .info-actions .btn { flex-direction: column; gap: 6px; inline-size: auto; min-block-size: 0; padding: 0; border: 0; background: none; font-size: 12.5px; font-weight: 500; color: var(--text); }
-.info:has(.gtop) .info-actions .btn .i { inline-size: 20px; block-size: 20px; box-sizing: content-box; padding: 12px; border-radius: 50%; background: var(--hover); }
+/* One view of the panel (the rows, or one of them opened): it fades in when it changes. */
+.info-view { display: flex; flex-direction: column; gap: 12px; }
+/* The three actions are round buttons in a row, the name under each, in a group and in a one-to-one chat alike. */
+.info-actions { display: flex; flex-direction: row; justify-content: center; gap: 20px; }
+.info-actions .btn { display: flex; align-items: center; flex-direction: column; gap: 6px; inline-size: auto; min-block-size: 0; padding: 0; border: 0; background: none; font-size: 12.5px; font-weight: 500; color: var(--text); }
+.info-actions .btn .i { inline-size: 20px; block-size: 20px; box-sizing: content-box; padding: 12px; border-radius: 50%; background: var(--hover); }
 .gswitch { display: flex; align-items: center; gap: 14px; min-block-size: 56px; cursor: pointer; }
 .gswitch input { inline-size: 20px; block-size: 20px; flex: none; accent-color: var(--btn); }
 .gm-ask { align-items: flex-start; padding-block: 8px; }
@@ -112,10 +119,23 @@ button.gm-main { cursor: pointer; }
 .gnav .badge { flex: none; }
 /* The three round actions share the width, and a long label (English) wraps under its circle instead of pushing the panel wider. Beside the
    thread the circles stand alone: each has its name as a tooltip and for a screen reader. */
-.info:has(.gtop) .info-actions { gap: 8px; }
-.info:has(.gtop) .info-actions .btn { flex: 1 1 0; min-inline-size: 0; text-align: center; overflow-wrap: anywhere; }
+.info-actions { gap: 8px; }
+.info-actions .btn { flex: 1 1 0; min-inline-size: 0; text-align: center; overflow-wrap: anywhere; }
 @media (min-width: 1200px) {
-  .info:has(.gtop) .info-actions .lbl { display: none; }
-  .info:has(.gtop) .info-actions { gap: 20px; }
-  .info:has(.gtop) .info-actions .btn { flex: none; }
+  .info-actions .lbl { display: none; }
+  .info-actions { gap: 20px; }
+  .info-actions .btn { flex: none; }
 }
+
+/* The group's card (from the header's picture or name): the picture and name close together, the first members, rows like the panel's. */
+.pcard-head.gcard-head { justify-content: space-between; align-items: center; }
+.gcard-top h2 { margin: 8px 0 0; font-size: 19px; text-wrap: balance; overflow-wrap: anywhere; }
+.gcard .pcard-actions { margin-block: 12px 4px; }
+.gcard h3 { margin-block: 16px 6px; }
+.gstrip { display: flex; align-items: center; margin-block: 2px 12px; }
+.gstrip-m { display: flex; flex: none; padding: 0; border: 0; border-radius: 50%; background: none; line-height: 0; }
+.gstrip-m + .gstrip-m { margin-inline-start: -8px; }
+.gstrip-m .av { inline-size: 36px; block-size: 36px; font-size: 14px; border: 2px solid var(--surface); }
+.gstrip-more { display: grid; place-items: center; flex: none; inline-size: 36px; block-size: 36px; margin-inline-start: 8px; padding: 0; border: 0; border-radius: 50%; background: var(--hover); color: var(--text); }
+.gstrip-more .i { inline-size: 18px; block-size: 18px; }
+.gcard .gnav { margin-block-start: 4px; }

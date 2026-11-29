@@ -5,8 +5,9 @@ import * as icons from '../icons.js';
 import { fold, matches } from '../search.js';
 import { appBar, avatar, errorBox, formatTime } from '../ui.js';
 import { limits } from '../limits.js';
-import { menuItem, menuPoint, menuView, placeMenu } from '../menu.js';
+import { focusMenu, forgetHold, menuItem, menuPoint, menuView, openedByHold, placeMenu } from '../menu.js';
 import { say } from '../say.js';
+import { leaveAsk } from '../groupleave.js';
 
 /** How many friends or groups "Gần đây" shows: the ones you last talked with. Fewer than that, and it would repeat the whole list. */
 const RECENT = 5;
@@ -15,6 +16,7 @@ const NONE: FriendLists = { friends: [], incoming: [], outgoing: [] };
 
 /** Contacts: friends and groups in two tabs with a search, and adding by ID or by your own link, answering requests, unfriending, blocking. */
 export function mountFriends(root: HTMLElement, api: Api, go: (path: string) => void, origin: string): void {
+  forgetHold();
   let user: User | null = null;
   let lists: FriendLists = NONE;
   let blocked: Person[] = [];
@@ -30,6 +32,9 @@ export function mountFriends(root: HTMLElement, api: Api, go: (path: string) => 
   let copied = '';
   let busy = false;
   let error: Failure | null = null;
+  /** The group whose menu is open (nothing to do with a friend's), and the group being asked about leaving. */
+  let groupMenu: { id: string; at: { x: number; y: number } } | null = null;
+  let leaving: Conversation | null = null;
   /** Unfriending and blocking ask first: one tap on the wrong row is easy. */
   let sure: { kind: 'unfriend' | 'block'; person: Person } | null = null;
 
@@ -56,10 +61,10 @@ export function mountFriends(root: HTMLElement, api: Api, go: (path: string) => 
   };
 
   /**
-   * A finger held on a friend for a second opens the same menu as the "...", as it does on the conversation list (a right-click does too;
-   * a held finger's own menu from the browser is held back). A finger that moves is scrolling.
+   * A finger held on a row for half a second opens its menu, and the browser's own long-press event (`contextmenu`) does too, at about
+   * the same time: either may be missing on a given device, and the first wins. A finger that moves is scrolling.
    */
-  const HOLD_MS = 1000;
+  const HOLD_MS = 500;
   const SLOP_PX = 10;
   let hold: { timer: number; x: number; y: number } | null = null;
 
@@ -69,11 +74,10 @@ export function mountFriends(root: HTMLElement, api: Api, go: (path: string) => 
     hold = null;
   }
 
-  function holdStart(e: PointerEvent, gomId: string): void {
+  function holdStart(e: PointerEvent, open: () => void): void {
     holdEnd();
     if (e.pointerType !== 'touch') return;
-    const at = { x: e.clientX, y: e.clientY };
-    hold = { timer: window.setTimeout(() => { hold = null; openMenu(gomId, at); }, HOLD_MS), ...at };
+    hold = { timer: window.setTimeout(() => { hold = null; openedByHold(); open(); }, HOLD_MS), x: e.clientX, y: e.clientY };
   }
 
   function holdMove(e: PointerEvent): void {
@@ -81,15 +85,16 @@ export function mountFriends(root: HTMLElement, api: Api, go: (path: string) => 
   }
 
   function openMenu(gomId: string, at: { x: number; y: number }): void {
+    if (menu?.gomId === gomId) return;
     menu = { gomId, at };
     update();
-    root.querySelector<HTMLElement>('[data-row-actions] [role="menuitem"]')?.focus();
+    focusMenu(root.querySelector<HTMLElement>('[data-row-actions]'));
   }
 
   const friendRow = (p: Person) => html`
-    <li class="li person" data-friend=${p.gomId} @pointerdown=${(e: PointerEvent) => holdStart(e, p.gomId)} @pointermove=${holdMove}
-      @pointerup=${holdEnd} @pointercancel=${holdEnd} @pointerleave=${holdEnd}
-      @contextmenu=${(e: MouseEvent) => { e.preventDefault(); if (typeof matchMedia !== 'function' || !matchMedia('(pointer: coarse)').matches) openMenu(p.gomId, menuPoint(e)); }}>
+    <li class="li person" data-friend=${p.gomId} @contextmenu=${(e: MouseEvent) => { e.preventDefault(); if (hold !== null) openedByHold(); openMenu(p.gomId, menuPoint(e)); }}
+      @pointerdown=${(e: PointerEvent) => holdStart(e, () => openMenu(p.gomId, { x: e.clientX, y: e.clientY }))} @pointermove=${holdMove}
+      @pointerup=${holdEnd} @pointercancel=${holdEnd} @pointerleave=${holdEnd}>
       <button class="rowmain" type="button" data-action="message" @click=${() => void message(p.gomId)}>${avatar(p.displayName, false, false, p.avatar)}
         <span class="t"><b>${p.displayName}</b><small>@${p.gomId}</small></span></button>
       <button class="ib li-more" type="button" data-more=${p.gomId} aria-label=${say.friends.optionsFor(p.displayName)} aria-haspopup="menu"
@@ -119,14 +124,60 @@ export function mountFriends(root: HTMLElement, api: Api, go: (path: string) => 
   }
 
   const groupRow = (c: Conversation) => html`
-    <li><a class="li person" href="/c/${c.id}" data-group=${c.id}>${avatar(c.title ?? '?', false, false, c.avatar)}
-      <span class="t"><b>${c.title ?? '…'}</b><small>${say.common.members(c.memberCount ?? 0)}</small></span></a></li>`;
+    <li class="li person" @contextmenu=${(e: MouseEvent) => { e.preventDefault(); if (hold !== null) openedByHold(); openGroupMenu(c.id, menuPoint(e)); }}
+      @pointerdown=${(e: PointerEvent) => holdStart(e, () => openGroupMenu(c.id, { x: e.clientX, y: e.clientY }))} @pointermove=${holdMove}
+      @pointerup=${holdEnd} @pointercancel=${holdEnd} @pointerleave=${holdEnd}>
+      <a class="rowmain" href="/c/${c.id}" data-group=${c.id}>${avatar(c.title ?? '?', false, false, c.avatar)}
+        <span class="t"><b>${c.title ?? '…'}</b><small>${say.common.members(c.memberCount ?? 0)}</small></span></a>
+      <button class="ib li-more" type="button" data-more-group=${c.id} aria-label=${say.friends.optionsFor(c.title ?? '')} aria-haspopup="menu"
+        aria-expanded=${groupMenu?.id === c.id ? 'true' : 'false'}
+        @click=${(e: MouseEvent) => openGroupMenu(c.id, menuPoint(e))}>${icons.more()}</button>
+    </li>
+    ${leaving?.id === c.id ? leaveQuestion(c) : nothing}`;
+
+  function openGroupMenu(id: string, at: { x: number; y: number }): void {
+    if (groupMenu?.id === id) return;
+    menu = null;
+    groupMenu = { id, at };
+    update();
+    focusMenu(root.querySelector<HTMLElement>('[data-row-actions]'));
+  }
+
+  /** A group's menu in Contacts: write in it, see its card, mute it (until turned back on), or leave it (asking first, under its row). */
+  const groupMenuOf = () => {
+    const c = groupMenu === null ? undefined : groups.find((g) => g.id === groupMenu!.id);
+    if (c === undefined) return nothing;
+    const muted = c.muted === true && (c.mutedUntil == null || new Date(c.mutedUntil).getTime() > Date.now());
+    return menuView(say.friends.optionsFor(c.title ?? ''), [
+      menuItem('open-group', icons.send(), say.chat.message, () => { groupMenu = null; go(`/c/${c.id}`); }),
+      menuItem('group-info', icons.info(), say.chat.groupInfo, () => { groupMenu = null; go(`/c/${c.id}?card=1`); }),
+      muted ? menuItem('unmute-group', icons.bell(), say.common.unmute, () => { groupMenu = null; void act(() => api.setMute(c.id, false)); })
+        : menuItem('mute-group', icons.bellOff(), say.common.mute, () => { groupMenu = null; void act(() => api.setMute(c.id, true)); }),
+      menuItem('leave-group', icons.signOut(), say.common.leaveGroup, () => { groupMenu = null; leaving = c; update(); root.querySelector<HTMLElement>('[data-confirm-leave], [data-cancel-leave]')?.focus(); }, true)], closeGroupMenu);
+  };
+
+  function closeGroupMenu(): void {
+    const was = groupMenu?.id;
+    groupMenu = null;
+    update();
+    if (was !== undefined) root.querySelector<HTMLElement>(`[data-more-group="${was}"]`)?.focus();
+  }
+
+  /** Leaving asks first: a leader with others in the group is told to hand over instead, with nothing to confirm. */
+  const leaveQuestion = (c: Conversation) => {
+    const ask = leaveAsk(c.role, (c.memberCount ?? 0) > 1);
+    return html`<li class="card" role="group" aria-labelledby="leave-q" data-leave-ask=${c.id}>
+      <p id="leave-q"><b>${ask.handOver ? say.common.leaveGroup : say.chat.leaveQ}</b></p><p class="hint">${ask.note}</p>
+      ${ask.handOver ? nothing : html`<button class="btn danger" type="button" data-confirm-leave @click=${() => { leaving = null; void act(() => api.leaveGroup(c.id)); }}>${say.common.leaveGroup}</button>`}
+      <button class="btn secondary" type="button" data-cancel-leave @click=${() => { leaving = null; update(); }}>${ask.handOver ? say.common.close : say.chat.stay}</button>
+    </li>`;
+  };
 
   const tabs = () => {
     const mine = lists.friends.length;
     const tabButton = (id: 'friends' | 'groups', label: string, count: number) => html`
       <button class="tab" type="button" role="tab" id=${`tab-${id}`} data-tab=${id} aria-selected=${tab === id ? 'true' : 'false'}
-        @click=${() => { tab = id; menu = null; update(); }}>${label} <span class="count">${count}</span></button>`;
+        @click=${() => { tab = id; menu = null; groupMenu = null; leaving = null; update(); }}>${label} <span class="count">${count}</span></button>`;
     return html`<div class="tabs" role="tablist" aria-label=${say.common.contacts}>${tabButton('friends', say.friends.friendsTab, mine)}${tabButton('groups', say.friends.groupsTab, groups.length)}</div>`;
   };
 
@@ -217,8 +268,8 @@ export function mountFriends(root: HTMLElement, api: Api, go: (path: string) => 
           <li class="li" data-blocked=${p.gomId}>${who(p)}
             ${button(say.friends.unblock, 'unblock', () => act(() => api.unblock(p.gomId)))}</li>`)) : nothing}`}
     </div>
-    ${menuOf()}`;
-  const update = () => { render(view(), root); placeMenu(root.querySelector<HTMLElement>('[data-row-actions]'), menu?.at); };
+    ${menuOf()}${groupMenuOf()}`;
+  const update = () => { render(view(), root); placeMenu(root.querySelector<HTMLElement>('[data-row-actions]'), (menu ?? groupMenu)?.at); };
 
   async function reload(): Promise<void> {
     const [f, b, g] = await Promise.all([api.friends(), api.blocks(), api.conversations()]);
