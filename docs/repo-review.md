@@ -79,6 +79,12 @@ the owner approves. Then fix in small batches, one branch and pull request each,
 18. **Videos and requests to join.** A video streamed to disk within its limit, kept as sent, with the sender's still
     picture; a request to join seen only by the owner until approved, and a waiting account able to do nothing else.
 19. **The group card and the dialogs.** The card shows the camera, pencil, "Thêm người" and "Quản lý nhóm" only to those who may use them, and the server refuses the rest; its member pictures open cards; every dialog comes in and goes out with the shared motion (and not at all under reduced motion), closes on the dimmed area, Escape and ✕, and puts focus back where it was; the ⓘ note is reachable by keyboard and touch; the spelling "xóa" is the only one.
+20. **Open files and socket limits.** A process holds one file per open socket: the container's open-files limit must be far above the socket limits (per user, `MaxConcurrentUpgradedConnections`, `MaxConcurrentConnections`), and past a limit the app answers 503 and closes with 1013, never 500 or a crash. Run the real image at 1,024 and at 65,536.
+21. **The browser floor.** The oldest supported browser is in `docs/decisions.md`; check every feature in use against it with `@mdn/browser-compat-data` and `web-features`, and say what a browser below it sees.
+22. **Dialog focus.** Focus goes into a dialog when it opens and back to what opened it when it closes, by keyboard and by pointer, with Escape and with a click outside.
+23. **Errors the page throws.** Open every page in Chrome, Firefox and WebKit and read the console and `pageerror` events: a script error on sign-in or on a view transition is a finding even when nothing looks wrong.
+24. **Dependencies by bot.** Dependabot covers every package system in use (Actions, NuGet, npm, Docker, Gradle); its ignore rules match `docs/decisions.md`; digest pins still update.
+25. **Test runner and warnings.** Tests run on the current runner without suppressed warnings; each one that passes without the code it tests is a finding.
 
 **Deployment items** (keep listing until fixed): forwarded headers (`ForwardedHeaders__Hops` matches the proxies in
 front; checked live on 2026-11-25), reverse proxy WebSocket upgrade, the proxy's request body limit for files,
@@ -105,6 +111,12 @@ the uploads backup copied as a mirror.
 - Races need several requests at once (8 to 30), from the published build and in a test: the second review found a
   deadlock (recall against edit) and a sign-in slowdown that a burst walked past only that way.
 - Support claims come from data (`npm pack web-features`), not memory.
+- Recipes that found things in the third review (keep them as scripts in `tools/review/`, which Git ignores): seed two or
+  three people straight into the database with a dev-only password; flood one socket past its queue and look at the close
+  code; send 8 to 30 duplicate or racing requests at once with the send limiter refilled between runs (a 429 spoils a
+  race); run the image with `docker run --ulimit nofile=1024` and open sockets until it fails; apply every migration to an empty
+  database and to one at an older schema; make EF throw on a warning to find which query raised it; measure contrast
+  from the computed colours in both themes.
 - Mark every claim `[verified]` (seen in real output this session), `[inferred]` or `[stated]`. Say plainly what was not checked.
 
 ## The report
@@ -138,3 +150,22 @@ hand-made requests and requests at the same moment. Each fix has a test, named i
 - Left, as H decided: HSTS is the proxy's (not checked here); the local .NET runtime (10.0.13) is behind the image's
   (10.0.15), a machine package for H to update.
 
+## Found in the third review (2026-11-29): confirm they stay fixed
+
+Run by the assistant with H after 1.7.1, with the dynamic parts of this prompt run for the first time (races, hand-made
+requests on the published build, Chrome, Firefox and WebKit, `web-features` data). The core rules held: no race broke
+numbering, a duplicate send left no gap, hand-made requests got clean errors, the migrations applied from empty and from
+a half-way schema, and the measured contrast pairs were at least 5.75 to 1. What was found:
+
+- A container with the usual 1,024 open-files limit crashed the app under sockets; the homelab now sets 65,536 and the
+  README says the limit and the socket limit go together; the Kestrel limits are set in code (configuration does not
+  reach the upgraded-connection limit) and an over-limit socket answers 503.
+- A flood closed a socket with 1006 instead of 1013.
+- Dialog focus fell to `body` on closing.
+- Chrome threw a `ViewTransition` error after sign-in.
+- Deleted-for-me messages, `Usable()` at its sites and the sticker files had no test.
+- Smaller: two dead CSS classes, a HEAD probe with no timeout, TURN and FCM time limits written into `Program.cs`, a query
+  with `Distinct().Take(100)` and no order (EF warning 10102), a stacked comment, `.tmp` files left by an interrupted
+  write, and 369 xUnit1051 warnings before the move to xunit.v3.
+- Left on purpose: compression is the proxy's job (nothing to do in the app), and there is no unsupported-browser notice
+  (decided: documented only).
