@@ -57,7 +57,7 @@ public static class Disappearing
     /// </summary>
     public static async Task<int> RunOnce(GomDbContext db, IBlobStore store, LiveDelivery live, DateTimeOffset now, CancellationToken ct)
     {
-        var conversations = await db.Messages.Where(m => m.ExpiresAt != null && m.ExpiresAt <= now).Select(m => m.ConversationId).Distinct().Take(100).ToListAsync(ct);
+        var conversations = await db.Messages.Where(m => m.ExpiresAt != null && m.ExpiresAt <= now).Select(m => m.ConversationId).Distinct().OrderBy(id => id).Take(100).ToListAsync(ct);
         var total = 0;
         foreach (var conversation in conversations)
         {
