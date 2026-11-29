@@ -27,7 +27,8 @@ Claims are marked **[verified]** (seen in the code or real output), **[stated]**
   nhóm", disbanding and the deletion of the `/groups/{id}` page (#239); docs (#240) and the release (#241). Seen in Chrome at
   desktop and phone width on a local app **[verified]**; web changes, so the WebView loads them without a new APK
   **[inferred]**; not seen in the app. 1,138 page tests and 1,247 server tests pass.
-- Release 1.7.0 (#245 to #250, a stack of six; open, not merged when this was written) holds, from H's list after trying 1.6.0: a
+- Release 1.7.0 (#245 to #250, a stack of six, all merged; `v1.7.0` on `ab0b76b`, published, deployed to staging and production
+  by H **[stated: H, 2026-11-29]**; `gom-1.7.0.apk` not built, the app's latest is 1.6.0) holds, from H's list after trying 1.6.0: a
   group's picture or name opens a short card and the ⓘ the panel, with the pencil opposite the ✕ (#248); a friend's
   information in the group's look, the phone page's foot as rows (#247); a long press by a half-second timer and the
   browser's own event, Chặn and Rời nhóm in the list's menu, a group's menu in Contacts, outside-click on the mute and
@@ -72,8 +73,9 @@ Claims are marked **[verified]** (seen in the code or real output), **[stated]**
 
 Each is discussed first (design, decisions, what cannot be verified), then built.
 
-0. Release 1.7.0 waits for H to merge the stack, deploy staging and production, then `v1.7.0` is tagged and published and
-   `gom-1.7.0.apk` built (H: when asked). Release notes for a version after 1.7.0 start from the `v1.7.0` tag; the build VM is started and stopped with vmctl, and H deletes older APKs by hand.
+0. Nothing is waiting from the releases except `gom-1.7.0.apk`, built when H asks (the long press is tried on the emulator
+   first). Release notes for a version after 1.7.0 start from the `v1.7.0` tag; #252 (the phone info page's foot keeps only
+   Chặn) is not in a release yet; the build VM is started and stopped with vmctl, and H deletes older APKs by hand.
 1. **The app on Google Play**, once Google has checked H's identity: the app created with Play's own signing key, the
    bundle in a closed test (12 testers for 14 days, `docs/testers.md`), the listing and declarations, then production.
    Uploading from Gradle with a service account limited to test tracks comes after.
