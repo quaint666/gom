@@ -6,6 +6,7 @@ import { limits } from '../limits.js';
 import { menuItem, menuPoint, menuView, placeMenu } from '../menu.js';
 import { matches } from '../search.js';
 import { say } from '../say.js';
+import { leaveAsk } from '../groupleave.js';
 import { errorBox, avatar } from '../ui.js';
 
 /** What the group pane needs from the conversation page around it: the lists it keeps, and the bits of the old panel it still shows. */
@@ -321,14 +322,12 @@ export function createGroupPane(ctx: GroupPaneContext) {
   };
 
   const leaveDialog = (c: Conversation) => {
-    const me = mine(c.id);
-    const others = (ctx.members(c.id)?.length ?? 0) > 1;
-    // A leader with others in the group hands over first; a leader alone in it ends the group by leaving, and the question says so.
-    if (me?.role === 'leader' && others) return dlg(say.common.leaveGroup, html`
-      <p class="hint" data-info-leader-note>${say.chat.leaderMustHandOver}</p>
+    const ask = leaveAsk(mine(c.id)?.role, (ctx.members(c.id)?.length ?? 0) > 1);
+    if (ask.handOver) return dlg(say.common.leaveGroup, html`
+      <p class="hint" data-info-leader-note>${ask.note}</p>
       <div class="gd-foot"><button class="btn" type="button" data-gd-cancel @click=${close}>${say.common.close}</button></div>`);
     return dlg(say.chat.leaveQ, html`
-      <p class="hint">${me?.role === 'leader' ? say.chat.lastOneDeletes : say.group.leaveNote}</p>
+      <p class="hint">${ask.note}</p>
       <div class="gd-foot"><button class="btn secondary" type="button" data-info-leave-no @click=${close}>${say.chat.stay}</button>
         <button class="btn danger" type="button" data-info-leave-yes @click=${() => { dialog = null; ctx.update(); void ctx.leave(c.id); }}>${say.common.leaveGroup}</button></div>`);
   };

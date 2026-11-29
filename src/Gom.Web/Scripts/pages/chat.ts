@@ -7,8 +7,9 @@ import { linkify } from '../linkify.js';
 import { avatarTone, buildThread, callLength, callPreview, callTitle, clock, initials, listTime, mergeMedia, mergeMessages, missedByMe, noticeText, type Shown, type ThreadItem } from '../chat/model.js';
 import type { LiveControl, LiveHandlers } from '../chat/live.js';
 import * as icons from '../icons.js';
-import { menuItem, menuPoint, placeMenu as placeMenuAt } from '../menu.js';
+import { endsHold, focusMenu, forgetHold, menuItem, menuPoint, openedByHold, placeMenu as placeMenuAt, pressOnShade } from '../menu.js';
 import { createGroupPane } from '../chat/grouppane.js';
+import { leaveAsk } from '../groupleave.js';
 import { dismissMenu, leaveInfo, leaveSheet, leaveThread, motionAllowed } from '../motion.js';
 import { swipeReady, swiped, SWIPE_READY } from '../swipe.js';
 import { avatarUrl, errorBox } from '../ui.js';
@@ -186,6 +187,7 @@ const MAX_RETRY_WAIT_MS = 30_000;
 
 /** The signed-in start page: the list of conversations and, beside it (or instead of it on a phone), the open thread. */
 export function mountChat(root: HTMLElement, api: Api, go: (path: string) => void, deps: ChatDeps): void {
+  forgetHold();
   let me: User | null = null;
   let chats: Conversation[] | null = null;
   let openId: string | null = idFromPath();
@@ -200,8 +202,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   let scrollAnchor: number | null = null;
   /** `at` is where it was asked for (the pointer or the button), so a mouse gets it there; a finger always gets the sheet at the bottom. */
   let menu: { id: string; confirming: boolean; hide?: boolean; at?: { x: number; y: number } } | null = null;
-  /** The "..." menu of one conversation in the list; `confirming` while it asks before deleting the conversation for you. */
-  let rowMenu: { id: string; confirming: boolean; at?: { x: number; y: number } } | null = null;
+  /** The "..." menu of one conversation in the list; `confirming` while it asks before deleting the conversation for you, or before leaving a group. */
+  let rowMenu: { id: string; confirming: 'clear' | 'leave' | null; at?: { x: number; y: number } } | null = null;
   /** The search bar of the open conversation: what was asked, and what came back (null while waiting for the first answer). */
   /** Messages that just arrived from someone else in the open chat: they rise in once, and are forgotten a moment later. */
   const fresh = new Set<string>();
@@ -388,7 +390,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     // What can still be passed on or saved: a trimmed picture or file cannot.
     const kept = (m.attachments ?? []).filter((a) => !a.removed);
     return html`
-      <div class="scrim" data-scrim @click=${dismiss}></div>
+      <div class="scrim" data-scrim @pointerdown=${pressOnShade} @click=${() => { if (!endsHold()) dismiss(); }}></div>
       <div class="menu ${mine ? 'mine' : ''}" role="menu" aria-label=${say.chat.messageOptions} @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') dismiss(); }}>
       ${menu.hide ? html`
         <p>${say.chat.hideQ}</p>
@@ -1060,18 +1062,28 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     ? c.peer !== null && c.peer.deleted !== true
     : (people.get(c.id) ?? []).some((m) => m.isMe && (m.role === 'leader' || m.role === 'deputy'));
 
-  /** Disappearing messages, in the information panel: a choice for those who may set it, else what it is. */
+  /** Whether the note about disappearing messages is shown by a tap (a mouse needs only to hover on the ⓘ, or the keyboard to reach it). */
+  let disappearNoteOpen = false;
+
+  /**
+   * Disappearing messages, in the information panel: a choice for those who may set it, else what it is. What it cannot reach is a
+   * small ⓘ beside the label whose popup floats over the panel, so the layout never moves.
+   */
   const disappearRow = (c: Conversation) => {
     const now = c.disappearSeconds ?? null;
     const name = (s: number | null) => s === null ? say.chat.disappearOffChoice : say.chat.lasts(s);
+    const closeNote = () => { disappearNoteOpen = false; update(); };
     return html`
-      <div class="info-setting" data-info-disappear>
-        <label for="disappear">${icons.clock()} ${say.chat.disappear}</label>
+      <div class="info-setting" data-info-disappear @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape' && disappearNoteOpen) { e.stopPropagation(); closeNote(); } }}>
+        ${disappearNoteOpen ? html`<div class="scrim clear" data-note-scrim @click=${closeNote}></div>` : nothing}
+        <div class="setting-head"><label for="disappear">${icons.clock()} ${say.chat.disappear}</label>
+          <button class="ib note-btn" type="button" data-disappear-note aria-label=${say.chat.disappearAbout} aria-describedby="disappear-note" aria-expanded=${disappearNoteOpen ? 'true' : 'false'}
+            @click=${() => { disappearNoteOpen = !disappearNoteOpen; update(); }}>${icons.info()}</button></div>
+        <div class="note-pop" id="disappear-note" role="tooltip" ?data-open=${disappearNoteOpen}>${say.chat.disappearNote}</div>
         ${maySetDisappear(c) ? html`<select id="disappear" .value=${liveValue(String(now ?? ''))} @change=${(e: Event) => void setDisappear(c, (e.target as HTMLSelectElement).value)}>
             ${[null, ...limits().disappearChoices].map((s) => html`<option value=${s ?? ''} ?selected=${s === now}>${name(s)}</option>`)}</select>`
           : html`<b>${name(now)}</b>`}
-      </div>
-      <p class="hint">${say.chat.disappearNote}</p>`;
+      </div>`;
   };
 
   async function setDisappear(c: Conversation, value: string): Promise<void> {
@@ -1392,6 +1404,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       ${openId !== null && infoOpen && chatOf(openId) !== undefined ? infoPanel(chatOf(openId)!, threadOf(openId)) : nothing}
       ${openId !== null && infoPage && chatOf(openId) !== undefined ? infoSheet(chatOf(openId)!, threadOf(openId)) : nothing}
       ${rowMenuView()}
+      ${openId === null ? cardView() : nothing}
       ${muteView()}
       ${openId !== null && chatOf(openId)?.kind === 'group' ? groupPane.overlays(chatOf(openId)!) : nothing}
       ${appFileView()}
@@ -1492,8 +1505,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   // ---- the person's actions
 
   function onRowClick(e: MouseEvent, id: string): void {
-    // The click that ends a long press opened the menu; it does not also open the conversation.
-    if (rowPressOpened) { rowPressOpened = false; e.preventDefault(); return; }
+    // The tap that may end a long press arrives with the menu already open; it does not also open the conversation.
+    if (rowMenu !== null) { e.preventDefault(); return; }
     if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
     open(id);
@@ -1904,7 +1917,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     if (c === undefined) return nothing;
     const close = () => { muting = null; update(); };
     return html`
-      <dialog class="pcard mutes" aria-labelledby="mute-title" data-mute-panel data-modal @close=${close}
+      <dialog class="pcard mutes" aria-labelledby="mute-title" data-mute-panel data-modal @close=${close} @click=${outside(close)}
         @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); close(); } }}>
         <div class="pcard-head"><h2 id="mute-title">${say.common.mute}</h2><button class="ib" type="button" aria-label=${say.common.close} @click=${close}>${icons.close()}</button></div>
         <ul class="info-list">${MUTE_CHOICES.map(([key, label, end]) => html`
@@ -1947,7 +1960,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
           <span class="backdrop" data-pattern=${p} data-palette=${l.palette ?? nothing} aria-hidden="true"></span><span class="name">${say.settings.patterns[p]}</span></label>`)}
       </fieldset>`;
     return html`
-      <dialog class="pcard look" aria-labelledby="look-title" aria-describedby="look-note" data-look-panel data-modal @close=${close}
+      <dialog class="pcard look" aria-labelledby="look-title" aria-describedby="look-note" data-look-panel data-modal @close=${close} @click=${outside(close)}
         @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); close(); } }}>
         <div class="pcard-head"><button class="ib" type="button" aria-label=${say.common.close} @click=${close}>${icons.close()}</button></div>
         <h2 id="look-title">${say.chat.look}</h2>
@@ -1999,25 +2012,26 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   // ---- the "..." menu of a conversation in the list: pin, mark unread, mute, make a group, hide, delete for me (all yours alone)
 
   function openRowMenu(id: string, at: { x: number; y: number }): void {
+    if (rowMenu?.id === id) return;   // the press and the browser's own long-press event both ask; the first one opens it
     menu = null;
-    rowMenu = { id, confirming: false, at: deps.coarsePointer() ? undefined : at };
+    rowMenu = { id, confirming: null, at: deps.coarsePointer() ? undefined : at };
     update();
-    root.querySelector<HTMLElement>('[data-conversation-menu] [role="menuitem"]')?.focus();
+    focusMenu(root.querySelector<HTMLElement>('[data-conversation-menu]'));
   }
 
   /**
-   * A finger held on a row for a second opens its menu (the "..." shows only on the open conversation's row, so the list stays calm).
-   * Longer than a message's 450 ms: a row is mostly tapped to open, and a held finger on a list is often the start of a scroll.
+   * A finger held on a row for half a second opens its menu, and the row takes the pressed tint meanwhile (CSS). Two things can say
+   * so, and the first wins: this timer, and the browser's own long-press event (`contextmenu`, below), which a phone sends at about
+   * the same time. Either may be missing on a given device, and a held finger that moves is scrolling.
    */
-  const ROW_PRESS_MS = 1000;
+  const ROW_PRESS_MS = 500;
   let rowPress: { timer: number; x: number; y: number } | null = null;
-  let rowPressOpened = false;
 
   function rowPressStart(e: PointerEvent, id: string): void {
     rowPressEnd();
     if (e.pointerType !== 'touch') return;
     const at = { x: e.clientX, y: e.clientY };
-    const timer = deps.timer.set(() => { rowPress = null; rowPressOpened = true; openRowMenu(id, at); }, ROW_PRESS_MS);
+    const timer = deps.timer.set(() => { rowPress = null; openedByHold(); openRowMenu(id, at); }, ROW_PRESS_MS);
     rowPress = { timer, ...at };
   }
 
@@ -2031,10 +2045,10 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     rowPress = null;
   }
 
-  /** Right-click opens the row's menu there. A finger's long press is handled above: its own menu from the browser is held back. */
+  /** A right-click opens the row's menu there; a finger's long press does too (its own link menu from the browser is held back). */
   function onRowContext(e: MouseEvent, id: string): void {
     e.preventDefault();
-    if (deps.coarsePointer()) return;
+    if (deps.coarsePointer()) openedByHold();
     openRowMenu(id, { x: e.clientX, y: e.clientY });
   }
 
@@ -2045,19 +2059,30 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     if (id !== undefined) root.querySelector<HTMLElement>(`[data-row-menu="${id}"]`)?.focus();
   }
 
+  /** Leaving a group, asked inside the list's menu: a leader with others is told to hand over first, with nothing to confirm. */
+  const leaveAsking = (c: Conversation) => {
+    const ask = leaveAsk(c.role, (c.memberCount ?? 0) > 1);
+    return ask.handOver ? html`
+        <p data-leave-note>${ask.note}</p>
+        <div class="ask"><button class="btn small" type="button" data-cancel-leave @click=${closeRowMenu}>${say.common.close}</button></div>` : html`
+        <p>${say.chat.leaveQ}</p><p class="hint">${ask.note}</p>
+        <div class="ask"><button class="btn small danger" type="button" data-confirm-leave @click=${() => { rowMenu = null; void leaveGroup(c.id); }}>${say.common.leaveGroup}</button>
+        <button class="btn secondary small" type="button" data-cancel-leave @click=${closeRowMenu}>${say.chat.stay}</button></div>`;
+  };
+
   const rowMenuView = () => {
     const c = rowMenu === null ? undefined : chatOf(rowMenu.id);
     if (c === undefined) return nothing;
     const unread = c.unread > 0 || c.markedUnread === true;
     const friend = c.kind === 'direct' && c.peer !== null && !c.peer.deleted && c.peer.gomId ? c.peer.gomId : null;
     return html`
-      <div class="scrim" data-scrim @click=${() => dismissMenu(root, closeRowMenu)}></div>
-      <div class="menu" role="menu" aria-label=${say.chat.optionsFor(c.title)} data-conversation-menu
+      <div class="scrim" data-scrim @pointerdown=${pressOnShade} @click=${() => { if (!endsHold()) dismissMenu(root, closeRowMenu); }}></div>
+      <div class="menu" role="menu" tabindex="-1" aria-label=${say.chat.optionsFor(c.title)} data-conversation-menu
         @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') dismissMenu(root, closeRowMenu); }}>
-      ${rowMenu!.confirming ? html`
+      ${rowMenu!.confirming === 'clear' ? html`
         <p>${say.chat.clearQ}</p>
         <div class="ask"><button class="btn small" type="button" data-confirm-clear @click=${() => void clearConversation(c)}>${say.chat.deleteForMe}</button>
-        <button class="btn secondary small" type="button" data-cancel-clear @click=${closeRowMenu}>${say.common.cancel}</button></div>` : html`
+        <button class="btn secondary small" type="button" data-cancel-clear @click=${closeRowMenu}>${say.common.cancel}</button></div>` : rowMenu!.confirming === 'leave' ? leaveAsking(c) : html`
         <div class="items-grid">
         ${c.kind === 'announce' ? nothing : c.pinned ? menuItem('unpin-chat', icons.pin(), say.chat.unpinChat, () => void setPinned(c, false)) : menuItem('pin-chat', icons.pin(), say.chat.pinChat, () => void setPinned(c, true))}
         ${unread ? menuItem('mark-read', icons.checks(), say.chat.markRead, () => void markAllRead(c)) : menuItem('mark-unread', icons.unread(), say.chat.markUnread, () => void setMarkedUnread(c))}
@@ -2066,7 +2091,9 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
         ${friend === null ? nothing : html`<a class="mi" role="menuitem" href=${`/groups/new?with=${encodeURIComponent(friend)}`} data-group-with>${icons.users()}<span>${say.chat.groupWith(c.title)}</span></a>`}
         ${c.kind === 'announce' ? nothing : html`${c.hidden ? menuItem('unhide-chat', icons.eye(), say.chat.unhide, () => void rowAction(api.setHidden(c.id, false)))
           : menuItem('hide-chat', icons.eyeOff(), say.chat.hide, () => void hideConversation(c))}
-        ${menuItem('clear-chat', icons.trash(), say.chat.clear, () => { rowMenu = { ...rowMenu!, confirming: true }; update(); root.querySelector<HTMLElement>('[data-confirm-clear]')?.focus(); }, true)}`}
+        ${c.kind === 'direct' && c.peer !== null && !c.peer.deleted ? menuItem('block-chat', icons.block(), say.common.block, () => { rowMenu = null; openCard(c.peer!.id); card!.asking = 'block'; update(); }) : nothing}
+        ${c.kind === 'group' ? menuItem('leave-chat', icons.signOut(), say.common.leaveGroup, () => { rowMenu = { ...rowMenu!, confirming: 'leave' }; update(); root.querySelector<HTMLElement>('[data-confirm-leave], [data-cancel-leave]')?.focus(); }, true) : nothing}
+        ${menuItem('clear-chat', icons.trash(), say.chat.clear, () => { rowMenu = { ...rowMenu!, confirming: 'clear' }; update(); root.querySelector<HTMLElement>('[data-confirm-clear]')?.focus(); }, true)}`}
         </div>
         <button class="btn secondary small close-menu" type="button" data-close-row-menu @click=${() => dismissMenu(root, closeRowMenu)}>${say.common.close}</button>`}
       </div>`;
@@ -2162,7 +2189,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   function pressStart(e: PointerEvent, m: Shown, hasMenu: boolean): void {
     pressEnd();
     if (!hasMenu || e.pointerType !== 'touch') return;
-    const timer = deps.timer.set(() => { press = null; menu = { id: m.id, confirming: false }; update(); }, LONG_PRESS_MS);
+    const timer = deps.timer.set(() => { press = null; openedByHold(); menu = { id: m.id, confirming: false }; update(); }, LONG_PRESS_MS);
     press = { timer, x: e.clientX, y: e.clientY };
   }
 

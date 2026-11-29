@@ -2169,6 +2169,22 @@ describe('chat: muting', () => {
     expect(h.api.setMute).not.toHaveBeenCalled();
   });
 
+  it('closes the dialog on a click on the dimmed area outside it, and not on a click inside it', async () => {
+    const h = open();
+    await flush();
+    bell().click();
+    await flush();
+    const panel = root.querySelector<HTMLDialogElement>('[data-mute-panel]')!;
+    panel.getBoundingClientRect = () => ({ left: 100, right: 300, top: 100, bottom: 300, width: 200, height: 200, x: 100, y: 100, toJSON: () => ({}) });
+    panel.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 200, clientY: 200 }));
+    await flush();
+    expect(root.querySelector('[data-mute-panel]')).not.toBeNull();
+    panel.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 20, clientY: 20 }));
+    await flush();
+    expect(root.querySelector('[data-mute-panel]')).toBeNull();
+    expect(h.api.setMute).not.toHaveBeenCalled();
+  });
+
   it('mutes until turned back on at once, and asks the server with no end', async () => {
     const h = open();
     await flush();
@@ -4077,6 +4093,25 @@ describe('chat: the desktop shell (rail, gear menu, info panel)', () => {
     expect(root.querySelector<HTMLElement>('.thread-pane .backdrop')!.dataset['pattern']).toBe('waves');
   });
 
+  it('closes the colour dialog on a click on the dimmed area outside it, without saving', async () => {
+    const setLook = vi.fn(async () => ok(undefined));
+    start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [msg(1, 'minh')] }, api: { setLook } });
+    await flush();
+    root.querySelector<HTMLButtonElement>('[data-info]')!.click();
+    await flush();
+    root.querySelector<HTMLButtonElement>('[data-info-look]')!.click();
+    await flush();
+    const panel = root.querySelector<HTMLDialogElement>('[data-look-panel]')!;
+    panel.getBoundingClientRect = () => ({ left: 100, right: 300, top: 100, bottom: 300, width: 200, height: 200, x: 100, y: 100, toJSON: () => ({}) });
+    panel.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 200, clientY: 200 }));
+    await flush();
+    expect(root.querySelector('[data-look-panel]')).not.toBeNull();
+    panel.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 20, clientY: 20 }));
+    await flush();
+    expect(root.querySelector('[data-look-panel]')).toBeNull();
+    expect(setLook).not.toHaveBeenCalled();
+  });
+
   it('keeps the dialog open with the reason when the server says no', async () => {
     const setLook = vi.fn(async () => fail('not_friends', 403));
     start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh', { palette: 'jade', pattern: 'dots' })], history: { [C1]: [msg(1, 'minh')] }, api: { setLook } });
@@ -5869,6 +5904,72 @@ describe('the menu of a conversation in the list', () => {
     expect(document.activeElement).toBe(root.querySelector(`[data-row-menu="${C2}"]`));
   });
 
+  it('a one-to-one chat\'s menu offers Chặn, which asks first in the person\'s card, and a group\'s offers neither', async () => {
+    const h = start({ chats: [chat(C1, 'Minh'), chat(C3, 'Nhà', { kind: 'group', peer: null, memberCount: 3 })],
+      api: { person: vi.fn(async () => ok({ id: 'u-minh', displayName: 'Minh', gomId: 'minh', friend: 'friends', commonGroups: [] })) } });
+    await flush();
+    await openMenu(C1);
+    expect(item('block-chat')).not.toBeNull();
+    expect(item('leave-chat')).toBeNull();
+    item('block-chat')!.click();
+    await flush();
+    await flush();
+    expect(menuEl()).toBeNull();
+    expect(text(root.querySelector('[data-person-card]')!)).toContain('Chặn Minh?');
+    expect(h.api.block).not.toHaveBeenCalled();
+    root.querySelector<HTMLDialogElement>('[data-person-card]')!.dispatchEvent(new Event('close'));
+    await flush();
+    await openMenu(C3);
+    expect(item('block-chat')).toBeNull();
+    expect(item('leave-chat')).not.toBeNull();
+  });
+
+  it('leaving a group asks inside the menu first, then leaves; "Ở lại" leaves nothing', async () => {
+    const h = start({ chats: [chat(C3, 'Nhà', { kind: 'group', peer: null, memberCount: 3, role: 'member' })] });
+    await flush();
+    await openMenu(C3);
+    item('leave-chat')!.click();
+    await flush();
+    expect(menuEl()!.querySelector('[data-confirm-leave]')).not.toBeNull();
+    expect(h.api.leaveGroup).not.toHaveBeenCalled();
+    menuEl()!.querySelector<HTMLButtonElement>('[data-cancel-leave]')!.click();
+    await flush();
+    expect(menuEl()).toBeNull();
+    await openMenu(C3);
+    item('leave-chat')!.click();
+    await flush();
+    menuEl()!.querySelector<HTMLButtonElement>('[data-confirm-leave]')!.click();
+    await flush();
+    expect(h.api.leaveGroup).toHaveBeenCalledWith(C3);
+  });
+
+  it('tells a leader with others to hand over first: nothing to confirm, nothing sent', async () => {
+    const h = start({ chats: [chat(C3, 'Nhà', { kind: 'group', peer: null, memberCount: 3, role: 'leader' })] });
+    await flush();
+    await openMenu(C3);
+    item('leave-chat')!.click();
+    await flush();
+    expect(text(menuEl()!.querySelector('[data-leave-note]')!)).toContain('Chuyển quyền');
+    expect(menuEl()!.querySelector('[data-confirm-leave]')).toBeNull();
+    expect(h.api.leaveGroup).not.toHaveBeenCalled();
+  });
+
+  it('the announcement channel\'s menu has neither Chặn nor Rời nhóm', async () => {
+    start({ chats: [chat(C3, 'Thông báo', { kind: 'announce', peer: null })] });
+    await flush();
+    await openMenu(C3);
+    expect(item('block-chat')).toBeNull();
+    expect(item('leave-chat')).toBeNull();
+  });
+
+  it('draws no Close button on a sheet (a tap on the dimmed area closes it), but keeps one for a keyboard', async () => {
+    start({ chats: [chat(C1, 'Minh')] });
+    await flush();
+    await openMenu(C1);
+    expect(item('close-row-menu')).not.toBeNull();
+    expect(item('close-row-menu')!.classList.contains('close-menu')).toBe(true);
+  });
+
   it('right-click on a row opens the same menu instead of the browser\'s', async () => {
     start({ chats: [chat(C1, 'Minh')] });
     await flush();
@@ -6154,24 +6255,74 @@ describe('quieter menus', () => {
     Object.assign(new Event(type, { bubbles: true, cancelable: true }), { pointerType: init.pointerType ?? 'touch', clientX: init.clientX ?? 100, clientY: init.clientY ?? 100 });
   const menuEl = () => root.querySelector('[data-conversation-menu]');
 
-  it('a finger held on a row for a second opens its menu, and the click that ends it does not open the conversation', async () => {
+  it('a finger held on a row (the browser\'s long-press event) opens its menu, and the tap that ends it does not open the conversation', async () => {
     const h = start({ chats: [chat(C1, 'Minh')] });
+    h.coarse.value = true;
     await flush();
-    rows()[0]!.dispatchEvent(pointer('pointerdown'));
-    const timer = h.timers[h.timers.length - 1]!;
-    expect(timer.ms).toBe(1000);
-    expect(menuEl()).toBeNull();
-    timer.fn();
+    const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    rows()[0]!.dispatchEvent(e);
     await flush();
+    expect(e.defaultPrevented).toBe(true);
     expect(menuEl()).not.toBeNull();
     rows()[0]!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
     await flush();
     expect(h.nav.push).not.toHaveBeenCalled();
     // The next tap opens it as usual.
     root.querySelector<HTMLElement>('[data-close-row-menu]')!.click();
+    await flush();
     rows()[0]!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
     await flush();
     expect(h.nav.push).toHaveBeenCalledWith(`/c/${C1}`);
+  });
+
+  it('a finger held on a row for half a second opens its menu too, where the browser sends no long-press event, and not before', async () => {
+    const h = start({ chats: [chat(C1, 'Minh')] });
+    await flush();
+    rows()[0]!.dispatchEvent(pointer('pointerdown'));
+    const timer = h.timers[h.timers.length - 1]!;
+    expect(timer.ms).toBe(500);
+    expect(menuEl()).toBeNull();
+    timer.fn();
+    await flush();
+    expect(menuEl()).not.toBeNull();
+    // The tap that ends it does not open the conversation.
+    rows()[0]!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    await flush();
+    expect(h.nav.push).not.toHaveBeenCalled();
+  });
+
+  it('the click that ends the hold lands on the shade and does not close the menu; a later tap outside does', async () => {
+    const h = start({ chats: [chat(C1, 'Minh')] });
+    await flush();
+    rows()[0]!.dispatchEvent(pointer('pointerdown'));
+    h.timers[h.timers.length - 1]!.fn();
+    await flush();
+    const shade = () => root.querySelector<HTMLElement>('[data-scrim]')!;
+    rows()[0]!.dispatchEvent(pointer('pointerup'));
+    shade().click();
+    await flush();
+    expect(menuEl()).not.toBeNull();
+    shade().dispatchEvent(pointer('pointerdown'));
+    shade().dispatchEvent(pointer('pointerup'));
+    shade().click();
+    await flush();
+    await new Promise((r) => setTimeout(r, 300));
+    expect(menuEl()).toBeNull();
+  });
+
+  it('the press and the browser\'s long-press event, both arriving, open the menu once', async () => {
+    const h = start({ chats: [chat(C1, 'Minh')] });
+    h.coarse.value = true;
+    await flush();
+    rows()[0]!.dispatchEvent(pointer('pointerdown'));
+    const timer = h.timers[h.timers.length - 1]!;
+    rows()[0]!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    await flush();
+    const first = menuEl();
+    expect(first).not.toBeNull();
+    timer.fn();
+    await flush();
+    expect(menuEl()).toBe(first);
   });
 
   it('a finger lifted early, or moving on to scroll, opens nothing; a mouse press is not a long press', async () => {
@@ -6192,15 +6343,14 @@ describe('quieter menus', () => {
     expect(menuEl()).toBeNull();
   });
 
-  it('on a phone the browser\'s own long-press menu is held back, and right-click opens nothing extra', async () => {
-    const h = start({ chats: [chat(C1, 'Minh')] });
-    h.coarse.value = true;
+  it('a right-click opens the menu where it was made', async () => {
+    start({ chats: [chat(C1, 'Minh')] });
     await flush();
-    const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 50, clientY: 60 });
     rows()[0]!.dispatchEvent(e);
     await flush();
     expect(e.defaultPrevented).toBe(true);
-    expect(menuEl()).toBeNull();
+    expect(menuEl()).not.toBeNull();
   });
 
   it('a press outside the emoji and sticker panel closes it; a press inside it or on its button does not', async () => {
@@ -6695,6 +6845,30 @@ describe('chat: disappearing messages', () => {
     expect(shown).toContain('giữ mãi');
     expect(h.timers.filter((t) => t.live && t.ms === 90_000)).toHaveLength(1);
     expect(root.querySelector('[data-disappear-on]')!.getAttribute('aria-label')).toBe('Tin nhắn tự xoá sau 1 giờ');
+  });
+
+  it('explains what it cannot reach in a small popup beside the label, not in the panel; a tap shows it and a tap outside, Escape or the ⓘ hides it', async () => {
+    start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [msg(1, 'minh')] } });
+    await flush();
+    await openInfo();
+    const btn = () => row().querySelector<HTMLButtonElement>('[data-disappear-note]')!;
+    const pop = () => row().querySelector<HTMLElement>('#disappear-note')!;
+    expect(pop().getAttribute('role')).toBe('tooltip');
+    expect(btn().getAttribute('aria-describedby')).toBe('disappear-note');
+    expect(btn().getAttribute('aria-label')).toBe('Về tin nhắn tự xóa');
+    expect(text(pop())).toContain('ảnh chụp màn hình');
+    expect(row().querySelector('.hint')).toBeNull();
+    expect(pop().hasAttribute('data-open')).toBe(false);
+    btn().click(); await flush();
+    expect(pop().hasAttribute('data-open')).toBe(true);
+    expect(btn().getAttribute('aria-expanded')).toBe('true');
+    row().querySelector<HTMLElement>('[data-note-scrim]')!.click(); await flush();
+    expect(pop().hasAttribute('data-open')).toBe(false);
+    btn().click(); await flush();
+    row().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await flush();
+    expect(pop().hasAttribute('data-open')).toBe(false);
+    btn().click(); await flush(); btn().click(); await flush();
+    expect(pop().hasAttribute('data-open')).toBe(false);
   });
 
   it('lets either person in a one-to-one chat choose how long, from the eight lengths or off', async () => {
