@@ -826,6 +826,10 @@ export const vi = {
     version: (version: string): string => `Bản ${version}`,
     latest: (version: string): string => `Mới nhất: v${version}`,
     releases: [
+      { version: '1.7.1', items: [
+        'Trong thông tin của một người bạn, nút Chặn nằm ở cuối danh sách và có màu đỏ, giống Rời nhóm trong nhóm. Ẩn trò chuyện và Xóa hội thoại không còn ở trang này (vẫn có trong menu khi giữ ngón tay vào một cuộc trò chuyện).',
+        'Các mục nguy hiểm (Chặn, Rời nhóm, Xóa…) chuyển sang màu đỏ khi rê chuột hoặc chạm giữ, để không bấm nhầm; mỗi mục vẫn hỏi lại trước khi làm.',
+      ] },
       { version: '1.7.0', items: [
         'Chạm vào ảnh hoặc tên của nhóm để xem thẻ nhóm, như thẻ của một người bạn; nút ⓘ mở bảng thông tin đầy đủ.',
         'Thông tin của một người bạn giờ trông giống của nhóm: các nút tròn, và các dòng Ảnh, video và tệp, Tin nhắn tự xóa.',

@@ -44,6 +44,17 @@ Between releases, staging may run newer code than its number says: the number mo
 
 ## What's new
 
+### 1.7.1 (29 November 2026)
+
+Two small looks on a friend's information page (#252). Web changes: the app's page loads them, so `gom-1.7.1.apk` carries the
+new version number, not new native code.
+
+**Changes**
+- A friend's information page has no foot: Chặn is the last row of its list, red, with a chevron, as a group's ends with
+  Rời nhóm. Ẩn trò chuyện and Xóa hội thoại are no longer on that page (the list's long-press menu still has them) (#252).
+- Dangerous rows and menu items (Chặn, Rời nhóm, Xóa…) go red under the pointer and the finger instead of the green of the
+  others, so they are not tapped by accident; each still asks first (#252).
+
 ### 1.7.0 (29 November 2026)
 
 A group has a card of its own, a friend's information looks like a group's, a long press on a phone holds, and dialogs move

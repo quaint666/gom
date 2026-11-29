@@ -812,6 +812,10 @@ export const en: Strings = {
     version: (version: string): string => `Version ${version}`,
     latest: (version: string): string => `Latest: v${version}`,
     releases: [
+      { version: '1.7.1', items: [
+        'In a friend\u2019s information, Block is the last row of the list and is red, like Leave group in a group. Hide and Delete conversation are no longer on this page (they are still in the menu when you hold a finger on a conversation).',
+        'Dangerous items (Block, Leave group, Delete\u2026) turn red under the pointer and the finger, so they are not tapped by accident; each still asks first.',
+      ] },
       { version: '1.7.0', items: [
         'Tap the picture or the name of a group to see its card, like a friend\u2019s; the \u24D8 button opens the full information panel.',
         'A friend\u2019s information now looks like a group\u2019s: round buttons, and the rows Pictures, videos and files, and Disappearing messages.',
