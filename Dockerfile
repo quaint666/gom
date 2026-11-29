@@ -25,7 +25,7 @@ COPY src/Gom.Web/wwwroot/theme-init.js ./wwwroot/
 # The check fails the build if nothing came out.
 RUN npm run build && [ -s wwwroot/js/main.js ] && [ -s wwwroot/js/video.js ] && [ -s wwwroot/assets.json ]
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0.404-alpine3.24@sha256:0294f285d062afacc8b5f6d7febb0cd4ee879320e5585fa15f2f4ebf1feb9ba7 AS restore
+FROM mcr.microsoft.com/dotnet/sdk:11.0.100-alpine3.24@sha256:52556c0fb9d0f609ae9aeab9efeeba96f4acc2f7038f7696f2235ccbdbb8e290 AS restore
 
 WORKDIR /src
 # Restore first: this layer is reused until a package changes.
