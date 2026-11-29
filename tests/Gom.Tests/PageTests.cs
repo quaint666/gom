@@ -19,11 +19,11 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
     [MemberData(nameof(Pages))]
     public async Task Each_page_is_served_as_html_for_its_script(string path, string page)
     {
-        using var response = await factory.CreateClient().GetAsync(path);
+        using var response = await factory.CreateClient().GetAsync(path, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.StartsWith("text/html", response.Content.Headers.ContentType?.MediaType);
-        var html = await response.Content.ReadAsStringAsync();
+        var html = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         Assert.Contains($"data-page=\"{page}\"", html);
         Assert.Contains("<html lang=\"vi\">", html);
     }
@@ -35,7 +35,7 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
     [InlineData("/settings/..%2Fowner")]
     public async Task An_unknown_part_of_settings_is_not_found(string path)
     {
-        using var response = await factory.CreateClient().GetAsync(path);
+        using var response = await factory.CreateClient().GetAsync(path, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
@@ -47,7 +47,7 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
     public async Task The_owners_old_addresses_lead_to_their_part_of_settings(string from, string to)
     {
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        using var response = await client.GetAsync(from);
+        using var response = await client.GetAsync(from, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         Assert.Equal(to, response.Headers.Location?.OriginalString);
     }
@@ -76,7 +76,7 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
     public async Task Every_page_starts_titled_Gom(string path, string page)
     {
         _ = page;
-        var html = await (await factory.CreateClient().GetAsync(path)).Content.ReadAsStringAsync();
+        var html = await (await factory.CreateClient().GetAsync(path, cancellationToken: TestContext.Current.CancellationToken)).Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         Assert.Contains("<title>Gom</title>", html);
     }
 
@@ -126,7 +126,7 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
     public async Task The_operator_named_in_the_configuration_reaches_the_privacy_page_escaped()
     {
         using var named = factory.WithWebHostBuilder(b => b.UseSetting("Site:Operator", " An & \"Bình\" <x> "));
-        var html = await (await named.CreateClient().GetAsync("/privacy")).Content.ReadAsStringAsync();
+        var html = await (await named.CreateClient().GetAsync("/privacy", cancellationToken: TestContext.Current.CancellationToken)).Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         Assert.Contains("data-operator=\"An &amp; &quot;Bình&quot; &lt;x&gt;\"", html);
     }
 
@@ -136,9 +136,9 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Gom.slnx"))) dir = dir.Parent;
-        var release = (await File.ReadAllTextAsync(Path.Combine(dir!.FullName, "VERSION"))).Trim();
+        var release = (await File.ReadAllTextAsync(Path.Combine(dir!.FullName, "VERSION"), cancellationToken: TestContext.Current.CancellationToken)).Trim();
         Assert.Matches(@"^\d+\.\d+\.\d+$", release);
-        var html = await (await factory.CreateClient().GetAsync("/sign-in")).Content.ReadAsStringAsync();
+        var html = await (await factory.CreateClient().GetAsync("/sign-in", cancellationToken: TestContext.Current.CancellationToken)).Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         Assert.Contains($"data-version=\"{release}\"", html);
     }
 
@@ -146,21 +146,21 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
     [Fact]
     public async Task The_source_address_reaches_every_page_and_only_an_https_one()
     {
-        var html = await (await factory.CreateClient().GetAsync("/sign-in")).Content.ReadAsStringAsync();
+        var html = await (await factory.CreateClient().GetAsync("/sign-in", cancellationToken: TestContext.Current.CancellationToken)).Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         Assert.Contains("data-source=\"https://github.com/quaint666/gom\"", html);
         using var own = factory.WithWebHostBuilder(b => b.UseSetting("Site:SourceUrl", "https://example.test/my-gom?a=1&b=2"));
-        Assert.Contains("data-source=\"https://example.test/my-gom?a=1&amp;b=2\"", await (await own.CreateClient().GetAsync("/privacy")).Content.ReadAsStringAsync());
+        Assert.Contains("data-source=\"https://example.test/my-gom?a=1&amp;b=2\"", await (await own.CreateClient().GetAsync("/privacy", cancellationToken: TestContext.Current.CancellationToken)).Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         foreach (var refused in new[] { "", "http://example.test/gom", "javascript:alert(1)", "not a url" })
         {
             using var none = factory.WithWebHostBuilder(b => b.UseSetting("Site:SourceUrl", refused));
-            Assert.Contains("data-source=\"\"", await (await none.CreateClient().GetAsync("/privacy")).Content.ReadAsStringAsync());
+            Assert.Contains("data-source=\"\"", await (await none.CreateClient().GetAsync("/privacy", cancellationToken: TestContext.Current.CancellationToken)).Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         }
     }
 
     [Fact]
     public async Task With_no_operator_set_the_privacy_page_gets_none()
     {
-        var html = await (await factory.CreateClient().GetAsync("/privacy")).Content.ReadAsStringAsync();
+        var html = await (await factory.CreateClient().GetAsync("/privacy", cancellationToken: TestContext.Current.CancellationToken)).Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         Assert.Contains("data-operator=\"\"", html);
     }
 
@@ -184,7 +184,7 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
     public async Task Each_page_follows_the_system_colour_scheme_and_sets_it_before_the_styles(string path, string page)
     {
         _ = page;
-        var html = await (await factory.CreateClient().GetAsync(path)).Content.ReadAsStringAsync();
+        var html = await (await factory.CreateClient().GetAsync(path, cancellationToken: TestContext.Current.CancellationToken)).Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
 
         Assert.Contains("<meta name=\"color-scheme\" content=\"light dark\">", html);
         // The files may carry their fingerprint (theme-init.<hash>.js) once the site is built.
@@ -199,7 +199,7 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
     public async Task No_page_has_inline_script_or_style_so_the_policy_can_forbid_them(string path, string page)
     {
         _ = page;
-        var html = await (await factory.CreateClient().GetAsync(path)).Content.ReadAsStringAsync();
+        var html = await (await factory.CreateClient().GetAsync(path, cancellationToken: TestContext.Current.CancellationToken)).Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
 
         Assert.DoesNotMatch(new Regex(@"<script(?![^>]*\bsrc=)", RegexOptions.IgnoreCase), html);
         Assert.DoesNotMatch(new Regex(@"<style|\sstyle=|\sonclick=|\sonload=", RegexOptions.IgnoreCase), html);
@@ -208,7 +208,7 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
     [Fact]
     public async Task Pages_carry_a_strict_policy_and_are_never_cached_or_leaked_through_the_referrer()
     {
-        using var response = await factory.CreateClient().GetAsync("/join/secret-looking-token");
+        using var response = await factory.CreateClient().GetAsync("/join/secret-looking-token", cancellationToken: TestContext.Current.CancellationToken);
 
         var csp = response.Headers.GetValues("Content-Security-Policy").Single();
         Assert.Contains("default-src 'none'", csp);
@@ -225,7 +225,7 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
     [Fact]
     public async Task API_answers_are_never_cached_either()
     {
-        using var response = await factory.CreateClient().GetAsync("/api/me");
+        using var response = await factory.CreateClient().GetAsync("/api/me", cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
@@ -239,7 +239,7 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
     [InlineData("/fonts/BeVietnamPro-Bold.woff2", "font/woff2")]
     public async Task Static_files_are_served(string path, string type)
     {
-        using var response = await factory.CreateClient().GetAsync(path);
+        using var response = await factory.CreateClient().GetAsync(path, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(type, response.Content.Headers.ContentType?.MediaType);
@@ -248,14 +248,14 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
     [Fact]
     public async Task An_unknown_path_is_a_404()
     {
-        using var response = await factory.CreateClient().GetAsync("/no/such/page");
+        using var response = await factory.CreateClient().GetAsync("/no/such/page", cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     [Fact]
     public async Task The_theme_script_only_reads_the_stored_choice_and_cannot_throw()
     {
-        var js = await factory.CreateClient().GetStringAsync("/theme-init.js");
+        var js = await factory.CreateClient().GetStringAsync("/theme-init.js", cancellationToken: TestContext.Current.CancellationToken);
         Assert.Contains("try", js);
         Assert.Contains("color-scheme", js);
         Assert.DoesNotContain("fetch", js);

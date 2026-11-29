@@ -70,7 +70,7 @@ public class SocketSessionTests(QuickSessionCheckFixture app) : IClassFixture<Qu
         using var ws = await Connect(cookie);
         // As if it ended in the moment the socket was opening: the row changes, nobody tells the socket.
         await using (var db = app.Db.NewContext())
-            await db.Database.ExecuteSqlAsync($"UPDATE sessions SET revoked_at = now() WHERE user_id = {user.Id}");
+            await db.Database.ExecuteSqlAsync($"UPDATE sessions SET revoked_at = now() WHERE user_id = {user.Id}", cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(4401, await ClosedWithin(ws, TimeSpan.FromSeconds(5)));
     }
 

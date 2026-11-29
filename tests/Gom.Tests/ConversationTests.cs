@@ -33,11 +33,11 @@ public class ConversationTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var id = IdOf(await AppFixture.Json(response));
         await using var db = app.Db.NewContext();
-        var chat = await db.Conversations.SingleAsync(c => c.Id == id);
+        var chat = await db.Conversations.SingleAsync(c => c.Id == id, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(ConversationKind.Direct, chat.Kind);
         Assert.Equal(0, chat.LastSeq);
         Assert.Equal(a.Id, chat.CreatedBy);
-        Assert.Equivalent(new[] { a.Id, b.Id }, await db.Members.Where(m => m.ConversationId == id).Select(m => m.UserId).ToListAsync());
+        Assert.Equivalent(new[] { a.Id, b.Id }, await db.Members.Where(m => m.ConversationId == id).Select(m => m.UserId).ToListAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -70,7 +70,7 @@ public class ConversationTests(AppFixture app) : IClassFixture<AppFixture>
         var ids = (await Task.WhenAll(both.Select(AppFixture.Json))).Select(IdOf).Distinct().ToList();
         Assert.Single(ids);
         await using var db = app.Db.NewContext();
-        Assert.Equal(2, await db.Members.CountAsync(m => m.ConversationId == ids[0]));
+        Assert.Equal(2, await db.Members.CountAsync(m => m.ConversationId == ids[0], cancellationToken: TestContext.Current.CancellationToken));
         Assert.Single(await List(ca));
     }
 
@@ -188,8 +188,8 @@ public class ConversationTests(AppFixture app) : IClassFixture<AppFixture>
         var id = IdOf(await AppFixture.Json(open));
         await using (var db = app.Db.NewContext())
         {
-            await db.Conversations.Where(c => c.Id == id).ExecuteUpdateAsync(s => s.SetProperty(c => c.LastSeq, 5L));
-            await db.Members.Where(m => m.ConversationId == id && m.UserId == a.Id).ExecuteUpdateAsync(s => s.SetProperty(m => m.LastReadSeq, 2L));
+            await db.Conversations.Where(c => c.Id == id).ExecuteUpdateAsync(s => s.SetProperty(c => c.LastSeq, 5L), cancellationToken: TestContext.Current.CancellationToken);
+            await db.Members.Where(m => m.ConversationId == id && m.UserId == a.Id).ExecuteUpdateAsync(s => s.SetProperty(m => m.LastReadSeq, 2L), cancellationToken: TestContext.Current.CancellationToken);
         }
 
         var mine = Assert.Single(await List(ca));

@@ -40,7 +40,7 @@ public class FcmMessageTests(CallFixture app) : IClassFixture<CallFixture>
         Assert.Equal(new Dictionary<string, string> { ["t"] = "message", ["c"] = p.Chat.ToString(), ["m"] = id.ToString() }, sent.Data);
         Assert.True(sent.High);
         Assert.Equal(2_419_200, sent.Ttl);
-        await Task.Delay(200);
+        await Task.Delay(200, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Empty(app.Fcm.To(mine));
     }
 
@@ -50,9 +50,9 @@ public class FcmMessageTests(CallFixture app) : IClassFixture<CallFixture>
         var p = await Pair();
         var theirs = await app.App(p.CA);
         await using (var db = app.Db.NewContext())
-            await db.Members.Where(m => m.ConversationId == p.Chat && m.UserId == p.A.Id).ExecuteUpdateAsync(s => s.SetProperty(m => m.Muted, true));
+            await db.Members.Where(m => m.ConversationId == p.Chat && m.UserId == p.A.Id).ExecuteUpdateAsync(s => s.SetProperty(m => m.Muted, true), cancellationToken: TestContext.Current.CancellationToken);
         await Say(p.CB, p.Chat);
-        await Task.Delay(300);
+        await Task.Delay(300, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Empty(app.Fcm.To(theirs));
     }
 
@@ -69,7 +69,7 @@ public class FcmMessageTests(CallFixture app) : IClassFixture<CallFixture>
         var recall = await app.Fcm.Next(words, 1);
         Assert.Equal(new Dictionary<string, string> { ["t"] = "recall", ["c"] = p.Chat.ToString(), ["m"] = id.ToString() }, recall.Data);
         Assert.False(recall.High);   // it shows nothing new, so it must not ask to wake the phone
-        await Task.Delay(200);
+        await Task.Delay(200, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Single(app.Fcm.To(name));
     }
 
@@ -98,7 +98,7 @@ public class FcmMessageTests(CallFixture app) : IClassFixture<CallFixture>
             using (await app.Call(HttpMethod.Post, $"/api/calls/{id}/hangup", cookie: p.CA)) { }
         }
         Assert.Equal("missed", (await app.Fcm.Next(theirs, 1)).Data["outcome"]);
-        await Task.Delay(300);
+        await Task.Delay(300, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(["call", "call-end"], app.Fcm.To(theirs).Select(s => s.Data["t"]));
     }
 
@@ -111,8 +111,8 @@ public class FcmMessageTests(CallFixture app) : IClassFixture<CallFixture>
         await Say(p.CB, p.Chat);
         await app.Fcm.Next(theirs);
         await using var db = app.Db.NewContext();
-        for (var i = 0; i < 50 && await db.FcmDevices.AnyAsync(d => d.Token == theirs); i++) await Task.Delay(20);
-        Assert.False(await db.FcmDevices.AnyAsync(d => d.Token == theirs));
+        for (var i = 0; i < 50 && await db.FcmDevices.AnyAsync(d => d.Token == theirs, cancellationToken: TestContext.Current.CancellationToken); i++) await Task.Delay(20, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.False(await db.FcmDevices.AnyAsync(d => d.Token == theirs, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -130,7 +130,7 @@ public class FcmMessageTests(CallFixture app) : IClassFixture<CallFixture>
         var sender = new PushSender(queue, app.Factory.Services.GetRequiredService<IServiceScopeFactory>(), browsers, noKeys, app.Fcm, account, app.Clock,
             NullLogger<PushSender>.Instance);
         long seq;
-        await using (var db = app.Db.NewContext()) seq = await db.Messages.Where(m => m.Id == id).Select(m => m.Seq).SingleAsync();
+        await using (var db = app.Db.NewContext()) seq = await db.Messages.Where(m => m.Id == id).Select(m => m.Seq).SingleAsync(TestContext.Current.CancellationToken);
         await sender.DeliverAsync(new PushJob(p.Chat, seq, p.B.Id, p.B.DisplayName, 0, 0, Text: "xin chào", MessageId: id), CancellationToken.None);
         Assert.Equal(2, app.Fcm.To(theirs).Count);
         Assert.Empty(browsers.All);

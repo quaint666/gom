@@ -45,18 +45,18 @@ public class AnnouncementTests(AppFixture app) : IClassFixture<AppFixture>
         var gone = await app.AddUser();
         await using (var db = app.Db.NewContext())
         {
-            await db.Users.Where(u => u.Id == waiting.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.RequestedAt, app.Clock.Now));
-            await db.Users.Where(u => u.Id == gone.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.DeletedAt, app.Clock.Now).SetProperty(u => u.DisabledAt, app.Clock.Now));
+            await db.Users.Where(u => u.Id == waiting.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.RequestedAt, app.Clock.Now), cancellationToken: TestContext.Current.CancellationToken);
+            await db.Users.Where(u => u.Id == gone.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.DeletedAt, app.Clock.Now).SetProperty(u => u.DisabledAt, app.Clock.Now), cancellationToken: TestContext.Current.CancellationToken);
         }
         Assert.Equal(first, await Channel());   // run again: the same one, not a second
 
         await using var check = app.Db.NewContext();
-        var inside = await check.Members.Where(m => m.ConversationId == first).Select(m => m.UserId).ToListAsync();
+        var inside = await check.Members.Where(m => m.ConversationId == first).Select(m => m.UserId).ToListAsync(TestContext.Current.CancellationToken);
         Assert.Contains(member.Id, inside);
         Assert.DoesNotContain(waiting.Id, inside);
         Assert.DoesNotContain(gone.Id, inside);
         Assert.Equal(inside.Count, inside.Distinct().Count());
-        Assert.Equal(1, await check.Conversations.CountAsync(c => c.Kind == ConversationKind.Announce));
+        Assert.Equal(1, await check.Conversations.CountAsync(c => c.Kind == ConversationKind.Announce, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -186,7 +186,7 @@ public class AnnouncementTests(AppFixture app) : IClassFixture<AppFixture>
         using (var ask = await app.Call(Post, "/api/sign-up", new { gomId = id, password = AppFixture.Password, displayName = "Hỏi", note = "con cô Lan" })) Assert.Equal(HttpStatusCode.OK, ask.StatusCode);
         var user = await app.SignIn(id);
         await using (var db = app.Db.NewContext())
-            Assert.False(await db.Members.AnyAsync(m => db.Users.Any(u => u.GomId == id && u.Id == m.UserId) && db.Conversations.Any(c => c.Id == m.ConversationId && c.Kind == ConversationKind.Announce)));
+            Assert.False(await db.Members.AnyAsync(m => db.Users.Any(u => u.GomId == id && u.Id == m.UserId) && db.Conversations.Any(c => c.Id == m.ConversationId && c.Kind == ConversationKind.Announce), cancellationToken: TestContext.Current.CancellationToken));
 
         using var approve = await app.Call(Post, $"/api/join-requests/{id}/approve", cookie: oc);
         Assert.Equal(HttpStatusCode.NoContent, approve.StatusCode);
@@ -244,6 +244,6 @@ public class AnnouncementTests(AppFixture app) : IClassFixture<AppFixture>
         var (owner, _) = await app.Owner();
         await using var db = app.Db.NewContext();
         db.Conversations.Add(new Conversation { Id = Guid.NewGuid(), Kind = ConversationKind.Announce, CreatedBy = owner.Id, CreatedAt = app.Clock.Now });
-        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync(TestContext.Current.CancellationToken));
     }
 }

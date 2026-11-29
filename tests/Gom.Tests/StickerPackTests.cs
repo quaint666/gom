@@ -70,7 +70,7 @@ public class StickerPackTests(AppFixture app) : IClassFixture<AppFixture>
         using var picture = await app.Call(Get, $"/api/stickers/{id}", cookie: ca);
         Assert.Equal(HttpStatusCode.OK, picture.StatusCode);
         Assert.Equal("image/webp", picture.Content.Headers.ContentType?.MediaType);
-        using var bitmap = SKBitmap.Decode(await picture.Content.ReadAsByteArrayAsync());
+        using var bitmap = SKBitmap.Decode(await picture.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken));
         Assert.Equal((240, 120), (bitmap.Width, bitmap.Height));   // the longer side at 240, the shape kept
         Assert.Equal(0, bitmap.GetPixel(0, 0).Alpha);                // the see-through corner stays see-through
 
@@ -89,7 +89,7 @@ public class StickerPackTests(AppFixture app) : IClassFixture<AppFixture>
         var (_, ca) = await app.Member();
         using var picture = await app.Call(Get, $"/api/stickers/{id}", cookie: ca);
         Assert.Equal("image/gif", picture.Content.Headers.ContentType?.MediaType);
-        Assert.Equal(gif, await picture.Content.ReadAsByteArrayAsync());
+        Assert.Equal(gif, await picture.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken));
 
         using (var broken = await Add(pack, AnimatedPictureTests.Gif(4, 3, 3, cut: 4)))
             Assert.Equal("invalid_image", (await AppFixture.Json(broken)).GetProperty("error").GetString());

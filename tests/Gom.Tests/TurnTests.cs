@@ -41,7 +41,7 @@ public class TurnTests
     public async Task A_login_is_asked_for_with_the_key_its_length_and_its_tag_and_read_from_cloudflares_answer()
     {
         var cloudflare = new FakeCloudflare(HttpStatusCode.Created, Answer);
-        var servers = await new CloudflareTurnClient(cloudflare, Key).IssueAsync(10800, "tag1", default);
+        var servers = await new CloudflareTurnClient(cloudflare, Key).IssueAsync(10800, "tag1", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpMethod.Post, cloudflare.Seen!.Method);
         Assert.Equal("https://rtc.live.cloudflare.com/v1/turn/keys/abc123/credentials/generate-ice-servers", cloudflare.Seen.RequestUri!.ToString());
@@ -61,7 +61,7 @@ public class TurnTests
     public async Task A_login_is_taken_back_by_its_name_in_the_address()
     {
         var cloudflare = new FakeCloudflare(HttpStatusCode.NoContent);
-        await new CloudflareTurnClient(cloudflare, Key).RevokeAsync("bc91b63e", default);
+        await new CloudflareTurnClient(cloudflare, Key).RevokeAsync("bc91b63e", TestContext.Current.CancellationToken);
         Assert.Equal(HttpMethod.Post, cloudflare.Seen!.Method);
         Assert.Equal("https://rtc.live.cloudflare.com/v1/turn/keys/abc123/credentials/bc91b63e/revoke", cloudflare.Seen.RequestUri!.ToString());
         Assert.Equal("Bearer token-xyz", cloudflare.Seen.Headers.Authorization!.ToString());
@@ -72,7 +72,7 @@ public class TurnTests
     {
         var cloudflare = new FakeCloudflare(HttpStatusCode.Unauthorized, """{"error":"bad token"}""");
         var logins = new TurnLogins(new CloudflareTurnClient(cloudflare, Key), Key, NullLogger<TurnLogins>.Instance);
-        var login = await logins.IssueAsync(Guid.NewGuid(), default);
+        var login = await logins.IssueAsync(Guid.NewGuid(), TestContext.Current.CancellationToken);
         Assert.Null(login.Username);
         Assert.Equal("stun:stun.cloudflare.com:3478", Assert.Single(Assert.Single(login.IceServers).Urls));
     }

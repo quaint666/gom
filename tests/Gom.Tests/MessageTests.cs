@@ -76,11 +76,11 @@ public class MessageTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal(app.Clock.Now, json.GetProperty("createdAt").GetDateTimeOffset());
 
         await using var db = app.Db.NewContext();
-        var message = await db.Messages.SingleAsync(m => m.ConversationId == p.Chat);
+        var message = await db.Messages.SingleAsync(m => m.ConversationId == p.Chat, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal((json.GetProperty("id").GetGuid(), 1L, p.A.Id, client), (message.Id, message.Seq, message.SenderId, message.ClientId));
-        var ev = await db.Events.SingleAsync(e => e.ConversationId == p.Chat);
+        var ev = await db.Events.SingleAsync(e => e.ConversationId == p.Chat, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal((1L, EventKind.Created, message.Id), (ev.Seq, ev.Kind, ev.MessageId));
-        var chat = await db.Conversations.SingleAsync(c => c.Id == p.Chat);
+        var chat = await db.Conversations.SingleAsync(c => c.Id == p.Chat, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal((1L, (DateTimeOffset?)app.Clock.Now), (chat.LastSeq, chat.LastMessageAt));
     }
 
@@ -109,8 +109,8 @@ public class MessageTests(AppFixture app) : IClassFixture<AppFixture>
         using var sent = await Send(p.CookieA, p.Chat, "hi");
 
         await using var db = app.Db.NewContext();
-        Assert.Equal(1L, await db.Members.Where(m => m.ConversationId == p.Chat && m.UserId == p.A.Id).Select(m => m.LastReadSeq).SingleAsync());
-        Assert.Equal(0L, await db.Members.Where(m => m.ConversationId == p.Chat && m.UserId == p.B.Id).Select(m => m.LastReadSeq).SingleAsync());
+        Assert.Equal(1L, await db.Members.Where(m => m.ConversationId == p.Chat && m.UserId == p.A.Id).Select(m => m.LastReadSeq).SingleAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(0L, await db.Members.Where(m => m.ConversationId == p.Chat && m.UserId == p.B.Id).Select(m => m.LastReadSeq).SingleAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -264,7 +264,7 @@ public class MessageTests(AppFixture app) : IClassFixture<AppFixture>
         using var again = await Send(p.CookieA, p.Chat, "once", client);
 
         Assert.Equal(HttpStatusCode.OK, again.StatusCode);
-        Assert.Equal(await first.Content.ReadAsStringAsync(), await again.Content.ReadAsStringAsync());
+        Assert.Equal(await first.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), await again.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         Assert.Equal(1, await MessageCount(p.Chat));
         Assert.Equal(1L, await LastSeq(p.Chat));
     }
@@ -343,7 +343,7 @@ public class MessageTests(AppFixture app) : IClassFixture<AppFixture>
         var seqs = (await Task.WhenAll(responses.Select(AppFixture.Json))).Select(j => j.GetProperty("seq").GetInt64()).Order().ToArray();
         Assert.Equal(Enumerable.Range(1, 30).Select(i => (long)i), seqs);
         await using var db = app.Db.NewContext();
-        Assert.Equal(Enumerable.Range(1, 30).Select(i => (long)i), await db.Events.Where(e => e.ConversationId == p.Chat).OrderBy(e => e.Seq).Select(e => e.Seq).ToListAsync());
+        Assert.Equal(Enumerable.Range(1, 30).Select(i => (long)i), await db.Events.Where(e => e.ConversationId == p.Chat).OrderBy(e => e.Seq).Select(e => e.Seq).ToListAsync(TestContext.Current.CancellationToken));
         Assert.Equal(30L, await LastSeq(p.Chat));
     }
 
@@ -361,7 +361,7 @@ public class MessageTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal(1, await MessageCount(p.Chat));
         Assert.Equal(1L, await LastSeq(p.Chat));   // the losers' counter bumps were rolled back
         await using var db = app.Db.NewContext();
-        Assert.Equal(1, await db.Events.CountAsync(e => e.ConversationId == p.Chat));
+        Assert.Equal(1, await db.Events.CountAsync(e => e.ConversationId == p.Chat, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     // ---- slowing a sender down

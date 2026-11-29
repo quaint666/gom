@@ -15,17 +15,17 @@ public class BlobStoreTests : IDisposable
     public async Task What_is_written_is_read_back_and_a_second_write_replaces_it_whole()
     {
         var store = Store(); var name = Guid.NewGuid().ToString();
-        await store.WriteAsync(name, new byte[] { 1, 2, 3 }, default);
-        await using (var s = store.OpenRead(name)!) { var m = new MemoryStream(); await s.CopyToAsync(m); Assert.Equal(new byte[] { 1, 2, 3 }, m.ToArray()); }
-        await store.WriteAsync(name, new byte[] { 9 }, default);
-        await using (var s = store.OpenRead(name)!) { var m = new MemoryStream(); await s.CopyToAsync(m); Assert.Equal(new byte[] { 9 }, m.ToArray()); }
+        await store.WriteAsync(name, new byte[] { 1, 2, 3 }, TestContext.Current.CancellationToken);
+        await using (var s = store.OpenRead(name)!) { var m = new MemoryStream(); await s.CopyToAsync(m, cancellationToken: TestContext.Current.CancellationToken); Assert.Equal(new byte[] { 1, 2, 3 }, m.ToArray()); }
+        await store.WriteAsync(name, new byte[] { 9 }, TestContext.Current.CancellationToken);
+        await using (var s = store.OpenRead(name)!) { var m = new MemoryStream(); await s.CopyToAsync(m, cancellationToken: TestContext.Current.CancellationToken); Assert.Equal(new byte[] { 9 }, m.ToArray()); }
     }
 
     [Fact]
     public async Task Nothing_is_left_beside_a_finished_write_and_a_missing_name_reads_as_nothing_and_deletes_quietly()
     {
         var store = Store(); var name = Guid.NewGuid().ToString();
-        await store.WriteAsync(name, new byte[10], default);
+        await store.WriteAsync(name, new byte[10], TestContext.Current.CancellationToken);
         Assert.Single(Directory.EnumerateFiles(_dir, "*", SearchOption.AllDirectories));
         store.Delete(name);
         Assert.Empty(Directory.EnumerateFiles(_dir, "*", SearchOption.AllDirectories));
@@ -37,10 +37,10 @@ public class BlobStoreTests : IDisposable
     public async Task A_temporary_file_an_interrupted_write_left_is_removed_when_old_and_kept_when_fresh()
     {
         var store = Store(); var name = Guid.NewGuid().ToString();
-        await store.WriteAsync(name, new byte[] { 1 }, default);
+        await store.WriteAsync(name, new byte[] { 1 }, TestContext.Current.CancellationToken);
         var folder = Path.Combine(_dir, name[..2]);
         var old = Path.Combine(folder, name + ".old.tmp"); var fresh = Path.Combine(folder, name + ".fresh.tmp");
-        await File.WriteAllBytesAsync(old, new byte[] { 2 }); await File.WriteAllBytesAsync(fresh, new byte[] { 3 });
+        await File.WriteAllBytesAsync(old, new byte[] { 2 }, cancellationToken: TestContext.Current.CancellationToken); await File.WriteAllBytesAsync(fresh, new byte[] { 3 }, cancellationToken: TestContext.Current.CancellationToken);
         File.SetLastWriteTimeUtc(old, DateTime.UtcNow - DiskBlobStore.StaleTempAge - TimeSpan.FromMinutes(1));
         _ = Store();   // a start of the server
         Assert.False(File.Exists(old));
@@ -62,7 +62,7 @@ public class BlobStoreTests : IDisposable
     public async Task A_name_this_server_would_not_make_never_reaches_the_disk(string name)
     {
         var store = Store();
-        await Assert.ThrowsAsync<ArgumentException>(() => store.WriteAsync(name, new byte[1], default));
+        await Assert.ThrowsAsync<ArgumentException>(() => store.WriteAsync(name, new byte[1], TestContext.Current.CancellationToken));
         Assert.Throws<ArgumentException>(() => store.OpenRead(name));
         Assert.Throws<ArgumentException>(() => store.Delete(name));
     }
@@ -71,8 +71,8 @@ public class BlobStoreTests : IDisposable
     public async Task A_small_version_has_a_name_of_its_own()
     {
         var store = Store(); var id = Guid.NewGuid();
-        await store.WriteAsync(id.ToString(), new byte[] { 1 }, default);
-        await store.WriteAsync(id + ".t", new byte[] { 2 }, default);
+        await store.WriteAsync(id.ToString(), new byte[] { 1 }, TestContext.Current.CancellationToken);
+        await store.WriteAsync(id + ".t", new byte[] { 2 }, TestContext.Current.CancellationToken);
         Assert.Equal(2, Directory.EnumerateFiles(_dir, "*", SearchOption.AllDirectories).Count());
     }
 
@@ -277,7 +277,7 @@ public class ImageLimiterTests
         var limiter = new ImageLimiter(1, TimeSpan.FromMilliseconds(100));
         using var held = new ManualResetEventSlim();
         var first = limiter.RunAsync(() => { held.Wait(TimeSpan.FromSeconds(10)); return "one"; });
-        await Task.Delay(50);
+        await Task.Delay(50, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Null(await limiter.RunAsync(() => "two"));
         held.Set();
         Assert.Equal("one", await first);
@@ -311,13 +311,13 @@ public class AttachmentCleanerTests(AppFixture app) : IClassFixture<AppFixture>
         var oldUsed = await Add(messageId, TimeSpan.FromHours(3));
 
         await using var run = app.Db.NewContext();
-        var removed = await AttachmentCleaner.RunOnce(run, store, app.Clock.Now, TimeSpan.FromHours(1), default);
+        var removed = await AttachmentCleaner.RunOnce(run, store, app.Clock.Now, TimeSpan.FromHours(1), TestContext.Current.CancellationToken);
 
         Assert.Equal(1, removed);
         await using var check = app.Db.NewContext();
-        Assert.False(await check.Attachments.AnyAsync(x => x.Id == oldUnused));
-        Assert.True(await check.Attachments.AnyAsync(x => x.Id == newUnused));
-        Assert.True(await check.Attachments.AnyAsync(x => x.Id == oldUsed));
+        Assert.False(await check.Attachments.AnyAsync(x => x.Id == oldUnused, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.True(await check.Attachments.AnyAsync(x => x.Id == newUnused, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.True(await check.Attachments.AnyAsync(x => x.Id == oldUsed, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Null(store.OpenRead(oldUnused.ToString())); Assert.Null(store.OpenRead(oldUnused + ".t"));
         Assert.NotNull(store.OpenRead(newUnused.ToString())); Assert.NotNull(store.OpenRead(oldUsed.ToString()));
     }
@@ -355,7 +355,7 @@ public class MemoryGateTests
         var gate = new MemoryGate(100);
         var first = await gate.EnterAsync(80, Short);
         var waiting = gate.EnterAsync(50, TimeSpan.FromSeconds(10));
-        await Task.Delay(30);
+        await Task.Delay(30, cancellationToken: TestContext.Current.CancellationToken);
         Assert.False(waiting.IsCompleted);
         first!.Dispose();
         var second = await waiting;
@@ -380,9 +380,9 @@ public class MemoryGateTests
         var gate = new MemoryGate(100);
         var holding = await gate.EnterAsync(60, Short);
         var big = gate.EnterAsync(90, TimeSpan.FromSeconds(10));    // does not fit until the 60 is back
-        await Task.Delay(30);
+        await Task.Delay(30, cancellationToken: TestContext.Current.CancellationToken);
         var small = gate.EnterAsync(10, TimeSpan.FromSeconds(10));  // would fit now, but the big one is first in line
-        await Task.Delay(30);
+        await Task.Delay(30, cancellationToken: TestContext.Current.CancellationToken);
         Assert.False(small.IsCompleted);
         holding!.Dispose();
         var bigHold = await big;

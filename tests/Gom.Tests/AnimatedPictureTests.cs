@@ -61,12 +61,12 @@ public class AnimatedPictureTests(AppFixture app) : IClassFixture<AppFixture>
 
         using var full = await app.Call(Get, $"/api/attachments/{id}", cookie: cookie);
         Assert.Equal("image/gif", full.Content.Headers.ContentType!.MediaType);
-        Assert.Equal(gif, await full.Content.ReadAsByteArrayAsync());
+        Assert.Equal(gif, await full.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken));
         Assert.Equal("nosniff", full.Headers.GetValues("X-Content-Type-Options").Single());
 
         using var thumb = await app.Call(Get, $"/api/attachments/{id}/thumb", cookie: cookie);
         Assert.Equal("image/webp", thumb.Content.Headers.ContentType!.MediaType);
-        using var still = SKCodec.Create(new MemoryStream(await thumb.Content.ReadAsByteArrayAsync()))!;
+        using var still = SKCodec.Create(new MemoryStream(await thumb.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken)))!;
         Assert.Equal(SKEncodedImageFormat.Webp, still.EncodedFormat);
         Assert.True(still.FrameCount <= 1);
 
@@ -113,7 +113,7 @@ public class AnimatedPictureTests(AppFixture app) : IClassFixture<AppFixture>
         var request = new HttpRequestMessage(Post, $"/api/conversations/{chat}/attachments?name=a.gif") { Content = new ByteArrayContent(Gif(4, 3, 10)) };
         request.Headers.Add("Cookie", $"{Gom.Web.Auth.SessionCookie.Name}={cookie}");
         request.Headers.Add("Origin", AppFixture.Origin);
-        using var r = await client.SendAsync(request);
+        using var r = await client.SendAsync(request, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.RequestEntityTooLarge, r.StatusCode);
         Assert.Equal("animated_too_large", await ErrorOf(r));
     }

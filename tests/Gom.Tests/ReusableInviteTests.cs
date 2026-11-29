@@ -89,14 +89,14 @@ public class ReusableInviteTests(AppFixture app) : IClassFixture<AppFixture>
         var link = await Row(id);
         Assert.Equal(3, link.Uses);
         await using var db = app.Db.NewContext();
-        Assert.Equal(3, await db.InviteUses.CountAsync(u => u.LinkId == id));
+        Assert.Equal(3, await db.InviteUses.CountAsync(u => u.LinkId == id, cancellationToken: TestContext.Current.CancellationToken));
         // Each person who came through it is a friend of whoever made it.
         var owner = (await app.Owner()).User;
         foreach (var name in joined)
         {
-            var user = await db.Users.SingleAsync(u => u.GomId == name);
+            var user = await db.Users.SingleAsync(u => u.GomId == name, cancellationToken: TestContext.Current.CancellationToken);
             var (low, high) = Friendship.Order(owner.Id, user.Id);
-            Assert.True(await db.Friendships.AnyAsync(f => f.UserLow == low && f.UserHigh == high && f.Status == FriendStatus.Accepted));
+            Assert.True(await db.Friendships.AnyAsync(f => f.UserLow == low && f.UserHigh == high && f.Status == FriendStatus.Accepted, cancellationToken: TestContext.Current.CancellationToken));
         }
     }
 
@@ -109,9 +109,9 @@ public class ReusableInviteTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal(3, responses.Count(r => r.StatusCode == HttpStatusCode.OK));
         Assert.Equal(7, responses.Count(r => r.StatusCode == HttpStatusCode.NotFound));
         await using var db = app.Db.NewContext();
-        Assert.Equal(3, await db.Users.CountAsync(u => names.Contains(u.GomId)));   // no account was left behind by the ones turned away
+        Assert.Equal(3, await db.Users.CountAsync(u => names.Contains(u.GomId), cancellationToken: TestContext.Current.CancellationToken));   // no account was left behind by the ones turned away
         Assert.Equal(3, (await Row(id)).Uses);
-        Assert.Equal(3, await db.InviteUses.CountAsync(u => u.LinkId == id));
+        Assert.Equal(3, await db.InviteUses.CountAsync(u => u.LinkId == id, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -155,7 +155,7 @@ public class ReusableInviteTests(AppFixture app) : IClassFixture<AppFixture>
         using var after = await Join(token);
         Assert.Equal(HttpStatusCode.NotFound, after.StatusCode);
         await using var db = app.Db.NewContext();
-        Assert.True(await db.Users.AnyAsync(u => u.GomId == first));
+        Assert.True(await db.Users.AnyAsync(u => u.GomId == first, cancellationToken: TestContext.Current.CancellationToken));
         using var again = await app.Call(HttpMethod.Delete, $"/api/invites/{id}", cookie: cookie);
         Assert.Equal(HttpStatusCode.NotFound, again.StatusCode);
     }
@@ -172,7 +172,7 @@ public class ReusableInviteTests(AppFixture app) : IClassFixture<AppFixture>
         var (_, openId) = await Make(new { days = 7, uses = 0 });
 
         using var list = await app.Call(HttpMethod.Get, "/api/invites", cookie: cookie);
-        var text = await list.Content.ReadAsStringAsync();
+        var text = await list.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         Assert.DoesNotContain(token, text);
         Assert.DoesNotContain(revokedToken, text);
         var items = JsonDocument.Parse(text).RootElement.EnumerateArray().ToList();
@@ -214,7 +214,7 @@ public class ReusableInviteTests(AppFixture app) : IClassFixture<AppFixture>
     {
         var (_, id) = await Make(new { days = 7, uses = 2 });
         await using var db = app.Db.NewContext();
-        var ex = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlAsync($"UPDATE one_time_links SET uses = 3 WHERE id = {id}"));
+        var ex = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlAsync($"UPDATE one_time_links SET uses = 3 WHERE id = {id}", cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(PostgresErrorCodes.CheckViolation, ex.SqlState);
     }
 

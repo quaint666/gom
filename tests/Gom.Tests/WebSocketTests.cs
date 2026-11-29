@@ -20,7 +20,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
             r.Headers["Cookie"] = $"__Host-gom={cookie}";
             if (origin is not null) r.Headers["Origin"] = origin;
         };
-        return await client.ConnectAsync(new Uri("ws://localhost/ws"), CancellationToken.None);
+        return await client.ConnectAsync(new Uri("ws://localhost/ws"), TestContext.Current.CancellationToken);
     }
 
     /// <summary>The next whole text frame as JSON, or the close status if the server closed.</summary>
@@ -64,7 +64,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     private static Task SendText(WebSocket ws, string text) =>
-        ws.SendAsync(Encoding.UTF8.GetBytes(text), WebSocketMessageType.Text, true, CancellationToken.None);
+        ws.SendAsync(Encoding.UTF8.GetBytes(text), WebSocketMessageType.Text, true, TestContext.Current.CancellationToken);
 
     private async Task<WebSocket> ConnectReady(string cookie)
     {
@@ -128,7 +128,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
         var ready = await Next(ws);
         Assert.Equal("ready", ready.GetProperty("t").GetString());
         // The page's own script: /js/main.<version>.js on a built site, /js/main.js (and no version) without the list.
-        var page = await app.Factory.CreateClient().GetStringAsync("/sign-in");
+        var page = await app.Factory.CreateClient().GetStringAsync("/sign-in", cancellationToken: TestContext.Current.CancellationToken);
         var script = System.Text.RegularExpressions.Regex.Match(page, "src=\"/js/main(?:\\.([0-9a-f]+))?\\.js\"");
         Assert.True(script.Success, page);
         var v = ready.GetProperty("v");
@@ -228,7 +228,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
         var id = (await Next(ws)).GetProperty("event").GetProperty("message").GetProperty("id").GetGuid();
 
         await using var db = app.Db.NewContext();
-        Assert.True(await db.Messages.AnyAsync(m => m.Id == id));
+        Assert.True(await db.Messages.AnyAsync(m => m.Id == id, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -276,7 +276,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
                 db.Messages.Add(m);
                 db.Events.Add(new MessageEvent { ConversationId = p.Chat, Seq = i, Kind = EventKind.Created, MessageId = m.Id, CreatedAt = m.CreatedAt });
             }
-            await db.SaveChangesAsync();
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
         using var ws = await ConnectReady(p.CB);
 
@@ -352,6 +352,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
             Assert.Equal("not_found", (await Next(ws)).GetProperty("error").GetString());
         }
         Assert.Equal(WebSocketState.Open, ws.State);
+        await ws.CloseAsync(WebSocketCloseStatus.NormalClosure, "", TestContext.Current.CancellationToken);   // the test's timeout cancels this token
     }
 
     [Fact]
@@ -716,7 +717,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
 
         await ws.CloseAsync(WebSocketCloseStatus.NormalClosure, "bye", CancellationToken.None);
 
-        for (var i = 0; i < 50 && registry.Count != before; i++) await Task.Delay(100);
+        for (var i = 0; i < 50 && registry.Count != before; i++) await Task.Delay(100, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(before, registry.Count);
     }
 
@@ -771,8 +772,8 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
         var (_, oc) = await app.Owner();
         var (_, mc) = await app.Member();
         await using var db = app.Db.NewContext();
-        await Gom.Web.Chat.Announcements.EnsureAsync(db, app.Clock, default);
-        var channel = await db.Conversations.Where(c => c.Kind == Gom.Web.Data.ConversationKind.Announce).Select(c => c.Id).SingleAsync();
+        await Gom.Web.Chat.Announcements.EnsureAsync(db, app.Clock, TestContext.Current.CancellationToken);
+        var channel = await db.Conversations.Where(c => c.Kind == Gom.Web.Data.ConversationKind.Announce).Select(c => c.Id).SingleAsync(TestContext.Current.CancellationToken);
         using var owner = await ConnectReady(oc);
         using var member = await ConnectReady(mc);
 

@@ -37,7 +37,7 @@ public class SelfServiceTests(AppFixture app) : IClassFixture<AppFixture>
         using var response = await app.Call(HttpMethod.Patch, "/api/me", new { displayName = "  Chị Hai  " }, cookie);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var json = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var json = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
         Assert.Equal("Chị Hai", json.GetProperty("displayName").GetString());
         Assert.Equal(user.GomId, json.GetProperty("gomId").GetString());
         Assert.Equal("Chị Hai", await NameOf(cookie));
@@ -94,7 +94,7 @@ public class SelfServiceTests(AppFixture app) : IClassFixture<AppFixture>
         using var signIn = await app.Call(HttpMethod.Post, "/api/session", new { gomId = user.GomId, password = AppFixture.Password });
 
         foreach (var r in new[] { me, rename, signIn })
-            Assert.Equal(user.Id, (await r.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid());
+            Assert.Equal(user.Id, (await r.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken)).GetProperty("id").GetGuid());
     }
 
     // ---- own password
@@ -173,7 +173,7 @@ public class SelfServiceTests(AppFixture app) : IClassFixture<AppFixture>
 
         Assert.Equal(HttpStatusCode.TooManyRequests, blocked.StatusCode);
         await using var db = app.Db.NewContext();
-        Assert.Equal(user.PasswordHash, (await db.Users.SingleAsync(u => u.Id == user.Id)).PasswordHash);
+        Assert.Equal(user.PasswordHash, (await db.Users.SingleAsync(u => u.Id == user.Id, cancellationToken: TestContext.Current.CancellationToken)).PasswordHash);
     }
 
     // ---- disabling a member
@@ -193,7 +193,7 @@ public class SelfServiceTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal(401, await SignInStatus(member.GomId, AppFixture.Password));
         Assert.All(await app.SessionsOf(member.Id), s => Assert.NotNull(s.RevokedAt));
         await using var db = app.Db.NewContext();
-        Assert.NotNull((await db.Users.SingleAsync(u => u.Id == member.Id)).DisabledAt);
+        Assert.NotNull((await db.Users.SingleAsync(u => u.Id == member.Id, cancellationToken: TestContext.Current.CancellationToken)).DisabledAt);
     }
 
     [Fact]

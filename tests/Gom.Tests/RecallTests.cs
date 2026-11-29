@@ -47,10 +47,10 @@ public class RecallTests(AppFixture app) : IClassFixture<AppFixture>
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         await using var db = app.Db.NewContext();
-        var message = await db.Messages.SingleAsync(m => m.Id == id);
+        var message = await db.Messages.SingleAsync(m => m.Id == id, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(("", 1L), (message.Body, message.Seq));   // the words are erased, the place in the order stays
         Assert.Equal(app.Clock.Now, message.DeletedAt);
-        var ev = await db.Events.SingleAsync(e => e.ConversationId == p.Chat && e.Seq == 2);
+        var ev = await db.Events.SingleAsync(e => e.ConversationId == p.Chat && e.Seq == 2, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal((EventKind.Deleted, id), (ev.Kind, ev.MessageId));
         Assert.Equal(2L, await LastSeq(p.Chat));
     }
@@ -67,7 +67,7 @@ public class RecallTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal(HttpStatusCode.NoContent, again.StatusCode);
         Assert.Equal(2L, await LastSeq(p.Chat));
         await using var db = app.Db.NewContext();
-        Assert.Equal(2, await db.Events.CountAsync(e => e.ConversationId == p.Chat));
+        Assert.Equal(2, await db.Events.CountAsync(e => e.ConversationId == p.Chat, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -81,7 +81,7 @@ public class RecallTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.All(all, r => Assert.Equal(HttpStatusCode.NoContent, r.StatusCode));
         Assert.Equal(2L, await LastSeq(p.Chat));
         await using var db = app.Db.NewContext();
-        Assert.Equal(1, await db.Events.CountAsync(e => e.ConversationId == p.Chat && e.Kind == EventKind.Deleted));
+        Assert.Equal(1, await db.Events.CountAsync(e => e.ConversationId == p.Chat && e.Kind == EventKind.Deleted, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -95,7 +95,7 @@ public class RecallTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal(HttpStatusCode.Forbidden, byB.StatusCode);
         Assert.Equal("not_your_message", await ErrorOf(byB));
         await using var db = app.Db.NewContext();
-        Assert.Null((await db.Messages.SingleAsync(m => m.Id == id)).DeletedAt);
+        Assert.Null((await db.Messages.SingleAsync(m => m.Id == id, cancellationToken: TestContext.Current.CancellationToken)).DeletedAt);
         Assert.Equal(1L, await LastSeq(p.Chat));
     }
 
@@ -174,7 +174,7 @@ public class RecallTests(AppFixture app) : IClassFixture<AppFixture>
         using var recall = await Recall(p.CA, p.Chat, id);
 
         using var history = await app.Call(Get, $"/api/conversations/{p.Chat}/messages", cookie: p.CB);
-        var body = await history.Content.ReadAsStringAsync();
+        var body = await history.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         var messages = JsonDocument.Parse(body).RootElement.GetProperty("messages").EnumerateArray().ToArray();
 
         Assert.DoesNotContain("bí mật", body);
@@ -227,7 +227,7 @@ public class RecallTests(AppFixture app) : IClassFixture<AppFixture>
 
         Assert.All(done, r => Assert.True(r.IsSuccessStatusCode, r.StatusCode.ToString()));
         await using var db = app.Db.NewContext();
-        Assert.Equal(Enumerable.Range(1, 18).Select(i => (long)i), await db.Events.Where(e => e.ConversationId == p.Chat).OrderBy(e => e.Seq).Select(e => e.Seq).ToListAsync());
+        Assert.Equal(Enumerable.Range(1, 18).Select(i => (long)i), await db.Events.Where(e => e.ConversationId == p.Chat).OrderBy(e => e.Seq).Select(e => e.Seq).ToListAsync(TestContext.Current.CancellationToken));
         Assert.Equal(18L, await LastSeq(p.Chat));
     }
 }

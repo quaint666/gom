@@ -51,7 +51,7 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
         using var full = await app.Call(Get, $"/api/attachments/{id}", cookie: p.CA);
         Assert.Equal(HttpStatusCode.OK, full.StatusCode);
         Assert.Equal("image/webp", full.Content.Headers.ContentType!.MediaType);
-        var bytes = await full.Content.ReadAsByteArrayAsync();
+        var bytes = await full.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken);
         Assert.Equal(SKEncodedImageFormat.Webp, SKCodec.Create(new MemoryStream(bytes))!.EncodedFormat);
         Assert.True(bytes.Length < photo.Length);
         Assert.Equal(bytes.Length, json.GetProperty("size").GetInt64());
@@ -69,7 +69,7 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
         foreach (var path in new[] { $"/api/attachments/{id}", $"/api/attachments/{id}/thumb" })
         {
             using var r = await app.Call(Get, path, cookie: p.CA);
-            var bytes = await r.Content.ReadAsByteArrayAsync();
+            var bytes = await r.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken);
             Assert.False(TestImages.Contains(bytes, TestImages.GpsMarker));
             Assert.False(TestImages.Contains(bytes, "Exif"));
             Assert.True(r.Headers.CacheControl!.Private);
@@ -91,7 +91,7 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
         var id = json.GetProperty("id").GetGuid();
 
         using var got = await app.Call(Get, $"/api/attachments/{id}", cookie: p.CA);
-        Assert.Equal(bytes, await got.Content.ReadAsByteArrayAsync());
+        Assert.Equal(bytes, await got.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken));
         Assert.Equal("application/octet-stream", got.Content.Headers.ContentType!.MediaType);
         Assert.Equal("attachment", got.Content.Headers.ContentDisposition!.DispositionType);
         Assert.Contains("trang.html", got.Content.Headers.ContentDisposition.FileNameStar ?? got.Content.Headers.ContentDisposition.FileName);
@@ -110,7 +110,7 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
         var again = new HttpRequestMessage(Get, $"/api/attachments/{id}");
         again.Headers.Add("Cookie", $"{Gom.Web.Auth.SessionCookie.Name}={p.CA}");
         again.Headers.TryAddWithoutValidation("If-None-Match", tag);
-        using var second = await client.SendAsync(again);
+        using var second = await client.SendAsync(again, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.NotModified, second.StatusCode);
         // The small version is a different thing with a different tag.
         using var thumb = await app.Call(Get, $"/api/attachments/{id}/thumb", cookie: p.CA);
@@ -183,7 +183,7 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Null(played.Content.Headers.ContentDisposition);   // played, not saved
         Assert.Equal("bytes", played.Headers.AcceptRanges.Single());   // the page can skip about
         Assert.Equal("nosniff", played.Headers.GetValues("X-Content-Type-Options").Single());
-        Assert.Equal(bytes, await played.Content.ReadAsByteArrayAsync());
+        Assert.Equal(bytes, await played.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken));
 
         using var saved = await app.Call(Get, $"/api/attachments/{id}", cookie: p.CA);
         Assert.Equal("application/octet-stream", saved.Content.Headers.ContentType!.MediaType);
@@ -231,7 +231,7 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
     {
         var p = await NewPair();
         var id = await Uploaded(p.Chat, p.CA, new byte[] { 1, 2, 3 });
-        await new Gom.Web.Uploads.DiskBlobStore(app.UploadsDir).WriteAsync(id + ".t", new byte[] { 9 }, default);
+        await new Gom.Web.Uploads.DiskBlobStore(app.UploadsDir).WriteAsync(id + ".t", new byte[] { 9 }, TestContext.Current.CancellationToken);
         using var r = await app.Call(Get, $"/api/attachments/{id}/thumb", cookie: p.CA);
         Assert.Equal(HttpStatusCode.NotFound, r.StatusCode);
     }
@@ -255,7 +255,7 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
         var request = new HttpRequestMessage(Post, $"/api/conversations/{p.Chat}/attachments") { Content = new ByteArrayContent(new byte[] { 1 }) };
         request.Headers.Add("Cookie", $"{Gom.Web.Auth.SessionCookie.Name}={p.CA}");
         request.Headers.Add("Origin", "https://evil.example");
-        using var r = await client.SendAsync(request);
+        using var r = await client.SendAsync(request, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode);
     }
 
@@ -283,10 +283,10 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
     [Fact]
     public async Task Reading_a_body_stops_at_the_limit_whatever_the_client_said_about_its_size()
     {
-        Assert.Equal(new byte[10], await AttachmentEndpoints.ReadLimited(new MemoryStream(new byte[10]), 10, default));   // exactly the limit is fine
-        Assert.Null(await AttachmentEndpoints.ReadLimited(new MemoryStream(new byte[11]), 10, default));
-        Assert.Null(await AttachmentEndpoints.ReadLimited(new MemoryStream(new byte[300_000]), 100_000, default));    // across several reads
-        Assert.Empty((await AttachmentEndpoints.ReadLimited(new MemoryStream([]), 10, default))!);
+        Assert.Equal(new byte[10], await AttachmentEndpoints.ReadLimited(new MemoryStream(new byte[10]), 10, TestContext.Current.CancellationToken));   // exactly the limit is fine
+        Assert.Null(await AttachmentEndpoints.ReadLimited(new MemoryStream(new byte[11]), 10, TestContext.Current.CancellationToken));
+        Assert.Null(await AttachmentEndpoints.ReadLimited(new MemoryStream(new byte[300_000]), 100_000, TestContext.Current.CancellationToken));    // across several reads
+        Assert.Empty((await AttachmentEndpoints.ReadLimited(new MemoryStream([]), 10, TestContext.Current.CancellationToken))!);
     }
 
     [Fact]
@@ -358,10 +358,10 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
         var p = await NewPair();
         using var small = app.Factory.WithWebHostBuilder(b => b.UseSetting("Uploads:MemoryMegabytes", "1"));
         using var client = small.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false, BaseAddress = new Uri(AppFixture.Origin) });
-        using var picture = await client.SendAsync(UploadRequest(small, p.Chat, p.CA, TestImages.Jpeg(300, 200)));
+        using var picture = await client.SendAsync(UploadRequest(small, p.Chat, p.CA, TestImages.Jpeg(300, 200)), cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.UnprocessableEntity, picture.StatusCode);
         Assert.Equal("image_dimensions", await ErrorOf(picture));
-        using var file = await client.SendAsync(UploadRequest(small, p.Chat, p.CA, new byte[] { 1, 2, 3 }));   // a file needs no picture memory
+        using var file = await client.SendAsync(UploadRequest(small, p.Chat, p.CA, new byte[] { 1, 2, 3 }), cancellationToken: TestContext.Current.CancellationToken);   // a file needs no picture memory
         Assert.Equal(HttpStatusCode.Created, file.StatusCode);
     }
 
@@ -373,11 +373,11 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
         using var client = busy.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false, BaseAddress = new Uri(AppFixture.Origin) });
         var memory = busy.Services.GetRequiredService<UploadMemory>();
         var hold = await memory.Images.EnterAsync(memory.Images.Total, TimeSpan.Zero);
-        using var refused = await client.SendAsync(UploadRequest(busy, p.Chat, p.CA, TestImages.Jpeg(300, 200)));
+        using var refused = await client.SendAsync(UploadRequest(busy, p.Chat, p.CA, TestImages.Jpeg(300, 200)), cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.ServiceUnavailable, refused.StatusCode);
         Assert.Equal("busy", await ErrorOf(refused));
         hold!.Dispose();
-        using var served = await client.SendAsync(UploadRequest(busy, p.Chat, p.CA, TestImages.Jpeg(300, 200)));
+        using var served = await client.SendAsync(UploadRequest(busy, p.Chat, p.CA, TestImages.Jpeg(300, 200)), cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.Created, served.StatusCode);
         Assert.Equal(0, memory.Images.Used);   // and everything is given back afterwards
         Assert.Equal(0, memory.Bodies.Used);
@@ -391,10 +391,10 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
         using var client = busy.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false, BaseAddress = new Uri(AppFixture.Origin) });
         var memory = busy.Services.GetRequiredService<UploadMemory>();
         var hold = await memory.Bodies.EnterAsync(memory.Bodies.Total, TimeSpan.Zero);
-        using var refused = await client.SendAsync(UploadRequest(busy, p.Chat, p.CA, new byte[] { 1, 2, 3 }));
+        using var refused = await client.SendAsync(UploadRequest(busy, p.Chat, p.CA, new byte[] { 1, 2, 3 }), cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.ServiceUnavailable, refused.StatusCode);
         hold!.Dispose();
-        using var served = await client.SendAsync(UploadRequest(busy, p.Chat, p.CA, new byte[] { 1, 2, 3 }));
+        using var served = await client.SendAsync(UploadRequest(busy, p.Chat, p.CA, new byte[] { 1, 2, 3 }), cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.Created, served.StatusCode);
     }
 
@@ -422,7 +422,7 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
         var request = new HttpRequestMessage(Post, $"/api/conversations/{p.Chat}/attachments") { Content = new ByteArrayContent(new byte[] { 1 }) };
         request.Headers.Add("Cookie", $"{Gom.Web.Auth.SessionCookie.Name}={p.CA}");
         request.Headers.Add("Origin", AppFixture.Origin);
-        using var r = await client.SendAsync(request);
+        using var r = await client.SendAsync(request, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.ServiceUnavailable, r.StatusCode);
         Assert.Equal("uploads_disabled", await ErrorOf(r));
     }
@@ -461,7 +461,7 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
 
         // A day later the first ones no longer count.
         await using (var db = app.Db.NewContext())
-            await db.Attachments.Where(a => a.UploaderId == p.A.Id).ExecuteUpdateAsync(s => s.SetProperty(a => a.CreatedAt, app.Clock.Now.AddHours(-25)));
+            await db.Attachments.Where(a => a.UploaderId == p.A.Id).ExecuteUpdateAsync(s => s.SetProperty(a => a.CreatedAt, app.Clock.Now.AddHours(-25)), cancellationToken: TestContext.Current.CancellationToken);
         using var later = await File(p.CA, 600);
         Assert.Equal(HttpStatusCode.Created, later.StatusCode);
     }
@@ -477,7 +477,7 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
         using var client = off.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false, BaseAddress = new Uri(AppFixture.Origin) });
         var request = new HttpRequestMessage(Get, "/api/me");
         request.Headers.Add("Cookie", $"{Gom.Web.Auth.SessionCookie.Name}={cookie}");
-        using var r = await client.SendAsync(request);
+        using var r = await client.SendAsync(request, cancellationToken: TestContext.Current.CancellationToken);
         Assert.False((await AppFixture.Json(r)).GetProperty("uploads").GetBoolean());
     }
 
@@ -487,7 +487,7 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
         var p = await NewPair();
         var id = await Uploaded(p.Chat, p.CA, new byte[] { 1, 2, 3, 4 }, "ghi chú.txt");
         await using var db = app.Db.NewContext();
-        var row = await db.Attachments.FindAsync(id);
+        var row = await db.Attachments.FindAsync([id], TestContext.Current.CancellationToken);
         Assert.NotNull(row);
         Assert.Equal((p.Chat, p.A.Id, (Guid?)null, AttachmentKind.File, "ghi chú.txt", 4L), (row.ConversationId, row.UploaderId, row.MessageId, row.Kind, row.Name, row.Size));
         Assert.Null(row.Width);

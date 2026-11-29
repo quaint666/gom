@@ -140,7 +140,7 @@ public class TwoStepTests(AppFixture app) : IClassFixture<AppFixture>
     {
         var (user, _, key) = await WithTwoStep();
         long lastUsed;
-        await using (var read = app.Db.NewContext()) lastUsed = await read.Users.Where(u => u.Id == user.Id).Select(u => u.TwoStepLastStep).SingleAsync();
+        await using (var read = app.Db.NewContext()) lastUsed = await read.Users.Where(u => u.Id == user.Id).Select(u => u.TwoStepLastStep).SingleAsync(TestContext.Current.CancellationToken);
         var code = CodeNow(key);
         // Both read the row before either wrote: the database decides.
         await using var db = app.Db.NewContext();

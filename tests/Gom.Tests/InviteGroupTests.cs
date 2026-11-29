@@ -55,8 +55,8 @@ public class InviteGroupTests(AppFixture app) : IClassFixture<AppFixture>
         var (owner, cookie) = await app.Owner();
         await using (var db = app.Db.NewContext())
         {
-            var person = await db.Users.SingleAsync(u => u.GomId == id);
-            Assert.True(await db.Messages.AnyAsync(m => m.ConversationId == group && m.Notice == NoticeKind.Added && m.SenderId == owner.Id && m.NoticeTargetId == person.Id));
+            var person = await db.Users.SingleAsync(u => u.GomId == id, cancellationToken: TestContext.Current.CancellationToken);
+            Assert.True(await db.Messages.AnyAsync(m => m.ConversationId == group && m.Notice == NoticeKind.Added && m.SenderId == owner.Id && m.NoticeTargetId == person.Id, cancellationToken: TestContext.Current.CancellationToken));
         }
         using var list = await app.Call(Get, "/api/invites", cookie: cookie);
         var row = (await AppFixture.Json(list)).EnumerateArray().First(x => x.GetProperty("group").ValueKind != System.Text.Json.JsonValueKind.Null && x.GetProperty("group").GetProperty("id").GetGuid() == group);
@@ -108,7 +108,7 @@ public class InviteGroupTests(AppFixture app) : IClassFixture<AppFixture>
         var token = await Invite(group);
         var (owner, _) = await app.Owner();
         await using (var db = app.Db.NewContext())
-            await db.Members.Where(m => m.ConversationId == group && m.UserId == owner.Id).ExecuteUpdateAsync(s => s.SetProperty(m => m.Role, GroupRole.Member));
+            await db.Members.Where(m => m.ConversationId == group && m.UserId == owner.Id).ExecuteUpdateAsync(s => s.SetProperty(m => m.Role, GroupRole.Member), cancellationToken: TestContext.Current.CancellationToken);
         var id = NewId();
         using var joined = await Join(token, id);
         Assert.Equal(HttpStatusCode.OK, joined.StatusCode);
@@ -126,7 +126,7 @@ public class InviteGroupTests(AppFixture app) : IClassFixture<AppFixture>
         using var joined = await Join(token, NewId());
         Assert.Equal(HttpStatusCode.OK, joined.StatusCode);
         await using var db = app.Db.NewContext();
-        Assert.False(await db.Links.AnyAsync(l => l.GroupId == group));
+        Assert.False(await db.Links.AnyAsync(l => l.GroupId == group, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     private async Task<string> Ask()
@@ -159,6 +159,6 @@ public class InviteGroupTests(AppFixture app) : IClassFixture<AppFixture>
         using var r = await app.Call(Post, $"/api/join-requests/{id}/approve", new { group = Guid.NewGuid() }, cookie);
         Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
         await using var db = app.Db.NewContext();
-        Assert.NotNull(await db.Users.Where(u => u.GomId == id).Select(u => u.RequestedAt).SingleAsync());   // still waiting
+        Assert.NotNull(await db.Users.Where(u => u.GomId == id).Select(u => u.RequestedAt).SingleAsync(TestContext.Current.CancellationToken));   // still waiting
     }
 }

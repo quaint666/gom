@@ -27,7 +27,7 @@ public class SignInTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Contains("samesite=lax", cookie, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("path=/", cookie, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("domain=", cookie, StringComparison.OrdinalIgnoreCase);
-        var json = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var json = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
         Assert.Equal(user.GomId, json.GetProperty("gomId").GetString());
         Assert.Equal(user.DisplayName, json.GetProperty("displayName").GetString());
         Assert.False(json.TryGetProperty("passwordHash", out _));
@@ -57,8 +57,8 @@ public class SignInTests(AppFixture app) : IClassFixture<AppFixture>
 
         Assert.Equal(HttpStatusCode.Unauthorized, wrong.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, unknown.StatusCode);
-        Assert.Equal(await wrong.Content.ReadAsStringAsync(), await unknown.Content.ReadAsStringAsync());
-        Assert.Contains("invalid_credentials", await wrong.Content.ReadAsStringAsync());
+        Assert.Equal(await wrong.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), await unknown.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Contains("invalid_credentials", await wrong.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         Assert.Null(AppFixture.SetCookieHeader(wrong));
     }
 
@@ -99,12 +99,12 @@ public class SignInTests(AppFixture app) : IClassFixture<AppFixture>
     {
         var user = await app.AddUser();
         await using (var db = app.Db.NewContext())
-            await db.Users.Where(u => u.Id == user.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.PasswordHash, new PasswordService(500).Hash(AppFixture.Password)));
+            await db.Users.Where(u => u.Id == user.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.PasswordHash, new PasswordService(500).Hash(AppFixture.Password)), cancellationToken: TestContext.Current.CancellationToken);
 
         await app.SignIn(user.GomId);
 
         await using var db2 = app.Db.NewContext();
-        var stored = (await db2.Users.SingleAsync(u => u.Id == user.Id)).PasswordHash;
+        var stored = (await db2.Users.SingleAsync(u => u.Id == user.Id, cancellationToken: TestContext.Current.CancellationToken)).PasswordHash;
         Assert.Equal(PasswordCheck.Ok, app.Passwords.Verify(stored, AppFixture.Password)); // OkRehash would mean it is still old
     }
 

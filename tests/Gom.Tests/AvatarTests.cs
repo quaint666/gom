@@ -33,7 +33,7 @@ public class AvatarTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal("image/webp", r.Content.Headers.ContentType?.MediaType);
         Assert.Contains("immutable", r.Headers.CacheControl?.ToString());
         Assert.True(r.Headers.CacheControl?.Private);
-        using var picture = SKBitmap.Decode(await r.Content.ReadAsByteArrayAsync());
+        using var picture = SKBitmap.Decode(await r.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken));
         Assert.Equal((256, 256), (picture.Width, picture.Height));
 
         using var me = await app.Call(Get, "/api/me", cookie: ca);
@@ -45,7 +45,7 @@ public class AvatarTests(AppFixture app) : IClassFixture<AppFixture>
     {
         var (_, ca) = await app.Member();
         using var r = await Fetch(ca, await SetAvatar(ca, Photo(120, 90)));
-        using var picture = SKBitmap.Decode(await r.Content.ReadAsByteArrayAsync());
+        using var picture = SKBitmap.Decode(await r.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken));
         Assert.Equal((90, 90), (picture.Width, picture.Height));
     }
 

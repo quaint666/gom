@@ -92,7 +92,7 @@ public class StickerTests(AppFixture app) : IClassFixture<AppFixture>
             Assert.Equal("invalid_sticker", (await AppFixture.Json(r)).GetProperty("error").GetString());
         }
         await using var db = app.Db.NewContext();
-        Assert.False(await db.Messages.AnyAsync(m => m.ConversationId == p.Chat));
+        Assert.False(await db.Messages.AnyAsync(m => m.ConversationId == p.Chat, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -129,7 +129,7 @@ public class StickerTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.True(seen.GetProperty("deleted").GetBoolean());
         Assert.True(!seen.TryGetProperty("sticker", out var s) || s.ValueKind == JsonValueKind.Null);
         await using var db = app.Db.NewContext();
-        Assert.Null(await db.Messages.Where(x => x.Id == m).Select(x => x.Sticker).SingleAsync());
+        Assert.Null(await db.Messages.Where(x => x.Id == m).Select(x => x.Sticker).SingleAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -148,7 +148,7 @@ public class StickerTests(AppFixture app) : IClassFixture<AppFixture>
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Gom.slnx"))) dir = dir.Parent;
-        var page = await File.ReadAllTextAsync(Path.Combine(dir!.FullName, "src", "Gom.Web", "Scripts", "stickers.ts"));
+        var page = await File.ReadAllTextAsync(Path.Combine(dir!.FullName, "src", "Gom.Web", "Scripts", "stickers.ts"), cancellationToken: TestContext.Current.CancellationToken);
         // Every code inside the packs' list, up to its closing "];".
         var listed = Regex.Match(page, @"STICKER_PACKS: readonly StickerPack\[\] = \[(.*?)\n\];", RegexOptions.Singleline).Groups[1].Value;
         var offered = Regex.Matches(listed, @"'([0-9a-f_]+)'").Select(m => m.Groups[1].Value).ToList();
@@ -163,7 +163,7 @@ public class StickerTests(AppFixture app) : IClassFixture<AppFixture>
         var client = app.Factory.CreateClient();
         foreach (var code in codes)
         {
-            using var r = await client.GetAsync($"/stickers/{code}.svg");
+            using var r = await client.GetAsync($"/stickers/{code}.svg", cancellationToken: TestContext.Current.CancellationToken);
             Assert.Equal(HttpStatusCode.OK, r.StatusCode);
             Assert.Equal("image/svg+xml", r.Content.Headers.ContentType?.MediaType);
             Assert.Equal("public, max-age=604800", r.Headers.CacheControl?.ToString());
@@ -250,7 +250,7 @@ public class StickerTests(AppFixture app) : IClassFixture<AppFixture>
         var p = await NewPair();
         var m = (await Sticker(p, p.CA, "1f600")).GetProperty("id").GetGuid();
         await using var db = app.Db.NewContext();
-        var e = await Assert.ThrowsAsync<PostgresException>(() => db.Messages.Where(x => x.Id == m).ExecuteUpdateAsync(s => s.SetProperty(x => x.Body, "chữ")));
+        var e = await Assert.ThrowsAsync<PostgresException>(() => db.Messages.Where(x => x.Id == m).ExecuteUpdateAsync(s => s.SetProperty(x => x.Body, "chữ"), cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal("ck_messages_sticker", e.ConstraintName);
     }
 }

@@ -228,6 +228,6 @@ public class ReplyTests(AppFixture app) : IClassFixture<AppFixture>
 
         Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
         await using var db = app.Db.NewContext();
-        Assert.False(await db.Messages.AnyAsync(m => m.ConversationId == t.Chat));
+        Assert.False(await db.Messages.AnyAsync(m => m.ConversationId == t.Chat, cancellationToken: TestContext.Current.CancellationToken));
     }
 }

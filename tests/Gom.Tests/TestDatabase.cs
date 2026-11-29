@@ -12,7 +12,7 @@ public sealed class TestDatabase : IAsyncLifetime
 
     public string ConnectionString { get; private set; } = "";
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         _admin = Environment.GetEnvironmentVariable("ConnectionStrings__Default")
             ?? throw new InvalidOperationException("ConnectionStrings__Default is not set.");
@@ -27,7 +27,7 @@ public sealed class TestDatabase : IAsyncLifetime
         await db.Database.MigrateAsync();
     }
 
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         await using var c = new NpgsqlConnection(_admin);
         await c.OpenAsync();

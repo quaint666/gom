@@ -118,7 +118,7 @@ public class GroupRoleTests(AppFixture app) : IClassFixture<AppFixture>
         using var others = await Say(t, t.CC, "chúng ta vẫn nói chuyện");
         Assert.Equal(HttpStatusCode.OK, others.StatusCode);
         using var list = await app.Call(Get, "/api/conversations", cookie: t.CB);
-        Assert.DoesNotContain(t.Chat.ToString(), await list.Content.ReadAsStringAsync());
+        Assert.DoesNotContain(t.Chat.ToString(), await list.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -266,7 +266,7 @@ public class GroupRoleTests(AppFixture app) : IClassFixture<AppFixture>
         using var r = await Leave(t, t.CA);
         Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
         await using var db = app.Db.NewContext();
-        Assert.False(await db.Conversations.AnyAsync(c => c.Id == t.Chat));
+        Assert.False(await db.Conversations.AnyAsync(c => c.Id == t.Chat, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     // ---- disbanding
@@ -281,7 +281,7 @@ public class GroupRoleTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal(HttpStatusCode.Forbidden, deputy.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, outsider.StatusCode);
         await using var db = app.Db.NewContext();
-        Assert.True(await db.Conversations.AnyAsync(c => c.Id == t.Chat));
+        Assert.True(await db.Conversations.AnyAsync(c => c.Id == t.Chat, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -295,10 +295,10 @@ public class GroupRoleTests(AppFixture app) : IClassFixture<AppFixture>
 
         Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
         await using var db = app.Db.NewContext();
-        Assert.False(await db.Conversations.AnyAsync(c => c.Id == t.Chat));
-        Assert.False(await db.Messages.AnyAsync(m => m.ConversationId == t.Chat));
-        Assert.False(await db.Events.AnyAsync(e => e.ConversationId == t.Chat));
-        Assert.False(await db.Members.AnyAsync(m => m.ConversationId == t.Chat));
+        Assert.False(await db.Conversations.AnyAsync(c => c.Id == t.Chat, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.False(await db.Messages.AnyAsync(m => m.ConversationId == t.Chat, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.False(await db.Events.AnyAsync(e => e.ConversationId == t.Chat, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.False(await db.Members.AnyAsync(m => m.ConversationId == t.Chat, cancellationToken: TestContext.Current.CancellationToken));
         foreach (var cookie in new[] { t.CA, t.CB, t.CC, t.CD })
         {
             using var h = await History(t, cookie);
@@ -317,24 +317,24 @@ public class GroupRoleTests(AppFixture app) : IClassFixture<AppFixture>
         (await Say(t, t.CB, "một")).Dispose();
         await using (var seed = app.Db.NewContext())
         {
-            var start = await seed.Conversations.Where(c => c.Id == t.Chat).Select(c => c.LastSeq).SingleAsync();
+            var start = await seed.Conversations.Where(c => c.Id == t.Chat).Select(c => c.LastSeq).SingleAsync(TestContext.Current.CancellationToken);
             for (var i = 1; i <= 5010; i++)
             {
                 var id = Guid.NewGuid();
                 seed.Messages.Add(new Message { Id = id, ConversationId = t.Chat, Seq = start + i, SenderId = t.B.Id, ClientId = Guid.NewGuid(), Body = $"cũ {i}", CreatedAt = app.Clock.Now });
                 if (i % 100 == 0) seed.Reactions.Add(new MessageReaction { MessageId = id, UserId = t.C.Id, Emoji = "❤️", CreatedAt = app.Clock.Now });
             }
-            await seed.SaveChangesAsync();
-            await seed.Conversations.Where(c => c.Id == t.Chat).ExecuteUpdateAsync(x => x.SetProperty(c => c.LastSeq, start + 5010));
+            await seed.SaveChangesAsync(TestContext.Current.CancellationToken);
+            await seed.Conversations.Where(c => c.Id == t.Chat).ExecuteUpdateAsync(x => x.SetProperty(c => c.LastSeq, start + 5010), cancellationToken: TestContext.Current.CancellationToken);
         }
 
         using var r = await Disband(t, t.CA);
 
         Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
         await using var db = app.Db.NewContext();
-        Assert.False(await db.Conversations.AnyAsync(c => c.Id == t.Chat));
-        Assert.False(await db.Messages.AnyAsync(m => m.ConversationId == t.Chat));
-        Assert.False(await db.Members.AnyAsync(m => m.ConversationId == t.Chat));
+        Assert.False(await db.Conversations.AnyAsync(c => c.Id == t.Chat, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.False(await db.Messages.AnyAsync(m => m.ConversationId == t.Chat, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.False(await db.Members.AnyAsync(m => m.ConversationId == t.Chat, cancellationToken: TestContext.Current.CancellationToken));
         using var sent = await Say(t, t.CB, "còn ai không?");
         Assert.Equal(HttpStatusCode.NotFound, sent.StatusCode);
     }

@@ -148,7 +148,7 @@ public class GroupNoticeTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal("invalid_reply", (await AppFixture.Json(reply)).GetProperty("error").GetString());
         await Say(t, t.CB, "Đã thêm");   // a word that is not in the notice; the notice has no words to find anyway
         using var search = await app.Call(Get, $"/api/conversations/{t.Chat}/search?q=a", cookie: t.CB);
-        Assert.DoesNotContain(id.ToString(), await search.Content.ReadAsStringAsync());
+        Assert.DoesNotContain(id.ToString(), await search.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -202,10 +202,10 @@ public class GroupNoticeTests(AppFixture app) : IClassFixture<AppFixture>
         var id = Guid.NewGuid();
         // an "added" notice with nobody added, and a plain message that names somebody
         var noTarget = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlAsync(
-            $"INSERT INTO messages (id, conversation_id, seq, sender_id, client_id, body, created_at, notice) VALUES ({id}, {t.Chat}, 9000, {t.A.Id}, {Guid.NewGuid()}, '', now(), 1)"));
+            $"INSERT INTO messages (id, conversation_id, seq, sender_id, client_id, body, created_at, notice) VALUES ({id}, {t.Chat}, 9000, {t.A.Id}, {Guid.NewGuid()}, '', now(), 1)", cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(PostgresErrorCodes.CheckViolation, noTarget.SqlState);
         var plainWithTarget = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlAsync(
-            $"INSERT INTO messages (id, conversation_id, seq, sender_id, client_id, body, created_at, notice_target_id) VALUES ({id}, {t.Chat}, 9001, {t.A.Id}, {Guid.NewGuid()}, 'x', now(), {t.B.Id})"));
+            $"INSERT INTO messages (id, conversation_id, seq, sender_id, client_id, body, created_at, notice_target_id) VALUES ({id}, {t.Chat}, 9001, {t.A.Id}, {Guid.NewGuid()}, 'x', now(), {t.B.Id})", cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(PostgresErrorCodes.CheckViolation, plainWithTarget.SqlState);
     }
 }

@@ -139,7 +139,7 @@ public class SignUpTests(SignUpFixture app) : IClassFixture<SignUpFixture>
         var (owner, _) = await app.Owner();
         using var friends = await app.Call(Get, "/api/friends", cookie: cookie);
         Assert.Equal(HttpStatusCode.OK, friends.StatusCode);
-        Assert.Contains(owner.GomId, await friends.Content.ReadAsStringAsync());
+        Assert.Contains(owner.GomId, await friends.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         Assert.DoesNotContain((await Requests()).GetProperty("requests").EnumerateArray(), x => x.GetProperty("gomId").GetString() == id);
         Assert.Equal(HttpStatusCode.NotFound, await OwnerDoes(Post, $"/api/join-requests/{id}/approve"));   // a member is no request
     }

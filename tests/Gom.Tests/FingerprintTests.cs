@@ -115,7 +115,7 @@ public class BuiltSiteTests(AppFixture app) : IClassFixture<AppFixture>
     [Fact]
     public async Task A_page_loads_fingerprinted_copies_that_are_kept_for_a_year_while_the_plain_names_still_work()
     {
-        var html = await (await app.Call(HttpMethod.Get, "/sign-in")).Content.ReadAsStringAsync();
+        var html = await (await app.Call(HttpMethod.Get, "/sign-in")).Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         foreach (var plain in Plain)
         {
             var stem = Regex.Escape(Path.ChangeExtension(plain, null));
@@ -127,10 +127,10 @@ public class BuiltSiteTests(AppFixture app) : IClassFixture<AppFixture>
             Assert.Equal(HttpStatusCode.OK, kept.StatusCode);
             Assert.Equal("public, max-age=31536000, immutable", kept.Headers.CacheControl?.ToString());
             // The name is the content's hash, and the plain file is the same bytes.
-            var bytes = await kept.Content.ReadAsByteArrayAsync();
+            var bytes = await kept.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken);
             Assert.Contains(Convert.ToHexStringLower(SHA256.HashData(bytes))[..10], copy.Groups[1].Value);
             using var plainResponse = await app.Call(HttpMethod.Get, plain);
-            Assert.Equal(bytes, await plainResponse.Content.ReadAsByteArrayAsync());
+            Assert.Equal(bytes, await plainResponse.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken));
             Assert.Equal("no-cache", plainResponse.Headers.CacheControl?.ToString());
         }
     }

@@ -97,7 +97,7 @@ public class WebCallTests(WebCallFixture app) : IClassFixture<WebCallFixture>
         {
             using var r = await app.Call(HttpMethod.Post, "/api/calls/relay", new { conversationId = p.Chat }, p.CA);
             if ((status = r.StatusCode) == HttpStatusCode.Conflict) break;
-            await Task.Delay(20);
+            await Task.Delay(20, cancellationToken: TestContext.Current.CancellationToken);
         }
         Assert.Equal(HttpStatusCode.Conflict, status);
     }
@@ -111,7 +111,7 @@ public class WebCallTests(WebCallFixture app) : IClassFixture<WebCallFixture>
         Guid id;
         using (var r = await Start(p.CA, p.Chat)) id = (await AppFixture.Json(r)).GetProperty("id").GetGuid();
         using (await app.Call(HttpMethod.Post, $"/api/calls/{id}/hangup", cookie: p.CA)) { }
-        await Task.Delay(300);
+        await Task.Delay(300, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Empty(app.Fcm.To(token));
     }
 }

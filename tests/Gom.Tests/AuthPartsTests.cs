@@ -154,7 +154,7 @@ public class HashLimiterTests
         var limiter = new HashLimiter(1, TimeSpan.FromMilliseconds(50));
         var release = new ManualResetEventSlim();
         var busy = limiter.RunAsync(() => { release.Wait(); return 1; });
-        await Task.Delay(100); // let it take the slot
+        await Task.Delay(100, cancellationToken: TestContext.Current.CancellationToken); // let it take the slot
 
         var second = await limiter.RunAsync(() => 2);
 

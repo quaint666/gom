@@ -120,7 +120,7 @@ public class JoinApprovalTests(AppFixture app) : IClassFixture<AppFixture>
         var calls = await Task.WhenAll(Add(t, t.CB, t.D), Add(t, cg, t.D));
         Assert.DoesNotContain(calls, c => (int)c.StatusCode >= 500);
         await using var db = app.Db.NewContext();
-        Assert.Equal(1, await db.JoinRequests.CountAsync(x => x.ConversationId == t.Chat && x.UserId == t.D.Id));
+        Assert.Equal(1, await db.JoinRequests.CountAsync(x => x.ConversationId == t.Chat && x.UserId == t.D.Id, cancellationToken: TestContext.Current.CancellationToken));
         foreach (var c in calls) c.Dispose();
     }
 
@@ -137,7 +137,7 @@ public class JoinApprovalTests(AppFixture app) : IClassFixture<AppFixture>
         foreach (var cookie in new[] { t.CA, t.CC })
         {
             using var r = await Requests(t, cookie);
-            var text = await r.Content.ReadAsStringAsync();
+            var text = await r.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
             var one = JsonDocument.Parse(text).RootElement.GetProperty("requests").EnumerateArray().Single();
             Assert.Equal(t.D.Id, one.GetProperty("id").GetGuid());
             Assert.Equal("Bạn Dũng", one.GetProperty("displayName").GetString());
@@ -191,7 +191,7 @@ public class JoinApprovalTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal(HttpStatusCode.Conflict, r.StatusCode);
         Assert.Equal("group_full", await ErrorOf(r));
         await using var db = app.Db.NewContext();
-        Assert.True(await db.JoinRequests.AnyAsync(x => x.ConversationId == t.Chat && x.UserId == g.Id));
+        Assert.True(await db.JoinRequests.AnyAsync(x => x.ConversationId == t.Chat && x.UserId == g.Id, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -220,7 +220,7 @@ public class JoinApprovalTests(AppFixture app) : IClassFixture<AppFixture>
         (await Add(t, t.CB, t.D)).Dispose();
         await Approval(t, false);
         await using var db = app.Db.NewContext();
-        Assert.False(await db.JoinRequests.AnyAsync(x => x.ConversationId == t.Chat));
+        Assert.False(await db.JoinRequests.AnyAsync(x => x.ConversationId == t.Chat, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -267,7 +267,7 @@ public class JoinApprovalTests(AppFixture app) : IClassFixture<AppFixture>
         await using (var db = app.Db.NewContext())
         {
             db.Bans.Add(new GroupBan { ConversationId = t.Chat, UserId = t.E.Id, BannedBy = t.A.Id, CreatedAt = app.Clock.Now });
-            await db.SaveChangesAsync();
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
         using var r = await Approve(t, t.CA, t.E);
         Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode);
@@ -328,8 +328,8 @@ public class JoinApprovalTests(AppFixture app) : IClassFixture<AppFixture>
         using var r = await app.Call(Delete, $"/api/conversations/{t.Chat}", cookie: t.CA);
         Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
         await using var db = app.Db.NewContext();
-        Assert.False(await db.JoinRequests.AnyAsync(x => x.ConversationId == t.Chat));
-        Assert.False(await db.Bans.AnyAsync(x => x.ConversationId == t.Chat));
+        Assert.False(await db.JoinRequests.AnyAsync(x => x.ConversationId == t.Chat, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.False(await db.Bans.AnyAsync(x => x.ConversationId == t.Chat, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     private async Task<WebSocket> Connect(string cookie)

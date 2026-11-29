@@ -136,7 +136,7 @@ public class ContactTests(AppFixture app) : IClassFixture<AppFixture>
             using var request = new HttpRequestMessage(HttpMethod.Post, "/api/contact") { Content = System.Net.Http.Json.JsonContent.Create(new { body = "Lần " + i }) };
             request.Headers.Add("Origin", AppFixture.Origin);
             request.Headers.Add("X-Test-Ip", "203.0.113.7");   // one address (the test server gives each request its own)
-            using var r = await client.SendAsync(request);
+            using var r = await client.SendAsync(request, cancellationToken: TestContext.Current.CancellationToken);
             codes.Add(r.StatusCode);
             if (r.StatusCode == HttpStatusCode.TooManyRequests)
             {
@@ -153,14 +153,14 @@ public class ContactTests(AppFixture app) : IClassFixture<AppFixture>
         var now = app.Clock.GetUtcNow();
         var old = new ContactMessage { Id = Guid.NewGuid(), Body = "Cũ", CreatedAt = now.AddDays(-181) };
         var kept = new ContactMessage { Id = Guid.NewGuid(), Body = "Còn", CreatedAt = now.AddDays(-179) };
-        await using (var db = app.Db.NewContext()) { db.ContactMessages.AddRange(old, kept); await db.SaveChangesAsync(); }
+        await using (var db = app.Db.NewContext()) { db.ContactMessages.AddRange(old, kept); await db.SaveChangesAsync(TestContext.Current.CancellationToken); }
 
         Assert.DoesNotContain(await Listed(), m => m.GetProperty("id").GetGuid() == old.Id);   // listed or not, by its age alone
         await using (var db = app.Db.NewContext())
         {
-            Assert.True(await ContactCleaner.RunOnce(db, now, 180, default) >= 1);
-            Assert.False(await db.ContactMessages.AnyAsync(m => m.Id == old.Id));
-            Assert.True(await db.ContactMessages.AnyAsync(m => m.Id == kept.Id));
+            Assert.True(await ContactCleaner.RunOnce(db, now, 180, TestContext.Current.CancellationToken) >= 1);
+            Assert.False(await db.ContactMessages.AnyAsync(m => m.Id == old.Id, cancellationToken: TestContext.Current.CancellationToken));
+            Assert.True(await db.ContactMessages.AnyAsync(m => m.Id == kept.Id, cancellationToken: TestContext.Current.CancellationToken));
         }
     }
 }

@@ -86,7 +86,7 @@ public class HideTests(AppFixture app) : IClassFixture<AppFixture>
         using var again = await Hide(t, t.CA, one);
         Assert.Equal(HttpStatusCode.NoContent, again.StatusCode);
         await using var db = app.Db.NewContext();
-        Assert.Equal(1, await db.Hides.CountAsync(h => h.MessageId == one));
+        Assert.Equal(1, await db.Hides.CountAsync(h => h.MessageId == one, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -188,7 +188,7 @@ public class HideTests(AppFixture app) : IClassFixture<AppFixture>
 
         Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
         await using var db = app.Db.NewContext();
-        Assert.False(await db.Hides.AnyAsync(h => h.MessageId == one));
+        Assert.False(await db.Hides.AnyAsync(h => h.MessageId == one, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     // ---- sockets

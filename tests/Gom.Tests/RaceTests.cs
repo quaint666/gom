@@ -38,7 +38,7 @@ public class RaceTests(AppFixture app) : IClassFixture<AppFixture>
 
         // Every one was taken back in the end, whichever came first.
         await using var db = app.Db.NewContext();
-        Assert.Equal(8, await db.Messages.CountAsync(m => ids.Contains(m.Id) && m.DeletedAt != null));
+        Assert.Equal(8, await db.Messages.CountAsync(m => ids.Contains(m.Id) && m.DeletedAt != null, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -73,27 +73,27 @@ public class RaceTests(AppFixture app) : IClassFixture<AppFixture>
 
         var store = new DiskBlobStore(app.UploadsDir);
         var upload = Guid.NewGuid();
-        await store.WriteAsync(upload.ToString(), new byte[5], default);
+        await store.WriteAsync(upload.ToString(), new byte[5], TestContext.Current.CancellationToken);
         await using (var db = app.Db.NewContext())
         {
             db.Attachments.Add(new Attachment { Id = upload, ConversationId = chat, UploaderId = a.Id, Kind = AttachmentKind.File, Name = "x.txt",
                 ContentType = "application/octet-stream", Size = 5, CreatedAt = app.Clock.Now - TimeSpan.FromHours(3) });
-            await db.SaveChangesAsync();
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         // A send has taken it, as Send does, but has not committed yet.
         await using var sending = app.Db.NewContext();
-        await using var tx = await sending.Database.BeginTransactionAsync();
-        await sending.Attachments.Where(x => x.Id == upload && x.MessageId == null).ExecuteUpdateAsync(s => s.SetProperty(x => x.MessageId, message));
+        await using var tx = await sending.Database.BeginTransactionAsync(TestContext.Current.CancellationToken);
+        await sending.Attachments.Where(x => x.Id == upload && x.MessageId == null).ExecuteUpdateAsync(s => s.SetProperty(x => x.MessageId, message), cancellationToken: TestContext.Current.CancellationToken);
 
         await using var run = app.Db.NewContext();
-        var cleaning = AttachmentCleaner.RunOnce(run, store, app.Clock.Now, TimeSpan.FromHours(1), default);
-        await Task.Delay(300);   // the cleaner has looked, and found the row busy
-        await tx.CommitAsync();
+        var cleaning = AttachmentCleaner.RunOnce(run, store, app.Clock.Now, TimeSpan.FromHours(1), TestContext.Current.CancellationToken);
+        await Task.Delay(300, cancellationToken: TestContext.Current.CancellationToken);   // the cleaner has looked, and found the row busy
+        await tx.CommitAsync(TestContext.Current.CancellationToken);
         Assert.Equal(0, await cleaning);
 
         await using var check = app.Db.NewContext();
-        Assert.Equal(message, (await check.Attachments.SingleAsync(x => x.Id == upload)).MessageId);
+        Assert.Equal(message, (await check.Attachments.SingleAsync(x => x.Id == upload, cancellationToken: TestContext.Current.CancellationToken)).MessageId);
         Assert.NotNull(store.OpenRead(upload.ToString()));
     }
 }

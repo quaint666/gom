@@ -23,10 +23,10 @@ public class SchemaTests(TestDatabase database) : IClassFixture<TestDatabase>
         await using var db = database.NewContext();
         var u = NewUser("round_trip");
         db.Users.Add(u);
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         await using var db2 = database.NewContext();
-        var back = await db2.Users.SingleAsync(x => x.Id == u.Id);
+        var back = await db2.Users.SingleAsync(x => x.Id == u.Id, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal("round_trip", back.GomId);
         Assert.False(back.IsOwner);
         Assert.Null(back.DisabledAt);
@@ -36,9 +36,9 @@ public class SchemaTests(TestDatabase database) : IClassFixture<TestDatabase>
     public async Task Read_receipts_are_on_for_a_member_row_that_does_not_mention_them()
     {
         await using var db = database.NewContext();
-        await db.Database.ExecuteSqlAsync($"INSERT INTO users (id, gom_id, display_name, password_hash, is_owner, created_at) VALUES ({Guid.NewGuid()}, 'old_member', 'old_member', 'x', false, now())");
+        await db.Database.ExecuteSqlAsync($"INSERT INTO users (id, gom_id, display_name, password_hash, is_owner, created_at) VALUES ({Guid.NewGuid()}, 'old_member', 'old_member', 'x', false, now())", cancellationToken: TestContext.Current.CancellationToken);
 
-        Assert.True(await db.Users.Where(u => u.GomId == "old_member").Select(u => u.ShareReadReceipts).SingleAsync());
+        Assert.True(await db.Users.Where(u => u.GomId == "old_member").Select(u => u.ShareReadReceipts).SingleAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -46,11 +46,11 @@ public class SchemaTests(TestDatabase database) : IClassFixture<TestDatabase>
     {
         await using var db = database.NewContext();
         db.Users.Add(NewUser("twin"));
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         await using var db2 = database.NewContext();
         db2.Users.Add(NewUser("twin"));
-        await Assert.ThrowsAsync<DbUpdateException>(() => db2.SaveChangesAsync());
+        await Assert.ThrowsAsync<DbUpdateException>(() => db2.SaveChangesAsync(TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -61,7 +61,7 @@ public class SchemaTests(TestDatabase database) : IClassFixture<TestDatabase>
     {
         await using var db = database.NewContext();
         db.Users.Add(NewUser(gomId));
-        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -70,12 +70,12 @@ public class SchemaTests(TestDatabase database) : IClassFixture<TestDatabase>
         await using var db = database.NewContext();
         var first = NewUser("owner_one"); first.IsOwner = true;
         db.Users.Add(first);
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         await using var db2 = database.NewContext();
         var second = NewUser("owner_two"); second.IsOwner = true;
         db2.Users.Add(second);
-        await Assert.ThrowsAsync<DbUpdateException>(() => db2.SaveChangesAsync());
+        await Assert.ThrowsAsync<DbUpdateException>(() => db2.SaveChangesAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -86,11 +86,11 @@ public class SchemaTests(TestDatabase database) : IClassFixture<TestDatabase>
         db.Users.Add(u);
         var hash = Tokens.New().Hash;
         db.Sessions.Add(new Session { Id = Guid.NewGuid(), UserId = u.Id, TokenHash = hash, DeviceLabel = "Chrome", CreatedAt = DateTimeOffset.UtcNow, LastSeenAt = DateTimeOffset.UtcNow, ExpiresAt = DateTimeOffset.UtcNow.AddDays(30) });
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         await using var db2 = database.NewContext();
         db2.Sessions.Add(new Session { Id = Guid.NewGuid(), UserId = u.Id, TokenHash = hash, DeviceLabel = "Chrome", CreatedAt = DateTimeOffset.UtcNow, LastSeenAt = DateTimeOffset.UtcNow, ExpiresAt = DateTimeOffset.UtcNow.AddDays(30) });
-        await Assert.ThrowsAsync<DbUpdateException>(() => db2.SaveChangesAsync());
+        await Assert.ThrowsAsync<DbUpdateException>(() => db2.SaveChangesAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -98,7 +98,7 @@ public class SchemaTests(TestDatabase database) : IClassFixture<TestDatabase>
     {
         await using var db = database.NewContext();
         db.Sessions.Add(new Session { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), TokenHash = Tokens.New().Hash, DeviceLabel = "x", CreatedAt = DateTimeOffset.UtcNow, LastSeenAt = DateTimeOffset.UtcNow, ExpiresAt = DateTimeOffset.UtcNow.AddDays(1) });
-        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -108,19 +108,19 @@ public class SchemaTests(TestDatabase database) : IClassFixture<TestDatabase>
         var owner = NewUser("link_owner");
         db.Users.Add(owner);
         db.Links.Add(NewLink(LinkKind.Invite, owner.Id));
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         await using var bad1 = database.NewContext();
         bad1.Links.Add(NewLink(LinkKind.Reset, owner.Id, target: null));
-        await Assert.ThrowsAsync<DbUpdateException>(() => bad1.SaveChangesAsync());
+        await Assert.ThrowsAsync<DbUpdateException>(() => bad1.SaveChangesAsync(TestContext.Current.CancellationToken));
 
         await using var bad2 = database.NewContext();
         bad2.Links.Add(NewLink(LinkKind.Invite, owner.Id, target: owner.Id));
-        await Assert.ThrowsAsync<DbUpdateException>(() => bad2.SaveChangesAsync());
+        await Assert.ThrowsAsync<DbUpdateException>(() => bad2.SaveChangesAsync(TestContext.Current.CancellationToken));
 
         await using var ok = database.NewContext();
         ok.Links.Add(NewLink(LinkKind.Reset, owner.Id, target: owner.Id));
-        await ok.SaveChangesAsync();
+        await ok.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -130,9 +130,9 @@ public class SchemaTests(TestDatabase database) : IClassFixture<TestDatabase>
         var owner = NewUser("kind_owner");
         db.Users.Add(owner);
         db.Links.Add(NewLink(LinkKind.Invite, owner.Id));
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var kind = await db.Database.SqlQuery<string>($"SELECT kind AS \"Value\" FROM one_time_links WHERE created_by = {owner.Id}").SingleAsync();
+        var kind = await db.Database.SqlQuery<string>($"SELECT kind AS \"Value\" FROM one_time_links WHERE created_by = {owner.Id}").SingleAsync(TestContext.Current.CancellationToken);
         Assert.Equal("invite", kind);
     }
 }
