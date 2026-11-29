@@ -60,8 +60,8 @@ public sealed class CallPusher(CallPushQueue queue, IServiceScopeFactory scopes,
         var db = scope.ServiceProvider.GetRequiredService<GomDbContext>();
         var now = clock.GetUtcNow();
         var devices = await (
-            from u in db.Users
-            where u.Id == job.Callee && u.DisabledAt == null
+            from u in db.Users.Unlocked()
+            where u.Id == job.Callee
             join s in db.Sessions on u.Id equals s.UserId
             where s.RevokedAt == null && s.ExpiresAt > now && s.Id != job.ExceptSession
             join d in db.FcmDevices on s.Id equals d.SessionId

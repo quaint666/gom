@@ -34,7 +34,7 @@ public static class FriendEndpoints
         var id = (gomId ?? "").Trim().ToLowerInvariant();
         if (!GomId.IsValid(id)) return Task.FromResult<Guid?>(null);
         // A request to join is nobody yet: it cannot be found, befriended or messaged.
-        return db.Users.Where(u => u.GomId == id && u.DisabledAt == null && u.RequestedAt == null).Select(u => (Guid?)u.Id).SingleOrDefaultAsync(ct);
+        return db.Users.Usable().Where(u => u.GomId == id).Select(u => (Guid?)u.Id).SingleOrDefaultAsync(ct);
     }
 
     private static async Task<IResult> List(HttpContext http, GomDbContext db, CancellationToken ct)
@@ -43,8 +43,7 @@ public static class FriendEndpoints
         var rows = await (
             from f in db.Friendships
             where f.UserLow == me || f.UserHigh == me
-            join u in db.Users on (f.UserLow == me ? f.UserHigh : f.UserLow) equals u.Id
-            where u.DisabledAt == null
+            join u in db.Users.Unlocked() on (f.UserLow == me ? f.UserHigh : f.UserLow) equals u.Id
             // A request from someone I blocked is not shown to me (they see it as waiting; see AskAsync).
             where !(f.Status == FriendStatus.Pending && f.RequestedBy != me && db.Blocks.Any(b => b.BlockerId == me && b.BlockedId == u.Id))
             orderby u.DisplayName, u.GomId

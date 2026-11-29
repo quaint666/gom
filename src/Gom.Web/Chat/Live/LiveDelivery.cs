@@ -52,7 +52,7 @@ public sealed class LiveDelivery(ConnectionRegistry registry, ILogger<LiveDelive
             if (name is null) return;
             if (access.Kind == ConversationKind.Direct && !await MessageEndpoints.StillFriends(db, conversation, person, ct)) return;
             var watchers = await (from m in db.Members.AsNoTracking() where m.ConversationId == conversation && m.UserId != person
-                                  join u in db.Users on m.UserId equals u.Id where u.ShareReadReceipts && u.DisabledAt == null select m.UserId).ToListAsync(ct);
+                                  join u in db.Users.Unlocked() on m.UserId equals u.Id where u.ShareReadReceipts select m.UserId).ToListAsync(ct);
             var frame = Frames.Typing(conversation, person, name);
             foreach (var user in watchers)
                 foreach (var connection in registry.For(user))

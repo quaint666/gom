@@ -72,8 +72,7 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
                 && (!onlyNamed || named.Contains(m.UserId))
                 && ((!m.Muted && (m.MutedUntil == null || m.MutedUntil <= now))
                     || (named.Contains(m.UserId) && !db.Blocks.Any(b => b.BlockerId == m.UserId && b.BlockedId == job.SenderId)))
-            join u in db.Users on m.UserId equals u.Id
-            where u.DisabledAt == null
+            join u in db.Users.Unlocked() on m.UserId equals u.Id
             join s in db.Sessions on m.UserId equals s.UserId
             where s.RevokedAt == null && s.ExpiresAt > now
             select new { Session = s.Id, u.Language, Person = m.UserId };
@@ -113,8 +112,7 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
         var devices = await (
             from m in db.Members
             where m.ConversationId == job.ConversationId && m.UserId != job.SenderId
-            join u in db.Users on m.UserId equals u.Id
-            where u.DisabledAt == null
+            join u in db.Users.Unlocked() on m.UserId equals u.Id
             join s in db.Sessions on m.UserId equals s.UserId
             where s.RevokedAt == null && s.ExpiresAt > now
             join p in db.PushSubscriptions on s.Id equals p.SessionId
@@ -135,8 +133,8 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
     private async Task TellOwnerAsync(GomDbContext db, PushJob job, DateTimeOffset now, CancellationToken ct)
     {
         var owners =
-            from u in db.Users
-            where u.IsOwner && u.DisabledAt == null
+            from u in db.Users.Unlocked()
+            where u.IsOwner
             join s in db.Sessions on u.Id equals s.UserId
             where s.RevokedAt == null && s.ExpiresAt > now
             select new { Session = s.Id, u.Language };

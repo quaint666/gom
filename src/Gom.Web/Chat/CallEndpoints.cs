@@ -565,7 +565,7 @@ public static class CallSweeper
             where k.State != CallState.Ended
             let friends = db.Friendships.Any(f => f.Status == FriendStatus.Accepted
                 && ((f.UserLow == k.CallerId && f.UserHigh == k.CalleeId) || (f.UserLow == k.CalleeId && f.UserHigh == k.CallerId)))
-            let people = db.Users.Count(u => (u.Id == k.CallerId || u.Id == k.CalleeId) && u.DisabledAt == null) == 2
+            let people = db.Users.Unlocked().Count(u => u.Id == k.CallerId || u.Id == k.CalleeId) == 2
             let callerDevice = db.Sessions.Any(s => s.Id == k.CallerSessionId && s.RevokedAt == null && s.ExpiresAt > now)
             let calleeDevice = k.AnswerSessionId == null || db.Sessions.Any(s => s.Id == k.AnswerSessionId && s.RevokedAt == null && s.ExpiresAt > now)
             where !friends || !people || !callerDevice || !calleeDevice

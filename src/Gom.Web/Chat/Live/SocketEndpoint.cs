@@ -100,7 +100,7 @@ public static class SocketEndpoint
                     var db = scope.ServiceProvider.GetRequiredService<GomDbContext>();
                     var now = clock.GetUtcNow();
                     live = await (from s in db.Sessions where s.Id == connection.SessionId && s.RevokedAt == null && s.ExpiresAt > now
-                                  join u in db.Users on s.UserId equals u.Id where u.DisabledAt == null select s.Id).AnyAsync(ct);
+                                  join u in db.Users.Unlocked() on s.UserId equals u.Id select s.Id).AnyAsync(ct);
                 }
                 catch (Exception e) when (e is not OperationCanceledException) { continue; }   // the database is away: keep the socket, ask again later
                 if (!live) { connection.Close(ConnectionRegistry.SessionEnded, "session ended"); return; }

@@ -104,7 +104,7 @@ public static class StickerPacks
         var wanted = (request.People ?? []).Select(g => (g ?? "").Trim().ToLowerInvariant()).Distinct().ToList();
         // Only what can be a Gom ID is looked up; anything else is simply not found (and a NUL never reaches PostgreSQL).
         var valid = wanted.Where(GomId.IsValid).ToList();
-        var people = await db.Users.Where(u => valid.Contains(u.GomId) && u.DisabledAt == null && u.DeletedAt == null && u.RequestedAt == null).Select(u => u.Id).ToListAsync(ct);
+        var people = await db.Users.Usable().Where(u => valid.Contains(u.GomId)).Select(u => u.Id).ToListAsync(ct);
         if (people.Count != wanted.Count) return Error(StatusCodes.Status400BadRequest, "invalid_member");
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         if (await db.StickerPacks.Where(p => p.Id == id && p.DeletedAt == null).ExecuteUpdateAsync(s => s.SetProperty(p => p.Everywhere, request.Everywhere), ct) == 0) return Results.NotFound();
