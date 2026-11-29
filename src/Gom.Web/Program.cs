@@ -93,7 +93,7 @@ builder.Services.AddSingleton(sp =>
 builder.Services.AddHostedService<CallJanitor>();
 builder.Services.Configure<TurnOptions>(builder.Configuration.GetSection("Turn"));
 (builder.Configuration.GetSection("Turn").Get<TurnOptions>() ?? new TurnOptions()).Check();
-builder.Services.AddHttpClient(CloudflareTurnClient.Client, c => c.Timeout = TimeSpan.FromSeconds(5))
+builder.Services.AddHttpClient(CloudflareTurnClient.Client, (sp, c) => c.Timeout = TimeSpan.FromSeconds(sp.GetRequiredService<IOptions<TurnOptions>>().Value.TimeoutSeconds))
     .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
 builder.Services.AddSingleton<ITurnClient, CloudflareTurnClient>();
 builder.Services.AddSingleton<TurnLogins>();
@@ -107,7 +107,7 @@ builder.Services.AddSingleton(sp =>
 builder.Services.AddHostedService<ContactJanitor>();
 builder.Services.AddSingleton<PushQueue>();
 builder.Services.AddSingleton(FcmAccount.Parse(builder.Configuration["Fcm:ServiceAccount"]));
-builder.Services.AddHttpClient(GoogleFcmTransport.Client, c => c.Timeout = TimeSpan.FromSeconds(10))
+builder.Services.AddHttpClient(GoogleFcmTransport.Client, (sp, c) => c.Timeout = TimeSpan.FromSeconds(sp.GetRequiredService<IOptions<PushOptions>>().Value.TimeoutSeconds))
     .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
 builder.Services.AddSingleton<IFcmTransport, GoogleFcmTransport>();
 builder.Services.AddSingleton<CallPushQueue>();

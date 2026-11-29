@@ -126,7 +126,6 @@ a.profile { color: inherit; text-decoration: none; }
 .me-cam .i { inline-size: 16px; block-size: 16px; }
 .me-cam:has(+ input:focus-visible) { outline: 3px solid var(--ring); outline-offset: 2px; }
 .me .avatar-preview { inline-size: 96px; block-size: 96px; }
-.linkish { border: 0; background: none; color: var(--link); font: inherit; font-size: 14px; text-decoration: underline; cursor: pointer; padding: 4px; }
 .kv { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); overflow: hidden; }
 .kv > li { display: flex; align-items: center; gap: 12px; min-block-size: 58px; padding: 8px 14px; border-block-end: 1px solid var(--border); }
 .kv > li:last-child { border-block-end: 0; }

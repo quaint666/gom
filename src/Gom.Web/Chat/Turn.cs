@@ -24,6 +24,9 @@ public sealed class TurnOptions
     /// <summary>The address phones use to learn their own, when there is no relay login (no key set, or Cloudflare did not answer).</summary>
     public string Stun { get; set; } = "stun:stun.cloudflare.com:3478";
 
+    /// <summary>How long Cloudflare may take to answer a login request.</summary>
+    public int TimeoutSeconds { get; set; } = 5;
+
     public bool Enabled => KeyId.Length > 0 && ApiToken.Length > 0;
 
     /// <summary>Refuses a half-set key (one of the two missing is a mistake, not a choice) and a login length Cloudflare would refuse.</summary>
@@ -31,6 +34,7 @@ public sealed class TurnOptions
     {
         if ((KeyId.Length > 0) != (ApiToken.Length > 0)) throw new InvalidOperationException("Turn__KeyId and Turn__ApiToken are set together or not at all.");
         if (LoginHours is < 1 or > 48) throw new InvalidOperationException("Turn__LoginHours must be 1 to 48.");
+        if (TimeoutSeconds < 1) throw new InvalidOperationException("Turn__TimeoutSeconds must be at least 1.");
     }
 }
 

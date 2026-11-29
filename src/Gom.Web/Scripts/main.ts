@@ -1,4 +1,4 @@
-import { createApi } from './api.js';
+import { createApi, REQUEST_TIMEOUT_MS } from './api.js';
 import { mountAdd } from './pages/add.js';
 import { mountNewGroup } from './pages/newgroup.js';
 import { mountFriends } from './pages/friends.js';
@@ -71,7 +71,7 @@ const RELOADED_AT = 'gom-reloaded-at';
 const updates = watchForUpdate({
   probe: async () => {
     try {
-      const response = await fetch(ownScript, { method: 'HEAD', cache: 'no-store', credentials: 'omit' });
+      const response = await fetch(ownScript, { method: 'HEAD', cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
       return { status: response.status, etag: response.headers.get('etag') };
     } catch { return null; }
   },

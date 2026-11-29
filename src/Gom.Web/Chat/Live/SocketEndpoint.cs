@@ -84,7 +84,6 @@ public static class SocketEndpoint
         return Results.Empty;
     }
 
-    /// <summary>Sends "still here" at a steady pace until the connection ends, so a quiet line is never silent.</summary>
     /// <summary>Closes the socket (4401, "go to sign-in") once its session is no longer live: expired, ended, or its person locked.</summary>
     private static async Task WatchSession(Connection connection, IServiceScopeFactory scopes, TimeProvider clock, TimeSpan every, CancellationToken ct)
     {
@@ -109,6 +108,7 @@ public static class SocketEndpoint
         catch (OperationCanceledException) { }
     }
 
+    /// <summary>Sends "still here" at a steady pace until the connection ends, so a quiet line is never silent.</summary>
     private static async Task Heartbeat(Connection connection, TimeSpan every, CancellationToken ct)
     {
         using var timer = new PeriodicTimer(every);

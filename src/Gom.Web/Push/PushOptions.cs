@@ -26,7 +26,7 @@ public sealed class PushOptions
     /// <summary>Pushes waiting to be sent; when full, a new one is dropped (the message itself is safe in the database).</summary>
     public int QueueSize { get; set; } = 512;
 
-    /// <summary>How long one push service may take to answer.</summary>
+    /// <summary>How long one push service (or Google's FCM, for the app) may take to answer.</summary>
     public int TimeoutSeconds { get; set; } = 10;
 
     /// <summary>How long a push service keeps a notification for a device that is off: 28 days, the longest Google's takes;

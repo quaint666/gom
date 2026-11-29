@@ -52,9 +52,6 @@
 .info-sheet { position: fixed; inset: 0; z-index: 15; display: flex; flex-direction: column; background: var(--surface); }
 .info-sheet .info { display: flex; flex: 1; }
 .info-sheet .th-head b { font-size: 17px; }
-.info-foot { display: flex; flex-direction: column; gap: 6px; padding-block-start: 8px; border-block-start: 1px solid var(--border); }
-.info-foot .btn { display: inline-flex; align-items: center; justify-content: flex-start; gap: 10px; }
-.info-foot .btn .i { inline-size: 18px; block-size: 18px; }
 .th-head .wide { display: none; }
 @media (min-width: 900px) {
   .th-head .wide { display: inline-grid; }
