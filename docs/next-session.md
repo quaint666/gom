@@ -28,8 +28,12 @@ Claims are marked **[verified]** (seen in the code or real output), **[stated]**
   desktop and phone width on a local app **[verified]**; web changes, so the WebView loads them without a new APK
   **[inferred]**; not seen in the app. 1,138 page tests and 1,247 server tests pass.
 - Release 1.7.1 (#252, merged; the release is this pull request) is two small looks on a friend's information page: Chặn is the
-  last row of its list, red, and dangerous rows go red on hover and press. `gom-1.7.0.apk` and `gom-1.7.1.apk` are built
-  from `v1.7.0` and the release commit, each with the emulator pass noted in "Not verified yet" **[stated below once done]**.
+  last row of its list, red, and dangerous rows go red on hover and press. `gom-1.7.0.apk` (from `v1.7.0`, `ab0b76b`, sha256
+  `18b76dd7…`, versionCode 10700) and `gom-1.7.1.apk` (from the release commit `4a0d4e0`, sha256 `8802723d…`, versionCode
+  10701) are built and uploaded to Copyparty **[verified]**; each installed over the other on the emulator, launched to the
+  sign-in screen with no crash in logcat **[verified]**. The emulator has no account on the real server, so a held finger
+  in the app's WebView was not tried **[not verified]**. The three APKs on Copyparty's folder are `gom-1.6.0.apk` (H may
+  delete it), `gom-1.7.0.apk` and `gom-1.7.1.apk`.
 - Release 1.7.0 (#245 to #250, a stack of six, all merged; `v1.7.0` on `ab0b76b`, published, deployed to staging and production
   by H **[stated: H, 2026-11-29]**; `gom-1.7.0.apk` not built, the app's latest is 1.6.0) holds, from H's list after trying 1.6.0: a
   group's picture or name opens a short card and the ⓘ the panel, with the pencil opposite the ✕ (#248); a friend's
