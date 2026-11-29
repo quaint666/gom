@@ -6632,31 +6632,6 @@ describe('chat: the information page on a phone', () => {
     expect(root.querySelector(`[data-msg="${shown.id}"]`)!.classList.contains('found')).toBe(true);
   });
 
-  it('hides the conversation from its foot, back to the list with the undo', async () => {
-    const h = await open();
-    page()!.querySelector<HTMLButtonElement>('[data-info-hide]')!.click();
-    await flush();
-    expect(h.api.setHidden).toHaveBeenCalledWith(C1, true);
-    expect(page()).toBeNull();
-    expect(root.querySelector('[data-undo-hide]')).not.toBeNull();
-  });
-
-  it('clears the conversation only after its question, and Hủy keeps it', async () => {
-    const h = await open();
-    page()!.querySelector<HTMLButtonElement>('[data-info-clear]')!.click();
-    await flush();
-    expect(text(page()!.querySelector('[data-info-clear-ask]')!)).toContain('Xóa toàn bộ tin nhắn của cuộc trò chuyện này ở phía bạn?');
-    page()!.querySelector<HTMLButtonElement>('[data-info-clear-no]')!.click();
-    await flush();
-    expect(h.api.clearConversation).not.toHaveBeenCalled();
-    page()!.querySelector<HTMLButtonElement>('[data-info-clear]')!.click();
-    await flush();
-    page()!.querySelector<HTMLButtonElement>('[data-info-clear-yes]')!.click();
-    await flush();
-    expect(h.api.clearConversation).toHaveBeenCalledWith(C1);
-    expect(page()).toBeNull();
-  });
-
   it('blocks through the person\'s card, which asks first', async () => {
     await open();
     page()!.querySelector<HTMLButtonElement>('[data-info-block]')!.click();
@@ -6665,13 +6640,23 @@ describe('chat: the information page on a phone', () => {
     expect(text(card)).toContain('Chặn Minh?');
   });
 
-  it('offers no block in a group, where leaving is the way out', async () => {
+  it('has no foot for a person whose account is gone, nor for the announcement channel', async () => {
+    const gone = { ...chat(C1, 'Tài khoản đã xóa'), peer: { id: 'u-gone', displayName: 'Tài khoản đã xóa', gomId: null, deleted: true } };
+    start({ path: `/c/${C1}`, chats: [gone], history: { [C1]: [msg(1, 'minh')] } });
+    await flush();
+    root.querySelector<HTMLButtonElement>('[data-info-page-open]')!.click();
+    await flush();
+    expect(page()!.querySelector('.info-foot')).toBeNull();
+  });
+
+  it('offers no block in a group, and no foot at all: leaving is the row above, hiding and clearing are in the list\'s menu', async () => {
     start({ path: `/c/${G}`, chats: [{ id: G, kind: 'group', title: 'Nhà', peer: null, lastSeq: 0, lastReadSeq: 0, unread: 0, lastMessage: null, memberCount: 2 }], api: { groupMembers: vi.fn(async () => ok([])) } });
     await flush();
     root.querySelector<HTMLButtonElement>('[data-info-page-open]')!.click();
     await flush();
     expect(page()!.querySelector('[data-info-block]')).toBeNull();
-    expect(page()!.querySelector('[data-info-hide]')).not.toBeNull();
+    expect(page()!.querySelector('.info-foot')).toBeNull();
+    expect(page()!.querySelector('[data-info-hide], [data-info-clear]')).toBeNull();
     expect(page()!.querySelector('[data-group-row="leave"]')).not.toBeNull();
   });
 });
@@ -7122,16 +7107,15 @@ describe('chat: a one-to-one chat\'s information has the group\'s look', () => {
     expect([...panel().querySelectorAll('.info-actions .btn')].map((b) => b.getAttribute('aria-label'))).toEqual(['Tìm tin nhắn', 'Tắt thông báo']);
   });
 
-  it('draws the foot of a phone\'s page as rows like the ones above it, not as boxed buttons', async () => {
+  it('draws the foot of a friend\'s phone page as one row, Chặn, like the rows above it, not as a boxed button', async () => {
     start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [msg(1, 'minh')] }, api: { person: vi.fn(async () => ok({ id: 'u-minh', displayName: 'Minh', gomId: 'minh', friend: 'friends', commonGroups: [] })) } });
     await flush();
     root.querySelector<HTMLButtonElement>('[data-info-page-open]')!.click();
     await flush();
     const foot = root.querySelector('[data-info-page] .info-foot')!;
     expect(foot.classList.contains('nav')).toBe(true);
-    expect([...foot.querySelectorAll('button')].map((b) => text(b))).toEqual(['Ẩn trò chuyện', 'Chặn', 'Xóa hội thoại']);
+    expect([...foot.querySelectorAll('button')].map((b) => text(b))).toEqual(['Chặn']);
     expect(foot.querySelector('.btn')).toBeNull();
-    expect(foot.querySelector('[data-info-clear]')!.classList.contains('danger')).toBe(true);
   });
 });
 

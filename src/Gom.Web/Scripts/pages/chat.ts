@@ -222,7 +222,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   let infoOpen = ((): boolean => { try { return localStorage.getItem('gom-info') === '1'; } catch { return false; } })();
   /** A phone: the conversation's information shown as its own page (never remembered), and its "clear" question. */
   let infoPage = false;
-  let infoClearing = false;
   /** Contacts' "Thông tin nhóm" arrives as `/c/<id>?card=1`: the group's card opens once the list says it is a group. */
   let wantCard = typeof location !== 'undefined' && new URLSearchParams(location.search).has('card');
   const people = new Map<string, GroupMember[]>();
@@ -926,7 +925,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   /** A phone: opens the information page as a step in the history, so the back gesture closes it. */
   function openInfoPage(): void {
     if (openId === null) return;
-    infoPage = true; infoClearing = false;
+    infoPage = true;
     deps.nav.push(`/c/${openId}#info`);
     void loadPeople(openId); void loadMedia(openId, 'image'); void loadMedia(openId, 'file');
     update();
@@ -944,7 +943,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   /** Closed by something done on it: its step in the history becomes the conversation again, so back does not reopen it. */
   function closeInfoPage(): void {
     if (!infoPage) return;
-    infoPage = false; infoClearing = false;
+    infoPage = false;
     if (openId !== null) deps.nav.replace(`/c/${openId}`);
     update();
   }
@@ -1019,7 +1018,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     return html`
     <aside class="info" aria-label=${say.chat.info} data-info-panel>
       ${infoPane.view(c)}
-      ${page && c.kind !== 'announce' && !(c.kind === 'group' && infoPane.inSub()) ? infoFoot(c) : nothing}
+      ${page && c.kind === 'direct' && c.peer !== null && !c.peer.deleted && !infoPane.inSub() ? infoFoot(c) : nothing}
     </aside>`;
   };
 
@@ -1097,23 +1096,12 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       ${infoPanel(c, t, true)}
     </div>`;
 
-  /** At the foot of the phone's page: hide, block (one to one) and clear, as the list's menu has them. */
-  const infoFoot = (c: Conversation) => {
-    const inner = (icon: TemplateResult, label: string) => html`<span class="lead-i">${icon}</span><span class="t"><b>${label}</b></span><span class="chev">${icons.chevron()}</span>`;
-    return html`
+  /** At the foot of a one-to-one chat's phone page, only Chặn (hiding and clearing are in the list's menu; a group has Rời nhóm above). */
+  const infoFoot = (c: Conversation) => html`
     <ul class="nav gnav info-foot">
-      ${c.hidden ? nothing : html`<li><button type="button" data-info-hide @click=${() => { closeInfoPage(); void hideConversation(c); }}>${inner(icons.eyeOff(), say.chat.hide)}</button></li>`}
-      ${c.kind === 'group' || c.peer === null || c.peer.deleted ? nothing
-        : html`<li><button type="button" data-info-block @click=${() => { openCard(c.peer!.id); card!.asking = 'block'; update(); }}>${inner(icons.block(), say.common.block)}</button></li>`}
-      ${infoClearing ? nothing : html`<li><button class="danger" type="button" data-info-clear @click=${() => { infoClearing = true; update(); }}>${inner(icons.trash(), say.chat.clear)}</button></li>`}
-    </ul>
-    ${infoClearing ? html`
-      <div class="ask" role="group" aria-labelledby="clear-q" data-info-clear-ask>
-        <p id="clear-q">${say.chat.clearQ}</p>
-        <button class="btn small" type="button" data-info-clear-yes @click=${() => { closeInfoPage(); void clearConversation(c); }}>${say.chat.deleteForMe}</button>
-        <button class="btn secondary small" type="button" data-info-clear-no @click=${() => { infoClearing = false; update(); }}>${say.common.cancel}</button>
-      </div>` : nothing}`;
-  };
+      <li><button type="button" data-info-block @click=${() => { openCard(c.peer!.id); card!.asking = 'block'; update(); }}>
+        <span class="lead-i">${icons.block()}</span><span class="t"><b>${say.common.block}</b></span><span class="chev">${icons.chevron()}</span></button></li>
+    </ul>`;
 
   /** Under a 1:1 conversation's name: their Gom ID only (H: the groups you share are in the info panel, so the line never wraps on a phone). */
   function peerLine(c: Conversation): string {
