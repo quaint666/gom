@@ -18,6 +18,7 @@ public sealed class SocketFloodTests : IClassFixture<AppFixture>, IDisposable
         _app = app;
         _real = app.Factory.WithWebHostBuilder(b =>
         {
+            b.UseSetting("urls", "http://127.0.0.1:0");   // its own free port: the default :5000 is taken when two real-server tests overlap
             b.UseSetting("Chat:SyncPerSecond", "1");   // the default burst, a slow refill
         });
         _real.UseKestrel(0);
