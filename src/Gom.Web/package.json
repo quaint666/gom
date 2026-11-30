@@ -12,13 +12,13 @@
   },
   "dependencies": {
     "lit-html": "^3.3.3",
-    "mediabunny": "1.66.4"
+    "mediabunny": "1.66.5"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",
     "jsdom": "^31.0.1",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": ">=22"
