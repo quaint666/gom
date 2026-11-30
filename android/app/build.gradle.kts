@@ -26,7 +26,8 @@ fun literal(value: String): String = "\"" + value.replace("\\", "\\\\").replace(
 
 android {
     namespace = "io.github.quaint666.gom"
-    compileSdk = 37
+    // 37.1: Compose 1.13 asks for it. targetSdk, not this, decides how the app behaves.
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
 
     defaultConfig {
         applicationId = "io.github.quaint666.gom"
