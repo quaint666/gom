@@ -6,7 +6,7 @@ person said so; which is given), or **[inferred]** (reasoned, not tried). Facts 
 November 2026 and should be checked again if this is picked up much later.
 
 **Status (2026-12-01):** this was written as a plan. What it plans for the server (calls, the relay, FCM), the calls on
-the web and the app's own calls is built; the Play listing and declarations are not. Sections 5 and 7 are the plan as it was written, not what is left to do; where this file and
+the web and the app's own calls is built, and since 2026-12-01 the Play listing and declarations are filled in and the app is on Play's internal testing. Sections 5 and 7 are the plan as it was written, not what is left to do; where this file and
 `decisions.md` or the code differ, they are right. The settings are in `docs/configuration.md`.
 
 ## 1. Why, and the shape chosen

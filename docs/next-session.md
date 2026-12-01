@@ -1,18 +1,23 @@
 # Next session: where things stand and what comes next
 
-Last checked 2026-12-01, at release 1.7.2. What each release brought is in `docs/releases.md`, and the reasons are in
+Last checked 2026-12-01, at release 1.7.3. What each release brought is in `docs/releases.md`, and the reasons are in
 `docs/decisions.md`. This file is only the present: where things stand, what is next, what is limited and what nobody has
 seen yet. Claims are marked **[verified]** (seen in the code or real output), **[stated]** (someone said so; who is given),
 or **[inferred]** (reasoned, not tried).
 
 ## 1. Where things stand
 
-- **The web** is at 1.7.2: `v1.7.2` is tagged and published (2026-11-30), and its notes say "live now"
-  **[verified: `gh release view v1.7.2`]**. Every release since 1.0.0 is in `docs/releases.md`.
-- **The Android app** is at 1.7.2 as `gom-1.7.2.apk`, built and uploaded **[stated: H, 2026-12-01]**; older APKs on the file
-  server are deleted by hand. It is not on Google Play yet.
-- **Google Play:** the first bundle (1.1.0) was built, and H's developer account was waiting for Google's identity check
-  **[stated: H, 2026-11-27; not asked again since]**. How testers get in is in `docs/testers.md`.
+- **The web** is at 1.7.2, tagged and published (2026-11-30) **[verified: `gh release view v1.7.2`]**; 1.7.3 (who reacted,
+  a sticker for every emoji) is its release pull request, tagged once it is deployed. Every release since 1.0.0 is in
+  `docs/releases.md`.
+- **Google Play:** H's account is verified and the app exists (`io.github.quaint666.gom`, free). 1.7.2 (version code 10702)
+  is live on **internal testing**, which is where the family and friends install from; the same bundle sits unused on the
+  closed track **[stated: H, 2026-12-01]**. Gom stays on internal testing, not public, for now (`docs/decisions.md`). The
+  listing, Data safety, app access (a reviewer account without two-step sign-in), content rating, the foreground-service and
+  full-screen-intent declarations were filled in **[stated: H]**.
+- **The Android app's updates** come from Play. The build machine uploads a tag itself (`docs/android.md`); its service
+  account may release to testing tracks of this app only **[stated: H, read back in Play Console]**. Not proven until the
+  first upload: 1.7.3 is that upload. A phone with an APK from before uninstalls it once, then installs from Play.
 - **Seen by a person on a phone:** a held finger in the app's WebView, focus returning in dialogs, and the rest of what was
   waiting for a phone work **[stated: H, 2026-12-01]**. What nobody has seen is section 4.
 - **Size and speed** were measured on a local copy with 10 million messages, 21 people sending 30 a second with their
@@ -27,11 +32,10 @@ or **[inferred]** (reasoned, not tried).
 
 Each is discussed first (design, decisions, what cannot be verified), then built.
 
-0. Nothing is waiting from the releases: `gom-1.7.2.apk` is built and uploaded, and H deletes older APKs by hand. Release
-   notes for a version after 1.7.2 start from the `v1.7.2` tag.
-1. **The app on Google Play**, once Google has checked H's identity: the app created with Play's own signing key, the
-   bundle in a closed test (12 testers for 14 days, `docs/testers.md`), the listing and declarations, then production.
-   Uploading from Gradle with a service account limited to test tracks comes after.
+0. **Release 1.7.3:** after the deploy, tag `v1.7.3` (release notes from the `v1.7.2` tag), then the build machine's first
+   upload to Play; check that 10703 shows on internal testing and that a phone updates from Play.
+1. **Going public on Play** is on hold (H, 2026-12-01). If it resumes: 12 testers for 14 days on the closed track
+   (`docs/testers.md`), then the production application.
 2. **Share into Gom.** Gom registers as a share target in its manifest, so "Share" on a phone lists Gom and opens it
    with the link or text ready, then asks which conversation. Gom-only: Peekbox and Bloomy already call
    `navigator.share` **[stated: their sessions, 2026-11-25]**. Works only where Gom is installed **[inferred]**; to check
@@ -108,6 +112,12 @@ the queue.
 - A search for a word of one or two letters still reads the whole conversation: the index works on three letters at a
   time. A jump back reaches at most 2,000 messages, the picture viewer 1,000 messages with pictures; past that the
   message is not shown.
+- `/ws` answers 405 to a browser that opens the socket over HTTP/2 (Chrome and Firefox do when they talk HTTP/2 straight
+  to Kestrel, as on a local run with https): the endpoint takes GET, and HTTP/2 opens a socket with CONNECT. Production works
+  because the proxy in front speaks HTTP/1.1 to Gom **[verified: the 405 locally; why production works is inferred]**.
+- The card of who reacted hides if a mouse leaves its reaction sideways before reaching the card; moved straight onto it,
+  the card stays. A phone's card closes on a press anywhere else, and that press still does what it presses.
+- The 1,834 stickers make the stickers folder about 22 MB of the image (was 6.3 MB); a phone loads only the ones it shows.
 - Disbanding a group of hundreds of thousands of messages takes about a minute: it is gone for everyone at once, but the
   leader's page may give up waiting and show an error. A server restart in that minute leaves it with no members, on
   the owner's storage page as an empty group to delete there **[verified: 800,000 messages, and a page that hung up
@@ -134,7 +144,8 @@ packs; the background names; videos from another phone.
   only view-transition code is the `@view-transition { navigation: auto; }` rule in `50-motion.css`; the cause was not found and
   nothing was changed. Look at it again if it shows in a real Chrome's console or in the app's WebView **[not verified in either]**.
 - Helium itself: the fix follows its issue tracker and fakes in tests; neither Helium nor Brave is installed here.
-- The 62 new stickers on an iPhone.
+- The stickers and the card of who reacted in Safari or any WebKit, and in the Android app's WebView: checked in Chrome and
+  Firefox only (Playwright's WebKit box was not available).
 - The storage page, the trim placeholders, the owner's parts, the welcome page, group pictures and the sticker choices in
   Firefox and Safari (Chrome only).
 - That a picture still in a browser's one-day cache after a trim does not reappear.

@@ -52,7 +52,7 @@ button.mention { padding: 0; border: 0; background: none; color: var(--link); fo
 .bcol { display: flex; flex-direction: column; min-inline-size: 0; max-inline-size: min(520px, 78%); }
 .in .bcol > .bub { align-self: flex-start; }
 .out .bcol > .bub { align-self: flex-end; }
-.bub { padding: 8px 12px 6px; border-radius: 16px; overflow-wrap: anywhere; }
+.bub { padding: 8px 12px 6px; border-radius: 16px; overflow-wrap: anywhere; max-inline-size: 100%; }   /* never wider than its column: a file card's unbroken name (nowrap) would otherwise size the bubble past the screen */
 .in .bub { background: var(--surface); border: 1px solid var(--border); }
 .out .bub { background: var(--out); border: 1px solid transparent; }
 /* A gradient colour: your own messages are solid with white words, the gradient fixed to the screen, so each takes the colour of where
@@ -245,6 +245,29 @@ label.btn.busy { opacity: .6; pointer-events: none; }
 .out .reacts { align-self: flex-start; justify-content: flex-start; margin-inline: 10px 0; }   /* on your own message the badge sits at the bubble's left corner; on others' at the right */
 .chip { display: inline-flex; align-items: center; gap: 3px; min-block-size: 24px; padding-inline: 6px; border: 2px solid var(--bg); border-radius: 12px; background: var(--surface); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; box-shadow: 0 0 0 1px var(--border); }
 .chip.mine { background: var(--out); box-shadow: 0 0 0 1px var(--btn); }
+/* Who chose a reaction: a card above its chip (below when the pane has no room above), from the chip's own corner, in the ⓘ note's look.
+   A mouse sees it while over the chip or the card, the keyboard while the chip has focus, a finger after a tap (data-open; chat.ts
+   places it). The few pixels between chip and card still count as the card, so the pointer can move onto it; Escape hides it (data-hush). */
+.chipbox { position: relative; display: inline-flex; }
+.who-pop { position: absolute; z-index: 22; inset-block: auto calc(100% + 6px); inset-inline: auto 0; display: none; min-inline-size: 160px;
+  max-inline-size: min(240px, calc(100vw - 16px)); padding: 6px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface);
+  color: var(--text); font-size: 13px; line-height: 1.3; box-shadow: 0 8px 28px rgb(0 0 0 / .22); transform-origin: bottom right; }
+.who-pop::before { content: ''; position: absolute; inset-inline: 0; inset-block-start: 100%; block-size: 8px; }
+.who-pop[data-below] { inset-block: calc(100% + 6px) auto; transform-origin: top right; }
+.who-pop[data-below]::before { inset-block: auto 100%; }
+.out .who-pop, .who-pop[data-flip] { inset-inline: 0 auto; transform-origin: bottom left; }
+.out .who-pop[data-flip] { inset-inline: auto 0; transform-origin: bottom right; }
+.out .who-pop[data-below], .who-pop[data-flip][data-below] { transform-origin: top left; }
+.out .who-pop[data-flip][data-below] { transform-origin: top right; }
+.who-pop[data-open], .who-pop[data-measure], .chipbox:not([data-hush]):has(.chip:focus-visible) .who-pop { display: block; }
+@media (hover: hover) and (pointer: fine) { .chipbox:not([data-hush]):hover .who-pop { display: block; } }
+.who-pop[data-measure] { visibility: hidden; }
+.reacts:has(.chipbox:hover, .chip:focus-visible, .who-pop[data-open]) { z-index: 23; }   /* over the next message's own chips */
+.who-head { display: flex; gap: 6px; padding: 4px 6px 6px; margin-block-end: 2px; border-block-end: 1px solid var(--border); font-weight: 600; }
+.who-pop ul { margin: 0; padding: 0; list-style: none; max-block-size: 264px; overflow-y: auto; overscroll-behavior: contain; }   /* about 8 names, then it scrolls */
+.who-pop li { display: flex; align-items: center; gap: 8px; padding: 4px 6px; }
+.who-pop li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.who-pop .av.sm { flex: none; inline-size: 24px; block-size: 24px; font-size: 10px; }
 
 /* edited messages */
 .edited { color: var(--muted); }

@@ -18,10 +18,6 @@ export const vi = {
     smileys: 'Mặt cười', people: 'Con người', nature: 'Động vật và thiên nhiên', food: 'Đồ ăn và thức uống', travel: 'Du lịch và địa điểm',
     activities: 'Hoạt động', objects: 'Đồ vật', symbols: 'Biểu tượng', flags: 'Cờ',
   },
-  stickerPacks: {
-    feelings: 'Cảm xúc', gestures: 'Cử chỉ', love: 'Yêu thương', animals: 'Động vật', food: 'Đồ ăn', festivals: 'Lễ hội', weather: 'Thời tiết',
-    travel: 'Du lịch', sports: 'Thể thao', school: 'Học tập', flags: 'Cờ',
-  },
   common: {
     you: 'Bạn',
     close: 'Đóng',

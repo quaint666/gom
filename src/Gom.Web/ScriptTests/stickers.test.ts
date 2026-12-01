@@ -1,15 +1,49 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { NOT_OFFERED, STICKER_PACKS, STICKERS, recentStickers, rememberSticker, stickerName, isCustomSticker, stickerUrl } from '../Scripts/stickers.js';
+import { EMOJI_GROUPS } from '../Scripts/emoji-data.js';
+import { NOT_OFFERED, STICKER_PACKS, STICKERS, recentStickers, rememberSticker, stickerCode, stickerName, isCustomSticker, stickerUrl } from '../Scripts/stickers.js';
 import { vi } from '../Scripts/strings/vi.js';
+
+/** Every sticker picture's text, by its code. */
+const PICTURES = new Map(Object.entries(import.meta.glob('../wwwroot/stickers/*.svg', { query: '?raw', import: 'default', eager: true }))
+  .map(([file, svg]) => [file.slice(file.lastIndexOf('/') + 1, -'.svg'.length), svg]));
 
 describe('stickers', () => {
   beforeEach(() => localStorage.clear());
 
-  it('are 432 in eleven named packs, each once, with the flags last', () => {
-    expect(STICKERS).toHaveLength(432);
-    expect(new Set(STICKERS).size).toBe(432);
-    expect(STICKER_PACKS.map((p) => vi.stickerPacks[p.key])).toEqual(['Cảm xúc', 'Cử chỉ', 'Yêu thương', 'Động vật', 'Đồ ăn', 'Lễ hội', 'Thời tiết', 'Du lịch', 'Thể thao', 'Học tập', 'Cờ']);
-    for (const p of STICKER_PACKS) expect(p.codes.length, p.key).toBeGreaterThan(0);
+  it('are one for each emoji, in the emoji panel\'s nine groups and order, less the fifteen not offered (the same picture as another)', () => {
+    expect(STICKERS).toHaveLength(1834);
+    expect(new Set(STICKERS).size).toBe(1834);
+    expect(STICKER_PACKS.map((p) => vi.emojiGroups[p.key])).toEqual(['Mặt cười', 'Con người', 'Động vật và thiên nhiên', 'Đồ ăn và thức uống',
+      'Du lịch và địa điểm', 'Hoạt động', 'Đồ vật', 'Biểu tượng', 'Cờ']);
+    EMOJI_GROUPS.forEach((g, i) => expect(STICKER_PACKS[i]!.codes, g.key).toEqual(g.list.split(' ').map(stickerCode).filter((c) => !NOT_OFFERED.includes(c))));
+  });
+
+  it('have a picture each, and every picture is a sticker offered or one of the fifteen still accepted (the server takes the pictures as its list)', () => {
+    const pictures = [...PICTURES.keys()].sort();
+    expect(pictures).toHaveLength(1849);
+    expect(pictures).toEqual([...STICKERS, ...NOT_OFFERED].sort());
+  });
+
+  it('never offer two stickers with the same picture, and each flag Noto draws with another region\'s is hidden behind that one', () => {
+    const picture = (code: string) => PICTURES.get(code)!;
+    const seen = new Map<string, string>();
+    const shared = STICKERS.flatMap((code) => { const svg = picture(code); const other = seen.get(svg); seen.set(svg, code); return other === undefined ? [] : [`${other} = ${code}`]; });
+    expect(shared).toEqual([]);
+    // Noto Emoji's emoji_aliases.txt (commit 99701e0): each region it draws with another region's flag, and that region.
+    const aliases = [['1f1e7_1f1fb', '1f1f3_1f1f4'], ['1f1e8_1f1f5', '1f1eb_1f1f7'], ['1f1e9_1f1ec', '1f1ee_1f1f4'], ['1f1ea_1f1e6', '1f1ea_1f1f8'],
+      ['1f1ed_1f1f2', '1f1e6_1f1fa'], ['1f1f2_1f1eb', '1f1eb_1f1f7'], ['1f1f8_1f1ef', '1f1f3_1f1f4'], ['1f1fa_1f1f2', '1f1fa_1f1f8']] as const;
+    for (const [alias, target] of aliases) {
+      expect(NOT_OFFERED, alias).toContain(alias);
+      expect(STICKERS, target).toContain(target);
+      expect(picture(alias), alias).toBe(picture(target));
+    }
+  });
+
+  it('are coded by code points in hex, four digits at least, without the variation selector', () => {
+    expect(stickerCode('😀')).toBe('1f600');
+    expect(stickerCode('❤️')).toBe('2764');
+    expect(stickerCode('#️⃣')).toBe('0023_20e3');
+    expect(stickerCode('🏳️‍🌈')).toBe('1f3f3_200d_1f308');
   });
 
   it('still has every sticker that was ever offered, so a message already sent still draws', () => {
@@ -26,14 +60,15 @@ describe('stickers', () => {
     expect(stickerName('1f1fb_1f1f3')).toBe('🇻🇳');
   });
 
-  it('have every flag of the emoji list but the thirteen not offered, Việt Nam first, and England\'s fits the database column (48)', () => {
+  it('have every flag of the emoji list but the thirteen flags not offered, in Unicode\'s order, and England\'s fits the database column (48)', () => {
     const flags = STICKER_PACKS.find((p) => p.key === 'flags')!.codes;
     expect(flags).toHaveLength(256);
-    expect(NOT_OFFERED).toHaveLength(13);
+    expect(NOT_OFFERED).toHaveLength(15);
     for (const code of NOT_OFFERED) expect(STICKERS, code).not.toContain(code);
     expect(flags).toContain('1f1fa_1f1f8');      // the United States, once
     expect(flags).not.toContain('1f1fa_1f1f2');  // the U.S. Outlying Islands, the same picture
-    expect(flags[0]).toBe('1f1fb_1f1f3');
+    expect(flags[0]).toBe('1f3c1');
+    expect(flags).toContain('1f1fb_1f1f3');
     expect(flags).toContain('1f3f4_e0067_e0062_e0065_e006e_e0067_e007f');
     expect(Math.max(...STICKERS.map((c) => c.length))).toBeLessThanOrEqual(48);
   });
