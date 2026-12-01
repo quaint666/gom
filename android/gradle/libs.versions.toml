@@ -15,7 +15,7 @@ webrtc = "150.7871.09"
 # Compose 1.13 needs compileSdk 37.1 (set in app/build.gradle.kts).
 composeBom = "2026.11.01"
 # The Compose compiler is Kotlin's own: its version is the Kotlin that AGP brings (./gradlew buildEnvironment).
-kotlin = "2.2.10"
+kotlin = "2.4.21"
 
 [libraries]
 androidx-activity = { module = "androidx.activity:activity", version.ref = "activity" }
