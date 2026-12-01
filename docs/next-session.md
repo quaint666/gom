@@ -1,93 +1,35 @@
 # Next session: where things stand and what comes next
 
-Written 2026-11-25, brought up to date on 2026-11-26 (after #133), 2026-11-27 (after #171) and 2026-11-28 (after #193,
-and again for release 1.3.0, for the 1.4.0 stack, for what H added to it, and after the 1.4.0 release, for 1.5.0, for the group-panel stack, and for the 1.7.0 stack, and after 1.7.1, on 2026-11-29). Releases below are listed newest first.
-Claims are marked **[verified]** (seen in the code or real output), **[stated]** (someone said so; who is given), or
-**[inferred]** (reasoned, not tried).
+Last checked 2026-12-01, at release 1.7.2. What each release brought is in `docs/releases.md`, and the reasons are in
+`docs/decisions.md`. This file is only the present: where things stand, what is next, what is limited and what nobody has
+seen yet. Claims are marked **[verified]** (seen in the code or real output), **[stated]** (someone said so; who is given),
+or **[inferred]** (reasoned, not tried).
 
 ## 1. Where things stand
 
-- Release 1.7.2 (a patch: #255 to #274, the release PR being #266; `v1.7.2` tagged and published 2026-11-30) is the third review's
-  fixes: focus returns to what opened a dialog, a closed socket tells its code (1013, not 1006), at most 2,000 sockets and a
-  503 past them, a warning at start when the open-files limit is too low, and the tests on xunit.v3 with Dependabot set up.
-  `gom-1.7.2.apk` is built and uploaded **[stated: H, 2026-12-01]**; nothing native changed, so an app from 1.7.1 works too **[inferred]**. Not seen by a person yet: focus on a real phone, the app's WebView.
-- Release 1.7.1 (#252 and the release #254, merged; `v1.7.1` tagged and published 2026-11-29) is two small looks on a friend's information page: Chặn is the
-  last row of its list, red, and dangerous rows go red on hover and press. `gom-1.7.0.apk` (from `v1.7.0`, `ab0b76b`, sha256
-  `18b76dd7…`, versionCode 10700) and `gom-1.7.1.apk` (from the release commit `4a0d4e0`, sha256 `8802723d…`, versionCode
-  10701) are built and uploaded to Copyparty **[verified]**; each installed over the other on the emulator, launched to the
-  sign-in screen with no crash in logcat **[verified]**. The emulator has no account on the real server, so a held finger
-  in the app's WebView was not tried **[not verified]**. The three APKs on Copyparty's folder are `gom-1.6.0.apk` (H may
-  delete it), `gom-1.7.0.apk` and `gom-1.7.1.apk`.
-- Release 1.7.0 (#245 to #250, a stack of six, all merged; `v1.7.0` on `ab0b76b`, published, deployed to staging and production
-  by H **[stated: H, 2026-11-29]**; `gom-1.7.0.apk` is built, see 1.7.1) holds, from H's list after trying 1.6.0: a
-  group's picture or name opens a short card and the ⓘ the panel, with the pencil opposite the ✕ (#248); a friend's
-  information in the group's look, the phone page's foot as rows (#247); a long press by a half-second timer and the
-  browser's own event, Chặn and Rời nhóm in the list's menu, a group's menu in Contacts, outside-click on the mute and
-  colour dialogs, the ⓘ popup for the disappearing-messages note (#246); dialogs in and out, the panel's views fading, one
-  hover list, "xóa" everywhere (#249); the docs first (#245). Found on the way, in Chrome with touch emulation
-  **[verified]**: the click that ends a hold lands on the sheet's shade and closed the menu at once, very likely why 1.6.0's
-  long press "did nothing" for H **[inferred that this is what H saw]**; a desktop Chrome with touch emulation sends no
-  `contextmenu` for a held touch (hence the timer as well). 1,176 page tests and the server tests pass; seen in Chrome at
-  1500 and 390 px. The last pass ran the same 20 checks in Chrome, Firefox and WebKit (Playwright's own builds; WebKit in the
-  `pw` distrobox over https) on the top of the stack **[verified]**: the card (its pencil opposite the ✕, the 10 px gap, the
-  camera menu inside it, Escape closing only that menu, its exit animation), the ⓘ popup on hover and by tap, the friend
-  panel, the mute and colour dialogs closing on a click outside, the panel views fading, Contacts' group menu and "Thông
-  tin nhóm", a right-click on a group row, and on a 390 px page the card as a sheet, the info page and the foot rows: 20 of
-  20 in Chrome and Firefox, 19 in WebKit and the twentieth (a 60 ms sample of the card leaving) fine when sampled every frame
-  (opacity .56 at 71 ms, gone at 131 ms). No console errors in Chrome or Firefox; WebKit's were its own viewport notice, a
-  404 on `/api/push` and Playwright's screenshot stylesheet refused by the CSP. Not seen: a real held finger (none of the
-  three sends one), and the app's WebView.
-- Release 1.6.0 (#235 to #241, all merged; `v1.6.0` on `0b3ddec`, published, deployed to staging and production by H;
-  `gom-1.6.0.apk` built, emulator launch clean: versionCode 10600, no crash, sign-in screen; it is the only APK on
-  Copyparty **[stated: H deleted the older ones]**) holds, from H's list: phone menus are list sheets (#235); a
-  friend's menu opens from a long press or right-click and offers "Nhắn tin" and "Tạo nhóm với …" (#236); the 1:1
-  header's picture opens the card, a group's name and picture open its information, the people icon is gone, and the info
-  page slides in and out (#237); a group's information is edited in place, in the panel, 340 px wide (#238); "Quản lý
-  nhóm", disbanding and the deletion of the `/groups/{id}` page (#239); docs (#240) and the release (#241). Seen in Chrome at
-  desktop and phone width on a local app **[verified]**; web changes, so the WebView loads them without a new APK
-  **[inferred]**; not seen in the app. 1,138 page tests and 1,247 server tests pass.
-- Release 1.5.0 (#233 and #234, both merged 2026-11-29; `403d503` is the merge of #234) is two looks: reactions drawn as Messenger does (a round badge
-  on the bubble's bottom corner) and the call screens without the old "Gom" label and logo, on the web and in the app
-  (`CallScreen.kt`, so it needs `gom-1.5.0.apk`). H chose to release it alone so the app's call screen updates
-  **[stated: H, 2026-11-29]**. Seen in Chrome at phone width only. `gom-1.5.0.apk` is built (versionCode 10500; emulator
-  pass clean: no crash in logcat) and uploaded **[verified]**. `v1.5.0` is tagged on `403d503` and published on GitHub (2026-11-29, after H deployed).
-- Release 1.4.0 is out (2026-11-29): `v1.4.0` is tagged on the merge of #232 (`6ca2d06`), published on GitHub, deployed to
-  staging and production, and `gom-1.4.0.apk` (a production-flavour debug build, emulator pass clean) is the only APK left
-  on Copyparty **[stated: H, 2026-11-29]**. It holds #216 to #232: the stylesheet split into files, a reaction at its
-  bubble's edge, double tap to heart, swipe to reply, "is typing", mentions, the announcement channel ("Thông báo"),
-  "Có gì mới", the copy toast and the group avatar that opens a card; migrations `Mentions` and `Announcements`. It
-  passes 1,147 page tests and 1,252 server tests. Release 1.3.0 (#199 to #211, `v1.3.0`) ran in production before it.
-- Four add migrations: #201 (`one_time_links.group_id`), #203 (`conversations.avatar_id`, notice 10 allowed), #204
-  (`sticker_packs.everywhere`, `sticker_pack_chats`, `sticker_pack_people`) and #210 (`pg_trgm`, `gom_unaccent`, the
-  trigram index on messages, then `ANALYZE messages`). #210's index reads every message once: seconds at Gom's size, about
-  30 s for 10 million, past the bundle's 30 s command limit; a database that large needs `Command Timeout=600` on the
-  bundle's connection string for that run **[verified: on a local copy with 10 million messages]**.
-- Measured on a local copy with 10 million messages, 21 people sending 30 a second with their sockets open (#208 to #211,
-  2026-11-28): sends 17 to 50 ms in the middle; a far search 7 to 25 ms (was 6.6 s); a trim of a million messages and a
-  disband of 800,000 with no failed send and at most 21 connections. Still slow and left so: the owner's storage page
-  (2.9 s) and trim previews (1 to 1.5 s), which count every message **[verified]**.
-- PostgreSQL on staging and production now has 512 MB: at 256 MB the 10-million test got it killed for memory, at 512 MB
-  not **[stated: H raised it, 2026-11-28; verified: the local test at both sizes]**.
-- `main` at 1.3.0 passes 1,076 page tests and 1,186 server tests. Seen in Chrome at phone and desktop size on the local
-  app: the welcome page, the owner's parts, refusing, the tester link with its group, sticker choices, a group picture
-  and its line, the 1:1 header, the backgrounds, the privacy page's source section, and `/help` in both languages
-  **[verified, 2026-11-28]**.
-- The Android app changes in #200 (the fallback paths of owner notices) and #205 (the launcher and status-bar icons):
-  it needs a build and an emulator pass before the next Play bundle **[verified: their diffs]**.
-- Google Play: the first bundle (1.1.0) is built; H's developer account is still waiting for Google's identity check
-  **[stated: H, 2026-11-27]**. How to find testers is in H's own outreach doc (not in the repository); how they get in is
-  in `docs/testers.md`.
-- GitHub's private vulnerability reporting is on (default settings), so `SECURITY.md`'s link works **[stated: H; verified:
-  the API says `enabled: true`, 2026-11-28]**.
-
+- **The web** is at 1.7.2: `v1.7.2` is tagged and published (2026-11-30), and its notes say "live now"
+  **[verified: `gh release view v1.7.2`]**. Every release since 1.0.0 is in `docs/releases.md`.
+- **The Android app** is at 1.7.2 as `gom-1.7.2.apk`, built and uploaded **[stated: H, 2026-12-01]**; older APKs on the file
+  server are deleted by hand. It is not on Google Play yet.
+- **Google Play:** the first bundle (1.1.0) was built, and H's developer account was waiting for Google's identity check
+  **[stated: H, 2026-11-27; not asked again since]**. How testers get in is in `docs/testers.md`.
+- **Not seen by a person yet:** a held finger in the app's WebView, focus returning on a real phone, and the rest of
+  section 4.
+- **Size and speed** were measured on a local copy with 10 million messages, 21 people sending 30 a second with their
+  sockets open (2026-11-28, #208 to #211): sends 17 to 50 ms in the middle; a far search 7 to 25 ms (was 6.6 s); a trim of a
+  million messages and a disband of 800,000 with no failed send and at most 21 connections. Still slow and left so: the
+  owner's storage page (2.9 s) and trim previews (1 to 1.5 s), which count every message **[verified]**. The database memory
+  and the migration timeout that test found are in `docs/operations.md`.
+- **Vulnerability reporting** on GitHub is on, so `SECURITY.md`'s link works **[verified: `gh api`, 2026-12-01]**.
+- **Tests:** CI's `tests` and `android` checks are the count; no number is kept here, since it is wrong the day after.
 
 ## 2. Work queue (agreed order)
 
 Each is discussed first (design, decisions, what cannot be verified), then built.
 
-0. Nothing is waiting from the releases: `gom-1.7.0.apk` and `gom-1.7.1.apk` are built and uploaded. Release notes for a
-   version after 1.7.1 start from the `v1.7.1` tag. The build VM is started and stopped with vmctl, and H deletes older APKs
-   by hand. Left to try: a held finger in the app's WebView, on a phone with 1.7.1 **[stated: H will try it]**.
+0. Nothing is waiting from the releases: `gom-1.7.2.apk` is built and uploaded, and H deletes older APKs by hand. Release
+   notes for a version after 1.7.2 start from the `v1.7.2` tag. Left to try: a held finger in the app's WebView, on a phone
+   with 1.7.x **[stated: H will try it]**.
 1. **The app on Google Play**, once Google has checked H's identity: the app created with Play's own signing key, the
    bundle in a closed test (12 testers for 14 days, `docs/testers.md`), the listing and declarations, then production.
    Uploading from Gradle with a service account limited to test tracks comes after.
@@ -189,7 +131,7 @@ the queue.
 - A real long press on a phone and in the app's WebView (the half-second timer and the browser's own `contextmenu`, the first
   wins; that the sheet stays open after the finger lifts, and that Android shows no link menu of its own): Chrome's touch
   emulation showed the sheet open and stay, nothing more; headless Firefox has no hover, so Firefox's mouse path (the "⋯"
-  under the pointer) was not seen either. Test it on the emulator before the 1.7.0 APK goes to anyone.
+  under the pointer) was not seen either. The 1.7.x APKs are out; H will try a held finger in the app's WebView **[stated: H]**.
 - A Chrome error after sign-in: Playwright's Chrome 158 reports an uncaught "Transition was aborted because of invalid state.
   ViewTransition opt-in disabled" on the page change that follows sign-in (the page works; Firefox and WebKit report nothing). The
   only view-transition code is the `@view-transition { navigation: auto; }` rule in `50-motion.css`; the cause was not found and
