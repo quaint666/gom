@@ -51,12 +51,15 @@ data class Servers(val iceServers: List<IceServer>, val relay: Boolean, val seco
         } catch (_: JSONException) { null }
 
         private fun server(o: JSONObject): IceServer? {
-            val urls = when (val u = o.opt("urls")) {
-                is String -> listOf(u)
-                is JSONArray -> (0 until u.length()).map { u.getString(it) }
-                else -> return null
-            }
+            val urls = urls(o.opt("urls")) ?: return null
             return IceServer(urls, o.optString("username").ifEmpty { null }, o.optString("credential").ifEmpty { null })
+        }
+
+        /** One address or a list of them; anything else is not a server. */
+        private fun urls(value: Any?): List<String>? = when (value) {
+            is String -> listOf(value)
+            is JSONArray -> (0 until value.length()).map { value.getString(it) }
+            else -> null
         }
     }
 }
