@@ -5,9 +5,11 @@ milestone and before the first deployment. Paste everything below the line to th
 this repository. When a feature is built that this prompt does not cover, add its area before the review that includes it.
 
 **Not covered yet (not built):** sharing into Gom from other apps, the webhook that posts alerts into a group, link
-cards, two-step sign-in for the owner, the load test (the end goal is 1,000 to 5,000 connections, although real traffic
-will be far lower). Backups are run outside this repository; only what Gom asks of them is in scope
-(`README.md`, "On a server").
+cards, the load test (the end goal is 1,000 to 5,000 connections, although real traffic will be far lower).
+**Built, but this prompt has no area for it yet** (checked 2026-12-01 by searching the prompt): two-step sign-in, voice
+calls (the relay, the push wake-up and the Android app), disappearing messages and the Android app itself. Add an area for
+each before the next review. Backups are run outside this repository; only what Gom asks of them is in scope
+(`docs/operations.md`).
 
 ---
 
@@ -157,8 +159,8 @@ requests on the published build, Chrome, Firefox and WebKit, `web-features` data
 numbering, a duplicate send left no gap, hand-made requests got clean errors, the migrations applied from empty and from
 a half-way schema, and the measured contrast pairs were at least 5.75 to 1. What was found:
 
-- A container with the usual 1,024 open-files limit crashed the app under sockets; the homelab now sets 65,536 and the
-  README says the limit and the socket limit go together; the Kestrel limits are set in code (configuration does not
+- A container with the usual 1,024 open-files limit crashed the app under sockets; the homelab now sets 65,536 and
+  the server notes (now `docs/operations.md`) say the limit and the socket limit go together; the Kestrel limits are set in code (configuration does not
   reach the upgraded-connection limit) and an over-limit socket answers 503.
 - A flood closed a socket with 1006 instead of 1013.
 - Dialog focus fell to `body` on closing.

@@ -44,7 +44,7 @@ android {
         resValues = true
     }
 
-    // One flavour per server: staging installs beside the real one. Each reads its own settings (README, "The Android app").
+    // One flavour per server: staging installs beside the real one. Each reads its own settings (docs/android.md).
     flavorDimensions += "server"
     productFlavors {
         create("prod") {
