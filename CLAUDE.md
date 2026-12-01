@@ -16,6 +16,7 @@ See `README.md`. `dotnet test` needs `ConnectionStrings__Default` pointing at a 
 - No direct edits to `main`: one branch and one pull request per change, about 1,500 changed lines or fewer, not counting images and fonts (say why if more). Decisions are one line in `docs/decisions.md`.
 
 ## Docs
+- `docs/architecture.md`: how it fits together (C4 diagrams, the main journeys) and why each choice; change it in the same PR as the code it describes.
 - `docs/decisions.md`: what was decided, and why.
 - `docs/next-session.md`: where things stand and what comes next.
 - `docs/repo-review.md`: the prompt for a whole-repository review.

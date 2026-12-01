@@ -21,6 +21,7 @@ Uploads, notifications, calls, the first owner account and every other setting a
 
 | To learn | Read |
 |---|---|
+| How it fits together (diagrams), and why | `docs/architecture.md` |
 | Every setting, by area | `docs/configuration.md` |
 | Running it on a server (proxies, limits, backups) | `docs/operations.md` |
 | Building the Android app | `docs/android.md` |

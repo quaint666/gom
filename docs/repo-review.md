@@ -23,7 +23,7 @@ the owner approves. Then fix in small batches, one branch and pull request each,
   memory, and what happens on a browser that lacks it.
 - Implicit behaviour: anything that works by default instead of by intent (a route that answers by accident, a value
   that fails to bind and becomes a default, a fetch with no timeout, a missing status check).
-- Drift between code, docs and mockups: `CLAUDE.md`, `README.md`, `docs/decisions.md`, `design/design-notes.md`.
+- Drift between code, docs and mockups: `CLAUDE.md`, `README.md`, `docs/architecture.md` (every arrow and every file it names), `docs/decisions.md`, `design/design-notes.md`.
 - One source per value: an address, text, number or colour written in more than one place.
 
 **Areas**
