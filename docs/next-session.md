@@ -13,8 +13,8 @@ or **[inferred]** (reasoned, not tried).
   server are deleted by hand. It is not on Google Play yet.
 - **Google Play:** the first bundle (1.1.0) was built, and H's developer account was waiting for Google's identity check
   **[stated: H, 2026-11-27; not asked again since]**. How testers get in is in `docs/testers.md`.
-- **Not seen by a person yet:** focus returning on a real phone, and what section 4 lists. A held finger in the app's
-  WebView and the rest of what was waiting for a phone work **[stated: H, 2026-12-01]**.
+- **Seen by a person on a phone:** a held finger in the app's WebView, focus returning in dialogs, and the rest of what was
+  waiting for a phone work **[stated: H, 2026-12-01]**. What nobody has seen is section 4.
 - **Size and speed** were measured on a local copy with 10 million messages, 21 people sending 30 a second with their
   sockets open (2026-11-28, #208 to #211): sends 17 to 50 ms in the middle; a far search 7 to 25 ms (was 6.6 s); a trim of a
   million messages and a disband of 800,000 with no failed send and at most 21 connections. Still slow and left so: the
