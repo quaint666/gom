@@ -13,8 +13,8 @@ or **[inferred]** (reasoned, not tried).
   server are deleted by hand. It is not on Google Play yet.
 - **Google Play:** the first bundle (1.1.0) was built, and H's developer account was waiting for Google's identity check
   **[stated: H, 2026-11-27; not asked again since]**. How testers get in is in `docs/testers.md`.
-- **Not seen by a person yet:** a held finger in the app's WebView, focus returning on a real phone, and the rest of
-  section 4.
+- **Not seen by a person yet:** focus returning on a real phone, and what section 4 lists. A held finger in the app's
+  WebView and the rest of what was waiting for a phone work **[stated: H, 2026-12-01]**.
 - **Size and speed** were measured on a local copy with 10 million messages, 21 people sending 30 a second with their
   sockets open (2026-11-28, #208 to #211): sends 17 to 50 ms in the middle; a far search 7 to 25 ms (was 6.6 s); a trim of a
   million messages and a disband of 800,000 with no failed send and at most 21 connections. Still slow and left so: the
@@ -28,8 +28,7 @@ or **[inferred]** (reasoned, not tried).
 Each is discussed first (design, decisions, what cannot be verified), then built.
 
 0. Nothing is waiting from the releases: `gom-1.7.2.apk` is built and uploaded, and H deletes older APKs by hand. Release
-   notes for a version after 1.7.2 start from the `v1.7.2` tag. Left to try: a held finger in the app's WebView, on a phone
-   with 1.7.x **[stated: H will try it]**.
+   notes for a version after 1.7.2 start from the `v1.7.2` tag.
 1. **The app on Google Play**, once Google has checked H's identity: the app created with Play's own signing key, the
    bundle in a closed test (12 testers for 14 days, `docs/testers.md`), the listing and declarations, then production.
    Uploading from Gradle with a service account limited to test tracks comes after.
@@ -116,48 +115,34 @@ the queue.
 
 ## 4. Not verified yet
 
-- The group panel, the list sheets and the friends' long press on a real phone and in the app's WebView; the panel between
-  900 and 1199 px (the info page now shows there); the handle on a sheet is drawn, not draggable; a picture chosen from a
-  phone's own picker for a group; a request waiting in "Quản lý nhóm" and a ban were covered by tests, not seen in a
-  browser. Seen: Chrome at 1500 and 390 px wide (rest, members, the "⋯" menu, the add dialog, "Quản lý nhóm", the
-  disband question, and a 404 at `/groups/{id}`).
-- The reaction badge on a phone's own browser and in the app's page, with three or more reactions wrapping, and the call screen
-  without its label on the emulator (the app's change is untested; the web's is seen in Chrome only).
-- The announcement channel and "Có gì mới" on a real phone, and an announcement's notification (its title and the owner's
-  words); seen: Chrome at phone and desktop widths as a member and as the owner, against a real server.
-- Swipe to reply, double tap, the "@" list with a phone's keyboard, and a mention's notification on a real phone. Seen:
-  real touch events in Chrome (CDP) and an iPhone profile in WebKit, two browsers live for typing and mentions; headless
-  Firefox on a computer has no touch, so its swipe was not seen. Both gestures were written to need no APK.
-- A real long press on a phone and in the app's WebView (the half-second timer and the browser's own `contextmenu`, the first
-  wins; that the sheet stays open after the finger lifts, and that Android shows no link menu of its own): Chrome's touch
-  emulation showed the sheet open and stay, nothing more; headless Firefox has no hover, so Firefox's mouse path (the "⋯"
-  under the pointer) was not seen either. The 1.7.x APKs are out; H will try a held finger in the app's WebView **[stated: H]**.
+Seen working on H's Android phone and in the app on 2026-12-01 **[stated: H]**, so no longer listed: the group panel, the list
+sheets and a friend's long press; reaction badges and the call screen without its label; the announcement channel, "Có gì
+mới" and an announcement's notification; swipe to reply, double tap, the "@" list and a mention's notification; a held finger
+in the app's WebView; the caller's picture on the ringing screen; voice messages in the app; two-step sign-in with a real
+authenticator app; the launcher and status-bar icons; a page reloading by itself after the phone slept; the owner's sticker
+packs; the background names; videos from another phone.
+
+- The group panel between 900 and 1199 px (the info page now shows there); the handle on a sheet is drawn, not draggable; a
+  request waiting in "Quản lý nhóm" and a ban were covered by tests, not seen in a browser.
+- Firefox on a computer: its mouse path for the "⋯" menu (headless Firefox has no hover) and the swipe to reply (no touch).
+- **A call that failed once.** One call in about 50 between two apps failed after #171; it is reported as a one-time anomaly
+  **[stated: H, 2026-12-01]**. If it comes back, the failing phone's `adb logcat -d -s GomCall` tells why (a phone may have
+  run out of its three tries for addresses, or no route between the phones worked). The retry was seen only on the answering
+  side, on an emulator (it fixed every empty first answer).
 - A Chrome error after sign-in: Playwright's Chrome 158 reports an uncaught "Transition was aborted because of invalid state.
   ViewTransition opt-in disabled" on the page change that follows sign-in (the page works; Firefox and WebKit report nothing). The
   only view-transition code is the `@view-transition { navigation: auto; }` rule in `50-motion.css`; the cause was not found and
   nothing was changed. Look at it again if it shows in a real Chrome's console or in the app's WebView **[not verified in either]**.
 - Helium itself: the fix follows its issue tracker and fakes in tests; neither Helium nor Brave is installed here.
-- The 62 new stickers on an iPhone, and on a slow phone line (the largest are about 60 KB).
-- The storage page and the trim placeholders in Firefox and Safari (only Chromium-based browsers were used).
+- The 62 new stickers on an iPhone.
+- The storage page, the trim placeholders, the owner's parts, the welcome page, group pictures and the sticker choices in
+  Firefox and Safari (Chrome only).
 - That a picture still in a browser's one-day cache after a trim does not reappear.
-- Videos beyond H's phone: Samsung Internet, iPhone Safari, HEVC from an iPhone, and how long a long video takes to
-  convert on a slower phone (on this Linux PC's Chrome a 4-minute 1080p clip took 35 s, a 6⅔-minute one 57 s **[verified]**).
-- Reloading by itself on a real phone: the checks hid the tab by overriding `visibilityState`; how soon a phone that has
-  slept for hours notices a new version depends on when its browser wakes the tab. The minimum page version was checked
-  in Chrome and Firefox only.
-- Why one call in 50 between two apps failed after #171: one phone may have run out of its three tries for addresses, or
-  no route between the phones worked. The failing phone's `adb logcat -d -s GomCall` tells which; H reports it if it
-  happens again. The retry was seen only on the answering side, on an emulator (it fixed every empty first answer).
-- Voice messages on Safari (Mac or iPhone) and inside the Android app: recorded only in Chrome and Firefox with fake
-  microphones. Playwright's Linux WebKit has no `MediaRecorder`, so Gom rightly shows no microphone there.
-- The caller's picture on the app's ringing screen: covered by tests only; it needs a real call through a server with
-  #186.
+- Videos on an iPhone's Safari, HEVC from an iPhone, and how long a long video takes to convert on a slower phone (on this
+  Linux PC's Chrome a 4-minute 1080p clip took 35 s, a 6⅔-minute one 57 s **[verified]**).
+- The minimum page version was checked in Chrome and Firefox only.
+- Voice messages on Safari (Mac or iPhone): recorded only in Chrome and Firefox with fake microphones. Playwright's Linux
+  WebKit has no `MediaRecorder`, so Gom rightly shows no microphone there.
 - Gradients on an iPhone: Safari supports a background fixed to the screen only in part, so each message may show the
   whole gradient instead.
-- Two-step sign-in with a real authenticator app on a phone (checked with codes computed in a script, and the QR code
-  drawn), and `autocomplete="one-time-code"` offering the code from a notification.
-- The owner's sticker packs on a slow phone line, and a large animated sticker's memory on an old phone.
-- The background names on H's phone after #199: in Chrome at 390 px they fit on one line, so the wrapping case was not
-  seen again.
-- The owner's parts, the welcome page, group pictures and the sticker choices in Firefox and Safari (Chrome only).
-- The new launcher and status-bar icons on a phone or the emulator, with Android's themed icons on and off.
+- `autocomplete="one-time-code"` offering the two-step code from a notification.
