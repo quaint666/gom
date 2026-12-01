@@ -1,6 +1,9 @@
+import com.github.triplet.gradle.androidpublisher.ReleaseStatus
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.play.publisher)
 }
 
 /** A build setting from ~/.gradle/gradle.properties or -P: the server's address and the Firebase values never live in the repository. */
@@ -110,6 +113,22 @@ android {
     testOptions {
         unitTests.isReturnDefaultValues = true
     }
+
+    // Only prod goes to Google Play; staging never does.
+    playConfigs {
+        register("prod") { enabled.set(true) }
+    }
+}
+
+// Uploads to Play's internal testing, rolled out to every tester at once: `./gradlew publishProdReleaseBundle` (docs/android.md). The
+// service account's key is a file on the build machine named by a Gradle property, never in this repository; without it every build still
+// works, and only the upload fails. The release notes are src/main/play/release-notes/en-US/default.txt.
+play {
+    enabled.set(false)
+    track.set("internal")
+    releaseStatus.set(ReleaseStatus.COMPLETED)
+    defaultToAppBundles.set(true)
+    setting("gom.play.serviceAccountFile").takeIf(String::isNotEmpty)?.let { serviceAccountCredentials.set(file(it)) }
 }
 
 kotlin {
