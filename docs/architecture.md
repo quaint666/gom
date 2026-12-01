@@ -1,0 +1,572 @@
+# Architecture
+
+How Gom fits together, drawn as C4 diagrams (context, containers, components) with sequence diagrams for the four things
+that matter most, and the reason behind each choice, in this project's own situation: a chat for family and friends, run by
+one person on one server, with a few dozen people and a goal of 1,000 to 5,000 connections as a learning challenge.
+
+Every arrow was checked against the code on 2026-12-01 (release 1.7.2, plus #275 and #276); the file that shows it is named
+beside it. The reasons come from `docs/decisions.md` and `docs/voice-calls.md`, or from H, who said them in a session
+(marked). Where no reason was ever written down, the text says **why: not recorded** and does not make one up. The
+diagrams are Mermaid, which GitHub draws; the text beside each says the same in words.
+
+The C4 levels are drawn as Mermaid flowcharts in C4's notation (each box says its name, its kind and technology, and what it
+is for; dark blue is a person, blue the system or a container, light blue a component, grey an outside system). Mermaid's own
+C4 syntax is marked experimental, and in a test on 2026-12-01 it crossed lines and printed labels over each other, so it is not
+used. The journeys are Mermaid sequence diagrams.
+
+Contents: 1 The system, 2 The containers, 3 The server's components, 4 The Android app's components, 5 Four journeys,
+6 Where it runs, 7 Why this and not that, 8 What this design does not give.
+
+## 1. The system
+
+```mermaid
+flowchart TB
+    member["<b>Member</b><br/>[Person]<br/>Family or friend with an account,<br/>on the web or in the Android app"]:::person
+    owner["<b>Owner</b><br/>[Person]<br/>The one person who runs this Gom:<br/>invites, approves requests, trims storage"]:::person
+    gom["<b>Gom</b><br/>[Software system]<br/>A small chat: messages, groups, pictures,<br/>files, voice messages, voice calls"]:::system
+    webpush["<b>Browser push services</b><br/>[External system]<br/>Google, Mozilla, Apple and Microsoft:<br/>deliver Web Push to browsers"]:::ext
+    fcm["<b>Firebase Cloud Messaging</b><br/>[External system]<br/>Wakes the Android app,<br/>carries ids, never words"]:::ext
+    turn["<b>Cloudflare Realtime TURN</b><br/>[External system]<br/>Relays call audio when two phones<br/>cannot reach each other"]:::ext
+    member -->|"Chats and calls<br/>HTTPS, WebSocket"| gom
+    owner -->|"Administers<br/>HTTPS"| gom
+    gom -->|"Sends encrypted pushes<br/>HTTPS"| webpush
+    gom -->|"Sends data-only pushes<br/>HTTPS"| fcm
+    gom -->|"Issues and revokes relay logins<br/>HTTPS"| turn
+    member -.->|"Call audio, only when relayed<br/>WebRTC"| turn
+    classDef person fill:#08427b,stroke:#052e56,color:#fff
+    classDef system fill:#1168bd,stroke:#0b4884,color:#fff
+    classDef ext fill:#999,stroke:#6b6b6b,color:#fff
+    classDef container fill:#438dd5,stroke:#2e6295,color:#fff
+    classDef component fill:#85bbf0,stroke:#5d82a8,color:#000
+```
+
+Gom is one system with two kinds of people. A **member** has an account that the owner invited them to make (or that the owner
+approved after a request). The **owner** is a member who can also invite, approve, lock, manage sticker packs and trim old
+files and messages. Joining is by an invite link, or by a request that the owner approves; nobody else can open the door
+(`Auth/SignUpEndpoints.cs`, `Auth/LinkEndpoints.cs`).
+
+Three outside services take part, and each is optional: Gom works without any of them.
+- **Browser push services** carry notifications to browsers. The server sends an encrypted message to an address the browser
+  gave it, and only to addresses at known push services (`Push/PushOptions.cs`, `Hosts`).
+- **Firebase Cloud Messaging** wakes the Android app, for messages and for a ringing call. What it carries is ids; the app
+  fetches the words itself, so Google never sees a name or a message (decision of 2026-11-26, message pushes).
+- **Cloudflare Realtime TURN** relays call audio only when two phones cannot connect directly. The server's part is asking
+  Cloudflare for a short login and revoking it (`Chat/Turn.cs`); the audio never passes through Gom's server.
+
+## 2. The containers
+
+```mermaid
+flowchart TB
+    member["<b>Member</b><br/>[Person]"]:::person
+    subgraph gom ["Gom [Software system]"]
+        direction TB
+        pages["<b>Pages</b><br/>[Container: TypeScript, lit-html,<br/>one bundle and a service worker]<br/>Chat, settings, sign-in,<br/>runs in any browser"]:::container
+        app["<b>Android app</b><br/>[Container: Kotlin, WebView,<br/>Compose, WebRTC]<br/>Shows the pages, adds notifications<br/>and native voice calls"]:::container
+        server["<b>Server</b><br/>[Container: ASP.NET Core 10, Kestrel]<br/>REST API, the /ws socket,<br/>the pages, background jobs"]:::container
+        db[("<b>PostgreSQL 19</b><br/>[Container: EF Core 10, Npgsql]<br/>Accounts, sessions, conversations,<br/>messages and their event stream,<br/>calls, push registrations")]:::container
+        files[("<b>Uploads folder</b><br/>[Container: files on disk,<br/>behind IBlobStore]<br/>Pictures, files, videos,<br/>sounds, avatars, stickers")]:::container
+    end
+    webpush["<b>Browser push services</b><br/>[External system]"]:::ext
+    fcm["<b>Firebase Cloud Messaging</b><br/>[External system]"]:::ext
+    turn["<b>Cloudflare Realtime TURN</b><br/>[External system]"]:::ext
+    member -->|"Uses in a browser"| pages
+    member -->|"Uses on Android"| app
+    app -->|"Loads in its web view"| pages
+    pages -->|"REST and WebSocket<br/>HTTPS, wss"| server
+    app -->|"Call steps, notification words<br/>HTTPS, and a socket during a call"| server
+    server -->|"SQL"| db
+    server -->|"Disk"| files
+    server -->|"Web Push"| webpush
+    server -->|"Wake-ups"| fcm
+    server -->|"Relay logins"| turn
+    fcm -.->|"Delivers"| app
+    classDef person fill:#08427b,stroke:#052e56,color:#fff
+    classDef system fill:#1168bd,stroke:#0b4884,color:#fff
+    classDef ext fill:#999,stroke:#6b6b6b,color:#fff
+    classDef container fill:#438dd5,stroke:#2e6295,color:#fff
+    classDef component fill:#85bbf0,stroke:#5d82a8,color:#000
+```
+
+- **Server** (`src/Gom.Web`) is a single ASP.NET Core process: Kestrel, the REST API under `/api`, one WebSocket at `/ws`, the
+  pages, and the background jobs. It holds no state that matters in memory: the database is the truth and live delivery is a
+  convenience. The few things it keeps in memory are chosen (the call set-up data, the open sockets, the rate-limit buckets).
+- **PostgreSQL** keeps everything except file bytes. Messages are rows plus an ordered event stream per conversation
+  (`Data/GomDbContext.cs`: `Messages`, `Events`, and the rest).
+- **The uploads folder** keeps the bytes of pictures, files, videos, sounds, avatars and stickers, named by random ids. It is
+  reached only through `IBlobStore` (`Uploads/IBlobStore.cs`, `Uploads/DiskBlobStore.cs`). It must be backed up with the
+  database: a message row names its files by id (`docs/operations.md`).
+- **Pages** are what a browser runs: one shell HTML per route with its page name and limits filled in, and one script bundle
+  for all of them, plus a video converter that a page loads only when a video is picked (`Pages.cs`, `Assets.cs`,
+  `Scripts/main.ts`, `build.mjs`). A service worker (`wwwroot/sw.js`) keeps the static files and shows
+  notifications; it never touches `/api` or the socket and never stores a page.
+- **The Android app** (`android/`) is the same pages in a web view, plus what only an app can do: notifications from FCM and
+  voice calls with Android's own call system (`docs/voice-calls.md`, section 1). The web view loads only Gom's own origin.
+
+## 3. The server's components
+
+```mermaid
+flowchart TB
+    subgraph server ["Server [Container: src/Gom.Web, ASP.NET Core 10]"]
+        direction TB
+        pagesc["<b>Pages and assets</b><br/>[Component: Pages.cs, Assets.cs]<br/>One HTML shell per route,<br/>fingerprinted scripts and styles,<br/>the page version"]:::component
+        auth["<b>Auth</b><br/>[Component: Auth/]<br/>Sign-up, sign-in, sessions, two-step,<br/>invites, reset, account deletion,<br/>Origin check, security headers"]:::component
+        social["<b>Social</b><br/>[Component: Social/]<br/>Friends, blocks, conversations,<br/>groups and their roles"]:::component
+        messages["<b>Messages</b><br/>[Component: Chat/MessageEndpoints.cs]<br/>Send, history, search, edit, recall,<br/>reactions, pins, read positions"]:::component
+        live["<b>Live delivery</b><br/>[Component: Chat/Live/]<br/>The /ws endpoint, the registry of sockets,<br/>one queue and one writer per socket"]:::component
+        uploads["<b>Uploads</b><br/>[Component: Uploads/]<br/>Upload, picture and video handling,<br/>avatars, trims, the blob store"]:::component
+        push["<b>Notifications</b><br/>[Component: Push/]<br/>A bounded queue, the sender for<br/>Web Push and FCM, the call pusher"]:::component
+        calls["<b>Calls</b><br/>[Component: Chat/Call*.cs, Chat/Turn.cs]<br/>Call steps, set-up data in memory,<br/>relay logins, the sweeper"]:::component
+        jobs["<b>Background jobs</b><br/>[Component: the janitors]<br/>Unused uploads, disappearing messages,<br/>contact messages, silent calls"]:::component
+    end
+    db[("<b>PostgreSQL</b><br/>[Container]")]:::container
+    files[("<b>Uploads folder</b><br/>[Container]")]:::container
+    pushext["<b>Browser push services, FCM</b><br/>[External system]"]:::ext
+    turn["<b>Cloudflare TURN</b><br/>[External system]"]:::ext
+    messages -->|"after the commit"| live
+    messages -->|"after the commit"| push
+    social -->|"tells devices to reload their list"| live
+    calls -->|"call frames"| live
+    calls -->|"ring and stop"| push
+    uploads -->|"bytes"| files
+    jobs -->|"deletes files"| files
+    push -->|"pushes"| pushext
+    calls -->|"relay logins"| turn
+    server -->|"every component reads and writes through EF Core"| db
+    classDef person fill:#08427b,stroke:#052e56,color:#fff
+    classDef system fill:#1168bd,stroke:#0b4884,color:#fff
+    classDef ext fill:#999,stroke:#6b6b6b,color:#fff
+    classDef container fill:#438dd5,stroke:#2e6295,color:#fff
+    classDef component fill:#85bbf0,stroke:#5d82a8,color:#000
+```
+
+What each part is for, and the file that shows it:
+
+- **Auth** (`Auth/`). A person signs in with a Gom ID and a password (PBKDF2, 600,000 rounds, `PasswordService.cs`); an optional
+  second step is a 6-digit code from an authenticator app (`Totp.cs`, `TwoStepEndpoints.cs`). A session is a random token in
+  the `__Host-gom` cookie (`SessionCookie.cs`), and the database keeps only its hash (`SessionAuthentication.cs`). Every request
+  that changes something, and the WebSocket upgrade, must name one of Gom's own origins (`OriginCheck.cs`). Sign-in attempts
+  are slowed per Gom ID and per address (`SignInThrottle.cs`), and hashing runs in a bounded number of slots (`HashLimiter.cs`).
+  Security headers, including the Content-Security-Policy that allows only Gom's own scripts and styles, are on every response
+  (`SecurityHeaders.cs`).
+- **Social** (`Social/`). Friendships are one row per pair (smaller id first); a one-to-one conversation exists only between
+  friends; a group has a leader, deputies and members; a new member sees only what is said after they join (`joined_seq`).
+- **Messages** (`Chat/MessageEndpoints.cs`). The send path is in section 5.1. History is paged by sequence number, not time.
+  Search ignores capitals and accents through a trigram index on the messages (`SearchIndex` migration).
+- **Live delivery** (`Chat/Live/`). `SocketEndpoint` accepts the upgrade; `ConnectionRegistry` holds at most five sockets per
+  person (the oldest is closed with 1008 to make room) and ends a person's or a session's sockets with 4401 when a session
+  ends; each `Connection` is a bounded queue (64 frames) with one writer loop; `LiveDelivery` decides who is told, reading
+  membership at that moment. Section 5.2 follows a socket.
+- **Uploads** (`Uploads/`). A picture is decoded within memory and pixel limits, turned upright, scaled down and stored as WebP,
+  so none of the original metadata survives (`ImageProcessor.cs`); a moving picture is kept as sent after every frame is
+  checked; an MP4 video is streamed to disk as it arrives; anything else is stored as it is and only ever served as a download.
+  Bytes go through `IBlobStore`. Limits are settings (`docs/configuration.md`).
+- **Notifications** (`Push/`). After a send commits, a job goes on a bounded queue (512); `PushSender` works through it off the
+  request path. Section 5.3 follows one.
+- **Calls** (`Chat/Call*.cs`, `Chat/Turn.cs`, `Push/CallPusher.cs`). Section 5.4 follows one.
+- **Background jobs.** `AttachmentJanitor` deletes uploads no message took within an hour; `DisappearingJanitor` deletes due
+  messages every 30 seconds; `ContactJanitor` ages out contact messages; `CallSweeper` (run by `CallJanitor`) ends calls that
+  rang out or went silent; `TurnRevoker` takes relay logins back.
+
+`Program.cs` maps twenty groups of endpoints (`MapAuth`, `MapMessages`, `MapSocket` and so on), and every page route is the same
+shell with its own page name.
+
+## 4. The Android app's components
+
+```mermaid
+flowchart TB
+    fcm["<b>Firebase Cloud Messaging</b><br/>[External system]"]:::ext
+    subgraph app ["Android app [Container: android/]"]
+        direction TB
+        main["<b>MainActivity and GomWebView</b><br/>[Component: Kotlin]<br/>Shows the pages, the web view<br/>loads only Gom's origin"]:::component
+        bridge["<b>Bridge</b><br/>[Component: WebMessageListener]<br/>The page's gomApp object, answers<br/>Gom's origin and the top frame only"]:::component
+        pushsvc["<b>PushService, Notices, Registration</b><br/>[Component: FCM]<br/>Registers the app, fetches a message's<br/>words, shows the notification"]:::component
+        callsvc["<b>CallService</b><br/>[Component: foreground service, Telecom]<br/>Rings, holds the call, owns the microphone"]:::component
+        engine["<b>CallEngine and Protocol</b><br/>[Component: Kotlin]<br/>The call's state machine and<br/>the server's call protocol"]:::component
+        media["<b>WebRtcMedia</b><br/>[Component: WebRTC]<br/>Peer connection, audio,<br/>restart after a network change"]:::component
+        callserver["<b>CallServer and CallSocket</b><br/>[Component: OkHttp]<br/>Call steps over REST, a socket only<br/>during a call, the web view's cookie"]:::component
+        screen["<b>CallActivity, CallScreen, Ringer</b><br/>[Component: Compose]<br/>The ringing and in-call screens<br/>over the lock screen"]:::component
+    end
+    srv["<b>Server</b><br/>[Container: ASP.NET Core]"]:::container
+    fcm -->|"data-only pushes"| pushsvc
+    pushsvc -->|"a ring starts it"| callsvc
+    main <-->|"page and app talk"| bridge
+    main -->|"starts a call the page asked for"| callsvc
+    callsvc -->|"drives"| engine
+    callsvc -->|"shows"| screen
+    engine -->|"audio"| media
+    engine -->|"steps and frames"| callserver
+    pushsvc -->|"fetches the words with the web view's session"| srv
+    callserver -->|"HTTPS, socket"| srv
+    classDef person fill:#08427b,stroke:#052e56,color:#fff
+    classDef system fill:#1168bd,stroke:#0b4884,color:#fff
+    classDef ext fill:#999,stroke:#6b6b6b,color:#fff
+    classDef container fill:#438dd5,stroke:#2e6295,color:#fff
+    classDef component fill:#85bbf0,stroke:#5d82a8,color:#000
+```
+
+- The page and the app talk through one object, `gomApp` (`Bridge.kt`, `Scripts/app.ts`). It carries only: the app is
+  installed, start a call, the FCM registration. Android puts it only on pages of Gom's origin, and each message is checked
+  again for that origin and the top frame.
+- A message arrives as a data-only FCM push with ids; the app fetches the words with the web view's session
+  (`GET /api/push/notice`) and builds the notification itself (`PushService.kt`, `Notices.kt`).
+- A ring starts `CallService` as a foreground service registered with Android's call system (`CallsManager`), so the screen can
+  come up over the lock screen and the microphone stays on in the background. The app opens its own socket only during a call
+  (`CallSocket.kt`) and uses the web view's cookie, so there is no second sign-in (`CallServer.kt`).
+- Calls on the web page itself use the same server steps through `Scripts/calls/`, with the browser's own WebRTC; they work only
+  while a Gom page is open.
+
+## 5. Four journeys
+
+### 5.1 Sending a message
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant P as Sender's page
+    participant S as Server (Messages)
+    participant D as PostgreSQL
+    participant L as Live delivery
+    participant O as Other members' pages
+    participant Q as Push queue
+    P->>S: POST /api/conversations/{id}/messages {clientId, body}
+    S->>D: membership, already stored for (sender, clientId)?
+    alt already stored
+        S-->>P: the stored message
+    else new
+        S->>D: BEGIN
+        S->>D: UPDATE conversations SET last_seq = last_seq + 1 RETURNING last_seq
+        S->>D: INSERT message and event, take uploads, move own read position
+        alt another copy won the race
+            S->>D: ROLLBACK (the number goes back)
+            S-->>P: the winner's stored message
+        else
+            S->>D: COMMIT
+            S->>L: PublishAsync (membership read now)
+            L-->>O: event frame, queued (never waits)
+            S->>Q: enqueue notification job
+            S-->>P: 200 with the message
+        end
+    end
+```
+
+Where: `Chat/MessageEndpoints.cs`, `Send`. In words:
+1. The page sends the words with a `clientId` it made up. If the network fails it sends the same message again with the same
+   id, from the outbox in the browser's local storage (`Scripts/main.ts`, `gom-outbox:{gomId}`).
+2. The server first looks for a stored message with that sender and id, and answers with it if it exists; a copy that loses a
+   race hits the unique `(sender_id, client_id)`, rolls its number back, and answers with the winner's.
+3. In one transaction it takes the next number (`UPDATE … RETURNING`, which also locks the conversation row, so two sends queue
+   and the numbers follow commit order), inserts the message and its event, takes the uploads named, and moves the sender's
+   read position.
+4. Only after COMMIT does it tell anyone: the live frame to each member's open sockets, the notification job, and the answer.
+   If live delivery or the queue fails, the message is still there: devices find it from their cursor.
+
+### 5.2 Staying in step: the socket
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant P as Page
+    participant S as /ws endpoint
+    participant C as Connection (queue and writer)
+    participant D as PostgreSQL
+    P->>S: GET /ws (cookie, Origin, ?page=version)
+    S->>S: session live? Origin ours? page too old?
+    S->>C: new connection, add to the registry
+    S-->>P: ready {version}
+    P->>S: sync {conversation, after: cursor}
+    S->>D: membership, events after max(cursor, joined_seq), up to 200
+    S-->>P: events {events, hasMore}
+    Note over S,C: a new message elsewhere: LiveDelivery queues an event frame
+    C-->>P: event frame
+    alt the client falls behind (queue of 64 full, or a send over 10 s)
+        C-->>P: close 1013
+        P->>S: reconnect with backoff, sync from its cursor
+    else session ended (sign-out, reset, lock)
+        C-->>P: close 4401
+        P->>P: go to sign-in
+    else page too old
+        S-->>P: close 4426
+        P->>P: reload
+    end
+```
+
+Where: `Chat/Live/SocketEndpoint.cs`, `Connection.cs`, `LiveDelivery.cs`, `ConnectionRegistry.cs`; the page side is in
+`Scripts/chat/live.ts`.
+- The socket carries news to the device; it is not how a device sends (section 7.2). Besides `sync` it takes only `typing`,
+  a hint that is dropped, never queued against the client, when the pace is over.
+- A device's **cursor** is the last step of the stream it knows. A recall or an edit takes a number but adds no message, so the
+  cursor counts steps, not messages. Anything a device missed, whether while offline, after a 1013, or across a server restart,
+  comes back with one `sync`, up to 200 events a page.
+- A client that cannot keep up is closed, never waited for. The queue is bounded and each socket has its own writer, so one slow
+  phone cannot hold up a send or another person's delivery.
+- Each `sync` costs a few queries, so a socket may only ask in a burst of 10 and then 2 a second; one that keeps ignoring
+  `slow_down` is closed (1013). The heartbeat is a small JSON frame every 25 seconds, so any idle timer on the way sees data.
+- Every five minutes the server checks the socket's session is still live and closes the socket with 4401 if it is not.
+
+### 5.3 A notification
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Q as Push queue
+    participant N as PushSender
+    participant D as PostgreSQL
+    participant WP as Browser push service
+    participant F as FCM
+    participant SW as Service worker
+    participant A as Android app
+    participant V as Server (/api/push/notice)
+    Q->>N: job (message id, sender, kind, snippet)
+    N->>D: who is told: members except the writer, not muted, joined before it, live session
+    N->>F: data-only push {message, conversation, id} to each app (high priority)
+    F-->>A: wakes it
+    A->>V: GET /api/push/notice, with the web view's session
+    V-->>A: the words
+    A->>A: builds the notification at the device's own level
+    N->>WP: encrypted Web Push to each browser device (RFC 8291, VAPID)
+    WP-->>SW: delivers
+    SW->>SW: shows one notification per conversation
+```
+
+Where: `Push/PushQueue.cs`, `Push/PushSender.cs`, `Push/WebPushCrypto.cs`, `Push/Fcm.cs`, `wwwroot/sw.js`,
+and in the app `PushService.kt` and `Notices.kt`.
+- The job goes on the queue after the commit; the sender works through it off the request path, one job at a time.
+- A member who muted the conversation is not told, except for a message that names them (`@name`), unless they blocked the
+  writer; `@all` never rings through a mute.
+- A device registered for FCM has its Web Push stopped for that session, so nothing arrives twice (`voice-calls.md`, 44).
+- A device whose push service says it is gone (404, 410) is forgotten. Any other failure is logged and that notification is
+  lost. **Nothing is retried**, and a full queue drops the notification, never the send (section 7.15).
+
+### 5.4 A voice call
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant A as Caller's device
+    participant S as Server (Calls)
+    participant R as CallRelay (memory)
+    participant T as Cloudflare TURN
+    participant B as Callee's device
+    participant F as FCM
+    A->>S: POST /api/calls/relay
+    S->>T: issue a login (3 hours, tagged with a keyed hash)
+    S-->>A: ICE servers
+    A->>S: POST /api/calls {conversation, offer (sdp), version}
+    S->>S: friends? not blocked? callee reachable? one call each? rate limit
+    S->>R: keep the offer (memory only)
+    S->>B: socket frame: incoming (to pages that take calls)
+    S->>F: ring, if apps take calls (expires with the ring)
+    B->>S: GET /api/calls/{id} (carries the offer)
+    B->>S: POST /api/calls/relay, then POST /api/calls/{id}/accept {answer}
+    S->>A: socket frame: accepted {answer}
+    A-->>B: audio, WebRTC (direct, or through TURN)
+    loop every 30 s
+        A->>S: POST /api/calls/{id}/alive
+        B->>S: POST /api/calls/{id}/alive
+    end
+    A->>S: POST /api/calls/{id}/hangup
+    S->>B: socket frame: ended, FCM stops a phone still ringing
+```
+
+Where: `Chat/CallEndpoints.cs`, `CallRelay.cs`, `CallSweeper.cs`, `Chat/Turn.cs`, `Push/CallPusher.cs`, `Scripts/calls/`,
+`android/.../calls/`.
+- Every step is a REST request (the same rule as sending), and reaches the other side as a socket frame. The server decides
+  which answer wins. Each offer and answer carries all its addresses (no trickle ICE), so a device gets its relay login before it
+  builds either.
+- The offer and answer are kept in memory only and forgotten when the call ends. What is stored is a row saying who called,
+  when, how long and how it ended; no audio and no quality figures.
+- A call ends by itself when it rings out (45 s), when a side is silent for 90 s, or when it may no longer go on (an unfriend, a
+  block, a lock, a deleted account, a signed-out device). A server restart fails a call that is still ringing; a connected call
+  carries on phone to phone.
+- A network change (Wi-Fi to mobile) restarts the connection; a long call gets a fresh relay login near the 3-hour mark.
+
+## 6. Where it runs
+
+```mermaid
+flowchart LR
+    subgraph device ["A member's device [Browser or the Android app]"]
+        clientapp["<b>Pages and app</b><br/>[Container: TypeScript, Kotlin]"]:::container
+    end
+    subgraph host ["The host"]
+        direction LR
+        subgraph proxy ["Reverse proxies [one or more: ForwardedHeaders__Hops says how many]"]
+            proxyc["<b>TLS and request limits</b><br/>[a proxy in front,<br/>not part of this repository]"]:::ext
+        end
+        subgraph container ["Container: the Gom image [Alpine, .NET 10, port 8080]"]
+            serverc["<b>Server</b><br/>[Container: ASP.NET Core 10]"]:::container
+        end
+        subgraph pg ["PostgreSQL 19 [its own instance]"]
+            dbc[("<b>Database</b><br/>[migrations from<br/>the bundle]")]:::container
+        end
+        subgraph vol ["A persistent volume"]
+            filesc[("<b>Uploads</b><br/>[Uploads__Path]")]:::container
+        end
+    end
+    clientapp -->|"HTTPS, wss"| proxyc
+    proxyc -->|"HTTP, X-Forwarded-For and -Proto"| serverc
+    serverc -->|"SQL, at most 30 connections"| dbc
+    serverc -->|"Disk"| filesc
+    classDef person fill:#08427b,stroke:#052e56,color:#fff
+    classDef system fill:#1168bd,stroke:#0b4884,color:#fff
+    classDef ext fill:#999,stroke:#6b6b6b,color:#fff
+    classDef container fill:#438dd5,stroke:#2e6295,color:#fff
+    classDef component fill:#85bbf0,stroke:#5d82a8,color:#000
+```
+
+- **One image** built from the `Dockerfile` holds the site and a migration bundle (`/app/efbundle`), which is run before each
+  start: the app does not migrate itself. The image has no SDK, no Node and no source. Base images are pinned by tag and digest.
+- **CI** (`.github/workflows/`): `tests` runs the TypeScript check, the page tests, the bundle and `dotnet test` against
+  PostgreSQL 19; `images` builds the image, runs the bundle twice against a throwaway database, checks that the site refuses to
+  start with no connection string, smoke-tests a page, sign-in and a WebSocket, and pushes the image from `main` only; `android`
+  lints, unit-tests and builds both flavours' debug builds with no secrets; `codeql` scans. Dependabot proposes updates weekly.
+- **Everything environment-specific is configuration** (`docs/configuration.md`, `docs/operations.md`): the connection string,
+  allowed origins, the uploads path, push and call keys, limits. The repository is public and holds none of it.
+
+## 7. Why this and not that
+
+Each item says what was chosen, what it was chosen over where that is known, the reason, and what it costs in this project.
+
+### 7.1 Raw WebSockets, not SignalR
+Chosen: ASP.NET Core with raw WebSockets (`Chat/Live/`, about 580 lines). Why (decision of 2026-11-24, and H): raw control over
+the socket and understanding the protocol, which was part of the goal; same stack as Peekbox. Costs: the queue, the writer, the
+heartbeat, the close codes and the catch-up are written here and maintained here.
+
+### 7.2 Sends are REST, the socket only delivers
+Chosen: a send is `POST /api/conversations/{id}/messages`; the socket pushes events and answers `sync`. Why (decision of
+2026-11-24): a send is then one request with one answer whether or not a socket is open, and H's rule is REST unless something
+needs more.
+Elsewhere the usual shape differs: many chat designs send over the socket with an HTTP fallback, and then need their own
+acknowledgement frame, since a socket send has no built-in answer (sources: [websocket.org's chat guide](https://websocket.org/guides/use-cases/chat/),
+[Stream's chat architecture](https://getstream.io/blog/chat-application-architecture/); blog posts, not specifications).
+Costs: two channels; a device that misses a frame repairs it with `sync`.
+
+### 7.3 One counter per conversation, not a global sequence
+Chosen: each conversation has `last_seq`, bumped by `UPDATE … RETURNING` in the same transaction as the insert. Why (decision
+of 2026-11-24): order comes from a row that is locked by the update, so commit order cannot differ from sequence order, and a
+device's cursor is one number per conversation. Costs: sends to one conversation queue behind its row lock, and a long
+operation that takes the same lock (a trim, a disband) can stall them (the 2026-11-28 decision on the connection limit records
+sends piling up behind a long trim).
+
+### 7.4 Idempotent sends by client id
+Chosen: a unique `(sender_id, client_id)`; the first send wins and a retry gets the stored message back. Why (decisions of
+2026-11-24): a failed send is retried with the same id, so a retry cannot duplicate it; the browser keeps unsent messages in its
+local storage so a discarded tab loses nothing. Costs: a duplicate must roll its number back (or be found first), which the
+send path does.
+
+### 7.5 The database is the truth; live delivery is a convenience
+A rule of the project (`CLAUDE.md`): acknowledge and fan out only after COMMIT; a duplicate send must not leave a gap. Live
+delivery and push are best-effort and never fail a send. Cost: a device can be briefly behind, and catches up from its cursor.
+
+### 7.6 Server-side sessions
+Chosen: the cookie holds a random token and the database keeps only its hash (decision of 2026-11-24). Why: sign-out per
+device, revocation, a person seeing and ending their own other sessions, and a re-check on the WebSocket upgrade and every
+five minutes after. Costs: a database lookup on every authenticated request (which also slides the expiry, at most once a day).
+
+### 7.7 Our own users table, not ASP.NET Core Identity
+Chosen: a `users` table and `PasswordHasher<T>` with PBKDF2 at 600,000 rounds (OWASP's figure; .NET's default is 100,000).
+Why (decision of 2026-11-24): we do not use Identity's roles, email columns or UI. Passkeys may come later as an extra method;
+the same decision records that .NET's built-in passkeys belong to full Identity, so adding them later would mean Identity or a
+WebAuthn library. Sign-in is Gom ID plus password because relatives on old phones need something that works everywhere.
+
+### 7.8 The cookie: `__Host-`, `HttpOnly`, `Secure`, `SameSite=Lax`, plus an Origin check
+Why Lax (decision of 2026-11-24): Strict drops the cookie on a link opened from another site, which was tested in Chromium; the
+Origin check on every state-changing request and on the socket upgrade covers what Lax allows. `__Host-` makes browsers insist
+on `Secure`, `Path=/` and no `Domain`.
+
+### 7.9 PostgreSQL
+Chosen: PostgreSQL 19 (GA 19 November 2026), EF Core 10 with Npgsql. Why (H, 2026-12-01): a tried and true, reliable relational
+database that H uses in other projects. The decision of 2026-11-24 adds that Peekbox staging already ran 19 and CI tested 19
+from the first commit. LINQ is the default query style; interpolated SQL is used only for atomic steps like the counter bump.
+
+### 7.10 One process on one node
+Chosen: a single server process, no multi-node, no high availability. Why (decision of 2026-11-24): real use is under a hundred
+people; 1,000 to 5,000 concurrent connections on one node is the learning challenge. Costs: a restart drops every socket (they
+reconnect and sync) and fails a ringing call; the single database and uploads folder are the single point of failure, so
+backups matter (`docs/operations.md`).
+
+### 7.11 The browser: no framework, lit-html, one bundle, several pages
+Chosen: TypeScript with lit-html, esbuild into one `main.js`, one shell HTML per route, tested with vitest and jsdom. Why
+(decisions of 2026-11-24): the same stack as Bloomy and Peekbox; plain `tsc` output cannot resolve `import 'lit-html'` in a
+browser without an import map, and one bundle is the smallest fix. Costs: the page code is large (`Scripts/pages/chat.ts` alone is about 3,100 lines), and
+there is no framework to lean on.
+
+### 7.12 Pictures: re-encoded on the server, stored on our own disk, SkiaSharp
+Why (decisions of 2026-11-24): uploads stay on our own disk behind a storage interface and are re-encoded server-side to strip
+location and camera data (a measured 1.8 MB photo became 121 KB). SkiaSharp (MIT) was chosen over ImageSharp,
+whose split licence needs a key at build time. Costs: the Alpine image needs `fontconfig` for SkiaSharp's native part, and
+decoding is bounded by memory and pixel limits (a 48-megapixel photo once killed the container at 256 MB).
+
+### 7.13 No link previews
+They were built and removed (decision of 2026-11-24): off in every environment, and a worker that fetches arbitrary addresses was
+the largest attack surface for a card nobody saw. A restricted version, only for a short list of addresses, is in the queue
+(`docs/next-session.md`).
+
+### 7.14 Notifications: Web Push and Firebase Cloud Messaging
+Chosen: Web Push (VAPID, RFC 8291) for browsers, FCM for the app. Why FCM (H, 2026-12-01): it is the reliable way to wake an
+app that is not fully native. The record agrees: a web view has no Web Push (`voice-calls.md`, 43), and Google's own documents
+say a high-priority FCM message is delivered at once and can wake a sleeping device, that Doze suspends network access so a
+socket of our own would not stay alive, and that Google recommends FCM over a connection of our own ([FCM priority](https://firebase.google.com/docs/cloud-messaging/android-message-priority.md.txt),
+[Doze](https://developer.android.com/training/monitoring-device-state/doze-standby)). The push carries only ids; the app
+fetches the words with its session, so Google never sees them. Costs: FCM needs Google Play services on the phone **[inferred; not checked against the family's phones]**, and a
+high-priority push that shows nothing can lower the app's priority (so a recall goes at normal priority). Alternatives such as
+UnifiedPush were **not evaluated**.
+
+### 7.15 A dropped notification is not retried
+Chosen (H, 2026-12-01): keep it simple. Why: the message is already in the database and open devices have it (a comment in
+`Push/PushQueue.cs`); nobody has reported a miss. The usual practice is different: Google advises retrying 503 and 500 with
+exponential backoff and jitter, honouring `Retry-After`, and giving up when it is no longer timely ([FCM error codes](https://firebase.google.com/docs/cloud-messaging/error-codes),
+[sending at scale](https://firebase.google.com/docs/cloud-messaging/scale-fcm)). Costs: a phone closed during a short FCM
+failure sees the notification only when its person opens Gom. A ring is the exception: it is retried once while it still rings.
+Upgrade path, if wanted: retry once on 429 or 5xx, as the ring does.
+
+### 7.16 Voice calls: a native Android shell, not a web page, not a rewrite
+Chosen (H, 2026-11-25): a small Kotlin app around the web view, with native calls. Why (`voice-calls.md`, section 1): a web page
+cannot make calls work like a phone's (iOS mutes the microphone when the app leaves the screen; Android Chrome's microphone
+stops about five seconds after the page goes to the background), and only native code the system trusts (Android's Telecom) is
+exempt. Rejected there: a call inside the web view, a Trusted Web Activity, React Native, Flutter and Compose Multiplatform
+(a rewrite of the interface, with calls still needing native code), and a fully native app (three codebases). The web version
+stays for iPhone and computers, with calls that work while a page is open.
+
+### 7.17 Calls: Cloudflare Realtime TURN
+Chosen: Cloudflare's managed relay, with 3-hour logins issued when a call really starts and revoked when it ends. Why
+(`voice-calls.md`, item 21): a relay must take traffic from the internet; a managed one means no extra server to run, open or
+patch, and Gom only makes outgoing HTTPS calls to it. Fallback if Cloudflare is ever unwanted: a small rented server with
+coturn. Without it a call gets a direct connection only, which fails between some networks.
+
+### 7.18 Calls: REST steps, no trickle ICE, set-up data in memory
+Chosen: call steps as REST requests with socket frames, one offer or answer carrying all its addresses, and that data kept in
+memory only. Why: REST keeps the rule from 7.2 (`voice-calls.md`, item 14); no trickle ICE makes one message per side, about a
+second slower to start (settled with H, 2026-11-26). The memory: it is short-lived, it holds the phones' network addresses, and
+the `calls` row keeps what matters (H, 2026-12-01). Costs: a server restart fails a call that is still ringing.
+
+### 7.19 The app is not shrunk with R8
+Chosen (H): a larger download. Why (decision of 2026-11-27): shrinking halves one phone's download (14.3 MB to 7.45 MB) but
+renames classes that WebRTC's native code looks up by name, and a shrunk build without keep rules crashed as a call was
+answered; keeping it safe would need a call test of every release build, which H judged not worth the saving.
+
+### 7.20 Updates reach open pages by themselves, only when nothing is lost
+Chosen: files are fingerprinted, the socket's `ready` frame names the page version, and a page reloads by itself only when that
+loses nothing; `Pages.PageVersion` is raised by hand for a change old pages cannot work with, and they are then refused with
+`update_required` and reload (`docs/operations.md`). Why (decisions of 2026-11-25 and 2026-11-26): a reload loses what is being
+typed, so a page moves to a new version only when nothing would be lost (typed words are also kept), and is forced only for a
+change that old pages cannot work with.
+
+### 7.21 One image, with a separate migration bundle
+Chosen: the `Dockerfile` makes the site and an `efbundle`, run before each start. Why: the final image holds no SDK, no Node and
+no source (a `Dockerfile` comment). Why the app does not migrate itself at start: **not recorded**; the README and operations
+notes say only that it does not.
+
+## 8. What this design does not give
+
+- **High availability.** One process, one database, one uploads folder. A restart drops sockets (they reconnect) and fails a
+  ringing call. There is no failover.
+- **Delivery guarantees for notifications.** They are best effort and are never retried (7.15). Messages themselves are
+  guaranteed by the database and the cursor.
+- **Calls beyond two people, video, or iPhone calls with the app closed.** One-to-one voice only; group calls would need a
+  media server (`voice-calls.md`).
+- **Notifications on a phone without Google Play services** (7.14).
+- **Secrets at rest beyond the basics.** The two-step key is stored as it is, not encrypted, and there are no backup codes
+  (`docs/next-session.md`, section 3).
+- **Backups.** They are run outside this repository; what Gom asks of them is in `docs/operations.md`.
+- **A load test with uploads.** One with 10 million messages of text was run (`docs/next-session.md`); a test with several people
+  uploading pictures and videos is still to do.

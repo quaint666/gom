@@ -35,10 +35,12 @@ built and sent to Google Play less often and may be a release or two behind. Tha
 brings reaches the app through the pages at once. Each release's notes on GitHub start with one line saying both, so
 nobody has to guess:
 
-    **Versions:** web 1.3.0 (live now) · Android app 1.1.0 (Google Play)
+    **Versions:** web 1.7.2 (live now) · Android app 1.7.2 (not on Google Play yet; `gom-1.7.2.apk`)
 
-The app's version number is the release it was built from. Settings shows both: "Phiên bản v1.3.0 · ứng dụng 1.1.0".
-APKs are not attached to releases: the app is installed from Google Play.
+Once the app is on Google Play, the app's part reads `Android app 1.7.2 (Google Play)`. The app's version number is the
+release it was built from. Settings shows both: "Phiên bản v1.3.0 · ứng dụng 1.1.0".
+APKs are not attached to releases. Until the app is on Google Play, the owner builds `gom-<version>.apk` for a release and
+shares it with the people who use it; the versions line names it. Once the app is on Google Play, it is installed from there.
 
 Between releases, staging may run newer code than its number says: the number moves only with step 2.
 

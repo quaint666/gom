@@ -5,6 +5,10 @@ marked **[verified]** (seen in the code, a primary source or real output this se
 person said so; which is given), or **[inferred]** (reasoned, not tried). Facts about other products are as of
 November 2026 and should be checked again if this is picked up much later.
 
+**Status (2026-12-01):** this was written as a plan. What it plans for the server (calls, the relay, FCM), the calls on
+the web and the app's own calls is built; the Play listing and declarations are not. Sections 5 and 7 are the plan as it was written, not what is left to do; where this file and
+`decisions.md` or the code differ, they are right. The settings are in `docs/configuration.md`.
+
 ## 1. Why, and the shape chosen
 
 Voice calls are what keeps Gom from replacing Zalo as a daily app [stated: H]. About 95% of the people using Gom are on
@@ -138,8 +142,8 @@ video, recording, iPhone native.
 
 **Later, for calls in the web version**
 
-42. `Permissions-Policy` today says `microphone=()`, which blocks the microphone on every Gom page [verified:
-    `SecurityHeaders.cs`]. Web calls need `microphone=(self)`, changed only then.
+42. `Permissions-Policy` said `microphone=()`, which blocked the microphone on every Gom page. Web calls needed
+    `microphone=(self)`, and it is that now [verified: `SecurityHeaders.cs`, 2026-12-01].
 
 **Messages in the app (added 2026-11-25)**
 

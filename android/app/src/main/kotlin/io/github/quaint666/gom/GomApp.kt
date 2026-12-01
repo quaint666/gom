@@ -14,7 +14,7 @@ class GomApp : Application() {
         Notices.channels(this)
         CallService.channels(this)
         if (push) {
-            // Started here rather than from google-services.json, so the values stay out of the repository (README).
+            // Started here rather than from google-services.json, so the values stay out of the repository (docs/android.md).
             val options = FirebaseOptions.Builder()
                 .setProjectId(BuildConfig.FIREBASE_PROJECT_ID)
                 .setApplicationId(BuildConfig.FIREBASE_APP_ID)

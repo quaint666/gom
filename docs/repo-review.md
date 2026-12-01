@@ -5,9 +5,9 @@ milestone and before the first deployment. Paste everything below the line to th
 this repository. When a feature is built that this prompt does not cover, add its area before the review that includes it.
 
 **Not covered yet (not built):** sharing into Gom from other apps, the webhook that posts alerts into a group, link
-cards, two-step sign-in for the owner, the load test (the end goal is 1,000 to 5,000 connections, although real traffic
-will be far lower). Backups are run outside this repository; only what Gom asks of them is in scope
-(`README.md`, "On a server").
+cards, the load test (the end goal is 1,000 to 5,000 connections, although real traffic will be far lower).
+Backups are run outside this repository; only what Gom asks of them is in scope
+(`docs/operations.md`).
 
 ---
 
@@ -23,7 +23,7 @@ the owner approves. Then fix in small batches, one branch and pull request each,
   memory, and what happens on a browser that lacks it.
 - Implicit behaviour: anything that works by default instead of by intent (a route that answers by accident, a value
   that fails to bind and becomes a default, a fetch with no timeout, a missing status check).
-- Drift between code, docs and mockups: `CLAUDE.md`, `README.md`, `docs/decisions.md`, `design/design-notes.md`.
+- Drift between code, docs and mockups: `CLAUDE.md`, `README.md`, `docs/architecture.md` (every arrow and every file it names), `docs/decisions.md`, `design/design-notes.md`.
 - One source per value: an address, text, number or colour written in more than one place.
 
 **Areas**
@@ -85,6 +85,34 @@ the owner approves. Then fix in small batches, one branch and pull request each,
 23. **Errors the page throws.** Open every page in Chrome, Firefox and WebKit and read the console and `pageerror` events: a script error on sign-in or on a view transition is a finding even when nothing looks wrong.
 24. **Dependencies by bot.** Dependabot covers every package system in use (Actions, NuGet, npm, Docker, Gradle); its ignore rules match `docs/decisions.md`; digest pins still update.
 25. **Test runner and warnings.** Tests run on the current runner without suppressed warnings; each one that passes without the code it tests is a finding.
+
+26. **Two-step sign-in.** A code is 6 digits by RFC 6238 (HMAC-SHA1, 30-second steps), the step before and after taken, compared in
+    constant time, and a step never taken twice (`two_step_last_step` is written only when later, so of 8 to 30 sign-ins with one
+    code exactly one passes). The right password asks for a code and does not count as a failed try; a wrong code counts like a
+    wrong password; a wrong password never reveals whether two-step is on. Turning it on or off takes the password and a code;
+    the key shown is kept nowhere until its first code comes back; the owner's reset link and `--two-step-off <gomId>` turn it
+    off, and nothing else does. Known and chosen: no backup codes, the key stored as it is (`docs/next-session.md`, section 3).
+27. **Voice calls.** Every step (start, accept, decline, hang up, relay login, sdp, alive) checks that the two are friends and
+    that neither blocked the other, and a call that may no longer go on ends by itself (unfriend, block, lock, deletion, a signed-out
+    device: `CallSweeper`); only a one-to-one conversation can be called; one call at a time per person (`in_call`, `call_waiting`);
+    starting and asking for a relay login are rate-limited; the protocol version accepted is the current and the previous; an offer
+    or answer is cleaned and bounded (`CleanSdp`) and kept in memory only, forgotten when the call ends; relay logins are issued
+    only for a call that is starting or being answered, tagged with a keyed hash and never a name, and all revoked when it ends;
+    the whole feature is off (404) unless `Calls__Enabled`; a call push is data only, expires with the ring and never rings late.
+28. **Disappearing messages.** The deadline is fixed when a message is sent, from the setting at that moment; only the choices
+    in `Disappearing.Choices` are accepted; who may change the setting (not the announcement channel, not a group member below
+    deputy, and only between friends in a one-to-one chat); the janitor (every 30 seconds) deletes due messages a conversation at
+    a time, locked as a send locks it, in batches, the files' bytes after the commit, and the members' lists reload: check what a
+    deleted message leaves behind (rows of reactions, pins, hides and attachments; files on disk) against
+    `MessageTrim.DeleteMessages`; a message due while the server was down goes at the next sweep; open pages take it away at its
+    time themselves.
+29. **The Android app.** The web view loads only Gom's own https origin (and the one extra host a build names, `Origins`), and
+    the bridge answers only that origin and only the top frame; the page may be given the microphone and nothing else; the data is
+    not backed up (`allowBackup="false"`); only the launcher activity is exported (the call screen, the call service and the push
+    service are not); the Firebase values and the signing keys never reach the repository (`google-services.json` is not
+    committed); call code uses the web view's session, not a second sign-in; check what a build with no server address, or with
+    no Firebase values, does; each permission in the manifest is used, and each foreground-service type is the one Android
+    requires for what the service does.
 
 **Deployment items** (keep listing until fixed): forwarded headers (`ForwardedHeaders__Hops` matches the proxies in
 front; checked live on 2026-11-25), reverse proxy WebSocket upgrade, the proxy's request body limit for files,
@@ -157,8 +185,8 @@ requests on the published build, Chrome, Firefox and WebKit, `web-features` data
 numbering, a duplicate send left no gap, hand-made requests got clean errors, the migrations applied from empty and from
 a half-way schema, and the measured contrast pairs were at least 5.75 to 1. What was found:
 
-- A container with the usual 1,024 open-files limit crashed the app under sockets; the homelab now sets 65,536 and the
-  README says the limit and the socket limit go together; the Kestrel limits are set in code (configuration does not
+- A container with the usual 1,024 open-files limit crashed the app under sockets; the homelab now sets 65,536 and
+  the server notes (now `docs/operations.md`) say the limit and the socket limit go together; the Kestrel limits are set in code (configuration does not
   reach the upgraded-connection limit) and an over-limit socket answers 503.
 - A flood closed a socket with 1006 instead of 1013.
 - Dialog focus fell to `body` on closing.
