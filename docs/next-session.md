@@ -16,7 +16,10 @@ or **[inferred]** (reasoned, not tried).
   listing, Data safety, app access (a reviewer account without two-step sign-in), content rating, the foreground-service and
   full-screen-intent declarations were filled in **[stated: H]**.
 - **The Android app's updates** come from Play. The build machine uploads a tag itself (`docs/android.md`); its service
-  account may release to testing tracks of this app only **[stated: H, read back in Play Console]**. The first upload, of 1.7.3, worked:
+  account may release to testing tracks of this app only. Its Gom permissions, seen in two screenshots of Play Console
+  (2026-12-02): Admin off; View app information and View app quality information on; Release to production off; Release apps
+  to testing tracks on; Manage testing tracks and tester lists off; Manage orders and Manage store presence off
+  **[verified: screenshots]**. Not seen: the rest of that page and the account-level permissions **[H says confirmed]**. The first upload, of 1.7.3, worked:
   built from the tag, signed by the upload key, release 10703 committed to the `internal` track **[verified: `gom-build`
   output, 2026-12-02]**. Not yet seen: a phone taking an update from Play by itself. A phone with an APK from before uninstalls it once, then installs from Play.
 - **Seen by a person on a phone:** a held finger in the app's WebView, focus returning in dialogs, and the rest of what was
