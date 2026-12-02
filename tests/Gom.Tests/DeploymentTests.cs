@@ -59,6 +59,22 @@ public class DeploymentTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Contains("position: relative", rule.Groups[1].Value);
     }
 
+    /// <summary>
+    /// The "Close" button of a menu is there for a keyboard and a screen reader but not drawn. `.btn` gives it a minimum size and padding,
+    /// so a "1px" button was really 44 px tall, and in a menu of one item (the owner's "Unlock") it stuck out below and made the menu
+    /// scroll. Hidden, it has no size of its own; focused from the keyboard it is the button again.
+    /// </summary>
+    [Fact]
+    public void The_hidden_close_button_of_a_menu_has_no_size_of_its_own_so_it_cannot_make_the_menu_scroll()
+    {
+        var css = File.ReadAllText(Path.Combine(RepoRoot(), "src", "Gom.Web", "wwwroot", "css", "gom.css"));
+        var rule = System.Text.RegularExpressions.Regex.Match(css, @"(?m)^\.menu \.close-menu:not\(:focus-visible\) \{([^}]*)\}");
+        Assert.True(rule.Success);
+        Assert.Contains("min-block-size: 0", rule.Groups[1].Value);
+        Assert.Contains("min-inline-size: 0", rule.Groups[1].Value);
+        Assert.Contains("padding: 0", rule.Groups[1].Value);
+    }
+
     /// <summary>A bubble is as wide as its picture. A percentage in the picture grid's maximum width is ignored when the bubble works out its own width, so the bubble then stretches to its limit and leaves an uneven strip beside the picture.</summary>
     [Fact]
     public void The_picture_grid_has_a_fixed_maximum_width_so_the_bubble_fits_the_picture()

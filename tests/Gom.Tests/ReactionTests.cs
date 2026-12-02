@@ -260,6 +260,7 @@ public class ReactionTests(AppFixture app) : IClassFixture<AppFixture>
         var m = await Say(t, t.CA, "tin");
         (await React(t, t.CB, m, "👍")).Dispose();
         using var r = await app.Call(Delete, $"/api/conversations/{t.Chat}", cookie: t.CA);
+        await app.PurgeClosedGroups();
         Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
         await using var db = app.Db.NewContext();
         Assert.False(await db.Reactions.AnyAsync(x => x.MessageId == m, cancellationToken: TestContext.Current.CancellationToken));

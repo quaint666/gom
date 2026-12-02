@@ -169,6 +169,7 @@ public class MessageAttachmentTests(AppFixture app) : IClassFixture<AppFixture>
 
         using var gone = await app.Call(Delete, $"/api/conversations/{group}", cookie: ca);
         Assert.Equal(HttpStatusCode.NoContent, gone.StatusCode);
+        await app.PurgeClosedGroups();
         Assert.Equal(before - 3, FilesOnDisk());
         await using var db = app.Db.NewContext();
         Assert.Equal(0, await db.Attachments.CountAsync(x => x.ConversationId == group, cancellationToken: TestContext.Current.CancellationToken));

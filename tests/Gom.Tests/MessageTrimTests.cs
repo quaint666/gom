@@ -227,6 +227,7 @@ public class MessageTrimTests(AppFixture app) : IClassFixture<AppFixture>
         (await Trim(Rule(cutoff, where: s.Group.ToString()))).Dispose();
 
         using var r = await app.Call(HttpMethod.Delete, $"/api/conversations/{s.Group}", cookie: s.CA);
+        await app.PurgeClosedGroups();
         Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
         await using var db = app.Db.NewContext();
         Assert.False(await db.Conversations.AnyAsync(c => c.Id == s.Group, cancellationToken: TestContext.Current.CancellationToken));

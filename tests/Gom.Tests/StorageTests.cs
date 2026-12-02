@@ -124,7 +124,8 @@ public class StorageTests(AppFixture app) : IClassFixture<AppFixture>
         using var r = await app.Call(Delete, $"/api/owner/groups/{group}", cookie: co);
         Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
 
-        Assert.DoesNotContain(GroupRowIds(await Storage()), id => id == group);
+        Assert.DoesNotContain(GroupRowIds(await Storage()), id => id == group);   // closed: off the owner's page at once
+        await app.PurgeClosedGroups();
         var name = pic.Id.ToString();
         Assert.False(File.Exists(Path.Combine(app.UploadsDir, name[..2], name)));
         await using var db = app.Db.NewContext();

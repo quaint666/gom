@@ -185,6 +185,7 @@ public class HideTests(AppFixture app) : IClassFixture<AppFixture>
         (await Hide(t, t.CC, one)).Dispose();
 
         using var r = await app.Call(Delete, $"/api/conversations/{t.Chat}", cookie: t.CA);
+        await app.PurgeClosedGroups();
 
         Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
         await using var db = app.Db.NewContext();

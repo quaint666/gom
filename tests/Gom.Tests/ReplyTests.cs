@@ -225,6 +225,7 @@ public class ReplyTests(AppFixture app) : IClassFixture<AppFixture>
         await Say(t.Chat, t.CC, "đáp", IdOf(first));
 
         using var r = await app.Call(Delete, $"/api/conversations/{t.Chat}", cookie: t.CA);
+        await app.PurgeClosedGroups();
 
         Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
         await using var db = app.Db.NewContext();

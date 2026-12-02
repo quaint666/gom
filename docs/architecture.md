@@ -165,7 +165,10 @@ What each part is for, and the file that shows it:
 - **Calls** (`Chat/Call*.cs`, `Chat/Turn.cs`, `Push/CallPusher.cs`). Section 5.4 follows one.
 - **Background jobs.** `AttachmentJanitor` deletes uploads no message took within an hour; `DisappearingJanitor` deletes due
   messages every 30 seconds; `ContactJanitor` ages out contact messages; `CallSweeper` (run by `CallJanitor`) ends calls that
-  rang out or went silent; `TurnRevoker` takes relay logins back.
+  rang out or went silent; `TurnRevoker` takes relay logins back; `GroupPurger` takes a closed group's messages, files and row
+  out (a disband, a leader leaving alone, the owner deleting an empty group: the request only marks the group closed, with
+  `conversations.closed_at`, and answers; the purge runs at once in the background and again at start and every five minutes,
+  so a restart in the middle only delays it).
 
 `Program.cs` maps twenty groups of endpoints (`MapAuth`, `MapMessages`, `MapSocket` and so on), and every page route is the same
 shell with its own page name.

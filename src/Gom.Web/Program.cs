@@ -87,6 +87,8 @@ builder.Services.AddSingleton<ImageLimiter>(sp =>
 });
 builder.Services.AddHostedService<AttachmentJanitor>();
 builder.Services.AddHostedService<DisappearingJanitor>();
+builder.Services.AddSingleton<Gom.Web.Social.GroupPurgeSignal>();
+builder.Services.AddHostedService<Gom.Web.Social.GroupPurger>();
 builder.Services.Configure<PushOptions>(builder.Configuration.GetSection("Push"));
 builder.Services.Configure<ContactOptions>(builder.Configuration.GetSection("Contact"));
 builder.Services.Configure<CallOptions>(builder.Configuration.GetSection("Calls"));

@@ -158,7 +158,7 @@ public static class GroupEndpoints
         return await Notices.Write(db, group, owner, NoticeKind.Added, person, "", now, ct);
     }
 
-    private static async Task<IResult> Leave(Guid id, HttpContext http, GomDbContext db, TimeProvider clock, LiveDelivery live, IBlobStore blobs, CancellationToken ct)
+    private static async Task<IResult> Leave(Guid id, HttpContext http, GomDbContext db, TimeProvider clock, LiveDelivery live, GroupPurgeSignal purge, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
         var access = await Access.Of(db, id, me, ct);
@@ -173,10 +173,10 @@ public static class GroupEndpoints
         {
             // The leader hands over first. Alone in the group, there is nobody to hand over to: leaving ends it.
             if (everyone.Count > 1) return Error(StatusCodes.Status409Conflict, "leader_must_hand_over");
-            await CloseGroup(db, id, ct);
+            await CloseGroup(db, id, clock.GetUtcNow(), ct);
             await tx.CommitAsync(ct);
             live.ConversationsChanged(everyone);
-            AttachmentFiles.Forget(blobs, await PurgeGroup(db, id));
+            purge.Wake();
             return Results.NoContent();
         }
 
@@ -190,11 +190,13 @@ public static class GroupEndpoints
 
     /// <summary>
     /// The first step of taking a group out of the database, inside the caller's transaction with the group locked, and quick:
-    /// nobody is in it any more, so it is gone from every list and a send to it is refused; nothing else points at it but its
-    /// messages and uploads. <see cref="PurgeGroup"/> then takes those, after the commit.
+    /// nobody is in it any more, so it is gone from every list and a send to it is refused, and it is marked closed (<c>ClosedAt</c>);
+    /// nothing else points at it but its messages and uploads. <see cref="GroupPurger"/> then takes those, after the commit and in the
+    /// background: the person who asked is not kept waiting, and a restart in the middle only delays it.
     /// </summary>
-    internal static async Task CloseGroup(GomDbContext db, Guid id, CancellationToken ct)
+    internal static async Task CloseGroup(GomDbContext db, Guid id, DateTimeOffset now, CancellationToken ct)
     {
+        await db.Conversations.Where(c => c.Id == id).ExecuteUpdateAsync(s => s.SetProperty(c => c.ClosedAt, (DateTimeOffset?)now), ct);
         await db.StickerPackChats.Where(x => x.ConversationId == id).ExecuteDeleteAsync(ct);
         // An invite that added people to it still works, without the group.
         await db.Links.Where(l => l.GroupId == id).ExecuteUpdateAsync(s => s.SetProperty(l => l.GroupId, (Guid?)null), ct);
@@ -208,23 +210,24 @@ public static class GroupEndpoints
     /// Takes a closed group's messages out, MessageTrim.Batch at a time, each in its own short transaction, then the group itself
     /// with the group locked (a send that got in before it closed is taken with it). One transaction for all of it kept the group
     /// locked for 45 s with 900,000 messages: sends to it waited, held every database connection, and the whole site stopped
-    /// answering (2026-11-28). Not cancelled when the page that asked goes away: it would leave half a group. Every key is Restrict,
-    /// so this goes from the leaves inward. Returns the files to remove once it is done.
+    /// answering (2026-11-28). Every key is Restrict, so this goes from the leaves inward. It can be stopped at any point (the server
+    /// shutting down) and run again: what is gone stays gone, and each batch's files are removed right after its commit, so a stop
+    /// leaves no file behind whose row is gone. Run by <see cref="GroupPurger"/>, one group at a time.
     /// </summary>
-    internal static async Task<List<Guid>> PurgeGroup(GomDbContext db, Guid id)
+    internal static async Task PurgeGroup(GomDbContext db, IBlobStore blobs, Guid id, CancellationToken ct)
     {
-        var ct = CancellationToken.None;
-        var files = new List<Guid>();
         while (true)
         {
             var batch = await db.Messages.Where(m => m.ConversationId == id).OrderBy(m => m.Seq).Select(m => m.Id).Take(Uploads.MessageTrim.Batch).ToListAsync(ct);
             if (batch.Count == 0) break;
             await using var tx = await db.Database.BeginTransactionAsync(ct);
-            files.AddRange((await Uploads.MessageTrim.DeleteMessages(db, batch, ct)).Select(a => a.Id));
+            var gone = (await Uploads.MessageTrim.DeleteMessages(db, batch, ct)).Select(a => a.Id).ToList();
             await tx.CommitAsync(ct);
+            AttachmentFiles.Forget(blobs, gone);
             if (batch.Count < Uploads.MessageTrim.Batch) break;
         }
 
+        var files = new List<Guid>();
         await using (var tx = await db.Database.BeginTransactionAsync(ct))
         {
             await Conversations.Lock(db, id, ct);
@@ -239,7 +242,7 @@ public static class GroupEndpoints
             await db.Conversations.Where(c => c.Id == id).ExecuteDeleteAsync(ct);
             await tx.CommitAsync(ct);
         }
-        return files;
+        AttachmentFiles.Forget(blobs, files);
     }
 
     /// <summary>A leader or a deputy takes a member out. A deputy cannot take out the leader or another deputy. The person is gone as if they had left.</summary>
@@ -450,8 +453,8 @@ public static class GroupEndpoints
         return Results.NoContent();
     }
 
-    /// <summary>The leader ends the group: its messages go for everyone.</summary>
-    private static async Task<IResult> Disband(Guid id, HttpContext http, GomDbContext db, LiveDelivery live, IBlobStore blobs, CancellationToken ct)
+    /// <summary>The leader ends the group: it is gone from every list at once and its messages go for everyone, in the background.</summary>
+    private static async Task<IResult> Disband(Guid id, HttpContext http, GomDbContext db, TimeProvider clock, LiveDelivery live, GroupPurgeSignal purge, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
         var access = await Access.Of(db, id, me, ct);
@@ -463,10 +466,10 @@ public static class GroupEndpoints
         await Conversations.Lock(db, id, ct);
         if (!await db.Members.AnyAsync(m => m.ConversationId == id && m.UserId == me && m.Role == GroupRole.Leader, ct)) return Error(StatusCodes.Status403Forbidden, "not_allowed");
         var everyone = await db.Members.Where(m => m.ConversationId == id).Select(m => m.UserId).ToListAsync(ct);
-        await CloseGroup(db, id, ct);
+        await CloseGroup(db, id, clock.GetUtcNow(), ct);
         await tx.CommitAsync(ct);
-        live.ConversationsChanged(everyone);   // gone from every list now; its messages go next
-        AttachmentFiles.Forget(blobs, await PurgeGroup(db, id));
+        live.ConversationsChanged(everyone);   // gone from every list now; its messages go next, in the background
+        purge.Wake();
         return Results.NoContent();
     }
 

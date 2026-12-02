@@ -313,8 +313,7 @@ label.btn.busy { opacity: .6; pointer-events: none; }
 .menu p { text-align: center; }
 .menu .ask { display: flex; gap: 8px; justify-content: center; }
 /* A sheet has no Close button drawn (a tap on the dimmed area closes it, as Messenger's does); it stays for a keyboard and a screen reader. */
-.menu .close-menu { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
-.menu .close-menu:focus-visible { position: static; inline-size: auto; block-size: auto; clip-path: none; }
+.menu .close-menu:not(:focus-visible) { position: absolute; inline-size: 1px; block-size: 1px; min-inline-size: 0; min-block-size: 0; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
 .menu .emoji-row { justify-content: space-around; padding: 6px 4px; border-radius: 26px; background: var(--bg); }
 /* A phone's menu is a sheet from the foot: a handle, then one row to a line, the icon in a column of its own (as Messenger's are). */
 .menu::before { content: ""; align-self: center; flex: none; inline-size: 40px; block-size: 4px; border-radius: 2px; background: var(--border); }
