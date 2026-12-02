@@ -1,6 +1,6 @@
 # Next session: where things stand and what comes next
 
-Last checked 2026-12-02, at release 1.7.3. What each release brought is in `docs/releases.md`, and the reasons are in
+Last checked 2026-12-02: 1.7.3 is released, and 1.8 is merged to `main`, not yet released. What each release brought is in `docs/releases.md`, and the reasons are in
 `docs/decisions.md`. This file is only the present: where things stand, what is next, what is limited and what nobody has
 seen yet. Claims are marked **[verified]** (seen in the code or real output), **[stated]** (someone said so; who is given),
 or **[inferred]** (reasoned, not tried).
@@ -10,6 +10,12 @@ or **[inferred]** (reasoned, not tried).
 - **The web** is at 1.7.3 (who reacted, a sticker for every emoji, a fix for a long file name widening a message), tagged,
   published on GitHub (2026-12-02) **[verified: `gh release view v1.7.3`]** and live in production **[stated: H, 2026-12-02]**. Every release since 1.0.0 is in
   `docs/releases.md`.
+- **Main holds 1.8, not released yet** (`VERSION` is still 1.7.3): the AGPL licence, taking a reaction back from its card, disbanding
+  a group in the background, the menu with no scrollbar, no lost tap on a sound while it is sent, two-step keys sealed under
+  `TwoStep__EncryptionKey` (required everywhere), a test that the page and the server agree on 15 record shapes, and
+  `docs/lessons.md`. CI is green **[stated: H]**. Staging and production both have the key in their vaults and the
+  production container holds it **[stated: the homelab session, 2026-12-02; its operator's output showed one `TwoStep__EncryptionKey` and `/healthz` 200]**. The pages were swept in Chrome, Firefox and WebKit on 2026-12-02 (17 checks each; no
+  failure after the fix in #293, which the sweep found) **[verified]**.
 - **Google Play:** H's account is verified and the app exists (`io.github.quaint666.gom`, free). 1.7.3 (version code 10703)
   is on **internal testing**, which is where the family and friends install from, with its release notes showing,
   and H and a friend, both on the tester list, can open the app **[stated: H, 2026-12-02]**; 1.7.2's bundle sits unused on the closed track **[stated: H, 2026-12-01]**. Gom stays on internal testing, not public, for now (`docs/decisions.md`). The
@@ -21,7 +27,7 @@ or **[inferred]** (reasoned, not tried).
   to testing tracks on; Manage testing tracks and tester lists off; Manage orders and Manage store presence off
   **[verified: screenshots]**. Not seen: the rest of that page and the account-level permissions **[H says confirmed]**. The first upload, of 1.7.3, worked:
   built from the tag, signed by the upload key, release 10703 committed to the `internal` track **[verified: `gom-build`
-  output, 2026-12-02]**. Not yet seen: a phone taking an update from Play by itself. A phone with an APK from before uninstalls it once, then installs from Play.
+  output, 2026-12-02]**. A phone takes an update from Play by itself **[stated: H, 2026-12-02]**. A phone with an APK from before uninstalls it once, then installs from Play.
 - **Seen by a person on a phone:** a held finger in the app's WebView, focus returning in dialogs, and the rest of what was
   waiting for a phone work **[stated: H, 2026-12-01]**. What nobody has seen is section 4.
 - **Size and speed** were measured on a local copy with 10 million messages, 21 people sending 30 a second with their
@@ -36,26 +42,19 @@ or **[inferred]** (reasoned, not tried).
 
 Each is discussed first (design, decisions, what cannot be verified), then built.
 
-0. **Close out the Play pipeline:** see that a phone takes the next release from Play without anyone pressing Update. The
-   downloaded service-account key file is gone, and the homelab's vault holds the key; the homelab's `play-publish` branch is
-   merged to its main **[stated: H and the homelab session, 2026-12-02]**.
+0. **Release 1.8.0:** the release pull request (`VERSION`, the "Có gì mới" entry in both languages, Play's release notes), then
+   the staging pin and a check, then the production pin, the tag and the publication, and the
+   app's upload to Play when H says go (`docs/releases.md`).
 1. **Going public on Play** is on hold (H, 2026-12-01). If it resumes: 12 testers for 14 days on the closed track
    (`docs/testers.md`), then the production application.
 2. **Share into Gom.** Gom registers as a share target in its manifest, so "Share" on a phone lists Gom and opens it
    with the link or text ready, then asks which conversation. Gom-only: Peekbox and Bloomy already call
    `navigator.share` **[stated: their sessions, 2026-11-25]**. Works only where Gom is installed **[inferred]**; to check
    against current docs before designing (GET or POST, text and links only or files too). The Android app needs its own
-   share target too **[inferred]**.
-3. **A webhook that posts into a group.** A secret link per group posts plain text as a labelled bot. What operations
-   asked for: a plain-text POST, safe to send twice, a fast 2xx even when nobody is online, a rate limit per secret, and
-   a secret that can be replaced without changing the group. Operations would use it only beside their own alerts (a
-   digest of deploy results and a daily "all quiet" line), never instead, since Gom runs on a machine it would report
-   on. Bloomy would send a new paid order, a delivery cut-off coming up, and a review to approve, beside its email
-   **[stated: those sessions]**.
-4. **Link cards.** Only for https addresses on a list in configuration (the shops' own sites), with a timeout, a size
-   limit and a stored copy; title, picture and description, no price (a campaign price would go stale). Operations'
-   check of what the container can reach on the host's own network comes first **[stated: operations]**.
-   Link previews for any address were built once and removed in #61; their worker is in the git history.
+   share target too **[inferred]**. To be discussed with H first.
+
+Dropped for now (H, 2026-12-02): a webhook that posts into a group, link cards, and any Peekbox or Bloomy integration (Gom stays
+its own project; they keep calling `navigator.share`). Their designs are in the git history of this file.
 
 Not being built [H, 2026-11-25]: a cache for reads or message search. Measured instead (2026-11-28): reads were fast; what
 was slow got its own fix (#208, #210, #211).
@@ -65,6 +64,10 @@ sent text only; the app peaked at about 220 MB); the next whole-repository revie
 the queue.
 
 ## 3. Known limits
+
+These are accepted for now. H chose on 2026-12-02 to leave as they are: the storage page's speed, a short search, the jump limits,
+voice as WAV, the video size cap, the wait behind a block, pins and reactions after "delete for me", an invite shown once, the
+small harmless limits, and the trim notice's reload.
 
 - "Typing…" is only a hint: a page that is behind misses it, it needs both people to share their reading (the
   read-receipts switch), and a typing frame over the server's pace is dropped quietly.
@@ -95,8 +98,8 @@ the queue.
   hidden for that person, as everything before the clear is.
 - A request to someone who blocked you waits for good unless they unblock; then it shows to them like any other.
 - Gboard's GIF button does not insert into Gom in Chrome, Brave or Firefox for Android [stated: H tried all three]. Chrome
-  has an "IME media insertion" flag for it, but Brave does not offer it; the Android app can take the picture itself
-  **[inferred]**.
+  has an "IME media insertion" flag for it, but Brave does not offer it; in the apps people use it works, so it is left
+  **[stated: H, 2026-12-02]**.
 - An open chat page learns of a deploy when its socket reconnects: about 30 s in a local test, since the reconnect waits
   grow while the server is down [verified]; other pages within ten minutes or when shown again. Pages loaded before #133
   send no page version, so `Pages.PageVersion` cannot force them; they still move over through #132.
@@ -112,8 +115,6 @@ the queue.
   says so). A message is deleted by the server within 30 s of its time; open pages take it away at its time themselves.
 - Two-step sign-in has no backup codes (H): a lost phone needs the owner's reset link, or the server command for the
   owner. The key is stored sealed under `TwoStep__EncryptionKey` (1.8).
-- Tapping play in the split second while a just-sent sound message turns from "sending" to sent does nothing; a second
-  tap plays it.
 - A search for a word of one or two letters still reads the whole conversation: the index works on three letters at a
   time. A jump back reaches at most 2,000 messages, the picture viewer 1,000 messages with pictures; past that the
   message is not shown.
@@ -123,10 +124,9 @@ the queue.
 - The card of who reacted hides if a mouse leaves its reaction sideways before reaching the card; moved straight onto it,
   the card stays. A phone's card closes on a press anywhere else, and that press still does what it presses.
 - The 1,834 stickers make the stickers folder about 22 MB of the image (was 6.3 MB); a phone loads only the ones it shows.
-- Disbanding a group of hundreds of thousands of messages takes about a minute: it is gone for everyone at once, but the
-  leader's page may give up waiting and show an error. A server restart in that minute leaves it with no members, on
-  the owner's storage page as an empty group to delete there **[verified: 800,000 messages, and a page that hung up
-  after 2 s]**.
+- Disbanding a group ends the request when the group is closed; its messages and files are deleted in the background, 5,000 messages
+  at a time, and a restart carries on where it stopped (`docs/decisions.md`). The group is gone for everyone at once; its
+  storage is freed over the next minutes **[inferred]**.
 
 ## 4. Not verified yet
 
@@ -139,7 +139,6 @@ packs; the background names; videos from another phone.
 
 - The group panel between 900 and 1199 px (the info page now shows there); the handle on a sheet is drawn, not draggable; a
   request waiting in "Quản lý nhóm" and a ban were covered by tests, not seen in a browser.
-- Firefox on a computer: its mouse path for the "⋯" menu (headless Firefox has no hover) and the swipe to reply (no touch).
 - **A call that failed once.** One call in about 50 between two apps failed after #171; it is reported as a one-time anomaly
   **[stated: H, 2026-12-01]**. If it comes back, the failing phone's `adb logcat -d -s GomCall` tells why (a phone may have
   run out of its three tries for addresses, or no route between the phones worked). The retry was seen only on the answering
@@ -149,8 +148,12 @@ packs; the background names; videos from another phone.
   only view-transition code is the `@view-transition { navigation: auto; }` rule in `50-motion.css`; the cause was not found and
   nothing was changed. Look at it again if it shows in a real Chrome's console or in the app's WebView **[not verified in either]**.
 - Helium itself: the fix follows its issue tracker and fakes in tests; neither Helium nor Brave is installed here.
-- The stickers and the card of who reacted in Safari or any WebKit, and in the Android app's WebView: checked in Chrome and
-  Firefox only (Playwright's WebKit box was not available).
+- The stickers in Safari or any WebKit, and the stickers and the card of who reacted in the Android app's WebView. The card was
+  checked in Playwright's WebKit (mouse and touch) on 2026-12-02 **[verified]**.
+- Disbanding a group of hundreds of thousands of messages after the change to the background: the 800,000-message timing was
+  measured before it, and a real server restart in the middle of a purge was not tried.
+- Taking a reaction back by a tap on a real phone and in the app (checked with a touch screen in three desktop browsers only).
+- The first start of 1.8 on real data: sealing the two-step keys that 1.7 stored raw (a test does it; staging is the first real run).
 - The storage page, the trim placeholders, the owner's parts, the welcome page, group pictures and the sticker choices in
   Firefox and Safari (Chrome only).
 - That a picture still in a browser's one-day cache after a trim does not reappear.
