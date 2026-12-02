@@ -54,8 +54,18 @@ public class AppFixture : IAsyncLifetime
                 s.RemoveAll<TimeProvider>();
                 s.AddSingleton<TimeProvider>(Clock);
                 s.AddSingleton<IStartupFilter, TestIpFilter>();
+                // The background purge of closed groups is run by hand (PurgeClosedGroups), so a test sees a group between its closing and its purge.
+                s.Remove(s.Single(d => d.ImplementationType == typeof(Gom.Web.Social.GroupPurger)));
             });
         });
+    }
+
+    /// <summary>Takes every closed group's messages, files and row out, as the background service does after a disband or a leave.</summary>
+    public async Task PurgeClosedGroups()
+    {
+        await using var scope = Factory.Services.CreateAsyncScope();
+        var p = scope.ServiceProvider;
+        await Gom.Web.Social.GroupPurge.RunOnce(p.GetRequiredService<Gom.Web.Data.GomDbContext>(), p.GetRequiredService<Gom.Web.Uploads.IBlobStore>(), CancellationToken.None);
     }
 
     /// <summary>Where the app's notifications go in tests: nowhere, but each is kept to look at.</summary>

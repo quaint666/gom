@@ -61,6 +61,12 @@ public class Conversation
     public int? DisappearSeconds { get; set; }
     /// <summary>A group's picture (its file is in the blob store under this id, as a profile picture's is); null: its initials.</summary>
     public Guid? AvatarId { get; set; }
+    /// <summary>
+    /// When a group was closed (disbanded, or its last leader left it, or the owner deleted it empty): nobody is in it any more and
+    /// sends to it are refused; its messages, files and the row itself are taken out afterwards, by <see cref="Social.GroupPurger"/>
+    /// (also after a restart). Null: an open conversation.
+    /// </summary>
+    public DateTimeOffset? ClosedAt { get; set; }
 }
 
 /// <summary>What a member may do in a group. A one-to-one chat has only plain members.</summary>

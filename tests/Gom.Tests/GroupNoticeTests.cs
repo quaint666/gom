@@ -192,6 +192,9 @@ public class GroupNoticeTests(AppFixture app) : IClassFixture<AppFixture>
         (await app.Call(Patch, $"/api/conversations/{t.Chat}", new { title = "Tên khác" }, t.CA)).Dispose();
         using var gone = await app.Call(Delete, $"/api/conversations/{t.Chat}", cookie: t.CA);
         Assert.Equal(HttpStatusCode.NoContent, gone.StatusCode);
+        await app.PurgeClosedGroups();   // the notices go with the rest
+        await using var db = app.Db.NewContext();
+        Assert.False(await db.Messages.AnyAsync(m => m.ConversationId == t.Chat, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]

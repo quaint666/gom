@@ -175,6 +175,7 @@ public class PinTests(AppFixture app) : IClassFixture<AppFixture>
         var one = await Say(t, t.CA, "một");
         (await Pin(t, t.CA, one)).Dispose();
         using var r = await app.Call(Delete, $"/api/conversations/{t.Chat}", cookie: t.CA);
+        await app.PurgeClosedGroups();
         Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
         await using var db = app.Db.NewContext();
         Assert.False(await db.Pins.AnyAsync(p => p.ConversationId == t.Chat, cancellationToken: TestContext.Current.CancellationToken));

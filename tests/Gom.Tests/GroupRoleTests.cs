@@ -265,6 +265,7 @@ public class GroupRoleTests(AppFixture app) : IClassFixture<AppFixture>
         foreach (var who in new[] { t.B, t.C, t.D }) (await Remove(t, t.CA, who)).Dispose();
         using var r = await Leave(t, t.CA);
         Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
+        await app.PurgeClosedGroups();
         await using var db = app.Db.NewContext();
         Assert.False(await db.Conversations.AnyAsync(c => c.Id == t.Chat, cancellationToken: TestContext.Current.CancellationToken));
     }
@@ -294,6 +295,7 @@ public class GroupRoleTests(AppFixture app) : IClassFixture<AppFixture>
         using var r = await Disband(t, t.CA);
 
         Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
+        await app.PurgeClosedGroups();
         await using var db = app.Db.NewContext();
         Assert.False(await db.Conversations.AnyAsync(c => c.Id == t.Chat, cancellationToken: TestContext.Current.CancellationToken));
         Assert.False(await db.Messages.AnyAsync(m => m.ConversationId == t.Chat, cancellationToken: TestContext.Current.CancellationToken));
@@ -304,6 +306,42 @@ public class GroupRoleTests(AppFixture app) : IClassFixture<AppFixture>
             using var h = await History(t, cookie);
             Assert.Equal(HttpStatusCode.NotFound, h.StatusCode);
         }
+    }
+
+    /// <summary>
+    /// The leader's request ends once the group is closed: nobody is in it, it is out of every list and sends to it are refused, while its
+    /// messages are still there to be taken out afterwards (by the background purge, which the tests run by hand). The mark is what a
+    /// restart in the middle resumes from, so a second sweep finds nothing left.
+    /// </summary>
+    [Fact]
+    public async Task Disbanding_answers_when_the_group_is_closed_and_the_purge_takes_the_rest_later()
+    {
+        var t = await NewTeam();
+        (await Say(t, t.CB, "một")).Dispose();
+        (await Say(t, t.CC, "hai")).Dispose();
+
+        using var r = await Disband(t, t.CA);
+
+        Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
+        await using (var db = app.Db.NewContext())
+        {
+            Assert.NotNull(await db.Conversations.Where(c => c.Id == t.Chat).Select(c => c.ClosedAt).SingleAsync(TestContext.Current.CancellationToken));
+            Assert.False(await db.Members.AnyAsync(m => m.ConversationId == t.Chat, cancellationToken: TestContext.Current.CancellationToken));
+            Assert.Equal(2, await db.Messages.CountAsync(m => m.ConversationId == t.Chat, cancellationToken: TestContext.Current.CancellationToken));
+        }
+        foreach (var cookie in new[] { t.CA, t.CB, t.CC, t.CD })
+        {
+            using var h = await History(t, cookie);
+            Assert.Equal(HttpStatusCode.NotFound, h.StatusCode);
+        }
+        using var sent = await Say(t, t.CB, "còn ai không?");
+        Assert.Equal(HttpStatusCode.NotFound, sent.StatusCode);
+
+        await app.PurgeClosedGroups();
+        await app.PurgeClosedGroups();   // nothing left to take: a sweep after a finished one changes nothing
+        await using var after = app.Db.NewContext();
+        Assert.False(await after.Conversations.AnyAsync(c => c.Id == t.Chat, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.False(await after.Messages.AnyAsync(m => m.ConversationId == t.Chat, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -331,6 +369,7 @@ public class GroupRoleTests(AppFixture app) : IClassFixture<AppFixture>
         using var r = await Disband(t, t.CA);
 
         Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
+        await app.PurgeClosedGroups();
         await using var db = app.Db.NewContext();
         Assert.False(await db.Conversations.AnyAsync(c => c.Id == t.Chat, cancellationToken: TestContext.Current.CancellationToken));
         Assert.False(await db.Messages.AnyAsync(m => m.ConversationId == t.Chat, cancellationToken: TestContext.Current.CancellationToken));

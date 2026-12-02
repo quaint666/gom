@@ -326,6 +326,7 @@ public class JoinApprovalTests(AppFixture app) : IClassFixture<AppFixture>
         (await Add(t, t.CA, t.E)).Dispose();
         (await Remove(t, t.CA, t.E, ban: true)).Dispose();
         using var r = await app.Call(Delete, $"/api/conversations/{t.Chat}", cookie: t.CA);
+        await app.PurgeClosedGroups();
         Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
         await using var db = app.Db.NewContext();
         Assert.False(await db.JoinRequests.AnyAsync(x => x.ConversationId == t.Chat, cancellationToken: TestContext.Current.CancellationToken));

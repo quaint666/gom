@@ -36,7 +36,7 @@ public static class StorageEndpoints
         Totals Of(AttachmentKind kind) => byKind.Where(k => k.Kind == kind).Select(k => new Totals(k.Count, k.Bytes)).SingleOrDefault() ?? new Totals(0, 0);
 
         var said = db.Messages.Where(m => m.Notice == null && m.DeletedAt == null);
-        var groups = await db.Conversations.Where(c => c.Kind == ConversationKind.Group)
+        var groups = await db.Conversations.Where(c => c.Kind == ConversationKind.Group && c.ClosedAt == null)
             .Select(c => new GroupDto(c.Id, c.Title,
                 db.Members.Count(m => m.ConversationId == c.Id),
                 said.Count(m => m.ConversationId == c.Id),
@@ -80,15 +80,15 @@ public static class StorageEndpoints
     /// A group whose last member deleted their account stays with nobody in it; the owner may delete it with everything in it.
     /// A group someone is still in is not the owner's to delete.
     /// </summary>
-    private static async Task<IResult> DeleteEmptyGroup(Guid id, GomDbContext db, IBlobStore blobs, CancellationToken ct)
+    private static async Task<IResult> DeleteEmptyGroup(Guid id, GomDbContext db, TimeProvider clock, GroupPurgeSignal purge, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await Conversations.Lock(db, id, ct);
-        if (!await db.Conversations.AnyAsync(c => c.Id == id && c.Kind == ConversationKind.Group, ct)) return Results.NotFound();
+        if (!await db.Conversations.AnyAsync(c => c.Id == id && c.Kind == ConversationKind.Group && c.ClosedAt == null, ct)) return Results.NotFound();
         if (await db.Members.AnyAsync(m => m.ConversationId == id, ct)) return Results.Json(new { error = "group_not_empty" }, statusCode: StatusCodes.Status409Conflict);
-        await GroupEndpoints.CloseGroup(db, id, ct);
+        await GroupEndpoints.CloseGroup(db, id, clock.GetUtcNow(), ct);
         await tx.CommitAsync(ct);
-        AttachmentFiles.Forget(blobs, await GroupEndpoints.PurgeGroup(db, id));
+        purge.Wake();
         return Results.NoContent();
     }
 }

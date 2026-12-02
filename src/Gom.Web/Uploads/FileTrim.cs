@@ -51,7 +51,7 @@ public static class FileTrim
     internal static async Task<(bool Ok, Guid? Group)> ReadPlace(GomDbContext db, string? where, CancellationToken ct)
     {
         if (where is "all" or "direct") return (true, null);
-        if (!Guid.TryParse(where, out var g) || !await db.Conversations.AnyAsync(c => c.Id == g && c.Kind == ConversationKind.Group, ct)) return (false, null);
+        if (!Guid.TryParse(where, out var g) || !await db.Conversations.AnyAsync(c => c.Id == g && c.Kind == ConversationKind.Group && c.ClosedAt == null, ct)) return (false, null);
         return (true, g);
     }
 
