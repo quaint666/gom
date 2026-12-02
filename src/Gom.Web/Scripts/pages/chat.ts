@@ -447,7 +447,9 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
           @click=${(e: MouseEvent) => tapChip(e, m, r.emoji, mine)}>${r.emoji}<span>${r.users.length}</span></button>
         <div class="who-pop" aria-hidden="true" ?data-open=${open}><div class="who-head"><span>${r.emoji}</span><span>${r.users.length}</span></div><ul>${r.users.map((u) => {
           const you = u.id === me?.id;
-          return html`<li>${avatar(you ? me!.displayName : u.displayName, reactorPicture(m.conversationId, u.id), 'sm')}<span>${you ? say.common.you : u.displayName}</span></li>`;
+          return you
+            ? html`<li class="me" data-remove @click=${() => removeMine(m)}>${avatar(me!.displayName, reactorPicture(m.conversationId, u.id), 'sm')}<span class="two"><span>${say.common.you}</span><span class="rm">${deps.coarsePointer() ? say.chat.tapToRemove : say.chat.clickToRemove}</span></span></li>`
+            : html`<li>${avatar(u.displayName, reactorPicture(m.conversationId, u.id), 'sm')}<span>${u.displayName}</span></li>`;
         })}</ul></div></span>`;
     })}</div>`;
 
@@ -2333,6 +2335,15 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     if (!result.ok) { error = result; update(); return; }
     error = null;
     update();
+  }
+
+  /**
+   * Your own row in a reaction's card was pressed (a finger or a mouse): takes your reaction back, as the chip does with a mouse. A card a
+   * finger opened closes as it goes, as Messenger's does; a mouse's card goes with the chip.
+   */
+  function removeMine(m: Shown): void {
+    if (whoOpen !== null) closeWho();
+    void setReaction(m, null);
   }
 
   /** A chip pressed: with a finger it opens (or, pressed again, closes) the card of who chose that emoji; with a mouse or a key it chooses. */

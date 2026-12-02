@@ -654,6 +654,8 @@ export const vi = {
     recall: 'Thu hồi',
     react: 'Thả cảm xúc',
     reactWith: (emoji: string) => `Thả ${emoji}`,
+    tapToRemove: 'Chạm để gỡ',
+    clickToRemove: 'Nhấp để gỡ',
     reply: 'Trả lời',
     copy: 'Sao chép',
     copied: 'Đã sao chép tin nhắn.',
