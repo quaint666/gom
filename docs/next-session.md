@@ -1,23 +1,20 @@
 # Next session: where things stand and what comes next
 
-Last checked 2026-12-02: 1.7.3 is released, and 1.8 is merged to `main`, not yet released. What each release brought is in `docs/releases.md`, and the reasons are in
+Last checked 2026-12-02: 1.8.0 is released and live on staging and production. What each release brought is in `docs/releases.md`, and the reasons are in
 `docs/decisions.md`. This file is only the present: where things stand, what is next, what is limited and what nobody has
 seen yet. Claims are marked **[verified]** (seen in the code or real output), **[stated]** (someone said so; who is given),
 or **[inferred]** (reasoned, not tried).
 
 ## 1. Where things stand
 
-- **The web** is at 1.7.3 (who reacted, a sticker for every emoji, a fix for a long file name widening a message), tagged,
-  published on GitHub (2026-12-02) **[verified: `gh release view v1.7.3`]** and live in production **[stated: H, 2026-12-02]**. Every release since 1.0.0 is in
-  `docs/releases.md`.
-- **Main holds 1.8, not released yet** (`VERSION` is still 1.7.3): Share into Gom (the app only; works on staging with the real page, 2026-12-02 **[stated: H]**), the AGPL licence, taking a reaction back from its card, disbanding
-  a group in the background, the menu with no scrollbar, no lost tap on a sound while it is sent, two-step keys sealed under
-  `TwoStep__EncryptionKey` (required everywhere), a test that the page and the server agree on 15 record shapes, and
-  `docs/lessons.md`. CI is green **[stated: H]**. Staging and production both have the key in their vaults and the
-  production container holds it **[stated: the homelab session, 2026-12-02; its operator's output showed one `TwoStep__EncryptionKey` and `/healthz` 200]**. The pages were swept in Chrome, Firefox and WebKit on 2026-12-02 (17 checks each; no
-  failure after the fix in #293, which the sweep found) **[verified]**.
-- **Google Play:** H's account is verified and the app exists (`io.github.quaint666.gom`, free). 1.7.3 (version code 10703)
-  is on **internal testing**, which is where the family and friends install from, with its release notes showing,
+- **The web** is at 1.8.0, tagged `v1.8.0` on `497be1d`, published on GitHub (2026-12-02) **[verified: `gh release view v1.8.0`]** and live on staging and
+  in production **[stated: H, 2026-12-02]**. It brought Share into Gom (the app only), the AGPL licence, taking a reaction back from its card,
+  disbanding a group in the background, the menu with no scrollbar, no lost tap on a sound while it is sent, and two-step keys
+  sealed under `TwoStep__EncryptionKey` (required everywhere), plus a test that the page and the server agree on 15 record shapes
+  and `docs/lessons.md`. Every release since 1.0.0 is in `docs/releases.md`. The pages were swept in Chrome, Firefox and WebKit on
+  2026-12-02 (17 checks each; no failure after the fix in #293, which the sweep found) **[verified]**.
+- **Google Play:** H's account is verified and the app exists (`io.github.quaint666.gom`, free). 1.8.0 (version code 10800)
+  is on **internal testing** **[verified: `gom-build v1.8.0 publish` output, 2026-12-02]**, which is where the family and friends install from, with its release notes showing,
   and H and a friend, both on the tester list, can open the app **[stated: H, 2026-12-02]**; 1.7.2's bundle sits unused on the closed track **[stated: H, 2026-12-01]**. Gom stays on internal testing, not public, for now (`docs/decisions.md`). The
   listing, Data safety, app access (a reviewer account without two-step sign-in), content rating, the foreground-service and
   full-screen-intent declarations were filled in **[stated: H]**.
@@ -25,7 +22,7 @@ or **[inferred]** (reasoned, not tried).
   account may release to testing tracks of this app only. Its Gom permissions, seen in two screenshots of Play Console
   (2026-12-02): Admin off; View app information and View app quality information on; Release to production off; Release apps
   to testing tracks on; Manage testing tracks and tester lists off; Manage orders and Manage store presence off
-  **[verified: screenshots]**. Not seen: the rest of that page and the account-level permissions **[H says confirmed]**. The first upload, of 1.7.3, worked:
+  **[verified: screenshots]**. Not seen: the rest of that page and the account-level permissions **[H says confirmed]**. The first upload, of 1.7.3, worked (1.8.0 went the same way):
   built from the tag, signed by the upload key, release 10703 committed to the `internal` track **[verified: `gom-build`
   output, 2026-12-02]**. A phone takes an update from Play by itself **[stated: H, 2026-12-02]**. A phone with an APK from before uninstalls it once, then installs from Play.
 - **Seen by a person on a phone:** a held finger in the app's WebView, focus returning in dialogs, and the rest of what was
@@ -42,13 +39,9 @@ or **[inferred]** (reasoned, not tried).
 
 Each is discussed first (design, decisions, what cannot be verified), then built.
 
-0. **Release 1.8.0:** the release pull request (`VERSION`, the "Có gì mới" entry in both languages, Play's release notes), then
-   the staging pin and a check, then the production pin, the tag and the publication, and the
-   app's upload to Play when H says go (`docs/releases.md`).
+0. Nothing is queued. 1.8.0 is out; the next piece of work is H's to choose.
 1. **Going public on Play** is on hold (H, 2026-12-01). If it resumes: 12 testers for 14 days on the closed track
    (`docs/testers.md`), then the production application.
-2. **Share into Gom** is built and merged (#295, #296, app only, 1.8) and works on staging **[stated: H, 2026-12-02]**. Not checked: a share made
-   while signed out, a shared video's conversion, and the disband of a group of 800,000 messages (H cannot make one; accepted untested, covered by tests and batches).
 
 Dropped for now (H, 2026-12-02): a webhook that posts into a group, link cards, and any Peekbox or Bloomy integration (Gom stays
 its own project; they keep calling `navigator.share`). Their designs are in the git history of this file.
@@ -148,9 +141,9 @@ packs; the background names; videos from another phone.
 - The stickers in Safari or any WebKit, and the stickers and the card of who reacted in the Android app's WebView. The card was
   checked in Playwright's WebKit (mouse and touch) on 2026-12-02 **[verified]**.
 - Disbanding a group of hundreds of thousands of messages after the change to the background: the 800,000-message timing was
-  measured before it, and a real server restart in the middle of a purge was not tried.
-- Taking a reaction back by a tap on a real phone and in the app (checked with a touch screen in three desktop browsers only).
-- The first start of 1.8 on real data: sealing the two-step keys that 1.7 stored raw (a test does it; staging is the first real run).
+  measured before it, and a real server restart in the middle of a purge was not tried. H cannot make a group that large, so it is accepted untested (covered by tests and batches).
+- Before 1.8.0, on staging, H checked on a phone: Share into Gom with the real page, a share made while signed out, a shared video, and
+  taking a reaction back; and the first start sealing the two-step keys **[stated: H, 2026-12-02]**. Production's first start is deployed **[stated: H, 2026-12-02]**.
 - The storage page, the trim placeholders, the owner's parts, the welcome page, group pictures and the sticker choices in
   Firefox and Safari (Chrome only).
 - That a picture still in a browser's one-day cache after a trim does not reappear.
