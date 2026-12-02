@@ -822,6 +822,10 @@ export const vi = {
     version: (version: string): string => `Bản ${version}`,
     latest: (version: string): string => `Mới nhất: v${version}`,
     releases: [
+      { version: '1.7.3', items: [
+        'Xem ai đã thả cảm xúc: trên máy tính, rê chuột lên một cảm xúc dưới tin nhắn; trên điện thoại, chạm vào nó. Trên điện thoại, chạm vào cảm xúc không còn thả hay bỏ cảm xúc của bạn nữa: hãy giữ tin nhắn, hoặc chạm hai lần để thả tim.',
+        'Mỗi emoji giờ đều có nhãn dán: hơn 1.800 nhãn dán, xếp theo đúng các nhóm của bảng emoji.',
+      ] },
       { version: '1.7.2', items: [
         'Đóng một hộp thoại thì con trỏ bàn phím quay lại đúng chỗ đã mở nó (chuông, tên, nút), nên bấm Tab đi tiếp từ đó thay vì từ đầu trang.',
         'Khi máy chủ phải ngắt kết nối vì quá nhiều yêu cầu hoặc đang đầy, trang nhận được lý do và tự nối lại sau.',
