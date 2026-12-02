@@ -747,6 +747,10 @@ export const vi = {
     forwardQueued: (names: string) => `Chưa gửi được đến ${names}. Sẽ gửi khi có mạng.`,
     forwardNeedsNetwork: (name: string) => `Chưa chuyển tiếp được đến ${name}. Cần có mạng để chuyển ảnh và tệp.`,
     forwardFailed: (name: string) => `Chưa chuyển tiếp được đến ${name}.`,
+    shareTitle: 'Chia sẻ đến…',
+    shareReading: 'Đang lấy nội dung được chia sẻ…',
+    shareUnreadable: (n: number) => `Không đọc được ${n} tệp.`,
+    shareNoUploads: 'Gom này không nhận ảnh hay tệp.',
     // the side panel and the person's card
     info: 'Thông tin cuộc trò chuyện',
     infoTitle: 'Thông tin',

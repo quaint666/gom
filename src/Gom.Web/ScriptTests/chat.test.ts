@@ -48,7 +48,7 @@ interface Harness {
   busy: () => boolean;
 }
 
-function start(opts: { lastSeq?: Record<string, number>; outbox?: Harness['outbox']['items']; path?: string; chats?: Conversation[]; history?: Record<string, ChatMessage[]>; hasMore?: boolean; api?: Record<string, unknown>; pusher?: Pusher; prepareVideo?: ChatDeps['prepareVideo']; recordVoice?: ChatDeps['recordVoice']; drafts?: Map<string, string>; keyboardImages?: ChatDeps['keyboardImages']; calls?: ChatDeps['calls']; callsOn?: boolean } = {}): Harness {
+function start(opts: { lastSeq?: Record<string, number>; outbox?: Harness['outbox']['items']; path?: string; chats?: Conversation[]; history?: Record<string, ChatMessage[]>; hasMore?: boolean; api?: Record<string, unknown>; pusher?: Pusher; prepareVideo?: ChatDeps['prepareVideo']; recordVoice?: ChatDeps['recordVoice']; drafts?: Map<string, string>; keyboardImages?: ChatDeps['keyboardImages']; shares?: ChatDeps['shares']; calls?: ChatDeps['calls']; callsOn?: boolean } = {}): Harness {
   const history = opts.history ?? {};
   later.ms = 0;
   const api = fakeApi({
@@ -105,6 +105,7 @@ function start(opts: { lastSeq?: Record<string, number>; outbox?: Harness['outbo
     ...(opts.prepareVideo ? { prepareVideo: opts.prepareVideo } : {}),
     ...(opts.recordVoice ? { recordVoice: opts.recordVoice } : {}),
     ...(opts.keyboardImages ? { keyboardImages: opts.keyboardImages } : {}),
+    ...(opts.shares ? { shares: opts.shares } : {}),
     ...(opts.calls ? { calls: opts.calls } : {}),
   };
   mountChat(root, api, go, deps);
@@ -7397,5 +7398,128 @@ describe('chat: the announcements', () => {
     };
     expect(await forwardList('member')).toEqual([C2]);
     expect(await forwardList('owner')).toEqual([A, C2]);
+  });
+});
+
+describe('chat: sharing into Gom (the app)', () => {
+  const photo = { url: '/app-share/t1', name: 'anh.jpg', type: 'image/jpeg' };
+  const att = (id: string): Attachment => ({ id, kind: 'image', name: 'anh.jpg', size: 2048, width: 40, height: 30 });
+  /** The app's side: `give` is what another app shared; `ready` and `done` count what the page said. */
+  function app() {
+    let give: (share: { text: string; files: Array<{ url: string; name: string; type: string }> }) => void = () => { throw new Error('page did not listen'); };
+    const shares = { onShare: (cb: typeof give) => { give = cb; }, ready: vi.fn(), done: vi.fn() };
+    return { shares, give: (s: Parameters<typeof give>[0]) => give(s) };
+  }
+  const picks = () => [...root.querySelectorAll('[data-share-pick]')].map((x) => x.getAttribute('data-share-pick'));
+
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('says it is ready once the list is drawn, and shows the picker only when something was shared', async () => {
+    const a = app();
+    start({ chats: [chat(C1, 'Minh')], shares: a.shares });
+    expect(a.shares.ready).not.toHaveBeenCalled();
+    await flush();
+    expect(a.shares.ready).toHaveBeenCalledOnce();
+    expect(root.querySelector('[data-share-panel]')).toBeNull();
+    a.give({ text: 'xem cái này', files: [] });
+    await flush();
+    expect(root.querySelector('[data-share-panel]')).not.toBeNull();
+    expect(text(root.querySelector('[data-share-panel] .fw-text')!)).toBe('xem cái này');
+    expect(picks()).toEqual([C1]);
+  });
+
+  it('puts shared words in the message field of the conversation picked, after what is there, and sends nothing', async () => {
+    const a = app();
+    const h = start({ chats: [chat(C1, 'Minh'), chat(C2, 'Lan')], shares: a.shares, drafts: new Map([[`${me.gomId}:${C2}`, 'đang viết']]) });
+    await flush();
+    a.give({ text: 'https://example.com/bai', files: [] });
+    await flush();
+    root.querySelector<HTMLButtonElement>(`[data-share-pick="${C2}"]`)!.click();
+    await flush();
+    expect(root.querySelector('[data-share-panel]')).toBeNull();
+    expect(h.nav.path).toBe(`/c/${C2}`);
+    expect(root.querySelector<HTMLTextAreaElement>('textarea[name="message"]')!.value).toBe('đang viết\nhttps://example.com/bai');
+    expect(h.drafts.get(`${me.gomId}:${C2}`)).toBe('đang viết\nhttps://example.com/bai');   // kept across a reload too
+    expect(a.shares.done).toHaveBeenCalledOnce();
+    expect(h.live.start).toHaveBeenCalledOnce();   // no send: the message is the person's to send
+  });
+
+  it('cuts shared words to what a message takes, so the field is never over its limit', async () => {
+    const a = app();
+    start({ chats: [chat(C1, 'Minh')], shares: a.shares });
+    await flush();
+    const most = JSON.parse(document.body.dataset['limits']!).messageChars as number;
+    a.give({ text: 'x'.repeat(most + 500), files: [] });
+    await flush();
+    root.querySelector<HTMLButtonElement>(`[data-share-pick="${C1}"]`)!.click();
+    await flush();
+    expect(root.querySelector<HTMLTextAreaElement>('textarea[name="message"]')!.value).toHaveLength(most);
+  });
+
+  it('reads the files from the app into the tray of the conversation picked, then tells the app it is done', async () => {
+    const a = app();
+    const upload = vi.fn(async () => ok(att('u1')));
+    const fetched = vi.fn(async () => new Response('JPEG'));
+    vi.stubGlobal('fetch', fetched);
+    start({ chats: [chat(C1, 'Minh')], shares: a.shares, api: { upload } });
+    await flush();
+    a.give({ text: '', files: [photo] });
+    await flush();
+    expect(text(root.querySelector('[data-share-panel] .hint')!)).toBe('1 ảnh');
+    root.querySelector<HTMLButtonElement>(`[data-share-pick="${C1}"]`)!.click();
+    await flush();
+    expect(fetched).toHaveBeenCalledWith('/app-share/t1', expect.objectContaining({ credentials: 'omit' }));
+    expect(a.shares.done).toHaveBeenCalledOnce();
+    expect(upload).toHaveBeenCalledOnce();
+    const sent = (upload.mock.calls[0] as unknown as [string, File])[1];
+    expect([sent.name, sent.type]).toEqual(['anh.jpg', 'image/jpeg']);
+    expect(root.querySelectorAll('[data-tray-item]')).toHaveLength(1);
+  });
+
+  it('says how many files could not be read, and still opens the conversation with the rest', async () => {
+    const a = app();
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 404 })));
+    const h = start({ chats: [chat(C1, 'Minh')], shares: a.shares });
+    await flush();
+    a.give({ text: 'chào', files: [photo, { ...photo, url: '/app-share/t2' }] });
+    await flush();
+    root.querySelector<HTMLButtonElement>(`[data-share-pick="${C1}"]`)!.click();
+    await flush();
+    expect(h.nav.path).toBe(`/c/${C1}`);
+    expect(text(root.querySelector('.note')!)).toContain('Không đọc được 2 tệp.');
+    expect(root.querySelector<HTMLTextAreaElement>('textarea[name="message"]')!.value).toBe('chào');
+  });
+
+  it('cancelling tells the app to delete its copies, and puts nothing anywhere', async () => {
+    const a = app();
+    const h = start({ chats: [chat(C1, 'Minh')], shares: a.shares });
+    await flush();
+    a.give({ text: 'chào', files: [] });
+    await flush();
+    root.querySelector<HTMLButtonElement>('[data-cancel-share]')!.click();
+    await flush();
+    expect(a.shares.done).toHaveBeenCalledOnce();
+    expect(root.querySelector('[data-share-panel]')).toBeNull();
+    expect(h.nav.path).toBe('/');
+    expect(h.drafts.size).toBe(0);
+  });
+
+  it('lists the announcements channel for the owner only, and narrows the list by what is typed', async () => {
+    const A = '33333333-3333-4333-8333-333333333333';
+    const news = chat(A, 'Thông báo', { kind: 'announce' });
+    const listFor = async (who: typeof me) => {
+      const a = app();
+      start({ chats: [news, chat(C1, 'Minh'), chat(C2, 'Lan')], shares: a.shares, api: { me: vi.fn(async () => ok(who)) } });
+      await flush();
+      a.give({ text: 'chào', files: [] });
+      await flush();
+      return picks();
+    };
+    expect(await listFor(me)).toEqual([C1, C2]);
+    expect(await listFor({ ...me, isOwner: true })).toEqual([A, C1, C2]);
+    const field = root.querySelector<HTMLInputElement>('[data-share-search]')!;
+    field.value = 'lan';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(picks()).toEqual([C2]);
   });
 });
