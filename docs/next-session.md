@@ -111,7 +111,7 @@ the queue.
 - Disappearing messages cannot reach notifications already shown on a phone, screenshots or forwarded copies (the panel
   says so). A message is deleted by the server within 30 s of its time; open pages take it away at its time themselves.
 - Two-step sign-in has no backup codes (H): a lost phone needs the owner's reset link, or the server command for the
-  owner. The key is stored as it is, not encrypted.
+  owner. The key is stored sealed under `TwoStep__EncryptionKey` (1.8).
 - Tapping play in the split second while a just-sent sound message turns from "sending" to sent does nothing; a second
   tap plays it.
 - A search for a word of one or two letters still reads the whole conversation: the index works on three letters at a

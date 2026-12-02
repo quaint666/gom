@@ -4,7 +4,7 @@ Every value that depends on the environment comes from configuration, never from
 
 ## First start
 
-The first start needs an owner account: set `Owner__GomId` and `Owner__Password` (10 characters or more) once, on an empty database, then remove the password from the configuration. Apply the database migrations first (`dotnet dotnet-ef database update --project src/Gom.Web`); the app does not do it for you.
+The first start needs an owner account: set `Owner__GomId` and `Owner__Password` (10 characters or more) once, on an empty database, then remove the password from the configuration. Set `TwoStep__EncryptionKey` too (below): the app does not start without it. Apply the database migrations first (`dotnet dotnet-ef database update --project src/Gom.Web`); the app does not do it for you.
 
 ## Uploads
 
@@ -36,4 +36,4 @@ The Android app is woken through Firebase Cloud Messaging: set `Fcm__ServiceAcco
 
 ## Two-step sign-in
 
-Two-step sign-in is each person's choice (Settings › Account). A member who loses the phone with their codes gets a password reset link from the owner, which turns it off. The owner who loses theirs runs the app once with `--two-step-off <gomId>` (in the container: `dotnet Gom.Web.dll --two-step-off <gomId>`, with the same configuration); it prints what it did and stops.
+Two-step sign-in is each person's choice (Settings › Account). Each person's key is kept sealed (AES-256-GCM) under `TwoStep__EncryptionKey`, which is required in every environment: 32 random bytes, base64 (`openssl rand -base64 32`). The app does not start without it, or with a key that does not open the keys already stored (that would lock out everyone who has two-step on). It is a secret, kept where the other secrets are, and never changed once people have two-step on: a new key means each of them is reset (`--two-step-off`, below) and turns it on again. A database copy alone shows no codes; someone with the database and this key both can. Keys stored raw by 1.7 are sealed at the first start of 1.8. A member who loses the phone with their codes gets a password reset link from the owner, which turns it off. The owner who loses theirs runs the app once with `--two-step-off <gomId>` (in the container: `dotnet Gom.Web.dll --two-step-off <gomId>`, with the same configuration); it prints what it did and stops.

@@ -145,6 +145,9 @@ builder.Services.AddAuthorization(o =>
 });
 builder.Services.AddSingleton(sp => builder.Configuration.GetSection("Owner").Get<OwnerOptions>() ?? new OwnerOptions());
 builder.Services.AddSingleton<OwnerSeeder>();
+// Two-step keys are kept sealed: the app does not start without TwoStep__EncryptionKey (Auth/TwoStepKeys.cs).
+builder.Services.AddSingleton(_ => TwoStepKeys.Parse(builder.Configuration["TwoStep:EncryptionKey"]));
+builder.Services.AddHostedService<TwoStepKeysStartup>();
 builder.Services.AddHostedService<OwnerSeedingService>();
 builder.Services.AddHostedService<Gom.Web.Chat.AnnouncementsSeedingService>();   // after the owner exists
 

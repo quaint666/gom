@@ -94,6 +94,15 @@ jobs:
           [ "$CODE" -ne 0 ]
           echo "$OUT" | grep -q "ConnectionStrings:Default is not set"
 
+      - name: Fail-fast check, the site refuses to start with no two-step key
+        run: |
+          CODE=0
+          OUT=$(docker run --rm --network "$CI_NAME" -e ConnectionStrings__Default="Host=$CI_NAME-pg;Username=gom;Password=$PG_PASSWORD;Database=gom" "$APP_IMAGE:$TAG" 2>&1) || CODE=$?
+          echo "$OUT" | tail -3
+          echo "exit code: $CODE"
+          [ "$CODE" -ne 0 ]
+          echo "$OUT" | grep -q "TwoStep__EncryptionKey must be set"
+
       # The settings are the ones staging uses. The health check calls localhost, because AllowedHosts names the site and
       # localhost only.
       - name: Smoke test, health, HEAD, a page, the host check, a 405, sign-in and a WebSocket
@@ -104,6 +113,7 @@ jobs:
             -e ForwardedHeaders__Hops=2 -e 'AllowedHosts=gom-staging.example;localhost' \
             -e Auth__AllowedOrigins__0=https://gom-staging.example \
             -e Owner__GomId=ci_owner -e Owner__Password=ci-only-password-not-a-secret \
+            -e TwoStep__EncryptionKey=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8= \
             -e DOTNET_DbgEnableMiniDump=1 -e DOTNET_DbgMiniDumpType=1 -e DOTNET_EnableCrashReport=1 \
             -e DOTNET_DbgMiniDumpName=/tmp/gom-crash.%p \
             "$APP_IMAGE:$TAG"
