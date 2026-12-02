@@ -814,6 +814,13 @@ export const en: Strings = {
     version: (version: string): string => `Version ${version}`,
     latest: (version: string): string => `Latest: v${version}`,
     releases: [
+      { version: '1.8.0', items: [
+        'Share into Gom (Android app): choose Gom in another app\'s Share list, pick a conversation, and the text, pictures, video or files are ready in its message box. Nothing is sent until you send it.',
+        'Take your reaction back from the "who reacted" card: your row says "Click to remove" (computer) or "Tap to remove" (phone); click or tap it to remove your reaction.',
+        'Disbanding a very large group is now instant: it is gone for everyone at once, and its messages and files are cleaned up in the background.',
+        'Tapping the play button of a voice message right after it is sent now plays it, instead of doing nothing.',
+        'A menu with a single item no longer shows a stray scrollbar.',
+      ] },
       { version: '1.7.3', items: [
         'See who reacted: on a computer, hover over a reaction under a message; on a phone, tap it. On a phone, tapping a reaction no longer adds or takes back yours: hold the message instead, or double-tap it for a heart.',
         'A sticker for every emoji: over 1,800 stickers, in the same groups as the emoji panel.',

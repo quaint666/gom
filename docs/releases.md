@@ -39,7 +39,7 @@ built and sent to Google Play less often and may be a release or two behind. Tha
 brings reaches the app through the pages at once. Each release's notes on GitHub start with one line saying both, so
 nobody has to guess:
 
-    **Versions:** web 1.7.3 (live now) · Android app 1.7.3 (Google Play, internal testing)
+    **Versions:** web 1.8.0 (live now) · Android app 1.8.0 (Google Play, internal testing)
 
 The app's version number is the release it was built from. Settings shows both: "Phiên bản v1.3.0 · ứng dụng 1.1.0".
 APKs are not attached to releases. The app is installed from Google Play's internal testing, which family and friends join
@@ -50,6 +50,32 @@ another key. Staging APKs stay on the build machine.
 Between releases, staging may run newer code than its number says: the number moves only with step 2.
 
 ## What's new
+
+### 1.8.0 (2 December 2026)
+
+Sharing into Gom, the licence, taking a reaction back from its card, disbanding in the background, and sealed two-step keys: one
+release, with no 1.7.4 before it (#286 to #296).
+
+**Changes**
+- Share into Gom, in the Android app only: Gom is listed in other apps' Share sheet for text, pictures, video, voice and files. The
+  app copies what was shared, the page asks which conversation, and the words and files land in its message box and tray; nothing
+  is sent for you. A share left unused is deleted after 15 minutes, and one made while signed out is offered after signing in.
+  There is no web version, and one conversation at a time (#295, #296).
+- Taking a reaction back from the "who reacted" card: your own row says "Click to remove" on a computer and "Tap to remove" on a
+  phone, and a click or tap removes your reaction and closes the card. Your row is drawn like the others, with the avatar on the
+  left (it was first drawn boxed and stacked by an unrelated `.me` rule; found by a sweep in three browsers, #293).
+- Disbanding a group ends the request when the group is closed. Its messages and files are deleted in the background, 5,000
+  messages at a time, by a service that carries on after a restart.
+- A menu of one item no longer shows a scrollbar (its hidden Close button had a minimum size).
+- Fix: tapping the play button of a sound in the moment its message turned from sending to sent did nothing; a message now keeps
+  its row through confirmation.
+- Two-step keys are kept sealed (AES-256-GCM) under a new required setting, `TwoStep__EncryptionKey`: the app does not start
+  without it, or with one that does not open the keys already stored. Keys stored raw by 1.7 are sealed at the first start.
+  **Before this release is deployed to an environment, that environment needs the setting** (`docs/configuration.md`).
+- Licence: the code is now under the GNU Affero General Public License, version 3 or later (it was MIT). Copies other people
+  use over a network must offer them their source.
+- Behind the scenes: a test that the page and the server agree on the names of 15 record shapes, a test that the first
+  "Có gì mới" entry is the release in `VERSION`, `docs/lessons.md`, and the docs brought up to date.
 
 ### 1.7.3 (1 December 2026)
 

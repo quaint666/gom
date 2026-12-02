@@ -10,7 +10,7 @@ or **[inferred]** (reasoned, not tried).
 - **The web** is at 1.7.3 (who reacted, a sticker for every emoji, a fix for a long file name widening a message), tagged,
   published on GitHub (2026-12-02) **[verified: `gh release view v1.7.3`]** and live in production **[stated: H, 2026-12-02]**. Every release since 1.0.0 is in
   `docs/releases.md`.
-- **Main holds 1.8, not released yet** (`VERSION` is still 1.7.3): the AGPL licence, taking a reaction back from its card, disbanding
+- **Main holds 1.8, not released yet** (`VERSION` is still 1.7.3): Share into Gom (the app only; works on staging with the real page, 2026-12-02 **[stated: H]**), the AGPL licence, taking a reaction back from its card, disbanding
   a group in the background, the menu with no scrollbar, no lost tap on a sound while it is sent, two-step keys sealed under
   `TwoStep__EncryptionKey` (required everywhere), a test that the page and the server agree on 15 record shapes, and
   `docs/lessons.md`. CI is green **[stated: H]**. Staging and production both have the key in their vaults and the
@@ -47,11 +47,8 @@ Each is discussed first (design, decisions, what cannot be verified), then built
    app's upload to Play when H says go (`docs/releases.md`).
 1. **Going public on Play** is on hold (H, 2026-12-01). If it resumes: 12 testers for 14 days on the closed track
    (`docs/testers.md`), then the production application.
-2. **Share into Gom.** Gom registers as a share target in its manifest, so "Share" on a phone lists Gom and opens it
-   with the link or text ready, then asks which conversation. Gom-only: Peekbox and Bloomy already call
-   `navigator.share` **[stated: their sessions, 2026-11-25]**. Works only where Gom is installed **[inferred]**; to check
-   against current docs before designing (GET or POST, text and links only or files too). The Android app needs its own
-   share target too **[inferred]**. To be discussed with H first.
+2. **Share into Gom** is built and merged (#295, #296, app only, 1.8) and works on staging **[stated: H, 2026-12-02]**. Not checked: a share made
+   while signed out, a shared video's conversion, and the disband of a group of 800,000 messages (H cannot make one; accepted untested, covered by tests and batches).
 
 Dropped for now (H, 2026-12-02): a webhook that posts into a group, link cards, and any Peekbox or Bloomy integration (Gom stays
 its own project; they keep calling `navigator.share`). Their designs are in the git history of this file.
