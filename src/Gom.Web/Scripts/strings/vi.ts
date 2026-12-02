@@ -977,7 +977,7 @@ export const vi = {
     ],
     home: 'Về trang chính',
     sourceHeading: 'Mã nguồn',
-    sourceLead: 'Gom là phần mềm mã nguồn mở (giấy phép MIT): ai cũng đọc được nó làm gì với dữ liệu của bạn, báo lỗi và góp ý tại',
+    sourceLead: 'Gom là phần mềm mã nguồn mở (giấy phép AGPL): ai cũng đọc được nó làm gì với dữ liệu của bạn, báo lỗi và góp ý tại',
     contactHeading: 'Liên hệ',
     contactLead: (days: number) => `Viết cho người vận hành về quyền riêng tư hay bất cứ điều gì. Chỉ người vận hành đọc được thư này, và nó tự xóa sau ${days} ngày. Nếu muốn được trả lời, hãy để lại cách liên lạc.`,
     contactBody: 'Lời nhắn',

@@ -36,4 +36,4 @@ Uploads, notifications, calls, the first owner account and every other setting a
 
 ## Licence
 
-Gom is under the MIT licence (`LICENSE`). The font (Be Vietnam Pro, in `wwwroot/fonts/`) is under the SIL Open Font License 1.1, and the stickers (still images from Google's Noto Emoji, its `2D/svg` folder, in `wwwroot/stickers/`) under the Apache License 2.0, except the flags, which are in the public domain; the licence text sits beside each.
+Gom is under the GNU Affero General Public License, version 3 or (at your option) any later version (`LICENSE`). A modified copy that other people use over a network must offer them its source (section 13 of the licence). The font (Be Vietnam Pro, in `wwwroot/fonts/`) is under the SIL Open Font License 1.1, and the stickers (still images from Google's Noto Emoji, its `2D/svg` folder, in `wwwroot/stickers/`) under the Apache License 2.0, except the flags, which are in the public domain; the licence text sits beside each.

@@ -960,7 +960,7 @@ export const en: Strings = {
     ],
     home: 'Return to Gom',
     sourceHeading: 'Source code',
-    sourceLead: 'Gom is open source (MIT licence): anyone can read what it does with your data, and report bugs or ideas at',
+    sourceLead: 'Gom is open source (AGPL licence): anyone can read what it does with your data, and report bugs or ideas at',
     contactHeading: 'Contact',
     contactLead: (days: number) => `Write to the operator about privacy or anything else. Only the operator can read it, and it is deleted after ${days} days. If you want an answer, leave a way to reach you.`,
     contactBody: 'Message',
