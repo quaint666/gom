@@ -13,8 +13,8 @@ or **[inferred]** (reasoned, not tried).
 - **Main holds 1.8, not released yet** (`VERSION` is still 1.7.3): the AGPL licence, taking a reaction back from its card, disbanding
   a group in the background, the menu with no scrollbar, no lost tap on a sound while it is sent, two-step keys sealed under
   `TwoStep__EncryptionKey` (required everywhere), a test that the page and the server agree on 15 record shapes, and
-  `docs/lessons.md`. CI is green **[stated: H]**. Staging has the key; production needs its own in the vault before the 1.8 pin
-  **[stated: the homelab session]**. The pages were swept in Chrome, Firefox and WebKit on 2026-12-02 (17 checks each; no
+  `docs/lessons.md`. CI is green **[stated: H]**. Staging and production both have the key in their vaults and the
+  production container holds it **[stated: the homelab session, 2026-12-02; its operator's output showed one `TwoStep__EncryptionKey` and `/healthz` 200]**. The pages were swept in Chrome, Firefox and WebKit on 2026-12-02 (17 checks each; no
   failure after the fix in #293, which the sweep found) **[verified]**.
 - **Google Play:** H's account is verified and the app exists (`io.github.quaint666.gom`, free). 1.7.3 (version code 10703)
   is on **internal testing**, which is where the family and friends install from, with its release notes showing,
@@ -43,7 +43,7 @@ or **[inferred]** (reasoned, not tried).
 Each is discussed first (design, decisions, what cannot be verified), then built.
 
 0. **Release 1.8.0:** the release pull request (`VERSION`, the "Có gì mới" entry in both languages, Play's release notes), then
-   staging with its key and a check, production's key in the vault, the production pin, the tag and the publication, and the
+   the staging pin and a check, then the production pin, the tag and the publication, and the
    app's upload to Play when H says go (`docs/releases.md`).
 1. **Going public on Play** is on hold (H, 2026-12-01). If it resumes: 12 testers for 14 days on the closed track
    (`docs/testers.md`), then the production application.
