@@ -828,6 +828,13 @@ export const vi = {
     version: (version: string): string => `Bản ${version}`,
     latest: (version: string): string => `Mới nhất: v${version}`,
     releases: [
+      { version: '1.8.0', items: [
+        'Chia sẻ vào Gom (ứng dụng Android): chọn Gom trong danh sách Chia sẻ của ứng dụng khác, chọn cuộc trò chuyện, và chữ, ảnh, video hay tệp sẽ nằm sẵn trong ô soạn tin. Chỉ gửi khi bạn bấm gửi.',
+        'Gỡ cảm xúc của bạn ngay từ thẻ "ai đã thả": dòng của bạn ghi "Nhấp để gỡ" (máy tính) hoặc "Chạm để gỡ" (điện thoại), nhấp hoặc chạm vào đó là gỡ.',
+        'Giải tán một nhóm rất lớn giờ xong ngay: nhóm biến mất với mọi người tức thì, còn việc dọn tin nhắn và tệp diễn ra ngầm.',
+        'Chạm vào nút phát của tin nhắn thoại ngay lúc nó vừa gửi giờ phát được, không còn bị bỏ qua.',
+        'Một menu chỉ có một mục không còn hiện thanh cuộn thừa.',
+      ] },
       { version: '1.7.3', items: [
         'Xem ai đã thả cảm xúc: trên máy tính, rê chuột lên một cảm xúc dưới tin nhắn; trên điện thoại, chạm vào nó. Trên điện thoại, chạm vào cảm xúc không còn thả hay bỏ cảm xúc của bạn nữa: hãy giữ tin nhắn, hoặc chạm hai lần để thả tim.',
         'Mỗi emoji giờ đều có nhãn dán: hơn 1.800 nhãn dán, xếp theo đúng các nhóm của bảng emoji.',
