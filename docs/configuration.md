@@ -22,7 +22,7 @@ Notifications need a key pair: `dotnet run --project src/Gom.Web -- --vapid-keys
 
 ## The site, the privacy page and the contact form
 
-Settings, the privacy page and the welcome page link to where the code and bug reports are: `Site__SourceUrl`, this repository by default; only an https address is shown, and an empty one hides the link. The privacy policy (`/privacy`, which Google Play asks for) names who runs this Gom: set `Site__Operator` to that name. Without it the page says "the person who runs this site". Its contact form keeps each message `Contact__KeepDays` days (180 by default; the page says the number) and takes at most `Contact__DailyMax` messages a day from everyone together (50); the owner reads them in Settings and is told by a notification.
+Settings, the privacy page and the welcome page link to where the code and bug reports are: `Site__SourceUrl`, this repository by default; only an https address is shown, and an empty one hides the link. A copy you change and run for other people must offer them its source (the licence's section 13): keep `Site__SourceUrl` set to where your changed code is. The privacy policy (`/privacy`, which Google Play asks for) names who runs this Gom: set `Site__Operator` to that name. Without it the page says "the person who runs this site". Its contact form keeps each message `Contact__KeepDays` days (180 by default; the page says the number) and takes at most `Contact__DailyMax` messages a day from everyone together (50); the owner reads them in Settings and is told by a notification.
 
 ## Voice calls
 

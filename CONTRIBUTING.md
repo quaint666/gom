@@ -16,6 +16,7 @@ fit best.
 
 - **Open an issue first** for anything bigger than a fix (the "Suggest an idea" form), and agree on the approach there before
   writing code. A fix of a clear bug can go straight to a pull request.
+- **Licence:** a contribution comes under the same licence as Gom, the GNU Affero General Public License, version 3 or any later version (`LICENSE`).
 - **Bugs and ideas** go in the forms on the Issues page; Vietnamese or English are both fine.
 - **Security holes** never go in an issue: see `SECURITY.md`.
 - **No real people in issues or screenshots:** no other people's messages, names, phone numbers or pictures. Blur them, or use
