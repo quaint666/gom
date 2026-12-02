@@ -3477,7 +3477,7 @@ describe('chat: reactions', () => {
     it('says under your own name how to take your reaction back, "Nhấp để gỡ" for a mouse, and nothing under others', async () => {
       open({}, two());
       await flush();
-      expect(text(card('👍')!.querySelector('li.me .rm')!)).toBe('Nhấp để gỡ');
+      expect(text(card('👍')!.querySelector('li.own .rm')!)).toBe('Nhấp để gỡ');
       expect(card('👍')!.querySelectorAll('.rm')).toHaveLength(1);
       expect(card('❤️')!.querySelector('.rm')).toBeNull();   // you did not choose it
     });
@@ -3486,13 +3486,13 @@ describe('chat: reactions', () => {
       const h = open({}, two());
       h.coarse.value = true;
       await flush();
-      expect(text(card('👍')!.querySelector('li.me .rm')!)).toBe('Chạm để gỡ');
+      expect(text(card('👍')!.querySelector('li.own .rm')!)).toBe('Chạm để gỡ');
     });
 
     it('with a mouse, pressing your own row in the card takes your reaction back', async () => {
       const h = open({}, two());
       await flush();
-      card('👍')!.querySelector<HTMLElement>('li.me')!.click();
+      card('👍')!.querySelector<HTMLElement>('li.own')!.click();
       await flush();
       expect(h.api.unreact).toHaveBeenCalledWith(C1, 'id1');
       expect(h.api.react).not.toHaveBeenCalled();
@@ -3504,11 +3504,11 @@ describe('chat: reactions', () => {
       await flush();
       root.querySelector<HTMLButtonElement>('[data-chip="👍"]')!.click();
       await flush();
-      [...card('👍')!.querySelectorAll<HTMLElement>('li')].find((li) => !li.classList.contains('me'))!.click();
+      [...card('👍')!.querySelectorAll<HTMLElement>('li')].find((li) => !li.classList.contains('own'))!.click();
       await flush();
       expect(h.api.unreact).not.toHaveBeenCalled();
       expect(card('👍')!.hasAttribute('data-open')).toBe(true);
-      card('👍')!.querySelector<HTMLElement>('li.me')!.click();
+      card('👍')!.querySelector<HTMLElement>('li.own')!.click();
       await flush();
       expect(h.api.unreact).toHaveBeenCalledWith(C1, 'id1');
       expect(root.querySelector('.who-pop[data-open]')).toBeNull();
