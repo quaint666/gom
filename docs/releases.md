@@ -38,7 +38,7 @@ built and sent to Google Play less often and may be a release or two behind. Tha
 brings reaches the app through the pages at once. Each release's notes on GitHub start with one line saying both, so
 nobody has to guess:
 
-    **Versions:** web 1.7.2 (live now) · Android app 1.7.2 (Google Play, internal testing)
+    **Versions:** web 1.7.3 (live now) · Android app 1.7.3 (Google Play, internal testing)
 
 The app's version number is the release it was built from. Settings shows both: "Phiên bản v1.3.0 · ứng dụng 1.1.0".
 APKs are not attached to releases. The app is installed from Google Play's internal testing, which family and friends join
@@ -49,6 +49,23 @@ another key. Staging APKs stay on the build machine.
 Between releases, staging may run newer code than its number says: the number moves only with step 2.
 
 ## What's new
+
+### 1.7.3 (1 December 2026)
+
+Who reacted, a sticker for every emoji, and the first Android app sent to Google Play by the build machine (#282 and this
+release's pull request). The app 1.7.3 is the first build uploaded to Play's internal testing by itself.
+
+**Changes**
+- See who reacted: beside each reaction, a card names who chose it, with their pictures. On a computer it shows while the
+  pointer is over the reaction or the keyboard is on it, and a click still chooses or takes back yours; on a phone a tap
+  opens it and a press anywhere else closes it, so on a phone you react from the message's menu or with a double tap.
+- A sticker for every emoji: 1,834 (was 432), in the emoji panel's nine groups and order. The stickers are made from the
+  emoji list itself and the server accepts exactly the pictures it has, so nothing is kept twice; every sticker already
+  sent still draws. The owner's own sticker packs are unchanged.
+- Fix: a file with a long name and no spaces made its bubble wider than the screen on a phone, so it was cut off at the
+  edge. A bubble is now never wider than its column, and the name is shortened with "…".
+- Behind the scenes: the release bundle uploads itself to Play's internal testing (Gradle Play Publisher, with a service
+  account allowed only on testing tracks); the docs were swept for what had gone stale.
 
 ### 1.7.2 (30 November 2026)
 

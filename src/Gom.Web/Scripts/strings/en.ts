@@ -808,6 +808,10 @@ export const en: Strings = {
     version: (version: string): string => `Version ${version}`,
     latest: (version: string): string => `Latest: v${version}`,
     releases: [
+      { version: '1.7.3', items: [
+        'See who reacted: on a computer, hover over a reaction under a message; on a phone, tap it. On a phone, tapping a reaction no longer adds or takes back yours: hold the message instead, or double-tap it for a heart.',
+        'A sticker for every emoji: over 1,800 stickers, in the same groups as the emoji panel.',
+      ] },
       { version: '1.7.2', items: [
         'Closing a dialog gives the keyboard back to what opened it (the bell, a name, a button), so Tab carries on from there instead of from the top of the page.',
         'When the server has to end a connection because of too many requests, or because it is full, the page is told why and reconnects by itself later.',
