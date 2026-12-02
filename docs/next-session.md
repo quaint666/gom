@@ -1,23 +1,24 @@
 # Next session: where things stand and what comes next
 
-Last checked 2026-12-01, at release 1.7.3. What each release brought is in `docs/releases.md`, and the reasons are in
+Last checked 2026-12-02, at release 1.7.3. What each release brought is in `docs/releases.md`, and the reasons are in
 `docs/decisions.md`. This file is only the present: where things stand, what is next, what is limited and what nobody has
 seen yet. Claims are marked **[verified]** (seen in the code or real output), **[stated]** (someone said so; who is given),
 or **[inferred]** (reasoned, not tried).
 
 ## 1. Where things stand
 
-- **The web** is at 1.7.2, tagged and published (2026-11-30) **[verified: `gh release view v1.7.2`]**; 1.7.3 (who reacted,
-  a sticker for every emoji) is its release pull request, tagged once it is deployed. Every release since 1.0.0 is in
+- **The web** is at 1.7.3 (who reacted, a sticker for every emoji, a fix for a long file name widening a message), tagged
+  and published on GitHub (2026-12-02) **[verified: `gh release view v1.7.3`]**. Every release since 1.0.0 is in
   `docs/releases.md`.
-- **Google Play:** H's account is verified and the app exists (`io.github.quaint666.gom`, free). 1.7.2 (version code 10702)
-  is live on **internal testing**, which is where the family and friends install from; the same bundle sits unused on the
-  closed track **[stated: H, 2026-12-01]**. Gom stays on internal testing, not public, for now (`docs/decisions.md`). The
+- **Google Play:** H's account is verified and the app exists (`io.github.quaint666.gom`, free). 1.7.3 (version code 10703)
+  is on **internal testing**, which is where the family and friends install from, with its release notes showing
+  **[stated: H, 2026-12-02]**; 1.7.2's bundle sits unused on the closed track **[stated: H, 2026-12-01]**. Gom stays on internal testing, not public, for now (`docs/decisions.md`). The
   listing, Data safety, app access (a reviewer account without two-step sign-in), content rating, the foreground-service and
   full-screen-intent declarations were filled in **[stated: H]**.
 - **The Android app's updates** come from Play. The build machine uploads a tag itself (`docs/android.md`); its service
-  account may release to testing tracks of this app only **[stated: H, read back in Play Console]**. Not proven until the
-  first upload: 1.7.3 is that upload. A phone with an APK from before uninstalls it once, then installs from Play.
+  account may release to testing tracks of this app only **[stated: H, read back in Play Console]**. The first upload, of 1.7.3, worked:
+  built from the tag, signed by the upload key, release 10703 committed to the `internal` track **[verified: `gom-build`
+  output, 2026-12-02]**. Not yet seen: a phone taking the update from Play by itself. A phone with an APK from before uninstalls it once, then installs from Play.
 - **Seen by a person on a phone:** a held finger in the app's WebView, focus returning in dialogs, and the rest of what was
   waiting for a phone work **[stated: H, 2026-12-01]**. What nobody has seen is section 4.
 - **Size and speed** were measured on a local copy with 10 million messages, 21 people sending 30 a second with their
@@ -32,8 +33,8 @@ or **[inferred]** (reasoned, not tried).
 
 Each is discussed first (design, decisions, what cannot be verified), then built.
 
-0. **Release 1.7.3:** after the deploy, tag `v1.7.3` (release notes from the `v1.7.2` tag), then the build machine's first
-   upload to Play; check that 10703 shows on internal testing and that a phone updates from Play.
+0. **Close out the Play pipeline:** see that a phone takes 1.7.3 from Play without anyone pressing Update; delete the
+   downloaded service-account key file (the vault holds it); the homelab's merge of its `play-publish` branch is theirs.
 1. **Going public on Play** is on hold (H, 2026-12-01). If it resumes: 12 testers for 14 days on the closed track
    (`docs/testers.md`), then the production application.
 2. **Share into Gom.** Gom registers as a share target in its manifest, so "Share" on a phone lists Gom and opens it
