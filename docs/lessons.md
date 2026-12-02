@@ -53,3 +53,7 @@ test, a code comment or a decision in this repository records it; **[judgement]*
 16. **Break a new test on purpose, and rebuild before trusting the next run.** Every test here was shown to fail first. Once, a build
     left over from a broken version was run after the code was restored, and a refusal check passed for the wrong reason; a rebuild
     exposed it **[verified: 2026-12-02]**.
+17. **A class name in a global stylesheet reaches every element that uses it.** The row that takes your own reaction back was called
+    `me`; a bare `.me` rule in another page's stylesheet (the profile card) stacked and boxed it, in every browser. No test saw it:
+    jsdom draws no CSS, and the mockup had no other stylesheet. A look at the real page in three browsers did **[verified: 2026-12-02]**.
+    Name a new class for what it is, scoped to its place, and look at every new element in the real app and not only a mockup.
