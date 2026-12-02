@@ -34,7 +34,8 @@ or **[inferred]** (reasoned, not tried).
 Each is discussed first (design, decisions, what cannot be verified), then built.
 
 0. **Close out the Play pipeline:** see that a phone takes 1.7.3 from Play without anyone pressing Update; delete the
-   downloaded service-account key file (the vault holds it); the homelab's merge of its `play-publish` branch is theirs.
+   downloaded service-account key file (the vault holds it). The homelab's `play-publish` branch is merged to its main
+   **[stated: the homelab session, 2026-12-02]**.
 1. **Going public on Play** is on hold (H, 2026-12-01). If it resumes: 12 testers for 14 days on the closed track
    (`docs/testers.md`), then the production application.
 2. **Share into Gom.** Gom registers as a share target in its manifest, so "Share" on a phone lists Gom and opens it
