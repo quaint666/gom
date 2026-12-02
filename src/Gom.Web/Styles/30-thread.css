@@ -267,6 +267,11 @@ label.btn.busy { opacity: .6; pointer-events: none; }
 .who-pop ul { margin: 0; padding: 0; list-style: none; max-block-size: 264px; overflow-y: auto; overscroll-behavior: contain; }   /* about 8 names, then it scrolls */
 .who-pop li { display: flex; align-items: center; gap: 8px; padding: 4px 6px; }
 .who-pop li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.who-pop li.me { border-radius: 8px; cursor: pointer; }   /* your own row takes your reaction back when pressed */
+.who-pop li.me:active { background: var(--tint); }
+@media (hover: hover) and (pointer: fine) { .who-pop li.me:hover { background: var(--tint); } }
+.who-pop .two { display: flex; flex-direction: column; min-inline-size: 0; }
+.who-pop .rm { font-size: 12px; color: var(--muted); }
 .who-pop .av.sm { flex: none; inline-size: 24px; block-size: 24px; font-size: 10px; }
 
 /* edited messages */

@@ -647,6 +647,8 @@ export const en: Strings = {
     recall: 'Take back',
     react: 'React',
     reactWith: (emoji: string) => `React with ${emoji}`,
+    tapToRemove: 'Tap to remove',
+    clickToRemove: 'Click to remove',
     reply: 'Reply',
     copy: 'Copy',
     copied: 'Message copied.',

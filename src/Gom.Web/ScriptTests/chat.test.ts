@@ -3426,7 +3426,7 @@ describe('chat: reactions', () => {
       const c = card('👍')!;
       expect(c).not.toBeNull();
       expect(text(c.querySelector('.who-head')!)).toBe('👍2');
-      expect([...c.querySelectorAll('li')].map((li) => text(li))).toEqual(['MBạn', 'MMinh']);
+      expect([...c.querySelectorAll('li')].map((li) => text(li))).toEqual(['MBạnNhấp để gỡ', 'MMinh']);
       expect(c.getAttribute('aria-hidden')).toBe('true');   // the chip's own label already names them
       expect(c.hasAttribute('data-open')).toBe(false);
       expect(text(card('❤️')!.querySelector('ul')!)).toContain('Minh');
@@ -3471,6 +3471,46 @@ describe('chat: reactions', () => {
       expect(card('❤️')!.hasAttribute('data-open')).toBe(true);
       root.querySelector<HTMLButtonElement>('[data-chip="❤️"]')!.click();
       await flush();
+      expect(root.querySelector('.who-pop[data-open]')).toBeNull();
+    });
+
+    it('says under your own name how to take your reaction back, "Nhấp để gỡ" for a mouse, and nothing under others', async () => {
+      open({}, two());
+      await flush();
+      expect(text(card('👍')!.querySelector('li.me .rm')!)).toBe('Nhấp để gỡ');
+      expect(card('👍')!.querySelectorAll('.rm')).toHaveLength(1);
+      expect(card('❤️')!.querySelector('.rm')).toBeNull();   // you did not choose it
+    });
+
+    it('says "Chạm để gỡ" instead for a finger', async () => {
+      const h = open({}, two());
+      h.coarse.value = true;
+      await flush();
+      expect(text(card('👍')!.querySelector('li.me .rm')!)).toBe('Chạm để gỡ');
+    });
+
+    it('with a mouse, pressing your own row in the card takes your reaction back', async () => {
+      const h = open({}, two());
+      await flush();
+      card('👍')!.querySelector<HTMLElement>('li.me')!.click();
+      await flush();
+      expect(h.api.unreact).toHaveBeenCalledWith(C1, 'id1');
+      expect(h.api.react).not.toHaveBeenCalled();
+    });
+
+    it('with a finger, pressing your own row takes your reaction back and closes the card; someone else\'s row does nothing', async () => {
+      const h = open({}, two());
+      h.coarse.value = true;
+      await flush();
+      root.querySelector<HTMLButtonElement>('[data-chip="👍"]')!.click();
+      await flush();
+      [...card('👍')!.querySelectorAll<HTMLElement>('li')].find((li) => !li.classList.contains('me'))!.click();
+      await flush();
+      expect(h.api.unreact).not.toHaveBeenCalled();
+      expect(card('👍')!.hasAttribute('data-open')).toBe(true);
+      card('👍')!.querySelector<HTMLElement>('li.me')!.click();
+      await flush();
+      expect(h.api.unreact).toHaveBeenCalledWith(C1, 'id1');
       expect(root.querySelector('.who-pop[data-open]')).toBeNull();
     });
 
