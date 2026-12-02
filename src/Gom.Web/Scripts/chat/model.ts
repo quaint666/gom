@@ -111,8 +111,12 @@ export function buildThread(
     previous = { sender: m.sender.id, at: when.getTime(), day };
   };
 
-  for (const m of messages) add(m, `m:${m.id}`);
-  for (const m of pending) add(m, `p:${m.clientId}`);
+  // A message keeps one key from sending to sent (the writer and the clientId the server keeps), so its row, and a sound's play button in
+  // it, is not drawn again in its place the moment it is confirmed: a tap on it just then went to a card that was thrown away.
+  const keyOf = (m: Shown): string => `m:${m.sender.id}:${m.clientId}`;
+  const confirmed = new Set(messages.map(keyOf));
+  for (const m of messages) add(m, keyOf(m));
+  for (const m of pending) if (!confirmed.has(keyOf(m))) add(m, keyOf(m));
 
   // A message is the last of its run unless the next item continues it.
   for (let i = 0; i < items.length - 1; i++) {
