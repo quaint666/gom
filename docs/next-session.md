@@ -143,7 +143,7 @@ packs; the background names; videos from another phone.
 - Disbanding a group of hundreds of thousands of messages after the change to the background: the 800,000-message timing was
   measured before it, and a real server restart in the middle of a purge was not tried. H cannot make a group that large, so it is accepted untested (covered by tests and batches).
 - Before 1.8.0, on staging, H checked on a phone: Share into Gom with the real page, a share made while signed out, a shared video, and
-  taking a reaction back; and the first start sealing the two-step keys **[stated: H, 2026-12-02]**. Production's first start is deployed **[stated: H, 2026-12-02]**.
+  taking a reaction back; and the first start sealing the two-step keys **[stated: H, 2026-12-02]**. Production's first start of 1.8 was fine **[stated: H, 2026-12-02]**.
 - The storage page, the trim placeholders, the owner's parts, the welcome page, group pictures and the sticker choices in
   Firefox and Safari (Chrome only).
 - That a picture still in a browser's one-day cache after a trim does not reappear.
