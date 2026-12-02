@@ -54,4 +54,5 @@
     <string name="offline_title">Không kết nối được với Gom</string>
     <string name="offline_text">Kiểm tra mạng rồi thử lại.</string>
     <string name="offline_retry">Thử lại</string>
+    <string name="share_nothing">Không đọc được nội dung được chia sẻ.</string>
 </resources>

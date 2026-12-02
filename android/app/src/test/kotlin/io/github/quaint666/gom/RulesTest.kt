@@ -48,6 +48,19 @@ class OriginsTest {
         assertEquals("https://gom.example/", gom.page(null))
     }
 
+    @Test fun only_the_apps_own_share_address_on_gom_has_a_token() {
+        val t = "6f1e2d3c-4b5a-4968-8776-655443322110"
+        assertEquals(t, gom.shareToken("https://gom.example/app-share/$t"))
+        assertEquals(t, gom.shareToken("https://gom.example/app-share/$t?x=1"))
+        assertNull(gom.shareToken("https://team.login.example/app-share/$t"))   // the sign-in host is never answered
+        assertNull(gom.shareToken("https://evil.example/app-share/$t"))
+        assertNull(gom.shareToken("http://gom.example/app-share/$t"))
+        assertNull(gom.shareToken("https://gom.example/app-share/"))
+        assertNull(gom.shareToken("https://gom.example/app-share/../api/me"))
+        assertNull(gom.shareToken("https://gom.example/app-share/$t/extra"))
+        assertNull(gom.shareToken("https://gom.example/api/attachments/$t"))
+    }
+
     @Test fun no_address_or_plain_http_is_not_a_server() {
         assertFalse(Origins("").configured)
         assertFalse(Origins("http://gom.example").configured)
@@ -63,6 +76,8 @@ class ProtocolTest {
         assertEquals(FromPage.Hello(1, 0), FromPage.parse("""{"t":"hello","v":1,"images":-3}"""))
         assertEquals(FromPage.Enable, FromPage.parse("""{"t":"enable"}"""))
         assertEquals(FromPage.Disable, FromPage.parse("""{"t":"disable"}"""))
+        assertEquals(FromPage.ShareReady, FromPage.parse("""{"t":"share-ready"}"""))
+        assertEquals(FromPage.ShareDone, FromPage.parse("""{"t":"share-done"}"""))
         assertEquals(FromPage.Clear("c-1"), FromPage.parse("""{"t":"clear","c":"c-1"}"""))
         assertNull(FromPage.parse("""{"t":"clear"}"""))
         assertNull(FromPage.parse("""{"t":"call"}"""))
