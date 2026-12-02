@@ -1,0 +1,55 @@
+# Lessons for the next project
+
+What building Gom taught, written for a project that starts from nothing. Each lesson says where it showed. **[verified]** means a
+test, a code comment or a decision in this repository records it; **[judgement]** is how we read it.
+
+## Server and C#
+
+1. **Check a library's defaults against production before shipping.** Npgsql's default pool (100) equals PostgreSQL's default
+   connection limit, so a pile-up behind one lock took every connection; its default also tried Kerberos encryption first and
+   crashed inside `libgssapi_krb5`. Both are pinned by tests now (`ConfigTests.cs`) **[verified]**.
+2. **Bound every write that touches many rows.** One transaction trimming 400,000 messages held the conversation lock for 26 s and
+   kept sends waiting; batches of 5,000 fixed it, and disbanding a group got the same design (`MessageTrim.cs`, `GroupPurge.cs`)
+   **[verified]**.
+3. **Keep secrets sealed at rest from the first commit.** The two-step key was stored raw until 1.8; fixing it took a startup pass,
+   a refusal to start without the key, and a coordinated key rollout (#290) **[verified]**.
+4. **Load-test at the real memory limit.** PostgreSQL ran out of memory at 256 MB in a 10-million-message test, so staging and
+   production run 512 MB **[verified: decisions]**.
+5. **Name every response.** 42 answers are anonymous objects, which no tool can turn into a type, so the page's types are written by
+   hand. Use named records, and declare each endpoint's response (`Produces<T>()`), so a client can be generated or checked
+   **[verified: counted 2026-12-02]**.
+
+## Browser and TypeScript
+
+6. **Check the client's types against the server from the start.** The page reads a response as `response.json() as T`, which TypeScript
+   never verifies. Error codes (`ErrorCodeTests`) and 15 record shapes (`ApiShapeTests`) are checked by tests; the rest is not
+   **[verified]**.
+7. **`strict` TypeScript, `tsc` in CI and tests from the first commit.** That, not the language, is most of the safety a typed server
+   language gives **[judgement]**.
+8. **Few runtime dependencies.** The pages ship two (`lit-html`, `mediabunny`); upgrades and supply-chain risk stay small
+   **[verified: `package.json`]**.
+9. **Browser media APIs set the product's limits.** Converting video in the page is why a video must fit 45 MB; the browser's own
+   recorder makes audio with no seekable length, so voice is WAV, about ten times the size **[verified: next-session.md]**. Converting
+   on the server would remove both limits and cost its memory; decide that on purpose.
+10. **Test in more than Chrome.** The hover grace on the reactions card works in Chrome and not in Firefox, so it is an enhancement
+    and not a feature **[verified: decisions]**.
+11. **Give a list row one key for its whole life.** A message was keyed `p:<clientId>` while sending and `m:<id>` once sent, so the
+    page drew its row again at the moment of confirmation, and a tap on play went to a card that was thrown away (#289)
+    **[verified]**.
+
+## Architecture and decisions
+
+12. **The database is the truth; live delivery is a convenience.** Sockets drop; a client resyncs from its cursor. This held up
+    everywhere **[verified: architecture.md]**.
+13. **Write each decision as one line, including what was dropped.** Why R8 shrinking, link cards, a webhook and a licence other than
+    AGPL were not done is in `decisions.md`, so the question is not asked twice **[verified]**.
+14. **Weigh a feature by what a person gains against what it costs to keep.** R8 halved the download (14.3 to 7.45 MB) and was
+    declined because keeping WebRTC working needed keep rules and a call test on every build **[verified: decisions]**.
+
+## Process
+
+15. **A file every pull request appends to will conflict.** `docs/decisions.md` conflicted twice in one session when two PRs each added a
+    last line **[verified]**; one file per topic, or collecting the lines at release, would avoid it **[judgement]**.
+16. **Break a new test on purpose, and rebuild before trusting the next run.** Every test here was shown to fail first. Once, a build
+    left over from a broken version was run after the code was restored, and a refusal check passed for the wrong reason; a rebuild
+    exposed it **[verified: 2026-12-02]**.

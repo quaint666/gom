@@ -29,6 +29,7 @@ Uploads, notifications, calls, the first owner account and every other setting a
 | How voice calls work, and why | `docs/voice-calls.md` |
 | The version number, how a release is made, what each brought | `docs/releases.md` |
 | What was decided, and why | `docs/decisions.md` |
+| What building Gom taught, for the next project | `docs/lessons.md` |
 | Where things stand and what comes next | `docs/next-session.md` |
 | How testers join | `docs/testers.md` |
 | The prompt for a whole-repository review | `docs/repo-review.md` |
