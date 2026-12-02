@@ -7,18 +7,18 @@ or **[inferred]** (reasoned, not tried).
 
 ## 1. Where things stand
 
-- **The web** is at 1.7.3 (who reacted, a sticker for every emoji, a fix for a long file name widening a message), tagged
-  and published on GitHub (2026-12-02) **[verified: `gh release view v1.7.3`]**. Every release since 1.0.0 is in
+- **The web** is at 1.7.3 (who reacted, a sticker for every emoji, a fix for a long file name widening a message), tagged,
+  published on GitHub (2026-12-02) **[verified: `gh release view v1.7.3`]** and live in production **[stated: H, 2026-12-02]**. Every release since 1.0.0 is in
   `docs/releases.md`.
 - **Google Play:** H's account is verified and the app exists (`io.github.quaint666.gom`, free). 1.7.3 (version code 10703)
-  is on **internal testing**, which is where the family and friends install from, with its release notes showing
-  **[stated: H, 2026-12-02]**; 1.7.2's bundle sits unused on the closed track **[stated: H, 2026-12-01]**. Gom stays on internal testing, not public, for now (`docs/decisions.md`). The
+  is on **internal testing**, which is where the family and friends install from, with its release notes showing,
+  and H and a friend, both on the tester list, can open the app **[stated: H, 2026-12-02]**; 1.7.2's bundle sits unused on the closed track **[stated: H, 2026-12-01]**. Gom stays on internal testing, not public, for now (`docs/decisions.md`). The
   listing, Data safety, app access (a reviewer account without two-step sign-in), content rating, the foreground-service and
   full-screen-intent declarations were filled in **[stated: H]**.
 - **The Android app's updates** come from Play. The build machine uploads a tag itself (`docs/android.md`); its service
   account may release to testing tracks of this app only **[stated: H, read back in Play Console]**. The first upload, of 1.7.3, worked:
   built from the tag, signed by the upload key, release 10703 committed to the `internal` track **[verified: `gom-build`
-  output, 2026-12-02]**. Not yet seen: a phone taking the update from Play by itself. A phone with an APK from before uninstalls it once, then installs from Play.
+  output, 2026-12-02]**. Not yet seen: a phone taking an update from Play by itself. A phone with an APK from before uninstalls it once, then installs from Play.
 - **Seen by a person on a phone:** a held finger in the app's WebView, focus returning in dialogs, and the rest of what was
   waiting for a phone work **[stated: H, 2026-12-01]**. What nobody has seen is section 4.
 - **Size and speed** were measured on a local copy with 10 million messages, 21 people sending 30 a second with their
@@ -33,9 +33,9 @@ or **[inferred]** (reasoned, not tried).
 
 Each is discussed first (design, decisions, what cannot be verified), then built.
 
-0. **Close out the Play pipeline:** see that a phone takes 1.7.3 from Play without anyone pressing Update; delete the
-   downloaded service-account key file (the vault holds it). The homelab's `play-publish` branch is merged to its main
-   **[stated: the homelab session, 2026-12-02]**.
+0. **Close out the Play pipeline:** see that a phone takes the next release from Play without anyone pressing Update. The
+   downloaded service-account key file is gone, and the homelab's vault holds the key; the homelab's `play-publish` branch is
+   merged to its main **[stated: H and the homelab session, 2026-12-02]**.
 1. **Going public on Play** is on hold (H, 2026-12-01). If it resumes: 12 testers for 14 days on the closed track
    (`docs/testers.md`), then the production application.
 2. **Share into Gom.** Gom registers as a share target in its manifest, so "Share" on a phone lists Gom and opens it
