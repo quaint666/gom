@@ -6,11 +6,13 @@ import android.app.NotificationManager
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import io.github.quaint666.gom.calls.CallService
+import java.io.File
 
 /** Starts what the whole app shares: the server's origin rule, Firebase (when this build has its settings) and the channels. */
 class GomApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        shares = Shares(File(cacheDir, "shares"))   // empties what a process that was stopped left
         Notices.channels(this)
         CallService.channels(this)
         if (push) {
@@ -27,6 +29,10 @@ class GomApp : Application() {
 
     companion object {
         val origins = Origins(BuildConfig.BASE_URL, BuildConfig.ALSO_ALLOW)
+
+        /** What another app shared into Gom, until the person has chosen a conversation for it. */
+        lateinit var shares: Shares
+            private set
 
         /** Whether this build can get notifications: all four Firebase values were given when it was built. */
         val push: Boolean = listOf(BuildConfig.FIREBASE_PROJECT_ID, BuildConfig.FIREBASE_APP_ID, BuildConfig.FIREBASE_API_KEY,

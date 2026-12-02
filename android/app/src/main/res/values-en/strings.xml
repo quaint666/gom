@@ -53,4 +53,5 @@
     <string name="offline_title">Can\'t reach Gom</string>
     <string name="offline_text">Check your network and try again.</string>
     <string name="offline_retry">Try again</string>
+    <string name="share_nothing">What was shared could not be read.</string>
 </resources>

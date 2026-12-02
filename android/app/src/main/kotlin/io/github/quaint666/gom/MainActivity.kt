@@ -21,6 +21,7 @@ import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -33,6 +34,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.IntentCompat
 import androidx.core.net.toUri
 import androidx.core.view.ContentInfoCompat
 import androidx.core.view.ViewCompat
@@ -43,6 +45,9 @@ import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import io.github.quaint666.gom.calls.CallService
 import io.github.quaint666.gom.calls.Readiness
+import java.io.FileInputStream
+import java.io.IOException
+import java.util.concurrent.Executors
 
 /**
  * Gom in a web view, and only Gom (docs/voice-calls.md, decision 31): its own pages load inside, every other address opens in
@@ -51,6 +56,11 @@ import io.github.quaint666.gom.calls.Readiness
  */
 class MainActivity : ComponentActivity() {
     private val origins = GomApp.origins
+    private val shares get() = GomApp.shares
+    /** Copies what another app shared, one share at a time, off the main thread (a video is large). */
+    private val copier = Executors.newSingleThreadExecutor()
+    /** The open page has said it can take a share (it is the chat page, drawn); false for a page that has not, and for a page being left. */
+    private var pageReady = false
     private lateinit var root: FrameLayout
     private lateinit var top: View
     private lateinit var web: GomWebView
@@ -142,12 +152,16 @@ class MainActivity : ComponentActivity() {
             }
         })
 
+        if (savedInstanceState == null) takeShare(intent)
         if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) web.loadUrl(start(intent))
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (origins.configured) web.loadUrl(start(intent))
+        if (!origins.configured) return
+        takeShare(intent)
+        if (isShare(intent)) pageReady = false   // the page about to load is the one that is told
+        web.loadUrl(start(intent))
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -191,9 +205,49 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         if (origins.configured) {
             Registration.listener = null
+            copier.shutdown()
             web.destroy()
         }
         super.onDestroy()
+    }
+
+    private fun isShare(intent: Intent?): Boolean = intent?.action == Intent.ACTION_SEND || intent?.action == Intent.ACTION_SEND_MULTIPLE
+
+    /**
+     * Another app's "Share" chose Gom: its words and files are copied, then offered to the page (which asks which conversation).
+     * The page that takes it is the start page, loaded by the caller; a signed-out person signs in first, and it is offered then.
+     */
+    private fun takeShare(intent: Intent?) {
+        if (intent == null || !isShare(intent) || !origins.configured) return
+        // Opened again from the recent apps, Android hands back the old intent, whose files can no longer be read: it is not a new share.
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        val words = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString().orEmpty()
+        val uris = if (intent.action == Intent.ACTION_SEND) listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java))
+            else IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
+        val clip = intent.clipData
+        val streams = uris.ifEmpty { if (clip == null) emptyList() else List(clip.itemCount) { clip.getItemAt(it).uri }.filterNotNull() }
+        val kind = intent.type?.takeIf { !it.endsWith("/*") }
+        copier.execute {
+            val sources = streams.map { uri -> ShareSource(nameOf(uri), contentResolver.getType(uri) ?: kind ?: "application/octet-stream") { contentResolver.openInputStream(uri) } }
+            val kept = shares.receive(words, sources)
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                if (kept) offerShare() else android.widget.Toast.makeText(this, R.string.share_nothing, android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    /** What the sending app calls the file (Android's own column), else the last part of its address. */
+    private fun nameOf(uri: Uri): String {
+        val named = try {
+            contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+        } catch (_: RuntimeException) { null }
+        return named?.takeIf { it.isNotBlank() } ?: uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() } ?: "file"
+    }
+
+    /** Tells the open page what was shared, once the page has said it can take it. */
+    private fun offerShare() {
+        if (pageReady) shares.pending()?.let { bridge.send(it) }
     }
 
     /** Where a notification's tap points, when it is Gom's; else the start page. */
@@ -222,6 +276,16 @@ class MainActivity : ComponentActivity() {
                 if (origins.loadsInside(url)) return false
                 outside(request.url)
                 return true
+            }
+
+            // What another app shared is read from the app's copy, at an address only the app answers; nothing else is answered here.
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                val token = origins.shareToken(request.url.toString()) ?: return null
+                val item = if (request.method == "GET") shares.open(token) else null
+                val stream = try { item?.let { FileInputStream(it.file) } } catch (_: IOException) { null }
+                if (item == null || stream == null) return WebResourceResponse("text/plain", "utf-8", 404, "Not Found", mapOf("Cache-Control" to "no-store"), java.io.ByteArrayInputStream(ByteArray(0)))
+                return WebResourceResponse(item.type, null, 200, "OK",
+                    mapOf("Cache-Control" to "no-store", "Content-Length" to item.file.length().toString()), stream)
             }
 
             // Gom could not be reached (no network, the server away): the app's own words and a retry, not the web view's error page.
@@ -296,12 +360,15 @@ class MainActivity : ComponentActivity() {
     private fun onPage(message: FromPage, from: Bridge) {
         when (message) {
             is FromPage.Hello -> {
+                pageReady = false   // a page that is new says hello again, and says ready when it can take a share
                 imageBytes = message.images
                 // Calls ring by FCM, so a build without it takes none.
                 from.send(ToPage.hello(appVersion(), GomApp.push, permission(), Registration.fid(this), calls = CallService.AVAILABLE && GomApp.push))
             }
             FromPage.Enable -> enable()
             FromPage.Disable -> Registration.unregister(this)
+            FromPage.ShareReady -> { pageReady = true; offerShare() }
+            FromPage.ShareDone -> shares.drop()
             is FromPage.Clear -> Notices.clear(this, message.conversation)
             is FromPage.Theme -> paint(message.bar ?: getColor(R.color.gom), message.page ?: getColor(R.color.page))
             is FromPage.Call -> call(message)

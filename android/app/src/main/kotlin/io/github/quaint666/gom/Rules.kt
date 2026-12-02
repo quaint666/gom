@@ -31,6 +31,12 @@ class Origins(baseUrl: String, alsoAllow: String = "") {
     fun mayUseMicrophone(origin: String, resources: List<String>): Boolean =
         isGom(origin) && resources == listOf(android.webkit.PermissionRequest.RESOURCE_AUDIO_CAPTURE)
 
+    /** The token in a shared file's address (`/app-share/<token>` on Gom's own origin, which only the app answers); null for any other address. */
+    fun shareToken(url: String): String? {
+        if (!isGom(url)) return null
+        return tokenPattern.matchEntire(parse(url)?.rawPath.orEmpty())?.groupValues?.get(1)
+    }
+
     fun loadsInside(url: String): Boolean {
         if (isGom(url)) return true
         if (extra.isEmpty()) return false
@@ -38,8 +44,15 @@ class Origins(baseUrl: String, alsoAllow: String = "") {
         return u.scheme == "https" && u.host.equals(extra, ignoreCase = true)
     }
 
+    companion object {
+        /** Where the page reads what another app shared (`SHARE_PATH` in `Scripts/app.ts`). */
+        const val SHARE_PATH = "/app-share/"
+    }
+
     /** A path on Gom ("/c/…" from a notification) as a full address; anything else is the start page. */
     fun page(path: String?): String = if (path != null && path.startsWith("/") && !path.startsWith("//")) origin + path else "$origin/"
+
+    private val tokenPattern = Regex("^" + Regex.escape(SHARE_PATH) + "([0-9a-fA-F-]{36})$")
 
     private fun parse(url: String): URI? = runCatching { URI(url) }.getOrNull()?.takeIf { !it.host.isNullOrEmpty() }
 }
@@ -50,6 +63,9 @@ sealed interface FromPage {
     data class Hello(val version: Int, val images: Long = 0) : FromPage
     data object Enable : FromPage
     data object Disable : FromPage
+    /** The chat page is drawn and can take a share, and it has read the share (or the person dismissed it). Added after protocol 1. */
+    data object ShareReady : FromPage
+    data object ShareDone : FromPage
     data class Clear(val conversation: String) : FromPage
     data class Theme(val bar: Int?, val page: Int?) : FromPage
     /** Call the friend of this chat (sent only once the app's hello said it takes calls). */
@@ -63,6 +79,8 @@ sealed interface FromPage {
                 "hello" -> Hello(m.optInt("v", 0), m.optLong("images", 0).coerceAtLeast(0))
                 "enable" -> Enable
                 "disable" -> Disable
+                "share-ready" -> ShareReady
+                "share-done" -> ShareDone
                 "clear" -> m.optString("c").takeIf { it.isNotEmpty() }?.let { Clear(it) }
                 "theme" -> Theme(Colors.parse(m.optString("bar")), Colors.parse(m.optString("page")))
                 "call" -> m.optString("c").takeIf { io.github.quaint666.gom.calls.CallProtocol.isId(it) }?.let { c ->

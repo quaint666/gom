@@ -211,6 +211,12 @@ flowchart TB
 - The page and the app talk through one object, `gomApp` (`Bridge.kt`, `Scripts/app.ts`). It carries only: the app is
   installed, start a call, the FCM registration. Android puts it only on pages of Gom's origin, and each message is checked
   again for that origin and the top frame.
+- "Share" in another app lists Gom (an `ACTION_SEND` / `ACTION_SEND_MULTIPLE` filter on `MainActivity`, any type). The app copies
+  each shared file into its cache at once (Android ends the read permission early), keeps the words, loads the start page, and
+  offers the share once the chat page says it is ready (`share-ready`). The page asks which conversation, reads each file
+  from `/app-share/<token>`, which the web view's `shouldInterceptRequest` answers from the copy (nothing else there), puts the words
+  in the message field and the files in the tray, and says `share-done`, so the app deletes its copies (`Shares.kt`, `chat.ts`).
+  Nothing is sent by itself. A share nobody used is deleted after 15 minutes. There is no web equivalent.
 - A message arrives as a data-only FCM push with ids; the app fetches the words with the web view's session
   (`GET /api/push/notice`) and builds the notification itself (`PushService.kt`, `Notices.kt`).
 - A ring starts `CallService` as a foreground service registered with Android's call system (`CallsManager`), so the screen can
