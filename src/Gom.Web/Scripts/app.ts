@@ -17,6 +17,11 @@ import type { DeviceSubscription, Pusher } from './push.js';
  * - Calls, added after protocol 1 shipped (docs/voice-calls.md, PR 6): an app that takes calls says `calls: true` in its hello, and
  *   the page's call buttons then send `{t: 'call', c, name, avatar}` (call the friend of this chat). The app makes the call itself,
  *   natively; an app that does not know the message ignores it, and an older app never says `calls`, so the page offers no call.
+ * - Share into Gom, added after protocol 1 shipped: another app's "Share" sheet lists Gom, and the app keeps what was shared. The
+ *   chat page, once its list is drawn, says `{t: 'share-ready'}`; the app then answers `{t: 'share', text?, files: [{url, name, type}]}`
+ *   (each `url` is a path on Gom's own origin that only the app answers, see {@link takeShareFiles}). The page asks which conversation,
+ *   and says `{t: 'share-done'}` once it has read the files or the person dismissed it, so the app can delete its copies. An app
+ *   that does not know `share-ready`, or a page that never sends it, simply has no sharing.
  */
 export const APP_PROTOCOL = 1;
 
@@ -48,7 +53,42 @@ export const appPort = (w: Window = window): AppPort | undefined => {
 };
 
 type FromApp = { t: 'hello' } & AppHello | { t: 'enabled'; fid: string } | { t: 'denied' } | { t: 'failed' } | { t: 'fid'; fid: string }
-  | { t: 'image'; type: string; data: string };
+  | { t: 'image'; type: string; data: string } | { t: 'share'; text?: unknown; files?: unknown };
+
+/** What another app shared into Gom: some words and/or files the app holds, each at an address on Gom's origin that only the app answers. */
+export interface AppShare { text: string; files: ShareFile[] }
+export interface ShareFile { url: string; name: string; type: string }
+
+/** The only addresses the app serves; anything else in a share is dropped, so a share cannot point the page at another place. */
+export const SHARE_PATH = '/app-share/';
+
+/** A share as the page takes it: words as text, and only the files whose address is the app's. Null when it holds neither. */
+export function shareOf(text: unknown, files: unknown): AppShare | null {
+  const words = typeof text === 'string' ? text : '';
+  const list: ShareFile[] = [];
+  if (Array.isArray(files)) {
+    for (const f of files as Array<Record<string, unknown>>) {
+      if (typeof f !== 'object' || f === null || typeof f['url'] !== 'string' || !f['url'].startsWith(SHARE_PATH) || f['url'].includes('..')) continue;
+      list.push({ url: f['url'], name: typeof f['name'] === 'string' ? f['name'] : '', type: typeof f['type'] === 'string' ? f['type'] : '' });
+    }
+  }
+  return words.trim() === '' && list.length === 0 ? null : { text: words, files: list };
+}
+
+/** Reads a share's files from the app (each a `fetch` the app answers); one that cannot be read is counted, not fatal. */
+export async function takeShareFiles(share: AppShare, get: (url: string) => Promise<Response> = (url) => fetch(url, { cache: 'no-store', credentials: 'omit' })): Promise<{ files: File[]; failed: number }> {
+  const files: File[] = [];
+  let failed = 0;
+  for (const f of share.files) {
+    try {
+      const response = await get(f.url);
+      if (!response.ok) { failed++; continue; }
+      const blob = await response.blob();
+      files.push(new File([blob], f.name, { type: f.type || blob.type }));
+    } catch { failed++; }
+  }
+  return { files, failed };
+}
 
 /** What a keyboard may hand over: the kinds of picture a message takes. */
 export const KEYBOARD_IMAGE_TYPES: Record<string, string> = { 'image/gif': 'gif', 'image/webp': 'webp', 'image/png': 'png', 'image/jpeg': 'jpg' };
@@ -83,6 +123,8 @@ export interface AppPusher extends Pusher {
   onRegistration(callback: (subscription: DeviceSubscription) => void): void;
   /** Called with each picture the keyboard hands over. */
   onKeyboardImage(callback: (file: File) => void): void;
+  /** Sharing into Gom: `onShare` gets what another app shared (after `ready`), and `done` lets the app delete its copies. */
+  shares: { onShare(callback: (share: AppShare) => void): void; ready(): void; done(): void };
   /** Calls made by the app: the page's call buttons ask it, and offer a call only once the app has said it takes them. */
   calls: Calls;
   /** The app's own version ("1.1.0"), once it has said hello; Settings shows it beside the server's. */
@@ -99,6 +141,7 @@ export function createAppPusher(port: AppPort, w: Window & typeof globalThis = w
   let waiting: ((m: FromApp) => void) | null = null;
   const registered: Array<(s: DeviceSubscription) => void> = [];
   const images: Array<(f: File) => void> = [];
+  const shared: Array<(s: AppShare) => void> = [];
   const tell = (id: string): void => { for (const r of registered) r({ app: id }); };
   const send = (m: object): void => { try { port.postMessage(JSON.stringify(m)); } catch { /* the app is going away */ } };
 
@@ -112,6 +155,9 @@ export function createAppPusher(port: AppPort, w: Window & typeof globalThis = w
     } else if (m.t === 'fid') {
       fid = m.fid;
       tell(fid);
+    } else if (m.t === 'share') {
+      const share = shareOf(m.text, m.files);
+      if (share !== null) for (const s of shared) s(share);
     } else if (m.t === 'image') {
       const file = keyboardFile(m.type, m.data);
       if (file !== null) for (const i of images) i(file);
@@ -154,6 +200,7 @@ export function createAppPusher(port: AppPort, w: Window & typeof globalThis = w
       if (fid) callback({ app: fid });
     },
     onKeyboardImage(callback) { images.push(callback); },
+    shares: { onShare(callback) { shared.push(callback); }, ready() { send({ t: 'share-ready' }); }, done() { send({ t: 'share-done' }); } },
     calls: {
       ready: () => hello?.calls === true,
       async start(conversation: string, peer: CallPeer) {

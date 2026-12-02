@@ -23,6 +23,7 @@ import { mountWaiting } from './waiting.js';
 import { STICKER_PACKS, recentStickers, rememberSticker, stickerName, stickerUrl } from '../stickers.js';
 import { EMOJI_GROUPS, emojiOf, onlyEmoji, recentEmoji, rememberEmoji } from '../emoji.js';
 import type { Calls } from '../calls/call.js';
+import { takeShareFiles, type AppShare } from '../app.js';
 import { rememberAppCalls } from '../calls/here.js';
 import { audioCard, clockOf } from '../chat/audio.js';
 import { VOICE_SECONDS, voiceStamp, type Recording } from '../voice.js';
@@ -55,6 +56,8 @@ export interface ChatDeps {
    * is picked. Without it every video goes as it is.
    */
   prepareVideo?(file: File, onProgress: (fraction: number) => void, maxBytes: number): Promise<PreparedVideo | null>;
+  /** In the Android app: what another app shared into Gom. `ready` is said once the list is drawn; `done` once the app may delete its copies. */
+  shares?: { onShare(callback: (share: AppShare) => void): void; ready(): void; done(): void };
   /** Records a voice message from the microphone (`voice.ts`); without it, or uploads off, there is no microphone button. */
   recordVoice?(): Promise<Recording | 'denied' | 'unsupported'>;
   /** Voice calls: the page's own, or the Android app's; offered only when the server has calls on and they are ready. */
@@ -261,6 +264,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   let appFile: Attachment | null = null;
   /** What is being passed on, while the person picks where to (at most FORWARD_MAX), with the search over the list and a note to send after it. */
   let forwarding: { body: string; attachments: Attachment[]; sticker: string | null; picked: string[]; q: string; note: string; busy: boolean } | null = null;
+  /** What another app shared into Gom, while the person picks the conversation for it (one only), with the search over the list. */
+  let sharing: { share: AppShare; q: string; busy: boolean } | null = null;
   /** The panel under the composer, open on its emoji or its sticker tab; the tab last used is remembered on this device. */
   let picker: 'emoji' | 'stickers' | null = null;
   /** The conversation just hidden, while "Hoàn tác" is offered (UNDO_HIDE_MS), and the timer that takes the offer away. */
@@ -920,6 +925,37 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       </dialog>`;
   };
 
+  /**
+   * Where to put what another app shared: your conversations (newest first, narrowed by what is typed). One tap opens it with the
+   * words in its message field and the files in its tray; nothing is sent until the person sends it.
+   */
+  const sharePanel = (s: NonNullable<typeof sharing>) => {
+    const shown = shownChats().filter((c) => (c.kind !== 'announce' || me?.isOwner === true) && matches(c.title ?? '', s.q));
+    const pictures = s.share.files.filter((f) => f.type.startsWith('image/')).length;
+    const files = s.share.files.length - pictures;
+    const what = [pictures > 0 ? say.chat.pictureCount(pictures) : '', files > 0 ? say.chat.fileCount(files) : ''].filter((x) => x !== '').join(', ');
+    const cancel = () => { if (!s.busy) dismissDialog(root.querySelector('[data-share-panel]'), () => { sharing = null; deps.shares?.done(); update(); }); };
+    return html`
+      <dialog class="fwd" aria-labelledby="share-title" data-share-panel data-modal @close=${cancel}
+        @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); cancel(); } }}>
+        <header class="fwd-head"><h2 id="share-title">${say.chat.shareTitle}</h2>
+          <button class="ib" type="button" data-close-share aria-label=${say.common.close} @click=${cancel}>${icons.close()}</button></header>
+        <div class="fwd-what">
+          ${s.share.text.trim() === '' ? nothing : html`<p class="fw-text">${clip(s.share.text, CLIP.forward)}</p>`}
+          ${what === '' ? nothing : html`<p class="hint">${what}</p>`}
+        </div>
+        <div class="searchfield input">${icons.search()}
+          <input type="search" aria-label=${say.common.searchChats} placeholder=${say.common.search} autocomplete="off" maxlength=${limits().nameChars} data-share-search
+            .value=${liveValue(s.q)} @input=${(e: Event) => { s.q = (e.target as HTMLInputElement).value; update(); }}></div>
+        ${shown.length === 0 ? html`<p class="hint" data-share-none>${say.chat.noChatsFound}</p>` : html`
+          <div class="fwd-list"><ul class="rows">${repeat(shown, (c) => c.id, (c) => html`<li>
+            <button class="fwd-row" type="button" data-share-pick=${c.id} ?disabled=${s.busy} @click=${() => void shareInto(c.id)}>${chatAvatar(c)}<span>${c.title ?? '…'}</span></button></li>`)}</ul></div>`}
+        <footer class="fwd-foot">
+          <button class="btn secondary" type="button" data-cancel-share ?disabled=${s.busy} @click=${cancel}>${say.common.cancel}</button>
+        </footer>
+      </dialog>`;
+  };
+
   /** The narrow bar on a wide screen: messages, contacts, and a gear for settings and signing out. */
   const rail = () => html`
     <nav class="rail" aria-label=${say.chat.navigation}>
@@ -1405,6 +1441,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       ${muteView()}
       ${openId !== null && chatOf(openId)?.kind === 'group' ? infoPane.overlays(chatOf(openId)!) : nothing}
       ${appFileView()}
+      ${sharing === null ? nothing : sharePanel(sharing)}
       ${lookView()}
       ${undoView()}
     </div>`;
@@ -2733,6 +2770,32 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     pumpTray(id);
   }
 
+  /**
+   * What another app shared goes into the conversation picked: its words after what is already in the message field, its files (read
+   * from the app now, so they take the tray's limits and a video its conversion) in the tray. The app then deletes its copies.
+   */
+  async function shareInto(id: string): Promise<void> {
+    const s = sharing;
+    if (s === null || s.busy) return;
+    s.busy = true;
+    notice = s.share.files.length > 0 ? say.chat.shareReading : '';
+    update();
+    const taken = await takeShareFiles(s.share);
+    deps.shares?.done();
+    sharing = null;
+    notice = taken.failed > 0 ? say.chat.shareUnreadable(taken.failed) : '';
+    open(id);
+    if (s.share.text.trim() !== '') {
+      const before = threadOf(id).draft;
+      setDraft(id, (before.trim() === '' ? s.share.text : `${before}\n${s.share.text}`).slice(0, limits().messageChars));
+    }
+    if (taken.files.length > 0 && !uploadsOn()) notice = say.chat.shareNoUploads;
+    else addFiles(id, taken.files);
+    update();
+  }
+
+  deps.shares?.onShare((share) => { sharing = { share, q: '', busy: false }; update(); });
+
   // A keyboard's picture goes where a pasted one would: into the open conversation, only while its message box has the focus.
   deps.keyboardImages?.((file) => {
     if (openId === null || !uploadsOn()) return;
@@ -3175,6 +3238,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     await refreshList();
     restoreOutbox();
     if (openId !== null) show(openId);
+    deps.shares?.ready();
     void offerPush();
   });
 }

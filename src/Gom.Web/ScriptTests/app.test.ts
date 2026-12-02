@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApi } from '../Scripts/api.js';
-import { APP_PROTOCOL, appPort, createAppPusher, type AppPort } from '../Scripts/app.js';
+import { APP_PROTOCOL, appPort, createAppPusher, shareOf, takeShareFiles, type AppPort } from '../Scripts/app.js';
 import { mountSettings } from '../Scripts/pages/settings.js';
 import { fakeApi, flush, ok } from './helpers.js';
 
@@ -125,6 +125,46 @@ describe('app: pictures from the keyboard', () => {
     f.answer({ t: 'image', type: 'image/png', data: '' });
     expect(got.map((g) => [g.name, g.type])).toEqual([['keyboard.gif', 'image/gif']]);
     expect(new TextDecoder().decode(await got[0]!.arrayBuffer())).toBe('GIF89a');
+  });
+});
+
+describe('app: sharing into Gom', () => {
+  const file = (n: string) => ({ url: `/app-share/${n}`, name: `${n}.jpg`, type: 'image/jpeg' });
+
+  it('says it is ready and done, and hands over what the app shared, only after it was told', () => {
+    const f = fakePort();
+    const { shares } = createAppPusher(f.port);
+    const got: Array<{ text: string; files: unknown[] }> = [];
+    shares.onShare((s) => got.push(s));
+    shares.ready();
+    shares.done();
+    expect(f.of('share-ready')).toHaveLength(1);
+    expect(f.of('share-done')).toHaveLength(1);
+    f.answer({ t: 'share', text: 'xem cái này', files: [file('a'), file('b')] });
+    expect(got).toEqual([{ text: 'xem cái này', files: [file('a'), file('b')] }]);
+  });
+
+  it('takes words alone or files alone, and nothing from an empty share', () => {
+    expect(shareOf('chào', [])).toEqual({ text: 'chào', files: [] });
+    expect(shareOf(undefined, [file('a')])).toEqual({ text: '', files: [file('a')] });
+    expect(shareOf('  ', [])).toBeNull();
+    expect(shareOf(5, 'not a list')).toBeNull();
+  });
+
+  it('keeps only files at the app\'s own address: another address, a way out of it or no address is dropped', () => {
+    const share = shareOf('', [
+      file('a'), { url: 'https://evil.example/x', name: 'x', type: '' }, { url: '/api/me', name: 'y', type: '' },
+      { url: '/app-share/../api/me', name: 'z', type: '' }, { name: 'no address' }, 'text', null,
+    ]);
+    expect(share?.files.map((x) => x.url)).toEqual(['/app-share/a']);
+  });
+
+  it('reads each file from the app as a file with its name and kind, and counts one that cannot be read', async () => {
+    const get = vi.fn(async (url: string) => url.endsWith('/bad') ? new Response('', { status: 404 }) : url.endsWith('/gone') ? Promise.reject(new Error('net')) : new Response(url.slice(-1)));
+    const taken = await takeShareFiles({ text: '', files: [file('a'), file('bad'), file('gone'), { url: '/app-share/c', name: 'c', type: '' }] }, get);
+    expect(taken.failed).toBe(2);
+    expect(taken.files.map((x) => [x.name, x.type.split(';')[0]])).toEqual([['a.jpg', 'image/jpeg'], ['c', 'text/plain']]);   // no kind given: the response's own
+    expect(await taken.files[0]!.text()).toBe('a');
   });
 });
 
