@@ -12,7 +12,7 @@
   .note-pop { animation: pop .12s var(--ease); transform-origin: top left; }
   .who-pop { animation: pop .12s var(--ease); }   /* from its own corner (transform-origin in 30-thread.css); leaving is chat.ts's */
   .who-pop[data-measure] { animation: none; }   /* measured at its real size, not mid-pop */
-  .who-pop li.me { transition: background-color var(--dur) var(--ease); }
+  .who-pop li.own { transition: background-color var(--dur) var(--ease); }
   /* A mouse that leaves the chip sideways keeps the card for a moment, so it can come back or reach the card. Where `display` cannot be
      transitioned the card just goes at once, as before. */
   @media (hover: hover) and (pointer: fine) {

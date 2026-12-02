@@ -448,7 +448,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
         <div class="who-pop" aria-hidden="true" ?data-open=${open}><div class="who-head"><span>${r.emoji}</span><span>${r.users.length}</span></div><ul>${r.users.map((u) => {
           const you = u.id === me?.id;
           return you
-            ? html`<li class="me" data-remove @click=${() => removeMine(m)}>${avatar(me!.displayName, reactorPicture(m.conversationId, u.id), 'sm')}<span class="two"><span>${say.common.you}</span><span class="rm">${deps.coarsePointer() ? say.chat.tapToRemove : say.chat.clickToRemove}</span></span></li>`
+            ? html`<li class="own" data-remove @click=${() => removeMine(m)}>${avatar(me!.displayName, reactorPicture(m.conversationId, u.id), 'sm')}<span class="two"><span>${say.common.you}</span><span class="rm">${deps.coarsePointer() ? say.chat.tapToRemove : say.chat.clickToRemove}</span></span></li>`
             : html`<li>${avatar(u.displayName, reactorPicture(m.conversationId, u.id), 'sm')}<span>${u.displayName}</span></li>`;
         })}</ul></div></span>`;
     })}</div>`;
