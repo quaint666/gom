@@ -142,7 +142,8 @@ flowchart TB
 What each part is for, and the file that shows it:
 
 - **Auth** (`Auth/`). A person signs in with a Gom ID and a password (PBKDF2, 600,000 rounds, `PasswordService.cs`); an optional
-  second step is a 6-digit code from an authenticator app (`Totp.cs`, `TwoStepEndpoints.cs`). A session is a random token in
+  second step is a 6-digit code from an authenticator app (`Totp.cs`, `TwoStepEndpoints.cs`), its key kept sealed under the server's own
+  key (`TwoStepKeys.cs`, setting `TwoStep__EncryptionKey`, required). A session is a random token in
   the `__Host-gom` cookie (`SessionCookie.cs`), and the database keeps only its hash (`SessionAuthentication.cs`). Every request
   that changes something, and the WebSocket upgrade, must name one of Gom's own origins (`OriginCheck.cs`). Sign-in attempts
   are slowed per Gom ID and per address (`SignInThrottle.cs`), and hashing runs in a bounded number of slots (`HashLimiter.cs`).
@@ -568,7 +569,7 @@ notes say only that it does not.
 - **Calls beyond two people, video, or iPhone calls with the app closed.** One-to-one voice only; group calls would need a
   media server (`voice-calls.md`).
 - **Notifications on a phone without Google Play services** (7.14).
-- **Secrets at rest beyond the basics.** The two-step key is stored as it is, not encrypted, and there are no backup codes
+- **Secrets at rest beyond the basics.** The two-step key is sealed (AES-256-GCM, `TwoStepKeys.cs`), and there are no backup codes
   (`docs/next-session.md`, section 3).
 - **Backups.** They are run outside this repository; what Gom asks of them is in `docs/operations.md`.
 - **A load test with uploads.** One with 10 million messages of text was run (`docs/next-session.md`); a test with several people

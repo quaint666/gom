@@ -52,7 +52,7 @@ public static class AuthEndpoints
     }
 
     private static async Task<IResult> SignIn(
-        SignInRequest request, HttpContext http, GomDbContext db, PasswordService passwords, SignInThrottle throttle,
+        SignInRequest request, HttpContext http, GomDbContext db, PasswordService passwords, SignInThrottle throttle, TwoStepKeys keys,
         HashLimiter limiter, TimeProvider clock, Microsoft.Extensions.Options.IOptions<AuthOptions> options, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(request.GomId) || string.IsNullOrEmpty(request.Password))
@@ -85,10 +85,10 @@ public static class AuthEndpoints
             return Results.Json(new { error = "invalid_credentials" }, statusCode: StatusCodes.Status401Unauthorized);
 
         // Two-step sign-in: the right password asks for the code (not a failed try); a wrong code stays counted, as a wrong password does.
-        if (user.TwoStepKey is { } key)
+        if (user.TwoStepKey is { } stored)
         {
             if (string.IsNullOrWhiteSpace(request.Code)) { throttle.Undo(ip, gomId); return Results.Json(new { error = "code_required" }, statusCode: StatusCodes.Status401Unauthorized); }
-            if (!await TwoStepEndpoints.Use(db, user.Id, key, user.TwoStepLastStep, request.Code, clock.GetUtcNow(), ct))
+            if (keys.Open(stored, user.Id) is not { } key || !await TwoStepEndpoints.Use(db, user.Id, key, user.TwoStepLastStep, request.Code, clock.GetUtcNow(), ct))
                 return Results.Json(new { error = "invalid_code" }, statusCode: StatusCodes.Status401Unauthorized);
         }
 
