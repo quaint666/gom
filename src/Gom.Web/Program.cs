@@ -147,6 +147,7 @@ builder.Services.AddHostedService<OwnerSeedingService>();
 builder.Services.AddHostedService<Gom.Web.Chat.AnnouncementsSeedingService>();   // after the owner exists
 
 var app = builder.Build();
+Stickers.Load(app.Environment.WebRootPath);   // the sticker pictures are the list of stickers
 if (serverLimits.Warning(ServerLimits.OpenFilesLimit()) is { } limitWarning) app.Logger.LogWarning("{Warning}", limitWarning);
 
 // "--two-step-off <gomId>": for an owner who lost the phone with their codes (a member gets the owner's reset link instead). Turns

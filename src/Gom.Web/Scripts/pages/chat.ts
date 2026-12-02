@@ -10,7 +10,7 @@ import * as icons from '../icons.js';
 import { endsHold, focusMenu, forgetHold, menuItem, menuPoint, openedByHold, placeMenu as placeMenuAt, pressOnShade } from '../menu.js';
 import { createInfoPane } from '../chat/infopane.js';
 import { leaveAsk } from '../groupleave.js';
-import { dismissDialog, dismissMenu, leaveInfo, leaveSheet, leaveThread, motionAllowed } from '../motion.js';
+import { dismissDialog, dismissMenu, leave, leaveInfo, leaveSheet, leaveThread, motionAllowed } from '../motion.js';
 import { swipeReady, swiped, SWIPE_READY } from '../swipe.js';
 import { avatarUrl, errorBox } from '../ui.js';
 import { markedExcerpt, matches, type Run } from '../search.js';
@@ -202,6 +202,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   let scrollAnchor: number | null = null;
   /** `at` is where it was asked for (the pointer or the button), so a mouse gets it there; a finger always gets the sheet at the bottom. */
   let menu: { id: string; confirming: boolean; hide?: boolean; at?: { x: number; y: number } } | null = null;
+  /** The card of who reacted that a finger opened (a mouse or the keyboard shows it by hovering or focusing the chip instead). */
+  let whoOpen: { id: string; emoji: string } | null = null;
   /** The "..." menu of one conversation in the list; `confirming` while it asks before deleting the conversation for you, or before leaving a group. */
   let rowMenu: { id: string; confirming: 'clear' | 'leave' | null; at?: { x: number; y: number } } | null = null;
   /** The search bar of the open conversation: what was asked, and what came back (null while waiting for the first answer). */
@@ -425,13 +427,28 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     <a class="mi" role="menuitem" href=${`/api/attachments/${a.id}`} download=${a.name} data-save
       @click=${() => { window.setTimeout(() => { menu = null; update(); }, 0); }}>${icons.download()}<span>${say.chat.save}</span></a>`;
 
-  /** The reactions under a message: each emoji with how many chose it; yours is marked, and tapping a chip is choosing it or taking yours back. */
+  /** Someone who reacted, as their badge shows them: you by your own picture, others by their group's or the 1:1 chat's. */
+  const reactorPicture = (conversation: string, id: string): string | null | undefined => id === me?.id ? me.avatar
+    : memberPicture(conversation, id) ?? (chatOf(conversation)?.peer?.id === id ? chatOf(conversation)?.peer?.avatar : null);
+
+  /**
+   * The reactions under a message: each emoji with how many chose it; yours is marked. Beside each chip is the card of who chose it,
+   * shown while a mouse hovers or the keyboard focuses the chip (CSS), or opened by a finger's tap. A click with a mouse chooses the
+   * emoji or takes yours back; a finger does that from the message's menu or a double tap, since its tap opens the card.
+   */
   const chips = (m: Shown) => m.deleted || !m.reactions || m.reactions.length === 0 ? nothing : html`
     <div class="reacts">${m.reactions.map((r) => {
       const mine = r.users.some((u) => u.id === me?.id);
-      return html`<button class="chip ${mine ? 'mine' : ''}" type="button" data-chip=${r.emoji} aria-pressed=${mine ? 'true' : 'false'}
-        aria-label=${`${r.emoji}: ${r.users.map((u) => u.id === me?.id ? say.common.you : u.displayName).join(', ')}`}
-        @click=${() => void setReaction(m, mine ? null : r.emoji)}>${r.emoji}<span>${r.users.length}</span></button>`;
+      const open = whoOpen?.id === m.id && whoOpen.emoji === r.emoji;
+      return html`<span class="chipbox" @pointerenter=${placeWho} @focusin=${placeWho} @pointerleave=${unhush} @focusout=${unhush}>
+        <button class="chip ${mine ? 'mine' : ''}" type="button" data-chip=${r.emoji} aria-pressed=${mine ? 'true' : 'false'}
+          aria-label=${`${r.emoji}: ${r.users.map((u) => u.id === me?.id ? say.common.you : u.displayName).join(', ')}`}
+          @keydown=${(e: KeyboardEvent) => { if (e.key !== 'Escape') return; if (open) { e.stopPropagation(); closeWho(); } else (e.currentTarget as HTMLElement).closest('.chipbox')?.toggleAttribute('data-hush', true); }}
+          @click=${(e: MouseEvent) => tapChip(e, m, r.emoji, mine)}>${r.emoji}<span>${r.users.length}</span></button>
+        <div class="who-pop" aria-hidden="true" ?data-open=${open}><div class="who-head"><span>${r.emoji}</span><span>${r.users.length}</span></div><ul>${r.users.map((u) => {
+          const you = u.id === me?.id;
+          return html`<li>${avatar(you ? me!.displayName : u.displayName, reactorPicture(m.conversationId, u.id), 'sm')}<span>${you ? say.common.you : u.displayName}</span></li>`;
+        })}</ul></div></span>`;
     })}</div>`;
 
   /** What a quote or the reply bar says of a message: its words, or with none, what it carried. */
@@ -1282,7 +1299,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     const recent = recentStickers();
     // Gom's own packs, then the owner's.
     const packs: { name: string; codes: readonly string[] }[] = [
-      ...STICKER_PACKS.map((p) => ({ name: say.stickerPacks[p.key], codes: p.codes })),
+      ...STICKER_PACKS.map((p) => ({ name: say.emojiGroups[p.key], codes: p.codes })),
       ...(packsFor === openId ? customPacks ?? [] : []).map((p) => ({ name: p.name, codes: p.stickers.map((s) => s.code) })),
     ];
     const pack = stickerPack === -1 && recent.length === 0 ? 0 : stickerPack;
@@ -2317,6 +2334,52 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     error = null;
     update();
   }
+
+  /** A chip pressed: with a finger it opens (or, pressed again, closes) the card of who chose that emoji; with a mouse or a key it chooses. */
+  function tapChip(e: MouseEvent, m: Shown, emoji: string, mine: boolean): void {
+    if (!deps.coarsePointer()) { void setReaction(m, mine ? null : emoji); return; }
+    if (whoOpen?.id === m.id && whoOpen.emoji === emoji) { closeWho(); return; }
+    whoOpen = { id: m.id, emoji };
+    update();
+    placeWho({ currentTarget: (e.currentTarget as HTMLElement).closest('.chipbox') });
+    document.addEventListener('pointerdown', pressOutsideWho, true);
+  }
+
+  /**
+   * A press anywhere but the open card's chip closes it, and still does what it presses (the header, the message field, a link). Heard on
+   * the whole document while a card is open, as a shade could not cover the page from inside a message row.
+   */
+  function pressOutsideWho(e: PointerEvent): void {
+    if ((e.target as Element | null)?.closest?.('.chipbox')?.querySelector('.who-pop[data-open]')) return;   // its own chip: the tap toggles
+    closeWho();
+  }
+
+  /** The finger's card closed (a press elsewhere, the chip again, Escape): it shrinks a little and fades, as a menu does on a computer. */
+  function closeWho(): void {
+    document.removeEventListener('pointerdown', pressOutsideWho, true);
+    leave(root.querySelector('.who-pop[data-open]'), [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.96)' }], 100, () => { whoOpen = null; update(); });
+  }
+
+  /**
+   * Places a chip's card before it shows: above the chip, or below it when the messages pane has no room above; and on the chip's own
+   * side (its bubble's corner), or the other side when that would leave the screen. Measured hidden, so the numbers stay in the stylesheet.
+   */
+  function placeWho(e: { currentTarget: EventTarget | null }): void {
+    const box = e.currentTarget as HTMLElement | null;
+    const pop = box?.querySelector<HTMLElement>('.who-pop');
+    if (!box || !pop) return;
+    pop.removeAttribute('data-below');
+    pop.removeAttribute('data-flip');
+    pop.toggleAttribute('data-measure', true);
+    const card = pop.getBoundingClientRect();
+    pop.removeAttribute('data-measure');
+    const pane = box.closest('.msgs')?.getBoundingClientRect();
+    if (pane && card.top < pane.top) pop.toggleAttribute('data-below', true);
+    if (card.left < 0 || card.right > document.documentElement.clientWidth) pop.toggleAttribute('data-flip', true);
+  }
+
+  /** Escape hid a hover card; it may show again once the pointer or the focus has left its chip. */
+  const unhush = (e: Event): void => { (e.currentTarget as HTMLElement).removeAttribute('data-hush'); };
 
   // ---- pinned messages
 

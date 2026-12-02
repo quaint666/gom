@@ -1,6 +1,8 @@
 # Testers
 
-Google Play lets a new app out of its closed test only after at least 12 testers have stayed opted in for 14 days in a row.
+For now Gom stays on Google Play's internal testing, not public (`docs/decisions.md`, 2026-12-01): family and friends install
+from it once they are on its tester list. If Gom goes public, Google Play lets a new app out of its closed test only after at
+least 12 testers have stayed opted in for 14 days in a row; this page is for then.
 Gom's testers join a group named Testers, through one reusable invite that adds them to it ("Thêm vào nhóm" on Settings ›
 Lời mời), or are approved into it ("Khi duyệt, thêm vào nhóm" on Settings › Xin tham gia). Each new account sees the
 welcome page once.

@@ -26,6 +26,9 @@ app takes it as its version name.
 3. That commit is deployed to staging, checked, and promoted to production.
 4. The commit production runs is tagged `v1.1.0`, and the release is published on GitHub with its generated notes. A tag
    is public and permanent, so it is made only when the owner says so. The notes start with the versions line (below).
+5. The tag is built and sent to Google Play's internal testing by the build machine (`publishProdReleaseBundle`, `docs/android.md`):
+   testers' phones update from Play by themselves. What Play shows them is `android/app/src/main/play/release-notes/en-US/default.txt`,
+   which the release pull request changes too (at most 500 characters).
 
 ## Which versions are current
 
@@ -35,12 +38,13 @@ built and sent to Google Play less often and may be a release or two behind. Tha
 brings reaches the app through the pages at once. Each release's notes on GitHub start with one line saying both, so
 nobody has to guess:
 
-    **Versions:** web 1.7.2 (live now) · Android app 1.7.2 (not on Google Play yet; `gom-1.7.2.apk`)
+    **Versions:** web 1.7.2 (live now) · Android app 1.7.2 (Google Play, internal testing)
 
-Once the app is on Google Play, the app's part reads `Android app 1.7.2 (Google Play)`. The app's version number is the
-release it was built from. Settings shows both: "Phiên bản v1.3.0 · ứng dụng 1.1.0".
-APKs are not attached to releases. Until the app is on Google Play, the owner builds `gom-<version>.apk` for a release and
-shares it with the people who use it; the versions line names it. Once the app is on Google Play, it is installed from there.
+The app's version number is the release it was built from. Settings shows both: "Phiên bản v1.3.0 · ứng dụng 1.1.0".
+APKs are not attached to releases. The app is installed from Google Play's internal testing, which family and friends join
+through its tester list (Gom stays there, not public, for now: `docs/decisions.md`, 2026-12-01). Up to 1.7.2 the owner shared
+`gom-<version>.apk` instead; a phone with one of those uninstalls it once before installing from Play, as Play signs with
+another key. Staging APKs stay on the build machine.
 
 Between releases, staging may run newer code than its number says: the number moves only with step 2.
 

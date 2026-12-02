@@ -16,10 +16,6 @@ export const en: Strings = {
     smileys: 'Smileys', people: 'People', nature: 'Animals and nature', food: 'Food and drink', travel: 'Travel and places',
     activities: 'Activities', objects: 'Objects', symbols: 'Symbols', flags: 'Flags',
   },
-  stickerPacks: {
-    feelings: 'Feelings', gestures: 'Gestures', love: 'Love', animals: 'Animals', food: 'Food', festivals: 'Festivals', weather: 'Weather',
-    travel: 'Travel', sports: 'Sports', school: 'School', flags: 'Flags',
-  },
   common: {
     you: 'You',
     close: 'Close',

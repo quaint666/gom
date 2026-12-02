@@ -3416,6 +3416,88 @@ describe('chat: reactions', () => {
     expect(h.api.unreact).toHaveBeenCalledWith(C1, 'id1');
   });
 
+  describe('who reacted', () => {
+    const two = () => [{ ...base[0]!, reactions: [minhReacts('👍', [{ id: 'u-mom', displayName: 'Mẹ' }, { id: 'u-minh', displayName: 'Minh' }]), minhReacts('❤️')] }, base[1]!];
+    const card = (emoji: string) => root.querySelector(`[data-chip="${emoji}"]`)!.closest('.chipbox')!.querySelector('.who-pop');
+
+    it('keeps beside each chip a card with that emoji, how many, and each name in order, you as "Bạn"', async () => {
+      open({}, two());
+      await flush();
+      const c = card('👍')!;
+      expect(c).not.toBeNull();
+      expect(text(c.querySelector('.who-head')!)).toBe('👍2');
+      expect([...c.querySelectorAll('li')].map((li) => text(li))).toEqual(['MBạn', 'MMinh']);
+      expect(c.getAttribute('aria-hidden')).toBe('true');   // the chip's own label already names them
+      expect(c.hasAttribute('data-open')).toBe(false);
+      expect(text(card('❤️')!.querySelector('ul')!)).toContain('Minh');
+    });
+
+    it('with a mouse, a click on a chip still chooses or takes back, and opens no card', async () => {
+      const h = open({}, two());
+      await flush();
+      root.querySelector<HTMLButtonElement>('[data-chip="❤️"]')!.click();
+      await flush();
+      expect(h.api.react).toHaveBeenCalledWith(C1, 'id1', '❤️');
+      expect(root.querySelector('.who-pop[data-open]')).toBeNull();
+    });
+
+    it('with a finger, a tap on a chip opens its card and chooses nothing; a press anywhere else closes it', async () => {
+      const h = open({}, two());
+      h.coarse.value = true;
+      await flush();
+      root.querySelector<HTMLButtonElement>('[data-chip="👍"]')!.click();
+      await flush();
+      expect(h.api.react).not.toHaveBeenCalled();
+      expect(h.api.unreact).not.toHaveBeenCalled();
+      expect(card('👍')!.hasAttribute('data-open')).toBe(true);
+      expect(card('❤️')!.hasAttribute('data-open')).toBe(false);
+      row('id2').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      await flush();
+      expect(root.querySelector('.who-pop[data-open]')).toBeNull();
+      root.querySelector<HTMLButtonElement>('[data-chip="👍"]')!.click();   // and it opens again: nothing left behind
+      await flush();
+      expect(card('👍')!.hasAttribute('data-open')).toBe(true);
+    });
+
+    it('with a finger, a tap on another chip moves the card there, and a second tap on the same chip closes it', async () => {
+      const h = open({}, two());
+      h.coarse.value = true;
+      await flush();
+      root.querySelector<HTMLButtonElement>('[data-chip="👍"]')!.click();
+      await flush();
+      root.querySelector<HTMLButtonElement>('[data-chip="❤️"]')!.click();
+      await flush();
+      expect(card('👍')!.hasAttribute('data-open')).toBe(false);
+      expect(card('❤️')!.hasAttribute('data-open')).toBe(true);
+      root.querySelector<HTMLButtonElement>('[data-chip="❤️"]')!.click();
+      await flush();
+      expect(root.querySelector('.who-pop[data-open]')).toBeNull();
+    });
+
+    it('closes an open card on Escape', async () => {
+      const h = open({}, two());
+      h.coarse.value = true;
+      await flush();
+      const chip = root.querySelector<HTMLButtonElement>('[data-chip="👍"]')!;
+      chip.click();
+      await flush();
+      expect(card('👍')!.hasAttribute('data-open')).toBe(true);
+      chip.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await flush();
+      expect(root.querySelector('.who-pop[data-open]')).toBeNull();
+    });
+
+    it('hides a hover card on Escape until the pointer or focus leaves the chip', async () => {
+      open({}, two());
+      await flush();
+      const box = root.querySelector('[data-chip="👍"]')!.closest<HTMLElement>('.chipbox')!;
+      box.querySelector('button')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      expect(box.hasAttribute('data-hush')).toBe(true);
+      box.dispatchEvent(new PointerEvent('pointerleave'));
+      expect(box.hasAttribute('data-hush')).toBe(false);
+    });
+  });
+
   describe('a double tap with a finger', () => {
     const touch = (target: Element, type: 'pointerdown' | 'pointerup', pointerType = 'touch') =>
       target.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { pointerType, clientX: 100, clientY: 100 }));
@@ -5606,10 +5688,10 @@ describe('chat: stickers', () => {
     await toggle();
     expect(root.querySelector('[data-picker-toggle]')!.getAttribute('aria-expanded')).toBe('true');
     const buttons = [...panel()!.querySelectorAll('[data-sticker-pack]')];
-    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(STICKER_PACKS.map((p) => vietnamese.stickerPacks[p.key]));
+    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(STICKER_PACKS.map((p) => vietnamese.emojiGroups[p.key]));
     expect(buttons[0]!.getAttribute('aria-pressed')).toBe('true');
     expect(shown()).toEqual(STICKER_PACKS[0]!.codes);
-    expect(text(panel()!)).toContain('Cảm xúc');
+    expect(text(panel()!)).toContain('Mặt cười');
     expect(root.querySelector('[data-send-sticker="1f602"]')!.getAttribute('aria-label')).toBe('Gửi nhãn dán 😂');
     expect(root.querySelector<HTMLImageElement>('[data-send-sticker="1f602"] img')!.getAttribute('src')).toBe('/stickers/1f602.svg');
     expect(text(panel()!)).toContain('Noto Emoji của Google, giấy phép Apache 2.0; cờ các nước thuộc phạm vi công cộng.');
@@ -5629,7 +5711,7 @@ describe('chat: stickers', () => {
     await toggle();
     await flush();
     const buttons = [...panel()!.querySelectorAll('[data-sticker-pack]')];
-    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual([...STICKER_PACKS.map((p) => vietnamese.stickerPacks[p.key]), 'Mèo nhà']);
+    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual([...STICKER_PACKS.map((p) => vietnamese.emojiGroups[p.key]), 'Mèo nhà']);
     await pack(STICKER_PACKS.length);
     expect(shown()).toEqual([mine]);
     expect(root.querySelector<HTMLImageElement>(`[data-send-sticker="${mine}"] img`)!.getAttribute('src')).toBe('/api/stickers/0f8fad5bd9cb469fa16570867728950e');
@@ -5681,7 +5763,7 @@ describe('chat: stickers', () => {
     expect(root.querySelector('[data-sticker-pack="-1"]')).toBeNull();
     await tap('1f602');
     expect(shown()).toEqual(STICKER_PACKS[0]!.codes);   // stays on the pack being chosen from
-    await pack(2);
+    await pack(STICKER_PACKS.findIndex((p) => p.codes.includes('2764')));
     await tap('2764');
     await pack(0);
     await tap('1f602');
@@ -5700,7 +5782,7 @@ describe('chat: stickers', () => {
     for (const [i, p] of STICKER_PACKS.entries()) {
       await pack(i);
       expect(shown(), p.key).toEqual(p.codes);
-      expect(text(panel()!.querySelector('h3')!)).toBe(vietnamese.stickerPacks[p.key]);
+      expect(text(panel()!.querySelector('h3')!)).toBe(vietnamese.emojiGroups[p.key]);
     }
     expect(STICKER_PACKS.flatMap((p) => p.codes)).toEqual(STICKERS);
   });

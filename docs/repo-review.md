@@ -68,8 +68,9 @@ the owner approves. Then fix in small batches, one branch and pull request each,
     everything before it everywhere that person can reach a message (history, sync, search, pins, media, quotes,
     reactions, recall, live updates, files); a mark unread never moves the read position; pinned order; the "⋯" only on
     the open row and under a mouse; the long press (a half-second timer and the browser's own `contextmenu`, the first one wins, one menu) and the tap that may follow it; block and leave ask first, and a leader is told to hand over before leaving; a group in Contacts has its own short menu.
-15. **Stickers.** The page's packs, the server's list and the files agree; no sticker ever offered is dropped (sent ones
-    must still draw); each SVG is upstream's, with no script or outside reference.
+15. **Stickers.** The page's stickers come from the emoji list, the server takes the pictures as its list, and the two
+    agree (a page test); no sticker ever offered is dropped (sent ones must still draw); each SVG is upstream's, byte for
+    byte, with no script or outside reference.
 16. **Settings and looks.** Each part's address, the owner's parts refused to a member by the server as well as the page;
     every colour's text pairs at 4.5 to 1 or better in both themes; backgrounds readable under grey text; a redrawn tile
     under a new `?v=`.

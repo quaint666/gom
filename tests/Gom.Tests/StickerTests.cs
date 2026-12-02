@@ -80,7 +80,7 @@ public class StickerTests(AppFixture app) : IClassFixture<AppFixture>
         var p = await NewPair();
         foreach (var body in new object[]
         {
-            new { clientId = Guid.NewGuid(), sticker = "1f4a9" },
+            new { clientId = Guid.NewGuid(), sticker = "0041" },   // the letter A: well formed, but no emoji, so never a sticker
             new { clientId = Guid.NewGuid(), sticker = "" },
             new { clientId = Guid.NewGuid(), sticker = "../../etc/passwd" },
             new { clientId = Guid.NewGuid(), sticker = "1f602", body = "haha" },
@@ -143,21 +143,14 @@ public class StickerTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal(p.A.Id, reply.GetProperty("sender").GetProperty("id").GetGuid());
     }
 
+    /// <summary>The pictures are the list (one for each emoji, ScriptTests/stickers.test.ts checks them against the page's), and each is served.</summary>
     [Fact]
-    public async Task The_page_lists_the_same_stickers_as_the_server_and_each_picture_is_served()
+    public async Task The_server_takes_the_pictures_as_its_list_and_serves_each()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Gom.slnx"))) dir = dir.Parent;
-        var page = await File.ReadAllTextAsync(Path.Combine(dir!.FullName, "src", "Gom.Web", "Scripts", "stickers.ts"), cancellationToken: TestContext.Current.CancellationToken);
-        // Every code inside the packs' list, up to its closing "];".
-        var listed = Regex.Match(page, @"STICKER_PACKS: readonly StickerPack\[\] = \[(.*?)\n\];", RegexOptions.Singleline).Groups[1].Value;
-        var offered = Regex.Matches(listed, @"'([0-9a-f_]+)'").Select(m => m.Groups[1].Value).ToList();
-        var notOffered = Regex.Matches(Regex.Match(page, @"NOT_OFFERED: readonly string\[\] = \[(.*?)\n\];", RegexOptions.Singleline).Groups[1].Value, @"'([0-9a-f_]+)'")
-            .Select(m => m.Groups[1].Value).ToList();
-        Assert.True(Stickers.NotOffered.SetEquals(notOffered));
-        Assert.Empty(offered.Intersect(notOffered));
-        List<string> codes = [.. offered, .. notOffered];
-        Assert.Equal(Stickers.Allowed.Count, codes.Count);
+        var codes = Directory.GetFiles(Path.Combine(dir!.FullName, "src", "Gom.Web", "wwwroot", "stickers"), "*.svg").Select(Path.GetFileNameWithoutExtension).OfType<string>().ToList();
+        Assert.Equal(1849, codes.Count);
         Assert.True(Stickers.Allowed.SetEquals(codes));
 
         var client = app.Factory.CreateClient();
@@ -210,31 +203,6 @@ public class StickerTests(AppFixture app) : IClassFixture<AppFixture>
             }
         }
         Assert.Empty(bad);
-    }
-
-    /// <summary>Noto Emoji's emoji_aliases.txt (commit 99701e0): each region it draws with another region's flag, and that region.</summary>
-    private static readonly (string Alias, string Target)[] NotoFlagAliases =
-    [
-        ("1f1e7_1f1fb", "1f1f3_1f1f4"), ("1f1e8_1f1f5", "1f1eb_1f1f7"), ("1f1e9_1f1ec", "1f1ee_1f1f4"), ("1f1ea_1f1e6", "1f1ea_1f1f8"),
-        ("1f1ed_1f1f2", "1f1e6_1f1fa"), ("1f1f2_1f1eb", "1f1eb_1f1f7"), ("1f1f8_1f1ef", "1f1f3_1f1f4"), ("1f1fa_1f1f2", "1f1fa_1f1f8"),
-    ];
-
-    [Fact]
-    public void No_two_offered_stickers_share_a_picture_and_each_alias_not_offered_is_its_target_s_picture()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Gom.slnx"))) dir = dir.Parent;
-        var stickers = Path.Combine(dir!.FullName, "src", "Gom.Web", "wwwroot", "stickers");
-        string Hash(string code) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(Path.Combine(stickers, code + ".svg"))));
-
-        var shared = Stickers.Allowed.Except(Stickers.NotOffered).GroupBy(Hash).Where(g => g.Count() > 1).Select(g => string.Join(" = ", g.Order()));
-        Assert.Empty(shared);
-        foreach (var (alias, target) in NotoFlagAliases)
-        {
-            Assert.True(Stickers.NotOffered.Contains(alias), alias);
-            Assert.False(Stickers.NotOffered.Contains(target), target);
-            Assert.Equal(Hash(target), Hash(alias));
-        }
     }
 
     [Fact]

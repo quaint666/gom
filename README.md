@@ -2,7 +2,7 @@
 
 A small web chat for family and friends, joined by invite or by asking and being approved by the owner, with message history kept on the server so it is there on every device. On the web, and as an Android app (`android/`). The UI is in Vietnamese, with English as each person's choice; code and docs are in English.
 
-Status: in use by the family, in production and on a staging host; the Android app is getting ready for Google Play. What each release brought is in `docs/releases.md`; what is not built yet and what comes next is in `docs/next-session.md`.
+Status: in use by the family, in production and on a staging host; the Android app is on Google Play's internal testing for the family and friends. What each release brought is in `docs/releases.md`; what is not built yet and what comes next is in `docs/next-session.md`.
 
 ## Run it locally
 

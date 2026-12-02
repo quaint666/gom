@@ -10,6 +10,8 @@
   @keyframes fade { from { opacity: 0; } }
   .viewer { animation: fade .15s var(--ease); }
   .note-pop { animation: pop .12s var(--ease); transform-origin: top left; }
+  .who-pop { animation: pop .12s var(--ease); }   /* from its own corner (transform-origin in 30-thread.css); leaving is chat.ts's */
+  .who-pop[data-measure] { animation: none; }   /* measured at its real size, not mid-pop */
   /* Dialogs come in as menus do: the shade fades, the dialog pops from a little smaller on a computer and rises as a sheet on a phone
      (leaving is motion.ts's). The panel's inner views (members, pictures and files, disappearing messages, management) fade in. */
   @keyframes dialog-pop { from { opacity: 0; transform: scale(.96); } }
