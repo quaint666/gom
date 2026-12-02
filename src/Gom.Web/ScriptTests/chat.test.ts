@@ -7009,6 +7009,25 @@ describe('chat: voice messages', () => {
     expect(h.timers.filter((t) => t.live && t.ms === 1000)).toHaveLength(0);
   });
 
+  it('keeps the sound card, and so a tap on its play button, when the message turns from sending to sent', async () => {
+    const r = recorder();
+    let sent!: (m: ChatMessage) => void;
+    const send = vi.fn(() => new Promise<ReturnType<typeof ok<ChatMessage>>>((resolve) => { sent = (m) => resolve(ok(m)); }));
+    open(vi.fn(async () => r), { upload: vi.fn(async () => ok(voiceAtt('v1'))), send });
+    await flush();
+    mic()!.click();
+    await flush();
+    bar()!.querySelector<HTMLButtonElement>('[data-voice-send]')!.click();
+    await flush();
+    const before = root.querySelector('[data-audio="v1"] audio');
+    expect(root.querySelector('.mrow[data-state="sending"]')).not.toBeNull();
+    expect(before).not.toBeNull();
+    sent({ ...msg(1, 'mom', '', at(10), C1), clientId: 'new-1', attachments: [voiceAtt('v1')] });
+    await flush();
+    expect(root.querySelector('.mrow[data-state="sending"]')).toBeNull();
+    expect(root.querySelector('[data-audio="v1"] audio')).toBe(before);   // the same card, not a new one drawn in its place
+  });
+
   it('stops and sends by itself at five minutes', async () => {
     const r = recorder();
     const send = vi.fn(async (c: string, clientId: string, body: string) => ok({ ...msg(1, 'mom', body, at(10), c), clientId }));

@@ -134,12 +134,35 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
     [Fact]
     public async Task Every_page_carries_the_release_number_from_the_version_file()
     {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Gom.slnx"))) dir = dir.Parent;
-        var release = (await File.ReadAllTextAsync(Path.Combine(dir!.FullName, "VERSION"), cancellationToken: TestContext.Current.CancellationToken)).Trim();
+        var release = await ReleaseInTheVersionFile();
         Assert.Matches(@"^\d+\.\d+\.\d+$", release);
         var html = await (await factory.CreateClient().GetAsync("/sign-in", cancellationToken: TestContext.Current.CancellationToken)).Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         Assert.Contains($"data-version=\"{release}\"", html);
+    }
+
+    private static string RepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Gom.slnx"))) dir = dir.Parent;
+        return dir!.FullName;
+    }
+
+    private static async Task<string> ReleaseInTheVersionFile() =>
+        (await File.ReadAllTextAsync(Path.Combine(RepoRoot(), "VERSION"), TestContext.Current.CancellationToken)).Trim();
+
+    /// <summary>
+    /// "Có gì mới" names the first release of its list as the latest, and Settings says so. A release that raised VERSION and forgot its
+    /// entry showed an older "latest" and failed nothing: the first entry of each language is the release in the VERSION file.
+    /// </summary>
+    [Theory]
+    [InlineData("vi.ts")]
+    [InlineData("en.ts")]
+    public async Task The_whats_new_list_starts_with_the_release_in_the_version_file(string strings)
+    {
+        var text = await File.ReadAllTextAsync(Path.Combine(RepoRoot(), "src", "Gom.Web", "Scripts", "strings", strings), TestContext.Current.CancellationToken);
+        var first = System.Text.RegularExpressions.Regex.Match(text, @"releases:\s*\[\s*\{\s*version:\s*'(\d+\.\d+\.\d+)'");
+        Assert.True(first.Success, "the first release of whatsNew.releases was not found");
+        Assert.Equal(await ReleaseInTheVersionFile(), first.Groups[1].Value);
     }
 
     /// <summary>Where the code and bug reports are: from the configuration (the upstream repository by default), https only, escaped.</summary>
