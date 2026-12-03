@@ -946,6 +946,8 @@ export const vi = {
     /** Who runs this Gom, from the server's configuration (Site:Operator); this when it is not set. */
     operatorFallback: 'người quản trị trang này',
     intro: (operator: string) => `Gom là ứng dụng nhắn tin riêng cho gia đình và bạn bè, do ${operator} vận hành. Đây không phải dịch vụ của một công ty: Gom không có quảng cáo, không bán dữ liệu và không đưa dữ liệu của bạn cho ai để quảng cáo. Trang này nói Gom lưu gì, ai thấy được, lưu bao lâu và bạn xóa thế nào.`,
+    proxy: (name: string) => `Mọi dữ liệu đi tới và đi từ Gom đều qua ${name}, và bên đó có thể đọc được.`,
+    backups: (days: string) => `Dữ liệu đã xóa có thể còn trong bản sao lưu tới ${days} ngày.`,
     sections: [
       { heading: 'Gom lưu những gì', items: [
         'Tài khoản: Gom ID, tên hiển thị, mật khẩu (chỉ lưu dạng đã băm, không ai đọc lại được), ảnh đại diện nếu bạn đặt, ngôn ngữ và giao diện bạn chọn, và lời giới thiệu nếu bạn xin tham gia.',
@@ -956,7 +958,7 @@ export const vi = {
         'Ứng dụng Android: mã mà Firebase cấp cho điện thoại để đánh thức nó khi có tin nhắn hay cuộc gọi.',
         'Cuộc gọi thoại (ứng dụng Android): ai gọi ai, lúc nào, bao lâu và kết thúc thế nào. Gom không ghi âm cuộc gọi.',
       ] },
-      { heading: 'Ai thấy được', items: [
+      { heading: 'Ai thấy được', about: 'access', items: [
         'Tin nhắn trong một cuộc trò chuyện chỉ những người trong cuộc trò chuyện đó thấy.',
         'Người vận hành quản lý máy chủ, nên về kỹ thuật có thể truy cập dữ liệu lưu trên đó. Tin nhắn được mã hóa trên đường truyền (HTTPS) nhưng không được mã hóa đầu cuối. Người vận hành không đọc tin nhắn của bạn, trừ khi cần để sửa lỗi hoặc khi pháp luật buộc.',
         'Trang quản trị của người vận hành cho thấy danh sách thành viên, lời giới thiệu của người xin tham gia, và dung lượng theo nhóm hay theo người gửi; không cho thấy ai nhắn riêng với ai.',
@@ -973,7 +975,7 @@ export const vi = {
         'Chỉ người được mời hoặc được người vận hành duyệt mới vào được Gom.',
         'Dữ liệu được sao lưu định kỳ để không mất khi máy chủ hỏng.',
       ] },
-      { heading: 'Lưu bao lâu và xóa thế nào', items: [
+      { heading: 'Lưu bao lâu và xóa thế nào', about: 'keeping', items: [
         'Dữ liệu được giữ cho đến khi bạn hoặc người vận hành xóa.',
         'Thu hồi một tin nhắn là xóa nó với mọi người. "Xóa hội thoại" chỉ xóa ở phía bạn; người khác vẫn thấy.',
         'Bạn có thể xóa tài khoản trong Cài đặt › Tài khoản. Tên hiển thị, mật khẩu, ảnh đại diện, bạn bè, danh sách chặn và thông báo bị xóa ngay, mọi thiết bị bị đăng xuất. Gom ID được giữ lại để không ai dùng lại. Tin nhắn bạn đã gửi vẫn ở lại trong cuộc trò chuyện của người khác dưới tên "Tài khoản đã xóa", vì đó cũng là lịch sử của họ; muốn xóa tin nào, hãy thu hồi trước khi xóa tài khoản.',

@@ -83,7 +83,7 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
     private static async Task<JsonElement> LimitsOf(HttpClient client, string path)
     {
         var html = await (await client.GetAsync(path)).Content.ReadAsStringAsync();
-        var attribute = Regex.Match(html, "<body data-page=\"[a-z]+\" data-limits=\"([^\"]*)\" data-operator=\"[^\"]*\" data-source=\"[^\"]*\" data-version=\"\\d+\\.\\d+\\.\\d+\" data-video-script=\"/js/video(\\.[0-9a-f]{10})?\\.js\">");
+        var attribute = Regex.Match(html, "<body data-page=\"[a-z]+\" data-limits=\"([^\"]*)\" data-operator=\"[^\"]*\" data-source=\"[^\"]*\" data-proxy=\"[^\"]*\" data-backup-days=\"[^\"]*\" data-version=\"\\d+\\.\\d+\\.\\d+\" data-video-script=\"/js/video(\\.[0-9a-f]{10})?\\.js\">");
         Assert.True(attribute.Success);   // the video converter's address, fingerprinted when the build made a copy
         return JsonDocument.Parse(WebUtility.HtmlDecode(attribute.Groups[1].Value)).RootElement.Clone();
     }
@@ -178,6 +178,26 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
             using var none = factory.WithWebHostBuilder(b => b.UseSetting("Site:SourceUrl", refused));
             Assert.Contains("data-source=\"\"", await (await none.CreateClient().GetAsync("/privacy", cancellationToken: TestContext.Current.CancellationToken)).Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         }
+    }
+
+    /// <summary>Who carries the traffic and how long backups keep deleted data are facts of one server: configuration only.</summary>
+    [Fact]
+    public async Task The_proxy_and_the_backup_days_reach_the_privacy_page_only_when_set()
+    {
+        async Task<string> Page(string? proxy, string? days)
+        {
+            using var own = factory.WithWebHostBuilder(b =>
+            {
+                if (proxy is not null) b.UseSetting("Site:Proxy", proxy);
+                if (days is not null) b.UseSetting("Site:BackupKeepDays", days);
+            });
+            return await (await own.CreateClient().GetAsync("/privacy", TestContext.Current.CancellationToken)).Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        }
+
+        Assert.Contains("data-proxy=\"\" data-backup-days=\"\"", await Page(null, null));
+        Assert.Contains("data-proxy=\"A &amp; &quot;B&quot;\" data-backup-days=\"120\"", await Page(" A & \"B\" ", "120"));
+        Assert.Contains("data-backup-days=\"\"", await Page(null, "0"));
+        Assert.Contains("data-backup-days=\"\"", await Page(null, "-3"));
     }
 
     [Fact]

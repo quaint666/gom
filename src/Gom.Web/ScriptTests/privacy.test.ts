@@ -45,7 +45,22 @@ describe('the privacy policy', () => {
 
   it('dates itself in the page language', () => {
     mount('');
-    expect(root.querySelector('[data-policy-date]')?.textContent).toBe('Cập nhật ngày 26 tháng 11, 2026');
+    expect(root.querySelector('[data-policy-date]')?.textContent).toBe('Cập nhật ngày 3 tháng 12, 2026');
+  });
+
+  it('says who carries the traffic and how long backups keep deleted data, in their parts, as the server was configured', () => {
+    mountPrivacy(root, '', { contact: contact as never }, '', { proxy: ' <b>Proxy Co</b> ', backupDays: '120' });
+    const part = (heading: string) => [...root.querySelectorAll('section')].find((s) => s.querySelector('h2')?.textContent === heading)!;
+    expect(part('Ai thấy được').querySelector('[data-policy-proxy]')?.textContent).toBe('Mọi dữ liệu đi tới và đi từ Gom đều qua <b>Proxy Co</b>, và bên đó có thể đọc được.');
+    expect(part('Lưu bao lâu và xóa thế nào').querySelector('[data-policy-backups]')?.textContent).toBe('Dữ liệu đã xóa có thể còn trong bản sao lưu tới 120 ngày.');
+    expect(root.querySelector('[data-privacy] b b')).toBeNull();
+    expect(en.privacy.proxy('Proxy Co')).toBe('All traffic to and from Gom passes through Proxy Co, which can read it.');
+    expect(en.privacy.backups('120')).toBe('Deleted data can stay in backups for up to 120 days.');
+  });
+
+  it('says nothing of a proxy or of backup days when neither is configured', () => {
+    mountPrivacy(root, '', { contact: contact as never }, '', { proxy: ' ', backupDays: '' });
+    expect(root.querySelector('[data-policy-proxy], [data-policy-backups]')).toBeNull();
   });
 
   it('has every part, each a heading with its points', () => {

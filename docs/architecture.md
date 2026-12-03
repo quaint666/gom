@@ -164,7 +164,8 @@ What each part is for, and the file that shows it:
 - **Notifications** (`Push/`). After a send commits, a job goes on a bounded queue (512); `PushSender` works through it off the
   request path. Section 5.3 follows one.
 - **Calls** (`Chat/Call*.cs`, `Chat/Turn.cs`, `Push/CallPusher.cs`). Section 5.4 follows one.
-- **Background jobs.** `AttachmentJanitor` deletes uploads no message took within an hour; `DisappearingJanitor` deletes due
+- **Background jobs.** `AttachmentJanitor` deletes uploads no message took within an hour; `OrphanJanitor` deletes, at start and daily, stored
+  files over a day old that no database row names (none when they are more than 20 and more than half of all); `DisappearingJanitor` deletes due
   messages every 30 seconds; `ContactJanitor` ages out contact messages; `CallSweeper` (run by `CallJanitor`) ends calls that
   rang out or went silent; `TurnRevoker` takes relay logins back; `GroupPurger` takes a closed group's messages, files and row
   out (a disband, a leader leaving alone, the owner deleting an empty group: the request only marks the group closed, with

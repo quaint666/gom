@@ -929,6 +929,8 @@ export const en: Strings = {
     updated: (date: string) => `Updated ${date}`,
     operatorFallback: 'the person who runs this site',
     intro: (operator: string) => `Gom is a private messaging app for family and friends, run by ${operator}. It is not a company's service: Gom has no ads, does not sell data, and gives your data to no one for advertising. This page says what Gom keeps, who can see it, how long it is kept and how you delete it.`,
+    proxy: (name: string) => `All traffic to and from Gom passes through ${name}, which can read it.`,
+    backups: (days: string) => `Deleted data can stay in backups for up to ${days} days.`,
     sections: [
       { heading: 'What Gom keeps', items: [
         'Your account: your Gom ID, display name, password (stored only as a hash nobody can read back), profile picture if you set one, the language and look you choose, and what you wrote if you asked to join.',
@@ -939,7 +941,7 @@ export const en: Strings = {
         'The Android app: the code Firebase gives the phone, used to wake it for a message or a call.',
         'Voice calls (Android app): who called whom, when, for how long and how the call ended. Gom does not record calls.',
       ] },
-      { heading: 'Who can see it', items: [
+      { heading: 'Who can see it', about: 'access', items: [
         'Messages in a conversation are seen only by the people in that conversation.',
         'The operator runs the server, so they can technically reach the data stored on it. Messages are encrypted in transit (HTTPS) but not end to end. The operator does not read your messages, except when needed to fix a problem or when the law requires it.',
         "The operator's pages show the list of members, what people who asked to join wrote, and storage by group or by sender; they do not show who talks privately with whom.",
@@ -956,7 +958,7 @@ export const en: Strings = {
         'Only people who were invited, or approved by the operator, can get into Gom.',
         'Data is backed up regularly so it is not lost if the server fails.',
       ] },
-      { heading: 'How long it is kept, and deleting it', items: [
+      { heading: 'How long it is kept, and deleting it', about: 'keeping', items: [
         'Data is kept until you or the operator delete it.',
         'Taking back (recalling) a message deletes it for everyone. "Delete conversation" deletes it only for you; others still see it.',
         'You can delete your account in Settings › Account. Your display name, password, profile picture, friends, blocks and notifications are deleted at once, and every device is signed out. Your Gom ID is kept so nobody can take it. Messages you sent stay in other people’s conversations under "Deleted account", since they are their history too; to delete a message, take it back before deleting your account.',

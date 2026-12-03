@@ -86,6 +86,7 @@ builder.Services.AddSingleton<ImageLimiter>(sp =>
     return new ImageLimiter(o.ImageSlots > 0 ? o.ImageSlots : Math.Max(1, Environment.ProcessorCount / 2), TimeSpan.FromSeconds(o.ImageWaitSeconds));
 });
 builder.Services.AddHostedService<AttachmentJanitor>();
+builder.Services.AddHostedService<OrphanJanitor>();
 builder.Services.AddHostedService<DisappearingJanitor>();
 builder.Services.AddSingleton<Gom.Web.Social.GroupPurgeSignal>();
 builder.Services.AddHostedService<Gom.Web.Social.GroupPurger>();
