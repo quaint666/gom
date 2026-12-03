@@ -814,6 +814,10 @@ export const en: Strings = {
     version: (version: string): string => `Version ${version}`,
     latest: (version: string): string => `Latest: v${version}`,
     releases: [
+      { version: '1.8.1', items: [
+        'The privacy policy now says if a service in front of Gom can read its traffic, and how long deleted data can stay in backups.',
+        'Files left behind after a deletion that was interrupted are now cleaned up automatically.',
+      ] },
       { version: '1.8.0', items: [
         'Share into Gom (Android app): choose Gom in another app\'s Share list, pick a conversation, and the text, pictures, video or files are ready in its message box. Nothing is sent until you send it.',
         'Take your reaction back from the "who reacted" card: your row says "Click to remove" (computer) or "Tap to remove" (phone); click or tap it to remove your reaction.',

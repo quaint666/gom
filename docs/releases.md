@@ -51,6 +51,18 @@ Between releases, staging may run newer code than its number says: the number mo
 
 ## What's new
 
+### 1.8.1 (3 December 2026)
+
+The privacy policy says more about a server, and leftover upload files are cleaned up (#299). No migration, and no change to
+the Android app's own code.
+
+**Changes**
+- The privacy policy can say that a service in front of the server can read its traffic (`Site__Proxy`) and how long deleted
+  data can stay in backups (`Site__BackupKeepDays`). Each sentence shows only when its setting is set.
+- Fix: a delete removes rows first and files after, so a stop or a failed delete in between left files for good. Stored files
+  over a day old that no row names are now deleted at start and daily, never when they are more than 20 and more than half of
+  all files. **Restore the database and the uploads folder together, before the app starts** (`docs/operations.md`).
+
 ### 1.8.0 (2 December 2026)
 
 Sharing into Gom, the licence, taking a reaction back from its card, disbanding in the background, and sealed two-step keys: one
