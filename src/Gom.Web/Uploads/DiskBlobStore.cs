@@ -113,6 +113,11 @@ public sealed partial class DiskBlobStore : IBlobStore
         return File.Exists(path) ? new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, FileOptions.Asynchronous | FileOptions.SequentialScan) : null;
     }
 
+    public IEnumerable<StoredBlob> List() =>
+        Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories)
+            .Where(file => Valid().IsMatch(Path.GetFileName(file)) && file == PathOf(Path.GetFileName(file)))
+            .Select(file => new StoredBlob(Path.GetFileName(file), File.GetLastWriteTimeUtc(file)));
+
     public void Delete(string name)
     {
         var path = PathOf(name);

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Gom.Web.Auth;
 using Gom.Web.Chat;
@@ -112,6 +113,8 @@ public static class Pages
         .Replace("{limits}", Escape(limits), StringComparison.Ordinal)
         .Replace("{operator}", Escape(site.Operator.Trim()), StringComparison.Ordinal)
         .Replace("{source}", Escape(site.Source()), StringComparison.Ordinal)
+        .Replace("{proxy}", Escape(site.Proxy.Trim()), StringComparison.Ordinal)
+        .Replace("{backupDays}", site.BackupKeepDays > 0 ? site.BackupKeepDays.ToString(CultureInfo.InvariantCulture) : "", StringComparison.Ordinal)
         .Replace("{version}", Escape(Release), StringComparison.Ordinal);
 
     // Only what HTML needs (WebUtility.HtmlEncode would also write "·" as "&#183;").
@@ -134,6 +137,15 @@ public sealed class SiteOptions
     /// address is shown; empty hides the link, so a copy run by someone else can point at its own repository or at none.
     /// </summary>
     public string SourceUrl { get; set; } = "";
+
+    /// <summary>
+    /// A service in front of this Gom that can read its traffic (it ends the TLS), named in the privacy policy. Empty: the policy
+    /// says nothing of one.
+    /// </summary>
+    public string Proxy { get; set; } = "";
+
+    /// <summary>The most days deleted data stays in this server's backups, said in the privacy policy. 0: the policy gives no number.</summary>
+    public int BackupKeepDays { get; set; }
 
     /// <summary>The address to show, or empty when there is none or it is not https.</summary>
     public string Source() => Uri.TryCreate(SourceUrl.Trim(), UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps ? u.AbsoluteUri : "";

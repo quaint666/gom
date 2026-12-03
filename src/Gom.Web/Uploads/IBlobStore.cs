@@ -1,5 +1,8 @@
 namespace Gom.Web.Uploads;
 
+/// <summary>One stored blob.</summary>
+public sealed record StoredBlob(string Name, DateTimeOffset Written);
+
 /// <summary>Where the bytes of uploads live. A name is made by the server (a random id, with ".t" for the small version), never by a client.</summary>
 public interface IBlobStore
 {
@@ -17,6 +20,9 @@ public interface IBlobStore
 
     /// <summary>The bytes to read, or null when there is nothing under that name.</summary>
     Stream? OpenRead(string name);
+
+    /// <summary>Everything stored under a name the server makes, and when each was last written.</summary>
+    IEnumerable<StoredBlob> List();
 
     /// <summary>Removes it; nothing there is not an error.</summary>
     void Delete(string name);

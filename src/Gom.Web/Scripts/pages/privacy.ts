@@ -6,14 +6,16 @@ import { brand, errorBox } from '../ui.js';
 import { say } from '../say.js';
 
 /** When the policy's words last changed: shown at the top, in the page's language. Change it with the words. */
-export const POLICY_DATE = '2026-11-26';
+export const POLICY_DATE = '2026-12-03';
 
 /**
  * The privacy policy, in the page's language (a signed-in person's choice as this device knows it, else the browser's), and a form
  * to write to the operator (Play wants a way to ask about privacy). Public: no sign-in needed. Who runs this Gom comes from the
- * server's configuration (`data-operator`, Site:Operator).
+ * server's configuration (`data-operator`, Site:Operator), and so do a proxy that can read the traffic (Site:Proxy) and how long
+ * backups keep deleted data (Site:BackupKeepDays), each said only when set.
  */
-export function mountPrivacy(root: HTMLElement, operator: string, api: Pick<Api, 'contact'>, source = ''): void {
+export function mountPrivacy(root: HTMLElement, operator: string, api: Pick<Api, 'contact'>, source = '', server: { proxy: string; backupDays: string } = { proxy: '', backupDays: '' }): void {
+  const proxy = server.proxy.trim();
   const date = new Intl.DateTimeFormat(say.locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${POLICY_DATE}T00:00:00Z`));
   const who = operator.trim() === '' ? say.privacy.operatorFallback : operator.trim();
   let body = '';
@@ -52,7 +54,9 @@ export function mountPrivacy(root: HTMLElement, operator: string, api: Pick<Api,
       <p class="hint" data-policy-date>${say.privacy.updated(date)}</p>
       <p data-policy-intro>${say.privacy.intro(who)}</p>
       ${say.privacy.sections.map((s) => html`
-        <section><h2>${s.heading}</h2><ul>${s.items.map((item) => html`<li>${item}</li>`)}</ul></section>`)}
+        <section><h2>${s.heading}</h2><ul>${s.items.map((item) => html`<li>${item}</li>`)}
+          ${s.about === 'access' && proxy !== '' ? html`<li data-policy-proxy>${say.privacy.proxy(proxy)}</li>` : nothing}
+          ${s.about === 'keeping' && server.backupDays !== '' ? html`<li data-policy-backups>${say.privacy.backups(server.backupDays)}</li>` : nothing}</ul></section>`)}
       ${source === '' ? nothing : html`<section data-source><h2>${say.privacy.sourceHeading}</h2><p>${say.privacy.sourceLead} <a href=${source} target="_blank" rel="noopener" data-source-link>${source}</a></p></section>`}
       <section data-contact><h2>${say.privacy.contactHeading}</h2><p>${say.privacy.contactLead(limits().contactKeepDays)}</p>${form()}</section>
       <a class="btn secondary home-btn" href="/" data-home>${icons.back()}${say.privacy.home}</a>
