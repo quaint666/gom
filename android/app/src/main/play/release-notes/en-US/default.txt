@@ -1,1 +1,1 @@
-Share text, pictures, video and files into Gom from any app. Take your reaction back by tapping it in the card that shows who reacted. Disbanding a big group is instant. Playing a voice message right after sending it now works. Plus fixes.
+The privacy policy now says who else can read traffic and how long deleted data can stay in backups. Leftover files from interrupted deletions are cleaned up.

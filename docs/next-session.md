@@ -1,14 +1,18 @@
 # Next session: where things stand and what comes next
 
-Last checked 2026-12-02: 1.8.0 is released and live on staging and production. What each release brought is in `docs/releases.md`, and the reasons are in
+Last checked 2026-12-03: 1.8.0 is released; this file arrives with the 1.8.1 release pull request. What each release brought is in `docs/releases.md`, and the reasons are in
 `docs/decisions.md`. This file is only the present: where things stand, what is next, what is limited and what nobody has
 seen yet. Claims are marked **[verified]** (seen in the code or real output), **[stated]** (someone said so; who is given),
 or **[inferred]** (reasoned, not tried).
 
 ## 1. Where things stand
 
-- **The web** is at 1.8.0, tagged `v1.8.0` on `497be1d`, published on GitHub (2026-12-02) **[verified: `gh release view v1.8.0`]** and live on staging and
-  in production **[stated: H, 2026-12-02]**. It brought Share into Gom (the app only), the AGPL licence, taking a reaction back from its card,
+- **1.8.1** is not tagged yet. Its change (#299, `793c6c5`) runs in production, with the proxy and backup-days settings set and
+  `/privacy` showing both **[stated: the operations session, 2026-12-03]**; old pictures, avatars and stickers still load and the
+  new sweep logged nothing **[stated: H, with the log search's output, 2026-12-03]**. Left, each on H's go: the release commit to
+  staging and production, the tag, the GitHub release and the Play upload.
+- **The last tagged release** is 1.8.0, tagged `v1.8.0` on `497be1d`, published on GitHub (2026-12-02) **[verified: `gh release view v1.8.0`]**; it went live on staging and
+  in production that day **[stated: H, 2026-12-02]**. It brought Share into Gom (the app only), the AGPL licence, taking a reaction back from its card,
   disbanding a group in the background, the menu with no scrollbar, no lost tap on a sound while it is sent, and two-step keys
   sealed under `TwoStep__EncryptionKey` (required everywhere), plus a test that the page and the server agree on 15 record shapes
   and `docs/lessons.md`. Every release since 1.0.0 is in `docs/releases.md`. The pages were swept in Chrome, Firefox and WebKit on
@@ -39,7 +43,7 @@ or **[inferred]** (reasoned, not tried).
 
 Each is discussed first (design, decisions, what cannot be verified), then built.
 
-0. Nothing is queued. 1.8.0 is out; the next piece of work is H's to choose.
+0. Nothing is queued beyond finishing 1.8.1; the next piece of work is H's to choose.
 1. **Going public on Play** is on hold (H, 2026-12-01). If it resumes: 12 testers for 14 days on the closed track
    (`docs/testers.md`), then the production application.
 
@@ -127,6 +131,9 @@ in the app's WebView; the caller's picture on the ringing screen; voice messages
 authenticator app; the launcher and status-bar icons; a page reloading by itself after the phone slept; the owner's sticker
 packs; the background names; videos from another phone.
 
+- 1.8.1: the sweep of leftover files has never deleted a real one in production (tests only); a restore under its rule was not
+  tried; the number set in `Site__BackupKeepDays` was worked out from the declared backup retention, not read from the running
+  jobs; the Vietnamese privacy sentences were not reported seen in a browser.
 - The group panel between 900 and 1199 px (the info page now shows there); the handle on a sheet is drawn, not draggable; a
   request waiting in "Quản lý nhóm" and a ban were covered by tests, not seen in a browser.
 - **A call that failed once.** One call in about 50 between two apps failed after #171; it is reported as a one-time anomaly

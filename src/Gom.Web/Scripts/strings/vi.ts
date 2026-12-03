@@ -828,6 +828,10 @@ export const vi = {
     version: (version: string): string => `Bản ${version}`,
     latest: (version: string): string => `Mới nhất: v${version}`,
     releases: [
+      { version: '1.8.1', items: [
+        'Chính sách quyền riêng tư giờ cho biết nếu có dịch vụ đứng trước Gom đọc được dữ liệu truyền qua, và dữ liệu đã xóa còn trong bản sao lưu bao lâu.',
+        'Tệp còn sót lại sau một lần xóa bị gián đoạn giờ được tự động dọn.',
+      ] },
       { version: '1.8.0', items: [
         'Chia sẻ vào Gom (ứng dụng Android): chọn Gom trong danh sách Chia sẻ của ứng dụng khác, chọn cuộc trò chuyện, và chữ, ảnh, video hay tệp sẽ nằm sẵn trong ô soạn tin. Chỉ gửi khi bạn bấm gửi.',
         'Gỡ cảm xúc của bạn ngay từ thẻ "ai đã thả": dòng của bạn ghi "Nhấp để gỡ" (máy tính) hoặc "Chạm để gỡ" (điện thoại), nhấp hoặc chạm vào đó là gỡ.',
