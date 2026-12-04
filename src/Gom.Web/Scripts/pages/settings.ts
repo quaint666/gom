@@ -409,23 +409,35 @@ export function mountSettings(root: HTMLElement, api: Api, go: (path: string) =>
     ${u.isOwner ? html`
       ${OWNER_ONLY.map((s) => part(s, openPart() === s ? html`<div class="embed" ${ref((el) => embed(el, isOwnerPart(s) ? s : 'storage'))}></div>` : nothing))}` : nothing}`;
 
+  /**
+   * A refusal is said where the person is looking: at the top of the open part, or in the menu while none is open (a phone shows only
+   * one of the two).
+   */
   const view = () => html`
     <div class="settings" data-open=${section ?? ''}>
       <div class="settings-menu">
         ${appBar({ title: say.settings.title, back: '/' })}
         <div class="page">
-          ${errorBox(error)}
+          ${section === null ? errorBox(error) : nothing}
           ${user === null ? nothing : menu(user)}
         </div>
       </div>
       <div class="settings-pane">
         ${appBar({ title: title(openPart()), back: '/settings' })}
         <div class="page">
+          ${section === null ? nothing : errorBox(error)}
           ${user === null ? nothing : parts(user)}
         </div>
       </div>
     </div>`;
-  const update = () => render(view(), root);
+  /** The refusal last drawn: a new one is brought into view, as the form that was refused may be far below it. */
+  let shownError: Failure | null = null;
+  const update = () => {
+    render(view(), root);
+    if (error === shownError) return;
+    shownError = error;
+    if (error !== null) root.querySelector('.settings > * > .page > [role="alert"]')?.scrollIntoView?.({ block: 'center' });
+  };
 
   async function load(): Promise<void> {
     const [result, blocks] = await Promise.all([api.sessions(), api.blocks()]);
