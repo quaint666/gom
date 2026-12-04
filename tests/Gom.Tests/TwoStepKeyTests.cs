@@ -99,7 +99,7 @@ public class TwoStepKeyTests(AppFixture app) : IClassFixture<AppFixture>
     {
         var (user, _, bytes) = await WithTwoStep();
         await using (var db = app.Db.NewContext())
-            await db.Users.Where(u => u.Id == user.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.TwoStepKey, bytes));   // as 1.7 kept it
+            await db.Users.Where(u => u.Id == user.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.TwoStepKey, bytes), TestContext.Current.CancellationToken);   // as 1.7 kept it
         app.Clock.Advance(TimeSpan.FromSeconds(30));
         using (var before = await SignInWith(user.GomId, bytes)) Assert.Equal(HttpStatusCode.OK, before.StatusCode);   // taken until it is sealed
 
