@@ -4,13 +4,17 @@ Every value that depends on the environment comes from configuration, never from
 
 ## First start
 
-The first start needs an owner account: set `Owner__GomId` and `Owner__Password` (10 characters or more) once, on an empty database, then remove the password from the configuration. Set `TwoStep__EncryptionKey` too (below): the app does not start without it. Apply the database migrations first (`dotnet dotnet-ef database update --project src/Gom.Web`); the app does not do it for you.
+Two settings are needed to run at all: `ConnectionStrings__Default` (PostgreSQL 19) and `TwoStep__EncryptionKey` (below). A third is needed for anyone to do anything: `Auth__AllowedOrigins__0` (then `__1` and so on), each address people open Gom at, exactly as the browser writes it (`https://gom.example`, no path). Every request that changes something, and the socket, must come from one of them; with none, or a wrong one, signing in answers 403 `bad_origin`. The session cookie is `Secure`, so serve Gom over HTTPS (on your own machine Chrome and Firefox also take it from `http://127.0.0.1`).
+
+The first start needs an owner account: set `Owner__GomId` and `Owner__Password` (10 characters or more) once, on an empty database, then remove the password from the configuration. Apply the database migrations first (`dotnet dotnet-ef database update --project src/Gom.Web`); the app does not do it for you.
 
 ## Uploads
 
 Uploads need a folder: set `Uploads__Path` to one (without it the upload endpoints answer 503 and the page shows no attach button). On Linux the picture library needs `fontconfig` installed (`apk add fontconfig` on Alpine, `libfontconfig1` on Debian and Ubuntu; Fedora has it).
 
 A JPEG, PNG or WebP is made upright, scaled down (longer side at most 1600 px, plus a 400 px small version) and stored as WebP, so nothing of the original metadata (location, camera, time) is kept. A moving picture (a GIF, or a WebP with frames) is kept as it was sent, after every frame is checked once, with its still first frame as the small version; it plays in the chat with a pause button. An MP4 video (the page converts one before sending, where the device can: 720p, at a bitrate chosen from its length so it fits `MaxVideoBytes`, or 480p for a longer one) is written to disk as it arrives, kept as sent, and played in the chat with a still picture from the sender. Anything else is a file: stored as it is and only ever served as a download, with a warning on app files such as `.apk`. The limits are settings under `Uploads__` and can change without a new build: `MaxImageBytes` (10 MB), `MaxFileBytes` (25 MB), `MaxAnimatedBytes` (8 MB), `MaxAnimatedAvatarBytes` (1 MB, a moving profile or group picture; a cover cannot move and takes `MaxImageBytes`), `MaxVideoBytes` (45 MB), `MaxPosterBytes` (1 MB), `MaxFrames` (1,000), `MaxAnimatedPixels`, `MaxPerMessage` (10), `MaxPixels`, `DailyBytes` (500 MB a person in any 24 hours), the memory and decoding slots, and the pace of uploads per person. An upload that is not put in a message within `PendingHours` (1) is deleted.
+
+A profile or group picture is cut to the square the person chose and kept as a 256 px WebP with a larger one beside it (at most 1080 px, never enlarged). A moving one is kept as sent, uncut, with a still square of its first frame; it may be `MaxAnimatedAvatarBytes`, and a still one `MaxImageBytes`. A cover is a still picture cut to 8:3 and kept at most 1600×600; a moving one is refused. A picture set on 1.8.1 or earlier has only the 256 px square until it is set again.
 
 ## Sound files, voice messages, disappearing messages and sticker packs
 

@@ -1,27 +1,32 @@
 # Next session: where things stand and what comes next
 
-Last checked 2026-12-03: 1.8.0 is released; this file arrives with the 1.8.1 release pull request. What each release brought is in `docs/releases.md`, and the reasons are in
+Last checked 2026-12-04: 1.8.1 is the last release; `main` is ahead of it and not released. What each release brought is in `docs/releases.md`, and the reasons are in
 `docs/decisions.md`. This file is only the present: where things stand, what is next, what is limited and what nobody has
 seen yet. Claims are marked **[verified]** (seen in the code or real output), **[stated]** (someone said so; who is given),
 or **[inferred]** (reasoned, not tried).
 
 ## 1. Where things stand
 
-- **1.8.1** is not tagged yet. Its change (#299, `793c6c5`) runs in production, with the proxy and backup-days settings set and
-  `/privacy` showing both **[stated: the operations session, 2026-12-03]**; old pictures, avatars and stickers still load and the
-  new sweep logged nothing **[stated: H, with the log search's output, 2026-12-03]**. Left, each on H's go: the release commit to
-  staging and production, the tag, the GitHub release and the Play upload.
-- **The last tagged release** is 1.8.0, tagged `v1.8.0` on `497be1d`, published on GitHub (2026-12-02) **[verified: `gh release view v1.8.0`]**; it went live on staging and
-  in production that day **[stated: H, 2026-12-02]**. It brought Share into Gom (the app only), the AGPL licence, taking a reaction back from its card,
-  disbanding a group in the background, the menu with no scrollbar, no lost tap on a sound while it is sent, and two-step keys
-  sealed under `TwoStep__EncryptionKey` (required everywhere), plus a test that the page and the server agree on 15 record shapes
-  and `docs/lessons.md`. Every release since 1.0.0 is in `docs/releases.md`. The pages were swept in Chrome, Firefox and WebKit on
-  2026-12-02 (17 checks each; no failure after the fix in #293, which the sweep found) **[verified]**.
-- **Google Play:** H's account is verified and the app exists (`io.github.quaint666.gom`, free). 1.8.0 (version code 10800)
-  is on **internal testing** **[verified: `gom-build v1.8.0 publish` output, 2026-12-02]**, which is where the family and friends install from, with its release notes showing,
-  and H and a friend, both on the tester list, can open the app **[stated: H, 2026-12-02]**; 1.7.2's bundle sits unused on the closed track **[stated: H, 2026-12-01]**. Gom stays on internal testing, not public, for now (`docs/decisions.md`). The
-  listing, Data safety, app access (a reviewer account without two-step sign-in), content rating, the foreground-service and
-  full-screen-intent declarations were filled in **[stated: H]**.
+- **On `main`, not released** (since 1.8.1; #301 to #310, where #307 reached `main` through #308): on a computer your own
+  message's menu opens leftwards and one bar runs along the top; a trim takes what was sent up to and including the chosen day;
+  profile and group pictures are cropped by the person, keep a large copy and may move; a cover picture and "Giới thiệu" on a
+  profile, laid out as one on the card and in Hồ sơ; joined emoji in names; profile pictures and covers open large, with one
+  zoom there and on chat pictures; `/ws` takes HTTP/2's CONNECT; a refusal in Settings shows on a phone. One migration,
+  `ProfileCoverAbout` (two nullable columns on `users` and an index); no new required setting; `Pages.PageVersion` is
+  unchanged. The Android app's code is unchanged since `v1.8.1` **[verified: `git diff v1.8.1 -- android`]**, so the app gets
+  all of it through the pages.
+- **Next:** H deploys `main`, tries what section 4 lists, and then the release pull request is made (`docs/releases.md`); it
+  would be 1.9.0, since there is something new for the people using Gom **[inferred from `docs/releases.md`]**.
+- **The last release** is 1.8.1, tagged `v1.8.1` on `edbd1f4`, published on GitHub 2026-12-03 **[verified: `gh release view
+  v1.8.1`]**, in production and on Play's internal testing (version code 10801) **[stated: the 1.8.1 session, 2026-12-04]**.
+  It brought the privacy policy's two server settings and the cleanup of leftover files. What is on `main` since was swept on a local
+  copy in Chrome, Firefox and WebKit on 2026-12-04, branch by branch; the sweep found the hidden refusal, fixed in #309
+  **[verified]**.
+- **Google Play:** H's account is verified and the app exists (`io.github.quaint666.gom`, free). **Internal testing** is where
+  the family and friends install from, and H and a friend on the tester list can open the app **[stated: H, 2026-12-02]**;
+  1.7.2's bundle sits unused on the closed track **[stated: H, 2026-12-01]**. Gom stays on internal testing, not public, for
+  now (`docs/decisions.md`). The listing, Data safety, app access (a reviewer account without two-step sign-in), content
+  rating, the foreground-service and full-screen-intent declarations were filled in **[stated: H]**.
 - **The Android app's updates** come from Play. The build machine uploads a tag itself (`docs/android.md`); its service
   account may release to testing tracks of this app only. Its Gom permissions, seen in two screenshots of Play Console
   (2026-12-02): Admin off; View app information and View app quality information on; Release to production off; Release apps
@@ -43,7 +48,7 @@ or **[inferred]** (reasoned, not tried).
 
 Each is discussed first (design, decisions, what cannot be verified), then built.
 
-0. Nothing is queued beyond finishing 1.8.1; the next piece of work is H's to choose.
+0. The release after H's checks (section 1). Nothing else is queued; the next piece of work is H's to choose.
 1. **Going public on Play** is on hold (H, 2026-12-01). If it resumes: 12 testers for 14 days on the closed track
    (`docs/testers.md`), then the production application.
 
@@ -112,9 +117,6 @@ small harmless limits, and the trim notice's reload.
 - A search for a word of one or two letters still reads the whole conversation: the index works on three letters at a
   time. A jump back reaches at most 2,000 messages, the picture viewer 1,000 messages with pictures; past that the
   message is not shown.
-- `/ws` answers 405 to a browser that opens the socket over HTTP/2 (Chrome and Firefox do when they talk HTTP/2 straight
-  to Kestrel, as on a local run with https): the endpoint takes GET, and HTTP/2 opens a socket with CONNECT. Production works
-  because the proxy in front speaks HTTP/1.1 to Gom **[verified: the 405 locally; why production works is inferred]**.
 - The card of who reacted hides if a mouse leaves its reaction sideways before reaching the card; moved straight onto it,
   the card stays. A phone's card closes on a press anywhere else, and that press still does what it presses.
 - The 1,834 stickers make the stickers folder about 22 MB of the image (was 6.3 MB); a phone loads only the ones it shows.
@@ -122,7 +124,31 @@ small harmless limits, and the trim notice's reload.
   at a time, and a restart carries on where it stopped (`docs/decisions.md`). The group is gone for everyone at once; its
   storage is freed over the next minutes **[inferred]**.
 
+- A moving profile or group picture is kept as sent: at most 1 MB, not cut, and a moving WebP keeps whatever metadata it
+  came with. A cover cannot move. A picture set on 1.8.1 or earlier has only the 256 px square until set again.
+- "Giới thiệu" is 200 characters in 5 lines. The pages' fields count a joined emoji as several characters, so fewer of
+  those fit than the number says; a name is likewise at most 60 as the database counts.
+- Zoom goes to four times what is on the screen, so a small picture gets soft; there is no double tap, and the browser's
+  own page zoom no longer applies over the chat's picture viewer.
+- On a server rolled back to 1.8.1, the large profile pictures and covers stay on disk untouched (1.8.1's cleanup does not
+  know their names) **[verified: the name pattern at `v1.8.1`]**.
+
 ## 4. Not verified yet
+
+For H's check of `main` before the release (nobody has seen these):
+
+- **Behind the real proxy:** setting a profile picture, a group picture and a cover with a photo over 1 MB (a proxy limit
+  raised only for attachments would answer 413 on these other addresses, `docs/operations.md`); the migration on the real
+  database; the page afterwards with old pictures still showing.
+- **On a real phone** (browser and app): pinch and drag in the zoom, in a chat picture and a profile picture; the crop
+  dialog's pinch; saving a picture from the zoom viewer in the app (it will probably get a name such as `large.webp`
+  **[inferred from the app's download code]**).
+- **Saving a profile picture or cover in a real Firefox:** the automated one reports no download, as it does for the chat
+  viewer's older save button.
+- An installed web app's top edge (the bar fix was checked on a bare page, not an installed app).
+- A moving profile picture with reduced motion switched on in the system's own settings.
+
+Older:
 
 Seen working on H's Android phone and in the app on 2026-12-01 **[stated: H]**, so no longer listed: the group panel, the list
 sheets and a friend's long press; reaction badges and the call screen without its label; the announcement channel, "Có gì

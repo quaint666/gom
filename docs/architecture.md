@@ -4,8 +4,8 @@ How Gom fits together, drawn as C4 diagrams (context, containers, components) wi
 that matter most, and the reason behind each choice, in this project's own situation: a chat for family and friends, run by
 one person on one server, with a few dozen people and a goal of 1,000 to 5,000 connections as a learning challenge.
 
-Every arrow was checked against the code on 2026-12-01 (release 1.7.2, plus #275 and #276); the file that shows it is named
-beside it. The reasons come from `docs/decisions.md` and `docs/voice-calls.md`, or from H, who said them in a session
+Every arrow was checked against the code on 2026-12-01 (release 1.7.2, plus #275 and #276), and what changed up to #310 was
+read against the code again on 2026-12-04; the file that shows it is named beside it. The reasons come from `docs/decisions.md` and `docs/voice-calls.md`, or from H, who said them in a session
 (marked). Where no reason was ever written down, the text says **why: not recorded** and does not make one up. The
 diagrams are Mermaid, which GitHub draws; the text beside each says the same in words.
 
@@ -160,6 +160,9 @@ What each part is for, and the file that shows it:
 - **Uploads** (`Uploads/`). A picture is decoded within memory and pixel limits, turned upright, scaled down and stored as WebP,
   so none of the original metadata survives (`ImageProcessor.cs`); a moving picture is kept as sent after every frame is
   checked; an MP4 video is streamed to disk as it arrives; anything else is stored as it is and only ever served as a download.
+  A profile or group picture is cut to the square the page sends and kept small and large (a moving one as sent, with a still
+  square), and a cover to a strip of 8:3 (`AvatarEndpoints.cs`, `CoverEndpoints.cs`); a photo is decoded large enough for the part
+  cut. Whoever may see who a person is may fetch their picture and cover (`PeopleEndpoints.MayKnow`).
   Bytes go through `IBlobStore`. Limits are settings (`docs/configuration.md`).
 - **Notifications** (`Push/`). After a send commits, a job goes on a bounded queue (512); `PushSender` works through it off the
   request path. Section 5.3 follows one.
@@ -172,7 +175,7 @@ What each part is for, and the file that shows it:
   `conversations.closed_at`, and answers; the purge runs at once in the background and again at start and every five minutes,
   so a restart in the middle only delays it).
 
-`Program.cs` maps twenty groups of endpoints (`MapAuth`, `MapMessages`, `MapSocket` and so on), and every page route is the same
+`Program.cs` maps twenty-one groups of endpoints (`MapAuth`, `MapMessages`, `MapSocket` and so on), and every page route is the same
 shell with its own page name.
 
 ## 4. The Android app's components
@@ -209,9 +212,10 @@ flowchart TB
     classDef component fill:#85bbf0,stroke:#5d82a8,color:#000
 ```
 
-- The page and the app talk through one object, `gomApp` (`Bridge.kt`, `Scripts/app.ts`). It carries only: the app is
-  installed, start a call, the FCM registration. Android puts it only on pages of Gom's origin, and each message is checked
-  again for that origin and the top frame.
+- The page and the app talk through one object, `gomApp` (`Bridge.kt`, `Scripts/app.ts`). It carries only: the page's hello
+  and the app's answer, turning notifications on and off (the FCM registration), clearing a conversation's notifications, the
+  colours of Android's bars, starting a call, and a share from another app. Android puts it only on pages of Gom's origin, and
+  each message is checked again for that origin and the top frame.
 - "Share" in another app lists Gom (an `ACTION_SEND` / `ACTION_SEND_MULTIPLE` filter on `MainActivity`, any type). The app copies
   each shared file into its cache at once (Android ends the read permission early), keeps the words, loads the start page, and
   offers the share once the chat page says it is ready (`share-ready`). The page asks which conversation, reads each file
@@ -280,7 +284,7 @@ sequenceDiagram
     participant S as /ws endpoint
     participant C as Connection (queue and writer)
     participant D as PostgreSQL
-    P->>S: GET /ws (cookie, Origin, ?page=version)
+    P->>S: GET /ws, or CONNECT over HTTP/2 (cookie, Origin, ?page=version)
     S->>S: session live? Origin ours? page too old?
     S->>C: new connection, add to the registry
     S-->>P: ready {version}
@@ -303,6 +307,8 @@ sequenceDiagram
 
 Where: `Chat/Live/SocketEndpoint.cs`, `Connection.cs`, `LiveDelivery.cs`, `ConnectionRegistry.cs`; the page side is in
 `Scripts/chat/live.ts`.
+- A browser that speaks HTTP/2 to Gom itself opens the socket with CONNECT (RFC 8441), so `/ws` takes both; a proxy that
+  speaks HTTP/1.1 to Gom only ever sends GET. The Origin check covers both (`OriginCheck.cs`).
 - The socket carries news to the device; it is not how a device sends (section 7.2). Besides `sync` it takes only `typing`,
   a hint that is dropped, never queued against the client, when the pace is over.
 - A device's **cursor** is the last step of the stream it knows. A recall or an edit takes a number but adds no message, so the
@@ -498,7 +504,7 @@ backups matter (`docs/operations.md`).
 ### 7.11 The browser: no framework, lit-html, one bundle, several pages
 Chosen: TypeScript with lit-html, esbuild into one `main.js`, one shell HTML per route, tested with vitest and jsdom. Why
 (decisions of 2026-11-24): the same stack as Bloomy and Peekbox; plain `tsc` output cannot resolve `import 'lit-html'` in a
-browser without an import map, and one bundle is the smallest fix. Costs: the page code is large (`Scripts/pages/chat.ts` alone is about 3,100 lines), and
+browser without an import map, and one bundle is the smallest fix. Costs: the page code is large (`Scripts/pages/chat.ts` alone is about 3,300 lines), and
 there is no framework to lean on.
 
 ### 7.12 Pictures: re-encoded on the server, stored on our own disk, SkiaSharp
@@ -509,8 +515,8 @@ decoding is bounded by memory and pixel limits (a 48-megapixel photo once killed
 
 ### 7.13 No link previews
 They were built and removed (decision of 2026-11-24): off in every environment, and a worker that fetches arbitrary addresses was
-the largest attack surface for a card nobody saw. A restricted version, only for a short list of addresses, is in the queue
-(`docs/next-session.md`).
+the largest attack surface for a card nobody saw. A restricted version, only for a short list of addresses, was considered and
+dropped (H, 2026-12-02).
 
 ### 7.14 Notifications: Web Push and Firebase Cloud Messaging
 Chosen: Web Push (VAPID, RFC 8291) for browsers, FCM for the app. Why FCM (H, 2026-12-01): it is the reliable way to wake an
