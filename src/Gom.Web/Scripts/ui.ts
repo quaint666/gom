@@ -85,10 +85,10 @@ export const formatTime = (iso: string): string => dateFormat.format(new Date(is
 const stillAsked = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
- * Where a profile picture is fetched from, by its id. `large` is for a picture looked at on its own (it may move); where less motion is
- * asked for, it is the small still one all the same.
+ * Where a profile picture is fetched from, by its id. A moving one moves: the small round ones ask for it where it moves (else they get
+ * the small still one), and `large` is for a picture shown big. Where less motion is asked for, it is the small still one all the same.
  */
-export const avatarUrl = (picture: string, large = false): string => `/api/avatars/${encodeURIComponent(picture)}${large && !stillAsked() ? '/large' : ''}`;
+export const avatarUrl = (picture: string, large = false): string => `/api/avatars/${encodeURIComponent(picture)}${stillAsked() ? '' : large ? '/large' : '?moving=1'}`;
 
 /** The same, to be looked at on its own: always the large one; where less motion is asked for, a moving one is then sent still. */
 export const viewedAvatarUrl = (picture: string): string => `/api/avatars/${encodeURIComponent(picture)}/large${stillAsked() ? '?still=1' : ''}`;
