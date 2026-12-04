@@ -101,7 +101,7 @@ public class MessageTrimTests(AppFixture app) : IClassFixture<AppFixture>
         var kept = await Say(s.Group, s.CA, "giữ lại");
         app.Clock.Advance(TimeSpan.FromDays(1));
         var now = app.Clock.Now;
-        foreach (var bad in new object[] { new { where = "all", confirm = "Delete" }, Rule(now.AddDays(1)), Rule(now, where: "x"), Rule(now, where: s.Chat.ToString()) })
+        foreach (var bad in new object[] { new { where = "all", confirm = "Delete" }, Rule(now.AddHours(27)), Rule(now, where: "x"), Rule(now, where: s.Chat.ToString()) })
         {
             using var r = await Trim(bad);
             Assert.Equal("invalid_trim", (await AppFixture.Json(r)).GetProperty("error").GetString());
@@ -112,6 +112,29 @@ public class MessageTrimTests(AppFixture app) : IClassFixture<AppFixture>
             Assert.Equal("trim_not_confirmed", (await AppFixture.Json(r)).GetProperty("error").GetString());
         }
         Assert.Contains(await History(s.Group, s.CA), m => m.GetProperty("id").GetGuid() == kept);
+    }
+
+    /// <summary>Choosing today sends the end of today, which is ahead: the server cuts it back to now and says where it cut.</summary>
+    [Fact]
+    public async Task A_cutoff_later_today_means_up_to_now_and_what_is_said_after_the_preview_stays()
+    {
+        var s = await NewSetup();
+        var before = await Say(s.Group, s.CA, "trước");
+        app.Clock.Advance(TimeSpan.FromMinutes(1));
+        var asked = app.Clock.Now;
+
+        using var preview = await Trim(Rule(asked.AddHours(25), where: s.Group.ToString()), preview: true);
+        Assert.Equal(HttpStatusCode.OK, preview.StatusCode);
+        var cut = (await AppFixture.Json(preview)).GetProperty("before").GetDateTimeOffset();
+        Assert.Equal(asked, cut);
+        app.Clock.Advance(TimeSpan.FromMinutes(1));
+        var after = await Say(s.Group, s.CA, "sau");
+
+        using var r = await Trim(Rule(cut, where: s.Group.ToString()));
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        await using var db = app.Db.NewContext();
+        Assert.False(await db.Messages.AnyAsync(m => m.Id == before, TestContext.Current.CancellationToken));
+        Assert.True(await db.Messages.AnyAsync(m => m.Id == after, TestContext.Current.CancellationToken));
     }
 
     [Fact]

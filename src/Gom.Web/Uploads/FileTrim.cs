@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Gom.Web.Uploads;
 
 /// <summary>
-/// The owner trims pictures and files sent before a date: everywhere, in one-to-one chats only, or in one group; pictures, files or
+/// The owner trims pictures and files sent before a moment (the page sends the end of the chosen day): everywhere, in one-to-one chats only, or in one group; pictures, files or
 /// both; optionally only the larger ones. A preview says how much first; the trim itself needs "Delete" typed. The bytes go for good
 /// (the backup copies of the uploads are mirrors, so backups lose them too); each row stays, marked removed, so its message shows a
 /// placeholder; and every conversation that lost something gets a notice that names nobody.
@@ -16,7 +16,7 @@ public static class FileTrim
 {
     /// <summary><see cref="Where"/>: "all", "direct" (every one-to-one chat), or a group's id. <see cref="Kind"/>: "all", "image", "video" or "file".</summary>
     public sealed record TrimRequest(DateTimeOffset? Before, string? Kind, string? Where, long? MinBytes, string? Confirm);
-    public sealed record TrimResult(StorageEndpoints.Totals Pictures, StorageEndpoints.Totals Files, int Conversations, StorageEndpoints.Totals Videos);
+    public sealed record TrimResult(StorageEndpoints.Totals Pictures, StorageEndpoints.Totals Files, int Conversations, StorageEndpoints.Totals Videos, DateTimeOffset Before);
 
     /// <summary>What the owner types to say yes. English on purpose, as agreed: it is not a word anyone types by accident.</summary>
     public const string ConfirmWord = "Delete";
@@ -33,7 +33,7 @@ public static class FileTrim
 
     private static async Task<Rule?> Read(TrimRequest r, GomDbContext db, DateTimeOffset now, CancellationToken ct)
     {
-        if (r.Before is not { } before || before > now || r.MinBytes is < 0) return null;
+        if (Cutoff(r.Before, now) is not { } before || r.MinBytes is < 0) return null;
         AttachmentKind? kind;
         switch (r.Kind)
         {
@@ -46,6 +46,16 @@ public static class FileTrim
         var (ok, group) = await ReadPlace(db, r.Where, ct);
         return ok ? new Rule(before, kind, r.Where!, group, r.MinBytes ?? 0) : null;
     }
+
+    /// <summary>How far ahead a cutoff may lie: the page sends the end of the chosen day, a day away at most (25 hours when clocks change).</summary>
+    private static readonly TimeSpan MaxAhead = TimeSpan.FromHours(26);
+
+    /// <summary>
+    /// Where a trim cuts: what was asked for, never later than now. The preview answers with it and the page sends it back to confirm,
+    /// so what is said after the preview stays. Null when none was asked for or it lies further ahead than a day. Shared with <see cref="MessageTrim"/>.
+    /// </summary>
+    internal static DateTimeOffset? Cutoff(DateTimeOffset? asked, DateTimeOffset now) =>
+        asked is not { } before || before > now + MaxAhead ? null : before > now ? now : before;
 
     /// <summary>Where a trim may reach: "all", "direct" (every one-to-one chat, never one alone), or a group's id. Shared with <see cref="MessageTrim"/>.</summary>
     internal static async Task<(bool Ok, Guid? Group)> ReadPlace(GomDbContext db, string? where, CancellationToken ct)
@@ -66,17 +76,17 @@ public static class FileTrim
         return q;
     }
 
-    private static async Task<TrimResult> Count(IQueryable<Attachment> q, CancellationToken ct)
+    private static async Task<TrimResult> Count(IQueryable<Attachment> q, DateTimeOffset before, CancellationToken ct)
     {
         var byKind = await q.GroupBy(a => a.Kind).Select(g => new { Kind = g.Key, Count = g.Count(), Bytes = g.Sum(a => a.Size) }).ToListAsync(ct);
         StorageEndpoints.Totals Of(AttachmentKind kind) => byKind.Where(k => k.Kind == kind).Select(k => new StorageEndpoints.Totals(k.Count, k.Bytes)).SingleOrDefault() ?? new(0, 0);
-        return new TrimResult(Of(AttachmentKind.Image), Of(AttachmentKind.File), await q.Select(a => a.ConversationId).Distinct().CountAsync(ct), Of(AttachmentKind.Video));
+        return new TrimResult(Of(AttachmentKind.Image), Of(AttachmentKind.File), await q.Select(a => a.ConversationId).Distinct().CountAsync(ct), Of(AttachmentKind.Video), before);
     }
 
     private static async Task<IResult> Preview(TrimRequest request, GomDbContext db, TimeProvider clock, CancellationToken ct)
     {
         var rule = await Read(request, db, clock.GetUtcNow(), ct);
-        return rule is null ? Error("invalid_trim") : Results.Ok(await Count(Matching(db, rule), ct));
+        return rule is null ? Error("invalid_trim") : Results.Ok(await Count(Matching(db, rule), rule.Before, ct));
     }
 
     /// <summary>
@@ -113,7 +123,7 @@ public static class FileTrim
             AttachmentFiles.Forget(blobs, gone);
             await Notices.Publish(db, live, notice, ct);
         }
-        return Results.Ok(new TrimResult(removed.Of(AttachmentKind.Image), removed.Of(AttachmentKind.File), touched, removed.Of(AttachmentKind.Video)));
+        return Results.Ok(new TrimResult(removed.Of(AttachmentKind.Image), removed.Of(AttachmentKind.File), touched, removed.Of(AttachmentKind.Video), rule.Before));
     }
 }
 

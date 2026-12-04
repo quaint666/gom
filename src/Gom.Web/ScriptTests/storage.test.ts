@@ -88,7 +88,7 @@ describe('storage page', () => {
   });
 
   describe('trimming pictures and files', () => {
-    const preview = { pictures: { count: 120, bytes: 400 * MB }, videos: { count: 2, bytes: 60 * MB }, files: { count: 3, bytes: 10 * MB }, conversations: 5 };
+    const preview = { pictures: { count: 120, bytes: 400 * MB }, videos: { count: 2, bytes: 60 * MB }, files: { count: 3, bytes: 10 * MB }, conversations: 5, before: '2026-01-01T09:30:00+00:00' };
     const set = (selector: string, value: string) => {
       const el = root.querySelector<HTMLInputElement | HTMLSelectElement>(selector)!;
       el.value = value;
@@ -118,7 +118,7 @@ describe('storage page', () => {
       set('#trim-min', '1.5'); await flush();
       await click('[data-trim-preview]');
 
-      const rule = { before: new Date('2026-01-01T00:00').toISOString(), kind: 'image', where: 'g1', minBytes: Math.round(1.5 * MB) };
+      const rule = { before: new Date('2026-01-02T00:00').toISOString(), kind: 'image', where: 'g1', minBytes: Math.round(1.5 * MB) };   // the chosen day counts: up to its end
       expect(a.trimPreview).toHaveBeenCalledWith(rule);
       expect(text(root.querySelector('[data-trim-summary]')!)).toBe('Sẽ xóa vĩnh viễn 120 ảnh (400 MB), 2 video (60 MB) và 3 tệp (10 MB) trong 5 cuộc trò chuyện.');
 
@@ -128,7 +128,7 @@ describe('storage page', () => {
       set('#trim-confirm', 'Delete'); await flush();
       expect(go().disabled).toBe(false);
       await click('[data-trim-confirm]');
-      expect(a.trimFiles).toHaveBeenCalledWith(rule, 'Delete');
+      expect(a.trimFiles).toHaveBeenCalledWith({ ...rule, before: preview.before }, 'Delete');   // where the preview cut
       expect(text(root.querySelector('[data-trim-done]')!)).toBe('Đã xóa 120 ảnh (400 MB), 2 video (60 MB) và 3 tệp (10 MB) trong 5 cuộc trò chuyện.');
       expect(root.querySelector('[data-trim-confirm]')).toBeNull();
       expect(a.storage).toHaveBeenCalledTimes(2);
@@ -146,13 +146,19 @@ describe('storage page', () => {
     });
 
     it('says so when nothing matches, and offers no delete', async () => {
-      const none = { pictures: { count: 0, bytes: 0 }, videos: { count: 0, bytes: 0 }, files: { count: 0, bytes: 0 }, conversations: 0 };
+      const none = { pictures: { count: 0, bytes: 0 }, videos: { count: 0, bytes: 0 }, files: { count: 0, bytes: 0 }, conversations: 0, before: '2026-01-01T09:30:00+00:00' };
       mountStorage(root, api({ trimPreview: vi.fn(async () => ok(none)) }), vi.fn());
       await flush();
       set('#trim-day', '2026-01-01'); await flush();
       await click('[data-trim-preview]');
       expect(text(root.querySelector('[data-trim-none]')!)).toBe('Không có ảnh hay tệp nào khớp.');
       expect(root.querySelector('[data-trim-confirm]')).toBeNull();
+    });
+
+    it('asks for the day it is "sent up to and including"', async () => {
+      mountStorage(root, api(), vi.fn());
+      await flush();
+      expect(['trim-day', 'mtrim-day'].map((id) => text(root.querySelector(`label[for="${id}"]`)!))).toEqual(['Gửi đến hết ngày', 'Gửi đến hết ngày']);
     });
 
     it('offers every group, and one-to-one chats only together', async () => {
@@ -164,7 +170,7 @@ describe('storage page', () => {
   });
 
   describe('trimming messages', () => {
-    const result = { messages: 347, pictures: { count: 120, bytes: 400 * MB }, videos: { count: 2, bytes: 60 * MB }, files: { count: 3, bytes: 10 * MB }, conversations: 5 };
+    const result = { messages: 347, pictures: { count: 120, bytes: 400 * MB }, videos: { count: 2, bytes: 60 * MB }, files: { count: 3, bytes: 10 * MB }, conversations: 5, before: '2026-01-01T09:30:00+00:00' };
     const set = (selector: string, value: string) => {
       const el = root.querySelector<HTMLInputElement | HTMLSelectElement>(selector)!;
       el.value = value;
@@ -180,7 +186,7 @@ describe('storage page', () => {
       set('#mtrim-day', '2026-01-01'); await flush();
       set('#mtrim-where', 'direct'); await flush();
       await click('[data-mtrim-preview]');
-      const rule = { before: new Date('2026-01-01T00:00').toISOString(), where: 'direct' };
+      const rule = { before: new Date('2026-01-02T00:00').toISOString(), where: 'direct' };
       expect(a.trimMessagesPreview).toHaveBeenCalledWith(rule);
       expect(text(root.querySelector('[data-mtrim-summary]')!)).toBe('Sẽ xóa vĩnh viễn 347 tin nhắn, kèm 120 ảnh (400 MB), 2 video (60 MB) và 3 tệp (10 MB), trong 5 cuộc trò chuyện.');
       const go = () => root.querySelector<HTMLButtonElement>('[data-mtrim-confirm]')!;
@@ -188,13 +194,13 @@ describe('storage page', () => {
       expect(go().disabled).toBe(true);
       set('#mtrim-confirm', 'Delete'); await flush();
       await click('[data-mtrim-confirm]');
-      expect(a.trimMessages).toHaveBeenCalledWith(rule, 'Delete');
+      expect(a.trimMessages).toHaveBeenCalledWith({ ...rule, before: result.before }, 'Delete');
       expect(text(root.querySelector('[data-mtrim-done]')!)).toBe('Đã xóa 347 tin nhắn, kèm 120 ảnh (400 MB), 2 video (60 MB) và 3 tệp (10 MB), trong 5 cuộc trò chuyện.');
       expect(a.trimFiles).not.toHaveBeenCalled();
     });
 
     it('drops the preview when a choice changes, and says so when nothing matches', async () => {
-      const none = { messages: 0, pictures: { count: 0, bytes: 0 }, videos: { count: 0, bytes: 0 }, files: { count: 0, bytes: 0 }, conversations: 0 };
+      const none = { messages: 0, pictures: { count: 0, bytes: 0 }, videos: { count: 0, bytes: 0 }, files: { count: 0, bytes: 0 }, conversations: 0, before: '2026-01-01T09:30:00+00:00' };
       mountStorage(root, api({ trimMessagesPreview: vi.fn(async () => ok(none)) }), vi.fn());
       await flush();
       set('#mtrim-day', '2026-01-01'); await flush();

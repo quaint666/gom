@@ -127,6 +127,8 @@ export function buildThread(
 }
 
 const dayFormat = new Intl.DateTimeFormat(say.locale, { day: '2-digit', month: '2-digit', year: 'numeric' });
+/** The last day a trim reached: its cutoff is the first moment it left alone, often the midnight after that day. */
+const lastDayBefore = (before: string | null | undefined): string => before ? dayFormat.format(new Date(Date.parse(before) - 1)) : '';
 
 /** How long a call lasted: 3:05, or 1:02:09 past an hour (the same in every language). */
 export function callLength(seconds: number): string {
@@ -168,8 +170,8 @@ export function noticeText(m: ChatMessage, me: string): string {
     case 'pictured': return say.notices.pictured(who);
     case 'disappearing': return notice.seconds ? say.notices.disappearOn(who, say.chat.lasts(notice.seconds)) : say.notices.disappearOff(who);
     // The owner did it, but it is not about anyone: no name.
-    case 'filesTrimmed': return say.notices.filesTrimmed(notice.before ? dayFormat.format(new Date(notice.before)) : '');
-    case 'messagesTrimmed': return say.notices.messagesTrimmed(notice.before ? dayFormat.format(new Date(notice.before)) : '');
+    case 'filesTrimmed': return say.notices.filesTrimmed(lastDayBefore(notice.before));
+    case 'messagesTrimmed': return say.notices.messagesTrimmed(lastDayBefore(notice.before));
     case 'call': return notice.call ? callPreview(notice.call, me) : '';
   }
 }

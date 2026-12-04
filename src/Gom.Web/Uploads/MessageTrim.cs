@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Gom.Web.Uploads;
 
 /// <summary>
-/// The owner trims messages sent before a date: everywhere, in one-to-one chats only, or in one group. Everything a trimmed message
+/// The owner trims messages sent before a moment (the page sends the end of the chosen day): everywhere, in one-to-one chats only, or in one group. Everything a trimmed message
 /// carries goes with it (its pictures and files, reactions, pins, "delete for me" marks and stream steps), and so do notices from
 /// before the date. Gone for good, as with <see cref="FileTrim"/>. An answer to a trimmed message stays and shows
 /// "Tin nhắn không còn hiển thị", which is why a message's link to the one it answers is not a database key. Each conversation that
@@ -20,7 +20,7 @@ public static class MessageTrim
     /// <summary>The most messages one transaction of a trim or of the disappearing sweep deletes: about a fifth of a second each.</summary>
     public const int Batch = 5000;
 
-    public sealed record TrimResult(int Messages, StorageEndpoints.Totals Pictures, StorageEndpoints.Totals Files, int Conversations, StorageEndpoints.Totals Videos);
+    public sealed record TrimResult(int Messages, StorageEndpoints.Totals Pictures, StorageEndpoints.Totals Files, int Conversations, StorageEndpoints.Totals Videos, DateTimeOffset Before);
 
     private sealed record Rule(DateTimeOffset Before, string Where, Guid? Group);
 
@@ -34,7 +34,7 @@ public static class MessageTrim
 
     private static async Task<Rule?> Read(TrimRequest r, GomDbContext db, DateTimeOffset now, CancellationToken ct)
     {
-        if (r.Before is not { } before || before > now) return null;
+        if (FileTrim.Cutoff(r.Before, now) is not { } before) return null;
         var (ok, group) = await FileTrim.ReadPlace(db, r.Where, ct);
         return ok ? new Rule(before, r.Where!, group) : null;
     }
@@ -48,19 +48,19 @@ public static class MessageTrim
         return q;
     }
 
-    private static async Task<TrimResult> Count(GomDbContext db, IQueryable<Message> q, CancellationToken ct)
+    private static async Task<TrimResult> Count(GomDbContext db, IQueryable<Message> q, DateTimeOffset before, CancellationToken ct)
     {
         var files = db.Attachments.Where(a => a.RemovedAt == null && q.Any(m => m.Id == a.MessageId));
         var byKind = await files.GroupBy(a => a.Kind).Select(g => new { Kind = g.Key, Count = g.Count(), Bytes = g.Sum(a => a.Size) }).ToListAsync(ct);
         StorageEndpoints.Totals Of(AttachmentKind kind) => byKind.Where(k => k.Kind == kind).Select(k => new StorageEndpoints.Totals(k.Count, k.Bytes)).SingleOrDefault() ?? new(0, 0);
         return new TrimResult(await q.CountAsync(m => m.Notice == null, ct), Of(AttachmentKind.Image), Of(AttachmentKind.File),
-            await q.Select(m => m.ConversationId).Distinct().CountAsync(ct), Of(AttachmentKind.Video));
+            await q.Select(m => m.ConversationId).Distinct().CountAsync(ct), Of(AttachmentKind.Video), before);
     }
 
     private static async Task<IResult> Preview(TrimRequest request, GomDbContext db, TimeProvider clock, CancellationToken ct)
     {
         var rule = await Read(request, db, clock.GetUtcNow(), ct);
-        return rule is null ? Error("invalid_trim") : Results.Ok(await Count(db, Matching(db, rule), ct));
+        return rule is null ? Error("invalid_trim") : Results.Ok(await Count(db, Matching(db, rule), rule.Before, ct));
     }
 
     /// <summary>
@@ -139,6 +139,6 @@ public static class MessageTrim
             touched++;
             await Notices.Publish(db, live, notice, ct);
         }
-        return Results.Ok(new TrimResult(messages, removed.Of(AttachmentKind.Image), removed.Of(AttachmentKind.File), touched, removed.Of(AttachmentKind.Video)));
+        return Results.Ok(new TrimResult(messages, removed.Of(AttachmentKind.Image), removed.Of(AttachmentKind.File), touched, removed.Of(AttachmentKind.Video), rule.Before));
     }
 }

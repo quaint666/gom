@@ -4980,7 +4980,7 @@ describe('chat: pictures and files', () => {
       h.handlers().event(C1, created(trimmed));
       await flush();
       expect(h.api.history).toHaveBeenCalledTimes(2);
-      expect(text(root.querySelector('[data-notice]')!)).toBe('Ảnh và tệp gửi trước 01/01/2026 đã được dọn');
+      expect(text(root.querySelector('[data-notice]')!)).toBe('Ảnh và tệp gửi đến hết ngày 01/01/2026 đã được dọn');
       expect(root.querySelector('[data-pic-removed="p1"]')).not.toBeNull();
     });
 
@@ -4996,7 +4996,14 @@ describe('chat: pictures and files', () => {
       expect(h.api.history).toHaveBeenCalledTimes(2);
       expect(root.querySelector('[data-msg="id1"]')).toBeNull();
       expect(root.querySelector('[data-msg="id2"]')).not.toBeNull();
-      expect(text(root.querySelector('[data-notice]')!)).toBe('Tin nhắn gửi trước 01/01/2026 đã được dọn');
+      expect(text(root.querySelector('[data-notice]')!)).toBe('Tin nhắn gửi đến hết ngày 01/01/2026 đã được dọn');
+    });
+
+    it('names the last day trimmed when the cut is at midnight', async () => {
+      const trimmed = { ...msg(2, 'minh', ''), notice: { type: 'messagesTrimmed' as const, target: null, before: new Date(2026, 0, 2).toISOString() } };
+      open({}, [trimmed]);
+      await flush();
+      expect(text(root.querySelector('[data-notice]')!)).toBe('Tin nhắn gửi đến hết ngày 01/01/2026 đã được dọn');
     });
 
     it('does not ask again for a notice of another kind', async () => {
