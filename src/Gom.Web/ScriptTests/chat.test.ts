@@ -3973,6 +3973,20 @@ describe('chat: where the menu opens', () => {
     expect(menu.style.getPropertyValue('--y')).toBe('150px');
   });
 
+  it('opens leftwards from the "..." of your own message, and at the pointer for someone else\'s', async () => {
+    start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh', { lastSeq: 2 })], history: { [C1]: [msg(1, 'minh', 'tin của Minh'), msg(2, 'mom', 'tin của tôi')] } });
+    await flush();
+    const xAfterDots = async (id: string) => {
+      const button = root.querySelector<HTMLButtonElement>(`[data-msg="${id}"] button[data-menu]`)!;
+      button.getBoundingClientRect = () => ({ left: 488, right: 520, top: 100, bottom: 132 } as DOMRect);
+      button.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 500, clientY: 120 }));
+      await flush();
+      return root.querySelector<HTMLElement>('.menu')!.style.getPropertyValue('--x');
+    };
+    expect(await xAfterDots('id2')).toBe('284px');
+    expect(await xAfterDots('id1')).toBe('500px');
+  });
+
   it('closes when the dimmed area behind it is pressed, and on Escape', async () => {
     start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh', { lastSeq: 1 })], history: { [C1]: base } });
     await flush();
