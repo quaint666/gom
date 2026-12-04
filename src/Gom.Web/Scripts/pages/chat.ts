@@ -12,7 +12,7 @@ import { createInfoPane } from '../chat/infopane.js';
 import { leaveAsk } from '../groupleave.js';
 import { dismissDialog, dismissMenu, leave, leaveInfo, leaveSheet, leaveThread, motionAllowed } from '../motion.js';
 import { swipeReady, swiped, SWIPE_READY } from '../swipe.js';
-import { avatarUrl, errorBox } from '../ui.js';
+import { avatarUrl, errorBox, coverStrip } from '../ui.js';
 import { markedExcerpt, matches, type Run } from '../search.js';
 import { clip, errorText, formatSize, tooManyAttachments } from '../text.js';
 import { isAppFile } from '../appfiles.js';
@@ -1179,12 +1179,12 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     return html`
       <dialog class="pcard" aria-labelledby="pcard-name" data-person-card data-modal @close=${close} @click=${outside(close)}
         @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); close(); } }}>
-        <div class="pcard-head"><button class="ib" type="button" data-close-card aria-label=${say.common.close} @click=${close}>${icons.close()}</button></div>
+        <div class="pcard-head pf-head"><b>${say.chat.accountInfo}</b><button class="ib" type="button" data-close-card aria-label=${say.common.close} @click=${close}>${icons.close()}</button></div>
         ${p === null ? (k.error === null ? html`<p class="hint" role="status">${say.common.loading}</p>` : errorBox(k.error)) : html`
-          <div class="pcard-top">
+          ${coverStrip(p.cover)}
+          <div class="pf-who">
             ${avatar(name, p.avatar, 'xl', true)}
-            <h2 id="pcard-name">${name}</h2>
-            ${p.gomId === null ? nothing : html`<small>@${p.gomId}</small>`}
+            <div class="pf-name"><h2 id="pcard-name">${name}</h2>${p.gomId === null ? nothing : html`<small>@${p.gomId}</small>`}</div>
           </div>
           ${k.error === null ? nothing : errorBox(k.error)}
           ${p.deleted ? html`<p class="hint" data-card-deleted>${say.common.accountDeleted}</p>` : k.asking !== null ? html`
@@ -1204,6 +1204,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
                 <button class="btn secondary small" type="button" data-card-unfriend @click=${() => { k.asking = 'unfriend'; update(); }}>${say.common.unfriend}</button>
                 <button class="btn secondary small danger-text" type="button" data-card-block @click=${() => { k.asking = 'block'; update(); }}>${say.common.block}</button>` : nothing}
             </div>`}
+          ${p.about ? html`<h3>${say.common.about}</h3><p class="pf-about" data-card-about>${p.about}</p>` : nothing}
           ${p.commonGroups.length === 0 ? nothing : html`
             <h3>${say.chat.commonGroups(p.commonGroups.length)}</h3>
             <ul class="info-list" data-card-groups>${p.commonGroups.map((g) => html`<li>

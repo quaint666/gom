@@ -68,6 +68,18 @@ public class AvatarTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    public async Task A_square_cut_from_a_big_photo_keeps_the_pixels_the_photo_has()
+    {
+        var (_, ca) = await app.Member();
+        // Long enough that a whole picture would be decoded at half size; its square is 270 pixels as sent.
+        using var strip = new SKBitmap(3600, 270);
+        strip.Erase(SKColors.Teal);
+        var id = await SetAvatar(ca, TestImages.Encode(strip, SKEncodedImageFormat.Jpeg));
+        using var large = await Picture(ca, $"/api/avatars/{id}/large");
+        Assert.Equal((270, 270), (large.Width, large.Height));
+    }
+
+    [Fact]
     public void The_large_square_is_at_most_1080_pixels()
     {
         var bytes = Photo(2000, 1500);

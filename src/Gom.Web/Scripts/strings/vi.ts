@@ -19,6 +19,7 @@ export const vi = {
     activities: 'Hoạt động', objects: 'Đồ vật', symbols: 'Biểu tượng', flags: 'Cờ',
   },
   common: {
+    about: 'Giới thiệu',
     you: 'Bạn',
     close: 'Đóng',
     cancel: 'Hủy',
@@ -104,6 +105,8 @@ export const vi = {
     imageDimensions: 'Ảnh có kích thước quá lớn.',
     animatedAvatarTooLarge: (size: string) => `Ảnh động làm ảnh đại diện quá lớn (tối đa ${size}).`,
     invalidCrop: 'Không cắt được ảnh. Hãy chọn lại.',
+    animatedCover: 'Ảnh bìa không nhận ảnh động. Hãy chọn ảnh tĩnh.',
+    invalidAbout: (max: number, lines: number) => `Giới thiệu tối đa ${max} ký tự, ${lines} dòng, và không được có ký tự ẩn.`,
     invalidImage: 'Không đọc được ảnh này.',
     busy: 'Gom đang bận xử lý ảnh. Hãy thử lại sau ít giây.',
     tooManyUploads: 'Bạn tải lên quá nhanh. Hãy đợi một chút.',
@@ -187,6 +190,13 @@ export const vi = {
     changePicture: 'Đổi ảnh',
     choosePicture: 'Chọn ảnh',
     removePicture: 'Xóa ảnh',
+    addCover: 'Thêm ảnh bìa',
+    changeCover: 'Đổi ảnh bìa',
+    removeCover: 'Xóa ảnh bìa',
+    noAbout: 'Chưa có',
+    editAbout: 'Sửa giới thiệu',
+    saveAbout: 'Lưu giới thiệu',
+    aboutHint: (max: number, lines: number) => `Tối đa ${max} ký tự, ${lines} dòng. Để trống để bỏ.`,
     pictureNote: 'Ảnh được cắt thành hình vuông ở giữa. Bạn bè và người cùng nhóm sẽ thấy ảnh này.',
     picturePreview: 'Ảnh sẽ dùng',
     savePicture: 'Lưu ảnh',
@@ -282,7 +292,7 @@ export const vi = {
     deleteOpen: 'Xóa tài khoản…',
     gomId: 'Gom ID (không đổi được)',
     friendLink: 'Liên kết kết bạn',
-    profileNote: 'Bạn bè và người cùng nhóm thấy ảnh và tên này. Gửi liên kết cho người muốn kết bạn với bạn.',
+    profileNote: 'Bạn bè và người cùng nhóm thấy ảnh, ảnh bìa, tên và lời giới thiệu này. Gửi liên kết cho người muốn kết bạn với bạn.',
     editName: 'Đổi tên',
   },
   storage: {
@@ -303,7 +313,7 @@ export const vi = {
     picturesSent: 'Ảnh đã gửi',
     videosSent: 'Video đã gửi',
     filesSent: 'Tệp đã gửi',
-    folderNote: 'Thư mục còn chứa ảnh thu nhỏ và ảnh đại diện, nên lớn hơn tổng ảnh và tệp đã gửi.',
+    folderNote: 'Thư mục còn chứa ảnh thu nhỏ, ảnh đại diện và ảnh bìa, nên lớn hơn tổng ảnh và tệp đã gửi.',
     groups: 'Nhóm',
     noGroup: 'Chưa có nhóm nào.',
     direct: 'Trò chuyện 1-1',
@@ -506,6 +516,7 @@ export const vi = {
     reconnectNote: 'Mạng vừa đổi. Cuộc gọi vẫn giữ, tiếng sẽ trở lại khi kết nối xong.',
   },
   crop: {
+    coverTitle: 'Cắt ảnh bìa',
     title: 'Cắt ảnh',
     hint: 'Kéo ảnh để chọn phần giữ lại.',
     moving: 'Ảnh động được giữ nguyên.',
@@ -779,6 +790,7 @@ export const vi = {
     waitingCount: (n: number) => `${n} yêu cầu đang chờ duyệt`,
     manageEmpty: 'Chưa có gì cần xử lý.',
     accountDeletedShort: 'Tài khoản đã bị xóa',
+    accountInfo: 'Thông tin tài khoản',
     commonGroups: (n: number) => `Nhóm chung (${n})`,
     leaderMustHandOver: 'Chuyển quyền trưởng nhóm cho người khác trước khi rời nhóm.',
     leaveQ: 'Rời nhóm này?',
@@ -962,7 +974,7 @@ export const vi = {
     backups: (days: string) => `Dữ liệu đã xóa có thể còn trong bản sao lưu tới ${days} ngày.`,
     sections: [
       { heading: 'Gom lưu những gì', items: [
-        'Tài khoản: Gom ID, tên hiển thị, mật khẩu (chỉ lưu dạng đã băm, không ai đọc lại được), ảnh đại diện nếu bạn đặt, ngôn ngữ và giao diện bạn chọn, và lời giới thiệu nếu bạn xin tham gia.',
+        'Tài khoản: Gom ID, tên hiển thị, mật khẩu (chỉ lưu dạng đã băm, không ai đọc lại được), ảnh đại diện, ảnh bìa và phần giới thiệu bản thân nếu bạn đặt, ngôn ngữ và giao diện bạn chọn, và lời giới thiệu nếu bạn xin tham gia.',
         'Bạn bè, nhóm và những người bạn đã chặn.',
         'Những gì bạn gửi: tin nhắn, ảnh, video, tệp, nhãn dán, cảm xúc và tin ghim, cùng vị trí bạn đã đọc tới trong mỗi cuộc trò chuyện.',
         'Phiên đăng nhập: loại thiết bị (ví dụ "Chrome trên Android") và thời điểm đăng nhập, dùng gần nhất. Gom không lưu địa chỉ IP cùng tài khoản; địa chỉ IP chỉ được giữ tạm trong bộ nhớ để chặn việc dò mật khẩu và gửi yêu cầu tham gia ồ ạt.',
@@ -990,12 +1002,12 @@ export const vi = {
       { heading: 'Lưu bao lâu và xóa thế nào', about: 'keeping', items: [
         'Dữ liệu được giữ cho đến khi bạn hoặc người vận hành xóa.',
         'Thu hồi một tin nhắn là xóa nó với mọi người. "Xóa hội thoại" chỉ xóa ở phía bạn; người khác vẫn thấy.',
-        'Bạn có thể xóa tài khoản trong Cài đặt › Tài khoản. Tên hiển thị, mật khẩu, ảnh đại diện, bạn bè, danh sách chặn và thông báo bị xóa ngay, mọi thiết bị bị đăng xuất. Gom ID được giữ lại để không ai dùng lại. Tin nhắn bạn đã gửi vẫn ở lại trong cuộc trò chuyện của người khác dưới tên "Tài khoản đã xóa", vì đó cũng là lịch sử của họ; muốn xóa tin nào, hãy thu hồi trước khi xóa tài khoản.',
+        'Bạn có thể xóa tài khoản trong Cài đặt › Tài khoản. Tên hiển thị, mật khẩu, ảnh đại diện, ảnh bìa, phần giới thiệu, bạn bè, danh sách chặn và thông báo bị xóa ngay, mọi thiết bị bị đăng xuất. Gom ID được giữ lại để không ai dùng lại. Tin nhắn bạn đã gửi vẫn ở lại trong cuộc trò chuyện của người khác dưới tên "Tài khoản đã xóa", vì đó cũng là lịch sử của họ; muốn xóa tin nào, hãy thu hồi trước khi xóa tài khoản.',
         'Người vận hành có thể dọn tin nhắn, ảnh và tệp cũ để giải phóng chỗ.',
         'Bản sao lưu được thay mới định kỳ, nên dữ liệu đã xóa cũng hết khỏi bản sao lưu sau một thời gian.',
       ] },
       { heading: 'Quyền của bạn', items: [
-        'Bạn có thể xem và sửa tên và ảnh đại diện, xem và đăng xuất các thiết bị, tắt xác nhận đã đọc, và xóa tài khoản bất cứ lúc nào.',
+        'Bạn có thể xem và sửa tên, ảnh đại diện, ảnh bìa và phần giới thiệu, xem và đăng xuất các thiết bị, tắt xác nhận đã đọc, và xóa tài khoản bất cứ lúc nào.',
         'Muốn hỏi, sửa hay xóa dữ liệu khác, hãy viết cho người vận hành bằng mẫu bên dưới.',
       ] },
       { heading: 'Khi chính sách thay đổi', items: [

@@ -119,7 +119,20 @@ public static class ImageProcessor
     /// <summary>Memory beyond the decoded pixels: the scaled copy, the small version, the encoders and their output.</summary>
     private const long Overhead = 16L * 1024 * 1024;
 
-    public static PlanResult Plan(byte[] bytes, UploadOptions o)
+    public static PlanResult Plan(byte[] bytes, UploadOptions o) => Plan(bytes, o, (_, _) => o.ImageMaxEdge);
+
+    /// <summary>
+    /// The plan for cutting a part of a picture (<see cref="Cover"/>, <see cref="Avatar"/>): it is decoded large enough that the part still has
+    /// <paramref name="outWidth"/> pixels across, where the original has them. A part zoomed in on needs more than a whole picture.
+    /// </summary>
+    public static PlanResult PlanPart(byte[] bytes, UploadOptions o, double shape, int outWidth, CropArea? crop) => Plan(bytes, o, (width, height) =>
+    {
+        var across = (crop?.Size ?? 1) * Math.Min(width, height * shape);
+        return (int)Math.Ceiling(Math.Min(1, outWidth / Math.Max(1, across)) * Math.Max(width, height));
+    });
+
+    /// <summary><paramref name="longest"/>: from the upright picture's size, how long its longer side must stay when decoded.</summary>
+    private static PlanResult Plan(byte[] bytes, UploadOptions o, Func<int, int, int> longest)
     {
         try
         {
@@ -131,10 +144,12 @@ public static class ImageProcessor
 
             // The smallest scale that still has at least the stored size on its longer side (a codec that cannot scale says its own size).
             var width = codec.Info.Width; var height = codec.Info.Height;
+            var turned = codec.EncodedOrigin is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop or SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom;
+            var least = turned ? longest(height, width) : longest(width, height);
             foreach (var scale in new[] { 0.125f, 0.25f, 0.5f })
             {
                 var size = codec.GetScaledDimensions(scale);
-                if (size.Width > 0 && size.Height > 0 && Math.Max(size.Width, size.Height) >= o.ImageMaxEdge && size.Width * size.Height < width * height)
+                if (size.Width > 0 && size.Height > 0 && Math.Max(size.Width, size.Height) >= least && size.Width * size.Height < width * height)
                 {
                     width = size.Width; height = size.Height;
                     break;
@@ -204,7 +219,7 @@ public static class ImageProcessor
             if (decoded is null) return new AvatarResult(null, problem);
             using var upright = decoded;
             using var square = new SKBitmap();
-            if (!upright.ExtractSubset(square, Square(upright.Width, upright.Height, crop))) return new AvatarResult(null, ImageProblem.Unreadable);
+            if (!upright.ExtractSubset(square, Part(upright.Width, upright.Height, 1, crop))) return new AvatarResult(null, ImageProblem.Unreadable);
             using var small = Scale(square, edge);
             var encoded = Encode(small, quality);
             if (encoded is null) return new AvatarResult(null, ImageProblem.Unreadable);
@@ -219,13 +234,38 @@ public static class ImageProcessor
         }
     }
 
-    /// <summary>The pixels of the square to keep, always inside the picture.</summary>
-    private static SKRectI Square(int width, int height, CropArea? crop)
+    /// <summary>
+    /// A cover picture: the strip of the wanted shape asked for (else the largest, from the middle), made no larger than
+    /// <paramref name="width"/> by <paramref name="height"/>.
+    /// </summary>
+    public static AvatarResult Cover(byte[] bytes, ImagePlan plan, int width, int height, int quality, CropArea? crop = null)
     {
-        var shorter = Math.Min(width, height);
-        if (crop is null) return SKRectI.Create((width - shorter) / 2, (height - shorter) / 2, shorter, shorter);
-        var side = Math.Clamp((int)Math.Round(crop.Size * shorter), 1, shorter);
-        return SKRectI.Create(Math.Clamp((int)Math.Round(crop.X * width), 0, width - side), Math.Clamp((int)Math.Round(crop.Y * height), 0, height - side), side, side);
+        try
+        {
+            var (decoded, problem) = Decode(bytes, plan);
+            if (decoded is null) return new AvatarResult(null, problem);
+            using var upright = decoded;
+            using var strip = new SKBitmap();
+            if (!upright.ExtractSubset(strip, Part(upright.Width, upright.Height, (double)width / height, crop))) return new AvatarResult(null, ImageProblem.Unreadable);
+            using var scaled = Scale(strip, width);
+            var encoded = Encode(scaled, quality);
+            return encoded is null ? new AvatarResult(null, ImageProblem.Unreadable) : new AvatarResult(encoded, null);
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or IOException or NullReferenceException)
+        {
+            return new AvatarResult(null, ImageProblem.Unreadable);
+        }
+    }
+
+    /// <summary>The part of a picture to keep, of a shape given as width over height: its size is a part of the largest such part that fits.</summary>
+    private static SKRectI Part(int width, int height, double shape, CropArea? crop)
+    {
+        var most = Math.Min(width, height * shape);
+        var wide = Math.Clamp((int)Math.Round((crop?.Size ?? 1) * most), 1, width);
+        var tall = Math.Clamp((int)Math.Round(wide / shape), 1, height);
+        var x = crop is null ? (width - wide) / 2 : Math.Clamp((int)Math.Round(crop.X * width), 0, width - wide);
+        var y = crop is null ? (height - tall) / 2 : Math.Clamp((int)Math.Round(crop.Y * height), 0, height - tall);
+        return SKRectI.Create(x, y, wide, tall);
     }
 
     /// <summary>

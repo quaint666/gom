@@ -5288,6 +5288,24 @@ describe("chat: someone's card", () => {
   const click = async (selector: string) => { root.querySelector<HTMLElement>(selector)!.click(); await flush(); await flush(); };
   const inGroup = (api: Record<string, unknown> = {}) => start({ path: `/c/${G}`, chats: [group, chat(C2, 'Lan')], history: { [G]: [msg(1, 'minh', 'chào')] }, api });
 
+  it('shows their cover behind the picture and what they say about themself', async () => {
+    inGroup({ person: vi.fn(async () => ok(cardOf({ cover: 'c1', about: 'Ở Đà Lạt\nthích cây' }))) });
+    await flush();
+    await click('[data-sender="u-minh"]');
+    expect(text(card()!)).toContain('Thông tin tài khoản');
+    expect(card()!.querySelector('img.pf-cover')!.getAttribute('src')).toBe('/api/covers/c1');
+    expect(card()!.querySelector('[data-card-about]')!.textContent).toBe('Ở Đà Lạt\nthích cây');
+  });
+
+  it('keeps its shape with a plain band when they have no cover, and says nothing of an empty "Giới thiệu"', async () => {
+    inGroup({ person: vi.fn(async () => ok(cardOf({ cover: null, about: null }))) });
+    await flush();
+    await click('[data-sender="u-minh"]');
+    expect(card()!.querySelector('svg.pf-cover')).not.toBeNull();
+    expect(card()!.querySelector('[data-card-about]')).toBeNull();
+    expect(text(card()!)).not.toContain('Giới thiệu');
+  });
+
   it("opens from a sender's name in a group, without their Gom ID, and asks to be friends through that group", async () => {
     let state: 'none' | 'sent' = 'none';
     const person = vi.fn(async () => ok(cardOf({ friend: state })));
@@ -5309,7 +5327,7 @@ describe("chat: someone's card", () => {
     inGroup({ person: vi.fn(async () => ok(cardOf({ avatar: 'p7' }))) });
     await flush();
     await click('[data-avatar="u-minh"]');
-    expect(card()!.querySelector('.pcard-top img')!.getAttribute('src')).toBe('/api/avatars/p7/large');
+    expect(card()!.querySelector('.pf-who img')!.getAttribute('src')).toBe('/api/avatars/p7/large');
   });
 
   it("opens from the sender's picture beside their last message, the same card as the name", async () => {

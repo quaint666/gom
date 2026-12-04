@@ -31,6 +31,12 @@ export interface Limits {
   listPreviewChars: number;
   /** What someone asking to join says about who they are. */
   noteChars: number;
+  /** "Giới thiệu": its length and its lines. */
+  aboutChars: number;
+  aboutLines: number;
+  /** The largest cover picture kept; its shape is the shape of every cover. */
+  coverWidth: number;
+  coverHeight: number;
   inviteDays: number;
   inviteUses: number;
   /** What a new invite starts at on the owner's page: the server's defaults. */

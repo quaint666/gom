@@ -27,6 +27,7 @@ public static class OrphanCleaner
         // A trimmed attachment keeps its row and has no file on purpose, so its row keeps nothing.
         var named = (await db.Attachments.Where(a => a.RemovedAt == null).Select(a => a.Id)
             .Concat(db.Users.Where(u => u.AvatarId != null).Select(u => u.AvatarId!.Value))
+            .Concat(db.Users.Where(u => u.CoverId != null).Select(u => u.CoverId!.Value))
             .Concat(db.Conversations.Where(c => c.AvatarId != null).Select(c => c.AvatarId!.Value))
             .Concat(db.CustomStickers.Select(s => s.Id))
             .ToListAsync(ct)).ToHashSet();

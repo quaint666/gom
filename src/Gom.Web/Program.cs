@@ -208,6 +208,7 @@ app.MapPeople();
 app.MapMessages();
 app.MapAttachments();
 app.MapAvatars();
+app.MapCovers();
 app.MapReceipts();
 app.MapPush();
 // The fingerprinted names of the files pages load; the page script's fingerprint is the version the socket tells each page.

@@ -12,10 +12,12 @@ public static class AccountEndpoints
     public sealed record LanguageRequest(string? Language);
     public sealed record PaletteRequest(string? Palette);
     public sealed record PatternRequest(string? Pattern);
+    public sealed record AboutRequest(string? About);
 
     public static void MapAccount(this IEndpointRouteBuilder app)
     {
         app.MapPatch("/api/me", ChangeNickname).RequireAuthorization();
+        app.MapPut("/api/me/about", ChangeAbout).RequireAuthorization();
         app.MapPut("/api/me/password", ChangePassword).RequireAuthorization();
         app.MapPut("/api/me/language", ChangeLanguage).RequireAuthorization();
         app.MapPut("/api/me/palette", ChangePalette).RequireAuthorization();
@@ -25,6 +27,15 @@ public static class AccountEndpoints
         var owner = app.MapGroup("/api/users").RequireAuthorization("Owner");
         owner.MapPost("/{gomId}/disable", Disable);
         owner.MapPost("/{gomId}/enable", Enable);
+    }
+
+    /// <summary>"Giới thiệu"; nothing takes it away. The answer is the text as kept.</summary>
+    private static async Task<IResult> ChangeAbout(AboutRequest request, HttpContext http, GomDbContext db, CancellationToken ct)
+    {
+        if (!About.TryClean(request.About, out var about)) return Results.BadRequest(new { error = "invalid_about" });
+        var me = GomClaims.User(http.User);
+        await db.Users.Where(u => u.Id == me).ExecuteUpdateAsync(s => s.SetProperty(u => u.About, about), ct);
+        return Results.Ok(new { about });
     }
 
     /// <summary>The person's language, for their pages on every device and for what their notifications say.</summary>

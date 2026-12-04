@@ -41,7 +41,7 @@ public static class AvatarEndpoints
     /// The square asked for in the address (<c>?x=&amp;y=&amp;size=</c>, see <see cref="CropArea"/>), none when nothing is asked (the
     /// middle is kept), or not valid: all three or none, each a part of the picture.
     /// </summary>
-    private static bool ReadCrop(IQueryCollection query, out CropArea? crop)
+    internal static bool ReadCrop(IQueryCollection query, out CropArea? crop)
     {
         crop = null;
         if (!query.ContainsKey("x") && !query.ContainsKey("y") && !query.ContainsKey("size")) return true;
@@ -52,12 +52,14 @@ public static class AvatarEndpoints
         return true;
     }
 
+    /// <summary>A picture as sent, the part of it asked for, and the memory held for its bytes until this is disposed of.</summary>
+    internal sealed record Received(byte[] Bytes, CropArea? Crop, IDisposable Hold);
+
     /// <summary>
-    /// Reads a picture from the body and makes it a profile picture. A still one is cut to its square and drawn again, small and large.
-    /// A moving one is checked frame by frame, kept as sent for the large one (it cannot be cut), with a still square of its first frame
-    /// for the small. The answer is what to keep, or the refusal to send back.
+    /// Takes in the picture sent as the body, no larger than <paramref name="most"/>: for profile, group and cover pictures alike. The
+    /// answer is what was received, or the refusal to send back.
     /// </summary>
-    private static async Task<(Made? Picture, IResult? Problem)> Make(HttpContext http, Guid me, UploadOptions o, UploadLimiter limiter, ImageLimiter images,
+    internal static async Task<(Received? Body, IResult? Problem)> Receive(HttpContext http, Guid me, long most, UploadOptions o, UploadLimiter limiter,
         UploadMemory memory, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(o.Path)) return (null, Error(StatusCodes.Status503ServiceUnavailable, "uploads_disabled"));
@@ -68,18 +70,39 @@ public static class AvatarEndpoints
             http.Response.Headers.RetryAfter = ((int)Math.Ceiling(slow.Value.TotalSeconds)).ToString();
             return (null, Error(StatusCodes.Status429TooManyRequests, "too_many_uploads"));
         }
-
-        var most = Math.Max(o.MaxImageBytes, o.MaxAnimatedAvatarBytes);
         if (http.Request.ContentLength > most) return (null, Error(StatusCodes.Status413PayloadTooLarge, "too_large"));
         http.Features.Get<IHttpMaxRequestBodySizeFeature>()?.MaxRequestBodySize = most;
-        var wait = TimeSpan.FromSeconds(o.ImageWaitSeconds);
-        using var bodyHold = await memory.Bodies.EnterAsync(Math.Min(http.Request.ContentLength ?? most, memory.Bodies.Total), wait);
-        if (bodyHold is null) return (null, Error(StatusCodes.Status503ServiceUnavailable, "busy"));
-        var received = await AttachmentEndpoints.ReadLimited(http.Request.Body, most, ct);
-        if (received is null) return (null, Error(StatusCodes.Status413PayloadTooLarge, "too_large"));
-        if (received.Length == 0) return (null, Error(StatusCodes.Status400BadRequest, "empty_upload"));
+        var hold = await memory.Bodies.EnterAsync(Math.Min(http.Request.ContentLength ?? most, memory.Bodies.Total), TimeSpan.FromSeconds(o.ImageWaitSeconds));
+        if (hold is null) return (null, Error(StatusCodes.Status503ServiceUnavailable, "busy"));
+        var kept = false;
+        try
+        {
+            var received = await AttachmentEndpoints.ReadLimited(http.Request.Body, most, ct);
+            if (received is null) return (null, Error(StatusCodes.Status413PayloadTooLarge, "too_large"));
+            if (received.Length == 0) return (null, Error(StatusCodes.Status400BadRequest, "empty_upload"));
+            kept = true;
+            return (new Received(received, crop, hold), null);
+        }
+        finally { if (!kept) hold.Dispose(); }
+    }
 
-        static IResult Refused(ImageProblem? p) => Error(StatusCodes.Status422UnprocessableEntity, p == ImageProblem.TooManyPixels ? "image_dimensions" : "invalid_image");
+    /// <summary>The answer to a picture that could not be read.</summary>
+    internal static IResult Refused(ImageProblem? p) => Error(StatusCodes.Status422UnprocessableEntity, p == ImageProblem.TooManyPixels ? "image_dimensions" : "invalid_image");
+
+    /// <summary>
+    /// Reads a picture from the body and makes it a profile picture. A still one is cut to its square and drawn again, small and large.
+    /// A moving one is checked frame by frame, kept as sent for the large one (it cannot be cut), with a still square of its first frame
+    /// for the small. The answer is what to keep, or the refusal to send back.
+    /// </summary>
+    private static async Task<(Made? Picture, IResult? Problem)> Make(HttpContext http, Guid me, UploadOptions o, UploadLimiter limiter, ImageLimiter images,
+        UploadMemory memory, CancellationToken ct)
+    {
+        var (body, no) = await Receive(http, me, Math.Max(o.MaxImageBytes, o.MaxAnimatedAvatarBytes), o, limiter, memory, ct);
+        if (body is null) return (null, no);
+        using var held = body.Hold;
+        var (received, crop) = (body.Bytes, body.Crop);
+        var wait = TimeSpan.FromSeconds(o.ImageWaitSeconds);
+
         var moving = ImageProcessor.PlanAnimated(received, o);
         ImageProcessor.ImagePlan plan;
         if (moving.Animated)
@@ -92,7 +115,9 @@ public static class AvatarEndpoints
         else
         {
             if (received.Length > o.MaxImageBytes) return (null, Error(StatusCodes.Status413PayloadTooLarge, "too_large"));
-            var planned = ImageProcessor.Plan(received, o);
+            var planned = ImageProcessor.PlanPart(received, o, 1, LargeEdge, crop);
+            // Too much for the memory there is, decoded that large: as any photo then, a little less sharp.
+            if (planned.Plan is { } sharp && !memory.Images.Fits(sharp.Cost)) planned = ImageProcessor.Plan(received, o);
             if (planned.Problem is { } early) return (null, Refused(early));
             plan = planned.Plan!;
         }
