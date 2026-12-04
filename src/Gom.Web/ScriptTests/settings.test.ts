@@ -34,6 +34,33 @@ const open = () => root.querySelector<HTMLElement>('.settings')!.dataset['open']
 const visible = () => [...root.querySelectorAll<HTMLElement>('.part')].filter((p) => !p.hidden).map((p) => p.dataset['part']);
 const click = (el: Element, init: MouseEventInit = {}) => el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ...init }));
 
+describe('settings: where a refusal is said', () => {
+  const submit = (form: string) => root.querySelector<HTMLFormElement>(form)!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  const refuse = async (at: string) => {
+    mountSettings(root, api({ setAbout: vi.fn(async () => fail('invalid_about')) }), vi.fn(), undefined, undefined, fakeNav(at));
+    await flush();
+    submit('form[data-about]');
+    await flush();
+  };
+
+  it('is the open part, not the menu a phone has put away, and is brought into view', async () => {
+    const into = vi.fn();
+    Element.prototype.scrollIntoView = into;
+    await refuse('/settings/profile');
+    expect(text(root.querySelector('.settings-pane [role="alert"]')!)).toContain('200 ký tự');
+    expect(root.querySelector('.settings-menu [role="alert"]')).toBeNull();
+    expect(into).toHaveBeenCalledTimes(1);
+    expect(into.mock.contexts[0]).toBe(root.querySelector('.settings-pane [role="alert"]'));
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+  });
+
+  it('is the menu while no part is open (a wide screen shows both)', async () => {
+    await refuse('/settings');
+    expect(text(root.querySelector('.settings-menu [role="alert"]')!)).toContain('200 ký tự');
+    expect(root.querySelector('.settings-pane > .page > [role="alert"]')).toBeNull();
+  });
+});
+
 describe('settings: the parts and their addresses', () => {
   it('knows a part by its address, and takes anything else for the menu', () => {
     expect(sectionOf('/settings')).toBeNull();
