@@ -17,6 +17,13 @@ const isoDay = (d: Date): string => `${d.getFullYear()}-${String(d.getMonth() + 
 const counted = (r: TrimResult): string =>
   say.storage.counted(r.pictures.count, formatSize(r.pictures.bytes), r.videos.count, formatSize(r.videos.bytes), r.files.count, formatSize(r.files.bytes));
 
+/** The end of the chosen day where the owner is: the day itself is trimmed too. */
+const dayEnd = (day: string): string => {
+  const d = new Date(`${day}T00:00`);
+  d.setDate(d.getDate() + 1);
+  return d.toISOString();
+};
+
 /**
  * The owner's storage page: the disk, the database, pictures and files by group, one-to-one chats only together, and by person.
  * A group nobody is in (its last member deleted their account) can be deleted here, after a second tap. Old pictures and files, and
@@ -72,7 +79,7 @@ export function mountStorage(root: HTMLElement, api: Api, go: (path: string) => 
     ${messageTrimCard(s)}`;
 
   const rule = (): TrimRule => ({
-    before: new Date(`${trim.day}T00:00`).toISOString(), kind: trim.kind, where: trim.where,
+    before: dayEnd(trim.day), kind: trim.kind, where: trim.where,
     minBytes: trim.minMb.trim() === '' ? null : Math.round(Number(trim.minMb) * 1024 * 1024),
   });
   const choose = (change: Partial<typeof trim>) => { trim = { ...trim, ...change, preview: null, typed: '', done: '' }; update(); };
@@ -84,7 +91,7 @@ export function mountStorage(root: HTMLElement, api: Api, go: (path: string) => 
     <option value="direct" ?selected=${current === 'direct'}>${say.storage.allDirect}</option>
     ${s.groups.map((g) => html`<option value=${g.id} ?selected=${current === g.id}>${say.storage.inGroup(g.title ?? say.storage.group)}</option>`)}`;
 
-  const mrule = () => ({ before: new Date(`${mtrim.day}T00:00`).toISOString(), where: mtrim.where });
+  const mrule = () => ({ before: dayEnd(mtrim.day), where: mtrim.where });
   const mchoose = (change: Partial<typeof mtrim>) => { mtrim = { ...mtrim, ...change, preview: null, typed: '', done: '' }; update(); };
   /** "347 tin nhắn, kèm 120 ảnh (400 MB) và 3 tệp (10 MB)" */
   const mcounted = (r: MessageTrimResult) => say.storage.messagesWith(r.messages, counted(r));
@@ -92,7 +99,7 @@ export function mountStorage(root: HTMLElement, api: Api, go: (path: string) => 
   const messageTrimCard = (s: Storage) => html`
     <h2 class="section">${say.storage.trimMessages}</h2>
     <div class="card" data-mtrim>
-      <div class="field"><label for="mtrim-day">${say.storage.sentBefore}</label>
+      <div class="field"><label for="mtrim-day">${say.storage.sentUpTo}</label>
         <div class="input"><input id="mtrim-day" name="mtrim-day" type="date" max=${isoDay(new Date())} .value=${mtrim.day} @change=${(e: Event) => mchoose({ day: (e.target as HTMLInputElement).value })}></div></div>
       <div class="field"><label for="mtrim-where">${say.storage.where}</label>
         <select id="mtrim-where" name="mtrim-where" @change=${(e: Event) => mchoose({ where: (e.target as HTMLSelectElement).value })}>${places(s, mtrim.where)}</select></div>
@@ -112,7 +119,7 @@ export function mountStorage(root: HTMLElement, api: Api, go: (path: string) => 
   const trimCard = (s: Storage) => html`
     <h2 class="section">${say.storage.trimFiles}</h2>
     <div class="card" data-trim>
-      <div class="field"><label for="trim-day">${say.storage.sentBefore}</label>
+      <div class="field"><label for="trim-day">${say.storage.sentUpTo}</label>
         <div class="input"><input id="trim-day" name="trim-day" type="date" max=${isoDay(new Date())} .value=${trim.day} @change=${(e: Event) => choose({ day: (e.target as HTMLInputElement).value })}></div></div>
       <div class="field"><label for="trim-kind">${say.storage.kind}</label>
         <select id="trim-kind" name="trim-kind" @change=${(e: Event) => choose({ kind: (e.target as HTMLSelectElement).value as TrimRule['kind'] })}>
@@ -163,7 +170,7 @@ export function mountStorage(root: HTMLElement, api: Api, go: (path: string) => 
 
   async function runTrim(): Promise<void> {
     trim.busy = true; update();
-    const result = await api.trimFiles(rule(), trim.typed);
+    const result = await api.trimFiles({ ...rule(), before: trim.preview!.before }, trim.typed);
     trim.busy = false;
     if (!result.ok) { error = result; update(); return; }
     trim = { ...trim, preview: null, typed: '', done: say.storage.deletedFiles(counted(result.data), result.data.conversations) };
@@ -181,7 +188,7 @@ export function mountStorage(root: HTMLElement, api: Api, go: (path: string) => 
 
   async function runMessageTrim(): Promise<void> {
     mtrim.busy = true; update();
-    const result = await api.trimMessages(mrule(), mtrim.typed);
+    const result = await api.trimMessages({ ...mrule(), before: mtrim.preview!.before }, mtrim.typed);
     mtrim.busy = false;
     if (!result.ok) { error = result; update(); return; }
     mtrim = { ...mtrim, preview: null, typed: '', done: say.storage.deletedMessages(mcounted(result.data), result.data.conversations) };

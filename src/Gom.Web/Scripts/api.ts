@@ -61,7 +61,7 @@ export interface Storage {
 /** What to trim: sent before `before`; `kind` 'all', 'image', 'video' or 'file'; `where` 'all', 'direct' (every one-to-one chat) or a group's id. */
 export interface TrimRule { before: string; kind: 'all' | 'image' | 'video' | 'file'; where: string; minBytes: number | null }
 /** What a trim would remove (a preview) or removed. */
-export interface TrimResult { pictures: Totals; videos: Totals; files: Totals; conversations: number }
+export interface TrimResult { pictures: Totals; videos: Totals; files: Totals; conversations: number; before: string }
 /** What a message trim would remove or removed: the messages people wrote, and the pictures and files they carried. */
 export interface MessageTrimResult extends TrimResult { messages: number }
 export interface Issued { id?: string; token: string; path: string; expiresAt: string }
