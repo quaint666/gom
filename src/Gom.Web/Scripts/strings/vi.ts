@@ -852,6 +852,16 @@ export const vi = {
     version: (version: string): string => `Bản ${version}`,
     latest: (version: string): string => `Mới nhất: v${version}`,
     releases: [
+      { version: '1.9.0', items: [
+        'Hồ sơ giờ có ảnh bìa và phần "Giới thiệu". Thêm hoặc đổi trong Cài đặt › Hồ sơ.',
+        'Khi đặt ảnh đại diện, ảnh nhóm hay ảnh bìa, bạn tự kéo và phóng để chọn phần muốn giữ.',
+        'Ảnh đại diện và ảnh nhóm có thể là ảnh động (tối đa 1 MB, giữ nguyên, không cắt). Ảnh chuyển động ở mọi nơi nó hiện ra, trừ khi thiết bị bật giảm chuyển động.',
+        'Chạm vào ảnh đại diện hoặc ảnh bìa để xem lớn. Ảnh đó và ảnh trong cuộc trò chuyện đều phóng to được.',
+        'Tên hiển thị, lời xin tham gia và phần "Giới thiệu" nhận được emoji ghép, như hình gia đình.',
+        'Trên máy tính, menu của tin nhắn bạn gửi mở sang bên trái, và thanh trên cùng không còn gấp khúc.',
+        'Trên điện thoại, báo lỗi trong Cài đặt giờ hiện ở chỗ bạn nhìn thấy.',
+        'Chủ nhóm Gom: dọn tin nhắn, ảnh và tệp giờ tính cả ngày đã chọn.',
+      ] },
       { version: '1.8.1', items: [
         'Chính sách quyền riêng tư giờ cho biết nếu có dịch vụ đứng trước Gom đọc được dữ liệu truyền qua, và dữ liệu đã xóa còn trong bản sao lưu bao lâu.',
         'Tệp còn sót lại sau một lần xóa bị gián đoạn giờ được tự động dọn.',

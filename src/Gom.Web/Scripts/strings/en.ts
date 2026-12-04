@@ -838,6 +838,16 @@ export const en: Strings = {
     version: (version: string): string => `Version ${version}`,
     latest: (version: string): string => `Latest: v${version}`,
     releases: [
+      { version: '1.9.0', items: [
+        'Profiles now have a cover photo and "About". Add or change them in Settings › Profile.',
+        'When you set a profile picture, group picture or cover photo, you drag and zoom to choose the part to keep.',
+        'Profile and group pictures can be moving pictures (up to 1 MB, kept as they are, not cropped). They move wherever they are shown, unless your device asks for less motion.',
+        'Click or tap a profile picture or cover photo to see it large. Those and pictures in chats can be zoomed.',
+        'Display names, join requests and "About" now take joined emoji, such as a family.',
+        'On a computer, the menu of your own message opens to the left, and the top bar is one straight line.',
+        'On a phone, an error in Settings now shows where you can see it.',
+        'Gom owner: trimming messages, pictures and files now includes the chosen day.',
+      ] },
       { version: '1.8.1', items: [
         'The privacy policy now says if a service in front of Gom can read its traffic, and how long deleted data can stay in backups.',
         'Files left behind after a deletion that was interrupted are now cleaned up automatically.',

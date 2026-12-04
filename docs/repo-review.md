@@ -118,7 +118,8 @@ the owner approves. Then fix in small batches, one branch and pull request each,
 30. **Profiles and looking closer.** A picture, cover and "Giới thiệu" are fetched only by those who may see who the person
     is, and go with account deletion and the leftover-file cleanup (`.l` and `.c` files too); the crop sent by the page is
     checked, and nothing of the original file's metadata survives a still picture (a moving WebP keeps what it came with);
-    hidden characters are refused in names, notes and "Giới thiệu" but the joiner between emoji (`PlainText.cs`); the zoom
+    hidden characters are refused in names, notes and "Giới thiệu" but the joiner between emoji (`PlainText.cs`); a moving
+    picture asked for as one (`?moving=1`) is sent on only to those who may see it; the zoom
     (buttons, wheel, pinch, drag, keys) on real phones, and under reduced motion nothing moves that was not asked to.
 
 **Deployment items** (keep listing until fixed): forwarded headers (`ForwardedHeaders__Hops` matches the proxies in
