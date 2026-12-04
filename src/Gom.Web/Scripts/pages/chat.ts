@@ -773,7 +773,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       <div class="tools" role="group" aria-label=${say.chat.messageOptions}>
         ${answerable ? html`<button class="ib small" type="button" data-quick-reply aria-label=${say.chat.reply} @click=${() => startReply(m)}>${icons.reply()}</button>` : nothing}
         <button class="ib small menu-btn" type="button" data-menu aria-label=${say.chat.messageOptions} aria-haspopup="menu" aria-expanded=${menu?.id === m.id ? 'true' : 'false'}
-          @click=${(e: MouseEvent) => { menu = menu?.id === m.id ? null : { id: m.id, confirming: false, at: pointAt(e) }; update(); }}>${icons.more()}</button>
+          @click=${(e: MouseEvent) => { menu = menu?.id === m.id ? null : { id: m.id, confirming: false, at: item.mine ? menuPoint(e) : pointAt(e) }; update(); }}>${icons.more()}</button>
       </div>` : nothing;
     // The time shows on the last message of a run; the others show it when held over (title) and to a screen reader.
     const sending = m.state === 'sending' || m.state === 'queued';

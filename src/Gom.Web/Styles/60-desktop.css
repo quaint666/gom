@@ -7,6 +7,10 @@
   /* The 3 px bar along the top runs across every pane, not only the thread's header, so the window's top edge is one straight
      line (an installed app's title bar has the same colour). Each pane draws its own: a conversation's colour stays over it. */
   .rail, .list-pane, .info { border-block-start: 3px solid var(--btn); }
+  .thread-pane.none { border-block-start: 3px solid var(--btn); }
+  /* The bar covers the top ends of the side borders, which would otherwise notch it where two panes meet. */
+  .rail, .list-pane { position: relative; }
+  .rail::before, .list-pane::before { content: ""; position: absolute; inset-block-start: -3px; inset-inline: 0 -1px; block-size: 3px; background: var(--btn); }
   .rail-i { display: grid; place-items: center; inline-size: 44px; block-size: 44px; border: 0; border-radius: 12px; background: transparent; color: var(--tint-text); cursor: pointer; text-decoration: none; }
   .rail-i:hover { background: color-mix(in srgb, var(--surface) 55%, transparent); }
   .rail-i:active { background: var(--press); }
@@ -21,7 +25,7 @@
 @media (min-width: 1200px) {
   .info-btn { display: inline-grid; }
   .chat[data-infostate="open"] { grid-template-columns: 64px 340px minmax(0, 1fr) 340px; }
-  .info { display: flex; border-inline-start: 1px solid var(--border); }
+  .info { display: flex; box-shadow: inset 1px 0 var(--border); }   /* a shadow, not a border: it starts under the top bar, with no notch */
 }
 /* What is inside the panel, beside a thread on a wide screen or as its own page on a phone. */
 .info { flex-direction: column; gap: 12px; padding: 20px 16px; overflow-y: auto; background: var(--surface); }
