@@ -6,7 +6,7 @@ import { brand, errorBox } from '../ui.js';
 import { say } from '../say.js';
 
 /** When the policy's words last changed: shown at the top, in the page's language. Change it with the words. */
-export const POLICY_DATE = '2026-12-03';
+export const POLICY_DATE = '2026-12-04';
 
 /**
  * The privacy policy, in the page's language (a signed-in person's choice as this device knows it, else the browser's), and a form

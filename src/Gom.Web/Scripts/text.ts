@@ -68,6 +68,8 @@ export function errorText(failure: Failure): string {
     case 'animated_too_large': return say.errors.animatedTooLarge(formatSize(l.animatedBytes));
     case 'animated_avatar_too_large': return say.errors.animatedAvatarTooLarge(formatSize(l.avatarAnimatedBytes));
     case 'invalid_crop': return say.errors.invalidCrop;
+    case 'animated_cover': return say.errors.animatedCover;
+    case 'invalid_about': return say.errors.invalidAbout(l.aboutChars, l.aboutLines);
     case 'video_too_large': return say.errors.videoTooLarge(formatSize(l.videoBytes), Math.floor(longestVideo(l.videoBytes) / 60));
     case 'image_dimensions': return say.errors.imageDimensions;
     case 'invalid_image': return say.errors.invalidImage;

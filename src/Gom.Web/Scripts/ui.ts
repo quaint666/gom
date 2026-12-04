@@ -1,3 +1,4 @@
+import { limits } from './limits.js';
 import { html, nothing, type TemplateResult } from 'lit-html';
 import type { Failure } from './api.js';
 import * as icons from './icons.js';
@@ -86,6 +87,17 @@ const stillAsked = (): boolean => typeof matchMedia === 'function' && matchMedia
  * asked for, it is the small still one all the same.
  */
 export const avatarUrl = (picture: string, large = false): string => `/api/avatars/${encodeURIComponent(picture)}${large && !stillAsked() ? '/large' : ''}`;
+
+/**
+ * The strip behind a profile picture: the cover, else a plain band. Both take the shape of every cover from the server's limits (as
+ * sizes in the markup: the page's content security policy refuses a style attribute).
+ */
+export const coverStrip = (cover?: string | null): TemplateResult => {
+  const l = limits();
+  return cover
+    ? html`<img class="pf-cover" src=${`/api/covers/${encodeURIComponent(cover)}`} width=${l.coverWidth} height=${l.coverHeight} alt="" decoding="async">`
+    : html`<svg class="pf-cover" viewBox="0 0 ${l.coverWidth} ${l.coverHeight}" aria-hidden="true"></svg>`;
+};
 
 /** A round badge: the person's picture when they have one, else the one or two letters of their name. */
 export const avatar = (name: string, small = false, big = false, picture?: string | null, large = false): TemplateResult =>

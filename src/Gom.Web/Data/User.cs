@@ -21,6 +21,10 @@ public class User
     /// good). Null shows the initials.
     /// </summary>
     public Guid? AvatarId { get; set; }
+    /// <summary>The cover picture behind the profile picture: the name of its file, a new one each time it changes. Null shows a plain band.</summary>
+    public Guid? CoverId { get; set; }
+    /// <summary>What the person says about themself ("Giới thiệu"), seen by whoever may see their picture. Null when empty.</summary>
+    public string? About { get; set; }
     /// <summary>The language of the pages and of the notifications this person gets: "vi" or "en".</summary>
     public string Language { get; set; } = ServerText.DefaultLanguage;
     /// <summary>The colour of their pages, on every device (a code from <see cref="Chat.Appearance.Palettes"/>).</summary>

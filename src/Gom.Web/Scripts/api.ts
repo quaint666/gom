@@ -12,7 +12,7 @@ const SERVER_CODE_LIST = [
   'owner_only', 'invalid_title', 'no_members', 'group_too_big', 'already_member', 'group_full', 'not_a_group', 'not_your_message',
   'not_allowed', 'leader_must_hand_over', 'invalid_role', 'invalid_member', 'use_leave', 'invalid_reply', 'invalid_query',
   'pin_limit', 'invalid_reaction', 'banned', 'already_requested', 'invalid_setting',
-  'invalid_invite', 'too_large', 'animated_too_large', 'animated_avatar_too_large', 'invalid_crop', 'video_too_large', 'image_dimensions', 'invalid_image', 'busy', 'too_many_uploads', 'daily_upload_limit', 'uploads_disabled', 'empty_upload', 'invalid_attachment', 'too_many_attachments',
+  'invalid_invite', 'too_large', 'animated_too_large', 'animated_avatar_too_large', 'invalid_crop', 'animated_cover', 'invalid_about', 'video_too_large', 'image_dimensions', 'invalid_image', 'busy', 'too_many_uploads', 'daily_upload_limit', 'uploads_disabled', 'empty_upload', 'invalid_attachment', 'too_many_attachments',
   'invalid_endpoint', 'invalid_keys', 'invalid_level', 'not_editable', 'invalid_sticker', 'invalid_mute', 'invalid_kind',
   'invalid_note', 'sign_up_closed', 'sign_up_full', 'pending_approval', 'not_a_request', 'invalid_language', 'invalid_palette', 'invalid_pattern',
   'update_required', 'invalid_contact', 'contact_full', 'pack_full',
@@ -28,10 +28,10 @@ const SERVER_CODES: ReadonlySet<string> = new Set<string>(SERVER_CODE_LIST);
 export interface Failure { ok: false; status: number; error: ErrorCode; retryAfter?: number }
 export type Result<T> = { ok: true; data: T } | Failure;
 
-/** `avatar` is the id of the profile picture (at /api/avatars/{avatar}); none means the initials. */
+/** `avatar` is the id of the profile picture (at /api/avatars/{avatar}); none means the initials. `cover` likewise (/api/covers/{cover}). */
 /** `standing`: a member, or someone who asked to join and is waiting ("pending") or was refused. */
 export type Standing = 'member' | 'pending' | 'refused';
-export interface User { id: string; gomId: string; displayName: string; isOwner: boolean; readReceipts?: boolean; uploads?: boolean; avatar?: string | null; standing?: Standing; language?: Language; palette?: string; pattern?: string; calls?: boolean; appCalls?: boolean; twoStep?: boolean }
+export interface User { id: string; gomId: string; displayName: string; isOwner: boolean; readReceipts?: boolean; uploads?: boolean; avatar?: string | null; cover?: string | null; about?: string | null; standing?: Standing; language?: Language; palette?: string; pattern?: string; calls?: boolean; appCalls?: boolean; twoStep?: boolean }
 /** Someone asking to join, as the owner sees them. */
 /** One of the owner's packs: in every picker, or only for the chosen people (Gom IDs) and conversations (sent to the owner only). */
 export interface CustomPack { id: string; name: string; everywhere?: boolean; chats?: string[] | null; people?: string[] | null; stickers: { id: string; code: string }[] }
@@ -139,7 +139,7 @@ export interface Conversation {
  * you are both in (most recently active first).
  */
 export interface PersonCard {
-  id: string; displayName: string; avatar?: string | null; gomId: string | null; friend: 'none' | 'sent' | 'received' | 'friends';
+  id: string; displayName: string; avatar?: string | null; cover?: string | null; about?: string | null; gomId: string | null; friend: 'none' | 'sent' | 'received' | 'friends';
   commonGroups: { id: string; title: string | null; memberCount: number }[];
   /** The account was deleted: nothing can be asked of it any more. */
   deleted?: boolean;
@@ -214,6 +214,11 @@ export interface Api {
   addSticker(pack: string, picture: Blob): Promise<Result<{ id: string; code: string }>>;
   deleteSticker(id: string): Promise<Result<void>>;
   removeAvatar(): Promise<Result<void>>;
+  /** The cover: a still picture, cut to the strip chosen. */
+  setCover(picture: Blob, crop?: Crop): Promise<Result<{ cover: string }>>;
+  removeCover(): Promise<Result<void>>;
+  /** "Giới thiệu"; empty takes it away. The answer is the text as the server keeps it. */
+  setAbout(about: string): Promise<Result<{ about: string | null }>>;
   /** A group's picture, by its leader or a deputy. */
   setGroupAvatar(conversation: string, picture: Blob, crop?: Crop): Promise<Result<{ avatar: string }>>;
   removeGroupAvatar(conversation: string): Promise<Result<void>>;
@@ -455,6 +460,9 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     addSticker: (pack, picture) => call('POST', `/api/owner/sticker-packs/${enc(pack)}/stickers`, picture),
     deleteSticker: (id) => call('DELETE', `/api/owner/stickers/${enc(id)}`),
     removeAvatar: () => call('DELETE', '/api/me/avatar'),
+    setCover: (picture, crop) => call('PUT', `/api/me/cover${cropQuery(crop)}`, picture),
+    removeCover: () => call('DELETE', '/api/me/cover'),
+    setAbout: (about) => call('PUT', '/api/me/about', { about }),
     setGroupAvatar: (conversation, picture, crop) => call('PUT', `/api/conversations/${enc(conversation)}/avatar${cropQuery(crop)}`, picture),
     removeGroupAvatar: (conversation) => call('DELETE', `/api/conversations/${enc(conversation)}/avatar`),
     pushState: () => call('GET', '/api/push'),

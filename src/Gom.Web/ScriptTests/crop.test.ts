@@ -48,6 +48,38 @@ describe('crop: the square', () => {
   });
 });
 
+describe('crop: a cover, wider than it is high', () => {
+  const strip = { width: 800, height: 800, window: 480, ratio: 8 / 3 };
+
+  it('starts as the largest strip in the middle, and never leaves the picture', () => {
+    expect(cropOf({ zoom: 1, dx: 0, dy: 0 }, strip)).toEqual({ x: 0, y: 0.3125, size: 1 });
+    expect(cropOf(clampView({ zoom: 1, dx: 9999, dy: 9999 }, strip), strip)).toEqual({ x: 0, y: 0, size: 1 });
+    expect(cropOf(clampView({ zoom: 1, dx: 0, dy: -9999 }, strip), strip)).toEqual({ x: 0, y: 0.625, size: 1 });
+  });
+
+  it('gets smaller as the picture is made bigger', () => {
+    expect(cropOf(zoomTo({ zoom: 1, dx: 0, dy: 0 }, 2, strip), strip)).toEqual({ x: 0.25, y: 0.40625, size: 0.5 });
+  });
+
+  it('is cut in its own dialog', async () => {
+    const chosen = chooseCrop(jpeg(), 'cover');
+    await until(() => document.querySelector('[data-crop-image]') !== null);
+    expect(dialog()!.textContent).toContain('Cắt ảnh bìa');
+    load(800, 800);
+    press('[data-crop-save]');
+    expect(await chosen).toEqual({ crop: { x: 0, y: 0.3125, size: 1 } });
+  });
+
+  it('takes no moving picture, and says so', async () => {
+    const chosen = chooseCrop(gif(), 'cover');
+    await until(() => dialog() !== null);
+    expect(dialog()!.querySelector('[role="alert"]')!.textContent).toContain('ảnh động');
+    expect(dialog()!.querySelector<HTMLButtonElement>('[data-crop-save]')!.disabled).toBe(true);
+    press('[data-crop-cancel]');
+    expect(await chosen).toBeNull();
+  });
+});
+
 describe('crop: the dialog', () => {
   it('gives the square chosen when saved, and goes away', async () => {
     const { chosen } = await opened(jpeg());

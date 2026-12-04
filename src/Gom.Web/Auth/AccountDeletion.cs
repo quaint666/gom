@@ -34,13 +34,14 @@ public static class AccountDeletion
 
         var now = clock.GetUtcNow();
         List<Guid> files;
-        Guid? picture;
+        Guid? picture, cover;
         var notices = new List<Message>();
         HashSet<Guid> told;
         List<(Guid Id, Guid Conversation, Guid Caller, Guid Callee)> unfinished;
         await using (var tx = await db.Database.BeginTransactionAsync(ct))
         {
-            picture = await db.Users.Where(u => u.Id == me).Select(u => u.AvatarId).SingleAsync(ct);
+            var pictures = await db.Users.Where(u => u.Id == me).Select(u => new { u.AvatarId, u.CoverId }).SingleAsync(ct);
+            (picture, cover) = (pictures.AvatarId, pictures.CoverId);
             // First, and only once: of two deletions at once, the second finds nothing to do.
             var marked = await db.Users.Where(u => u.Id == me && u.DeletedAt == null).ExecuteUpdateAsync(s => s
                 .SetProperty(u => u.DeletedAt, (DateTimeOffset?)now)
@@ -48,7 +49,9 @@ public static class AccountDeletion
                 .SetProperty(u => u.DisabledAt, u => u.DisabledAt ?? (DateTimeOffset?)now)
                 .SetProperty(u => u.DisplayName, DeletedName)
                 .SetProperty(u => u.PasswordHash, "")
-                .SetProperty(u => u.AvatarId, (Guid?)null), ct);
+                .SetProperty(u => u.AvatarId, (Guid?)null)
+                .SetProperty(u => u.CoverId, (Guid?)null)
+                .SetProperty(u => u.About, (string?)null), ct);
             if (marked == 0) return Results.NoContent();
 
             // Everyone whose list or friends change: whoever shares a conversation with them, and whoever is or was asked to be a friend.
@@ -98,7 +101,7 @@ public static class AccountDeletion
         }
 
         AttachmentFiles.Forget(blobs, files);
-        if (picture is { } old) AttachmentFiles.Forget(blobs, [old]);
+        AttachmentFiles.Forget(blobs, new[] { picture, cover }.OfType<Guid>());
         sockets.CloseUser(me);
         foreach (var call in unfinished)
         {

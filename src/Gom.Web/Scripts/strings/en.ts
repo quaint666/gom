@@ -17,6 +17,7 @@ export const en: Strings = {
     activities: 'Activities', objects: 'Objects', symbols: 'Symbols', flags: 'Flags',
   },
   common: {
+    about: 'About',
     you: 'You',
     close: 'Close',
     cancel: 'Cancel',
@@ -101,6 +102,8 @@ export const en: Strings = {
     imageDimensions: 'This picture is too large.',
     animatedAvatarTooLarge: (size: string) => `This moving picture is too large for a profile picture (up to ${size}).`,
     invalidCrop: 'The picture could not be cropped. Please choose it again.',
+    animatedCover: 'A cover cannot be a moving picture. Choose a still one.',
+    invalidAbout: (max: number, lines: number) => `"About" can have at most ${max} characters in ${lines} lines, and no hidden characters.`,
     invalidImage: 'This picture cannot be read.',
     busy: 'Gom is busy with pictures. Please try again in a few seconds.',
     tooManyUploads: 'You are uploading too fast. Please wait a moment.',
@@ -184,6 +187,13 @@ export const en: Strings = {
     changePicture: 'Change picture',
     choosePicture: 'Choose a picture',
     removePicture: 'Remove picture',
+    addCover: 'Add cover photo',
+    changeCover: 'Change cover photo',
+    removeCover: 'Remove cover photo',
+    noAbout: 'Nothing yet',
+    editAbout: 'Change "About"',
+    saveAbout: 'Save "About"',
+    aboutHint: (max: number, lines: number) => `Up to ${max} characters in ${lines} lines. Leave it empty to remove it.`,
     pictureNote: 'The picture is cut to a square from its middle. Your friends and people in your groups will see it.',
     picturePreview: 'The picture to use',
     savePicture: 'Save picture',
@@ -279,7 +289,7 @@ export const en: Strings = {
     deleteOpen: 'Delete account…',
     gomId: 'Gom ID (cannot be changed)',
     friendLink: 'Friend link',
-    profileNote: 'Friends and people in your groups see this picture and name. Send the link to someone who wants to add you.',
+    profileNote: 'Friends and people in your groups see this picture, cover, name and "About". Send the link to someone who wants to add you.',
     editName: 'Change name',
   },
   storage: {
@@ -300,7 +310,7 @@ export const en: Strings = {
     picturesSent: 'Pictures sent',
     videosSent: 'Videos sent',
     filesSent: 'Files sent',
-    folderNote: 'The folder also holds thumbnails and profile pictures, so it is larger than the pictures and files sent.',
+    folderNote: 'The folder also holds thumbnails, profile pictures and covers, so it is larger than the pictures and files sent.',
     groups: 'Groups',
     noGroup: 'No groups yet.',
     direct: 'One-to-one chats',
@@ -502,6 +512,7 @@ export const en: Strings = {
     reconnectNote: 'The network changed. The call is still on; the sound comes back once it reconnects.',
   },
   crop: {
+    coverTitle: 'Crop cover photo',
     title: 'Crop picture',
     hint: 'Drag the picture to choose the part to keep.',
     moving: 'A moving picture is kept as it is.',
@@ -768,6 +779,7 @@ export const en: Strings = {
     waitingCount: (n: number) => n === 1 ? '1 request waiting' : `${n} requests waiting`,
     manageEmpty: 'Nothing needs your attention.',
     accountDeletedShort: 'Account deleted',
+    accountInfo: 'Account information',
     commonGroups: (n: number) => `Groups in common (${n})`,
     leaderMustHandOver: 'Hand over leadership to someone else before leaving.',
     leaveQ: 'Leave this group?',
@@ -945,7 +957,7 @@ export const en: Strings = {
     backups: (days: string) => `Deleted data can stay in backups for up to ${days} days.`,
     sections: [
       { heading: 'What Gom keeps', items: [
-        'Your account: your Gom ID, display name, password (stored only as a hash nobody can read back), profile picture if you set one, the language and look you choose, and what you wrote if you asked to join.',
+        'Your account: your Gom ID, display name, password (stored only as a hash nobody can read back), profile picture, cover photo and "About" if you set them, the language and look you choose, and what you wrote if you asked to join.',
         'Your friends, groups and the people you blocked.',
         'What you send: messages, pictures, videos, files, stickers, reactions and pins, and how far you have read in each conversation.',
         'Sessions: the kind of device (for example "Chrome on Android") and when you signed in and last used it. Gom does not keep IP addresses with your account; an IP address is held briefly in memory only to stop password guessing and floods of requests to join.',
@@ -973,12 +985,12 @@ export const en: Strings = {
       { heading: 'How long it is kept, and deleting it', about: 'keeping', items: [
         'Data is kept until you or the operator delete it.',
         'Taking back (recalling) a message deletes it for everyone. "Delete conversation" deletes it only for you; others still see it.',
-        'You can delete your account in Settings › Account. Your display name, password, profile picture, friends, blocks and notifications are deleted at once, and every device is signed out. Your Gom ID is kept so nobody can take it. Messages you sent stay in other people’s conversations under "Deleted account", since they are their history too; to delete a message, take it back before deleting your account.',
+        'You can delete your account in Settings › Account. Your display name, password, profile picture, cover photo, "About", friends, blocks and notifications are deleted at once, and every device is signed out. Your Gom ID is kept so nobody can take it. Messages you sent stay in other people’s conversations under "Deleted account", since they are their history too; to delete a message, take it back before deleting your account.',
         'The operator may clear old messages, pictures and files to free space.',
         'Backups are replaced regularly, so deleted data also leaves the backups after a while.',
       ] },
       { heading: 'Your rights', items: [
-        'You can see and change your name and picture, see and sign out your devices, turn off read receipts, and delete your account at any time.',
+        'You can see and change your name, picture, cover photo and "About", see and sign out your devices, turn off read receipts, and delete your account at any time.',
         'To ask about, correct or delete any other data, write to the operator with the form below.',
       ] },
       { heading: 'When this policy changes', items: [

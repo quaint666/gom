@@ -64,7 +64,7 @@ flowchart TB
         app["<b>Android app</b><br/>[Container: Kotlin, WebView,<br/>Compose, WebRTC]<br/>Shows the pages, adds notifications<br/>and native voice calls"]:::container
         server["<b>Server</b><br/>[Container: ASP.NET Core 10, Kestrel]<br/>REST API, the /ws socket,<br/>the pages, background jobs"]:::container
         db[("<b>PostgreSQL 19</b><br/>[Container: EF Core 10, Npgsql]<br/>Accounts, sessions, conversations,<br/>messages and their event stream,<br/>calls, push registrations")]:::container
-        files[("<b>Uploads folder</b><br/>[Container: files on disk,<br/>behind IBlobStore]<br/>Pictures, files, videos,<br/>sounds, avatars, stickers")]:::container
+        files[("<b>Uploads folder</b><br/>[Container: files on disk,<br/>behind IBlobStore]<br/>Pictures, files, videos,<br/>sounds, avatars, covers, stickers")]:::container
     end
     webpush["<b>Browser push services</b><br/>[External system]"]:::ext
     fcm["<b>Firebase Cloud Messaging</b><br/>[External system]"]:::ext
@@ -92,7 +92,7 @@ flowchart TB
   convenience. The few things it keeps in memory are chosen (the call set-up data, the open sockets, the rate-limit buckets).
 - **PostgreSQL** keeps everything except file bytes. Messages are rows plus an ordered event stream per conversation
   (`Data/GomDbContext.cs`: `Messages`, `Events`, and the rest).
-- **The uploads folder** keeps the bytes of pictures, files, videos, sounds, avatars and stickers, named by random ids. It is
+- **The uploads folder** keeps the bytes of pictures, files, videos, sounds, avatars, covers and stickers, named by random ids. It is
   reached only through `IBlobStore` (`Uploads/IBlobStore.cs`, `Uploads/DiskBlobStore.cs`). It must be backed up with the
   database: a message row names its files by id (`docs/operations.md`).
 - **Pages** are what a browser runs: one shell HTML per route with its page name and limits filled in, and one script bundle
@@ -113,7 +113,7 @@ flowchart TB
         social["<b>Social</b><br/>[Component: Social/]<br/>Friends, blocks, conversations,<br/>groups and their roles"]:::component
         messages["<b>Messages</b><br/>[Component: Chat/MessageEndpoints.cs]<br/>Send, history, search, edit, recall,<br/>reactions, pins, read positions"]:::component
         live["<b>Live delivery</b><br/>[Component: Chat/Live/]<br/>The /ws endpoint, the registry of sockets,<br/>one queue and one writer per socket"]:::component
-        uploads["<b>Uploads</b><br/>[Component: Uploads/]<br/>Upload, picture and video handling,<br/>avatars, trims, the blob store"]:::component
+        uploads["<b>Uploads</b><br/>[Component: Uploads/]<br/>Upload, picture and video handling,<br/>avatars, covers, trims, the blob store"]:::component
         push["<b>Notifications</b><br/>[Component: Push/]<br/>A bounded queue, the sender for<br/>Web Push and FCM, the call pusher"]:::component
         calls["<b>Calls</b><br/>[Component: Chat/Call*.cs, Chat/Turn.cs]<br/>Call steps, set-up data in memory,<br/>relay logins, the sweeper"]:::component
         jobs["<b>Background jobs</b><br/>[Component: the janitors]<br/>Unused uploads, disappearing messages,<br/>contact messages, silent calls"]:::component

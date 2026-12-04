@@ -45,7 +45,7 @@ describe('the privacy policy', () => {
 
   it('dates itself in the page language', () => {
     mount('');
-    expect(root.querySelector('[data-policy-date]')?.textContent).toBe('Cập nhật ngày 3 tháng 12, 2026');
+    expect(root.querySelector('[data-policy-date]')?.textContent).toBe('Cập nhật ngày 4 tháng 12, 2026');
   });
 
   it('says who carries the traffic and how long backups keep deleted data, in their parts, as the server was configured', () => {

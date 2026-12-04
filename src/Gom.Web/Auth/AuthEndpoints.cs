@@ -15,7 +15,7 @@ public static class AuthEndpoints
         app.MapGet("/api/me", async (HttpContext c, GomDbContext db, Microsoft.Extensions.Options.IOptions<Gom.Web.Uploads.UploadOptions> uploads, Microsoft.Extensions.Options.IOptions<Gom.Web.Chat.CallOptions> calls, TimeProvider clock, CancellationToken ct) =>
         {
             var me = GomClaims.User(c.User);
-            var row = await db.Users.Where(u => u.Id == me).Select(u => new { u.AvatarId, u.Language, u.Palette, u.Pattern, TwoStep = u.TwoStepKey != null }).SingleAsync(ct);
+            var row = await db.Users.Where(u => u.Id == me).Select(u => new { u.AvatarId, u.CoverId, u.About, u.Language, u.Palette, u.Pattern, TwoStep = u.TwoStepKey != null }).SingleAsync(ct);
             var now = clock.GetUtcNow();
             // The Android app signed in somewhere and taking calls: a phone's browser then leaves the ringing to it (Settings).
             var appCalls = calls.Value.Enabled && calls.Value.AppsTakeCalls && await (
@@ -36,6 +36,8 @@ public static class AuthEndpoints
             calls = calls.Value.Enabled,
             appCalls,
             avatar = row.AvatarId,
+            cover = row.CoverId,
+            about = row.About,
             // The person's language: a page in another one remembers it and reloads.
             language = row.Language,
             // The colour of their pages: a page remembers it for the next one, so it is drawn in it from the first paint.

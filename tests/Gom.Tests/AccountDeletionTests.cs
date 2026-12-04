@@ -193,11 +193,15 @@ public class AccountDeletionTests(AppFixture app) : IClassFixture<AppFixture>
         var chat = await app.OpenChat(ca, b.GomId);
         using var pic = await app.CallBytes(Put, "/api/me/avatar", TestImages.Encode(TestImages.Busy(300, 300), SKEncodedImageFormat.Jpeg), ca, "image/jpeg");
         var avatar = (await AppFixture.Json(pic)).GetProperty("avatar").GetGuid();
+        using var back = await app.CallBytes(Put, "/api/me/cover", TestImages.Jpeg(800, 400), ca, "image/jpeg");
+        var cover = (await AppFixture.Json(back)).GetProperty("cover").GetGuid();
+        (await app.Call(Put, "/api/me/about", new { about = "Ở đây" }, ca)).Dispose();
         using var up = await app.CallBytes(Post, $"/api/conversations/{chat}/attachments?name=a.jpg", TestImages.Jpeg(200, 100), ca);
         var loose = (await AppFixture.Json(up)).GetProperty("id").GetGuid();
         Assert.True(File.Exists(BlobPath(avatar)));
         Assert.True(File.Exists(BlobPath(avatar) + ".l"));
         Assert.True(File.Exists(BlobPath(loose)));
+        Assert.True(File.Exists(BlobPath(cover) + ".c"));
         var (_, co) = await app.Owner();
         (await app.Call(Post, $"/api/users/{a.GomId}/reset-link", null, co)).Dispose();
         await using (var db = app.Db.NewContext())
@@ -213,7 +217,10 @@ public class AccountDeletionTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.False(File.Exists(BlobPath(avatar) + ".l"));
         Assert.False(File.Exists(BlobPath(loose)));
         await using var after = app.Db.NewContext();
+        Assert.False(File.Exists(BlobPath(cover) + ".c"));
         Assert.Null((await Row(a.Id)).AvatarId);
+        Assert.Null((await Row(a.Id)).CoverId);
+        Assert.Null((await Row(a.Id)).About);
         Assert.False(await after.Attachments.AnyAsync(x => x.Id == loose, cancellationToken: TestContext.Current.CancellationToken));
         Assert.False(await after.Links.AnyAsync(l => l.TargetUserId == a.Id && l.RevokedAt == null, cancellationToken: TestContext.Current.CancellationToken));
         Assert.False(await after.PushSubscriptions.AnyAsync(p => after.Sessions.Any(s => s.Id == p.SessionId && s.UserId == a.Id), cancellationToken: TestContext.Current.CancellationToken));

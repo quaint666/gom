@@ -71,19 +71,20 @@ public class OrphanSweepTests(AppFixture app) : IClassFixture<AppFixture>
         {
             var sent = await SentFile();
             var trimmed = await SentFile();
-            Guid avatar = Guid.NewGuid(), groupPicture = Guid.NewGuid(), sticker = Guid.NewGuid();
+            Guid avatar = Guid.NewGuid(), groupPicture = Guid.NewGuid(), sticker = Guid.NewGuid(), cover = Guid.NewGuid();
             await using (var db = app.Db.NewContext())
             {
                 var file = db.Attachments.Single(a => a.Id == trimmed);
                 file.RemovedAt = DateTimeOffset.UtcNow;
                 db.Users.First().AvatarId = avatar;
+                db.Users.First().CoverId = cover;
                 db.Conversations.First(c => c.Kind == ConversationKind.Group).AvatarId = groupPicture;
                 var pack = new StickerPack { Id = Guid.NewGuid(), Name = "p" + sticker.ToString("N")[..8], CreatedAt = DateTimeOffset.UtcNow };
                 db.StickerPacks.Add(pack);
                 db.CustomStickers.Add(new CustomSticker { Id = sticker, PackId = pack.Id, ContentType = "image/webp", CreatedAt = DateTimeOffset.UtcNow, DeletedAt = DateTimeOffset.UtcNow });
                 await db.SaveChangesAsync(Ct);
             }
-            string[] named = [sent.ToString(), sent + ".t", avatar.ToString(), avatar + ".l", groupPicture.ToString(), groupPicture + ".l", sticker.ToString()];
+            string[] named = [sent.ToString(), sent + ".t", avatar.ToString(), avatar + ".l", groupPicture.ToString(), groupPicture + ".l", sticker.ToString(), cover + ".c"];
             foreach (var name in named) await Put(dir, name);
             await Put(dir, trimmed.ToString());
             // Not a name the store makes: never touched.

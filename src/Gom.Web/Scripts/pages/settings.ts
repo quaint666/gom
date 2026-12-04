@@ -8,7 +8,7 @@ import { mountStorage } from './storage.js';
 import { GRADIENTS, PALETTES, PATTERNS, applyBlack, applyPalette, chosenScheme, chooseScheme, rememberPattern, storedBlack, storedPalette, storedPattern, type Choice, type Palette, type Pattern } from '../theme.js';
 import type { Installer } from '../install.js';
 import { NO_PUSH_SERVICE, type Pusher } from '../push.js';
-import { appBar, avatar, codeField, errorBox, formatTime, passwordField } from '../ui.js';
+import { appBar, avatar, codeField, errorBox, formatTime, passwordField, coverStrip } from '../ui.js';
 import { errorText, passwordHint } from '../text.js';
 import { LANGUAGES, language, rememberLanguage, say, type Language } from '../say.js';
 import { limits } from '../limits.js';
@@ -54,6 +54,8 @@ export function mountSettings(root: HTMLElement, api: Api, go: (path: string) =>
   let blocked: Person[] = [];
   /** The name row is open for changing the name. */
   let nameOpen = false;
+  let aboutOpen = false;
+  let about = '';
   let linkStatus = '';
   /** The owner's pages mounted in their part, so opening it again does not load it twice. */
   const embedded = new WeakSet<Element>();
@@ -147,24 +149,43 @@ export function mountSettings(root: HTMLElement, api: Api, go: (path: string) =>
   }
 
   /**
-   * The profile picture, big, with a camera button to choose a photo; its square is chosen in a dialog before it is saved. Without
-   * uploads on the server, only the letters.
+   * Hồ sơ's top, laid out as others see it: the cover with a button to choose one, the picture over it with a camera button, and the
+   * name. A photo's part is chosen in a dialog before it is saved. Without uploads on the server, only the letters on a plain band.
    */
   const pictureCard = (u: User) => html`
     <div class="me" data-avatar>
-      <div class="me-pic">${avatar(u.displayName, false, true, u.avatar, true)}
+      <div class="pf-coverbox">${coverStrip(u.cover)}
         ${u.uploads ? html`
-          <label class="me-cam" for="avatar-file" title=${u.avatar ? say.settings.changePicture : say.settings.choosePicture}>${icons.camera()}
-            <span class="sr-only">${u.avatar ? say.settings.changePicture : say.settings.choosePicture}</span></label>
-          <input class="file-input" id="avatar-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" data-avatar-file ?disabled=${busy}
-            @change=${(e: Event) => { const input = e.target as HTMLInputElement; const file = input.files?.[0]; input.value = ''; if (file) void choosePicture(file); }}>` : nothing}
+          <label class="btn secondary small pf-coverbtn" for="cover-file" data-cover-pick>${icons.camera()} ${u.cover ? say.settings.changeCover : say.settings.addCover}</label>
+          <input class="file-input" id="cover-file" type="file" accept="image/jpeg,image/png,image/webp" data-cover-file ?disabled=${busy}
+            @change=${picked((file) => void chooseCover(file))}>` : nothing}
       </div>
-      <b>${u.displayName}</b><small>@${u.gomId}</small>
-      ${u.uploads && u.avatar ? html`<button class="btn secondary small" type="button" data-avatar-remove ?disabled=${busy} @click=${() => void removePicture()}>${say.settings.removePicture}</button>` : nothing}
+      <div class="pf-who">
+        <div class="me-pic">${avatar(u.displayName, false, true, u.avatar, true)}
+          ${u.uploads ? html`
+            <label class="me-cam" for="avatar-file" title=${u.avatar ? say.settings.changePicture : say.settings.choosePicture}>${icons.camera()}
+              <span class="sr-only">${u.avatar ? say.settings.changePicture : say.settings.choosePicture}</span></label>
+            <input class="file-input" id="avatar-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" data-avatar-file ?disabled=${busy}
+              @change=${picked((file) => void choosePicture(file))}>` : nothing}
+        </div>
+        <div class="pf-name"><b>${u.displayName}</b><small>@${u.gomId}</small></div>
+      </div>
+      ${u.uploads && (u.avatar || u.cover) ? html`<div class="pf-remove">
+        ${u.avatar ? html`<button class="btn secondary small" type="button" data-avatar-remove ?disabled=${busy} @click=${() => void removePicture()}>${say.settings.removePicture}</button>` : nothing}
+        ${u.cover ? html`<button class="btn secondary small" type="button" data-cover-remove ?disabled=${busy} @click=${() => void removeCover()}>${say.settings.removeCover}</button>` : nothing}
+      </div>` : nothing}
       <p class="hint" role="status" data-avatar-status>${pictureStatus}</p>
     </div>`;
 
-  /** The name others see (opened to change it), the Gom ID, and the link that lets someone send a friend request. */
+  /** The file just picked, handed on; the field is emptied so the same one can be picked again. */
+  const picked = (take: (file: File) => void) => (e: Event) => {
+    const input = e.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (file) take(file);
+  };
+
+  /** The name others see and "Giới thiệu" (each opened to change it), the Gom ID, and the link that lets someone send a friend request. */
   const profileRows = (u: User) => html`
     <ul class="kv">
       <li><details class="kv-edit" ?open=${nameOpen} @toggle=${(e: Event) => { nameOpen = (e.target as HTMLDetailsElement).open; }}>
@@ -176,6 +197,17 @@ export function mountSettings(root: HTMLElement, api: Api, go: (path: string) =>
             .value=${nickname} @input=${(e: Event) => { nickname = (e.target as HTMLInputElement).value; }}></div>
           <p class="hint">${say.settings.displayNameHint(u.gomId)}</p>
           <button class="btn" type="submit" ?disabled=${busy}>${say.settings.saveName}</button>
+        </form>
+      </details></li>
+      <li data-about-row><details class="kv-edit" ?open=${aboutOpen} @toggle=${(e: Event) => { aboutOpen = (e.target as HTMLDetailsElement).open; }}>
+        <summary><span class="t"><small>${say.common.about}</small><b class="pf-about ${u.about ? '' : 'none'}">${u.about || say.settings.noAbout}</b></span>
+          <span class="kv-i" aria-hidden="true">${icons.pencil()}</span><span class="sr-only">${say.settings.editAbout}</span></summary>
+        <form data-about @submit=${saveAbout}>
+          <label class="sr-only" for="about">${say.common.about}</label>
+          <div class="input"><textarea id="about" name="about" rows="3" maxlength=${limits().aboutChars}
+            .value=${about} @input=${(e: Event) => { about = (e.target as HTMLTextAreaElement).value; }}></textarea></div>
+          <p class="hint">${say.settings.aboutHint(limits().aboutChars, limits().aboutLines)}</p>
+          <button class="btn" type="submit" ?disabled=${busy}>${say.settings.saveAbout}</button>
         </form>
       </details></li>
       <li><span class="t"><small>${say.settings.gomId}</small><b>@${u.gomId}</b></span></li>
@@ -463,6 +495,30 @@ export function mountSettings(root: HTMLElement, api: Api, go: (path: string) =>
     update();
   }
 
+  async function chooseCover(file: File): Promise<void> {
+    pictureStatus = ''; update();
+    const chosen = await chooseCrop(file, 'cover');
+    if (chosen === null || busy || user === null) return;
+    busy = true; pictureStatus = say.settings.saving; update();
+    const result = await api.setCover(file, chosen.crop);
+    busy = false;
+    if (result.ok) { user = { ...user, cover: result.data.cover }; pictureStatus = say.settings.pictureSaved; }
+    else if (result.error === 'unauthorized') { signIn(); return; }
+    else pictureStatus = errorText(result);
+    update();
+  }
+
+  async function removeCover(): Promise<void> {
+    if (busy || user === null) return;
+    busy = true; update();
+    const result = await api.removeCover();
+    busy = false;
+    if (result.ok) { user = { ...user, cover: null }; pictureStatus = say.settings.pictureRemoved; }
+    else if (result.error === 'unauthorized') { signIn(); return; }
+    else pictureStatus = errorText(result);
+    update();
+  }
+
   async function removePicture(): Promise<void> {
     if (busy || user === null) return;
     busy = true; update();
@@ -521,6 +577,16 @@ export function mountSettings(root: HTMLElement, api: Api, go: (path: string) =>
     const result = await api.setNickname(nickname);
     busy = false;
     if (result.ok) { user = { ...user, ...result.data }; nickname = result.data.displayName; nicknameStatus = say.settings.saved; } else error = result;
+    update();
+  }
+
+  async function saveAbout(event: Event): Promise<void> {
+    event.preventDefault();
+    if (busy || user === null) return;
+    busy = true; error = null; nicknameStatus = ''; update();
+    const result = await api.setAbout(about);
+    busy = false;
+    if (result.ok) { user = { ...user, about: result.data.about }; about = result.data.about ?? ''; nicknameStatus = say.settings.saved; } else error = result;
     update();
   }
 
@@ -637,6 +703,7 @@ export function mountSettings(root: HTMLElement, api: Api, go: (path: string) =>
     rememberAppCalls(user.appCalls === true);
     guard();
     nickname = result.data.displayName;
+    about = result.data.about ?? '';
     receipts = result.data.readReceipts !== false;
     const state = await api.pushState();
     if (state.ok) push = state.data;

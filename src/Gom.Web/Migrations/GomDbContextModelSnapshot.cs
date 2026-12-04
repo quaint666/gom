@@ -1190,9 +1190,18 @@ namespace Gom.Web.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("About")
+                        .HasMaxLength(800)
+                        .HasColumnType("character varying(800)")
+                        .HasColumnName("about");
+
                     b.Property<Guid?>("AvatarId")
                         .HasColumnType("uuid")
                         .HasColumnName("avatar_id");
+
+                    b.Property<Guid?>("CoverId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cover_id");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -1287,6 +1296,10 @@ namespace Gom.Web.Migrations
                     b.HasIndex("AvatarId")
                         .IsUnique()
                         .HasDatabaseName("ix_users_avatar_id");
+
+                    b.HasIndex("CoverId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_users_cover_id");
 
                     b.HasIndex("DeletedBy")
                         .HasDatabaseName("ix_users_deleted_by");

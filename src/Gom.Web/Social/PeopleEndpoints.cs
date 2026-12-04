@@ -25,7 +25,7 @@ public static class PeopleEndpoints
     }
 
     /// <summary>
-    /// Someone you are friends with or share a conversation with now: their name, their Gom ID if they are your friend, where a friend
+    /// Someone you are friends with or share a conversation with now: their name, picture, cover and "Giới thiệu", their Gom ID if they are your friend, where a friend
     /// request between you stands, and the groups you are both in, most recently active first. Anybody else is a 404, so an id alone
     /// finds nobody. Your own id is a 404 too: your card is the settings page.
     /// </summary>
@@ -33,7 +33,7 @@ public static class PeopleEndpoints
     {
         var me = GomClaims.User(http.User);
         if (userId == me) return Results.NotFound();
-        var them = await db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => new { u.Id, u.GomId, u.DisplayName, u.AvatarId, Deleted = u.DeletedAt != null }).SingleOrDefaultAsync(ct);
+        var them = await db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => new { u.Id, u.GomId, u.DisplayName, u.AvatarId, u.CoverId, u.About, Deleted = u.DeletedAt != null }).SingleOrDefaultAsync(ct);
         if (them is null) return Results.NotFound();
 
         var (low, high) = Friendship.Order(me, userId);
@@ -59,6 +59,8 @@ public static class PeopleEndpoints
             id = them.Id,
             displayName = them.DisplayName,
             avatar = them.AvatarId,
+            cover = them.CoverId,
+            about = them.About,
             // A Gom ID is shown to friends only, as in a group's member list.
             gomId = friends ? them.GomId : null,
             // A request from someone I blocked is not shown to me.

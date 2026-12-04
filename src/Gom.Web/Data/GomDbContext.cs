@@ -113,6 +113,8 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
             e.Property(x => x.ShareReadReceipts).HasDefaultValue(true);
             // A picture is fetched by its own id: each belongs to one person.
             e.HasIndex(x => x.AvatarId).IsUnique();
+            e.HasIndex(x => x.CoverId).IsUnique();
+            e.Property(x => x.About).HasMaxLength(Auth.About.MaxUnits);
         });
 
         b.Entity<Session>(e =>

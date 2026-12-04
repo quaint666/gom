@@ -365,6 +365,98 @@ describe('api: the profile picture', () => {
   });
 });
 
+describe('settings: the cover and "Giới thiệu"', () => {
+  const who = (extra: Record<string, unknown> = {}, calls: Record<string, unknown> = {}) =>
+    fakeApi({ me: vi.fn(async () => ok({ ...me, uploads: true, avatar: null, cover: null, about: null, ...extra })), sessions: vi.fn(async () => ok([])), ...calls });
+  const photo = () => new File([new Uint8Array([0xff, 0xd8, 0xff, 1, 2, 3])], 'bia.jpg', { type: 'image/jpeg' });
+  const choose = async () => {
+    const input = root.querySelector<HTMLInputElement>('[data-cover-file]')!;
+    Object.defineProperty(input, 'files', { value: [photo()], configurable: true });
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    for (let i = 0; i < 50 && document.querySelector('[data-crop-image]') === null; i++) await new Promise((r) => setTimeout(r, 5));
+  };
+  const mounted = async (a: ReturnType<typeof who>) => { mountSettings(root, a, vi.fn()); await flush(); };
+  const row = () => root.querySelector<HTMLElement>('[data-about-row]')!;
+  const save = () => root.querySelector<HTMLFormElement>('form[data-about]')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+
+  it('shows a plain band and offers to add a cover when there is none', async () => {
+    await mounted(who());
+    expect(root.querySelector('[data-avatar] img.pf-cover')).toBeNull();
+    expect(root.querySelector('[data-avatar] svg.pf-cover')!.getAttribute('viewBox')).toBe('0 0 1600 600');
+    expect(text(root.querySelector('[data-cover-pick]')!)).toBe('Thêm ảnh bìa');
+    expect(root.querySelector('[data-cover-remove]')).toBeNull();
+    expect(root.querySelector('[data-cover-file]')!.getAttribute('accept')).toBe('image/jpeg,image/png,image/webp');
+  });
+
+  it('shows the cover, and saves a new one with the strip chosen', async () => {
+    const setCover = vi.fn(async () => ok({ cover: 'c2' }));
+    await mounted(who({ cover: 'c1' }, { setCover }));
+    expect(root.querySelector('[data-avatar] img.pf-cover')!.getAttribute('src')).toBe('/api/covers/c1');
+    expect(text(root.querySelector('[data-cover-pick]')!)).toBe('Đổi ảnh bìa');
+    await choose();
+    document.querySelector<HTMLButtonElement>('[data-crop-save]')!.click();
+    await flush();
+    expect(setCover).toHaveBeenCalledWith(expect.any(File), undefined);
+    expect(root.querySelector('[data-avatar] img.pf-cover')!.getAttribute('src')).toBe('/api/covers/c2');
+  });
+
+  it('removes the cover', async () => {
+    const removeCover = vi.fn(async () => ok(undefined));
+    await mounted(who({ cover: 'c1' }, { removeCover }));
+    root.querySelector<HTMLButtonElement>('[data-cover-remove]')!.click();
+    await flush();
+    expect(removeCover).toHaveBeenCalled();
+    expect(root.querySelector('[data-avatar] img.pf-cover')).toBeNull();
+  });
+
+  it('offers no cover buttons when the server takes no pictures', async () => {
+    await mounted(who({ uploads: false }));
+    expect(root.querySelector('[data-cover-file]')).toBeNull();
+    expect(root.querySelector('[data-cover-pick]')).toBeNull();
+  });
+
+  it('shows "Chưa có" until something is said, then saves it', async () => {
+    const setAbout = vi.fn(async (about: string) => ok({ about: about.trim() }));
+    await mounted(who({}, { setAbout }));
+    expect(text(row())).toContain('Chưa có');
+    const area = row().querySelector('textarea')!;
+    expect(area.getAttribute('maxlength')).toBe('200');
+    fill(root, '#about', ' Ở Đà Lạt ');
+    save();
+    await flush();
+    expect(setAbout).toHaveBeenCalledWith(' Ở Đà Lạt ');
+    expect(text(row().querySelector('summary')!)).toContain('Ở Đà Lạt');
+    expect(root.querySelector<HTMLTextAreaElement>('#about')!.value).toBe('Ở Đà Lạt');
+  });
+
+  it('says why it was refused and keeps what was typed', async () => {
+    await mounted(who({ about: 'cũ' }, { setAbout: vi.fn(async () => fail('invalid_about')) }));
+    fill(root, '#about', '1\n2\n3\n4\n5\n6');
+    save();
+    await flush();
+    expect(text(root.querySelector('[role="alert"]')!)).toContain('200 ký tự');
+    expect(root.querySelector<HTMLTextAreaElement>('#about')!.value).toBe('1\n2\n3\n4\n5\n6');
+  });
+});
+
+describe('api: the cover and "Giới thiệu"', () => {
+  it('sends the photo with the strip chosen, removes it, and saves the words', async () => {
+    const fetchFn = vi.fn(async (_u: string, init?: RequestInit) => init?.method === 'DELETE' ? new Response(null, { status: 204 }) : json({ cover: 'c9', about: 'a' }));
+    const api = createApi(fetchFn as unknown as typeof fetch);
+    const picture = new Blob([new Uint8Array([1, 2, 3])], { type: 'image/jpeg' });
+    await api.setCover(picture, { x: 0, y: 0.5, size: 1 });
+    await api.removeCover();
+    await api.setAbout('a');
+    const calls = fetchFn.mock.calls as unknown as [string, RequestInit][];
+    expect(calls.map(([url, init]) => [url, init.method])).toEqual([['/api/me/cover?x=0&y=0.5&size=1', 'PUT'], ['/api/me/cover', 'DELETE'], ['/api/me/about', 'PUT']]);
+    expect(JSON.parse(calls[2]![1].body as string)).toEqual({ about: 'a' });
+  });
+
+  it('says in words that a moving picture is not a cover', () => {
+    expect(errorText(fail('animated_cover'))).toContain('ảnh động');
+  });
+});
+
 describe('settings: deleting the account', () => {
   const api = (extra = {}, who = me) => fakeApi({ me: vi.fn(async () => ok(who)), sessions: vi.fn(async () => ok([])), ...extra });
   const button = () => root.querySelector<HTMLButtonElement>('[data-delete-button]')!;
