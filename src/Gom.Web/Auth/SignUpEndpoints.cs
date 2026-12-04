@@ -15,6 +15,8 @@ public static class SignUpEndpoints
 {
     /// <summary>The longest "who are you" note, in characters as a person counts them.</summary>
     public const int NoteMaxLength = 200;
+    /// <summary>The most the database keeps: a character a reader sees may be several there.</summary>
+    public const int NoteMaxUnits = NoteMaxLength * 4;
 
     public sealed record SignUpRequest(string? GomId, string? Password, string? DisplayName, string? Note);
     public sealed record OpenRequest(bool Open);
@@ -42,17 +44,11 @@ public static class SignUpEndpoints
     /// <summary>Whether the sign-in page offers to ask to join.</summary>
     private static async Task<IResult> IsOpen(GomDbContext db, CancellationToken ct) => Results.Ok(new { open = await Open(db, ct) });
 
-    /// <summary>The note: trimmed, 1 to <see cref="NoteMaxLength"/> characters, no control or invisible formatting characters (new lines are fine).</summary>
+    /// <summary>The note: trimmed, 1 to <see cref="NoteMaxLength"/> characters, nothing hidden (<see cref="PlainText"/>; new lines are fine).</summary>
     public static string? CleanNote(string? input)
     {
         var note = input?.Trim();
-        if (string.IsNullOrEmpty(note) || new StringInfo(note).LengthInTextElements > NoteMaxLength) return null;
-        foreach (var c in note)
-        {
-            if (c is '\n') continue;
-            var category = char.GetUnicodeCategory(c);
-            if (category is UnicodeCategory.Control or UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator) return null;
-        }
+        if (string.IsNullOrEmpty(note) || note.Length > NoteMaxUnits || new StringInfo(note).LengthInTextElements > NoteMaxLength || PlainText.Hides(note, newLines: true)) return null;
         return note;
     }
 

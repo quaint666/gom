@@ -46,6 +46,7 @@ public class AboutTests(AppFixture app) : IClassFixture<AppFixture>
     [InlineData("1\n2\n3\n4\n5\n6")]        // six lines
     [InlineData("a\u0007b")]                // a control character
     [InlineData("a\u202Eb")]                // turns the writing around
+    [InlineData("a\u200Db")]                // the joiner, not between emoji
     [InlineData("a\u2028b")]                // another kind of line break
     public async Task Too_many_lines_or_hidden_characters_are_refused(string typed)
     {
