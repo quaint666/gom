@@ -281,7 +281,7 @@ describe('settings: the profile picture', () => {
   it('shows your picture in the profile card instead of the initials', async () => {
     mountSettings(root, withPicture('a1'), vi.fn());
     await flush();
-    expect(root.querySelector('[data-profile] .av img')!.getAttribute('src')).toBe('/api/avatars/a1');
+    expect(root.querySelector('[data-profile] .av img')!.getAttribute('src')).toBe('/api/avatars/a1?moving=1');
   });
 
   it('shows a chosen photo in the crop dialog, and saves it only when asked', async () => {
@@ -295,7 +295,7 @@ describe('settings: the profile picture', () => {
     await flush();
     expect(setAvatar).toHaveBeenCalledWith(expect.objectContaining({ name: 'me.jpg' }), undefined);
     expect(root.querySelector('[data-avatar] .me-pic img')!.getAttribute('src')).toBe('/api/avatars/a2/large');
-    expect(root.querySelector('[data-profile] .av img')!.getAttribute('src')).toBe('/api/avatars/a2');
+    expect(root.querySelector('[data-profile] .av img')!.getAttribute('src')).toBe('/api/avatars/a2?moving=1');
     expect(document.querySelector('[data-crop]')).toBeNull();
     expect(text(root.querySelector('[data-avatar-status]')!)).toBe('Đã lưu ảnh.');
   });
@@ -345,7 +345,7 @@ describe('settings: the profile picture', () => {
     fill(root, '#display-name', 'Chị Hai');
     root.querySelector('form[data-nickname]')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     await flush();
-    expect(root.querySelector('[data-profile] .av img')!.getAttribute('src')).toBe('/api/avatars/a1');
+    expect(root.querySelector('[data-profile] .av img')!.getAttribute('src')).toBe('/api/avatars/a1?moving=1');
   });
 });
 

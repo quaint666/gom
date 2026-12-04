@@ -5189,7 +5189,7 @@ describe('chat: notices in a group', () => {
     start({ path: `/c/${G}`, chats: [group({ avatar: 'pic-g' })], history: { [G]: [] } });
     await flush();
     const pictures = [...root.querySelectorAll<HTMLImageElement>('.av img')].map((i) => i.getAttribute('src'));
-    expect(pictures.filter((src) => src === '/api/avatars/pic-g').length).toBeGreaterThanOrEqual(2);
+    expect(pictures.filter((src) => src === '/api/avatars/pic-g?moving=1').length).toBeGreaterThanOrEqual(2);
   });
 
   it('draws a notice as a line between the messages, in words, not as a bubble', async () => {
@@ -5796,8 +5796,8 @@ describe('chat: profile pictures', () => {
   it('shows the picture of the other person of a 1:1 conversation in the list and the header', async () => {
     start({ path: `/c/${C2}`, chats: [chat(C2, 'Minh', { peer: { id: 'u-minh', gomId: 'minh', displayName: 'Minh', avatar: 'av-minh' } })], history: { [C2]: [] } });
     await flush();
-    expect(root.querySelector(`[data-chat="${C2}"] .av img`)!.getAttribute('src')).toBe('/api/avatars/av-minh');
-    expect(root.querySelector('.th-head .av img')!.getAttribute('src')).toBe('/api/avatars/av-minh');
+    expect(root.querySelector(`[data-chat="${C2}"] .av img`)!.getAttribute('src')).toBe('/api/avatars/av-minh?moving=1');
+    expect(root.querySelector('.th-head .av img')!.getAttribute('src')).toBe('/api/avatars/av-minh?moving=1');
   });
 
   it("shows a group member's picture beside their messages, from the group's member list", async () => {
@@ -5805,7 +5805,17 @@ describe('chat: profile pictures', () => {
     start({ path: `/c/${C1}`, chats: [chat(C1, 'Nhà', { kind: 'group', peer: null, memberCount: 2, lastSeq: 1 })], history: { [C1]: [msg(1, 'minh', 'chào')] }, api: { groupMembers } });
     await flush(); await flush();
     expect(groupMembers).toHaveBeenCalledWith(C1);
-    expect(root.querySelector('[data-msg="id1"] .av img')!.getAttribute('src')).toBe('/api/avatars/av-minh');
+    expect(root.querySelector('[data-msg="id1"] .av img')!.getAttribute('src')).toBe('/api/avatars/av-minh?moving=1');
+  });
+
+  it('asks for the plain still ones where the device asks for less motion', async () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduced-motion'), media: q, addEventListener: () => {}, removeEventListener: () => {} }));
+    try {
+      start({ path: `/c/${C2}`, chats: [chat(C2, 'Minh', { peer: { id: 'u-minh', gomId: 'minh', displayName: 'Minh', avatar: 'av-minh' } })], history: { [C2]: [] } });
+      await flush();
+      expect(root.querySelector(`[data-chat="${C2}"] .av img`)!.getAttribute('src')).toBe('/api/avatars/av-minh');
+      expect(root.querySelector('.th-head .av img')!.getAttribute('src')).toBe('/api/avatars/av-minh');
+    } finally { vi.unstubAllGlobals(); }
   });
 
   it('shows the initials when there is no picture', async () => {

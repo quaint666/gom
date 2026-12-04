@@ -160,6 +160,44 @@ public class AnimatedPictureTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal((400, 400), (shown.Width, shown.Height));
     }
 
+    [Fact]
+    public async Task Asked_for_the_moving_one_a_moving_profile_picture_is_sent_on_to_its_large_one_and_that_may_be_kept()
+    {
+        var (_, cookie) = await app.Member();
+        var gif = Gif(40, 30, 3);
+        var id = await SetAvatar(cookie, gif);
+
+        using var client = app.Factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions { HandleCookies = false, AllowAutoRedirect = false, BaseAddress = new Uri(AppFixture.Origin) });
+        using var ask = new HttpRequestMessage(Get, $"/api/avatars/{id}?moving=1") { Headers = { { "Cookie", $"{Gom.Web.Auth.SessionCookie.Name}={cookie}" }, { "X-Test-Ip", "10.9.9.9" } } };
+        using var sentOn = await client.SendAsync(ask, TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.Redirect, sentOn.StatusCode);
+        Assert.Equal($"/api/avatars/{id}/large", sentOn.Headers.Location?.ToString());
+        Assert.Contains("immutable", sentOn.Headers.CacheControl?.ToString());
+        Assert.True(sentOn.Headers.CacheControl?.Private);
+
+        using var followed = await app.Call(Get, $"/api/avatars/{id}?moving=1", cookie: cookie);
+        Assert.Equal("image/gif", followed.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(gif, await followed.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken));
+
+        var (_, stranger) = await app.Member();
+        using var hidden = await app.Call(Get, $"/api/avatars/{id}?moving=1", cookie: stranger);
+        Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode);
+    }
+
+    [Fact]
+    public async Task Asked_for_the_moving_one_a_photo_is_its_small_one()
+    {
+        var (_, cookie) = await app.Member();
+        using var photo = new SKBitmap(600, 400);
+        photo.Erase(SKColors.Teal);
+        var id = await SetAvatar(cookie, TestImages.Encode(photo, SKEncodedImageFormat.Jpeg));
+        using var r = await app.Call(Get, $"/api/avatars/{id}?moving=1", cookie: cookie);
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        Assert.Equal($"/api/avatars/{id}", r.RequestMessage?.RequestUri?.AbsolutePath);
+        using var shown = SKBitmap.Decode(await r.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken));
+        Assert.Equal((256, 256), (shown.Width, shown.Height));
+    }
+
     [Theory]
     [InlineData("GIF89a", 0, true)]
     [InlineData("RIFF....WEBPVP8X....", 0x02, true)]
