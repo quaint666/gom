@@ -122,7 +122,7 @@ public static class ImageProcessor
     public static PlanResult Plan(byte[] bytes, UploadOptions o) => Plan(bytes, o, (_, _) => o.ImageMaxEdge);
 
     /// <summary>
-    /// The plan for cutting a part of a picture (<see cref="Cover"/>): it is decoded large enough that the part still has
+    /// The plan for cutting a part of a picture (<see cref="Cover"/>, <see cref="Avatar"/>): it is decoded large enough that the part still has
     /// <paramref name="outWidth"/> pixels across, where the original has them. A part zoomed in on needs more than a whole picture.
     /// </summary>
     public static PlanResult PlanPart(byte[] bytes, UploadOptions o, double shape, int outWidth, CropArea? crop) => Plan(bytes, o, (width, height) =>

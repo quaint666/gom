@@ -115,7 +115,9 @@ public static class AvatarEndpoints
         else
         {
             if (received.Length > o.MaxImageBytes) return (null, Error(StatusCodes.Status413PayloadTooLarge, "too_large"));
-            var planned = ImageProcessor.Plan(received, o);
+            var planned = ImageProcessor.PlanPart(received, o, 1, LargeEdge, crop);
+            // Too much for the memory there is, decoded that large: as any photo then, a little less sharp.
+            if (planned.Plan is { } sharp && !memory.Images.Fits(sharp.Cost)) planned = ImageProcessor.Plan(received, o);
             if (planned.Problem is { } early) return (null, Refused(early));
             plan = planned.Plan!;
         }
