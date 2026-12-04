@@ -9,7 +9,10 @@ public sealed record ProcessedImage(byte[] Main, byte[] Thumb, int Width, int He
 public sealed record ImageResult(ProcessedImage? Image, ImageProblem? Problem);
 
 /// <summary>A profile picture as WebP bytes, or why there is none.</summary>
-public sealed record AvatarResult(byte[]? Bytes, ImageProblem? Problem);
+public sealed record AvatarResult(byte[]? Bytes, ImageProblem? Problem, byte[]? Large = null);
+
+/// <summary>The square of a picture to keep: its left and top as parts of the upright picture's width and height, its side as a part of the shorter one.</summary>
+public sealed record CropArea(double X, double Y, double Size);
 
 public enum ImageProblem { NotAnImage, TooManyPixels, Unreadable }
 
@@ -189,29 +192,40 @@ public static class ImageProcessor
     }
 
     /// <summary>
-    /// A profile picture: the largest square from the middle of the picture (turned upright), no larger than <paramref name="edge"/>
-    /// on a side, as WebP. Like every picture here it is drawn again, so nothing of the original file (its location, its camera) is kept.
+    /// A profile picture: a square of the picture (turned upright), the one asked for or else the largest from its middle, as WebP, no
+    /// larger than <paramref name="edge"/> on a side, and with <paramref name="largeEdge"/> a second, larger one. Like every still
+    /// picture here it is drawn again, so nothing of the original file (its location, its camera) is kept.
     /// </summary>
-    public static AvatarResult Avatar(byte[] bytes, ImagePlan plan, int edge, int quality)
+    public static AvatarResult Avatar(byte[] bytes, ImagePlan plan, int edge, int quality, CropArea? crop = null, int largeEdge = 0)
     {
         try
         {
             var (decoded, problem) = Decode(bytes, plan);
             if (decoded is null) return new AvatarResult(null, problem);
             using var upright = decoded;
-            var side = Math.Min(upright.Width, upright.Height);
             using var square = new SKBitmap();
-            if (!upright.ExtractSubset(square, SKRectI.Create((upright.Width - side) / 2, (upright.Height - side) / 2, side, side))) return new AvatarResult(null, ImageProblem.Unreadable);
-            using var small = side <= edge ? square.Copy()
-                : square.Resize(new SKImageInfo(edge, edge, square.ColorType, square.AlphaType), new SKSamplingOptions(SKCubicResampler.Mitchell))
-                  ?? throw new InvalidOperationException("The picture could not be scaled.");
+            if (!upright.ExtractSubset(square, Square(upright.Width, upright.Height, crop))) return new AvatarResult(null, ImageProblem.Unreadable);
+            using var small = Scale(square, edge);
             var encoded = Encode(small, quality);
-            return encoded is null ? new AvatarResult(null, ImageProblem.Unreadable) : new AvatarResult(encoded, null);
+            if (encoded is null) return new AvatarResult(null, ImageProblem.Unreadable);
+            if (largeEdge == 0) return new AvatarResult(encoded, null);
+            using var large = Scale(square, largeEdge);
+            var encodedLarge = Encode(large, quality);
+            return encodedLarge is null ? new AvatarResult(null, ImageProblem.Unreadable) : new AvatarResult(encoded, null, encodedLarge);
         }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException or IOException or NullReferenceException)
         {
             return new AvatarResult(null, ImageProblem.Unreadable);
         }
+    }
+
+    /// <summary>The pixels of the square to keep, always inside the picture.</summary>
+    private static SKRectI Square(int width, int height, CropArea? crop)
+    {
+        var shorter = Math.Min(width, height);
+        if (crop is null) return SKRectI.Create((width - shorter) / 2, (height - shorter) / 2, shorter, shorter);
+        var side = Math.Clamp((int)Math.Round(crop.Size * shorter), 1, shorter);
+        return SKRectI.Create(Math.Clamp((int)Math.Round(crop.X * width), 0, width - side), Math.Clamp((int)Math.Round(crop.Y * height), 0, height - side), side, side);
     }
 
     /// <summary>

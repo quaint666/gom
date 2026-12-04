@@ -102,6 +102,8 @@ export const vi = {
     notYourMessage: 'Chỉ thu hồi được tin nhắn của chính bạn.',
     missingFields: 'Hãy điền đầy đủ các ô.',
     imageDimensions: 'Ảnh có kích thước quá lớn.',
+    animatedAvatarTooLarge: (size: string) => `Ảnh động làm ảnh đại diện quá lớn (tối đa ${size}).`,
+    invalidCrop: 'Không cắt được ảnh. Hãy chọn lại.',
     invalidImage: 'Không đọc được ảnh này.',
     busy: 'Gom đang bận xử lý ảnh. Hãy thử lại sau ít giây.',
     tooManyUploads: 'Bạn tải lên quá nhanh. Hãy đợi một chút.',
@@ -502,6 +504,12 @@ export const vi = {
     backTo: (name: string) => `Quay lại cuộc gọi với ${name}`,
     reconnecting: 'Đang kết nối lại…',
     reconnectNote: 'Mạng vừa đổi. Cuộc gọi vẫn giữ, tiếng sẽ trở lại khi kết nối xong.',
+  },
+  crop: {
+    title: 'Cắt ảnh',
+    hint: 'Kéo ảnh để chọn phần giữ lại.',
+    moving: 'Ảnh động được giữ nguyên.',
+    zoom: 'Thu phóng',
   },
   notices: {
     today: 'Hôm nay',

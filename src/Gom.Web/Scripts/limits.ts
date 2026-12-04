@@ -8,6 +8,8 @@ export interface Limits {
   fileBytes: number;
   /** A moving picture (GIF), kept as sent. */
   animatedBytes: number;
+  /** A moving profile or group picture. */
+  avatarAnimatedBytes: number;
   /** A video, kept as sent (after the sender's browser made it smaller), and its still picture. */
   videoBytes: number;
   posterBytes: number;

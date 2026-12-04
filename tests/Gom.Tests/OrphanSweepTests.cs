@@ -83,7 +83,7 @@ public class OrphanSweepTests(AppFixture app) : IClassFixture<AppFixture>
                 db.CustomStickers.Add(new CustomSticker { Id = sticker, PackId = pack.Id, ContentType = "image/webp", CreatedAt = DateTimeOffset.UtcNow, DeletedAt = DateTimeOffset.UtcNow });
                 await db.SaveChangesAsync(Ct);
             }
-            string[] named = [sent.ToString(), sent + ".t", avatar.ToString(), groupPicture.ToString(), sticker.ToString()];
+            string[] named = [sent.ToString(), sent + ".t", avatar.ToString(), avatar + ".l", groupPicture.ToString(), groupPicture + ".l", sticker.ToString()];
             foreach (var name in named) await Put(dir, name);
             await Put(dir, trimmed.ToString());
             // Not a name the store makes: never touched.

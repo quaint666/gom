@@ -40,6 +40,90 @@ public class AvatarTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal(avatar, (await AppFixture.Json(me)).GetProperty("avatar").GetGuid());
     }
 
+    private async Task<SKBitmap> Picture(string cookie, string path)
+    {
+        using var r = await app.Call(Get, path, cookie: cookie);
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        Assert.Equal("image/webp", r.Content.Headers.ContentType?.MediaType);
+        return SKBitmap.Decode(await r.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>Red on the left half, green on the right.</summary>
+    private static byte[] TwoHalves()
+    {
+        using var wide = new SKBitmap(800, 400);
+        using (var canvas = new SKCanvas(wide)) { canvas.Clear(SKColors.Red); canvas.DrawRect(400, 0, 400, 400, new SKPaint { Color = SKColors.Lime }); }
+        return TestImages.Encode(wide, SKEncodedImageFormat.Png);
+    }
+
+    [Fact]
+    public async Task A_larger_square_is_kept_beside_the_small_one()
+    {
+        var (_, ca) = await app.Member();
+        var id = await SetAvatar(ca, Photo(900, 700));
+        using var large = await Picture(ca, $"/api/avatars/{id}/large");
+        Assert.Equal((700, 700), (large.Width, large.Height));
+        using var small = await Picture(ca, $"/api/avatars/{id}");
+        Assert.Equal((256, 256), (small.Width, small.Height));
+    }
+
+    [Fact]
+    public void The_large_square_is_at_most_1080_pixels()
+    {
+        var bytes = Photo(2000, 1500);
+        var made = ImageProcessor.Avatar(bytes, ImageProcessor.Plan(bytes, new UploadOptions()).Plan!, 256, 82, null, AvatarEndpoints.LargeEdge);
+        using var large = SKBitmap.Decode(made.Large!);
+        Assert.Equal((1080, 1080), (large.Width, large.Height));
+    }
+
+    [Fact]
+    public async Task The_square_asked_for_is_the_one_kept()
+    {
+        var (_, ca) = await app.Member();
+        // The right half of the picture: x from its middle, the whole height.
+        using var r = await app.CallBytes(Put, "/api/me/avatar?x=0.5&y=0&size=1", TwoHalves(), ca, "image/png");
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        var id = (await AppFixture.Json(r)).GetProperty("avatar").GetGuid();
+        using var large = await Picture(ca, $"/api/avatars/{id}/large");
+        Assert.Equal((400, 400), (large.Width, large.Height));
+        foreach (var x in new[] { 3, 200, 396 }) Assert.True(large.GetPixel(x, 200) is { Green: > 200, Red: < 60 }, $"{x} is {large.GetPixel(x, 200)}");
+    }
+
+    [Theory]
+    [InlineData("x=0.5&y=0")]                    // one missing
+    [InlineData("x=-0.1&y=0&size=1")]
+    [InlineData("x=0&y=1.5&size=1")]
+    [InlineData("x=0&y=0&size=0")]
+    [InlineData("x=0&y=0&size=1.01")]
+    [InlineData("x=NaN&y=0&size=1")]
+    [InlineData("x=a&y=0&size=1")]
+    public async Task A_square_that_makes_no_sense_is_refused(string query)
+    {
+        var (_, ca) = await app.Member();
+        using var r = await app.CallBytes(Put, "/api/me/avatar?" + query, Photo(), ca, "image/jpeg");
+        Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+        Assert.Equal("invalid_crop", (await AppFixture.Json(r)).GetProperty("error").GetString());
+    }
+
+    [Fact]
+    public async Task A_picture_from_before_the_large_ones_serves_its_small_one_for_both()
+    {
+        var (_, ca) = await app.Member();
+        var id = await SetAvatar(ca, Photo());
+        foreach (var file in Directory.EnumerateFiles(app.UploadsDir, id + ".l", SearchOption.AllDirectories)) File.Delete(file);
+        using var large = await Picture(ca, $"/api/avatars/{id}/large");
+        Assert.Equal((256, 256), (large.Width, large.Height));
+    }
+
+    [Fact]
+    public async Task Someone_who_may_not_see_the_picture_does_not_see_the_large_one()
+    {
+        var (_, ca) = await app.Member(); var (_, cs) = await app.Member();
+        var id = await SetAvatar(ca, Photo());
+        using var r = await app.Call(Get, $"/api/avatars/{id}/large", cookie: cs);
+        Assert.Equal(HttpStatusCode.NotFound, r.StatusCode);
+    }
+
     [Fact]
     public async Task A_small_photo_is_not_made_bigger()
     {
@@ -58,7 +142,7 @@ public class AvatarTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.NotEqual(first, second);
         using (var old = await Fetch(ca, first)) Assert.Equal(HttpStatusCode.NotFound, old.StatusCode);
         using (var now = await Fetch(ca, second)) Assert.Equal(HttpStatusCode.OK, now.StatusCode);
-        Assert.Empty(Directory.EnumerateFiles(app.UploadsDir, first.ToString(), SearchOption.AllDirectories));
+        Assert.Empty(Directory.EnumerateFiles(app.UploadsDir, first + "*", SearchOption.AllDirectories));
     }
 
     [Fact]
@@ -69,7 +153,7 @@ public class AvatarTests(AppFixture app) : IClassFixture<AppFixture>
         using (var off = await app.Call(Delete, "/api/me/avatar", cookie: ca)) Assert.Equal(HttpStatusCode.NoContent, off.StatusCode);
         using (var me = await app.Call(Get, "/api/me", cookie: ca)) Assert.Equal(JsonValueKind.Null, (await AppFixture.Json(me)).GetProperty("avatar").ValueKind);
         using (var gone = await Fetch(ca, avatar)) Assert.Equal(HttpStatusCode.NotFound, gone.StatusCode);
-        Assert.Empty(Directory.EnumerateFiles(app.UploadsDir, avatar.ToString(), SearchOption.AllDirectories));
+        Assert.Empty(Directory.EnumerateFiles(app.UploadsDir, avatar + "*", SearchOption.AllDirectories));
     }
 
     [Fact]

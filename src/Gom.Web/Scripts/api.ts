@@ -1,3 +1,4 @@
+import type { Crop } from './crop.js';
 import type { DeviceSubscription } from './push.js';
 import { limits } from './limits.js';
 import { language, say, type Language } from './say.js';
@@ -11,7 +12,7 @@ const SERVER_CODE_LIST = [
   'owner_only', 'invalid_title', 'no_members', 'group_too_big', 'already_member', 'group_full', 'not_a_group', 'not_your_message',
   'not_allowed', 'leader_must_hand_over', 'invalid_role', 'invalid_member', 'use_leave', 'invalid_reply', 'invalid_query',
   'pin_limit', 'invalid_reaction', 'banned', 'already_requested', 'invalid_setting',
-  'invalid_invite', 'too_large', 'animated_too_large', 'video_too_large', 'image_dimensions', 'invalid_image', 'busy', 'too_many_uploads', 'daily_upload_limit', 'uploads_disabled', 'empty_upload', 'invalid_attachment', 'too_many_attachments',
+  'invalid_invite', 'too_large', 'animated_too_large', 'animated_avatar_too_large', 'invalid_crop', 'video_too_large', 'image_dimensions', 'invalid_image', 'busy', 'too_many_uploads', 'daily_upload_limit', 'uploads_disabled', 'empty_upload', 'invalid_attachment', 'too_many_attachments',
   'invalid_endpoint', 'invalid_keys', 'invalid_level', 'not_editable', 'invalid_sticker', 'invalid_mute', 'invalid_kind',
   'invalid_note', 'sign_up_closed', 'sign_up_full', 'pending_approval', 'not_a_request', 'invalid_language', 'invalid_palette', 'invalid_pattern',
   'update_required', 'invalid_contact', 'contact_full', 'pack_full',
@@ -203,7 +204,7 @@ export interface Api {
   /** Deletes your own account for good; `gomId` is what the person typed to confirm it. */
   deleteAccount(gomId: string): Promise<Result<void>>;
   /** Makes this picture your profile picture (the server keeps a square from its middle); the answer is its id. */
-  setAvatar(picture: Blob): Promise<Result<{ avatar: string }>>;
+  setAvatar(picture: Blob, crop?: Crop): Promise<Result<{ avatar: string }>>;
   /** The owner's sticker packs, in everyone's picker after Gom's own. */
   /** With a conversation: your picker there. Without: the packs you have anywhere; for the owner every pack with where it shows. */
   stickerPacks(conversation?: string): Promise<Result<CustomPack[]>>;
@@ -214,7 +215,7 @@ export interface Api {
   deleteSticker(id: string): Promise<Result<void>>;
   removeAvatar(): Promise<Result<void>>;
   /** A group's picture, by its leader or a deputy. */
-  setGroupAvatar(conversation: string, picture: Blob): Promise<Result<{ avatar: string }>>;
+  setGroupAvatar(conversation: string, picture: Blob, crop?: Crop): Promise<Result<{ avatar: string }>>;
   removeGroupAvatar(conversation: string): Promise<Result<void>>;
   /** The server's key for notifications and whether this device gets them; a failure (404) means push is off on this server. */
   pushState(): Promise<Result<PushState>>;
@@ -343,6 +344,9 @@ export const CALL_PROTOCOL = 1;
 const PAGE_VERSION_HEADER = 'Gom-Page-Version';
 const pageVersion = (): string => String(limits().pageVersion);
 
+/** The square of a chosen picture to keep; nothing: the server takes the middle. */
+const cropQuery = (crop?: Crop): string => crop === undefined ? '' : `?x=${crop.x}&y=${crop.y}&size=${crop.size}`;
+
 export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, init), makeXhr: () => XMLHttpRequest = () => new XMLHttpRequest(), hooks: ApiHooks = {}): Api {
   async function call<T>(method: string, path: string, body?: unknown, timeoutMs = REQUEST_TIMEOUT_MS, keepalive = false): Promise<Result<T>> {
     let response: Response;
@@ -443,7 +447,7 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     twoStepOn: (key, code, password) => call('PUT', '/api/me/two-step', { key, code, password }),
     twoStepOff: (code, password) => call('POST', '/api/me/two-step/off', { code, password }),
     deleteAccount: (gomId) => call('DELETE', '/api/me', { gomId }),
-    setAvatar: (picture) => call('PUT', '/api/me/avatar', picture),
+    setAvatar: (picture, crop) => call('PUT', `/api/me/avatar${cropQuery(crop)}`, picture),
     stickerPacks: (conversation) => call('GET', conversation === undefined ? '/api/sticker-packs' : `/api/sticker-packs?conversation=${enc(conversation)}`),
     setPackWhere: (pack, where) => call('PUT', `/api/owner/sticker-packs/${enc(pack)}/where`, where),
     createStickerPack: (name) => call('POST', '/api/owner/sticker-packs', { name }),
@@ -451,7 +455,7 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     addSticker: (pack, picture) => call('POST', `/api/owner/sticker-packs/${enc(pack)}/stickers`, picture),
     deleteSticker: (id) => call('DELETE', `/api/owner/stickers/${enc(id)}`),
     removeAvatar: () => call('DELETE', '/api/me/avatar'),
-    setGroupAvatar: (conversation, picture) => call('PUT', `/api/conversations/${enc(conversation)}/avatar`, picture),
+    setGroupAvatar: (conversation, picture, crop) => call('PUT', `/api/conversations/${enc(conversation)}/avatar${cropQuery(crop)}`, picture),
     removeGroupAvatar: (conversation) => call('DELETE', `/api/conversations/${enc(conversation)}/avatar`),
     pushState: () => call('GET', '/api/push'),
     setPush: (subscription, level) => ('app' in subscription

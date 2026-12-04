@@ -78,10 +78,16 @@ export const appBar = (o: BarOptions): TemplateResult => html`
 const dateFormat = new Intl.DateTimeFormat(say.locale, { dateStyle: 'medium', timeStyle: 'short' });
 export const formatTime = (iso: string): string => dateFormat.format(new Date(iso));
 
-/** Where a profile picture is fetched from, by its id. */
-export const avatarUrl = (picture: string): string => `/api/avatars/${encodeURIComponent(picture)}`;
+/** The device asks for less motion: moving pictures are then shown still. */
+const stillAsked = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * Where a profile picture is fetched from, by its id. `large` is for a picture looked at on its own (it may move); where less motion is
+ * asked for, it is the small still one all the same.
+ */
+export const avatarUrl = (picture: string, large = false): string => `/api/avatars/${encodeURIComponent(picture)}${large && !stillAsked() ? '/large' : ''}`;
 
 /** A round badge: the person's picture when they have one, else the one or two letters of their name. */
-export const avatar = (name: string, small = false, big = false, picture?: string | null): TemplateResult =>
+export const avatar = (name: string, small = false, big = false, picture?: string | null, large = false): TemplateResult =>
   html`<div class="av a${avatarTone(name)} ${small ? 'sm' : ''} ${big ? 'xl' : ''} ${picture ? 'has-pic' : ''}" aria-hidden="true">${picture
-    ? html`<img src=${avatarUrl(picture)} alt="" loading="lazy" decoding="async">` : initials(name)}</div>`;
+    ? html`<img src=${avatarUrl(picture, large)} alt="" loading="lazy" decoding="async">` : initials(name)}</div>`;

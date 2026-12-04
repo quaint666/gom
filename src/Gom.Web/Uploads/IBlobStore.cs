@@ -3,7 +3,7 @@ namespace Gom.Web.Uploads;
 /// <summary>One stored blob.</summary>
 public sealed record StoredBlob(string Name, DateTimeOffset Written);
 
-/// <summary>Where the bytes of uploads live. A name is made by the server (a random id, with ".t" for the small version), never by a client.</summary>
+/// <summary>Where the bytes of uploads live. A name is made by the server (a random id, with ".t" for the small version or ".l" for the larger one), never by a client.</summary>
 public interface IBlobStore
 {
     /// <summary>Stores the bytes under the name; a name already there is replaced whole or not at all.</summary>

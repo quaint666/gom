@@ -98,7 +98,7 @@ public static class AccountDeletion
         }
 
         AttachmentFiles.Forget(blobs, files);
-        if (picture is { } old) blobs.Delete(old.ToString());
+        if (picture is { } old) AttachmentFiles.Forget(blobs, [old]);
         sockets.CloseUser(me);
         foreach (var call in unfinished)
         {

@@ -19,8 +19,6 @@ public static class OrphanCleaner
     /// </summary>
     public const int FewFiles = 20;
 
-    private const string Thumb = ".t";
-
     /// <summary>Returns how many were deleted.</summary>
     public static async Task<int> RunOnce(GomDbContext db, IBlobStore store, DateTimeOffset now, ILogger log, CancellationToken ct)
     {
@@ -32,7 +30,7 @@ public static class OrphanCleaner
             .Concat(db.Conversations.Where(c => c.AvatarId != null).Select(c => c.AvatarId!.Value))
             .Concat(db.CustomStickers.Select(s => s.Id))
             .ToListAsync(ct)).ToHashSet();
-        var orphans = files.Where(f => now - f.Written >= MinAge && !named.Contains(Guid.Parse(f.Name.EndsWith(Thumb, StringComparison.Ordinal) ? f.Name[..^Thumb.Length] : f.Name))).ToList();
+        var orphans = files.Where(f => now - f.Written >= MinAge && !named.Contains(Guid.Parse(Path.GetFileNameWithoutExtension(f.Name)))).ToList();
         if (orphans.Count > FewFiles && orphans.Count * 2 > files.Count)
         {
             log.LogWarning("{Orphans} of {Files} stored files are named by no database row: none was deleted. Check that the database and the uploads folder belong together", orphans.Count, files.Count);
