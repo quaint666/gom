@@ -9,7 +9,8 @@ public sealed class OriginCheck(RequestDelegate next, IOptions<AuthOptions> opti
 
     public Task Invoke(HttpContext context)
     {
-        // A WebSocket upgrade is a GET, but it opens a long-lived channel with the person's cookie: it must name our origin too.
+        // A WebSocket upgrade over HTTP/1.1 is a GET, but it opens a long-lived channel with the person's cookie: it must name our
+        // origin too. (Over HTTP/2 it is a CONNECT, which is checked like any other method.)
         var upgrade = context.Request.Headers.Upgrade.ToString().Contains("websocket", StringComparison.OrdinalIgnoreCase);
         if (!upgrade && (HttpMethods.IsGet(context.Request.Method) || HttpMethods.IsHead(context.Request.Method) || HttpMethods.IsOptions(context.Request.Method)))
             return next(context);

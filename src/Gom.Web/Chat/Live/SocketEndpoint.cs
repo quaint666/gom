@@ -30,9 +30,12 @@ public static class SocketEndpoint
         }
     }
 
-    /// <summary>Maps /ws. <paramref name="version"/> is the pages' version (<see cref="Assets.Version"/>), told to each connection when it is ready.</summary>
+    /// <summary>
+    /// Maps /ws. A socket is asked for with GET over HTTP/1.1 and with CONNECT over HTTP/2 (RFC 8441), so both are taken.
+    /// <paramref name="version"/> is the pages' version (<see cref="Assets.Version"/>), told to each connection when it is ready.
+    /// </summary>
     public static void MapSocket(this IEndpointRouteBuilder app, string? version) =>
-        app.MapGet("/ws", (HttpContext http, ConnectionRegistry registry, IServiceScopeFactory scopes, IOptions<ChatOptions> options,
+        app.MapMethods("/ws", [HttpMethods.Get, HttpMethods.Connect], (HttpContext http, ConnectionRegistry registry, IServiceScopeFactory scopes, IOptions<ChatOptions> options,
             TimeProvider clock, ILoggerFactory loggers, LiveDelivery live) => Handle(http, registry, scopes, options, clock, loggers, live, version)).RequireAuthorization();
 
     private static async Task<IResult> Handle(HttpContext http, ConnectionRegistry registry, IServiceScopeFactory scopes,
