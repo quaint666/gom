@@ -12,7 +12,8 @@ import { createInfoPane } from '../chat/infopane.js';
 import { leaveAsk } from '../groupleave.js';
 import { dismissDialog, dismissMenu, leave, leaveInfo, leaveSheet, leaveThread, motionAllowed } from '../motion.js';
 import { swipeReady, swiped, SWIPE_READY } from '../swipe.js';
-import { avatarUrl, errorBox, coverStrip } from '../ui.js';
+import { avatarUrl, errorBox, coverStrip, coverUrl, viewable, viewedAvatarUrl } from '../ui.js';
+import { createZoomer, touchListeners, zoomControls } from '../zoom.js';
 import { markedExcerpt, matches, type Run } from '../search.js';
 import { clip, errorText, formatSize, tooManyAttachments } from '../text.js';
 import { isAppFile } from '../appfiles.js';
@@ -219,6 +220,10 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
    * it yet): then the viewer steps only through that message's pictures.
    */
   let viewer: { conversation: string; attachmentId: string; local: string | null } | null = null;
+  /** The zoom of the picture the viewer shows (not of a video). */
+  const zoomer = createZoomer(() => viewer === null ? null : root.querySelector<HTMLElement>(`[data-viewer-slide="${viewer.attachmentId}"]`), () => update());
+  const zoomTouch = touchListeners(zoomer);
+  const zoomWheel = { passive: false, handleEvent: (e: WheelEvent) => zoomer.wheel(e) };
   /** After the next draw, move the viewer's strip to the current picture, at once: on opening, on a step, or when pictures came in front. */
   let viewerSync = false;
   let trayKey = 0;
@@ -609,6 +614,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
 
   /** Opens the viewer on a picture. A sent one is looked up in the conversation's list, so the viewer can go on to the other messages' pictures. */
   function openViewer(conversation: string, attachmentId: string, local: string | null): void {
+    zoomer.reset();
     viewer = { conversation, attachmentId, local };
     viewerSync = true;
     update();
@@ -616,6 +622,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   }
 
   function closeViewer(): void {
+    zoomer.reset();
     viewer = null;
     viewerSync = false;
     update();
@@ -647,6 +654,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     }
     const next = slides[i + by];
     if (next === undefined) return;
+    zoomer.reset();
     v.attachmentId = next.attachment.id;
     viewerSync = true;
     update();
@@ -656,6 +664,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   function jumpViewer(attachmentId: string): void {
     const v = viewer;
     if (v === null || v.attachmentId === attachmentId) return;
+    zoomer.reset();
     v.attachmentId = attachmentId;
     viewerSync = true;
     update();
@@ -670,7 +679,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     if (v === null || track.clientWidth <= 0) return;
     const slides = slidesOf(v);
     const s = slides[Math.round(track.scrollLeft / track.clientWidth)];
-    if (s !== undefined && s.attachment.id !== v.attachmentId) { v.attachmentId = s.attachment.id; update(); }
+    if (s !== undefined && s.attachment.id !== v.attachmentId) { zoomer.reset(); v.attachmentId = s.attachment.id; update(); }
     const list = mediaOf(v.conversation).image;
     if (v.local === null && slides[0]?.attachment.id === v.attachmentId && list.hasMore && slides.length === list.items.length) void loadMedia(v.conversation, 'image', true);
   }
@@ -707,6 +716,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
           if (e.key === 'Escape') { e.preventDefault(); closeViewer(); }
           else if (e.key === 'ArrowLeft') { e.preventDefault(); void stepViewer(-1); }
           else if (e.key === 'ArrowRight') { e.preventDefault(); void stepViewer(1); }
+          else if (current.attachment.kind !== 'video') zoomer.key(e);
         }}>
         <div class="viewer-bar">
           <span data-viewer-count aria-live="polite">${i + 1} / ${slides.length}${older ? '+' : ''}</span>
@@ -718,18 +728,21 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
         </div>
         ${i > 0 || older ? html`<button class="ib vprev" type="button" data-viewer-prev aria-label=${say.chat.previousPicture} @click=${() => void stepViewer(-1)}>${icons.back()}</button>` : nothing}
         ${i < slides.length - 1 ? html`<button class="ib vnext" type="button" data-viewer-next aria-label=${say.chat.nextPicture} @click=${() => void stepViewer(1)}>${icons.next()}</button>` : nothing}
-        <div class="vtrack" data-viewer-track tabindex="0" aria-label=${say.chat.pictures}
+        <div class="vtrack ${zoomer.zoomed() ? 'zoomed' : ''}" data-viewer-track tabindex="0" aria-label=${say.chat.pictures}
           @scrollend=${SCROLL_END ? (e: Event) => onViewerSettle(e.currentTarget as HTMLElement) : nothing}
           @scroll=${SCROLL_END ? nothing : (e: Event) => onViewerScroll(e.currentTarget as HTMLElement)}
-          @click=${(e: MouseEvent) => { if ((e.target as Element).classList.contains('vslide')) closeViewer(); }}>
+          @wheel=${zoomWheel} @pointerdown=${zoomer.down} @pointermove=${zoomer.move} @pointerup=${zoomer.up} @pointercancel=${zoomer.up}
+          @touchstart=${zoomTouch.start} @touchmove=${zoomTouch.move} @touchend=${zoomTouch.end} @touchcancel=${zoomTouch.end}
+          @click=${(e: MouseEvent) => { if ((e.target as Element).classList.contains('vslide') && !zoomer.zoomed() && !zoomer.dragged()) closeViewer(); }}>
           ${repeat(slides, (s) => s.attachment.id, (s, k) => html`
             <div class="vslide" role="group" aria-roledescription=${say.chat.pictureRole} aria-label=${`${k + 1} / ${slides.length}`} data-viewer-slide=${s.attachment.id}>
               ${s.attachment.kind === 'video'
                 ? html`<video class="vimg" controls playsinline preload="none" src=${`/api/attachments/${s.attachment.id}`} poster=${`/api/attachments/${s.attachment.id}/thumb`}
                     width=${s.attachment.width ?? nothing} height=${s.attachment.height ?? nothing} aria-label=${say.chat.videoLabel(s.attachment.name, playLength(s.attachment.durationMs))}></video>`
                 : html`<img class="vimg" src=${`/api/attachments/${s.attachment.id}`} alt=${s.attachment.name} loading="lazy" decoding="async"
-                width=${s.attachment.width ?? nothing} height=${s.attachment.height ?? nothing}>`}</div>`)}
+                width=${s.attachment.width ?? nothing} height=${s.attachment.height ?? nothing} draggable="false">`}</div>`)}
         </div>
+        ${current.attachment.kind === 'video' ? nothing : zoomControls(zoomer)}
         <div class="viewer-foot" data-viewer-foot>
           <div class="vwho"><b>${who}</b><small>${sentAt(current.createdAt)}</small></div>
           ${current.body === '' ? nothing : html`<p class="vcap" data-viewer-caption>${words(current.body)}</p>`}
@@ -1181,9 +1194,9 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
         @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); close(); } }}>
         <div class="pcard-head pf-head"><b>${say.chat.accountInfo}</b><button class="ib" type="button" data-close-card aria-label=${say.common.close} @click=${close}>${icons.close()}</button></div>
         ${p === null ? (k.error === null ? html`<p class="hint" role="status">${say.common.loading}</p>` : errorBox(k.error)) : html`
-          ${coverStrip(p.cover)}
+          ${p.cover ? viewable('card-cover', say.chat.viewCover, coverUrl(p.cover), name, coverStrip(p.cover), true) : coverStrip(null)}
           <div class="pf-who">
-            ${avatar(name, p.avatar, 'xl', true)}
+            ${p.avatar ? viewable('card-picture', say.chat.viewAvatar, viewedAvatarUrl(p.avatar), name, avatar(name, p.avatar, 'xl', true)) : avatar(name, null, 'xl')}
             <div class="pf-name"><h2 id="pcard-name">${name}</h2>${p.gomId === null ? nothing : html`<small>@${p.gomId}</small>`}</div>
           </div>
           ${k.error === null ? nothing : errorBox(k.error)}

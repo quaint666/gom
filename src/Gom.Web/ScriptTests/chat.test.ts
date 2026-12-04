@@ -4696,6 +4696,31 @@ describe('chat: pictures and files', () => {
       expect(viewer()).toBeNull();
     });
 
+    it('zooms the picture shown with its buttons, which then is not swiped away or closed by a press beside it, and starts the next one as it is', async () => {
+      open({}, [{ ...msg(1, 'minh', 'ảnh', at(10)), attachments: [att('p1'), att('p2')] }]);
+      await flush();
+      await click('[data-pic="p1"]');
+      const slide = (id: string) => viewer()!.querySelector<HTMLElement>(`[data-viewer-slide="${id}"]`)!;
+      const measure = (el: HTMLElement) => {
+        for (const [k, v] of Object.entries({ clientWidth: 400, clientHeight: 800 })) Object.defineProperty(el, k, { value: v, configurable: true });
+        for (const [k, v] of Object.entries({ offsetLeft: 0, offsetTop: 250, offsetWidth: 400, offsetHeight: 300 })) Object.defineProperty(el.querySelector('img')!, k, { value: v, configurable: true });
+      };
+      measure(slide('p1'));
+      await click('[data-zoom-in]');
+      expect(text(viewer()!.querySelector('[data-zoom-level]')!)).toBe('150%');
+      expect(slide('p1').querySelector('img')!.style.transform).toContain('scale(1.5)');
+      expect(viewer()!.querySelector('[data-viewer-track]')!.classList.contains('zoomed')).toBe(true);
+      slide('p1').click(); await flush();
+      expect(viewer()).not.toBeNull();
+      await click('[data-viewer-next]');
+      expect(current()).toBe('/api/attachments/p2');
+      expect(text(viewer()!.querySelector('[data-zoom-level]')!)).toBe('100%');
+      expect(slide('p1').querySelector('img')!.style.transform).toBe('');
+      expect(viewer()!.querySelector('[data-viewer-track]')!.classList.contains('zoomed')).toBe(false);
+      slide('p2').click(); await flush();
+      expect(viewer()).toBeNull();
+    });
+
     it('goes on to the pictures of other messages, oldest on the left, with who sent each, when, and its words', async () => {
       const media = vi.fn(async () => ok({ items: [listed('p3', 2, 'cả nhà'), listed('p2', 2, 'cả nhà'), listed('p1', 1, 'hôm qua')], hasMore: false }));
       open({ media }, [{ ...msg(1, 'minh', 'hôm qua'), attachments: [att('p1')] }, { ...msg(2, 'minh', 'cả nhà'), attachments: [att('p3'), att('p2')] }]);
@@ -5295,6 +5320,39 @@ describe("chat: someone's card", () => {
     expect(text(card()!)).toContain('Thông tin tài khoản');
     expect(card()!.querySelector('img.pf-cover')!.getAttribute('src')).toBe('/api/covers/c1');
     expect(card()!.querySelector('[data-card-about]')!.textContent).toBe('Ở Đà Lạt\nthích cây');
+  });
+
+  it('opens their picture or cover large when it is pressed', async () => {
+    inGroup({ person: vi.fn(async () => ok(cardOf({ avatar: 'p7', cover: 'c1' }))) });
+    await flush();
+    await click('[data-sender="u-minh"]');
+    const large = () => document.querySelector<HTMLElement>('[data-picture-viewer]');
+    for (const [press, src] of [['[data-card-picture]', '/api/avatars/p7/large'], ['[data-card-cover]', '/api/covers/c1']] as const) {
+      await click(press);
+      expect(large()!.querySelector('img')!.getAttribute('src')).toBe(src);
+      large()!.querySelector<HTMLButtonElement>('[data-viewer-close]')!.click();
+      expect(large()).toBeNull();
+      expect(card()).not.toBeNull();
+    }
+  });
+
+  it('asks for a still picture, as large, where the device asks for less motion', async () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduced-motion'), media: q, addEventListener: () => {}, removeEventListener: () => {} }));
+    try {
+      inGroup({ person: vi.fn(async () => ok(cardOf({ avatar: 'p7' }))) });
+      await flush();
+      await click('[data-sender="u-minh"]');
+      await click('[data-card-picture]');
+      expect(document.querySelector('[data-picture-viewer] img')!.getAttribute('src')).toBe('/api/avatars/p7/large?still=1');
+      document.querySelector<HTMLButtonElement>('[data-picture-viewer] [data-viewer-close]')!.click();
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it('has nothing to open for initials and a plain band', async () => {
+    inGroup({ person: vi.fn(async () => ok(cardOf({ avatar: null, cover: null }))) });
+    await flush();
+    await click('[data-sender="u-minh"]');
+    expect(card()!.querySelector('[data-card-picture], [data-card-cover]')).toBeNull();
   });
 
   it('keeps its shape with a plain band when they have no cover, and says nothing of an empty "Giới thiệu"', async () => {
@@ -6614,6 +6672,17 @@ describe('chat: the information page on a phone', () => {
       expect(page()).not.toBeNull();
       expect(h.nav.push).toHaveBeenLastCalledWith(`/c/${G}#info`);
     } finally { vi.unstubAllGlobals(); }
+  });
+
+  it("opens the group's large picture from its card, when it has one", async () => {
+    const h = start({ path: `/c/${G}`, chats: [{ ...groupChat, memberCount: 3, role: 'member', avatar: 'g7' }], api: { groupMembers: vi.fn(async () => ok(members('member'))) } });
+    expect(h).toBeTruthy();
+    await flush();
+    root.querySelector<HTMLButtonElement>('[data-group-info]')!.click();
+    await flush();
+    card()!.querySelector<HTMLButtonElement>('[data-group-view]')!.click();
+    expect(document.querySelector('[data-picture-viewer] img')!.getAttribute('src')).toBe('/api/avatars/g7/large');
+    document.querySelector<HTMLButtonElement>('[data-picture-viewer] [data-viewer-close]')!.click();
   });
 
   it('opens the group\'s card by itself when Contacts asked for it (?card=1), once, and tidies the address', async () => {

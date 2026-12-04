@@ -29,7 +29,7 @@ public static class AvatarEndpoints
         api.MapGet("/avatars/{avatarId:guid}", (Guid avatarId, HttpContext http, GomDbContext db, IServiceProvider services, CancellationToken ct) =>
             Fetch(avatarId, large: false, http, db, services, ct));
         api.MapGet("/avatars/{avatarId:guid}/large", (Guid avatarId, HttpContext http, GomDbContext db, IServiceProvider services, CancellationToken ct) =>
-            Fetch(avatarId, large: true, http, db, services, ct));
+            Fetch(avatarId, large: true, http, db, services, ct, still: http.Request.Query.ContainsKey("still")));
         api.MapPut("/conversations/{id:guid}/avatar", SetGroup);
         api.MapDelete("/conversations/{id:guid}/avatar", RemoveGroup);
     }
@@ -243,9 +243,10 @@ public static class AvatarEndpoints
     /// <summary>
     /// A picture by its id: someone's, for those who may see who they are (themself, friends, anyone sharing a conversation), or a
     /// group's, for its members. Only a current picture is served: the id changes when the picture does, so its address may be kept
-    /// for good. The large one of a picture set before there were large ones is the small one.
+    /// for good. The large one of a picture set before there were large ones is the small one; so is the large one of a moving picture
+    /// asked for still (a device that wants less motion, looking closely).
     /// </summary>
-    private static async Task<IResult> Fetch(Guid avatarId, bool large, HttpContext http, GomDbContext db, IServiceProvider services, CancellationToken ct)
+    private static async Task<IResult> Fetch(Guid avatarId, bool large, HttpContext http, GomDbContext db, IServiceProvider services, CancellationToken ct, bool still = false)
     {
         var me = GomClaims.User(http.User);
         var owner = await db.Users.Where(u => u.AvatarId == avatarId).Select(u => (Guid?)u.Id).SingleOrDefaultAsync(ct);
@@ -254,9 +255,15 @@ public static class AvatarEndpoints
         var store = services.GetService<IBlobStore>();
         var stream = (large ? store?.OpenRead(avatarId + AttachmentFiles.Large) : null) ?? store?.OpenRead(avatarId.ToString());
         if (stream is null) return Results.NotFound();
-        // A large one may be a moving picture kept as sent; its first bytes say whether it is a GIF (else it is a WebP).
-        var head = new byte[6];
+        // A large one may be a moving picture kept as sent; its first bytes say whether it is a GIF (else it is a WebP), and moves.
+        var head = new byte[21];
         var read = await stream.ReadAtLeastAsync(head, head.Length, throwOnEndOfStream: false, ct);
+        if (still && ImageProcessor.SaysItMoves(head.AsSpan(0, read)))
+        {
+            await stream.DisposeAsync();
+            if ((stream = store!.OpenRead(avatarId.ToString())) is null) return Results.NotFound();
+            read = await stream.ReadAtLeastAsync(head, head.Length, throwOnEndOfStream: false, ct);
+        }
         stream.Position = 0;
         http.Response.Headers.CacheControl = "private, max-age=31536000, immutable";
         return Results.Stream(stream, ImageProcessor.LooksLikeGif(head.AsSpan(0, read)) ? "image/gif" : "image/webp");

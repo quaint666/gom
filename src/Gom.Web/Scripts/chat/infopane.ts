@@ -9,7 +9,7 @@ import { matches } from '../search.js';
 import { say } from '../say.js';
 import { leaveAsk } from '../groupleave.js';
 import { dismissDialog } from '../motion.js';
-import { errorBox, avatar } from '../ui.js';
+import { errorBox, avatar, viewable, viewedAvatarUrl } from '../ui.js';
 import { chooseCrop } from '../crop.js';
 
 /** What the group pane needs from the conversation page around it: the lists it keeps, and the bits of the old panel it still shows. */
@@ -154,7 +154,7 @@ export function createInfoPane(ctx: InfoPaneContext) {
     const edit = mayEdit(c.id);
     return html`
         <div class="gtop-pic">
-          ${avatar(c.title ?? '?', false, true, c.avatar, true)}
+          ${c.avatar ? viewable('group-view', say.chat.viewAvatar, viewedAvatarUrl(c.avatar), c.title ?? '', avatar(c.title ?? '?', false, true, c.avatar, true)) : avatar(c.title ?? '?', false, true, null)}
           ${edit ? html`
             <button class="gtop-cam" type="button" data-group-picture aria-haspopup="menu" aria-label=${c.avatar ? say.settings.changePicture : say.settings.choosePicture}
               @click=${(e: MouseEvent) => { pictureMenu = { at: menuPoint(e) }; showMenu(pictureMenu.at); }}>${icons.camera()}</button>

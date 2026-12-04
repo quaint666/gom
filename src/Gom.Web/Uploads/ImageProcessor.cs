@@ -36,6 +36,13 @@ public static class ImageProcessor
     public static bool LooksLikeGif(ReadOnlySpan<byte> head) =>
         head.Length >= 6 && (head[..6].SequenceEqual("GIF87a"u8) || head[..6].SequenceEqual("GIF89a"u8));
 
+    /// <summary>
+    /// Whether a picture this server kept moves, from its first 21 bytes: a GIF (a still one is drawn again as a WebP), or a WebP
+    /// that says it has frames.
+    /// </summary>
+    public static bool SaysItMoves(ReadOnlySpan<byte> head) =>
+        LooksLikeGif(head) || head.Length >= 21 && head[..4].SequenceEqual("RIFF"u8) && head.Slice(8, 8).SequenceEqual("WEBPVP8X"u8) && (head[20] & 0x02) != 0;
+
     /// <summary>A moving picture's size, its number of frames, whether it is a GIF (else WebP), and about how much memory checking it holds.</summary>
     public sealed record AnimatedPlan(int Width, int Height, int Frames, bool Gif, long Cost);
 

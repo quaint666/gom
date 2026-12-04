@@ -17,6 +17,8 @@ export const moon = () => icon('M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z');
 export const sun = () => icon('M12 8a4 4 0 100 8 4 4 0 000-8z', 'M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4');
 export const copy = () => icon('M9 9h10v10H9z', 'M5 15V5h10');
 /** A row that opens a page of its own. */
+export const plus = () => icon('M12 5v14', 'M5 12h14');
+export const minus = () => icon('M5 12h14');
 export const chevron = () => icon('M9 5l7 7-7 7');
 /** Pointing down: minimise a call to the bar. */
 export const chevronDown = () => icon('M6 9l6 6 6-6');

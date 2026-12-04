@@ -8,7 +8,7 @@ import { mountStorage } from './storage.js';
 import { GRADIENTS, PALETTES, PATTERNS, applyBlack, applyPalette, chosenScheme, chooseScheme, rememberPattern, storedBlack, storedPalette, storedPattern, type Choice, type Palette, type Pattern } from '../theme.js';
 import type { Installer } from '../install.js';
 import { NO_PUSH_SERVICE, type Pusher } from '../push.js';
-import { appBar, avatar, codeField, errorBox, formatTime, passwordField, coverStrip } from '../ui.js';
+import { appBar, avatar, codeField, errorBox, formatTime, passwordField, coverStrip, coverUrl, viewable, viewedAvatarUrl } from '../ui.js';
 import { errorText, passwordHint } from '../text.js';
 import { LANGUAGES, language, rememberLanguage, say, type Language } from '../say.js';
 import { limits } from '../limits.js';
@@ -154,14 +154,14 @@ export function mountSettings(root: HTMLElement, api: Api, go: (path: string) =>
    */
   const pictureCard = (u: User) => html`
     <div class="me" data-avatar>
-      <div class="pf-coverbox">${coverStrip(u.cover)}
+      <div class="pf-coverbox">${u.cover ? viewable('view-cover', say.chat.viewCover, coverUrl(u.cover), u.displayName, coverStrip(u.cover), true) : coverStrip(null)}
         ${u.uploads ? html`
           <label class="btn secondary small pf-coverbtn" for="cover-file" data-cover-pick>${icons.camera()} ${u.cover ? say.settings.changeCover : say.settings.addCover}</label>
           <input class="file-input" id="cover-file" type="file" accept="image/jpeg,image/png,image/webp" data-cover-file ?disabled=${busy}
             @change=${picked((file) => void chooseCover(file))}>` : nothing}
       </div>
       <div class="pf-who">
-        <div class="me-pic">${avatar(u.displayName, false, true, u.avatar, true)}
+        <div class="me-pic">${u.avatar ? viewable('view-picture', say.chat.viewAvatar, viewedAvatarUrl(u.avatar), u.displayName, avatar(u.displayName, false, true, u.avatar, true)) : avatar(u.displayName, false, true, null)}
           ${u.uploads ? html`
             <label class="me-cam" for="avatar-file" title=${u.avatar ? say.settings.changePicture : say.settings.choosePicture}>${icons.camera()}
               <span class="sr-only">${u.avatar ? say.settings.changePicture : say.settings.choosePicture}</span></label>
