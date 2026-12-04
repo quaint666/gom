@@ -1,27 +1,23 @@
 # Next session: where things stand and what comes next
 
-Last checked 2026-12-04: 1.8.1 is the last release; `main` is ahead of it and not released. What each release brought is in `docs/releases.md`, and the reasons are in
+Last checked 2026-12-04: 1.9.0 is the newest release in `VERSION`. What each release brought is in `docs/releases.md`, and the reasons are in
 `docs/decisions.md`. This file is only the present: where things stand, what is next, what is limited and what nobody has
 seen yet. Claims are marked **[verified]** (seen in the code or real output), **[stated]** (someone said so; who is given),
 or **[inferred]** (reasoned, not tried).
 
 ## 1. Where things stand
 
-- **On `main`, not released** (since 1.8.1; #301 to #310, where #307 reached `main` through #308): on a computer your own
-  message's menu opens leftwards and one bar runs along the top; a trim takes what was sent up to and including the chosen day;
-  profile and group pictures are cropped by the person, keep a large copy and may move; a cover picture and "Giới thiệu" on a
-  profile, laid out as one on the card and in Hồ sơ; joined emoji in names; profile pictures and covers open large, with one
-  zoom there and on chat pictures; `/ws` takes HTTP/2's CONNECT; a refusal in Settings shows on a phone. One migration,
-  `ProfileCoverAbout` (two nullable columns on `users` and an index); no new required setting; `Pages.PageVersion` is
-  unchanged. The Android app's code is unchanged since `v1.8.1` **[verified: `git diff v1.8.1 -- android`]**, so the app gets
-  all of it through the pages.
-- **Next:** H deploys `main`, tries what section 4 lists, and then the release pull request is made (`docs/releases.md`); it
-  would be 1.9.0, since there is something new for the people using Gom **[inferred from `docs/releases.md`]**.
-- **The last release** is 1.8.1, tagged `v1.8.1` on `edbd1f4`, published on GitHub 2026-12-03 **[verified: `gh release view
+- **1.9.0** (#301 to #312) is made by the release pull request that wrote this. H deployed `main` before it, tried the new
+  parts behind the real proxy and on a phone, and reported that they work, #311's moving small pictures after a second deploy
+  **[stated: H, 2026-12-04]**. The tag, the
+  production pin and the Play upload each wait for H's "go"; whether they happened is in `gh release view v1.9.0`.
+- **Before it** was 1.8.1, tagged `v1.8.1` on `edbd1f4`, published on GitHub 2026-12-03 **[verified: `gh release view
   v1.8.1`]**, in production and on Play's internal testing (version code 10801) **[stated: the 1.8.1 session, 2026-12-04]**.
-  It brought the privacy policy's two server settings and the cleanup of leftover files. What is on `main` since was swept on a local
-  copy in Chrome, Firefox and WebKit on 2026-12-04, branch by branch; the sweep found the hidden refusal, fixed in #309
-  **[verified]**.
+  What 1.9.0 adds was swept on a local copy in Chrome, Firefox and WebKit on 2026-12-04, branch by branch; the sweep found
+  the hidden refusal, fixed in #309. #311 was checked the same day in the three, at desktop size: a test GIF moved in the
+  chat list, the header, beside a group message and in Settings, and stood still under reduced motion **[verified]**. The
+  Android app's code is unchanged since `v1.8.1`
+  **[verified: `git diff v1.8.1 -- android`]**, so the app gets all of it through the pages.
 - **Google Play:** H's account is verified and the app exists (`io.github.quaint666.gom`, free). **Internal testing** is where
   the family and friends install from, and H and a friend on the tester list can open the app **[stated: H, 2026-12-02]**;
   1.7.2's bundle sits unused on the closed track **[stated: H, 2026-12-01]**. Gom stays on internal testing, not public, for
@@ -48,7 +44,7 @@ or **[inferred]** (reasoned, not tried).
 
 Each is discussed first (design, decisions, what cannot be verified), then built.
 
-0. The release after H's checks (section 1). Nothing else is queued; the next piece of work is H's to choose.
+0. Nothing is queued after 1.9.0; the next piece of work is H's to choose.
 1. **Going public on Play** is on hold (H, 2026-12-01). If it resumes: 12 testers for 14 days on the closed track
    (`docs/testers.md`), then the production application.
 
@@ -126,6 +122,9 @@ small harmless limits, and the trim notice's reload.
 
 - A moving profile or group picture is kept as sent: at most 1 MB, not cut, and a moving WebP keeps whatever metadata it
   came with. A cover cannot move. A picture set on 1.8.1 or earlier has only the 256 px square until set again.
+- A moving profile or group picture moves in every circle it is shown in, with no pause button: up to 1 MB to fetch each,
+  and more work for a phone when a list shows several (not measured). Where less motion is asked for, its first frame
+  stands in its place, which for some GIFs is nearly blank **[stated: H's own GIF]**.
 - "Giới thiệu" is 200 characters in 5 lines. The pages' fields count a joined emoji as several characters, so fewer of
   those fit than the number says; a name is likewise at most 60 as the database counts.
 - Zoom goes to four times what is on the screen, so a small picture gets soft; there is no double tap, and the browser's
@@ -135,18 +134,14 @@ small harmless limits, and the trim notice's reload.
 
 ## 4. Not verified yet
 
-For H's check of `main` before the release (nobody has seen these):
+From 1.9.0. H saw on 2026-12-04, with `main` deployed: a photo over 1 MB accepted behind the real proxy, old pictures still
+showing after the migration, pinch and drag on a phone, saving a picture from the zoom viewer (it is named `large.webp`),
+the installed web app's top edge without the jagged line, a moving profile picture still under reduced motion, and then
+moving in the chat list, the header and Settings **[stated: H]**. Not confirmed:
 
-- **Behind the real proxy:** setting a profile picture, a group picture and a cover with a photo over 1 MB (a proxy limit
-  raised only for attachments would answer 413 on these other addresses, `docs/operations.md`); the migration on the real
-  database; the page afterwards with old pictures still showing.
-- **On a real phone** (browser and app): pinch and drag in the zoom, in a chat picture and a profile picture; the crop
-  dialog's pinch; saving a picture from the zoom viewer in the app (it will probably get a name such as `large.webp`
-  **[inferred from the app's download code]**).
-- **Saving a profile picture or cover in a real Firefox:** the automated one reports no download, as it does for the chat
-  viewer's older save button.
-- An installed web app's top edge (the bar fix was checked on a bare page, not an installed app).
-- A moving profile picture with reduced motion switched on in the system's own settings.
+- Saving a profile picture or cover in a real Firefox (H reported saving as working without naming the browser; the
+  automated Firefox reports no download, as it does for the chat viewer's older save button).
+- Several moving pictures in a long list on a phone: how smooth it stays and what it costs the battery.
 
 Older:
 

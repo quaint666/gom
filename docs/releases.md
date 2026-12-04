@@ -51,6 +51,27 @@ Between releases, staging may run newer code than its number says: the number mo
 
 ## What's new
 
+### 1.9.0 (4 December 2026)
+
+Profiles: a cover picture, "Giới thiệu", cropping, moving profile pictures and a closer look at pictures (#301 to #312). One
+migration, `ProfileCoverAbout`; no new required setting, and no change to the Android app's own code. A reverse proxy must let
+`/api/me/avatar`, `/api/me/cover` and `/api/conversations/{id}/avatar` take up to 10 MB (`docs/operations.md`).
+
+**New**
+- A cover picture and "Giới thiệu" (200 characters in 5 lines) on a profile, shown on the person's card and in Hồ sơ (#306).
+- Profile and group pictures are cropped by the person and keep a large copy; a GIF or moving WebP of at most 1 MB is kept as
+  sent. A cover is a still picture. A picture set before this release has only the small square until set again (#304, #306).
+- A moving profile or group picture moves wherever it is shown, the small round ones too; where the device asks for less
+  motion its first frame stands still, as on the Android app's ringing screen (#311).
+- A profile picture, cover or group picture opens large, with one zoom there and on pictures in chats (#310).
+
+**Changes**
+- Names, the join note and "Giới thiệu" take joined emoji (#307, carried to `main` by #308).
+- On a computer your own message's menu opens leftwards, and one straight bar runs along the top (#301).
+- A trim takes what was sent up to and including the chosen day (#303).
+- The socket is also taken over HTTP/2's CONNECT, which used to answer 405 (#305).
+- Fix: on a phone, a refusal in Settings was drawn out of sight (#309).
+
 ### 1.8.1 (3 December 2026)
 
 The privacy policy says more about a server, and leftover upload files are cleaned up (#299). No migration, and no change to

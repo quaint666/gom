@@ -1,1 +1,1 @@
-The privacy policy now says who else can read traffic and how long deleted data can stay in backups. Leftover files from interrupted deletions are cleaned up.
+Profiles now have a cover photo and "About". Crop your picture when you set it, use a moving one that animates in your chats, and tap a picture to see it large and zoom in. Joined emoji work in names. Plus fixes.
