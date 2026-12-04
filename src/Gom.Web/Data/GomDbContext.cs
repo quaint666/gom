@@ -98,7 +98,7 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
                 t.HasCheckConstraint("ck_users_refused", "refused_at IS NULL OR requested_at IS NOT NULL");
                 t.HasCheckConstraint("ck_users_language", "language IN ('vi', 'en')");
             });
-            e.Property(x => x.RequestNote).HasMaxLength(Auth.SignUpEndpoints.NoteMaxLength * 4);   // text elements; a flag is up to 4 UTF-16 units
+            e.Property(x => x.RequestNote).HasMaxLength(Auth.SignUpEndpoints.NoteMaxUnits);
             e.HasIndex(x => x.RequestedAt).HasFilter("requested_at IS NOT NULL");
             // Everyone who was here before languages existed reads Vietnamese: the database says so, not only the C# default.
             e.Property(x => x.Language).HasMaxLength(2).HasDefaultValue(ServerText.DefaultLanguage);
