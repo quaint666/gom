@@ -44,6 +44,7 @@ public class AppFixture : IAsyncLifetime
             b.UseSetting("Uploads:Path", UploadsDir);
             b.UseSetting("Uploads:MaxFileBytes", "300000");     // small, so a test can go over
             b.UseSetting("Uploads:MaxImageBytes", "200000");
+            b.UseSetting("Uploads:MaxAnimatedAvatarBytes", "5000");
             b.UseSetting("Uploads:MaxPixels", "1000000");
             b.UseSetting("Uploads:UploadBurst", "30");
             Settings(b);

@@ -118,13 +118,52 @@ public class AnimatedPictureTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal("animated_too_large", await ErrorOf(r));
     }
 
+    private async Task<Guid> SetAvatar(string cookie, byte[] body, string query = "")
+    {
+        using var r = await app.CallBytes(Put, "/api/me/avatar" + query, body, cookie, "image/gif");
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        return (await AppFixture.Json(r)).GetProperty("avatar").GetGuid();
+    }
+
     [Fact]
-    public async Task A_gif_is_not_taken_as_a_profile_picture()
+    public async Task A_moving_gif_as_a_profile_picture_is_kept_as_sent_for_the_large_one_with_a_still_square_for_the_rest()
     {
         var (_, cookie) = await app.Member();
-        using var moving = await app.CallBytes(Put, "/api/me/avatar", Gif(4, 3, 3), cookie, "image/gif");
-        Assert.Equal(HttpStatusCode.UnprocessableEntity, moving.StatusCode);
-        using var still = await app.CallBytes(Put, "/api/me/avatar", Gif(4, 3, 1), cookie, "image/gif");
-        Assert.Equal(HttpStatusCode.UnprocessableEntity, still.StatusCode);
+        var gif = Gif(40, 30, 3);
+        var id = await SetAvatar(cookie, gif, "?x=0&y=0&size=0.5");   // a moving picture is not cut
+
+        using var large = await app.Call(Get, $"/api/avatars/{id}/large", cookie: cookie);
+        Assert.Equal("image/gif", large.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(gif, await large.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken));
+        using var small = await app.Call(Get, $"/api/avatars/{id}", cookie: cookie);
+        Assert.Equal("image/webp", small.Content.Headers.ContentType?.MediaType);
+        using var still = SKBitmap.Decode(await small.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken));
+        Assert.Equal((30, 30), (still.Width, still.Height));
     }
+
+    [Fact]
+    public async Task A_gif_of_one_frame_is_an_ordinary_profile_picture()
+    {
+        var (_, cookie) = await app.Member();
+        var id = await SetAvatar(cookie, Gif(40, 30, 1));
+        using var large = await app.Call(Get, $"/api/avatars/{id}/large", cookie: cookie);
+        Assert.Equal("image/webp", large.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Fact]
+    public async Task A_moving_profile_picture_that_is_too_big_or_cut_short_is_refused()
+    {
+        var (_, cookie) = await app.Member();
+        using (var big = await app.CallBytes(Put, "/api/me/avatar", Gif(4, 3, 300), cookie, "image/gif"))
+        {
+            Assert.Equal(HttpStatusCode.RequestEntityTooLarge, big.StatusCode);
+            Assert.Equal("animated_avatar_too_large", await ErrorOf(big));
+        }
+        using var cut = await app.CallBytes(Put, "/api/me/avatar", Gif(4, 3, 3, cut: 4), cookie, "image/gif");
+        Assert.Equal("invalid_image", await ErrorOf(cut));
+    }
+
+    [Fact]
+    public void A_moving_profile_picture_may_be_one_megabyte_unless_set_otherwise() =>
+        Assert.Equal(1_048_576, new Gom.Web.Uploads.UploadOptions().MaxAnimatedAvatarBytes);
 }

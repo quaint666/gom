@@ -1,3 +1,4 @@
+using System.Globalization;
 using Gom.Web.Auth;
 using Gom.Web.Chat;
 using Gom.Web.Chat.Live;
@@ -9,11 +10,13 @@ using Microsoft.Extensions.Options;
 
 namespace Gom.Web.Uploads;
 
-/// <summary>Profile pictures: setting and removing your own, and fetching someone's.</summary>
+/// <summary>Profile and group pictures: setting and removing them, and fetching them small or large.</summary>
 public static class AvatarEndpoints
 {
     /// <summary>The side of the square kept: sharp at 72 CSS pixels on a screen of three pixels to one, the largest a picture is drawn.</summary>
     public const int Edge = 256;
+    /// <summary>The side of the larger square kept beside it, for a picture looked at on its own.</summary>
+    public const int LargeEdge = 1080;
     private const int Quality = 82;
 
     private static IResult Error(int status, string code) => Results.Json(new { error = code }, statusCode: status);
@@ -23,19 +26,42 @@ public static class AvatarEndpoints
         var api = app.MapGroup("/api").RequireAuthorization();
         api.MapPut("/me/avatar", Set);
         api.MapDelete("/me/avatar", Remove);
-        api.MapGet("/avatars/{avatarId:guid}", Fetch);
+        api.MapGet("/avatars/{avatarId:guid}", (Guid avatarId, HttpContext http, GomDbContext db, IServiceProvider services, CancellationToken ct) =>
+            Fetch(avatarId, large: false, http, db, services, ct));
+        api.MapGet("/avatars/{avatarId:guid}/large", (Guid avatarId, HttpContext http, GomDbContext db, IServiceProvider services, CancellationToken ct) =>
+            Fetch(avatarId, large: true, http, db, services, ct));
         api.MapPut("/conversations/{id:guid}/avatar", SetGroup);
         api.MapDelete("/conversations/{id:guid}/avatar", RemoveGroup);
     }
 
+    /// <summary>A picture as it is kept: the small still square shown nearly everywhere, and the larger one (or the moving picture as sent).</summary>
+    private sealed record Made(byte[] Small, byte[] Large);
+
     /// <summary>
-    /// Reads a picture from the body and makes it a profile picture: the largest square from its middle, at most <see cref="Edge"/>
-    /// pixels, a WebP. The answer is the picture's bytes, or the refusal to send back.
+    /// The square asked for in the address (<c>?x=&amp;y=&amp;size=</c>, see <see cref="CropArea"/>), none when nothing is asked (the
+    /// middle is kept), or not valid: all three or none, each a part of the picture.
     /// </summary>
-    private static async Task<(byte[]? Bytes, IResult? Problem)> Make(HttpContext http, Guid me, UploadOptions o, UploadLimiter limiter, ImageLimiter images,
+    private static bool ReadCrop(IQueryCollection query, out CropArea? crop)
+    {
+        crop = null;
+        if (!query.ContainsKey("x") && !query.ContainsKey("y") && !query.ContainsKey("size")) return true;
+        static double? Part(IQueryCollection q, string name) =>
+            double.TryParse(q[name], NumberStyles.Float, CultureInfo.InvariantCulture, out var v) && v is >= 0 and <= 1 ? v : null;
+        if (Part(query, "x") is not { } x || Part(query, "y") is not { } y || Part(query, "size") is not { } size || size == 0) return false;
+        crop = new CropArea(x, y, size);
+        return true;
+    }
+
+    /// <summary>
+    /// Reads a picture from the body and makes it a profile picture. A still one is cut to its square and drawn again, small and large.
+    /// A moving one is checked frame by frame, kept as sent for the large one (it cannot be cut), with a still square of its first frame
+    /// for the small. The answer is what to keep, or the refusal to send back.
+    /// </summary>
+    private static async Task<(Made? Picture, IResult? Problem)> Make(HttpContext http, Guid me, UploadOptions o, UploadLimiter limiter, ImageLimiter images,
         UploadMemory memory, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(o.Path)) return (null, Error(StatusCodes.Status503ServiceUnavailable, "uploads_disabled"));
+        if (!ReadCrop(http.Request.Query, out var crop)) return (null, Error(StatusCodes.Status400BadRequest, "invalid_crop"));
         var slow = limiter.TryTake(me);
         if (slow is not null)
         {
@@ -43,68 +69,88 @@ public static class AvatarEndpoints
             return (null, Error(StatusCodes.Status429TooManyRequests, "too_many_uploads"));
         }
 
-        if (http.Request.ContentLength > o.MaxImageBytes) return (null, Error(StatusCodes.Status413PayloadTooLarge, "too_large"));
-        http.Features.Get<IHttpMaxRequestBodySizeFeature>()?.MaxRequestBodySize = o.MaxImageBytes;
+        var most = Math.Max(o.MaxImageBytes, o.MaxAnimatedAvatarBytes);
+        if (http.Request.ContentLength > most) return (null, Error(StatusCodes.Status413PayloadTooLarge, "too_large"));
+        http.Features.Get<IHttpMaxRequestBodySizeFeature>()?.MaxRequestBodySize = most;
         var wait = TimeSpan.FromSeconds(o.ImageWaitSeconds);
-        using var bodyHold = await memory.Bodies.EnterAsync(Math.Min(http.Request.ContentLength ?? o.MaxImageBytes, memory.Bodies.Total), wait);
+        using var bodyHold = await memory.Bodies.EnterAsync(Math.Min(http.Request.ContentLength ?? most, memory.Bodies.Total), wait);
         if (bodyHold is null) return (null, Error(StatusCodes.Status503ServiceUnavailable, "busy"));
-        var received = await AttachmentEndpoints.ReadLimited(http.Request.Body, o.MaxImageBytes, ct);
+        var received = await AttachmentEndpoints.ReadLimited(http.Request.Body, most, ct);
         if (received is null) return (null, Error(StatusCodes.Status413PayloadTooLarge, "too_large"));
         if (received.Length == 0) return (null, Error(StatusCodes.Status400BadRequest, "empty_upload"));
 
-        // A profile picture is a still JPEG, PNG or WebP; a GIF is turned away rather than frozen on its first frame.
-        if (ImageProcessor.LooksLikeGif(received)) return (null, Error(StatusCodes.Status422UnprocessableEntity, "invalid_image"));
-        var planned = ImageProcessor.Plan(received, o);
-        if (planned.Problem is { } early) return (null, Error(StatusCodes.Status422UnprocessableEntity, early == ImageProblem.TooManyPixels ? "image_dimensions" : "invalid_image"));
-        var plan = planned.Plan!;
+        static IResult Refused(ImageProblem? p) => Error(StatusCodes.Status422UnprocessableEntity, p == ImageProblem.TooManyPixels ? "image_dimensions" : "invalid_image");
+        var moving = ImageProcessor.PlanAnimated(received, o);
+        ImageProcessor.ImagePlan plan;
+        if (moving.Animated)
+        {
+            if (received.Length > o.MaxAnimatedAvatarBytes) return (null, Error(StatusCodes.Status413PayloadTooLarge, "animated_avatar_too_large"));
+            if (moving.Problem is not null || moving.Plan is null) return (null, Refused(moving.Problem));
+            // The first frame at its full size, within the memory checking every frame holds.
+            plan = new ImageProcessor.ImagePlan(moving.Plan.Width, moving.Plan.Height, SkiaSharp.SKEncodedOrigin.TopLeft, moving.Plan.Cost);
+        }
+        else
+        {
+            if (received.Length > o.MaxImageBytes) return (null, Error(StatusCodes.Status413PayloadTooLarge, "too_large"));
+            var planned = ImageProcessor.Plan(received, o);
+            if (planned.Problem is { } early) return (null, Refused(early));
+            plan = planned.Plan!;
+        }
         if (!memory.Images.Fits(plan.Cost)) return (null, Error(StatusCodes.Status422UnprocessableEntity, "image_dimensions"));
         using var imageHold = await memory.Images.EnterAsync(plan.Cost, wait);
         if (imageHold is null) return (null, Error(StatusCodes.Status503ServiceUnavailable, "busy"));
-        var made = await images.RunAsync(() => ImageProcessor.Avatar(received, plan, Edge, Quality));
+        var made = await images.RunAsync(() =>
+        {
+            if (!moving.Animated) return ImageProcessor.Avatar(received, plan, Edge, Quality, crop, LargeEdge);
+            var frames = ImageProcessor.CheckAnimated(received, moving.Plan!, o);
+            return frames.Still is null ? new AvatarResult(null, frames.Problem) : ImageProcessor.Avatar(received, plan, Edge, Quality);
+        });
         if (made is null) return (null, Error(StatusCodes.Status503ServiceUnavailable, "busy"));
-        if (made.Bytes is not { } bytes)
-            return (null, Error(StatusCodes.Status422UnprocessableEntity, made.Problem == ImageProblem.TooManyPixels ? "image_dimensions" : "invalid_image"));
-        return (bytes, null);
+        return made.Bytes is { } small ? (new Made(small, moving.Animated ? received : made.Large!), null) : (null, Refused(made.Problem));
     }
 
     /// <summary>
-    /// Writes a new picture's file, then puts it in place with <paramref name="swap"/>, which gives back the one it replaced; that one's
-    /// file goes. A failure on the way leaves no file nobody points to.
+    /// Writes a new picture's two files, then puts it in place with <paramref name="swap"/>, which gives back the one it replaced; that
+    /// one's files go. A failure on the way leaves no file nobody points to.
     /// </summary>
-    private static async Task<Guid> Store(IBlobStore store, byte[] bytes, Func<Guid, Task<Guid?>> swap, CancellationToken ct)
+    private static async Task<Guid> Store(IBlobStore store, Made picture, Func<Guid, Task<Guid?>> swap, CancellationToken ct)
     {
         var fresh = Guid.NewGuid();
-        await store.WriteAsync(fresh.ToString(), bytes, ct);
         Guid? old;
-        try { old = await swap(fresh); }
+        try
+        {
+            await store.WriteAsync(fresh.ToString(), picture.Small, ct);
+            await store.WriteAsync(fresh + AttachmentFiles.Large, picture.Large, ct);
+            old = await swap(fresh);
+        }
         catch
         {
-            store.Delete(fresh.ToString());
+            AttachmentFiles.Forget(store, [fresh]);
             throw;
         }
-        if (old is { } gone) store.Delete(gone.ToString());
+        if (old is { } gone) AttachmentFiles.Forget(store, [gone]);
         return fresh;
     }
 
     /// <summary>
-    /// Takes a picture as the body, keeps the largest square from its middle, and makes it this person's picture. The old one's file
-    /// goes. The answer is the new picture's id, which is also part of its address.
+    /// Takes a picture as the body and makes it this person's picture (<see cref="Make"/>). The old one's files
+    /// go. The answer is the new picture's id, which is also part of its address.
     /// </summary>
     private static async Task<IResult> Set(HttpContext http, GomDbContext db, IServiceProvider services, IOptions<UploadOptions> options,
         UploadLimiter limiter, ImageLimiter images, UploadMemory memory, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
-        var (bytes, problem) = await Make(http, me, options.Value, limiter, images, memory, ct);
+        var (picture, problem) = await Make(http, me, options.Value, limiter, images, memory, ct);
         if (problem is not null) return problem;
-        var fresh = await Store(services.GetRequiredService<IBlobStore>(), bytes!, (id) => Swap(db, me, id, ct), ct);
+        var fresh = await Store(services.GetRequiredService<IBlobStore>(), picture!, (fresh) => Swap(db, me, fresh, ct), ct);
         return Results.Ok(new { avatar = fresh });
     }
 
-    /// <summary>Back to the initials; the picture's file goes.</summary>
+    /// <summary>Back to the initials; the picture's files go.</summary>
     private static async Task<IResult> Remove(HttpContext http, GomDbContext db, IServiceProvider services, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
-        if (await Swap(db, me, null, ct) is { } gone) services.GetRequiredService<IBlobStore>().Delete(gone.ToString());
+        if (await Swap(db, me, null, ct) is { } gone) AttachmentFiles.Forget(services.GetRequiredService<IBlobStore>(), [gone]);
         return Results.NoContent();
     }
 
@@ -126,9 +172,9 @@ public static class AvatarEndpoints
     {
         var me = GomClaims.User(http.User);
         if (await MayPicture(db, id, me, ct) is { } refused) return refused;
-        var (bytes, problem) = await Make(http, me, options.Value, limiter, images, memory, ct);
+        var (picture, problem) = await Make(http, me, options.Value, limiter, images, memory, ct);
         if (problem is not null) return problem;
-        var fresh = await Store(services.GetRequiredService<IBlobStore>(), bytes!, (picture) => SwapGroup(db, id, picture, ct), ct);
+        var fresh = await Store(services.GetRequiredService<IBlobStore>(), picture!, (fresh) => SwapGroup(db, id, fresh, ct), ct);
         await Changed(db, id, me, clock, live, ct);
         return Results.Ok(new { avatar = fresh });
     }
@@ -139,7 +185,7 @@ public static class AvatarEndpoints
         var me = GomClaims.User(http.User);
         if (await MayPicture(db, id, me, ct) is { } refused) return refused;
         if (await SwapGroup(db, id, null, ct) is not { } gone) return Results.NoContent();   // it had none: nothing changed, nothing said
-        services.GetRequiredService<IBlobStore>().Delete(gone.ToString());
+        AttachmentFiles.Forget(services.GetRequiredService<IBlobStore>(), [gone]);
         await Changed(db, id, me, clock, live, ct);
         return Results.NoContent();
     }
@@ -172,17 +218,22 @@ public static class AvatarEndpoints
     /// <summary>
     /// A picture by its id: someone's, for those who may see who they are (themself, friends, anyone sharing a conversation), or a
     /// group's, for its members. Only a current picture is served: the id changes when the picture does, so its address may be kept
-    /// for good.
+    /// for good. The large one of a picture set before there were large ones is the small one.
     /// </summary>
-    private static async Task<IResult> Fetch(Guid avatarId, HttpContext http, GomDbContext db, IServiceProvider services, CancellationToken ct)
+    private static async Task<IResult> Fetch(Guid avatarId, bool large, HttpContext http, GomDbContext db, IServiceProvider services, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
         var owner = await db.Users.Where(u => u.AvatarId == avatarId).Select(u => (Guid?)u.Id).SingleOrDefaultAsync(ct);
         var mayGroup = owner is null && await db.Conversations.AnyAsync(c => c.AvatarId == avatarId && db.Members.Any(m => m.ConversationId == c.Id && m.UserId == me), ct);
         if (!mayGroup && (owner is not { } userId || !await PeopleEndpoints.MayKnow(db, me, userId, ct))) return Results.NotFound();
-        var stream = services.GetService<IBlobStore>()?.OpenRead(avatarId.ToString());
+        var store = services.GetService<IBlobStore>();
+        var stream = (large ? store?.OpenRead(avatarId + AttachmentFiles.Large) : null) ?? store?.OpenRead(avatarId.ToString());
         if (stream is null) return Results.NotFound();
+        // A large one may be a moving picture kept as sent; its first bytes say whether it is a GIF (else it is a WebP).
+        var head = new byte[6];
+        var read = await stream.ReadAtLeastAsync(head, head.Length, throwOnEndOfStream: false, ct);
+        stream.Position = 0;
         http.Response.Headers.CacheControl = "private, max-age=31536000, immutable";
-        return Results.Stream(stream, "image/webp");
+        return Results.Stream(stream, ImageProcessor.LooksLikeGif(head.AsSpan(0, read)) ? "image/gif" : "image/webp");
     }
 }

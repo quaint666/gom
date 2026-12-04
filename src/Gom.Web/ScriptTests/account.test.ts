@@ -267,8 +267,16 @@ describe('settings: the profile picture', () => {
     const input = root.querySelector<HTMLInputElement>('[data-avatar-file]')!;
     Object.defineProperty(input, 'files', { value: [photo()], configurable: true });
     input.dispatchEvent(new Event('change', { bubbles: true }));
-    for (let i = 0; i < 5 && root.querySelector('[data-avatar-preview]') === null; i++) await new Promise((r) => setTimeout(r, 10));
+    for (let i = 0; i < 50 && document.querySelector('[data-crop-image]') === null; i++) await new Promise((r) => setTimeout(r, 5));
   };
+
+  it('shows the still picture in Hồ sơ when the device asks for less motion', async () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduced-motion'), addEventListener: () => {}, removeEventListener: () => {} }));
+    mountSettings(root, withPicture('a1'), vi.fn());
+    await flush();
+    expect(root.querySelector('[data-avatar] .me-pic img')!.getAttribute('src')).toBe('/api/avatars/a1');
+    vi.unstubAllGlobals();
+  });
 
   it('shows your picture in the profile card instead of the initials', async () => {
     mountSettings(root, withPicture('a1'), vi.fn());
@@ -276,18 +284,19 @@ describe('settings: the profile picture', () => {
     expect(root.querySelector('[data-profile] .av img')!.getAttribute('src')).toBe('/api/avatars/a1');
   });
 
-  it('previews a chosen photo as it will be kept, and saves it only when asked', async () => {
+  it('shows a chosen photo in the crop dialog, and saves it only when asked', async () => {
     const setAvatar = vi.fn(async () => ok({ avatar: 'a2' }));
     mountSettings(root, withPicture(null, true, { setAvatar }), vi.fn());
     await flush();
     await choose();
-    expect(root.querySelector('[data-avatar-preview]')!.getAttribute('src')).toMatch(/^data:image\/jpeg;base64,/);
+    expect(document.querySelector('[data-crop-image]')!.getAttribute('src')).toMatch(/^data:image\/jpeg;base64,/);
     expect(setAvatar).not.toHaveBeenCalled();
-    root.querySelector<HTMLButtonElement>('[data-avatar-save]')!.click();
+    document.querySelector<HTMLButtonElement>('[data-crop-save]')!.click();
     await flush();
-    expect(setAvatar).toHaveBeenCalledWith(expect.objectContaining({ name: 'me.jpg' }));
+    expect(setAvatar).toHaveBeenCalledWith(expect.objectContaining({ name: 'me.jpg' }), undefined);
+    expect(root.querySelector('[data-avatar] .me-pic img')!.getAttribute('src')).toBe('/api/avatars/a2/large');
     expect(root.querySelector('[data-profile] .av img')!.getAttribute('src')).toBe('/api/avatars/a2');
-    expect(root.querySelector('[data-avatar-preview]')).toBeNull();
+    expect(document.querySelector('[data-crop]')).toBeNull();
     expect(text(root.querySelector('[data-avatar-status]')!)).toBe('Đã lưu ảnh.');
   });
 
@@ -296,9 +305,9 @@ describe('settings: the profile picture', () => {
     mountSettings(root, withPicture(null, true, { setAvatar }), vi.fn());
     await flush();
     await choose();
-    root.querySelector<HTMLButtonElement>('[data-avatar-cancel]')!.click();
+    document.querySelector<HTMLButtonElement>('[data-crop-cancel]')!.click();
     await flush();
-    expect(root.querySelector('[data-avatar-preview]')).toBeNull();
+    expect(document.querySelector('[data-crop]')).toBeNull();
     expect(setAvatar).not.toHaveBeenCalled();
   });
 
@@ -306,7 +315,7 @@ describe('settings: the profile picture', () => {
     mountSettings(root, withPicture(null, true, { setAvatar: vi.fn(async () => fail('invalid_image', 422)) }), vi.fn());
     await flush();
     await choose();
-    root.querySelector<HTMLButtonElement>('[data-avatar-save]')!.click();
+    document.querySelector<HTMLButtonElement>('[data-crop-save]')!.click();
     await flush();
     expect(text(root.querySelector('[data-avatar-status]')!)).toBe(errorText(fail('invalid_image', 422)));
   });
@@ -351,6 +360,8 @@ describe('api: the profile picture', () => {
     expect(new Headers(init.headers).get('Content-Type')).toBe('application/octet-stream');
     expect(await api.removeAvatar()).toEqual({ ok: true, data: undefined });
     expect((fetchFn.mock.calls[1] as unknown as [string, RequestInit])[1].method).toBe('DELETE');
+    await api.setAvatar(picture, { x: 0.25, y: 0, size: 1 });
+    expect((fetchFn.mock.calls[2] as unknown as [string])[0]).toBe('/api/me/avatar?x=0.25&y=0&size=1');
   });
 });
 

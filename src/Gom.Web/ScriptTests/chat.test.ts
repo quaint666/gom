@@ -5305,6 +5305,13 @@ describe("chat: someone's card", () => {
     expect(card()!.querySelector('[data-card-befriend]')).toBeNull();
   });
 
+  it('shows their large picture, which may move, on the card', async () => {
+    inGroup({ person: vi.fn(async () => ok(cardOf({ avatar: 'p7' }))) });
+    await flush();
+    await click('[data-avatar="u-minh"]');
+    expect(card()!.querySelector('.pcard-top img')!.getAttribute('src')).toBe('/api/avatars/p7/large');
+  });
+
   it("opens from the sender's picture beside their last message, the same card as the name", async () => {
     const person = vi.fn(async () => ok(cardOf()));
     inGroup({ person });
@@ -5590,8 +5597,11 @@ describe('chat: the side panel of a group', () => {
       const file = new File([new Uint8Array([1])], 'a.jpg', { type: 'image/jpeg' });
       Object.defineProperty(input, 'files', { value: [file], configurable: true });
       input.dispatchEvent(new Event('change', { bubbles: true }));
+      for (let i = 0; i < 50 && document.querySelector('[data-crop-image]') === null; i++) await new Promise((r) => setTimeout(r, 5));
+      expect(setGroupAvatar).not.toHaveBeenCalled();
+      document.querySelector<HTMLButtonElement>('[data-crop-save]')!.click();
       await flush(); await flush();
-      expect(setGroupAvatar).toHaveBeenCalledWith(G, file);
+      expect(setGroupAvatar).toHaveBeenCalledWith(G, file, undefined);
     });
 
     const ask = (id: string, name: string, by: string) => ({ id, displayName: name, by: { id: 'u-minh', displayName: by } });

@@ -10,6 +10,7 @@ import { say } from '../say.js';
 import { leaveAsk } from '../groupleave.js';
 import { dismissDialog } from '../motion.js';
 import { errorBox, avatar } from '../ui.js';
+import { chooseCrop } from '../crop.js';
 
 /** What the group pane needs from the conversation page around it: the lists it keeps, and the bits of the old panel it still shows. */
 export interface InfoPaneContext {
@@ -131,7 +132,9 @@ export function createInfoPane(ctx: InfoPaneContext) {
   const picking = () => ctx.root.querySelector<HTMLInputElement>('[data-group-picture-file]')?.click();
 
   async function setPicture(c: Conversation, file: File): Promise<void> {
-    await run(c.id, () => ctx.api.setGroupAvatar(c.id, file).then((r) => r.ok ? { ok: true as const } : r));
+    const chosen = await chooseCrop(file);
+    if (chosen === null) return;
+    await run(c.id, () => ctx.api.setGroupAvatar(c.id, file, chosen.crop).then((r) => r.ok ? { ok: true as const } : r));
   }
 
   const pictureMenuView = (c: Conversation) => {
@@ -151,11 +154,11 @@ export function createInfoPane(ctx: InfoPaneContext) {
     const edit = mayEdit(c.id);
     return html`
         <div class="gtop-pic">
-          ${avatar(c.title ?? '?', false, true, c.avatar)}
+          ${avatar(c.title ?? '?', false, true, c.avatar, true)}
           ${edit ? html`
             <button class="gtop-cam" type="button" data-group-picture aria-haspopup="menu" aria-label=${c.avatar ? say.settings.changePicture : say.settings.choosePicture}
               @click=${(e: MouseEvent) => { pictureMenu = { at: menuPoint(e) }; showMenu(pictureMenu.at); }}>${icons.camera()}</button>
-            <input class="file-input" type="file" accept="image/jpeg,image/png,image/webp" data-group-picture-file ?disabled=${busy} tabindex="-1" aria-hidden="true"
+            <input class="file-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif" data-group-picture-file ?disabled=${busy} tabindex="-1" aria-hidden="true"
               @change=${(e: Event) => { const input = e.target as HTMLInputElement; const file = input.files?.[0]; input.value = ''; if (file) void setPicture(c, file); }}>` : nothing}
         </div>`;
   };

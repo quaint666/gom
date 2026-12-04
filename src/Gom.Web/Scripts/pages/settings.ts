@@ -13,6 +13,7 @@ import { errorText, passwordHint } from '../text.js';
 import { LANGUAGES, language, rememberLanguage, say, type Language } from '../say.js';
 import { limits } from '../limits.js';
 import { latestRelease } from './whatsnew.js';
+import { chooseCrop } from '../crop.js';
 import { chooseTakeCalls, rememberAppCalls, takesCallsHere } from '../calls/here.js';
 
 /** The choices for the colour scheme, in the order shown. */
@@ -79,7 +80,6 @@ export function mountSettings(root: HTMLElement, api: Api, go: (path: string) =>
   let black = storedBlack();
   let installStatus = '';
   /** A picture chosen for the profile, not saved yet: the file, and what the preview shows (read as a data: address, which the page's rules allow). */
-  let picked: { file: File; preview: string } | null = null;
   let pictureStatus = '';
   /** Notifications on this server (null: off, or not known yet), and on this device. */
   let push: PushState | null = null;
@@ -147,26 +147,20 @@ export function mountSettings(root: HTMLElement, api: Api, go: (path: string) =>
   }
 
   /**
-   * The profile picture, big, with a camera button to choose a photo; the square from its middle that will be kept is shown before
-   * it is saved. Without uploads on the server, only the letters.
+   * The profile picture, big, with a camera button to choose a photo; its square is chosen in a dialog before it is saved. Without
+   * uploads on the server, only the letters.
    */
   const pictureCard = (u: User) => html`
     <div class="me" data-avatar>
-      ${picked === null ? html`
-        <div class="me-pic">${avatar(u.displayName, false, true, u.avatar)}
-          ${u.uploads ? html`
-            <label class="me-cam" for="avatar-file" title=${u.avatar ? say.settings.changePicture : say.settings.choosePicture}>${icons.camera()}
-              <span class="sr-only">${u.avatar ? say.settings.changePicture : say.settings.choosePicture}</span></label>
-            <input class="file-input" id="avatar-file" type="file" accept="image/jpeg,image/png,image/webp" data-avatar-file
-              @change=${(e: Event) => { const input = e.target as HTMLInputElement; const file = input.files?.[0]; input.value = ''; if (file) choosePicture(file); }}>` : nothing}
-        </div>` : html`
-        <img class="avatar-preview" src=${picked.preview} alt=${say.settings.picturePreview} data-avatar-preview>
-        <div class="avatar-row">
-          <button class="btn small" type="button" data-avatar-save ?disabled=${busy} @click=${() => void savePicture()}>${say.settings.savePicture}</button>
-          <button class="btn secondary small" type="button" data-avatar-cancel ?disabled=${busy} @click=${() => { picked = null; update(); }}>${say.common.cancel}</button>
-        </div>`}
+      <div class="me-pic">${avatar(u.displayName, false, true, u.avatar, true)}
+        ${u.uploads ? html`
+          <label class="me-cam" for="avatar-file" title=${u.avatar ? say.settings.changePicture : say.settings.choosePicture}>${icons.camera()}
+            <span class="sr-only">${u.avatar ? say.settings.changePicture : say.settings.choosePicture}</span></label>
+          <input class="file-input" id="avatar-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" data-avatar-file ?disabled=${busy}
+            @change=${(e: Event) => { const input = e.target as HTMLInputElement; const file = input.files?.[0]; input.value = ''; if (file) void choosePicture(file); }}>` : nothing}
+      </div>
       <b>${u.displayName}</b><small>@${u.gomId}</small>
-      ${picked === null && u.uploads && u.avatar ? html`<button class="btn secondary small" type="button" data-avatar-remove ?disabled=${busy} @click=${() => void removePicture()}>${say.settings.removePicture}</button>` : nothing}
+      ${u.uploads && u.avatar ? html`<button class="btn secondary small" type="button" data-avatar-remove ?disabled=${busy} @click=${() => void removePicture()}>${say.settings.removePicture}</button>` : nothing}
       <p class="hint" role="status" data-avatar-status>${pictureStatus}</p>
     </div>`;
 
@@ -456,20 +450,14 @@ export function mountSettings(root: HTMLElement, api: Api, go: (path: string) =>
     update();
   }
 
-  function choosePicture(file: File): void {
-    pictureStatus = '';
-    const reader = new FileReader();
-    reader.onload = () => { if (typeof reader.result === 'string') { picked = { file, preview: reader.result }; update(); } };
-    reader.onerror = () => { pictureStatus = say.errors.invalidImage; update(); };
-    reader.readAsDataURL(file);
-  }
-
-  async function savePicture(): Promise<void> {
-    if (picked === null || busy || user === null) return;
+  async function choosePicture(file: File): Promise<void> {
+    pictureStatus = ''; update();
+    const chosen = await chooseCrop(file);
+    if (chosen === null || busy || user === null) return;
     busy = true; pictureStatus = say.settings.saving; update();
-    const result = await api.setAvatar(picked.file);
+    const result = await api.setAvatar(file, chosen.crop);
     busy = false;
-    if (result.ok) { user = { ...user, avatar: result.data.avatar }; picked = null; pictureStatus = say.settings.pictureSaved; }
+    if (result.ok) { user = { ...user, avatar: result.data.avatar }; pictureStatus = say.settings.pictureSaved; }
     else if (result.error === 'unauthorized') { signIn(); return; }
     else pictureStatus = errorText(result);
     update();

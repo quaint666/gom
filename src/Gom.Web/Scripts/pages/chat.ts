@@ -317,9 +317,9 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   // ---- drawing
 
   /** A round badge: the picture when there is one, else the initials. `size` is '' (48 px), 'sm' or 'xl'. */
-  const avatar = (name: string, picture?: string | null, size: '' | 'sm' | 'xl' = ''): TemplateResult =>
+  const avatar = (name: string, picture?: string | null, size: '' | 'sm' | 'xl' = '', large = false): TemplateResult =>
     html`<div class="av a${avatarTone(name)} ${size} ${picture ? 'has-pic' : ''}" aria-hidden="true">${picture
-      ? html`<img src=${avatarUrl(picture)} alt="" loading="lazy" decoding="async">` : initials(name)}</div>`;
+      ? html`<img src=${avatarUrl(picture, large)} alt="" loading="lazy" decoding="async">` : initials(name)}</div>`;
   /** The picture of someone in a group, from its member list (asked for when the group opens). */
   /** A conversation's picture: the other person's in a 1:1 chat, the group's own in a group. */
   /** The announcement channel has no name of its own on the server: each person's language names it. */
@@ -1182,7 +1182,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
         <div class="pcard-head"><button class="ib" type="button" data-close-card aria-label=${say.common.close} @click=${close}>${icons.close()}</button></div>
         ${p === null ? (k.error === null ? html`<p class="hint" role="status">${say.common.loading}</p>` : errorBox(k.error)) : html`
           <div class="pcard-top">
-            ${avatar(name, p.avatar, 'xl')}
+            ${avatar(name, p.avatar, 'xl', true)}
             <h2 id="pcard-name">${name}</h2>
             ${p.gomId === null ? nothing : html`<small>@${p.gomId}</small>`}
           </div>

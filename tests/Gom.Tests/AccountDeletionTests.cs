@@ -196,6 +196,7 @@ public class AccountDeletionTests(AppFixture app) : IClassFixture<AppFixture>
         using var up = await app.CallBytes(Post, $"/api/conversations/{chat}/attachments?name=a.jpg", TestImages.Jpeg(200, 100), ca);
         var loose = (await AppFixture.Json(up)).GetProperty("id").GetGuid();
         Assert.True(File.Exists(BlobPath(avatar)));
+        Assert.True(File.Exists(BlobPath(avatar) + ".l"));
         Assert.True(File.Exists(BlobPath(loose)));
         var (_, co) = await app.Owner();
         (await app.Call(Post, $"/api/users/{a.GomId}/reset-link", null, co)).Dispose();
@@ -209,6 +210,7 @@ public class AccountDeletionTests(AppFixture app) : IClassFixture<AppFixture>
         (await DeleteMe(ca, a.GomId)).Dispose();
 
         Assert.False(File.Exists(BlobPath(avatar)));
+        Assert.False(File.Exists(BlobPath(avatar) + ".l"));
         Assert.False(File.Exists(BlobPath(loose)));
         await using var after = app.Db.NewContext();
         Assert.Null((await Row(a.Id)).AvatarId);

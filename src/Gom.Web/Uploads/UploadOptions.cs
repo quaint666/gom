@@ -17,6 +17,8 @@ public sealed class UploadOptions
     /// and its pixels counted over every frame (each frame is decoded once to check it is whole).
     /// </summary>
     public long MaxAnimatedBytes { get; set; } = 8 * 1024 * 1024;
+    /// <summary>A moving profile or group picture, kept as sent and fetched wherever it is shown large: far smaller than one sent in a message.</summary>
+    public long MaxAnimatedAvatarBytes { get; set; } = 1024 * 1024;
     public int MaxFrames { get; set; } = 1000;
     public long MaxAnimatedPixels { get; set; } = 150_000_000;
 

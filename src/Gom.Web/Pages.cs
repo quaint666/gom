@@ -82,6 +82,7 @@ public static class Pages
         imageBytes = uploads.MaxImageBytes,
         fileBytes = uploads.MaxFileBytes,
         animatedBytes = uploads.MaxAnimatedBytes,
+        avatarAnimatedBytes = uploads.MaxAnimatedAvatarBytes,
         videoBytes = uploads.MaxVideoBytes,
         posterBytes = uploads.MaxPosterBytes,
         uploadDailyBytes = uploads.DailyBytes,

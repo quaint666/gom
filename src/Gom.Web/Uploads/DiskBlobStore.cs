@@ -28,8 +28,8 @@ public sealed partial class DiskBlobStore : IBlobStore
         }
     }
 
-    // Only what this server makes: a GUID, and optionally ".t". Anything else (a slash, "..", a drive) never reaches the disk.
-    [GeneratedRegex(@"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\.t)?$")]
+    // Only what this server makes: a GUID, and optionally ".t" or ".l" (AttachmentFiles.Small, Large). Anything else (a slash, "..", a drive) never reaches the disk.
+    [GeneratedRegex(@"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\.[tl])?$")]
     private static partial Regex Valid();
 
     private string PathOf(string name)

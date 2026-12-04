@@ -99,6 +99,8 @@ export const en: Strings = {
     notYourMessage: 'You can only take back your own messages.',
     missingFields: 'Please fill in every field.',
     imageDimensions: 'This picture is too large.',
+    animatedAvatarTooLarge: (size: string) => `This moving picture is too large for a profile picture (up to ${size}).`,
+    invalidCrop: 'The picture could not be cropped. Please choose it again.',
     invalidImage: 'This picture cannot be read.',
     busy: 'Gom is busy with pictures. Please try again in a few seconds.',
     tooManyUploads: 'You are uploading too fast. Please wait a moment.',
@@ -498,6 +500,12 @@ export const en: Strings = {
     backTo: (name: string) => `Back to the call with ${name}`,
     reconnecting: 'Reconnecting…',
     reconnectNote: 'The network changed. The call is still on; the sound comes back once it reconnects.',
+  },
+  crop: {
+    title: 'Crop picture',
+    hint: 'Drag the picture to choose the part to keep.',
+    moving: 'A moving picture is kept as it is.',
+    zoom: 'Zoom',
   },
   notices: {
     today: 'Today',
