@@ -409,6 +409,15 @@ describe('settings: the cover and "Giới thiệu"', () => {
     expect(root.querySelector('[data-avatar] img.pf-cover')).toBeNull();
   });
 
+  it('opens your picture or cover large when it is pressed', async () => {
+    await mounted(who({ avatar: 'a1', cover: 'c1' }));
+    for (const [press, src] of [['[data-view-picture]', '/api/avatars/a1/large'], ['[data-view-cover]', '/api/covers/c1']] as const) {
+      root.querySelector<HTMLButtonElement>(press)!.click();
+      expect(document.querySelector('[data-picture-viewer] img')!.getAttribute('src')).toBe(src);
+      document.querySelector<HTMLButtonElement>('[data-picture-viewer] [data-viewer-close]')!.click();
+    }
+  });
+
   it('offers no cover buttons when the server takes no pictures', async () => {
     await mounted(who({ uploads: false }));
     expect(root.querySelector('[data-cover-file]')).toBeNull();

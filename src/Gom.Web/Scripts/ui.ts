@@ -1,3 +1,5 @@
+import { html as staticHtml, unsafeStatic } from 'lit-html/static.js';
+import { showPicture } from './zoom.js';
 import { limits } from './limits.js';
 import { html, nothing, type TemplateResult } from 'lit-html';
 import type { Failure } from './api.js';
@@ -88,6 +90,14 @@ const stillAsked = (): boolean => typeof matchMedia === 'function' && matchMedia
  */
 export const avatarUrl = (picture: string, large = false): string => `/api/avatars/${encodeURIComponent(picture)}${large && !stillAsked() ? '/large' : ''}`;
 
+/** The same, to be looked at on its own: always the large one; where less motion is asked for, a moving one is then sent still. */
+export const viewedAvatarUrl = (picture: string): string => `/api/avatars/${encodeURIComponent(picture)}/large${stillAsked() ? '?still=1' : ''}`;
+export const coverUrl = (cover: string): string => `/api/covers/${encodeURIComponent(cover)}`;
+
+/** Something drawn that a press opens large (zoom.ts): a profile picture, or with `wide` a cover. */
+export const viewable = (mark: string, label: string, src: string, name: string, drawn: unknown, wide = false): TemplateResult =>
+  staticHtml`<button class="pf-view ${wide ? 'wide' : ''}" type="button" data-${unsafeStatic(mark)} aria-label=${label} @click=${() => showPicture({ src, name })}>${drawn}</button>`;
+
 /**
  * The strip behind a profile picture: the cover, else a plain band. Both take the shape of every cover from the server's limits (as
  * sizes in the markup: the page's content security policy refuses a style attribute).
@@ -95,7 +105,7 @@ export const avatarUrl = (picture: string, large = false): string => `/api/avata
 export const coverStrip = (cover?: string | null): TemplateResult => {
   const l = limits();
   return cover
-    ? html`<img class="pf-cover" src=${`/api/covers/${encodeURIComponent(cover)}`} width=${l.coverWidth} height=${l.coverHeight} alt="" decoding="async">`
+    ? html`<img class="pf-cover" src=${coverUrl(cover)} width=${l.coverWidth} height=${l.coverHeight} alt="" decoding="async">`
     : html`<svg class="pf-cover" viewBox="0 0 ${l.coverWidth} ${l.coverHeight}" aria-hidden="true"></svg>`;
 };
 

@@ -142,6 +142,33 @@ public class AnimatedPictureTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    public async Task Asked_to_be_still_a_moving_profile_picture_is_its_small_one_and_a_photo_is_still_its_large_one()
+    {
+        var (_, cookie) = await app.Member();
+        var moving = await SetAvatar(cookie, Gif(40, 30, 3));
+        using (var r = await app.Call(Get, $"/api/avatars/{moving}/large?still=1", cookie: cookie))
+        {
+            Assert.Equal("image/webp", r.Content.Headers.ContentType?.MediaType);
+            using var still = SKBitmap.Decode(await r.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken));
+            Assert.Equal((30, 30), (still.Width, still.Height));
+        }
+        using var photo = new SKBitmap(600, 400);
+        photo.Erase(SKColors.Teal);
+        var id = await SetAvatar(cookie, TestImages.Encode(photo, SKEncodedImageFormat.Jpeg));
+        using var large = await app.Call(Get, $"/api/avatars/{id}/large?still=1", cookie: cookie);
+        using var shown = SKBitmap.Decode(await large.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken));
+        Assert.Equal((400, 400), (shown.Width, shown.Height));
+    }
+
+    [Theory]
+    [InlineData("GIF89a", 0, true)]
+    [InlineData("RIFF....WEBPVP8X....", 0x02, true)]
+    [InlineData("RIFF....WEBPVP8X....", 0x10, false)]
+    [InlineData("RIFF....WEBPVP8 ....", 0x02, false)]
+    public void The_first_bytes_say_whether_a_kept_picture_moves(string head, int flags, bool moves) =>
+        Assert.Equal(moves, Gom.Web.Uploads.ImageProcessor.SaysItMoves([.. System.Text.Encoding.ASCII.GetBytes(head), (byte)flags]));
+
+    [Fact]
     public async Task A_gif_of_one_frame_is_an_ordinary_profile_picture()
     {
         var (_, cookie) = await app.Member();
