@@ -13,10 +13,12 @@ Needs the .NET 10 SDK, Node 22 or newer, and Docker.
     export TwoStep__EncryptionKey=$(openssl rand -base64 32)   # for `dotnet run`; the tests bring their own
     (cd src/Gom.Web && npm install && npm run build)   # bundles the TypeScript to wwwroot/js/main.js and joins Styles/*.css into wwwroot/css/gom.css
     dotnet test
+    export ASPNETCORE_ENVIRONMENT=Development   # lets pages at http://127.0.0.1:5080 sign in (appsettings.Development.json)
+    export Owner__GomId=owner Owner__Password='a-password-of-your-own'   # the first account, made on an empty database
+    dotnet tool restore && dotnet dotnet-ef database update --project src/Gom.Web   # the app does not migrate itself
     dotnet run --project src/Gom.Web --urls http://127.0.0.1:5080
-    curl -sf http://127.0.0.1:5080/healthz
 
-Uploads, notifications, calls, the first owner account and every other setting are in `docs/configuration.md`.
+Then open http://127.0.0.1:5080 and sign in. Uploads (pictures and files are off without a folder), notifications, calls and every other setting are in `docs/configuration.md`.
 
 ## Where things are
 

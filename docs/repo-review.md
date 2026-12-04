@@ -4,8 +4,8 @@ A prompt for a whole-repository review, so each run checks the same things the s
 milestone and before the first deployment. Paste everything below the line to the assistant in a session started in
 this repository. When a feature is built that this prompt does not cover, add its area before the review that includes it.
 
-**Not covered yet (not built):** sharing into Gom from other apps, the webhook that posts alerts into a group, link
-cards, the load test (the end goal is 1,000 to 5,000 connections, although real traffic will be far lower).
+**Not covered (not done):** a load test with uploads (the end goal is 1,000 to 5,000 connections, although real traffic
+will be far lower). The webhook that posts into a group and link cards were dropped.
 Backups are run outside this repository; only what Gom asks of them is in scope
 (`docs/operations.md`).
 
@@ -31,7 +31,7 @@ the owner approves. Then fix in small batches, one branch and pull request each,
    send leaves no gap and no second row; fan-out only after commit; history, sync and unread agree (joined_seq,
    recalls, removals). Two sends at once, the same send twice, a recall racing a send.
 2. **Sockets.** One bounded queue and one writer loop per socket; a slow client is closed (1013) and resyncs from its
-   cursor; limits per user (and a "typing" frame over its pace is dropped, never an error or a close); Origin on the upgrade; membership checked on delivery, so a person removed from a group stops
+   cursor; limits per user (and a "typing" frame over its pace is dropped, never an error or a close); Origin on the upgrade, whether it comes as GET (HTTP/1.1) or CONNECT (HTTP/2); membership checked on delivery, so a person removed from a group stops
    receiving at once; what a socket does when the session ends (4401) and when the database is down.
 3. **Privacy.** The Gom ID appears only to self and friends; a sender is `{id, displayName}`; blocks hide; read receipts
    are one switch both ways, and "typing…" follows it; a mention names a member by the name the group already sees, never a Gom ID; the announcement channel is the same for everyone and only the owner writes in it (send, upload, copy, pin); a removed or left member sees nothing after. Search every response DTO for a field that
@@ -92,7 +92,8 @@ the owner approves. Then fix in small batches, one branch and pull request each,
     code exactly one passes). The right password asks for a code and does not count as a failed try; a wrong code counts like a
     wrong password; a wrong password never reveals whether two-step is on. Turning it on or off takes the password and a code;
     the key shown is kept nowhere until its first code comes back; the owner's reset link and `--two-step-off <gomId>` turn it
-    off, and nothing else does. Known and chosen: no backup codes, the key stored as it is (`docs/next-session.md`, section 3).
+    off, and nothing else does. The key is stored sealed under `TwoStep__EncryptionKey`, which the app does not start without.
+    Known and chosen: no backup codes (`docs/next-session.md`, section 3).
 27. **Voice calls.** Every step (start, accept, decline, hang up, relay login, sdp, alive) checks that the two are friends and
     that neither blocked the other, and a call that may no longer go on ends by itself (unfriend, block, lock, deletion, a signed-out
     device: `CallSweeper`); only a one-to-one conversation can be called; one call at a time per person (`in_call`, `call_waiting`);
@@ -113,7 +114,12 @@ the owner approves. Then fix in small batches, one branch and pull request each,
     service are not); the Firebase values and the signing keys never reach the repository (`google-services.json` is not
     committed); call code uses the web view's session, not a second sign-in; check what a build with no server address, or with
     no Firebase values, does; each permission in the manifest is used, and each foreground-service type is the one Android
-    requires for what the service does.
+    requires for what the service does; a share from another app is copied, never sent by itself, and deleted when unused.
+30. **Profiles and looking closer.** A picture, cover and "Giới thiệu" are fetched only by those who may see who the person
+    is, and go with account deletion and the leftover-file cleanup (`.l` and `.c` files too); the crop sent by the page is
+    checked, and nothing of the original file's metadata survives a still picture (a moving WebP keeps what it came with);
+    hidden characters are refused in names, notes and "Giới thiệu" but the joiner between emoji (`PlainText.cs`); the zoom
+    (buttons, wheel, pinch, drag, keys) on real phones, and under reduced motion nothing moves that was not asked to.
 
 **Deployment items** (keep listing until fixed): forwarded headers (`ForwardedHeaders__Hops` matches the proxies in
 front; checked live on 2026-11-25), reverse proxy WebSocket upgrade, the proxy's request body limit for files,
