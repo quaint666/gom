@@ -128,6 +128,7 @@ private class RtcConnection(
     }
 
     override suspend fun answer(offer: String): String {
+        if (!taken("offer", offer)) return ""
         Log.i(CallLog.TAG, "offer there: ${CallLog.kinds(offer)}")
         return withAddresses { pc ->
             set { pc.setRemoteDescription(it, SessionDescription(SessionDescription.Type.OFFER, offer)) }
@@ -157,9 +158,13 @@ private class RtcConnection(
 
     override suspend fun accept(answer: String) {
         val pc = pc ?: return
+        if (!taken("answer", answer)) return
         Log.i(CallLog.TAG, "answer there: ${CallLog.kinds(answer)}")
         set { pc.setRemoteDescription(it, SessionDescription(SessionDescription.Type.ANSWER, answer)) }
     }
+
+    /** Only a voice call's description reaches WebRTC ([CallProtocol.oneAudio]); another is left unread, and the call fails. */
+    private fun taken(what: String, sdp: String): Boolean = CallProtocol.oneAudio(sdp).also { if (!it) Log.w(CallLog.TAG, "$what there refused: not one sound stream") }
 
     override fun servers(list: List<IceServer>) {
         config.iceServers = list.map(::iceServer)

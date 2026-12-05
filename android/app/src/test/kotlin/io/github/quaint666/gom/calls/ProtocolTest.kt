@@ -2,10 +2,25 @@ package io.github.quaint666.gom.calls
 
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ProtocolTest {
+    @Test
+    fun a_call_description_is_taken_only_with_one_sound_stream_and_nothing_else() {
+        val sound = "m=audio 9 UDP/TLS/RTP/SAVPF 111"
+        assertTrue(CallProtocol.oneAudio("v=0\r\n$sound\r\na=mid:0\r\n"))
+        assertTrue(CallProtocol.oneAudio("v=0\n$sound\n"))
+        assertFalse(CallProtocol.oneAudio("v=0\r\ns=-\r\n"))
+        assertFalse(CallProtocol.oneAudio("v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\n"))
+        assertFalse(CallProtocol.oneAudio("v=0\r\n$sound\r\n$sound\r\n"))
+        assertFalse(CallProtocol.oneAudio("v=0\r\n$sound\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\n"))
+        assertFalse(CallProtocol.oneAudio("v=0\r\n$sound\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\n"))
+        assertFalse(CallProtocol.oneAudio("v=0\r\n$sound\ra=x\rm=video 9 UDP/TLS/RTP/SAVPF 96\r\n"))
+    }
+
     /** The page's scripts, beside the app in this repository (unit tests run in android/app). */
     private fun page(name: String): String = File("../../src/Gom.Web/Scripts/$name").readText()
 

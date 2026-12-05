@@ -451,6 +451,12 @@ public class ImagePlanTests
         Assert.Equal(2 * 600L * 400 * 4 + Overhead, turned.Cost);
     }
 
+    [Theory]
+    [InlineData(new byte[] { (byte)'B', (byte)'M', 58, 0, 0, 0, 0, 0, 0, 0, 54, 0, 0, 0, 40, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 24, 0 })]   // BMP
+    [InlineData(new byte[] { 0, 0, 8, 1, 0xFF })]                                                                                              // WBMP
+    public void Formats_the_picture_library_opens_but_gom_does_not_take_are_no_pictures(byte[] bytes) =>
+        Assert.Equal(ImageProblem.NotAnImage, ImageProcessor.Plan(bytes, O).Problem);
+
     [Fact]
     public void Planning_refuses_what_is_not_a_picture_and_what_has_too_many_pixels_without_decoding_anything()
     {

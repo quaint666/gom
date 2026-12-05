@@ -29,6 +29,20 @@ class OriginsTest {
         assertFalse(Origins("https://gom.example").loadsInside("https://team.login.example/"))
     }
 
+    @Test fun a_share_is_read_only_through_another_app_s_provider() {
+        val app = "io.example.gom"
+        assertTrue(mayShare("content", "com.android.providers.media.documents", app))
+        assertTrue(mayShare("content", "io.example.gomother.files", app))   // another app whose name only starts alike
+        assertFalse(mayShare("file", null, app))                             // a path: it could point into Gom's own files
+        assertFalse(mayShare("file", "", app))
+        assertFalse(mayShare("android.resource", app, app))
+        assertFalse(mayShare(null, null, app))
+        assertFalse(mayShare("content", null, app))
+        assertFalse(mayShare("content", app, app))
+        assertFalse(mayShare("content", "$app.firebaseinitprovider", app))   // Gom's own providers
+        assertFalse(mayShare("content", "10@$app.androidx-startup", app))    // the same, named with a user
+    }
+
     @Test fun only_gom_s_own_pages_get_the_microphone_and_nothing_else() {
         val mic = listOf("android.webkit.resource.AUDIO_CAPTURE")
         assertTrue(gom.mayUseMicrophone("https://gom.example", mic))

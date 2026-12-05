@@ -37,7 +37,7 @@ jobs:
           cache-dependency-path: src/Gom.Web/package-lock.json
       - name: TypeScript compiles
         working-directory: src/Gom.Web
-        run: npm ci && npm run check
+        run: npm ci --ignore-scripts && npm run check
       - name: Script tests
         working-directory: src/Gom.Web
         run: npm test

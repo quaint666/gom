@@ -9,6 +9,15 @@ import org.json.JSONObject
  * same version and timings, which a unit test checks against the page's (`ProtocolTest`), so the app and a browser behave alike.
  */
 object CallProtocol {
+    /**
+     * Whether an offer or answer describes exactly one stream (one "m=" line), and it is sound: the server's rule, checked again here
+     * before WebRTC reads what came from outside, so that a server that did not check cannot ask it to set up anything else.
+     */
+    fun oneAudio(sdp: String): Boolean {
+        val streams = sdp.split('\r', '\n').filter { it.startsWith("m=") }
+        return streams.size == 1 && streams[0].startsWith("m=audio ")
+    }
+
     /** `CALL_PROTOCOL` in `Scripts/api.ts`; the server takes this and the one before. */
     const val VERSION = 1
     /** How long an offer or answer waits for its addresses before it goes with what it has (`GATHER_MS`). */
