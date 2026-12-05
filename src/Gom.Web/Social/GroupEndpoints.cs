@@ -167,9 +167,11 @@ public static class GroupEndpoints
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await Conversations.Lock(db, id, ct);
-        var everyone = await db.Members.Where(m => m.ConversationId == id).Select(m => m.UserId).ToListAsync(ct);
-        if (!everyone.Contains(me)) return Results.NotFound();
-        if (access.Role == GroupRole.Leader)
+        // The role is read under the lock: the leader may have handed over to this person while the request waited.
+        var members = await db.Members.Where(m => m.ConversationId == id).Select(m => new { m.UserId, m.Role }).ToListAsync(ct);
+        var everyone = members.Select(m => m.UserId).ToList();
+        if (members.SingleOrDefault(m => m.UserId == me) is not { } mine) return Results.NotFound();
+        if (mine.Role == GroupRole.Leader)
         {
             // The leader hands over first. Alone in the group, there is nobody to hand over to: leaving ends it.
             if (everyone.Count > 1) return Error(StatusCodes.Status409Conflict, "leader_must_hand_over");
@@ -289,6 +291,7 @@ public static class GroupEndpoints
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await Conversations.Lock(db, id, ct);
+        if (!await db.Members.AnyAsync(m => m.ConversationId == id && m.UserId == me && m.Role == GroupRole.Leader, ct)) return Error(StatusCodes.Status403Forbidden, "not_allowed");
         var changed = await db.Members.Where(m => m.ConversationId == id && m.UserId == userId && m.Role != GroupRole.Leader)
             .ExecuteUpdateAsync(s => s.SetProperty(m => m.Role, role.Value), ct);
         if (changed == 0) return Results.NotFound();
@@ -418,11 +421,18 @@ public static class GroupEndpoints
         var access = await Access.Of(db, id, me, ct);
         if (access is null) return Results.NotFound();
         if (access.Kind != ConversationKind.Group) return Error(StatusCodes.Status400BadRequest, "not_a_group");
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await Conversations.Lock(db, id, ct);
+        var role = await db.Members.Where(m => m.ConversationId == id && m.UserId == me).Select(m => (GroupRole?)m.Role).SingleOrDefaultAsync(ct);
+        if (role is null) return Results.NotFound();
         var request = await db.JoinRequests.AsNoTracking().Where(x => x.ConversationId == id && x.UserId == userId).SingleOrDefaultAsync(ct);
         if (request is null) return Results.NotFound();
-        if (access.Role == GroupRole.Member && request.RequestedBy != me) return Error(StatusCodes.Status403Forbidden, "not_allowed");
+        if (role == GroupRole.Member && request.RequestedBy != me) return Error(StatusCodes.Status403Forbidden, "not_allowed");
         await db.JoinRequests.Where(x => x.ConversationId == id && x.UserId == userId).ExecuteDeleteAsync(ct);
-        live.ConversationsChanged(await db.Members.Where(m => m.ConversationId == id && (m.Role != GroupRole.Member || m.UserId == request.RequestedBy)).Select(m => m.UserId).ToListAsync(ct));
+        var told = await db.Members.Where(m => m.ConversationId == id && (m.Role != GroupRole.Member || m.UserId == request.RequestedBy)).Select(m => m.UserId).ToListAsync(ct);
+        await tx.CommitAsync(ct);
+        live.ConversationsChanged(told);
         return Results.NoContent();
     }
 
@@ -449,7 +459,12 @@ public static class GroupEndpoints
         if (access is null) return Results.NotFound();
         if (access.Kind != ConversationKind.Group) return Error(StatusCodes.Status400BadRequest, "not_a_group");
         if (access.Role != GroupRole.Leader) return Error(StatusCodes.Status403Forbidden, "not_allowed");
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await Conversations.Lock(db, id, ct);
+        if (!await db.Members.AnyAsync(m => m.ConversationId == id && m.UserId == me && m.Role == GroupRole.Leader, ct)) return Error(StatusCodes.Status403Forbidden, "not_allowed");
         await db.Bans.Where(x => x.ConversationId == id && x.UserId == userId).ExecuteDeleteAsync(ct);
+        await tx.CommitAsync(ct);
         return Results.NoContent();
     }
 

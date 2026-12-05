@@ -198,8 +198,14 @@ public static class AvatarEndpoints
         if (await MayPicture(db, id, me, ct) is { } refused) return refused;
         var (picture, problem) = await Make(http, me, options.Value, limiter, images, memory, ct);
         if (problem is not null) return problem;
-        var fresh = await Store(store, picture!, (fresh) => SwapGroup(db, id, fresh, ct), ct);
-        await Changed(db, id, me, clock, live, ct);
+        var put = default(GroupPictured);
+        var fresh = await Store(store, picture!, async fresh => (put = await PutGroupPicture(db, id, me, fresh, clock, ct)).Old, ct);
+        if (put!.Refused is { } late)
+        {
+            AttachmentFiles.Forget(store, [fresh]);
+            return late;
+        }
+        await Publish(db, id, put.Notice!, live, ct);
         return Results.Ok(new { avatar = fresh });
     }
 
@@ -208,9 +214,11 @@ public static class AvatarEndpoints
     {
         var me = GomClaims.User(http.User);
         if (await MayPicture(db, id, me, ct) is { } refused) return refused;
-        if (await SwapGroup(db, id, null, ct) is not { } gone) return Results.NoContent();   // it had none: nothing changed, nothing said
+        var put = await PutGroupPicture(db, id, me, null, clock, ct);
+        if (put.Refused is { } late) return late;
+        if (put.Old is not { } gone) return Results.NoContent();   // it had none: nothing changed, nothing said
         AttachmentFiles.Forget(store, [gone]);
-        await Changed(db, id, me, clock, live, ct);
+        await Publish(db, id, put.Notice!, live, ct);
         return Results.NoContent();
     }
 
@@ -223,18 +231,28 @@ public static class AvatarEndpoints
         return access.Role == GroupRole.Member ? Error(StatusCodes.Status403Forbidden, "not_allowed") : null;
     }
 
-    private static async Task<Guid?> SwapGroup(GomDbContext db, Guid id, Guid? fresh, CancellationToken ct)
-    {
-        var old = await db.Database.SqlQuery<Guid?>($"UPDATE conversations SET avatar_id = {fresh} WHERE id = {id} RETURNING OLD.avatar_id AS \"Value\"").ToListAsync(ct);
-        return old.SingleOrDefault();
-    }
+    /// <summary>What putting a group's picture in place did: the refusal, or the picture it replaced and the line that says so.</summary>
+    private sealed record GroupPictured(IResult? Refused, Guid? Old = null, Message? Notice = null);
 
-    /// <summary>The line in the group, and every member's list told to fetch again (the picture is drawn there).</summary>
-    private static async Task Changed(GomDbContext db, Guid id, Guid me, TimeProvider clock, LiveDelivery live, CancellationToken ct)
+    /// <summary>
+    /// Puts the picture in place (null takes it away) and writes the line saying who did, under the group's lock, with the right to
+    /// asked again: the person may have been demoted or removed while the picture was being made.
+    /// </summary>
+    private static async Task<GroupPictured> PutGroupPicture(GomDbContext db, Guid id, Guid me, Guid? fresh, TimeProvider clock, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await Conversations.Lock(db, id, ct);
+        if (await MayPicture(db, id, me, ct) is { } refused) return new(refused);
+        var old = (await db.Database.SqlQuery<Guid?>($"UPDATE conversations SET avatar_id = {fresh} WHERE id = {id} RETURNING OLD.avatar_id AS \"Value\"").ToListAsync(ct)).SingleOrDefault();
+        if (fresh is null && old is null) return new(null);
         var notice = await Notices.Write(db, id, me, NoticeKind.Pictured, null, "", clock.GetUtcNow(), ct);
         await tx.CommitAsync(ct);
+        return new(null, old, notice);
+    }
+
+    /// <summary>Every member's list told to fetch again (the picture is drawn there), and the line sent.</summary>
+    private static async Task Publish(GomDbContext db, Guid id, Message notice, LiveDelivery live, CancellationToken ct)
+    {
         live.ConversationsChanged(await db.Members.Where(m => m.ConversationId == id).Select(m => m.UserId).ToListAsync(ct));
         await Notices.Publish(db, live, notice, ct);
     }
