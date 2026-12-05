@@ -36,10 +36,12 @@ public static class ReceiptEndpoints
     private static async Task<IResult> Reads(Guid id, HttpContext http, GomDbContext db, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
-        if (await Access.Of(db, id, me, ct) is null) return Results.NotFound();
+        if (await Access.Of(db, id, me, ct) is not { } access) return Results.NotFound();
 
         var iShare = await db.Users.Where(u => u.Id == me).Select(u => u.ShareReadReceipts).SingleAsync(ct);
         if (!iShare) return Results.Ok(new { enabled = false, reads = Array.Empty<object>() });
+        // Who has read the announcements is nobody's to see: it would name everyone in them.
+        if (access.Kind == ConversationKind.Announce) return Results.Ok(new { enabled = true, reads = Array.Empty<object>() });
 
         var reads = await (from m in db.Members where m.ConversationId == id && m.UserId != me
                            join u in db.Users on m.UserId equals u.Id where u.ShareReadReceipts
