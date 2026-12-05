@@ -13,8 +13,6 @@ export const eye = () => icon('M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S
 export const alert = () => icon('M12 3a9 9 0 100 18 9 9 0 000-18z', 'M12 7.5v5.5M12 16.5h.01');
 export const clock = () => icon('M12 3a9 9 0 100 18 9 9 0 000-18z', 'M12 7v5l3 2');
 export const back = () => icon('M15 5l-7 7 7 7');
-export const moon = () => icon('M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z');
-export const sun = () => icon('M12 8a4 4 0 100 8 4 4 0 000-8z', 'M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4');
 export const copy = () => icon('M9 9h10v10H9z', 'M5 15V5h10');
 /** A row that opens a page of its own. */
 export const plus = () => icon('M12 5v14', 'M5 12h14');

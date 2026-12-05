@@ -97,7 +97,6 @@ public class ConversationMember
     public long ClearedSeq { get; set; }
 }
 
-/// <summary>The materialized state of one message. The event stream (<see cref="MessageEvent"/>) is what clients follow.</summary>
 /// <summary>
 /// What a notice in a thread says happened. A notice is a line in the conversation, not something a person wrote.
 /// <see cref="FilesTrimmed"/> and <see cref="MessagesTrimmed"/>: the owner trimmed pictures and files, or messages, sent before a date
@@ -151,6 +150,7 @@ public class CallParty
     public Guid CallId { get; set; }
 }
 
+/// <summary>The materialized state of one message. The event stream (<see cref="MessageEvent"/>) is what clients follow.</summary>
 public class Message
 {
     public Guid Id { get; set; }

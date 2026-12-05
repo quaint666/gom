@@ -3,7 +3,6 @@ using Microsoft.Extensions.Options;
 
 namespace Gom.Web.Push;
 
-/// <summary>A message that may need notifications: what is needed to word them, and who wrote it (who is not told).</summary>
 /// <summary>
 /// One message to tell people about: who wrote, what kind it is, its words (already cut to a snippet) for the devices that show
 /// them, and its id. <paramref name="Recalled"/>: it was taken back, so a notification showing its words is replaced.
