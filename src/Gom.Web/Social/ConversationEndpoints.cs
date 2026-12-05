@@ -53,10 +53,15 @@ public static class ConversationEndpoints
         var row = await db.Members.Where(m => m.ConversationId == id && m.UserId == me).Select(m => new { m.PinnedAt }).SingleOrDefaultAsync(ct);
         if (row is null) return Results.NotFound();
         if (on == (row.PinnedAt is not null)) return Results.NoContent();
-        if (on && await db.Members.CountAsync(m => m.UserId == me && m.PinnedAt != null, ct) >= options.Value.MaxPinnedConversations)
-            return Results.Json(new { error = "pin_limit" }, statusCode: StatusCodes.Status409Conflict);
-        DateTimeOffset? at = on ? clock.GetUtcNow() : null;
-        await db.Members.Where(m => m.ConversationId == id && m.UserId == me).ExecuteUpdateAsync(s => s.SetProperty(m => m.PinnedAt, at), ct);
+        await using (var tx = await db.Database.BeginTransactionAsync(ct))
+        {
+            await Locks.Person(db, me, ct);
+            if (on && await db.Members.CountAsync(m => m.UserId == me && m.PinnedAt != null && m.ConversationId != id, ct) >= options.Value.MaxPinnedConversations)
+                return Results.Json(new { error = "pin_limit" }, statusCode: StatusCodes.Status409Conflict);
+            DateTimeOffset? at = on ? clock.GetUtcNow() : null;
+            await db.Members.Where(m => m.ConversationId == id && m.UserId == me).ExecuteUpdateAsync(s => s.SetProperty(m => m.PinnedAt, at), ct);
+            await tx.CommitAsync(ct);
+        }
         live.ConversationsChanged([me]);
         return Results.NoContent();
     }
