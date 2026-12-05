@@ -246,4 +246,77 @@ public class AnnouncementTests(AppFixture app) : IClassFixture<AppFixture>
         db.Conversations.Add(new Conversation { Id = Guid.NewGuid(), Kind = ConversationKind.Announce, CreatedBy = owner.Id, CreatedAt = app.Clock.Now });
         await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync(TestContext.Current.CancellationToken));
     }
+
+    /// <summary>Two members who have nothing in common but the channel.</summary>
+    private async Task<(Guid Channel, User Seen, string SeenCookie, User Looking, string LookingCookie)> Strangers()
+    {
+        var channel = await Channel();
+        var (seen, sc) = await app.Member();
+        var (looking, lc) = await app.Member();
+        await Channel();   // takes the two new members in
+        return (channel, seen, sc, looking, lc);
+    }
+
+    [Fact]
+    public async Task The_channel_shows_nobody_who_else_is_in_it()
+    {
+        var s = await Strangers();
+        using (var members = await app.Call(Get, $"/api/conversations/{s.Channel}/members", cookie: s.LookingCookie))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, members.StatusCode);
+            Assert.Equal("not_allowed", await ErrorOf(members));
+        }
+        using (var read = await app.Call(Post, $"/api/conversations/{s.Channel}/read", new { seq = 1 }, s.SeenCookie)) { }
+        using var reads = await app.Call(Get, $"/api/conversations/{s.Channel}/reads", cookie: s.LookingCookie);
+        Assert.Equal(HttpStatusCode.OK, reads.StatusCode);
+        Assert.Empty((await AppFixture.Json(reads)).GetProperty("reads").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task Sharing_only_the_channel_opens_nobodys_card_or_picture_and_asks_nobody_to_be_friends()
+    {
+        var s = await Strangers();
+        using (var set = await app.CallBytes(Put, "/api/me/avatar", TestImages.Jpeg(300, 300), s.SeenCookie, "image/jpeg")) Assert.Equal(HttpStatusCode.OK, set.StatusCode);
+        Guid avatar;
+        await using (var db = app.Db.NewContext()) avatar = (await db.Users.SingleAsync(u => u.Id == s.Seen.Id, TestContext.Current.CancellationToken)).AvatarId!.Value;
+
+        using (var card = await app.Call(Get, $"/api/people/{s.Seen.Id}", cookie: s.LookingCookie)) Assert.Equal(HttpStatusCode.NotFound, card.StatusCode);
+        using (var picture = await app.Call(Get, $"/api/avatars/{avatar}", cookie: s.LookingCookie)) Assert.Equal(HttpStatusCode.NotFound, picture.StatusCode);
+        using (var ask = await app.Call(Post, $"/api/conversations/{s.Channel}/members/{s.Seen.Id}/friend-request", cookie: s.LookingCookie)) Assert.Equal(HttpStatusCode.Forbidden, ask.StatusCode);
+        await using var check = app.Db.NewContext();
+        Assert.False(await check.Friendships.AnyAsync(f => f.RequestedBy == s.Looking.Id, TestContext.Current.CancellationToken));
+
+        // As friends they see each other, channel or not.
+        await app.Befriend(s.Looking, s.Seen);
+        using var now = await app.Call(Get, $"/api/people/{s.Seen.Id}", cookie: s.LookingCookie);
+        Assert.Equal(HttpStatusCode.OK, now.StatusCode);
+        using var seen = await app.Call(Get, $"/api/avatars/{avatar}", cookie: s.LookingCookie);
+        Assert.Equal(HttpStatusCode.OK, seen.StatusCode);
+    }
+
+    [Fact]
+    public async Task Reading_the_channel_tells_nobody_live()
+    {
+        var s = await Strangers();
+        await Say((await app.Owner()).Cookie, s.Channel, "tin");
+        var client = app.Factory.Server.CreateWebSocketClient();
+        client.ConfigureRequest = r => { r.Headers["Cookie"] = $"__Host-gom={s.LookingCookie}"; r.Headers["Origin"] = AppFixture.Origin; };
+        using var ws = await client.ConnectAsync(new Uri("ws://localhost/ws"), TestContext.Current.CancellationToken);
+        var frames = new List<string>();
+        var buffer = new byte[65536];
+        async Task Next(TimeSpan most)
+        {
+            using var cts = new CancellationTokenSource(most);
+            var r = await ws.ReceiveAsync(buffer, cts.Token);
+            frames.Add(System.Text.Encoding.UTF8.GetString(buffer, 0, r.Count));
+        }
+        await Next(TimeSpan.FromSeconds(5));   // "ready"
+
+        long last;
+        await using (var db = app.Db.NewContext()) last = (await db.Conversations.SingleAsync(c => c.Id == s.Channel, TestContext.Current.CancellationToken)).LastSeq;
+        using (var read = await app.Call(Post, $"/api/conversations/{s.Channel}/read", new { seq = last }, s.SeenCookie)) Assert.True(read.IsSuccessStatusCode);
+        try { while (true) await Next(TimeSpan.FromSeconds(1)); }
+        catch (OperationCanceledException) { }
+        Assert.DoesNotContain(frames, f => f.Contains(s.Seen.Id.ToString()));
+    }
 }

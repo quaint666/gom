@@ -13,7 +13,10 @@ public static class PeopleEndpoints
         api.MapGet("/people/{userId:guid}", Card);
     }
 
-    /// <summary>Whether this person may see who that one is (their name, their picture): themself, a friend, or someone they share a conversation with now.</summary>
+    /// <summary>
+    /// Whether this person may see who that one is (their name, their picture): themself, a friend, or someone they share a conversation
+    /// with now. The announcement channel does not count: everyone is in it.
+    /// </summary>
     internal static async Task<bool> MayKnow(GomDbContext db, Guid me, Guid userId, CancellationToken ct)
     {
         if (userId == me) return true;
@@ -21,11 +24,12 @@ public static class PeopleEndpoints
         return await db.Friendships.AnyAsync(f => f.UserLow == low && f.UserHigh == high && f.Status == FriendStatus.Accepted, ct)
             || await (from mine in db.Members where mine.UserId == me
                       join theirs in db.Members on mine.ConversationId equals theirs.ConversationId
-                      where theirs.UserId == userId select mine).AnyAsync(ct);
+                      where theirs.UserId == userId && db.Conversations.Any(c => c.Id == mine.ConversationId && c.Kind != ConversationKind.Announce)
+                      select mine).AnyAsync(ct);
     }
 
     /// <summary>
-    /// Someone you are friends with or share a conversation with now: their name, picture, cover and "Giới thiệu", their Gom ID if they are your friend, where a friend
+    /// Someone you are friends with or share a conversation with now (not the announcement channel): their name, picture, cover and "Giới thiệu", their Gom ID if they are your friend, where a friend
     /// request between you stands, and the groups you are both in, most recently active first. Anybody else is a 404, so an id alone
     /// finds nobody. Your own id is a 404 too: your card is the settings page.
     /// </summary>
@@ -46,6 +50,7 @@ public static class PeopleEndpoints
             join theirs in db.Members on mine.ConversationId equals theirs.ConversationId
             where theirs.UserId == userId
             join c in db.Conversations on mine.ConversationId equals c.Id
+            where c.Kind != ConversationKind.Announce
             select c;
         if (!friends && !await shared.AnyAsync(ct)) return Results.NotFound();
 

@@ -491,7 +491,9 @@ public static class GroupEndpoints
     private static async Task<IResult> ListMembers(Guid id, HttpContext http, GomDbContext db, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
-        if (await Access.Of(db, id, me, ct) is null) return Results.NotFound();
+        if (await Access.Of(db, id, me, ct) is not { } access) return Results.NotFound();
+        // Everyone is in the announcement channel: its list would be a list of everyone.
+        if (access.Kind == ConversationKind.Announce) return Error(StatusCodes.Status403Forbidden, "not_allowed");
 
         var members = await (from m in db.Members where m.ConversationId == id join u in db.Users on m.UserId equals u.Id orderby u.DisplayName, u.Id
                              select new { u.Id, u.GomId, u.DisplayName, u.AvatarId, m.Role }).ToListAsync(ct);
@@ -521,7 +523,8 @@ public static class GroupEndpoints
     private static async Task<IResult> AskMember(Guid id, Guid userId, HttpContext http, GomDbContext db, TimeProvider clock, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
-        if (await Access.Of(db, id, me, ct) is null) return Results.NotFound();
+        if (await Access.Of(db, id, me, ct) is not { } access) return Results.NotFound();
+        if (access.Kind == ConversationKind.Announce) return Error(StatusCodes.Status403Forbidden, "not_allowed");
         // Only someone in this very group can be asked this way: an ID alone is not a way to find people.
         var inGroup = await (from m in db.Members where m.ConversationId == id && m.UserId == userId
                              join u in db.Users.Unlocked() on m.UserId equals u.Id select m.UserId).AnyAsync(ct);

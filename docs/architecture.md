@@ -163,7 +163,8 @@ What each part is for, and the file that shows it:
   checked; an MP4 video is streamed to disk as it arrives; anything else is stored as it is and only ever served as a download.
   A profile or group picture is cut to the square the page sends and kept small and large (a moving one as sent, with a still
   square), and a cover to a strip of 8:3 (`AvatarEndpoints.cs`, `CoverEndpoints.cs`); a photo is decoded large enough for the part
-  cut. Whoever may see who a person is may fetch their picture and cover (`PeopleEndpoints.MayKnow`).
+  cut. Whoever may see who a person is may fetch their picture and cover (`PeopleEndpoints.MayKnow`; sharing only
+  the announcement channel is not enough).
   Bytes go through `IBlobStore`. Limits are settings (`docs/configuration.md`).
 - **Notifications** (`Push/`). After a send commits, a job goes on a bounded queue (512); `PushSender` works through it off the
   request path. Section 5.3 follows one.
