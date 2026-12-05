@@ -217,6 +217,8 @@ app.MapGroups();
 app.MapStorage();
 app.MapPeople();
 app.MapMessages();
+app.MapMessageReading();
+app.MapMessageActions();
 app.MapAttachments();
 app.MapAvatars();
 app.MapCovers();
