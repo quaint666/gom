@@ -41,8 +41,8 @@ public class User
     /// <summary>What the person said about who they are, for the owner.</summary>
     public string? RequestNote { get; set; }
     /// <summary>
-    /// Two-step sign-in (<see cref="Auth.Totp"/>): the key the person's authenticator app has; null when it is off. Kept as it is, not
-    /// encrypted: whoever can read it can read the messages too.
+    /// Two-step sign-in (<see cref="Auth.Totp"/>): the key the person's authenticator app has; null when it is off. Kept sealed under
+    /// the server's own key (<see cref="Auth.TwoStepKeys"/>).
     /// </summary>
     public byte[]? TwoStepKey { get; set; }
     /// <summary>The 30-second step of the last code taken, so a code is never taken twice.</summary>

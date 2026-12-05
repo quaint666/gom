@@ -66,11 +66,11 @@ public static class StorageEndpoints
 
     /// <summary>
     /// The disk the uploads live on, and the uploads folder as it really is: pictures, their small versions, files and avatars.
-    /// Nothing when uploads are switched off.
+    /// Nothing while the folder does not exist yet (it is made by the first upload).
     /// </summary>
     private static (DiskDto?, long?) OnDisk(string path)
     {
-        if (string.IsNullOrWhiteSpace(path) || !Directory.Exists(path)) return (null, null);
+        if (!Directory.Exists(path)) return (null, null);
         var drive = new DriveInfo(path);
         var folder = new DirectoryInfo(path).EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length);
         return (new DiskDto(drive.TotalSize, drive.AvailableFreeSpace), folder);

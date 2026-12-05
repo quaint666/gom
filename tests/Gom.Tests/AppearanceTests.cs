@@ -253,6 +253,41 @@ public partial class AppearanceTests(AppFixture app) : IClassFixture<AppFixture>
     private static partial Regex LightDark();
 
     /// <summary>
+    /// The row of the part that is open, on a wide screen: its title and the line under it on a tint of the button's colour, worked
+    /// out from the rule that draws it, for every colour.
+    /// </summary>
+    [Fact]
+    public void The_open_row_in_settings_is_readable_in_every_colour()
+    {
+        var css = Source("wwwroot", "css", "gom.css");
+        var tint = Regex.Match(css, @"\.nav a\[aria-current=""page""\], a\.profile\[aria-current=""page""\] \{ background: color-mix\(in srgb, var\(--btn\) (\d+)%, var\(--surface\)\)");
+        var title = Regex.Match(css, @"\.nav a\[aria-current=""page""\] \.t b \{ color: var\((--[a-z-]+)\); \}");
+        Assert.True(tint.Success && title.Success, "the rules of the open row were not found");
+        var share = int.Parse(tint.Groups[1].Value, CultureInfo.InvariantCulture) / 100.0;
+
+        var neutrals = Tokens(css[css.IndexOf(":root {", StringComparison.Ordinal)..css.IndexOf("\n}\n", StringComparison.Ordinal)]);
+        var sageAt = css.IndexOf(":root, [data-palette=\"sage\"] {", StringComparison.Ordinal);
+        var palettes = new List<(string, Dictionary<string, (string Light, string Dark)>)> { ("sage", Tokens(css[sageAt..css.IndexOf('}', sageAt)])) };
+        foreach (Match m in CssBlock().Matches(css)) palettes.Add((m.Groups[1].Value, Tokens(css[m.Index..css.IndexOf('}', m.Index)])));
+        Assert.Equal(Appearance.Palettes.Count, palettes.Count);
+
+        var low = new List<string>();
+        foreach (var (code, t) in palettes)
+            foreach (var light in new[] { true, false })
+            {
+                string V(Dictionary<string, (string Light, string Dark)> from, string name) => light ? from[name].Light : from[name].Dark;
+                var back = Mix(V(neutrals, "--surface"), V(t, "--btn"), share);
+                var name = title.Groups[1].Value;
+                foreach (var (what, fore) in new[] { ("title", V(t.ContainsKey(name) ? t : neutrals, name)), ("line under it", V(neutrals, "--muted")) })
+                {
+                    var ratio = Contrast(fore, back);
+                    if (ratio < 4.5) low.Add($"{code} {(light ? "light" : "dark")}: {what} {ratio:0.00}");
+                }
+            }
+        Assert.Empty(low);
+    }
+
+    /// <summary>
     /// A gradient is fixed to the screen, and a transform or a fade on a bubble or anything around it ends that: each bubble then
     /// shows the whole gradient, and a phone may leave it so until the page scrolls. So a phone's conversation slides in with left
     /// only, from a set value to a set value: toward "auto" a browser jumps instead of moving.

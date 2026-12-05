@@ -116,7 +116,7 @@ flowchart TB
         uploads["<b>Uploads</b><br/>[Component: Uploads/]<br/>Upload, picture and video handling,<br/>avatars, covers, trims, the blob store"]:::component
         push["<b>Notifications</b><br/>[Component: Push/]<br/>A bounded queue, the sender for<br/>Web Push and FCM, the call pusher"]:::component
         calls["<b>Calls</b><br/>[Component: Chat/Call*.cs, Chat/Turn.cs]<br/>Call steps, set-up data in memory,<br/>relay logins, the sweeper"]:::component
-        jobs["<b>Background jobs</b><br/>[Component: the janitors]<br/>Unused uploads, disappearing messages,<br/>contact messages, silent calls"]:::component
+        jobs["<b>Background jobs</b><br/>[Component: the janitors]<br/>Unused uploads, leftover files, closed groups,<br/>disappearing and contact messages, silent calls"]:::component
     end
     db[("<b>PostgreSQL</b><br/>[Container]")]:::container
     files[("<b>Uploads folder</b><br/>[Container]")]:::container
@@ -487,7 +487,8 @@ device, revocation, a person seeing and ending their own other sessions, and a r
 five minutes after. Costs: a database lookup on every authenticated request (which also slides the expiry, at most once a day).
 
 ### 7.7 Our own users table, not ASP.NET Core Identity
-Chosen: a `users` table and `PasswordHasher<T>` with PBKDF2 at 600,000 rounds (OWASP's figure; .NET's default is 100,000).
+Chosen: a `users` table and `PasswordHasher<T>` with PBKDF2-HMAC-SHA512 at 600,000 rounds (OWASP asks 220,000 for SHA-512;
+600,000 is its figure for SHA-256; .NET's default is 100,000).
 Why (decision of 2026-11-24): we do not use Identity's roles, email columns or UI. Passkeys may come later as an extra method;
 the same decision records that .NET's built-in passkeys belong to full Identity, so adding them later would mean Identity or a
 WebAuthn library. Sign-in is Gom ID plus password because relatives on old phones need something that works everywhere.

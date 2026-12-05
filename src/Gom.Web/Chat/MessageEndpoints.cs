@@ -248,8 +248,8 @@ public static class MessageEndpoints
 
     /// <summary>
     /// Finds messages of one conversation that contain every word, in any order, ignoring capitals and accents ("pho ha noi" finds
-    /// "Phở ở Hà Nội"). Only what this person can see: after they joined, not taken back, not deleted for themself. Reads the
-    /// conversation's own messages (no index yet): fine for chats of this size, and the first thing to index if one grows large.
+    /// "Phở ở Hà Nội"). Only what this person can see: after they joined, not taken back, not deleted for themself. The
+    /// database has a trigram index on the text for this (migration SearchIndex).
     /// </summary>
     private static async Task<IResult> Search(Guid id, string? q, HttpContext http, GomDbContext db, CancellationToken ct)
     {

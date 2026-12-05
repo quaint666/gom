@@ -20,7 +20,6 @@ public class TwoStepKeyTests(AppFixture app) : IClassFixture<AppFixture>
         var me = Guid.NewGuid();
         var sealedKey = Mine.Seal(Key, me);
         Assert.Equal(TwoStepKeys.SealedBytes, sealedKey.Length);
-        Assert.True(TwoStepKeys.IsSealed(sealedKey));
         Assert.True(sealedKey.AsSpan().IndexOf(Key) < 0, "the raw key is in it");
         Assert.Equal(Key, Mine.Open(sealedKey, me));
         Assert.NotEqual(sealedKey, Mine.Seal(Key, me));      // a new nonce each time
@@ -30,6 +29,7 @@ public class TwoStepKeyTests(AppFixture app) : IClassFixture<AppFixture>
         tampered[20] ^= 1;
         Assert.Null(Mine.Open(tampered, me));
         Assert.Null(Mine.Open(sealedKey[..30], me));
+        Assert.Null(Mine.Open(Key, me));                     // not sealed at all
     }
 
     [Theory]
@@ -88,29 +88,32 @@ public class TwoStepKeyTests(AppFixture app) : IClassFixture<AppFixture>
     {
         var (user, _, bytes) = await WithTwoStep();
         var stored = await Stored(user.Id);
-        Assert.True(TwoStepKeys.IsSealed(stored));
+        Assert.Equal(TwoStepKeys.SealedBytes, stored.Length);
         Assert.True(stored.AsSpan().IndexOf(bytes) < 0, "the raw key is in the database");
         using var ok = await SignInWith(user.GomId, bytes);
         Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
     }
 
+    /// <summary>Gom 1.8 and 1.9 sealed the keys kept raw before them. One still raw (an old backup restored) must be said out loud.</summary>
     [Fact]
-    public async Task Keys_stored_raw_before_this_are_sealed_at_start_and_go_on_working()
+    public async Task A_key_still_stored_unsealed_is_not_taken_and_stops_the_start()
     {
         var (user, _, bytes) = await WithTwoStep();
-        await using (var db = app.Db.NewContext())
-            await db.Users.Where(u => u.Id == user.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.TwoStepKey, bytes), TestContext.Current.CancellationToken);   // as 1.7 kept it
-        app.Clock.Advance(TimeSpan.FromSeconds(30));
-        using (var before = await SignInWith(user.GomId, bytes)) Assert.Equal(HttpStatusCode.OK, before.StatusCode);   // taken until it is sealed
-
-        await Startup(Mine).StartAsync(CancellationToken.None);
-
-        var stored = await Stored(user.Id);
-        Assert.True(TwoStepKeys.IsSealed(stored));
-        Assert.Equal(bytes, Mine.Open(stored, user.Id));
-        app.Clock.Advance(TimeSpan.FromSeconds(30));
-        using var after = await SignInWith(user.GomId, bytes);
-        Assert.Equal(HttpStatusCode.OK, after.StatusCode);
+        var sealedKey = await Stored(user.Id);
+        async Task Keep(byte[] stored)
+        {
+            await using var db = app.Db.NewContext();
+            await db.Users.Where(u => u.Id == user.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.TwoStepKey, stored), TestContext.Current.CancellationToken);
+        }
+        await Keep(bytes);   // as 1.7 kept it
+        try
+        {
+            using (var signIn = await SignInWith(user.GomId, bytes)) Assert.NotEqual(HttpStatusCode.OK, signIn.StatusCode);
+            var e = await Assert.ThrowsAsync<InvalidOperationException>(() => Startup(Mine).StartAsync(CancellationToken.None));
+            Assert.Contains("unsealed", e.Message);
+            Assert.Equal(bytes, await Stored(user.Id));
+        }
+        finally { await Keep(sealedKey); }   // the class shares its database
     }
 
     [Fact]
