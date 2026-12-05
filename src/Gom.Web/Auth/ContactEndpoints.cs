@@ -72,11 +72,15 @@ public static class ContactEndpoints
 
         var now = clock.GetUtcNow();
         var since = now.AddDays(-1);
-        if (await db.ContactMessages.CountAsync(m => m.CreatedAt > since, ct) >= options.Value.DailyMax)
-            return Error(StatusCodes.Status429TooManyRequests, "contact_full");
-
-        db.ContactMessages.Add(new ContactMessage { Id = Guid.NewGuid(), Body = body, ReplyTo = replyTo, CreatedAt = now });
-        await db.SaveChangesAsync(ct);
+        await using (var tx = await db.Database.BeginTransactionAsync(ct))
+        {
+            await Locks.ContactMessages(db, ct);
+            if (await db.ContactMessages.CountAsync(m => m.CreatedAt > since, ct) >= options.Value.DailyMax)
+                return Error(StatusCodes.Status429TooManyRequests, "contact_full");
+            db.ContactMessages.Add(new ContactMessage { Id = Guid.NewGuid(), Body = body, ReplyTo = replyTo, CreatedAt = now });
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+        }
         push.Enqueue(new Push.PushJob(Guid.Empty, 0, Guid.Empty, "", 0, 0, Contact: true));
         return Results.NoContent();
     }

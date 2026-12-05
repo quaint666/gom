@@ -38,7 +38,10 @@ public static class Disappearing
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await Conversations.Lock(db, id, ct);   // the same lock a send takes: a message is sent wholly before or after the change
-        if (!await db.Members.AnyAsync(m => m.ConversationId == id && m.UserId == me, ct)) return Results.NotFound();
+        // Read again under the lock: a deputy may have been demoted while this request waited.
+        var role = await db.Members.Where(m => m.ConversationId == id && m.UserId == me).Select(m => (GroupRole?)m.Role).SingleOrDefaultAsync(ct);
+        if (role is null) return Results.NotFound();
+        if (access.Kind == ConversationKind.Group && role < GroupRole.Deputy) return Results.Json(new { error = "not_allowed" }, statusCode: StatusCodes.Status403Forbidden);
         var before = await db.Conversations.Where(c => c.Id == id).Select(c => c.DisappearSeconds).SingleAsync(ct);
         if (before == request.Seconds) return Results.NoContent();
         await db.Conversations.Where(c => c.Id == id).ExecuteUpdateAsync(x => x.SetProperty(c => c.DisappearSeconds, request.Seconds), ct);

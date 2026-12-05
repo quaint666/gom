@@ -76,14 +76,16 @@ public static class SignUpEndpoints
         if (CleanNote(request.Note) is not { } note) return Error(StatusCodes.Status400BadRequest, "invalid_note");
 
         var now = clock.GetUtcNow();
-        var waiting = await db.Users.CountAsync(u => u.RequestedAt != null && u.RefusedAt == null, ct);
-        if (waiting >= options.Value.MaxWaitingRequests) return Error(StatusCodes.Status403Forbidden, "sign_up_full");
+        // A full list is said before the password is hashed; the count that decides is taken again below, with the list locked.
+        if (await ListIsFull(db, options.Value, ct)) return Error(StatusCodes.Status403Forbidden, "sign_up_full");
 
         var password = request.Password;
         var hash = await limiter.RunAsync(() => (Hash: passwords.Hash(password), Ok: true));
         if (hash is null) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await Locks.WaitingList(db, ct);
+        if (await ListIsFull(db, options.Value, ct)) return Error(StatusCodes.Status403Forbidden, "sign_up_full");
         var user = new User
         {
             Id = Guid.NewGuid(), GomId = gomId, DisplayName = displayName, PasswordHash = hash.Value.Hash, CreatedAt = now,
@@ -103,6 +105,9 @@ public static class SignUpEndpoints
         push.Enqueue(new Push.PushJob(Guid.Empty, 0, user.Id, displayName, 0, 0, JoinRequest: true));
         return Results.Ok(new { id = user.Id, gomId = user.GomId, displayName = user.DisplayName, standing = GomClaims.Pending });
     }
+
+    private static async Task<bool> ListIsFull(GomDbContext db, AuthOptions options, CancellationToken ct) =>
+        await db.Users.CountAsync(u => u.RequestedAt != null && u.RefusedAt == null, ct) >= options.MaxWaitingRequests;
 
     /// <summary>The person takes back their own request (waiting or refused): the account goes, and its Gom ID is free again.</summary>
     private static async Task<IResult> Withdraw(HttpContext http, GomDbContext db, CancellationToken ct)
