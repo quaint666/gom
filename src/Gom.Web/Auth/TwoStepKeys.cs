@@ -16,7 +16,7 @@ public sealed class TwoStepKeys
     private const int NonceBytes = 12;
     private const int TagBytes = 16;
     public const int MasterBytes = 32;
-    /// <summary>What a sealed key takes in the database; a key from before this was 20 bytes, raw (<see cref="Totp.KeyBytes"/>).</summary>
+    /// <summary>What a sealed key takes in the database.</summary>
     public const int SealedBytes = 1 + NonceBytes + Totp.KeyBytes + TagBytes;
 
     private readonly byte[] master;
@@ -44,13 +44,9 @@ public sealed class TwoStepKeys
         return stored;
     }
 
-    /// <summary>
-    /// The key, or null if the stored value is not one this server's key sealed for this person. A key from before sealing (raw, 20
-    /// bytes) is still taken until <see cref="TwoStepKeysStartup"/> has sealed it; it cannot be written again.
-    /// </summary>
+    /// <summary>The key, or null if the stored value is not one this server's key sealed for this person.</summary>
     public byte[]? Open(byte[] stored, Guid userId)
     {
-        if (stored.Length == Totp.KeyBytes) return stored;
         if (stored.Length != SealedBytes || stored[0] != Version) return null;
         var key = new byte[Totp.KeyBytes];
         try
@@ -61,14 +57,13 @@ public sealed class TwoStepKeys
         }
         catch (CryptographicException) { return null; }
     }
-
-    public static bool IsSealed(byte[] stored) => stored.Length == SealedBytes;
 }
 
 /// <summary>
-/// At start: the key must be set (the app refuses to start without it), it must open the keys already stored (a wrong one stops the
-/// start, instead of locking out everyone who has two-step on), and keys from before sealing are sealed, once. If the database cannot be
-/// read yet (down, or not migrated) the check waits for the next start; the health check says when the database is down.
+/// At start: the key must be set (the app refuses to start without it) and must open every key already stored. A wrong one, or a
+/// key still stored unsealed (Gom 1.8 and 1.9 sealed those; an old backup restored may hold one), stops the start instead of locking
+/// out everyone it concerns. If the database cannot be read yet (down, or not migrated) the check waits for the next start; the
+/// health check says when the database is down.
 /// </summary>
 public sealed class TwoStepKeysStartup(IServiceScopeFactory scopes, TwoStepKeys keys, ILogger<TwoStepKeysStartup> log) : IHostedService
 {
@@ -79,13 +74,8 @@ public sealed class TwoStepKeysStartup(IServiceScopeFactory scopes, TwoStepKeys 
             await using var scope = scopes.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<GomDbContext>();
             var stored = await db.Users.Where(u => u.TwoStepKey != null).Select(u => new { u.Id, u.TwoStepKey }).ToListAsync(ct);
-            foreach (var row in stored.Where(r => TwoStepKeys.IsSealed(r.TwoStepKey!)))
-                if (keys.Open(row.TwoStepKey!, row.Id) is null)
-                    throw new InvalidOperationException("TwoStep__EncryptionKey does not open the two-step keys already stored: it is not the key they were sealed with. Set the right one, or turn two-step off for those people with --two-step-off.");
-            var raw = stored.Where(r => r.TwoStepKey!.Length == Totp.KeyBytes).ToList();
-            foreach (var row in raw)
-                await db.Users.Where(u => u.Id == row.Id && u.TwoStepKey == row.TwoStepKey).ExecuteUpdateAsync(s => s.SetProperty(u => u.TwoStepKey, keys.Seal(row.TwoStepKey!, row.Id)), ct);
-            if (raw.Count > 0) log.LogInformation("Sealed {Count} two-step key(s) that were stored raw.", raw.Count);
+            if (stored.Any(row => keys.Open(row.TwoStepKey!, row.Id) is null))
+                throw new InvalidOperationException("TwoStep__EncryptionKey does not open every two-step key already stored: it is not the key they were sealed with, or one is still stored unsealed (start Gom 1.9 once, which seals them). Set the right key, or turn two-step off for those people with --two-step-off.");
         }
         catch (Exception e) when (IsDatabaseTrouble(e))
         {
