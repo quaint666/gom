@@ -70,5 +70,9 @@ WORKDIR /app
 COPY --from=publish /out/web ./
 COPY --from=bundle /out/efbundle /app/efbundle
 USER app
+# Which commit this image was built from, for the start line in the log: docker build --build-arg GOM_COMMIT=<commit>. Last, so a new
+# commit rebuilds nothing above.
+ARG GOM_COMMIT=""
+ENV Build__Commit=$GOM_COMMIT
 EXPOSE 8080
 ENTRYPOINT ["dotnet", "Gom.Web.dll"]

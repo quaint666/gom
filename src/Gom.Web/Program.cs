@@ -250,6 +250,10 @@ app.MapMethods("/healthz", ["GET", "HEAD"], async (GomDbContext db, Cancellation
         ? Results.Ok(new { status = "ok" })
         : Results.StatusCode(StatusCodes.Status503ServiceUnavailable));
 
+// Which release and commit is starting. The image is built with the commit (Dockerfile); a copy built by hand may not name one.
+var commit = app.Configuration["Build:Commit"];
+app.Logger.LogInformation("Gom {Release} {Commit} starting", Pages.Release, string.IsNullOrWhiteSpace(commit) ? "(commit not given)" : $"({commit})");
+
 await app.RunAsync();
 
 // Lets the test project start the app in memory.

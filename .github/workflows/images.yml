@@ -54,7 +54,7 @@ jobs:
           grep -m1 -o -w 'avx512f' /proc/cpuinfo || echo 'no avx512f'
 
       - name: Build the image (the site and the migration bundle)
-        run: docker build --provenance=false -t "$APP_IMAGE:$TAG" .
+        run: docker build --provenance=false --build-arg GOM_COMMIT="$TAG" -t "$APP_IMAGE:$TAG" .
 
       - name: Start a throwaway Postgres on a private network
         run: |
@@ -133,6 +133,7 @@ jobs:
           done
           [ "$(docker exec "$CI_NAME-web" wget -qO- http://localhost:8080/healthz)" = '{"status":"ok"}' ]
           [ "$(docker exec "$CI_NAME-web" id -u)" != 0 ]
+          docker logs "$CI_NAME-web" 2>&1 | grep -qF "Gom $(cat VERSION) ($TAG) starting"
           CODE=0; docker exec "$CI_NAME-web" wget -qO- --header='Host: evil.example' http://127.0.0.1:8080/healthz >/dev/null 2>&1 || CODE=$?
           echo "a host that is not allowed: wget exit code $CODE"
           [ "$CODE" -ne 0 ]
