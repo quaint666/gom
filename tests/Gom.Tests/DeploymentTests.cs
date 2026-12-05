@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Gom.Tests;
 
@@ -294,5 +295,37 @@ public class StartupCheckTests(AppFixture app) : IClassFixture<AppFixture>
         });
         var e = Assert.ThrowsAny<Exception>(() => factory.CreateClient());
         Assert.Contains("NeedsMissing", e.ToString());
+    }
+}
+
+/// <summary>The first thing in the log: which release, and which commit, is starting.</summary>
+public class StartLineTests(AppFixture app) : IClassFixture<AppFixture>
+{
+    private sealed class Capture : ILoggerProvider, ILogger
+    {
+        public System.Collections.Concurrent.ConcurrentQueue<string> Lines { get; } = new();
+        public ILogger CreateLogger(string categoryName) => this;
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            Lines.Enqueue(formatter(state, exception));
+        public void Dispose() { }
+    }
+
+    [Theory]
+    [InlineData("0123456789ab", "(0123456789ab)")]
+    [InlineData("", "(commit not given)")]
+    public async Task The_start_is_logged_with_the_release_and_the_commit_the_image_was_built_from(string setting, string written)
+    {
+        var capture = new Capture();
+        await using var factory = app.Factory.WithWebHostBuilder(b =>
+        {
+            b.UseSetting("Build:Commit", setting);
+            b.ConfigureLogging(l => l.AddProvider(capture));
+        });
+        using var client = factory.CreateClient();
+        var expected = $"Gom {Gom.Web.Pages.Release} {written} starting";
+        for (var i = 0; i < 50 && !capture.Lines.Contains(expected); i++) await Task.Delay(100, TestContext.Current.CancellationToken);
+        Assert.Contains(expected, capture.Lines);
     }
 }
