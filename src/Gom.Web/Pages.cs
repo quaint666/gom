@@ -92,7 +92,7 @@ public static class Pages
         passwordMax = PasswordPolicy.MaxLength,
         gomIdMin = GomId.MinLength,
         gomIdMax = GomId.MaxLength,
-        searchChars = MessageEndpoints.SearchMaxChars,
+        searchChars = MessageReading.SearchMaxChars,
         quoteChars = Replies.SnippetChars,
         listPreviewChars = ConversationEndpoints.PreviewChars,
         noteChars = SignUpEndpoints.NoteMaxLength,

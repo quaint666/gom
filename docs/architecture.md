@@ -111,7 +111,7 @@ flowchart TB
         pagesc["<b>Pages and assets</b><br/>[Component: Pages.cs, Assets.cs]<br/>One HTML shell per route,<br/>fingerprinted scripts and styles,<br/>the page version"]:::component
         auth["<b>Auth</b><br/>[Component: Auth/]<br/>Sign-up, sign-in, sessions, two-step,<br/>invites, reset, account deletion,<br/>Origin check, security headers"]:::component
         social["<b>Social</b><br/>[Component: Social/]<br/>Friends, blocks, conversations,<br/>groups and their roles"]:::component
-        messages["<b>Messages</b><br/>[Component: Chat/MessageEndpoints.cs]<br/>Send, history, search, edit, recall,<br/>reactions, pins, read positions"]:::component
+        messages["<b>Messages</b><br/>[Component: Chat/Message*.cs]<br/>Send, history, search, edit, recall,<br/>reactions, pins, read positions"]:::component
         live["<b>Live delivery</b><br/>[Component: Chat/Live/]<br/>The /ws endpoint, the registry of sockets,<br/>one queue and one writer per socket"]:::component
         uploads["<b>Uploads</b><br/>[Component: Uploads/]<br/>Upload, picture and video handling,<br/>avatars, covers, trims, the blob store"]:::component
         push["<b>Notifications</b><br/>[Component: Push/]<br/>A bounded queue, the sender for<br/>Web Push and FCM, the call pusher"]:::component
@@ -151,7 +151,7 @@ What each part is for, and the file that shows it:
   (`SecurityHeaders.cs`).
 - **Social** (`Social/`). Friendships are one row per pair (smaller id first); a one-to-one conversation exists only between
   friends; a group has a leader, deputies and members; a new member sees only what is said after they join (`joined_seq`).
-- **Messages** (`Chat/MessageEndpoints.cs`). The send path is in section 5.1. History is paged by sequence number, not time.
+- **Messages** (`Chat/MessageEndpoints.cs` sends, `MessageReading.cs` reads, `MessageActions.cs` changes). The send path is in section 5.1. History is paged by sequence number, not time.
   Search ignores capitals and accents through a trigram index on the messages (`SearchIndex` migration).
 - **Live delivery** (`Chat/Live/`). `SocketEndpoint` accepts the upgrade; `ConnectionRegistry` holds at most five sockets per
   person (the oldest is closed with 1008 to make room) and ends a person's or a session's sockets with 4401 when a session
@@ -184,7 +184,7 @@ What each part is for, and the file that shows it:
   do the shapes sent to the page (`Chat/MessageDtos.cs`, `Uploads/AttachmentDto.cs`) and the one refusal helper (`ApiErrors.cs`).
   Services are checked at start in every environment, so one wired up wrongly stops the start.
 
-`Program.cs` maps twenty-one groups of endpoints (`MapAuth`, `MapMessages`, `MapSocket` and so on), and every page route is the same
+`Program.cs` maps twenty-three groups of endpoints (`MapAuth`, `MapMessages`, `MapSocket` and so on), and every page route is the same
 shell with its own page name.
 
 ## 4. The Android app's components
