@@ -26,10 +26,10 @@ public static class AvatarEndpoints
         var api = app.MapGroup("/api").RequireAuthorization();
         api.MapPut("/me/avatar", Set);
         api.MapDelete("/me/avatar", Remove);
-        api.MapGet("/avatars/{avatarId:guid}", (Guid avatarId, HttpContext http, GomDbContext db, IServiceProvider services, CancellationToken ct) =>
-            Fetch(avatarId, large: false, http, db, services, ct, moving: http.Request.Query.ContainsKey("moving")));
-        api.MapGet("/avatars/{avatarId:guid}/large", (Guid avatarId, HttpContext http, GomDbContext db, IServiceProvider services, CancellationToken ct) =>
-            Fetch(avatarId, large: true, http, db, services, ct, still: http.Request.Query.ContainsKey("still")));
+        api.MapGet("/avatars/{avatarId:guid}", (Guid avatarId, HttpContext http, GomDbContext db, IBlobStore store, CancellationToken ct) =>
+            Fetch(avatarId, large: false, http, db, store, ct, moving: http.Request.Query.ContainsKey("moving")));
+        api.MapGet("/avatars/{avatarId:guid}/large", (Guid avatarId, HttpContext http, GomDbContext db, IBlobStore store, CancellationToken ct) =>
+            Fetch(avatarId, large: true, http, db, store, ct, still: http.Request.Query.ContainsKey("still")));
         api.MapPut("/conversations/{id:guid}/avatar", SetGroup);
         api.MapDelete("/conversations/{id:guid}/avatar", RemoveGroup);
     }
@@ -62,7 +62,6 @@ public static class AvatarEndpoints
     internal static async Task<(Received? Body, IResult? Problem)> Receive(HttpContext http, Guid me, long most, UploadOptions o, UploadLimiter limiter,
         UploadMemory memory, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(o.Path)) return (null, Error(StatusCodes.Status503ServiceUnavailable, "uploads_disabled"));
         if (!ReadCrop(http.Request.Query, out var crop)) return (null, Error(StatusCodes.Status400BadRequest, "invalid_crop"));
         var slow = limiter.TryTake(me);
         if (slow is not null)
@@ -161,21 +160,21 @@ public static class AvatarEndpoints
     /// Takes a picture as the body and makes it this person's picture (<see cref="Make"/>). The old one's files
     /// go. The answer is the new picture's id, which is also part of its address.
     /// </summary>
-    private static async Task<IResult> Set(HttpContext http, GomDbContext db, IServiceProvider services, IOptions<UploadOptions> options,
+    private static async Task<IResult> Set(HttpContext http, GomDbContext db, IBlobStore store, IOptions<UploadOptions> options,
         UploadLimiter limiter, ImageLimiter images, UploadMemory memory, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
         var (picture, problem) = await Make(http, me, options.Value, limiter, images, memory, ct);
         if (problem is not null) return problem;
-        var fresh = await Store(services.GetRequiredService<IBlobStore>(), picture!, (fresh) => Swap(db, me, fresh, ct), ct);
+        var fresh = await Store(store, picture!, (fresh) => Swap(db, me, fresh, ct), ct);
         return Results.Ok(new { avatar = fresh });
     }
 
     /// <summary>Back to the initials; the picture's files go.</summary>
-    private static async Task<IResult> Remove(HttpContext http, GomDbContext db, IServiceProvider services, CancellationToken ct)
+    private static async Task<IResult> Remove(HttpContext http, GomDbContext db, IBlobStore store, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
-        if (await Swap(db, me, null, ct) is { } gone) AttachmentFiles.Forget(services.GetRequiredService<IBlobStore>(), [gone]);
+        if (await Swap(db, me, null, ct) is { } gone) AttachmentFiles.Forget(store, [gone]);
         return Results.NoContent();
     }
 
@@ -192,25 +191,25 @@ public static class AvatarEndpoints
     /// <summary>
     /// A group's picture, set by its leader or a deputy (as renaming it is): everyone in it sees it, with a line saying who changed it.
     /// </summary>
-    private static async Task<IResult> SetGroup(Guid id, HttpContext http, GomDbContext db, IServiceProvider services, IOptions<UploadOptions> options,
+    private static async Task<IResult> SetGroup(Guid id, HttpContext http, GomDbContext db, IBlobStore store, IOptions<UploadOptions> options,
         UploadLimiter limiter, ImageLimiter images, UploadMemory memory, TimeProvider clock, LiveDelivery live, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
         if (await MayPicture(db, id, me, ct) is { } refused) return refused;
         var (picture, problem) = await Make(http, me, options.Value, limiter, images, memory, ct);
         if (problem is not null) return problem;
-        var fresh = await Store(services.GetRequiredService<IBlobStore>(), picture!, (fresh) => SwapGroup(db, id, fresh, ct), ct);
+        var fresh = await Store(store, picture!, (fresh) => SwapGroup(db, id, fresh, ct), ct);
         await Changed(db, id, me, clock, live, ct);
         return Results.Ok(new { avatar = fresh });
     }
 
     /// <summary>A group back to its initials; the picture's file goes, and a line says who did it.</summary>
-    private static async Task<IResult> RemoveGroup(Guid id, HttpContext http, GomDbContext db, IServiceProvider services, TimeProvider clock, LiveDelivery live, CancellationToken ct)
+    private static async Task<IResult> RemoveGroup(Guid id, HttpContext http, GomDbContext db, IBlobStore store, TimeProvider clock, LiveDelivery live, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
         if (await MayPicture(db, id, me, ct) is { } refused) return refused;
         if (await SwapGroup(db, id, null, ct) is not { } gone) return Results.NoContent();   // it had none: nothing changed, nothing said
-        AttachmentFiles.Forget(services.GetRequiredService<IBlobStore>(), [gone]);
+        AttachmentFiles.Forget(store, [gone]);
         await Changed(db, id, me, clock, live, ct);
         return Results.NoContent();
     }
@@ -247,14 +246,13 @@ public static class AvatarEndpoints
     /// asked for still (a device that wants less motion, looking closely). The small one asked for moving, as the pages' round pictures
     /// ask, is sent on to the large one when that moves, so a moving picture is fetched under one address only.
     /// </summary>
-    private static async Task<IResult> Fetch(Guid avatarId, bool large, HttpContext http, GomDbContext db, IServiceProvider services, CancellationToken ct, bool still = false, bool moving = false)
+    private static async Task<IResult> Fetch(Guid avatarId, bool large, HttpContext http, GomDbContext db, IBlobStore store, CancellationToken ct, bool still = false, bool moving = false)
     {
         var me = GomClaims.User(http.User);
         var owner = await db.Users.Where(u => u.AvatarId == avatarId).Select(u => (Guid?)u.Id).SingleOrDefaultAsync(ct);
         var mayGroup = owner is null && await db.Conversations.AnyAsync(c => c.AvatarId == avatarId && db.Members.Any(m => m.ConversationId == c.Id && m.UserId == me), ct);
         if (!mayGroup && (owner is not { } userId || !await PeopleEndpoints.MayKnow(db, me, userId, ct))) return Results.NotFound();
-        var store = services.GetService<IBlobStore>();
-        if (moving && store?.OpenRead(avatarId + AttachmentFiles.Large) is { } kept)
+        if (moving && store.OpenRead(avatarId + AttachmentFiles.Large) is { } kept)
         {
             bool moves;
             await using (kept) moves = await Moves(kept, ct);
@@ -264,13 +262,13 @@ public static class AvatarEndpoints
                 return Results.Redirect($"/api/avatars/{avatarId}/large");
             }
         }
-        var stream = (large ? store?.OpenRead(avatarId + AttachmentFiles.Large) : null) ?? store?.OpenRead(avatarId.ToString());
+        var stream = (large ? store.OpenRead(avatarId + AttachmentFiles.Large) : null) ?? store.OpenRead(avatarId.ToString());
         if (stream is null) return Results.NotFound();
         // A large one may be a moving picture kept as sent.
         if (still && await Moves(stream, ct))
         {
             await stream.DisposeAsync();
-            if ((stream = store!.OpenRead(avatarId.ToString())) is null) return Results.NotFound();
+            if ((stream = store.OpenRead(avatarId.ToString())) is null) return Results.NotFound();
         }
         // The first bytes say whether it is a GIF (else it is a WebP).
         var head = new byte[6];

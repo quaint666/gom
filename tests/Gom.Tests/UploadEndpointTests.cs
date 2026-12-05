@@ -427,17 +427,11 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
-    public async Task Without_a_folder_set_uploads_are_off_and_say_so()
+    public void The_server_does_not_start_without_a_folder_for_uploads()
     {
-        var p = await NewPair();
-        using var off = app.Factory.WithWebHostBuilder(b => b.UseSetting("Uploads:Path", ""));
-        using var client = off.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions { HandleCookies = false, BaseAddress = new Uri(AppFixture.Origin) });
-        var request = new HttpRequestMessage(Post, $"/api/conversations/{p.Chat}/attachments") { Content = new ByteArrayContent(new byte[] { 1 }) };
-        request.Headers.Add("Cookie", $"{Gom.Web.Auth.SessionCookie.Name}={p.CA}");
-        request.Headers.Add("Origin", AppFixture.Origin);
-        using var r = await client.SendAsync(request, cancellationToken: TestContext.Current.CancellationToken);
-        Assert.Equal(HttpStatusCode.ServiceUnavailable, r.StatusCode);
-        Assert.Equal("uploads_disabled", await ErrorOf(r));
+        using var without = app.Factory.WithWebHostBuilder(b => b.UseSetting("Uploads:Path", ""));
+        var e = Assert.ThrowsAny<Exception>(() => without.CreateClient());
+        Assert.Contains("Uploads:Path is required", e.ToString());
     }
 
     [Fact]
@@ -477,21 +471,6 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
             await db.Attachments.Where(a => a.UploaderId == p.A.Id).ExecuteUpdateAsync(s => s.SetProperty(a => a.CreatedAt, app.Clock.Now.AddHours(-25)), cancellationToken: TestContext.Current.CancellationToken);
         using var later = await File(p.CA, 600);
         Assert.Equal(HttpStatusCode.Created, later.StatusCode);
-    }
-
-    [Fact]
-    public async Task The_page_is_told_whether_this_server_takes_uploads()
-    {
-        var (_, cookie) = await app.Member();
-        using var on = await app.Call(Get, "/api/me", cookie: cookie);
-        Assert.True((await AppFixture.Json(on)).GetProperty("uploads").GetBoolean());
-
-        using var off = app.Factory.WithWebHostBuilder(b => b.UseSetting("Uploads:Path", ""));
-        using var client = off.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false, BaseAddress = new Uri(AppFixture.Origin) });
-        var request = new HttpRequestMessage(Get, "/api/me");
-        request.Headers.Add("Cookie", $"{Gom.Web.Auth.SessionCookie.Name}={cookie}");
-        using var r = await client.SendAsync(request, cancellationToken: TestContext.Current.CancellationToken);
-        Assert.False((await AppFixture.Json(r)).GetProperty("uploads").GetBoolean());
     }
 
     [Fact]

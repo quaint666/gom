@@ -28,7 +28,7 @@ public static class CoverEndpoints
     /// Takes a picture as the body, cuts the strip asked for (<see cref="AvatarEndpoints.ReadCrop"/>; its side is a part of the largest
     /// strip that fits), draws it again and makes it this person's cover. The old one's file goes. The answer is the new one's id.
     /// </summary>
-    private static async Task<IResult> Set(HttpContext http, GomDbContext db, IServiceProvider services, IOptions<UploadOptions> options,
+    private static async Task<IResult> Set(HttpContext http, GomDbContext db, IBlobStore store, IOptions<UploadOptions> options,
         UploadLimiter limiter, ImageLimiter images, UploadMemory memory, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
@@ -49,7 +49,6 @@ public static class CoverEndpoints
         if (made is null) return Error(StatusCodes.Status503ServiceUnavailable, "busy");
         if (made.Bytes is not { } cover) return AvatarEndpoints.Refused(made.Problem);
 
-        var store = services.GetRequiredService<IBlobStore>();
         var fresh = Guid.NewGuid();
         Guid? old;
         try
@@ -67,10 +66,10 @@ public static class CoverEndpoints
     }
 
     /// <summary>Back to the plain band; the cover's file goes.</summary>
-    private static async Task<IResult> Remove(HttpContext http, GomDbContext db, IServiceProvider services, CancellationToken ct)
+    private static async Task<IResult> Remove(HttpContext http, GomDbContext db, IBlobStore store, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
-        if (await Swap(db, me, null, ct) is { } gone) AttachmentFiles.Forget(services.GetRequiredService<IBlobStore>(), [gone]);
+        if (await Swap(db, me, null, ct) is { } gone) AttachmentFiles.Forget(store, [gone]);
         return Results.NoContent();
     }
 
@@ -82,12 +81,12 @@ public static class CoverEndpoints
     }
 
     /// <summary>A cover by its id, for those who may see who its owner is. Only a current one is served, so its address may be kept for good.</summary>
-    private static async Task<IResult> Fetch(Guid coverId, HttpContext http, GomDbContext db, IServiceProvider services, CancellationToken ct)
+    private static async Task<IResult> Fetch(Guid coverId, HttpContext http, GomDbContext db, IBlobStore store, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
         var owner = await db.Users.Where(u => u.CoverId == coverId).Select(u => (Guid?)u.Id).SingleOrDefaultAsync(ct);
         if (owner is not { } userId || !await PeopleEndpoints.MayKnow(db, me, userId, ct)) return Results.NotFound();
-        var stream = services.GetService<IBlobStore>()?.OpenRead(coverId + AttachmentFiles.Cover);
+        var stream = store.OpenRead(coverId + AttachmentFiles.Cover);
         if (stream is null) return Results.NotFound();
         http.Response.Headers.CacheControl = "private, max-age=31536000, immutable";
         return Results.Stream(stream, "image/webp");

@@ -7,17 +7,11 @@ using Gom.Web.Chat;
 
 namespace Gom.Tests;
 
-/// <summary>Calls switched on, the Android app not taking them yet: only open pages that take calls can be called.</summary>
-public sealed class WebCallFixture : CallFixture
-{
-    protected override bool AppsTakeCalls => false;
-}
-
 /// <summary>
-/// Who can be called while calls are on the web only (docs/voice-calls.md, section 2b): a person with a page open that said, as its
-/// socket connected, that it takes calls. The app's registration does not count, and a call never wakes it.
+/// Who can be called with no app signed in (docs/voice-calls.md, section 2b): a person with a page open that said, as its socket
+/// connected, that it takes calls.
 /// </summary>
-public class WebCallTests(WebCallFixture app) : IClassFixture<WebCallFixture>
+public class WebCallTests(CallFixture app) : IClassFixture<CallFixture>
 {
     private const string Offer = "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n";
 
@@ -52,15 +46,6 @@ public class WebCallTests(WebCallFixture app) : IClassFixture<WebCallFixture>
     private static async Task<string?> ErrorOf(HttpResponseMessage r) => (await AppFixture.Json(r)).GetProperty("error").GetString();
 
     [Fact]
-    public async Task Me_never_says_the_app_takes_calls_while_apps_do_not()
-    {
-        var (_, cookie) = await app.Member();
-        await app.App(cookie);
-        using var r = await app.Call(HttpMethod.Get, "/api/me", cookie: cookie);
-        Assert.False((await AppFixture.Json(r)).GetProperty("appCalls").GetBoolean());
-    }
-
-    [Fact]
     public void The_page_speaks_the_servers_call_protocol()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
@@ -73,8 +58,7 @@ public class WebCallTests(WebCallFixture app) : IClassFixture<WebCallFixture>
     public async Task Only_an_open_page_that_takes_calls_makes_its_person_callable()
     {
         var p = await Friends();
-        await app.App(p.CB);                       // the app alone does not count yet
-        using var plain = await Page(p.CB);        // nor a page that did not say it takes calls
+        using var plain = await Page(p.CB);        // a page that did not say it takes calls does not count
         using (var r = await Start(p.CA, p.Chat)) { Assert.Equal(HttpStatusCode.Conflict, r.StatusCode); Assert.Equal("cannot_take_calls", await ErrorOf(r)); }
         using (var r = await app.Call(HttpMethod.Post, "/api/calls/relay", new { conversationId = p.Chat }, p.CA)) Assert.Equal("cannot_take_calls", await ErrorOf(r));
 
@@ -100,18 +84,5 @@ public class WebCallTests(WebCallFixture app) : IClassFixture<WebCallFixture>
             await Task.Delay(20, cancellationToken: TestContext.Current.CancellationToken);
         }
         Assert.Equal(HttpStatusCode.Conflict, status);
-    }
-
-    [Fact]
-    public async Task A_call_never_wakes_the_app_while_apps_do_not_take_calls()
-    {
-        var p = await Friends();
-        var token = await app.App(p.CB);
-        using var page = await Page(p.CB, "?calls=1");
-        Guid id;
-        using (var r = await Start(p.CA, p.Chat)) id = (await AppFixture.Json(r)).GetProperty("id").GetGuid();
-        using (await app.Call(HttpMethod.Post, $"/api/calls/{id}/hangup", cookie: p.CA)) { }
-        await Task.Delay(300, cancellationToken: TestContext.Current.CancellationToken);
-        Assert.Empty(app.Fcm.To(token));
     }
 }

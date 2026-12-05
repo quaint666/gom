@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using Gom.Web.Chat.Live;
-using Microsoft.Extensions.Options;
 
 namespace Gom.Web.Chat;
 
@@ -12,10 +11,10 @@ namespace Gom.Web.Chat;
 /// it; each call's logins are taken back when it ends, and one no call claimed soon is taken back by the sweep.
 /// And the wake-ups for the person called's apps (FCM), which ring and stop ringing a phone with Gom closed.
 /// </summary>
-public sealed class CallRelay(ConnectionRegistry registry, TurnRevoker revoker, Push.CallPushQueue pushes, IOptions<CallOptions> options)
+public sealed class CallRelay(ConnectionRegistry registry, TurnRevoker revoker, Push.CallPushQueue pushes)
 {
-    /// <summary>Wakes the person's apps, when apps take calls.</summary>
-    public void Wake(Push.CallPush job) { if (options.Value.AppsTakeCalls) pushes.Enqueue(job); }
+    /// <summary>Wakes the person's apps.</summary>
+    public void Wake(Push.CallPush job) => pushes.Enqueue(job);
 
     /// <summary>Whether one of the person's open pages takes calls (its socket said so).</summary>
     public bool OnAPage(Guid person) => registry.For(person).Any(c => c.TakesCalls);

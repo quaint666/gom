@@ -121,10 +121,10 @@ public static class StickerPacks
     }
 
     /// <summary>A sticker's picture, also one taken out of the picker (it may be in messages). It never changes under its id.</summary>
-    private static async Task<IResult> Fetch(Guid id, HttpContext http, GomDbContext db, IServiceProvider services, CancellationToken ct)
+    private static async Task<IResult> Fetch(Guid id, HttpContext http, GomDbContext db, IBlobStore store, CancellationToken ct)
     {
         var type = await db.CustomStickers.Where(s => s.Id == id).Select(s => s.ContentType).SingleOrDefaultAsync(ct);
-        var stream = type is null ? null : services.GetService<IBlobStore>()?.OpenRead(id.ToString());
+        var stream = type is null ? null : store.OpenRead(id.ToString());
         if (stream is null) return Results.NotFound();
         http.Response.Headers.CacheControl = "private, max-age=31536000, immutable";
         return Results.Stream(stream, type);
@@ -155,11 +155,10 @@ public static class StickerPacks
     }
 
     /// <summary>A picture as the body, added at the end of the pack. The answer is the new sticker and its code.</summary>
-    private static async Task<IResult> Add(Guid id, HttpContext http, GomDbContext db, IServiceProvider services, IOptions<UploadOptions> options,
+    private static async Task<IResult> Add(Guid id, HttpContext http, GomDbContext db, IBlobStore store, IOptions<UploadOptions> options,
         ImageLimiter images, UploadMemory memory, TimeProvider clock, CancellationToken ct)
     {
         var o = options.Value;
-        if (string.IsNullOrWhiteSpace(o.Path)) return Error(StatusCodes.Status503ServiceUnavailable, "uploads_disabled");
         if (!await db.StickerPacks.AnyAsync(p => p.Id == id && p.DeletedAt == null, ct)) return Results.NotFound();
         if (await db.CustomStickers.CountAsync(s => s.PackId == id && s.DeletedAt == null, ct) >= PerPack) return Error(StatusCodes.Status400BadRequest, "pack_full");
 
@@ -200,7 +199,6 @@ public static class StickerPacks
             (bytes, type) = (still, "image/webp");
         }
 
-        var store = services.GetRequiredService<IBlobStore>();
         var sticker = new CustomSticker { Id = Guid.NewGuid(), PackId = id, ContentType = type, CreatedAt = clock.GetUtcNow() };
         await store.WriteAsync(sticker.Id.ToString(), bytes, ct);
         try

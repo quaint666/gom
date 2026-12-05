@@ -111,7 +111,6 @@ export const vi = {
     busy: 'Gom đang bận xử lý ảnh. Hãy thử lại sau ít giây.',
     tooManyUploads: 'Bạn tải lên quá nhanh. Hãy đợi một chút.',
     dailyUploadLimit: (size: string) => `Bạn đã tải lên ${size} trong 24 giờ qua, mức tối đa mỗi ngày. Hãy thử lại sau.`,
-    uploadsDisabled: 'Máy chủ này chưa bật tính năng gửi ảnh và tệp.',
     emptyUpload: 'Tệp này trống.',
     invalidAttachment: 'Không đính kèm được tệp này. Hãy gỡ nó ra và chọn lại.',
     invalidEndpoint: 'Trình duyệt này dùng dịch vụ thông báo mà Gom chưa hỗ trợ.',
@@ -773,7 +772,6 @@ export const vi = {
     shareTitle: 'Chia sẻ đến…',
     shareReading: 'Đang lấy nội dung được chia sẻ…',
     shareUnreadable: (n: number) => `Không đọc được ${n} tệp.`,
-    shareNoUploads: 'Gom này không nhận ảnh hay tệp.',
     // the side panel and the person's card
     info: 'Thông tin cuộc trò chuyện',
     infoTitle: 'Thông tin',

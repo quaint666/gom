@@ -48,11 +48,11 @@ interface Harness {
   busy: () => boolean;
 }
 
-function start(opts: { lastSeq?: Record<string, number>; outbox?: Harness['outbox']['items']; path?: string; chats?: Conversation[]; history?: Record<string, ChatMessage[]>; hasMore?: boolean; api?: Record<string, unknown>; pusher?: Pusher; prepareVideo?: ChatDeps['prepareVideo']; recordVoice?: ChatDeps['recordVoice']; drafts?: Map<string, string>; keyboardImages?: ChatDeps['keyboardImages']; shares?: ChatDeps['shares']; calls?: ChatDeps['calls']; callsOn?: boolean } = {}): Harness {
+function start(opts: { lastSeq?: Record<string, number>; outbox?: Harness['outbox']['items']; path?: string; chats?: Conversation[]; history?: Record<string, ChatMessage[]>; hasMore?: boolean; api?: Record<string, unknown>; pusher?: Pusher; prepareVideo?: ChatDeps['prepareVideo']; recordVoice?: ChatDeps['recordVoice']; drafts?: Map<string, string>; keyboardImages?: ChatDeps['keyboardImages']; shares?: ChatDeps['shares']; calls?: ChatDeps['calls'] } = {}): Harness {
   const history = opts.history ?? {};
   later.ms = 0;
   const api = fakeApi({
-    me: vi.fn(async () => ok(opts.callsOn ? { ...me, calls: true } : me)),
+    me: vi.fn(async () => ok(me)),
     // A fresh copy each time, as a real server gives: the page changes what it is handed.
     conversations: vi.fn(async () => ok(structuredClone(opts.chats ?? []))),
     history: vi.fn(async (id: string) => ok({ messages: [...(history[id] ?? [])].reverse(), hasMore: opts.hasMore ?? false, lastSeq: opts.lastSeq?.[id] ?? Math.max(0, ...(history[id] ?? []).map((m) => m.seq)) })),
@@ -5239,57 +5239,6 @@ describe('chat: notices in a group', () => {
   });
 });
 
-describe('chat: a server without uploads', () => {
-  const photo = new File([new Uint8Array([1, 2, 3])], 'a.jpg', { type: 'image/jpeg' });
-  const open = (uploads: boolean | undefined, upload = vi.fn(async () => fail('uploads_disabled', 503))) => {
-    const mine = uploads === undefined ? me : { ...me, uploads };
-    const h = start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [] }, api: { me: vi.fn(async () => ok(mine)), upload } });
-    return { h, upload };
-  };
-  const drop = (files: File[]) => {
-    const event = new Event('drop', { bubbles: true, cancelable: true });
-    Object.defineProperty(event, 'dataTransfer', { value: { files, types: ['Files'] } });
-    root.querySelector('.thread-pane')!.dispatchEvent(event);
-    return event;
-  };
-
-  it('offers no attach button when the server says it takes no uploads', async () => {
-    open(false);
-    await flush();
-    expect(root.querySelector('[data-attach]')).toBeNull();
-    expect(root.querySelector('input[name="files"]')).toBeNull();
-  });
-
-  it('still offers it when the server takes uploads, or does not say (an older server)', async () => {
-    open(true);
-    await flush();
-    expect(root.querySelector('[data-attach]')).not.toBeNull();
-    document.body.replaceChildren(root);
-    open(undefined);
-    await flush();
-    expect(root.querySelector('[data-attach]')).not.toBeNull();
-  });
-
-  it('does not upload a dropped file, and does not let the browser open it in place of the page', async () => {
-    const { upload } = open(false);
-    await flush();
-    const event = drop([photo]);
-    await flush();
-    expect(upload).not.toHaveBeenCalled();
-    expect(root.querySelector('[data-tray-item]')).toBeNull();
-    expect(event.defaultPrevented).toBe(true);
-  });
-
-  it('uploads a dropped file when the server takes uploads', async () => {
-    const upload = vi.fn(async () => ok({ id: 'a1', kind: 'image' as const, name: 'a.webp', size: 10, width: 4, height: 3 }));
-    open(true, upload as never);
-    await flush();
-    drop([photo]);
-    await flush();
-    expect(upload).toHaveBeenCalledTimes(1);
-  });
-});
-
 describe('chat: the account menu', () => {
   it('shows a door beside the sign-out entry, like the other entries have their icons', async () => {
     start({ path: '/', chats: [chat(C1, 'Minh')] });
@@ -7009,14 +6958,14 @@ describe('call lines (mockups 29 and 30)', () => {
     expect(text(cards[0]!)).toContain(`3:05 · ${clock(at(8, 12))}`);
     expect(text(cards[0]!)).toContain('Cuộc gọi đến');   // which way, for a screen reader
     expect(cards.map((c) => c.querySelector('.call-card')!.classList.contains('missed'))).toEqual([false, false, true]);
-    expect(root.querySelector('[data-call-line] button')).toBeNull();   // no "Gọi lại" where calls are off
+    expect(root.querySelector('[data-call-line] button')).toBeNull();   // no "Gọi lại" where this page takes no calls
   });
 
   const fakeCalls = (ready = true) => ({ ready: vi.fn(() => ready), start: vi.fn(async () => undefined), frame: vi.fn(), busy: vi.fn(() => false), leaving: vi.fn() });
 
   it('a friend\'s chat has a call button, and a missed call "Gọi lại", where this page takes calls', async () => {
     const calls = fakeCalls();
-    start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [callMsg(1, 'minh', 'missed'), callMsg(2, 'minh', 'completed', 60)] }, calls, callsOn: true });
+    start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [callMsg(1, 'minh', 'missed'), callMsg(2, 'minh', 'completed', 60)] }, calls });
     await flush();
     root.querySelector<HTMLButtonElement>('[data-call-start]')!.click();
     expect(calls.start).toHaveBeenCalledWith(C1, { name: 'Minh', avatar: undefined });
@@ -7025,18 +6974,17 @@ describe('call lines (mockups 29 and 30)', () => {
     expect(calls.start).toHaveBeenCalledTimes(2);
   });
 
-  it('no call button in a group, with someone no longer a friend, when the server has calls off, on a page that takes none, or in an app that makes none', async () => {
-    const cases: Array<[Conversation, boolean, 'ready' | 'none' | 'not ready']> = [
-      [chat(C1, 'Nhà', { kind: 'group', peer: null, memberCount: 3 }), true, 'ready'],
-      [chat(C1, 'Minh', { peer: { id: 'u-minh', gomId: null, displayName: 'Minh' } }), true, 'ready'],
-      [chat(C1, 'Minh'), false, 'ready'],
-      [chat(C1, 'Minh'), true, 'none'],
-      [chat(C1, 'Minh'), true, 'not ready'],
+  it('no call button in a group, with someone no longer a friend, on a page that takes none, or in an app that makes none', async () => {
+    const cases: Array<[Conversation, 'ready' | 'none' | 'not ready']> = [
+      [chat(C1, 'Nhà', { kind: 'group', peer: null, memberCount: 3 }), 'ready'],
+      [chat(C1, 'Minh', { peer: { id: 'u-minh', gomId: null, displayName: 'Minh' } }), 'ready'],
+      [chat(C1, 'Minh'), 'none'],
+      [chat(C1, 'Minh'), 'not ready'],
     ];
-    for (const [c, on, here] of cases) {
+    for (const [c, here] of cases) {
       root = document.createElement('div');
       document.body.replaceChildren(root);
-      start({ path: `/c/${C1}`, chats: [c], history: { [C1]: [callMsg(1, 'minh', 'missed')] }, callsOn: on, ...(here === 'none' ? {} : { calls: fakeCalls(here === 'ready') }) });
+      start({ path: `/c/${C1}`, chats: [c], history: { [C1]: [callMsg(1, 'minh', 'missed')] }, ...(here === 'none' ? {} : { calls: fakeCalls(here === 'ready') }) });
       await flush();
       expect(root.querySelector('[data-call-start]')).toBeNull();
       expect(root.querySelector('[data-call-back]')).toBeNull();
@@ -7045,7 +6993,7 @@ describe('call lines (mockups 29 and 30)', () => {
 
   it('hands call frames to the calls, and holds a reload while a call is on', async () => {
     const calls = fakeCalls();
-    const h = start({ chats: [chat(C1, 'Minh')], calls, callsOn: true });
+    const h = start({ chats: [chat(C1, 'Minh')], calls });
     await flush();
     const frame = { kind: 'ended' as const, id: 'k', c: C1, outcome: 'missed' };
     h.handlers().call!(frame);

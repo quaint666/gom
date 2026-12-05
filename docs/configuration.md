@@ -10,7 +10,7 @@ The first start needs an owner account: set `Owner__GomId` and `Owner__Password`
 
 ## Uploads
 
-Uploads need a folder: set `Uploads__Path` to one (without it the upload endpoints answer 503 and the page shows no attach button). On Linux the picture library needs `fontconfig` installed (`apk add fontconfig` on Alpine, `libfontconfig1` on Debian and Ubuntu; Fedora has it).
+`Uploads__Path` is required: the folder where pictures and files are kept. The app does not start without it. On Linux the picture library needs `fontconfig` installed (`apk add fontconfig` on Alpine, `libfontconfig1` on Debian and Ubuntu; Fedora has it).
 
 A JPEG, PNG or WebP is made upright, scaled down (longer side at most 1600 px, plus a 400 px small version) and stored as WebP, so nothing of the original metadata (location, camera, time) is kept. A moving picture (a GIF, or a WebP with frames) is kept as it was sent, after every frame is checked once, with its still first frame as the small version; it plays in the chat with a pause button. An MP4 video (the page converts one before sending, where the device can: 720p, at a bitrate chosen from its length so it fits `MaxVideoBytes`, or 480p for a longer one) is written to disk as it arrives, kept as sent, and played in the chat with a still picture from the sender. Anything else is a file: stored as it is and only ever served as a download, with a warning on app files such as `.apk`. The limits are settings under `Uploads__` and can change without a new build: `MaxImageBytes` (10 MB), `MaxFileBytes` (25 MB), `MaxAnimatedBytes` (8 MB), `MaxAnimatedAvatarBytes` (1 MB, a moving profile or group picture; a cover cannot move and takes `MaxImageBytes`), `MaxVideoBytes` (45 MB), `MaxPosterBytes` (1 MB), `MaxFrames` (1,000), `MaxAnimatedPixels`, `MaxPerMessage` (10), `MaxPixels`, `DailyBytes` (500 MB a person in any 24 hours), the memory for pictures and how many are made at once (`ImageSlots`, 1: a large progressive photo needs a couple of hundred megabytes by itself), and the pace of uploads per person. An upload that is not put in a message within `PendingHours` (1) is deleted.
 
@@ -18,7 +18,7 @@ A profile or group picture is cut to the square the person chose and kept as a 2
 
 ## Sound files, voice messages, disappearing messages and sticker packs
 
-Sound files play in the message when the server finds them to be sound from their first bytes (MP3, AAC, OGG, WAV, FLAC, or an MP4 with only sound); anything sent before 1.2.0 stays a download. Voice messages are recorded in the browser and sent as WAV (one channel, 16 kHz, about 1.9 MB a minute, at most 5 minutes), so `Uploads__MaxFileBytes` must stay above 10 MB for them. Disappearing messages are deleted by the server every 30 seconds once due, with what they carried. The owner's sticker packs need uploads on (`Uploads__Path`); a picture is at most 1 MB and a pack holds 100.
+Sound files play in the message when the server finds them to be sound from their first bytes (MP3, AAC, OGG, WAV, FLAC, or an MP4 with only sound); anything sent before 1.2.0 stays a download. Voice messages are recorded in the browser and sent as WAV (one channel, 16 kHz, about 1.9 MB a minute, at most 5 minutes), so `Uploads__MaxFileBytes` must stay above 10 MB for them. Disappearing messages are deleted by the server every 30 seconds once due, with what they carried. In the owner's sticker packs, a picture is at most 1 MB and a pack holds 100.
 
 ## Notifications
 
@@ -30,7 +30,7 @@ Settings, the privacy page and the welcome page link to where the code and bug r
 
 ## Voice calls
 
-Voice calls (`docs/voice-calls.md`) are off until `Calls__Enabled` is `true`; then `/api/calls` answers and `/api/me` says `calls: true`. A person can be called while one of their pages that takes calls is open (each browser can say it does not, in Settings › Thông báo; a phone's browser does not by default when its person has the app taking calls); `Calls__AppsTakeCalls` (`false`) also counts the Android app, and lets calls wake it, once the app takes calls. `Calls__RingSeconds` (45) is how long a call rings, `Calls__AliveSeconds` (30) how often a phone in a call says it is still there, `Calls__SilentSeconds` (90) how long a silent side is waited for, and `Calls__CallBurst` (3) and `Calls__SecondsBetweenCalls` (20) how fast one person may start calls.
+A person can be called (`docs/voice-calls.md`) while one of their pages that takes calls is open (each browser can say it does not, in Settings › Thông báo; a phone's browser does not by default when its person has the app taking calls), or while they have the Android app signed in and woken (below). `Calls__RingSeconds` (45) is how long a call rings, `Calls__AliveSeconds` (30) how often a phone in a call says it is still there, `Calls__SilentSeconds` (90) how long a silent side is waited for, and `Calls__CallBurst` (3) and `Calls__SecondsBetweenCalls` (20) how fast one person may start calls.
 
 A call's relay is Cloudflare Realtime TURN: set `Turn__KeyId` and `Turn__ApiToken` to a TURN key's ID and secret (both or neither; with only one the app refuses to start). Without them a phone gets a direct connection only, which fails between some networks. `Turn__LoginHours` (3) is how long a relay login lasts before a long call asks for a fresh one.
 

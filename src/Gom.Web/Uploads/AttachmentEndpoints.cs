@@ -52,8 +52,8 @@ public static class AttachmentEndpoints
         api.MapPost("/conversations/{id:guid}/attachments/copy", Copy);
         api.MapPut("/attachments/{id:guid}/poster", Poster);
         api.MapGet("/conversations/{id:guid}/media", Media);
-        api.MapGet("/attachments/{id:guid}", (Guid id, bool? play, HttpContext http, GomDbContext db, IServiceProvider sp, CancellationToken ct) => Fetch(id, thumb: false, http, db, sp, ct, play == true));
-        api.MapGet("/attachments/{id:guid}/thumb", (Guid id, HttpContext http, GomDbContext db, IServiceProvider sp, CancellationToken ct) => Fetch(id, thumb: true, http, db, sp, ct, play: false));
+        api.MapGet("/attachments/{id:guid}", (Guid id, bool? play, HttpContext http, GomDbContext db, IBlobStore store, CancellationToken ct) => Fetch(id, thumb: false, http, db, store, ct, play == true));
+        api.MapGet("/attachments/{id:guid}/thumb", (Guid id, HttpContext http, GomDbContext db, IBlobStore store, CancellationToken ct) => Fetch(id, thumb: true, http, db, store, ct, play: false));
     }
 
     /// <summary>
@@ -103,10 +103,9 @@ public static class AttachmentEndpoints
     /// Forwarding a picture or a file: makes a copy of one this person may fetch, as a new upload of theirs to this conversation (not yet
     /// in a message). It is a real copy, not a shared file, so taking the original back, or ending its group, cannot take it away.
     /// </summary>
-    private static async Task<IResult> Copy(Guid id, CopyRequest request, HttpContext http, GomDbContext db, TimeProvider clock, IServiceProvider services,
+    private static async Task<IResult> Copy(Guid id, CopyRequest request, HttpContext http, GomDbContext db, TimeProvider clock, IBlobStore store,
         IOptions<UploadOptions> options, UploadLimiter limiter, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(options.Value.Path)) return Error(StatusCodes.Status503ServiceUnavailable, "uploads_disabled");
         if (request.From is not { } from) return Error(StatusCodes.Status400BadRequest, "invalid_attachment");
 
         var me = GomClaims.User(http.User);
@@ -132,7 +131,6 @@ public static class AttachmentEndpoints
             Id = Guid.NewGuid(), ConversationId = id, UploaderId = me, Kind = source.Kind, Name = source.Name, ContentType = source.ContentType,
             Size = source.Size, Width = source.Width, Height = source.Height, Animated = source.Animated, DurationMs = source.DurationMs, CreatedAt = clock.GetUtcNow(),
         };
-        var store = services.GetRequiredService<IBlobStore>();
         try
         {
             // A video's still picture is copied when it has one (a sender's browser may not have made one).
@@ -163,11 +161,10 @@ public static class AttachmentEndpoints
             || await db.Messages.AnyAsync(m => m.Id == messageId && m.Seq > access.SeesAfter && !db.Hides.Any(h => h.UserId == me && h.MessageId == m.Id), ct);
     }
 
-    private static async Task<IResult> Upload(Guid id, string? name, HttpContext http, GomDbContext db, TimeProvider clock, IServiceProvider services,
+    private static async Task<IResult> Upload(Guid id, string? name, HttpContext http, GomDbContext db, TimeProvider clock, IBlobStore store,
         IOptions<UploadOptions> options, UploadLimiter limiter, ImageLimiter images, UploadMemory memory, CancellationToken ct)
     {
         var o = options.Value;
-        if (string.IsNullOrWhiteSpace(o.Path)) return Error(StatusCodes.Status503ServiceUnavailable, "uploads_disabled");
 
         var me = GomClaims.User(http.User);
         var access = await Access.Of(db, id, me, ct);
@@ -192,7 +189,7 @@ public static class AttachmentEndpoints
 
         // An MP4 goes to disk as it arrives; everything else is read into memory to be looked at.
         var head = await ReadHead(http.Request.Body, Mp4.HeadBytes, ct);
-        if (Mp4.LooksLikeMp4(head)) return await UploadVideo(id, me, name, head, http, db, clock, services, o, ct);
+        if (Mp4.LooksLikeMp4(head)) return await UploadVideo(id, me, name, head, http, db, clock, store, o, ct);
         var buffered = Math.Max(o.MaxFileBytes, o.MaxImageBytes);
         if (http.Request.ContentLength > buffered) return Error(StatusCodes.Status413PayloadTooLarge, "too_large");
 
@@ -263,7 +260,6 @@ public static class AttachmentEndpoints
         attachment.Size = main.Length;
         if (await OverDaily(db, me, main.Length, o, clock, ct)) return Error(StatusCodes.Status429TooManyRequests, "daily_upload_limit");
 
-        var store = services.GetRequiredService<IBlobStore>();
         await store.WriteAsync(attachmentId.ToString(), main, ct);
         try
         {
@@ -298,11 +294,10 @@ public static class AttachmentEndpoints
     /// as a file when it is small enough for one. The day's limit is checked once its size is known.
     /// </summary>
     private static async Task<IResult> UploadVideo(Guid id, Guid me, string? name, byte[] head, HttpContext http, GomDbContext db, TimeProvider clock,
-        IServiceProvider services, UploadOptions o, CancellationToken ct)
+        IBlobStore store, UploadOptions o, CancellationToken ct)
     {
         var attachment = new Attachment { Id = Guid.NewGuid(), ConversationId = id, UploaderId = me, Name = FileNames.Clean(name), CreatedAt = clock.GetUtcNow() };
         var key = attachment.Id.ToString();
-        var store = services.GetRequiredService<IBlobStore>();
         try
         {
             var size = await store.WriteStreamAsync(key, head, http.Request.Body, Math.Max(o.MaxVideoBytes, o.MaxFileBytes), ct);
@@ -345,7 +340,7 @@ public static class AttachmentEndpoints
     /// A video's still picture, made by the sender's browser, shown before it plays: only its uploader, only before it is in a message.
     /// It is made into a small WebP like any picture's small version; sent again, it replaces the first.
     /// </summary>
-    private static async Task<IResult> Poster(Guid id, HttpContext http, GomDbContext db, IServiceProvider services, IOptions<UploadOptions> options,
+    private static async Task<IResult> Poster(Guid id, HttpContext http, GomDbContext db, IBlobStore store, IOptions<UploadOptions> options,
         ImageLimiter images, UploadMemory memory, CancellationToken ct)
     {
         var o = options.Value;
@@ -369,7 +364,7 @@ public static class AttachmentEndpoints
         var result = await images.RunAsync(() => ImageProcessor.Process(received, plan, o));
         if (result is null) return Error(StatusCodes.Status503ServiceUnavailable, "busy");
         if (result.Problem is { } problem) return Error(StatusCodes.Status422UnprocessableEntity, problem == ImageProblem.TooManyPixels ? "image_dimensions" : "invalid_image");
-        await services.GetRequiredService<IBlobStore>().WriteAsync(id + ".t", result.Image!.Thumb, ct);
+        await store.WriteAsync(id + ".t", result.Image!.Thumb, ct);
         return Results.NoContent();
     }
 
@@ -400,7 +395,7 @@ public static class AttachmentEndpoints
         return buffer.ToArray();
     }
 
-    private static async Task<IResult> Fetch(Guid id, bool thumb, HttpContext http, GomDbContext db, IServiceProvider services, CancellationToken ct, bool play)
+    private static async Task<IResult> Fetch(Guid id, bool thumb, HttpContext http, GomDbContext db, IBlobStore store, CancellationToken ct, bool play)
     {
         var me = GomClaims.User(http.User);
         var a = await db.Attachments.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct);
@@ -411,7 +406,7 @@ public static class AttachmentEndpoints
         var video = a.Kind == AttachmentKind.Video;
         if (thumb && !picture && !video) return Results.NotFound();
 
-        var stream = services.GetRequiredService<IBlobStore>().OpenRead(thumb ? id + ".t" : id.ToString());
+        var stream = store.OpenRead(thumb ? id + ".t" : id.ToString());
         if (stream is null) return Results.NotFound();
 
         // A picture or a video may stay in the browser for a day (opening a conversation again must not fetch every picture again); it

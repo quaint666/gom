@@ -12,13 +12,13 @@ public static class AuthEndpoints
     {
         app.MapPost("/api/session", SignIn);
         app.MapDelete("/api/session", SignOut).RequireAuthorization("SignedIn");
-        app.MapGet("/api/me", async (HttpContext c, GomDbContext db, Microsoft.Extensions.Options.IOptions<Gom.Web.Uploads.UploadOptions> uploads, Microsoft.Extensions.Options.IOptions<Gom.Web.Chat.CallOptions> calls, TimeProvider clock, CancellationToken ct) =>
+        app.MapGet("/api/me", async (HttpContext c, GomDbContext db, TimeProvider clock, CancellationToken ct) =>
         {
             var me = GomClaims.User(c.User);
             var row = await db.Users.Where(u => u.Id == me).Select(u => new { u.AvatarId, u.CoverId, u.About, u.Language, u.Palette, u.Pattern, TwoStep = u.TwoStepKey != null }).SingleAsync(ct);
             var now = clock.GetUtcNow();
             // The Android app signed in somewhere and taking calls: a phone's browser then leaves the ringing to it (Settings).
-            var appCalls = calls.Value.Enabled && calls.Value.AppsTakeCalls && await (
+            var appCalls = await (
                 from s in db.Sessions
                 where s.UserId == me && s.RevokedAt == null && s.ExpiresAt > now
                 join d in db.FcmDevices on s.Id equals d.SessionId
@@ -30,10 +30,6 @@ public static class AuthEndpoints
             displayName = c.User.FindFirst(GomClaims.DisplayName)!.Value,
             isOwner = c.User.FindFirst(GomClaims.IsOwner)!.Value == "true",
             readReceipts = c.User.FindFirst(GomClaims.ReadReceipts)!.Value == "true",
-            // Whether this server takes pictures and files, so the page does not offer what can only fail.
-            uploads = !string.IsNullOrWhiteSpace(uploads.Value.Path),
-            // Whether this server takes voice calls (the app shows the call button only then).
-            calls = calls.Value.Enabled,
             appCalls,
             avatar = row.AvatarId,
             cover = row.CoverId,
