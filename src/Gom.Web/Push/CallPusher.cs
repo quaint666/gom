@@ -26,7 +26,9 @@ public sealed class CallPushQueue(FcmAccount account, ILogger<CallPushQueue> log
     public void Enqueue(CallPush job)
     {
         if (!Enabled) return;
-        if (!_jobs.Writer.TryWrite(job)) log.LogWarning("call push queue full; a call push was dropped");
+        if (_jobs.Writer.TryWrite(job)) return;
+        Telemetry.PushDropped.Add(1, new KeyValuePair<string, object?>("queue", "call"));
+        log.LogWarning("call push queue full; a call push was dropped");
     }
 }
 
@@ -82,7 +84,11 @@ public sealed class CallPusher(CallPushQueue queue, IServiceScopeFactory scopes,
                 }
             }
             if (result?.Gone == true) await db.FcmDevices.Where(x => x.Id == d.Id).ExecuteDeleteAsync(ct);
-            else if (result is { Status: not (>= 200 and < 300) }) log.LogWarning("FCM answered {Status} to a call push", result.Status);
+            else if (result is { Status: not (>= 200 and < 300) })
+            {
+                Telemetry.PushFailed.Add(1, new KeyValuePair<string, object?>("via", "fcm"));
+                log.LogWarning("FCM answered {Status} to a call push", result.Status);
+            }
         }
     }
 

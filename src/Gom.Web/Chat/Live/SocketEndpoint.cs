@@ -102,7 +102,11 @@ public static class SocketEndpoint
     public static void LogEnd(ILogger log, Connection connection, string lost, int? clientCode, int age)
     {
         // The server's own reason first: giving up on a send aborts the line, which the reading side then reports as well.
-        if (connection.ClosedByServer) log.LogInformation("Socket closed: by the server, code {Code}, reason {Reason}, after {AgeSeconds} s", connection.CloseCode, connection.CloseReason, age);
+        if (connection.ClosedByServer)
+        {
+            Telemetry.SocketsClosed.Add(1, new("code", connection.CloseCode), new("reason", connection.CloseReason));
+            log.LogInformation("Socket closed: by the server, code {Code}, reason {Reason}, after {AgeSeconds} s", connection.CloseCode, connection.CloseReason, age);
+        }
         else if (lost != "") log.LogInformation("Socket closed: {Who}, after {AgeSeconds} s", lost, age);
         else log.LogInformation("Socket closed: by the client, code {Code}, after {AgeSeconds} s", clientCode ?? 1005, age);
     }

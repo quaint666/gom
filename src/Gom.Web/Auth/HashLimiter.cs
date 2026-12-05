@@ -10,7 +10,7 @@ public sealed class HashLimiter(int slots, TimeSpan wait)
 
     public async Task<T?> RunAsync<T>(Func<T> work) where T : struct
     {
-        if (!await _slots.WaitAsync(wait)) return null;
+        if (!await _slots.WaitAsync(wait)) { Telemetry.PasswordChecksRefused.Add(1); return null; }
         try { return await Task.Run(work); }
         finally { _slots.Release(); }
     }

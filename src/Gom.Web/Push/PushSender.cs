@@ -170,14 +170,17 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
                 timeout.CancelAfter(TimeSpan.FromSeconds(_o.TimeoutSeconds));
                 var result = await fcm.SendAsync(app.Token, data, Math.Min(_o.TtlSeconds, FcmMaxTtl), high, timeout.Token);
                 if (result.Gone) await db.FcmDevices.Where(d => d.Id == app.Id).ExecuteDeleteAsync(ct);
-                else if (result.Status is < 200 or >= 300) log.LogWarning("FCM answered {Status}", result.Status);
+                else if (result.Status is < 200 or >= 300) { Failed("fcm"); log.LogWarning("FCM answered {Status}", result.Status); }
             }
             catch (Exception e) when (!ct.IsCancellationRequested)
             {
+                Failed("fcm");
                 log.LogWarning("FCM push failed: {Error}", e.GetType().Name);
             }
         }
     }
+
+    private static void Failed(string via) => Telemetry.PushFailed.Add(1, new KeyValuePair<string, object?>("via", via));
 
     /// <summary>Encrypts and hands one notification to one device's push service; forgets a device its service says is gone.</summary>
     private async Task SendAsync(GomDbContext db, Guid id, string endpoint, byte[] p256dh, byte[] auth, object payload, string urgency, string topic,
@@ -198,10 +201,11 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
             timeout.CancelAfter(TimeSpan.FromSeconds(_o.TimeoutSeconds));
             var status = await transport.SendAsync(endpoint, headers, encrypted, timeout.Token);
             if (status is 404 or 410) await db.PushSubscriptions.Where(p => p.Id == id).ExecuteDeleteAsync(ct);
-            else if (status is < 200 or >= 300) log.LogWarning("push service {Host} answered {Status}", new Uri(endpoint).Host, status);
+            else if (status is < 200 or >= 300) { Failed("web"); log.LogWarning("push service {Host} answered {Status}", new Uri(endpoint).Host, status); }
         }
         catch (Exception e) when (!ct.IsCancellationRequested)
         {
+            Failed("web");
             log.LogWarning("push to {Host} failed: {Error}", new Uri(endpoint).Host, e.GetType().Name);
         }
     }

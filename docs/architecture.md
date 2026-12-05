@@ -441,6 +441,8 @@ flowchart LR
     classDef component fill:#85bbf0,stroke:#5d82a8,color:#000
 ```
 
+- **Metrics** (`Telemetry.cs`), when `Metrics__Port` is set: Prometheus text at `/metrics` on that port alone, by OpenTelemetry
+  (`docs/configuration.md`). The start line of the log names the release and the commit.
 - **One image** built from the `Dockerfile` holds the site and a migration bundle (`/app/efbundle`), which is run before each
   start: the app does not migrate itself. The image has no SDK, no Node and no source. Base images are pinned by tag and digest.
 - **CI** (`.github/workflows/`): `tests` runs the TypeScript check, the page tests, the bundle and `dotnet test` against

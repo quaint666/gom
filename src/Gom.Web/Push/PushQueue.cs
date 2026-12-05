@@ -57,6 +57,8 @@ public sealed class PushQueue(IOptions<PushOptions> options, FcmAccount fcm, ILo
     public void Enqueue(PushJob job)
     {
         if (!Enabled) return;
-        if (!_jobs.Writer.TryWrite(job)) log.LogWarning("push queue full; a notification was dropped");
+        if (_jobs.Writer.TryWrite(job)) return;
+        Telemetry.PushDropped.Add(1, new KeyValuePair<string, object?>("queue", "message"));
+        log.LogWarning("push queue full; a notification was dropped");
     }
 }

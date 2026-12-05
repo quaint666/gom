@@ -124,6 +124,7 @@ jobs:
             -e Owner__GomId=ci_owner -e Owner__Password=ci-only-password-not-a-secret \
             -e TwoStep__EncryptionKey=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8= \
             -e Uploads__Path=/tmp/uploads \
+            -e Metrics__Port=9464 \
             -e DOTNET_DbgEnableMiniDump=1 -e DOTNET_DbgMiniDumpType=1 -e DOTNET_EnableCrashReport=1 \
             -e DOTNET_DbgMiniDumpName=/tmp/gom-crash.%p \
             "$APP_IMAGE:$TAG"
@@ -134,6 +135,10 @@ jobs:
           [ "$(docker exec "$CI_NAME-web" wget -qO- http://localhost:8080/healthz)" = '{"status":"ok"}' ]
           [ "$(docker exec "$CI_NAME-web" id -u)" != 0 ]
           docker logs "$CI_NAME-web" 2>&1 | grep -qF "Gom $(cat VERSION) ($TAG) starting"
+          # Metrics answer on their own port, to localhost as a collector on the machine asks, and nowhere on the site's port.
+          docker exec "$CI_NAME-web" wget -qO- http://localhost:9464/metrics | grep -q '^http_server_request_duration_seconds_count'
+          CODE=0; docker exec "$CI_NAME-web" wget -qO- http://localhost:8080/metrics >/dev/null 2>&1 || CODE=$?; [ "$CODE" -ne 0 ]
+          CODE=0; docker exec "$CI_NAME-web" wget -qO- http://localhost:9464/healthz >/dev/null 2>&1 || CODE=$?; [ "$CODE" -ne 0 ]
           CODE=0; docker exec "$CI_NAME-web" wget -qO- --header='Host: evil.example' http://127.0.0.1:8080/healthz >/dev/null 2>&1 || CODE=$?
           echo "a host that is not allowed: wget exit code $CODE"
           [ "$CODE" -ne 0 ]

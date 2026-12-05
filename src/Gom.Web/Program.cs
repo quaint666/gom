@@ -34,6 +34,10 @@ builder.WebHost.ConfigureKestrel(o =>
     o.Limits.MaxConcurrentUpgradedConnections = serverLimits.MaxSockets;
 });
 
+// Numbers about the server for Prometheus, on a port of their own; off unless Metrics__Port is set (Telemetry.cs).
+var metricsPort = Telemetry.Port(builder.Configuration["Metrics:Port"]);
+if (metricsPort is { } listenOn) builder.AddTelemetry(listenOn);
+
 // Behind a proxy chain the visitor's address and "https" arrive in X-Forwarded-*. ForwardedHeaders:Hops is how many
 // proxies sit in front of the app (staging and production: two, so 2). It is 0 by default, so a copy on a laptop
 // never believes a header a visitor sends. When it is on, the app must be reachable only through the proxy: callers are
@@ -176,6 +180,7 @@ if (args.Contains("--two-step-off"))
     return;
 }
 
+if (metricsPort is { } scraped) app.UseTelemetry(scraped);   // first: nothing else of the site answers on that port
 if (proxyHops > 0) app.UseForwardedHeaders();
 app.UseMiddleware<SecurityHeaders>();
 app.UseMiddleware<ServerFailures>();
