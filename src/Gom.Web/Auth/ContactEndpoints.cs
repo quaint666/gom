@@ -1,3 +1,4 @@
+using static Gom.Web.ApiErrors;
 using System.Globalization;
 using Gom.Web.Data;
 using Microsoft.EntityFrameworkCore;
@@ -34,8 +35,6 @@ public static class ContactEndpoints
         owner.MapGet("/contact", List);
         owner.MapDelete("/contact/{id:guid}", Delete);
     }
-
-    private static IResult Error(int status, string error) => Results.Json(new { error }, statusCode: status);
 
     /// <summary>Trimmed, 1 to <paramref name="max"/> characters, no control or invisible formatting characters (new lines only where allowed).</summary>
     public static string? Clean(string? input, int max, bool lines)

@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace Gom.Web.Chat.Live;
 
-public sealed record EventDto(long Seq, string Kind, MessageEndpoints.MessageDto? Message);
+public sealed record EventDto(long Seq, string Kind, MessageDto? Message);
 
 /// <summary>The JSON the socket speaks. Every frame has a "t" (type); a conversation's frames also have "c".</summary>
 public static class Frames
@@ -36,7 +36,7 @@ public static class Frames
 
     // ---- calls (docs/voice-calls.md): every call frame is {"t": "call", "id", "c", "kind", ...}. A page that does not take calls ignores them.
     /// <summary>"Someone is calling you": to every device of the person called.</summary>
-    public static byte[] CallIncoming(Guid call, Guid conversation, MessageEndpoints.PersonDto from) => Json(new { t = "call", id = call, c = conversation, kind = "incoming", from });
+    public static byte[] CallIncoming(Guid call, Guid conversation, PersonDto from) => Json(new { t = "call", id = call, c = conversation, kind = "incoming", from });
     /// <summary>"They answered", with their answer: to the caller's device only.</summary>
     public static byte[] CallAccepted(Guid call, Guid conversation, string sdp) => Json(new { t = "call", id = call, c = conversation, kind = "accepted", sdp });
     /// <summary>"You answered on another device": to the person's other devices, which stop ringing.</summary>

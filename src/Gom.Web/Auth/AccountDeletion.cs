@@ -1,3 +1,4 @@
+using static Gom.Web.ApiErrors;
 using Gom.Web.Chat;
 using Gom.Web.Chat.Live;
 using Gom.Web.Data;
@@ -19,8 +20,6 @@ public static class AccountDeletion
     public const string DeletedName = "Tài khoản đã xóa";
 
     public sealed record DeleteRequest(string? GomId);
-
-    private static IResult Error(string code) => Results.BadRequest(new { error = code });
 
     internal static async Task<IResult> Delete([FromBody] DeleteRequest request, HttpContext http, GomDbContext db, TimeProvider clock, LiveDelivery live,
         ConnectionRegistry sockets, IBlobStore blobs, Chat.CallRelay relay, CancellationToken ct)
@@ -83,7 +82,7 @@ public static class AccountDeletion
             }
 
             // Their calls go, with their lines in the chat (docs/voice-calls.md, decision 16); one still going ends for the other side.
-            unfinished = await Chat.CallEndpoints.DeleteRecords(db, me, ct);
+            unfinished = await Chat.CallRecords.DeleteRecords(db, me, ct);
             await db.Friendships.Where(f => f.UserLow == me || f.UserHigh == me).ExecuteDeleteAsync(ct);
             await db.Blocks.Where(b => b.BlockerId == me || b.BlockedId == me).ExecuteDeleteAsync(ct);
             await db.JoinRequests.Where(j => j.UserId == me || j.RequestedBy == me).ExecuteDeleteAsync(ct);

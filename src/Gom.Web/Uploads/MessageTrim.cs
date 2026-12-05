@@ -1,3 +1,4 @@
+using static Gom.Web.ApiErrors;
 using Gom.Web.Auth;
 using Gom.Web.Chat;
 using Gom.Web.Chat.Live;
@@ -23,8 +24,6 @@ public static class MessageTrim
     public sealed record TrimResult(int Messages, StorageEndpoints.Totals Pictures, StorageEndpoints.Totals Files, int Conversations, StorageEndpoints.Totals Videos, DateTimeOffset Before);
 
     private sealed record Rule(DateTimeOffset Before, string Where, Guid? Group, bool Announcements);
-
-    private static IResult Error(string code) => Results.BadRequest(new { error = code });
 
     public static void MapMessageTrim(this RouteGroupBuilder owner)
     {

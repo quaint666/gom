@@ -1,3 +1,4 @@
+using static Gom.Web.ApiErrors;
 using System.Globalization;
 using Gom.Web.Auth;
 using Gom.Web.Chat;
@@ -18,8 +19,6 @@ public static class AvatarEndpoints
     /// <summary>The side of the larger square kept beside it, for a picture looked at on its own.</summary>
     public const int LargeEdge = 1080;
     private const int Quality = 82;
-
-    private static IResult Error(int status, string code) => Results.Json(new { error = code }, statusCode: status);
 
     public static void MapAvatars(this IEndpointRouteBuilder app)
     {
@@ -76,7 +75,7 @@ public static class AvatarEndpoints
         var kept = false;
         try
         {
-            var received = await AttachmentEndpoints.ReadLimited(http.Request.Body, most, ct);
+            var received = await AttachmentFiles.ReadLimited(http.Request.Body, most, ct);
             if (received is null) return (null, Error(StatusCodes.Status413PayloadTooLarge, "too_large"));
             if (received.Length == 0) return (null, Error(StatusCodes.Status400BadRequest, "empty_upload"));
             kept = true;

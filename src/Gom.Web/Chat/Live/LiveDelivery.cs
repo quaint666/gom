@@ -1,4 +1,5 @@
 using Gom.Web.Data;
+using Gom.Web.Social;
 using Microsoft.EntityFrameworkCore;
 
 namespace Gom.Web.Chat.Live;
@@ -51,7 +52,7 @@ public sealed class LiveDelivery(ConnectionRegistry registry, ILogger<LiveDelive
             if (access is null || access.Kind == ConversationKind.Announce) return;   // nobody types in the announcements
             var name = await db.Users.AsNoTracking().Where(u => u.Id == person && u.ShareReadReceipts).Select(u => u.DisplayName).SingleOrDefaultAsync(ct);
             if (name is null) return;
-            if (access.Kind == ConversationKind.Direct && !await MessageEndpoints.StillFriends(db, conversation, person, ct)) return;
+            if (access.Kind == ConversationKind.Direct && !await Friendships.StillFriends(db, conversation, person, ct)) return;
             var watchers = await (from m in db.Members.AsNoTracking() where m.ConversationId == conversation && m.UserId != person
                                   join u in db.Users.Unlocked() on m.UserId equals u.Id where u.ShareReadReceipts select m.UserId).ToListAsync(ct);
             var frame = Frames.Typing(conversation, person, name);
@@ -97,7 +98,7 @@ public sealed class LiveDelivery(ConnectionRegistry registry, ILogger<LiveDelive
     /// <summary>Sends one step of the stream (a message created or recalled) to every member's devices.</summary>
     /// <param name="eventSeq">The step's own number; for a recall it is later than the message's.</param>
     /// <param name="parentSeq">For an answer, the number of the message it quotes: members who joined after it are not shown its words or its writer.</param>
-    public async Task PublishAsync(GomDbContext db, long eventSeq, string kind, MessageEndpoints.MessageDto message, long? parentSeq = null)
+    public async Task PublishAsync(GomDbContext db, long eventSeq, string kind, MessageDto message, long? parentSeq = null)
     {
         try
         {

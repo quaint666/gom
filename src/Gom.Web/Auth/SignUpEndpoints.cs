@@ -1,3 +1,4 @@
+using static Gom.Web.ApiErrors;
 using System.Globalization;
 using Gom.Web.Data;
 using Microsoft.EntityFrameworkCore;
@@ -36,8 +37,6 @@ public static class SignUpEndpoints
         owner.MapPost("/join-requests/{gomId}/refuse", Refuse);
         owner.MapDelete("/join-requests/{gomId}", Delete);
     }
-
-    private static IResult Error(int status, string error) => Results.Json(new { error }, statusCode: status);
 
     private static async Task<bool> Open(GomDbContext db, CancellationToken ct) => await db.Site.Select(s => s.OpenSignUp).SingleAsync(ct);
 
@@ -97,7 +96,7 @@ public static class SignUpEndpoints
         {
             return Error(StatusCodes.Status409Conflict, "id_taken");
         }
-        var started = AuthEndpoints.StartSession(http, db, user.Id, now, options.Value);
+        var started = NewSession.Start(http, db, user.Id, now, options.Value);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
 
@@ -159,7 +158,7 @@ public static class SignUpEndpoints
         var user = await RequestId(db, gomId, ct);
         if (user == Guid.Empty) return Results.NotFound();
         var owner = GomClaims.User(http.User);
-        if (request?.Group is { } wanted && !await Social.GroupEndpoints.OwnerMayAddTo(db, wanted, owner, ct)) return Error(StatusCodes.Status400BadRequest, "not_allowed");
+        if (request?.Group is { } wanted && !await Social.GroupAdmission.OwnerMayAddTo(db, wanted, owner, ct)) return Error(StatusCodes.Status400BadRequest, "not_allowed");
         var now = clock.GetUtcNow();
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         if (await db.Users.Where(u => u.Id == user && u.RequestedAt != null)
@@ -169,7 +168,7 @@ public static class SignUpEndpoints
         db.Friendships.Add(new Friendship { UserLow = low, UserHigh = high, RequestedBy = owner, Status = FriendStatus.Accepted, CreatedAt = now, AcceptedAt = now });
         await db.SaveChangesAsync(ct);
         await Chat.Announcements.JoinAsync(db, user, clock, ct);
-        var added = request?.Group is { } group ? await Social.GroupEndpoints.AdmitFromOwnerAsync(db, group, owner, user, now, chat.Value.MaxGroupMembers, ct) : null;
+        var added = request?.Group is { } group ? await Social.GroupAdmission.AdmitFromOwnerAsync(db, group, owner, user, now, chat.Value.MaxGroupMembers, ct) : null;
         await tx.CommitAsync(ct);
         if (added is not null)
         {

@@ -274,3 +274,25 @@ public class ProxyTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Throws<InvalidOperationException>(() => factory.CreateClient());
     }
 }
+
+/// <summary>A service wired up wrongly stops the start, in production as on a laptop, rather than failing the first request that needs it.</summary>
+public class StartupCheckTests(AppFixture app) : IClassFixture<AppFixture>
+{
+    private interface IMissing;
+    private sealed class NeedsMissing(IMissing missing)
+    {
+        public IMissing Missing => missing;
+    }
+
+    [Fact]
+    public async Task A_service_that_cannot_be_built_stops_the_start_in_production()
+    {
+        await using var factory = app.Factory.WithWebHostBuilder(b =>
+        {
+            b.UseEnvironment("Production");
+            b.ConfigureServices(s => s.AddSingleton<NeedsMissing>());
+        });
+        var e = Assert.ThrowsAny<Exception>(() => factory.CreateClient());
+        Assert.Contains("NeedsMissing", e.ToString());
+    }
+}

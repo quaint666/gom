@@ -1,3 +1,4 @@
+using static Gom.Web.ApiErrors;
 using Gom.Web.Auth;
 using Gom.Web.Chat;
 using Gom.Web.Data;
@@ -13,8 +14,6 @@ public static class CoverEndpoints
     /// <summary>The largest strip kept: sharp across a card on a screen of three pixels to one. Its shape is the shape of every cover.</summary>
     public const int Width = 1600, Height = 600;
     private const int Quality = 82;
-
-    private static IResult Error(int status, string code) => Results.Json(new { error = code }, statusCode: status);
 
     public static void MapCovers(this IEndpointRouteBuilder app)
     {

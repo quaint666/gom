@@ -80,7 +80,7 @@ public static class LinkEndpoints
         var days = request?.Days ?? options.Value.InviteDays;
         var uses = request?.Uses ?? options.Value.InviteMaxUses;
         if (days is < 1 or > MaxInviteDays || uses is < 0 or > MaxInviteUses) return Results.BadRequest(new { error = "invalid_invite" });
-        if (request?.Group is { } group && !await Social.GroupEndpoints.OwnerMayAddTo(db, group, GomClaims.User(http.User), ct))
+        if (request?.Group is { } group && !await Social.GroupAdmission.OwnerMayAddTo(db, group, GomClaims.User(http.User), ct))
             return Results.BadRequest(new { error = "invalid_invite" });
 
         var now = clock.GetUtcNow();
@@ -199,11 +199,11 @@ public static class LinkEndpoints
             UserLow = low, UserHigh = high, RequestedBy = link.CreatedBy, Status = FriendStatus.Accepted, CreatedAt = now, AcceptedAt = now,
         });
 
-        var started = AuthEndpoints.StartSession(http, db, user.Id, now, options.Value);
+        var started = NewSession.Start(http, db, user.Id, now, options.Value);
         await db.SaveChangesAsync(ct);
         await Chat.Announcements.JoinAsync(db, user.Id, clock, ct);
         // The invite's group, if it still can take them; the account is made either way.
-        var added = link.GroupId is { } group ? await Social.GroupEndpoints.AdmitFromOwnerAsync(db, group, link.CreatedBy, user.Id, now, chat.Value.MaxGroupMembers, ct) : null;
+        var added = link.GroupId is { } group ? await Social.GroupAdmission.AdmitFromOwnerAsync(db, group, link.CreatedBy, user.Id, now, chat.Value.MaxGroupMembers, ct) : null;
         await tx.CommitAsync(ct);
 
         SessionCookie.Set(http.Response, started.Token, started.Expires);
@@ -252,7 +252,7 @@ public static class LinkEndpoints
             .SetProperty(u => u.TwoStepKey, (byte[]?)null).SetProperty(u => u.TwoStepLastStep, 0L), ct);
         // Whoever held the old password, on whatever device, is signed out.
         await db.Sessions.Where(s => s.UserId == found.UserId && s.RevokedAt == null).ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, now), ct);
-        var started = AuthEndpoints.StartSession(http, db, found.UserId, now, options.Value);
+        var started = NewSession.Start(http, db, found.UserId, now, options.Value);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
 

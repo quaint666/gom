@@ -18,14 +18,14 @@ public class ApiShapeTests
     /// <summary>The server's record and the page's interface that reads it.</summary>
     private static readonly (Type Server, string Page)[] Shapes =
     [
-        (typeof(MessageEndpoints.MessageDto), "ChatMessage"),
-        (typeof(MessageEndpoints.PersonDto), "Sender"),
+        (typeof(MessageDto), "ChatMessage"),
+        (typeof(PersonDto), "Sender"),
         (typeof(ReplyDto), "Reply"),
         (typeof(ReactionDto), "Reaction"),
         (typeof(NoticeDto), "Notice"),
         (typeof(CallNoticeDto), "CallLine"),
         (typeof(EventDto), "ChatEvent"),
-        (typeof(AttachmentEndpoints.AttachmentDto), "Attachment"),
+        (typeof(AttachmentDto), "Attachment"),
         (typeof(AttachmentEndpoints.MediaItem), "MediaItem"),
         (typeof(StorageEndpoints.StorageDto), "Storage"),
         (typeof(StorageEndpoints.GroupDto), "GroupUse"),

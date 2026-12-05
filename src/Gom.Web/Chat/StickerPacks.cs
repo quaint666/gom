@@ -1,3 +1,4 @@
+using static Gom.Web.ApiErrors;
 using Gom.Web.Auth;
 using Gom.Web.Data;
 using Gom.Web.Uploads;
@@ -47,8 +48,6 @@ public static class StickerPacks
     public static async Task<bool> MaySend(GomDbContext db, string code, Guid conversation, Guid me, bool owner, CancellationToken ct) =>
         Stickers.Allowed.Contains(code)
         || (IdOf(code) is { } id && await db.CustomStickers.AnyAsync(s => s.Id == id && s.DeletedAt == null && For(db, me, owner, conversation).Any(p => p.Id == s.PackId), ct));
-
-    private static IResult Error(int status, string code) => Results.Json(new { error = code }, statusCode: status);
 
     public static void MapStickerPacks(this IEndpointRouteBuilder app)
     {
@@ -167,7 +166,7 @@ public static class StickerPacks
         var wait = TimeSpan.FromSeconds(o.ImageWaitSeconds);
         using var bodyHold = await memory.Bodies.EnterAsync(Math.Min(http.Request.ContentLength ?? MaxBytes, memory.Bodies.Total), wait);
         if (bodyHold is null) return Error(StatusCodes.Status503ServiceUnavailable, "busy");
-        var received = await AttachmentEndpoints.ReadLimited(http.Request.Body, MaxBytes, ct);
+        var received = await AttachmentFiles.ReadLimited(http.Request.Body, MaxBytes, ct);
         if (received is null) return Error(StatusCodes.Status413PayloadTooLarge, "too_large");
         if (received.Length == 0) return Error(StatusCodes.Status400BadRequest, "empty_upload");
 

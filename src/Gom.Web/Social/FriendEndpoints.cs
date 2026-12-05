@@ -1,3 +1,4 @@
+using static Gom.Web.ApiErrors;
 using Gom.Web.Auth;
 using Gom.Web.Data;
 using Microsoft.EntityFrameworkCore;
@@ -22,8 +23,6 @@ public static class FriendEndpoints
         api.MapPost("/blocks/{gomId}", Block);
         api.MapDelete("/blocks/{gomId}", Unblock);
     }
-
-    private static IResult Error(int status, string code) => Results.Json(new { error = code }, statusCode: status);
 
     /// <summary>
     /// The member with this exact Gom ID (any case, spaces trimmed), or null. A locked member counts as absent, and so does anything that

@@ -1,3 +1,4 @@
+using static Gom.Web.ApiErrors;
 using Gom.Web.Auth;
 using Gom.Web.Chat.Live;
 using Gom.Web.Data;
@@ -42,20 +43,11 @@ public static class CallEndpoints
         api.MapPost("/{id:guid}/alive", Alive);
     }
 
-    private static IResult Error(int status, string error) => Results.Json(new { error }, statusCode: status);
-
     private static IResult TooMany(HttpContext http, TimeSpan wait)
     {
         http.Response.Headers.RetryAfter = ((int)Math.Ceiling(wait.TotalSeconds)).ToString(System.Globalization.CultureInfo.InvariantCulture);
         return Error(StatusCodes.Status429TooManyRequests, "too_many_calls");
     }
-
-    public static string Name(CallState state) => state switch { CallState.Ringing => "ringing", CallState.Active => "active", _ => "ended" };
-
-    public static string Name(CallOutcome outcome) => outcome switch
-    {
-        CallOutcome.Completed => "completed", CallOutcome.Missed => "missed", CallOutcome.Declined => "declined", CallOutcome.Busy => "busy", _ => "failed",
-    };
 
     /// <summary>An offer or answer: some text, not too long, as WebRTC writes it (lines of printable ASCII). Null when it is not.</summary>
     private static string? CleanSdp(string? sdp)
@@ -99,7 +91,7 @@ public static class CallEndpoints
         var inIt = session == k.CallerSessionId || session == k.AnswerSessionId;
         return new
         {
-            id = k.Id, conversationId = k.ConversationId, state = Name(k.State), outcome = k.Outcome is { } x ? Name(x) : null,
+            id = k.Id, conversationId = k.ConversationId, state = CallRecords.Name(k.State), outcome = k.Outcome is { } x ? CallRecords.Name(x) : null,
             // The caller's picture, for the app's ringing screen (the two are friends, who may see each other's pictures).
             callerId = k.CallerId, calleeId = k.CalleeId, caller = new { id = k.CallerId, displayName = callerName, avatar = callerAvatar },
             createdAt = k.CreatedAt, answeredAt = k.AnsweredAt, endedAt = k.EndedAt, v = k.Version,
@@ -170,7 +162,7 @@ public static class CallEndpoints
                 db.Calls.Add(call);
                 await db.SaveChangesAsync(ct);
                 relay.Claim(call.Id, me, session);
-                await EndAsync(db, relay, live, push, call.Id, CallOutcome.Busy, now, ct);
+                await CallRecords.EndAsync(db, relay, live, push, call.Id, CallOutcome.Busy, now, ct);
                 var busy = await db.Calls.AsNoTracking().SingleAsync(k => k.Id == call.Id, ct);
                 return await Described(db, busy, me, session, relay, o, ct);
             }
@@ -178,7 +170,7 @@ public static class CallEndpoints
         relay.Offer(call.Id, sdp);
         relay.Claim(call.Id, me, session);
         var caller = await db.Users.Where(u => u.Id == me).Select(u => new { u.Id, u.DisplayName, u.AvatarId }).SingleAsync(ct);
-        relay.Send(peer, Frames.CallIncoming(call.Id, conversation, new MessageEndpoints.PersonDto(caller.Id, caller.DisplayName)));
+        relay.Send(peer, Frames.CallIncoming(call.Id, conversation, new PersonDto(caller.Id, caller.DisplayName)));
         relay.Wake(new Push.CallPush(call.Id, peer, Ring: true, Until: now.AddSeconds(o.RingSeconds)));
         return Results.Ok(Describe(call, me, session, relay, o, caller.DisplayName, caller.AvatarId));
     }
@@ -243,10 +235,10 @@ public static class CallEndpoints
         var call = await Mine(db, id, me, ct);
         if (call is null || call.CalleeId != me) return Results.NotFound();
         var now = clock.GetUtcNow();
-        if (call.State == CallState.Ringing && RangOut(call, now, o)) { await EndAsync(db, relay, live, push, id, CallOutcome.Missed, now, ct); return Error(StatusCodes.Status409Conflict, "call_ended"); }
-        if (call.State == CallState.Ringing && !await Friends(db, call.CallerId, me, ct)) { await EndAsync(db, relay, live, push, id, CallOutcome.Failed, now, ct); return Error(StatusCodes.Status403Forbidden, "not_friends"); }
+        if (call.State == CallState.Ringing && RangOut(call, now, o)) { await CallRecords.EndAsync(db, relay, live, push, id, CallOutcome.Missed, now, ct); return Error(StatusCodes.Status409Conflict, "call_ended"); }
+        if (call.State == CallState.Ringing && !await Friends(db, call.CallerId, me, ct)) { await CallRecords.EndAsync(db, relay, live, push, id, CallOutcome.Failed, now, ct); return Error(StatusCodes.Status403Forbidden, "not_friends"); }
         // Without the caller's offer (the server restarted while it rang) there is nothing to answer: the call fails, and is tried again.
-        if (call.State == CallState.Ringing && relay.Of(id)?.Offer is null) { await EndAsync(db, relay, live, push, id, CallOutcome.Failed, now, ct); return Error(StatusCodes.Status409Conflict, "call_ended"); }
+        if (call.State == CallState.Ringing && relay.Of(id)?.Offer is null) { await CallRecords.EndAsync(db, relay, live, push, id, CallOutcome.Failed, now, ct); return Error(StatusCodes.Status409Conflict, "call_ended"); }
 
         // The first device to answer wins; the others hear it was answered elsewhere.
         var won = await db.Calls.Where(k => k.Id == id && k.State == CallState.Ringing).ExecuteUpdateAsync(s => s
@@ -271,7 +263,7 @@ public static class CallEndpoints
         var me = GomClaims.User(http.User);
         var call = await Mine(db, id, me, ct);
         if (call is null || call.CalleeId != me) return Results.NotFound();
-        if (call.State == CallState.Ringing) await EndAsync(db, relay, live, push, id, CallOutcome.Declined, clock.GetUtcNow(), ct);
+        if (call.State == CallState.Ringing) await CallRecords.EndAsync(db, relay, live, push, id, CallOutcome.Declined, clock.GetUtcNow(), ct);
         return Results.NoContent();
     }
 
@@ -289,10 +281,10 @@ public static class CallEndpoints
         switch (call.State)
         {
             case CallState.Ringing:
-                await EndAsync(db, relay, live, push, id, me == call.CallerId ? CallOutcome.Missed : CallOutcome.Declined, now, ct);
+                await CallRecords.EndAsync(db, relay, live, push, id, me == call.CallerId ? CallOutcome.Missed : CallOutcome.Declined, now, ct);
                 break;
             case CallState.Active when session == call.CallerSessionId || session == call.AnswerSessionId:
-                await EndAsync(db, relay, live, push, id, CallOutcome.Completed, now, ct);
+                await CallRecords.EndAsync(db, relay, live, push, id, CallOutcome.Completed, now, ct);
                 break;
             case CallState.Active:
                 return Error(StatusCodes.Status403Forbidden, "not_in_call");
@@ -333,65 +325,5 @@ public static class CallEndpoints
         if (me == call.CallerId) await db.Calls.Where(k => k.Id == id && k.State == CallState.Active).ExecuteUpdateAsync(s => s.SetProperty(k => k.CallerSeenAt, now), ct);
         else await db.Calls.Where(k => k.Id == id && k.State == CallState.Active).ExecuteUpdateAsync(s => s.SetProperty(k => k.CalleeSeenAt, now), ct);
         return Results.NoContent();
-    }
-
-    /// <summary>
-    /// Ends a call once, however many ask at the same moment: its state, who is in a call, and the line in the chat in one transaction
-    /// (the conversation locked as a send locks it); then, after the commit, both people's devices hear it and the line goes out as any
-    /// notice does. <paramref name="at"/> is when it ended (for a call that went silent, when it was last heard from). False when it had
-    /// ended already.
-    /// </summary>
-    public static async Task<bool> EndAsync(GomDbContext db, CallRelay relay, LiveDelivery live, Push.PushQueue push, Guid id, CallOutcome outcome, DateTimeOffset at, CancellationToken ct)
-    {
-        Message notice;
-        Call call;
-        await using (var tx = await db.Database.BeginTransactionAsync(ct))
-        {
-            var conversation = await db.Calls.Where(k => k.Id == id).Select(k => (Guid?)k.ConversationId).SingleOrDefaultAsync(ct);
-            if (conversation is null) return false;
-            await Conversations.Lock(db, conversation.Value, ct);
-            var ended = await db.Calls.Where(k => k.Id == id && k.State != CallState.Ended).ExecuteUpdateAsync(s => s
-                .SetProperty(k => k.State, CallState.Ended).SetProperty(k => k.Outcome, outcome).SetProperty(k => k.EndedAt, at), ct);
-            if (ended == 0) return false;
-            await db.CallParties.Where(p => p.CallId == id).ExecuteDeleteAsync(ct);
-            call = await db.Calls.AsNoTracking().SingleAsync(k => k.Id == id, ct);
-            notice = await Notices.Write(db, call.ConversationId, call.CallerId, NoticeKind.Call, null, "", at, ct);
-            await db.Calls.Where(k => k.Id == id).ExecuteUpdateAsync(s => s.SetProperty(k => k.MessageId, notice.Id), ct);
-            // Unlike other notices, a call's line is what last happened here: the conversation rises in the list.
-            await db.Conversations.Where(c => c.Id == call.ConversationId).ExecuteUpdateAsync(s => s.SetProperty(c => c.LastMessageAt, at), ct);
-            await tx.CommitAsync(ct);
-        }
-        relay.Forget(id);
-        var frame = Frames.CallEnded(id, call.ConversationId, Name(outcome));
-        relay.Send(call.CallerId, frame);
-        relay.Send(call.CalleeId, frame);
-        // A phone still ringing from a push stops (and says "missed" when it was); an answered call's other devices were told at the answer.
-        if (call.AnsweredAt is null) relay.Wake(new Push.CallPush(id, call.CalleeId, Ring: false, Until: at, Outcome: Name(outcome)));
-        await Notices.Publish(db, live, notice, ct);
-        if (outcome is CallOutcome.Missed or CallOutcome.Busy)
-        {
-            var caller = await db.Users.Where(u => u.Id == call.CallerId).Select(u => u.DisplayName).SingleAsync(ct);
-            push.Enqueue(new Push.PushJob(call.ConversationId, notice.Seq, call.CallerId, caller, 0, 0, MessageId: notice.Id, MissedCall: true));
-        }
-        return true;
-    }
-
-    /// <summary>
-    /// Takes away call records with their lines in the chat (an account deleted: docs/voice-calls.md, decision 16). Inside the caller's
-    /// transaction; returns the calls that had not ended, so their other side can be told after the commit.
-    /// </summary>
-    public static async Task<List<(Guid Id, Guid Conversation, Guid Caller, Guid Callee)>> DeleteRecords(GomDbContext db, Guid person, CancellationToken ct)
-    {
-        var calls = await db.Calls.Where(k => k.CallerId == person || k.CalleeId == person)
-            .Select(k => new { k.Id, k.ConversationId, k.CallerId, k.CalleeId, k.State, k.MessageId }).ToListAsync(ct);
-        if (calls.Count == 0) return [];
-        var ids = calls.Select(k => k.Id).ToList();
-        var lines = calls.Where(k => k.MessageId != null).Select(k => k.MessageId!.Value).ToList();
-        await db.CallParties.Where(p => ids.Contains(p.CallId)).ExecuteDeleteAsync(ct);
-        await db.Calls.Where(k => ids.Contains(k.Id)).ExecuteDeleteAsync(ct);
-        await db.Hides.Where(h => lines.Contains(h.MessageId)).ExecuteDeleteAsync(ct);
-        await db.Events.Where(e => lines.Contains(e.MessageId)).ExecuteDeleteAsync(ct);
-        await db.Messages.Where(m => lines.Contains(m.Id)).ExecuteDeleteAsync(ct);
-        return [.. calls.Where(k => k.State != CallState.Ended).Select(k => (k.Id, k.ConversationId, k.CallerId, k.CalleeId))];
     }
 }

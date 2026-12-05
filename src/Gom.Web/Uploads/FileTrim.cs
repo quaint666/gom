@@ -1,3 +1,4 @@
+using static Gom.Web.ApiErrors;
 using Gom.Web.Auth;
 using Gom.Web.Chat;
 using Gom.Web.Chat.Live;
@@ -25,8 +26,6 @@ public static class FileTrim
     public const string ConfirmWord = "Delete";
 
     private sealed record Rule(DateTimeOffset Before, AttachmentKind? Kind, string Where, Guid? Group, long MinBytes, bool Announcements);
-
-    private static IResult Error(string code) => Results.BadRequest(new { error = code });
 
     public static void MapTrim(this RouteGroupBuilder owner)
     {

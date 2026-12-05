@@ -1,11 +1,13 @@
-using System.Globalization;
 using Gom.Web.Auth;
 using Gom.Web.Chat.Live;
 using Gom.Web.Data;
+using Gom.Web.Social;
 using Gom.Web.Uploads;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Npgsql;
+using System.Globalization;
+using static Gom.Web.ApiErrors;
 
 namespace Gom.Web.Chat;
 
@@ -16,10 +18,6 @@ public static class MessageEndpoints
     public sealed record ReactRequest(string? Emoji);
     public sealed record EditRequest(string? Body, List<Guid>? Mentions = null);
     public sealed record ReadRequest(long? Seq);
-    /// <summary>Who wrote a message: a name and an opaque id, never the Gom ID (members who are not friends do not see each other's).</summary>
-    public sealed record PersonDto(Guid Id, string DisplayName);
-    public sealed record MessageDto(Guid Id, long Seq, Guid ConversationId, Guid ClientId, PersonDto Sender, string Body, DateTimeOffset CreatedAt, bool Deleted = false, ReplyDto? Reply = null, IReadOnlyList<ReactionDto>? Reactions = null, DateTimeOffset? EditedAt = null, IReadOnlyList<AttachmentEndpoints.AttachmentDto>? Attachments = null, NoticeDto? Notice = null, string? Sticker = null, DateTimeOffset? ExpiresAt = null, IReadOnlyList<Guid>? Mentions = null, bool MentionsAll = false);
-
     /// <summary>The hard stop in UTF-16 units (the column size). A single "character" can be an endless run of combining marks, so counting characters alone is not enough.</summary>
     private const int MaxUnits = 16000;
 
@@ -39,13 +37,6 @@ public static class MessageEndpoints
         api.MapPut("/messages/{messageId:guid}/pin", Pin);
         api.MapDelete("/messages/{messageId:guid}/pin", Unpin);
     }
-
-    private static IResult Error(int status, string code) => Results.Json(new { error = code }, statusCode: status);
-
-    internal static MessageDto ToDto(Message m, PersonDto sender, ReplyDto? reply = null, IReadOnlyList<ReactionDto>? reactions = null, MessageExtras? extras = null) =>
-        new(m.Id, m.Seq, m.ConversationId, m.ClientId, sender, m.Notice is null ? m.Body : "", m.CreatedAt, m.DeletedAt != null, reply, m.DeletedAt != null ? null : reactions, m.DeletedAt != null ? null : m.EditedAt,
-            m.DeletedAt != null ? null : extras?.Attachments, extras?.Notice, m.DeletedAt != null ? null : m.Sticker, m.ExpiresAt,
-            m.DeletedAt != null || m.Mentions.Length == 0 ? null : m.Mentions, m.DeletedAt == null && m.MentionsAll);
 
     // ---- what a message may contain
 
@@ -105,7 +96,7 @@ public static class MessageEndpoints
             if (parentSeq is null) return Error(StatusCodes.Status400BadRequest, "invalid_reply");
         }
 
-        if (kind == ConversationKind.Direct && !await StillFriends(db, id, me, ct)) return Error(StatusCodes.Status403Forbidden, "not_friends");
+        if (kind == ConversationKind.Direct && !await Friendships.StillFriends(db, id, me, ct)) return Error(StatusCodes.Status403Forbidden, "not_friends");
 
         var wait = limiter.TryTake(me);
         if (wait is not null)
@@ -162,7 +153,7 @@ public static class MessageEndpoints
 
         // Only now is it sent: the live delivery and the answer both follow the commit.
         var reply = (await Replies.For(db, [message], me, access.SeesAfter, ct)).GetValueOrDefault(message.Id);
-        var dto = ToDto(message, sender, reply, null, (await MessageAttachments.For(db, [message.Id], ct)).GetValueOrDefault(message.Id));
+        var dto = MessageDto.From(message, sender, reply, null, (await MessageAttachments.For(db, [message.Id], ct)).GetValueOrDefault(message.Id));
         await live.PublishAsync(db, dto.Seq, "created", dto, parentSeq);
         await live.ReadChangedAsync(db, id, me, dto.Seq);   // writing something means you have read what came before it
         push.Enqueue(Push.PushJob.From(message, dto.Sender.DisplayName, dto.Attachments));
@@ -174,17 +165,9 @@ public static class MessageEndpoints
 
     private static async Task<IResult> Same(GomDbContext db, Message existing, Guid conversation, PersonDto sender, long seesAfter, CancellationToken ct) =>
         existing.ConversationId == conversation
-            ? Results.Ok(ToDto(existing, sender, (await Replies.For(db, [existing], sender.Id, seesAfter, ct)).GetValueOrDefault(existing.Id), null,
+            ? Results.Ok(MessageDto.From(existing, sender, (await Replies.For(db, [existing], sender.Id, seesAfter, ct)).GetValueOrDefault(existing.Id), null,
                 (await MessageAttachments.For(db, [existing.Id], ct)).GetValueOrDefault(existing.Id)))
             : Error(StatusCodes.Status409Conflict, "client_id_reused");
-
-    /// <summary>In a one-to-one conversation, both must still be friends (an unfriend or a block ends sending, not reading).</summary>
-    internal static async Task<bool> StillFriends(GomDbContext db, Guid conversation, Guid me, CancellationToken ct)
-    {
-        var peer = await db.Members.Where(m => m.ConversationId == conversation && m.UserId != me).Select(m => m.UserId).SingleAsync(ct);
-        var (low, high) = Friendship.Order(me, peer);
-        return await db.Friendships.AnyAsync(f => f.UserLow == low && f.UserHigh == high && f.Status == FriendStatus.Accepted, ct);
-    }
 
     // ---- recall
 
@@ -231,7 +214,7 @@ public static class MessageEndpoints
         AttachmentFiles.Forget(blobs, files);
         if (pinsGone) await live.PinsChangedAsync(db, id);
         var sender = new PersonDto(me, http.User.FindFirst(GomClaims.DisplayName)!.Value);
-        await live.PublishAsync(db, seq, "deleted", ToDto(new Message { Id = messageId, ConversationId = id, Seq = found.Seq, SenderId = me, ClientId = found.ClientId, Body = "", CreatedAt = found.CreatedAt, DeletedAt = now }, sender));
+        await live.PublishAsync(db, seq, "deleted", MessageDto.From(new Message { Id = messageId, ConversationId = id, Seq = found.Seq, SenderId = me, ClientId = found.ClientId, Body = "", CreatedAt = found.CreatedAt, DeletedAt = now }, sender));
         // Devices that showed its words get their notification replaced, so the words do not stay on a lock screen.
         push.Enqueue(new Push.PushJob(id, found.Seq, me, sender.DisplayName, 0, 0, MessageId: messageId, Recalled: true, Mentioned: found.Mentions));
         return Results.NoContent();
@@ -300,7 +283,7 @@ public static class MessageEndpoints
             join u in db.Users on m.SenderId equals u.Id
             select new Found { Message = m, SenderId = u.Id, SenderName = u.DisplayName }).Take(SearchLimit).ToListAsync(ct);
         var withFiles = await MessageAttachments.For(db, rows.Select(r => r.Message.Id), ct);
-        return Results.Ok(new { results = rows.Select(r => ToDto(r.Message, new PersonDto(r.SenderId, r.SenderName), null, null, withFiles.GetValueOrDefault(r.Message.Id))) });
+        return Results.Ok(new { results = rows.Select(r => MessageDto.From(r.Message, new PersonDto(r.SenderId, r.SenderName), null, null, withFiles.GetValueOrDefault(r.Message.Id))) });
     }
 
     // ---- pins
@@ -320,7 +303,7 @@ public static class MessageEndpoints
             orderby p.CreatedAt descending
             select new { Message = m, u.Id, u.DisplayName }).ToListAsync(ct);
         var withFiles = await MessageAttachments.For(db, rows.Select(r => r.Message.Id), ct);
-        return Results.Ok(new { pins = rows.Select(r => ToDto(r.Message, new PersonDto(r.Id, r.DisplayName), null, null, withFiles.GetValueOrDefault(r.Message.Id))) });
+        return Results.Ok(new { pins = rows.Select(r => MessageDto.From(r.Message, new PersonDto(r.Id, r.DisplayName), null, null, withFiles.GetValueOrDefault(r.Message.Id))) });
     }
 
     /// <summary>Pins a message for everyone in the conversation (any member may; in the announcements, only the owner). A few at most; pinning again changes nothing.</summary>
@@ -332,7 +315,7 @@ public static class MessageEndpoints
         if (!await db.Messages.AnyAsync(m => m.Id == messageId && m.ConversationId == id && m.Seq > access.SeesAfter && m.DeletedAt == null && m.Notice == null
                 && !db.Hides.Any(h => h.UserId == me && h.MessageId == m.Id), ct)) return Results.NotFound();
         if (!Announcements.MayPost(access.Kind, http.User)) return Error(StatusCodes.Status403Forbidden, Announcements.OwnerOnly);   // the pins there are the owner's
-        if (access.Kind == ConversationKind.Direct && !await StillFriends(db, id, me, ct)) return Error(StatusCodes.Status403Forbidden, "not_friends");
+        if (access.Kind == ConversationKind.Direct && !await Friendships.StillFriends(db, id, me, ct)) return Error(StatusCodes.Status403Forbidden, "not_friends");
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         // The conversation row is locked, so "how many are pinned" cannot change between the count and the insert.
@@ -378,7 +361,7 @@ public static class MessageEndpoints
         if (found.Sticker is not null) return Error(StatusCodes.Status400BadRequest, "not_editable");   // a sticker has no words to change
         var (body, problem) = Clean(request.Body, options.Value.MaxChars);
         if (body is null) return Error(StatusCodes.Status400BadRequest, problem!);
-        if (access.Kind == ConversationKind.Direct && !await StillFriends(db, id, me, ct)) return Error(StatusCodes.Status403Forbidden, "not_friends");
+        if (access.Kind == ConversationKind.Direct && !await Friendships.StillFriends(db, id, me, ct)) return Error(StatusCodes.Status403Forbidden, "not_friends");
         if (body == found.Body) return Results.NoContent();
 
         var wait = limiter.TryTake(me);
@@ -467,7 +450,7 @@ public static class MessageEndpoints
         var found = await db.Messages.AsNoTracking().Where(m => m.Id == messageId && m.ConversationId == id && m.Seq > access.SeesAfter && m.DeletedAt == null && m.Notice == null
             && !db.Hides.Any(h => h.UserId == me && h.MessageId == m.Id)).SingleOrDefaultAsync(ct);
         if (found is null) return (Results.NotFound(), null);
-        if (access.Kind == ConversationKind.Direct && !await StillFriends(db, id, me, ct)) return (Error(StatusCodes.Status403Forbidden, "not_friends"), null);
+        if (access.Kind == ConversationKind.Direct && !await Friendships.StillFriends(db, id, me, ct)) return (Error(StatusCodes.Status403Forbidden, "not_friends"), null);
         return (null, found);
     }
 
@@ -497,7 +480,7 @@ public static class MessageEndpoints
             reply = (await Replies.For(db, [current], actor, joined, ct)).GetValueOrDefault(current.Id);
         }
         var files = await MessageAttachments.For(db, [current.Id], ct);
-        await live.PublishAsync(db, seq, "updated", ToDto(current, author, reply, reactions.GetValueOrDefault(current.Id), files.GetValueOrDefault(current.Id)), parentSeq);
+        await live.PublishAsync(db, seq, "updated", MessageDto.From(current, author, reply, reactions.GetValueOrDefault(current.Id), files.GetValueOrDefault(current.Id)), parentSeq);
     }
 
     // ---- delete for me
@@ -553,7 +536,7 @@ public static class MessageEndpoints
         var withFiles = await MessageAttachments.For(db, page.Where(r => r.Message.DeletedAt == null).Select(r => r.Message.Id), ct);
         return Results.Ok(new
         {
-            messages = page.Select(r => ToDto(r.Message, new PersonDto(r.Id, r.DisplayName), replies.GetValueOrDefault(r.Message.Id), reactions.GetValueOrDefault(r.Message.Id), withFiles.GetValueOrDefault(r.Message.Id))),
+            messages = page.Select(r => MessageDto.From(r.Message, new PersonDto(r.Id, r.DisplayName), replies.GetValueOrDefault(r.Message.Id), reactions.GetValueOrDefault(r.Message.Id), withFiles.GetValueOrDefault(r.Message.Id))),
             hasMore = rows.Count > take,
             // Where the stream stands, so a device can ask for "everything after this" from here on.
             lastSeq = await db.Conversations.Where(c => c.Id == id).Select(c => c.LastSeq).SingleAsync(ct),
