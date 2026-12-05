@@ -67,7 +67,7 @@ describe('moving out', () => {
     const pane = animated();
     const done = vi.fn();
     leaveThread(pane.el, done);
-    expect(pane.runs[0]!.frames[1]).toEqual({ transform: 'translateX(40%)', opacity: 0 });
+    expect(pane.runs[0]!.frames).toEqual([{ left: '0' }, { left: '40%' }]);   // no transform or fade: they end the gradient's fixed background
     await pane.finish();
     expect(done).toHaveBeenCalledTimes(1);
     vi.restoreAllMocks(); media();

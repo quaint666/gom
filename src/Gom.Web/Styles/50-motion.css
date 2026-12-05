@@ -36,7 +36,11 @@
   .menu { animation: sheet .2s var(--ease); }
   .tick { transition: color var(--dur) var(--ease), opacity var(--dur) var(--ease); }
   @media (hover: hover) and (pointer: fine) and (min-width: 600px) { .menu { animation: pop .12s var(--ease); transform-origin: top left; } }
-  @media (max-width: 899.98px) { .chat[data-pane="thread"] .thread-pane { animation: slide-in .2s var(--ease); } }
+  /* The conversation holds your bubbles, so it moves with left and does not fade: a transform or a fade ends the gradient's fixed
+     background (--mine), each bubble shows it whole, and a phone may leave it so until a scroll. The resting left is set: toward
+     "auto" a browser jumps instead of moving. */
+  @keyframes thread-in { from { left: 24px; } }
+  @media (max-width: 899.98px) { .chat[data-pane="thread"] .thread-pane { position: relative; left: 0; animation: thread-in .2s var(--ease); } }
   /* Moving between Gom's pages (the list, Contacts, Settings): they cross-fade instead of the screen swapping at once, where the
      browser does it (Chrome, Android's web view, Safari 18.2+). The rule is here, in the stylesheet the offline worker serves too. */
   @view-transition { navigation: auto; }
