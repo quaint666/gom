@@ -78,6 +78,12 @@ public static class SocketEndpoint
         catch (WebSocketException) { lost = "line lost, no close frame"; }
         catch (IOException) { lost = "line lost, no close frame"; }
         catch (OperationCanceledException) { lost = "request aborted"; }
+        // Ours, not the client's (the database is away, or a fault): the page is told to come back, slowly, and keeps its place.
+        catch (Exception e)
+        {
+            loggers.CreateLogger("Gom.Web.Chat.Live.Socket").LogError(e, "Socket {RequestId} failed", http.TraceIdentifier);
+            connection.Close(1013, "server trouble");
+        }
         finally
         {
             registry.Remove(connection);
@@ -86,14 +92,19 @@ public static class SocketEndpoint
             await writer;
             await heartbeat;
             await watching;
-            // Who ended it, with what code and how old it was: facts only. What a client writes as its reason is never logged.
             var age = (int)Math.Round(System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalSeconds);
-            var log = loggers.CreateLogger("Gom.Web.Chat.Live.Socket");
-            if (lost != "") log.LogInformation("Socket closed: {Who}, after {AgeSeconds} s", lost, age);
-            else if (connection.ClosedByServer) log.LogInformation("Socket closed: by the server, code {Code}, reason {Reason}, after {AgeSeconds} s", connection.CloseCode, connection.CloseReason, age);
-            else log.LogInformation("Socket closed: by the client, code {Code}, after {AgeSeconds} s", socket.CloseStatus is { } c ? (int)c : 1005, age);
+            LogEnd(loggers.CreateLogger("Gom.Web.Chat.Live.Socket"), connection, lost, socket.CloseStatus is { } c ? (int)c : null, age);
         }
         return Results.Empty;
+    }
+
+    /// <summary>Who ended it, with what code and how old it was: facts only. What a client writes as its reason is never logged.</summary>
+    public static void LogEnd(ILogger log, Connection connection, string lost, int? clientCode, int age)
+    {
+        // The server's own reason first: giving up on a send aborts the line, which the reading side then reports as well.
+        if (connection.ClosedByServer) log.LogInformation("Socket closed: by the server, code {Code}, reason {Reason}, after {AgeSeconds} s", connection.CloseCode, connection.CloseReason, age);
+        else if (lost != "") log.LogInformation("Socket closed: {Who}, after {AgeSeconds} s", lost, age);
+        else log.LogInformation("Socket closed: by the client, code {Code}, after {AgeSeconds} s", clientCode ?? 1005, age);
     }
 
     /// <summary>Closes the socket (4401, "go to sign-in") once its session is no longer live: expired, ended, or its person locked.</summary>
