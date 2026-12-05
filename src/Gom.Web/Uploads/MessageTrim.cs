@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Gom.Web.Uploads;
 
 /// <summary>
-/// The owner trims messages sent before a moment (the page sends the end of the chosen day): everywhere, in one-to-one chats only, or in one group. Everything a trimmed message
+/// The owner trims messages sent before a moment (the page sends the end of the chosen day): everywhere (the announcement channel only when asked), in one-to-one chats only, or in one group. Everything a trimmed message
 /// carries goes with it (its pictures and files, reactions, pins, "delete for me" marks and stream steps), and so do notices from
 /// before the date. Gone for good, as with <see cref="FileTrim"/>. An answer to a trimmed message stays and shows
 /// "Tin nhắn không còn hiển thị", which is why a message's link to the one it answers is not a database key. Each conversation that
@@ -15,14 +15,14 @@ namespace Gom.Web.Uploads;
 /// </summary>
 public static class MessageTrim
 {
-    public sealed record TrimRequest(DateTimeOffset? Before, string? Where, string? Confirm);
+    public sealed record TrimRequest(DateTimeOffset? Before, string? Where, string? Confirm, bool Announcements = false);
     /// <summary><see cref="Messages"/> counts what people wrote (notices go too, uncounted); the pictures and files are those the messages carried.</summary>
     /// <summary>The most messages one transaction of a trim or of the disappearing sweep deletes: about a fifth of a second each.</summary>
     public const int Batch = 5000;
 
     public sealed record TrimResult(int Messages, StorageEndpoints.Totals Pictures, StorageEndpoints.Totals Files, int Conversations, StorageEndpoints.Totals Videos, DateTimeOffset Before);
 
-    private sealed record Rule(DateTimeOffset Before, string Where, Guid? Group);
+    private sealed record Rule(DateTimeOffset Before, string Where, Guid? Group, bool Announcements);
 
     private static IResult Error(string code) => Results.BadRequest(new { error = code });
 
@@ -36,7 +36,7 @@ public static class MessageTrim
     {
         if (FileTrim.Cutoff(r.Before, now) is not { } before) return null;
         var (ok, group) = await FileTrim.ReadPlace(db, r.Where, ct);
-        return ok ? new Rule(before, r.Where!, group) : null;
+        return ok ? new Rule(before, r.Where!, group, r.Announcements) : null;
     }
 
     /// <summary>The messages and notices the rule covers.</summary>
@@ -45,6 +45,7 @@ public static class MessageTrim
         var q = db.Messages.Where(m => m.CreatedAt < rule.Before);
         if (rule.Group is { } g) q = q.Where(m => m.ConversationId == g);
         else if (rule.Where == "direct") q = q.Where(m => db.Conversations.Any(c => c.Id == m.ConversationId && c.Kind == ConversationKind.Direct));
+        else if (!rule.Announcements) q = q.Where(m => !db.Conversations.Any(c => c.Id == m.ConversationId && c.Kind == ConversationKind.Announce));
         return q;
     }
 

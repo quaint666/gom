@@ -1,4 +1,5 @@
 import { html, nothing, render } from 'lit-html';
+import { live } from 'lit-html/directives/live.js';
 import type { Api, Failure, GroupUse, MessageTrimResult, PersonUse, Storage, TrimResult, TrimRule } from '../api.js';
 import { formatSize } from '../text.js';
 import { appBar, errorBox } from '../ui.js';
@@ -35,9 +36,9 @@ export function mountStorage(root: HTMLElement, api: Api, go: (path: string) => 
   let confirming: string | null = null;
   let busy = false;
   /** The trim form. Changing any choice drops the preview, so what is confirmed is always what was previewed. */
-  let trim = { day: '', kind: 'all' as TrimRule['kind'], where: 'all', minMb: '', preview: null as TrimResult | null, typed: '', busy: false, done: '' };
+  let trim = { day: '', kind: 'all' as TrimRule['kind'], where: 'all', announcements: false, minMb: '', preview: null as TrimResult | null, typed: '', busy: false, done: '' };
   /** The message trim form, the same way. */
-  let mtrim = { day: '', where: 'all', preview: null as MessageTrimResult | null, typed: '', busy: false, done: '' };
+  let mtrim = { day: '', where: 'all', announcements: false, preview: null as MessageTrimResult | null, typed: '', busy: false, done: '' };
 
   const line = (label: string, value: string, key: string) => html`<li class="li" data-total=${key}><div class="t"><b>${label}</b><small>${value}</small></div></li>`;
 
@@ -79,7 +80,7 @@ export function mountStorage(root: HTMLElement, api: Api, go: (path: string) => 
     ${messageTrimCard(s)}`;
 
   const rule = (): TrimRule => ({
-    before: dayEnd(trim.day), kind: trim.kind, where: trim.where,
+    before: dayEnd(trim.day), kind: trim.kind, where: trim.where, announcements: trim.announcements,
     minBytes: trim.minMb.trim() === '' ? null : Math.round(Number(trim.minMb) * 1024 * 1024),
   });
   const choose = (change: Partial<typeof trim>) => { trim = { ...trim, ...change, preview: null, typed: '', done: '' }; update(); };
@@ -91,7 +92,12 @@ export function mountStorage(root: HTMLElement, api: Api, go: (path: string) => 
     <option value="direct" ?selected=${current === 'direct'}>${say.storage.allDirect}</option>
     ${s.groups.map((g) => html`<option value=${g.id} ?selected=${current === g.id}>${say.storage.inGroup(g.title ?? say.storage.group)}</option>`)}`;
 
-  const mrule = () => ({ before: dayEnd(mtrim.day), where: mtrim.where });
+  /** Only clearing everywhere can reach the announcement channel, and only with this ticked. */
+  const announcements = (id: string, where: string, ticked: boolean, set: (on: boolean) => void) => where !== 'all' ? nothing : html`
+    <div class="pick"><input type="checkbox" id=${id} .checked=${live(ticked)} @change=${(e: Event) => set((e.target as HTMLInputElement).checked)}>
+      <label for=${id}>${say.storage.includeAnnouncements}</label></div>`;
+
+  const mrule = () => ({ before: dayEnd(mtrim.day), where: mtrim.where, announcements: mtrim.announcements });
   const mchoose = (change: Partial<typeof mtrim>) => { mtrim = { ...mtrim, ...change, preview: null, typed: '', done: '' }; update(); };
   /** "347 tin nhắn, kèm 120 ảnh (400 MB) và 3 tệp (10 MB)" */
   const mcounted = (r: MessageTrimResult) => say.storage.messagesWith(r.messages, counted(r));
@@ -103,6 +109,7 @@ export function mountStorage(root: HTMLElement, api: Api, go: (path: string) => 
         <div class="input"><input id="mtrim-day" name="mtrim-day" type="date" max=${isoDay(new Date())} .value=${mtrim.day} @change=${(e: Event) => mchoose({ day: (e.target as HTMLInputElement).value })}></div></div>
       <div class="field"><label for="mtrim-where">${say.storage.where}</label>
         <select id="mtrim-where" name="mtrim-where" @change=${(e: Event) => mchoose({ where: (e.target as HTMLSelectElement).value })}>${places(s, mtrim.where)}</select></div>
+      ${announcements('mtrim-announcements', mtrim.where, mtrim.announcements, (on) => mchoose({ announcements: on }))}
       <button class="btn secondary" type="button" data-mtrim-preview ?disabled=${mtrim.day === '' || mtrim.busy} @click=${() => void mpreview()}>${say.storage.preview}</button>
       ${mtrim.preview === null ? nothing : mtrim.preview.messages === 0 && total(mtrim.preview) === 0
         ? html`<p class="hint" data-mtrim-none>${say.storage.noMessageMatches}</p>`
@@ -130,6 +137,7 @@ export function mountStorage(root: HTMLElement, api: Api, go: (path: string) => 
       <div class="field"><label for="trim-where">${say.storage.where}</label>
         <select id="trim-where" name="trim-where" @change=${(e: Event) => choose({ where: (e.target as HTMLSelectElement).value })}>
           ${places(s, trim.where)}</select></div>
+      ${announcements('trim-announcements', trim.where, trim.announcements, (on) => choose({ announcements: on }))}
       <div class="field"><label for="trim-min">${say.storage.largerThan}</label>
         <div class="input"><input id="trim-min" name="trim-min" type="number" min="0" step="0.1" inputmode="decimal" placeholder=${say.storage.anySize} .value=${trim.minMb}
           @change=${(e: Event) => choose({ minMb: (e.target as HTMLInputElement).value })}></div></div>

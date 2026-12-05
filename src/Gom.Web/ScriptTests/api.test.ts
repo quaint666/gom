@@ -61,8 +61,8 @@ describe('api', () => {
       const seen: (AbortSignal | null | undefined)[] = [];
       const api = createApi(async (_url, init) => { seen.push(init?.signal); return json({}); });
       await api.me();
-      await api.trimMessages({ before: '2026-01-01T00:00:00Z', where: 'all' }, 'Delete');
-      await api.trimFiles({ before: '2026-01-01T00:00:00Z', kind: 'all', where: 'all', minBytes: null }, 'Delete');
+      await api.trimMessages({ before: '2026-01-01T00:00:00Z', where: 'all', announcements: false }, 'Delete');
+      await api.trimFiles({ before: '2026-01-01T00:00:00Z', kind: 'all', where: 'all', announcements: false, minBytes: null }, 'Delete');
       expect(limits).toEqual([REQUEST_TIMEOUT_MS, 300_000, 300_000]);
       expect(seen.every((s) => s instanceof AbortSignal)).toBe(true);
     } finally { spy.mockRestore(); }

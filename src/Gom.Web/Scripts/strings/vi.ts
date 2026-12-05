@@ -323,6 +323,7 @@ export const vi = {
     noSender: 'Chưa ai gửi ảnh hay tệp.',
     everywhere: 'Mọi cuộc trò chuyện',
     allDirect: 'Mọi trò chuyện 1-1',
+    includeAnnouncements: 'Dọn cả kênh Thông báo',
     inGroup: (name: string) => `Nhóm: ${name}`,
     messagesWith: (messages: number, counted: string) => `${messages} tin nhắn, kèm ${counted}`,
     trimMessages: 'Dọn tin nhắn',

@@ -118,7 +118,7 @@ describe('storage page', () => {
       set('#trim-min', '1.5'); await flush();
       await click('[data-trim-preview]');
 
-      const rule = { before: new Date('2026-01-02T00:00').toISOString(), kind: 'image', where: 'g1', minBytes: Math.round(1.5 * MB) };   // the chosen day counts: up to its end
+      const rule = { before: new Date('2026-01-02T00:00').toISOString(), kind: 'image', where: 'g1', announcements: false, minBytes: Math.round(1.5 * MB) };   // the chosen day counts: up to its end
       expect(a.trimPreview).toHaveBeenCalledWith(rule);
       expect(text(root.querySelector('[data-trim-summary]')!)).toBe('Sẽ xóa vĩnh viễn 120 ảnh (400 MB), 2 video (60 MB) và 3 tệp (10 MB) trong 5 cuộc trò chuyện.');
 
@@ -186,7 +186,7 @@ describe('storage page', () => {
       set('#mtrim-day', '2026-01-01'); await flush();
       set('#mtrim-where', 'direct'); await flush();
       await click('[data-mtrim-preview]');
-      const rule = { before: new Date('2026-01-02T00:00').toISOString(), where: 'direct' };
+      const rule = { before: new Date('2026-01-02T00:00').toISOString(), where: 'direct', announcements: false };
       expect(a.trimMessagesPreview).toHaveBeenCalledWith(rule);
       expect(text(root.querySelector('[data-mtrim-summary]')!)).toBe('Sẽ xóa vĩnh viễn 347 tin nhắn, kèm 120 ảnh (400 MB), 2 video (60 MB) và 3 tệp (10 MB), trong 5 cuộc trò chuyện.');
       const go = () => root.querySelector<HTMLButtonElement>('[data-mtrim-confirm]')!;
@@ -209,6 +209,32 @@ describe('storage page', () => {
       set('#mtrim-where', 'g1'); await flush();
       expect(root.querySelector('[data-mtrim-none]')).toBeNull();
     });
+  });
+
+  it.each([
+    ['trim', 'trimPreview'], ['mtrim', 'trimMessagesPreview'],
+  ])('offers to take the announcements only when clearing everywhere, unticked, and a tick drops the preview (%s)', async (form, method) => {
+    const nothing = { count: 0, bytes: 0 };
+    const spy = vi.fn(async () => ok({ messages: 0, pictures: nothing, videos: nothing, files: nothing, conversations: 0, before: '2026-01-01T09:30:00+00:00' }));
+    mountStorage(root, api({ [method]: spy }), vi.fn());
+    await flush();
+    const el = <T extends Element>(s: string) => root.querySelector<T & HTMLElement>(s)!;
+    const change = async (s: string, value: string) => { el<HTMLInputElement>(s).value = value; el(s).dispatchEvent(new Event('change', { bubbles: true })); await flush(); };
+    const preview = async () => { el<HTMLButtonElement>(`[data-${form}-preview]`).click(); await flush(); };
+    const tick = () => el<HTMLInputElement>(`#${form}-announcements`);
+
+    expect(tick().checked).toBe(false);
+    expect(text(el(`label[for="${form}-announcements"]`))).toBe('Dọn cả kênh Thông báo');
+    await change(`#${form}-day`, '2026-01-01');
+    await preview();
+    expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ where: 'all', announcements: false }));
+    expect(el(`[data-${form}-none]`)).not.toBeNull();
+    tick().click(); await flush();
+    expect(root.querySelector(`[data-${form}-none]`)).toBeNull();
+    await preview();
+    expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ announcements: true }));
+    await change(`#${form}-where`, 'direct');
+    expect(root.querySelector(`#${form}-announcements`)).toBeNull();
   });
 
   it('writes sizes up to gigabytes', () => {

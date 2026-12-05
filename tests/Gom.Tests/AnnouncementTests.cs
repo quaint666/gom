@@ -247,6 +247,56 @@ public class AnnouncementTests(AppFixture app) : IClassFixture<AppFixture>
         await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync(TestContext.Current.CancellationToken));
     }
 
+    [Fact]
+    public async Task The_owners_clearing_everywhere_keeps_the_channel_unless_asked_to_take_it()
+    {
+        var channel = await Channel();
+        var (_, co) = await app.Owner();
+        Guid file;
+        using (var up = await app.CallBytes(Post, $"/api/conversations/{channel}/attachments?name=a.jpg", TestImages.Jpeg(100, 80), co))
+        {
+            Assert.Equal(HttpStatusCode.Created, up.StatusCode);
+            file = (await AppFixture.Json(up)).GetProperty("id").GetGuid();
+        }
+        Guid said;
+        using (var send = await app.Call(Post, $"/api/conversations/{channel}/messages", new { clientId = Guid.NewGuid(), body = "Họp 8h", attachments = new[] { file } }, co))
+            said = (await AppFixture.Json(send)).GetProperty("id").GetGuid();
+        app.Clock.Advance(TimeSpan.FromSeconds(2));
+        var before = app.Clock.Now;
+
+        async Task<JsonElement> Clear(string what, object body)
+        {
+            using var r = await app.Call(Post, $"/api/owner/trim/{what}", body, co);
+            Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+            return await AppFixture.Json(r);
+        }
+        async Task<(bool Said, bool FileThere)> Left()
+        {
+            await using var db = app.Db.NewContext();
+            return (await db.Messages.AnyAsync(m => m.Id == said), await db.Attachments.AnyAsync(a => a.Id == file && a.RemovedAt == null));
+        }
+
+        var files = new { before, kind = "all", where = "all", confirm = "Delete" };
+        var withFiles = new { before, kind = "all", where = "all", announcements = true, confirm = "Delete" };
+        async Task<int> Pictures(string what, object body) => (await Clear(what, body)).GetProperty("pictures").GetProperty("count").GetInt32();
+        // A preview counts what the clearing would take: only with the tick is the channel's picture among them.
+        Assert.Equal(await Pictures("files/preview", files) + 1, await Pictures("files/preview", withFiles));
+        await Clear("files", files);
+        await Clear("messages", new { before, where = "all", confirm = "Delete" });
+        Assert.Equal((true, true), await Left());
+
+        Assert.Equal(1, await Pictures("files", withFiles));
+        Assert.Equal((true, false), await Left());
+
+        // A preview counts what the clearing would take: without the tick the channel's message is not among them.
+        var kept = (await Clear("messages/preview", new { before, where = "all" })).GetProperty("messages").GetInt32();
+        var taken = (await Clear("messages/preview", new { before, where = "all", announcements = true })).GetProperty("messages").GetInt32();
+        await using (var db = app.Db.NewContext())
+            Assert.Equal(await db.Messages.CountAsync(m => m.ConversationId == channel && m.Notice == null && m.CreatedAt < before, TestContext.Current.CancellationToken), taken - kept);
+        await Clear("messages", new { before, where = "all", announcements = true, confirm = "Delete" });
+        Assert.Equal((false, false), await Left());
+    }
+
     /// <summary>Two members who have nothing in common but the channel.</summary>
     private async Task<(Guid Channel, User Seen, string SeenCookie, User Looking, string LookingCookie)> Strangers()
     {
