@@ -1,8 +1,8 @@
 namespace Gom.Web.Uploads;
 
 /// <summary>
-/// Lets only a few pictures be decoded and encoded at once: each takes about half a second of CPU and a couple of hundred
-/// megabytes at its biggest. A caller that waits too long gets null (a 503).
+/// Lets only so many pictures (one, as set up by default) be decoded and encoded at once: each takes about half a second of CPU
+/// and a couple of hundred megabytes at its biggest. A caller that waits too long gets null (a 503).
 /// </summary>
 public sealed class ImageLimiter(int slots, TimeSpan wait)
 {

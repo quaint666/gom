@@ -399,6 +399,19 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    public async Task As_set_up_by_default_pictures_are_made_one_at_a_time()
+    {
+        using var asSetUp = app.Factory.WithWebHostBuilder(b => b.UseSetting("Uploads:ImageWaitSeconds", "0"));
+        var images = asSetUp.Services.GetRequiredService<ImageLimiter>();
+        using var held = new ManualResetEventSlim();
+        var first = images.RunAsync(() => { held.Wait(TimeSpan.FromSeconds(10)); return "one"; });
+        var second = await images.RunAsync(() => "two");
+        held.Set();
+        Assert.Null(second);
+        Assert.Equal("one", await first);
+    }
+
+    [Fact]
     public async Task Memory_is_given_back_after_every_kind_of_upload_including_failed_ones()
     {
         var p = await NewPair();

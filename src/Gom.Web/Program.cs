@@ -83,7 +83,7 @@ builder.Services.AddSingleton<UploadMemory>(sp =>
 builder.Services.AddSingleton<ImageLimiter>(sp =>
 {
     var o = sp.GetRequiredService<IOptions<UploadOptions>>().Value;
-    return new ImageLimiter(o.ImageSlots > 0 ? o.ImageSlots : Math.Max(1, Environment.ProcessorCount / 2), TimeSpan.FromSeconds(o.ImageWaitSeconds));
+    return new ImageLimiter(Math.Max(1, o.ImageSlots), TimeSpan.FromSeconds(o.ImageWaitSeconds));
 });
 builder.Services.AddHostedService<AttachmentJanitor>();
 builder.Services.AddHostedService<OrphanJanitor>();

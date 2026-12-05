@@ -158,7 +158,8 @@ What each part is for, and the file that shows it:
   ends; each `Connection` is a bounded queue (64 frames) with one writer loop; `LiveDelivery` decides who is told, reading
   membership at that moment. Section 5.2 follows a socket.
 - **Uploads** (`Uploads/`). A picture is decoded within memory and pixel limits, turned upright, scaled down and stored as WebP,
-  so none of the original metadata survives (`ImageProcessor.cs`); a moving picture is kept as sent after every frame is
+  so none of the original metadata survives (`ImageProcessor.cs`). Pictures are made one at a time (`ImageLimiter.cs`,
+  `Uploads__ImageSlots`), the others waiting their turn; a moving picture is kept as sent after every frame is
   checked; an MP4 video is streamed to disk as it arrives; anything else is stored as it is and only ever served as a download.
   A profile or group picture is cut to the square the page sends and kept small and large (a moving one as sent, with a still
   square), and a cover to a strip of 8:3 (`AvatarEndpoints.cs`, `CoverEndpoints.cs`); a photo is decoded large enough for the part

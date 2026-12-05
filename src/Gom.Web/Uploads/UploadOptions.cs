@@ -53,8 +53,11 @@ public sealed class UploadOptions
     /// </summary>
     public int MemoryMegabytes { get; set; }
 
-    /// <summary>How many pictures are decoded and encoded at once (each takes about half a second and some memory). 0 means half the CPU cores.</summary>
-    public int ImageSlots { get; set; }
+    /// <summary>
+    /// How many pictures are decoded and encoded at once, at least one. One, because a large progressive JPEG takes far more memory
+    /// while it is decoded than the budget above counts; raise it only where the memory allows.
+    /// </summary>
+    public int ImageSlots { get; set; } = 1;
 
     /// <summary>How long a picture waits for a free slot before the upload is turned away with a 503.</summary>
     public int ImageWaitSeconds { get; set; } = 20;
