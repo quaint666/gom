@@ -14,14 +14,17 @@ namespace Gom.Web.Uploads;
 /// </summary>
 public static class FileTrim
 {
-    /// <summary><see cref="Where"/>: "all", "direct" (every one-to-one chat), or a group's id. <see cref="Kind"/>: "all", "image", "video" or "file".</summary>
-    public sealed record TrimRequest(DateTimeOffset? Before, string? Kind, string? Where, long? MinBytes, string? Confirm);
+    /// <summary>
+    /// <see cref="Where"/>: "all", "direct" (every one-to-one chat), or a group's id. <see cref="Kind"/>: "all", "image", "video" or "file".
+    /// "all" leaves the announcement channel alone unless <see cref="Announcements"/> is set.
+    /// </summary>
+    public sealed record TrimRequest(DateTimeOffset? Before, string? Kind, string? Where, long? MinBytes, string? Confirm, bool Announcements = false);
     public sealed record TrimResult(StorageEndpoints.Totals Pictures, StorageEndpoints.Totals Files, int Conversations, StorageEndpoints.Totals Videos, DateTimeOffset Before);
 
     /// <summary>What the owner types to say yes. English on purpose, as agreed: it is not a word anyone types by accident.</summary>
     public const string ConfirmWord = "Delete";
 
-    private sealed record Rule(DateTimeOffset Before, AttachmentKind? Kind, string Where, Guid? Group, long MinBytes);
+    private sealed record Rule(DateTimeOffset Before, AttachmentKind? Kind, string Where, Guid? Group, long MinBytes, bool Announcements);
 
     private static IResult Error(string code) => Results.BadRequest(new { error = code });
 
@@ -44,7 +47,7 @@ public static class FileTrim
             default: return null;
         }
         var (ok, group) = await ReadPlace(db, r.Where, ct);
-        return ok ? new Rule(before, kind, r.Where!, group, r.MinBytes ?? 0) : null;
+        return ok ? new Rule(before, kind, r.Where!, group, r.MinBytes ?? 0, r.Announcements) : null;
     }
 
     /// <summary>How far ahead a cutoff may lie: the page sends the end of the chosen day, a day away at most (25 hours when clocks change).</summary>
@@ -73,6 +76,7 @@ public static class FileTrim
         if (rule.Kind is { } k) q = q.Where(a => a.Kind == k);
         if (rule.Group is { } g) q = q.Where(a => a.ConversationId == g);
         else if (rule.Where == "direct") q = q.Where(a => db.Conversations.Any(c => c.Id == a.ConversationId && c.Kind == ConversationKind.Direct));
+        else if (!rule.Announcements) q = q.Where(a => !db.Conversations.Any(c => c.Id == a.ConversationId && c.Kind == ConversationKind.Announce));
         return q;
     }
 

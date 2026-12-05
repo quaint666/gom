@@ -59,8 +59,12 @@ export interface Storage {
   disk: { total: number; free: number } | null; database: number; uploadsFolder: number | null; pictures: Totals; videos: Totals; files: Totals;
   direct: { conversations: number; messages: number; files: number; bytes: number }; groups: GroupUse[]; people: PersonUse[];
 }
-/** What to trim: sent before `before`; `kind` 'all', 'image', 'video' or 'file'; `where` 'all', 'direct' (every one-to-one chat) or a group's id. */
-export interface TrimRule { before: string; kind: 'all' | 'image' | 'video' | 'file'; where: string; minBytes: number | null }
+/**
+ * What to trim: sent before `before`; `kind` 'all', 'image', 'video' or 'file'; `where` 'all', 'direct' (every one-to-one chat) or a
+ * group's id. 'all' leaves the announcement channel alone unless `announcements` is set.
+ */
+export interface TrimRule { before: string; kind: 'all' | 'image' | 'video' | 'file'; where: string; announcements: boolean; minBytes: number | null }
+export type MessageTrimRule = Pick<TrimRule, 'before' | 'where' | 'announcements'>;
 /** What a trim would remove (a preview) or removed. */
 export interface TrimResult { pictures: Totals; videos: Totals; files: Totals; conversations: number; before: string }
 /** What a message trim would remove or removed: the messages people wrote, and the pictures and files they carried. */
@@ -192,8 +196,8 @@ export interface Api {
   /** Removes for good what the rule covers; `confirm` is what the owner typed ("Delete"). */
   trimFiles(rule: TrimRule, confirm: string): Promise<Result<TrimResult>>;
   /** Messages sent before `before`, in `where` ('all', 'direct' or a group's id). */
-  trimMessagesPreview(rule: { before: string; where: string }): Promise<Result<MessageTrimResult>>;
-  trimMessages(rule: { before: string; where: string }, confirm: string): Promise<Result<MessageTrimResult>>;
+  trimMessagesPreview(rule: MessageTrimRule): Promise<Result<MessageTrimResult>>;
+  trimMessages(rule: MessageTrimRule, confirm: string): Promise<Result<MessageTrimResult>>;
   resetLink(gomId: string): Promise<Result<Issued>>;
   setNickname(displayName: string): Promise<Result<User>>;
   changePassword(current: string, password: string): Promise<Result<void>>;

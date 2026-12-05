@@ -320,6 +320,7 @@ export const en: Strings = {
     noSender: 'Nobody has sent pictures or files yet.',
     everywhere: 'Every conversation',
     allDirect: 'Every one-to-one chat',
+    includeAnnouncements: 'Clear out the announcements channel too',
     inGroup: (name: string) => `Group: ${name}`,
     messagesWith: (messages: number, counted: string) => `${count(messages, 'message', 'messages')}, with ${counted}`,
     trimMessages: 'Clear out messages',
