@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Options;
 using Npgsql;
 
@@ -51,7 +52,11 @@ if (proxyHops > 0)
 var connectionString = ConnectionSettings.For(builder.Configuration.GetConnectionString("Default")
     ?? throw new InvalidOperationException("ConnectionStrings:Default is not set."));
 
-builder.Services.AddDbContext<GomDbContext>(options => options.UseNpgsql(connectionString));
+// EF writes a "fail:" line for every command and save the database refuses, also when the app expects it (two of the same sent
+// together) and catches it; a "fail:" line raises an alert. They are kept for debugging: what nothing catches is logged as a failure
+// where it ends up (ServerFailures, the socket, the host).
+builder.Services.AddDbContext<GomDbContext>(options => options.UseNpgsql(connectionString)
+    .ConfigureWarnings(w => w.Log((RelationalEventId.CommandError, LogLevel.Debug), (CoreEventId.SaveChangesFailed, LogLevel.Debug))));
 
 builder.Services.Configure<AuthOptions>(builder.Configuration.GetSection("Auth"));
 builder.Services.AddSingleton(TimeProvider.System);
@@ -171,6 +176,7 @@ if (args.Contains("--two-step-off"))
 
 if (proxyHops > 0) app.UseForwardedHeaders();
 app.UseMiddleware<SecurityHeaders>();
+app.UseMiddleware<ServerFailures>();
 app.UseStaticFiles(new StaticFileOptions
 {
     // A fingerprinted file never changes under its name: kept for a year. Fonts, stickers and backgrounds are kept a week: one

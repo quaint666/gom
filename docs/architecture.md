@@ -176,6 +176,9 @@ What each part is for, and the file that shows it:
   out (a disband, a leader leaving alone, the owner deleting an empty group: the request only marks the group closed, with
   `conversations.closed_at`, and answers; the purge runs at once in the background and again at start and every five minutes,
   so a restart in the middle only delays it).
+- **Failures** (`ServerFailures.cs`). A request the server cannot answer gets `{ "error": "server", "requestId": … }`, and one
+  `fail:` line carries that number and the route. EF's own `fail:` lines for refused commands and saves are turned down to debug,
+  since the app catches the expected ones (the same thing sent twice at once) and a `fail:` line raises an alert.
 
 `Program.cs` maps twenty-one groups of endpoints (`MapAuth`, `MapMessages`, `MapSocket` and so on), and every page route is the same
 shell with its own page name.
@@ -321,6 +324,8 @@ Where: `Chat/Live/SocketEndpoint.cs`, `Connection.cs`, `LiveDelivery.cs`, `Conne
 - Each `sync` costs a few queries, so a socket may only ask in a burst of 10 and then 2 a second; one that keeps ignoring
   `slow_down` is closed (1013). The heartbeat is a small JSON frame every 25 seconds, so any idle timer on the way sees data.
 - Every five minutes the server checks the socket's session is still live and closes the socket with 4401 if it is not.
+- A `sync` the server cannot answer (the database is away) closes the socket with 1013, so the page comes back slowly and asks
+  again from its cursor.
 
 ### 5.3 A notification
 

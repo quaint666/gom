@@ -240,7 +240,7 @@ public static class ConversationEndpoints
                 // UnreadMost: the page shows "99+" past 99, and someone far behind in a big group would otherwise wait for every one.
                 Unread = db.Messages.Where(x => x.ConversationId == c.Id && x.Seq > m.LastReadSeq && x.SenderId != me && x.DeletedAt == null
                     && (x.Notice == null || (x.Notice == NoticeKind.Call && db.Calls.Any(k => k.MessageId == x.Id && k.CalleeId == me && (k.Outcome == CallOutcome.Missed || k.Outcome == CallOutcome.Busy))))
-                    && !db.Hides.Any(h => h.UserId == me && h.MessageId == x.Id)).Take(UnreadMost).Count(),
+                    && !db.Hides.Any(h => h.UserId == me && h.MessageId == x.Id)).OrderBy(x => x.Seq).Take(UnreadMost).Count(),
                 // The oldest unread message that names this person (or says "@all"), looked for among the first MentionScan unread ones.
                 FirstMention = db.Messages.Where(x => x.ConversationId == c.Id && x.Seq > m.LastReadSeq).OrderBy(x => x.Seq).Take(MentionScan)
                     .Where(x => x.DeletedAt == null && x.Notice == null && (x.MentionsAll || x.Mentions.Contains(me))
