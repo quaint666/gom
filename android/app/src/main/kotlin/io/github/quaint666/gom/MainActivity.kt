@@ -225,7 +225,8 @@ class MainActivity : ComponentActivity() {
         val uris = if (intent.action == Intent.ACTION_SEND) listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java))
             else IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
         val clip = intent.clipData
-        val streams = uris.ifEmpty { if (clip == null) emptyList() else List(clip.itemCount) { clip.getItemAt(it).uri }.filterNotNull() }
+        val named = uris.ifEmpty { if (clip == null) emptyList() else List(clip.itemCount) { clip.getItemAt(it).uri }.filterNotNull() }
+        val streams = named.filter { mayShare(it.scheme, it.authority, packageName) }
         val kind = intent.type?.takeIf { !it.endsWith("/*") }
         copier.execute {
             val sources = streams.map { uri -> ShareSource(nameOf(uri), contentResolver.getType(uri) ?: kind ?: "application/octet-stream") { contentResolver.openInputStream(uri) } }

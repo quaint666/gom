@@ -226,7 +226,8 @@ flowchart TB
   colours of Android's bars, starting a call, and a share from another app. Android puts it only on pages of Gom's origin, and
   each message is checked again for that origin and the top frame.
 - "Share" in another app lists Gom (an `ACTION_SEND` / `ACTION_SEND_MULTIPLE` filter on `MainActivity`, any type). The app copies
-  each shared file into its cache at once (Android ends the read permission early), keeps the words, loads the start page, and
+  each shared file into its cache at once (only from another app's content provider, never a `file:` address or one of its own,
+  which would be read with Gom's rights; Android ends the read permission early), keeps the words, loads the start page, and
   offers the share once the chat page says it is ready (`share-ready`). The page asks which conversation, reads each file
   from `/app-share/<token>`, which the web view's `shouldInterceptRequest` answers from the copy (nothing else there), puts the words
   in the message field and the files in the tray, and says `share-done`, so the app deletes its copies (`Shares.kt`, `chat.ts`).
@@ -395,6 +396,9 @@ sequenceDiagram
     A->>S: POST /api/calls/{id}/hangup
     S->>B: socket frame: ended, FCM stops a phone still ringing
 ```
+
+An offer or answer is taken only if it describes one stream and that stream is sound, checked by the server and again by the
+Android app before its WebRTC reads it: the app's WebRTC build lags Chrome's fixes, and has no browser sandbox around it.
 
 Where: `Chat/CallEndpoints.cs`, `CallRecords.cs`, `CallRelay.cs`, `CallSweeper.cs`, `Chat/Turn.cs`, `Push/CallPusher.cs`, `Scripts/calls/`,
 `android/.../calls/`.

@@ -266,6 +266,28 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
         Assert.Equal(error, await ErrorOf(r));
     }
 
+    [Theory]
+    [InlineData("v=0\r\ns=-\r\n")]                                                                    // nothing to carry
+    [InlineData("v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\n")]                                           // not sound
+    [InlineData("v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n")]       // two
+    [InlineData("v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\n")]        // sound and a picture
+    [InlineData("v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\n")]   // and a data channel
+    [InlineData("v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\ra=x\rm=video 9 UDP/TLS/RTP/SAVPF 96\r\n")]     // behind a bare return
+    public async Task A_call_carries_one_sound_stream_and_nothing_else(string sdp)
+    {
+        var p = await Friends();
+        using (var r = await Start(p.CA, p.Chat, sdp: sdp)) Assert.Equal("invalid_sdp", await ErrorOf(r));
+
+        using var started = await Start(p.CA, p.Chat);
+        var id = (await AppFixture.Json(started)).GetProperty("id").GetGuid();
+        using (var r = await app.Call(Post, $"/api/calls/{id}/accept", new { sdp, v = CallEndpoints.ProtocolVersion }, p.CB))
+            Assert.Equal("invalid_sdp", await ErrorOf(r));
+        using (var r = await app.Call(Post, $"/api/calls/{id}/accept", new { sdp = Answer, v = CallEndpoints.ProtocolVersion }, p.CB))
+            Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        using (var r = await app.Call(Post, $"/api/calls/{id}/sdp", new { type = "offer", sdp }, p.CA))
+            Assert.Equal("invalid_sdp", await ErrorOf(r));
+    }
+
     [Fact]
     public async Task An_offer_too_long_is_refused()
     {

@@ -49,12 +49,25 @@ public static class CallEndpoints
         return Error(StatusCodes.Status429TooManyRequests, "too_many_calls");
     }
 
-    /// <summary>An offer or answer: some text, not too long, as WebRTC writes it (lines of printable ASCII). Null when it is not.</summary>
+    /// <summary>
+    /// An offer or answer: some text, not too long, as WebRTC writes it (lines of printable ASCII), describing a voice call and
+    /// nothing else (<see cref="OneAudio"/>). Null when it is not.
+    /// </summary>
     private static string? CleanSdp(string? sdp)
     {
         if (string.IsNullOrWhiteSpace(sdp) || sdp.Length > MaxSdpChars || !sdp.StartsWith("v=0", StringComparison.Ordinal)) return null;
         foreach (var c in sdp) if (c is not ('\r' or '\n') && (c < ' ' || c > '~')) return null;
-        return sdp;
+        return OneAudio(sdp) ? sdp : null;
+    }
+
+    /// <summary>
+    /// Whether exactly one stream is described (one "m=" line), and it is sound. Gom's calls are voice only, and the phones' WebRTC
+    /// is spared everything else it could be asked to set up. A bare return ends a line here too: stricter than WebRTC reads it.
+    /// </summary>
+    private static bool OneAudio(string sdp)
+    {
+        var streams = sdp.Split('\r', '\n').Where(line => line.StartsWith("m=", StringComparison.Ordinal)).ToList();
+        return streams is [var only] && only.StartsWith("m=audio ", StringComparison.Ordinal);
     }
 
     private static Task<bool> Friends(GomDbContext db, Guid a, Guid b, CancellationToken ct)

@@ -57,6 +57,16 @@ class Origins(baseUrl: String, alsoAllow: String = "") {
     private fun parse(url: String): URI? = runCatching { URI(url) }.getOrNull()?.takeIf { !it.host.isNullOrEmpty() }
 }
 
+/**
+ * Whether another app's shared address may be read: only through another app's content provider. A "file:" address, or one of
+ * Gom's own providers, would be read with Gom's own rights and could point at its private files (Android's "confused deputy").
+ * [app] is Gom's package; an authority may name a user before an "@".
+ */
+fun mayShare(scheme: String?, authority: String?, app: String): Boolean {
+    val provider = authority?.substringAfterLast('@').orEmpty()
+    return scheme == "content" && provider.isNotEmpty() && provider != app && !provider.startsWith("$app.")
+}
+
 /** What the page says to the app (protocol 1, `Scripts/app.ts`). */
 sealed interface FromPage {
     /** [images]: the largest picture the server takes, in bytes; 0 (an older page) takes no keyboard pictures. */

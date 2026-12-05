@@ -92,7 +92,7 @@ public class FcmMessageTests(CallFixture app) : IClassFixture<CallFixture>
         var p = await Pair();
         await app.App(p.CA);
         var theirs = await app.App(p.CB);
-        using (var r = await app.Call(HttpMethod.Post, "/api/calls", new { conversationId = p.Chat, clientId = Guid.NewGuid(), sdp = "v=0\r\n", v = Gom.Web.Chat.CallEndpoints.ProtocolVersion }, p.CA))
+        using (var r = await app.Call(HttpMethod.Post, "/api/calls", new { conversationId = p.Chat, clientId = Guid.NewGuid(), sdp = "v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n", v = Gom.Web.Chat.CallEndpoints.ProtocolVersion }, p.CA))
         {
             var id = (await AppFixture.Json(r)).GetProperty("id").GetGuid();
             using (await app.Call(HttpMethod.Post, $"/api/calls/{id}/hangup", cookie: p.CA)) { }

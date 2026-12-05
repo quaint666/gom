@@ -141,6 +141,8 @@ public static class ImageProcessor
     /// <summary><paramref name="longest"/>: from the upright picture's size, how long its longer side must stay when decoded.</summary>
     private static PlanResult Plan(byte[] bytes, UploadOptions o, Func<int, int, int> longest)
     {
+        // By its first bytes, before the library sees it: it also reads formats Gom does not take, and none of that code is needed.
+        if (!LooksLikeImage(bytes)) return new PlanResult(null, ImageProblem.NotAnImage);
         try
         {
             using var codec = SKCodec.Create(new MemoryStream(bytes, writable: false));
