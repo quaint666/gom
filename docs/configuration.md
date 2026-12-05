@@ -8,6 +8,10 @@ Two settings are needed to run at all: `ConnectionStrings__Default` (PostgreSQL 
 
 The first start needs an owner account: set `Owner__GomId` and `Owner__Password` (10 characters or more) once, on an empty database, then remove the password from the configuration. Apply the database migrations first (`dotnet dotnet-ef database update --project src/Gom.Web`); the app does not do it for you.
 
+## Metrics
+
+Off unless `Metrics__Port` names a port. Then the app also listens there and answers `GET /metrics` in Prometheus' text format; that port serves nothing else, and the site's own port never serves it. There is no password: publish it only where the collector is (the loopback of the machine it runs on). The `Host` a scrape sends must be one `AllowedHosts` names. Counted: requests by declared route, status and duration; connections; memory and the runtime; database connections and query times; and Gom's own `gom.*` numbers (open and server-closed sockets, notifications dropped or refused, password checks and pictures turned away as busy). No label holds a person, a conversation or a visitor's address. The Prometheus exporter is a beta package, pinned.
+
 ## Uploads
 
 `Uploads__Path` is required: the folder where pictures and files are kept. The app does not start without it. On Linux the picture library needs `fontconfig` installed (`apk add fontconfig` on Alpine, `libfontconfig1` on Debian and Ubuntu; Fedora has it).

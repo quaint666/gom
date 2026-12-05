@@ -10,7 +10,11 @@ public sealed class ImageLimiter(int slots, TimeSpan wait)
 
     public async Task<T?> RunAsync<T>(Func<T> work) where T : class
     {
-        if (!await _slots.WaitAsync(wait)) return null;
+        Telemetry.PicturesWaiting.Add(1);
+        bool mine;
+        try { mine = await _slots.WaitAsync(wait); }
+        finally { Telemetry.PicturesWaiting.Add(-1); }
+        if (!mine) { Telemetry.PicturesRefused.Add(1); return null; }
         try { return await Task.Run(work); }
         finally { _slots.Release(); }
     }

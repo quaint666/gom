@@ -19,6 +19,7 @@ public sealed class ConnectionRegistry(IOptions<ChatOptions> options)
             if (!_byUser.TryGetValue(connection.UserId, out var list)) _byUser[connection.UserId] = list = [];
             while (list.Count >= options.Value.MaxSocketsPerUser) { evicted.Add(list[0]); list.RemoveAt(0); }
             list.Add(connection);
+            Telemetry.SocketsOpen.Add(1 - evicted.Count);
         }
         foreach (var old in evicted) old.Close(1008, "too many connections");
     }
@@ -28,7 +29,7 @@ public sealed class ConnectionRegistry(IOptions<ChatOptions> options)
         lock (_gate)
         {
             if (!_byUser.TryGetValue(connection.UserId, out var list)) return;
-            list.Remove(connection);
+            if (list.Remove(connection)) Telemetry.SocketsOpen.Add(-1);
             if (list.Count == 0) _byUser.Remove(connection.UserId);
         }
     }
