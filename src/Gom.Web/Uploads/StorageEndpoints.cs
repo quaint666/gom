@@ -86,7 +86,7 @@ public static class StorageEndpoints
         await Conversations.Lock(db, id, ct);
         if (!await db.Conversations.AnyAsync(c => c.Id == id && c.Kind == ConversationKind.Group && c.ClosedAt == null, ct)) return Results.NotFound();
         if (await db.Members.AnyAsync(m => m.ConversationId == id, ct)) return Results.Json(new { error = "group_not_empty" }, statusCode: StatusCodes.Status409Conflict);
-        await GroupEndpoints.CloseGroup(db, id, clock.GetUtcNow(), ct);
+        await GroupPurge.CloseGroup(db, id, clock.GetUtcNow(), ct);
         await tx.CommitAsync(ct);
         purge.Wake();
         return Results.NoContent();

@@ -1,3 +1,4 @@
+using static Gom.Web.ApiErrors;
 using Gom.Web.Auth;
 using Gom.Web.Chat;
 using Gom.Web.Chat.Live;
@@ -42,8 +43,6 @@ public static class GroupEndpoints
         api.MapDelete("/{id:guid}/bans/{userId:guid}", Unban);
         api.MapPost("/{id:guid}/members/{userId:guid}/friend-request", AskMember);
     }
-
-    private static IResult Error(int status, string code) => Results.Json(new { error = code }, statusCode: status);
 
     /// <summary>Is this person one of my accepted friends?</summary>
     private static Task<bool> IsFriend(GomDbContext db, Guid me, Guid other, CancellationToken ct)
@@ -115,47 +114,13 @@ public static class GroupEndpoints
         }
 
         var now = clock.GetUtcNow();
-        var problem = await AdmitAsync(db, id, other.Value, now, options.Value.MaxGroupMembers, ct);
+        var problem = await GroupAdmission.AdmitAsync(db, id, other.Value, now, options.Value.MaxGroupMembers, ct);
         if (problem is not null) return problem;
         var notice = await Notices.Write(db, id, me, NoticeKind.Added, other.Value, "", now, ct);
         await tx.CommitAsync(ct);
         live.ConversationsChanged(await db.Members.Where(m => m.ConversationId == id).Select(m => m.UserId).ToListAsync(ct));
         await Notices.Publish(db, live, notice, ct);
         return Results.NoContent();
-    }
-
-    /// <summary>
-    /// Puts a person into the group: they see only what comes after. Call it inside the transaction, with the group locked.
-    /// Returns the refusal, or null when they are in. A request they had waiting is gone.
-    /// </summary>
-    private static async Task<IResult?> AdmitAsync(GomDbContext db, Guid id, Guid person, DateTimeOffset now, int maxMembers, CancellationToken ct)
-    {
-        if (await db.Members.CountAsync(m => m.ConversationId == id, ct) >= maxMembers) return Error(StatusCodes.Status409Conflict, "group_full");
-        var seq = await db.Conversations.Where(c => c.Id == id).Select(c => c.LastSeq).SingleAsync(ct);
-        db.Members.Add(new ConversationMember { ConversationId = id, UserId = person, JoinedAt = now, JoinedSeq = seq, LastReadSeq = seq });
-        await db.SaveChangesAsync(ct);
-        await db.JoinRequests.Where(x => x.ConversationId == id && x.UserId == person).ExecuteDeleteAsync(ct);
-        return null;
-    }
-
-    /// <summary>A group the owner may put new people in from an invite or an approval: one they lead or are a deputy of.</summary>
-    internal static Task<bool> OwnerMayAddTo(GomDbContext db, Guid group, Guid owner, CancellationToken ct) =>
-        db.Members.AnyAsync(m => m.ConversationId == group && m.UserId == owner && m.Role != GroupRole.Member
-            && db.Conversations.Any(c => c.Id == group && c.Kind == ConversationKind.Group), ct);
-
-    /// <summary>
-    /// A new person joins one of the owner's groups through the owner's invite or approval, as if the owner added them. When that
-    /// cannot be (the owner no longer leads it or is a deputy, it is full, or it banned them) nothing happens and nothing is said: the
-    /// account is still made. Call it inside the transaction; the notice it returns is published after the commit.
-    /// </summary>
-    internal static async Task<Message?> AdmitFromOwnerAsync(GomDbContext db, Guid group, Guid owner, Guid person, DateTimeOffset now, int maxMembers, CancellationToken ct)
-    {
-        await Conversations.Lock(db, group, ct);
-        if (!await OwnerMayAddTo(db, group, owner, ct)) return null;
-        if (await db.Bans.AnyAsync(b => b.ConversationId == group && b.UserId == person, ct)) return null;
-        if (await db.Members.AnyAsync(m => m.ConversationId == group && m.UserId == person, ct)) return null;
-        if (await AdmitAsync(db, group, person, now, maxMembers, ct) is not null) return null;
-        return await Notices.Write(db, group, owner, NoticeKind.Added, person, "", now, ct);
     }
 
     private static async Task<IResult> Leave(Guid id, HttpContext http, GomDbContext db, TimeProvider clock, LiveDelivery live, GroupPurgeSignal purge, CancellationToken ct)
@@ -175,7 +140,7 @@ public static class GroupEndpoints
         {
             // The leader hands over first. Alone in the group, there is nobody to hand over to: leaving ends it.
             if (everyone.Count > 1) return Error(StatusCodes.Status409Conflict, "leader_must_hand_over");
-            await CloseGroup(db, id, clock.GetUtcNow(), ct);
+            await GroupPurge.CloseGroup(db, id, clock.GetUtcNow(), ct);
             await tx.CommitAsync(ct);
             live.ConversationsChanged(everyone);
             purge.Wake();
@@ -188,63 +153,6 @@ public static class GroupEndpoints
         live.ConversationsChanged(everyone);
         await Notices.Publish(db, live, notice, ct);
         return Results.NoContent();
-    }
-
-    /// <summary>
-    /// The first step of taking a group out of the database, inside the caller's transaction with the group locked, and quick:
-    /// nobody is in it any more, so it is gone from every list and a send to it is refused, and it is marked closed (<c>ClosedAt</c>);
-    /// nothing else points at it but its messages and uploads. <see cref="GroupPurger"/> then takes those, after the commit and in the
-    /// background: the person who asked is not kept waiting, and a restart in the middle only delays it.
-    /// </summary>
-    internal static async Task CloseGroup(GomDbContext db, Guid id, DateTimeOffset now, CancellationToken ct)
-    {
-        await db.Conversations.Where(c => c.Id == id).ExecuteUpdateAsync(s => s.SetProperty(c => c.ClosedAt, (DateTimeOffset?)now), ct);
-        await db.StickerPackChats.Where(x => x.ConversationId == id).ExecuteDeleteAsync(ct);
-        // An invite that added people to it still works, without the group.
-        await db.Links.Where(l => l.GroupId == id).ExecuteUpdateAsync(s => s.SetProperty(l => l.GroupId, (Guid?)null), ct);
-        await db.JoinRequests.Where(x => x.ConversationId == id).ExecuteDeleteAsync(ct);
-        await db.Bans.Where(x => x.ConversationId == id).ExecuteDeleteAsync(ct);
-        await db.Pins.Where(p => p.ConversationId == id).ExecuteDeleteAsync(ct);
-        await db.Members.Where(m => m.ConversationId == id).ExecuteDeleteAsync(ct);
-    }
-
-    /// <summary>
-    /// Takes a closed group's messages out, MessageTrim.Batch at a time, each in its own short transaction, then the group itself
-    /// with the group locked (a send that got in before it closed is taken with it). One transaction for all of it kept the group
-    /// locked for 45 s with 900,000 messages: sends to it waited, held every database connection, and the whole site stopped
-    /// answering (2026-11-28). Every key is Restrict, so this goes from the leaves inward. It can be stopped at any point (the server
-    /// shutting down) and run again: what is gone stays gone, and each batch's files are removed right after its commit, so a stop
-    /// leaves no file behind whose row is gone. Run by <see cref="GroupPurger"/>, one group at a time.
-    /// </summary>
-    internal static async Task PurgeGroup(GomDbContext db, IBlobStore blobs, Guid id, CancellationToken ct)
-    {
-        while (true)
-        {
-            var batch = await db.Messages.Where(m => m.ConversationId == id).OrderBy(m => m.Seq).Select(m => m.Id).Take(Uploads.MessageTrim.Batch).ToListAsync(ct);
-            if (batch.Count == 0) break;
-            await using var tx = await db.Database.BeginTransactionAsync(ct);
-            var gone = (await Uploads.MessageTrim.DeleteMessages(db, batch, ct)).Select(a => a.Id).ToList();
-            await tx.CommitAsync(ct);
-            AttachmentFiles.Forget(blobs, gone);
-            if (batch.Count < Uploads.MessageTrim.Batch) break;
-        }
-
-        var files = new List<Guid>();
-        await using (var tx = await db.Database.BeginTransactionAsync(ct))
-        {
-            await Conversations.Lock(db, id, ct);
-            var late = await db.Messages.Where(m => m.ConversationId == id).Select(m => m.Id).ToListAsync(ct);
-            if (late.Count > 0) files.AddRange((await Uploads.MessageTrim.DeleteMessages(db, late, ct)).Select(a => a.Id));
-            // The uploads of the conversation not in a message, and its picture.
-            files.AddRange(await db.Attachments.Where(a => a.ConversationId == id).Select(a => a.Id).ToListAsync(ct));
-            if (await db.Conversations.Where(c => c.Id == id).Select(c => c.AvatarId).SingleOrDefaultAsync(ct) is { } picture) files.Add(picture);
-            await db.Attachments.Where(a => a.ConversationId == id).ExecuteDeleteAsync(ct);
-            await db.Events.Where(e => e.ConversationId == id).ExecuteDeleteAsync(ct);
-            await db.Members.Where(m => m.ConversationId == id).ExecuteDeleteAsync(ct);
-            await db.Conversations.Where(c => c.Id == id).ExecuteDeleteAsync(ct);
-            await tx.CommitAsync(ct);
-        }
-        AttachmentFiles.Forget(blobs, files);
     }
 
     /// <summary>A leader or a deputy takes a member out. A deputy cannot take out the leader or another deputy. The person is gone as if they had left.</summary>
@@ -405,7 +313,7 @@ public static class GroupEndpoints
         if (!await db.JoinRequests.AnyAsync(x => x.ConversationId == id && x.UserId == userId, ct)) return Results.NotFound();
         if (await db.Bans.AnyAsync(x => x.ConversationId == id && x.UserId == userId, ct)) return Error(StatusCodes.Status403Forbidden, "banned");
         var now = clock.GetUtcNow();
-        var problem = await AdmitAsync(db, id, userId, now, options.Value.MaxGroupMembers, ct);
+        var problem = await GroupAdmission.AdmitAsync(db, id, userId, now, options.Value.MaxGroupMembers, ct);
         if (problem is not null) return problem;
         var notice = await Notices.Write(db, id, me, NoticeKind.Added, userId, "", now, ct);
         await tx.CommitAsync(ct);
@@ -481,7 +389,7 @@ public static class GroupEndpoints
         await Conversations.Lock(db, id, ct);
         if (!await db.Members.AnyAsync(m => m.ConversationId == id && m.UserId == me && m.Role == GroupRole.Leader, ct)) return Error(StatusCodes.Status403Forbidden, "not_allowed");
         var everyone = await db.Members.Where(m => m.ConversationId == id).Select(m => m.UserId).ToListAsync(ct);
-        await CloseGroup(db, id, clock.GetUtcNow(), ct);
+        await GroupPurge.CloseGroup(db, id, clock.GetUtcNow(), ct);
         await tx.CommitAsync(ct);
         live.ConversationsChanged(everyone);   // gone from every list now; its messages go next, in the background
         purge.Wake();

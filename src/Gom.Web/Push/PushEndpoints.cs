@@ -1,3 +1,4 @@
+using static Gom.Web.ApiErrors;
 using System.Buffers.Text;
 using Gom.Web.Auth;
 using Gom.Web.Chat;
@@ -183,5 +184,4 @@ public static class PushEndpoints
         try { return Base64Url.DecodeFromChars(s.TrimEnd('=')); } catch (FormatException) { return null; }
     }
 
-    private static IResult Error(string code) => Results.Json(new { error = code }, statusCode: StatusCodes.Status400BadRequest);
 }

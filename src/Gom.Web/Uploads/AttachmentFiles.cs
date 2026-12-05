@@ -13,4 +13,23 @@ public static class AttachmentFiles
     {
         foreach (var id in ids) { store.Delete(id.ToString()); store.Delete(id + Small); store.Delete(id + Large); store.Delete(id + Cover); }
     }
+
+    /// <summary>All of the body (after <paramref name="head"/>, bytes already read from it), or null when it is longer than the limit.</summary>
+    public static async Task<byte[]?> ReadLimited(Stream body, long limit, CancellationToken ct, byte[]? head = null)
+    {
+        using var buffer = new MemoryStream();
+        if (head is { Length: > 0 })
+        {
+            if (head.Length > limit) return null;
+            buffer.Write(head);
+        }
+        var chunk = new byte[81_920];
+        int n;
+        while ((n = await body.ReadAsync(chunk, ct)) > 0)
+        {
+            if (buffer.Length + n > limit) return null;
+            await buffer.WriteAsync(chunk.AsMemory(0, n), ct);
+        }
+        return buffer.ToArray();
+    }
 }

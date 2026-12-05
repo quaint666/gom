@@ -179,6 +179,10 @@ What each part is for, and the file that shows it:
 - **Failures** (`ServerFailures.cs`). A request the server cannot answer gets `{ "error": "server", "requestId": … }`, and one
   `fail:` line carries that number and the route. EF's own `fail:` lines for refused commands and saves are turned down to debug,
   since the app catches the expected ones (the same thing sent twice at once) and a `fail:` line raises an alert.
+- **Where shared code lives.** A file named `…Endpoints` holds only what answers requests. What two features or a background job
+  both need has a file of its own beside them (`Chat/CallRecords.cs`, `Social/GroupAdmission.cs`, `Social/Friendships.cs`, …), as
+  do the shapes sent to the page (`Chat/MessageDtos.cs`, `Uploads/AttachmentDto.cs`) and the one refusal helper (`ApiErrors.cs`).
+  Services are checked at start in every environment, so one wired up wrongly stops the start.
 
 `Program.cs` maps twenty-one groups of endpoints (`MapAuth`, `MapMessages`, `MapSocket` and so on), and every page route is the same
 shell with its own page name.
@@ -392,7 +396,7 @@ sequenceDiagram
     S->>B: socket frame: ended, FCM stops a phone still ringing
 ```
 
-Where: `Chat/CallEndpoints.cs`, `CallRelay.cs`, `CallSweeper.cs`, `Chat/Turn.cs`, `Push/CallPusher.cs`, `Scripts/calls/`,
+Where: `Chat/CallEndpoints.cs`, `CallRecords.cs`, `CallRelay.cs`, `CallSweeper.cs`, `Chat/Turn.cs`, `Push/CallPusher.cs`, `Scripts/calls/`,
 `android/.../calls/`.
 - Every step is a REST request (the same rule as sending), and reaches the other side as a socket frame. The server decides
   which answer wins. Each offer and answer carries all its addresses (no trickle ICE), so a device gets its relay login before it

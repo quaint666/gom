@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Gom.Web.Chat;
 
 /// <summary>One emoji on one message and the members who chose it, in the order they did.</summary>
-public sealed record ReactionDto(string Emoji, IReadOnlyList<MessageEndpoints.PersonDto> Users);
+public sealed record ReactionDto(string Emoji, IReadOnlyList<PersonDto> Users);
 
 /// <summary>Reactions: a short fixed set, one per person per message.</summary>
 public static class Reactions
@@ -25,6 +25,6 @@ public static class Reactions
                           orderby r.CreatedAt, u.Id
                           select new { r.MessageId, r.Emoji, UserId = u.Id, u.DisplayName }).ToListAsync(ct);
         return rows.GroupBy(r => r.MessageId).ToDictionary(g => g.Key, g => (IReadOnlyList<ReactionDto>)g.GroupBy(r => r.Emoji)
-            .Select(e => new ReactionDto(e.Key, e.Select(r => new MessageEndpoints.PersonDto(r.UserId, r.DisplayName)).ToList())).ToList());
+            .Select(e => new ReactionDto(e.Key, e.Select(r => new PersonDto(r.UserId, r.DisplayName)).ToList())).ToList());
     }
 }

@@ -283,10 +283,10 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
     [Fact]
     public async Task Reading_a_body_stops_at_the_limit_whatever_the_client_said_about_its_size()
     {
-        Assert.Equal(new byte[10], await AttachmentEndpoints.ReadLimited(new MemoryStream(new byte[10]), 10, TestContext.Current.CancellationToken));   // exactly the limit is fine
-        Assert.Null(await AttachmentEndpoints.ReadLimited(new MemoryStream(new byte[11]), 10, TestContext.Current.CancellationToken));
-        Assert.Null(await AttachmentEndpoints.ReadLimited(new MemoryStream(new byte[300_000]), 100_000, TestContext.Current.CancellationToken));    // across several reads
-        Assert.Empty((await AttachmentEndpoints.ReadLimited(new MemoryStream([]), 10, TestContext.Current.CancellationToken))!);
+        Assert.Equal(new byte[10], await AttachmentFiles.ReadLimited(new MemoryStream(new byte[10]), 10, TestContext.Current.CancellationToken));   // exactly the limit is fine
+        Assert.Null(await AttachmentFiles.ReadLimited(new MemoryStream(new byte[11]), 10, TestContext.Current.CancellationToken));
+        Assert.Null(await AttachmentFiles.ReadLimited(new MemoryStream(new byte[300_000]), 100_000, TestContext.Current.CancellationToken));    // across several reads
+        Assert.Empty((await AttachmentFiles.ReadLimited(new MemoryStream([]), 10, TestContext.Current.CancellationToken))!);
     }
 
     [Fact]

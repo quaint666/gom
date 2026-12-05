@@ -1,22 +1,17 @@
 using Gom.Web.Auth;
 using Gom.Web.Chat;
 using Gom.Web.Data;
+using Gom.Web.Social;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using static Gom.Web.ApiErrors;
 
 namespace Gom.Web.Uploads;
 
 /// <summary>Uploading a picture, a video or a file to a conversation, and fetching it again. Putting it in a message is a separate step.</summary>
 public static class AttachmentEndpoints
 {
-    /// <summary>
-    /// What an upload turned into, as the browser sees it. <see cref="Removed"/>: the owner trimmed it; only a placeholder is shown.
-    /// <see cref="Animated"/>: a moving picture, whose own address is the moving one and whose small version is still.
-    /// <see cref="DurationMs"/>: how long a video plays.
-    /// </summary>
-    public sealed record AttachmentDto(Guid Id, string Kind, string Name, long Size, int? Width, int? Height, bool Removed = false, bool Animated = false, int? DurationMs = null, bool Audio = false);
-
     /// <summary>Which picture or file to copy into another conversation.</summary>
     public sealed record CopyRequest(Guid? From);
 
@@ -24,23 +19,13 @@ public static class AttachmentEndpoints
     /// One picture or file in the side panel's list, with the message it belongs to: who sent it and its words, which the picture
     /// viewer shows under the picture.
     /// </summary>
-    public sealed record MediaItem(AttachmentDto Attachment, Guid MessageId, long Seq, DateTimeOffset CreatedAt, MessageEndpoints.PersonDto Sender, string Body);
+    public sealed record MediaItem(AttachmentDto Attachment, Guid MessageId, long Seq, DateTimeOffset CreatedAt, PersonDto Sender, string Body);
 
     /// <summary>How many messages' worth of pictures (or files) one page of the media list holds.</summary>
     private const int MediaPage = 24;
 
     /// <summary>The most messages with pictures one jump back loads at once (about what 40 pages reached before).</summary>
     private const int MediaJumpMost = 1000;
-
-    private static IResult Error(int status, string code) => Results.Json(new { error = code }, statusCode: status);
-
-    public static AttachmentDto ToDto(Attachment a) => new(a.Id, KindName(a.Kind), a.Name, a.Size, a.Width, a.Height, a.RemovedAt != null, a.Animated, a.DurationMs, IsAudio(a));
-
-    /// <summary>A file the server found to be sound (<see cref="Uploads.Audio"/>): it may play in the page.</summary>
-    public static bool IsAudio(Attachment a) => a.Kind == AttachmentKind.File && a.ContentType.StartsWith("audio/", StringComparison.Ordinal);
-
-    /// <summary>The kind as the browser names it.</summary>
-    public static string KindName(AttachmentKind kind) => kind switch { AttachmentKind.Image => "image", AttachmentKind.Video => "video", _ => "file" };
 
     /// <summary>What the browser shows in a conversation's picture grid: pictures and videos together, as a phone's gallery does.</summary>
     private static readonly AttachmentKind[] Gallery = [AttachmentKind.Image, AttachmentKind.Video];
@@ -96,7 +81,7 @@ public static class AttachmentEndpoints
             }
         }
         var rows = await visible.Where(x => page.Contains(x.Seq)).OrderByDescending(x => x.Seq).ThenBy(x => x.Attachment.Position).ThenBy(x => x.Attachment.CreatedAt).ToListAsync(ct);
-        return Results.Ok(new { items = rows.Select(r => new MediaItem(ToDto(r.Attachment), r.Attachment.MessageId!.Value, r.Seq, r.CreatedAt, new MessageEndpoints.PersonDto(r.SenderId, r.DisplayName), r.Body)), hasMore });
+        return Results.Ok(new { items = rows.Select(r => new MediaItem(AttachmentDto.From(r.Attachment), r.Attachment.MessageId!.Value, r.Seq, r.CreatedAt, new PersonDto(r.SenderId, r.DisplayName), r.Body)), hasMore });
     }
 
     /// <summary>
@@ -112,7 +97,7 @@ public static class AttachmentEndpoints
         var access = await Access.Of(db, id, me, ct);
         if (access is null) return Results.NotFound();
         if (!Announcements.MayPost(access.Kind, http.User)) return Error(StatusCodes.Status403Forbidden, Announcements.OwnerOnly);
-        if (access.Kind == ConversationKind.Direct && !await MessageEndpoints.StillFriends(db, id, me, ct)) return Error(StatusCodes.Status403Forbidden, "not_friends");
+        if (access.Kind == ConversationKind.Direct && !await Friendships.StillFriends(db, id, me, ct)) return Error(StatusCodes.Status403Forbidden, "not_friends");
 
         var slow = limiter.TryTake(me);
         if (slow is not null)
@@ -149,7 +134,7 @@ public static class AttachmentEndpoints
             store.Delete(copy.Id.ToString()); store.Delete(copy.Id + ".t");
             throw;
         }
-        return Results.Json(ToDto(copy), statusCode: StatusCodes.Status201Created);
+        return Results.Json(AttachmentDto.From(copy), statusCode: StatusCodes.Status201Created);
     }
 
     /// <summary>
@@ -173,7 +158,7 @@ public static class AttachmentEndpoints
         var access = await Access.Of(db, id, me, ct);
         if (access is null) return Results.NotFound();
         if (!Announcements.MayPost(access.Kind, http.User)) return Error(StatusCodes.Status403Forbidden, Announcements.OwnerOnly);
-        if (access.Kind == ConversationKind.Direct && !await MessageEndpoints.StillFriends(db, id, me, ct)) return Error(StatusCodes.Status403Forbidden, "not_friends");
+        if (access.Kind == ConversationKind.Direct && !await Friendships.StillFriends(db, id, me, ct)) return Error(StatusCodes.Status403Forbidden, "not_friends");
 
         var slow = limiter.TryTake(me);
         if (slow is not null)
@@ -200,7 +185,7 @@ public static class AttachmentEndpoints
         var wait = TimeSpan.FromSeconds(o.ImageWaitSeconds);
         using var bodyHold = await memory.Bodies.EnterAsync(Math.Min(http.Request.ContentLength ?? buffered, memory.Bodies.Total), wait);
         if (bodyHold is null) return Error(StatusCodes.Status503ServiceUnavailable, "busy");
-        var received = await ReadLimited(http.Request.Body, buffered, ct, head);
+        var received = await AttachmentFiles.ReadLimited(http.Request.Body, buffered, ct, head);
         if (received is null) return Error(StatusCodes.Status413PayloadTooLarge, "too_large");
         if (received.Length == 0) return Error(StatusCodes.Status400BadRequest, "empty_upload");
 
@@ -278,7 +263,7 @@ public static class AttachmentEndpoints
             store.Delete(attachmentId.ToString()); store.Delete(attachmentId + ".t");
             throw;
         }
-        return Results.Json(ToDto(attachment), statusCode: StatusCodes.Status201Created);
+        return Results.Json(AttachmentDto.From(attachment), statusCode: StatusCodes.Status201Created);
     }
 
     /// <summary>
@@ -350,7 +335,7 @@ public static class AttachmentEndpoints
             store.Delete(key);   // nothing is kept of an upload that did not make it into the database
             throw;
         }
-        return Results.Json(ToDto(attachment), statusCode: StatusCodes.Status201Created);
+        return Results.Json(AttachmentDto.From(attachment), statusCode: StatusCodes.Status201Created);
     }
 
     /// <summary>
@@ -368,7 +353,7 @@ public static class AttachmentEndpoints
 
         if (http.Request.ContentLength > o.MaxPosterBytes) return Error(StatusCodes.Status413PayloadTooLarge, "too_large");
         http.Features.Get<IHttpMaxRequestBodySizeFeature>()?.MaxRequestBodySize = o.MaxPosterBytes;
-        var received = await ReadLimited(http.Request.Body, o.MaxPosterBytes, ct);
+        var received = await AttachmentFiles.ReadLimited(http.Request.Body, o.MaxPosterBytes, ct);
         if (received is null) return Error(StatusCodes.Status413PayloadTooLarge, "too_large");
         if (!ImageProcessor.LooksLikeImage(received) || ImageProcessor.PlanAnimated(received, o).Animated) return Error(StatusCodes.Status422UnprocessableEntity, "invalid_image");
 
@@ -391,25 +376,6 @@ public static class AttachmentEndpoints
         var head = new byte[count];
         var n = await body.ReadAtLeastAsync(head, count, throwOnEndOfStream: false, ct);
         return head[..n];
-    }
-
-    /// <summary>All of the body (after <paramref name="head"/>, bytes already read from it), or null when it is longer than the limit.</summary>
-    public static async Task<byte[]?> ReadLimited(Stream body, long limit, CancellationToken ct, byte[]? head = null)
-    {
-        using var buffer = new MemoryStream();
-        if (head is { Length: > 0 })
-        {
-            if (head.Length > limit) return null;
-            buffer.Write(head);
-        }
-        var chunk = new byte[81_920];
-        int n;
-        while ((n = await body.ReadAsync(chunk, ct)) > 0)
-        {
-            if (buffer.Length + n > limit) return null;
-            await buffer.WriteAsync(chunk.AsMemory(0, n), ct);
-        }
-        return buffer.ToArray();
     }
 
     private static async Task<IResult> Fetch(Guid id, bool thumb, HttpContext http, GomDbContext db, IBlobStore store, CancellationToken ct, bool play)
@@ -436,7 +402,7 @@ public static class AttachmentEndpoints
         }
         // Sound asked for to play (?play=true): its own type, not as a download, a piece at a time so the page can skip about. Otherwise,
         // sound or not, a file is a download.
-        if (play && IsAudio(a)) return Results.Stream(stream, a.ContentType, enableRangeProcessing: true);
-        return Results.Stream(stream, IsAudio(a) ? "application/octet-stream" : a.ContentType, fileDownloadName: a.Name, enableRangeProcessing: true);
+        if (play && AttachmentDto.IsAudio(a)) return Results.Stream(stream, a.ContentType, enableRangeProcessing: true);
+        return Results.Stream(stream, AttachmentDto.IsAudio(a) ? "application/octet-stream" : a.ContentType, fileDownloadName: a.Name, enableRangeProcessing: true);
     }
 }

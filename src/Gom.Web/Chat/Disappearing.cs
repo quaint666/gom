@@ -1,6 +1,7 @@
 using Gom.Web.Auth;
 using Gom.Web.Chat.Live;
 using Gom.Web.Data;
+using Gom.Web.Social;
 using Gom.Web.Uploads;
 using Microsoft.EntityFrameworkCore;
 
@@ -33,7 +34,7 @@ public static class Disappearing
         var access = await Access.Of(db, id, me, ct);
         if (access is null) return Results.NotFound();
         if (access.Kind == ConversationKind.Announce || access.Kind == ConversationKind.Group && access.Role < GroupRole.Deputy) return Results.Json(new { error = "not_allowed" }, statusCode: StatusCodes.Status403Forbidden);
-        if (access.Kind == ConversationKind.Direct && !await MessageEndpoints.StillFriends(db, id, me, ct))
+        if (access.Kind == ConversationKind.Direct && !await Friendships.StillFriends(db, id, me, ct))
             return Results.Json(new { error = "not_friends" }, statusCode: StatusCodes.Status403Forbidden);
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);

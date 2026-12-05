@@ -1,3 +1,4 @@
+using Gom.Web.Chat;
 using Gom.Web.Data;
 using Gom.Web.Uploads;
 using Microsoft.EntityFrameworkCore;
@@ -43,9 +44,66 @@ public static class GroupPurge
         try
         {
             var closed = await db.Conversations.Where(c => c.ClosedAt != null).Select(c => c.Id).ToListAsync(ct);
-            foreach (var id in closed) await GroupEndpoints.PurgeGroup(db, blobs, id, ct);
+            foreach (var id in closed) await GroupPurge.PurgeGroup(db, blobs, id, ct);
         }
         finally { OneAtATime.Release(); }
+    }
+
+    /// <summary>
+    /// The first step of taking a group out of the database, inside the caller's transaction with the group locked, and quick:
+    /// nobody is in it any more, so it is gone from every list and a send to it is refused, and it is marked closed (<c>ClosedAt</c>);
+    /// nothing else points at it but its messages and uploads. <see cref="GroupPurger"/> then takes those, after the commit and in the
+    /// background: the person who asked is not kept waiting, and a restart in the middle only delays it.
+    /// </summary>
+    internal static async Task CloseGroup(GomDbContext db, Guid id, DateTimeOffset now, CancellationToken ct)
+    {
+        await db.Conversations.Where(c => c.Id == id).ExecuteUpdateAsync(s => s.SetProperty(c => c.ClosedAt, (DateTimeOffset?)now), ct);
+        await db.StickerPackChats.Where(x => x.ConversationId == id).ExecuteDeleteAsync(ct);
+        // An invite that added people to it still works, without the group.
+        await db.Links.Where(l => l.GroupId == id).ExecuteUpdateAsync(s => s.SetProperty(l => l.GroupId, (Guid?)null), ct);
+        await db.JoinRequests.Where(x => x.ConversationId == id).ExecuteDeleteAsync(ct);
+        await db.Bans.Where(x => x.ConversationId == id).ExecuteDeleteAsync(ct);
+        await db.Pins.Where(p => p.ConversationId == id).ExecuteDeleteAsync(ct);
+        await db.Members.Where(m => m.ConversationId == id).ExecuteDeleteAsync(ct);
+    }
+
+    /// <summary>
+    /// Takes a closed group's messages out, MessageTrim.Batch at a time, each in its own short transaction, then the group itself
+    /// with the group locked (a send that got in before it closed is taken with it). One transaction for all of it kept the group
+    /// locked for 45 s with 900,000 messages: sends to it waited, held every database connection, and the whole site stopped
+    /// answering (2026-11-28). Every key is Restrict, so this goes from the leaves inward. It can be stopped at any point (the server
+    /// shutting down) and run again: what is gone stays gone, and each batch's files are removed right after its commit, so a stop
+    /// leaves no file behind whose row is gone. Run by <see cref="GroupPurger"/>, one group at a time.
+    /// </summary>
+    internal static async Task PurgeGroup(GomDbContext db, IBlobStore blobs, Guid id, CancellationToken ct)
+    {
+        while (true)
+        {
+            var batch = await db.Messages.Where(m => m.ConversationId == id).OrderBy(m => m.Seq).Select(m => m.Id).Take(Uploads.MessageTrim.Batch).ToListAsync(ct);
+            if (batch.Count == 0) break;
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            var gone = (await Uploads.MessageTrim.DeleteMessages(db, batch, ct)).Select(a => a.Id).ToList();
+            await tx.CommitAsync(ct);
+            AttachmentFiles.Forget(blobs, gone);
+            if (batch.Count < Uploads.MessageTrim.Batch) break;
+        }
+
+        var files = new List<Guid>();
+        await using (var tx = await db.Database.BeginTransactionAsync(ct))
+        {
+            await Conversations.Lock(db, id, ct);
+            var late = await db.Messages.Where(m => m.ConversationId == id).Select(m => m.Id).ToListAsync(ct);
+            if (late.Count > 0) files.AddRange((await Uploads.MessageTrim.DeleteMessages(db, late, ct)).Select(a => a.Id));
+            // The uploads of the conversation not in a message, and its picture.
+            files.AddRange(await db.Attachments.Where(a => a.ConversationId == id).Select(a => a.Id).ToListAsync(ct));
+            if (await db.Conversations.Where(c => c.Id == id).Select(c => c.AvatarId).SingleOrDefaultAsync(ct) is { } picture) files.Add(picture);
+            await db.Attachments.Where(a => a.ConversationId == id).ExecuteDeleteAsync(ct);
+            await db.Events.Where(e => e.ConversationId == id).ExecuteDeleteAsync(ct);
+            await db.Members.Where(m => m.ConversationId == id).ExecuteDeleteAsync(ct);
+            await db.Conversations.Where(c => c.Id == id).ExecuteDeleteAsync(ct);
+            await tx.CommitAsync(ct);
+        }
+        AttachmentFiles.Forget(blobs, files);
     }
 }
 

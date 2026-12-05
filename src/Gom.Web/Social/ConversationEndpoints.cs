@@ -192,7 +192,7 @@ public static class ConversationEndpoints
         var access = await Access.Of(db, id, me, ct);
         if (access is null) return Results.NotFound();
         if (access.Kind == ConversationKind.Announce) return Results.Json(new { error = "not_allowed" }, statusCode: StatusCodes.Status403Forbidden);   // the same for everyone
-        if (access.Kind == ConversationKind.Direct && !await MessageEndpoints.StillFriends(db, id, me, ct))
+        if (access.Kind == ConversationKind.Direct && !await Friendships.StillFriends(db, id, me, ct))
             return Results.Json(new { error = "not_friends" }, statusCode: StatusCodes.Status403Forbidden);
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -283,7 +283,7 @@ public static class ConversationEndpoints
             lastMessage = r.Last is null ? null : new
             {
                 seq = r.Last.Seq, body = r.Last.Body, createdAt = r.Last.CreatedAt, deleted = r.Last.Deleted,
-                attachment = r.Last.Attached is { } kind ? Uploads.AttachmentEndpoints.KindName((AttachmentKind)kind) : null,
+                attachment = r.Last.Attached is { } kind ? Uploads.AttachmentDto.KindName((AttachmentKind)kind) : null,
                 sticker = r.Last.Deleted ? null : r.Last.Sticker,
                 sender = new { id = r.Last.SenderId, displayName = r.Last.DisplayName },
                 call = r.Last.Call is { } k ? Chat.CallNoticeDto.Of(k.CallerId, k.Outcome, k.CreatedAt, k.AnsweredAt, k.EndedAt) : null,

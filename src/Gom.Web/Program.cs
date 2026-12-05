@@ -24,6 +24,8 @@ if (args.Contains("--vapid-keys"))
 }
 
 var builder = WebApplication.CreateBuilder(args);
+// A service wired up wrongly stops the start, everywhere, rather than failing the first request that needs it.
+builder.Host.UseDefaultServiceProvider(o => { o.ValidateScopes = true; o.ValidateOnBuild = true; });
 var serverLimits = builder.Configuration.GetSection("Server").Get<ServerLimits>() ?? new ServerLimits();
 builder.WebHost.ConfigureKestrel(o =>
 {

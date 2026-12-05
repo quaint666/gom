@@ -5,14 +5,14 @@ using Microsoft.EntityFrameworkCore;
 namespace Gom.Web.Chat;
 
 /// <summary>What a notice says, for the page to put in words: what happened, who it was about, for a rename the new name, for a trim the date.</summary>
-public sealed record NoticeDto(string Type, MessageEndpoints.PersonDto? Target, string? Title, DateTimeOffset? Before = null, CallNoticeDto? Call = null, int? Seconds = null);
+public sealed record NoticeDto(string Type, PersonDto? Target, string? Title, DateTimeOffset? Before = null, CallNoticeDto? Call = null, int? Seconds = null);
 
 /// <summary>A call's line in the chat: who called, how it ended, when it began, and how long it lasted once answered (seconds).</summary>
 public sealed record CallNoticeDto(Guid CallerId, string Outcome, DateTimeOffset StartedAt, int Seconds)
 {
     /// <summary>From a call's row: its length counts from the answer, so a call never answered lasted nothing.</summary>
     public static CallNoticeDto Of(Guid callerId, CallOutcome? outcome, DateTimeOffset createdAt, DateTimeOffset? answeredAt, DateTimeOffset? endedAt) =>
-        new(callerId, CallEndpoints.Name(outcome ?? CallOutcome.Failed), createdAt, answeredAt is { } a && endedAt is { } e && e > a ? (int)(e - a).TotalSeconds : 0);
+        new(callerId, CallRecords.Name(outcome ?? CallOutcome.Failed), createdAt, answeredAt is { } a && endedAt is { } e && e > a ? (int)(e - a).TotalSeconds : 0);
 }
 
 /// <summary>
@@ -30,7 +30,7 @@ public static class Notices
         NoticeKind.Added => "added", NoticeKind.Removed => "removed", NoticeKind.Left => "left", NoticeKind.FilesTrimmed => "filesTrimmed", NoticeKind.MessagesTrimmed => "messagesTrimmed", NoticeKind.Restyled => "restyled", NoticeKind.Call => "call", NoticeKind.Disappearing => "disappearing", NoticeKind.Pictured => "pictured", _ => "renamed",
     };
 
-    private static NoticeDto Dto(NoticeKind kind, MessageEndpoints.PersonDto? target, string body, CallNoticeDto? call = null) => new(Name(kind), target,
+    private static NoticeDto Dto(NoticeKind kind, PersonDto? target, string body, CallNoticeDto? call = null) => new(Name(kind), target,
         kind == NoticeKind.Renamed ? body : null,
         kind is NoticeKind.FilesTrimmed or NoticeKind.MessagesTrimmed ? DateTimeOffset.Parse(body, System.Globalization.CultureInfo.InvariantCulture) : null,
         call,
@@ -69,11 +69,11 @@ public static class Notices
     /// <summary>Tells the members who are in the conversation now. After the commit.</summary>
     public static async Task Publish(GomDbContext db, LiveDelivery live, Message notice, CancellationToken ct)
     {
-        var people = await db.Users.AsNoTracking().Where(u => u.Id == notice.SenderId || u.Id == notice.NoticeTargetId).Select(u => new MessageEndpoints.PersonDto(u.Id, u.DisplayName)).ToListAsync(ct);
+        var people = await db.Users.AsNoTracking().Where(u => u.Id == notice.SenderId || u.Id == notice.NoticeTargetId).Select(u => new PersonDto(u.Id, u.DisplayName)).ToListAsync(ct);
         var actor = people.Single(p => p.Id == notice.SenderId);
         var target = notice.NoticeTargetId is { } t ? people.Single(p => p.Id == t) : null;
         var call = notice.Notice == NoticeKind.Call ? (await CallsOf(db, [notice.Id], ct)).GetValueOrDefault(notice.Id) : null;
-        var dto = MessageEndpoints.ToDto(notice, actor, null, null, new MessageExtras(null, Dto(notice.Notice!.Value, target, notice.Body, call)));
+        var dto = MessageDto.From(notice, actor, null, null, new MessageExtras(null, Dto(notice.Notice!.Value, target, notice.Body, call)));
         await live.PublishAsync(db, notice.Seq, "created", dto);
     }
 
@@ -87,6 +87,6 @@ public static class Notices
                           from t in targets.DefaultIfEmpty()
                           select new { m.Id, Kind = m.Notice!.Value, m.Body, TargetId = (Guid?)t.Id, TargetName = t.DisplayName }).ToListAsync(ct);
         var calls = await CallsOf(db, [.. rows.Where(r => r.Kind == NoticeKind.Call).Select(r => r.Id)], ct);
-        return rows.ToDictionary(r => r.Id, r => Dto(r.Kind, r.TargetId is { } id ? new MessageEndpoints.PersonDto(id, r.TargetName) : null, r.Body, calls.GetValueOrDefault(r.Id)));
+        return rows.ToDictionary(r => r.Id, r => Dto(r.Kind, r.TargetId is { } id ? new PersonDto(id, r.TargetName) : null, r.Body, calls.GetValueOrDefault(r.Id)));
     }
 }

@@ -26,14 +26,14 @@ public static class CallSweeper
         }
         var rangOut = now.AddSeconds(-o.RingSeconds);
         foreach (var id in await db.Calls.Where(k => k.State == CallState.Ringing && k.CreatedAt <= rangOut).Select(k => k.Id).ToListAsync(ct))
-            if (await CallEndpoints.EndAsync(db, relay, live, push, id, CallOutcome.Missed, now, ct)) count++;
+            if (await CallRecords.EndAsync(db, relay, live, push, id, CallOutcome.Missed, now, ct)) count++;
 
         var silent = now.AddSeconds(-o.SilentSeconds);
         foreach (var k in await db.Calls.Where(k => k.State == CallState.Active && (k.CallerSeenAt <= silent || k.CalleeSeenAt <= silent))
                      .Select(k => new { k.Id, k.CallerSeenAt, k.CalleeSeenAt }).ToListAsync(ct))
         {
             var last = k.CallerSeenAt < k.CalleeSeenAt ? k.CallerSeenAt!.Value : k.CalleeSeenAt!.Value;
-            if (await CallEndpoints.EndAsync(db, relay, live, push, k.Id, CallOutcome.Completed, last, ct)) count++;
+            if (await CallRecords.EndAsync(db, relay, live, push, k.Id, CallOutcome.Completed, last, ct)) count++;
         }
 
         var broken = await (
@@ -47,7 +47,7 @@ public static class CallSweeper
             where !friends || !people || !callerDevice || !calleeDevice
             select new { k.Id, k.State }).ToListAsync(ct);
         foreach (var k in broken)
-            if (await CallEndpoints.EndAsync(db, relay, live, push, k.Id, k.State == CallState.Active ? CallOutcome.Completed : CallOutcome.Failed, now, ct)) count++;
+            if (await CallRecords.EndAsync(db, relay, live, push, k.Id, k.State == CallState.Active ? CallOutcome.Completed : CallOutcome.Failed, now, ct)) count++;
         return count;
     }
 }

@@ -25,7 +25,7 @@ public sealed record PushJob(Guid ConversationId, long Seq, Guid SenderId, strin
     /// A message as its notification words it: sending one and the app asking for its words (<c>GET /api/push/notice</c>) both start
     /// here, so the two never word it differently.
     /// </summary>
-    public static PushJob From(Data.Message message, string senderName, IReadOnlyList<Uploads.AttachmentEndpoints.AttachmentDto>? attachments)
+    public static PushJob From(Data.Message message, string senderName, IReadOnlyList<Uploads.AttachmentDto>? attachments)
     {
         var files = attachments ?? [];
         return new PushJob(message.ConversationId, message.Seq, message.SenderId, senderName, files.Count(a => a.Kind == "image"),
