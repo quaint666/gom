@@ -138,8 +138,11 @@ public static class AttachmentEndpoints
                 && (source.Kind != AttachmentKind.Image || await store.CopyAsync(source.Id + ".t", copy.Id + ".t", ct));
             if (copied && source.Kind == AttachmentKind.Video) await store.CopyAsync(source.Id + ".t", copy.Id + ".t", ct);
             if (!copied) { store.Delete(copy.Id.ToString()); store.Delete(copy.Id + ".t"); return Results.NotFound(); }   // the original went while this ran
-            db.Attachments.Add(copy);
-            await db.SaveChangesAsync(ct);
+            if (!await SaveWithinDaily(db, copy, options.Value, clock, ct))
+            {
+                store.Delete(copy.Id.ToString()); store.Delete(copy.Id + ".t");
+                return Error(StatusCodes.Status429TooManyRequests, "daily_upload_limit");
+            }
         }
         catch
         {
@@ -258,14 +261,16 @@ public static class AttachmentEndpoints
             attachment.ContentType = Audio.TypeOf(received) ?? "application/octet-stream";
         }
         attachment.Size = main.Length;
-        if (await OverDaily(db, me, main.Length, o, clock, ct)) return Error(StatusCodes.Status429TooManyRequests, "daily_upload_limit");
 
         await store.WriteAsync(attachmentId.ToString(), main, ct);
         try
         {
             if (thumb is not null) await store.WriteAsync(attachmentId + ".t", thumb, ct);
-            db.Attachments.Add(attachment);
-            await db.SaveChangesAsync(ct);
+            if (!await SaveWithinDaily(db, attachment, o, clock, ct))
+            {
+                store.Delete(attachmentId.ToString()); store.Delete(attachmentId + ".t");
+                return Error(StatusCodes.Status429TooManyRequests, "daily_upload_limit");
+            }
         }
         catch
         {
@@ -278,8 +283,7 @@ public static class AttachmentEndpoints
 
     /// <summary>
     /// Whether <paramref name="adding"/> more bytes would take this person past the day's limit: everything they uploaded in the last
-    /// 24 hours that is still kept, sent or not. Two uploads at the same moment can both fit and pass it by one upload; that is enough
-    /// to stop a disk filling up.
+    /// 24 hours that is still kept, sent or not. Asked early to spare the work; <see cref="SaveWithinDaily"/> decides.
     /// </summary>
     private static async Task<bool> OverDaily(GomDbContext db, Guid me, long adding, UploadOptions o, TimeProvider clock, CancellationToken ct)
     {
@@ -287,6 +291,21 @@ public static class AttachmentEndpoints
         var since = clock.GetUtcNow().AddHours(-24);
         var used = await db.Attachments.Where(a => a.UploaderId == me && a.CreatedAt > since).SumAsync(a => (long?)a.Size, ct) ?? 0;
         return used + adding > o.DailyBytes;
+    }
+
+    /// <summary>
+    /// Keeps the upload's row if it fits in the person's day, counted with them locked, so uploads finishing together cannot all fit
+    /// into the same room. False when it does not fit; its files are then the caller's to delete.
+    /// </summary>
+    private static async Task<bool> SaveWithinDaily(GomDbContext db, Attachment attachment, UploadOptions o, TimeProvider clock, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await Locks.Person(db, attachment.UploaderId, ct);
+        if (await OverDaily(db, attachment.UploaderId, attachment.Size, o, clock, ct)) return false;
+        db.Attachments.Add(attachment);
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return true;
     }
 
     /// <summary>
@@ -324,9 +343,7 @@ public static class AttachmentEndpoints
                 attachment.ContentType = sound ? "audio/mp4" : "application/octet-stream";   // sound alone (an M4A) may play in the page
             }
             attachment.Size = bytes;
-            if (await OverDaily(db, me, bytes, o, clock, ct)) { store.Delete(key); return Error(StatusCodes.Status429TooManyRequests, "daily_upload_limit"); }
-            db.Attachments.Add(attachment);
-            await db.SaveChangesAsync(ct);
+            if (!await SaveWithinDaily(db, attachment, o, clock, ct)) { store.Delete(key); return Error(StatusCodes.Status429TooManyRequests, "daily_upload_limit"); }
         }
         catch
         {
