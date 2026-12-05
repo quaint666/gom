@@ -291,7 +291,7 @@ describe('chat: opening a conversation', () => {
     await flush();
     rows()[0]!.click(); await flush();
     root.querySelector<HTMLElement>('.th-head .back')!.click(); await flush();
-    expect(frames.at(-1)![1]).toEqual({ transform: 'translateX(40%)', opacity: 0 });
+    expect(frames.at(-1)![1]).toEqual({ left: '40%' });
     expect(root.querySelector('.chat')!.getAttribute('data-pane')).toBe('thread');   // still sliding
     ends.at(-1)!(); await flush();
     expect(root.querySelector('.chat')!.getAttribute('data-pane')).toBe('list');

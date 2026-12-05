@@ -251,4 +251,19 @@ public partial class AppearanceTests(AppFixture app) : IClassFixture<AppFixture>
     // The dark half may be a var() with the default dark value as its fallback (pure black overrides it).
     [GeneratedRegex(@"light-dark\((#[0-9A-Fa-f]{6}),\s*(?:var\(--[a-z-]+,\s*)?(#[0-9A-Fa-f]{6})\)?\)")]
     private static partial Regex LightDark();
+
+    /// <summary>
+    /// A gradient is fixed to the screen, and a transform or a fade on a bubble or anything around it ends that: each bubble then
+    /// shows the whole gradient, and a phone may leave it so until the page scrolls. So a phone's conversation slides in with left
+    /// only, from a set value to a set value: toward "auto" a browser jumps instead of moving.
+    /// </summary>
+    [Fact]
+    public void A_phones_conversation_slides_in_without_transform_or_fade()
+    {
+        var css = Source("wwwroot", "css", "gom.css");
+        Assert.Contains(".chat[data-pane=\"thread\"] .thread-pane { position: relative; left: 0; animation: thread-in ", css);
+        var frames = System.Text.RegularExpressions.Regex.Match(css, @"@keyframes thread-in \{ from \{(?<moves>[^}]*)\} \}");
+        Assert.True(frames.Success);
+        Assert.Matches(@"^\s*left: \d+px;\s*$", frames.Groups["moves"].Value);
+    }
 }

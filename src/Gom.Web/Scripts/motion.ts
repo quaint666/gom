@@ -50,10 +50,13 @@ export function leaveInfo(panel: Element | null, done: () => void): void {
   leave(panel, [{ transform: 'none', opacity: 1 }, { transform: 'translateX(24px)', opacity: 0 }], 160, done);
 }
 
-/** A phone's conversation going back to the list: it slides out to the right, as it slid in. Elsewhere it goes at once. */
+/**
+ * A phone's conversation going back to the list: it slides out to the right, as it slid in (with `left` and no fade, for the
+ * gradient: see Styles/50-motion.css). Elsewhere it goes at once.
+ */
 export function leaveThread(pane: Element | null, done: () => void): void {
   if (typeof matchMedia !== 'function' || !matchMedia('(max-width: 899.98px)').matches) { done(); return; }
-  leave(pane, [{ transform: 'none', opacity: 1 }, { transform: 'translateX(40%)', opacity: 0 }], 200, done);
+  leave(pane, [{ left: '0' }, { left: '40%' }], 200, done);
 }
 
 /** The information page on a phone going back to the thread: it slides out to the right, as it slid in. On a wide screen there is none. */
