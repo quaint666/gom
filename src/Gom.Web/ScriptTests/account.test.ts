@@ -260,8 +260,8 @@ describe('settings: profile and appearance', () => {
 });
 
 describe('settings: the profile picture', () => {
-  const withPicture = (avatar: string | null, uploads = true, extra: Record<string, unknown> = {}) =>
-    fakeApi({ me: vi.fn(async () => ok({ ...me, uploads, avatar })), sessions: vi.fn(async () => ok([])), ...extra });
+  const withPicture = (avatar: string | null, extra: Record<string, unknown> = {}) =>
+    fakeApi({ me: vi.fn(async () => ok({ ...me, avatar })), sessions: vi.fn(async () => ok([])), ...extra });
   const photo = () => new File([new Uint8Array([0xff, 0xd8, 0xff, 1, 2, 3])], 'me.jpg', { type: 'image/jpeg' });
   const choose = async () => {
     const input = root.querySelector<HTMLInputElement>('[data-avatar-file]')!;
@@ -286,7 +286,7 @@ describe('settings: the profile picture', () => {
 
   it('shows a chosen photo in the crop dialog, and saves it only when asked', async () => {
     const setAvatar = vi.fn(async () => ok({ avatar: 'a2' }));
-    mountSettings(root, withPicture(null, true, { setAvatar }), vi.fn());
+    mountSettings(root, withPicture(null, { setAvatar }), vi.fn());
     await flush();
     await choose();
     expect(document.querySelector('[data-crop-image]')!.getAttribute('src')).toMatch(/^data:image\/jpeg;base64,/);
@@ -302,7 +302,7 @@ describe('settings: the profile picture', () => {
 
   it('forgets a chosen photo on "Hủy"', async () => {
     const setAvatar = vi.fn(async () => ok({ avatar: 'a2' }));
-    mountSettings(root, withPicture(null, true, { setAvatar }), vi.fn());
+    mountSettings(root, withPicture(null, { setAvatar }), vi.fn());
     await flush();
     await choose();
     document.querySelector<HTMLButtonElement>('[data-crop-cancel]')!.click();
@@ -312,7 +312,7 @@ describe('settings: the profile picture', () => {
   });
 
   it('says why a photo was refused', async () => {
-    mountSettings(root, withPicture(null, true, { setAvatar: vi.fn(async () => fail('invalid_image', 422)) }), vi.fn());
+    mountSettings(root, withPicture(null, { setAvatar: vi.fn(async () => fail('invalid_image', 422)) }), vi.fn());
     await flush();
     await choose();
     document.querySelector<HTMLButtonElement>('[data-crop-save]')!.click();
@@ -332,15 +332,8 @@ describe('settings: the profile picture', () => {
     expect(root.querySelector('[data-avatar-remove]')).toBeNull();
   });
 
-  it('offers no way to choose a picture when the server takes none', async () => {
-    mountSettings(root, withPicture(null, false), vi.fn());
-    await flush();
-    expect(root.querySelector('[data-avatar-file]')).toBeNull();
-    expect(root.querySelector('.me-cam')).toBeNull();
-  });
-
   it('keeps the picture when the name is changed', async () => {
-    mountSettings(root, withPicture('a1', true, { setNickname: vi.fn(async () => ok({ ...me, displayName: 'Chị Hai' })) }), vi.fn());
+    mountSettings(root, withPicture('a1', { setNickname: vi.fn(async () => ok({ ...me, displayName: 'Chị Hai' })) }), vi.fn());
     await flush();
     fill(root, '#display-name', 'Chị Hai');
     root.querySelector('form[data-nickname]')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
@@ -367,7 +360,7 @@ describe('api: the profile picture', () => {
 
 describe('settings: the cover and "Giới thiệu"', () => {
   const who = (extra: Record<string, unknown> = {}, calls: Record<string, unknown> = {}) =>
-    fakeApi({ me: vi.fn(async () => ok({ ...me, uploads: true, avatar: null, cover: null, about: null, ...extra })), sessions: vi.fn(async () => ok([])), ...calls });
+    fakeApi({ me: vi.fn(async () => ok({ ...me, avatar: null, cover: null, about: null, ...extra })), sessions: vi.fn(async () => ok([])), ...calls });
   const photo = () => new File([new Uint8Array([0xff, 0xd8, 0xff, 1, 2, 3])], 'bia.jpg', { type: 'image/jpeg' });
   const choose = async () => {
     const input = root.querySelector<HTMLInputElement>('[data-cover-file]')!;
@@ -416,12 +409,6 @@ describe('settings: the cover and "Giới thiệu"', () => {
       expect(document.querySelector('[data-picture-viewer] img')!.getAttribute('src')).toBe(src);
       document.querySelector<HTMLButtonElement>('[data-picture-viewer] [data-viewer-close]')!.click();
     }
-  });
-
-  it('offers no cover buttons when the server takes no pictures', async () => {
-    await mounted(who({ uploads: false }));
-    expect(root.querySelector('[data-cover-file]')).toBeNull();
-    expect(root.querySelector('[data-cover-pick]')).toBeNull();
   });
 
   it('shows "Chưa có" until something is said, then saves it', async () => {

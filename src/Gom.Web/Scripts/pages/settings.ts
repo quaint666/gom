@@ -155,22 +155,20 @@ export function mountSettings(root: HTMLElement, api: Api, go: (path: string) =>
   const pictureCard = (u: User) => html`
     <div class="me" data-avatar>
       <div class="pf-coverbox">${u.cover ? viewable('view-cover', say.chat.viewCover, coverUrl(u.cover), u.displayName, coverStrip(u.cover), true) : coverStrip(null)}
-        ${u.uploads ? html`
-          <label class="btn secondary small pf-coverbtn" for="cover-file" data-cover-pick>${icons.camera()} ${u.cover ? say.settings.changeCover : say.settings.addCover}</label>
-          <input class="file-input" id="cover-file" type="file" accept="image/jpeg,image/png,image/webp" data-cover-file ?disabled=${busy}
-            @change=${picked((file) => void chooseCover(file))}>` : nothing}
+        <label class="btn secondary small pf-coverbtn" for="cover-file" data-cover-pick>${icons.camera()} ${u.cover ? say.settings.changeCover : say.settings.addCover}</label>
+        <input class="file-input" id="cover-file" type="file" accept="image/jpeg,image/png,image/webp" data-cover-file ?disabled=${busy}
+          @change=${picked((file) => void chooseCover(file))}>
       </div>
       <div class="pf-who">
         <div class="me-pic">${u.avatar ? viewable('view-picture', say.chat.viewAvatar, viewedAvatarUrl(u.avatar), u.displayName, avatar(u.displayName, false, true, u.avatar, true)) : avatar(u.displayName, false, true, null)}
-          ${u.uploads ? html`
-            <label class="me-cam" for="avatar-file" title=${u.avatar ? say.settings.changePicture : say.settings.choosePicture}>${icons.camera()}
-              <span class="sr-only">${u.avatar ? say.settings.changePicture : say.settings.choosePicture}</span></label>
-            <input class="file-input" id="avatar-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" data-avatar-file ?disabled=${busy}
-              @change=${picked((file) => void choosePicture(file))}>` : nothing}
+          <label class="me-cam" for="avatar-file" title=${u.avatar ? say.settings.changePicture : say.settings.choosePicture}>${icons.camera()}
+            <span class="sr-only">${u.avatar ? say.settings.changePicture : say.settings.choosePicture}</span></label>
+          <input class="file-input" id="avatar-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" data-avatar-file ?disabled=${busy}
+            @change=${picked((file) => void choosePicture(file))}>
         </div>
         <div class="pf-name"><b>${u.displayName}</b><small>@${u.gomId}</small></div>
       </div>
-      ${u.uploads && (u.avatar || u.cover) ? html`<div class="pf-remove">
+      ${u.avatar || u.cover ? html`<div class="pf-remove">
         ${u.avatar ? html`<button class="btn secondary small" type="button" data-avatar-remove ?disabled=${busy} @click=${() => void removePicture()}>${say.settings.removePicture}</button>` : nothing}
         ${u.cover ? html`<button class="btn secondary small" type="button" data-cover-remove ?disabled=${busy} @click=${() => void removeCover()}>${say.settings.removeCover}</button>` : nothing}
       </div>` : nothing}
@@ -241,8 +239,8 @@ export function mountSettings(root: HTMLElement, api: Api, go: (path: string) =>
       </div>`;
   };
 
-  /** Whether this browser rings for calls (`calls/here.ts`): only where calls are on and this is a browser that can take them. */
-  const callsCard = (u: User) => !browserCalls || u.calls !== true ? nothing : html`
+  /** Whether this browser rings for calls (`calls/here.ts`): only in a browser that can take them. */
+  const callsCard = () => !browserCalls ? nothing : html`
     <h2 class="section">${say.settings.callsHeading}</h2>
     <div class="pick" data-calls-here><input type="checkbox" id="calls-here" .checked=${live(takesCallsHere(matchMedia('(pointer: coarse)').matches))}
       @change=${(e: Event) => { chooseTakeCalls((e.target as HTMLInputElement).checked); update(); }}><label for="calls-here">${say.settings.callsHere}</label></div>
@@ -334,7 +332,7 @@ export function mountSettings(root: HTMLElement, api: Api, go: (path: string) =>
 
   const parts = (u: User) => html`
     ${part('profile', html`${pictureCard(u)}${profileRows(u)}`)}
-    ${part('notifications', html`${push === null ? html`<p class="hint" data-push-unsupported>${say.settings.pushUnsupported}</p>` : pushCard(push)}${callsCard(u)}`)}
+    ${part('notifications', html`${push === null ? html`<p class="hint" data-push-unsupported>${say.settings.pushUnsupported}</p>` : pushCard(push)}${callsCard()}`)}
     ${part('appearance', html`
       <h2 class="section">${say.settings.schemeHeading}</h2>
       <fieldset class="choices" data-scheme>

@@ -100,7 +100,7 @@ the owner approves. Then fix in small batches, one branch and pull request each,
     starting and asking for a relay login are rate-limited; the protocol version accepted is the current and the previous; an offer
     or answer is cleaned and bounded (`CleanSdp`) and kept in memory only, forgotten when the call ends; relay logins are issued
     only for a call that is starting or being answered, tagged with a keyed hash and never a name, and all revoked when it ends;
-    the whole feature is off (404) unless `Calls__Enabled`; a call push is data only, expires with the ring and never rings late.
+    a call push is data only, expires with the ring and never rings late.
 28. **Disappearing messages.** The deadline is fixed when a message is sent, from the setting at that moment; only the choices
     in `Disappearing.Choices` are accepted; who may change the setting (not the announcement channel, not a group member below
     deputy, and only between friends in a one-to-one chat); the janitor (every 30 seconds) deletes due messages a conversation at

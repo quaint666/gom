@@ -30,7 +30,6 @@ public sealed class AttachmentJanitor(IServiceScopeFactory scopes, IOptions<Uplo
 {
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
-        if (string.IsNullOrWhiteSpace(options.Value.Path)) return;
         using var timer = new PeriodicTimer(TimeSpan.FromMinutes(10));
         try
         {

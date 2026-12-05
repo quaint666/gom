@@ -8,7 +8,6 @@ public sealed class CallJanitor(IServiceScopeFactory scopes, IOptions<CallOption
 {
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
-        if (!options.Value.Enabled) return;
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
         try
         {

@@ -31,9 +31,7 @@ public static class CallEndpoints
 
     public static void MapCalls(this IEndpointRouteBuilder app)
     {
-        var api = app.MapGroup("/api/calls").RequireAuthorization()
-            .AddEndpointFilter(async (context, next) =>
-                context.HttpContext.RequestServices.GetRequiredService<IOptions<CallOptions>>().Value.Enabled ? await next(context) : Results.NotFound());
+        var api = app.MapGroup("/api/calls").RequireAuthorization();
         api.MapPost("", Start);
         api.MapPost("/relay", Relay);
         api.MapGet("/{id:guid}", Get);
@@ -77,18 +75,18 @@ public static class CallEndpoints
     /// The friend I may call in this chat, or why there is none: not my chat, not one-to-one, no longer friends, or nothing of theirs can
     /// take a call now: an open page that takes calls, or the Android app signed in once apps take calls (docs/voice-calls.md, 2b).
     /// </summary>
-    private static async Task<(Guid Peer, IResult? Refused)> Callee(GomDbContext db, CallRelay relay, bool apps, Guid conversation, Guid me, DateTimeOffset now, CancellationToken ct)
+    private static async Task<(Guid Peer, IResult? Refused)> Callee(GomDbContext db, CallRelay relay, Guid conversation, Guid me, DateTimeOffset now, CancellationToken ct)
     {
         var access = await Access.Of(db, conversation, me, ct);
         if (access is null) return (default, Results.NotFound());
         if (access.Kind != ConversationKind.Direct) return (default, Error(StatusCodes.Status400BadRequest, "invalid_call"));
         var peer = await db.Members.Where(m => m.ConversationId == conversation && m.UserId != me).Select(m => m.UserId).SingleAsync(ct);
         if (!await Friends(db, me, peer, ct)) return (default, Error(StatusCodes.Status403Forbidden, "not_friends"));
-        var reachable = relay.OnAPage(peer) || (apps && await (
+        var reachable = relay.OnAPage(peer) || await (
             from s in db.Sessions
             where s.UserId == peer && s.RevokedAt == null && s.ExpiresAt > now
             join d in db.FcmDevices on s.Id equals d.SessionId
-            select d.Id).AnyAsync(ct));
+            select d.Id).AnyAsync(ct);
         if (!reachable) return (default, Error(StatusCodes.Status409Conflict, "cannot_take_calls"));
         return (peer, null);
     }
@@ -135,7 +133,7 @@ public static class CallEndpoints
         if (await db.Calls.AsNoTracking().SingleOrDefaultAsync(k => k.CallerId == me && k.ClientId == clientId, ct) is { } again)
             return await Described(db, again, me, session, relay, o, ct);
 
-        var (peer, refused) = await Callee(db, relay, o.AppsTakeCalls, conversation, me, clock.GetUtcNow(), ct);
+        var (peer, refused) = await Callee(db, relay, conversation, me, clock.GetUtcNow(), ct);
         if (refused is not null) return refused;
 
         // They are calling me at this moment: that call is the one, so this device shows it as incoming.
@@ -206,7 +204,7 @@ public static class CallEndpoints
         }
         else if (request.ConversationId is { } conversation)
         {
-            if ((await Callee(db, relay, options.Value.AppsTakeCalls, conversation, me, clock.GetUtcNow(), ct)).Refused is { } refused) return refused;
+            if ((await Callee(db, relay, conversation, me, clock.GetUtcNow(), ct)).Refused is { } refused) return refused;
         }
         else return Error(StatusCodes.Status400BadRequest, "missing_fields");
 

@@ -16,12 +16,9 @@ using Microsoft.Extensions.Options;
 
 namespace Gom.Tests;
 
-/// <summary>The app with calls switched on (they are off by default), and the Android app taking them.</summary>
+/// <summary>The app with a fake Cloudflare and a fake FCM, for calls.</summary>
 public class CallFixture : AppFixture
 {
-    /// <summary>Whether the Android app takes calls (<c>Calls:AppsTakeCalls</c>); <see cref="WebCallFixture"/> says no.</summary>
-    protected virtual bool AppsTakeCalls => true;
-
     /// <summary>Where relay logins come from in tests: a fake Cloudflare.</summary>
     public FakeTurn Turn { get; } = new();
 
@@ -46,8 +43,6 @@ public class CallFixture : AppFixture
 
     protected override void Settings(IWebHostBuilder b)
     {
-        b.UseSetting("Calls:Enabled", "true");
-        b.UseSetting("Calls:AppsTakeCalls", AppsTakeCalls ? "true" : "false");
         b.UseSetting("Push:PublicKey", PushFixture.Keys.Public);
         b.UseSetting("Push:PrivateKey", PushFixture.Keys.Private);
         b.UseSetting("Push:Subject", PushFixture.Subject);
@@ -233,24 +228,6 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     // ---- who may call
-
-    [Fact]
-    public async Task Calls_are_off_unless_switched_on()
-    {
-        var off = new AppFixture();
-        await off.InitializeAsync();
-        try
-        {
-        var (a, ca) = await off.Member();
-        var (b, _) = await off.Member();
-        await off.Befriend(a, b);
-        var chat = await off.OpenChat(ca, b.GomId);
-        using (var r = await off.Call(Post, "/api/calls", new { conversationId = chat, clientId = Guid.NewGuid(), sdp = Offer, v = 1 }, ca)) Assert.Equal(HttpStatusCode.NotFound, r.StatusCode);
-        using (var me = await off.Call(Get, "/api/me", cookie: ca)) Assert.False((await AppFixture.Json(me)).GetProperty("calls").GetBoolean());
-        }
-        finally { await off.DisposeAsync(); }
-        using (var me = await app.Call(Get, "/api/me", cookie: (await app.Member()).Cookie)) Assert.True((await AppFixture.Json(me)).GetProperty("calls").GetBoolean());
-    }
 
     [Fact]
     public async Task Only_friends_one_to_one()

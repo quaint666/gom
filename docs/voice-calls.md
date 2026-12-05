@@ -267,7 +267,8 @@ Not known yet: whether Chrome and Samsung Internet on Android play a web call th
    and adds `microphone` once the person answers or calls (Android lets the microphone start only after a tap); the call
    screens are in the phone's language, as the app's notifications; the call protocol and timings are copied in Kotlin and a
    test checks them against the page's; with full-screen ringing turned off a call rings as a banner;
-   `Calls:AppsTakeCalls` is turned on only once all five are in.
+   `Calls:AppsTakeCalls` is turned on only once all five are in (that switch and `Calls:Enabled` were removed on 2026-12-05:
+   calls are always on).
 7. **Android, release:** the Samsung sleep guide, the update check, the Play listing and declarations.
 8. **Web calls** (section 2b; H, 2026-11-26), before 6: **8a** the mockups (screens 31 to 35, the one-row buttons, the call
    bar); **8b** the server: who can take a call; **8c** the page: calling, ringing, answering, the call screen; **8d** the page:

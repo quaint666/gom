@@ -97,11 +97,20 @@ jobs:
       - name: Fail-fast check, the site refuses to start with no two-step key
         run: |
           CODE=0
-          OUT=$(docker run --rm --network "$CI_NAME" -e ConnectionStrings__Default="Host=$CI_NAME-pg;Username=gom;Password=$PG_PASSWORD;Database=gom" "$APP_IMAGE:$TAG" 2>&1) || CODE=$?
+          OUT=$(docker run --rm --network "$CI_NAME" -e ConnectionStrings__Default="Host=$CI_NAME-pg;Username=gom;Password=$PG_PASSWORD;Database=gom" -e Uploads__Path=/tmp/uploads "$APP_IMAGE:$TAG" 2>&1) || CODE=$?
           echo "$OUT" | tail -3
           echo "exit code: $CODE"
           [ "$CODE" -ne 0 ]
           echo "$OUT" | grep -q "TwoStep__EncryptionKey must be set"
+
+      - name: Fail-fast check, the site refuses to start with no folder for uploads
+        run: |
+          CODE=0
+          OUT=$(docker run --rm --network "$CI_NAME" -e ConnectionStrings__Default="Host=$CI_NAME-pg;Username=gom;Password=$PG_PASSWORD;Database=gom" -e TwoStep__EncryptionKey=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8= "$APP_IMAGE:$TAG" 2>&1) || CODE=$?
+          echo "$OUT" | tail -3
+          echo "exit code: $CODE"
+          [ "$CODE" -ne 0 ]
+          echo "$OUT" | grep -q "Uploads:Path is required"
 
       # The settings are the ones staging uses. The health check calls localhost, because AllowedHosts names the site and
       # localhost only.
@@ -114,6 +123,7 @@ jobs:
             -e Auth__AllowedOrigins__0=https://gom-staging.example \
             -e Owner__GomId=ci_owner -e Owner__Password=ci-only-password-not-a-secret \
             -e TwoStep__EncryptionKey=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8= \
+            -e Uploads__Path=/tmp/uploads \
             -e DOTNET_DbgEnableMiniDump=1 -e DOTNET_DbgMiniDumpType=1 -e DOTNET_EnableCrashReport=1 \
             -e DOTNET_DbgMiniDumpName=/tmp/gom-crash.%p \
             "$APP_IMAGE:$TAG"

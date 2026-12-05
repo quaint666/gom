@@ -3,7 +3,7 @@ namespace Gom.Web.Uploads;
 /// <summary>Settings for pictures and files ("Uploads" in the configuration). Every limit can be changed without a new build.</summary>
 public sealed class UploadOptions
 {
-    /// <summary>The folder where uploads live. Empty switches uploads off (the endpoints answer 503). On a server this is a volume that is also in the backup.</summary>
+    /// <summary>The folder where uploads live; the app does not start without it. On a server this is a volume that is also in the backup.</summary>
     public string Path { get; set; } = "";
 
     /// <summary>The largest picture accepted, in bytes, before it is made smaller.</summary>

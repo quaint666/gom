@@ -59,9 +59,9 @@ export interface ChatDeps {
   prepareVideo?(file: File, onProgress: (fraction: number) => void, maxBytes: number): Promise<PreparedVideo | null>;
   /** In the Android app: what another app shared into Gom. `ready` is said once the list is drawn; `done` once the app may delete its copies. */
   shares?: { onShare(callback: (share: AppShare) => void): void; ready(): void; done(): void };
-  /** Records a voice message from the microphone (`voice.ts`); without it, or uploads off, there is no microphone button. */
+  /** Records a voice message from the microphone (`voice.ts`); without it there is no microphone button. */
   recordVoice?(): Promise<Recording | 'denied' | 'unsupported'>;
-  /** Voice calls: the page's own, or the Android app's; offered only when the server has calls on and they are ready. */
+  /** Voice calls: the page's own, or the Android app's; offered only when they are ready. */
   calls?: Calls;
 }
 
@@ -813,9 +813,9 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
           <button class="btn secondary small" type="button" data-discard @click=${() => discard(m.conversationId, m.clientId)}>${say.chat.discard}</button></div>` : nothing}`;
   };
 
-  /** Whether this chat can be called from here: calls on, ready here, and a one-to-one chat with a friend (their ID is there only then). */
+  /** Whether this chat can be called from here: calls ready here, and a one-to-one chat with a friend (their ID is there only then). */
   const callable = (c: Conversation | undefined): c is Conversation =>
-    me?.calls === true && deps.calls?.ready() === true && c?.kind === 'direct' && c.peer !== null && !c.peer.deleted && c.peer.gomId !== null;
+    deps.calls?.ready() === true && c?.kind === 'direct' && c.peer !== null && !c.peer.deleted && c.peer.gomId !== null;
   const callIn = (c: Conversation) => { void deps.calls?.start(c.id, { name: c.title ?? c.peer?.displayName ?? '', avatar: c.peer?.avatar }); };
 
   /** A call's line (mockup 29): a card on the side of whoever called, worded for the reader, a missed one in red with "Gọi lại". */
@@ -1295,7 +1295,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
           ${trayView(t)}
           ${recording?.conversation === openId ? recordingBar(recording) : html`
           <form class="composer" @submit=${(e: Event) => { e.preventDefault(); void send(openId!); }}>
-            ${t.editing === null && uploadsOn() ? html`
+            ${t.editing === null ? html`
               <button class="ib attach" type="button" data-gallery aria-label=${say.chat.picturesAndVideos} @click=${() => root.querySelector<HTMLInputElement>('input[name="gallery"]')?.click()}>${icons.image()}</button>
               <input class="file-input" type="file" name="gallery" accept="image/*,video/*" multiple tabindex="-1" aria-hidden="true"
                 @change=${(e: Event) => { const input = e.target as HTMLInputElement; addFiles(openId!, [...(input.files ?? [])]); input.value = ''; }}>
@@ -2769,13 +2769,10 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
 
   // ---- pictures and files
 
-  /** False only when the server says it takes no uploads; an answer without the field (an older server) means yes. */
-  const uploadsOn = (): boolean => me?.uploads !== false;
-
   /** Puts what was chosen, pasted or dropped in the tray and starts sending it up. */
   function addFiles(id: string, files: File[]): void {
     const t = threadOf(id);
-    if (t.editing !== null || files.length === 0 || !uploadsOn()) return;
+    if (t.editing !== null || files.length === 0) return;
     const most = limits().attachments;
     const room = most - t.tray.length;
     for (const file of files.slice(0, Math.max(0, room))) t.tray.push({ key: ++trayKey, name: file.name || say.chat.fileFallbackName, file, state: 'waiting', progress: 0 });
@@ -2803,8 +2800,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       const before = threadOf(id).draft;
       setDraft(id, (before.trim() === '' ? s.share.text : `${before}\n${s.share.text}`).slice(0, limits().messageChars));
     }
-    if (taken.files.length > 0 && !uploadsOn()) notice = say.chat.shareNoUploads;
-    else addFiles(id, taken.files);
+    addFiles(id, taken.files);
     update();
   }
 
@@ -2812,7 +2808,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
 
   // A keyboard's picture goes where a pasted one would: into the open conversation, only while its message box has the focus.
   deps.keyboardImages?.((file) => {
-    if (openId === null || !uploadsOn()) return;
+    if (openId === null) return;
     const box = root.querySelector('textarea[name="message"]');
     if (box === null || root.ownerDocument.activeElement !== box) return;
     addFiles(openId, [file]);
@@ -2820,7 +2816,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
 
   function onPaste(e: ClipboardEvent): void {
     const files = [...(e.clipboardData?.files ?? [])];
-    if (files.length === 0 || openId === null || !uploadsOn()) return;   // text pastes as text
+    if (files.length === 0 || openId === null) return;   // text pastes as text
     e.preventDefault();
     addFiles(openId, files);
   }
@@ -2943,7 +2939,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   // ---- voice messages
 
   /** The microphone takes the send button's place while there is nothing to send, as in Messenger: the composer keeps its width. */
-  const voiceOffered = (t: Thread): boolean => deps.recordVoice !== undefined && uploadsOn() && t.editing === null && t.draft.trim() === '' && t.tray.length === 0;
+  const voiceOffered = (t: Thread): boolean => deps.recordVoice !== undefined && t.editing === null && t.draft.trim() === '' && t.tray.length === 0;
 
   /** Where the composer was: throw it away, how long so far out of the most, and send. */
   const recordingBar = (r: VoiceRecording) => html`

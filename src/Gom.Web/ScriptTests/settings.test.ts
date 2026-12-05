@@ -227,25 +227,22 @@ describe('settings: reloading Gom', () => {
 });
 
 describe('settings: calls in this browser', () => {
-  const callsOn = (appCalls: boolean) => api({ me: vi.fn(async () => ok({ ...me, calls: true, appCalls })) });
+  const withApp = (appCalls: boolean) => api({ me: vi.fn(async () => ok({ ...me, appCalls })) });
   const box = () => root.querySelector<HTMLInputElement>('[data-calls-here] input');
   beforeEach(() => { localStorage.clear(); });
 
-  it('offers the switch only in a browser that can take calls, when calls are on', async () => {
-    mountSettings(root, callsOn(false), vi.fn(), undefined, undefined, fakeNav('/settings/notifications'));
+  it('offers the switch only in a browser that can take calls', async () => {
+    mountSettings(root, withApp(false), vi.fn(), undefined, undefined, fakeNav('/settings/notifications'));
     await flush();
     expect(box()).toBeNull();   // the app, or a browser without WebRTC
-    mountSettings(root, api(), vi.fn(), undefined, undefined, fakeNav('/settings/notifications'), undefined, true);
-    await flush();
-    expect(box()).toBeNull();   // calls are off on this server
-    mountSettings(root, callsOn(false), vi.fn(), undefined, undefined, fakeNav('/settings/notifications'), undefined, true);
+    mountSettings(root, withApp(false), vi.fn(), undefined, undefined, fakeNav('/settings/notifications'), undefined, true);
     await flush();
     expect(text(root.querySelector('[data-part="notifications"]')!)).toContain('Nhận cuộc gọi Gom trên trình duyệt này');
     expect(box()!.checked).toBe(true);   // a computer rings by default
   });
 
   it('remembers that the app takes calls, and keeps the choice made for this browser', async () => {
-    mountSettings(root, callsOn(true), vi.fn(), undefined, undefined, fakeNav('/settings/notifications'), undefined, true);
+    mountSettings(root, withApp(true), vi.fn(), undefined, undefined, fakeNav('/settings/notifications'), undefined, true);
     await flush();
     expect(localStorage.getItem('gom-app-calls')).toBe('1');
     box()!.checked = false;

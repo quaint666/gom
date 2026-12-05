@@ -1,6 +1,5 @@
 using Gom.Web.Data;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 
 namespace Gom.Web.Uploads;
 
@@ -48,11 +47,10 @@ public static class OrphanCleaner
 }
 
 /// <summary>Runs <see cref="OrphanCleaner"/> at start and once a day.</summary>
-public sealed class OrphanJanitor(IServiceScopeFactory scopes, IOptions<UploadOptions> options, TimeProvider clock, ILogger<OrphanJanitor> log) : BackgroundService
+public sealed class OrphanJanitor(IServiceScopeFactory scopes, TimeProvider clock, ILogger<OrphanJanitor> log) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
-        if (string.IsNullOrWhiteSpace(options.Value.Path)) return;
         using var timer = new PeriodicTimer(TimeSpan.FromDays(1));
         try
         {

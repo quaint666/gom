@@ -63,7 +63,10 @@ builder.Services.AddSingleton<SendLimiter>(sp =>
     var o = sp.GetRequiredService<IOptions<ChatOptions>>().Value;
     return new SendLimiter(sp.GetRequiredService<TimeProvider>(), o.SendBurst, o.SendPerSecond);
 });
-builder.Services.Configure<UploadOptions>(builder.Configuration.GetSection("Uploads"));
+// Checked as the app starts, not as it is built: the migration bundle is made from a host with no settings but a placeholder.
+builder.Services.AddOptions<UploadOptions>().Bind(builder.Configuration.GetSection("Uploads"))
+    .Validate(o => !string.IsNullOrWhiteSpace(o.Path), "Uploads:Path is required: the folder where pictures and files are kept (Uploads__Path).")
+    .ValidateOnStart();
 builder.Services.AddSingleton<IBlobStore>(sp => new DiskBlobStore(sp.GetRequiredService<IOptions<UploadOptions>>().Value.Path));
 builder.Services.AddSingleton<UploadLimiter>(sp =>
 {
