@@ -12,7 +12,7 @@ import { createInfoPane } from '../chat/infopane.js';
 import { leaveAsk } from '../groupleave.js';
 import { dismissDialog, dismissMenu, leave, leaveInfo, leaveSheet, leaveThread, motionAllowed } from '../motion.js';
 import { swipeReady, swiped, SWIPE_READY } from '../swipe.js';
-import { avatarUrl, errorBox, coverStrip, coverUrl, viewable, viewedAvatarUrl } from '../ui.js';
+import { avatarUrl, errorBox, coverStrip, coverUrl, outside, viewable, viewedAvatarUrl } from '../ui.js';
 import { createZoomer, touchListeners, zoomControls } from '../zoom.js';
 import { markedExcerpt, matches, type Run } from '../search.js';
 import { clip, errorText, formatSize, tooManyAttachments } from '../text.js';
@@ -973,7 +973,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   const rail = () => html`
     <nav class="rail" aria-label=${say.chat.navigation}>
       <a class="rail-i active" href="/" aria-label=${say.chat.messages} aria-current="page" @click=${onHome}>${icons.logo()}</a>
-      <a class="rail-i" href="/friends" aria-label=${say.common.contacts}>${icons.users()}</a>
+      <a class="rail-i has-badge" href="/friends" aria-label=${say.common.contacts}>${icons.users()}${requestBadge()}</a>
       <button class="rail-i gear" type="button" data-gear aria-label=${say.chat.settingsAndAccount} aria-haspopup="menu" aria-expanded=${gearOpen ? 'true' : 'false'}
         @click=${() => { gearOpen = !gearOpen; update(); }}>${icons.gear()}</button>
     </nav>
@@ -1170,17 +1170,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   }
 
   /** Someone's card: who they are to you, what you can do, and the groups you are both in. */
-  /**
-   * A tap or click outside an open dialog (on its shade) closes it, as the X does. The shade's clicks reach the dialog itself, and so do
-   * those on its own padding, so where the pointer was decides. (`closedby="any"` does this in Chrome 134+, not yet in Safari.)
-   */
-  const outside = (close: () => void) => (e: MouseEvent) => {
-    const d = e.currentTarget as HTMLElement;
-    if (e.target !== d) return;
-    const r = d.getBoundingClientRect();
-    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) close();
-  };
-
   const cardView = () => {
     if (card === null) return nothing;
     const k = card;
@@ -1433,7 +1422,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       <section class="list-pane">
         <header class="bar">
           <a class="brand" href="/" aria-label=${say.chat.home} @click=${onHome}>${icons.logo()}<span>Gom</span></a>
-          <a class="ib" href="/friends" aria-label=${say.common.contacts}>${icons.users()}</a>
+          <a class="ib has-badge" href="/friends" aria-label=${say.common.contacts}>${icons.users()}${requestBadge()}</a>
           <a class="ib" href="/settings" aria-label=${say.common.settings}>${icons.gear()}</a>
         </header>
         ${chats === null || chats.length === 0 ? nothing : html`
@@ -1458,6 +1447,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       ${sharing === null ? nothing : sharePanel(sharing)}
       ${lookView()}
       ${undoView()}
+      ${friendNoticeView()}
     </div>`;
 
   /** Once per device: turn notifications on from here (the browser asks in the tap itself), or not now. */
@@ -1837,6 +1827,58 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     t.stick = false;
     scrollAnchor = root.querySelector<HTMLElement>('.msgs')?.scrollHeight ?? null;
     update();
+  }
+
+  /**
+   * Friend requests waiting for this person's answer (Gom ID to name) and who is a friend: the contacts icon's number, and what a change
+   * is compared with to say who is new. Null until the first look, so opening the page never announces what was already there.
+   */
+  let waiting: Map<string, string> | null = null;
+  let friendIds: Set<string> | null = null;
+  /** The notice that someone asked to be friends, or became one: what it says, and the tap that follows. It goes by itself. */
+  let friendNotice: { text: string; action: string; run: () => void; timer: number } | null = null;
+  const FRIEND_NOTICE_MS = 8000;
+
+  function showFriendNotice(text: string, action: string, run: () => void): void {
+    if (friendNotice !== null) deps.timer.clear(friendNotice.timer);
+    const notice = { text, action, run, timer: deps.timer.set(() => { if (friendNotice === notice) { friendNotice = null; update(); } }, FRIEND_NOTICE_MS) };
+    friendNotice = notice;
+    update();
+  }
+
+  /**
+   * Looks at the friend lists again. With `tell` (a frame said they changed), a request that was not there before and someone who
+   * is a friend now and was not, are announced. A failure is ignored: this is only the badge and a notice.
+   */
+  async function refreshFriends(tell: boolean): Promise<void> {
+    const result = await api.friends();
+    if (!result.ok) return;
+    const was = waiting, wasFriends = friendIds;
+    waiting = new Map(result.data.incoming.map((p) => [p.gomId, p.displayName]));
+    friendIds = new Set(result.data.friends.map((p) => p.gomId));
+    if (tell && was !== null && wasFriends !== null) {
+      const asker = result.data.incoming.filter((p) => !was.has(p.gomId)).at(-1);
+      const friend = result.data.friends.find((p) => !wasFriends.has(p.gomId));
+      if (friend !== undefined) showFriendNotice(say.friends.nowFriends(friend.displayName), say.chat.message, () => void writeTo(friend.gomId));
+      else if (asker !== undefined) showFriendNotice(say.friends.wantsFriend(asker.displayName), say.friends.see, () => go('/friends'));
+    }
+    update();
+  }
+
+  /** The number on the contacts icon: how many requests wait for an answer. */
+  const requestBadge = () => waiting === null || waiting.size === 0 ? nothing
+    : html`<span class="badge" data-requests role="img" aria-label=${say.friends.requestCount(waiting.size)}>${waiting.size > 99 ? '99+' : waiting.size}</span>`;
+
+  const friendNoticeView = () => friendNotice === null ? nothing : html`
+    <div class="toast" role="status" data-friend-notice><span>${friendNotice.text}</span>
+      <button class="btn small" type="button" data-friend-notice-do @click=${() => { const n = friendNotice!; deps.timer.clear(n.timer); friendNotice = null; update(); n.run(); }}>${friendNotice.action}</button></div>`;
+
+  /** Their one-to-one conversation (new friends have one already), opened. */
+  async function writeTo(gomId: string): Promise<void> {
+    const result = await api.openDirect(gomId);
+    if (!result.ok) { handleFailure(result); return; }
+    if (chatOf(result.data.id) === undefined) await refreshList();
+    open(result.data.id);
   }
 
   async function refreshList(): Promise<void> {
@@ -3158,6 +3200,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       update();
       if (!connected) return;
       retryAll();
+      void refreshFriends(false);   // a request may have come while this page was away: the push told of it, the badge catches up
       void refreshList().then(() => {
         if (openId === null) return;
         const t = threads.get(openId);
@@ -3169,6 +3212,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       apply(conversation, event);
     },
     typing: (conversation, userId, name) => showTyping(conversation, userId, name),
+    friends: () => void refreshFriends(true),
     conversations() {
       void refreshList();
       if (openId !== null) void fetchReads(openId);   // a switch may have been flipped by someone
@@ -3245,6 +3289,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     deps.holdReload?.(() => deps.calls?.busy() === true || [...threads.values()].some((t) => t.tray.length > 0 || t.editing !== null) || recording !== null);
     live = deps.live(handlers);
     live.start();
+    void refreshFriends(false);   // the number on the contacts icon; what is already waiting is not announced
     await refreshList();
     restoreOutbox();
     if (openId !== null) show(openId);

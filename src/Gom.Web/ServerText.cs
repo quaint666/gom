@@ -25,6 +25,12 @@ public sealed class ServerText
     /// <summary>The owner's notification of a request to join: with the name, and without (the "nothing" level).</summary>
     public required Func<string, string> JoinRequest { get; init; }
     public required string JoinRequestUnnamed { get; init; }
+    /// <summary>Someone asks to be friends: with their name, and without (the "nothing" level).</summary>
+    public required Func<string, string> FriendRequest { get; init; }
+    public required string FriendRequestUnnamed { get; init; }
+    /// <summary>Someone accepted the request this person sent: with their name, and without.</summary>
+    public required Func<string, string> FriendAccepted { get; init; }
+    public required string FriendAcceptedUnnamed { get; init; }
     /// <summary>A call nobody answered (or that found them busy): the caller's name is the title, at the levels that name people.</summary>
     public required string MissedCall { get; init; }
     /// <summary>A call ringing on the Android app: the caller's name is the title, at the levels that name people.</summary>
@@ -50,6 +56,10 @@ public sealed class ServerText
         MentionedYouUnnamed = "Có người nhắc đến bạn",
         JoinRequest = name => $"{name} xin tham gia Gom",
         JoinRequestUnnamed = "Có người xin tham gia Gom",
+        FriendRequest = name => $"{name} muốn kết bạn với bạn",
+        FriendRequestUnnamed = "Có người muốn kết bạn với bạn",
+        FriendAccepted = name => $"{name} đã chấp nhận lời mời của bạn",
+        FriendAcceptedUnnamed = "Có người đã chấp nhận lời mời của bạn",
         ContactMessage = "Có thư liên hệ mới",
         MissedCall = "Cuộc gọi nhỡ",
         IncomingCall = "Cuộc gọi đến",
@@ -72,6 +82,10 @@ public sealed class ServerText
         MentionedYouUnnamed = "Someone mentioned you",
         JoinRequest = name => $"{name} asks to join Gom",
         JoinRequestUnnamed = "Someone asks to join Gom",
+        FriendRequest = name => $"{name} wants to be friends",
+        FriendRequestUnnamed = "Someone wants to be friends",
+        FriendAccepted = name => $"{name} accepted your request",
+        FriendAcceptedUnnamed = "Someone accepted your request",
         ContactMessage = "New message from the contact form",
         MissedCall = "Missed call",
         IncomingCall = "Incoming call",

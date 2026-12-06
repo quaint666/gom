@@ -1,13 +1,17 @@
 import { html, nothing, render, type TemplateResult } from 'lit-html';
 import { keyed } from 'lit-html/directives/keyed.js';
-import type { Api, Conversation, FriendLists, Failure, Person, User } from '../api.js';
+import type { Api, Conversation, FriendLists, FriendRequest, Failure, Person, PersonCard, User } from '../api.js';
 import * as icons from '../icons.js';
 import { fold, matches } from '../search.js';
-import { appBar, avatar, errorBox, formatTime } from '../ui.js';
+import { appBar, avatar, coverStrip, errorBox, formatTime, outside } from '../ui.js';
+import { dismissDialog } from '../motion.js';
 import { limits } from '../limits.js';
 import { focusMenu, forgetHold, menuItem, menuPoint, menuView, openedByHold, placeMenu } from '../menu.js';
 import { say } from '../say.js';
 import { leaveAsk } from '../groupleave.js';
+
+/** How long the notice that someone is now a friend stays: long enough to tap "Nhắn tin". */
+const NOW_FRIENDS_MS = 6000;
 
 /** How many friends or groups "Gần đây" shows: the ones you last talked with. Fewer than that, and it would repeat the whole list. */
 const RECENT = 5;
@@ -35,6 +39,10 @@ export function mountFriends(root: HTMLElement, api: Api, go: (path: string) => 
   /** The group whose menu is open (nothing to do with a friend's), and the group being asked about leaving. */
   let groupMenu: { id: string; at: { x: number; y: number } } | null = null;
   let leaving: Conversation | null = null;
+  /** The request whose card is open (a tap on its row), the card the server gave (cover, picture, "Giới thiệu"), and whether "Chặn" is asking first. */
+  let request: { from: FriendRequest; card: PersonCard | null; error: Failure | null; asking: boolean } | null = null;
+  /** Someone whose request was just accepted here: a notice with a way to write to them. */
+  let nowFriends: Person | null = null;
   /** Unfriending and blocking ask first: one tap on the wrong row is easy. */
   let sure: { kind: 'unfriend' | 'block'; person: Person } | null = null;
 
@@ -173,6 +181,59 @@ export function mountFriends(root: HTMLElement, api: Api, go: (path: string) => 
     </li>`;
   };
 
+  async function openRequest(from: FriendRequest): Promise<void> {
+    request = { from, card: null, error: null, asking: false };
+    update();
+    const result = await api.person(from.id);
+    if (request === null || request.from.id !== from.id) return;
+    if (result.ok) request.card = result.data; else request.error = result;
+    update();
+  }
+
+  /** Answers the open request (accept, decline or block), then closes its card and loads the lists again. */
+  async function answer(run: () => Promise<{ ok: true } | Failure>, accepted: Person | null = null): Promise<void> {
+    const result = await run();
+    if (!result.ok) { if (request !== null) request.error = result; update(); return; }
+    request = null;
+    error = null;
+    nowFriends = accepted;
+    if (accepted !== null) window.setTimeout(() => { if (nowFriends === accepted) { nowFriends = null; update(); } }, NOW_FRIENDS_MS);
+    await reload();
+  }
+
+  /** Someone who asked, as Gom's own person card shows them, with the three answers. Nothing is sent until one is chosen. */
+  const requestCard = () => {
+    if (request === null) return nothing;
+    const k = request;
+    const p = k.from;
+    const c = k.card;
+    const name = p.displayName;
+    const close = () => dismissDialog(root.querySelector('[data-request-card]'), () => { request = null; update(); });
+    return html`
+      <dialog class="pcard request" aria-labelledby="request-name" data-request-card @close=${close} @click=${outside(close)}
+        @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); close(); } }}>
+        <div class="pcard-head pf-head"><b>${say.friends.requestTitle}</b><button class="ib" type="button" data-close-request aria-label=${say.common.close} @click=${close}>${icons.close()}</button></div>
+        ${coverStrip(c?.cover)}
+        <div class="pf-who">${avatar(name, false, true, c?.avatar ?? p.avatar, true)}
+          <div class="pf-name"><h2 id="request-name">${name}</h2><small>@${p.gomId}</small></div></div>
+        ${k.error === null ? nothing : errorBox(k.error)}
+        ${c === null ? nothing : html`<p class="hint request-note" data-request-how>${c.commonGroups.length > 0 ? say.friends.foundInGroup : say.friends.foundByGomId} · ${formatTime(p.createdAt)}</p>`}
+        ${c?.about ? html`<h3>${say.common.about}</h3><p class="pf-about" data-request-about>${c.about}</p>` : nothing}
+        <p class="hint request-note">${say.friends.acceptNote(name)}</p>
+        ${k.asking ? html`
+          <div class="ask" role="group" aria-labelledby="request-q" data-request-ask>
+            <p id="request-q"><b>${say.common.blockQ(name)}</b><br><span class="hint">${say.common.blockNote(name)}</span></p>
+            <button class="btn small" type="button" data-request-block-yes @click=${() => void answer(() => api.block(p.gomId))}>${say.common.block}</button>
+            <button class="btn secondary small" type="button" data-request-block-no @click=${() => { k.asking = false; update(); }}>${say.common.no}</button>
+          </div>` : html`
+          <div class="pcard-actions">
+            <button class="btn small" type="button" data-action="accept" @click=${() => void answer(() => api.acceptFriend(p.gomId), p)}>${say.friends.accept}</button>
+            <button class="btn secondary small" type="button" data-action="decline" @click=${() => void answer(() => api.withdrawFriend(p.gomId))}>${say.friends.decline}</button>
+            <button class="btn secondary small danger-text" type="button" data-action="block" @click=${() => { k.asking = true; update(); }}>${say.common.block}</button>
+          </div>`}
+      </dialog>`;
+  };
+
   const tabs = () => {
     const mine = lists.friends.length;
     const tabButton = (id: 'friends' | 'groups', label: string, count: number) => html`
@@ -250,9 +311,9 @@ export function mountFriends(root: HTMLElement, api: Api, go: (path: string) => 
         </details>
 
         ${section(say.friends.incoming, lists.incoming.map((p) => html`
-          <li class="li" data-incoming=${p.gomId}>${who(p, html` · ${formatTime(p.createdAt)}`)}
-            ${button(say.friends.accept, 'accept', () => act(() => api.acceptFriend(p.gomId)), false)}
-            ${button(say.friends.decline, 'decline', () => act(() => api.withdrawFriend(p.gomId)))}</li>`))}
+          <li class="li person" data-incoming=${p.gomId}>
+            <button class="rowmain" type="button" data-action="open-request" @click=${() => void openRequest(p)}>${avatar(p.displayName, false, false, p.avatar)}
+              <span class="t"><b>${p.displayName}</b><small>@${p.gomId} · ${formatTime(p.createdAt)}</small></span></button></li>`))}
 
         ${section(say.friends.outgoing, lists.outgoing.map((p) => html`
           <li class="li" data-outgoing=${p.gomId}>${who(p, html` · ${formatTime(p.createdAt)}`)}
@@ -268,8 +329,17 @@ export function mountFriends(root: HTMLElement, api: Api, go: (path: string) => 
           <li class="li" data-blocked=${p.gomId}>${who(p)}
             ${button(say.friends.unblock, 'unblock', () => act(() => api.unblock(p.gomId)))}</li>`)) : nothing}`}
     </div>
-    ${menuOf()}${groupMenuOf()}`;
-  const update = () => { render(view(), root); placeMenu(root.querySelector<HTMLElement>('[data-row-actions]'), (menu ?? groupMenu)?.at); };
+    ${menuOf()}${groupMenuOf()}${requestCard()}
+    ${nowFriends === null ? nothing : html`
+      <div class="toast" role="status" data-now-friends><span>${say.friends.nowFriends(nowFriends.displayName)}</span>
+        <button class="btn small" type="button" data-message-now @click=${() => void message(nowFriends!.gomId)}>${say.chat.message}</button></div>`}`;
+  const update = () => {
+    render(view(), root);
+    placeMenu(root.querySelector<HTMLElement>('[data-row-actions]'), (menu ?? groupMenu)?.at);
+    // The request card is drawn once, then opened as a modal one (the rest of the page cannot be reached; Escape closes it).
+    const card = root.querySelector<HTMLDialogElement>('dialog[data-request-card]');
+    if (card !== null && !card.open) { if (typeof card.showModal === 'function') card.showModal(); else card.setAttribute('open', ''); }
+  };
 
   async function reload(): Promise<void> {
     const [f, b, g] = await Promise.all([api.friends(), api.blocks(), api.conversations()]);

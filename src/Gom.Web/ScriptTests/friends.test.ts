@@ -82,7 +82,7 @@ describe('sign-in remembers where you were going', () => {
 describe('friends page', () => {
   const lists = {
     friends: [{ gomId: 'minh', displayName: 'Minh' }],
-    incoming: [{ gomId: 'lan', displayName: 'Lan', createdAt: '2026-12-01T09:00:00Z' }],
+    incoming: [{ id: 'u-lan', gomId: 'lan', displayName: 'Lan', createdAt: '2026-12-01T09:00:00Z' }],
     outgoing: [{ gomId: 'hoa', displayName: 'Hoa', createdAt: '2026-12-01T09:00:00Z' }],
   };
   const blocked = [{ gomId: 'bad', displayName: 'Bad' }];
@@ -92,8 +92,13 @@ describe('friends page', () => {
   ];
   const api = (extra = {}) => fakeApi({
     me: vi.fn(async () => ok(me)), friends: vi.fn(async () => ok(lists)), blocks: vi.fn(async () => ok(blocked)),
-    conversations: vi.fn(async () => ok(chatsList)), ...extra,
+    conversations: vi.fn(async () => ok(chatsList)), person: vi.fn(async () => ok(lanCard)), ...extra,
   });
+  /** What the server gives for Lan's card: a cover, an "about", and no group in common (she found you by your link). */
+  const lanCard = { id: 'u-lan', displayName: 'Lan', avatar: null, cover: 'cv1', about: 'Hàng xóm cũ', gomId: 'lan', friend: 'received', commonGroups: [] };
+  /** Taps Lan's request row, and waits for her card. */
+  const openLan = async () => { root.querySelector<HTMLButtonElement>('[data-incoming="lan"] button[data-action="open-request"]')!.click(); await flush(); };
+  const inCard = (action: string) => root.querySelector<HTMLButtonElement>(`[data-request-card] button[data-action="${action}"]`)!;
   /** A friend's "⋯" menu (unfriend, block) opens first; its actions are in `[data-row-actions]`, outside the row. */
   const tray = (id: string) => { root.querySelector<HTMLButtonElement>(`[data-friend="${id}"] button[data-more]`)!.click(); };
   const choose = (action: string) => { root.querySelector<HTMLButtonElement>(`[data-row-actions] button[data-${action}]`)!.click(); };
@@ -191,8 +196,6 @@ describe('friends page', () => {
   });
 
   it.each([
-    ['accepts', '[data-incoming="lan"] button[data-action="accept"]', 'acceptFriend', 'lan'],
-    ['declines', '[data-incoming="lan"] button[data-action="decline"]', 'withdrawFriend', 'lan'],
     ['cancels', '[data-outgoing="hoa"] button[data-action="cancel"]', 'withdrawFriend', 'hoa'],
     ['unblocks', '[data-blocked="bad"] button[data-action="unblock"]', 'unblock', 'bad'],
   ] as const)('%s and reloads the lists', async (_name, selector, method, id) => {
@@ -463,9 +466,110 @@ describe('friends page', () => {
   it('shows a failed action in words', async () => {
     mount(api({ acceptFriend: vi.fn(async () => fail('server', 500)) }));
     await flush();
-    root.querySelector<HTMLButtonElement>('[data-incoming="lan"] button[data-action="accept"]')!.click();
+    await openLan();
+    inCard('accept').click();
     await flush();
-    expect(root.querySelector('[role="alert"]')).not.toBeNull();
+    expect(root.querySelector('[data-request-card] [role="alert"]')).not.toBeNull();
+    expect(root.querySelector('[data-request-card]')).not.toBeNull();   // still open: nothing was answered
+  });
+
+  it('shows a request as a row to open, with no answer in the list itself', async () => {
+    mount();
+    await flush();
+    const row = root.querySelector('[data-incoming="lan"]')!;
+    expect(text(row)).toContain('@lan');
+    expect(row.querySelector('button[data-action="accept"], button[data-action="decline"]')).toBeNull();
+    expect(root.querySelector('[data-request-card]')).toBeNull();
+  });
+
+  it('opens the request as a card: who asked, how they found you, their cover and about, and what accepting gives', async () => {
+    const a = mount();
+    await flush();
+    await openLan();
+    expect(a.person).toHaveBeenCalledWith('u-lan');
+    const card = root.querySelector('[data-request-card]')!;
+    expect(text(card)).toContain('Lời mời kết bạn');
+    expect(text(card)).toContain('Lan');
+    expect(text(card)).toContain('@lan');
+    expect(text(card.querySelector('[data-request-how]')!)).toContain('Gom ID hoặc liên kết kết bạn');
+    expect(text(card.querySelector('[data-request-about]')!)).toBe('Hàng xóm cũ');
+    expect(card.querySelector('img.pf-cover')).not.toBeNull();
+    expect(text(card)).toContain('Gom ID của bạn');
+    expect(a.acceptFriend).not.toHaveBeenCalled();   // nothing is sent by looking
+  });
+
+  it('says they are in a group with you when they are', async () => {
+    mount(api({ person: vi.fn(async () => ok({ ...lanCard, commonGroups: [{ id: 'g1', title: 'Gia đình', memberCount: 4 }] })) }));
+    await flush();
+    await openLan();
+    expect(text(root.querySelector('[data-request-how]')!)).toContain('chung nhóm');
+  });
+
+  it('still lets you answer when the card could not be loaded, and says why', async () => {
+    mount(api({ person: vi.fn(async () => fail('server', 500)) }));
+    await flush();
+    await openLan();
+    expect(root.querySelector('[data-request-card] [role="alert"]')).not.toBeNull();
+    expect(inCard('accept')).not.toBeNull();
+  });
+
+  it('accepts from the card, reloads the lists and offers to write to them', async () => {
+    const go = vi.fn();
+    const a = api({ openDirect: vi.fn(async () => ok({ id: 'c9' })) });
+    mountFriends(root, a, go, 'https://gom.test');
+    await flush();
+    await openLan();
+    inCard('accept').click();
+    await flush();
+    expect(a.acceptFriend).toHaveBeenCalledWith('lan');
+    expect(a.friends).toHaveBeenCalledTimes(2);
+    expect(root.querySelector('[data-request-card]')).toBeNull();
+    expect(text(root.querySelector('[data-now-friends]')!)).toContain('Bạn và Lan đã là bạn bè');
+    root.querySelector<HTMLButtonElement>('[data-now-friends] button[data-message-now]')!.click();
+    await flush();
+    expect(a.openDirect).toHaveBeenCalledWith('lan');
+    expect(go).toHaveBeenCalledWith('/c/c9');
+  });
+
+  it('declines from the card quietly: no notice that they are friends', async () => {
+    const a = mount();
+    await flush();
+    await openLan();
+    inCard('decline').click();
+    await flush();
+    expect(a.withdrawFriend).toHaveBeenCalledWith('lan');
+    expect(root.querySelector('[data-request-card]')).toBeNull();
+    expect(root.querySelector('[data-now-friends]')).toBeNull();
+  });
+
+  it('asks before blocking from the card, and does nothing until yes', async () => {
+    const a = mount();
+    await flush();
+    await openLan();
+    inCard('block').click();
+    await flush();
+    expect(a.block).not.toHaveBeenCalled();
+    expect(text(root.querySelector('[data-request-ask]')!)).toContain('Chặn Lan?');
+    root.querySelector<HTMLButtonElement>('[data-request-block-no]')!.click();
+    await flush();
+    expect(a.block).not.toHaveBeenCalled();
+    inCard('block').click();
+    await flush();
+    root.querySelector<HTMLButtonElement>('[data-request-block-yes]')!.click();
+    await flush();
+    expect(a.block).toHaveBeenCalledWith('lan');
+    expect(root.querySelector('[data-request-card]')).toBeNull();
+  });
+
+  it('closes the card with the X and answers nothing', async () => {
+    const a = mount();
+    await flush();
+    await openLan();
+    root.querySelector<HTMLButtonElement>('[data-close-request]')!.click();
+    await flush();
+    expect(root.querySelector('[data-request-card]')).toBeNull();
+    expect(a.acceptFriend).not.toHaveBeenCalled();
+    expect(a.withdrawFriend).not.toHaveBeenCalled();
   });
 });
 

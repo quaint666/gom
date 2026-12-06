@@ -69,6 +69,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.Configure<ChatOptions>(builder.Configuration.GetSection("Chat"));
 builder.Services.AddSingleton<ConnectionRegistry>();
 builder.Services.AddSingleton<LiveDelivery>();
+builder.Services.AddSingleton<FriendNotices>();
 builder.Services.AddSingleton<SendLimiter>(sp =>
 {
     var o = sp.GetRequiredService<IOptions<ChatOptions>>().Value;

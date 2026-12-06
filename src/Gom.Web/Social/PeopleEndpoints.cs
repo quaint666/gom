@@ -29,7 +29,7 @@ public static class PeopleEndpoints
     }
 
     /// <summary>
-    /// Someone you are friends with or share a conversation with now (not the announcement channel): their name, picture, cover and "Giới thiệu", their Gom ID if they are your friend, where a friend
+    /// Someone you are friends with or share a conversation with now (not the announcement channel), or who asked to be your friend: their name, picture, cover and "Giới thiệu", their Gom ID if they are your friend, where a friend
     /// request between you stands, and the groups you are both in, most recently active first. Anybody else is a 404, so an id alone
     /// finds nobody. Your own id is a 404 too: your card is the settings page.
     /// </summary>
@@ -43,6 +43,8 @@ public static class PeopleEndpoints
         var (low, high) = Friendship.Order(me, userId);
         var row = await db.Friendships.AsNoTracking().SingleOrDefaultAsync(f => f.UserLow == low && f.UserHigh == high, ct);
         var friends = row?.Status == FriendStatus.Accepted;
+        // Someone who asked to be your friend may be looked at before you answer (a request from someone you blocked is not shown to you).
+        var asked = row is { Status: FriendStatus.Pending } && row.RequestedBy == userId && !await db.Blocks.AnyAsync(b => b.BlockerId == me && b.BlockedId == userId, ct);
 
         var shared =
             from mine in db.Members
@@ -52,7 +54,7 @@ public static class PeopleEndpoints
             join c in db.Conversations on mine.ConversationId equals c.Id
             where c.Kind != ConversationKind.Announce
             select c;
-        if (!friends && !await shared.AnyAsync(ct)) return Results.NotFound();
+        if (!friends && !asked && !await shared.AnyAsync(ct)) return Results.NotFound();
 
         var groups = await shared.Where(c => c.Kind == ConversationKind.Group)
             .OrderByDescending(c => c.LastMessageAt ?? c.CreatedAt)
@@ -66,8 +68,8 @@ public static class PeopleEndpoints
             avatar = them.AvatarId,
             cover = them.CoverId,
             about = them.About,
-            // A Gom ID is shown to friends only, as in a group's member list.
-            gomId = friends ? them.GomId : null,
+            // A Gom ID is shown to friends only, as in a group's member list, and to someone who asked you (their request in Contacts names it).
+            gomId = friends || asked ? them.GomId : null,
             // A request from someone I blocked is not shown to me.
             friend = friends ? "friends" : row is { Status: FriendStatus.Pending } ? (row.RequestedBy == me ? "sent"
                 : await db.Blocks.AnyAsync(b => b.BlockerId == me && b.BlockedId == userId, ct) ? "none" : "received") : "none",
