@@ -14,7 +14,7 @@ One line each: the decision, then the reason.
 - 2026-11-24: Backups are encrypted, cover the database and the uploads together, and are restore-tested by a script.
 - 2026-11-24: Shop alerts carry no customer details, and only staff-only "ops" rooms receive them.
 - 2026-11-24: This repository is public. No secrets, hostnames or home-lab details in any commit.
-- 2026-11-24: MIT licence, the same as Peekbox and Bloomy.
+- 2026-11-24: MIT licence, the same as Peekbox and Bloomy (replaced on 2026-12-02 by the AGPL, below).
 - 2026-11-24: Friends are added by exact Gom ID, a link or a QR code, as a request the other person accepts; signing up through an invite makes you friends with the inviter. No phone-number lookup in version 1: it needs verified numbers (an SMS provider), stores personal data, and lets people find out who is on Gom.
 - 2026-11-24: Only the owner invites, with a single-use link that expires; an invite can also put the new member in a group. Invite-only stays true because nobody else can open the door.
 - 2026-11-24: Any member can create a group and add their own friends; members who are not friends need a friend request before a one-to-one message. Group links, avatar images and profile customization come after version 1 (a group link would let people in without an invite).
