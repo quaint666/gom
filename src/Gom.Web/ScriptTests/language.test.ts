@@ -77,7 +77,7 @@ describe('settings: colour', () => {
   const me = { id: 'u1', gomId: 'mom', displayName: 'Mẹ', isOwner: false, language: 'vi' as const };
   const swatch = (code: string) => root.querySelector<HTMLInputElement>(`[data-look-colours] input[value="${code}"]`)!;
 
-  it('shows the sixteen, draws a chosen one at once and saves it; a refusal puts the old one back with the reason', async () => {
+  it('shows the twenty-four, draws a chosen one at once and saves it; a refusal puts the old one back with the reason', async () => {
     localStorage.clear();
     delete document.documentElement.dataset['palette'];
     const setPalette = vi.fn().mockResolvedValueOnce(ok(undefined)).mockResolvedValueOnce(fail('invalid_palette', 400));
@@ -86,7 +86,7 @@ describe('settings: colour', () => {
     await flush();
     root.querySelector<HTMLButtonElement>('[data-look-open]')!.click();
     await flush();
-    expect(root.querySelectorAll('[data-look-colours] input')).toHaveLength(16);
+    expect(root.querySelectorAll('[data-look-colours] input')).toHaveLength(24);
     expect(swatch('sage').checked).toBe(true);
     expect(text(root.querySelector('[data-look-colours]')!)).toContain('Oải hương');
 
@@ -132,7 +132,7 @@ describe('settings: background', () => {
   const me = { id: 'u1', gomId: 'mom', displayName: 'Mẹ', isOwner: false, language: 'vi' as const };
   const tile = (code: string) => root.querySelector<HTMLInputElement>(`[data-look-patterns] input[value="${code}"]`)!;
 
-  it('shows the nine, each drawn as the conversation would, remembers a chosen one and saves it; a refusal puts the old one back', async () => {
+  it('shows the thirty-four, each drawn as the conversation would, remembers a chosen one and saves it; a refusal puts the old one back', async () => {
     localStorage.clear();
     const setPattern = vi.fn().mockResolvedValueOnce(ok(undefined)).mockResolvedValueOnce(fail('invalid_pattern', 400));
     const a = fakeApi({ me: vi.fn(async () => ok(me)), sessions: vi.fn(async () => ok([])), pushState: vi.fn(async () => fail('unknown', 404)), setPattern });
@@ -142,10 +142,11 @@ describe('settings: background', () => {
     await flush();
     root.querySelector<HTMLButtonElement>('[data-look-tab="pattern"]')!.click();
     await flush();
-    expect(root.querySelectorAll('[data-look-patterns] input')).toHaveLength(15);
+    expect(root.querySelectorAll('[data-look-patterns] input')).toHaveLength(34);
     expect(tile('plain').checked).toBe(true);
     expect(root.querySelector('[data-look-patterns] .backdrop[data-pattern="tiles"]')).not.toBeNull();
     expect(text(root.querySelector('[data-look-patterns]')!)).toContain('Gạch bông');
+    expect(text(root.querySelector('[data-look-patterns]')!)).toContain('Chuồn chuồn');   // a new one, in Vietnamese
 
     tile('clouds').checked = true;
     tile('clouds').dispatchEvent(new Event('change'));

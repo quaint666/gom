@@ -6,17 +6,41 @@
 .backdrop[data-pattern="dots"] { --pattern: url("/patterns/dots.svg"); }
 .backdrop[data-pattern="tiles"] { --pattern: url("/patterns/tiles.svg"); }
 .backdrop[data-pattern="waves"] { --pattern: url("/patterns/waves.svg"); }
-.backdrop[data-pattern="bamboo"] { --pattern: url("/patterns/bamboo.svg?v=2"); }
-.backdrop[data-pattern="clouds"] { --pattern: url("/patterns/clouds.svg?v=2"); }
+.backdrop[data-pattern="bamboo"] { --pattern: url("/patterns/bamboo.svg?v=3"); }
+.backdrop[data-pattern="clouds"] { --pattern: url("/patterns/clouds.svg?v=3"); }
 .backdrop[data-pattern="grid"] { --pattern: url("/patterns/grid.svg"); }
 .backdrop[data-pattern="weave"] { --pattern: url("/patterns/weave.svg"); }
-.backdrop[data-pattern="lotus"] { --pattern: url("/patterns/lotus.svg?v=2"); }
-.backdrop[data-pattern="nonla"] { --pattern: url("/patterns/nonla.svg"); }
-.backdrop[data-pattern="drum"] { --pattern: url("/patterns/drum.svg"); }
-.backdrop[data-pattern="blossom"] { --pattern: url("/patterns/blossom.svg"); }
-.backdrop[data-pattern="lantern"] { --pattern: url("/patterns/lantern.svg"); }
-.backdrop[data-pattern="koi"] { --pattern: url("/patterns/koi.svg"); }
-.backdrop[data-pattern="stars"] { --pattern: url("/patterns/stars.svg"); }
+.backdrop[data-pattern="lotus"] { --pattern: url("/patterns/lotus.svg?v=3"); }
+.backdrop[data-pattern="nonla"] { --pattern: url("/patterns/nonla.svg?v=2"); }
+.backdrop[data-pattern="drum"] { --pattern: url("/patterns/drum.svg?v=2"); }
+.backdrop[data-pattern="blossom"] { --pattern: url("/patterns/blossom.svg?v=2"); }
+.backdrop[data-pattern="lantern"] { --pattern: url("/patterns/lantern.svg?v=2"); }
+.backdrop[data-pattern="koi"] { --pattern: url("/patterns/koi.svg?v=2"); }
+.backdrop[data-pattern="stars"] { --pattern: url("/patterns/stars.svg?v=2"); }
+.backdrop[data-pattern="stripes"] { --pattern: url("/patterns/stripes.svg"); }
+.backdrop[data-pattern="diamonds"] { --pattern: url("/patterns/diamonds.svg"); }
+.backdrop[data-pattern="honeycomb"] { --pattern: url("/patterns/honeycomb.svg"); }
+.backdrop[data-pattern="crosses"] { --pattern: url("/patterns/crosses.svg"); }
+.backdrop[data-pattern="zigzag"] { --pattern: url("/patterns/zigzag.svg"); }
+.backdrop[data-pattern="scales"] { --pattern: url("/patterns/scales.svg"); }
+.backdrop[data-pattern="bubbles"] { --pattern: url("/patterns/bubbles.svg"); }
+.backdrop[data-pattern="hearts"] { --pattern: url("/patterns/hearts.svg"); }
+.backdrop[data-pattern="kites"] { --pattern: url("/patterns/kites.svg"); }
+.backdrop[data-pattern="rice"] { --pattern: url("/patterns/rice.svg"); }
+.backdrop[data-pattern="banyan"] { --pattern: url("/patterns/banyan.svg"); }
+.backdrop[data-pattern="chrysanthemum"] { --pattern: url("/patterns/chrysanthemum.svg"); }
+.backdrop[data-pattern="moons"] { --pattern: url("/patterns/moons.svg"); }
+.backdrop[data-pattern="banhchung"] { --pattern: url("/patterns/banhchung.svg"); }
+.backdrop[data-pattern="boats"] { --pattern: url("/patterns/boats.svg"); }
+.backdrop[data-pattern="dragonfly"] { --pattern: url("/patterns/dragonfly.svg"); }
+/* Washes: no tile, a soft run of the colour into the page. The colour is mixed with the page's own (sRGB, as a test works it out): 22% in the light,
+   48% in the dark, 24% on pure black; grey text on it must read at 4.5 to 1, as on the tiles. */
+.backdrop { --wash: light-dark(color-mix(in srgb, var(--btn) 22%, var(--bg)), color-mix(in srgb, var(--btn) 48%, var(--bg))); }
+:root[data-black] .backdrop { --wash: light-dark(color-mix(in srgb, var(--btn) 22%, var(--bg)), color-mix(in srgb, var(--btn) 24%, var(--bg))); }
+.backdrop[data-pattern="dawn"] { background: linear-gradient(180deg, var(--wash), var(--bg)); }
+.backdrop[data-pattern="haze"] { background: linear-gradient(135deg, var(--bg) 25%, var(--wash)); }
+.backdrop[data-pattern="spotlight"] { background: radial-gradient(120% 90% at 50% 0%, var(--wash), var(--bg) 70%); }
+.backdrop:is([data-pattern="dawn"], [data-pattern="haze"], [data-pattern="spotlight"])::before { display: none; }
 /* On pure black the pattern stays faint, so an OLED screen keeps most of its pixels off. */
 :root[data-black] .backdrop::before { opacity: .5; }
 @media (forced-colors: active) { .backdrop::before { display: none; } }

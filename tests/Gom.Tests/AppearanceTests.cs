@@ -76,7 +76,7 @@ public partial class AppearanceTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal("plain", await PatternOf(cookie));
         using (var r = await app.Call(HttpMethod.Put, "/api/me/pattern", new { pattern = "tiles" }, cookie)) Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
         Assert.Equal("tiles", await PatternOf(await app.SignIn(user.GomId)));
-        foreach (var bad in new[] { "hearts", "Tiles", "", null })
+        foreach (var bad in new[] { "plaid", "Tiles", "", null })
         {
             using var r = await app.Call(HttpMethod.Put, "/api/me/pattern", new { pattern = bad }, cookie);
             Assert.Equal("invalid_pattern", (await AppFixture.Json(r)).GetProperty("error").GetString());
@@ -92,8 +92,14 @@ public partial class AppearanceTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal(Appearance.Patterns, Quoted().Matches(page.Groups[1].Value).Select(m => m.Groups[1].Value));
 
         var css = Source("wwwroot", "css", "gom.css");
-        Assert.Equal(Appearance.Patterns.Skip(1), PatternRule().Matches(css).Select(m => m.Groups[1].Value));   // plain has none
-        foreach (var code in Appearance.Patterns.Skip(1))
+        var tiles = Appearance.Patterns.Skip(1).Except(Appearance.Washes).ToList();
+        Assert.Equal(tiles, PatternRule().Matches(css).Select(m => m.Groups[1].Value));   // plain has no tile, a wash has none either
+        // The mix the contrast test works out (22% light, 48% dark, 24% pure black) is the one the stylesheet draws.
+        Assert.Contains("light-dark(color-mix(in srgb, var(--btn) 22%, var(--bg)), color-mix(in srgb, var(--btn) 48%, var(--bg)))", css);
+        Assert.Contains("light-dark(color-mix(in srgb, var(--btn) 22%, var(--bg)), color-mix(in srgb, var(--btn) 24%, var(--bg)))", css);
+        foreach (var wash in Appearance.Washes) Assert.Matches($@"\.backdrop\[data-pattern=""{wash}""\] \{{ background: ", css);
+        Assert.Equal(Appearance.Patterns.TakeLast(Appearance.Washes.Count), Appearance.Washes);   // the washes come last
+        foreach (var code in tiles)
         {
             Assert.Matches($@"url\(""/patterns/{code}\.svg(\?v=\d+)?""\)", css);
             var svg = System.Xml.Linq.XElement.Parse(Source("wwwroot", "patterns", code + ".svg"));
@@ -154,6 +160,7 @@ public partial class AppearanceTests(AppFixture app) : IClassFixture<AppFixture>
                     ("words on your bubble", V(neutrals, "--text"), V(t, "--out")),
                     ("times on your bubble", V(neutrals, "--muted"), V(t, "--out")),
                     ("grey text on the background's pattern", V(neutrals, "--muted"), V(t, "--pat")),
+                    ("grey text on a wash", V(neutrals, "--muted"), Mix(V(neutrals, "--bg"), V(t, "--btn"), mode == "light" ? .22 : mode == "dark" ? .48 : .24)),
                 };
                 foreach (var (what, fore, back) in pairs)
                 {
@@ -165,11 +172,11 @@ public partial class AppearanceTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     /// <summary>
-    /// The gradients are the last eight colours, and only they have one (--mine): your own messages in white on it, so white must be at
+    /// The gradients are the last eighteen colours, and only they have one (--mine): your own messages in white on it, so white must be at
     /// least 4.5 to 1 on every point of it, worked out in sRGB as browsers draw a linear-gradient by default.
     /// </summary>
     [Fact]
-    public void Every_gradient_is_one_of_the_last_eight_colours_and_white_is_readable_on_every_point_of_it()
+    public void Every_gradient_is_one_of_the_last_eighteen_colours_and_white_is_readable_on_every_point_of_it()
     {
         var css = Source("wwwroot", "css", "gom.css");
         var gradients = new List<string>();
@@ -191,8 +198,38 @@ public partial class AppearanceTests(AppFixture app) : IClassFixture<AppFixture>
                     if (ratio < 4.5) low.Add($"{m.Groups[1].Value} at {point}: {ratio:0.00}");
                 }
         }
-        Assert.Equal(Appearance.Palettes.Skip(16), gradients);
+        Assert.Equal(Appearance.Palettes.Skip(24), gradients);
         Assert.Empty(low);
+    }
+
+    /// <summary>
+    /// A colour must not vanish against the dark page: its button (and every point of a gradient) is at least 2.2 to 1 against the dark
+    /// background, as the least of the colours before it was (Vang, 2.24). A near-black colour was lost there: its dot and its bubble
+    /// had no edge. Not the 3 to 1 of WCAG's non-text rule: white on the button needs 4.5 to 1, and the two together leave too narrow a
+    /// band for the colours Gom has.
+    /// </summary>
+    [Fact]
+    public void No_colour_and_no_point_of_a_gradient_vanishes_against_the_dark_page()
+    {
+        var css = Source("wwwroot", "css", "gom.css");
+        var neutrals = Tokens(css[css.IndexOf(":root {", StringComparison.Ordinal)..css.IndexOf("\n}\n", StringComparison.Ordinal)]);
+        var page = neutrals["--bg"].Dark;
+        var sageAt = css.IndexOf(":root, [data-palette=\"sage\"] {", StringComparison.Ordinal);
+        var blocks = new List<(string Code, Dictionary<string, (string Light, string Dark)> Tokens)> { ("sage", Tokens(css[sageAt..css.IndexOf('}', sageAt)])) };
+        foreach (Match m in CssBlock().Matches(css)) blocks.Add((m.Groups[1].Value, Tokens(css[m.Index..css.IndexOf('}', m.Index)])));
+        var low = new List<string>();
+        foreach (var (code, t) in blocks)
+        {
+            var stops = t.TryGetValue("--mine", out var mine) ? Hex().Matches(mine.Light).Select(h => h.Value).ToArray() : [t["--btn"].Dark];
+            for (var s = 0; s + 1 < Math.Max(stops.Length, 2); s++)
+                for (var k = 0; k <= 20; k++)
+                {
+                    var point = stops.Length == 1 ? stops[0] : Mix(stops[s], stops[s + 1], k / 20.0);
+                    var ratio = Contrast(point, page);
+                    if (ratio < 2.2) low.Add($"{code} at {point}: {ratio:0.00}");
+                }
+        }
+        Assert.Empty(low.Distinct());
     }
 
     private static string Mix(string a, string b, double t)
