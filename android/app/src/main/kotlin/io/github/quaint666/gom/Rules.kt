@@ -164,6 +164,8 @@ sealed interface Push {
     data class Message(val conversation: String, val message: String) : Push
     data class Recall(val conversation: String, val message: String) : Push
     data class Owner(val kind: String) : Push
+    /** Someone asked to be friends (`request`), or accepted what this person sent (`accepted`). */
+    data class Friend(val kind: String) : Push
 
     /** The address that words it. */
     val noticePath: String
@@ -171,6 +173,7 @@ sealed interface Push {
             is Message -> "/api/push/notice?c=$conversation&m=$message"
             is Recall -> "/api/push/notice?c=$conversation&m=$message"
             is Owner -> "/api/push/notice?owner=$kind"
+            is Friend -> "/api/push/notice?friend=$kind"
         }
 
     companion object {
@@ -184,6 +187,7 @@ sealed interface Push {
                 "message" -> if (c != null && m != null) Message(c, m) else null
                 "recall" -> if (c != null && m != null) Recall(c, m) else null
                 "owner" -> data["kind"]?.takeIf { it == "join" || it == "contact" }?.let { Owner(it) }
+                "friend" -> data["kind"]?.takeIf { it == "request" || it == "accepted" }?.let { Friend(it) }
                 else -> null
             }
         }

@@ -151,9 +151,17 @@ class PushTest {
         assertEquals("/api/push/notice?owner=join", Push.parse(mapOf("t" to "owner", "kind" to "join"))!!.noticePath)
     }
 
+    @Test fun friend_requests_and_their_acceptance_are_read_with_their_word_address() {
+        assertEquals(Push.Friend("request"), Push.parse(mapOf("t" to "friend", "kind" to "request")))
+        assertEquals("/api/push/notice?friend=request", Push.parse(mapOf("t" to "friend", "kind" to "request"))!!.noticePath)
+        assertEquals("/api/push/notice?friend=accepted", Push.parse(mapOf("t" to "friend", "kind" to "accepted"))!!.noticePath)
+    }
+
     @Test fun calls_unknown_kinds_and_ids_that_are_not_ids_are_ignored() {
         assertNull(Push.parse(mapOf("t" to "call", "id" to c)))
         assertNull(Push.parse(mapOf("t" to "owner", "kind" to "other")))
+        assertNull(Push.parse(mapOf("t" to "friend", "kind" to "request&owner=join")))
+        assertNull(Push.parse(mapOf("t" to "friend")))
         assertNull(Push.parse(mapOf("t" to "message", "c" to "$c&owner=join", "m" to m)))
         assertNull(Push.parse(mapOf("t" to "message", "c" to c)))
         assertNull(Push.parse(emptyMap()))
