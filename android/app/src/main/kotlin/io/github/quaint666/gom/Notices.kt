@@ -24,15 +24,16 @@ object Notices {
     private const val MESSAGE_ID = "gom.m"
     private const val TIMEOUT_MS = 8_000
 
-    /** A message or an owner's notice: worded by the server, or the app's own plain line when it cannot be (a 404, no network). */
+    /** A message, an owner's notice or a friend request: worded by the server, or the app's own plain line when it cannot be (a 404, no network). */
     fun show(context: Context, push: Push) {
         val notice = words(push.noticePath) ?: when (push) {
             is Push.Message -> Notice("Gom", context.getString(R.string.new_message), "/c/${push.conversation}", push.conversation)
             is Push.Owner -> if (push.kind == "join") Notice("Gom", context.getString(R.string.new_notice), "/settings/requests", "join-requests")
                 else Notice("Gom", context.getString(R.string.new_notice), "/settings/contact", "contact")
+            is Push.Friend -> Notice("Gom", context.getString(R.string.new_notice), "/friends", "friends")
             is Push.Recall -> return
         }
-        post(context, notice, if (push is Push.Owner) OWNER else MESSAGES, (push as? Push.Message)?.message, silent = false)
+        post(context, notice, if (push is Push.Owner || push is Push.Friend) OWNER else MESSAGES, (push as? Push.Message)?.message, silent = false)
     }
 
     /**
