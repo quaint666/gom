@@ -36,11 +36,15 @@
   .menu { animation: sheet .2s var(--ease); }
   .tick { transition: color var(--dur) var(--ease), opacity var(--dur) var(--ease); }
   @media (hover: hover) and (pointer: fine) and (min-width: 600px) { .menu { animation: pop .12s var(--ease); transform-origin: top left; } }
-  /* The conversation holds your bubbles, so it moves with left and does not fade: a transform or a fade ends the gradient's fixed
-     background (--mine), each bubble shows it whole, and a phone may leave it so until a scroll. The resting left is set: toward
-     "auto" a browser jumps instead of moving. */
-  @keyframes thread-in { from { left: 24px; } }
-  @media (max-width: 899.98px) { .chat[data-pane="thread"] .thread-pane { position: relative; left: 0; animation: thread-in .2s var(--ease); } }
+  /* A phone's conversation opens and closes by a view transition (slideThread in motion.ts): the browser slides a picture of the page, in from
+     the right with a fade, or out to the right with a fade. Your bubbles are never under a transform, which would end the gradient's fixed
+     background (--mine): each would show it whole, and a phone may leave it so until a scroll. Swiping a message still moves its row with left. */
+  @keyframes slide-in-snap { from { transform: translateX(24px); opacity: 0; } }
+  @keyframes slide-out-snap { to { transform: translateX(40%); opacity: 0; } }
+  html[data-slide="in"]::view-transition-old(root) { animation: none; mix-blend-mode: normal; }
+  html[data-slide="in"]::view-transition-new(root) { animation: slide-in-snap .2s var(--ease) both; mix-blend-mode: normal; }
+  html[data-slide="out"]::view-transition-old(root) { animation: slide-out-snap .2s cubic-bezier(.4, 0, 1, 1) both; mix-blend-mode: normal; z-index: 2; }
+  html[data-slide="out"]::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
   /* Moving between Gom's pages (the list, Contacts, Settings): they cross-fade instead of the screen swapping at once, where the
      browser does it (Chrome, Android's web view, Safari 18.2+). The rule is here, in the stylesheet the offline worker serves too. */
   @view-transition { navigation: auto; }
