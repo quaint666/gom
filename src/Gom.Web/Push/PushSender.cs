@@ -60,6 +60,7 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
         var now = clock.GetUtcNow();
         if (job.JoinRequest || job.Contact) { await TellOwnerAsync(db, job, now, ct); return; }
         if (job.MissedCall) { await TellMissedAsync(db, job, now, ct); return; }
+        if (job.Friend != FriendEvent.None) { await TellFriendAsync(db, job, now, ct); return; }
         var chat = await db.Conversations.AsNoTracking().Where(c => c.Id == job.ConversationId).Select(c => new { c.Kind, c.Title }).SingleOrDefaultAsync(ct);
         if (chat is null) return;
 
@@ -123,6 +124,37 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
             var say = ServerText.For(d.Language);
             var title = d.Level == PushLevel.Nothing ? "Gom" : job.SenderName;
             await SendAsync(db, d.Id, d.Endpoint, d.P256dh, d.Auth, new { c = job.ConversationId, m = job.MessageId, title, body = say.MissedCall, recalled = false }, "high", topic, now, ct);
+        }
+    }
+
+    /// <summary>
+    /// A friend request, or the acceptance of one: every device of the person told hears of it, at their level ("nothing" names nobody);
+    /// a tap opens Contacts. A muted conversation has nothing to do with it. Their Android apps are told as ids only
+    /// (<c>t</c> "friend", <c>kind</c> "request" or "accepted"), and ask <c>GET /api/push/notice</c> for the words.
+    /// </summary>
+    private async Task TellFriendAsync(GomDbContext db, PushJob job, DateTimeOffset now, CancellationToken ct)
+    {
+        var kind = job.Friend == FriendEvent.Request ? "request" : "accepted";
+        var told =
+            from u in db.Users.Unlocked()
+            where u.Id == job.Told
+            join s in db.Sessions on u.Id equals s.UserId
+            where s.RevokedAt == null && s.ExpiresAt > now
+            select new { Session = s.Id, u.Language };
+        await TellAppsAsync(db, told.Select(t => t.Session), onlyWords: false, new() { ["t"] = "friend", ["kind"] = kind }, high: false, ct);
+        if (!_o.Enabled) return;
+        var devices = await (
+            from t in told
+            join p in db.PushSubscriptions on t.Session equals p.SessionId
+            select new { p.Id, p.Endpoint, p.P256dh, p.Auth, p.Level, t.Language }).AsNoTracking().ToListAsync(ct);
+        foreach (var d in devices)
+        {
+            var say = ServerText.For(d.Language);
+            var named = d.Level != PushLevel.Nothing;
+            var body = job.Friend == FriendEvent.Request
+                ? (named ? say.FriendRequest(job.SenderName) : say.FriendRequestUnnamed)
+                : (named ? say.FriendAccepted(job.SenderName) : say.FriendAcceptedUnnamed);
+            await SendAsync(db, d.Id, d.Endpoint, d.P256dh, d.Auth, new { c = "", title = "Gom", body, open = "friends" }, "normal", "friends", now, ct);
         }
     }
 

@@ -128,29 +128,38 @@ public static class ConversationEndpoints
         var friends = await db.Friendships.AnyAsync(f => f.UserLow == low && f.UserHigh == high && f.Status == FriendStatus.Accepted, ct);
         if (!friends) return Results.Json(new { error = "not_friends" }, statusCode: StatusCodes.Status403Forbidden);
 
-        // A pair has one conversation (unique key). If two open it at once, the loser of the insert finds the winner's.
+        var chat = await DirectBetween(db, clock, me, low, high, ct);
+        return chat is null ? Results.StatusCode(StatusCodes.Status503ServiceUnavailable) : Results.Ok(new { id = chat.Value });
+    }
+
+    /// <summary>
+    /// The one conversation of a pair, made if it is not there yet (and null if two made it at once and the retry failed). A pair has one
+    /// conversation (unique key): the loser of the insert finds the winner's. Opened by "message" and when a friend request is accepted.
+    /// </summary>
+    internal static async Task<Guid?> DirectBetween(GomDbContext db, TimeProvider clock, Guid creator, Guid low, Guid high, CancellationToken ct)
+    {
         var key = $"{low}:{high}";
         for (var attempt = 0; attempt < 2; attempt++)
         {
             var existing = await db.Conversations.Where(c => c.DirectKey == key).Select(c => (Guid?)c.Id).SingleOrDefaultAsync(ct);
-            if (existing is not null) return Results.Ok(new { id = existing.Value });
+            if (existing is not null) return existing;
 
             var now = clock.GetUtcNow();
-            var chat = new Conversation { Id = Guid.NewGuid(), Kind = ConversationKind.Direct, DirectKey = key, CreatedBy = me, CreatedAt = now };
+            var chat = new Conversation { Id = Guid.NewGuid(), Kind = ConversationKind.Direct, DirectKey = key, CreatedBy = creator, CreatedAt = now };
             db.Conversations.Add(chat);
             db.Members.Add(new ConversationMember { ConversationId = chat.Id, UserId = low, JoinedAt = now });
             db.Members.Add(new ConversationMember { ConversationId = chat.Id, UserId = high, JoinedAt = now });
             try
             {
                 await db.SaveChangesAsync(ct);
-                return Results.Ok(new { id = chat.Id });
+                return chat.Id;
             }
             catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
             {
                 db.ChangeTracker.Clear();
             }
         }
-        return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+        return null;
     }
 
     /// <summary>

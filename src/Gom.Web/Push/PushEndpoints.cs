@@ -107,10 +107,11 @@ public static class PushEndpoints
     /// <summary>
     /// The words of a notification for the Android app (docs/voice-calls.md, decision 43): FCM brings it only ids, and it asks here, with
     /// its session, so Google never sees a name or words. <c>c</c> and <c>m</c>: a message (one taken back says so); <c>owner</c>
-    /// "join" or "contact": the owner's notices; <c>call</c>: a call ringing for this person, or one they missed (decision 8: "nothing"
+    /// "join" or "contact": the owner's notices; <c>friend</c> "request" or "accepted": a friend request to this person (the newest waiting),
+    /// or the acceptance of one they sent (the newest); <c>call</c>: a call ringing for this person, or one they missed (decision 8: "nothing"
     /// names nobody, so the lock screen shows no name). Anything this person cannot see is a 404, and the app then shows its own plain line.
     /// </summary>
-    private static async Task<IResult> Notice(Guid? c, Guid? m, string? owner, Guid? call, HttpContext http, GomDbContext db, FcmAccount fcm, CancellationToken ct)
+    private static async Task<IResult> Notice(Guid? c, Guid? m, string? owner, string? friend, Guid? call, HttpContext http, GomDbContext db, FcmAccount fcm, CancellationToken ct)
     {
         if (!fcm.Enabled) return Results.NotFound();
         var me = GomClaims.User(http.User);
@@ -127,6 +128,21 @@ public static class PushEndpoints
             var newest = level == PushLevel.Nothing ? null : await db.Users.AsNoTracking().Where(u => u.RequestedAt != null && u.RefusedAt == null)
                 .OrderByDescending(u => u.RequestedAt).Select(u => u.DisplayName).FirstOrDefaultAsync(ct);
             return Results.Ok(new NoticeDto("Gom", newest is null ? say.JoinRequestUnnamed : say.JoinRequest(newest), "/settings/requests", "join-requests"));
+        }
+
+        if (friend is not null)
+        {
+            if (friend is not ("request" or "accepted")) return Results.NotFound();
+            var asked = friend == "request";
+            var name = level == PushLevel.Nothing ? null : await (
+                from f in db.Friendships.AsNoTracking()
+                where (f.UserLow == me || f.UserHigh == me) && (asked ? f.Status == FriendStatus.Pending && f.RequestedBy != me : f.Status == FriendStatus.Accepted && f.RequestedBy == me)
+                join u in db.Users.Unlocked() on (f.UserLow == me ? f.UserHigh : f.UserLow) equals u.Id
+                where !asked || !db.Blocks.Any(b => b.BlockerId == me && b.BlockedId == u.Id)
+                orderby (asked ? f.CreatedAt : f.AcceptedAt) descending
+                select u.DisplayName).FirstOrDefaultAsync(ct);
+            var words = asked ? (name is null ? say.FriendRequestUnnamed : say.FriendRequest(name)) : (name is null ? say.FriendAcceptedUnnamed : say.FriendAccepted(name));
+            return Results.Ok(new NoticeDto("Gom", words, "/friends", "friends"));
         }
 
         if (call is { } callId)

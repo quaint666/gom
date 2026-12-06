@@ -140,6 +140,9 @@ a.profile { color: inherit; text-decoration: none; }
 .pf-view.wide:focus-visible { outline-offset: -3px; }
 .pcard .pf-view.wide { inline-size: calc(100% + 32px); margin-inline: -16px; }
 .pcard .pf-view.wide .pf-cover { inline-size: 100%; margin: 0; }
+.pcard.request .pf-who { --over: 24px; }
+.pcard.request .pf-who .av.xl { inline-size: 72px; block-size: 72px; font-size: 26px; }
+.pcard .request-note { margin-block: 10px 0; text-align: center; }
 .pf-name { min-inline-size: 0; padding-block-start: var(--under); overflow-wrap: anywhere; } .pf-name small { color: var(--muted); }
 .pf-name h2, .pf-name b { display: block; margin: 0; font-size: 19px; line-height: 1.3; }
 .pf-about { white-space: pre-line; overflow-wrap: anywhere; }

@@ -151,6 +151,10 @@ What each part is for, and the file that shows it:
   (`SecurityHeaders.cs`).
 - **Social** (`Social/`). Friendships are one row per pair (smaller id first); a one-to-one conversation exists only between
   friends; a group has a leader, deputies and members; a new member sees only what is said after they join (`joined_seq`).
+  A friend request is a pending row that only the person asked can accept, decline or block; they are told when it arrives
+  (`FriendNotices`: a `friends` frame to open pages and a push to every device, none when they blocked the asker) and the asker
+  is told when it is accepted. Accepting also makes their one-to-one conversation, so each is in the other's list at once.
+  Declining is quiet. Joining by an invite link and the owner's own sign-up are the only friendships made without an answer.
 - **Messages** (`Chat/MessageEndpoints.cs` sends, `MessageReading.cs` reads, `MessageActions.cs` changes). The send path is in section 5.1. History is paged by sequence number, not time.
   Search ignores capitals and accents through a trigram index on the messages (`SearchIndex` migration).
 - **Live delivery** (`Chat/Live/`). `SocketEndpoint` accepts the upgrade; `ConnectionRegistry` holds at most five sockets per
@@ -360,6 +364,8 @@ sequenceDiagram
 Where: `Push/PushQueue.cs`, `Push/PushSender.cs`, `Push/WebPushCrypto.cs`, `Push/Fcm.cs`, `wwwroot/sw.js`,
 and in the app `PushService.kt` and `Notices.kt`.
 - The job goes on the queue after the commit; the sender works through it off the request path, one job at a time.
+- A friend request, or its acceptance, is a job of its own (no conversation): the person told hears it on every device, at their
+  level ("nothing" names nobody), muted chats having nothing to do with it; a tap opens Contacts. The app asks `GET /api/push/notice?friend=request|accepted` for the words.
 - A member who muted the conversation is not told, except for a message that names them (`@name`), unless they blocked the
   writer; `@all` never rings through a mute.
 - A device registered for FCM has its Web Push stopped for that session, so nothing arrives twice (`voice-calls.md`, 44).

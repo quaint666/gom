@@ -35,6 +35,8 @@ button.item { inline-size: 100%; border-block: 0; border-inline-end: 0; backgrou
 .item.unread .tm { color: var(--link); font-weight: 600; }
 .badge { min-inline-size: 22px; block-size: 22px; border-radius: 11px; background: var(--badge); color: #fff; font-size: 12px; font-weight: 600; display: grid; place-items: center; padding-inline: 7px; flex: none; }
 /* Marked unread by hand: a dot, no number. */
+.has-badge { position: relative; }
+.has-badge > .badge { position: absolute; inset-block-start: -2px; inset-inline-end: -6px; }
 .badge.dot { min-inline-size: 12px; block-size: 12px; padding: 0; }
 
 /*

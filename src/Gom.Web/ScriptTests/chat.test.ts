@@ -224,6 +224,104 @@ describe('chat: the list', () => {
   });
 });
 
+describe('chat: friend requests', () => {
+  const asker = { id: 'u-lan', gomId: 'lan', displayName: 'Lan', createdAt: '2026-12-01T09:00:00Z' };
+  const minh = { gomId: 'minh', displayName: 'Minh' };
+  const lists = (incoming: typeof asker[], friends: typeof minh[] = []) => vi.fn(async () => ok({ friends, incoming, outgoing: [] }));
+
+  it('puts the number of requests waiting on the contacts icon, on both layouts, and nothing when none wait', async () => {
+    start({ api: { friends: lists([asker, { ...asker, id: 'u-hoa', gomId: 'hoa', displayName: 'Hoa' }]) } });
+    await flush();
+    expect(root.querySelectorAll('a[href="/friends"] [data-requests]').length).toBe(2);   // the narrow bar's and the wide rail's
+    expect(text(root.querySelector('a[href="/friends"] [data-requests]')!)).toBe('2');
+    expect(root.querySelector('[data-requests]')!.getAttribute('aria-label')).toBe('2 lời mời kết bạn');
+  });
+
+  it('shows no number when no request waits', async () => {
+    start({ api: { friends: lists([]) } });
+    await flush();
+    expect(root.querySelector('[data-requests]')).toBeNull();
+  });
+
+  it('says nothing about requests that were already there when the page opened', async () => {
+    start({ api: { friends: lists([asker]) } });
+    await flush();
+    expect(root.querySelector('[data-friend-notice]')).toBeNull();
+  });
+
+  it('announces a new request, with a way to see it, and counts it', async () => {
+    const friends = vi.fn(lists([]));
+    const { handlers, go } = start({ api: { friends } });
+    await flush();
+    friends.mockImplementation(lists([asker]));
+    handlers().friends!();
+    await flush();
+    expect(text(root.querySelector('[data-friend-notice]')!)).toContain('Lan muốn kết bạn với bạn');
+    expect(text(root.querySelector('[data-requests]')!)).toBe('1');
+    root.querySelector<HTMLButtonElement>('[data-friend-notice-do]')!.click();
+    expect(go).toHaveBeenCalledWith('/friends');
+    expect(root.querySelector('[data-friend-notice]')).toBeNull();
+  });
+
+  it('announces a new friend, with a way to write to them, and clears the number', async () => {
+    const friends = vi.fn(lists([asker]));
+    const { handlers, api } = start({ api: { friends, openDirect: vi.fn(async () => ok({ id: C2 })) }, chats: [chat(C2, 'Lan')] });
+    await flush();
+    friends.mockImplementation(lists([], [{ gomId: 'lan', displayName: 'Lan' }]));
+    handlers().friends!();
+    await flush();
+    expect(text(root.querySelector('[data-friend-notice]')!)).toContain('Bạn và Lan đã là bạn bè');
+    expect(root.querySelector('[data-requests]')).toBeNull();
+    root.querySelector<HTMLButtonElement>('[data-friend-notice-do]')!.click();
+    await flush();
+    expect(api.openDirect).toHaveBeenCalledWith('lan');
+  });
+
+  it('does not announce a request again when a frame comes for something else, and names only the new one when two wait', async () => {
+    const friends = vi.fn(lists([asker]));
+    const { handlers } = start({ api: { friends } });
+    await flush();
+    handlers().friends!();   // someone else's request was withdrawn: nothing is new here
+    await flush();
+    expect(root.querySelector('[data-friend-notice]')).toBeNull();
+    friends.mockImplementation(lists([{ ...asker, id: 'u-hoa', gomId: 'hoa', displayName: 'Hoa' }, asker]));
+    handlers().friends!();
+    await flush();
+    expect(text(root.querySelector('[data-friend-notice]')!)).toContain('Hoa muốn kết bạn với bạn');
+    expect(text(root.querySelector('[data-requests]')!)).toBe('2');
+  });
+
+  it('lets the notice go by itself', async () => {
+    const friends = vi.fn(lists([]));
+    const { handlers, timers } = start({ api: { friends } });
+    await flush();
+    friends.mockImplementation(lists([asker]));
+    handlers().friends!();
+    await flush();
+    expect(root.querySelector('[data-friend-notice]')).not.toBeNull();
+    timers.filter((t) => t.live).at(-1)!.fn();
+    await flush();
+    expect(root.querySelector('[data-friend-notice]')).toBeNull();
+  });
+
+  it('catches the number up quietly when the connection comes back', async () => {
+    const friends = vi.fn(lists([]));
+    const { handlers } = start({ api: { friends } });
+    await flush();
+    friends.mockImplementation(lists([asker]));
+    handlers().state(true);
+    await flush();
+    expect(text(root.querySelector('[data-requests]')!)).toBe('1');
+    expect(root.querySelector('[data-friend-notice]')).toBeNull();   // the push told of it
+  });
+
+  it('does not send a person away when the lists cannot be had', async () => {
+    const { go } = start({ api: { friends: vi.fn(async () => fail('unauthorized', 401)) } });
+    await flush();
+    expect(go).not.toHaveBeenCalledWith('/sign-in');
+  });
+});
+
 describe('chat: opening a conversation', () => {
   const chats = [withLast(msg(3, 'minh'), { lastReadSeq: 1, unread: 2 }), chat(C2, 'Lan')];
   const history = { [C1]: [msg(1, 'mom'), msg(2, 'minh'), msg(3, 'minh')] };
@@ -4053,9 +4151,9 @@ describe('chat: the list of conversations', () => {
       expect(under('found-friends')).toEqual(['Đào Thị Lan', 'Minh']);   // the conversation first, then a friend not written to
       expect(text(heading('found-groups')!)).toBe('Nhóm');
       expect(under('found-groups')).toEqual(['Gia đình']);
-      expect(h.api.friends).toHaveBeenCalledTimes(1);
+      expect(h.api.friends).toHaveBeenCalledTimes(2);   // once when the page opened (the contacts icon's number), once for this search
       type('in'); await flush();
-      expect(h.api.friends).toHaveBeenCalledTimes(1);   // asked once for one search
+      expect(h.api.friends).toHaveBeenCalledTimes(2);   // and no more for one search
       for (const t of h.timers) if (t.live) t.fn();
       await flush();
       expect(h.api.search).not.toHaveBeenCalled();
