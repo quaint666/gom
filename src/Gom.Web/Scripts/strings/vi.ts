@@ -859,6 +859,17 @@ export const vi = {
     version: (version: string): string => `Bản ${version}`,
     latest: (version: string): string => `Mới nhất: v${version}`,
     releases: [
+      { version: '2.0.0', items: [
+        'Khi có người muốn kết bạn với bạn, bạn biết ngay: một con số hiện trên biểu tượng Danh bạ, một thông báo hiện khi đang mở Gom, và một thông báo đến các thiết bị của bạn.',
+        'Chạm vào lời mời trong Danh bạ để xem ảnh, ảnh bìa và phần "Giới thiệu" của họ trước khi trả lời. Bạn có thể chấp nhận, từ chối (họ không được báo) hoặc chặn.',
+        'Khi bạn chấp nhận, người đó hiện ngay trong danh sách trò chuyện, và người đã gửi lời mời được báo.',
+        'Ứng dụng Android cũng báo lời mời kết bạn, và việc chia sẻ vào Gom chỉ nhận tệp mà ứng dụng khác chuyển đến đúng cách.',
+        'Gửi nhiều ảnh lớn cùng lúc không còn làm Gom quá tải: ảnh được xử lý lần lượt từng ảnh.',
+        'Kênh Thông báo không còn cho thấy ai khác đang ở trong đó.',
+        'Sửa nhiều lỗi hiếm gặp, như nhóm không còn trưởng nhóm khi trưởng nhóm rời đi đúng lúc đang giao quyền, và các giới hạn bị vượt khi gửi nhiều yêu cầu cùng lúc.',
+        'Cuộc gọi thoại chỉ nhận âm thanh, và ảnh được kiểm tra trước khi mở.',
+        'Chủ nhóm Gom: dọn ở mọi nơi giờ để yên kênh Thông báo, trừ khi bạn đánh dấu chọn.',
+      ] },
       { version: '1.9.0', items: [
         'Hồ sơ giờ có ảnh bìa và phần "Giới thiệu". Thêm hoặc đổi trong Cài đặt › Hồ sơ.',
         'Khi đặt ảnh đại diện, ảnh nhóm hay ảnh bìa, bạn tự kéo và phóng để chọn phần muốn giữ.',
