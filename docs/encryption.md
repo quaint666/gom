@@ -1,7 +1,8 @@
 # End-to-end encryption and QR sign-in: the design
 
-Written 2026-12-05, before any code; section 10 added 2026-12-06 after the prototype. Chat encryption ships in 2.0.0; QR sign-in and the device
-keys, backup and recovery (phase 3) ship first, as 1.10.0, and phases 4 to 8 are held (H, 2026-12-06). Claims are **[verified]** (seen in real output that day), **[inferred]**
+Written 2026-12-05, before any code; section 10 added 2026-12-06 after the prototype. **Nothing here is built yet.** On 2026-12-06 H held
+phases 3 to 8 for one encryption session and one release after it; 2.0.0 is what was already on `main` (it has no encryption and no QR; H chose that number the same day). The
+QR scan and its typed-code alternative are deferred to that session (section 5). Claims are **[verified]** (seen in real output that day), **[inferred]**
 (reasoned, not tried) or **[open]** (waits for the prototype or a later design). H agreed the design on 2026-12-05.
 
 ## 1. Why
@@ -49,6 +50,14 @@ Not goals: hiding who talks to whom; protecting an unlocked or infected device; 
   shared chat. The safety number (digits and a QR code, compared in person) checks the first one.
 
 ## 5. QR sign-in (also for accounts without encryption)
+
+**Deferred (H, 2026-12-06), together with its alternative, to the encryption session.** Estimated at about 600 lines of server and page
+code with about as many of tests, a second Android change (the camera permission in the app's web view) and a new dependency (`qr`),
+for a convenience that only matters once a new device must receive keys **[inferred]**. The alternative, a typed pairing code (the new
+device shows 8 characters; a signed-in device types them and the password), is about 350 lines with no camera and no Android change, and
+is the lean when this is taken up again. Without either, a new device with encrypted chats would need the typed 32-character recovery key.
+The new-sign-in notice (step 6) and QR codes for the friend link and invite link (section 8) were also left out of 2.0.0 and wait with it.
+What follows is the design as agreed on 2026-12-05.
 
 1. The signed-out page makes a one-time key pair and asks the server for a request: single use, 2 minutes, claimable only by that page.
 2. It shows a QR code holding the request's id and the public key. The key is **only** in the code, never sent to the server, so the
@@ -121,14 +130,14 @@ message is read by a strict reader that drops what it does not know.
 |---|---|---|
 | 1 | this document | agreed |
 | 2 | throwaway prototype: OpenMLS and ts-mls; QR scanning | **done 2026-12-06**: ts-mls chosen (section 10). Not yet measured on a real phone or in the app's own web view |
-| 3 | QR sign-in, new-sign-in notice, friend and invite QR; then device keys, backup, recovery | a new device gets back its keys by both ways; the server's database holds no usable key. Released as 1.10.0 |
+| 3 | QR sign-in (or the typed code), new-sign-in notice, friend and invite QR; then device keys, backup, recovery | a new device gets back its keys by both ways; the server's database holds no usable key. Held: built in the encryption session |
 | 4 | encrypted one-to-one text, safety number | two browsers talk; the database shows no words; a server-added device is refused |
 | 5 | files, voice, video, reactions, edits | the untrusted-content rules have tests |
 | 6 | groups | adds, removals and removed devices change the key |
 | 7 | the app carries its own pages; calls tied to chat keys | the app runs without page code from the server |
 | 8 | an outside review | its findings answered, before Gom calls this safe |
 
-Phase 7 has its own design first: how bundled pages keep sessions and versions, and how the app's own call screen, which runs outside
+Phases 3 to 8 are one encryption session and one release (H, 2026-12-06), after 2.0.0, whose number is chosen then (`docs/releases.md`: a minor if nobody must act, a major if someone must); nothing of them is released before. Phase 7 has its own design first: how bundled pages keep sessions and versions, and how the app's own call screen, which runs outside
 the web view, checks the other side's keys **[open]**. Until phase 7, app users are protected from a stolen server, not from Cloudflare.
 
 ## 10. The library, and what its youth costs (2026-12-06)

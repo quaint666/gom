@@ -1,12 +1,28 @@
 # Next session: where things stand and what comes next
 
-Last checked 2026-12-04: 1.9.0 is the newest release in `VERSION`. What each release brought is in `docs/releases.md`, and the reasons are in
+Last checked 2026-12-06: 1.9.0 is the newest release in `VERSION`; what is on `main` since it is meant to be 2.0.0 (below). What each release brought is in `docs/releases.md`, and the reasons are in
 `docs/decisions.md`. This file is only the present: where things stand, what is next, what is limited and what nobody has
 seen yet. Claims are marked **[verified]** (seen in the code or real output), **[stated]** (someone said so; who is given),
 or **[inferred]** (reasoned, not tried).
 
 ## 1. Where things stand
 
+- **Since 1.9.0, on `main` and not released** (#314 to #332; H wants it released as 2.0.0 after a browser sweep and a deploy by H): the
+  fourth whole-repository review's 17 findings fixed in ten batches (uploads required and one picture decoded at a time, roles
+  checked under the lock, counted limits, announcement privacy, sealed two-step keys only, logs and errors, code moves, the
+  start line, optional metrics); five fixes from a look through five years of exploits (Android share accepts only `content://`
+  addresses from other apps, a call's description must be one sound stream, pictures judged by their first bytes before
+  decoding, SkiaSharp 4.158.1, `npm ci --ignore-scripts`); and friend requests that are told and answered (#330 server and
+  pages, #331 the Android app): a number on the contacts icon, a notice, a push, and Gom's own person card with Chấp nhận, Từ
+  chối and Chặn. Also the encryption design (`docs/encryption.md`, section 10 the library). **[verified: `git log v1.9.0..main`]**
+  Production and the Play app stay on 1.9.0 until then, so they still have the Android share gap fixed in #329 **[stated: H]**.
+- **Friend requests were checked** on a local copy in Chrome at phone size (badge, notice, card, accept, the new chat in both
+  lists), with 1,409 server and 1,264 page tests green **[verified: 2026-12-06]**. Not seen: a real push on a phone (needs the app
+  and FCM), the Android notice, and Firefox, WebKit and the app's web view.
+- **Why 2.0.0:** by `docs/releases.md`'s own rule this is a major release: the server now refuses to start without `Uploads__Path`,
+  `Calls__Enabled` and `Calls__AppsTakeCalls` no longer exist, a stored two-step key that does not open stops the app, and
+  `Metrics__Port` is new. H chose 2.0.0 over 1.10.0 **[stated: H, 2026-12-06]**; the release notes must say what an operator has to
+  set, and the homelab (online) must be told which build, and that staging deploys `main` by itself.
 - **1.9.0** (#301 to #312) is made by the release pull request that wrote this. H deployed `main` before it, tried the new
   parts behind the real proxy and on a phone, and reported that they work, #311's moving small pictures after a second deploy
   **[stated: H, 2026-12-04]**. The tag, the
@@ -44,8 +60,12 @@ or **[inferred]** (reasoned, not tried).
 
 Each is discussed first (design, decisions, what cannot be verified), then built.
 
-0. Nothing is queued after 1.9.0; the next piece of work is H's to choose.
-1. **Going public on Play** is on hold (H, 2026-12-01). If it resumes: 12 testers for 14 days on the closed track
+0. **Release 2.0.0** (what is on `main`): the browser sweep passed in Chrome, Firefox and WebKit (42 of 42 each, 2026-12-06 **[verified]**); H deploys and checks; then one release pull request (`docs/releases.md`).
+1. **The encryption session** (H, 2026-12-06): `docs/encryption.md` phases 3 to 8 at once, one release after 2.0.0 (its number chosen then). Nothing is built. Phase 3 holds
+   the QR scan (or its typed-code alternative), the new-sign-in notice, QR codes for friend and invite links, and the device keys,
+   backup and recovery key. Library: ts-mls 2.0.0 pinned (section 10). Unmeasured: a real phone's camera, the app's web view, Firefox
+   125 and Safari 17.5.
+2. **Going public on Play** is on hold (H, 2026-12-01). If it resumes: 12 testers for 14 days on the closed track
    (`docs/testers.md`), then the production application.
 
 Dropped for now (H, 2026-12-02): a webhook that posts into a group, link cards, and any Peekbox or Bloomy integration (Gom stays
@@ -91,7 +111,11 @@ small harmless limits, and the trim notice's reload.
   tracker]**.
 - After "delete for me" on a conversation, pins and reactions of the old messages stay for everyone else; they are only
   hidden for that person, as everything before the clear is.
-- A request to someone who blocked you waits for good unless they unblock; then it shows to them like any other.
+- A request to someone who blocked you waits for good unless they unblock; then it shows to them like any other. They get no notice
+  or push of it, and the asker is not told why.
+- A new friend shows in both lists as an empty one-to-one chat ("Chưa có tin nhắn"), with no unread count: notices never count as unread.
+- "How they found you" on a friend request's card is worked out (a group in common, else their Gom ID or your link); nothing
+  records it.
 - Gboard's GIF button does not insert into Gom in Chrome, Brave or Firefox for Android [stated: H tried all three]. Chrome
   has an "IME media insertion" flag for it, but Brave does not offer it; in the apps people use it works, so it is left
   **[stated: H, 2026-12-02]**.
@@ -133,6 +157,10 @@ small harmless limits, and the trim notice's reload.
   know their names) **[verified: the name pattern at `v1.8.1`]**.
 
 ## 4. Not verified yet
+
+From the work since 1.9.0 (not released): a real phone's push for a friend request or its acceptance, in a browser and in the app
+(the app's part is tested only as parsing); the friend-request card in Firefox, Safari and the app's web view. H tested the share fix
+and calls (both ways, a Wi-Fi to mobile switch) on a phone against staging on 2026-12-06 and they worked **[stated: H]**.
 
 From 1.9.0. H saw on 2026-12-04, with `main` deployed: a photo over 1 MB accepted behind the real proxy, old pictures still
 showing after the migration, pinch and drag on a phone, saving a picture from the zoom viewer (it is named `large.webp`),
