@@ -37,7 +37,7 @@ const deps = (random = 1): LiveDeps => ({
 });
 
 function handlers(): LiveHandlers & { [K in keyof LiveHandlers]: ReturnType<typeof vi.fn> } {
-  return { state: vi.fn(), event: vi.fn(), events: vi.fn(), conversations: vi.fn(), read: vi.fn(), pins: vi.fn(), hidden: vi.fn(), cleared: vi.fn(), ended: vi.fn(), replaced: vi.fn(), slow: vi.fn(), typing: vi.fn() } as never;
+  return { state: vi.fn(), event: vi.fn(), events: vi.fn(), conversations: vi.fn(), friends: vi.fn(), read: vi.fn(), pins: vi.fn(), hidden: vi.fn(), cleared: vi.fn(), ended: vi.fn(), replaced: vi.fn(), slow: vi.fn(), typing: vi.fn() } as never;
 }
 const last = () => FakeSocket.all[FakeSocket.all.length - 1]!;
 const fireTimer = () => { const t = timers.shift()!; t.fn(); };
@@ -145,6 +145,15 @@ describe('live socket', () => {
     last().accept(); last().say({ t: 'ready' });
     last().say({ t: 'conversations' });
     expect(h.conversations).toHaveBeenCalledOnce();
+  });
+
+  it('tells the page when its friends or friend requests changed', () => {
+    const h = handlers();
+    createLive('ws://x/ws', h, deps()).start();
+    last().accept(); last().say({ t: 'ready' });
+    last().say({ t: 'friends' });
+    expect(h.friends).toHaveBeenCalledOnce();
+    expect(h.conversations).not.toHaveBeenCalled();
   });
 
   it('asks for what it missed with a sync frame, only while open', () => {

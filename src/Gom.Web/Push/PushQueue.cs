@@ -12,10 +12,11 @@ namespace Gom.Web.Push;
 /// <paramref name="Mentioned"/>: the members it names; each is told even if they muted the conversation (not if they blocked the writer).
 /// <paramref name="MentionsAll"/>: it says "@all": worded for everyone, but it never rings through a mute. <paramref name="OnlyMentioned"/>:
 /// tell only those named (a message edited to add a mention: the others heard of it when it was sent).
+/// <paramref name="Friend"/>: not a message but a friend request or its acceptance (the sender is who asked or who accepted), told to <paramref name="Told"/>.
 /// </summary>
 public sealed record PushJob(Guid ConversationId, long Seq, Guid SenderId, string SenderName, int Images, int Files, bool Sticker = false,
     string Text = "", Guid MessageId = default, bool Recalled = false, bool JoinRequest = false, int Videos = 0, bool Contact = false, bool MissedCall = false,
-    IReadOnlyList<Guid>? Mentioned = null, bool MentionsAll = false, bool OnlyMentioned = false)
+    IReadOnlyList<Guid>? Mentioned = null, bool MentionsAll = false, bool OnlyMentioned = false, FriendEvent Friend = FriendEvent.None, Guid Told = default)
 {
     /// <summary>How this message names the person told: by name, by "@all", or not at all.</summary>
     public Mention MentionOf(Guid person) =>
@@ -33,6 +34,9 @@ public sealed record PushJob(Guid ConversationId, long Seq, Guid SenderId, strin
             Videos: files.Count(a => a.Kind == "video"), Mentioned: message.Mentions, MentionsAll: message.MentionsAll);
     }
 }
+
+/// <summary>Which friend notice a job is: none (it is a message), a request to the person asked, or the acceptance told to the one who asked.</summary>
+public enum FriendEvent { None, Request, Accepted }
 
 /// <summary>Whether a message names the person it is worded for.</summary>
 public enum Mention { None, You, All }

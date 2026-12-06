@@ -428,7 +428,7 @@ public static class GroupEndpoints
         }));
     }
 
-    private static async Task<IResult> AskMember(Guid id, Guid userId, HttpContext http, GomDbContext db, TimeProvider clock, CancellationToken ct)
+    private static async Task<IResult> AskMember(Guid id, Guid userId, HttpContext http, GomDbContext db, TimeProvider clock, FriendNotices notices, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
         if (await Access.Of(db, id, me, ct) is not { } access) return Results.NotFound();
@@ -437,6 +437,6 @@ public static class GroupEndpoints
         var inGroup = await (from m in db.Members where m.ConversationId == id && m.UserId == userId
                              join u in db.Users.Unlocked() on m.UserId equals u.Id select m.UserId).AnyAsync(ct);
         if (!inGroup) return Results.NotFound();
-        return await FriendEndpoints.AskAsync(db, clock, me, userId, ct);
+        return await FriendEndpoints.AskAsync(db, clock, notices, me, http.User.FindFirst(GomClaims.DisplayName)!.Value, userId, ct);
     }
 }

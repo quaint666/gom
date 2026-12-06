@@ -16,6 +16,15 @@ public sealed class LiveDelivery(ConnectionRegistry registry, ILogger<LiveDelive
                 connection.TryEnqueue(frame);
     }
 
+    /// <summary>Tells these people's devices that their friend requests or friends changed.</summary>
+    public void FriendsChanged(IEnumerable<Guid> people)
+    {
+        var frame = Frames.FriendsChanged();
+        foreach (var person in people.Distinct())
+            foreach (var connection in registry.For(person))
+                connection.TryEnqueue(frame);
+    }
+
     /// <summary>
     /// Tells the other members that this person has read up to here, but only if they share their reading and the other member does too.
     /// Never to the reader themself.

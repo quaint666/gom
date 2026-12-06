@@ -73,7 +73,8 @@ export interface Issued { id?: string; token: string; path: string; expiresAt: s
 export interface JoinBody { gomId: string; password: string; displayName: string }
 
 export interface Person { gomId: string; displayName: string; avatar?: string | null }
-export interface FriendRequest extends Person { createdAt: string }
+/** Someone waiting for your answer carries the id their card is opened by (`person`). */
+export interface FriendRequest extends Person { id: string; createdAt: string }
 export interface FriendLists { friends: Person[]; incoming: FriendRequest[]; outgoing: FriendRequest[] }
 /** Who wrote a message: a name and an opaque id. The Gom ID is shown to friends only, so it is not here. */
 export interface Sender { id: string; displayName: string }

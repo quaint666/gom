@@ -113,3 +113,14 @@ export const coverStrip = (cover?: string | null): TemplateResult => {
 export const avatar = (name: string, small = false, big = false, picture?: string | null, large = false): TemplateResult =>
   html`<div class="av a${avatarTone(name)} ${small ? 'sm' : ''} ${big ? 'xl' : ''} ${picture ? 'has-pic' : ''}" aria-hidden="true">${picture
     ? html`<img src=${avatarUrl(picture, large)} alt="" loading="lazy" decoding="async">` : initials(name)}</div>`;
+
+/**
+ * A tap or click outside an open dialog (on its shade) closes it, as the X does. The shade's clicks reach the dialog itself, and so do
+ * those on its own padding, so where the pointer was decides. (`closedby="any"` does this in Chrome 134+, not yet in Safari.)
+ */
+export const outside = (close: () => void) => (e: MouseEvent) => {
+  const d = e.currentTarget as HTMLElement;
+  if (e.target !== d) return;
+  const r = d.getBoundingClientRect();
+  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) close();
+};

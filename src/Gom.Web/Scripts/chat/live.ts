@@ -39,6 +39,8 @@ export interface LiveHandlers {
   events(conversation: string, events: ChatEvent[], hasMore: boolean): void;
   /** Your list of conversations changed (a group was made, you were added, someone left): load it again. */
   conversations(): void;
+  /** Your friends or friend requests changed (someone asked, or accepted what you sent): ask for them again. */
+  friends?(): void;
   /** Someone has now read up to this number (only sent if you and they both share your reading). */
   read(conversation: string, userId: string, seq: number): void;
   /** The pinned messages of this conversation changed: ask for them again. */
@@ -137,6 +139,7 @@ export function createLive(url: string, handlers: LiveHandlers, deps: LiveDeps =
       if (frame.t === 'ready') { ready = true; attempt = 0; handlers.state(true); if (typeof frame.v === 'string') handlers.version?.(frame.v); }
       else if (frame.t === 'event' && typeof frame.c === 'string') handlers.event(frame.c, frame.event as ChatEvent);
       else if (frame.t === 'conversations') handlers.conversations();
+      else if (frame.t === 'friends') handlers.friends?.();
       else if (frame.t === 'read' && typeof frame.c === 'string' && typeof frame.u === 'string' && typeof frame.seq === 'number') handlers.read(frame.c, frame.u, frame.seq);
       else if (frame.t === 'pins' && typeof frame.c === 'string') handlers.pins(frame.c);
       else if (frame.t === 'typing' && typeof frame.c === 'string' && typeof frame.u === 'string' && typeof frame.n === 'string') handlers.typing?.(frame.c, frame.u, frame.n);

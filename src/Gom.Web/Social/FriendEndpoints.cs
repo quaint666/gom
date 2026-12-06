@@ -52,22 +52,25 @@ public static class FriendEndpoints
         {
             friends = rows.Where(r => r.Status == FriendStatus.Accepted).Select(r => new { gomId = r.GomId, displayName = r.DisplayName, avatar = r.AvatarId }),
             incoming = rows.Where(r => r.Status == FriendStatus.Pending && r.RequestedBy != me)
-                .Select(r => new { gomId = r.GomId, displayName = r.DisplayName, avatar = r.AvatarId, createdAt = r.CreatedAt }),
+                .Select(r => new { id = r.OtherId, gomId = r.GomId, displayName = r.DisplayName, avatar = r.AvatarId, createdAt = r.CreatedAt }),
             outgoing = rows.Where(r => r.Status == FriendStatus.Pending && r.RequestedBy == me)
                 .Select(r => new { gomId = r.GomId, displayName = r.DisplayName, avatar = r.AvatarId, createdAt = r.CreatedAt }),
         });
     }
 
-    private static async Task<IResult> Ask(AskRequest request, HttpContext http, GomDbContext db, TimeProvider clock, CancellationToken ct)
+    private static async Task<IResult> Ask(AskRequest request, HttpContext http, GomDbContext db, TimeProvider clock, FriendNotices notices, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
         var other = await FindMember(db, request.GomId, ct);
         if (other is null) return Error(StatusCodes.Status404NotFound, "user_not_found");
-        return await AskAsync(db, clock, me, other.Value, ct);
+        return await AskAsync(db, clock, notices, me, http.User.FindFirst(GomClaims.DisplayName)!.Value, other.Value, ct);
     }
 
-    /// <summary>Asks one person to be friends. Shared by "ask by Gom ID" and "ask a member of a group you are both in".</summary>
-    internal static async Task<IResult> AskAsync(GomDbContext db, TimeProvider clock, Guid me, Guid other, CancellationToken ct)
+    /// <summary>
+    /// Asks one person to be friends. Shared by "ask by Gom ID" and "ask a member of a group you are both in". The person asked is told
+    /// (open pages at once, every device by push), unless they blocked you: they must not see a request, and you must not learn why.
+    /// </summary>
+    internal static async Task<IResult> AskAsync(GomDbContext db, TimeProvider clock, FriendNotices notices, Guid me, string myName, Guid other, CancellationToken ct)
     {
         if (other == me) return Error(StatusCodes.Status400BadRequest, "cannot_add_self");
 
@@ -85,8 +88,14 @@ public static class FriendEndpoints
                 if (existing.Status == FriendStatus.Accepted) return Error(StatusCodes.Status409Conflict, "already_friends");
                 if (existing.RequestedBy == me) return Results.Ok(new { status = "pending" });
                 var now = clock.GetUtcNow();
-                await db.Friendships.Where(f => f.UserLow == low && f.UserHigh == high && f.Status == FriendStatus.Pending)
+                var became = await db.Friendships.Where(f => f.UserLow == low && f.UserHigh == high && f.Status == FriendStatus.Pending)
                     .ExecuteUpdateAsync(s => s.SetProperty(f => f.Status, FriendStatus.Accepted).SetProperty(f => f.AcceptedAt, (DateTimeOffset?)now), ct);
+                // They asked first, so this answers their request: they are told as if they had been accepted.
+                if (became > 0)
+                {
+                    await ConversationEndpoints.DirectBetween(db, clock, me, low, high, ct);   // new friends are in each other's list at once
+                    if (!await BlockedBy(db, other, me, ct)) notices.Accepted(me, myName, other);
+                }
                 return Results.Ok(new { status = "friends" });
             }
 
@@ -94,6 +103,7 @@ public static class FriendEndpoints
             try
             {
                 await db.SaveChangesAsync(ct);
+                if (!await BlockedBy(db, other, me, ct)) notices.Asked(me, myName, other);
                 return Results.Ok(new { status = "pending" });
             }
             catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
@@ -104,7 +114,11 @@ public static class FriendEndpoints
         return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
     }
 
-    private static async Task<IResult> Accept(string gomId, HttpContext http, GomDbContext db, TimeProvider clock, CancellationToken ct)
+    /// <summary>Whether <paramref name="blocker"/> blocked <paramref name="blocked"/>.</summary>
+    private static Task<bool> BlockedBy(GomDbContext db, Guid blocker, Guid blocked, CancellationToken ct) =>
+        db.Blocks.AnyAsync(b => b.BlockerId == blocker && b.BlockedId == blocked, ct);
+
+    private static async Task<IResult> Accept(string gomId, HttpContext http, GomDbContext db, TimeProvider clock, FriendNotices notices, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
         var other = await FindMember(db, gomId, ct);
@@ -116,28 +130,35 @@ public static class FriendEndpoints
             .Where(f => f.UserLow == low && f.UserHigh == high && f.Status == FriendStatus.Pending && f.RequestedBy == other
                 && !db.Blocks.Any(b => (b.BlockerId == me && b.BlockedId == other) || (b.BlockerId == other && b.BlockedId == me)))
             .ExecuteUpdateAsync(s => s.SetProperty(f => f.Status, FriendStatus.Accepted).SetProperty(f => f.AcceptedAt, (DateTimeOffset?)now), ct);
-        return accepted == 0 ? Results.NotFound() : Results.NoContent();
+        if (accepted == 0) return Results.NotFound();
+        await ConversationEndpoints.DirectBetween(db, clock, me, low, high, ct);   // new friends are in each other's list at once
+        notices.Accepted(me, http.User.FindFirst(GomClaims.DisplayName)!.Value, other.Value);
+        return Results.NoContent();
     }
 
     /// <summary>The one asked declines, or the one who asked cancels: the request disappears either way.</summary>
-    private static async Task<IResult> Withdraw(string gomId, HttpContext http, GomDbContext db, CancellationToken ct)
+    private static async Task<IResult> Withdraw(string gomId, HttpContext http, GomDbContext db, FriendNotices notices, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
         var other = await FindMember(db, gomId, ct);
         if (other is null) return Results.NotFound();
         var (low, high) = Friendship.Order(me, other.Value);
         var removed = await db.Friendships.Where(f => f.UserLow == low && f.UserHigh == high && f.Status == FriendStatus.Pending).ExecuteDeleteAsync(ct);
-        return removed == 0 ? Results.NotFound() : Results.NoContent();
+        if (removed == 0) return Results.NotFound();
+        notices.Changed(other.Value);   // a declined request goes quietly: only their lists change, with no push
+        return Results.NoContent();
     }
 
-    private static async Task<IResult> Unfriend(string gomId, HttpContext http, GomDbContext db, CancellationToken ct)
+    private static async Task<IResult> Unfriend(string gomId, HttpContext http, GomDbContext db, FriendNotices notices, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
         var other = await FindMember(db, gomId, ct);
         if (other is null) return Results.NotFound();
         var (low, high) = Friendship.Order(me, other.Value);
         var removed = await db.Friendships.Where(f => f.UserLow == low && f.UserHigh == high && f.Status == FriendStatus.Accepted).ExecuteDeleteAsync(ct);
-        return removed == 0 ? Results.NotFound() : Results.NoContent();
+        if (removed == 0) return Results.NotFound();
+        notices.Changed(other.Value);
+        return Results.NoContent();
     }
 
     private static async Task<IResult> ListBlocks(HttpContext http, GomDbContext db, CancellationToken ct)
