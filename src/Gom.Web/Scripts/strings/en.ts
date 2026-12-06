@@ -849,6 +849,12 @@ export const en: Strings = {
     version: (version: string): string => `Version ${version}`,
     latest: (version: string): string => `Latest: v${version}`,
     releases: [
+      { version: '2.1.0', items: [
+        'On a phone, opening and closing a chat now slides smoothly again, and your own messages keep their colour gradient while it moves.',
+        'Colour and background are one row in Settings. Tap it to open a sheet with a live preview and three tabs: Colours, Gradients and Backgrounds. The same sheet is used for a single chat\u2019s own look.',
+        'There are 24 plain colours and 18 gradients now, 18 of them new, chosen so none disappears against the dark page.',
+        'There are 34 chat backgrounds now, 19 of them new (honeycomb, hearts, kites, chrysanthemums, crescent moons, boats and more, plus three soft colour washes). The older ones are lighter and farther apart.',
+      ] },
       { version: '2.0.0', items: [
         'When someone asks to be your friend you now hear about it: a number on the contacts icon, a notice while Gom is open, and a notification on your devices.',
         'Tap a request in Contacts to see their picture, cover and "About" before you answer. You can accept, decline (they are not told) or block.',

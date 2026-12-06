@@ -1,13 +1,13 @@
 # Next session: where things stand and what comes next
 
-Last checked 2026-12-06: 2.0.0 is the newest release, in `VERSION` and published on GitHub **[verified: `gh release list`]**. `main` is ahead of it (below). What each release brought is in `docs/releases.md`, and the reasons are in
+Last checked 2026-12-06: 2.1.0 is the newest release in `VERSION`; 2.0.0 is the newest published on GitHub **[verified: `gh release list`]**. What each release brought is in `docs/releases.md`, and the reasons are in
 `docs/decisions.md`. This file is only the present: where things stand, what is next, what is limited and what nobody has
 seen yet. Claims are marked **[verified]** (seen in the code or real output), **[stated]** (someone said so; who is given),
 or **[inferred]** (reasoned, not tried).
 
 ## 1. Where things stand
 
-- **After 2.0.0** (merged 2026-12-06, not released): #335, #336 and #339 (#337 and #338 again). #335 is a phone's conversation slides by a same-document view transition (`slideThread` in `motion.ts`, which keeps the fixed gradient on your own bubbles); #336 is Settings with colour and background as one row and a sheet with a preview (`lookpicker.ts`, shared with a conversation's own look). H deployed `main` and tried them: "it's ok" **[stated: H, 2026-12-06]**. #337 and #338 had been merged into their stack branches, not `main`, so H's test did not include their 24 plain colours, 18 gradients and 34 backgrounds (256 px tile); #339 brought them to `main` afterwards, untested by H. Not seen: Safari, Firefox and the app's web view for the slide, and a real phone's sheet is only what H tried.
+- **2.1.0** (#335 to #339) is made by the release pull request that wrote this: the slide, the colour and background sheet, 24 colours, 18 gradients, 34 backgrounds. H deployed `main` and looked at the colours and backgrounds on a phone: they look right **[stated: H, 2026-12-06]**. The tag, the production pin and the Play step wait for H's "go"; the Android app's code is unchanged since 2.0.0, so Play needs no new build **[verified: `git diff v2.0.0 -- android`]**. Not seen: Safari, Firefox and the app's web view for the slide.
 - **2.0.0** (#314 to #334) is tagged `v2.0.0`; its release says the web is live and the Android app is on Play's internal testing **[verified: `gh release view v2.0.0`]**. It holds: the
   fourth whole-repository review's 17 findings fixed in ten batches (uploads required and one picture decoded at a time, roles
   checked under the lock, counted limits, announcement privacy, sealed two-step keys only, logs and errors, code moves, the
