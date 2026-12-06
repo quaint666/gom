@@ -51,6 +51,40 @@ Between releases, staging may run newer code than its number says: the number mo
 
 ## What's new
 
+### 2.0.0 (6 December 2026)
+
+Friend requests that are told and answered, the fourth whole-repository review's fixes, and fixes from a look through five
+years of exploits (#314 to #331). A major release because operators must act:
+
+- `Uploads__Path` is required: the app does not start without it (#315).
+- `Calls__Enabled` and `Calls__AppsTakeCalls` no longer exist; calls are always available, and a value still set is ignored (#315).
+- A stored two-step key that does not open under `TwoStep__EncryptionKey` stops the app, and a key stored unsealed is no longer taken (#323).
+- `Metrics__Port` is new and optional: off unless set (#327). `Uploads__ImageSlots` is now 1 by default (#314).
+
+No migration; install over 1.8 or 1.9. The Android app's own code changed (friend notices, the share rule, the call-description
+rule), so a new app is built and sent to Play. Nothing of end-to-end encryption is built: only its design (#328, #332).
+
+**New**
+- A friend request is told: a number on the contacts icon, a notice on an open page and a push on every device, none if the
+  person asked blocked the asker. It opens as Gom's own person card with Chấp nhận, Từ chối (quiet) and Chặn; accepting tells the
+  asker and puts each in the other's list. The Android app shows the same notices (#330, #331).
+
+**Changes**
+- Pictures are made one at a time, so a few large photos at once no longer kill the app at 512 MB (#314).
+- The announcement channel shows nobody who else is in it; the owner's clearing everywhere leaves it alone unless ticked (#318, #320).
+- Two-step keys stored unsealed are no longer taken; a failure the app did not expect is logged as one, with its request's number;
+  the start of the app names the release and commit; shared code left the endpoint files and the message endpoints are three
+  classes (#321, #323 to #326).
+- Metrics for Prometheus on a port of their own (#327).
+
+**Fixes**
+- A group role is read again under the group's lock, and counted limits (pins, daily uploads, sign-up and contact caps) hold against
+  requests sent together (#316, #317).
+- A gradient stays fixed to the screen as a phone's conversation slides in (#319).
+- From the exploit look: the Android share accepts only content from other apps, a call's offer or answer must describe one
+  sound stream, pictures are judged by their first bytes before they are decoded, SkiaSharp 4.158.1, and CI installs packages
+  with `--ignore-scripts` (#329).
+
 ### 1.9.0 (4 December 2026)
 
 Profiles: a cover picture, "Giới thiệu", cropping, moving profile pictures and a closer look at pictures (#301 to #312). One

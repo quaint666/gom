@@ -1,13 +1,13 @@
 # Next session: where things stand and what comes next
 
-Last checked 2026-12-06: 1.9.0 is the newest release in `VERSION`; what is on `main` since it is meant to be 2.0.0 (below). What each release brought is in `docs/releases.md`, and the reasons are in
+Last checked 2026-12-06: 2.0.0 is the newest release in `VERSION`. What each release brought is in `docs/releases.md`, and the reasons are in
 `docs/decisions.md`. This file is only the present: where things stand, what is next, what is limited and what nobody has
 seen yet. Claims are marked **[verified]** (seen in the code or real output), **[stated]** (someone said so; who is given),
 or **[inferred]** (reasoned, not tried).
 
 ## 1. Where things stand
 
-- **Since 1.9.0, on `main` and not released** (#314 to #332; H wants it released as 2.0.0 after a browser sweep and a deploy by H): the
+- **2.0.0** (#314 to #333) is made by the release pull request that wrote this. H deployed `main` to staging and tested it **[stated: H, 2026-12-06]**; the browser sweep passed (below). The tag, the production pin and the Play upload each wait for H's "go"; whether they happened is in `gh release view v2.0.0`. It holds: the
   fourth whole-repository review's 17 findings fixed in ten batches (uploads required and one picture decoded at a time, roles
   checked under the lock, counted limits, announcement privacy, sealed two-step keys only, logs and errors, code moves, the
   start line, optional metrics); five fixes from a look through five years of exploits (Android share accepts only `content://`
@@ -15,7 +15,7 @@ or **[inferred]** (reasoned, not tried).
   decoding, SkiaSharp 4.158.1, `npm ci --ignore-scripts`); and friend requests that are told and answered (#330 server and
   pages, #331 the Android app): a number on the contacts icon, a notice, a push, and Gom's own person card with Chấp nhận, Từ
   chối and Chặn. Also the encryption design (`docs/encryption.md`, section 10 the library). **[verified: `git log v1.9.0..main`]**
-  Production and the Play app stay on 1.9.0 until then, so they still have the Android share gap fixed in #329 **[stated: H]**.
+  Until 2.0.0 is promoted, production and the Play app stay on 1.9.0 and have the Android share gap fixed in #329 **[stated: H]**.
 - **Friend requests were checked** on a local copy in Chrome at phone size (badge, notice, card, accept, the new chat in both
   lists), with 1,409 server and 1,264 page tests green **[verified: 2026-12-06]**. Not seen: a real push on a phone (needs the app
   and FCM), the Android notice, and Firefox, WebKit and the app's web view.
@@ -60,7 +60,7 @@ or **[inferred]** (reasoned, not tried).
 
 Each is discussed first (design, decisions, what cannot be verified), then built.
 
-0. **Release 2.0.0** (what is on `main`): the browser sweep passed in Chrome, Firefox and WebKit (42 of 42 each, 2026-12-06 **[verified]**); H deploys and checks; then one release pull request (`docs/releases.md`).
+0. **Finish 2.0.0** (tag, production pin, Play upload: H's go for each): the browser sweep passed in Chrome, Firefox and WebKit (42 of 42 each, 2026-12-06 **[verified]**); the release pull request is the one that wrote this (`docs/releases.md`).
 1. **The encryption session** (H, 2026-12-06): `docs/encryption.md` phases 3 to 8 at once, one release after 2.0.0 (its number chosen then). Nothing is built. Phase 3 holds
    the QR scan (or its typed-code alternative), the new-sign-in notice, QR codes for friend and invite links, and the device keys,
    backup and recovery key. Library: ts-mls 2.0.0 pinned (section 10). Unmeasured: a real phone's camera, the app's web view, Firefox

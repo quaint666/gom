@@ -845,6 +845,17 @@ export const en: Strings = {
     version: (version: string): string => `Version ${version}`,
     latest: (version: string): string => `Latest: v${version}`,
     releases: [
+      { version: '2.0.0', items: [
+        'When someone asks to be your friend you now hear about it: a number on the contacts icon, a notice while Gom is open, and a notification on your devices.',
+        'Tap a request in Contacts to see their picture, cover and "About" before you answer. You can accept, decline (they are not told) or block.',
+        'When you accept, the person appears in your chat list at once, and the one who asked is told.',
+        'The Android app shows the same friend notifications, and sharing into Gom now accepts only files that other apps hand over properly.',
+        'Sending many big photos at once no longer overloads Gom: photos are prepared one at a time.',
+        'The Announcements channel no longer shows who else is in it.',
+        'Several rare problems are fixed, such as a group left without a leader when the leader left at the very moment of a hand-over, and limits that could be passed by sending many requests at once.',
+        'Voice calls accept only sound, and pictures are checked before they are opened.',
+        'Gom owner: clearing "everywhere" leaves the Announcements channel alone unless you tick it.',
+      ] },
       { version: '1.9.0', items: [
         'Profiles now have a cover photo and "About". Add or change them in Settings › Profile.',
         'When you set a profile picture, group picture or cover photo, you drag and zoom to choose the part to keep.',

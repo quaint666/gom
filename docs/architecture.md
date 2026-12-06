@@ -4,7 +4,7 @@ How Gom fits together, drawn as C4 diagrams (context, containers, components) wi
 that matter most, and the reason behind each choice, in this project's own situation: a chat for family and friends, run by
 one person on one server, with a few dozen people and a goal of 1,000 to 5,000 connections as a learning challenge.
 
-Every arrow was checked against the code on 2026-12-01 (release 1.7.2, plus #275 and #276), and what changed up to #312 was
+Every arrow was checked against the code on 2026-12-01 (release 1.7.2, plus #275 and #276), and what changed up to #331 was
 read against the code again on 2026-12-04; the file that shows it is named beside it. The reasons come from `docs/decisions.md` and `docs/voice-calls.md`, or from H, who said them in a session
 (marked). Where no reason was ever written down, the text says **why: not recorded** and does not make one up. The
 diagrams are Mermaid, which GitHub draws; the text beside each says the same in words.
