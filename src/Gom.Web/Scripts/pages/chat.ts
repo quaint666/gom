@@ -10,7 +10,7 @@ import * as icons from '../icons.js';
 import { endsHold, focusMenu, forgetHold, menuItem, menuPoint, openedByHold, placeMenu as placeMenuAt, pressOnShade } from '../menu.js';
 import { createInfoPane } from '../chat/infopane.js';
 import { leaveAsk } from '../groupleave.js';
-import { dismissDialog, dismissMenu, leave, leaveInfo, leaveSheet, leaveThread, motionAllowed } from '../motion.js';
+import { dismissDialog, dismissMenu, leave, leaveInfo, leaveSheet, motionAllowed, slideThread } from '../motion.js';
 import { swipeReady, swiped, SWIPE_READY } from '../swipe.js';
 import { avatarUrl, errorBox, coverStrip, coverUrl, outside, viewable, viewedAvatarUrl } from '../ui.js';
 import { createZoomer, touchListeners, zoomControls } from '../zoom.js';
@@ -1585,11 +1585,12 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     toList();
   }
 
-  /** Back to the list: on a phone the conversation slides out first (motion.ts), as it slid in. */
+  /** Back to the list: on a phone the conversation slides out (motion.ts), as it slid in. */
   function toList(): void {
     cancelVoice();
     const leaving = openId;
-    leaveThread(root.querySelector('.thread-pane'), () => { if (openId === leaving) { openId = null; update(); } });
+    const close = () => { if (openId === leaving) { openId = null; update(); } };
+    if (leaving === null) close(); else slideThread('out', close);
   }
 
   /** The Gom button: back to the start of the app (the list, nothing open). Already there, it does nothing. */
@@ -1755,7 +1756,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
 
   function open(id: string): void {
     deps.nav.push(`/c/${id}`);
-    show(id);
+    if (openId === null) slideThread('in', () => show(id)); else show(id);   // from the list, a phone slides the conversation in
   }
 
   /** Makes this conversation the open one: starts loading it, and remembers what was unread now. */

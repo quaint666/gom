@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { dismissDialog, dismissMenu, leave, leaveInfo, leaveSheet, leaveThread } from '../Scripts/motion.js';
+import { dismissDialog, dismissMenu, leave, leaveInfo, leaveSheet, slideThread } from '../Scripts/motion.js';
 
 /** An element that animates the way a browser would: `finish()` ends the last animation started on it. */
 function animated() {
@@ -60,20 +60,6 @@ describe('moving out', () => {
     expect(pop.runs[1]!.frames[1]).toEqual({ opacity: 0, transform: 'scale(.96)' });
     await pop.finish();
     expect(done).toHaveBeenCalledTimes(1);
-  });
-
-  it('slides a phone\'s conversation out to the right, and goes at once on a wide screen', async () => {
-    media('(max-width: 899.98px)');
-    const pane = animated();
-    const done = vi.fn();
-    leaveThread(pane.el, done);
-    expect(pane.runs[0]!.frames).toEqual([{ left: '0' }, { left: '40%' }]);   // no transform or fade: they end the gradient's fixed background
-    await pane.finish();
-    expect(done).toHaveBeenCalledTimes(1);
-    vi.restoreAllMocks(); media();
-    const wide = vi.fn();
-    leaveThread(animated().el, wide);
-    expect(wide).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -155,5 +141,55 @@ describe('a dialog closing', () => {
     expect(d2).toHaveBeenCalledTimes(1);
     const d3 = vi.fn(); dismissDialog(null, d3);
     expect(d3).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a phone\'s conversation opening and closing', () => {
+  /** A browser with view transitions: the update runs when the test says (after the old page is pictured), the transition ends when it says. */
+  function browser() {
+    const updates: Array<() => void> = [];
+    const ends: Array<() => void> = [];
+    const start = vi.fn((update: () => void) => {
+      updates.push(update);
+      return { ready: Promise.resolve(), finished: new Promise<void>((resolve) => { ends.push(resolve); }) };
+    });
+    Object.defineProperty(document, 'startViewTransition', { value: start, configurable: true });
+    return { start, updates, end: async () => { ends.at(-1)!(); await Promise.resolve(); await Promise.resolve(); } };
+  }
+  afterEach(() => { delete (document as { startViewTransition?: unknown }).startViewTransition; delete document.documentElement.dataset.slide; });
+
+  it('slides the picture of the page, tells the stylesheet which way, and lets go when it has ended', async () => {
+    media('(max-width: 899.98px)');
+    const b = browser();
+    const change = vi.fn();
+    slideThread('in', change);
+    expect(b.start).toHaveBeenCalledTimes(1);
+    expect(document.documentElement.dataset.slide).toBe('in');
+    expect(change).not.toHaveBeenCalled();   // the browser runs it once it has pictured the old page
+    b.updates[0]!();
+    expect(change).toHaveBeenCalledTimes(1);
+    await b.end();
+    expect(document.documentElement.dataset.slide).toBeUndefined();
+    slideThread('out', change);
+    expect(document.documentElement.dataset.slide).toBe('out');
+  });
+
+  it('just changes the page on a wide screen, for less motion, and where the browser has no view transitions', () => {
+    const b = browser();
+    const wide = vi.fn();
+    media();
+    slideThread('in', wide);
+    expect(wide).toHaveBeenCalledTimes(1);
+    vi.restoreAllMocks(); media('(max-width: 899.98px)', '(prefers-reduced-motion: reduce)');
+    const calm = vi.fn();
+    slideThread('out', calm);
+    expect(calm).toHaveBeenCalledTimes(1);
+    expect(b.start).not.toHaveBeenCalled();
+    delete (document as { startViewTransition?: unknown }).startViewTransition;
+    vi.restoreAllMocks(); media('(max-width: 899.98px)');
+    const old = vi.fn();
+    slideThread('in', old);
+    expect(old).toHaveBeenCalledTimes(1);
+    expect(document.documentElement.dataset.slide).toBeUndefined();
   });
 });

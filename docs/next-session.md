@@ -191,7 +191,8 @@ packs; the background names; videos from another phone.
   side, on an emulator (it fixed every empty first answer).
 - A Chrome error after sign-in: Playwright's Chrome 158 reports an uncaught "Transition was aborted because of invalid state.
   ViewTransition opt-in disabled" on the page change that follows sign-in (the page works; Firefox and WebKit report nothing). The
-  only view-transition code is the `@view-transition { navigation: auto; }` rule in `50-motion.css`; the cause was not found and
+  only view-transition code was the `@view-transition { navigation: auto; }` rule in `50-motion.css` (since 2026-12-06 `slideThread` in `motion.ts`
+  also starts same-document ones, only for a phone's conversation opening and closing); the cause was not found and
   nothing was changed. With an installed Chrome on 2026-12-05, a sweep saw no page error, but a later check driven by Playwright saw this one again after sign-in. Look at it again if it shows in a real Chrome's console or in the app's WebView **[not verified in either]**.
 - Helium itself: the fix follows its issue tracker and fakes in tests; neither Helium nor Brave is installed here.
 - The stickers in Safari or any WebKit, and the stickers and the card of who reacted in the Android app's WebView. The card was
