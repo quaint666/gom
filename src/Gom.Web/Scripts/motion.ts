@@ -1,14 +1,14 @@
 /**
- * Things that leave the screen, moving out instead of vanishing: a menu dismissed, a phone's conversation going back to the list. What
- * comes in is CSS's (Styles/50-motion.css, under prefers-reduced-motion: no-preference). None of it runs when the device asks for less motion, nor
- * where the browser cannot animate an element (then it goes at once, as before).
+ * Things that leave the screen, moving out instead of vanishing: a menu or a dialog dismissed, the information panel closed. What comes in is
+ * CSS's (Styles/50-motion.css, under prefers-reduced-motion: no-preference). None of it runs when the device asks for less motion, nor
+ * where the browser cannot animate an element (then it goes at once, as before). A phone's conversation opening and closing is slideThread.
  */
 
 export const motionAllowed = (): boolean => typeof matchMedia !== 'function' || !matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
  * Plays `frames` on `el` for `ms`, then runs `done`, which draws the page without it. The animation is then let go, so an element
- * kept and shown again later (a phone's thread pane) is not left where it ended.
+ * kept and shown again later is not left where it ended.
  */
 export function leave(el: Element | null, frames: Keyframe[], ms: number, done: () => void): void {
   const target = el as (HTMLElement & { animate?: HTMLElement['animate'] }) | null;
@@ -51,12 +51,20 @@ export function leaveInfo(panel: Element | null, done: () => void): void {
 }
 
 /**
- * A phone's conversation going back to the list: it slides out to the right, as it slid in (with `left` and no fade, for the
- * gradient: see Styles/50-motion.css). Elsewhere it goes at once.
+ * A phone's conversation opening from the list, or going back to it: the browser takes a picture of the page, `change` draws the
+ * new page, and the picture slides (a view transition; the rules are in Styles/50-motion.css). Your own bubbles are never under a
+ * transform, which would end the gradient's fixed background (--mine). On a wide screen, for less motion, or where the browser has
+ * no view transitions, `change` just runs.
  */
-export function leaveThread(pane: Element | null, done: () => void): void {
-  if (typeof matchMedia !== 'function' || !matchMedia('(max-width: 899.98px)').matches) { done(); return; }
-  leave(pane, [{ left: '0' }, { left: '40%' }], 200, done);
+export function slideThread(direction: 'in' | 'out', change: () => void): void {
+  const doc = document as Document & { startViewTransition?: (update: () => void) => { ready: Promise<unknown>; finished: Promise<unknown> } };
+  if (typeof matchMedia !== 'function' || !matchMedia('(max-width: 899.98px)').matches || !motionAllowed() || typeof doc.startViewTransition !== 'function') { change(); return; }
+  const root = document.documentElement;
+  root.dataset.slide = direction;
+  const clear = () => { if (root.dataset.slide === direction) delete root.dataset.slide; };
+  const transition = doc.startViewTransition(change);
+  transition.ready.catch(() => undefined);   // a transition the browser skips (the page is hidden) still runs `change`
+  transition.finished.then(clear, clear);
 }
 
 /** The information page on a phone going back to the thread: it slides out to the right, as it slid in. On a wide screen there is none. */
