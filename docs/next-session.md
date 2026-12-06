@@ -1,13 +1,13 @@
 # Next session: where things stand and what comes next
 
-Last checked 2026-12-06: 1.9.0 is the newest release in `VERSION`; what is on `main` since it is meant to be 1.10.0 (below). What each release brought is in `docs/releases.md`, and the reasons are in
+Last checked 2026-12-06: 1.9.0 is the newest release in `VERSION`; what is on `main` since it is meant to be 2.0.0 (below). What each release brought is in `docs/releases.md`, and the reasons are in
 `docs/decisions.md`. This file is only the present: where things stand, what is next, what is limited and what nobody has
 seen yet. Claims are marked **[verified]** (seen in the code or real output), **[stated]** (someone said so; who is given),
 or **[inferred]** (reasoned, not tried).
 
 ## 1. Where things stand
 
-- **Since 1.9.0, on `main` and not released** (#314 to #332; H wants it released as 1.10.0 after a browser sweep and a deploy by H): the
+- **Since 1.9.0, on `main` and not released** (#314 to #332; H wants it released as 2.0.0 after a browser sweep and a deploy by H): the
   fourth whole-repository review's 17 findings fixed in ten batches (uploads required and one picture decoded at a time, roles
   checked under the lock, counted limits, announcement privacy, sealed two-step keys only, logs and errors, code moves, the
   start line, optional metrics); five fixes from a look through five years of exploits (Android share accepts only `content://`
@@ -19,11 +19,10 @@ or **[inferred]** (reasoned, not tried).
 - **Friend requests were checked** on a local copy in Chrome at phone size (badge, notice, card, accept, the new chat in both
   lists), with 1,409 server and 1,264 page tests green **[verified: 2026-12-06]**. Not seen: a real push on a phone (needs the app
   and FCM), the Android notice, and Firefox, WebKit and the app's web view.
-- **Before 1.10.0 is released**, by `docs/releases.md`'s own rule the release is a major one: the server now refuses to start
-  without `Uploads__Path`, `Calls__Enabled` and `Calls__AppsTakeCalls` no longer exist, a stored two-step key that does not
-  open stops the app, and `Metrics__Port` is new. H chose the number 1.10.0 **[stated: H, 2026-12-06]**; the release notes must say
-  what an operator has to set, and the homelab must be told (and that staging deploys `main` by itself).
-
+- **Why 2.0.0:** by `docs/releases.md`'s own rule this is a major release: the server now refuses to start without `Uploads__Path`,
+  `Calls__Enabled` and `Calls__AppsTakeCalls` no longer exist, a stored two-step key that does not open stops the app, and
+  `Metrics__Port` is new. H chose 2.0.0 over 1.10.0 **[stated: H, 2026-12-06]**; the release notes must say what an operator has to
+  set, and the homelab (online) must be told which build, and that staging deploys `main` by itself.
 - **1.9.0** (#301 to #312) is made by the release pull request that wrote this. H deployed `main` before it, tried the new
   parts behind the real proxy and on a phone, and reported that they work, #311's moving small pictures after a second deploy
   **[stated: H, 2026-12-04]**. The tag, the
@@ -61,11 +60,11 @@ or **[inferred]** (reasoned, not tried).
 
 Each is discussed first (design, decisions, what cannot be verified), then built.
 
-0. **Release 1.10.0** (what is on `main`): H runs the browser sweep, deploys, and checks; then one release pull request (`docs/releases.md`).
-1. **The encryption session** (H, 2026-12-06): `docs/encryption.md` phases 3 to 8 at once, shipping as 2.0.0. Nothing is built. Phase 3 holds
+0. **Release 2.0.0** (what is on `main`): the browser sweep passed in Chrome, Firefox and WebKit (42 of 42 each, 2026-12-06 **[verified]**); H deploys and checks; then one release pull request (`docs/releases.md`).
+1. **The encryption session** (H, 2026-12-06): `docs/encryption.md` phases 3 to 8 at once, one release after 2.0.0 (its number chosen then). Nothing is built. Phase 3 holds
    the QR scan (or its typed-code alternative), the new-sign-in notice, QR codes for friend and invite links, and the device keys,
    backup and recovery key. Library: ts-mls 2.0.0 pinned (section 10). Unmeasured: a real phone's camera, the app's web view, Firefox
-   125 and Safari 17.5. Its release notes say that `Uploads__Path` was already required in 1.10.0.
+   125 and Safari 17.5.
 2. **Going public on Play** is on hold (H, 2026-12-01). If it resumes: 12 testers for 14 days on the closed track
    (`docs/testers.md`), then the production application.
 
