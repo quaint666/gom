@@ -378,26 +378,35 @@ describe('chat: opening a conversation', () => {
     expect(root.querySelector('.chat')!.getAttribute('data-pane')).toBe('thread');
   });
 
-  it('on a phone, slides the conversation out before the list shows, for the back button and the back gesture', async () => {
+  it('on a phone, slides the conversation in from the list and out again, for the back button and the back gesture', async () => {
     vi.spyOn(window, 'matchMedia').mockImplementation((q: string) => ({ matches: q === '(max-width: 899.98px)', media: q } as MediaQueryList));
+    const updates: Array<() => void> = [];
     const ends: Array<() => void> = [];
-    const frames: Keyframe[][] = [];
-    const animate = vi.fn((f: Keyframe[]) => { frames.push(f); return { finished: new Promise<void>((resolve) => { ends.push(resolve); }), cancel: vi.fn() }; });
-    Object.defineProperty(HTMLElement.prototype, 'animate', { value: animate, configurable: true });
-    onTestFinished(() => { delete (HTMLElement.prototype as { animate?: unknown }).animate; vi.restoreAllMocks(); });
+    const startViewTransition = vi.fn((update: () => void) => { updates.push(update); return { ready: Promise.resolve(), finished: new Promise<void>((resolve) => { ends.push(resolve); }) }; });
+    Object.defineProperty(document, 'startViewTransition', { value: startViewTransition, configurable: true });
+    onTestFinished(() => { delete (document as { startViewTransition?: unknown }).startViewTransition; delete document.documentElement.dataset.slide; vi.restoreAllMocks(); });
+    const pane = () => root.querySelector('.chat')!.getAttribute('data-pane');
     const h = start({ chats, history });
     await flush();
     rows()[0]!.click(); await flush();
+    expect(document.documentElement.dataset.slide).toBe('in');
+    expect(pane()).toBe('list');   // the old page is being pictured
+    updates.at(-1)!(); await flush();
+    expect(pane()).toBe('thread');
+    ends.at(-1)!(); await flush();
+    expect(document.documentElement.dataset.slide).toBeUndefined();
     root.querySelector<HTMLElement>('.th-head .back')!.click(); await flush();
-    expect(frames.at(-1)![1]).toEqual({ left: '40%' });
-    expect(root.querySelector('.chat')!.getAttribute('data-pane')).toBe('thread');   // still sliding
+    expect(document.documentElement.dataset.slide).toBe('out');
+    expect(pane()).toBe('thread');   // still the conversation until the picture is taken
+    updates.at(-1)!(); await flush();
+    expect(pane()).toBe('list');
     ends.at(-1)!(); await flush();
-    expect(root.querySelector('.chat')!.getAttribute('data-pane')).toBe('list');
-    rows()[0]!.click(); await flush();
+    rows()[0]!.click(); await flush(); updates.at(-1)!(); await flush(); ends.at(-1)!(); await flush();
     h.nav.path = '/'; h.nav.pop(); await flush();
-    expect(root.querySelector('.chat')!.getAttribute('data-pane')).toBe('thread');
-    ends.at(-1)!(); await flush();
-    expect(root.querySelector('.chat')!.getAttribute('data-pane')).toBe('list');
+    expect(pane()).toBe('thread');
+    updates.at(-1)!(); await flush();
+    expect(pane()).toBe('list');
+    expect(startViewTransition).toHaveBeenCalledTimes(4);
   });
 
   it('marks the active row', async () => {
