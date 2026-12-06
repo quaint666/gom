@@ -77,7 +77,7 @@ describe('settings: colour', () => {
   const me = { id: 'u1', gomId: 'mom', displayName: 'Mẹ', isOwner: false, language: 'vi' as const };
   const swatch = (code: string) => root.querySelector<HTMLInputElement>(`[data-look-colours] input[value="${code}"]`)!;
 
-  it('shows the sixteen, draws a chosen one at once and saves it; a refusal puts the old one back with the reason', async () => {
+  it('shows the twenty-four, draws a chosen one at once and saves it; a refusal puts the old one back with the reason', async () => {
     localStorage.clear();
     delete document.documentElement.dataset['palette'];
     const setPalette = vi.fn().mockResolvedValueOnce(ok(undefined)).mockResolvedValueOnce(fail('invalid_palette', 400));
@@ -86,7 +86,7 @@ describe('settings: colour', () => {
     await flush();
     root.querySelector<HTMLButtonElement>('[data-look-open]')!.click();
     await flush();
-    expect(root.querySelectorAll('[data-look-colours] input')).toHaveLength(16);
+    expect(root.querySelectorAll('[data-look-colours] input')).toHaveLength(24);
     expect(swatch('sage').checked).toBe(true);
     expect(text(root.querySelector('[data-look-colours]')!)).toContain('Oải hương');
 

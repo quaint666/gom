@@ -254,7 +254,7 @@ describe('settings: calls in this browser', () => {
 });
 
 describe('settings: colours', () => {
-  it('shows one row for the look, and in its sheet the sixteen solid colours, then the eight gradients, and saves the one chosen', async () => {
+  it('shows one row for the look, and in its sheet the twenty-four solid colours, then the eighteen gradients, and saves the one chosen', async () => {
     const setPalette = vi.fn(async () => ok(undefined));
     mountSettings(root, api({ setPalette }), vi.fn(), undefined, undefined, fakeNav('/settings/appearance'));
     await flush();
@@ -263,10 +263,11 @@ describe('settings: colours', () => {
     root.querySelector<HTMLButtonElement>('[data-look-open]')!.click();
     await flush();
     const codes = (selector: string) => [...root.querySelectorAll<HTMLInputElement>(`${selector} input[name="look-palette"]`)].map((i) => i.value);
-    expect(codes('[data-look-colours]')).toHaveLength(16);
+    expect(codes('[data-look-colours]')).toHaveLength(24);
     root.querySelector<HTMLButtonElement>('[data-look-tab="gradient"]')!.click();
     await flush();
-    expect(codes('[data-look-gradients]')).toEqual(['sunset', 'nightsea', 'forest', 'blossom', 'ember', 'candy', 'aurora', 'lime']);
+    expect(codes('[data-look-gradients]')).toEqual(['sunset', 'nightsea', 'forest', 'blossom', 'ember', 'candy', 'aurora', 'lime',
+      'orchidlagoon', 'plumwine', 'mist', 'dragonnight', 'cocoa', 'cobaltmist', 'honey', 'cherrynight', 'ocean', 'dragonsun']);
     expect(text(root.querySelector('[data-look-gradients]')!)).toContain('Hoàng hôn');
     const sunset = root.querySelector<HTMLInputElement>('[data-look-gradients] input[value="sunset"]')!;
     sunset.checked = true;

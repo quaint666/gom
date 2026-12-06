@@ -165,11 +165,11 @@ public partial class AppearanceTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     /// <summary>
-    /// The gradients are the last eight colours, and only they have one (--mine): your own messages in white on it, so white must be at
+    /// The gradients are the last eighteen colours, and only they have one (--mine): your own messages in white on it, so white must be at
     /// least 4.5 to 1 on every point of it, worked out in sRGB as browsers draw a linear-gradient by default.
     /// </summary>
     [Fact]
-    public void Every_gradient_is_one_of_the_last_eight_colours_and_white_is_readable_on_every_point_of_it()
+    public void Every_gradient_is_one_of_the_last_eighteen_colours_and_white_is_readable_on_every_point_of_it()
     {
         var css = Source("wwwroot", "css", "gom.css");
         var gradients = new List<string>();
@@ -191,8 +191,38 @@ public partial class AppearanceTests(AppFixture app) : IClassFixture<AppFixture>
                     if (ratio < 4.5) low.Add($"{m.Groups[1].Value} at {point}: {ratio:0.00}");
                 }
         }
-        Assert.Equal(Appearance.Palettes.Skip(16), gradients);
+        Assert.Equal(Appearance.Palettes.Skip(24), gradients);
         Assert.Empty(low);
+    }
+
+    /// <summary>
+    /// A colour must not vanish against the dark page: its button (and every point of a gradient) is at least 2.2 to 1 against the dark
+    /// background, as the least of the colours before it was (Vang, 2.24). A near-black colour was lost there: its dot and its bubble
+    /// had no edge. Not the 3 to 1 of WCAG's non-text rule: white on the button needs 4.5 to 1, and the two together leave too narrow a
+    /// band for the colours Gom has.
+    /// </summary>
+    [Fact]
+    public void No_colour_and_no_point_of_a_gradient_vanishes_against_the_dark_page()
+    {
+        var css = Source("wwwroot", "css", "gom.css");
+        var neutrals = Tokens(css[css.IndexOf(":root {", StringComparison.Ordinal)..css.IndexOf("\n}\n", StringComparison.Ordinal)]);
+        var page = neutrals["--bg"].Dark;
+        var sageAt = css.IndexOf(":root, [data-palette=\"sage\"] {", StringComparison.Ordinal);
+        var blocks = new List<(string Code, Dictionary<string, (string Light, string Dark)> Tokens)> { ("sage", Tokens(css[sageAt..css.IndexOf('}', sageAt)])) };
+        foreach (Match m in CssBlock().Matches(css)) blocks.Add((m.Groups[1].Value, Tokens(css[m.Index..css.IndexOf('}', m.Index)])));
+        var low = new List<string>();
+        foreach (var (code, t) in blocks)
+        {
+            var stops = t.TryGetValue("--mine", out var mine) ? Hex().Matches(mine.Light).Select(h => h.Value).ToArray() : [t["--btn"].Dark];
+            for (var s = 0; s + 1 < Math.Max(stops.Length, 2); s++)
+                for (var k = 0; k <= 20; k++)
+                {
+                    var point = stops.Length == 1 ? stops[0] : Mix(stops[s], stops[s + 1], k / 20.0);
+                    var ratio = Contrast(point, page);
+                    if (ratio < 2.2) low.Add($"{code} at {point}: {ratio:0.00}");
+                }
+        }
+        Assert.Empty(low.Distinct());
     }
 
     private static string Mix(string a, string b, double t)

@@ -76,6 +76,22 @@
   --tint: light-dark(#F0E4E6, #2A1A1C); --tint-text: light-dark(#621F2D, #DFC4CA); --out: light-dark(#EBDBDF, #391D21); --pat: light-dark(#EADDDA, #2A1A1C); }
 [data-palette="rice"] { --btn: #2F7A3A; --btn-hover: light-dark(#215529, #40854A); --badge: #2F7A3A; --link: light-dark(#2F7A3A, #A1C3A6); --ring: light-dark(#2F7A3A, #A1C3A6);
   --tint: light-dark(#E4EEE5, #18291B); --tint-text: light-dark(#215529, #C5DAC8); --out: light-dark(#DCE8DE, #1B351F); --pat: light-dark(#DFE6D9, #18291B); }
+[data-palette="dragonfruit"] { --btn: #B12083; --btn-hover: light-dark(#7C165C, #B7328D); --badge: #B12083; --link: light-dark(#B12083, #DC9BC7); --ring: light-dark(#B12083, #DC9BC7);
+  --tint: light-dark(#F5E2EF, #321729); --tint-text: light-dark(#7C165C, #E9C1DC); --out: light-dark(#F2D9EA, #451937); --pat: light-dark(#EFDBE2, #321729); }
+[data-palette="cherry"] { --btn: #BF124E; --btn-hover: light-dark(#860D37, #C4255C); --badge: #BF124E; --link: light-dark(#BF124E, #E294AF); --ring: light-dark(#BF124E, #E294AF);
+  --tint: light-dark(#F7E0E8, #35141F); --tint-text: light-dark(#860D37, #EDBDCD); --out: light-dark(#F4D7E1, #491426); --pat: light-dark(#F0DADC, #35141F); }
+[data-palette="orchid"] { --btn: #8334B8; --btn-hover: light-dark(#5C2481, #8D44BE); --badge: #8334B8; --link: light-dark(#8334B8, #C7A4DF); --ring: light-dark(#8334B8, #C7A4DF);
+  --tint: light-dark(#EFE5F6, #291B34); --tint-text: light-dark(#5C2481, #DCC6EB); --out: light-dark(#EADCF3, #361F48); --pat: light-dark(#E9DEE8, #291B34); }
+[data-palette="mangosteen"] { --btn: #735879; --btn-hover: light-dark(#503E55, #7E6584); --badge: #735879; --link: light-dark(#735879, #C0B4C3); --ring: light-dark(#735879, #C0B4C3);
+  --tint: light-dark(#EDE9EE, #252227); --tint-text: light-dark(#503E55, #D8D0D9); --out: light-dark(#E7E3E8, #312A34); --pat: light-dark(#E7E2E1, #252227); }
+[data-palette="cobalt"] { --btn: #2358CD; --btn-hover: light-dark(#183E90, #3565D1); --badge: #2358CD; --link: light-dark(#2358CD, #9CB4E8); --ring: light-dark(#2358CD, #9CB4E8);
+  --tint: light-dark(#E2E9F8, #152238); --tint-text: light-dark(#183E90, #C1D0F1); --out: light-dark(#DAE3F6, #172A4F); --pat: light-dark(#DEE2EB, #152238); }
+[data-palette="lagoon"] { --btn: #00778C; --btn-hover: light-dark(#005362, #148295); --badge: #00778C; --link: light-dark(#00778C, #8CC2CB); --ring: light-dark(#00778C, #8CC2CB);
+  --tint: light-dark(#DEEDF0, #0E292B); --tint-text: light-dark(#005362, #B8D9DF); --out: light-dark(#D4E8EB, #0C343A); --pat: light-dark(#D9E6E3, #0E292B); }
+[data-palette="lemongrass"] { --btn: #786900; --btn-hover: light-dark(#544A00, #837514); --badge: #786900; --link: light-dark(#786900, #C2BC8C); --ring: light-dark(#786900, #C2BC8C);
+  --tint: light-dark(#EDECDE, #26260F); --tint-text: light-dark(#544A00, #D9D5B8); --out: light-dark(#E8E5D4, #33300D); --pat: light-dark(#E8E4D2, #26260F); }
+[data-palette="stone"] { --btn: #6C6250; --btn-hover: light-dark(#4C4538, #786F5E); --badge: #6C6250; --link: light-dark(#6C6250, #BDB8B0); --ring: light-dark(#6C6250, #BDB8B0);
+  --tint: light-dark(#ECEBE8, #24241F); --tint-text: light-dark(#4C4538, #D6D3CE); --out: light-dark(#E6E4E1, #2F2E27); --pat: light-dark(#E6E3DC, #24241F); }
 /* The gradients (Settings, "Chuyển màu"): an accent made from the first colour, as above, and --mine, the gradient your own messages
    take (see .out .bub). White words on every point of each are at least 4.5 to 1; a test checks. Any colour without one clears it, so a
    conversation in a solid colour does not take the gradient of the page around it. */
@@ -112,6 +128,46 @@
   --tint: light-dark(#E8EEE0, #1E2A12); --tint-text: light-dark(#36570A, #CDDABC); --out: light-dark(#E1E9D6, #253612); --pat: light-dark(#E3E6D4, #1E2A12);
   --mine-ink: #FFFFFF; --mine-soft: rgb(255 255 255 / .82); --mine-quote: rgb(0 0 0 / .18);
   --mine: linear-gradient(180deg, #4D7C0F, #0F766E, #0369A1); }
+[data-palette="orchidlagoon"] { --btn: #8334B8; --btn-hover: light-dark(#5C2481, #8D44BE); --badge: #8334B8; --link: light-dark(#8334B8, #C7A4DF); --ring: light-dark(#8334B8, #C7A4DF);
+  --tint: light-dark(#EFE5F6, #291B34); --tint-text: light-dark(#5C2481, #DCC6EB); --out: light-dark(#EADCF3, #361F48); --pat: light-dark(#E9DEE8, #291B34);
+  --mine-ink: #FFFFFF; --mine-soft: rgb(255 255 255 / .82); --mine-quote: rgb(0 0 0 / .18);
+  --mine: linear-gradient(180deg, #8334B8, #00778C); }
+[data-palette="plumwine"] { --btn: #735879; --btn-hover: light-dark(#503E55, #7E6584); --badge: #735879; --link: light-dark(#735879, #C0B4C3); --ring: light-dark(#735879, #C0B4C3);
+  --tint: light-dark(#EDE9EE, #252227); --tint-text: light-dark(#503E55, #D8D0D9); --out: light-dark(#E7E3E8, #312A34); --pat: light-dark(#E7E2E1, #252227);
+  --mine-ink: #FFFFFF; --mine-soft: rgb(255 255 255 / .82); --mine-quote: rgb(0 0 0 / .18);
+  --mine: linear-gradient(180deg, #735879, #BF124E); }
+[data-palette="mist"] { --btn: #735879; --btn-hover: light-dark(#503E55, #7E6584); --badge: #735879; --link: light-dark(#735879, #C0B4C3); --ring: light-dark(#735879, #C0B4C3);
+  --tint: light-dark(#EDE9EE, #252227); --tint-text: light-dark(#503E55, #D8D0D9); --out: light-dark(#E7E3E8, #312A34); --pat: light-dark(#E7E2E1, #252227);
+  --mine-ink: #FFFFFF; --mine-soft: rgb(255 255 255 / .82); --mine-quote: rgb(0 0 0 / .18);
+  --mine: linear-gradient(180deg, #735879, #4C6876); }
+[data-palette="dragonnight"] { --btn: #B12083; --btn-hover: light-dark(#7C165C, #B7328D); --badge: #B12083; --link: light-dark(#B12083, #DC9BC7); --ring: light-dark(#B12083, #DC9BC7);
+  --tint: light-dark(#F5E2EF, #321729); --tint-text: light-dark(#7C165C, #E9C1DC); --out: light-dark(#F2D9EA, #451937); --pat: light-dark(#EFDBE2, #321729);
+  --mine-ink: #FFFFFF; --mine-soft: rgb(255 255 255 / .82); --mine-quote: rgb(0 0 0 / .18);
+  --mine: linear-gradient(180deg, #B12083, #2358CD, #00778C); }
+[data-palette="cocoa"] { --btn: #6E4B36; --btn-hover: light-dark(#4D3426, #7A5946); --badge: #6E4B36; --link: light-dark(#6E4B36, #BEAEA5); --ring: light-dark(#6E4B36, #BEAEA5);
+  --tint: light-dark(#ECE8E5, #24201A); --tint-text: light-dark(#4D3426, #D6CDC7); --out: light-dark(#E6E0DD, #2F261E); --pat: light-dark(#E7E1D9, #24201A);
+  --mine-ink: #FFFFFF; --mine-soft: rgb(255 255 255 / .82); --mine-quote: rgb(0 0 0 / .18);
+  --mine: linear-gradient(180deg, #6E4B36, #A63A2C); }
+[data-palette="cobaltmist"] { --btn: #2358CD; --btn-hover: light-dark(#183E90, #3565D1); --badge: #2358CD; --link: light-dark(#2358CD, #9CB4E8); --ring: light-dark(#2358CD, #9CB4E8);
+  --tint: light-dark(#E2E9F8, #152238); --tint-text: light-dark(#183E90, #C1D0F1); --out: light-dark(#DAE3F6, #172A4F); --pat: light-dark(#DEE2EB, #152238);
+  --mine-ink: #FFFFFF; --mine-soft: rgb(255 255 255 / .82); --mine-quote: rgb(0 0 0 / .18);
+  --mine: linear-gradient(180deg, #2358CD, #735879); }
+[data-palette="honey"] { --btn: #786900; --btn-hover: light-dark(#544A00, #837514); --badge: #786900; --link: light-dark(#786900, #C2BC8C); --ring: light-dark(#786900, #C2BC8C);
+  --tint: light-dark(#EDECDE, #26260F); --tint-text: light-dark(#544A00, #D9D5B8); --out: light-dark(#E8E5D4, #33300D); --pat: light-dark(#E8E4D2, #26260F);
+  --mine-ink: #FFFFFF; --mine-soft: rgb(255 255 255 / .82); --mine-quote: rgb(0 0 0 / .18);
+  --mine: linear-gradient(180deg, #786900, #B75500); }
+[data-palette="cherrynight"] { --btn: #BF124E; --btn-hover: light-dark(#860D37, #C4255C); --badge: #BF124E; --link: light-dark(#BF124E, #E294AF); --ring: light-dark(#BF124E, #E294AF);
+  --tint: light-dark(#F7E0E8, #35141F); --tint-text: light-dark(#860D37, #EDBDCD); --out: light-dark(#F4D7E1, #491426); --pat: light-dark(#F0DADC, #35141F);
+  --mine-ink: #FFFFFF; --mine-soft: rgb(255 255 255 / .82); --mine-quote: rgb(0 0 0 / .18);
+  --mine: linear-gradient(180deg, #BF124E, #3F40C4); }
+[data-palette="ocean"] { --btn: #00778C; --btn-hover: light-dark(#005362, #148295); --badge: #00778C; --link: light-dark(#00778C, #8CC2CB); --ring: light-dark(#00778C, #8CC2CB);
+  --tint: light-dark(#DEEDF0, #0E292B); --tint-text: light-dark(#005362, #B8D9DF); --out: light-dark(#D4E8EB, #0C343A); --pat: light-dark(#D9E6E3, #0E292B);
+  --mine-ink: #FFFFFF; --mine-soft: rgb(255 255 255 / .82); --mine-quote: rgb(0 0 0 / .18);
+  --mine: linear-gradient(180deg, #00778C, #2358CD); }
+[data-palette="dragonsun"] { --btn: #B12083; --btn-hover: light-dark(#7C165C, #B7328D); --badge: #B12083; --link: light-dark(#B12083, #DC9BC7); --ring: light-dark(#B12083, #DC9BC7);
+  --tint: light-dark(#F5E2EF, #321729); --tint-text: light-dark(#7C165C, #E9C1DC); --out: light-dark(#F2D9EA, #451937); --pat: light-dark(#EFDBE2, #321729);
+  --mine-ink: #FFFFFF; --mine-soft: rgb(255 255 255 / .82); --mine-quote: rgb(0 0 0 / .18);
+  --mine: linear-gradient(180deg, #B12083, #B75500); }
 
 * { box-sizing: border-box; }
 body {

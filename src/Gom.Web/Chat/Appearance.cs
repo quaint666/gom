@@ -10,7 +10,9 @@ public static class Appearance
 
     public static readonly IReadOnlyList<string> Palettes =
         ["sage", "sea", "lotus", "turmeric", "lavender", "graphite", "jade", "indigo", "plum", "lacquer", "coffee", "moss", "clay", "sky", "wine", "rice",
-         "sunset", "nightsea", "forest", "blossom", "ember", "candy", "aurora", "lime"];
+         "dragonfruit", "cherry", "orchid", "mangosteen", "cobalt", "lagoon", "lemongrass", "stone",
+         "sunset", "nightsea", "forest", "blossom", "ember", "candy", "aurora", "lime",
+         "orchidlagoon", "plumwine", "mist", "dragonnight", "cocoa", "cobaltmist", "honey", "cherrynight", "ocean", "dragonsun"];
 
     public const string DefaultPattern = "plain";
 
