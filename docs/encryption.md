@@ -1,6 +1,7 @@
 # End-to-end encryption and QR sign-in: the design
 
-Written 2026-12-05, before any code. It ships in 2.0.0. Claims are **[verified]** (seen in real output that day), **[inferred]**
+Written 2026-12-05, before any code; section 10 added 2026-12-06 after the prototype. Chat encryption ships in 2.0.0; QR sign-in and the device
+keys, backup and recovery (phase 3) ship first, as 1.10.0, and phases 4 to 8 are held (H, 2026-12-06). Claims are **[verified]** (seen in real output that day), **[inferred]**
 (reasoned, not tried) or **[open]** (waits for the prototype or a later design). H agreed the design on 2026-12-05.
 
 ## 1. Why
@@ -112,15 +113,15 @@ message is read by a strict reader that drops what it does not know.
 - **Android:** the camera permission (not required to install), granted to Gom's own pages only; generic notifications.
 - **Also:** a QR code for the friend link and for invites.
 - **Browser floor:** Gom supports Chrome and WebView 123, but Web Crypto's X25519 arrives in 133 and Ed25519 in 137
-  **[verified: browser-compat-data]**. The library brings its own, or the floor rises **[open: prototype]**.
+  **[verified: browser-compat-data]**. The library brings its own: see section 10.
 
 ## 9. Phases
 
 | # | What | Done when |
 |---|---|---|
 | 1 | this document | agreed |
-| 2 | throwaway prototype: OpenMLS and ts-mls; QR scanning | measured in Chrome, Firefox, WebKit and the Android WebView on a real phone: size, speed, content policy, two devices, external join; a library chosen |
-| 3 | QR sign-in, new-sign-in notice, friend and invite QR; then device keys, backup, recovery | a new device gets back its keys by both ways; the server's database holds no usable key |
+| 2 | throwaway prototype: OpenMLS and ts-mls; QR scanning | **done 2026-12-06**: ts-mls chosen (section 10). Not yet measured on a real phone or in the app's own web view |
+| 3 | QR sign-in, new-sign-in notice, friend and invite QR; then device keys, backup, recovery | a new device gets back its keys by both ways; the server's database holds no usable key. Released as 1.10.0 |
 | 4 | encrypted one-to-one text, safety number | two browsers talk; the database shows no words; a server-added device is refused |
 | 5 | files, voice, video, reactions, edits | the untrusted-content rules have tests |
 | 6 | groups | adds, removals and removed devices change the key |
@@ -129,3 +130,33 @@ message is read by a strict reader that drops what it does not know.
 
 Phase 7 has its own design first: how bundled pages keep sessions and versions, and how the app's own call screen, which runs outside
 the web view, checks the other side's keys **[open]**. Until phase 7, app users are protected from a stolen server, not from Cloudflare.
+
+## 10. The library, and what its youth costs (2026-12-06)
+
+**Chosen (H): ts-mls 2.0.0**, pinned to that exact version. Prototype results, all **[verified]** in Chrome 158, Firefox 159 and WebKit 27.2
+with the strict content policy (no `eval`, no WebAssembly): a group of several members, add, remove, an update, a new device joining by
+external commit, two devices sending at once, and content keys from the exporter. About 349 KB (104 KB compressed) with the
+post-quantum suites; saved state 8 KB (30 KB with the hybrid key). OpenMLS has no official JavaScript package, its experiment is a
+1.4 MB WebAssembly file needing `'wasm-unsafe-eval'`, and it could not process another member's step, so groups beyond two did not work.
+
+- **Suite:** `MLS_256_XWING_AES256GCM_SHA512_Ed25519` (X-Wing: ML-KEM-768 with X25519). It needs no Web Crypto X25519 or Ed25519, so
+  Chrome 123 works. The Ed25519 signature is a short shim of ours over `@noble/curves`.
+- **Not final:** the standard numbers for the post-quantum suites are in an IETF draft still on its way to an RFC (draft-ietf-mls-pq-ciphersuites,
+  version 08: the IESG's meeting is 2026-12-17, IANA has not agreed, no RFC number). ts-mls uses temporary private numbers (0xf007 to 0xf018)
+  and nothing there follows the draft's. The signatures are Ed25519, which a quantum computer would break; only recorded traffic is
+  protected. ts-mls also has ML-DSA suites for later.
+- **Young:** one main maintainer, no audit, nine advisories in 2026 (two high: a removed member could read on, and old keys were kept),
+  all but possibly one low-severity item fixed in 2.0.0 **[stated by its advisories; code not re-read]**. Phase 8 is the answer to this.
+
+What this changes in the design:
+
+1. **The suite is recorded with every encrypted chat** (a number beside its group), so a chat is never read with the wrong suite.
+2. **A "move to the standard suite" operation is designed before it is needed.** A group cannot change suite; the move makes a new group
+   under the new suite and carries the kept content keys over, so history stays readable. Members are told with a notice. Until the
+   operation exists, no suite is changed.
+3. **Pinned, and updated on purpose.** An update runs our tests first: the prototype's checks become permanent tests, plus one that loads
+   saved group state written by the previous version with the new one **[not yet written]**. Its advisories are read at every release.
+4. **History does not depend on the library.** Content keys are kept in each person's backup (section 3). If a bad update breaks a
+   group's saved state, a new group is made and old messages still open; only agreeing keys for new messages restarts.
+5. **Unmeasured:** a real phone's camera and speed, the app's own web view (the emulator's is version 133), Firefox 125, Safari 17.5, and
+   OpenMLS beyond two members.
