@@ -4339,7 +4339,7 @@ describe('chat: the desktop shell (rail, gear menu, info panel)', () => {
     expect(panel().querySelector('[data-look-preview]')!.getAttribute('data-palette')).toBe('sea');
     panel().querySelector<HTMLButtonElement>('[data-look-tab="pattern"]')!.click();
     await flush();
-    expect(panel().querySelectorAll('[data-look-patterns] input')).toHaveLength(16);
+    expect(panel().querySelectorAll('[data-look-patterns] input')).toHaveLength(35);   // each person's own, then thirty-four
     const waves = panel().querySelector<HTMLInputElement>('[data-look-patterns] input[value="waves"]')!;
     waves.checked = true; waves.dispatchEvent(new Event('change'));
     panel().querySelector<HTMLButtonElement>('[data-look-save]')!.click();

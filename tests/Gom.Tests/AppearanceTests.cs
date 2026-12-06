@@ -76,7 +76,7 @@ public partial class AppearanceTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal("plain", await PatternOf(cookie));
         using (var r = await app.Call(HttpMethod.Put, "/api/me/pattern", new { pattern = "tiles" }, cookie)) Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
         Assert.Equal("tiles", await PatternOf(await app.SignIn(user.GomId)));
-        foreach (var bad in new[] { "hearts", "Tiles", "", null })
+        foreach (var bad in new[] { "plaid", "Tiles", "", null })
         {
             using var r = await app.Call(HttpMethod.Put, "/api/me/pattern", new { pattern = bad }, cookie);
             Assert.Equal("invalid_pattern", (await AppFixture.Json(r)).GetProperty("error").GetString());
@@ -92,8 +92,14 @@ public partial class AppearanceTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal(Appearance.Patterns, Quoted().Matches(page.Groups[1].Value).Select(m => m.Groups[1].Value));
 
         var css = Source("wwwroot", "css", "gom.css");
-        Assert.Equal(Appearance.Patterns.Skip(1), PatternRule().Matches(css).Select(m => m.Groups[1].Value));   // plain has none
-        foreach (var code in Appearance.Patterns.Skip(1))
+        var tiles = Appearance.Patterns.Skip(1).Except(Appearance.Washes).ToList();
+        Assert.Equal(tiles, PatternRule().Matches(css).Select(m => m.Groups[1].Value));   // plain has no tile, a wash has none either
+        // The mix the contrast test works out (22% light, 48% dark, 24% pure black) is the one the stylesheet draws.
+        Assert.Contains("light-dark(color-mix(in srgb, var(--btn) 22%, var(--bg)), color-mix(in srgb, var(--btn) 48%, var(--bg)))", css);
+        Assert.Contains("light-dark(color-mix(in srgb, var(--btn) 22%, var(--bg)), color-mix(in srgb, var(--btn) 24%, var(--bg)))", css);
+        foreach (var wash in Appearance.Washes) Assert.Matches($@"\.backdrop\[data-pattern=""{wash}""\] \{{ background: ", css);
+        Assert.Equal(Appearance.Patterns.TakeLast(Appearance.Washes.Count), Appearance.Washes);   // the washes come last
+        foreach (var code in tiles)
         {
             Assert.Matches($@"url\(""/patterns/{code}\.svg(\?v=\d+)?""\)", css);
             var svg = System.Xml.Linq.XElement.Parse(Source("wwwroot", "patterns", code + ".svg"));
@@ -154,6 +160,7 @@ public partial class AppearanceTests(AppFixture app) : IClassFixture<AppFixture>
                     ("words on your bubble", V(neutrals, "--text"), V(t, "--out")),
                     ("times on your bubble", V(neutrals, "--muted"), V(t, "--out")),
                     ("grey text on the background's pattern", V(neutrals, "--muted"), V(t, "--pat")),
+                    ("grey text on a wash", V(neutrals, "--muted"), Mix(V(neutrals, "--bg"), V(t, "--btn"), mode == "light" ? .22 : mode == "dark" ? .48 : .24)),
                 };
                 foreach (var (what, fore, back) in pairs)
                 {
