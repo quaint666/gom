@@ -33,3 +33,5 @@ gom.play.serviceAccountFile=/…/play-publisher.json
 ```
 
 Without it every build still works; only the upload fails. `--artifact-dir <dir>` uploads a bundle already built and checked, instead of building again. The release notes testers see are `app/src/main/play/release-notes/en-US/default.txt` (at most 500 characters), changed in the release's pull request. Staging is never uploaded.
+
+Closed testing gets the same release without a second upload (Play refuses a version code twice): after the upload to internal testing, `./gradlew promoteArtifact --from-track internal --promote-track alpha` promotes that release to the closed track `alpha` (Gradle Play Publisher). The build machine's `gom-build <tag> publish` runs both. **[Not verified: that the service account's testing-track right covers a promote to `alpha`; the first run is the test.]**
