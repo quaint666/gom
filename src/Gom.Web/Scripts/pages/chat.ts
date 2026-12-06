@@ -17,7 +17,8 @@ import { createZoomer, touchListeners, zoomControls } from '../zoom.js';
 import { markedExcerpt, matches, type Run } from '../search.js';
 import { clip, errorText, formatSize, tooManyAttachments } from '../text.js';
 import { isAppFile } from '../appfiles.js';
-import { PALETTES, PATTERNS, storedPattern } from '../theme.js';
+import { storedPattern, type Palette, type Pattern } from '../theme.js';
+import { lookPicker, type LookTab } from '../lookpicker.js';
 import { limits } from '../limits.js';
 import { say } from '../say.js';
 import { mountWaiting } from './waiting.js';
@@ -264,7 +265,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   /** The conversation whose "for how long" choices are open, when its bell was tapped to mute it. */
   let muting: string | null = null;
   /** The colour and background being chosen for a conversation (null: each person's own), from its info panel. */
-  let looking: { id: string; tab: 'colour' | 'pattern'; palette: string | null; pattern: string | null; busy: boolean; error: Failure | null } | null = null;
+  let looking: { id: string; tab: LookTab; palette: string | null; pattern: string | null; busy: boolean; error: Failure | null } | null = null;
   /** An app file whose card was tapped: asked about before it is saved. */
   let appFile: Attachment | null = null;
   /** What is being passed on, while the person picks where to (at most FORWARD_MAX), with the search over the list and a note to send after it. */
@@ -2059,32 +2060,13 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       if (c !== undefined) { c.palette = l.palette; c.pattern = l.pattern; }
       close();
     };
-    const tab = (id: 'colour' | 'pattern', label: string) => html`
-      <button class="tab" type="button" role="tab" data-look-tab=${id} aria-selected=${l.tab === id ? 'true' : 'false'} @click=${() => { l.tab = id; update(); }}>${label}</button>`;
-    const colours = html`
-      <fieldset class="swatches" data-look-colours><legend class="sr-only">${say.chat.lookColour}</legend>
-        <label class="swatch"><input type="radio" name="look-palette" value="" .checked=${liveValue(l.palette === null)} @change=${() => { l.palette = null; update(); }}>
-          <span class="dot each" aria-hidden="true"></span><span>${say.chat.lookEach}</span></label>
-        ${PALETTES.map((p) => html`
-        <label class="swatch"><input type="radio" name="look-palette" value=${p} .checked=${liveValue(l.palette === p)} @change=${() => { l.palette = p; update(); }}>
-          <span class="dot" data-palette=${p} aria-hidden="true"></span><span>${say.settings.palettes[p]}</span></label>`)}
-      </fieldset>`;
-    const patterns = html`
-      <fieldset class="patterns" data-look-patterns><legend class="sr-only">${say.chat.lookPattern}</legend>
-        <label class="pattern-tile"><input type="radio" name="look-pattern" value="" .checked=${liveValue(l.pattern === null)} @change=${() => { l.pattern = null; update(); }}>
-          <span class="backdrop" data-pattern=${storedPattern()} data-palette=${l.palette ?? nothing} aria-hidden="true"></span><span class="name">${say.chat.lookEach}</span></label>
-        ${PATTERNS.map((p) => html`
-        <label class="pattern-tile"><input type="radio" name="look-pattern" value=${p} .checked=${liveValue(l.pattern === p)} @change=${() => { l.pattern = p; update(); }}>
-          <span class="backdrop" data-pattern=${p} data-palette=${l.palette ?? nothing} aria-hidden="true"></span><span class="name">${say.settings.patterns[p]}</span></label>`)}
-      </fieldset>`;
     return html`
       <dialog class="pcard look" aria-labelledby="look-title" aria-describedby="look-note" data-look-panel data-modal @close=${close} @click=${outside(close)}
         @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); close(); } }}>
-        <div class="pcard-head"><button class="ib" type="button" aria-label=${say.common.close} @click=${close}>${icons.close()}</button></div>
-        <h2 id="look-title">${say.chat.look}</h2>
+        <div class="pcard-head look-head"><h2 id="look-title">${say.chat.look}</h2><button class="ib" type="button" aria-label=${say.common.close} @click=${close}>${icons.close()}</button></div>
         <p class="hint" id="look-note">${say.chat.lookNote}</p>
-        <div class="tabs" role="tablist" aria-label=${say.chat.look}>${tab('colour', say.chat.lookColour)}${tab('pattern', say.chat.lookPattern)}</div>
-        <div class="look-body" role="tabpanel">${l.tab === 'colour' ? colours : patterns}</div>
+        ${lookPicker({ tab: l.tab, onTab: (tab) => { l.tab = tab; update(); }, palette: l.palette as Palette | null, pattern: l.pattern as Pattern | null, each: true,
+          onPalette: (chosen) => { l.palette = chosen; update(); }, onPattern: (chosen) => { l.pattern = chosen; update(); } })}
         ${errorBox(l.error)}
         <button class="btn" type="button" data-look-save ?disabled=${l.busy} @click=${() => void save()}>${say.chat.lookSave}</button>
       </dialog>`;

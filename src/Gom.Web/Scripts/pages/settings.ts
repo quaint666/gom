@@ -5,10 +5,12 @@ import type { Api, Failure, Person, PushLevel, PushState, SessionInfo, TwoStepKe
 import * as icons from '../icons.js';
 import { OWNER_PARTS, mountOwner, ownerCounts, type OwnerCounts, type OwnerPart } from './owner.js';
 import { mountStorage } from './storage.js';
-import { GRADIENTS, PALETTES, PATTERNS, applyBlack, applyPalette, chosenScheme, chooseScheme, rememberPattern, storedBlack, storedPalette, storedPattern, type Choice, type Palette, type Pattern } from '../theme.js';
+import { applyBlack, applyPalette, chosenScheme, chooseScheme, rememberPattern, storedBlack, storedPalette, storedPattern, type Choice, type Palette, type Pattern } from '../theme.js';
 import type { Installer } from '../install.js';
 import { NO_PUSH_SERVICE, type Pusher } from '../push.js';
-import { appBar, avatar, codeField, errorBox, formatTime, passwordField, coverStrip, coverUrl, viewable, viewedAvatarUrl } from '../ui.js';
+import { appBar, avatar, codeField, errorBox, formatTime, outside, passwordField, coverStrip, coverUrl, viewable, viewedAvatarUrl } from '../ui.js';
+import { lookPicker, type LookTab } from '../lookpicker.js';
+import { dismissDialog } from '../motion.js';
 import { errorText, passwordHint } from '../text.js';
 import { LANGUAGES, language, rememberLanguage, say, type Language } from '../say.js';
 import { limits } from '../limits.js';
@@ -79,6 +81,8 @@ export function mountSettings(root: HTMLElement, api: Api, go: (path: string) =>
   let scheme: Choice = chosenScheme();
   let palette: Palette = storedPalette();
   let pattern: Pattern = storedPattern();
+  /** The sheet for colour and background, while it is open: the tab shown. */
+  let looking: { tab: LookTab } | null = null;
   let black = storedBlack();
   let installStatus = '';
   /** A picture chosen for the profile, not saved yet: the file, and what the preview shows (read as a data: address, which the page's rules allow). */
@@ -325,10 +329,26 @@ export function mountSettings(root: HTMLElement, api: Api, go: (path: string) =>
   /** The parts, each in the DOM and shown only when it is the one open (the owner's two are mounted when opened). */
   const part = (s: Section, body: unknown) => html`<section class="part" data-part=${s} aria-label=${title(s)} ?hidden=${openPart() !== s}>${body}</section>`;
 
-  /** One colour to choose (a solid one, or a gradient): its dot drawn in it, and its name. */
-  const swatch = (value: Palette) => html`
-    <label class="swatch"><input type="radio" name="palette" value=${value} .checked=${live(palette === value)} ?disabled=${busy}
-      @change=${() => void choosePalette(value)}><span class="dot" data-palette=${value} aria-hidden="true"></span><span>${say.settings.palettes[value]}</span></label>`;
+  /** Colour and background: one row with your choice, opening a sheet with a preview and three tabs (Scripts/lookpicker.ts). */
+  const lookRow = () => html`
+    <button class="lookrow" type="button" data-look-open aria-haspopup="dialog" @click=${() => { looking = { tab: 'colour' }; update(); }}>
+      <span class="dot" data-palette=${palette} aria-hidden="true"></span>
+      <span class="thumb" data-palette=${palette} aria-hidden="true"><span class="backdrop" data-pattern=${pattern}></span></span>
+      <span class="t"><b>${say.settings.palettes[palette]}</b><small>${say.settings.patterns[pattern]}</small></span>
+      <span class="chev">${icons.chevron()}</span></button>`;
+  const lookSheet = () => {
+    const l = looking;
+    if (l === null) return nothing;
+    const close = () => dismissDialog(root.querySelector('[data-look-panel]'), () => { looking = null; update(); });
+    return html`
+      <dialog class="pcard look" aria-labelledby="look-title" data-look-panel data-modal @close=${close} @click=${outside(close)}
+        @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); close(); } }}>
+        <div class="pcard-head look-head"><h2 id="look-title">${say.chat.look}</h2><button class="ib" type="button" aria-label=${say.common.close} @click=${close}>${icons.close()}</button></div>
+        ${lookPicker({ tab: l.tab, onTab: (tab) => { l.tab = tab; update(); }, palette, pattern, each: false, disabled: busy,
+          onPalette: (chosen) => { if (chosen !== null) void choosePalette(chosen); }, onPattern: (chosen) => { if (chosen !== null) void choosePattern(chosen); } })}
+        <button class="btn" type="button" data-look-done @click=${close}>${say.chat.lookDone}</button>
+      </dialog>`;
+  };
 
   const parts = (u: User) => html`
     ${part('profile', html`${pictureCard(u)}${profileRows(u)}`)}
@@ -346,26 +366,9 @@ export function mountSettings(root: HTMLElement, api: Api, go: (path: string) =>
         @change=${(e: Event) => { black = (e.target as HTMLInputElement).checked; applyBlack(black); update(); }}>
         <label for="black">${say.settings.black}</label></div>
       <p class="hint" id="black-note">${say.settings.blackNote}</p>
-      <h2 class="section">${say.settings.palette}</h2>
-      <fieldset class="swatches" data-palette-choice aria-describedby="palette-note">
-        <legend class="sr-only">${say.settings.palette}</legend>
-        ${PALETTES.filter((value) => !GRADIENTS.includes(value)).map(swatch)}
-        <p class="hint" id="palette-note">${say.settings.paletteNote}</p>
-      </fieldset>
-      <h2 class="section">${say.settings.gradients}</h2>
-      <fieldset class="swatches" data-gradient-choice aria-describedby="gradient-note">
-        <legend class="sr-only">${say.settings.gradients}</legend>
-        ${GRADIENTS.map(swatch)}
-        <p class="hint" id="gradient-note">${say.settings.gradientsNote}</p>
-      </fieldset>
-      <h2 class="section">${say.settings.pattern}</h2>
-      <fieldset class="patterns" data-pattern-choice aria-describedby="pattern-note">
-        <legend class="sr-only">${say.settings.pattern}</legend>
-        ${PATTERNS.map((value) => html`
-          <label class="pattern-tile"><input type="radio" name="pattern" value=${value} .checked=${live(pattern === value)} ?disabled=${busy}
-            @change=${() => void choosePattern(value)}><span class="backdrop" data-pattern=${value} aria-hidden="true"></span><span class="name">${say.settings.patterns[value]}</span></label>`)}
-        <p class="hint" id="pattern-note">${say.settings.patternNote}</p>
-      </fieldset>
+      <h2 class="section">${say.chat.look}</h2>
+      ${lookRow()}
+      ${lookSheet()}
       <h2 class="section">${say.settings.language}</h2>
       <fieldset class="choices" data-language>
         <legend class="sr-only">${say.settings.language}</legend>
@@ -432,6 +435,7 @@ export function mountSettings(root: HTMLElement, api: Api, go: (path: string) =>
   let shownError: Failure | null = null;
   const update = () => {
     render(view(), root);
+    for (const d of root.querySelectorAll<HTMLDialogElement>('dialog[data-modal]')) if (!d.open) { if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', ''); }
     if (error === shownError) return;
     shownError = error;
     if (error !== null) root.querySelector('.settings > * > .page > [role="alert"]')?.scrollIntoView?.({ block: 'center' });

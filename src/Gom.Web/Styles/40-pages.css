@@ -47,33 +47,48 @@
 .choice input { inline-size: 22px; block-size: 22px; accent-color: var(--btn); flex: none; }
 .choice label { flex: 1; min-block-size: 44px; display: flex; align-items: center; gap: 10px; margin: 0; font-weight: 400; }
 .choice:has(input:checked) { border-color: var(--btn); background: var(--tint); }
-/* The colours in Settings: each dot carries its palette's code, so it takes that block (in 00-tokens.css): a colour is written once. */
-.swatches { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px 6px; }
+/* The colours: each dot carries its palette's code, so it takes that block (in 00-tokens.css): a colour is written once. Six across, with no name
+   on the dot (screen readers and the caption have it); in the dark a thin light edge keeps a dark colour visible against the page. */
+.swatches { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px 6px; justify-items: center; }
 .swatches legend { padding: 0; margin-block-end: 8px; }
-.swatches .hint { grid-column: 1 / -1; }
-.swatch { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; min-block-size: 44px; font-size: 12.5px; color: var(--muted); text-align: center; cursor: pointer; }
+.swatch { position: relative; display: flex; min-block-size: 44px; align-items: center; justify-content: center; cursor: pointer; }
 .swatch input { position: absolute; opacity: 0; inline-size: 1px; block-size: 1px; }
-.swatch .dot { inline-size: 40px; block-size: 40px; border-radius: 50%; background: var(--mine, var(--btn)); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .08); }
-.swatch:has(input:checked) { color: var(--text); font-weight: 600; }
+.swatch .dot { inline-size: 38px; block-size: 38px; border-radius: 50%; background: var(--mine, var(--btn)); box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 0 / .08), rgb(255 255 255 / .22)); }
 .swatch:has(input:checked) .dot { outline: 3px solid var(--btn); outline-offset: 2px; }
 .swatch:has(input:focus-visible) .dot { outline: 3px solid var(--ring); outline-offset: 4px; }
-/* The backgrounds in Settings: each tile is the same .backdrop the conversation draws. */
-.patterns { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+/* The backgrounds: each tile is the same .backdrop the conversation draws, five across. */
+.patterns { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
 .patterns legend { padding: 0; margin-block-end: 8px; }
-.patterns .hint { grid-column: 1 / -1; }
-.pattern-tile { position: relative; display: block; block-size: 76px; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--bg); cursor: pointer; }
+.pattern-tile { position: relative; display: block; aspect-ratio: 1; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--bg); cursor: pointer; }
 .pattern-tile input { position: absolute; opacity: 0; inline-size: 1px; block-size: 1px; }
 .pattern-tile .backdrop { position: absolute; inset: 0; }
-/* The name keeps 6px from both sides of the tile: on a narrow phone tile a two-word name wraps, with room above and below. */
-.pattern-tile .name { position: absolute; inset-inline-start: 6px; inset-block-end: 6px; max-inline-size: calc(100% - 12px); box-sizing: border-box; padding: 2px 6px; border-radius: 6px; background: var(--surface); color: var(--text); font-size: 12px; line-height: 1.25; }
 .pattern-tile:has(input:checked) { outline: 3px solid var(--btn); outline-offset: 2px; }
 .pattern-tile:has(input:focus-visible) { outline: 3px solid var(--ring); outline-offset: 4px; }
-/* A conversation's own colour and background (its info panel): the same dots and tiles, "each person's own" first as a dashed ring. */
-.look h2 { margin: 0 0 4px; font-size: 18px; }
-.look .tabs { margin-block: 12px; }
-.look-body { margin-block-end: 14px; }
+/* Colour and background, chosen from a preview and three tabs (Scripts/lookpicker.ts): Settings' sheet and a conversation's own look. The box of dots
+   or tiles scrolls; the preview, the tabs and the caption stay. It fades at the bottom, and its padding there keeps the last row clear of the fade. */
+.look-head { justify-content: space-between; align-items: center; }
+.look h2 { margin: 0; font-size: 18px; }
+.look .tabs { margin-block: 10px 4px; }
+.look-note { margin: 4px 0 8px; }
+.look-body { block-size: min(260px, 34dvh); overflow-y: auto; overscroll-behavior: contain; padding: 4px 4px 30px; margin-inline: -4px;
+  mask-image: linear-gradient(#000 calc(100% - 26px), transparent); }
+.look-caption { margin: 8px 0 12px; color: var(--muted); font-size: 14px; }
+.look-caption b { color: var(--text); font-weight: 600; }
 .look .btn { inline-size: 100%; }
+.look-preview { position: relative; block-size: 104px; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--bg); }
+.look-preview .backdrop { position: absolute; inset: 0; }
+.look-bubbles { position: relative; block-size: 100%; display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 8px 12px; }
+.lb { max-inline-size: 75%; padding: 6px 10px; border-radius: 14px; font-size: 14px; }
+.lb.them { align-self: flex-start; background: var(--surface); border: 1px solid var(--border); }
+.lb.me { align-self: flex-end; background: var(--mine, var(--out)); color: var(--mine-ink, var(--text)); }
 .swatch .dot.each { background: none; box-shadow: none; border: 2px dashed var(--muted); }
+/* Settings' row for it: your colour, your background and their names, and a way in. */
+.lookrow { display: flex; align-items: center; gap: 12px; inline-size: 100%; min-block-size: 64px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+.lookrow .t { flex: 1; display: flex; flex-direction: column; gap: 2px; min-inline-size: 0; }
+.lookrow small { color: var(--muted); font-size: 13px; }
+.lookrow .dot { inline-size: 34px; block-size: 34px; border-radius: 50%; flex: none; background: var(--mine, var(--btn)); box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 0 / .08), rgb(255 255 255 / .22)); }
+.lookrow .thumb { position: relative; inline-size: 34px; block-size: 34px; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; flex: none; background: var(--bg); }
+.lookrow .thumb .backdrop { position: absolute; inset: 0; }
 .look-dot { inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--btn); flex: none; align-self: center; }
 
 /* pressed states: a touch answers at once */
