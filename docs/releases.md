@@ -51,6 +51,21 @@ Between releases, staging may run newer code than its number says: the number mo
 
 ## What's new
 
+### 2.1.0 (6 December 2026)
+
+A smoother phone slide, a colour and background sheet, and many more colours, gradients and backgrounds (#335 to #339). No
+migration and no new setting. The Android app's code is unchanged since 2.0.0 (`git diff v2.0.0 -- android`), so the app on Play
+stays 2.0.0 and gets all of this through the pages.
+
+**New**
+- A phone's conversation slides in and out by a view transition, as a picture of the page, so nothing lays out each frame and your
+  own bubbles keep their fixed gradient; where the browser has no view transitions, or less motion is asked for, it just switches.
+  Taps wait about 200 ms while it moves (#335).
+- Settings shows colour and background as one row and a sheet with a live preview and three tabs, shared with a conversation's own
+  look (#336).
+- 24 plain colours and 18 gradients, 18 of them new, with a test that none sinks below 2.2:1 against the dark page (#337).
+- 34 backgrounds, 19 of them new (16 tiles and 3 colour washes), the older nine redrawn lighter on a 256 px tile (#338).
+
 ### 2.0.0 (6 December 2026)
 
 Friend requests that are told and answered, the fourth whole-repository review's fixes, and fixes from a look through five

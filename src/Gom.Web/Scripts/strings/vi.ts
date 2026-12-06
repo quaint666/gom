@@ -863,6 +863,12 @@ export const vi = {
     version: (version: string): string => `Bản ${version}`,
     latest: (version: string): string => `Mới nhất: v${version}`,
     releases: [
+      { version: '2.1.0', items: [
+        'Trên điện thoại, mở và đóng một cuộc trò chuyện lại trượt mượt như trước, và tin nhắn của bạn vẫn giữ màu chuyển sắc khi trượt.',
+        'Màu và hình nền giờ là một dòng trong Cài đặt. Chạm vào để mở bảng có xem trước và ba thẻ: Màu, Chuyển màu và Hình nền. Bảng này cũng dùng cho giao diện riêng của từng cuộc trò chuyện.',
+        'Giờ có 24 màu đơn và 18 màu chuyển sắc, thêm 18 màu mới, chọn sao cho không màu nào chìm mất trên nền tối.',
+        'Giờ có 34 hình nền chat, thêm 19 hình mới (tổ ong, trái tim, diều, hoa cúc, trăng khuyết, thuyền... và ba lớp màu loang nhẹ). Các hình cũ thưa và nhạt hơn.',
+      ] },
       { version: '2.0.0', items: [
         'Khi có người muốn kết bạn với bạn, bạn biết ngay: một con số hiện trên biểu tượng Danh bạ, một thông báo hiện khi đang mở Gom, và một thông báo đến các thiết bị của bạn.',
         'Chạm vào lời mời trong Danh bạ để xem ảnh, ảnh bìa và phần "Giới thiệu" của họ trước khi trả lời. Bạn có thể chấp nhận, từ chối (họ không được báo) hoặc chặn.',
