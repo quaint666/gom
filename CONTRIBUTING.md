@@ -1,5 +1,7 @@
 # How to contribute
 
+Bug reports and ideas are welcome. Pull requests are **by invitation**: the owner asks for one on an issue, so please do not open one unasked. An unasked pull request may be closed without review.
+
 Nobody edits `main` directly. Every change is a branch and a **pull request**, and the owner reviews it before it merges.
 
 - One PR, one change, about 1,500 changed lines or fewer, not counting images and fonts. Say why if it is more.
@@ -14,10 +16,9 @@ Nobody edits `main` directly. Every change is a branch and a **pull request**, a
 Gom is small on purpose: a chat for a family and friends, run by one person on their own server. Changes that keep it simple
 fit best.
 
-- **Open an issue first** for anything bigger than a fix (the "Suggest an idea" form), and agree on the approach there before
-  writing code. A fix of a clear bug can go straight to a pull request.
+- **Open an issue first**, for a bug or an idea (the forms on the Issues page). If the owner wants a pull request, they will say so there.
 - **Licence:** a contribution comes under the same licence as Gom, the GNU Affero General Public License, version 3 or any later version (`LICENSE`).
-- **Bugs and ideas** go in the forms on the Issues page; Vietnamese or English are both fine.
+- **Language:** Vietnamese or English are both fine.
 - **Security holes** never go in an issue: see `SECURITY.md`.
 - **No real people in issues or screenshots:** no other people's messages, names, phone numbers or pictures. Blur them, or use
   a test account.
