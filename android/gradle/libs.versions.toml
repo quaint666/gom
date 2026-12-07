@@ -13,9 +13,9 @@ coroutines = "1.11.0"
 # Google publishes no Android build of WebRTC; this one (BSD) builds Chromium's, and GetStream's last release was September 2025.
 webrtc = "150.7871.09"
 # Compose 1.13 needs compileSdk 37.1 (set in app/build.gradle.kts).
-composeBom = "2026.11.01"
+composeBom = "2026.12.00"
 # The Compose compiler is Kotlin's own: its version is the Kotlin that AGP brings (./gradlew buildEnvironment).
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 # Gradle Play Publisher: uploads the release bundle to Play's internal testing (docs/android.md). 4.x is the line for AGP 9; the project is in
 # maintenance mode (pull requests taken, issues ignored), so a future AGP may need a fix or a switch to Play's API directly.
 playPublisher = "4.1.2"
