@@ -18,9 +18,3 @@ body:
     id: idea
     attributes:
       label: What you would like instead
-  - type: checkboxes
-    id: code
-    attributes:
-      label: Would you like to build it?
-      options:
-        - label: I'd like to send a pull request for this (we agree on the approach here first, see CONTRIBUTING.md)

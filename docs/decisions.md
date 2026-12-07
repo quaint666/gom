@@ -341,3 +341,4 @@ One line each: the decision, then the reason.
 - 2026-12-07: Theme, Pure black and text size stay per device (a phone is often dark and OLED, a laptop light); colour, background and language stay on the account. Text size is a web option: the Android app already follows Android's font size (the web view sets text size from the system font scale).
 - 2026-12-07: App notifications stack per conversation, with Mark as read (by the notification's own `seq`) and an inline Reply; `GET /api/push/notice` gains `sender`, `text` and `seq`.
 - 2026-12-07: Loading keeps rule 9 (no skeleton, no spinner): "Đang tải…", then the rows rise in 30 ms apart.
+- 2026-12-07: Outside pull requests are by invitation only; issues for bugs and ideas stay open (H). Why: one author holds the design, the security invariants and the 3.0.0 redesign; without a CLA, outside code would also close off relicensing. Revisit after 3.0.0.
