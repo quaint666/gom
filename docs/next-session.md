@@ -7,10 +7,9 @@ or **[inferred]** (reasoned, not tried).
 
 ## 1. Where things stand
 
-- **3.0.0 is planned, not built** **[stated: H, 2026-12-07]**: the Material 3 redesign with Gom's flavour, the app notification work and the server notice fields,
-  as 14 stacked PRs merged together. Everything decided is in `docs/redesign.md`.
-- **The look is being redone** **[stated: H, 2026-12-07]**: `docs/redesign.md`'s visual choices are reopened; its server and Android parts stand.
-  The new look is still in planning and not yet written up.
+- **3.0.0 is designed, not built** **[stated: H, 2026-12-08]**: Gom's own look, the new Home, sticker packs for everyone, the app
+  notification work and the server notice fields. `docs/redesign.md` is what a build works from; its section 14 lists what is still open.
+  Design is paused until H comes back to it.
 - **2.1.0** (#335 to #339) is made by the release pull request that wrote this: the slide, the colour and background sheet, 24 colours, 18 gradients, 34 backgrounds. H deployed `main` and looked at the colours and backgrounds on a phone: they look right **[stated: H, 2026-12-06]**. The tag, the production pin and the Play step wait for H's "go"; the Android app's code is unchanged since 2.0.0, so Play needs no new build **[verified: `git diff v2.0.0 -- android`]**. Not seen: Safari, Firefox and the app's web view for the slide.
 - **2.0.0** (#314 to #334) is tagged `v2.0.0`; its release says the web is live and the Android app is on Play's internal testing **[verified: `gh release view v2.0.0`]**. It holds: the
   fourth whole-repository review's 17 findings fixed in ten batches (uploads required and one picture decoded at a time, roles
