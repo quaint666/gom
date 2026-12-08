@@ -9,6 +9,8 @@ or **[inferred]** (reasoned, not tried).
 
 - **3.0.0 is planned, not built** **[stated: H, 2026-12-07]**: the Material 3 redesign with Gom's flavour, the app notification work and the server notice fields,
   as 14 stacked PRs merged together. Everything decided is in `docs/redesign.md`.
+- **The look is being redone** **[stated: H, 2026-12-07]**: `docs/redesign.md`'s visual choices are reopened; its server and Android parts stand.
+  The new look is still in planning and not yet written up.
 - **2.1.0** (#335 to #339) is made by the release pull request that wrote this: the slide, the colour and background sheet, 24 colours, 18 gradients, 34 backgrounds. H deployed `main` and looked at the colours and backgrounds on a phone: they look right **[stated: H, 2026-12-06]**. The tag, the production pin and the Play step wait for H's "go"; the Android app's code is unchanged since 2.0.0, so Play needs no new build **[verified: `git diff v2.0.0 -- android`]**. Not seen: Safari, Firefox and the app's web view for the slide.
 - **2.0.0** (#314 to #334) is tagged `v2.0.0`; its release says the web is live and the Android app is on Play's internal testing **[verified: `gh release view v2.0.0`]**. It holds: the
   fourth whole-repository review's 17 findings fixed in ten batches (uploads required and one picture decoded at a time, roles
@@ -59,6 +61,20 @@ or **[inferred]** (reasoned, not tried).
 ## 2. Work queue (agreed order)
 
 Each is discussed first (design, decisions, what cannot be verified), then built.
+
+**Message delivery, to be fixed in the building session** (H, 2026-12-08; found by reading the send, live, catch-up, receipt and push
+code; editing, recall, reactions, uploads and calls were not read). Its place against the items below is not decided.
+- A chat loaded earlier is not caught up after a reconnect: reopening it misses messages and "seen", until something new arrives or the page
+  reloads **[verified: a temporary script test]**. `Scripts/pages/chat.ts`: `show` loads only an unloaded thread, and `state` syncs only the open one.
+- In `show`, `else markRead(id)` now belongs to the person-card `if`, so reopening a one-to-one chat can skip marking it **[verified: code]**.
+- A push is sent and shown for the chat being looked at, and is not cleared when the message arrives there **[verified: `PushSender`,
+  `sw.js`, `PushService.kt`]**; H sees it **[stated]**.
+- A message is marked read while the thread is scrolled up or the window is behind another **[verified: `markRead`]**.
+- A message that failed to send is not kept in the outbox, so a reload loses it **[verified: `persist`]**.
+- Reading on one device clears no notification on the others **[verified: code]**.
+- A `slow_down` retry asks from a cursor already past a gap, so the gap may stay **[inferred]**.
+- Wanted [H]: one tick sent, two ticks delivered (new), the reader's small picture for seen; no notification for the open chat. Proposed,
+  not agreed: read means the chat is open, the window in front and the message on screen.
 
 1. **The encryption session** (H, 2026-12-06): `docs/encryption.md` phases 3 to 8 at once, one release after 2.0.0 (its number chosen then). Nothing is built. Phase 3 holds
    the QR scan (or its typed-code alternative), the new-sign-in notice, QR codes for friend and invite links, and the device keys,
