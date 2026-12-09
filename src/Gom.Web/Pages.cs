@@ -34,6 +34,9 @@ public static class Pages
     /// <summary>An address and the script for it. Its title is set by the script, in the page's language ("Gom" until then).</summary>
     public sealed record Page(string Route, string Name);
 
+    /// <summary>The three places of the one-page shell (Chats, Contacts, Settings) need a session: without one, the server sends the person to sign in.</summary>
+    public static bool NeedsSignIn(Page page) => page.Name is "home" or "settings" or "friends";
+
     /// <summary>
     /// The parts of Settings, each at /settings/{code} (a phone shows one at a time, a wide screen the menu beside it); the owner's two
     /// are only for the owner, whose API checks it again. Scripts/pages/settings.ts lists the same codes; a test keeps them together.
