@@ -4380,15 +4380,15 @@ describe('chat: the desktop shell (rail, gear menu, info panel)', () => {
     expect(panel().querySelector('[data-look-preview]')!.getAttribute('data-palette')).toBe('troi');
     panel().querySelector<HTMLButtonElement>('[data-look-tab="pattern"]')!.click();
     await flush();
-    expect(panel().querySelectorAll('[data-look-patterns] input')).toHaveLength(35);   // each person's own, then thirty-four
-    const waves = panel().querySelector<HTMLInputElement>('[data-look-patterns] input[value="waves"]')!;
-    waves.checked = true; waves.dispatchEvent(new Event('change'));
+    expect(panel().querySelectorAll('[data-look-patterns] input')).toHaveLength(13);   // each person's own, then twelve
+    const nonla = panel().querySelector<HTMLInputElement>('[data-look-patterns] input[value="nonla"]')!;
+    nonla.checked = true; nonla.dispatchEvent(new Event('change'));
     panel().querySelector<HTMLButtonElement>('[data-look-save]')!.click();
     await flush();
-    expect(setLook).toHaveBeenCalledWith(C1, 'troi', 'waves');
+    expect(setLook).toHaveBeenCalledWith(C1, 'troi', 'nonla');
     expect(root.querySelector('[data-look-panel]')).toBeNull();
     expect(root.querySelector('.thread-pane')!.getAttribute('data-palette')).toBe('troi');
-    expect(root.querySelector<HTMLElement>('.thread-pane .backdrop')!.dataset['pattern']).toBe('waves');
+    expect(root.querySelector<HTMLElement>('.thread-pane .backdrop')!.dataset['pattern']).toBe('nonla');
   });
 
   it('closes the colour dialog on a click on the dimmed area outside it, without saving', async () => {
@@ -4412,7 +4412,7 @@ describe('chat: the desktop shell (rail, gear menu, info panel)', () => {
 
   it('keeps the dialog open with the reason when the server says no', async () => {
     const setLook = vi.fn(async () => fail('not_friends', 403));
-    start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh', { palette: 'la', pattern: 'dots' })], history: { [C1]: [msg(1, 'minh')] }, api: { setLook } });
+    start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh', { palette: 'la', pattern: 'drum' })], history: { [C1]: [msg(1, 'minh')] }, api: { setLook } });
     await flush();
     expect(root.querySelector('.thread-pane')!.getAttribute('data-palette')).toBe('la');
     root.querySelector<HTMLButtonElement>('[data-info]')!.click();
@@ -4424,7 +4424,7 @@ describe('chat: the desktop shell (rail, gear menu, info panel)', () => {
     each.checked = true; each.dispatchEvent(new Event('change'));
     root.querySelector<HTMLButtonElement>('[data-look-save]')!.click();
     await flush();
-    expect(setLook).toHaveBeenCalledWith(C1, null, 'dots');
+    expect(setLook).toHaveBeenCalledWith(C1, null, 'drum');
     expect(root.querySelector('[data-look-panel]')).not.toBeNull();
     expect(root.querySelector('.thread-pane')!.getAttribute('data-palette')).toBe('la');
   });
