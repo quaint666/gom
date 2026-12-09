@@ -742,7 +742,8 @@ export function mountSettings(root: HTMLElement, api: Api, go: (path: string) =>
   }
 
   installer?.onChange(update);
-  nav?.onPop(() => { section = sectionOf(nav.path()); guard(); update(); });
+  // The address leaving Settings (the tab to Chats) is no change of part: the part shown while the view fades out stays as it was, not the menu's first.
+  nav?.onPop(() => { if (!nav.path().startsWith('/settings')) return; section = sectionOf(nav.path()); guard(); update(); });
   update();
   void api.me().then(async (result) => {
     if (!result.ok) {
