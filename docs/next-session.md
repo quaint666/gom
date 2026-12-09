@@ -72,9 +72,10 @@ code; editing, recall, reactions, uploads and calls were not read). Its place ag
 - A message that failed to send is not kept in the outbox, so a reload loses it **[verified: `persist`]**.
 - Reading on one device clears no notification on the others **[verified: code]**.
 - A `slow_down` retry asks from a cursor already past a gap, so the gap may stay **[inferred]**.
-- Wanted [H]: one tick sent, two ticks delivered (new), the reader's small picture for seen; no notification for the open chat. Proposed,
-  not agreed: read means the chat is open, the window in front and the message on screen.
+- Wanted [H]: one tick sent, two ticks delivered (new), the reader's small picture for seen; no notification for the open chat. Agreed
+  (2026-12-09): read means the chat is open, the window in front and the message on screen.
 
+0. **The 3.0.0 redesign** (`docs/redesign.md`), with the delivery fixes above, comes first (H, 2026-12-09).
 1. **The encryption session** (H, 2026-12-06): `docs/encryption.md` phases 3 to 8 at once, one release after 2.0.0 (its number chosen then). Nothing is built. Phase 3 holds
    the QR scan (or its typed-code alternative), the new-sign-in notice, QR codes for friend and invite links, and the device keys,
    backup and recovery key. Library: ts-mls 2.0.0 pinned (section 10). Unmeasured: a real phone's camera, the app's web view, Firefox
