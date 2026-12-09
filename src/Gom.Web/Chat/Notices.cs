@@ -57,7 +57,7 @@ public static class Notices
             $"UPDATE conversations SET last_seq = last_seq + 1 WHERE id = {conversation} RETURNING last_seq AS \"Value\"").ToListAsync(ct)).Single();
         var message = new Message
         {
-            Id = Guid.NewGuid(), ConversationId = conversation, Seq = seq, SenderId = actor, ClientId = Guid.NewGuid(), Body = text,
+            Id = Guid.CreateVersion7(), ConversationId = conversation, Seq = seq, SenderId = actor, ClientId = Guid.NewGuid(), Body = text,
             CreatedAt = now, Notice = kind, NoticeTargetId = target,
         };
         db.Messages.Add(message);

@@ -53,7 +53,7 @@ public static class LinkEndpoints
     /// <summary>Marks a reset link used, but only if it is still live: of two people racing, exactly one gets 1 here.</summary>
     private static Task<int> Consume(GomDbContext db, Guid linkId, Guid userId, DateTimeOffset now, CancellationToken ct) =>
         db.Links.Where(l => l.Id == linkId && l.ConsumedAt == null && l.RevokedAt == null && l.ExpiresAt > now)
-            .ExecuteUpdateAsync(s => s.SetProperty(l => l.ConsumedAt, now).SetProperty(l => l.ConsumedBy, (Guid?)userId), ct);
+            .ExecuteUpdateAsync(s => s.SetProperty(l => l.ConsumedAt, now), ct);
 
     /// <summary>
     /// Takes one use of an invite, only if it is still live and has one left: of ten people racing for the last use of a link, exactly one

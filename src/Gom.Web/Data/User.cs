@@ -94,7 +94,6 @@ public class OneTimeLink
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset ExpiresAt { get; set; }
     public DateTimeOffset? ConsumedAt { get; set; }
-    public Guid? ConsumedBy { get; set; }
     public DateTimeOffset? RevokedAt { get; set; }
     /// <summary>For an invite: how many people may join through it (null: any number, until it expires or is revoked).</summary>
     public int? MaxUses { get; set; }

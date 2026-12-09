@@ -150,7 +150,7 @@ public static class CallEndpoints
         var now = clock.GetUtcNow();
         var call = new Call
         {
-            Id = Guid.NewGuid(), ConversationId = conversation, CallerId = me, CalleeId = peer, CallerSessionId = session, ClientId = clientId,
+            Id = Guid.CreateVersion7(), ConversationId = conversation, CallerId = me, CalleeId = peer, CallerSessionId = session, ClientId = clientId,
             Version = request.V!.Value, State = CallState.Ringing, CreatedAt = now,
         };
         // One row per person in a call: the key refuses a second call for either of them, atomically.

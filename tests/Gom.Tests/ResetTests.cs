@@ -112,7 +112,8 @@ public class ResetTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal(HttpStatusCode.Unauthorized, oldPassword.StatusCode);
         Assert.Equal(HttpStatusCode.OK, newPassword.StatusCode);
         var link = await LinkFor(token);
-        Assert.Equal(member.Id, link.ConsumedBy);
+        Assert.Equal(member.Id, link.TargetUserId);   // the person it was for (who used it is the same one)
+        Assert.NotNull(link.ConsumedAt);
     }
 
     [Fact]
