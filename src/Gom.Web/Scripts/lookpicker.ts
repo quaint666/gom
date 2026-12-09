@@ -14,6 +14,8 @@ export interface LookPicker {
   pattern: Pattern | null;
   /** Whether "each person's own" is offered first in each group (a conversation's look, not Settings). */
   each: boolean;
+  /** What the "each" choice is called: "each person's own" for the shared look, "the same as everyone's" for your own. */
+  eachLabel?: string;
   disabled?: boolean;
   onPalette: (palette: Palette | null) => void;
   onPattern: (pattern: Pattern | null) => void;
@@ -27,8 +29,9 @@ export interface LookPicker {
 export function lookPicker(o: LookPicker): TemplateResult {
   const shownPalette = o.palette ?? storedPalette();
   const shownPattern = o.pattern ?? storedPattern();
-  const colourName = o.palette === null ? say.chat.lookEach : say.settings.palettes[o.palette];
-  const patternName = o.pattern === null ? say.chat.lookEach : say.settings.patterns[o.pattern];
+  const each = o.eachLabel ?? say.chat.lookEach;
+  const colourName = o.palette === null ? each : say.settings.palettes[o.palette];
+  const patternName = o.pattern === null ? each : say.settings.patterns[o.pattern];
 
   const tab = (id: LookTab, label: string) => html`
     <button class="tab" type="button" role="tab" data-look-tab=${id} aria-selected=${o.tab === id ? 'true' : 'false'} @click=${() => o.onTab(id)}>${label}</button>`;
@@ -37,11 +40,11 @@ export function lookPicker(o: LookPicker): TemplateResult {
       @change=${() => o.onPalette(value)}><span class="dot" data-palette=${value} aria-hidden="true"></span><span class="sr-only">${say.settings.palettes[value]}</span></label>`;
   const eachDot = html`
     <label class="swatch"><input type="radio" name="look-palette" value="" .checked=${live(o.palette === null)} ?disabled=${o.disabled}
-      @change=${() => o.onPalette(null)}><span class="dot each" aria-hidden="true"></span><span class="sr-only">${say.chat.lookEach}</span></label>`;
+      @change=${() => o.onPalette(null)}><span class="dot each" aria-hidden="true"></span><span class="sr-only">${each}</span></label>`;
   const tile = (value: Pattern | null) => html`
     <label class="pattern-tile"><input type="radio" name="look-pattern" value=${value ?? ''} .checked=${live(o.pattern === value)} ?disabled=${o.disabled}
       @change=${() => o.onPattern(value)}><span class="backdrop" data-pattern=${value ?? storedPattern()} data-palette=${o.palette ?? nothing} aria-hidden="true"></span>
-      <span class="sr-only">${value === null ? say.chat.lookEach : say.settings.patterns[value]}</span></label>`;
+      <span class="sr-only">${value === null ? each : say.settings.patterns[value]}</span></label>`;
 
   const [group, note] = o.tab === 'colour' ? [html`
       <fieldset class="swatches" data-look-colours><legend class="sr-only">${say.chat.lookColour}</legend>

@@ -61,6 +61,7 @@
   --tint: light-dark(#D8E0D8, #304643);
   --tint-text: light-dark(#23534C, #A0D1C8);
   --out: #2F6F66;
+  --card: light-dark(#DCEFE6, var(--black-card, #1E453D));
 }
 /* Lá */
 [data-palette="la"] {
@@ -82,6 +83,7 @@
   --tint: light-dark(#DADFCF, #364832);
   --tint-text: light-dark(#2E5028, #B5D8AA);
   --out: #3D6B35;
+  --card: light-dark(#DFEDDC, var(--black-card, #2A4531));
 }
 /* Trời */
 [data-palette="troi"] {
@@ -103,6 +105,7 @@
   --tint: light-dark(#D7DDDE, #314456);
   --tint-text: light-dark(#214766, #ABD0EE);
   --out: #2C5F88;
+  --card: light-dark(#DDE8F0, var(--black-card, #263E55));
 }
 /* Mận */
 [data-palette="man"] {
@@ -124,6 +127,7 @@
   --tint: light-dark(#E6D7D9, #4E3949);
   --tint-text: light-dark(#5C2C50, #E9BDDC);
   --out: #7B3B6A;
+  --card: light-dark(#F0DFE9, var(--black-card, #4B3246));
 }
 /* Nghệ */
 [data-palette="nghe"] {
@@ -145,14 +149,15 @@
   --tint: light-dark(#E6DCC8, #4C4024);
   --tint-text: light-dark(#5D440A, #E8CD8F);
   --out: #7C5A0E;
+  --card: light-dark(#F2E6C4, var(--black-card, #4C3D12));
 }
 
 /* Pure black (Settings, per device): page and wall black, the surfaces the dark ones darkened. theme-init.js sets the attribute before the first paint. */
-:root[data-black], :root[data-black] [data-palette="ngoc"] { --black-bg: #000000; --black-surface: #151E1D; --black-text: #F0F4F1; --black-muted: #B3C2BE; --black-border: #253130; --black-hover: #202D2C; --black-press: #323E3D; --black-pat: #1D2A29; }
-:root[data-black][data-palette="la"], :root[data-black] [data-palette="la"] { --black-bg: #000000; --black-surface: #161E15; --black-text: #F1F4ED; --black-muted: #B6C3B0; --black-border: #273225; --black-hover: #222E21; --black-press: #343F33; --black-pat: #1E291C; }
-:root[data-black][data-palette="troi"], :root[data-black] [data-palette="troi"] { --black-bg: #000000; --black-surface: #141D26; --black-text: #EFF3F6; --black-muted: #B2BFCD; --black-border: #23313E; --black-hover: #202C38; --black-press: #323D48; --black-pat: #1A2634; }
-:root[data-black][data-palette="man"], :root[data-black] [data-palette="man"] { --black-bg: #000000; --black-surface: #1F171E; --black-text: #F7F0F3; --black-muted: #C8B9C1; --black-border: #352832; --black-hover: #30232D; --black-press: #41353E; --black-pat: #291F27; }
-:root[data-black][data-palette="nghe"], :root[data-black] [data-palette="nghe"] { --black-bg: #000000; --black-surface: #1F1A0F; --black-text: #F8F2E5; --black-muted: #CABDA0; --black-border: #342C1A; --black-hover: #2E2716; --black-press: #3F3829; --black-pat: #282214; }
+:root[data-black], :root[data-black] [data-palette="ngoc"] { --black-bg: #000000; --black-surface: #151E1D; --black-text: #F0F4F1; --black-muted: #B3C2BE; --black-border: #253130; --black-hover: #202D2C; --black-press: #323E3D; --black-pat: #1D2A29; --black-card: #16342E; }
+:root[data-black][data-palette="la"], :root[data-black] [data-palette="la"] { --black-bg: #000000; --black-surface: #161E15; --black-text: #F1F4ED; --black-muted: #B6C3B0; --black-border: #273225; --black-hover: #222E21; --black-press: #343F33; --black-pat: #1E291C; --black-card: #203425; }
+:root[data-black][data-palette="troi"], :root[data-black] [data-palette="troi"] { --black-bg: #000000; --black-surface: #141D26; --black-text: #EFF3F6; --black-muted: #B2BFCD; --black-border: #23313E; --black-hover: #202C38; --black-press: #323D48; --black-pat: #1A2634; --black-card: #1C2E40; }
+:root[data-black][data-palette="man"], :root[data-black] [data-palette="man"] { --black-bg: #000000; --black-surface: #1F171E; --black-text: #F7F0F3; --black-muted: #C8B9C1; --black-border: #352832; --black-hover: #30232D; --black-press: #41353E; --black-pat: #291F27; --black-card: #382634; }
+:root[data-black][data-palette="nghe"], :root[data-black] [data-palette="nghe"] { --black-bg: #000000; --black-surface: #1F1A0F; --black-text: #F8F2E5; --black-muted: #CABDA0; --black-border: #342C1A; --black-hover: #2E2716; --black-press: #3F3829; --black-pat: #282214; --black-card: #392E0E; }
 
 * { box-sizing: border-box; }
 body {

@@ -4305,6 +4305,12 @@ describe('chat: avatars and the header', () => {
   });
 });
 
+/** The colour sheet opens on "Chỉ mình tôi"; these tests are about the shared look. */
+const chooseEveryone = (): void => {
+  const all = root.querySelector<HTMLInputElement>('[data-look-panel] input[name="look-scope"][value="all"]')!;
+  all.checked = true; all.dispatchEvent(new Event('change'));
+};
+
 describe('chat: the desktop shell (info panel)', () => {
   const G = '33333333-3333-4333-8333-333333333333';
   const group = (): Conversation => ({ id: G, kind: 'group', title: 'Nhóm nhà', peer: null, lastSeq: 1, lastReadSeq: 1, unread: 0, lastMessage: null, memberCount: 2 });
@@ -4350,6 +4356,8 @@ describe('chat: the desktop shell (info panel)', () => {
     root.querySelector<HTMLButtonElement>('[data-info]')!.click();
     await flush();
     root.querySelector<HTMLButtonElement>('[data-info-look]')!.click();
+    await flush();
+    chooseEveryone();
     await flush();
     const panel = () => root.querySelector<HTMLElement>('[data-look-panel]')!;
     expect(panel().querySelectorAll('[data-look-colours] input')).toHaveLength(6);   // each person's own, then the five pairs
@@ -4398,6 +4406,8 @@ describe('chat: the desktop shell (info panel)', () => {
     root.querySelector<HTMLButtonElement>('[data-info]')!.click();
     await flush();
     root.querySelector<HTMLButtonElement>('[data-info-look]')!.click();
+    await flush();
+    chooseEveryone();
     await flush();
     const each = root.querySelector<HTMLInputElement>('[data-look-panel] [data-look-colours] input[value=""]')!;
     expect(root.querySelector<HTMLInputElement>('[data-look-panel] input[value="la"]')!.checked).toBe(true);
@@ -6312,12 +6322,70 @@ describe('the menu of a conversation in the list', () => {
     await flush();
     expect(h.api.setPinned).toHaveBeenCalledWith(C2, true);
     expect(menuEl()).toBeNull();
-    expect(rows()[0]!.getAttribute('data-chat')).toBe(C2);
-    expect(rows()[0]!.querySelector('.pin-mark')!.getAttribute('aria-label')).toBe('Đã ghim');
+    expect(root.querySelector('[data-cards] [data-chat="' + C2 + '"]')).not.toBeNull();   // a pinned chat is a card at the top
+    expect(root.querySelector('.rows [data-chat="' + C2 + '"]')).toBeNull();
     await openMenu(C2);
     item('unpin-chat')!.click();
     await flush();
     expect(h.api.setPinned).toHaveBeenLastCalledWith(C2, false);
+  });
+
+  it('shows the pinned chats as cards in the colour they carry: your own, else the shared one, else none (the page\'s)', async () => {
+    start({ chats: [
+      chat(C1, 'Minh', { pinned: true, palette: 'troi' }), chat(C2, 'Lan', { pinned: true, palette: 'troi', myPalette: 'nghe' }),
+      chat(C3, 'Hoa', { pinned: true }), chat('d4444444-4444-4444-8444-444444444444', 'Mai'),
+    ] });
+    await flush();
+    const cards = [...root.querySelectorAll<HTMLElement>('[data-cards] [data-card]')];
+    expect(cards.map((c) => c.getAttribute('data-chat'))).toEqual([C1, C2, C3]);
+    expect(cards.map((c) => c.getAttribute('data-palette'))).toEqual(['troi', 'nghe', null]);
+    expect(root.querySelectorAll('.rows [data-chat]')).toHaveLength(1);   // the one that is not pinned is a row
+  });
+
+  it('says "Nội dung đã ẩn" on a card and a row whose words you hid, and turns that on and off from the menu', async () => {
+    const h = start({ chats: [chat(C1, 'Minh', { pinned: true, wordsHidden: true }), chat(C2, 'Lan')] });
+    await flush();
+    expect(text(root.querySelector('[data-card] .pv')!)).toBe('Nội dung đã ẩn');
+    await openMenu(C2);
+    expect(text(item('words-chat')!)).toBe('Ẩn nội dung');
+    item('words-chat')!.click();
+    await flush();
+    expect(h.api.setWordsHidden).toHaveBeenCalledWith(C2, true);
+    await openMenu(C1);
+    expect(text(item('words-chat')!)).toBe('Hiện nội dung');
+  });
+
+  it('moves a pinned chat one place earlier or later from its menu, as dragging a card would', async () => {
+    const h = start({ chats: [chat(C1, 'Minh', { pinned: true }), chat(C2, 'Lan', { pinned: true }), chat(C3, 'Hoa', { pinned: true })] });
+    await flush();
+    await openMenu(C1);
+    expect(item('move-earlier')).toBeNull();
+    item('move-later')!.click();
+    await flush();
+    expect(h.api.orderPins).toHaveBeenCalledWith([C2, C1, C3]);
+    await openMenu(C3);
+    expect(item('move-later')).toBeNull();
+    item('move-earlier')!.click();
+    await flush();
+    expect(h.api.orderPins).toHaveBeenLastCalledWith([C1, C3, C2]);
+  });
+
+  it('opens the colour and background sheet from the menu on "Chỉ mình tôi", saves for you alone, and can follow the shared one', async () => {
+    const h = start({ chats: [chat(C1, 'Minh', { palette: 'troi', myPalette: 'man' })] });
+    await flush();
+    await openMenu(C1);
+    item('look-chat')!.click();
+    await flush();
+    const panel = root.querySelector<HTMLElement>('[data-look-panel]')!;
+    expect(panel.querySelector<HTMLInputElement>('input[name="look-scope"][value="me"]')!.checked).toBe(true);
+    expect(panel.querySelector<HTMLInputElement>('[data-look-colours] input[value="man"]')!.checked).toBe(true);
+    expect(text(panel.querySelector('[data-look-colours]')!)).toContain('Theo chung');
+    const follow = panel.querySelector<HTMLInputElement>('[data-look-colours] input[value=""]')!;
+    follow.checked = true; follow.dispatchEvent(new Event('change'));
+    panel.querySelector<HTMLButtonElement>('[data-look-save]')!.click();
+    await flush();
+    expect(h.api.setMyLook).toHaveBeenCalledWith(C1, null, null);
+    expect(h.api.setLook).not.toHaveBeenCalled();
   });
 
   it('says so in words when no more can be pinned', async () => {
@@ -7486,7 +7554,7 @@ describe('chat: the announcements', () => {
     open('member', '/');
     await flush();
     const row = root.querySelector(`[data-chat="${A}"]`)!;
-    expect(text(row.querySelector('.nm')!)).toBe('Thông báo');
+    expect(text(row.querySelector('.nm')!)).toBe('Bảng tin');
     expect(row.querySelector('.av svg')).not.toBeNull();   // a picture, not initials
     expect(text(row.querySelector('.pv')!)).toBe('Họp mặt Chủ nhật 8h');
     expect(root.querySelector(`[data-chat="${A}"] .badge`)!.textContent).toBe('2');
@@ -7513,7 +7581,7 @@ describe('chat: the announcements', () => {
   it('reads as a member: a line under the name, every message on the left, a note where the message field would be', async () => {
     open('member');
     await flush();
-    expect(text(root.querySelector('.th-title b')!)).toBe('Thông báo');
+    expect(text(root.querySelector('.th-title b')!)).toBe('Bảng tin');
     expect(text(root.querySelector('.th-title small')!)).toBe('Chỉ chủ Gom đăng');
     expect(root.querySelector('form.composer')).toBeNull();
     expect(text(root.querySelector('[data-owner-only]')!)).toBe('Chỉ chủ Gom đăng được ở đây.');
@@ -7554,7 +7622,7 @@ describe('chat: the announcements', () => {
     await flush();
     if (root.querySelector('[data-info-panel]') === null) { root.querySelector<HTMLButtonElement>('button[data-info]')!.click(); await flush(); }   // the panel's open state is kept between tests
     const panel = root.querySelector('[data-info-panel]')!;
-    expect(text(panel.querySelector('h2')!)).toBe('Thông báo');
+    expect(text(panel.querySelector('h2')!)).toBe('Bảng tin');
     expect(text(panel.querySelector('.info-top small')!)).toBe('Chỉ chủ Gom đăng');
     expect(panel.querySelector('[data-info-look]')).toBeNull();
     expect(panel.querySelector('[data-info-disappear]')).toBeNull();

@@ -132,6 +132,8 @@ export interface Conversation {
   avatar?: string | null;
   /** Its own colour and background, the same for everyone in it; null (or absent): each person's own. */
   palette?: string | null; pattern?: string | null;
+  /** Your own colour and background for it, for you alone (it wins over the shared one), and whether its words are hidden in your list. */
+  myPalette?: string | null; myPattern?: string | null; wordsHidden?: boolean;
   /** Muted, until turned back on or, with `mutedUntil`, until then (the list says so only while that is ahead). */
   muted?: boolean; mutedUntil?: string | null;
   /** Your own handling of it in your list: pinned to the top, and marked unread to come back to (your read position does not move). */
@@ -306,6 +308,11 @@ export interface Api {
   setMute(conversation: string, muted: boolean, until?: string): Promise<Result<void>>;
   /** A conversation's own colour and background for everyone in it; null for either: each person's own. */
   setLook(conversation: string, palette: string | null, pattern: string | null): Promise<Result<void>>;
+  /** Your own colour and background for the conversation, seen by you alone; null for either follows the shared one. */
+  setMyLook(conversation: string, palette: string | null, pattern: string | null): Promise<Result<void>>;
+  setWordsHidden(conversation: string, on: boolean): Promise<Result<void>>;
+  /** Your pinned conversations in the order given (each once). */
+  orderPins(order: string[]): Promise<Result<void>>;
   /** Disappearing messages for everyone in the conversation: seconds, or null to keep messages for good. */
   setDisappear(conversation: string, seconds: number | null): Promise<Result<void>>;
   /** The "..." menu of a conversation in the list: each is yours alone. */
@@ -499,6 +506,9 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     person: (userId) => call('GET', `/api/people/${enc(userId)}`),
     addMember: (conversation, gomId) => call('POST', `/api/conversations/${enc(conversation)}/members`, { gomId }),
     setLook: (conversation, palette, pattern) => call('PUT', `/api/conversations/${enc(conversation)}/look`, { palette, pattern }),
+    setMyLook: (conversation, palette, pattern) => call('PUT', `/api/conversations/${enc(conversation)}/my-look`, { palette, pattern }),
+    setWordsHidden: (conversation, on) => call('PUT', `/api/conversations/${enc(conversation)}/words-hidden`, { on }),
+    orderPins: (order) => call('PUT', '/api/conversations/pins', { order }),
     setDisappear: (conversation, seconds) => call('PUT', `/api/conversations/${enc(conversation)}/disappear`, { seconds }),
     setMute: (conversation, muted, until) => call('PUT', `/api/conversations/${enc(conversation)}/mute`, until === undefined ? { muted } : { muted, until }),
     setPinned: (conversation, on) => call('PUT', `/api/conversations/${enc(conversation)}/pinned`, { on }),

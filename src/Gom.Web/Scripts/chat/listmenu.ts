@@ -24,6 +24,10 @@ export interface ListMenuContext {
   refreshList(): Promise<void>;
   /** Takes a conversation out of the list; with `thread`, what the page holds of its messages goes too. */
   forget(conversation: string, thread: boolean): void;
+  /** Your colour and background sheet for it. */
+  look(c: Conversation): void;
+  /** Your pinned conversations, in your order (the announcements are not among them). */
+  pinned(): Conversation[];
 }
 
 /** The "..." menu of a conversation in the list (also by right-click or a long press): pin, mark unread, mute, hide, delete for you. */
@@ -103,6 +107,9 @@ export function createListMenu(page: Page, chat: ListMenuContext) {
         <button class="btn secondary small" type="button" data-cancel-clear @click=${closeRowMenu}>${say.common.cancel}</button></div>` : rowMenu!.confirming === 'leave' ? leaveAsking(c) : html`
         <div class="items-grid">
         ${c.kind === 'announce' ? nothing : c.pinned ? menuItem('unpin-chat', icons.pin(), say.chat.unpinChat, () => void setPinned(c, false)) : menuItem('pin-chat', icons.pin(), say.chat.pinChat, () => void setPinned(c, true))}
+        ${c.kind === 'announce' ? nothing : html`${menuItem('look-chat', icons.palette(), say.chat.lookMenu, () => { rowMenu = null; chat.look(c); })}
+        ${menuItem('words-chat', icons.eyeOff(), c.wordsHidden ? say.chat.showWords : say.chat.hideWords, () => void rowAction(api.setWordsHidden(c.id, c.wordsHidden !== true)))}`}
+        ${moves(c)}
         ${unread ? menuItem('mark-read', icons.checks(), say.chat.markRead, () => void markAllRead(c)) : menuItem('mark-unread', icons.unread(), say.chat.markUnread, () => void setMarkedUnread(c))}
         ${chat.isMuted(c) ? menuItem('unmute-chat', icons.bell(), say.common.unmute, () => { rowMenu = null; chat.bell(c); })
           : menuItem('mute-chat', icons.bellOff(), say.common.mute, () => { rowMenu = null; chat.bell(c); })}
@@ -115,6 +122,15 @@ export function createListMenu(page: Page, chat: ListMenuContext) {
         </div>
         <button class="btn secondary small close-menu" type="button" data-close-row-menu @click=${() => dismissMenu(root, closeRowMenu)}>${say.common.close}</button>`}
       </div>`;
+  };
+
+  /** A pinned conversation can move one place earlier or later (the menu's way of dragging a card). */
+  const moves = (c: Conversation) => {
+    if (!c.pinned || c.kind === 'announce') return nothing;
+    const ids = chat.pinned().map((p) => p.id);
+    const at = ids.indexOf(c.id);
+    const moved = (to: number) => () => { const next = ids.filter((id) => id !== c.id); next.splice(to, 0, c.id); void rowAction(api.orderPins(next)); };
+    return html`${at > 0 ? menuItem('move-earlier', icons.back(), say.chat.moveEarlier, moved(at - 1)) : nothing}${at >= 0 && at < ids.length - 1 ? menuItem('move-later', icons.chevron(), say.chat.moveLater, moved(at + 1)) : nothing}`;
   };
 
   /** Each action: the server first, then the list as it now is (the other devices are told by the server). */

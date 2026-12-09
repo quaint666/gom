@@ -1,0 +1,20 @@
+/* Home: the notice board as a slim row in your colour, up to four pinned chats as cards (two to a row; a lone last card takes the whole
+   row), then the list. A card is dressed in the chat's own colour, yours or the shared one, by the pair on the card. */
+.item.board { min-block-size: 56px; margin: 8px 12px; border-inline-start: 0; border-radius: 16px; background: var(--card); }
+.item.board .av { inline-size: 36px; block-size: 36px; background: var(--surface); }
+.item.board .pv { display: none; }
+.cards { list-style: none; margin: 0; padding: 4px 12px 8px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.cards > li:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.hcard-cell { position: relative; }
+.hcard-cell .row-more { inset-block-start: auto; inset-block-end: 4px; }
+.hcard { position: relative; display: flex; flex-direction: column; gap: 4px; min-block-size: 112px; padding: 12px; border-radius: 16px; background: var(--card); color: var(--text); text-decoration: none; }
+.hcard.active { box-shadow: inset 0 0 0 2px var(--btn); }
+.hcard-face .av { inline-size: 40px; block-size: 40px; font-size: 15px; background: var(--surface); color: var(--tint-text); }
+.hcard-face.sq .av { border-radius: 8px; }
+.hcard .nm { font-size: 16px; }
+.hcard .pv { flex: none; font-size: 14px; color: var(--muted); white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.hcard.unread .nm, .hcard.unread .pv { color: var(--text); font-weight: 600; }
+.hcard .badge { position: absolute; inset-block-start: 10px; inset-inline-end: 10px; }
+@media (hover: hover) and (pointer: fine) { .hcard:hover { background: color-mix(in srgb, var(--card) 92%, var(--text)); } }
+.hcard:active { background: color-mix(in srgb, var(--card) 84%, var(--text)); }
+@media (prefers-reduced-motion: no-preference) { .hcard { transition: background-color .1s var(--ease); } }

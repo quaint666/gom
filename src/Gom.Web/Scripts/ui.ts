@@ -2,6 +2,7 @@ import { html as staticHtml, unsafeStatic } from 'lit-html/static.js';
 import { showPicture } from './zoom.js';
 import { limits } from './limits.js';
 import { html, nothing, type TemplateResult } from 'lit-html';
+import { live } from 'lit-html/directives/live.js';
 import type { Failure } from './api.js';
 import * as icons from './icons.js';
 import { avatarTone, initials } from './chat/model.js';
@@ -68,6 +69,20 @@ export const deadLink = (title: string, body: string): TemplateResult => html`
     <div><h1>${title}</h1><p class="lead">${body}</p></div>
     <a class="btn secondary" href="/sign-in">${say.account.signIn}</a>
   </div>`;
+
+/**
+ * A choice among two or three: one pill under the chosen label, which slides to the next (docs/redesign.md section 6). The pill's place
+ * is a data attribute the stylesheet reads (`data-n`, `data-i`), since a style attribute is not allowed by the page's policy.
+ */
+export function segmented<T extends string>(o: { name: string; label: string; value: T; options: readonly (readonly [T, string])[]; onChange: (value: T) => void }): TemplateResult {
+  const at = Math.max(0, o.options.findIndex(([v]) => v === o.value));
+  return html`
+    <div class="seg" role="radiogroup" aria-label=${o.label} data-n=${o.options.length} data-i=${at}>
+      <span class="seg-pill" aria-hidden="true"></span>
+      ${o.options.map(([v, label]) => html`
+        <label class="seg-opt"><input type="radio" name=${o.name} value=${v} .checked=${live(o.value === v)} @change=${() => o.onChange(v)}><span>${label}</span></label>`)}
+    </div>`;
+}
 
 export type Tab = 'chats' | 'contacts' | 'settings';
 
