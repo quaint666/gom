@@ -63,6 +63,8 @@ export interface ChatDeps {
   holdReload?(busy: () => boolean): void;
   /** Closes this device's notifications of a conversation once it is on screen. */
   clearNotifications?(conversation: string): void;
+  /** The Android app is told which conversation is on screen and looked at (none: null), so it announces no message of it. */
+  viewing?(conversation: string | null): void;
   /** This device's notifications, for the one-time "turn them on" banner. */
   pusher?: Pusher;
   /** In the Android app: hands over each picture or GIF the keyboard puts into a text field (Gboard's GIF button). */
@@ -617,9 +619,19 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     box.scrollTop = Math.max(0, where === 'start' ? offset : offset - (box.clientHeight - el.offsetHeight) / 2);
   }
 
+  /** What the app was last told is being looked at. */
+  let told: string | null | undefined;
+  function tellViewing(): void {
+    const now = openId !== null && deps.visible() ? openId : null;
+    if (now === told) return;
+    told = now;
+    deps.viewing?.(now);
+  }
+
   function update(): void {
     dropExpired();
     render(view(), root);
+    tellViewing();
     msgsHeight = root.querySelector<HTMLElement>('.msgs')?.clientHeight ?? 0;
     const asked = wantCard && openId !== null ? chatOf(openId) : undefined;
     if (asked?.kind === 'group') { wantCard = false; deps.nav.replace(`/c/${asked.id}`); infoPane.openCard(asked); return; }
@@ -1306,6 +1318,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     if (infoPage && idFromPath() === openId) leaveSheet(root.querySelector('.info-sheet'), done); else done();
   });
   document.addEventListener('visibilitychange', () => {
+    told = undefined; tellViewing();
     if (!deps.visible()) return;
     live?.retryNow();
     outbox.retryAll();
