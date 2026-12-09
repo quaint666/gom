@@ -19,6 +19,7 @@ import { createChoices } from '../chat/choices.js';
 import { createGestures } from '../chat/gestures.js';
 import { EMOJI, HEART, createReactions } from '../chat/reactions.js';
 import { createListMenu } from '../chat/listmenu.js';
+import { cardsDrag } from '../chat/cardsdrag.js';
 import { createOutbox } from '../chat/outbox.js';
 import type { Thread } from '../chat/store.js';
 import { createTray, isVideoFile, type PreparedVideo } from '../chat/tray.js';
@@ -248,6 +249,13 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
 
   /** A card's colour: your own for it, else the shared one, else yours (no attribute: the page's own pair). */
   const lookOf = (c: Conversation): string | typeof nothing => c.myPalette ?? c.palette ?? nothing;
+
+  const drag = cardsDrag({
+    ids: () => pinnedChats().map((c) => c.id),
+    order: async (ids) => { const done = await api.orderPins(ids); if (!done.ok) { handleFailure(done); return; } await refreshList(); },
+    cancelPress: () => listMenu.pressEnd(),
+    timer: deps.timer,
+  });
 
   const card = (c: Conversation) => html`
     <li class="row hcard-cell"><a class="hcard ${c.unread > 0 || c.markedUnread ? 'unread' : ''} ${c.id === openId ? 'active' : ''}" href="/c/${c.id}" data-chat=${c.id} data-card data-palette=${lookOf(c)}
@@ -538,7 +546,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       const rest = shownChats().filter((c) => c.kind !== 'announce' && c.pinned !== true);
       return html`<div class="items">
         ${board.length === 0 ? nothing : html`<ul class="rows">${repeat(board, (c) => c.id, row)}</ul>`}
-        ${pinned.length === 0 ? nothing : html`<ul class="cards" data-cards>${repeat(pinned, (c) => c.id, card)}</ul>`}
+        ${pinned.length === 0 ? nothing : html`<ul class="cards" data-cards @pointerdown=${drag.down} @pointermove=${drag.move} @pointerup=${drag.up} @pointercancel=${drag.cancel} @click=${{ handleEvent: drag.click, capture: true }}>${repeat(pinned, (c) => c.id, card)}</ul>`}
         <ul class="rows">${repeat(rest, (c) => c.id, row)}</ul></div>`;
     }
     const shown = visibleChats();

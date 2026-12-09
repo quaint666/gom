@@ -22,3 +22,11 @@
 @media (hover: hover) and (pointer: fine) { .hcard:hover { background: color-mix(in srgb, var(--card) 92%, var(--text)); } }
 .hcard:active { background: color-mix(in srgb, var(--card) 84%, var(--text)); }
 @media (prefers-reduced-motion: no-preference) { .hcard { transition: background-color .1s var(--ease); } }
+/* A card taken hold of: it lifts (a little larger, a shadow), follows the pointer, and the card it is over is outlined. A mouse can grab a card
+   anywhere on it, so the text is not selected; the lift comes at once and goes at once (no slow follow). */
+.hcard { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.hcard-cell.lifted { z-index: 5; scale: 1.04; }
+.hcard-cell.lifted .hcard { box-shadow: 0 10px 28px var(--shadow); }
+.hcard-cell.dragging { pointer-events: none; cursor: grabbing; }
+.hcard-cell.drop .hcard { box-shadow: inset 0 0 0 2px var(--btn); }
+@media (prefers-reduced-motion: no-preference) { .hcard-cell { transition: scale .12s var(--ease); } .hcard-cell.dragging { transition: none; } }
