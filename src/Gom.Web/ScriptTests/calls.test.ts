@@ -404,10 +404,11 @@ describe('calls: the call bar (mockups 34, 35)', () => {
     expect(document.activeElement?.getAttribute('data-call')).toBe('open');
     await t.pass(1000);
     expect(bar.textContent).toContain('0:06');   // the time goes on in the bar
+    expect(bar.querySelectorAll('button')).toHaveLength(1);   // one tap target: no mute or end button of its own
+    expect(bar.querySelector('[data-call="bar-hang"]')).toBeNull();
     await t.press('open');
     expect(t.host.querySelector('.call-screen')).not.toBeNull();
-    await t.press('minimise');
-    await t.press('bar-hang');
+    await t.press('hang');
     expect(t.api.hangUp).toHaveBeenCalledWith(ID);
     expect(t.text()).toContain('Cuộc gọi đã kết thúc · 0:06');   // the ending is shown full size
   });

@@ -1,6 +1,6 @@
 import { html, render } from 'lit-html';
 import * as icons from '../icons.js';
-import { brand } from '../ui.js';
+import { brand, gate } from '../ui.js';
 import { say } from '../say.js';
 
 /** The device this page is open on: inside the Android app, on an iPhone or iPad, or another browser. */
@@ -28,6 +28,7 @@ export function mountHelp(root: HTMLElement, device: HelpDevice): void {
   };
   render(html`
     <article class="page policy" data-help>
+      ${gate()}
       <a class="btn secondary small home-btn" href="/" data-home-top>${icons.back()}${say.help.home}</a>
       <a class="policy-home" href="/">${brand()}</a>
       <h1>${say.help.title}</h1>

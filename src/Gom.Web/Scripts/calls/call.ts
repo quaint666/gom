@@ -433,12 +433,11 @@ export function createCalls(deps: CallDeps): Calls {
       </div></div>`;
   }
 
-  /** The call minimised: a bar across the top of the chat page; a tap brings the call back, the red button ends it (mockups 34, 35). */
+  /** The call minimised: a bar across the top of the chat page; a tap anywhere on it brings the call back. It has no buttons of its own: the call is ended from the full screen. */
   function bar(c: Current): TemplateResult {
     return html`<div class="call-bar" data-call-bar>
       <button class="cb-open" type="button" data-call="open" aria-label=${say.calls.backTo(c.peer.name)} @click=${() => minimise(c, false)}>
         ${icons.call()}<b>${c.peer.name}</b><span>· ${statusOf(c)}</span>${c.muted ? icons.micOff() : nothing}</button>
-      <button class="cb-end" type="button" data-call="bar-hang" aria-label=${say.calls.end} @click=${() => hangUp(c)}>${icons.call()}</button>
     </div>`;
   }
 

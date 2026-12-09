@@ -1,6 +1,6 @@
 import { html, render } from 'lit-html';
 import type { Api, Failure } from '../api.js';
-import { brand, deadLink, errorBox, passwordField } from '../ui.js';
+import { brand, gate, deadLink, errorBox, passwordField } from '../ui.js';
 import { passwordHint } from '../text.js';
 import { say } from '../say.js';
 
@@ -15,10 +15,10 @@ export function mountReset(root: HTMLElement, api: Api, go: (path: string) => vo
 
   const view = () => {
     if (state.kind === 'dead') return deadLink(say.account.deadReset, say.account.deadResetNote);
-    if (state.kind === 'loading') return html`<div class="page">${brand()}</div>`;
+    if (state.kind === 'loading') return html`<div class="page">${gate()}${brand()}</div>`;
     return html`
       <div class="page">
-        ${brand()}
+        ${gate()}${brand()}
         <div><h1>${say.account.resetTitle}</h1><p class="lead">${say.account.resetFor} <b>@${state.gomId}</b>. ${say.account.resetNote}</p></div>
         <form @submit=${onSubmit}>
           ${errorBox(error)}

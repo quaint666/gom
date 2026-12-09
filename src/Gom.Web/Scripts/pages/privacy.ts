@@ -2,7 +2,7 @@ import { html, nothing, render } from 'lit-html';
 import type { Api, Failure } from '../api.js';
 import * as icons from '../icons.js';
 import { limits } from '../limits.js';
-import { brand, errorBox } from '../ui.js';
+import { brand, gate, errorBox } from '../ui.js';
 import { say } from '../say.js';
 
 /** When the policy's words last changed: shown at the top, in the page's language. Change it with the words. */
@@ -48,6 +48,7 @@ export function mountPrivacy(root: HTMLElement, operator: string, api: Pick<Api,
 
   const view = () => html`
     <article class="page policy" data-privacy>
+      ${gate()}
       <a class="btn secondary small home-btn" href="/" data-home-top>${icons.back()}${say.privacy.home}</a>
       <a class="policy-home" href="/">${brand()}</a>
       <h1>${say.privacy.title}</h1>

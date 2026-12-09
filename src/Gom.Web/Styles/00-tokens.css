@@ -39,6 +39,7 @@
   --shade: rgb(0 0 0 / .25);
   --shade-mid: rgb(0 0 0 / .4);
   --scrim: rgb(0 0 0 / .55);
+  --dim: rgb(20 26 22 / .45);
   --glass: rgb(255 255 255 / .82);
   --glass-faint: rgb(255 255 255 / .25);
   --av2-bg: light-dark(#F1E6D2, #3A3220);

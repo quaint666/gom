@@ -9,6 +9,9 @@ import { avatarTone, initials } from './chat/model.js';
 import { errorText } from './text.js';
 import { say } from './say.js';
 
+/** The iron folding gate across the top of the pages before sign-in (and the public Help and Privacy): decoration only, drawn by the stylesheet. */
+export const gate = (): TemplateResult => html`<div class="gate" aria-hidden="true"></div>`;
+
 export const brand = (): TemplateResult => html`<div class="logo">${icons.logo()}<span>Gom</span></div>`;
 
 /** A sentence about what went wrong, with an icon (never colour alone). Announced by screen readers when it appears. */
@@ -64,7 +67,7 @@ export const idField = (o: IdFieldOptions): TemplateResult => html`
 /** The "this link no longer works" screen, for a dead invite or reset link. */
 export const deadLink = (title: string, body: string): TemplateResult => html`
   <div class="page center">
-    ${brand()}
+    ${gate()}${brand()}
     <div class="big-icon">${icons.clock()}</div>
     <div><h1>${title}</h1><p class="lead">${body}</p></div>
     <a class="btn secondary" href="/sign-in">${say.account.signIn}</a>

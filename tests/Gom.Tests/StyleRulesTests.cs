@@ -12,7 +12,7 @@ namespace Gom.Tests;
 public partial class StyleRulesTests
 {
     /// <summary>The parts still in the old look. Remove a part here in the same PR that restyles it.</summary>
-    private static readonly string[] NotYet = ["80-calls.css"];
+    private static readonly string[] NotYet = [];
 
     private static string StylesDir()
     {
