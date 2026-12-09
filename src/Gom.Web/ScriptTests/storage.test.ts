@@ -163,7 +163,10 @@ describe('storage page', () => {
       mountStorage(root, api(), vi.fn());
       await flush();
       await click('[data-open-trim-files]');
-      expect(['trim-day', 'mtrim-day'].map((id) => text(root.querySelector(`label[for="${id}"]`)!))).toEqual(['Gửi đến hết ngày', 'Gửi đến hết ngày']);
+      const first = text(root.querySelector('label[for="trim-day"]')!);
+      await click('[data-storage-back]');
+      await click('[data-open-trim-messages]');
+      expect([first, text(root.querySelector('label[for="mtrim-day"]')!)]).toEqual(['Gửi đến hết ngày', 'Gửi đến hết ngày']);
     });
 
     it('offers every group, and one-to-one chats only together', async () => {
