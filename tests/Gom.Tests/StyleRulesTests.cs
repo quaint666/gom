@@ -113,6 +113,16 @@ public partial class StyleRulesTests
         Assert.Matches(@"\.hcard \{[^}]*flex: 1;", css);
     }
 
+    /// <summary>The 3 px accent line runs across the top of the list column too, so an installed app's title bar and the page meet in one straight line (it was lost once, with the side rail).</summary>
+    [Fact]
+    public void The_accent_line_runs_across_the_top_of_every_desktop_column()
+    {
+        var css = File.ReadAllText(Path.Combine(StylesDir(), "60-desktop.css"));
+        Assert.Matches(@"\.list-pane, \.info \{ border-block-start: 3px solid var\(--btn\); \}", css);
+        Assert.Matches(@"\.thread-pane\.none \{ border-block-start: 3px solid var\(--btn\); \}", css);
+        Assert.Matches(@"\.list-pane::before \{[^}]*block-size: 3px;", css);
+    }
+
     [GeneratedRegex(@"/\*.*?\*/", RegexOptions.Singleline)]
     private static partial Regex Comments();
     [GeneratedRegex(@"(?<![\w-])([a-zA-Z-]+)\s*:\s*([^;{}]+?)\s*(?=;|\})")]
