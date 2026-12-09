@@ -347,3 +347,7 @@ One line each: the decision, then the reason.
 - 2026-12-08: Movement is small and short (at most 200 ms, no bounce, reduced motion respected): phones fade between chats instead of sliding, and a computer switches chats at once.
 - 2026-12-08: Anyone may make sticker packs from their own pictures, without approval; others find a pack by being sent one and choose to save it; the owner sees every pack, may remove one, and no longer chooses who gets which.
 - 2026-12-08: Sign-out after 90 days is to be lifted for a device in daily use; QR sign-in stays with the encryption session.
+- 2026-12-09: Ngọc is a pale jade, and the logo takes its deep colour, because the old wall was ivory and the logo should match the default.
+- 2026-12-09: A person may give a chat their own colour and background, seen only by them; arranging your own home must not repaint others'.
+- 2026-12-09: Filled icons only in the bottom bar (Apple's guidance), and two touches from the mark: the bubble tail and the typing dots.
+- 2026-12-09: 3.0.0 is built before encryption, so encryption's new screens are drawn once, in the new look.

@@ -25,7 +25,7 @@ account; light, dark and pure black are per device.
 
 | Pair | Light wall / pattern | Your bubble and filled buttons | Accent in dark |
 |---|---|---|---|
-| Ngọc | `#F5ECDC` / `#E6D8BC` | `#2F6F66` | `#80C2B5` |
+| Ngọc | `#DCEFE6` / `#C0DED1` | `#2F6F66` | `#80C2B5` |
 | Lá | `#DFEDDC` / `#C6DCC1` | `#3D6B35` | `#9CCB8E` |
 | Trời | `#DDE8F0` / `#C3D6E4` | `#2C5F88` | `#8FC1E8` |
 | Đào | `#F3E0DC` / `#E6C7C0` | `#97463F` | `#F0A79F` |
@@ -37,7 +37,7 @@ account; light, dark and pure black are per device.
 
 | Pair | Page and wall | Surface | Soft | Line | Edge | Quiet text | Pattern | Home card |
 |---|---|---|---|---|---|---|---|---|
-| Ngọc | `#101818` | `#1E2B2A` | `#2B3C3A` | `#314140` | `#778E8B` | `#B3C2BE` | `#223130` | `#453B2D` |
+| Ngọc | `#101818` | `#1E2B2A` | `#2B3C3A` | `#314140` | `#778E8B` | `#B3C2BE` | `#223130` | `#1E453D` |
 | Lá | `#111810` | `#202B1E` | `#2E3D2C` | `#344331` | `#7C8F78` | `#B6C3B0` | `#233021` | `#2A4531` |
 | Trời | `#0F171F` | `#1C2936` | `#2A3A4B` | `#2F4152` | `#748AA1` | `#B2BFCD` | `#1F2D3D` | `#263E55` |
 | Đào | `#1C1211` | `#312120` | `#442F2E` | `#4B3533` | `#9B7E7B` | `#CCB9B5` | `#342523` | `#523230` |
@@ -45,6 +45,8 @@ account; light, dark and pure black are per device.
 
 - Pure black: page and wall `#000000`; surfaces, soft and lines are the dark ones mixed about 70 to 75% over black.
 - Filled buttons keep the deep colour with a white label in every mode.
+- The logo, icons and theme colour move from `#3F6B57` to Ngọc's `#2F6F66`; the mark keeps its shape.
+- Home's background is the surface colour (near-white in light), on a phone and in the computer's left column.
 - The sliding pill (section 6) is the accent at 18% over the surface.
 - Settings icons are coloured by kind, white picture, same in every mode: notices `#A8453A`, looks `#8A6212`, privacy and safety
   `#2C5F88`, people `#3D6B35`, the app itself `#566270`.
@@ -60,9 +62,12 @@ background becomes Trơn (decided).
 
 ## 4. Type, space and access
 - Be Vietnam Pro stays (decided): drawn for Vietnamese. No font change.
-- Message text 16 px, line height 1.5 (room for stacked tone marks), nothing under 13 px (as drawn).
-- Targets at least 44 by 44 px. 4 px grid. Corners as drawn: mostly 8, 16 and round; sheets 24; a few 12, 20 and 26 to be settled
-  when the tokens are written.
+- Message text 16 px, line height 1.5 (room for stacked tone marks), nothing under 13 px (decided).
+- Targets at least 44 by 44 px. 4 px grid. Corners: 8, 16, 24 (sheets) and round, nothing else; the drawings' 12, 20 and 26 snap to
+  these (decided).
+- No web text-size setting (decided).
+- Bottom bar icons are filled, the chat one being Gom's mark; every other icon is outline (decided).
+- The last bubble of a turn has the mark's tail; the typing dots are the mark's three, big to small, beside the words (decided).
 - Never colour alone; a visible focus ring everywhere; every icon button has a spoken name; menus close with Escape.
 - Nothing is reachable only by an unfamiliar gesture. Press and hold for the message menu stays (decided: a tap stays free for photos
   and links); every drag has a menu that does the same.
@@ -74,8 +79,13 @@ background becomes Trơn (decided).
 cards, then the list. Cards: two to a row, a lone last card takes the whole row; round faces for people, square for groups. A bar at the
 foot: Trò chuyện, Danh bạ, Cài đặt. Trò chuyện, Danh bạ and Cài đặt share one top row. On a computer this is the left column.
 
-**Pinned cards** can be dragged onto each other to swap, on phone (hold, then drag) and computer, with a menu that moves them without
-dragging, and undo. A new pin goes to the end. The undo bar after pinning leaves by itself after about 5 seconds.
+**Pinned cards** can be dragged onto each other to swap, on phone (hold, then drag) and computer. Holding lifts the card and shows
+its menu; moving then drags it. The menu: Gọi, Đánh dấu đã đọc, Tắt thông báo, Màu và hình nền, Ẩn nội dung, Di chuyển, Bỏ ghim.
+The chat's ⓘ page offers the card's actions too, so none needs a gesture. A new pin goes to the end. The undo bar stays until the
+next press. Cards have one size; only a lone last card is wide.
+
+**Colour and background** are one sheet, "Chỉ mình tôi" (default) or "Mọi người", covering both. Your own choice dresses the card
+and the chat for you only, and stays when the shared one changes until you pick "Theo chung".
 
 **Chat.** Bar: **+** (Ảnh và video, Tệp), the field with emoji inside, then microphone or send. Marks, once each on the latest message:
 one tick "Đã gửi", two "Đã nhận", the person's small picture "Đã xem"; a group shows three pictures then +N, and the row opens the list.
@@ -144,6 +154,8 @@ Cost: the pages already cross-fade; only a phone's chat has its own slide (`slid
   encrypts the picture, so the server could read personal stickers even from encrypted chats **[inferred from `encryption.md`]**.
 
 ## 8. What a build has to change besides the look
+- A colour and background of one's own per member and conversation, and hidden words per card.
+- Read means the chat is open, the window is in front and the message is on screen.
 - A delivered state for "Đã nhận", and the read and notification faults listed in `next-session.md`.
 - Four pins, not five (`MaxPinnedConversations` is 5 **[verified]**); a stored pin order (today the latest pin is first **[verified]**).
 - Stickers: ownership, saving and hiding, the owner's removal, the pack shown from a message.
@@ -184,8 +196,12 @@ recall). No database change.
   first. Internal testing, then the closed track `alpha`. Play release notes: 500 characters at most.
 - Docs to update with the build: `design/design-notes.md`, the mockups, `docs/android.md`, `docs/architecture.md` where it describes
   the front end, `README.md`, the in-app "what's new".
+- Code organisation: one stylesheet file per component, holding its states, widths and movement; one declaration per line; widths
+  600, 900 and 1200 px unless a screen needs another. `pages/chat.ts` is split into `Scripts/chat/` by moves alone, first.
 
 ## 12. Checks
+- A style test fails on a colour outside the tokens file, a corner or text size that is not a token, text under 13 px, `!important`,
+  or movement over 200 ms (waiting ones excepted) (to write). No linter.
 - The contrast test on the stylesheet stays green; run `npm run build` first.
 - Script tests for what changes, each run once against deliberately broken code. Android: `RulesTest` for `Notice.parse`.
 - Chrome and Firefox at phone and desktop width; WebKit; reduced motion; long Vietnamese strings; large text.
@@ -196,8 +212,7 @@ Material 3 as a specification, Google Sans Flex and Material Symbols (the first 
 packs; syncing light, dark or pure black between devices.
 
 ## 14. Open, and not tried
-- **Text size.** The first plan had a web option (follow the browser, 90 to 130%). It is in no drawing of this one: keep or drop.
-- Not drawn, to stay as today unless decided: the pull-to-reload circle, the new-version bar, the offer to turn on notifications, the
-  new-messages divider, the double-tap heart.
+- Kept as today, only recoloured: the pull-to-reload circle, the new-version bar, the offer to turn on notifications, the
+  new-messages divider, the double-tap heart (decided).
 - Icons: today's line set plus a few new ones for Settings and stickers, as drawn.
 - Not tried at all: a real phone, a finger's hold and drag, a screen reader, WebKit. Keyboard use only for a few menus and the viewer.
