@@ -130,6 +130,7 @@ builder.Services.AddSingleton(sp =>
 });
 builder.Services.AddHostedService<ContactJanitor>();
 builder.Services.AddHostedService<EndedJanitor>();
+builder.Services.AddHostedService<Gom.Web.Data.ConsistencyJanitor>();
 builder.Services.AddSingleton<PushQueue>();
 builder.Services.AddSingleton(FcmAccount.Parse(builder.Configuration["Fcm:ServiceAccount"]));
 builder.Services.AddHttpClient(GoogleFcmTransport.Client, (sp, c) => c.Timeout = TimeSpan.FromSeconds(sp.GetRequiredService<IOptions<PushOptions>>().Value.TimeoutSeconds))
