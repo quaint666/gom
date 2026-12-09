@@ -95,6 +95,8 @@ and the chat for you only, and stays when the shared one changes until you pick 
 one tick "Đã gửi", two "Đã nhận", the person's small picture "Đã xem"; a group shows three pictures then +N, and the row opens the list.
 On a computer the header, messages and bar share the same side edges (12 px); bubbles stop at about 560 px.
 
+**Built in the chat PR:** the wall in the pair's colour, bubbles without tails, 16 px corners, the "+" menu (pictures and videos, a file) before the field with the emoji inside, the typing row's spacing (4 above, 6 below, 4 at the bar's foot), shared 12 px side edges and 560 px bubbles on a computer. Not built: the header words ("Gọi", "Thông tin"; open), the lifted look when holding a message.
+
 **Messages from outside** ("Chia sẻ đến…") stay different from forwarding: one tap picks a chat, nothing is sent until you press send.
 
 **Calls** keep the placement of the Android call screen; on a computer a box over the dimmed app.

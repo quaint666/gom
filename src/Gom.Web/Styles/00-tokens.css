@@ -25,6 +25,16 @@
 /* Six avatar colours (a1 is the pair's own tint, in 20-shell.css) and the one shadow, the same in every pair. */
 :root {
   --shadow: rgb(0 0 0 / .22);
+  --black: #000000;
+  --viewer-bar: #111111;
+  --gold: #C9A227;
+  /* Shades and glass over pictures and bubbles, the same in every pair. */
+  --shade-soft: rgb(0 0 0 / .18);
+  --shade: rgb(0 0 0 / .25);
+  --shade-mid: rgb(0 0 0 / .4);
+  --scrim: rgb(0 0 0 / .55);
+  --glass: rgb(255 255 255 / .82);
+  --glass-faint: rgb(255 255 255 / .25);
   --av2-bg: light-dark(#F1E6D2, #3A3220);
   --av2-ink: light-dark(#5E4710, #EBD9AE);
   --av3-bg: light-dark(#DDE8F3, #1F2E3D);
