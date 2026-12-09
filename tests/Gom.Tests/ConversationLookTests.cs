@@ -41,12 +41,12 @@ public class ConversationLookTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal(JsonValueKind.Null, before.GetProperty("palette").ValueKind);   // each person's own until someone chooses
         Assert.Equal(JsonValueKind.Null, before.GetProperty("pattern").ValueKind);
 
-        using (var r = await SetLook(g.Group, g.CC, "troi", "waves")) Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);   // a plain member
+        using (var r = await SetLook(g.Group, g.CC, "troi", "nonla")) Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);   // a plain member
         foreach (var cookie in new[] { g.CA, g.CB, g.CC })
         {
             var seen = await Listed(g.Group, cookie);
             Assert.Equal("troi", seen.GetProperty("palette").GetString());
-            Assert.Equal("waves", seen.GetProperty("pattern").GetString());
+            Assert.Equal("nonla", seen.GetProperty("pattern").GetString());
         }
         var line = Assert.Single(await Restyled(g.Group, g.CA));
         Assert.Equal(JsonValueKind.Null, line.GetProperty("notice").GetProperty("target").ValueKind);
@@ -54,7 +54,7 @@ public class ConversationLookTests(AppFixture app) : IClassFixture<AppFixture>
 
         // The same again changes nothing and says nothing; back to each person's own says so once.
         var seq = (await Listed(g.Group, g.CA)).GetProperty("lastSeq").GetInt64();
-        using (var same = await SetLook(g.Group, g.CB, "troi", "waves")) Assert.Equal(HttpStatusCode.NoContent, same.StatusCode);
+        using (var same = await SetLook(g.Group, g.CB, "troi", "nonla")) Assert.Equal(HttpStatusCode.NoContent, same.StatusCode);
         Assert.Equal(seq, (await Listed(g.Group, g.CA)).GetProperty("lastSeq").GetInt64());
         using (var reset = await SetLook(g.Group, g.CB, null, null)) Assert.Equal(HttpStatusCode.NoContent, reset.StatusCode);
         Assert.Equal(JsonValueKind.Null, (await Listed(g.Group, g.CC)).GetProperty("palette").ValueKind);

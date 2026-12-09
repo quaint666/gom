@@ -180,12 +180,18 @@ REGULAR = {
 }
 
 
+# The twelve backgrounds (2026-12-09): only these four are still drawn here; men, tiles, terrazzo, chanh, lotus, dao and rice were drawn
+# apart from this file and are plain files in wwwroot/patterns now.
+KEPT = {'nonla', 'banhchung', 'drum', 'blossom'}
+
 if __name__ == '__main__':
     for code, (motif, size) in MOTIFS.items():
+        if code not in KEPT: continue
         path = OUT / f'{code}.svg'
         path.write_text(tile(motif, size, TURN.get(code, 34), code in REUSE))
         print(f'{path.name:16} {path.stat().st_size:6} bytes')
     for code, text in {**REGULAR, 'bubbles': bubbles()}.items():
+        if code not in KEPT: continue
         path = OUT / f'{code}.svg'
         path.write_text(text)
         print(f'{path.name:16} {path.stat().st_size:6} bytes')

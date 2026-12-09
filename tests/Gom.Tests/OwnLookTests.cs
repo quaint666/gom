@@ -33,10 +33,10 @@ public class OwnLookTests(AppFixture app) : IClassFixture<AppFixture>
     {
         var (ca, cb, chat) = await Pair();
 
-        Assert.Equal(HttpStatusCode.NoContent, await Set(ca, chat, "my-look", new { palette = "troi", pattern = "waves" }));
+        Assert.Equal(HttpStatusCode.NoContent, await Set(ca, chat, "my-look", new { palette = "troi", pattern = "nonla" }));
         Assert.Equal(HttpStatusCode.NoContent, await Set(cb, chat, "look", new { palette = "man", pattern = (string?)null }));
 
-        Assert.Equal(("troi", "waves", false, "man"), await Listed(ca, chat));
+        Assert.Equal(("troi", "nonla", false, "man"), await Listed(ca, chat));
         Assert.Equal((null, null, false, "man"), await Listed(cb, chat));
     }
 
@@ -44,7 +44,7 @@ public class OwnLookTests(AppFixture app) : IClassFixture<AppFixture>
     public async Task Both_empty_follows_the_shared_one_again()
     {
         var (ca, _, chat) = await Pair();
-        await Set(ca, chat, "my-look", new { palette = "troi", pattern = "waves" });
+        await Set(ca, chat, "my-look", new { palette = "troi", pattern = "nonla" });
 
         Assert.Equal(HttpStatusCode.NoContent, await Set(ca, chat, "my-look", new { palette = (string?)null, pattern = (string?)null }));
 
@@ -55,7 +55,7 @@ public class OwnLookTests(AppFixture app) : IClassFixture<AppFixture>
     public async Task Your_own_look_writes_no_line_in_the_conversation()
     {
         var (ca, _, chat) = await Pair();
-        await Set(ca, chat, "my-look", new { palette = "troi", pattern = "waves" });
+        await Set(ca, chat, "my-look", new { palette = "troi", pattern = "nonla" });
 
         using var r = await app.Call(Get, $"/api/conversations/{chat}/messages", cookie: ca);
 

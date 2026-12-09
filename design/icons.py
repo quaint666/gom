@@ -3,7 +3,7 @@
     python3 design/icons.py
 
 A white speech bubble with three dots in it, big, middle and small, like a family; the dots are holes, so the same shape works on
-the sage tile, in Android's themed (one-colour) icons and in the status bar. It writes the browser's icon (wwwroot/icon.svg), the
+the jade tile, in Android's themed (one-colour) icons and in the status bar. It writes the browser's icon (wwwroot/icon.svg), the
 installed web app's PNGs (ImageMagick with librsvg), and the Android app's launcher and notification icons. The page's own logo
 (Scripts/icons.ts) carries the same path; a server test keeps the copies together.
 """
@@ -12,7 +12,7 @@ import subprocess
 import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-SAGE = '#3F6B57'
+JADE = '#2F6F66'   # Ngọc's deep colour (docs/redesign.md section 2); the mark was on sage, #3F6B57, until 3.0.0
 
 # In a 100 by 100 box: the bubble, then the three dots (holes, by the even-odd rule).
 GLYPH = ('M24 18h52a12 12 0 0 1 12 12v32a12 12 0 0 1-12 12H46L30 86V74h-6a12 12 0 0 1-12-12V30a12 12 0 0 1 12-12z'
@@ -22,11 +22,11 @@ GLYPH = ('M24 18h52a12 12 0 0 1 12 12v32a12 12 0 0 1-12 12H46L30 86V74h-6a12 12 
 
 
 def tile(rounded, scale):
-    """The mark on sage: a rounded tile (the browser's icon) or a full square that the system rounds or masks."""
+    """The mark on jade: a rounded tile (the browser's icon) or a full square that the system rounds or masks."""
     corner = ' rx="23"' if rounded else ''
     move = (100 - 100 * scale) / 2
     placed = '' if scale == 1 else f' transform="translate({move:g} {move:g}) scale({scale:g})"'
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100"{corner} fill="{SAGE}"/>'
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100"{corner} fill="{JADE}"/>'
             f'<path{placed} fill="#fff" fill-rule="evenodd" d="{GLYPH}"/></svg>\n')
 
 

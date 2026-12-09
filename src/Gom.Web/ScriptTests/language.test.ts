@@ -132,7 +132,7 @@ describe('settings: background', () => {
   const me = { id: 'u1', gomId: 'mom', displayName: 'Mẹ', isOwner: false, language: 'vi' as const };
   const tile = (code: string) => root.querySelector<HTMLInputElement>(`[data-look-patterns] input[value="${code}"]`)!;
 
-  it('shows the thirty-four, each drawn as the conversation would, remembers a chosen one and saves it; a refusal puts the old one back', async () => {
+  it('shows the twelve, each drawn as the conversation would, remembers a chosen one and saves it; a refusal puts the old one back', async () => {
     localStorage.clear();
     const setPattern = vi.fn().mockResolvedValueOnce(ok(undefined)).mockResolvedValueOnce(fail('invalid_pattern', 400));
     const a = fakeApi({ me: vi.fn(async () => ok(me)), sessions: vi.fn(async () => ok([])), pushState: vi.fn(async () => fail('unknown', 404)), setPattern });
@@ -142,23 +142,23 @@ describe('settings: background', () => {
     await flush();
     root.querySelector<HTMLButtonElement>('[data-look-tab="pattern"]')!.click();
     await flush();
-    expect(root.querySelectorAll('[data-look-patterns] input')).toHaveLength(34);
+    expect(root.querySelectorAll('[data-look-patterns] input')).toHaveLength(12);
     expect(tile('plain').checked).toBe(true);
     expect(root.querySelector('[data-look-patterns] .backdrop[data-pattern="tiles"]')).not.toBeNull();
     expect(text(root.querySelector('[data-look-patterns]')!)).toContain('Gạch bông');
-    expect(text(root.querySelector('[data-look-patterns]')!)).toContain('Chuồn chuồn');   // a new one, in Vietnamese
+    expect(text(root.querySelector('[data-look-patterns]')!)).toContain('Bát cơm');   // a new one, in Vietnamese
 
-    tile('clouds').checked = true;
-    tile('clouds').dispatchEvent(new Event('change'));
-    expect(localStorage.getItem('gom-pattern')).toBe('clouds');
+    tile('drum').checked = true;
+    tile('drum').dispatchEvent(new Event('change'));
+    expect(localStorage.getItem('gom-pattern')).toBe('drum');
     await flush();
-    expect(setPattern).toHaveBeenCalledWith('clouds');
+    expect(setPattern).toHaveBeenCalledWith('drum');
 
-    tile('grid').checked = true;
-    tile('grid').dispatchEvent(new Event('change'));
+    tile('nonla').checked = true;
+    tile('nonla').dispatchEvent(new Event('change'));
     await flush();
-    expect(localStorage.getItem('gom-pattern')).toBe('clouds');
-    expect(tile('clouds').checked).toBe(true);
+    expect(localStorage.getItem('gom-pattern')).toBe('drum');
+    expect(tile('drum').checked).toBe(true);
     expect(text(root)).toContain('Gom chưa có hình nền này.');
     localStorage.clear();
   });

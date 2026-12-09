@@ -35,11 +35,11 @@ describe('the colour and background picker', () => {
   });
 
   it('draws the choice in a preview and names it in a caption, but not on the dots and tiles', () => {
-    draw({ tab: 'colour', palette: 'man', pattern: 'waves' });
+    draw({ tab: 'colour', palette: 'man', pattern: 'nonla' });
     const preview = box.querySelector('[data-look-preview]')!;
     expect(preview.getAttribute('data-palette')).toBe('man');
-    expect(preview.querySelector('.backdrop')!.getAttribute('data-pattern')).toBe('waves');
-    expect(box.querySelector('[data-look-caption]')!.textContent).toBe('Mận · Sóng');
+    expect(preview.querySelector('.backdrop')!.getAttribute('data-pattern')).toBe('nonla');
+    expect(box.querySelector('[data-look-caption]')!.textContent).toBe('Mận · Nón lá');
     // every name is there for a screen reader, hidden from the eye
     const labels = [...box.querySelectorAll('[data-look-colours] label')];
     expect(labels.every((l) => l.querySelector('.sr-only') !== null && l.querySelectorAll('span:not(.sr-only):not(.dot)').length === 0)).toBe(true);
@@ -47,13 +47,13 @@ describe('the colour and background picker', () => {
 
   it('shows what this device last heard of when nothing is chosen, and tells the page what is chosen or which tab is wanted', () => {
     localStorage.setItem('gom-palette', 'la');
-    localStorage.setItem('gom-pattern', 'dots');
+    localStorage.setItem('gom-pattern', 'drum');
     const o = draw({ tab: 'pattern', each: true, palette: null, pattern: null });
     expect(box.querySelector('[data-look-preview]')!.getAttribute('data-palette')).toBe('la');
-    expect(box.querySelector('[data-look-preview] .backdrop')!.getAttribute('data-pattern')).toBe('dots');
-    const waves = box.querySelector<HTMLInputElement>('[data-look-patterns] input[value="waves"]')!;
-    waves.checked = true; waves.dispatchEvent(new Event('change'));
-    expect(o.onPattern).toHaveBeenCalledWith('waves');
+    expect(box.querySelector('[data-look-preview] .backdrop')!.getAttribute('data-pattern')).toBe('drum');
+    const nonla = box.querySelector<HTMLInputElement>('[data-look-patterns] input[value="nonla"]')!;
+    nonla.checked = true; nonla.dispatchEvent(new Event('change'));
+    expect(o.onPattern).toHaveBeenCalledWith('nonla');
     box.querySelector<HTMLButtonElement>('[data-look-tab="colour"]')!.click();
     expect(o.onTab).toHaveBeenCalledWith('colour' satisfies LookTab);
     const o2 = draw({ tab: 'colour', each: true, palette: 'troi' });

@@ -15,6 +15,13 @@ public partial class AppearanceTests(AppFixture app) : IClassFixture<AppFixture>
         return File.ReadAllText(Path.Combine([dir!.FullName, "src", "Gom.Web", .. parts]));
     }
 
+    private static string SourcePath(params string[] parts)
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Gom.slnx"))) dir = dir.Parent;
+        return Path.Combine([dir!.FullName, "src", "Gom.Web", .. parts]);
+    }
+
     private async Task<string?> PaletteOf(string cookie)
     {
         using var r = await app.Call(HttpMethod.Get, "/api/me", cookie: cookie);
@@ -92,13 +99,10 @@ public partial class AppearanceTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal(Appearance.Patterns, Quoted().Matches(page.Groups[1].Value).Select(m => m.Groups[1].Value));
 
         var css = Source("wwwroot", "css", "gom.css");
-        var tiles = Appearance.Patterns.Skip(1).Except(Appearance.Washes).ToList();
-        Assert.Equal(tiles, PatternRule().Matches(css).Select(m => m.Groups[1].Value));   // plain has no tile, a wash has none either
-        // The mix the contrast test works out (18% light, 48% dark, 24% pure black) is the one the stylesheet draws.
-        Assert.Contains("light-dark(color-mix(in srgb, var(--btn) 18%, var(--bg)), color-mix(in srgb, var(--btn) 48%, var(--bg)))", css);
-        Assert.Contains("light-dark(color-mix(in srgb, var(--btn) 18%, var(--bg)), color-mix(in srgb, var(--btn) 24%, var(--bg)))", css);
-        foreach (var wash in Appearance.Washes) Assert.Matches($@"\.backdrop\[data-pattern=""{wash}""\] \{{ background: ", css);
-        Assert.Equal(Appearance.Patterns.TakeLast(Appearance.Washes.Count), Appearance.Washes);   // the washes come last
+        var tiles = Appearance.Patterns.Skip(1).ToList();
+        Assert.Equal(tiles, PatternRule().Matches(css).Select(m => m.Groups[1].Value));   // plain has no tile
+        // No tile file is left over: the files are exactly the backgrounds.
+        Assert.Equal(tiles.Order(), Directory.GetFiles(SourcePath("wwwroot", "patterns"), "*.svg").Select(f => Path.GetFileNameWithoutExtension(f)).Order());
         foreach (var code in tiles)
         {
             Assert.Matches($@"url\(""/patterns/{code}\.svg(\?v=\d+)?""\)", css);
@@ -169,7 +173,6 @@ public partial class AppearanceTests(AppFixture app) : IClassFixture<AppFixture>
                     ("words on a card", V("--text"), V("--surface")),
                     ("tint text on the tint", V("--tint-text"), V("--tint")),
                     ("grey text on the background's pattern", V("--muted"), V("--pat")),
-                    ("grey text on a wash", V("--muted"), Mix(V("--bg"), V("--btn"), mode == "light" ? .18 : mode == "dark" ? .48 : .24)),
                 };
                 foreach (var (what, fore, back) in pairs)
                 {
