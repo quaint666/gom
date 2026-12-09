@@ -1613,9 +1613,9 @@ describe('chat: who has seen your message', () => {
     start({ path: `/c/${C1}`, chats, history: { [C1]: history }, api: { reads: vi.fn(async () => ok(reads)), ...extra } });
   const seen = () => root.querySelector('.seen');
   const tick = (id: string) => root.querySelector(`[data-msg="${id}"] .tick`);
-  const reached = (seq: number, read = 0) => open({ enabled: true, reads: [{ userId: 'u-minh', seq: read }], delivered: [{ userId: 'u-minh', seq }] } as never);
+  const reached = (seq: number, read = 0) => open({ enabled: true, reads: [{ userId: 'u-minh', seq: read }], delivered: [{ userId: 'u-minh', seq }] } as never, [mine1]);
 
-  it('has one check once sent, two once it has reached them, and their small picture once seen', async () => {
+  it('has one check once sent, two once it has reached them, and the line "Đã xem" with Gom\'s mark once seen', async () => {
     reached(0);
     await flush();
     expect(tick('id1')!.getAttribute('aria-label')).toBe('Đã gửi');
@@ -1631,8 +1631,11 @@ describe('chat: who has seen your message', () => {
     document.body.replaceChildren(root = document.createElement('div'));
     reached(1, 1);
     await flush();
-    expect(tick('id1')!.getAttribute('aria-label')).toBe('Đã xem');
-    expect(tick('id1')!.querySelector('.av')).not.toBeNull();
+    expect(tick('id1')!.getAttribute('aria-label')).toBe('Đã nhận');   // the message keeps its two checks
+    expect(text(seen()!)).toBe('Đã xem');
+    expect(seen()!.querySelector('svg.logo-mark')).not.toBeNull();   // Gom's own mark, never their picture
+    expect(seen()!.querySelector('.av')).toBeNull();
+    expect(root.querySelector('.tick .av')).toBeNull();
   });
 
   it('turns to two checks the moment their device says it has it', async () => {
@@ -1644,11 +1647,32 @@ describe('chat: who has seen your message', () => {
     expect(tick('id1')!.classList.contains('t-delivered')).toBe(true);
   });
 
-  it('marks your message with two checks once the other person has read up to it, and has no extra line in a chat of two', async () => {
-    open({ enabled: true, reads: [{ userId: 'u-minh', seq: 1 }] });
+  it('says "Đã xem" under your last message once the other person has read up to it', async () => {
+    open({ enabled: true, reads: [{ userId: 'u-minh', seq: 1 }] }, [mine1]);
     await flush();
-    expect(tick('id1')!.classList.contains('t-seen')).toBe(true);
-    expect(tick('id1')!.getAttribute('aria-label')).toBe('Đã xem');
+    expect(text(seen()!)).toBe('Đã xem');
+    expect(seen()!.parentElement!.querySelector('[data-msg="id1"]')).not.toBeNull();   // under that message
+  });
+
+  it('says nothing when the last message of the conversation is theirs, even if they read yours', async () => {
+    open({ enabled: true, reads: [{ userId: 'u-minh', seq: 2 }] });   // mine1, then theirs2
+    await flush();
+    expect(seen()).toBeNull();
+  });
+
+  it('says nothing while a newer message of yours is still on its way', async () => {
+    open({ enabled: true, reads: [{ userId: 'u-minh', seq: 1 }] }, [mine1], { send: vi.fn(async () => fail('network', 0)) });
+    await flush();
+    expect(seen()).not.toBeNull();
+    compose('chưa gửi được');
+    submitForm();
+    await flush();
+    expect(seen()).toBeNull();
+  });
+
+  it('says nothing when the last message was taken back', async () => {
+    open({ enabled: true, reads: [{ userId: 'u-minh', seq: 9 }] }, [mine1, { ...msg(3, 'mom', ''), deleted: true }]);
+    await flush();
     expect(seen()).toBeNull();
   });
 
@@ -1668,9 +1692,10 @@ describe('chat: who has seen your message', () => {
   it('marks each of your messages by how far they have read, and never marks theirs', async () => {
     open({ enabled: true, reads: [{ userId: 'u-minh', seq: 2 }] }, [mine1, theirs2, msg(3, 'mom', 'tin sau')]);
     await flush();
-    expect(tick('id1')!.classList.contains('t-seen')).toBe(true);
+    expect(tick('id1')!.classList.contains('t-delivered')).toBe(true);   // read, so it has certainly arrived
     expect(tick('id3')!.classList.contains('t-sent')).toBe(true);
     expect(tick('id2')).toBeNull();
+    expect(seen()).toBeNull();   // the last message is not read yet
   });
 
   it('skips a message you took back, and shows nothing when you have written nothing', async () => {
@@ -1694,20 +1719,21 @@ describe('chat: who has seen your message', () => {
   });
 
   it('shows it as soon as they read, with no reload', async () => {
-    const h = open({ enabled: true, reads: [] });
+    const h = open({ enabled: true, reads: [] }, [mine1]);
     await flush();
     expect(tick('id1')!.classList.contains('t-sent')).toBe(true);
+    expect(seen()).toBeNull();
     h.handlers().read(C1, 'u-minh', 1);
     await flush();
-    expect(tick('id1')!.classList.contains('t-seen')).toBe(true);
+    expect(text(seen()!)).toBe('Đã xem');
   });
 
   it('never goes backwards when an older reading arrives late', async () => {
-    const h = open({ enabled: true, reads: [{ userId: 'u-minh', seq: 1 }] });
+    const h = open({ enabled: true, reads: [{ userId: 'u-minh', seq: 1 }] }, [mine1]);
     await flush();
     h.handlers().read(C1, 'u-minh', 0);
     await flush();
-    expect(tick('id1')!.classList.contains('t-seen')).toBe(true);
+    expect(text(seen()!)).toBe('Đã xem');
   });
 
   it('ignores a reading in a conversation that is not open, and one while you have it hidden', async () => {
@@ -1760,7 +1786,7 @@ describe('chat: who has seen your message', () => {
     h.handlers().read(G, 'u-c', 1);   // a new person is one more
     await flush();
     expect(text(seen()!)).toBe('Đã xem bởi 3');
-    expect(tick('id1')!.classList.contains('t-seen')).toBe(true);   // all three others have read it
+    expect(tick('id1')!.classList.contains('t-delivered')).toBe(true);   // all three others have read it, so it has certainly arrived
   });
 
   it('keeps one check in a group until everyone else has read', async () => {

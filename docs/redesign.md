@@ -91,8 +91,7 @@ next press. Cards have one size; only a lone last card is wide.
 **Colour and background** are one sheet, "Chỉ mình tôi" (default) or "Mọi người", covering both. Your own choice dresses the card
 and the chat for you only, and stays when the shared one changes until you pick "Theo chung".
 
-**Chat.** Bar: **+** (Ảnh và video, Tệp), the field with emoji inside, then microphone or send. Marks, once each on the latest message:
-one tick "Đã gửi", two "Đã nhận", the person's small picture "Đã xem"; a group shows three pictures then +N, and the row opens the list.
+**Chat.** Bar: **+** (Ảnh và video, Tệp), the field with emoji inside, then microphone or send. Marks: one tick "Đã gửi" and two "Đã nhận" on a message of yours; "Đã xem" is one line under the newest message of the conversation, only when that message is yours and has been read, with Gom's logo (never a person's picture); a group says "Đã xem bởi N" (changed 2026-12-09, after Zalo and Messenger).
 On a computer the header, messages and bar share the same side edges (12 px); bubbles stop at about 560 px.
 
 **Built in the chat PR:** the wall in the pair's colour, bubbles without tails, 16 px corners, the "+" menu (pictures and videos, a file) before the field with the emoji inside, the typing row's spacing (4 above, 6 below, 4 at the bar's foot), shared 12 px side edges and 560 px bubbles on a computer. Not built: the header words ("Gọi", "Thông tin"; open), the lifted look when holding a message.

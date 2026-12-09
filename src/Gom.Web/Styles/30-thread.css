@@ -59,8 +59,7 @@ button.mention { padding: 0; border: 0; background: none; color: var(--link); fo
 .out .bub { color: var(--on-btn); }
 .out .ts, .out .edited, .out .quote span { color: var(--glass); }
 .out .tick { color: var(--glass); }
-.out .tick.t-seen, .out .bub a { color: var(--on-btn); }
-.tick .av.sm { display: inline-grid; inline-size: 16px; block-size: 16px; font-size: 13px; vertical-align: -4px; background: var(--link); color: var(--surface); }
+.out .bub a { color: var(--on-btn); }
 .out .quote { background: var(--shade-soft); border-inline-start-color: var(--on-btn); }
 .in:not(.last) .bub { border-end-start-radius: 8px; }
 .in:not(.first) .bub { border-start-start-radius: 8px; }
