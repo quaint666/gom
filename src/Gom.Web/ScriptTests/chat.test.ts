@@ -6408,6 +6408,77 @@ describe('the menu of a conversation in the list', () => {
     expect(root.querySelectorAll('.rows [data-chat]')).toHaveLength(1);   // the one that is not pinned is a row
   });
 
+  describe('dragging a card', () => {
+    const three = () => start({ chats: [chat(C1, 'Minh', { pinned: true }), chat(C2, 'Lan', { pinned: true }), chat(C3, 'Hoa', { pinned: true })] });
+    const cellOf = (id: string) => root.querySelector(`[data-cards] [data-chat="${id}"]`)!.closest<HTMLElement>('.hcard-cell')!;
+    /** Gives the three cards a row of boxes 100 wide, so a pointer position says which card it is over. */
+    const lay = () => [C1, C2, C3].forEach((id, i) => { cellOf(id).getBoundingClientRect = () => ({ left: i * 100, right: i * 100 + 100, top: 0, bottom: 100, width: 100, height: 100, x: i * 100, y: 0, toJSON: () => ({}) }) as DOMRect; });
+    const fire = (el: Element, type: string, x: number, y = 50, pointerType = 'mouse') => el.dispatchEvent(Object.assign(new Event(type, { bubbles: true, cancelable: true }), { pointerType, pointerId: 1, button: 0, clientX: x, clientY: y }));
+
+    it('a mouse takes a card and drops it on another: the dragged one takes that place, saved in the new order', async () => {
+      const h = three(); await flush(); lay();
+      const card = root.querySelector(`[data-chat="${C1}"]`)!;
+      fire(card, 'pointerdown', 50);
+      fire(card, 'pointermove', 80);
+      expect(cellOf(C1).classList.contains('lifted')).toBe(true);
+      fire(card, 'pointermove', 250);
+      expect(cellOf(C3).classList.contains('drop')).toBe(true);
+      expect(cellOf(C1).style.translate).not.toBe('');
+      fire(card, 'pointerup', 250); await flush();
+      expect(h.api.orderPins).toHaveBeenCalledWith([C2, C3, C1]);
+      expect(cellOf(C1).classList.contains('lifted')).toBe(false);
+    });
+
+    it('a small move is still a tap: nothing is lifted or saved, and a drop does not open the chat', async () => {
+      const h = three(); await flush(); lay();
+      const card = root.querySelector(`[data-chat="${C1}"]`)!;
+      fire(card, 'pointerdown', 50); fire(card, 'pointermove', 52); fire(card, 'pointerup', 52); await flush();
+      expect(h.api.orderPins).not.toHaveBeenCalled();
+      expect(cellOf(C1).classList.contains('lifted')).toBe(false);
+      const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+      fire(card, 'pointerdown', 50); fire(card, 'pointermove', 150); fire(card, 'pointerup', 150);
+      card.dispatchEvent(click);
+      expect(h.nav.push).not.toHaveBeenCalled();   // the drop's click did not open the chat
+      card.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      expect(h.nav.push).toHaveBeenCalledTimes(1);   // the next, real tap does
+    });
+
+    it('dropping on nothing changes nothing', async () => {
+      const h = three(); await flush(); lay();
+      const card = root.querySelector(`[data-chat="${C2}"]`)!;
+      fire(card, 'pointerdown', 150); fire(card, 'pointermove', 150, 400); fire(card, 'pointerup', 150, 400); await flush();
+      expect(h.api.orderPins).not.toHaveBeenCalled();
+    });
+
+    it('a finger that moves at once is scrolling; one that waits a moment lifts the card, then drags it; one that waits longer without moving opens the menu', async () => {
+      const h = three(); await flush(); lay();
+      const card = root.querySelector(`[data-chat="${C1}"]`)!;
+      const due = (ms: number) => h.timers.filter((t) => t.live && t.ms === ms).forEach((t) => t.fn());
+      fire(card, 'pointerdown', 50, 50, 'touch'); fire(card, 'pointermove', 150, 50, 'touch');
+      due(250);
+      expect(cellOf(C1).classList.contains('lifted')).toBe(false);   // it had moved before the lift: scrolling
+      fire(card, 'pointerup', 150, 50, 'touch');
+      fire(card, 'pointerdown', 50, 50, 'touch');
+      due(250);
+      expect(cellOf(C1).classList.contains('lifted')).toBe(true);
+      fire(card, 'pointermove', 150, 50, 'touch'); fire(card, 'pointerup', 150, 50, 'touch'); await flush();
+      expect(h.api.orderPins).toHaveBeenCalledWith([C2, C1, C3]);
+      due(500);
+      expect(root.querySelector('[data-conversation-menu]')).toBeNull();   // the hold did not also open the menu
+      fire(card, 'pointerdown', 50, 50, 'touch');
+      due(500); await flush();
+      expect(root.querySelector('[data-conversation-menu]')).not.toBeNull();
+    });
+
+    it('a single pinned card has nothing to be dragged past', async () => {
+      const h = start({ chats: [chat(C1, 'Minh', { pinned: true })] }); await flush();
+      const card = root.querySelector(`[data-chat="${C1}"]`)!;
+      fire(card, 'pointerdown', 50); fire(card, 'pointermove', 150);
+      expect(cellOf(C1).classList.contains('lifted')).toBe(false);
+      expect(h.api.orderPins).not.toHaveBeenCalled();
+    });
+  });
+
   it('says "Nội dung đã ẩn" on a card and a row whose words you hid, and turns that on and off from the menu', async () => {
     const h = start({ chats: [chat(C1, 'Minh', { pinned: true, wordsHidden: true }), chat(C2, 'Lan')] });
     await flush();
