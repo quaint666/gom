@@ -74,3 +74,6 @@ export const menuView = (label: string, items: TemplateResult[], close: () => vo
     <button class="btn secondary small close-menu" type="button" data-close-menu @click=${(e: Event) => dismissMenu((e.currentTarget as Element).closest('.menu')?.parentElement ?? null, close)}>${say.common.close}</button>
   </div>`;
 };
+
+/** The finger may drift this far (in pixels) and still count as holding still; further is a scroll. */
+export const PRESS_SLOP_PX = 10;
