@@ -354,3 +354,4 @@ One line each: the decision, then the reason.
 - 2026-12-09: A message is read only when its chat is open, the window in front and the newest message on screen; "seen" should mean seen.
 - 2026-12-09: Server work for 3.0.0 goes straight to `main` ahead of the look, so faults are fixed early and the stack of look changes stays small.
 - 2026-12-09: `chat.ts` becomes small `createX(page)` features with private state and one store, not classes or web components.
+- 2026-12-09: No longest session by default (`Auth:SessionMaxDays` is 0): a device used at least every 30 days stays signed in. The cost: a stolen session cookie that is used lasts until the person signs that device out or changes the password.

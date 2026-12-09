@@ -64,30 +64,42 @@ public class SessionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
-    public async Task Use_slides_the_expiry_and_reissues_the_cookie_but_never_past_90_days()
+    public async Task Use_slides_the_expiry_and_reissues_the_cookie_with_no_end_for_a_device_in_use()
     {
         var user = await app.AddUser();
-        var started = app.Clock.Now;
         var cookie = await app.SignIn(user.GomId);
 
-        app.Clock.Advance(TimeSpan.FromDays(29));
-        using var day29 = await Call(HttpMethod.Get, "/api/me", cookie);
-        Assert.Equal(HttpStatusCode.OK, day29.StatusCode);
-        Assert.NotNull(AppFixture.SetCookieHeader(day29)); // a fresh expiry for the browser
-        Assert.Equal(app.Clock.Now.AddDays(30), (await app.SessionsOf(user.Id)).Single().ExpiresAt);
+        for (var month = 1; month <= 5; month++)
+        {
+            app.Clock.Advance(TimeSpan.FromDays(29));
+            using var used = await Call(HttpMethod.Get, "/api/me", cookie);
+            Assert.Equal(HttpStatusCode.OK, used.StatusCode);
+            Assert.NotNull(AppFixture.SetCookieHeader(used));   // a fresh expiry for the browser
+            Assert.Equal(app.Clock.Now.AddDays(30), (await app.SessionsOf(user.Id)).Single().ExpiresAt);
+        }
+    }
+
+    [Fact]
+    public async Task A_server_that_sets_a_longest_session_still_ends_it_then()
+    {
+        using var capped = app.Factory.WithWebHostBuilder(b => b.UseSetting("Auth:SessionMaxDays", "40"));
+        var user = await app.AddUser();
+        var cookie = await app.SignIn(user.GomId);
+        var started = (await app.SessionsOf(user.Id)).Single().CreatedAt;
+        using var client = capped.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+        async Task<HttpStatusCode> Me()
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, "/api/me");
+            request.Headers.Add("Cookie", $"__Host-gom={cookie}");
+            using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+            return response.StatusCode;
+        }
 
         app.Clock.Advance(TimeSpan.FromDays(29));
-        using var day58 = await Call(HttpMethod.Get, "/api/me", cookie);
-        Assert.Equal(HttpStatusCode.OK, day58.StatusCode);
-
-        app.Clock.Advance(TimeSpan.FromDays(29));
-        using var day87 = await Call(HttpMethod.Get, "/api/me", cookie);
-        Assert.Equal(HttpStatusCode.OK, day87.StatusCode);
-        Assert.Equal(started.AddDays(90), (await app.SessionsOf(user.Id)).Single().ExpiresAt);
-
-        app.Clock.Advance(TimeSpan.FromDays(4));
-        using var day91 = await Call(HttpMethod.Get, "/api/me", cookie);
-        Assert.Equal(HttpStatusCode.Unauthorized, day91.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, await Me());
+        Assert.Equal(started.AddDays(40), (await app.SessionsOf(user.Id)).Single().ExpiresAt);
+        app.Clock.Advance(TimeSpan.FromDays(12));
+        Assert.Equal(HttpStatusCode.Unauthorized, await Me());
     }
 
     [Fact]

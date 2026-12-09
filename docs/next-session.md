@@ -68,7 +68,10 @@ front and the newest message on screen. Left:
 - "Delivered" (two ticks) is not built.
 - Not seen on a device: the window-focus rule in Firefox and Safari, and the closed-at-once notification in Safari on an iPhone.
 
-0. **The 3.0.0 redesign** (`docs/redesign.md`), with the delivery fixes above, comes first (H, 2026-12-09).
+0. **The 3.0.0 redesign** (`docs/redesign.md`), with the delivery fixes above, comes first (H, 2026-12-09). Part A of its order is
+   in `main` except the delivered state (two ticks): the delivery fixes, the `chat.ts` split into `Scripts/chat/` (the page's own
+   data and loading are still in `pages/chat.ts`, not yet in a store), four ordered pins, your own look and hidden words on the
+   server, the notification fields and no longest session. Next: delivered state, then part B, the look.
 1. **The encryption session** (H, 2026-12-06): `docs/encryption.md` phases 3 to 8 at once, one release after 2.0.0 (its number chosen then). Nothing is built. Phase 3 holds
    the QR scan (or its typed-code alternative), the new-sign-in notice, QR codes for friend and invite links, and the device keys,
    backup and recovery key. Library: ts-mls 2.0.0 pinned (section 10). Unmeasured: a real phone's camera, the app's web view, Firefox

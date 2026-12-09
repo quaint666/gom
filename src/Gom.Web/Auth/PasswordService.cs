@@ -19,8 +19,8 @@ public sealed class AuthOptions
     /// <summary>A session lasts this long after its last use (sliding)...</summary>
     public int SessionDays { get; set; } = 30;
 
-    /// <summary>...but never longer than this after sign-in.</summary>
-    public int SessionMaxDays { get; set; } = 90;
+    /// <summary>...and, when set, never longer than this after sign-in. 0 (the default): a device in use stays signed in.</summary>
+    public int SessionMaxDays { get; set; }
 
     /// <summary>How many password hashes may run at once; 0 means half the cores.</summary>
     public int MaxConcurrentHashes { get; set; }

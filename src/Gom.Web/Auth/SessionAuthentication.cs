@@ -48,7 +48,8 @@ public sealed class SessionAuthenticationHandler(
         if (now - session.LastSeenAt >= TimeSpan.FromDays(1))
         {
             var o = auth.Value;
-            var expires = Min(now.AddDays(o.SessionDays), session.CreatedAt.AddDays(o.SessionMaxDays));
+            var expires = now.AddDays(o.SessionDays);
+            if (o.SessionMaxDays > 0) expires = Min(expires, session.CreatedAt.AddDays(o.SessionMaxDays));
             await db.Sessions.Where(s => s.Id == session.Id)
                 .ExecuteUpdateAsync(s => s.SetProperty(x => x.LastSeenAt, now).SetProperty(x => x.ExpiresAt, expires), Context.RequestAborted);
             SessionCookie.Set(Response, token, expires);
