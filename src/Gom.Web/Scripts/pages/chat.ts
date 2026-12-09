@@ -4,12 +4,16 @@ import { repeat } from 'lit-html/directives/repeat.js';
 import type { Pusher } from '../push.js';
 import type { Api, Attachment, ChatEvent, ChatMessage, Conversation, Failure, GroupMember, MediaItem, Person, PersonCard, Reply, Result, User, CallLine } from '../api.js';
 import { linkify } from '../linkify.js';
-import { avatarTone, buildThread, callLength, callPreview, callTitle, clock, initials, listTime, mergeMedia, mergeMessages, missedByMe, noticeText, type Shown, type ThreadItem } from '../chat/model.js';
+import { avatarTone, buildThread, callLength, callPreview, callTitle, clock, initials, listTime, mergeMedia, mergeMessages, missedByMe, noticeText, playLength, type Shown, type ThreadItem } from '../chat/model.js';
 import type { LiveControl, LiveHandlers } from '../chat/live.js';
 import * as icons from '../icons.js';
 import { endsHold, focusMenu, forgetHold, menuItem, menuPoint, openedByHold, placeMenu as placeMenuAt, pressOnShade } from '../menu.js';
 import { createInfoPane } from '../chat/infopane.js';
 import { createFriendNotices } from '../chat/friendnotices.js';
+import { createMentions } from '../chat/mentions.js';
+import { createTyping } from '../chat/typing.js';
+import { createViewer } from '../chat/viewer.js';
+import { createVoiceBar } from '../chat/voicebar.js';
 import type { Page } from '../chat/page.js';
 import { createPicker } from '../chat/picker.js';
 import { createPushOffer } from '../chat/pushoffer.js';
@@ -17,7 +21,6 @@ import { leaveAsk } from '../groupleave.js';
 import { dismissDialog, dismissMenu, leave, leaveInfo, leaveSheet, motionAllowed, slideThread } from '../motion.js';
 import { swipeReady, swiped, SWIPE_READY } from '../swipe.js';
 import { avatarUrl, errorBox, coverStrip, coverUrl, outside, viewable, viewedAvatarUrl } from '../ui.js';
-import { createZoomer, touchListeners, zoomControls } from '../zoom.js';
 import { markedExcerpt, matches, type Run } from '../search.js';
 import { clip, errorText, formatSize, tooManyAttachments } from '../text.js';
 import { isAppFile } from '../appfiles.js';
@@ -31,8 +34,8 @@ import { onlyEmoji } from '../emoji.js';
 import type { Calls } from '../calls/call.js';
 import { takeShareFiles, type AppShare } from '../app.js';
 import { rememberAppCalls } from '../calls/here.js';
-import { audioCard, clockOf } from '../chat/audio.js';
-import { VOICE_SECONDS, voiceStamp, type Recording } from '../voice.js';
+import { audioCard } from '../chat/audio.js';
+import type { Recording } from '../voice.js';
 import { ref } from 'lit-html/directives/ref.js';
 
 /** Everything the page takes from its surroundings, so a test can stand in for each. */
@@ -74,8 +77,6 @@ export interface OutboxItem { conversation: string; clientId: string; body: stri
 
 /** How long to wait before asking again after the server said "slow down". */
 const SLOW_RETRY_MS = 1000;
-/** A voice message being recorded in a conversation: `recorder` is null while the browser asks for the microphone; `seconds` counts up to the limit. */
-interface VoiceRecording { conversation: string; recorder: Recording | null; seconds: number; timer: number | null }
 /** How many uploads go up at the same time. */
 const UPLOADS_AT_ONCE = 2;
 /** How many steps a tray item's progress bar moves in (each step is one drawing of the page). */
@@ -90,9 +91,6 @@ const COPY_NOTE_MS = 2000;
 /** How long typing must pause before a search is sent, and the fewest characters that search as you type (Enter searches any). */
 const SEARCH_WAIT_MS = 300;
 const SEARCH_AS_YOU_TYPE_CHARS = 2;
-/** The browser says when a scroll has come to rest; where it does not, a pause in scrolling stands in for it. */
-const SCROLL_END = typeof window !== 'undefined' && 'onscrollend' in window;
-
 /** One picture or file chosen for the next message: it goes up at once, and joins the message when that is sent. */
 /**
  * Something chosen for the next message. A video is made smaller on this device first ('converting', with its progress), once:
@@ -122,14 +120,7 @@ const asDataUrl = (blob: Blob): Promise<string> => new Promise((resolve, reject)
 /** "clip.mov" sent as "clip.mp4": the name says what it now is. */
 const mp4Name = (name: string): string => `${(name || 'video').replace(/\.[^./]*$/, '')}.mp4`;
 
-/** How long a video plays, as a player shows it: "0:42", "12:05", "1:02:03". Empty when unknown. */
-export function playLength(ms: number | null | undefined): string {
-  if (!ms || ms <= 0) return '';
-  const all = Math.round(ms / 1000);
-  const h = Math.floor(all / 3600), m = Math.floor((all % 3600) / 60), sec = all % 60;
-  const two = (n: number) => String(n).padStart(2, '0');
-  return h > 0 ? `${h}:${two(m)}:${two(sec)}` : `${m}:${two(sec)}`;
-}
+export { playLength };
 
 /** Which list of the side panel an attachment is in: videos are with the pictures, as in a phone's gallery. */
 const shelf = (a: Attachment): 'image' | 'file' => a.kind === 'file' ? 'file' : 'image';
@@ -181,12 +172,6 @@ const EMOJI = ['👍', '❤️', '😆', '😮', '😢', '😡'] as const;
 const HEART = EMOJI[1];
 const CONVERSATION_PATH = /^\/c\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
 const GAP_NEAR_BOTTOM_PX = 80;
-/** "Is typing" stays on screen this long after the last sign of it (the page repeats the sign while its person types). */
-const TYPING_SHOWN_MS = 5000;
-/** While someone types, their page says so this often (the server allows one about every 2.5 s). */
-const TYPING_REPEAT_MS = 3000;
-/** The most names the typing line gives; the rest are counted. */
-const TYPING_NAMES = 3;
 /** A busy or failing server is tried this many times before the message is called failed. A bad network is waited out for ever. */
 const MAX_SERVER_TRIES = 5;
 const MAX_RETRY_WAIT_MS = 30_000;
@@ -200,7 +185,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   const threads = new Map<string, Thread>();
   let error: Failure | null = null;
   let notice = '';
-  let recording: VoiceRecording | null = null;
   let offline = false;
   let outbox: ReturnType<ChatDeps['outbox']> | null = null;
   let drafts: ReturnType<NonNullable<ChatDeps['drafts']>> | null = null;
@@ -217,17 +201,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   const fresh = new Set<string>();
   /** The gear menu in the side rail, and the info panel beside a thread (its open or closed state is remembered on this device). */
   let gearOpen = false;
-  /**
-   * The picture shown large, in which conversation. `local` is the message, for a picture still being sent (the server does not list
-   * it yet): then the viewer steps only through that message's pictures.
-   */
-  let viewer: { conversation: string; attachmentId: string; local: string | null } | null = null;
-  /** The zoom of the picture the viewer shows (not of a video). */
-  const zoomer = createZoomer(() => viewer === null ? null : root.querySelector<HTMLElement>(`[data-viewer-slide="${viewer.attachmentId}"]`), () => update());
-  const zoomTouch = touchListeners(zoomer);
-  const zoomWheel = { passive: false, handleEvent: (e: WheelEvent) => zoomer.wheel(e) };
-  /** After the next draw, move the viewer's strip to the current picture, at once: on opening, on a step, or when pictures came in front. */
-  let viewerSync = false;
   let trayKey = 0;
   let infoOpen = ((): boolean => { try { return localStorage.getItem('gom-info') === '1'; } catch { return false; } })();
   /** A phone: the conversation's information shown as its own page (never remembered), and its "clear" question. */
@@ -243,14 +216,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   const askedFrom = new Map<string, number>();
   /** Loaded threads that were not on screen when the line came back: they catch up when next opened. */
   const behind = new Set<string>();
-  /** Who is typing, per conversation, in the order they began (the line does not shuffle), each with the timer that ends it. */
-  const typers = new Map<string, Map<string, { name: string; timer: number }>>();
-  /** When this page last said that you are typing, per conversation. */
-  const typedAt = new Map<string, number>();
-  /** The members chosen from the "@" list for the message being written, per conversation: who, and the name written for them. */
-  const picked = new Map<string, Map<string, string>>();
-  /** The "@" being typed in the message field: where it starts, what follows it, and which choice is lit. */
-  let mention: { conversation: string; at: number; query: string; sel: number } | null = null;
   /** For a conversation opened with a mention in what was unread: the first such message, until it is brought into view. */
   const mentionAt = new Map<string, { id: string }>();
   /** What is typed in the search above the list of conversations. */
@@ -282,6 +247,20 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   const page: Page = { root, api, deps, update: () => update(), fail: (failure) => handleFailure(failure) };
   const picker = createPicker(page, { openId: () => openId, setDraft: (id, text) => setDraft(id, text), sendSticker: (id, code) => void sendSticker(id, code) });
   const pushOffer = createPushOffer(page);
+  const voice = createVoiceBar(page, {
+    thread: (id) => threadOf(id), closePanels: () => picker.close(), note: (words) => { notice = words; },
+    send: (conversation, name, file) => { threadOf(conversation).tray.push({ key: ++trayKey, name, file, state: 'waiting', progress: 0, voice: true }); update(); pumpTray(conversation); },
+  });
+  const mentions = createMentions(page, {
+    openId: () => openId, chat: (id) => chatOf(id), members: (id) => people.get(id), loadMembers: (id) => void loadPeople(id),
+    setDraft: (id, text) => setDraft(id, text), avatar: (conversation, userId, name) => avatar(name, memberPicture(conversation, userId), 'sm'),
+  });
+  const typing = createTyping(page, { me: () => me, openId: () => openId, kind: (id) => chatOf(id)?.kind, tell: (id) => live?.typing(id) });
+  const viewer = createViewer(page, {
+    openId: () => openId, myId: () => me?.id, thread: (id) => threadOf(id), media: (id) => mediaOf(id),
+    loadMedia: (id, kind, older, to) => loadMedia(id, kind, older, to), forward: (a) => startForward('', [a]),
+    reveal: (message, conversation) => void reveal({ id: message, conversationId: conversation }), words: (body) => words(body),
+  });
   const notices = createFriendNotices(page, { writeTo: (gomId) => writeTo(gomId), openFriends: () => go('/friends') });
 
   function idFromPath(): string | null { return CONVERSATION_PATH.exec(deps.nav.path())?.[1]?.toLowerCase() ?? null; }
@@ -558,9 +537,9 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       ${pictures.length === 0 ? nothing : html`<div class=${`pics n${Math.min(pictures.length, 5)}`} data-pics>${pictures.map((a, i) => a.removed
         // Trimmed by the owner: the place stays, saying so; nothing to open.
         ? html`<div class="pic removed" data-pic-removed=${a.id}><span>${say.chat.pictureGone}</span></div>`
-        : a.animated ? movingPicture(a, i, pictures.length, () => openViewer(m.conversationId, a.id, m.seq > 0 ? null : m.id))
+        : a.animated ? movingPicture(a, i, pictures.length, () => viewer.open(m.conversationId, a.id, m.seq > 0 ? null : m.id))
         : html`
-        <button class="pic" type="button" data-pic=${a.id} aria-label=${say.chat.viewPicture(i + 1, pictures.length)} @click=${() => openViewer(m.conversationId, a.id, m.seq > 0 ? null : m.id)}>
+        <button class="pic" type="button" data-pic=${a.id} aria-label=${say.chat.viewPicture(i + 1, pictures.length)} @click=${() => viewer.open(m.conversationId, a.id, m.seq > 0 ? null : m.id)}>
           <img src=${`/api/attachments/${a.id}/thumb`} alt=${a.name} loading="lazy" decoding="async" width=${a.width ?? nothing} height=${a.height ?? nothing} ${ref((el) => reserve(el, a))}></button>`)}</div>`}
       ${videos.map((a) => a.removed
         ? html`<div class="pic removed vid" data-video-removed=${a.id}><span>${say.chat.videoGone}</span></div>`
@@ -579,171 +558,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   };
 
   /** The big picture, with the others of its message one step away. Escape or a click outside closes it. */
-  /** One picture in the viewer, with the message it came in. */
-  interface Slide { attachment: Attachment; messageId: string; sender: { id: string; displayName: string }; body: string; createdAt: string; sent: boolean }
-
-  /**
-   * The pictures the viewer steps through, oldest first: all of the conversation's that the side panel's list has (the list grows
-   * as older pages are asked for), or, for a picture the list does not have (yet), only the pictures of its own message.
-   */
-  function slidesOf(v: NonNullable<typeof viewer>): Slide[] {
-    const items = mediaOf(v.conversation).image.items;
-    if (v.local === null && items.some((i) => i.attachment.id === v.attachmentId)) {
-      // The list is newest message first; a stable sort keeps the sender's order inside one message.
-      return [...items].sort((a, b) => a.seq - b.seq).map((i) => ({ attachment: i.attachment, messageId: i.messageId, sender: i.sender, body: i.body, createdAt: i.createdAt, sent: true }));
-    }
-    const t = threadOf(v.conversation);
-    const m = [...t.messages, ...t.pending].find((x) => v.local !== null ? x.id === v.local : x.attachments?.some((a) => a.id === v.attachmentId));
-    if (m === undefined) return [];
-    return (m.attachments ?? []).filter((a) => a.kind === 'image' && !a.removed)
-      .map((a) => ({ attachment: a, messageId: m.id, sender: m.sender, body: m.body, createdAt: m.createdAt, sent: m.seq > 0 }));
-  }
-
-  /** Opens the viewer on a picture. A sent one is looked up in the conversation's list, so the viewer can go on to the other messages' pictures. */
-  function openViewer(conversation: string, attachmentId: string, local: string | null): void {
-    zoomer.reset();
-    viewer = { conversation, attachmentId, local };
-    viewerSync = true;
-    update();
-    if (local === null) void findInList(conversation, attachmentId);
-  }
-
-  function closeViewer(): void {
-    zoomer.reset();
-    viewer = null;
-    viewerSync = false;
-    update();
-  }
-
-  /**
-   * Brings the conversation's pictures back to this one, in one request after the first page (or none, when it is there). Until then,
-   * or when it is further back than the server goes in one jump, the viewer shows its message's pictures only.
-   */
-  async function findInList(conversation: string, attachmentId: string): Promise<void> {
-    const list = mediaOf(conversation).image;
-    if (!list.loaded) await loadMedia(conversation, 'image', false, attachmentId);
-    if (viewer?.attachmentId !== attachmentId || !list.hasMore || list.items.some((i) => i.attachment.id === attachmentId)) return;
-    await loadMedia(conversation, 'image', true, attachmentId);
-  }
-
-  /** Moves the viewer one picture back (-1) or on (1). At the oldest picture with older ones on the server, they are asked for first. */
-  async function stepViewer(by: -1 | 1): Promise<void> {
-    if (viewer === null) return;
-    const v = viewer;
-    let slides = slidesOf(v);
-    let i = slides.findIndex((s) => s.attachment.id === v.attachmentId);
-    const list = mediaOf(v.conversation).image;
-    if (by < 0 && i === 0 && v.local === null && list.hasMore && slides.length === list.items.length) {
-      await loadMedia(v.conversation, 'image', true);
-      if (viewer !== v) return;
-      slides = slidesOf(v);
-      i = slides.findIndex((s) => s.attachment.id === v.attachmentId);
-    }
-    const next = slides[i + by];
-    if (next === undefined) return;
-    zoomer.reset();
-    v.attachmentId = next.attachment.id;
-    viewerSync = true;
-    update();
-  }
-
-  /** A small picture in the strip under the viewer was chosen: that one, at once. At the oldest, older ones are asked for. */
-  function jumpViewer(attachmentId: string): void {
-    const v = viewer;
-    if (v === null || v.attachmentId === attachmentId) return;
-    zoomer.reset();
-    v.attachmentId = attachmentId;
-    viewerSync = true;
-    update();
-    const list = mediaOf(v.conversation).image;
-    const slides = slidesOf(v);
-    if (v.local === null && slides[0]?.attachment.id === attachmentId && list.hasMore && slides.length === list.items.length) void loadMedia(v.conversation, 'image', true);
-  }
-
-  /** Where the strip of pictures came to rest after a swipe: that picture is the current one. Near the oldest, older ones are asked for. */
-  function onViewerSettle(track: HTMLElement): void {
-    const v = viewer;
-    if (v === null || track.clientWidth <= 0) return;
-    const slides = slidesOf(v);
-    const s = slides[Math.round(track.scrollLeft / track.clientWidth)];
-    if (s !== undefined && s.attachment.id !== v.attachmentId) { zoomer.reset(); v.attachmentId = s.attachment.id; update(); }
-    const list = mediaOf(v.conversation).image;
-    if (v.local === null && slides[0]?.attachment.id === v.attachmentId && list.hasMore && slides.length === list.items.length) void loadMedia(v.conversation, 'image', true);
-  }
-
-  let settleTimer: number | null = null;
-  /** Where "scrollend" is missing, a pause in scrolling stands in for it. */
-  function onViewerScroll(track: HTMLElement): void {
-    if (settleTimer !== null) deps.timer.clear(settleTimer);
-    settleTimer = deps.timer.set(() => { settleTimer = null; onViewerSettle(track); }, 150);
-  }
-
-  /** The time a picture was sent, as the viewer says it: "22:22" today, "22:22 Hôm qua" or "22:22 3/12" before. */
-  const sentAt = (iso: string): string => { const day = listTime(iso, deps.now()); return day === clock(iso) ? day : `${clock(iso)} ${day}`; };
-
-  /**
-   * The picture shown large, over everything: a modal dialog, so Escape, and the Back gesture on a phone, close it instead of
-   * leaving the conversation. The pictures sit in a strip that the browser scrolls and snaps one at a time (a swipe on a phone);
-   * the arrows and the arrow keys step too.
-   */
-  const viewerView = () => {
-    if (viewer === null || openId === null || viewer.conversation !== openId) return nothing;
-    const v = viewer;
-    const slides = slidesOf(v);
-    const i = slides.findIndex((s) => s.attachment.id === v.attachmentId);
-    const current = slides[i];
-    if (current === undefined) return nothing;   // its message was taken back or deleted for you
-    const list = mediaOf(v.conversation).image;
-    const older = v.local === null && list.hasMore && slides.length === list.items.length;
-    const who = current.sender.id === me?.id ? say.common.you : current.sender.displayName;
-    return html`
-      <dialog class="viewer" aria-label=${say.chat.viewer} data-viewer data-modal
-        @close=${closeViewer}
-        @keydown=${(e: KeyboardEvent) => {
-          if (e.key === 'Escape') { e.preventDefault(); closeViewer(); }
-          else if (e.key === 'ArrowLeft') { e.preventDefault(); void stepViewer(-1); }
-          else if (e.key === 'ArrowRight') { e.preventDefault(); void stepViewer(1); }
-          else if (current.attachment.kind !== 'video') zoomer.key(e);
-        }}>
-        <div class="viewer-bar">
-          <span data-viewer-count aria-live="polite">${i + 1} / ${slides.length}${older ? '+' : ''}</span>
-          <a class="ib" href=${`/api/attachments/${current.attachment.id}`} download=${current.attachment.name} aria-label=${say.chat.save} data-viewer-download>${icons.download()}</a>
-          ${current.sent ? html`
-            <button class="ib" type="button" data-viewer-forward aria-label=${say.chat.forwardPicture} @click=${() => { closeViewer(); startForward('', [current.attachment]); }}>${icons.forward()}</button>
-            <button class="ib" type="button" data-viewer-goto aria-label=${say.chat.goToMessage} @click=${() => { closeViewer(); void reveal({ id: current.messageId, conversationId: v.conversation }); }}>${icons.reply()}</button>` : nothing}
-          <button class="ib" type="button" data-viewer-close aria-label=${say.common.close} @click=${closeViewer}>${icons.close()}</button>
-        </div>
-        ${i > 0 || older ? html`<button class="ib vprev" type="button" data-viewer-prev aria-label=${say.chat.previousPicture} @click=${() => void stepViewer(-1)}>${icons.back()}</button>` : nothing}
-        ${i < slides.length - 1 ? html`<button class="ib vnext" type="button" data-viewer-next aria-label=${say.chat.nextPicture} @click=${() => void stepViewer(1)}>${icons.next()}</button>` : nothing}
-        <div class="vtrack ${zoomer.zoomed() ? 'zoomed' : ''}" data-viewer-track tabindex="0" aria-label=${say.chat.pictures}
-          @scrollend=${SCROLL_END ? (e: Event) => onViewerSettle(e.currentTarget as HTMLElement) : nothing}
-          @scroll=${SCROLL_END ? nothing : (e: Event) => onViewerScroll(e.currentTarget as HTMLElement)}
-          @wheel=${zoomWheel} @pointerdown=${zoomer.down} @pointermove=${zoomer.move} @pointerup=${zoomer.up} @pointercancel=${zoomer.up}
-          @touchstart=${zoomTouch.start} @touchmove=${zoomTouch.move} @touchend=${zoomTouch.end} @touchcancel=${zoomTouch.end}
-          @click=${(e: MouseEvent) => { if ((e.target as Element).classList.contains('vslide') && !zoomer.zoomed() && !zoomer.dragged()) closeViewer(); }}>
-          ${repeat(slides, (s) => s.attachment.id, (s, k) => html`
-            <div class="vslide" role="group" aria-roledescription=${say.chat.pictureRole} aria-label=${`${k + 1} / ${slides.length}`} data-viewer-slide=${s.attachment.id}>
-              ${s.attachment.kind === 'video'
-                ? html`<video class="vimg" controls playsinline preload="none" src=${`/api/attachments/${s.attachment.id}`} poster=${`/api/attachments/${s.attachment.id}/thumb`}
-                    width=${s.attachment.width ?? nothing} height=${s.attachment.height ?? nothing} aria-label=${say.chat.videoLabel(s.attachment.name, playLength(s.attachment.durationMs))}></video>`
-                : html`<img class="vimg" src=${`/api/attachments/${s.attachment.id}`} alt=${s.attachment.name} loading="lazy" decoding="async"
-                width=${s.attachment.width ?? nothing} height=${s.attachment.height ?? nothing} draggable="false">`}</div>`)}
-        </div>
-        ${current.attachment.kind === 'video' ? nothing : zoomControls(zoomer)}
-        <div class="viewer-foot" data-viewer-foot>
-          <div class="vwho"><b>${who}</b><small>${sentAt(current.createdAt)}</small></div>
-          ${current.body === '' ? nothing : html`<p class="vcap" data-viewer-caption>${words(current.body)}</p>`}
-        </div>
-        ${slides.length < 2 ? nothing : html`
-          <div class="vthumbs" data-viewer-thumbs role="group" aria-label=${say.chat.pictures}>
-            ${repeat(slides, (s) => s.attachment.id, (s, k) => html`
-              <button class="vthumb" type="button" data-viewer-thumb=${s.attachment.id} aria-label=${`${k + 1} / ${slides.length}`} aria-current=${k === i ? 'true' : nothing}
-                @click=${() => jumpViewer(s.attachment.id)}><img src=${`/api/attachments/${s.attachment.id}/thumb`} alt="" loading="lazy" decoding="async">
-                ${s.attachment.kind === 'video' ? html`<span class="tray-play" aria-hidden="true">${icons.play()}</span>` : nothing}</button>`)}
-          </div>`}
-      </dialog>`;
-  };
-
   /** What is chosen for the next message, above the box where it is written. */
   const trayView = (t: Thread) => t.tray.length === 0 ? nothing : html`
     <div class="atray" role="group" aria-label=${say.chat.tray} data-tray>
@@ -1044,7 +858,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       list.hasMore = result.data.hasMore;
       list.loaded = true;
       // Older pictures come in front of the one the viewer shows: the strip is moved so the same picture stays in view.
-      if (kind === 'image' && viewer?.conversation === id) viewerSync = true;
+      if (kind === 'image') viewer.changed(id);
     }
     update();
   }
@@ -1057,7 +871,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     return html`
       ${image.items.length === 0 ? nothing : html`<h3>${say.chat.picturesHeading}</h3>
         <div class="info-media" data-info-media>${image.items.map(({ attachment: a }) => html`
-          <button class=${`pic ${a.kind === 'video' ? 'vtile' : ''}`} type="button" data-info-pic=${a.id} aria-label=${a.kind === 'video' ? say.chat.videoLabel(a.name, playLength(a.durationMs)) : a.name} @click=${() => openViewer(id, a.id, null)}><img src=${`/api/attachments/${a.id}/thumb`} alt="" loading="lazy">${a.kind === 'video' ? html`<span class="tray-play" aria-hidden="true">${icons.play()}</span>` : nothing}</button>`)}</div>
+          <button class=${`pic ${a.kind === 'video' ? 'vtile' : ''}`} type="button" data-info-pic=${a.id} aria-label=${a.kind === 'video' ? say.chat.videoLabel(a.name, playLength(a.durationMs)) : a.name} @click=${() => viewer.open(id, a.id, null)}><img src=${`/api/attachments/${a.id}/thumb`} alt="" loading="lazy">${a.kind === 'video' ? html`<span class="tray-play" aria-hidden="true">${icons.play()}</span>` : nothing}</button>`)}</div>
         ${more('image', image)}`}
       ${file.items.length === 0 ? nothing : html`<h3>${say.chat.filesHeading}</h3>
         <ul class="info-list" data-info-files>${file.items.map(({ attachment: a }) => html`<li><a class="filecard" href=${`/api/attachments/${a.id}`} download=${a.name}>${icons.file()}<span class="fi"><b>${a.name}</b><small>${formatSize(a.size)}</small></span></a></li>`)}</ul>
@@ -1248,13 +1062,13 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
         ${copyNote === null ? nothing : html`<div class="copy-note" role="status" data-copy-note>${copyNote.text}</div>`}
         </div>
         ${menuOverlay(t)}
-        ${viewerView()}
+        ${viewer.view()}
         ${t.stick ? nothing : html`<button class="toend" type="button" data-to-end aria-label=${say.chat.toLatest} @click=${() => { t.below = 0; t.stick = true; update(); }}>${icons.down()}</button>`}
         ${t.below > 0 ? html`<button class="jump" type="button" data-jump-bottom @click=${() => { t.below = 0; t.stick = true; update(); }}>${icons.down()}<span>${say.chat.newBelow(t.below)}</span></button>` : nothing}
         ${forwarding === null ? nothing : forwardPanel(forwarding)}
         ${cardView()}
-        ${c === undefined ? nothing : typingLine(c.id, c.kind)}
-        ${mentionView()}
+        ${c === undefined ? nothing : typing.line(c.id, c.kind)}
+        ${mentions.view()}
         ${c?.peer?.deleted ? html`
           <p class="closed-note" role="status" data-peer-deleted>${say.chat.peerDeletedNote}</p>` : c?.kind === 'announce' && me?.isOwner !== true ? html`
           <p class="closed-note" role="status" data-owner-only>${say.chat.ownerOnlyPost}</p>` : html`
@@ -1269,7 +1083,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
               <button class="ib" type="button" data-cancel-reply aria-label=${say.chat.cancelReply} @click=${() => { t.replying = null; update(); }}>${icons.close()}</button>
             </div>`}
           ${trayView(t)}
-          ${recording?.conversation === openId ? recordingBar(recording) : html`
+          ${voice.current()?.conversation === openId ? voice.bar(voice.current()!) : html`
           <form class="composer" @submit=${(e: Event) => { e.preventDefault(); void send(openId!); }}>
             ${t.editing === null ? html`
               <button class="ib attach" type="button" data-gallery aria-label=${say.chat.picturesAndVideos} @click=${() => root.querySelector<HTMLInputElement>('input[name="gallery"]')?.click()}>${icons.image()}</button>
@@ -1280,11 +1094,11 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
                 @change=${(e: Event) => { const input = e.target as HTMLInputElement; addFiles(openId!, [...(input.files ?? [])]); input.value = ''; }}>` : nothing}
             <div class="field">
             <textarea name="message" rows="1" data-kept aria-label=${say.chat.typeMessage} placeholder=${say.chat.typeMessage} autocomplete="off" enterkeyhint="enter"
-              .value=${liveValue(t.draft)} @input=${onDraft} @keydown=${onKey} @click=${(e: Event) => watchMention(e.target as HTMLTextAreaElement)} @keyup=${(e: KeyboardEvent) => { if (e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End') watchMention(e.target as HTMLTextAreaElement); }} @paste=${(e: ClipboardEvent) => onPaste(e)}
+              .value=${liveValue(t.draft)} @input=${onDraft} @keydown=${onKey} @click=${(e: Event) => mentions.watch(e.target as HTMLTextAreaElement)} @keyup=${(e: KeyboardEvent) => { if (e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End') mentions.watch(e.target as HTMLTextAreaElement); }} @paste=${(e: ClipboardEvent) => onPaste(e)}
               @focus=${() => { if (picker.isOpen()) { picker.close(); update(); } }}></textarea>
             ${t.editing === null ? picker.button() : nothing}
             </div>
-            ${voiceOffered(t) ? html`<button class="send" type="button" data-voice aria-label=${say.chat.recordVoice} @click=${() => void startVoice(openId!)}>${icons.mic()}</button>`
+            ${voice.offered(t) ? html`<button class="send" type="button" data-voice aria-label=${say.chat.recordVoice} @click=${() => void voice.start(openId!)}>${icons.mic()}</button>`
               : html`<button class="send" type="submit" aria-label=${say.chat.send} ?disabled=${t.tray.some((i) => i.state !== 'done')}>${icons.send()}</button>`}
           </form>`}
           ${t.editing === null ? picker.panel(openId!) : nothing}`}
@@ -1417,15 +1231,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       openers.set(d, document.activeElement !== null && document.activeElement !== document.body ? document.activeElement : lastFocus);
       if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', '');
     }
-    const track = root.querySelector<HTMLElement>('[data-viewer-track]');
-    if (viewer === null || !viewerSync || track === null) return;
-    // The strip of small pictures (a computer's) keeps the current one in view.
-    root.querySelector<HTMLElement>('[data-viewer-thumbs] [aria-current="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
-    if (track.clientWidth <= 0) return;
-    const i = slidesOf(viewer).findIndex((s) => s.attachment.id === viewer!.attachmentId);
-    const left = Math.max(0, i) * track.clientWidth;
-    track.scrollLeft = left;
-    viewerSync = false;
+    viewer.place();
   }
 
   // ---- the person's actions
@@ -1447,7 +1253,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
 
   /** Back to the list: on a phone the conversation slides out (motion.ts), as it slid in. */
   function toList(): void {
-    cancelVoice();
+    voice.cancel();
     const leaving = openId;
     const close = () => { if (openId === leaving) { openId = null; update(); } };
     if (leaving === null) close(); else slideThread('out', close);
@@ -1482,113 +1288,10 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     if (openId === null) return;
     const wasEmpty = threadOf(openId).draft.trim() === '';
     setDraft(openId, field.value);
-    if (field.value.trim() !== '' && threadOf(openId).editing === null) sayTyping(openId);
-    watchMention(field);
+    if (field.value.trim() !== '' && threadOf(openId).editing === null) typing.say(openId);
+    mentions.watch(field);
     if (wasEmpty !== (field.value.trim() === '') && deps.recordVoice !== undefined) update();   // the send button and the microphone trade places
   }
-
-  // ---- mentions: the "@" list in the message field
-
-  /** What the list offers: "@all" first (anyone in the group may use it), then the other members, narrowed by what is typed (no accents needed). */
-  function mentionChoices(): Array<{ kind: 'all' } | { kind: 'member'; id: string; name: string; conversation: string }> {
-    if (mention === null) return [];
-    const q = mention.query;
-    const members = (people.get(mention.conversation) ?? []).filter((p) => !p.isMe && matches(p.displayName, q));
-    return [...(matches(`all ${say.chat.mentionAll}`, q) ? [{ kind: 'all' as const }] : []),
-      ...members.slice(0, 8).map((p) => ({ kind: 'member' as const, id: p.id, name: p.displayName, conversation: mention!.conversation }))];
-  }
-
-  /** Opens the list when the caret is just after an "@" that begins a word (at the start, or after a space or punctuation), in a group; closes it otherwise. */
-  function watchMention(field: HTMLTextAreaElement): void {
-    const id = openId;
-    if (id === null || chatOf(id)?.kind !== 'group') { if (mention !== null) { mention = null; update(); } return; }
-    const found = /(?:^|[\s(\[{"'.,;:!?])@([^\s@]{0,30})$/u.exec(field.value.slice(0, field.selectionStart));
-    if (found === null) { if (mention !== null) { mention = null; update(); } return; }
-    const at = field.selectionStart - found[1]!.length - 1;
-    void loadPeople(id);
-    mention = { conversation: id, at, query: found[1]!, sel: mention?.at === at ? mention.sel : 0 };
-    update();
-  }
-
-  /** Puts the choice in the words where the "@" was: "@" and the name (the server keeps it as a mention only while it is written so). */
-  function pickMention(choice: { kind: 'all' } | { kind: 'member'; id: string; name: string }): void {
-    if (mention === null) return;
-    const { conversation, at } = mention;
-    const field = root.querySelector<HTMLTextAreaElement>('.composer textarea');
-    if (field === null) return;
-    const written = choice.kind === 'all' ? '@all' : `@${choice.name}`;
-    const value = `${field.value.slice(0, at)}${written} ${field.value.slice(field.selectionStart)}`;
-    if (choice.kind === 'member') {
-      let chosen = picked.get(conversation);
-      if (chosen === undefined) picked.set(conversation, chosen = new Map());
-      chosen.set(choice.id, choice.name);
-    }
-    setDraft(conversation, value);
-    mention = null;
-    update();
-    const caret = at + written.length + 1;
-    field.focus();
-    field.setSelectionRange(caret, caret);
-  }
-
-  /** The members to send as mentioned: those chosen whose name is still written in the words. Forgets the choices. */
-  function mentionIds(id: string, body: string): string[] {
-    const chosen = picked.get(id);
-    picked.delete(id);
-    if (chosen === undefined) return [];
-    const low = body.toLowerCase();
-    return [...chosen].filter(([, name]) => low.includes(`@${name.toLowerCase()}`)).map(([who]) => who);
-  }
-
-  const mentionView = (): TemplateResult | typeof nothing => {
-    const choices = mentionChoices();
-    if (mention === null || mention.conversation !== openId || choices.length === 0) return nothing;
-    const lit = Math.min(mention.sel, choices.length - 1);
-    return html`<ul class="mention-pop" role="listbox" aria-label=${say.chat.mentionList} data-mention-list>${choices.map((ch, i) => html`
-      <li role="option" aria-selected=${i === lit ? 'true' : 'false'}><button type="button" class="mi-pick ${i === lit ? 'sel' : ''}" data-mention-pick=${ch.kind === 'all' ? 'all' : ch.id}
-        @pointerdown=${(e: Event) => e.preventDefault()} @click=${() => pickMention(ch)}>${ch.kind === 'all'
-          ? html`<span class="av sm all" aria-hidden="true">@</span><span>${say.chat.mentionAll} <small>· @all</small></span>`
-          : html`${avatar(ch.name, memberPicture(ch.conversation, ch.id), 'sm')}<span>${ch.name}</span>`}</button></li>`)}</ul>`;
-  };
-
-  /** Tells the others that you are typing, at most every `TYPING_REPEAT_MS`. Not when you have turned read receipts off (it is the same switch). */
-  function sayTyping(id: string): void {
-    if (me?.readReceipts === false || chatOf(id)?.kind === 'announce') return;   // nobody types in the announcements
-    const now = deps.now().getTime();
-    const last = typedAt.get(id);
-    if (last !== undefined && now - last < TYPING_REPEAT_MS) return;
-    typedAt.set(id, now);
-    live?.typing(id);
-  }
-
-  /** Someone else is typing here: shown until `TYPING_SHOWN_MS` pass with no further sign, or their message arrives. */
-  function showTyping(conversation: string, userId: string, name: string): void {
-    if (userId === me?.id || me?.readReceipts === false) return;
-    let here = typers.get(conversation);
-    if (here === undefined) typers.set(conversation, here = new Map());
-    const before = here.get(userId);
-    if (before !== undefined) deps.timer.clear(before.timer);
-    here.set(userId, { name, timer: deps.timer.set(() => stopTyping(conversation, userId), TYPING_SHOWN_MS) });   // an old key keeps its place
-    if (conversation === openId) update();
-  }
-
-  function stopTyping(conversation: string, userId: string): void {
-    const here = typers.get(conversation);
-    const who = here?.get(userId);
-    if (here === undefined || who === undefined) return;
-    deps.timer.clear(who.timer);
-    here.delete(userId);
-    if (conversation === openId) update();
-  }
-
-  /** The line above the message field. Its height is always there (nothing moves when it fills); a one-to-one chat leaves out the name. */
-  const typingLine = (id: string, kind: Conversation['kind']): TemplateResult | typeof nothing => {
-    if (me?.readReceipts === false) return nothing;
-    const who = [...(typers.get(id)?.values() ?? [])];
-    const text = who.length === 0 ? '' : kind === 'direct' ? say.chat.typingDirect
-      : say.chat.typing(who.slice(0, TYPING_NAMES).map((w) => w.name).join(', '), Math.min(who.length, TYPING_NAMES), Math.max(0, who.length - TYPING_NAMES));
-    return html`<div class="typing" data-typing role="status">${who.length === 0 ? nothing : html`<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>${text}</span>`}</div>`;
-  };
 
   /** The words in the message field, kept for a reload too; not while they are a sent message's being changed. */
   function setDraft(id: string, text: string): void {
@@ -1598,17 +1301,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   }
 
   function onKey(e: KeyboardEvent): void {
-    if (mention !== null && !e.isComposing) {
-      const choices = mentionChoices();
-      if (choices.length > 0 && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
-        e.preventDefault();
-        mention.sel = (Math.min(mention.sel, choices.length - 1) + (e.key === 'ArrowDown' ? 1 : choices.length - 1)) % choices.length;
-        update();
-        return;
-      }
-      if (choices.length > 0 && (e.key === 'Enter' || e.key === 'Tab')) { e.preventDefault(); pickMention(choices[Math.min(mention.sel, choices.length - 1)]!); return; }
-      if (e.key === 'Escape') { mention = null; update(); return; }
-    }
+    if (mentions.onKey(e)) return;
     // Enter sends on a keyboard; Shift+Enter is a new line; a word still being composed (Telex, VNI) must not be cut off.
     if (e.key !== 'Enter' || e.shiftKey || e.isComposing || deps.coarsePointer() || openId === null) return;
     e.preventDefault();
@@ -1622,7 +1315,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
 
   /** Makes this conversation the open one: starts loading it, and remembers what was unread now. */
   function show(id: string): void {
-    if (recording !== null && recording.conversation !== id) cancelVoice();
+    if (voice.current() !== null && voice.current()!.conversation !== id) voice.cancel();
     openId = id;
     const t = threadOf(id);
     const c = chatOf(id);
@@ -1762,7 +1455,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     if (c === undefined) { if (chats !== null) void refreshList(); return; }
 
     // A message taken back leaves the viewer (if its picture was the one shown, the viewer is gone); the others keep their place.
-    if (event.kind === 'deleted' && viewer?.conversation === conversation) viewerSync = true;
+    if (event.kind === 'deleted') viewer.changed(conversation);
 
     // The side panel's list follows: a new message's pictures and files join it, a message taken back leaves it, changed words follow.
     const lists = mediaLists.get(conversation);
@@ -1834,7 +1527,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
    */
   function afterTrim(id: string): void {
     mediaLists.delete(id);
-    if (viewer?.conversation === id) closeViewer();
+    if (viewer.conversation() === id) viewer.close();
     const t = threads.get(id);
     if (t?.loaded) {
       t.messages = []; t.hasMore = false; t.loaded = false;
@@ -2224,7 +1917,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     t.draft = m.body;
     const known = new Map<string, string>();
     for (const who of m.mentions ?? []) { const name = who === me?.id ? me.displayName : people.get(m.conversationId)?.find((p) => p.id === who)?.displayName; if (name !== undefined) known.set(who, name); }
-    picked.set(m.conversationId, known);
+    mentions.remember(m.conversationId, known);
     update();
     const field = root.querySelector<HTMLTextAreaElement>('.composer textarea');
     field?.focus();
@@ -2235,8 +1928,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     const body = t.draft.trim();
     if (t.editing === null || body === '') return;
     const target = t.editing.id;
-    const mentions = mentionIds(id, body);
-    const result = mentions.length > 0 ? await api.edit(id, target, body, mentions) : await api.edit(id, target, body);
+    const mentioned = mentions.ids(id, body);
+    const result = mentioned.length > 0 ? await api.edit(id, target, body, mentioned) : await api.edit(id, target, body);
     if (!result.ok) { error = result; update(); return; }   // what was typed stays, so it can be tried again
     error = null;
     t.editing = null;
@@ -2596,7 +2289,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
 
   /** Takes a message out of this device's view: it goes from the thread, and the list is asked again (the preview may have changed). */
   function drop(conversation: string, messageId: string): void {
-    if (viewer?.conversation === conversation) viewerSync = true;
+    viewer.changed(conversation);
     const lists = mediaLists.get(conversation);
     if (lists !== undefined) for (const k of ['image', 'file'] as const) lists[k].items = lists[k].items.filter((i) => i.messageId !== messageId);
     const t = threads.get(conversation);
@@ -2803,72 +2496,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     if (soonest !== Infinity) expiryTimer = deps.timer.set(() => { expiryTimer = null; expiryAt = Infinity; update(); }, Math.min(soonest - now, 2 ** 31 - 1));
   }
 
-  // ---- voice messages
-
-  /** The microphone takes the send button's place while there is nothing to send, as in Messenger: the composer keeps its width. */
-  const voiceOffered = (t: Thread): boolean => deps.recordVoice !== undefined && t.editing === null && t.draft.trim() === '' && t.tray.length === 0;
-
-  /** Where the composer was: throw it away, how long so far out of the most, and send. */
-  const recordingBar = (r: VoiceRecording) => html`
-    <div class="composer recbar" data-recording role="group" aria-label=${say.chat.recordingVoice}>
-      <button class="ib" type="button" data-voice-cancel aria-label=${say.chat.discardVoice} @click=${cancelVoice}>${icons.trash()}</button>
-      <span class="rec-dot" aria-hidden="true"></span>
-      <span class="rec-time" data-voice-time role="timer">${clockOf(r.seconds)} / ${clockOf(VOICE_SECONDS)}</span>
-      <button class="send" type="button" data-voice-send aria-label=${say.chat.sendVoice} ?disabled=${r.recorder === null} @click=${() => void finishVoice()}>${icons.send()}</button>
-    </div>`;
-
-  /** Asks for the microphone and starts recording in this conversation; a "no" says why, in words. */
-  async function startVoice(id: string): Promise<void> {
-    if (recording !== null || deps.recordVoice === undefined || threadOf(id).editing !== null) return;
-    const r: VoiceRecording = { conversation: id, recorder: null, seconds: 0, timer: null };
-    recording = r;
-    picker.close();
-    update();
-    const started = await deps.recordVoice();
-    if (recording !== r) { if (typeof started !== 'string') started.cancel(); return; }   // thrown away while the browser was asking
-    if (typeof started === 'string') {
-      recording = null;
-      notice = started === 'denied' ? say.chat.micDenied : say.chat.voiceUnsupported;
-      update();
-      return;
-    }
-    r.recorder = started;
-    r.timer = deps.timer.set(tick, 1000);
-    update();
-    function tick(): void {
-      if (recording !== r) return;
-      r.seconds++;
-      if (r.seconds >= VOICE_SECONDS) { void finishVoice(); return; }
-      r.timer = deps.timer.set(tick, 1000);
-      update();
-    }
-  }
-
-  function cancelVoice(): void {
-    const r = recording;
-    if (r === null) return;
-    recording = null;
-    if (r.timer !== null) deps.timer.clear(r.timer);
-    r.recorder?.cancel();
-    update();
-  }
-
-  /** Stops recording and sends it: it goes up through the tray, so a failure there can be tried again, and is sent once it is up. */
-  async function finishVoice(): Promise<void> {
-    const r = recording;
-    if (r === null || r.recorder === null) return;
-    recording = null;
-    if (r.timer !== null) deps.timer.clear(r.timer);
-    update();
-    const sound = await r.recorder.stop();
-    if (sound === null) { notice = say.chat.voiceFailed; update(); return; }
-    const t = threadOf(r.conversation);
-    const name = say.chat.voiceFileName(voiceStamp(deps.now()));
-    t.tray.push({ key: ++trayKey, name, file: new File([sound], name, { type: 'audio/wav' }), state: 'waiting', progress: 0, voice: true });
-    update();
-    pumpTray(r.conversation);
-  }
-
   // ---- writing
 
   /** The whole outbox, written down so a reload or a discarded tab does not lose what has not gone yet. */
@@ -2885,10 +2512,10 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     const ready = t.tray.filter((i) => i.state === 'done' && i.attachment !== undefined).map((i) => i.attachment!);
     if ((body === '' && ready.length === 0) || me === null) return;
     if (t.tray.some((i) => i.state !== 'done')) return;   // still going up, or failed: remove or retry it first
-    const mentions = mentionIds(id, body);
+    const mentioned = mentions.ids(id, body);
     setDraft(id, '');
     t.tray = [];
-    await post(id, { body, ...(ready.length > 0 ? { attachments: ready } : {}), ...(mentions.length > 0 ? { mentions } : {}) });
+    await post(id, { body, ...(ready.length > 0 ? { attachments: ready } : {}), ...(mentioned.length > 0 ? { mentions: mentioned } : {}) });
   }
 
   /** Sends a sticker at once (as the answer, if one is being written). Like words, it waits behind anything still on its way. */
@@ -3036,10 +2663,10 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       });
     },
     event: (conversation, event) => {
-      if (event.kind === 'created') stopTyping(conversation, event.message.sender.id);   // what they were writing has arrived
+      if (event.kind === 'created') typing.stop(conversation, event.message.sender.id);   // what they were writing has arrived
       apply(conversation, event);
     },
-    typing: (conversation, userId, name) => showTyping(conversation, userId, name),
+    typing: (conversation, userId, name) => typing.show(conversation, userId, name),
     friends: () => void notices.refresh(true),
     conversations() {
       void refreshList();
@@ -3122,7 +2749,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     drafts = deps.drafts?.(me.gomId) ?? null;
     for (const [id, t] of threads) if (t.draft === '' && t.editing === null) t.draft = drafts?.load(id) ?? '';
     // A reload loses files picked but not sent, and a change being made to a sent message; typed words are kept (drafts).
-    deps.holdReload?.(() => deps.calls?.busy() === true || [...threads.values()].some((t) => t.tray.length > 0 || t.editing !== null) || recording !== null);
+    deps.holdReload?.(() => deps.calls?.busy() === true || [...threads.values()].some((t) => t.tray.length > 0 || t.editing !== null) || voice.current() !== null);
     live = deps.live(handlers);
     live.start();
     void notices.refresh(false);   // the number on the contacts icon; what is already waiting is not announced
