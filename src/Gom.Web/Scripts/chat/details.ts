@@ -114,27 +114,24 @@ export function createDetails(page: Page, chat: DetailsContext) {
     ? c.peer !== null && c.peer.deleted !== true
     : (chat.members(c.id) ?? []).some((m) => m.isMe && (m.role === 'leader' || m.role === 'deputy'));
 
-  /** Whether the note about disappearing messages is shown by a tap (a mouse needs only to hover on the ⓘ, or the keyboard to reach it). */
-  let disappearNoteOpen = false;
-
   /**
-   * Disappearing messages, in the information panel: a choice for those who may set it, else what it is. What it cannot reach is a
-   * small ⓘ beside the label whose popup floats over the panel, so the layout never moves.
+   * Disappearing messages, a page of its own in the information panel: what it does and what it cannot reach, said in the open (a
+   * warning that hides behind an icon is not read), then the lengths as buttons for those who may set it, else what it is now.
    */
   const disappearRow = (c: Conversation) => {
     const now = c.disappearSeconds ?? null;
     const name = (s: number | null) => s === null ? say.chat.disappearOffChoice : say.chat.lasts(s);
-    const closeNote = () => { disappearNoteOpen = false; update(); };
     return html`
-      <div class="info-setting" data-info-disappear @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape' && disappearNoteOpen) { e.stopPropagation(); closeNote(); } }}>
-        ${disappearNoteOpen ? html`<div class="scrim clear" data-note-scrim @click=${closeNote}></div>` : nothing}
-        <div class="setting-head"><label for="disappear">${icons.clock()} ${say.chat.disappear}</label>
-          <button class="ib note-btn" type="button" data-disappear-note aria-label=${say.chat.disappearAbout} aria-describedby="disappear-note" aria-expanded=${disappearNoteOpen ? 'true' : 'false'}
-            @click=${() => { disappearNoteOpen = !disappearNoteOpen; update(); }}>${icons.info()}</button></div>
-        <div class="note-pop" id="disappear-note" role="tooltip" ?data-open=${disappearNoteOpen}>${say.chat.disappearNote}</div>
-        ${maySetDisappear(c) ? html`<select id="disappear" .value=${liveValue(String(now ?? ''))} @change=${(e: Event) => void setDisappear(c, (e.target as HTMLSelectElement).value)}>
-            ${[null, ...limits().disappearChoices].map((s) => html`<option value=${s ?? ''} ?selected=${s === now}>${name(s)}</option>`)}</select>`
-          : html`<b>${name(now)}</b>`}
+      <div class="info-setting disappear-page" data-info-disappear>
+        <p class="warn-note" data-disappear-note role="note">${icons.info()}<span>${say.chat.disappearNote}</span></p>
+        ${maySetDisappear(c) ? html`
+          <fieldset class="choices" data-disappear-choices>
+            <legend class="sr-only">${say.chat.disappear}</legend>
+            ${[null, ...limits().disappearChoices].map((s) => html`
+              <div class="choice"><input type="radio" name="disappear" id=${`disappear-${s ?? 'off'}`} value=${s ?? ''} .checked=${liveValue(s === now)}
+                @change=${() => void setDisappear(c, s === null ? '' : String(s))}><label for=${`disappear-${s ?? 'off'}`}>${name(s)}</label></div>`)}
+          </fieldset>`
+          : html`<p class="hint">${say.chat.disappearNow}</p><b data-disappear-now>${name(now)}</b>`}
       </div>`;
   };
 

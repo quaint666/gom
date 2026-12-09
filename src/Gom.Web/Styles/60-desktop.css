@@ -21,17 +21,10 @@
 .info { flex-direction: column; gap: 12px; padding: 20px 16px; overflow-y: auto; background: var(--surface); }
 .info-top { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
 .info-top small { color: var(--muted); }
-/* Disappearing messages in the information panel: the name with a clock, then the choice (or what it is) under it. */
-.info-setting { position: relative; display: flex; flex-direction: column; gap: 6px; }
-.setting-head { display: flex; align-items: center; gap: 4px; }
-.note-btn { inline-size: 28px; block-size: 28px; color: var(--muted); }
-.note-btn .i { inline-size: 16px; block-size: 16px; }
-.note-btn[aria-expanded="true"] { color: var(--link); }
-/* The note about disappearing messages: a small popup over the panel (hover or keyboard focus on a computer, a tap on a phone). */
-.note-pop { position: absolute; z-index: 22; inset-inline: 0; inset-block-start: 34px; display: none; padding: 10px 12px; border: 1px solid var(--border); border-radius: 16px;
-  background: var(--surface); color: var(--text); font-size: 13px; line-height: 1.45; box-shadow: 0 8px 28px var(--shadow); }
-.note-pop[data-open], .info-setting:has(.note-btn:hover) .note-pop, .info-setting:has(.note-btn:focus-visible) .note-pop { display: block; }
-.info-setting label { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
+/* Disappearing messages: a page in the information panel. Its warning is in the open, a callout above the choices. */
+.info-setting { display: flex; flex-direction: column; gap: 12px; }
+.warn-note { display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: 12px 14px; border-radius: 16px; background: var(--tint); color: var(--text); font-size: 14px; line-height: 1.45; }
+.warn-note .i { flex: none; inline-size: 20px; block-size: 20px; margin-block-start: 1px; color: var(--link); }
 .info-setting .i { inline-size: 16px; block-size: 16px; }
 /* In the thread's header while it is on: a small clock (its name says how long). */
 .th-timer { display: inline-grid; place-items: center; color: var(--muted); }
