@@ -1,30 +1,16 @@
-/* the desktop shell: a narrow rail, the list, the thread and, when asked for, an info panel. A phone has none of the rail or panel. */
-.rail, .info, .info-btn, .gearmenu { display: none; }
+/* the desktop shell: the list (its foot has the three places), the thread and, when asked for, an info panel. A phone has no panel. */
+.info, .info-btn { display: none; }
 @media (min-width: 900px) {
-  .chat { grid-template-columns: 64px 340px minmax(0, 1fr); }
-  .chat[data-infostate="open"] { grid-template-columns: 64px 340px minmax(0, 1fr); }
-  .rail { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 0; background: var(--tint); border-inline-end: 1px solid var(--border); }
+  .chat { grid-template-columns: 340px minmax(0, 1fr); }
+  .chat[data-infostate="open"] { grid-template-columns: 340px minmax(0, 1fr); }
   /* The 3 px bar along the top runs across every pane, not only the thread's header, so the window's top edge is one straight
      line (an installed app's title bar has the same colour). Each pane draws its own: a conversation's colour stays over it. */
-  .rail, .list-pane, .info { border-block-start: 3px solid var(--btn); }
   .thread-pane.none { border-block-start: 3px solid var(--btn); }
-  /* The bar covers the top ends of the side borders, which would otherwise notch it where two panes meet. */
-  .rail, .list-pane { position: relative; }
-  .rail::before, .list-pane::before { content: ""; position: absolute; inset-block-start: -3px; inset-inline: 0 -1px; block-size: 3px; background: var(--btn); }
-  .rail-i { display: grid; place-items: center; inline-size: 44px; block-size: 44px; border: 0; border-radius: 12px; background: transparent; color: var(--tint-text); cursor: pointer; text-decoration: none; }
-  .rail-i:hover { background: color-mix(in srgb, var(--surface) 55%, transparent); }
-  .rail-i:active { background: var(--press); }
-  .rail-i.active { background: var(--surface); color: var(--link); }
-  .rail-i.gear { margin-block-start: auto; }
   .list-pane > .bar { display: none; }
-  .gearmenu { display: flex; flex-direction: column; position: fixed; z-index: 21; inset-inline-start: 72px; inset-block-end: 12px; inline-size: 240px; padding: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 8px 28px rgb(0 0 0 / .4); }
-  .gearmenu .mi { flex-direction: row; justify-content: flex-start; gap: 12px; min-block-size: 40px; padding: 6px 10px; font-size: 14px; text-align: start; inline-size: 100%; }
-  .gearmenu .mi .i { inline-size: 18px; block-size: 18px; }
-  .scrim[data-gear-scrim] { background: transparent; }
 }
 @media (min-width: 1200px) {
   .info-btn { display: inline-grid; }
-  .chat[data-infostate="open"] { grid-template-columns: 64px 340px minmax(0, 1fr) 340px; }
+  .chat[data-infostate="open"] { grid-template-columns: 340px minmax(0, 1fr) 340px; }
   .info { display: flex; box-shadow: inset 1px 0 var(--border); }   /* a shadow, not a border: it starts under the top bar, with no notch */
 }
 /* What is inside the panel, beside a thread on a wide screen or as its own page on a phone. */
@@ -38,8 +24,8 @@
 .note-btn .i { inline-size: 16px; block-size: 16px; }
 .note-btn[aria-expanded="true"] { color: var(--link); }
 /* The note about disappearing messages: a small popup over the panel (hover or keyboard focus on a computer, a tap on a phone). */
-.note-pop { position: absolute; z-index: 22; inset-inline: 0; inset-block-start: 34px; display: none; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px;
-  background: var(--surface); color: var(--text); font-size: 13px; line-height: 1.45; box-shadow: 0 8px 28px rgb(0 0 0 / .22); }
+.note-pop { position: absolute; z-index: 22; inset-inline: 0; inset-block-start: 34px; display: none; padding: 10px 12px; border: 1px solid var(--border); border-radius: 16px;
+  background: var(--surface); color: var(--text); font-size: 13px; line-height: 1.45; box-shadow: 0 8px 28px var(--shadow); }
 .note-pop[data-open], .info-setting:has(.note-btn:hover) .note-pop, .info-setting:has(.note-btn:focus-visible) .note-pop { display: block; }
 .info-setting label { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
 .info-setting .i { inline-size: 16px; block-size: 16px; }
@@ -102,7 +88,7 @@ button.gm-main { cursor: pointer; }
 .gd-foot { display: flex; justify-content: flex-end; gap: 8px; margin-block-start: 16px; }
 .gd-foot .btn { inline-size: auto; padding-inline: 18px; }
 .gdlg .hint { margin: 8px 0; }
-.gsearch { display: flex; align-items: center; gap: 8px; min-block-size: 44px; padding-inline: 12px; border: 1px solid var(--border); border-radius: 10px; color: var(--muted); }
+.gsearch { display: flex; align-items: center; gap: 8px; min-block-size: 44px; padding-inline: 12px; border: 1px solid var(--border); border-radius: 8px; color: var(--muted); }
 .gsearch .i { inline-size: 18px; block-size: 18px; flex: none; }
 .gsearch input { flex: 1; min-inline-size: 0; border: 0; background: none; color: var(--text); font: inherit; outline: none; }
 .gpick { max-block-size: 40dvh; overflow-y: auto; margin-block-start: 8px; }
@@ -113,7 +99,7 @@ button.gm-main { cursor: pointer; }
 .info-view { display: flex; flex-direction: column; gap: 12px; }
 /* The three actions are round buttons in a row, the name under each, in a group and in a one-to-one chat alike. */
 .info-actions { display: flex; flex-direction: row; justify-content: center; gap: 20px; }
-.info-actions .btn { display: flex; align-items: center; flex-direction: column; gap: 6px; inline-size: auto; min-block-size: 0; padding: 0; border: 0; background: none; font-size: 12.5px; font-weight: 500; color: var(--text); }
+.info-actions .btn { display: flex; align-items: center; flex-direction: column; gap: 6px; inline-size: auto; min-block-size: 0; padding: 0; border: 0; background: none; font-size: 13px; font-weight: 500; color: var(--text); }
 .info-actions .btn .i { inline-size: 20px; block-size: 20px; box-sizing: content-box; padding: 12px; border-radius: 50%; background: var(--hover); }
 .gswitch { display: flex; align-items: center; gap: 14px; min-block-size: 56px; cursor: pointer; }
 .gswitch input { inline-size: 20px; block-size: 20px; flex: none; accent-color: var(--btn); }

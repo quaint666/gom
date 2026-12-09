@@ -12,7 +12,7 @@ namespace Gom.Tests;
 public partial class StyleRulesTests
 {
     /// <summary>The parts still in the old look. Remove a part here in the same PR that restyles it.</summary>
-    private static readonly string[] NotYet = ["20-shell.css", "30-thread.css", "40-pages.css", "60-desktop.css", "70-media.css", "80-calls.css", "90-dialogs.css"];
+    private static readonly string[] NotYet = ["30-thread.css", "40-pages.css", "70-media.css", "80-calls.css", "90-dialogs.css"];
 
     private static string StylesDir()
     {
@@ -83,6 +83,16 @@ public partial class StyleRulesTests
             }
         }
         Assert.Empty(bad.Distinct());
+    }
+
+    /// <summary>The page's base rules (the body's font and colours, the icons' stroke, the hidden-for-the-eye class) come after the tokens.</summary>
+    [Fact]
+    public void The_base_rules_are_there()
+    {
+        var tokens = File.ReadAllText(Path.Combine(StylesDir(), "00-tokens.css"));
+        Assert.Contains("font-family: \"Be Vietnam Pro\"", tokens);
+        Assert.Matches(@"\.i \{[^}]*stroke: currentColor; fill: none", tokens);
+        Assert.Contains(".sr-only {", tokens);
     }
 
     [GeneratedRegex(@"/\*.*?\*/", RegexOptions.Singleline)]

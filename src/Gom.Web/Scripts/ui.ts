@@ -69,6 +69,25 @@ export const deadLink = (title: string, body: string): TemplateResult => html`
     <a class="btn secondary" href="/sign-in">${say.account.signIn}</a>
   </div>`;
 
+export type Tab = 'chats' | 'contacts' | 'settings';
+
+/**
+ * The three places at the foot of Home, Contacts and Settings (the left column's foot on a computer): Chats, Contacts, Settings. The one
+ * you are in is lit by a pill; the pill carries a view-transition name, so it slides to the next place as the page changes. `badge` is
+ * the count on Contacts where the page knows it.
+ */
+export const tabBar = (active: Tab, o: { badge?: TemplateResult | typeof nothing; onChats?: (e: MouseEvent) => void } = {}): TemplateResult => {
+  const item = (tab: Tab, href: string, label: string, icon: TemplateResult, extra: TemplateResult | typeof nothing = nothing, onClick?: (e: MouseEvent) => void) => html`
+    <a class="tab-i" href=${href} data-tab=${tab} aria-current=${active === tab ? 'page' : nothing} @click=${onClick ?? nothing}>
+      ${active === tab ? html`<span class="pill" aria-hidden="true"></span>` : nothing}<span class="tab-ic has-badge">${icon}${extra}</span><span class="tab-lb">${label}</span></a>`;
+  return html`
+    <nav class="tabbar" aria-label=${say.chat.navigation}>
+      ${item('chats', '/', say.common.chats, icons.logo(), nothing, o.onChats)}
+      ${item('contacts', '/friends', say.common.contacts, icons.users(), o.badge ?? nothing)}
+      ${item('settings', '/settings', say.common.settings, icons.gear())}
+    </nav>`;
+};
+
 export interface BarOptions { title: string; back?: string; actions?: TemplateResult | typeof nothing }
 
 export const appBar = (o: BarOptions): TemplateResult => html`

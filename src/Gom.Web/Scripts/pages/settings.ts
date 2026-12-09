@@ -8,7 +8,7 @@ import { mountStorage } from './storage.js';
 import { applyBlack, applyPalette, chosenScheme, chooseScheme, rememberPattern, storedBlack, storedPalette, storedPattern, type Choice, type Palette, type Pattern } from '../theme.js';
 import type { Installer } from '../install.js';
 import { NO_PUSH_SERVICE, type Pusher } from '../push.js';
-import { appBar, avatar, codeField, errorBox, formatTime, outside, passwordField, coverStrip, coverUrl, viewable, viewedAvatarUrl } from '../ui.js';
+import { appBar, tabBar, avatar, codeField, errorBox, formatTime, outside, passwordField, coverStrip, coverUrl, viewable, viewedAvatarUrl } from '../ui.js';
 import { lookPicker, type LookTab } from '../lookpicker.js';
 import { dismissDialog } from '../motion.js';
 import { errorText, passwordHint } from '../text.js';
@@ -417,11 +417,12 @@ export function mountSettings(root: HTMLElement, api: Api, go: (path: string) =>
   const view = () => html`
     <div class="settings" data-open=${section ?? ''}>
       <div class="settings-menu">
-        ${appBar({ title: say.settings.title, back: '/' })}
+        ${appBar({ title: say.settings.title })}
         <div class="page">
           ${section === null ? errorBox(error) : nothing}
           ${user === null ? nothing : menu(user)}
         </div>
+        ${tabBar('settings')}
       </div>
       <div class="settings-pane">
         ${appBar({ title: title(openPart()), back: '/settings' })}

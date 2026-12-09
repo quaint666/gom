@@ -80,6 +80,14 @@ describe('sign-in remembers where you were going', () => {
 });
 
 describe('friends page', () => {
+  it('has the three places at the foot with Contacts lit, and no way back arrow in the top row', async () => {
+    mountFriends(root, fakeApi(), vi.fn(), 'https://gom.test');
+    await flush();
+    expect(root.querySelector('.tabbar [aria-current="page"]')!.getAttribute('href')).toBe('/friends');
+    expect(root.querySelectorAll('.tabbar .tab-i')).toHaveLength(3);
+    expect(root.querySelector('header.bar a[aria-label]')).toBeNull();
+  });
+
   const lists = {
     friends: [{ gomId: 'minh', displayName: 'Minh' }],
     incoming: [{ id: 'u-lan', gomId: 'lan', displayName: 'Lan', createdAt: '2026-12-01T09:00:00Z' }],

@@ -220,8 +220,19 @@ describe('chat: the list', () => {
   it('always has links to friends and settings', async () => {
     start();
     await flush();
-    expect(root.querySelector('header a[href="/friends"]')).not.toBeNull();
-    expect(root.querySelector('header a[href="/settings"]')).not.toBeNull();
+    expect(root.querySelector('.tabbar a[href="/friends"]')).not.toBeNull();
+    expect(root.querySelector('.tabbar a[href="/settings"]')).not.toBeNull();
+  });
+
+  it('has the three places at the foot, with Chats lit by the pill, in this order', async () => {
+    start();
+    await flush();
+    const places = [...root.querySelectorAll<HTMLAnchorElement>('.tabbar .tab-i')];
+    expect(places.map((a) => a.getAttribute('href'))).toEqual(['/', '/friends', '/settings']);
+    expect(places.map((a) => a.getAttribute('aria-current'))).toEqual(['page', null, null]);
+    expect(root.querySelectorAll('.tabbar .pill')).toHaveLength(1);
+    expect(text(places[0]!)).toBe('Trò chuyện');
+    expect(places[0]!.querySelector('svg.logo-mark')).not.toBeNull();   // Chats is Gom's mark
   });
 });
 
@@ -230,10 +241,10 @@ describe('chat: friend requests', () => {
   const minh = { gomId: 'minh', displayName: 'Minh' };
   const lists = (incoming: typeof asker[], friends: typeof minh[] = []) => vi.fn(async () => ok({ friends, incoming, outgoing: [] }));
 
-  it('puts the number of requests waiting on the contacts icon, on both layouts, and nothing when none wait', async () => {
+  it('puts the number of requests waiting on the contacts icon, and nothing when none wait', async () => {
     start({ api: { friends: lists([asker, { ...asker, id: 'u-hoa', gomId: 'hoa', displayName: 'Hoa' }]) } });
     await flush();
-    expect(root.querySelectorAll('a[href="/friends"] [data-requests]').length).toBe(2);   // the narrow bar's and the wide rail's
+    expect(root.querySelectorAll('a[href="/friends"] [data-requests]').length).toBe(1);
     expect(text(root.querySelector('a[href="/friends"] [data-requests]')!)).toBe('2');
     expect(root.querySelector('[data-requests]')!.getAttribute('aria-label')).toBe('2 lời mời kết bạn');
   });
@@ -1371,8 +1382,8 @@ describe('chat: groups', () => {
   it('has one way into friends and groups (the contacts page) in the header, and settings stays where it was', async () => {
     start({ chats: [] });
     await flush();
-    expect(root.querySelector('header a[href="/friends"]')).not.toBeNull();
-    expect(root.querySelector('header a[href="/settings"]')).not.toBeNull();
+    expect(root.querySelector('.tabbar a[href="/friends"]')).not.toBeNull();
+    expect(root.querySelector('.tabbar a[href="/settings"]')).not.toBeNull();
     expect(root.querySelector('header a[href="/groups/new"]')).toBeNull();
   });
 
@@ -4272,7 +4283,7 @@ describe('chat: avatars and the header', () => {
     start({ chats: [chat(C1, 'Minh', { lastSeq: 0 })] });
     await flush();
     expect(root.querySelectorAll('.list-pane header button')).toHaveLength(0);
-    expect(root.querySelector('.list-pane header a[href="/settings"]')).not.toBeNull();
+    expect(root.querySelector('.list-pane .tabbar a[href="/settings"]')).not.toBeNull();
   });
 
   it('colours the avatar beside a message in a group by the sender\'s name', async () => {
@@ -4294,7 +4305,7 @@ describe('chat: avatars and the header', () => {
   });
 });
 
-describe('chat: the desktop shell (rail, gear menu, info panel)', () => {
+describe('chat: the desktop shell (info panel)', () => {
   const G = '33333333-3333-4333-8333-333333333333';
   const group = (): Conversation => ({ id: G, kind: 'group', title: 'Nhóm nhà', peer: null, lastSeq: 1, lastReadSeq: 1, unread: 0, lastMessage: null, memberCount: 2 });
   const people = [
@@ -4302,37 +4313,6 @@ describe('chat: the desktop shell (rail, gear menu, info panel)', () => {
     { id: 'u-a', displayName: 'Anh', isMe: false, isFriend: true, gomId: 'anh', request: 'none' as const, role: 'member' as const },
   ];
   beforeEach(() => { try { localStorage.removeItem('gom-info'); } catch { /* nothing to clear */ } });
-
-  it('opens the gear menu from the rail, closes it with Escape or a click outside, and offers sign-out', async () => {
-    const h = start({ chats: [chat(C1, 'Minh')], api: { signOut: vi.fn(async () => ok(undefined)) } });
-    await flush();
-    expect(root.querySelector('.gearmenu')).toBeNull();
-    root.querySelector<HTMLButtonElement>('[data-gear]')!.click();
-    await flush();
-    expect(root.querySelector('.gearmenu a[href="/settings"]')).not.toBeNull();
-    root.querySelector('.gearmenu')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    await flush();
-    expect(root.querySelector('.gearmenu')).toBeNull();
-    root.querySelector<HTMLButtonElement>('[data-gear]')!.click();
-    await flush();
-    root.querySelector<HTMLElement>('[data-gear-scrim]')!.click();
-    await flush();
-    expect(root.querySelector('.gearmenu')).toBeNull();
-    root.querySelector<HTMLButtonElement>('[data-gear]')!.click();
-    await flush();
-    root.querySelector<HTMLButtonElement>('[data-signout]')!.click();
-    await flush();
-    expect(h.api.signOut).toHaveBeenCalledOnce();
-    expect(h.go).toHaveBeenCalledWith('/sign-in');
-  });
-
-  it('shows the owner link in the gear menu only to the owner', async () => {
-    start({ chats: [chat(C1, 'Minh')] });
-    await flush();
-    root.querySelector<HTMLButtonElement>('[data-gear]')!.click();
-    await flush();
-    expect(root.querySelector('.gearmenu a[href="/owner"]')).toBeNull();
-  });
 
   it('opens an info panel with the pins and the members of a group, and remembers that it is open', async () => {
     const pinned = msg(1, 'mom', 'ghim này', at(10), G);
@@ -5380,18 +5360,6 @@ describe('chat: notices in a group', () => {
     await flush();
     expect(text(root.querySelector('[data-notice]')!)).toBe('Minh đã rời nhóm');
     expect(root.querySelector('[data-jump-bottom]')).toBeNull();
-  });
-});
-
-describe('chat: the account menu', () => {
-  it('shows a door beside the sign-out entry, like the other entries have their icons', async () => {
-    start({ path: '/', chats: [chat(C1, 'Minh')] });
-    await flush();
-    root.querySelector<HTMLButtonElement>('[data-gear]')!.click();
-    await flush();
-    const signOut = root.querySelector('[data-signout]')!;
-    expect(signOut.querySelector('svg.i path')).not.toBeNull();
-    expect(text(signOut)).toBe('Đăng xuất');
   });
 });
 
