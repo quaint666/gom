@@ -2,8 +2,8 @@ import { html, nothing, render, type TemplateResult } from 'lit-html';
 import { live as liveValue } from 'lit-html/directives/live.js';
 import { repeat } from 'lit-html/directives/repeat.js';
 import type { Pusher } from '../push.js';
-import type { Api, Attachment, ChatEvent, ChatMessage, Conversation, Failure, GroupMember, MediaItem, Person, Reply, User } from '../api.js';
-import { CLIP, avatarTone, buildThread, callPreview, clock, initials, listTime, mergeMedia, mergeMessages, missedByMe, playLength, type Shown } from '../chat/model.js';
+import type { Api, Attachment, ChatEvent, ChatMessage, Conversation, Failure, GroupMember, Person, Reply, User } from '../api.js';
+import { CLIP, avatarTone, buildThread, callPreview, initials, listTime, mergeMessages, missedByMe, playLength, type Shown } from '../chat/model.js';
 import type { LiveControl, LiveHandlers } from '../chat/live.js';
 import * as icons from '../icons.js';
 import { endsHold, forgetHold, menuItem, menuPoint, placeMenu as placeMenuAt, pressOnShade } from '../menu.js';
@@ -12,6 +12,7 @@ import { createFriendNotices } from '../chat/friendnotices.js';
 import { createMentions } from '../chat/mentions.js';
 import { createTyping } from '../chat/typing.js';
 import { createViewer } from '../chat/viewer.js';
+import { createDetails } from '../chat/details.js';
 import { createMessages } from '../chat/messages.js';
 import { createChoices } from '../chat/choices.js';
 import { createGestures } from '../chat/gestures.js';
@@ -30,7 +31,7 @@ import { createPushOffer } from '../chat/pushoffer.js';
 import { dismissMenu, leaveInfo, leaveSheet, slideThread } from '../motion.js';
 import { avatarUrl, errorBox, outside } from '../ui.js';
 import { matches } from '../search.js';
-import { clip, errorText, formatSize } from '../text.js';
+import { clip } from '../text.js';
 import { storedPattern } from '../theme.js';
 import { limits } from '../limits.js';
 import { say } from '../say.js';
@@ -82,9 +83,6 @@ export interface OutboxItem { conversation: string; clientId: string; body: stri
 const SLOW_RETRY_MS = 1000;
 const COPY_NOTE_MS = 2000;
 export { isVideoFile, playLength, type PreparedVideo };
-
-/** Which list of the side panel an attachment is in: videos are with the pictures, as in a phone's gallery. */
-const shelf = (a: Attachment): 'image' | 'file' => a.kind === 'file' ? 'file' : 'image';
 
 const CONVERSATION_PATH = /^\/c\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
 const GAP_NEAR_BOTTOM_PX = 80;
@@ -180,9 +178,14 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     retry: (conversation, clientId) => outbox.retry(conversation, clientId), discard: (conversation, clientId) => outbox.discard(conversation, clientId),
     chips: (m) => reactions.chips(m), gestures,
   });
+  const details = createDetails(page, {
+    myId: () => me?.id, members: (id) => people.get(id), isMuted: (c) => isMuted(c), bell: (c) => choices.bell(c), look: (c) => choices.look(c),
+    search: () => search.start(), reveal: (m) => void search.reveal(m), view: (id, attachment) => viewer.open(id, attachment, null),
+    picturesChanged: (id) => viewer.changed(id), pane: (c) => infoPane.view(c), closeInfoPage: () => closeInfoPage(), back: () => backFromInfoPage(), note: (words) => { notice = words; },
+  });
   const viewer = createViewer(page, {
-    openId: () => openId, myId: () => me?.id, thread: (id) => threadOf(id), media: (id) => mediaOf(id),
-    loadMedia: (id, kind, older, to) => loadMedia(id, kind, older, to), forward: (a) => forward.start('', [a]),
+    openId: () => openId, myId: () => me?.id, thread: (id) => threadOf(id), media: (id) => details.lists(id),
+    loadMedia: (id, kind, older, to) => details.load(id, kind, older, to), forward: (a) => forward.start('', [a]),
     reveal: (message, conversation) => void search.reveal({ id: message, conversationId: conversation }), words: (body) => messages.words(body),
   });
   const notices = createFriendNotices(page, { writeTo: (gomId) => writeTo(gomId), openFriends: () => go('/friends') });
@@ -190,15 +193,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   function idFromPath(): string | null { return CONVERSATION_PATH.exec(deps.nav.path())?.[1]?.toLowerCase() ?? null; }
   const chatOf = (id: string | null): Conversation | undefined => (id === null ? undefined : chats?.find((c) => c.id === id));
   const newestSeq = (t: Thread): number => t.messages[t.messages.length - 1]?.seq ?? 0;
-
-  /** What the side panel lists for a conversation, asked of the server a page at a time (not only what the thread has loaded). */
-  interface MediaList { items: MediaItem[]; hasMore: boolean; loading: boolean; loaded: boolean }
-  const mediaLists = new Map<string, Record<'image' | 'file', MediaList>>();
-  function mediaOf(id: string): Record<'image' | 'file', MediaList> {
-    let m = mediaLists.get(id);
-    if (m === undefined) { m = { image: { items: [], hasMore: false, loading: false, loaded: false }, file: { items: [], hasMore: false, loading: false, loaded: false } }; mediaLists.set(id, m); }
-    return m;
-  }
 
   function threadOf(id: string): Thread {
     let t = threads.get(id);
@@ -369,7 +363,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     if (openId === null) return;
     infoPage = true;
     deps.nav.push(`/c/${openId}#info`);
-    void loadPeople(openId); void loadMedia(openId, 'image'); void loadMedia(openId, 'file');
+    void loadPeople(openId); void details.load(openId, 'image'); void details.load(openId, 'file');
     update();
   }
 
@@ -405,7 +399,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   function setInfo(open: boolean): void {
     infoOpen = open;
     try { localStorage.setItem('gom-info', infoOpen ? '1' : '0'); } catch { /* it is just not remembered */ }
-    if (infoOpen && openId !== null) { void loadPeople(openId); void loadMedia(openId, 'image'); void loadMedia(openId, 'file'); }
+    if (infoOpen && openId !== null) { void loadPeople(openId); void details.load(openId, 'image'); void details.load(openId, 'file'); }
     update();
   }
 
@@ -417,131 +411,15 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     update();
   }
 
-  /** Asks the server for a page of the side panel's list: the first (once), or the next one after what is shown. A failure leaves the list as it is. */
-  /** A page of the list; `more`: the one after what is here; `to`: every one back to that picture at once. */
-  async function loadMedia(id: string, kind: 'image' | 'file', more = false, to?: string): Promise<void> {
-    const list = mediaOf(id)[kind];
-    if (list.loading || (more ? !list.hasMore : list.loaded)) return;
-    list.loading = true;
-    update();
-    const result = await api.media(id, kind, more ? list.items[list.items.length - 1]?.seq : undefined, to);
-    list.loading = false;
-    if (result.ok) {
-      list.items = mergeMedia(list.items, result.data.items);
-      list.hasMore = result.data.hasMore;
-      list.loaded = true;
-      // Older pictures come in front of the one the viewer shows: the strip is moved so the same picture stays in view.
-      if (kind === 'image') viewer.changed(id);
-    }
-    update();
-  }
-
-  /** The pictures and files of the open conversation, in the side panel. A new page comes with "Xem thêm". */
-  const media = (id: string) => {
-    const { image, file } = mediaOf(id);
-    const more = (kind: 'image' | 'file', list: MediaList) => !list.hasMore ? nothing
-      : html`<button class="btn secondary small" type="button" data-info-more=${kind} ?disabled=${list.loading} @click=${() => void loadMedia(id, kind, true)}>${say.common.seeMore}</button>`;
-    return html`
-      ${image.items.length === 0 ? nothing : html`<h3>${say.chat.picturesHeading}</h3>
-        <div class="info-media" data-info-media>${image.items.map(({ attachment: a }) => html`
-          <button class=${`pic ${a.kind === 'video' ? 'vtile' : ''}`} type="button" data-info-pic=${a.id} aria-label=${a.kind === 'video' ? say.chat.videoLabel(a.name, playLength(a.durationMs)) : a.name} @click=${() => viewer.open(id, a.id, null)}><img src=${`/api/attachments/${a.id}/thumb`} alt="" loading="lazy">${a.kind === 'video' ? html`<span class="tray-play" aria-hidden="true">${icons.play()}</span>` : nothing}</button>`)}</div>
-        ${more('image', image)}`}
-      ${file.items.length === 0 ? nothing : html`<h3>${say.chat.filesHeading}</h3>
-        <ul class="info-list" data-info-files>${file.items.map(({ attachment: a }) => html`<li><a class="filecard" href=${`/api/attachments/${a.id}`} download=${a.name}>${icons.file()}<span class="fi"><b>${a.name}</b><small>${formatSize(a.size)}</small></span></a></li>`)}</ul>
-        ${more('file', file)}`}`;
-  };
-
-  /**
-   * The panel beside a thread: who it is, ways to find things in it, what is pinned, and who is in a group. As a phone's page
-   * (`page`) it also ends with what the list's menu offers for the conversation.
-   */
-  const infoPanel = (c: Conversation, t: Thread, page = false) => {
-    paneNow = { t, page };
-    return html`
-    <aside class="info" aria-label=${say.chat.info} data-info-panel>
-      ${infoPane.view(c)}
-    </aside>`;
-  };
-
-  /** What the panel is drawing now (the group pane asks for the thread's pins and whether this is a phone's page). */
-  let paneNow: { t: Thread; page: boolean } | null = null;
-
-  /** Search in the conversation, mute and its colours, with how long a mute lasts. */
-  const infoActions = (c: Conversation) => html`
-      <div class="info-actions">
-        <button class="btn secondary small" type="button" data-info-search aria-label=${say.chat.searchMessages} title=${say.chat.searchMessages} @click=${() => { if (paneNow?.page) closeInfoPage(); search.start(); }}>${icons.search()}<span class="lbl">${say.chat.searchMessages}</span></button>
-        <button class="btn secondary small" type="button" data-info-mute aria-label=${isMuted(c) ? say.common.unmute : say.common.mute} title=${isMuted(c) ? say.common.unmute : say.common.mute} @click=${() => choices.bell(c)}>${isMuted(c) ? icons.bellOff() : icons.bell()}<span class="lbl">${isMuted(c) ? say.common.unmute : say.common.mute}</span></button>
-        ${c.kind === 'announce' ? nothing : html`<button class="btn secondary small" type="button" data-info-look aria-label=${say.chat.look} title=${say.chat.look} @click=${() => choices.look(c)}>${icons.palette()}<span class="lbl">${say.chat.look}</span></button>`}
-      </div>
-      ${isMuted(c) && c.mutedUntil ? html`<p class="hint" data-muted-until>${say.chat.mutedUntil(clock(c.mutedUntil))}</p>` : nothing}`;
-
-  const infoPins = () => (paneNow?.t.pins.length ?? 0) === 0 ? nothing : html`
-        <h3>${say.chat.pinned}</h3>
-        <ul class="info-list">${paneNow!.t.pins.map((p) => html`<li><button type="button" class="result" data-info-pin=${p.id} @click=${() => void search.reveal(p)}>
-          <b>${p.sender.id === me?.id ? say.common.you : p.sender.displayName}</b><small>${listTime(p.createdAt, deps.now())}</small>
-          <span>${clip(p.body, CLIP.pin)}</span></button></li>`)}</ul>`;
-
   /** A group's information: its own pane (members, changes in place), with the shared pieces handed in. */
   const infoPane = createInfoPane({
     root, api, update, openCard: (id) => personCard.open(id),
     members: (id) => people.get(id), setMembers: (id, m) => { people.set(id, m); },
     refreshList: () => refreshList(), showInfo, block: (c) => personCard.askBlock(c.peer!.id), leave: (id) => leaveGroup(id), outside: (close) => outside(close),
-    picture: (c) => chatAvatar(c, 'xl'), subline: (c) => c.kind === 'announce' ? say.chat.announcementsSub : peerLine(c),
-    actions: (c) => infoActions(c), pins: () => infoPins(), media: (c) => html`${media(c.id)}`, disappear: (c) => disappearRow(c),
+    picture: (c) => chatAvatar(c, 'xl'), subline: (c) => c.kind === 'announce' ? say.chat.announcementsSub : details.peerLine(c),
+    actions: (c) => details.actions(c), pins: () => details.pins(), media: (c) => html`${details.media(c.id)}`, disappear: (c) => details.disappear(c),
     disband: (id) => disbandGroup(id),
   });
-
-  /** In a one-to-one chat either person may set it (the server checks they are still friends); in a group, the leader and the deputies. */
-  const maySetDisappear = (c: Conversation): boolean => c.kind === 'direct'
-    ? c.peer !== null && c.peer.deleted !== true
-    : (people.get(c.id) ?? []).some((m) => m.isMe && (m.role === 'leader' || m.role === 'deputy'));
-
-  /** Whether the note about disappearing messages is shown by a tap (a mouse needs only to hover on the ⓘ, or the keyboard to reach it). */
-  let disappearNoteOpen = false;
-
-  /**
-   * Disappearing messages, in the information panel: a choice for those who may set it, else what it is. What it cannot reach is a
-   * small ⓘ beside the label whose popup floats over the panel, so the layout never moves.
-   */
-  const disappearRow = (c: Conversation) => {
-    const now = c.disappearSeconds ?? null;
-    const name = (s: number | null) => s === null ? say.chat.disappearOffChoice : say.chat.lasts(s);
-    const closeNote = () => { disappearNoteOpen = false; update(); };
-    return html`
-      <div class="info-setting" data-info-disappear @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape' && disappearNoteOpen) { e.stopPropagation(); closeNote(); } }}>
-        ${disappearNoteOpen ? html`<div class="scrim clear" data-note-scrim @click=${closeNote}></div>` : nothing}
-        <div class="setting-head"><label for="disappear">${icons.clock()} ${say.chat.disappear}</label>
-          <button class="ib note-btn" type="button" data-disappear-note aria-label=${say.chat.disappearAbout} aria-describedby="disappear-note" aria-expanded=${disappearNoteOpen ? 'true' : 'false'}
-            @click=${() => { disappearNoteOpen = !disappearNoteOpen; update(); }}>${icons.info()}</button></div>
-        <div class="note-pop" id="disappear-note" role="tooltip" ?data-open=${disappearNoteOpen}>${say.chat.disappearNote}</div>
-        ${maySetDisappear(c) ? html`<select id="disappear" .value=${liveValue(String(now ?? ''))} @change=${(e: Event) => void setDisappear(c, (e.target as HTMLSelectElement).value)}>
-            ${[null, ...limits().disappearChoices].map((s) => html`<option value=${s ?? ''} ?selected=${s === now}>${name(s)}</option>`)}</select>`
-          : html`<b>${name(now)}</b>`}
-      </div>`;
-  };
-
-  async function setDisappear(c: Conversation, value: string): Promise<void> {
-    const seconds = value === '' ? null : Number(value);
-    const before = c.disappearSeconds ?? null;
-    c.disappearSeconds = seconds;   // the line in the conversation and the list follow from the server
-    update();
-    const result = await api.setDisappear(c.id, seconds);
-    if (!result.ok) { c.disappearSeconds = before; notice = errorText(result); update(); }
-  }
-
-  /** A phone: the information as a page over the thread, with a way back. */
-  const infoSheet = (c: Conversation, t: Thread) => html`
-    <div class="info-sheet" data-info-page>
-      <header class="th-head"><button class="ib back" type="button" aria-label=${say.common.back} data-info-page-close @click=${backFromInfoPage}>${icons.back()}</button>
-        <b>${say.chat.infoTitle}</b></header>
-      ${infoPanel(c, t, true)}
-    </div>`;
-
-  /** Under a 1:1 conversation's name: their Gom ID only (H: the groups you share are in the info panel, so the line never wraps on a phone). */
-  function peerLine(c: Conversation): string {
-    if (c.peer?.deleted) return say.chat.accountDeletedShort;
-    return c.peer?.gomId ? `@${c.peer.gomId}` : '';
-  }
 
   function threadPane(): TemplateResult {
     const c = chatOf(openId);
@@ -562,7 +440,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
           <a class="ib back" href="/" aria-label=${say.common.back} @click=${onBack}>${icons.back()}</a>
           ${headAvatar(c)}
           ${c?.peer ? html`<button class="th-title as-link" type="button" data-peer-card aria-label=${say.chat.seeInfo(c.title ?? '')} @click=${() => personCard.open(c.peer!.id)}>
-              <b>${c.title ?? '…'}</b><small>${peerLine(c)}</small></button>`
+              <b>${c.title ?? '…'}</b><small>${details.peerLine(c)}</small></button>`
             : c?.kind === 'group' ? html`<button class="th-title as-link" type="button" data-group-info aria-label=${say.chat.groupInfo} @click=${() => infoPane.openCard(c)}>
               <b>${c.title ?? '…'}</b><small>${say.common.members(c.memberCount ?? 0)}</small></button>`
             : html`<div class="th-title"><b>${c?.title ?? '…'}</b>${c?.kind === 'announce' ? html`<small>${say.chat.announcementsSub}</small>` : nothing}</div>`}
@@ -679,8 +557,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
         ${me === null || chats === null ? nothing : shownChats().length === 0 && filter === '' ? empty() : listView()}
       </section>
       ${threadPane()}
-      ${openId !== null && infoOpen && chatOf(openId) !== undefined ? infoPanel(chatOf(openId)!, threadOf(openId)) : nothing}
-      ${openId !== null && infoPage && chatOf(openId) !== undefined ? infoSheet(chatOf(openId)!, threadOf(openId)) : nothing}
+      ${openId !== null && infoOpen && chatOf(openId) !== undefined ? details.panel(chatOf(openId)!, threadOf(openId)) : nothing}
+      ${openId !== null && infoPage && chatOf(openId) !== undefined ? details.sheet(chatOf(openId)!, threadOf(openId)) : nothing}
       ${listMenu.view()}
       ${openId === null ? personCard.view() : nothing}
       ${choices.muteView()}
@@ -860,7 +738,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     // A 1:1 conversation's info panel lists the groups you share: that comes from the person's card, asked for as it opens.
     if (c?.peer && !personCard.has(c.peer.id)) void personCard.load(c.peer.id);
     markRead(id);
-    if (infoOpen) { void loadMedia(id, 'image'); void loadMedia(id, 'file'); }
+    if (infoOpen) { void details.load(id, 'image'); void details.load(id, 'file'); }
     // A group's members are asked for when it opens: the side panel lists them, and the thread shows their pictures.
     void loadPeople(id);
   }
@@ -984,13 +862,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     // A message taken back leaves the viewer (if its picture was the one shown, the viewer is gone); the others keep their place.
     if (event.kind === 'deleted') viewer.changed(conversation);
 
-    // The side panel's list follows: a new message's pictures and files join it, a message taken back leaves it, changed words follow.
-    const lists = mediaLists.get(conversation);
-    if (lists !== undefined) {
-      if (event.kind === 'deleted') for (const k of ['image', 'file'] as const) lists[k].items = lists[k].items.filter((i) => i.messageId !== message.id);
-      else if (event.kind === 'created') for (const a of message.attachments ?? []) lists[shelf(a)].items = mergeMedia(lists[shelf(a)].items, [{ attachment: a, messageId: message.id, seq: message.seq, createdAt: message.createdAt, sender: message.sender, body: message.body }]);
-      else for (const k of ['image', 'file'] as const) lists[k].items = lists[k].items.map((i) => i.messageId === message.id ? { ...i, body: message.body } : i);
-    }
+    details.follow(conversation, event);
 
     const t = threads.get(conversation);
     if (t !== undefined) {
@@ -1053,14 +925,14 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
    * conversation is asked for again: the thread from its newest page (with its pins), and the side panel's lists. The viewer closes.
    */
   function afterTrim(id: string): void {
-    mediaLists.delete(id);
+    details.forget(id);
     if (viewer.conversation() === id) viewer.close();
     const t = threads.get(id);
     if (t?.loaded) {
       t.messages = []; t.hasMore = false; t.loaded = false;
       if (id === openId) void loadHistory(id);
     }
-    if (id === openId && infoOpen) { void loadMedia(id, 'image'); void loadMedia(id, 'file'); }
+    if (id === openId && infoOpen) { void details.load(id, 'image'); void details.load(id, 'file'); }
     update();
   }
 
@@ -1085,7 +957,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   /** Takes a conversation out of the list; with `thread`, what this page holds of its messages goes too. */
   function forget(id: string, thread: boolean): void {
     chats = (chats ?? []).filter((x) => x.id !== id);
-    if (thread) { const t = threads.get(id); if (t !== undefined) { t.messages = []; t.pins = []; t.hasMore = false; t.loaded = false; } mediaLists.delete(id); }
+    if (thread) { const t = threads.get(id); if (t !== undefined) { t.messages = []; t.pins = []; t.hasMore = false; t.loaded = false; } details.forget(id); }
     if (openId === id) { deps.nav.push('/'); openId = null; }
     update();
   }
@@ -1217,8 +1089,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   /** Takes a message out of this device's view: it goes from the thread, and the list is asked again (the preview may have changed). */
   function drop(conversation: string, messageId: string): void {
     viewer.changed(conversation);
-    const lists = mediaLists.get(conversation);
-    if (lists !== undefined) for (const k of ['image', 'file'] as const) lists[k].items = lists[k].items.filter((i) => i.messageId !== messageId);
+    details.removed(conversation, messageId);
     const t = threads.get(conversation);
     if (t !== undefined) {
       t.messages = t.messages.filter((x) => x.id !== messageId);
