@@ -4441,14 +4441,33 @@ describe('chat: videos', () => {
     await flush(); await flush();
   };
 
-  it('has a button for pictures and videos beside the one for any file, as on a phone', async () => {
+  it('has one "+" before the field, whose menu offers pictures and videos and any file', async () => {
     open();
+    await flush();
+    expect(root.querySelector('[data-gallery]')).toBeNull();
+    root.querySelector<HTMLButtonElement>('[data-plus]')!.click();
     await flush();
     const gallery = root.querySelector<HTMLInputElement>('input[name="gallery"]')!;
     expect(gallery.accept).toBe('image/*,video/*');
     expect(gallery.multiple).toBe(true);
-    expect(root.querySelector('[data-gallery]')!.getAttribute('aria-label')).toBe('Gửi ảnh hoặc video');
+    expect(text(root.querySelector('[data-gallery]')!)).toBe('Gửi ảnh hoặc video');
+    expect(text(root.querySelector('[data-attach]')!)).toBe('Đính kèm tệp');
     expect(root.querySelector<HTMLInputElement>('input[name="files"]')!.accept).toBe('');
+  });
+
+  it('closes the "+" menu with Escape, with a tap outside, and once a choice is made', async () => {
+    open();
+    await flush();
+    const plus = () => root.querySelector<HTMLButtonElement>('[data-plus]')!;
+    plus().click(); await flush();
+    root.querySelector('.attach-menu')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await flush();
+    expect(root.querySelector('.attach-menu')).toBeNull();
+    plus().click(); await flush();
+    root.querySelector<HTMLElement>('[data-attach-scrim]')!.click(); await flush();
+    expect(root.querySelector('.attach-menu')).toBeNull();
+    plus().click(); await flush();
+    root.querySelector<HTMLButtonElement>('[data-gallery]')!.click(); await flush();
+    expect(root.querySelector('.attach-menu')).toBeNull();
   });
 
   it('makes a video smaller on the device, showing how far it is, then sends it as an MP4 with its still picture', async () => {

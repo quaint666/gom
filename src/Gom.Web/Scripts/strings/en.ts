@@ -835,6 +835,7 @@ export const en: Strings = {
     toMention: 'Go to the message that mentions you',
     yourself: 'yourself',
     cancelReply: 'Cancel reply',
+    plus: 'Add a picture, video or file',
     attach: 'Attach a file',
     picturesAndVideos: 'Send pictures or videos',
     typeMessage: 'Type a message',

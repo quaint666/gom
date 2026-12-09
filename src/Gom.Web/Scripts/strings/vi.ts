@@ -848,6 +848,7 @@ export const vi = {
     yourself: 'chính bạn',
     cancelReply: 'Hủy trả lời',
     attach: 'Đính kèm tệp',
+    plus: 'Thêm ảnh, video hoặc tệp',
     picturesAndVideos: 'Gửi ảnh hoặc video',
     typeMessage: 'Nhập tin nhắn',
     picker: 'Emoji và nhãn dán',

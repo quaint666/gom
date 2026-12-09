@@ -106,6 +106,9 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   /** The search bar of the open conversation: what was asked, and what came back (null while waiting for the first answer). */
   /** Messages that just arrived from someone else in the open chat: they rise in once, and are forgotten a moment later. */
   const fresh = new Set<string>();
+  /** The "+" beside the message field: its two choices, pictures and videos or a file, in a small menu. */
+  let attachOpen = false;
+  const closeAttach = (): void => { attachOpen = false; update(); };
   /** The info panel beside a thread (its open or closed state is remembered on this device). */
   let infoOpen = ((): boolean => { try { return localStorage.getItem('gom-info') === '1'; } catch { return false; } })();
   /** A phone: the conversation's information shown as its own page (never remembered), and its "clear" question. */
@@ -493,10 +496,16 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
           ${voice.current()?.conversation === openId ? voice.bar(voice.current()!) : html`
           <form class="composer" @submit=${(e: Event) => { e.preventDefault(); void send(openId!); }}>
             ${t.editing === null ? html`
-              <button class="ib attach" type="button" data-gallery aria-label=${say.chat.picturesAndVideos} @click=${() => root.querySelector<HTMLInputElement>('input[name="gallery"]')?.click()}>${icons.image()}</button>
+              <button class="ib attach" type="button" data-plus aria-label=${say.chat.plus} aria-haspopup="menu" aria-expanded=${attachOpen ? 'true' : 'false'}
+                @click=${() => { attachOpen = !attachOpen; update(); }}>${icons.plus()}</button>
+              ${attachOpen ? html`
+                <div class="scrim" data-attach-scrim @click=${closeAttach}></div>
+                <div class="attach-menu" role="menu" aria-label=${say.chat.plus} @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') closeAttach(); }}>
+                  <button class="mi" type="button" role="menuitem" data-gallery @click=${() => { closeAttach(); root.querySelector<HTMLInputElement>('input[name="gallery"]')?.click(); }}>${icons.image()}<span>${say.chat.picturesAndVideos}</span></button>
+                  <button class="mi" type="button" role="menuitem" data-attach @click=${() => { closeAttach(); root.querySelector<HTMLInputElement>('input[name="files"]')?.click(); }}>${icons.attach()}<span>${say.chat.attach}</span></button>
+                </div>` : nothing}
               <input class="file-input" type="file" name="gallery" accept="image/*,video/*" multiple tabindex="-1" aria-hidden="true"
                 @change=${(e: Event) => { const input = e.target as HTMLInputElement; tray.add(openId!, [...(input.files ?? [])]); input.value = ''; }}>
-              <button class="ib attach" type="button" data-attach aria-label=${say.chat.attach} @click=${() => root.querySelector<HTMLInputElement>('input[name="files"]')?.click()}>${icons.attach()}</button>
               <input class="file-input" type="file" name="files" multiple tabindex="-1" aria-hidden="true"
                 @change=${(e: Event) => { const input = e.target as HTMLInputElement; tray.add(openId!, [...(input.files ?? [])]); input.value = ''; }}>` : nothing}
             <div class="field">
