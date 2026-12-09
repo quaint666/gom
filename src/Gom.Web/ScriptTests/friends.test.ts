@@ -179,24 +179,15 @@ describe('friends page', () => {
       expect(root.querySelector('[data-person] button[data-contact-cover], [data-person] button[data-contact-picture]')).toBeNull();
     });
 
-    it('unfolds the shared groups in place, each opening its chat', async () => {
+    it('does not list the groups in common on a friend page (the chat has them)', async () => {
       await mountMinh();
-      expect(root.querySelector('[data-shared]')).toBeNull();
-      const row = root.querySelector<HTMLButtonElement>('[data-row="shared"]')!;
-      expect(text(row)).toContain('Nhóm chung');
-      expect(text(row)).toContain('2');
-      row.click(); await flush();
-      expect(root.querySelector('[data-row="shared"]')!.getAttribute('aria-expanded')).toBe('true');
-      expect([...root.querySelectorAll('[data-shared-group]')].map((a) => a.getAttribute('href'))).toEqual(['/c/g1', '/c/g2']);
-      expect(root.querySelector('[data-shared]')!.closest('ul')).toBe(root.querySelector('[data-row="shared"]')!.closest('ul'));   // inside the same card, not another one
-      root.querySelector<HTMLButtonElement>('[data-row="shared"]')!.click(); await flush();
-      expect(root.querySelector('[data-shared]')).toBeNull();
+      expect(root.querySelector('[data-row="shared"], [data-shared], [data-person-rows]')).toBeNull();
+      expect(text(root.querySelector('[data-person]')!)).not.toContain('Nhóm chung');
     });
 
     it('keeps Xóa bạn and Chặn in a list of their own, apart from the rows, each asking first with the person named', async () => {
       const a = await mountMinh();
       const apart = root.querySelector('[data-person-danger]')!;
-      expect(apart.closest('[data-person-rows]')).toBeNull();
       expect([...apart.querySelectorAll('button')].map((b) => text(b))).toEqual(['Xóa bạn', 'Chặn']);
       apart.querySelector<HTMLButtonElement>('[data-row="block"]')!.click(); await flush();
       expect(a.block).not.toHaveBeenCalled();

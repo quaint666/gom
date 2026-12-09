@@ -381,7 +381,6 @@ export const vi = {
     title: 'Danh bạ',
     plus: 'Thêm',
     pickOne: 'Chọn một người bạn để xem trang của họ.',
-    sharedGroups: 'Nhóm chung',
     noRequests: 'Không có lời mời nào đang chờ.',
     optionsFor: (name: string) => `Tùy chọn cho ${name}`,
     friendsTab: 'Bạn bè',

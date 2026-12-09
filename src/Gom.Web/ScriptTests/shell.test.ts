@@ -19,7 +19,7 @@ beforeEach(() => {
   popped.mockClear();
   addEventListener('popstate', popped);
   shell = createShell({
-    root, start: viewOf(location.pathname), title: (page) => `title ${page}`, still: () => true,
+    root, start: viewOf(location.pathname), title: (page) => `title ${page}`, still: () => true, idle: () => undefined,
     mount: { chats: (el) => { mounted.push('chats'); el.textContent = 'chats'; }, contacts: (el) => { mounted.push('contacts'); el.textContent = 'contacts'; }, settings: (el) => { mounted.push('settings'); el.textContent = 'settings'; } },
   });
 });
@@ -35,6 +35,24 @@ describe('shell: Chats, Contacts and Settings are one page', () => {
     expect(visible()).toEqual(['contacts']);
     expect(mounted.sort()).toEqual(['chats', 'contacts']);
     expect(root.querySelector('[data-view="settings"]')!.textContent).toBe('');
+  });
+
+  it('builds the places not shown yet once the page is idle, so the first tap shows a finished screen; each only once', () => {
+    shell.stop();
+    document.body.replaceChildren(); root = document.createElement('main'); document.body.append(root);
+    mounted.length = 0;
+    const jobs: (() => void)[] = [];
+    shell = createShell({
+      root, start: 'contacts', title: () => '', still: () => true, idle: (job) => { jobs.push(job); },
+      mount: { chats: () => { mounted.push('chats'); }, contacts: () => { mounted.push('contacts'); }, settings: () => { mounted.push('settings'); } },
+    });
+    expect(mounted.sort()).toEqual(['chats', 'contacts']);   // nothing waits for the idle moment that is needed now
+    expect(jobs.length).toBeGreaterThan(0);
+    jobs.forEach((j) => j());
+    expect(mounted.sort()).toEqual(['chats', 'contacts', 'settings']);
+    expect(visible()).toEqual(['contacts']);   // built hidden, shown as before
+    click(tab('settings'));
+    expect(mounted.filter((v) => v === 'settings')).toHaveLength(1);
   });
 
   it('a tab changes the place with no page load: the address moves, the title and body follow, nothing is mounted twice', () => {

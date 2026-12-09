@@ -32,10 +32,8 @@ export function mountFriends(root: HTMLElement, api: Api, go: (path: string) => 
   let query = '';
   /** What the right-hand pane shows: a friend's page, the add-a-friend form, the requests, or nothing yet. A phone shows it as its own page. */
   let detail: { kind: 'person'; gomId: string } | { kind: 'add' } | { kind: 'requests' } | null = null;
-  /** Friends' cards (picture, wallpaper, about, shared groups), fetched when a friend is opened. */
+  /** Friends' cards (picture, wallpaper, about), fetched when a friend is opened. */
   const cards = new Map<string, PersonCard>();
-  /** Whether a friend's shared groups are unfolded in place. */
-  let sharedOpen = false;
   /** The "+" menu (add a friend, make a group), and where it was opened. */
   let plusMenu: { at: { x: number; y: number } } | null = null;
   /** The friend whose "..." menu (unfriend, block) is open, and where it was opened. */
@@ -363,11 +361,7 @@ export function mountFriends(root: HTMLElement, api: Api, go: (path: string) => 
     const p = lists.friends.find((f) => f.gomId === gomId);
     if (p === undefined) return html`<div class="part contact"><p class="hint" data-empty>${say.friends.pickOne}</p></div>`;
     const c = cards.get(gomId);
-    const shared = c?.commonGroups ?? [];
     const pic = c?.avatar ?? p.avatar;
-    const row = (mark: string, icon: TemplateResult, label: string, value: string | null, run: () => void, expanded?: boolean) => html`
-      <li><button type="button" data-row=${mark} aria-expanded=${expanded === undefined ? nothing : expanded ? 'true' : 'false'} @click=${run}>
-        <span class="lead-i">${icon}</span><span class="t"><b>${label}</b></span>${value === null ? nothing : html`<span class="gval">${value}</span>`}<span class="chev">${icons.chevron()}</span></button></li>`;
     return html`
       <div class="part contact" data-person=${gomId}>
         <div class="contact-cover">${c?.cover ? viewable('contact-cover', say.chat.viewCover, coverUrl(c.cover), p.displayName, coverStrip(c.cover), true) : coverStrip(null)}</div>
@@ -378,11 +372,6 @@ export function mountFriends(root: HTMLElement, api: Api, go: (path: string) => 
           <button class="btn primary" type="button" data-action="message" @click=${() => void message(p.gomId)}>${icons.send()}${say.chat.message}</button>
           <button class="btn" type="button" data-action="call" @click=${() => void message(p.gomId, '?call=1')}>${icons.call()}${say.calls.callShort}</button>
         </div>
-        <ul class="nav gnav" data-person-rows>
-          ${shared.length === 0 ? nothing : row('shared', icons.users(), say.friends.sharedGroups, String(shared.length), () => { sharedOpen = !sharedOpen; update(); }, sharedOpen)}
-          ${sharedOpen ? shared.map((g) => html`
-            <li class="shared-item" data-shared><a href="/c/${g.id}" data-shared-group=${g.id}><span class="lead-i">${icons.users()}</span><span class="t"><b>${g.title}</b><small>${say.common.members(g.memberCount)}</small></span><span class="chev">${icons.chevron()}</span></a></li>`) : nothing}
-        </ul>
         <ul class="nav gnav apart" data-person-danger>
           <li><button class="danger" type="button" data-row="unfriend" @click=${() => { sure = { kind: 'unfriend', person: p }; update(); }}>
             <span class="lead-i">${icons.userMinus()}</span><span class="t"><b>${say.common.unfriend}</b></span><span class="chev">${icons.chevron()}</span></button></li>
@@ -426,10 +415,9 @@ export function mountFriends(root: HTMLElement, api: Api, go: (path: string) => 
     if (card !== null && !card.open) { if (typeof card.showModal === 'function') card.showModal(); else card.setAttribute('open', ''); }
   };
 
-  /** A friend is opened on the right; their card (wallpaper, about, shared groups) is fetched once. */
+  /** A friend is opened on the right; their card (wallpaper, about) is fetched once. */
   async function openPerson(p: Person): Promise<void> {
     detail = { kind: 'person', gomId: p.gomId };
-    sharedOpen = false;
     update();
     if (cards.has(p.gomId) || p.id === undefined) return;
     const result = await api.person(p.id);
