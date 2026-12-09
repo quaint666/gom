@@ -5,7 +5,7 @@
 .pack-head .t small { color: var(--muted); font-size: 13px; }
 .pack-head > .i { inline-size: 18px; block-size: 18px; color: var(--muted); flex: none; }
 .pack[open] > summary > .i { rotate: 90deg; }
-.pack[open] { gap: 12px; }
+.pack[open] > :not(summary) { margin-block-start: 12px; }
 .pack-where { display: flex; flex-direction: column; gap: 10px; }
 .pack-where .btn { align-self: flex-start; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
