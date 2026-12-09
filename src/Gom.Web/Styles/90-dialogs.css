@@ -91,8 +91,9 @@ button.info-person:hover { background: color-mix(in srgb, var(--tint) 50%, var(-
   .settings { position: fixed; inset: 0; display: grid; grid-template-columns: var(--column) minmax(0, 1fr); }
   .settings-menu { display: flex; flex-direction: column; min-block-size: 0; border-inline-end: 1px solid var(--border); }
   .settings-menu .page { max-inline-size: none; margin: 0; padding: 16px; overflow-y: auto; flex: 1; }
-  .settings-pane { display: flex; flex-direction: column; min-block-size: 0; overflow-y: auto; }
-  .settings-pane .page { max-inline-size: 560px; inline-size: 100%; }
+  /* The bar stays put and only the page under it scrolls, so the scrollbar starts below the bar (as the chat's does) and not at the window's top edge, where its arrow showed as a few stray pixels in the installed app. The page spans the pane and centres its 560 px with padding. */
+  .settings-pane { display: flex; flex-direction: column; min-block-size: 0; overflow: hidden; }
+  .settings-pane > .page { flex: 1; min-block-size: 0; inline-size: 100%; max-inline-size: none; overflow-y: auto; scrollbar-gutter: stable; padding-inline: max(16px, calc((100% - 560px) / 2)); }
   .settings-pane .bar .ib { display: none; }   /* the menu is right there */
 }
 

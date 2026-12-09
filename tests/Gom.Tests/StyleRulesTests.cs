@@ -188,6 +188,16 @@ public partial class StyleRulesTests
         Assert.Contains("--danger-press: ", tokens);
     }
 
+    /// <summary>On a wide screen the bar of Settings and Contacts stays put and only the page under it scrolls, so the scrollbar starts below the bar (H: stray pixels at the window's top edge in the installed app).</summary>
+    [Fact]
+    public void The_pane_beside_the_menu_scrolls_under_its_bar_not_as_a_whole()
+    {
+        var dialogs = File.ReadAllText(Path.Combine(StylesDir(), "90-dialogs.css"));
+        Assert.Matches(@"\.settings-pane \{ display: flex; flex-direction: column; min-block-size: 0; overflow: hidden; \}", dialogs);
+        Assert.Matches(@"\.settings-pane > \.page \{[^}]*overflow-y: auto;[^}]*scrollbar-gutter: stable;", dialogs);
+        Assert.DoesNotMatch(@"\.settings-pane \{[^}]*overflow-y: auto", dialogs);
+    }
+
     /// <summary>Dark is a little deeper than each pair's own dark half, by a slider (H): five blocks mix the dark surfaces with black by --lift, only when pure black is off; the default is the same in the stylesheet, the script and the first-paint file.</summary>
     [Fact]
     public void Dark_is_mixed_with_black_by_a_depth_the_slider_sets()
