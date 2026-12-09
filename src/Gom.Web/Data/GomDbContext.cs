@@ -227,6 +227,9 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
                 t.HasCheckConstraint("ck_conversation_members_cleared", "cleared_seq >= 0");
             });
             e.Property(x => x.MarkedUnread).HasDefaultValue(false);
+            e.Property(x => x.WordsHidden).HasDefaultValue(false);
+            e.Property(x => x.OwnPalette).HasMaxLength(Chat.Appearance.CodeMaxLength);
+            e.Property(x => x.OwnPattern).HasMaxLength(Chat.Appearance.CodeMaxLength);
             e.HasKey(x => new { x.ConversationId, x.UserId });
             e.HasIndex(x => x.UserId);
             e.Property(x => x.Role).HasDefaultValue(GroupRole.Member);

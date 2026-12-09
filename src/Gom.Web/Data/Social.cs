@@ -91,6 +91,11 @@ public class ConversationMember
     public DateTimeOffset? PinnedAt { get; set; }
     /// <summary>Its place among the pins, smallest first; a new pin takes the end. Means nothing while not pinned.</summary>
     public int PinOrder { get; set; }
+    /// <summary>This person's own colour and background for the conversation, over the shared ones (null: follow those). Theirs alone.</summary>
+    public string? OwnPalette { get; set; }
+    public string? OwnPattern { get; set; }
+    /// <summary>Their card of it on the first screen shows no words of the messages.</summary>
+    public bool WordsHidden { get; set; }
     /// <summary>This person marked it unread to come back to it. Their read position does not move (others would see it go back); reading clears it.</summary>
     public bool MarkedUnread { get; set; }
     /// <summary>Hidden from this person's list until something newer than this number is said. Theirs alone.</summary>
