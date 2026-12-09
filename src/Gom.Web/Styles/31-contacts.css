@@ -28,8 +28,8 @@
 .shared-item a { padding-inline-start: 28px; }
 .shared-item .t small { display: block; color: var(--muted); font-size: 13px; }
 /* An open row's arrow turns down, and its groups are inside the same card, a step in. */
-.contact [aria-expanded] .chev .i { transition: rotate .15s var(--ease); }
 .contact [aria-expanded="true"] .chev .i { rotate: 90deg; }
+@media (prefers-reduced-motion: no-preference) { .contact [aria-expanded] .chev .i { transition: rotate .15s var(--ease); } }
 .question-who { display: flex; align-items: center; gap: 12px; }
 .question-who .t { display: flex; flex-direction: column; min-inline-size: 0; }
 .question-who small { color: var(--muted); }
