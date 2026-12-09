@@ -175,3 +175,12 @@ export function noticeText(m: ChatMessage, me: string): string {
     case 'call': return notice.call ? callPreview(notice.call, me) : '';
   }
 }
+
+/** How long a video plays, as a player shows it: "0:42", "12:05", "1:02:03". Empty when unknown. */
+export function playLength(ms: number | null | undefined): string {
+  if (!ms || ms <= 0) return '';
+  const all = Math.round(ms / 1000);
+  const h = Math.floor(all / 3600), m = Math.floor((all % 3600) / 60), sec = all % 60;
+  const two = (n: number) => String(n).padStart(2, '0');
+  return h > 0 ? `${h}:${two(m)}:${two(sec)}` : `${m}:${two(sec)}`;
+}
