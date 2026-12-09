@@ -34,7 +34,7 @@ public static class MessageReading
     /// <summary>
     /// Finds messages of one conversation that contain every word, in any order, ignoring capitals and accents ("pho ha noi" finds
     /// "Phở ở Hà Nội"). Only what this person can see: after they joined, not taken back, not deleted for themself. The
-    /// database has a trigram index on the text for this (migration SearchIndex).
+    /// database has a trigram index on the text for this (migration `Initial`).
     /// </summary>
     private static async Task<IResult> Search(Guid id, string? q, HttpContext http, GomDbContext db, CancellationToken ct)
     {

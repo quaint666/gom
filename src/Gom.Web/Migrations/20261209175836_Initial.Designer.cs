@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Gom.Web.Migrations
 {
     [DbContext(typeof(GomDbContext))]
-    [Migration("20261128051406_StickerPackChoices")]
-    partial class StickerPackChoices
+    [Migration("20261209175836_Initial")]
+    partial class Initial
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -23,6 +23,7 @@ namespace Gom.Web.Migrations
                 .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
+            NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "pg_trgm");
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "unaccent");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
@@ -34,7 +35,9 @@ namespace Gom.Web.Migrations
                         .HasColumnName("id");
 
                     b.Property<bool>("Animated")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
+                        .HasDefaultValue(false)
                         .HasColumnName("animated");
 
                     b.Property<string>("ContentType")
@@ -59,8 +62,10 @@ namespace Gom.Web.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("height");
 
-                    b.Property<int>("Kind")
-                        .HasColumnType("integer")
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
                         .HasColumnName("kind");
 
                     b.Property<Guid?>("MessageId")
@@ -74,7 +79,9 @@ namespace Gom.Web.Migrations
                         .HasColumnName("name");
 
                     b.Property<int>("Position")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
+                        .HasDefaultValue(0)
                         .HasColumnName("position");
 
                     b.Property<DateTimeOffset?>("RemovedAt")
@@ -99,8 +106,8 @@ namespace Gom.Web.Migrations
                     b.HasIndex("ConversationId")
                         .HasDatabaseName("ix_attachments_conversation_id");
 
-                    b.HasIndex("MessageId")
-                        .HasDatabaseName("ix_attachments_message_id");
+                    b.HasIndex("MessageId", "ConversationId")
+                        .HasDatabaseName("ix_attachments_message_id_conversation_id");
 
                     b.HasIndex("MessageId", "CreatedAt")
                         .HasDatabaseName("ix_attachments_message_id_created_at");
@@ -110,7 +117,13 @@ namespace Gom.Web.Migrations
 
                     b.ToTable("attachments", null, t =>
                         {
-                            t.HasCheckConstraint("ck_attachments_kind", "kind in (0, 1, 2)");
+                            t.HasCheckConstraint("ck_attachments_duration", "duration_ms IS NULL OR duration_ms >= 0");
+
+                            t.HasCheckConstraint("ck_attachments_kind", "kind IN ('image', 'file', 'video')");
+
+                            t.HasCheckConstraint("ck_attachments_picture", "(width IS NULL OR width > 0) AND (height IS NULL OR height > 0)");
+
+                            t.HasCheckConstraint("ck_attachments_size", "size >= 0");
                         });
                 });
 
@@ -195,12 +208,15 @@ namespace Gom.Web.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("message_id");
 
-                    b.Property<int?>("Outcome")
-                        .HasColumnType("integer")
+                    b.Property<string>("Outcome")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
                         .HasColumnName("outcome");
 
-                    b.Property<int>("State")
-                        .HasColumnType("integer")
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
                         .HasColumnName("state");
 
                     b.Property<int>("Version")
@@ -220,7 +236,8 @@ namespace Gom.Web.Migrations
                         .HasDatabaseName("ix_calls_message_id");
 
                     b.HasIndex("State")
-                        .HasDatabaseName("ix_calls_state");
+                        .HasDatabaseName("ix_calls_state")
+                        .HasFilter("state IN ('ringing', 'active')");
 
                     b.HasIndex("CallerId", "ClientId")
                         .IsUnique()
@@ -228,9 +245,9 @@ namespace Gom.Web.Migrations
 
                     b.ToTable("calls", null, t =>
                         {
-                            t.HasCheckConstraint("ck_calls_outcome", "(state = 3) = (outcome IS NOT NULL) AND (outcome IS NULL OR outcome IN (1, 2, 3, 4, 5))");
+                            t.HasCheckConstraint("ck_calls_outcome", "(state = 'ended') = (outcome IS NOT NULL) AND (outcome IS NULL OR outcome IN ('completed', 'missed', 'declined', 'busy', 'failed'))");
 
-                            t.HasCheckConstraint("ck_calls_state", "state IN (1, 2, 3)");
+                            t.HasCheckConstraint("ck_calls_state", "state IN ('ringing', 'active', 'ended')");
 
                             t.HasCheckConstraint("ck_calls_two", "caller_id <> callee_id");
                         });
@@ -264,7 +281,8 @@ namespace Gom.Web.Migrations
 
                     b.Property<string>("Body")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(16000)
+                        .HasColumnType("character varying(16000)")
                         .HasColumnName("body");
 
                     b.Property<DateTimeOffset>("CreatedAt")
@@ -272,7 +290,8 @@ namespace Gom.Web.Migrations
                         .HasColumnName("created_at");
 
                     b.Property<string>("ReplyTo")
-                        .HasColumnType("text")
+                        .HasMaxLength(1600)
+                        .HasColumnType("character varying(1600)")
                         .HasColumnName("reply_to");
 
                     b.HasKey("Id")
@@ -294,6 +313,10 @@ namespace Gom.Web.Migrations
                     b.Property<Guid?>("AvatarId")
                         .HasColumnType("uuid")
                         .HasColumnName("avatar_id");
+
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -357,13 +380,26 @@ namespace Gom.Web.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_conversations_direct_key");
 
+                    b.HasIndex("Kind")
+                        .IsUnique()
+                        .HasDatabaseName("ix_conversations_kind")
+                        .HasFilter("kind = 'announce'");
+
                     b.ToTable("conversations", null, t =>
                         {
                             t.HasCheckConstraint("ck_conversations_direct_key", "(kind = 'direct') = (direct_key IS NOT NULL)");
 
-                            t.HasCheckConstraint("ck_conversations_kind", "kind IN ('direct', 'group')");
+                            t.HasCheckConstraint("ck_conversations_disappear", "disappear_seconds IS NULL OR disappear_seconds > 0");
+
+                            t.HasCheckConstraint("ck_conversations_kind", "kind IN ('direct', 'group', 'announce')");
 
                             t.HasCheckConstraint("ck_conversations_last_seq", "last_seq >= 0");
+
+                            t.HasCheckConstraint("ck_conversations_palette", "palette IS NULL OR palette IN ('ngoc', 'la', 'troi', 'man', 'nghe')");
+
+                            t.HasCheckConstraint("ck_conversations_pattern", "pattern IS NULL OR pattern IN ('plain', 'men', 'tiles', 'terrazzo', 'chanh', 'nonla', 'banhchung', 'drum', 'lotus', 'blossom', 'dao', 'rice')");
+
+                            t.HasCheckConstraint("ck_conversations_title", "title IS NULL OR btrim(title) <> ''");
                         });
                 });
 
@@ -378,8 +414,16 @@ namespace Gom.Web.Migrations
                         .HasColumnName("user_id");
 
                     b.Property<long>("ClearedSeq")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
                         .HasColumnName("cleared_seq");
+
+                    b.Property<long>("DeliveredSeq")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("delivered_seq");
 
                     b.Property<long?>("HiddenSeq")
                         .HasColumnType("bigint")
@@ -390,7 +434,9 @@ namespace Gom.Web.Migrations
                         .HasColumnName("joined_at");
 
                     b.Property<long>("JoinedSeq")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
                         .HasColumnName("joined_seq");
 
                     b.Property<long>("LastReadSeq")
@@ -413,15 +459,39 @@ namespace Gom.Web.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("muted_until");
 
+                    b.Property<string>("OwnPalette")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("own_palette");
+
+                    b.Property<string>("OwnPattern")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("own_pattern");
+
+                    b.Property<int>("PinOrder")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("pin_order");
+
                     b.Property<DateTimeOffset?>("PinnedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("pinned_at");
 
-                    b.Property<int>("Role")
+                    b.Property<string>("Role")
+                        .IsRequired()
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
-                        .HasDefaultValue(0)
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasDefaultValue("member")
                         .HasColumnName("role");
+
+                    b.Property<bool>("WordsHidden")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("words_hidden");
 
                     b.HasKey("ConversationId", "UserId")
                         .HasName("pk_conversation_members");
@@ -429,7 +499,7 @@ namespace Gom.Web.Migrations
                     b.HasIndex("ConversationId")
                         .IsUnique()
                         .HasDatabaseName("ix_conversation_members_conversation_id")
-                        .HasFilter("role = 2");
+                        .HasFilter("role = 'leader'");
 
                     b.HasIndex("UserId")
                         .HasDatabaseName("ix_conversation_members_user_id");
@@ -438,11 +508,21 @@ namespace Gom.Web.Migrations
                         {
                             t.HasCheckConstraint("ck_conversation_members_cleared", "cleared_seq >= 0");
 
+                            t.HasCheckConstraint("ck_conversation_members_delivered", "delivered_seq >= 0");
+
                             t.HasCheckConstraint("ck_conversation_members_joined", "joined_seq >= 0");
+
+                            t.HasCheckConstraint("ck_conversation_members_mute", "NOT (muted AND muted_until IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_conversation_members_palette", "own_palette IS NULL OR own_palette IN ('ngoc', 'la', 'troi', 'man', 'nghe')");
+
+                            t.HasCheckConstraint("ck_conversation_members_pattern", "own_pattern IS NULL OR own_pattern IN ('plain', 'men', 'tiles', 'terrazzo', 'chanh', 'nonla', 'banhchung', 'drum', 'lotus', 'blossom', 'dao', 'rice')");
+
+                            t.HasCheckConstraint("ck_conversation_members_pin", "pinned_at IS NOT NULL OR pin_order = 0");
 
                             t.HasCheckConstraint("ck_conversation_members_read", "last_read_seq >= 0");
 
-                            t.HasCheckConstraint("ck_conversation_members_role", "role IN (0, 1, 2)");
+                            t.HasCheckConstraint("ck_conversation_members_role", "role IN ('member', 'deputy', 'leader')");
                         });
                 });
 
@@ -479,9 +559,15 @@ namespace Gom.Web.Migrations
                         .HasName("pk_custom_stickers");
 
                     b.HasIndex("PackId", "Position")
+                        .IsUnique()
                         .HasDatabaseName("ix_custom_stickers_pack_id_position");
 
-                    b.ToTable("custom_stickers", (string)null);
+                    b.ToTable("custom_stickers", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_custom_stickers_position", "position >= 0");
+
+                            t.HasCheckConstraint("ck_custom_stickers_type", "content_type IN ('image/webp', 'image/gif')");
+                        });
                 });
 
             modelBuilder.Entity("Gom.Web.Data.FcmDevice", b =>
@@ -697,8 +783,22 @@ namespace Gom.Web.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("expires_at");
 
-                    b.Property<int?>("Notice")
-                        .HasColumnType("integer")
+                    b.PrimitiveCollection<Guid[]>("Mentions")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("mentions")
+                        .HasDefaultValueSql("'{}'");
+
+                    b.Property<bool>("MentionsAll")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("mentions_all");
+
+                    b.Property<string>("Notice")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
                         .HasColumnName("notice");
 
                     b.Property<Guid?>("NoticeTargetId")
@@ -725,6 +825,9 @@ namespace Gom.Web.Migrations
                     b.HasKey("Id")
                         .HasName("pk_messages");
 
+                    b.HasAlternateKey("Id", "ConversationId")
+                        .HasName("ak_messages_id_conversation_id");
+
                     b.HasIndex("ExpiresAt")
                         .HasDatabaseName("ix_messages_expires_at")
                         .HasFilter("expires_at IS NOT NULL");
@@ -742,13 +845,15 @@ namespace Gom.Web.Migrations
 
                     b.ToTable("messages", null, t =>
                         {
-                            t.HasCheckConstraint("ck_messages_notice", "notice IS NULL OR notice IN (1, 2, 3, 4, 5, 6, 7, 8, 9, 10)");
+                            t.HasCheckConstraint("ck_messages_notice", "notice IS NULL OR notice IN ('added', 'removed', 'left', 'renamed', 'files_trimmed', 'messages_trimmed', 'restyled', 'call', 'disappearing', 'pictured')");
 
-                            t.HasCheckConstraint("ck_messages_notice_target", "(notice IS NOT NULL AND notice IN (1, 2)) = (notice_target_id IS NOT NULL)");
+                            t.HasCheckConstraint("ck_messages_notice_target", "(notice IS NOT NULL AND notice IN ('added', 'removed')) = (notice_target_id IS NOT NULL)");
 
                             t.HasCheckConstraint("ck_messages_seq", "seq > 0");
 
                             t.HasCheckConstraint("ck_messages_sticker", "sticker IS NULL OR (body = '' AND notice IS NULL)");
+
+                            t.HasCheckConstraint("ck_messages_times", "(edited_at IS NULL OR edited_at >= created_at) AND (deleted_at IS NULL OR deleted_at >= created_at) AND (expires_at IS NULL OR expires_at > created_at)");
                         });
                 });
 
@@ -834,11 +939,11 @@ namespace Gom.Web.Migrations
                     b.HasKey("ConversationId", "MessageId")
                         .HasName("pk_message_pins");
 
-                    b.HasIndex("MessageId")
-                        .HasDatabaseName("ix_message_pins_message_id");
-
                     b.HasIndex("PinnedBy")
                         .HasDatabaseName("ix_message_pins_pinned_by");
+
+                    b.HasIndex("MessageId", "ConversationId")
+                        .HasDatabaseName("ix_message_pins_message_id_conversation_id");
 
                     b.ToTable("message_pins", (string)null);
                 });
@@ -883,10 +988,6 @@ namespace Gom.Web.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("consumed_at");
 
-                    b.Property<Guid?>("ConsumedBy")
-                        .HasColumnType("uuid")
-                        .HasColumnName("consumed_by");
-
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -927,14 +1028,13 @@ namespace Gom.Web.Migrations
                         .HasColumnName("token_hash");
 
                     b.Property<int>("Uses")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
+                        .HasDefaultValue(0)
                         .HasColumnName("uses");
 
                     b.HasKey("Id")
                         .HasName("pk_one_time_links");
-
-                    b.HasIndex("ConsumedBy")
-                        .HasDatabaseName("ix_one_time_links_consumed_by");
 
                     b.HasIndex("CreatedBy")
                         .HasDatabaseName("ix_one_time_links_created_by");
@@ -956,6 +1056,8 @@ namespace Gom.Web.Migrations
                             t.HasCheckConstraint("ck_links_kind", "kind IN ('invite', 'reset')");
 
                             t.HasCheckConstraint("ck_links_target", "(kind = 'reset') = (target_user_id IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_links_token", "length(token_hash) = 32");
 
                             t.HasCheckConstraint("ck_links_uses", "uses >= 0 AND (max_uses IS NULL OR (max_uses >= 1 AND uses <= max_uses))");
                         });
@@ -1011,6 +1113,8 @@ namespace Gom.Web.Migrations
 
                     b.ToTable("push_subscriptions", null, t =>
                         {
+                            t.HasCheckConstraint("ck_push_keys", "length(p256dh) = 65 AND length(auth) = 16");
+
                             t.HasCheckConstraint("ck_push_level", "level IN ('name', 'nothing', 'words')");
                         });
                 });
@@ -1063,7 +1167,12 @@ namespace Gom.Web.Migrations
                     b.HasIndex("UserId")
                         .HasDatabaseName("ix_sessions_user_id");
 
-                    b.ToTable("sessions", (string)null);
+                    b.ToTable("sessions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_sessions_expiry", "expires_at >= created_at");
+
+                            t.HasCheckConstraint("ck_sessions_token", "length(token_hash) = 32");
+                        });
                 });
 
             modelBuilder.Entity("Gom.Web.Data.SiteSettings", b =>
@@ -1107,11 +1216,9 @@ namespace Gom.Web.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
 
-                    b.Property<bool>("Everywhere")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(true)
-                        .HasColumnName("everywhere");
+                    b.Property<Guid?>("MakerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("maker_id");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -1119,48 +1226,65 @@ namespace Gom.Web.Migrations
                         .HasColumnType("character varying(40)")
                         .HasColumnName("name");
 
+                    b.Property<DateTimeOffset?>("RemovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("removed_at");
+
+                    b.Property<bool>("Standard")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("standard");
+
                     b.HasKey("Id")
                         .HasName("pk_sticker_packs");
+
+                    b.HasIndex("MakerId")
+                        .HasDatabaseName("ix_sticker_packs_maker_id");
 
                     b.ToTable("sticker_packs", (string)null);
                 });
 
-            modelBuilder.Entity("Gom.Web.Data.StickerPackChat", b =>
+            modelBuilder.Entity("Gom.Web.Data.StickerPackHidden", b =>
                 {
-                    b.Property<Guid>("PackId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("pack_id");
-
-                    b.Property<Guid>("ConversationId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("conversation_id");
-
-                    b.HasKey("PackId", "ConversationId")
-                        .HasName("pk_sticker_pack_chats");
-
-                    b.HasIndex("ConversationId")
-                        .HasDatabaseName("ix_sticker_pack_chats_conversation_id");
-
-                    b.ToTable("sticker_pack_chats", (string)null);
-                });
-
-            modelBuilder.Entity("Gom.Web.Data.StickerPackPerson", b =>
-                {
-                    b.Property<Guid>("PackId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("pack_id");
-
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");
 
-                    b.HasKey("PackId", "UserId")
-                        .HasName("pk_sticker_pack_people");
+                    b.Property<Guid>("PackId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pack_id");
 
-                    b.HasIndex("UserId")
-                        .HasDatabaseName("ix_sticker_pack_people_user_id");
+                    b.HasKey("UserId", "PackId")
+                        .HasName("pk_sticker_pack_hidden");
 
-                    b.ToTable("sticker_pack_people", (string)null);
+                    b.HasIndex("PackId")
+                        .HasDatabaseName("ix_sticker_pack_hidden_pack_id");
+
+                    b.ToTable("sticker_pack_hidden", (string)null);
+                });
+
+            modelBuilder.Entity("Gom.Web.Data.StickerPackSaved", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<Guid>("PackId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pack_id");
+
+                    b.Property<DateTimeOffset>("SavedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("saved_at");
+
+                    b.HasKey("UserId", "PackId")
+                        .HasName("pk_sticker_pack_saved");
+
+                    b.HasIndex("PackId")
+                        .HasDatabaseName("ix_sticker_pack_saved_pack_id");
+
+                    b.ToTable("sticker_pack_saved", (string)null);
                 });
 
             modelBuilder.Entity("Gom.Web.Data.User", b =>
@@ -1170,9 +1294,18 @@ namespace Gom.Web.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("About")
+                        .HasMaxLength(800)
+                        .HasColumnType("character varying(800)")
+                        .HasColumnName("about");
+
                     b.Property<Guid?>("AvatarId")
                         .HasColumnType("uuid")
                         .HasColumnName("avatar_id");
+
+                    b.Property<Guid?>("CoverId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cover_id");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -1218,7 +1351,7 @@ namespace Gom.Web.Migrations
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)")
-                        .HasDefaultValue("sage")
+                        .HasDefaultValue("ngoc")
                         .HasColumnName("palette");
 
                     b.Property<string>("PasswordHash")
@@ -1258,7 +1391,9 @@ namespace Gom.Web.Migrations
                         .HasColumnName("two_step_key");
 
                     b.Property<long>("TwoStepLastStep")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
                         .HasColumnName("two_step_last_step");
 
                     b.HasKey("Id")
@@ -1267,6 +1402,10 @@ namespace Gom.Web.Migrations
                     b.HasIndex("AvatarId")
                         .IsUnique()
                         .HasDatabaseName("ix_users_avatar_id");
+
+                    b.HasIndex("CoverId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_users_cover_id");
 
                     b.HasIndex("DeletedBy")
                         .HasDatabaseName("ix_users_deleted_by");
@@ -1292,6 +1431,12 @@ namespace Gom.Web.Migrations
 
                             t.HasCheckConstraint("ck_users_language", "language IN ('vi', 'en')");
 
+                            t.HasCheckConstraint("ck_users_name", "btrim(display_name) <> ''");
+
+                            t.HasCheckConstraint("ck_users_palette", "palette IN ('ngoc', 'la', 'troi', 'man', 'nghe')");
+
+                            t.HasCheckConstraint("ck_users_pattern", "pattern IN ('plain', 'men', 'tiles', 'terrazzo', 'chanh', 'nonla', 'banhchung', 'drum', 'lotus', 'blossom', 'dao', 'rice')");
+
                             t.HasCheckConstraint("ck_users_refused", "refused_at IS NULL OR requested_at IS NOT NULL");
 
                             t.HasCheckConstraint("ck_users_request", "requested_at IS NULL OR NOT is_owner");
@@ -1307,18 +1452,19 @@ namespace Gom.Web.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_attachments_conversation_id");
 
-                    b.HasOne("Gom.Web.Data.Message", null)
-                        .WithMany()
-                        .HasForeignKey("MessageId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .HasConstraintName("fk_attachments_message_id");
-
                     b.HasOne("Gom.Web.Data.User", null)
                         .WithMany()
                         .HasForeignKey("UploaderId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_attachments_uploader_id");
+
+                    b.HasOne("Gom.Web.Data.Message", null)
+                        .WithMany()
+                        .HasForeignKey("MessageId", "ConversationId")
+                        .HasPrincipalKey("Id", "ConversationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_attachments_message_id");
                 });
 
             modelBuilder.Entity("Gom.Web.Data.Block", b =>
@@ -1587,19 +1733,20 @@ namespace Gom.Web.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_message_pins_conversation_id");
 
-                    b.HasOne("Gom.Web.Data.Message", null)
-                        .WithMany()
-                        .HasForeignKey("MessageId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_message_pins_message_id");
-
                     b.HasOne("Gom.Web.Data.User", null)
                         .WithMany()
                         .HasForeignKey("PinnedBy")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_message_pins_pinned_by");
+
+                    b.HasOne("Gom.Web.Data.Message", null)
+                        .WithMany()
+                        .HasForeignKey("MessageId", "ConversationId")
+                        .HasPrincipalKey("Id", "ConversationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_message_pins_message_id");
                 });
 
             modelBuilder.Entity("Gom.Web.Data.MessageReaction", b =>
@@ -1621,12 +1768,6 @@ namespace Gom.Web.Migrations
 
             modelBuilder.Entity("Gom.Web.Data.OneTimeLink", b =>
                 {
-                    b.HasOne("Gom.Web.Data.User", null)
-                        .WithMany()
-                        .HasForeignKey("ConsumedBy")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .HasConstraintName("fk_one_time_links_consumed_by");
-
                     b.HasOne("Gom.Web.Data.User", null)
                         .WithMany()
                         .HasForeignKey("CreatedBy")
@@ -1667,38 +1808,47 @@ namespace Gom.Web.Migrations
                         .HasConstraintName("fk_sessions_user_id");
                 });
 
-            modelBuilder.Entity("Gom.Web.Data.StickerPackChat", b =>
+            modelBuilder.Entity("Gom.Web.Data.StickerPack", b =>
                 {
-                    b.HasOne("Gom.Web.Data.Conversation", null)
+                    b.HasOne("Gom.Web.Data.User", null)
                         .WithMany()
-                        .HasForeignKey("ConversationId")
+                        .HasForeignKey("MakerId")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_sticker_pack_chats_conversation_id");
-
-                    b.HasOne("Gom.Web.Data.StickerPack", null)
-                        .WithMany()
-                        .HasForeignKey("PackId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_sticker_pack_chats_pack_id");
+                        .HasConstraintName("fk_sticker_packs_maker_id");
                 });
 
-            modelBuilder.Entity("Gom.Web.Data.StickerPackPerson", b =>
+            modelBuilder.Entity("Gom.Web.Data.StickerPackHidden", b =>
                 {
                     b.HasOne("Gom.Web.Data.StickerPack", null)
                         .WithMany()
                         .HasForeignKey("PackId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
-                        .HasConstraintName("fk_sticker_pack_people_pack_id");
+                        .HasConstraintName("fk_sticker_pack_hidden_pack_id");
 
                     b.HasOne("Gom.Web.Data.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
-                        .HasConstraintName("fk_sticker_pack_people_user_id");
+                        .HasConstraintName("fk_sticker_pack_hidden_user_id");
+                });
+
+            modelBuilder.Entity("Gom.Web.Data.StickerPackSaved", b =>
+                {
+                    b.HasOne("Gom.Web.Data.StickerPack", null)
+                        .WithMany()
+                        .HasForeignKey("PackId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_sticker_pack_saved_pack_id");
+
+                    b.HasOne("Gom.Web.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_sticker_pack_saved_user_id");
                 });
 
             modelBuilder.Entity("Gom.Web.Data.User", b =>
