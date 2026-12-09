@@ -210,3 +210,19 @@ a.profile { color: inherit; text-decoration: none; }
 .confirm-zone .hint { color: var(--err-text); }
 .confirm-zone label { color: var(--err-text); }
 .confirm-zone .input { background: var(--surface); }
+
+/* A choice among many: a row that shows what is chosen and opens a sheet of the options (picker in ui.ts). */
+.field .label { display: block; margin-block-end: 6px; font-size: 14px; font-weight: 600; }
+.pick-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; inline-size: 100%; min-block-size: 48px; padding: 0 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; font-size: 16px; text-align: start; cursor: pointer; }
+.pick-row span { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick-row .i { inline-size: 16px; block-size: 16px; flex: none; color: var(--muted); }
+.picker h2 { margin: 0 0 10px; font-size: 19px; }
+.picker .input { margin-block-end: 10px; }
+.picks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; max-block-size: 50dvh; overscroll-behavior: contain; }
+.picks li[hidden] { display: none; }
+.pick-opt { display: flex; align-items: center; justify-content: space-between; gap: 12px; inline-size: 100%; min-block-size: 48px; padding: 8px 14px; border: 0; border-radius: 8px; background: none; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+.pick-opt span { min-inline-size: 0; overflow-wrap: anywhere; }
+.pick-opt .i { inline-size: 18px; block-size: 18px; flex: none; }
+.pick-opt[aria-pressed="true"] { background: var(--btn); color: var(--on-btn); font-weight: 600; }
+.pick-opt:active:not([aria-pressed="true"]) { background: color-mix(in srgb, var(--btn) 16%, var(--surface)); }
+@media (hover: hover) { .pick-opt:hover:not([aria-pressed="true"]) { background: color-mix(in srgb, var(--btn) 7%, var(--surface)); } }

@@ -84,6 +84,44 @@ export function segmented<T extends string>(o: { name: string; label: string; va
     </div>`;
 }
 
+/** From this many options a picker shows a search box. */
+const SEARCH_FROM = 6;
+const plain = (s: string): string => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd');
+
+/**
+ * A choice among many (a group, a place): a row that shows what is chosen and opens a sheet with the options, a search box when there are
+ * many, and the chosen one filled. The sheet is a dialog that is always in the page, shut; the row opens it, so nothing here keeps state.
+ */
+export function picker(o: { id: string; label: string; value: string; options: readonly (readonly [string, string])[]; onChange: (value: string) => void }): TemplateResult {
+  const shown = o.options.find(([v]) => v === o.value)?.[1] ?? '';
+  const dialog = (el: Element): HTMLDialogElement => el.closest('.field')!.querySelector<HTMLDialogElement>('dialog')!;
+  const open = (e: Event) => {
+    const d = dialog(e.currentTarget as Element);
+    const box = d.querySelector<HTMLInputElement>('[data-picker-search]');
+    if (box) { box.value = ''; for (const li of d.querySelectorAll<HTMLElement>('li')) li.hidden = false; }
+    if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', '');
+  };
+  const close = (d: HTMLDialogElement) => { if (typeof d.close === 'function') d.close(); else d.removeAttribute('open'); };
+  const filter = (e: Event) => {
+    const input = e.target as HTMLInputElement;
+    const want = plain(input.value.trim());
+    for (const li of input.closest('dialog')!.querySelectorAll<HTMLElement>('li')) li.hidden = want !== '' && !plain(li.textContent ?? '').includes(want);
+  };
+  return html`
+    <div class="field" data-picker=${o.id}>
+      <label for=${o.id}>${o.label}</label>
+      <button class="pick-row" type="button" id=${o.id} data-picker-open @click=${open}><span>${shown}</span>${icons.chevron()}</button>
+      <dialog class="pcard picker" aria-label=${o.label} data-modal @click=${(e: MouseEvent) => outside(() => close(e.currentTarget as HTMLDialogElement))(e)}>
+        <div class="pcard-head"><button class="ib" type="button" aria-label=${say.common.close} @click=${(e: Event) => close((e.currentTarget as Element).closest('dialog') as HTMLDialogElement)}>${icons.close()}</button></div>
+        <h2>${o.label}</h2>
+        ${o.options.length < SEARCH_FROM ? nothing : html`<div class="input"><input type="search" data-picker-search placeholder=${say.common.search} aria-label=${say.common.search} autocomplete="off" @input=${filter}></div>`}
+        <ul class="picks">${o.options.map(([v, label]) => html`
+          <li><button type="button" class="pick-opt" data-value=${v} aria-pressed=${v === o.value ? 'true' : 'false'}
+            @click=${(e: Event) => { close((e.currentTarget as Element).closest('dialog') as HTMLDialogElement); if (v !== o.value) o.onChange(v); }}><span>${label}</span>${v === o.value ? icons.check() : nothing}</button></li>`)}</ul>
+      </dialog>
+    </div>`;
+}
+
 export interface QuestionOptions {
   /** What it is, as a question. */
   title: string;

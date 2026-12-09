@@ -195,6 +195,20 @@ app.UseStaticFiles(new StaticFileOptions
 });
 app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(25) });
 app.UseMiddleware<OriginCheck>();
+// An address that is no page of Gom's (a typo, an old link) takes the person home rather than to an empty page. Only a browser asking for a page (it
+// accepts HTML) is sent, and only where no endpoint answered: the API, a file that is not there, a scrape and anything but a GET keep their plain 404 or 405.
+app.Use(async (http, next) =>
+{
+    await next();
+    if (http.Response.StatusCode == StatusCodes.Status404NotFound && !http.Response.HasStarted && http.GetEndpoint() is null
+        && (HttpMethods.IsGet(http.Request.Method) || HttpMethods.IsHead(http.Request.Method))
+        && !http.Request.Path.StartsWithSegments("/api") && !Path.HasExtension(http.Request.Path.Value)
+        && http.Request.GetTypedHeaders().Accept.Any((a) => a.MediaType.Equals("text/html", StringComparison.OrdinalIgnoreCase)))
+    {
+        http.Response.StatusCode = StatusCodes.Status302Found;
+        http.Response.Headers.Location = "/";
+    }
+});
 // A page too old for this server (Pages.PageVersion) is told to reload instead of being answered; the socket checks its own.
 app.Use(async (http, next) =>
 {
@@ -258,6 +272,8 @@ foreach (var page in Pages.All)
     else app.MapMethods(page.Route, ["GET", "HEAD"], () => Results.Content(html, "text/html; charset=utf-8"));
 }
 foreach (var (from, to) in Pages.Moved) app.MapMethods(from, ["GET", "HEAD"], () => Results.Redirect(to));
+// An address that is no page of Gom's (a typo, an old link) takes the person home rather than to an empty page. Only a browser asking for a page (it
+// accepts HTML) is sent: the API, a scrape, a file that is not there and anything but a GET keep their plain 404 or 405.
 
 // 200 only when the database answers; a monitor or a proxy can poll this.
 app.MapMethods("/healthz", ["GET", "HEAD"], async (GomDbContext db, CancellationToken ct) =>

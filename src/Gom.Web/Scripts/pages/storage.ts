@@ -3,7 +3,7 @@ import { live } from 'lit-html/directives/live.js';
 import type { Api, Failure, GroupUse, MessageTrimResult, PersonUse, Storage, TrimResult, TrimRule } from '../api.js';
 import { formatSize } from '../text.js';
 import * as icons from '../icons.js';
-import { appBar, errorBox } from '../ui.js';
+import { appBar, errorBox, picker, segmented } from '../ui.js';
 import { say } from '../say.js';
 
 /** "3 ảnh và tệp · 1,2 MB" */
@@ -105,10 +105,9 @@ export function mountStorage(root: HTMLElement, api: Api, go: (path: string) => 
   const total = (r: TrimResult) => r.pictures.count + r.videos.count + r.files.count;
 
   /** Where a trim may reach: everywhere, every one-to-one chat together (never one alone), or one group. */
-  const places = (s: Storage, current: string) => html`
-    <option value="all" ?selected=${current === 'all'}>${say.storage.everywhere}</option>
-    <option value="direct" ?selected=${current === 'direct'}>${say.storage.allDirect}</option>
-    ${s.groups.map((g) => html`<option value=${g.id} ?selected=${current === g.id}>${say.storage.inGroup(g.title ?? say.storage.group)}</option>`)}`;
+  const places = (s: Storage): [string, string][] => [
+    ['all', say.storage.everywhere], ['direct', say.storage.allDirect],
+    ...s.groups.map((g): [string, string] => [g.id, say.storage.inGroup(g.title ?? say.storage.group)])];
 
   /** Only clearing everywhere can reach the announcement channel, and only with this ticked. */
   const announcements = (id: string, where: string, ticked: boolean, set: (on: boolean) => void) => where !== 'all' ? nothing : html`
@@ -124,8 +123,7 @@ export function mountStorage(root: HTMLElement, api: Api, go: (path: string) => 
     <div class="card" data-mtrim>
       <div class="field"><label for="mtrim-day">${say.storage.sentUpTo}</label>
         <div class="input"><input id="mtrim-day" name="mtrim-day" type="date" max=${isoDay(new Date())} .value=${mtrim.day} @change=${(e: Event) => mchoose({ day: (e.target as HTMLInputElement).value })}></div></div>
-      <div class="field"><label for="mtrim-where">${say.storage.where}</label>
-        <select id="mtrim-where" name="mtrim-where" @change=${(e: Event) => mchoose({ where: (e.target as HTMLSelectElement).value })}>${places(s, mtrim.where)}</select></div>
+      ${picker({ id: 'mtrim-where', label: say.storage.where, value: mtrim.where, options: places(s), onChange: (where) => mchoose({ where }) })}
       ${announcements('mtrim-announcements', mtrim.where, mtrim.announcements, (on) => mchoose({ announcements: on }))}
       <button class="btn secondary" type="button" data-mtrim-preview ?disabled=${mtrim.day === '' || mtrim.busy} @click=${() => void mpreview()}>${say.storage.preview}</button>
       ${mtrim.preview === null ? nothing : mtrim.preview.messages === 0 && total(mtrim.preview) === 0
@@ -144,15 +142,10 @@ export function mountStorage(root: HTMLElement, api: Api, go: (path: string) => 
     <div class="card" data-trim>
       <div class="field"><label for="trim-day">${say.storage.sentUpTo}</label>
         <div class="input"><input id="trim-day" name="trim-day" type="date" max=${isoDay(new Date())} .value=${trim.day} @change=${(e: Event) => choose({ day: (e.target as HTMLInputElement).value })}></div></div>
-      <div class="field"><label for="trim-kind">${say.storage.kind}</label>
-        <select id="trim-kind" name="trim-kind" @change=${(e: Event) => choose({ kind: (e.target as HTMLSelectElement).value as TrimRule['kind'] })}>
-          <option value="all" ?selected=${trim.kind === 'all'}>${say.storage.picturesAndFiles}</option>
-          <option value="image" ?selected=${trim.kind === 'image'}>${say.storage.picturesOnly}</option>
-          <option value="video" ?selected=${trim.kind === 'video'}>${say.storage.videosOnly}</option>
-          <option value="file" ?selected=${trim.kind === 'file'}>${say.storage.filesOnly}</option></select></div>
-      <div class="field"><label for="trim-where">${say.storage.where}</label>
-        <select id="trim-where" name="trim-where" @change=${(e: Event) => choose({ where: (e.target as HTMLSelectElement).value })}>
-          ${places(s, trim.where)}</select></div>
+      <div class="field" data-trim-kind><span class="label">${say.storage.kind}</span>
+        ${segmented<TrimRule['kind']>({ name: 'trim-kind', label: say.storage.kind, value: trim.kind, onChange: (kind) => choose({ kind }), options: [
+          ['all', say.storage.picturesAndFiles], ['image', say.storage.picturesOnly], ['video', say.storage.videosOnly], ['file', say.storage.filesOnly]] })}</div>
+      ${picker({ id: 'trim-where', label: say.storage.where, value: trim.where, options: places(s), onChange: (where) => choose({ where }) })}
       ${announcements('trim-announcements', trim.where, trim.announcements, (on) => choose({ announcements: on }))}
       <div class="field"><label for="trim-min">${say.storage.largerThan}</label>
         <div class="input"><input id="trim-min" name="trim-min" type="number" min="0" step="0.1" inputmode="decimal" placeholder=${say.storage.anySize} .value=${trim.minMb}

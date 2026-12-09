@@ -215,9 +215,10 @@ describe('owner page', () => {
     });
     mountOwner(root, a, vi.fn(), 'https://gom.test', 'invites');
     await flush();
-    const choice = root.querySelector<HTMLSelectElement>('select[name="invite-group"]')!;
-    expect([...choice.options].map((o) => o.textContent)).toEqual(['Không nhóm nào', 'Testers']);
-    choice.value = 'g1'; choice.dispatchEvent(new Event('change', { bubbles: true }));
+    const choice = root.querySelector<HTMLElement>('[data-picker="invite-group"]')!;
+    expect([...choice.querySelectorAll('[data-value]')].map((o) => o.textContent!.trim())).toEqual(['Không nhóm nào', 'Testers']);
+    choice.querySelector<HTMLButtonElement>('[data-value="g1"]')!.click();
+    await flush();
     root.querySelector<HTMLButtonElement>('button[data-create-invite]')!.click();
     await flush();
     expect(a.createInvite).toHaveBeenCalledWith({ days: 7, uses: 10, group: 'g1' });

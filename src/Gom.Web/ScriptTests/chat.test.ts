@@ -379,10 +379,12 @@ describe('chat: opening a conversation', () => {
     expect(root.querySelector('.chat')!.getAttribute('data-pane')).toBe('thread');
   });
 
-  it('says so when the address names a conversation you are not in', async () => {
-    start({ path: `/c/${C2.replace('2', '3')}`, chats, history });
+  it('takes the address home when it names a conversation you are not in', async () => {
+    const h = start({ path: `/c/${C2.replace('2', '3')}`, chats, history });
     await flush();
-    expect(text(root.querySelector('.thread-pane')!)).toContain('Không tìm thấy cuộc trò chuyện');
+    expect(h.nav.replace).toHaveBeenCalledWith('/');
+    expect(h.nav.path).toBe('/');
+    expect(root.querySelector('.chat')!.getAttribute('data-pane')).not.toBe('thread');
   });
 
   it('goes back to the list with the back button, and follows the browser back button', async () => {
@@ -954,6 +956,22 @@ describe('chat: scrolling', () => {
     Object.defineProperty(box, 'clientHeight', { value: o.client, configurable: true });
     box.scrollTop = o.top;
   }
+
+  it('keeps the newest messages in view when the keyboard shortens the window, and leaves someone reading further up alone', async () => {
+    start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh', { lastReadSeq: 1 })], history: { [C1]: [msg(1, 'minh')] } });
+    await flush();
+    const box = root.querySelector<HTMLElement>('.msgs')!;
+    stubScroll(box, { height: 1000, top: 400, client: 600 });
+    dispatchEvent(new Event('resize'));   // the height is noted: 600
+    stubScroll(box, { height: 1000, top: 400, client: 300 });   // the keyboard: 300 left, the end now 300 away
+    dispatchEvent(new Event('resize'));
+    expect(box.scrollTop).toBe(1000);
+    stubScroll(box, { height: 1000, top: 0, client: 600 });
+    dispatchEvent(new Event('resize'));
+    stubScroll(box, { height: 1000, top: 0, client: 300 });
+    dispatchEvent(new Event('resize'));
+    expect(box.scrollTop).toBe(0);
+  });
 
   it('stays at the bottom for a new message when you were at the bottom', async () => {
     const h = start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh', { lastReadSeq: 1 })], history: { [C1]: [msg(1, 'minh')] } });
@@ -6718,10 +6736,10 @@ describe('the menu of a conversation in the list', () => {
     expect(rows().map((r) => r.getAttribute('data-chat'))).toEqual([C1, C2]);
   });
 
-  it('says it is not found, and unhides nothing, for a conversation you are not in', async () => {
+  it('takes the address home, and unhides nothing, for a conversation you are not in', async () => {
     const h = start({ path: `/c/${C3}`, chats: [chat(C1, 'Minh')] });
     await flush(); await flush();
-    expect(text(root)).toContain('Không tìm thấy cuộc trò chuyện này.');
+    expect(h.nav.replace).toHaveBeenCalledWith('/');
     expect(h.api.setHidden).not.toHaveBeenCalled();
   });
 
