@@ -76,7 +76,7 @@ export function mountMyStickers(root: HTMLElement, api: Api, o: { pack: string |
             @change=${(e: Event) => { const input = e.target as HTMLInputElement; const files = [...input.files ?? []]; input.value = ''; void addFiles(files); }}></label>`}</div>
       <p class="hint" data-pack-told>${say.stickers.told}</p>
       <button class="btn" type="button" data-pack-done ?disabled=${busy} @click=${() => void finish()}>${say.stickers.done}</button>
-      ${d.id === null ? nothing : html`<button class="btn danger" type="button" data-delete-pack @click=${() => { asking = true; update(); }}>${say.stickers.deletePack}</button>`}`;
+      ${d.id === null ? nothing : html`<button class="btn danger ask" type="button" data-delete-pack @click=${() => { asking = true; update(); }}>${say.stickers.deletePack}</button>`}`;
   };
 
   const deleteAsk = () => draft === null || draft.id === null || !asking ? nothing : question({

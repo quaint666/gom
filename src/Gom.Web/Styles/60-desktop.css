@@ -61,13 +61,15 @@
 .gtop-cam { position: absolute; inset-inline-end: -2px; inset-block-end: -2px; display: grid; place-items: center; inline-size: 32px; block-size: 32px; padding: 0; border: 3px solid var(--surface); border-radius: 50%; background: var(--btn); color: var(--on-btn); cursor: pointer; }
 .gtop-cam .i { inline-size: 16px; block-size: 16px; }
 .gnav .gval { color: var(--muted); font-size: 14px; }
-/* A dangerous row (remove a friend, block, leave, disband) is solid red with white words, like a dangerous button: darker under the pointer and darker again pressed; it asks first anyway. */
-.gnav .danger, .gnav .danger .lead-i, .gnav .danger .chev, .gnav .danger small { background: var(--danger); color: var(--on-danger); }
-.gnav .danger:active, .gnav .danger:active .lead-i, .gnav .danger:active .chev { background: var(--danger-press); color: var(--on-danger); }
+/* A dangerous row (remove a friend, block, leave, disband) is a calm row: its icon and words are red, and a faint red wash shows under the pointer and the finger. It only opens a question (whose button is the solid red one), so it must not shout louder than that step (H). */
+.gnav .danger, .gnav .danger .lead-i, .gnav .danger .chev, .gnav .danger small { color: var(--err-text); }
+.gnav .danger .lead-i { background: transparent; }
+.gnav .danger:active { background: color-mix(in srgb, var(--danger) 16%, var(--surface)); }
+.gnav .danger:active .chev { background: transparent; color: var(--err-text); }
 @media (hover: hover) {
-  .gnav .danger:hover, .gnav .danger:hover .lead-i, .gnav .danger:hover .chev { background: var(--danger-hover); color: var(--on-danger); }
+  .gnav .danger:hover { background: color-mix(in srgb, var(--danger) 10%, var(--surface)); }
+  .gnav .danger:hover .chev { background: transparent; color: var(--err-text); }
 }
-.gnav .danger:focus-visible { outline-color: var(--on-danger); }
 .gsub { display: flex; align-items: center; gap: 6px; margin-inline-start: -8px; }
 .gsub b { font-size: 17px; }
 .gadd { display: flex; align-items: center; gap: 14px; min-block-size: 56px; padding: 8px 0; border: 0; background: none; color: var(--link); font: inherit; font-weight: 600; text-align: start; cursor: pointer; }

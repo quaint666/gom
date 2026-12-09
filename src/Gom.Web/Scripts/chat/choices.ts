@@ -98,7 +98,7 @@ export function createChoices(page: Page, chat: ChoicesContext) {
       link.click();
       close();
     };
-    return question({ title: say.chat.appFileQ, thing: html`<b>${a.name}</b>`, effect: say.chat.appFileNote, act: say.chat.appFileYes, danger: true, onYes: save, onNo: close });
+    return question({ title: say.chat.appFileQ, thing: html`<b>${a.name}</b>`, effect: say.chat.appFileNote, act: say.chat.appFileYes, onYes: save, onNo: close });
   };
 
   /** Shows the new state at once, and puts it back with the reason if the server says no. */

@@ -88,7 +88,7 @@ export function mountOwner(root: HTMLElement, api: Api, go: (path: string) => vo
           <p class="hint">${say.owner.standardHint}</p>` : nothing}
         ${p.stickers.length === 0 ? nothing : html`<div class="stk-grid">${p.stickers.map((s) => html`
           <div class="stk-own" data-pack-sticker=${s.id}><img src=${stickerUrl(s.code)} alt="" width="44" height="44" loading="lazy" draggable="false"></div>`)}</div>`}
-        ${ownerMade ? nothing : html`<button class="btn small danger" type="button" data-wipe-pack @click=${() => { asking = { kind: 'wipe', id: p.id, busy: false }; update(); }}>${say.owner.wipePack}</button>`}
+        ${ownerMade ? nothing : html`<button class="btn small danger ask" type="button" data-wipe-pack @click=${() => { asking = { kind: 'wipe', id: p.id, busy: false }; update(); }}>${say.owner.wipePack}</button>`}
       </details>`;
     })}`;
 
