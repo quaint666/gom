@@ -2,9 +2,9 @@ import { html, nothing, render, type TemplateResult } from 'lit-html';
 import { live as liveValue } from 'lit-html/directives/live.js';
 import { repeat } from 'lit-html/directives/repeat.js';
 import type { Pusher } from '../push.js';
-import type { Api, Attachment, ChatEvent, ChatMessage, Conversation, Failure, GroupMember, MediaItem, Person, PersonCard, Reply, Result, User, CallLine } from '../api.js';
+import type { Api, Attachment, ChatEvent, ChatMessage, Conversation, Failure, GroupMember, MediaItem, Person, Reply, Result, User, CallLine } from '../api.js';
 import { linkify } from '../linkify.js';
-import { avatarTone, buildThread, callLength, callPreview, callTitle, clock, initials, listTime, mergeMedia, mergeMessages, missedByMe, noticeText, playLength, type Shown, type ThreadItem } from '../chat/model.js';
+import { CLIP, avatarTone, buildThread, callLength, callPreview, callTitle, clock, initials, listTime, mergeMedia, mergeMessages, missedByMe, noticeText, playLength, type Shown, type ThreadItem } from '../chat/model.js';
 import type { LiveControl, LiveHandlers } from '../chat/live.js';
 import * as icons from '../icons.js';
 import { endsHold, focusMenu, forgetHold, menuItem, menuPoint, openedByHold, placeMenu as placeMenuAt, pressOnShade } from '../menu.js';
@@ -13,6 +13,9 @@ import { createFriendNotices } from '../chat/friendnotices.js';
 import { createMentions } from '../chat/mentions.js';
 import { createTyping } from '../chat/typing.js';
 import { createViewer } from '../chat/viewer.js';
+import { createForward } from '../chat/forward.js';
+import { createPersonCard } from '../chat/personcard.js';
+import { createSearch } from '../chat/search.js';
 import { createVoiceBar } from '../chat/voicebar.js';
 import type { Page } from '../chat/page.js';
 import { createPicker } from '../chat/picker.js';
@@ -20,8 +23,8 @@ import { createPushOffer } from '../chat/pushoffer.js';
 import { leaveAsk } from '../groupleave.js';
 import { dismissDialog, dismissMenu, leave, leaveInfo, leaveSheet, motionAllowed, slideThread } from '../motion.js';
 import { swipeReady, swiped, SWIPE_READY } from '../swipe.js';
-import { avatarUrl, errorBox, coverStrip, coverUrl, outside, viewable, viewedAvatarUrl } from '../ui.js';
-import { markedExcerpt, matches, type Run } from '../search.js';
+import { avatarUrl, errorBox, outside } from '../ui.js';
+import { matches } from '../search.js';
 import { clip, errorText, formatSize, tooManyAttachments } from '../text.js';
 import { isAppFile } from '../appfiles.js';
 import { storedPattern, type Palette, type Pattern } from '../theme.js';
@@ -32,7 +35,7 @@ import { mountWaiting } from './waiting.js';
 import { rememberSticker, stickerName, stickerUrl } from '../stickers.js';
 import { onlyEmoji } from '../emoji.js';
 import type { Calls } from '../calls/call.js';
-import { takeShareFiles, type AppShare } from '../app.js';
+import type { AppShare } from '../app.js';
 import { rememberAppCalls } from '../calls/here.js';
 import { audioCard } from '../chat/audio.js';
 import type { Recording } from '../voice.js';
@@ -81,16 +84,9 @@ const SLOW_RETRY_MS = 1000;
 const UPLOADS_AT_ONCE = 2;
 /** How many steps a tray item's progress bar moves in (each step is one drawing of the page). */
 const PROGRESS_STEPS = 20;
-/** How many conversations one message may be passed on to at once: with a note that is twice as many sends, inside the server's burst of 20. */
-const FORWARD_MAX = 5;
-/** How much of a message a one-line preview shows: the pinned bar and panel, a search result or the pin list, what is being forwarded. */
-const CLIP = { pin: 100, result: 160, forward: 120 } as const;
 /** How long "Hoàn tác" stays after a conversation is hidden. */
 const UNDO_HIDE_MS = 5000;
 const COPY_NOTE_MS = 2000;
-/** How long typing must pause before a search is sent, and the fewest characters that search as you type (Enter searches any). */
-const SEARCH_WAIT_MS = 300;
-const SEARCH_AS_YOU_TYPE_CHARS = 2;
 /** One picture or file chosen for the next message: it goes up at once, and joins the message when that is sent. */
 /**
  * Something chosen for the next message. A video is made smaller on this device first ('converting', with its progress), once:
@@ -208,8 +204,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   /** Contacts' "Thông tin nhóm" arrives as `/c/<id>?card=1`: the group's card opens once the list says it is a group. */
   let wantCard = typeof location !== 'undefined' && new URLSearchParams(location.search).has('card');
   const people = new Map<string, GroupMember[]>();
-  let searching: { q: string; results: ChatMessage[] | null; asked: string; ticket: number } | null = null;
-  let found: string | null = null;
   /** Conversations whose catch-up the server turned away and that are waiting to ask again. */
   const slowWaiting = new Set<string>();
   /** Per conversation, the step a catch-up was asked from and is not answered yet: the cursor may already be past the gap. */
@@ -222,24 +216,12 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   let filter = '';
   /** Your friends, asked for when a search above the list starts, so it finds a friend you have not written to yet. */
   let friends: Person[] | null = null;
-  let threadSearchTimer: number | null = null;
-  /**
-   * Someone's card, opened from a member of a group, a sender's name or a 1:1 conversation's header. `asking` is the question
-   * before unfriending or blocking.
-   */
-  let card: { userId: string; data: PersonCard | null; error: Failure | null; asking: 'unfriend' | 'block' | null; busy: boolean } | null = null;
-  /** What each card said last: the "N nhóm chung" under a 1:1 conversation's name comes from here. */
-  const cards = new Map<string, PersonCard>();
   /** The conversation whose "for how long" choices are open, when its bell was tapped to mute it. */
   let muting: string | null = null;
   /** The colour and background being chosen for a conversation (null: each person's own), from its info panel. */
   let looking: { id: string; tab: LookTab; palette: string | null; pattern: string | null; busy: boolean; error: Failure | null } | null = null;
   /** An app file whose card was tapped: asked about before it is saved. */
   let appFile: Attachment | null = null;
-  /** What is being passed on, while the person picks where to (at most FORWARD_MAX), with the search over the list and a note to send after it. */
-  let forwarding: { body: string; attachments: Attachment[]; sticker: string | null; picked: string[]; q: string; note: string; busy: boolean } | null = null;
-  /** What another app shared into Gom, while the person picks the conversation for it (one only), with the search over the list. */
-  let sharing: { share: AppShare; q: string; busy: boolean } | null = null;
   /** The conversation just hidden, while "Hoàn tác" is offered (UNDO_HIDE_MS), and the timer that takes the offer away. */
   let undoHide: { id: string; timer: number } | null = null;
   /** What copying a message said ("copied", or that it could not be), and the timer (COPY_NOTE_MS) that takes it away. It shows just above the message field. */
@@ -256,10 +238,25 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     setDraft: (id, text) => setDraft(id, text), avatar: (conversation, userId, name) => avatar(name, memberPicture(conversation, userId), 'sm'),
   });
   const typing = createTyping(page, { me: () => me, openId: () => openId, kind: (id) => chatOf(id)?.kind, tell: (id) => live?.typing(id) });
+  const personCard = createPersonCard(page, {
+    avatar: (name, picture, size, large) => avatar(name, picture, size, large), open: (id) => open(id),
+    openNew: async (id) => { if (chatOf(id) === undefined) await refreshList(); open(id); }, closeMenu: () => { menu = null; },
+    peopleChanged: () => { people.clear(); if (openId !== null) void loadPeople(openId); void refreshList(); }, signIn: () => go('/sign-in'),
+  });
+  const forward = createForward(page, {
+    me: () => me, shownChats: () => shownChats(), chats: () => chats ?? [], hiddenMatches: (words) => hiddenMatches(words), hiddenLabel: () => hiddenLabel(),
+    avatar: (c) => chatAvatar(c), title: (id) => chatOf(id)?.title ?? '', thread: (id) => threadOf(id), persist: () => persist(), flush: (id) => flush(id),
+    open: (id) => open(id), setDraft: (id, text) => setDraft(id, text), addFiles: (id, files) => addFiles(id, files),
+    closeMenu: () => { menu = null; }, note: (words) => { notice = words; }, signIn: () => go('/sign-in'),
+  });
+  const search = createSearch(page, {
+    openId: () => openId, myId: () => me?.id, thread: (id) => threadOf(id), loadHistory: (id) => loadHistory(id), loadOlder: (id, to) => loadOlder(id, to),
+    closeInfoPage: () => closeInfoPage(), scrollWithin: (box, el, where) => scrollWithin(box, el, where), clearError: () => { error = null; },
+  });
   const viewer = createViewer(page, {
     openId: () => openId, myId: () => me?.id, thread: (id) => threadOf(id), media: (id) => mediaOf(id),
-    loadMedia: (id, kind, older, to) => loadMedia(id, kind, older, to), forward: (a) => startForward('', [a]),
-    reveal: (message, conversation) => void reveal({ id: message, conversationId: conversation }), words: (body) => words(body),
+    loadMedia: (id, kind, older, to) => loadMedia(id, kind, older, to), forward: (a) => forward.start('', [a]),
+    reveal: (message, conversation) => void search.reveal({ id: message, conversationId: conversation }), words: (body) => words(body),
   });
   const notices = createFriendNotices(page, { writeTo: (gomId) => writeTo(gomId), openFriends: () => go('/friends') });
 
@@ -299,7 +296,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   const chatAvatar = (c: Conversation | undefined, size: '' | 'sm' | 'xl' = ''): TemplateResult => c?.kind === 'announce'
     ? html`<div class="av a1 ${size}" aria-hidden="true">${icons.megaphone()}</div>` : avatar(c?.title ?? '?', c ? pictureOf(c) : null, size);
   /** The header's picture: in a one-to-one chat it opens the person's card, in a group the group's information, as the name beside it does. */
-  const headAvatar = (c: Conversation | undefined) => c?.peer ? html`<button class="av-btn" type="button" data-peer-card-pic aria-label=${say.chat.seeInfo(c.title ?? '')} @click=${() => openCard(c.peer!.id)}>${chatAvatar(c)}</button>`
+  const headAvatar = (c: Conversation | undefined) => c?.peer ? html`<button class="av-btn" type="button" data-peer-card-pic aria-label=${say.chat.seeInfo(c.title ?? '')} @click=${() => personCard.open(c.peer!.id)}>${chatAvatar(c)}</button>`
     : c?.kind === 'group' ? html`<button class="av-btn" type="button" data-group-info-pic aria-label=${say.chat.groupInfo} @click=${() => infoPane.openCard(c)}>${chatAvatar(c)}</button>` : chatAvatar(c);
   const pictureOf = (c: Conversation): string | null | undefined => c.kind === 'group' ? c.avatar : c.peer?.avatar;
   const memberPicture = (conversation: string, userId: string): string | null | undefined => people.get(conversation)?.find((m) => m.id === userId)?.avatar;
@@ -384,7 +381,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
         ${chatOf(m.conversationId)?.kind === 'announce' ? nothing : menuItem('reply', icons.reply(), say.chat.reply, () => startReply(m))}
         ${m.sticker ? nothing : menuItem('copy', icons.copy(), say.chat.copy, () => void copyText(m))}
         ${chatOf(m.conversationId)?.kind === 'announce' && me?.isOwner !== true ? nothing : pinned ? menuItem('unpin', icons.pin(), say.chat.unpin, () => void setPin(m, false)) : menuItem('pin', icons.pin(), say.chat.pin, () => void setPin(m, true))}
-        ${m.body === '' && !m.sticker && kept.length === 0 ? nothing : menuItem('forward', icons.forward(), say.chat.forward, () => { menu = null; startForward(m.body, kept, m.sticker ?? null); })}
+        ${m.body === '' && !m.sticker && kept.length === 0 ? nothing : menuItem('forward', icons.forward(), say.chat.forward, () => { menu = null; forward.start(m.body, kept, m.sticker ?? null); })}
         ${m.attachments?.length === 1 && kept.length === 1 ? saveItem(kept[0]!) : nothing}
         ${mine && !m.sticker ? menuItem('edit', icons.pencil(), say.chat.edit, () => startEdit(m)) : nothing}
         ${menuItem('hide', icons.trash(), say.chat.deleteForMe, () => { menu = { id: m.id, confirming: false, hide: true }; update(); })}
@@ -438,7 +435,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   const quote = (r: Reply, conversationId: string) => r.sender === null || r.snippet === null
     ? html`<div class="quote" data-quote=${r.id}><span class="gone">${say.chat.quoteGone}</span></div>`
     : html`<button class="quote" type="button" data-quote=${r.id} aria-label=${say.chat.goToMessage}
-        @click=${(e: MouseEvent) => { e.stopPropagation(); void reveal({ id: r.id, conversationId }); }}><b>${r.sender.id === me?.id ? say.common.you : r.sender.displayName}</b>${r.sticker
+        @click=${(e: MouseEvent) => { e.stopPropagation(); void search.reveal({ id: r.id, conversationId }); }}><b>${r.sender.id === me?.id ? say.common.you : r.sender.displayName}</b>${r.sticker
         ? html`<span class="q-stk"><img src=${stickerUrl(r.sticker)} alt="">${say.common.sticker}</span>` : html`<span>${quoted(r)}</span>`}</button>`;
 
   /** The words of a message, with every http or https address made into a link that opens in a new tab and tells that site nothing about this one. */
@@ -475,7 +472,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       if (target === undefined) continue;
       if (hit.index > from) out.push(text.slice(from, hit.index));
       out.push(target.lit || target.id === null ? html`<span class="mention lit" data-mention-me>${hit[0]}</span>`
-        : html`<button class="mention other" type="button" data-mention=${target.id} @click=${(e: Event) => { e.stopPropagation(); openCard(target.id!); }}>${hit[0]}</button>`);
+        : html`<button class="mention other" type="button" data-mention=${target.id} @click=${(e: Event) => { e.stopPropagation(); personCard.open(target.id!); }}>${hit[0]}</button>`);
       from = hit.index + hit[0].length;
     }
     if (from < text.length) out.push(text.slice(from));
@@ -577,7 +574,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   const bubble = (item: Extract<ThreadItem, { kind: 'msg' }>, group: boolean, seen: string | null, tick: Tick): TemplateResult => {
     const m = item.msg;
     const others = group && !item.mine;
-    const classes = `mrow ${item.mine ? 'out' : 'in'} ${item.first ? 'first' : ''} ${item.last ? 'last' : ''} ${m.deleted ? 'recalled' : ''} ${m.sticker && !m.deleted ? 'sticker' : ''} ${!m.deleted && !m.sticker && !m.reply && !m.attachments?.length && onlyEmoji(m.body) ? 'jumbo' : ''} ${found === m.id ? 'found' : ''} ${fresh.has(m.id) ? 'fresh' : ''} ${mentionsMe(m) ? 'mentioned' : ''}`;
+    const classes = `mrow ${item.mine ? 'out' : 'in'} ${item.first ? 'first' : ''} ${item.last ? 'last' : ''} ${m.deleted ? 'recalled' : ''} ${m.sticker && !m.deleted ? 'sticker' : ''} ${!m.deleted && !m.sticker && !m.reply && !m.attachments?.length && onlyEmoji(m.body) ? 'jumbo' : ''} ${search.marks(m.id) ? 'found' : ''} ${fresh.has(m.id) ? 'fresh' : ''} ${mentionsMe(m) ? 'mentioned' : ''}`;
     // A message that has arrived has a menu (answer, copy, and for your own, take back): not one still on its way, nor one taken back.
     const hasMenu = m.state === undefined && m.deleted !== true;
     const answerable = hasMenu && chatOf(m.conversationId)?.kind !== 'announce';   // nobody answers a message in the announcements
@@ -596,11 +593,11 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       <div class=${classes} data-msg=${m.id} data-state=${m.state ?? 'sent'}>
         ${swipeIcon}
         ${item.mine ? tools : nothing}
-        ${others ? (item.last ? html`<button class="av-btn" type="button" data-avatar=${m.sender.id} aria-label=${m.sender.displayName} @click=${() => openCard(m.sender.id)}>${avatar(m.sender.displayName, memberPicture(m.conversationId, m.sender.id), 'sm')}</button>` : html`<div class="sp"></div>`) : nothing}
+        ${others ? (item.last ? html`<button class="av-btn" type="button" data-avatar=${m.sender.id} aria-label=${m.sender.displayName} @click=${() => personCard.open(m.sender.id)}>${avatar(m.sender.displayName, memberPicture(m.conversationId, m.sender.id), 'sm')}</button>` : html`<div class="sp"></div>`) : nothing}
         <div class="bcol">
         <div class="bub" title=${clock(m.createdAt)} @contextmenu=${(e: MouseEvent) => onContext(e, m, hasMenu)} @pointerdown=${(e: PointerEvent) => { pressStart(e, m, hasMenu); swipeStart(e, m, item.mine, answerable); }}
           @pointermove=${(e: PointerEvent) => { pressMove(e); swipeMove(e); }} @pointerup=${(e: PointerEvent) => { swipeEnd(true); tapEnd(e, m); pressEnd(); }}
-          @pointercancel=${() => { swipeEnd(false); pressEnd(); }} @pointerleave=${pressEnd}>${others && item.first ? html`<button class="sender" type="button" data-sender=${m.sender.id} @click=${(e: MouseEvent) => { e.stopPropagation(); openCard(m.sender.id); }}>${m.sender.displayName}</button>` : nothing}${m.deleted ? html`<span class="txt gone">${recalledText(item.mine, others ? m.sender.displayName : null)}</span>` : html`${m.reply ? quote(m.reply, m.conversationId) : nothing}${m.sticker ? html`<img class="stk" data-sticker=${m.sticker} src=${stickerUrl(m.sticker)} alt=${say.common.stickerNamed(stickerName(m.sticker))} width="120" height="120" draggable="false">` : nothing}${attachmentsOf(m)}${m.body === '' ? nothing : html`<span class="txt">${words(m.body, m)}</span>`}`}
+          @pointercancel=${() => { swipeEnd(false); pressEnd(); }} @pointerleave=${pressEnd}>${others && item.first ? html`<button class="sender" type="button" data-sender=${m.sender.id} @click=${(e: MouseEvent) => { e.stopPropagation(); personCard.open(m.sender.id); }}>${m.sender.displayName}</button>` : nothing}${m.deleted ? html`<span class="txt gone">${recalledText(item.mine, others ? m.sender.displayName : null)}</span>` : html`${m.reply ? quote(m.reply, m.conversationId) : nothing}${m.sticker ? html`<img class="stk" data-sticker=${m.sticker} src=${stickerUrl(m.sticker)} alt=${say.common.stickerNamed(stickerName(m.sticker))} width="120" height="120" draggable="false">` : nothing}${attachmentsOf(m)}${m.body === '' ? nothing : html`<span class="txt">${words(m.body, m)}</span>`}`}
           ${showTime ? html`<span class="ts">${m.editedAt && !m.deleted ? html`<span class="edited">${say.chat.edited}</span>` : nothing}${sending ? html`<span class="sending" role="img" aria-label=${m.state === 'sending' ? say.chat.sending : say.chat.waiting}>${icons.clock()}</span>` : clock(m.createdAt)}${tick === null ? nothing : html` <span class=${`tick t-${tick}`} role="img" aria-label=${tick === 'seen' ? say.chat.seen : say.chat.delivered}>${tick === 'seen' ? icons.checks() : icons.check()}</span>`}</span>` : html`<span class="sr-only">${clock(m.createdAt)}</span>`}</div>
         ${chips(m)}
         </div>
@@ -658,117 +655,18 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     return (msg) => group && lastMine !== undefined && msg.id === lastMine.id && count > 0 ? say.chat.seenBy(count) : null;
   }
 
-  /** Looking for words in this conversation: a field, and the messages that contain them, newest first. */
-  const searchPanel = (s: NonNullable<typeof searching>) => html`
-    <div class="searchbar" role="search">
-      <form data-search-form @submit=${(e: Event) => { e.preventDefault(); searchNow(); }}>
-        <div class="searchfield input">${icons.search()}
-          <input type="search" name="q" aria-label=${say.chat.searchWords} placeholder=${say.chat.searchMessages} autocomplete="off" maxlength=${limits().searchChars} enterkeyhint="search"
-            .value=${liveValue(s.q)} @input=${(e: Event) => { s.q = (e.target as HTMLInputElement).value; searchSoon(s); }}
-            @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') { searching = null; update(); } }}>
-          <button class="clear" type="button" data-close-search aria-label=${say.chat.closeSearch} @click=${() => { searching = null; update(); }}>${icons.close()}</button>
-        </div>
-      </form>
-      ${s.results === null ? nothing : s.results.length === 0
-        ? html`<p class="hint" data-no-results>${say.chat.noMessagesFound}</p>`
-        : html`<ul class="results">${s.results.map((r) => html`
-          <li><button type="button" class="result" data-result=${r.id} @click=${() => void reveal(r)}>
-            <b>${r.sender.id === me?.id ? say.common.you : r.sender.displayName}</b><small>${listTime(r.createdAt, deps.now())}</small>
-            <span>${marked(markedExcerpt(r.body, s.asked, CLIP.result))}</span></button></li>`)}</ul>`}
-    </div>`;
-  /** The words a search found, in bold. */
-  const marked = (runs: Run[]) => runs.map((r) => r.hit ? html`<mark>${r.text}</mark>` : r.text);
   /** The pinned messages: the newest one stays under the header, and a button opens them all. */
   const pinBar = (t: Thread) => t.pins.length === 0 ? nothing : html`
     <div class="pinbar" data-pinbar>
-      <button class="pin-top" type="button" data-pin-top @click=${() => void reveal(t.pins[0]!)}>
+      <button class="pin-top" type="button" data-pin-top @click=${() => void search.reveal(t.pins[0]!)}>
         ${icons.pin()}<span class="pin-text"><b>${say.chat.pinned}</b><span>${t.pins[0]!.sticker ? say.common.sticker : clip(t.pins[0]!.body, CLIP.pin)}</span></span></button>
       ${t.pins.length > 1 ? html`<button class="btn secondary small" type="button" data-pin-all aria-expanded=${t.pinsOpen ? 'true' : 'false'}
         @click=${() => { t.pinsOpen = !t.pinsOpen; update(); }}>${t.pins.length} tin</button>` : nothing}
     </div>
     ${t.pinsOpen ? html`<ul class="pinlist" data-pinlist>${t.pins.map((p) => html`
-      <li><button type="button" class="result" data-pin-item=${p.id} @click=${() => void reveal(p)}>
+      <li><button type="button" class="result" data-pin-item=${p.id} @click=${() => void search.reveal(p)}>
         <b>${p.sender.id === me?.id ? say.common.you : p.sender.displayName}</b><small>${listTime(p.createdAt, deps.now())}</small>
         <span>${p.sticker ? say.common.sticker : clip(p.body, CLIP.result)}</span></button></li>`)}</ul>` : nothing}`;
-
-  /**
-   * Where to pass a message on: a dialog with your conversations (newest first, narrowed by what is typed), up to FORWARD_MAX ticked,
-   * and a note that is sent after it. It goes as a new message from you, with nothing saying who wrote it first.
-   */
-  const forwardPanel = (f: NonNullable<typeof forwarding>) => {
-    const shown = shownChats().filter((c) => (c.kind !== 'announce' || me?.isOwner === true) && matches(c.title ?? '', f.q));
-    // A hidden one ticked stays in view after the search is cleared, so what is ticked is always seen.
-    const found = (chats ?? []).filter((c) => c.hidden === true && (hiddenMatches(f.q).includes(c) || f.picked.includes(c.id)));
-    const full = f.picked.length >= FORWARD_MAX;
-    const pictures = f.attachments.filter((a) => a.kind === 'image').length;
-    const files = f.attachments.length - pictures;
-    const what = [pictures > 0 ? say.chat.pictureCount(pictures) : '', files > 0 ? say.chat.fileCount(files) : ''].filter((x) => x !== '').join(', ');
-    const cancel = () => { if (!f.busy) dismissDialog(root.querySelector('[data-forward-panel]'), () => { forwarding = null; update(); }); };
-    const pickRow = (c: Conversation) => {
-      const on = f.picked.includes(c.id);
-      return html`<li><label class="fwd-row">
-        <input type="checkbox" data-forward-pick=${c.id} .checked=${on} ?disabled=${f.busy || (!on && full)}
-          @change=${(e: Event) => { const yes = (e.target as HTMLInputElement).checked; f.picked = yes ? [...f.picked.filter((x) => x !== c.id), c.id] : f.picked.filter((x) => x !== c.id); update(); }}>
-        ${chatAvatar(c)}<span>${c.title ?? '…'}</span></label></li>`;
-    };
-    return html`
-      <dialog class="fwd" aria-labelledby="fwd-title" data-forward-panel data-modal @close=${cancel}
-        @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); cancel(); } }}>
-        <header class="fwd-head"><h2 id="fwd-title">${say.chat.forward}</h2>
-          <button class="ib" type="button" data-close-forward aria-label=${say.common.close} @click=${cancel}>${icons.close()}</button></header>
-        <div class="fwd-what">
-          ${f.sticker === null ? nothing : html`<img class="fw-stk" src=${stickerUrl(f.sticker)} alt=${say.common.stickerNamed(stickerName(f.sticker))} width="64" height="64">`}
-          ${f.body === '' ? nothing : html`<p class="fw-text">${clip(f.body, CLIP.forward)}</p>`}
-          ${what === '' ? nothing : html`<p class="hint">${what}</p>`}
-        </div>
-        <div class="searchfield input">${icons.search()}
-          <input type="search" aria-label=${say.common.searchChats} placeholder=${say.common.search} autocomplete="off" maxlength=${limits().nameChars} data-forward-search
-            .value=${liveValue(f.q)} @input=${(e: Event) => { f.q = (e.target as HTMLInputElement).value; update(); }}></div>
-        ${shown.length === 0 && found.length === 0 ? html`<p class="hint" data-forward-none>${say.chat.noChatsFound}</p>` : html`
-          <div class="fwd-list">
-          ${shown.length === 0 ? nothing : html`<ul class="rows">${repeat(shown, (c) => c.id, pickRow)}</ul>`}
-          ${found.length === 0 ? nothing : html`${hiddenLabel()}<ul class="rows" data-hidden-list>${repeat(found, (c) => c.id, pickRow)}</ul>`}</div>`}
-        ${full ? html`<p class="hint" data-forward-full>${say.chat.forwardMax(FORWARD_MAX)}</p>` : nothing}
-        <textarea class="fwd-note" rows="2" aria-label=${say.chat.forwardNote} placeholder=${say.chat.forwardNotePlaceholder} maxlength=${limits().messageChars} data-forward-note
-          .value=${liveValue(f.note)} @input=${(e: Event) => { f.note = (e.target as HTMLTextAreaElement).value; }}></textarea>
-        <footer class="fwd-foot">
-          <button class="btn secondary" type="button" data-cancel-forward ?disabled=${f.busy} @click=${cancel}>${say.common.cancel}</button>
-          <button class="btn" type="button" data-forward-send ?disabled=${f.busy || f.picked.length === 0} @click=${() => void sendForward()}>
-            ${say.chat.forward}${f.picked.length > 0 ? ` (${f.picked.length})` : ''}</button>
-        </footer>
-      </dialog>`;
-  };
-
-  /**
-   * Where to put what another app shared: your conversations (newest first, narrowed by what is typed). One tap opens it with the
-   * words in its message field and the files in its tray; nothing is sent until the person sends it.
-   */
-  const sharePanel = (s: NonNullable<typeof sharing>) => {
-    const shown = shownChats().filter((c) => (c.kind !== 'announce' || me?.isOwner === true) && matches(c.title ?? '', s.q));
-    const pictures = s.share.files.filter((f) => f.type.startsWith('image/')).length;
-    const files = s.share.files.length - pictures;
-    const what = [pictures > 0 ? say.chat.pictureCount(pictures) : '', files > 0 ? say.chat.fileCount(files) : ''].filter((x) => x !== '').join(', ');
-    const cancel = () => { if (!s.busy) dismissDialog(root.querySelector('[data-share-panel]'), () => { sharing = null; deps.shares?.done(); update(); }); };
-    return html`
-      <dialog class="fwd" aria-labelledby="share-title" data-share-panel data-modal @close=${cancel}
-        @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); cancel(); } }}>
-        <header class="fwd-head"><h2 id="share-title">${say.chat.shareTitle}</h2>
-          <button class="ib" type="button" data-close-share aria-label=${say.common.close} @click=${cancel}>${icons.close()}</button></header>
-        <div class="fwd-what">
-          ${s.share.text.trim() === '' ? nothing : html`<p class="fw-text">${clip(s.share.text, CLIP.forward)}</p>`}
-          ${what === '' ? nothing : html`<p class="hint">${what}</p>`}
-        </div>
-        <div class="searchfield input">${icons.search()}
-          <input type="search" aria-label=${say.common.searchChats} placeholder=${say.common.search} autocomplete="off" maxlength=${limits().nameChars} data-share-search
-            .value=${liveValue(s.q)} @input=${(e: Event) => { s.q = (e.target as HTMLInputElement).value; update(); }}></div>
-        ${shown.length === 0 ? html`<p class="hint" data-share-none>${say.chat.noChatsFound}</p>` : html`
-          <div class="fwd-list"><ul class="rows">${repeat(shown, (c) => c.id, (c) => html`<li>
-            <button class="fwd-row" type="button" data-share-pick=${c.id} ?disabled=${s.busy} @click=${() => void shareInto(c.id)}>${chatAvatar(c)}<span>${c.title ?? '…'}</span></button></li>`)}</ul></div>`}
-        <footer class="fwd-foot">
-          <button class="btn secondary" type="button" data-cancel-share ?disabled=${s.busy} @click=${cancel}>${say.common.cancel}</button>
-        </footer>
-      </dialog>`;
-  };
 
   /** The narrow bar on a wide screen: messages, contacts, and a gear for settings and signing out. */
   const rail = () => html`
@@ -896,7 +794,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   /** Search in the conversation, mute and its colours, with how long a mute lasts. */
   const infoActions = (c: Conversation) => html`
       <div class="info-actions">
-        <button class="btn secondary small" type="button" data-info-search aria-label=${say.chat.searchMessages} title=${say.chat.searchMessages} @click=${() => { if (paneNow?.page) closeInfoPage(); searching ??= { q: '', results: null, asked: '', ticket: 0 }; update(); root.querySelector<HTMLInputElement>('.searchbar input')?.focus(); }}>${icons.search()}<span class="lbl">${say.chat.searchMessages}</span></button>
+        <button class="btn secondary small" type="button" data-info-search aria-label=${say.chat.searchMessages} title=${say.chat.searchMessages} @click=${() => { if (paneNow?.page) closeInfoPage(); search.start(); }}>${icons.search()}<span class="lbl">${say.chat.searchMessages}</span></button>
         <button class="btn secondary small" type="button" data-info-mute aria-label=${isMuted(c) ? say.common.unmute : say.common.mute} title=${isMuted(c) ? say.common.unmute : say.common.mute} @click=${() => onBell(c)}>${isMuted(c) ? icons.bellOff() : icons.bell()}<span class="lbl">${isMuted(c) ? say.common.unmute : say.common.mute}</span></button>
         ${c.kind === 'announce' ? nothing : html`<button class="btn secondary small" type="button" data-info-look aria-label=${say.chat.look} title=${say.chat.look} @click=${() => { looking = { id: c.id, tab: 'colour', palette: c.palette ?? null, pattern: c.pattern ?? null, busy: false, error: null }; update(); }}>${icons.palette()}<span class="lbl">${say.chat.look}</span></button>`}
       </div>
@@ -904,15 +802,15 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
 
   const infoPins = () => (paneNow?.t.pins.length ?? 0) === 0 ? nothing : html`
         <h3>${say.chat.pinned}</h3>
-        <ul class="info-list">${paneNow!.t.pins.map((p) => html`<li><button type="button" class="result" data-info-pin=${p.id} @click=${() => void reveal(p)}>
+        <ul class="info-list">${paneNow!.t.pins.map((p) => html`<li><button type="button" class="result" data-info-pin=${p.id} @click=${() => void search.reveal(p)}>
           <b>${p.sender.id === me?.id ? say.common.you : p.sender.displayName}</b><small>${listTime(p.createdAt, deps.now())}</small>
           <span>${clip(p.body, CLIP.pin)}</span></button></li>`)}</ul>`;
 
   /** A group's information: its own pane (members, changes in place), with the shared pieces handed in. */
   const infoPane = createInfoPane({
-    root, api, update, openCard: (id) => openCard(id),
+    root, api, update, openCard: (id) => personCard.open(id),
     members: (id) => people.get(id), setMembers: (id, m) => { people.set(id, m); },
-    refreshList: () => refreshList(), showInfo, block: (c) => { openCard(c.peer!.id); card!.asking = 'block'; update(); }, leave: (id) => leaveGroup(id), outside: (close) => outside(close),
+    refreshList: () => refreshList(), showInfo, block: (c) => personCard.askBlock(c.peer!.id), leave: (id) => leaveGroup(id), outside: (close) => outside(close),
     picture: (c) => chatAvatar(c, 'xl'), subline: (c) => c.kind === 'announce' ? say.chat.announcementsSub : peerLine(c),
     actions: (c) => infoActions(c), pins: () => infoPins(), media: (c) => html`${media(c.id)}`, disappear: (c) => disappearRow(c),
     disband: (id) => disbandGroup(id),
@@ -970,52 +868,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     return c.peer?.gomId ? `@${c.peer.gomId}` : '';
   }
 
-  /** Someone's card: who they are to you, what you can do, and the groups you are both in. */
-  const cardView = () => {
-    if (card === null) return nothing;
-    const k = card;
-    const p = k.data;
-    const name = p?.displayName ?? '';
-    // A friend request to someone who is not a friend goes through a group you are both in (an id alone is no way to find people).
-    const via = p?.commonGroups[0]?.id ?? null;
-    const close = () => dismissDialog(root.querySelector('[data-person-card]'), () => { card = null; update(); });
-    return html`
-      <dialog class="pcard" aria-labelledby="pcard-name" data-person-card data-modal @close=${close} @click=${outside(close)}
-        @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); close(); } }}>
-        <div class="pcard-head pf-head"><b>${say.chat.accountInfo}</b><button class="ib" type="button" data-close-card aria-label=${say.common.close} @click=${close}>${icons.close()}</button></div>
-        ${p === null ? (k.error === null ? html`<p class="hint" role="status">${say.common.loading}</p>` : errorBox(k.error)) : html`
-          ${p.cover ? viewable('card-cover', say.chat.viewCover, coverUrl(p.cover), name, coverStrip(p.cover), true) : coverStrip(null)}
-          <div class="pf-who">
-            ${p.avatar ? viewable('card-picture', say.chat.viewAvatar, viewedAvatarUrl(p.avatar), name, avatar(name, p.avatar, 'xl', true)) : avatar(name, null, 'xl')}
-            <div class="pf-name"><h2 id="pcard-name">${name}</h2>${p.gomId === null ? nothing : html`<small>@${p.gomId}</small>`}</div>
-          </div>
-          ${k.error === null ? nothing : errorBox(k.error)}
-          ${p.deleted ? html`<p class="hint" data-card-deleted>${say.common.accountDeleted}</p>` : k.asking !== null ? html`
-            <div class="ask" role="group" aria-labelledby="card-q" data-card-ask>
-              <p id="card-q"><b>${k.asking === 'unfriend' ? say.common.unfriendQ(name) : say.common.blockQ(name)}</b><br>
-                <span class="hint">${k.asking === 'unfriend' ? say.common.unfriendNote
-                  : say.common.blockNote(name)}</span></p>
-              <button class="btn small" type="button" data-card-yes ?disabled=${k.busy} @click=${() => void cardAction(k.asking === 'unfriend' ? () => api.unfriend(p.gomId!) : () => api.block(p.gomId!))}>${k.asking === 'unfriend' ? say.common.unfriend : say.common.block}</button>
-              <button class="btn secondary small" type="button" data-card-no @click=${() => { k.asking = null; update(); }}>${say.common.no}</button>
-            </div>` : html`
-            <div class="pcard-actions">
-              ${p.friend === 'friends' && p.gomId !== null ? html`<button class="btn small" type="button" data-card-message ?disabled=${k.busy} @click=${() => void messageFrom(p.gomId!)}>${say.chat.message}</button>` : nothing}
-              ${p.friend === 'sent' ? html`<span class="tag" data-card-sent>${say.common.requestSent}</span>` : nothing}
-              ${(p.friend === 'none' || p.friend === 'received') && via !== null ? html`<button class="btn small" type="button" data-card-befriend ?disabled=${k.busy}
-                @click=${() => void cardAction(() => api.askMember(via, p.id))}>${p.friend === 'received' ? say.common.acceptFriend : say.common.befriend}</button>` : nothing}
-              ${p.friend === 'friends' && p.gomId !== null ? html`
-                <button class="btn secondary small" type="button" data-card-unfriend @click=${() => { k.asking = 'unfriend'; update(); }}>${say.common.unfriend}</button>
-                <button class="btn secondary small danger-text" type="button" data-card-block @click=${() => { k.asking = 'block'; update(); }}>${say.common.block}</button>` : nothing}
-            </div>`}
-          ${p.about ? html`<h3>${say.common.about}</h3><p class="pf-about" data-card-about>${p.about}</p>` : nothing}
-          ${p.commonGroups.length === 0 ? nothing : html`
-            <h3>${say.chat.commonGroups(p.commonGroups.length)}</h3>
-            <ul class="info-list" data-card-groups>${p.commonGroups.map((g) => html`<li>
-              <button class="info-person" type="button" data-card-group=${g.id} @click=${() => { card = null; open(g.id); }}>
-                ${avatar(g.title ?? '?')}<span>${g.title ?? '…'}</span><small>${say.common.members(g.memberCount)}</small></button></li>`)}</ul>`}`}
-      </dialog>`;
-  };
-
   function threadPane(): TemplateResult {
     const c = chatOf(openId);
     if (openId === null) return html`<section class="thread-pane none"><div class="empty welcome"><div class="big-icon">${icons.logo()}</div><h2>Gom</h2><p class="lead">${say.chat.pickOne}</p></div></section>`;
@@ -1034,7 +886,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
         <header class="th-head">
           <a class="ib back" href="/" aria-label=${say.common.back} @click=${onBack}>${icons.back()}</a>
           ${headAvatar(c)}
-          ${c?.peer ? html`<button class="th-title as-link" type="button" data-peer-card aria-label=${say.chat.seeInfo(c.title ?? '')} @click=${() => openCard(c.peer!.id)}>
+          ${c?.peer ? html`<button class="th-title as-link" type="button" data-peer-card aria-label=${say.chat.seeInfo(c.title ?? '')} @click=${() => personCard.open(c.peer!.id)}>
               <b>${c.title ?? '…'}</b><small>${peerLine(c)}</small></button>`
             : c?.kind === 'group' ? html`<button class="th-title as-link" type="button" data-group-info aria-label=${say.chat.groupInfo} @click=${() => infoPane.openCard(c)}>
               <b>${c.title ?? '…'}</b><small>${say.common.members(c.memberCount ?? 0)}</small></button>`
@@ -1042,20 +894,20 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
           ${c?.disappearSeconds ? html`<span class="th-timer" role="img" data-disappear-on aria-label=${say.chat.disappearIn(say.chat.lasts(c.disappearSeconds))}
             title=${say.chat.disappearIn(say.chat.lasts(c.disappearSeconds))}>${icons.clock()}</span>` : nothing}
           ${callable(c) ? html`<button class="ib" type="button" data-call-start aria-label=${say.calls.call} @click=${() => callIn(c)}>${icons.call()}</button>` : nothing}
-          ${c === undefined ? nothing : html`<button class="ib wide" type="button" data-search aria-label=${say.chat.searchIn} aria-expanded=${searching ? 'true' : 'false'}
-            @click=${() => { searching = searching ? null : { q: '', results: null, asked: '', ticket: 0 }; update(); if (searching) root.querySelector<HTMLInputElement>('.searchbar input')?.focus(); }}>${icons.search()}</button>
+          ${c === undefined ? nothing : html`<button class="ib wide" type="button" data-search aria-label=${say.chat.searchIn} aria-expanded=${search.isOpen() ? 'true' : 'false'}
+            @click=${() => search.toggle()}>${icons.search()}</button>
           <button class="ib wide" type="button" data-mute aria-pressed=${isMuted(c) ? 'true' : 'false'}
             aria-label=${isMuted(c) ? say.chat.unmuteAgain : say.common.mute} @click=${() => onBell(c)}>${isMuted(c) ? icons.bellOff() : icons.bell()}</button>`}
           ${c === undefined ? nothing : html`<button class="ib info-btn" type="button" data-info aria-label=${say.chat.info} aria-pressed=${infoOpen ? 'true' : 'false'} @click=${toggleInfo}>${icons.info()}</button>
             <button class="ib info-page-btn" type="button" data-info-page-open aria-label=${say.chat.info} @click=${openInfoPage}>${icons.info()}</button>`}
         </header>
         ${banner()}
-        ${searching === null ? nothing : searchPanel(searching)}
+        ${search.view()}
         ${pinBar(t)}
         <div class="backdrop" data-pattern=${c?.pattern ?? storedPattern()}>
         <div class="msgs" @scroll=${(e: Event) => onScroll(openId!, e.target as HTMLElement)}>
           ${mentionAt.has(c?.id ?? '') ? html`<button class="tomention" type="button" data-to-mention aria-label=${say.chat.toMention}
-            @click=${() => { const at = mentionAt.get(openId!); mentionAt.delete(openId!); if (at !== undefined) void reveal({ id: at.id, conversationId: openId! }); }}>@</button>` : nothing}
+            @click=${() => { const at = mentionAt.get(openId!); mentionAt.delete(openId!); if (at !== undefined) void search.reveal({ id: at.id, conversationId: openId! }); }}>@</button>` : nothing}
           ${t.hasMore ? html`<button class="btn secondary small more" type="button" data-older ?disabled=${t.loading} @click=${() => void loadOlder(openId!)}>${say.chat.older}</button>` : nothing}
           ${repeat(items, (i) => i.key, (i) => threadItem(i, group, seen, tick))}
         </div>
@@ -1065,8 +917,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
         ${viewer.view()}
         ${t.stick ? nothing : html`<button class="toend" type="button" data-to-end aria-label=${say.chat.toLatest} @click=${() => { t.below = 0; t.stick = true; update(); }}>${icons.down()}</button>`}
         ${t.below > 0 ? html`<button class="jump" type="button" data-jump-bottom @click=${() => { t.below = 0; t.stick = true; update(); }}>${icons.down()}<span>${say.chat.newBelow(t.below)}</span></button>` : nothing}
-        ${forwarding === null ? nothing : forwardPanel(forwarding)}
-        ${cardView()}
+        ${forward.view()}
+        ${personCard.view()}
         ${c === undefined ? nothing : typing.line(c.id, c.kind)}
         ${mentions.view()}
         ${c?.peer?.deleted ? html`
@@ -1155,11 +1007,11 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       ${openId !== null && infoOpen && chatOf(openId) !== undefined ? infoPanel(chatOf(openId)!, threadOf(openId)) : nothing}
       ${openId !== null && infoPage && chatOf(openId) !== undefined ? infoSheet(chatOf(openId)!, threadOf(openId)) : nothing}
       ${rowMenuView()}
-      ${openId === null ? cardView() : nothing}
+      ${openId === null ? personCard.view() : nothing}
       ${muteView()}
       ${openId !== null && chatOf(openId)?.kind === 'group' ? infoPane.overlays(chatOf(openId)!) : nothing}
       ${appFileView()}
-      ${sharing === null ? nothing : sharePanel(sharing)}
+      ${forward.shareView()}
       ${lookView()}
       ${undoView()}
       ${notices.view()}
@@ -1331,7 +1183,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     if (!t.loaded) void loadHistory(id);
     else if (behind.delete(id)) catchUp(id);
     // A 1:1 conversation's info panel lists the groups you share: that comes from the person's card, asked for as it opens.
-    if (c?.peer && !cards.has(c.peer.id)) void loadCard(c.peer.id);
+    if (c?.peer && !personCard.has(c.peer.id)) void personCard.load(c.peer.id);
     markRead(id);
     if (infoOpen) { void loadMedia(id, 'image'); void loadMedia(id, 'file'); }
     // A group's members are asked for when it opens: the side panel lists them, and the thread shows their pictures.
@@ -1727,7 +1579,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
         ${friend === null ? nothing : html`<a class="mi" role="menuitem" href=${`/groups/new?with=${encodeURIComponent(friend)}`} data-group-with>${icons.users()}<span>${say.chat.groupWith(c.title)}</span></a>`}
         ${c.kind === 'announce' ? nothing : html`${c.hidden ? menuItem('unhide-chat', icons.eye(), say.chat.unhide, () => void rowAction(api.setHidden(c.id, false)))
           : menuItem('hide-chat', icons.eyeOff(), say.chat.hide, () => void hideConversation(c))}
-        ${c.kind === 'direct' && c.peer !== null && !c.peer.deleted ? menuItem('block-chat', icons.block(), say.common.block, () => { rowMenu = null; openCard(c.peer!.id); card!.asking = 'block'; update(); }) : nothing}
+        ${c.kind === 'direct' && c.peer !== null && !c.peer.deleted ? menuItem('block-chat', icons.block(), say.common.block, () => { rowMenu = null; personCard.askBlock(c.peer!.id); }) : nothing}
         ${c.kind === 'group' ? menuItem('leave-chat', icons.signOut(), say.common.leaveGroup, () => { rowMenu = { ...rowMenu!, confirming: 'leave' }; update(); root.querySelector<HTMLElement>('[data-confirm-leave], [data-cancel-leave]')?.focus(); }, true) : nothing}
         ${menuItem('clear-chat', icons.trash(), say.chat.clear, () => { rowMenu = { ...rowMenu!, confirming: 'clear' }; update(); root.querySelector<HTMLElement>('[data-confirm-clear]')?.focus(); }, true)}`}
         </div>
@@ -2045,145 +1897,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     update();
   }
 
-  /** Opens the dialog for passing on these words, pictures and files, or a sticker (a whole message, or one picture from the viewer). */
-  function startForward(body: string, attachments: Attachment[], sticker: string | null = null): void {
-    menu = null;
-    forwarding = { body, attachments, sticker, picked: [], q: '', note: '', busy: false };
-    update();
-    root.querySelector<HTMLInputElement>('[data-forward-search]')?.focus();
-  }
-
-  type Passed = { kind: 'sent' | 'queued' } | { kind: 'failed'; why: string } | { kind: 'signed-out' };
-
-  /** Passes it on to each ticked conversation in turn, then says in one line how that went. */
-  async function sendForward(): Promise<void> {
-    const f = forwarding;
-    if (f === null || f.busy || f.picked.length === 0 || me === null) return;
-    f.busy = true;
-    notice = f.attachments.length > 0 ? say.chat.forwarding : '';
-    update();
-    const sent: string[] = [], queued: string[] = [], failed: { name: string; why: string }[] = [];
-    for (const target of f.picked) {
-      const name = chatOf(target)?.title ?? '';
-      const r = await forwardTo(f, target, name);
-      if (r.kind === 'signed-out') return;
-      if (r.kind === 'failed') failed.push({ name, why: r.why }); else if (r.kind === 'sent') sent.push(name); else queued.push(name);
-    }
-    forwarding = null;
-    const one = f.picked.length === 1;
-    notice = [
-      sent.length > 0 ? say.chat.forwardedTo(sent.join(', ')) : '',
-      queued.length > 0 ? say.chat.forwardQueued(queued.join(', ')) : '',
-      ...failed.map((x) => one ? x.why : `${x.name}: ${x.why}`),
-    ].filter((x) => x !== '').join(' ');
-    update();
-  }
-
-  /**
-   * Sends the words, pictures and files to one conversation as a new message from you, and then the note, if any. The pictures and
-   * files are copied by the server first (so that needs a connection: with none, nothing is queued and you are told); the messages
-   * then use the same queue as writing, so a lost connection does not lose them. A refusal for good (no longer friends, say) is told
-   * here, not left in a thread you are not in.
-   */
-  async function forwardTo(f: NonNullable<typeof forwarding>, target: string, name: string): Promise<Passed> {
-    const t = threadOf(target);
-    const copies: Attachment[] = [];
-    for (const a of f.attachments) {
-      const copy = await api.copyAttachment(target, a.id);
-      if (copy.ok) { copies.push(copy.data); continue; }
-      if (copy.error === 'unauthorized') { go('/sign-in'); return { kind: 'signed-out' }; }
-      return { kind: 'failed', why: copy.error === 'network' ? say.chat.forwardNeedsNetwork(name) : errorText(copy) };
-    }
-    const queue = (body: string, files: Attachment[], sticker: string | null = null): string => {
-      const clientId = deps.newId();
-      const waiting = t.pending.some((x) => x.state === 'queued');
-      t.pending.push({
-        id: clientId, clientId, seq: 0, conversationId: target, sender: { id: me!.id, displayName: me!.displayName }, body,
-        createdAt: deps.now().toISOString(), state: waiting ? 'queued' : 'sending', ...(files.length > 0 ? { attachments: files } : {}), ...(sticker ? { sticker } : {}),
-      });
-      persist();
-      update();
-      return clientId;
-    };
-    /** Sends what is queued, and says how this one fared; one refused for good is taken out again. */
-    const outcome = async (clientId: string): Promise<Passed> => {
-      if (!t.pending.some((x) => x.clientId === clientId && x.state === 'queued')) await flush(target);
-      const p = t.pending.find((x) => x.clientId === clientId);
-      if (p === undefined) return { kind: 'sent' };
-      if (p.state !== 'failed') return { kind: 'queued' };
-      t.pending = t.pending.filter((x) => x.clientId !== clientId);
-      persist();
-      return { kind: 'failed', why: p.error ? errorText(p.error) : say.chat.forwardFailed(name) };
-    };
-    const passed = await outcome(queue(f.body, copies, f.sticker));
-    // The note goes after what it is about: not at all if that was refused, and behind it in the queue if that is waiting for the network.
-    const note = f.note.trim();
-    if (note === '' || passed.kind === 'failed') return passed;
-    const said = await outcome(queue(note, []));
-    return said.kind === 'sent' ? passed : said;
-  }
-
-  // ---- someone's card
-
-  /** Opens the card of this person, showing what was fetched before while it asks again. */
-  function openCard(userId: string): void {
-    menu = null;
-    card = { userId, data: cards.get(userId) ?? null, error: null, asking: null, busy: false };
-    update();
-    void loadCard(userId);
-  }
-
-  /** Fetches a card, keeps it for the 1:1 header, and shows it if that card is still the one open. Quietly does nothing more on a failure when no card is open. */
-  async function loadCard(userId: string): Promise<void> {
-    const result = await api.person(userId);
-    if (result.ok) {
-      cards.set(userId, result.data);
-      if (card?.userId === userId) { card.data = result.data; card.error = null; }
-    } else if (result.error === 'unauthorized') { go('/sign-in'); return; }
-    else if (card?.userId === userId) card.error = result;
-    update();
-  }
-
-  /** A friend request, unfriending or blocking from the card: then the card, the group's members and the list are asked again. */
-  async function cardAction(call: () => Promise<{ ok: true } | Failure>): Promise<void> {
-    const k = card;
-    if (k === null || k.busy) return;
-    k.busy = true;
-    update();
-    const result = await call();
-    k.busy = false;
-    k.asking = null;
-    if (!result.ok) {
-      if (result.error === 'unauthorized') { go('/sign-in'); return; }
-      k.error = result;
-      update();
-      return;
-    }
-    k.error = null;
-    for (const id of people.keys()) people.delete(id);
-    if (openId !== null) void loadPeople(openId);
-    void refreshList();
-    await loadCard(k.userId);
-  }
-
-  /** "Nhắn tin" on a friend's card: their 1:1 conversation, made if it is not there yet. */
-  async function messageFrom(gomId: string): Promise<void> {
-    const k = card;
-    if (k === null) return;
-    k.busy = true;
-    update();
-    const result = await api.openDirect(gomId);
-    k.busy = false;
-    if (!result.ok) {
-      if (result.error === 'unauthorized') { go('/sign-in'); return; }
-      k.error = result;
-      update();
-      return;
-    }
-    card = null;
-    if (chatOf(result.data.id) === undefined) await refreshList();
-    open(result.data.id);
-  }
 
   /** The group is no longer yours (you left it, or it was ended): out of the list, and back to the list. */
   function groupGone(id: string): void {
@@ -2204,24 +1917,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     const result = await api.disband(id);
     if (!result.ok) { handleFailure(result); return; }
     groupGone(id);
-  }
-
-  // ---- searching
-
-  /** Searches the open conversation once typing pauses; emptied, the results go. A character or two waits for Enter. */
-  function searchSoon(s: NonNullable<typeof searching>): void {
-    if (threadSearchTimer !== null) deps.timer.clear(threadSearchTimer);
-    threadSearchTimer = null;
-    const q = s.q.trim();
-    if (q === '') { s.ticket++; s.results = null; s.asked = ''; update(); return; }
-    if ([...q].length < SEARCH_AS_YOU_TYPE_CHARS) return;
-    threadSearchTimer = deps.timer.set(() => { threadSearchTimer = null; void runSearch(); }, SEARCH_WAIT_MS);
-  }
-
-  function searchNow(): void {
-    if (threadSearchTimer !== null) deps.timer.clear(threadSearchTimer);
-    threadSearchTimer = null;
-    void runSearch();
   }
 
   /** Asks for your friends once a search above the list starts (again for each new search, as friends come and go). */
@@ -2246,45 +1941,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     open(result.data.id);
   }
 
-  async function runSearch(): Promise<void> {
-    if (searching === null || openId === null) return;
-    const s = searching;
-    const q = s.q.trim();
-    if (q === '') return;
-    // Only the newest question may fill the list: an older, slower answer is dropped.
-    const ticket = ++s.ticket;
-    s.asked = q;
-    const result = await api.search(openId, q);
-    if (searching !== s || s.ticket !== ticket) return;
-    if (!result.ok) { handleFailure(result); return; }
-    s.results = result.data.results;
-    error = null;
-    update();
-  }
-
-  /**
-   * Goes to a message (found by the search, pinned, or a picture's): older pages are loaded until it is there, then it is brought
-   * into view and marked for a moment. On a phone the information page covers the thread, so it is closed first.
-   */
-  async function reveal(m: { id: string; conversationId: string }): Promise<void> {
-    closeInfoPage();
-    const id = m.conversationId;
-    const t = threadOf(id);
-    searching = null;
-    if (!t.loaded) await loadHistory(id);   // just opened from the list's search
-    t.pinsOpen = false;
-    t.stick = false;
-    t.jump = false;
-    update();
-    if (!t.messages.some((x) => x.id === m.id) && t.hasMore) await loadOlder(id, m.id);   // further back than the server reaches in one jump: not found
-    found = m.id;
-    update();
-    const box = root.querySelector<HTMLElement>('.msgs');
-    const row = root.querySelector<HTMLElement>(`[data-msg="${m.id}"]`);
-    if (box !== null && row !== null) scrollWithin(box, row, 'center');
-    deps.timer.set(() => { if (found === m.id) { found = null; update(); } }, 2500);
-  }
-
   // ---- deleting a message for yourself
 
   /** Takes a message out of this device's view: it goes from the thread, and the list is asked again (the preview may have changed). */
@@ -2299,7 +1955,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       if (t.editing?.id === messageId) { t.editing = null; t.draft = ''; }
     }
     if (menu?.id === messageId) menu = null;
-    if (searching?.results) searching.results = searching.results.filter((r) => r.id !== messageId);
+    search.forget(messageId);
     update();
     void refreshList();
   }
@@ -2341,30 +1997,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     pumpTray(id);
   }
 
-  /**
-   * What another app shared goes into the conversation picked: its words after what is already in the message field, its files (read
-   * from the app now, so they take the tray's limits and a video its conversion) in the tray. The app then deletes its copies.
-   */
-  async function shareInto(id: string): Promise<void> {
-    const s = sharing;
-    if (s === null || s.busy) return;
-    s.busy = true;
-    notice = s.share.files.length > 0 ? say.chat.shareReading : '';
-    update();
-    const taken = await takeShareFiles(s.share);
-    deps.shares?.done();
-    sharing = null;
-    notice = taken.failed > 0 ? say.chat.shareUnreadable(taken.failed) : '';
-    open(id);
-    if (s.share.text.trim() !== '') {
-      const before = threadOf(id).draft;
-      setDraft(id, (before.trim() === '' ? s.share.text : `${before}\n${s.share.text}`).slice(0, limits().messageChars));
-    }
-    addFiles(id, taken.files);
-    update();
-  }
-
-  deps.shares?.onShare((share) => { sharing = { share, q: '', busy: false }; update(); });
+  deps.shares?.onShare((share) => forward.share(share));
 
   // A keyboard's picture goes where a pasted one would: into the open conversation, only while its message box has the focus.
   deps.keyboardImages?.((file) => {
