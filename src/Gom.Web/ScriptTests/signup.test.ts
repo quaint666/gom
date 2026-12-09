@@ -169,8 +169,10 @@ describe('the owner: requests to join', () => {
     const a = api({ conversations: vi.fn(async () => ok([{ id: 'g1', kind: 'group', title: 'Testers', role: 'deputy' }])) });
     mountOwner(root, a, vi.fn(), 'https://gom.test', 'requests');
     await flush(); await flush();
-    const choice = root.querySelector<HTMLSelectElement>('select[name="approve-into"]')!;
-    choice.value = 'g1'; choice.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(text(root.querySelector('[data-picker="approve-into"] [data-picker-open]')!)).toBe('Không nhóm nào');
+    root.querySelector<HTMLButtonElement>('[data-picker="approve-into"] [data-value="g1"]')!.click();
+    await flush();
+    expect(text(root.querySelector('[data-picker="approve-into"] [data-picker-open]')!)).toBe('Testers');
     root.querySelector<HTMLButtonElement>('[data-join-request="bi"] [data-approve]')!.click();
     await flush(); await flush();
     expect(a.approveJoin).toHaveBeenCalledWith('bi', 'g1');

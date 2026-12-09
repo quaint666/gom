@@ -35,15 +35,39 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
         Assert.Contains("<html lang=\"vi\">", html);
     }
 
-    /// <summary>Only the parts Settings has get a page; any other address under it is not found, so nothing guesses at one.</summary>
+    /// <summary>Only the parts Settings has get a page; any other address under it takes the person home, so nothing guesses at one.</summary>
     [Theory]
     [InlineData("/settings/nope")]
     [InlineData("/settings/profile/more")]
-    [InlineData("/settings/..%2Fowner")]
-    public async Task An_unknown_part_of_settings_is_not_found(string path)
+    [InlineData("/no/such/page")]
+    [InlineData("/c")]
+    public async Task An_unknown_address_takes_the_person_home(string path)
     {
-        using var response = await factory.CreateClient().GetAsync(path, cancellationToken: TestContext.Current.CancellationToken);
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        request.Headers.Accept.ParseAdd("text/html,application/xhtml+xml");   // what a browser sends for a page
+        using var response = await factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }).SendAsync(request, TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal("/", response.Headers.Location?.OriginalString);
+    }
+
+    /// <summary>Only a browser asking for a page is taken home: the API, a file that is not there, a scrape (it does not ask for HTML) and anything that changes state are not.</summary>
+    [Fact]
+    public async Task Only_a_browser_asking_for_a_page_is_taken_home()
+    {
+        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        async Task<HttpStatusCode> Get(string path, bool asBrowser)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, path);
+            if (asBrowser) request.Headers.Accept.ParseAdd("text/html");
+            using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+            return response.StatusCode;
+        }
+        Assert.Equal(HttpStatusCode.NotFound, await Get("/api/no-such", true));
+        Assert.Equal(HttpStatusCode.NotFound, await Get("/css/not-there.css", true));
+        Assert.Equal(HttpStatusCode.NotFound, await Get("/no/such/page", false));
+        Assert.Equal(HttpStatusCode.NotFound, await Get("/settings/..%2Fowner", true));
+        using var post = await client.PostAsync("/no/such/page", new StringContent(""), TestContext.Current.CancellationToken);
+        Assert.False(post.IsSuccessStatusCode || (int)post.StatusCode is >= 300 and < 400);   // refused (the Origin check), never taken home
     }
 
     /// <summary>The owner's pages moved into Settings: an old link or bookmark is sent on, not lost.</summary>
@@ -293,13 +317,6 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(type, response.Content.Headers.ContentType?.MediaType);
-    }
-
-    [Fact]
-    public async Task An_unknown_path_is_a_404()
-    {
-        using var response = await factory.CreateClient().GetAsync("/no/such/page", cancellationToken: TestContext.Current.CancellationToken);
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     [Fact]

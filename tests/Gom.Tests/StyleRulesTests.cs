@@ -187,6 +187,18 @@ public partial class StyleRulesTests
         Assert.Contains("--danger-press: ", tokens);
     }
 
+    /// <summary>A dangerous row in a list (remove a friend, block, leave, disband) is solid red with white words and its own hover and press colours (H), and a choice among many is a row that opens a sheet with its chosen option filled.</summary>
+    [Fact]
+    public void A_dangerous_row_is_solid_red_and_a_picker_fills_its_chosen_option()
+    {
+        var desktop = File.ReadAllText(Path.Combine(StylesDir(), "60-desktop.css"));
+        Assert.Matches(@"\.gnav \.danger, [^{]*\{ background: var\(--danger\); color: var\(--on-danger\);", desktop);
+        Assert.Matches(@"\.gnav \.danger:active[^{]*\{ background: var\(--danger-press\);", desktop);
+        Assert.Matches(@"@media \(hover: hover\) \{\s*\.gnav \.danger:hover[^{]*\{ background: var\(--danger-hover\);", desktop);
+        var dialogs = File.ReadAllText(Path.Combine(StylesDir(), "90-dialogs.css"));
+        Assert.Matches(@"\.pick-opt\[aria-pressed=""true""\] \{ background: var\(--btn\); color: var\(--on-btn\);", dialogs);
+    }
+
     /// <summary>The chosen option is filled (segmented, and the rows of a choice list: no radio dot), the switch's knob is white in every mode, and no page swipes sideways (H).</summary>
     [Fact]
     public void A_chosen_option_is_filled_the_knob_is_white_and_nothing_swipes_sideways()
