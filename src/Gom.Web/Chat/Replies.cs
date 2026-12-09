@@ -27,7 +27,7 @@ public static class Replies
         var parents = await (from p in db.Messages.AsNoTracking() where wanted.Contains(p.Id)
                              join u in db.Users on p.SenderId equals u.Id
                              select new { p.Id, p.Seq, p.Body, p.Sticker, p.DeletedAt, Sender = new PersonDto(u.Id, u.DisplayName),
-                                 Attached = db.Attachments.Where(a => a.MessageId == p.Id).OrderBy(a => a.Position).Select(a => (int?)a.Kind).FirstOrDefault() }).ToDictionaryAsync(p => p.Id, ct);
+                                 Attached = db.Attachments.Where(a => a.MessageId == p.Id).OrderBy(a => a.Position).Select(a => (AttachmentKind?)a.Kind).FirstOrDefault() }).ToDictionaryAsync(p => p.Id, ct);
 
         var mine = (await db.Hides.AsNoTracking().Where(h => h.UserId == reader && wanted.Contains(h.MessageId)).Select(h => h.MessageId).ToListAsync(ct)).ToHashSet();
 
@@ -35,7 +35,7 @@ public static class Replies
         {
             var id = m.ReplyToId!.Value;
             if (!parents.TryGetValue(id, out var p) || p.DeletedAt is not null || p.Seq <= readerSeesAfter || mine.Contains(id)) return Hidden(id);
-            return new ReplyDto(id, p.Sender, Snippet(p.Body), p.Sticker, p.Attached is { } kind ? Uploads.AttachmentDto.KindName((AttachmentKind)kind) : null);
+            return new ReplyDto(id, p.Sender, Snippet(p.Body), p.Sticker, p.Attached is { } kind ? Uploads.AttachmentDto.KindName(kind) : null);
         });
     }
 
