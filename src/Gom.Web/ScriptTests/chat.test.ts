@@ -49,7 +49,7 @@ interface Harness {
   busy: () => boolean;
 }
 
-function start(opts: { lastSeq?: Record<string, number>; outbox?: Harness['outbox']['items']; path?: string; chats?: Conversation[]; history?: Record<string, ChatMessage[]>; hasMore?: boolean; api?: Record<string, unknown>; pusher?: Pusher; prepareVideo?: ChatDeps['prepareVideo']; recordVoice?: ChatDeps['recordVoice']; drafts?: Map<string, string>; keyboardImages?: ChatDeps['keyboardImages']; shares?: ChatDeps['shares']; calls?: ChatDeps['calls'] } = {}): Harness {
+function start(opts: { lastSeq?: Record<string, number>; outbox?: Harness['outbox']['items']; path?: string; chats?: Conversation[]; history?: Record<string, ChatMessage[]>; hasMore?: boolean; api?: Record<string, unknown>; pusher?: Pusher; prepareVideo?: ChatDeps['prepareVideo']; recordVoice?: ChatDeps['recordVoice']; drafts?: Map<string, string>; keyboardImages?: ChatDeps['keyboardImages']; shares?: ChatDeps['shares']; calls?: ChatDeps['calls']; viewing?: ChatDeps['viewing'] } = {}): Harness {
   const history = opts.history ?? {};
   later.ms = 0;
   const api = fakeApi({
@@ -108,6 +108,7 @@ function start(opts: { lastSeq?: Record<string, number>; outbox?: Harness['outbo
     ...(opts.keyboardImages ? { keyboardImages: opts.keyboardImages } : {}),
     ...(opts.shares ? { shares: opts.shares } : {}),
     ...(opts.calls ? { calls: opts.calls } : {}),
+    ...(opts.viewing ? { viewing: opts.viewing } : {}),
   };
   mountChat(root, api, go, deps);
   return { api, handlers: () => captured!, live, nav, go, visible, coarse, timers, outbox, notes, drafts, busy: () => busy() };
@@ -377,6 +378,19 @@ describe('chat: opening a conversation', () => {
     expect(h.api.history).toHaveBeenCalledWith(C1, undefined);
     expect(bubbles()).toHaveLength(3);
     expect(root.querySelector('.chat')!.getAttribute('data-pane')).toBe('thread');
+  });
+
+  it('tells the app which conversation is looked at, and none once the list or the background is shown', async () => {
+    const viewing = vi.fn();
+    const h = start({ path: `/c/${C1}`, chats, history, viewing });
+    await flush();
+    expect(viewing).toHaveBeenLastCalledWith(C1);
+    h.visible.value = false;
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(viewing).toHaveBeenLastCalledWith(null);
+    h.visible.value = true;
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(viewing).toHaveBeenLastCalledWith(C1);
   });
 
   it('takes the address home when it names a conversation you are not in', async () => {

@@ -3,6 +3,8 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- The offline screen goes when the network comes back. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Calls (docs/voice-calls.md, decision 30): the microphone, Android's call system for an app's own calls, the service that keeps
          a call going (phoneCall, and microphone once the person answers or calls), and ringing over the lock screen. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
@@ -66,6 +68,11 @@
             android:name=".calls.CallService"
             android:exported="false"
             android:foregroundServiceType="phoneCall|microphone" />
+
+        <!-- Reply and "Mark as read" on a message notification: only the app's own notifications can send to it. -->
+        <receiver
+            android:name=".NoticeReceiver"
+            android:exported="false" />
 
         <service
             android:name=".PushService"

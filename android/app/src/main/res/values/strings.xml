@@ -55,4 +55,8 @@
     <string name="offline_text">Kiểm tra mạng rồi thử lại.</string>
     <string name="offline_retry">Thử lại</string>
     <string name="share_nothing">Không đọc được nội dung được chia sẻ.</string>
+    <string name="reply">Trả lời</string>
+    <string name="mark_read">Đánh dấu đã đọc</string>
+    <string name="reply_failed">Không gửi được câu trả lời. Hãy thử lại.</string>
+    <string name="you">Bạn</string>
 </resources>

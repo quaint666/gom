@@ -172,6 +172,24 @@ class PushTest {
         assertNull(Notice.parse("""{"title":"Mẹ","body":"chào","url":"https://evil.example/","tag":"$c"}"""))
         assertNull(Notice.parse("""{"title":"","body":"chào","url":"/","tag":"x"}"""))
         assertNull(Notice.parse("""<html>login</html>"""))
+        // A message adds who said it, what, and its number; the level that names nobody leaves the first two out (null, not "null").
+        assertEquals(Notice("Nhóm", "Mẹ: chào", "/c/$c", c, "Mẹ", "chào", 42L),
+            Notice.parse("""{"title":"Nhóm","body":"Mẹ: chào","url":"/c/$c","tag":"$c","sender":"Mẹ","text":"chào","seq":42}"""))
+        assertEquals(Notice("Gom", "Tin nhắn mới", "/c/$c", c, null, null, 7L),
+            Notice.parse("""{"title":"Gom","body":"Tin nhắn mới","url":"/c/$c","tag":"$c","sender":null,"text":null,"seq":7}"""))
+    }
+
+    @Test fun ids_are_checked_before_they_go_into_an_address() {
+        assertTrue(Push.isId("0f8fad5b-d9cb-469f-a165-70867728950e"))
+        assertFalse(Push.isId("../../api"))
+        assertFalse(Push.isId(""))
+    }
+
+    @Test fun the_page_says_which_conversation_is_looked_at() {
+        assertEquals(FromPage.Viewing(c), FromPage.parse("""{"t":"viewing","c":"$c"}"""))
+        assertEquals(FromPage.Viewing(null), FromPage.parse("""{"t":"viewing","c":""}"""))
+        assertEquals(FromPage.Viewing(null), FromPage.parse("""{"t":"viewing"}"""))
+        assertEquals(FromPage.Viewing(null), FromPage.parse("""{"t":"viewing","c":"../x"}"""))
     }
 }
 
