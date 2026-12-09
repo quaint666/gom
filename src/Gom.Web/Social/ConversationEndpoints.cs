@@ -282,19 +282,20 @@ public static class ConversationEndpoints
             {
                 c.Id, c.Kind, c.Title, c.LastSeq, c.JoinApproval, c.Palette, c.Pattern, c.DisappearSeconds, c.AvatarId, m.Role, m.LastReadSeq, m.Muted, m.MutedUntil, m.PinnedAt, m.PinOrder, m.DeliveredSeq, m.OwnPalette, m.OwnPattern, m.WordsHidden, m.MarkedUnread, m.HiddenSeq,
                 MemberCount = db.Members.Count(o => o.ConversationId == c.Id),
-                Peer = db.Members.Where(o => o.ConversationId == c.Id && o.UserId != me)
+                // Only a 1:1 chat has one (a group shows its own name and picture). Ordered and first, so PostgreSQL looks for it in this chat alone;
+                // unordered, EF numbers every member of every chat on the server and joins them.
+                Peer = db.Members.Where(o => c.Kind == ConversationKind.Direct && o.ConversationId == c.Id && o.UserId != me)
                     .Join(db.Users, o => o.UserId, u => u.Id, (o, u) => new
                     {
                         u.Id, u.GomId, u.DisplayName, u.AvatarId, Deleted = u.DeletedAt != null,
                         Friend = db.Friendships.Any(f => ((f.UserLow == me && f.UserHigh == u.Id) || (f.UserLow == u.Id && f.UserHigh == me)) && f.Status == FriendStatus.Accepted),
-                    }).FirstOrDefault(),
+                    }).OrderBy(p => p.Id).FirstOrDefault(),
                 Last = db.Messages.Where(x => x.ConversationId == c.Id && x.Seq > m.JoinedSeq && x.Seq > m.ClearedSeq && (x.Notice == null || x.Notice == NoticeKind.Call) && !db.Hides.Any(h => h.UserId == me && h.MessageId == x.Id)).OrderByDescending(x => x.Seq)
                     .Join(db.Users, x => x.SenderId, u => u.Id, (x, u) => new
                     {
                         x.Seq, Body = x.Body.Length > PreviewChars ? x.Body.Substring(0, PreviewChars) : x.Body, x.Sticker, x.CreatedAt, Deleted = x.DeletedAt != null, SenderId = u.Id, u.DisplayName,
                         Attached = db.Attachments.Where(a => a.MessageId == x.Id).OrderBy(a => a.Position).Select(a => (AttachmentKind?)a.Kind).FirstOrDefault(),
-                        // A call's line is the last thing too (Notices: a call is the one notice that is).
-                        Call = db.Calls.Where(k => k.MessageId == x.Id).Select(k => new { k.CallerId, k.Outcome, k.CreatedAt, k.AnsweredAt, k.EndedAt }).FirstOrDefault(),
+                        x.Id,
                     }).FirstOrDefault(),
                 // A notice is not unread, except a call this person missed (rang out, or found them busy). Counted no further than
                 // UnreadMost: the page shows "99+" past 99, and someone far behind in a big group would otherwise wait for every one.
@@ -306,6 +307,10 @@ public static class ConversationEndpoints
                     .Where(x => x.DeletedAt == null && x.Notice == null && (x.MentionsAll || x.Mentions.Contains(me))
                         && !db.Hides.Any(h => h.UserId == me && h.MessageId == x.Id)).Select(x => new { x.Seq, x.Id }).FirstOrDefault(),
             }).ToListAsync(ct);
+
+        // A call's line is the last thing too (Notices: a call is the one notice that is): its call is found from the lines, by their ids. Joined inside the
+        // query above, EF numbers every call on the server for it.
+        var calls = await Chat.Notices.CallsOf(db, rows.Where(r => r.Last is not null).Select(r => r.Last!.Id).ToList(), ct);
 
         // The announcements first, then pinned ones, in the order this person arranged them. Hidden ones are listed too, marked, so a search can find them; the page leaves them out of view.
         var ordered = rows.OrderByDescending(r => r.Kind == ConversationKind.Announce).ThenByDescending(r => r.PinnedAt.HasValue).ThenBy(r => r.PinnedAt.HasValue ? r.PinOrder : 0).ToList();
@@ -350,7 +355,7 @@ public static class ConversationEndpoints
                 attachment = r.Last.Attached is { } kind ? Uploads.AttachmentDto.KindName(kind) : null,
                 sticker = r.Last.Deleted ? null : r.Last.Sticker,
                 sender = new { id = r.Last.SenderId, displayName = r.Last.DisplayName },
-                call = r.Last.Call is { } k ? Chat.CallNoticeDto.Of(k.CallerId, k.Outcome, k.CreatedAt, k.AnsweredAt, k.EndedAt) : null,
+                call = calls.GetValueOrDefault(r.Last.Id),
             },
         }));
     }
