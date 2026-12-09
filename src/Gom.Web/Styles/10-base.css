@@ -4,8 +4,10 @@
 * { -webkit-tap-highlight-color: transparent; }
 :focus:not(:focus-visible) { outline: 0; }
 
+/* Nothing makes a page swipe sideways: a row wider than the window is cut at the edge, not scrolled to. */
+html, body { overflow-x: clip; }
 /* page column */
-.page { max-inline-size: 440px; margin-inline: auto; padding: 24px 18px 32px; display: flex; flex-direction: column; gap: 14px; }
+.page { inline-size: 100%; max-inline-size: 440px; margin-inline: auto; padding: 24px 18px 32px; display: flex; flex-direction: column; gap: 14px; }
 .page.center, .center { text-align: center; }
 .page.center { justify-content: center; align-items: stretch; min-block-size: 80dvh; }
 .logo { display: flex; align-items: center; justify-content: center; gap: 10px; font-weight: 700; font-size: 26px; }
