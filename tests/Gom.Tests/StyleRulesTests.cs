@@ -153,6 +153,9 @@ public partial class StyleRulesTests
         var seg = File.ReadAllText(Path.Combine(dir, "26-segmented.css"));
         Assert.DoesNotContain("translate", seg);
         Assert.DoesNotContain("seg-pill", seg);
+        // Inside a .field or .card the generic "label" rule (display: block, a bottom margin) must not beat the choice's own labels (H: the words sat at the top).
+        Assert.Matches(@"(?m)^\.seg \.seg-opt \{ position: relative; display: grid;", seg);
+        Assert.DoesNotMatch(@"(?m)^\.seg-opt \{", seg);
         Assert.DoesNotMatch("view-transition-name: tab-pill", string.Join('\n', Directory.GetFiles(dir, "*.css").Select(File.ReadAllText)));
 
         var pages = File.ReadAllText(Path.Combine(dir, "40-pages.css"));
