@@ -418,6 +418,9 @@ public class FriendTests(AppFixture app) : IClassFixture<AppFixture>
         var body = await r.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain("passwordHash", body, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain(b.Id.ToString(), body);
+        // A friend's id is already given to their friends (a conversation's `peer`) and opens their page; nothing else about them is.
+        using var json = System.Text.Json.JsonDocument.Parse(body);
+        var keys = json.RootElement.GetProperty("friends")[0].EnumerateObject().Select(p => p.Name).Order().ToArray();
+        Assert.Equal(new[] { "avatar", "displayName", "gomId", "id" }, keys);
     }
 }

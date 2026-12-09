@@ -113,6 +113,8 @@ preview. "Nhãn dán của tôi" is a new row.
 
 **Built in the small-things PR (2026-12-09):** the words "Gọi" and "Thông tin" under the call and info icons of a chat (H: every width), "Quên mật khẩu?" beside the password label opening a note to ask the owner for a reset link (no self-service reset exists), filled icons for the three places at the foot, and the one-shape question (`question()` in `ui.ts`) for locking an account, revoking an invite, deleting a contact letter and the install-file question.
 
+**Built in the contacts PR (2026-12-09):** Contacts as list and detail (H, after four renders): the list has one search row with a single "+" (add a friend, new group), the sliding Bạn bè | Nhóm choice, one tinted row for waiting requests, rows the size of the chat list's; the right-hand pane holds a friend's page (wallpaper 220 px, picture 100 px, name, ID, about, round "Nhắn tin" with its word, "Nhóm chung" unfolding in place, "Xóa bạn" and "Chặn" in a list of their own, each asking in the one-shape question), the add-a-friend form or the requests. Not built yet: "Gọi" and "Ảnh, video và tệp" on the friend's page (a chat cannot yet be opened into a call or its info), and the switch between Chats, Contacts and Settings without a page load.
+
 **Questions** (one shape): what it is, the thing itself shown, what happens, a button named for the act, the way out under it. A sheet
 on a phone, a box on a computer. New questions before locking an account, revoking an invite and deleting a contact letter (each happens
 at one tap today **[verified]**). A leader who tries to leave a group gets a button to choose the next leader.

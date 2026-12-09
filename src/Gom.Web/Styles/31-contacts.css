@@ -1,0 +1,36 @@
+/* Contacts: the list on the left (a search with one "+", Friends | Groups, the requests row), and on the right the open friend's page,
+   the add-a-friend form or the requests: the same two columns as Settings. A phone shows one at a time, with a way back. */
+.contacts { --cover-h: 220px; --pfp: 100px; }
+.contacts-find { display: flex; align-items: center; gap: 8px; }
+.contacts-find .searchfield { flex: 1; min-inline-size: 0; }
+.contacts-find .plus { flex: none; background: var(--hover); }
+.contacts-menu .page { display: flex; flex-direction: column; gap: 12px; }
+.contacts-menu .page > * { flex-shrink: 0; }
+.requests-row { display: flex; align-items: center; gap: 12px; margin: 0; inline-size: 100%; border: 0; text-align: start; font: inherit; color: inherit; cursor: pointer; }
+.requests-row .chev { margin-inline-start: auto; color: var(--muted); }
+.requests-row .chev .i { inline-size: 18px; block-size: 18px; }
+.requests-row[aria-current="true"] { box-shadow: inset 0 0 0 2px var(--btn); }
+.contacts-menu .li:has(.rowmain[aria-current="true"]) { background: var(--tint); }
+.contacts-pane > .empty { flex: 1; align-self: center; justify-content: center; }
+/* The friend's page: a wallpaper, the picture lapping over it, the name, the actions, the rows. */
+.contact { max-inline-size: 560px; margin-inline: auto; inline-size: 100%; }
+.contacts-pane .page { padding-block-start: 0; }
+.contact-cover { overflow: hidden; border-radius: 0 0 16px 16px; }
+.contacts .pf-cover { display: block; inline-size: 100%; block-size: var(--cover-h); object-fit: cover; }
+.contact-top .av.xl { inline-size: var(--pfp); block-size: var(--pfp); margin-block-start: calc(var(--pfp) / -2); font-size: 36px; box-sizing: border-box; border: 4px solid var(--surface); }
+.contact-top .pf-about { margin: 8px 0 0; max-inline-size: 42ch; color: var(--text); overflow-wrap: anywhere; }
+.contact .info-actions .btn .i { inline-size: 20px; block-size: 20px; }
+.contact .info-actions .btn.primary .i { background: var(--btn); color: var(--on-btn); }
+.contact .apart { margin-block-start: 8px; }
+.shared .t small { display: block; color: var(--muted); font-size: 13px; }
+.question-who { display: flex; align-items: center; gap: 12px; }
+.question-who .t { display: flex; flex-direction: column; min-inline-size: 0; }
+.question-who small { color: var(--muted); }
+.requests-row + .list, .requests-row + .fold { margin-block-start: 0; }
+.contacts .li .ib.yes { color: var(--link); }
+@media (prefers-reduced-motion: no-preference) { .contacts-pane .page { animation: fade .15s var(--ease); } }
+@media (max-width: 899.98px) {
+  .contacts[data-open=""] .contacts-pane, .contacts:not([data-open=""]) .contacts-menu { display: none; }
+}
+@media (min-width: 900px) { .contacts-pane .bar .ib { display: none; } }
+.contact:not([data-person]) { padding-block-start: 16px; }

@@ -72,7 +72,8 @@ export interface MessageTrimResult extends TrimResult { messages: number }
 export interface Issued { id?: string; token: string; path: string; expiresAt: string }
 export interface JoinBody { gomId: string; password: string; displayName: string }
 
-export interface Person { gomId: string; displayName: string; avatar?: string | null }
+/** `id` is what their page (`person`) is opened by; the friends list carries it. */
+export interface Person { gomId: string; displayName: string; avatar?: string | null; id?: string }
 /** Someone waiting for your answer carries the id their card is opened by (`person`). */
 export interface FriendRequest extends Person { id: string; createdAt: string }
 export interface FriendLists { friends: Person[]; incoming: FriendRequest[]; outgoing: FriendRequest[] }
