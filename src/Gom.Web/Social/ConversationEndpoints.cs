@@ -36,6 +36,8 @@ public static class ConversationEndpoints
         api.MapPut("/{id:guid}/look", SetLook);
         api.MapPut("/{id:guid}/pinned", SetPinned);
         api.MapPut("/pins", OrderPins);
+        api.MapPut("/{id:guid}/my-look", SetOwnLook);
+        api.MapPut("/{id:guid}/words-hidden", SetWordsHidden);
         api.MapPut("/{id:guid}/unread", SetUnread);
         api.MapPut("/{id:guid}/hidden", SetHidden);
         api.MapPost("/{id:guid}/clear", Clear);
@@ -108,6 +110,28 @@ public static class ConversationEndpoints
     }
 
     /// <summary>Hides it from this person's list until something new is said in it, or shows it again. The conversation itself is untouched.</summary>
+    private static async Task<IResult> SetWordsHidden(Guid id, SwitchRequest request, HttpContext http, GomDbContext db, Chat.Live.LiveDelivery live, CancellationToken ct)
+    {
+        if (request.On is not { } on) return InvalidSwitch();
+        var me = GomClaims.User(http.User);
+        if (await db.Members.Where(m => m.ConversationId == id && m.UserId == me).ExecuteUpdateAsync(s => s.SetProperty(m => m.WordsHidden, on), ct) == 0) return Results.NotFound();
+        live.ConversationsChanged([me]);
+        return Results.NoContent();
+    }
+
+    /// <summary>This person's own colour and background for the conversation. Nobody else sees it, so it needs no friendship and writes no line.</summary>
+    private static async Task<IResult> SetOwnLook(Guid id, LookRequest request, HttpContext http, GomDbContext db, Chat.Live.LiveDelivery live, CancellationToken ct)
+    {
+        if (request.Palette is { } p && !Appearance.Palettes.Contains(p)) return Results.BadRequest(new { error = "invalid_palette" });
+        if (request.Pattern is { } q && !Appearance.Patterns.Contains(q)) return Results.BadRequest(new { error = "invalid_pattern" });
+        var me = GomClaims.User(http.User);
+        var changed = await db.Members.Where(m => m.ConversationId == id && m.UserId == me)
+            .ExecuteUpdateAsync(s => s.SetProperty(m => m.OwnPalette, request.Palette).SetProperty(m => m.OwnPattern, request.Pattern), ct);
+        if (changed == 0) return Results.NotFound();
+        live.ConversationsChanged([me]);
+        return Results.NoContent();
+    }
+
     private static async Task<IResult> SetHidden(Guid id, SwitchRequest request, HttpContext http, GomDbContext db, Chat.Live.LiveDelivery live, CancellationToken ct)
     {
         if (request.On is not { } on) return InvalidSwitch();
@@ -256,7 +280,7 @@ public static class ConversationEndpoints
             orderby (c.LastMessageAt ?? c.CreatedAt) descending
             select new
             {
-                c.Id, c.Kind, c.Title, c.LastSeq, c.JoinApproval, c.Palette, c.Pattern, c.DisappearSeconds, c.AvatarId, m.Role, m.LastReadSeq, m.Muted, m.MutedUntil, m.PinnedAt, m.PinOrder, m.MarkedUnread, m.HiddenSeq,
+                c.Id, c.Kind, c.Title, c.LastSeq, c.JoinApproval, c.Palette, c.Pattern, c.DisappearSeconds, c.AvatarId, m.Role, m.LastReadSeq, m.Muted, m.MutedUntil, m.PinnedAt, m.PinOrder, m.OwnPalette, m.OwnPattern, m.WordsHidden, m.MarkedUnread, m.HiddenSeq,
                 MemberCount = db.Members.Count(o => o.ConversationId == c.Id),
                 Peer = db.Members.Where(o => o.ConversationId == c.Id && o.UserId != me)
                     .Join(db.Users, o => o.UserId, u => u.Id, (o, u) => new
@@ -310,6 +334,9 @@ public static class ConversationEndpoints
             // Its own colour and background, the same for everyone in it; null: each person's own.
             palette = r.Palette,
             pattern = r.Pattern,
+            myPalette = r.OwnPalette,
+            myPattern = r.OwnPattern,
+            wordsHidden = r.WordsHidden,
             // Disappearing messages: how long a message sent now lasts, in seconds; null: for good.
             disappearSeconds = r.DisappearSeconds,
             pinned = r.PinnedAt is not null,

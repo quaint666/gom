@@ -420,6 +420,16 @@ namespace Gom.Web.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("muted_until");
 
+                    b.Property<string>("OwnPalette")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("own_palette");
+
+                    b.Property<string>("OwnPattern")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("own_pattern");
+
                     b.Property<int>("PinOrder")
                         .HasColumnType("integer")
                         .HasColumnName("pin_order");
@@ -433,6 +443,12 @@ namespace Gom.Web.Migrations
                         .HasColumnType("integer")
                         .HasDefaultValue(0)
                         .HasColumnName("role");
+
+                    b.Property<bool>("WordsHidden")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("words_hidden");
 
                     b.HasKey("ConversationId", "UserId")
                         .HasName("pk_conversation_members");
