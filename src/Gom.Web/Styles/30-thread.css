@@ -114,7 +114,9 @@ button.mention { padding: 0; border: 0; background: none; color: var(--link); fo
 .copy-note { position: absolute; inset-block-end: 10px; inset-inline: 12px; margin-inline: auto; inline-size: fit-content; max-inline-size: calc(100% - 24px); padding: 8px 14px; border-radius: 16px; background: var(--tint); color: var(--tint-text); font-size: 14px; box-shadow: 0 4px 16px var(--shade); pointer-events: none; z-index: 4; }
 /* A sticker or a big emoji has its time under it, outside the bubble: the sender's picture lines up with the picture, not the time. */
 .mrow.sticker .av-btn, .mrow.jumbo .av-btn { margin-block-end: 20px; }
-.sender { display: block; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 13px; font-weight: 600; margin-block-end: 1px; cursor: pointer; text-align: start; }
+.sender { display: block; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; text-align: start;
+  /* A name to tap: 25px tall (WCAG 2.2 asks 24), the room taken from its own margins so nothing moves. */
+  padding-block: 3px; margin-block: -3px -2px; }
 .sender:hover { text-decoration: underline; }
 .picks { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
 .pick { display: flex; align-items: center; gap: 12px; min-block-size: 48px; padding-inline: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; }
