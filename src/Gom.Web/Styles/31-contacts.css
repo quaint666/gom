@@ -17,7 +17,9 @@
 .contacts-pane .page { padding-block-start: 0; }
 .contact-cover { overflow: hidden; border-radius: 0 0 16px 16px; }
 .contacts .pf-cover { display: block; inline-size: 100%; block-size: var(--cover-h); object-fit: cover; }
-.contact-top .av.xl { inline-size: var(--pfp); block-size: var(--pfp); margin-block-start: calc(var(--pfp) / -2); font-size: 36px; box-sizing: border-box; border: 4px solid var(--surface); }
+.contact-top .av.xl { inline-size: var(--pfp); block-size: var(--pfp); font-size: 36px; box-sizing: border-box; border: 4px solid var(--surface); }
+.contact-top > .av.xl, .contact-top > .pf-view { margin-block-start: calc(var(--pfp) / -2); }
+.contact-top > .pf-view { z-index: 1; }
 .contact-top .pf-about { margin: 8px 0 0; max-inline-size: 42ch; color: var(--text); overflow-wrap: anywhere; }
 .contact .info-actions .btn .i { inline-size: 20px; block-size: 20px; }
 .contact .info-actions .btn.primary .i { background: var(--btn); color: var(--on-btn); }

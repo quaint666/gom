@@ -73,12 +73,11 @@
 .pattern-tile:has(input:focus-visible) { outline: 3px solid var(--ring); outline-offset: 4px; }
 /* Colour and background, chosen from a preview and three tabs (Scripts/lookpicker.ts): Settings' sheet and a conversation's own look. The box of dots
    or tiles scrolls; the preview, the tabs and the caption stay. It fades at the bottom, and its padding there keeps the last row clear of the fade. */
-.look-head { justify-content: space-between; align-items: center; }
+.pcard.look .look-head { justify-content: space-between; align-items: center; }
 .look h2 { margin: 0; font-size: 18px; }
 .look .tabs { margin-block: 10px 4px; }
 .look-note { margin: 4px 0 8px; }
-.look-body { block-size: min(260px, 34dvh); overflow-y: auto; overscroll-behavior: contain; padding: 4px 4px 30px; margin-inline: -4px;
-  mask-image: linear-gradient(var(--black) calc(100% - 26px), transparent); }
+.look-body { max-block-size: min(260px, 34dvh); overflow-y: auto; overscroll-behavior: contain; padding: 4px; margin-inline: -4px; }
 .look-caption { margin: 8px 0 12px; color: var(--muted); font-size: 14px; }
 .look-caption b { color: var(--text); font-weight: 600; }
 .look .btn { inline-size: 100%; }

@@ -61,5 +61,5 @@ export function lookPicker(o: LookPicker): TemplateResult {
     <div class="tabs" role="tablist" aria-label=${say.chat.look}>${tab('colour', say.chat.lookColour)}${tab('pattern', say.chat.lookPattern)}</div>
     <p class="hint look-note" id="look-tab-note">${note}</p>
     <div class="look-body" role="tabpanel" aria-describedby="look-tab-note">${group}</div>
-    <p class="look-caption" data-look-caption><b>${colourName}</b> · ${patternName}</p>`;
+    <p class="look-caption" data-look-caption><b>${colourName}</b>${patternName === colourName ? nothing : html` · ${patternName}`}</p>`;
 }

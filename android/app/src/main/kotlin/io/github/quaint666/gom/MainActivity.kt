@@ -259,6 +259,7 @@ class MainActivity : ComponentActivity() {
 
     @SuppressLint("SetJavaScriptEnabled")   // Gom is a JavaScript app; only its own origin loads, and the bridge is origin-bound
     private fun setUp() {
+        web.defaultFocusHighlightEnabled = false   // no blue outline on a touch: the page draws its own focus ring
         web.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true

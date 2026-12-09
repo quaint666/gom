@@ -45,6 +45,11 @@ describe('the colour and background picker', () => {
     expect(labels.every((l) => l.querySelector('.sr-only') !== null && l.querySelectorAll('span:not(.sr-only):not(.dot)').length === 0)).toBe(true);
   });
 
+  it('names "the same as everyone\'s" once when both the colour and the background follow it', () => {
+    draw({ each: true, palette: null, pattern: null, eachLabel: 'Theo chung' });
+    expect(box.querySelector('[data-look-caption]')!.textContent).toBe('Theo chung');
+  });
+
   it('shows what this device last heard of when nothing is chosen, and tells the page what is chosen or which tab is wanted', () => {
     localStorage.setItem('gom-palette', 'la');
     localStorage.setItem('gom-pattern', 'drum');

@@ -153,20 +153,30 @@ describe('friends page', () => {
       expect(go).toHaveBeenCalledWith('/c/d1');
     });
 
-    it('has "Gọi" beside "Nhắn tin", opening the chat asking for a call, and a pictures-and-files row where a chat exists', async () => {
+    it('has "Gọi" beside "Nhắn tin", opening the chat asking for a call', async () => {
       const go = vi.fn();
       const a = api({ friends: vi.fn(async () => ok(withId)), person: vi.fn(async () => ok(minhCard)), openDirect: vi.fn(async () => ok({ id: 'd1' })) });
       mountFriends(root, a, go, 'https://gom.test'); await flush(); await openFriend('minh');
       expect([...root.querySelectorAll('[data-person] .info-actions button')].map((b) => text(b))).toEqual(['Nhắn tin', 'Gọi']);
       root.querySelector<HTMLButtonElement>('[data-action="call"]')!.click(); await flush();
       expect(go).toHaveBeenCalledWith('/c/d1?call=1');
-      expect(root.querySelector('[data-row="media"]')!.getAttribute('href')).toBe('/c/d1?info=media');   // from the conversation list's one-to-one with minh
     });
 
-    it('has no pictures-and-files row for a friend never written to', async () => {
-      const a = api({ friends: vi.fn(async () => ok(withId)), person: vi.fn(async () => ok(minhCard)), conversations: vi.fn(async () => ok([chatsList[0]])) });
+    it('has no pictures-and-files row (that is in the chat), and the wallpaper and the picture open large to look at', async () => {
+      const a = api({ friends: vi.fn(async () => ok(withId)), person: vi.fn(async () => ok({ ...minhCard, avatar: 'av3' })) });
       mount(a); await flush(); await openFriend('minh');
       expect(root.querySelector('[data-row="media"]')).toBeNull();
+      expect(root.querySelector('[data-person] button[data-contact-cover]')).not.toBeNull();
+      const pic = root.querySelector<HTMLButtonElement>('[data-person] button[data-contact-picture]')!;
+      pic.click(); await flush();
+      expect(document.querySelector('[data-picture-viewer] img')!.getAttribute('src')).toBe('/api/avatars/av3/large');
+      document.querySelector<HTMLButtonElement>('[data-picture-viewer] [data-viewer-close]')!.click();
+    });
+
+    it('shows no zoom button where there is nothing to zoom (no wallpaper, no picture)', async () => {
+      const a = api({ friends: vi.fn(async () => ok(withId)), person: vi.fn(async () => ok({ ...minhCard, cover: null })) });
+      mount(a); await flush(); await openFriend('minh');
+      expect(root.querySelector('[data-person] button[data-contact-cover], [data-person] button[data-contact-picture]')).toBeNull();
     });
 
     it('unfolds the shared groups in place, each opening its chat', async () => {

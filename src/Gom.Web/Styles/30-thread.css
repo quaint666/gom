@@ -23,6 +23,7 @@
 .msgs { position: relative; flex: 1; min-block-size: 0; overflow-y: auto; overflow-x: clip; padding: 12px 12px 6px; display: flex; flex-direction: column; gap: 2px; overflow-anchor: none; }
 .typing { display: flex; align-items: center; gap: 8px; min-block-size: 24px; margin-block: 4px 6px; padding-inline: 16px; color: var(--muted); font-size: 13px; }
 /* three dots that rise in turn; they sit still for a device that asks for less motion (see 50-motion.css) */
+.typing:empty { display: none; }   /* nobody is typing: no empty strip between the messages and the composer */
 .typing .dots { display: inline-flex; align-items: center; gap: 4px; }
 .typing .dots i { inline-size: 6px; block-size: 6px; border-radius: 50%; background: currentColor; opacity: .6; }
 /* mentions: a name written for someone, the list that offers them, the mark on a message that names you, and the arrow to the first one */
@@ -85,7 +86,7 @@ button.mention { padding: 0; border: 0; background: none; color: var(--link); fo
 .send:hover { background: var(--btn-hover); }
 
 @media (min-width: 900px) {
-  .chat { grid-template-columns: 340px minmax(0, 1fr); }
+  .chat { grid-template-columns: var(--column) minmax(0, 1fr); }
   .list-pane { border-inline-end: 1px solid var(--border); }
   .th-head .back { display: none; }
   /* The header, the messages and the bar share the same side edges, and a bubble stops short of the far side. */
