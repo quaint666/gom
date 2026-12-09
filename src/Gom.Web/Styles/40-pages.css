@@ -110,3 +110,6 @@
 .rel ul { margin: 0; padding: 0 14px 12px 32px; }
 .rel li { margin-block: 4px; }
 .field-title { display: block; margin-block-end: 6px; font-weight: 600; }
+.qr-box { border: 1px solid var(--border); border-radius: 16px; padding: 4px 14px; }
+.qr-box summary { min-block-size: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+.qr-box .qr { display: block; margin: 4px auto 12px; }

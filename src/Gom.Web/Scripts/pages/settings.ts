@@ -614,6 +614,8 @@ export function mountSettings(root: HTMLElement, api: Api, go: (path: string) =>
 
   /** Two-step sign-in (Settings › Account): what it is and a button to start; the key to add; or, when on, the way to turn it off. */
   const twoStepCard = (u: User) => {
+    /** On a phone the authenticator app is on the same device: it opens first, and the QR code (for another phone) is folded away. */
+    const phone = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
     const fields = html`
       ${codeField({ value: twoStepCode, onInput: (v) => { twoStepCode = v; } })}
       <input class="sr-only" name="username" type="text" autocomplete="username" readonly tabindex="-1" aria-hidden="true" .value=${u.gomId}>
@@ -639,10 +641,13 @@ export function mountSettings(root: HTMLElement, api: Api, go: (path: string) =>
       : html`
         <form class="card" data-two-step="setup" @submit=${(e: Event) => void twoStepOn(e, u)}>
           ${errorBox(twoStepError)}
-          <p class="hint">${say.settings.twoStepScan}</p>
-          <img class="qr" src=${twoStepKey.qr} alt=${say.settings.twoStepQr} width="200" height="200" data-two-step-qr>
+          <p class="hint">${phone ? say.settings.twoStepOnPhone : say.settings.twoStepScan}</p>
+          ${phone ? html`<a class="btn" href=${twoStepKey.uri} data-two-step-app>${say.settings.twoStepOpenApp}</a>` : nothing}
+          <details class="qr-box" data-two-step-qr-box ?open=${!phone}>
+            <summary>${phone ? say.settings.twoStepOtherPhone : say.settings.twoStepQrShow}</summary>
+            <img class="qr" src=${twoStepKey.qr} alt=${say.settings.twoStepQr} width="200" height="200" data-two-step-qr>
+          </details>
           <p class="key"><small>${say.settings.twoStepKey}</small> <code data-two-step-key>${twoStepKey.key.replace(/(.{4})/g, '$1 ').trim()}</code></p>
-          <a class="btn secondary only-touch" href=${twoStepKey.uri} data-two-step-app>${say.settings.twoStepOpenApp}</a>
           <p class="hint">${say.settings.twoStepConfirm}</p>
           ${fields}
           <button class="btn" type="submit" ?disabled=${busy}>${say.settings.twoStepTurnOn}</button>

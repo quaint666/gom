@@ -374,3 +374,4 @@ One line each: the decision, then the reason.
 - 2026-12-09: The owner's storage page keeps its totals on one page and the two clean-ups (pictures and files, messages) each on a page of their own, opened from a row, with a way back; the previews and typed confirmation are unchanged.
 - 2026-12-09: An invite's two choices (how long it is good for, how many people it lets in) are buttons in the sliding choice, not lists.
 - 2026-12-09: Disappearing messages is a page in the chat's information panel: its warning (what it cannot reach) is a note in the open at the top, not a popup behind an icon (Norman: a warning that must be found is not read), then the lengths as buttons for those who may set it, else what it is now.
+- 2026-12-09: Two-step setup on a phone opens the authenticator app first (it is on the same device), with the QR code folded under "Dùng điện thoại khác?" and the key still shown; on a computer the QR code is open and there is no app link.
