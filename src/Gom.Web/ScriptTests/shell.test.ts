@@ -60,9 +60,18 @@ describe('shell: Chats, Contacts and Settings are one page', () => {
   it('leaves a modified click, another button and the tab already shown to the browser', () => {
     expect(click(tab('settings'), { ctrlKey: true }).defaultPrevented).toBe(false);
     expect(click(tab('settings'), { button: 1 }).defaultPrevented).toBe(false);
-    expect(click(tab('contacts')).defaultPrevented).toBe(false);   // already here: the page's own handler decides
     expect(visible()).toEqual(['contacts']);
     expect(location.pathname).toBe('/friends');
+  });
+
+  it('does nothing when the tab already shown is tapped: no page load, no new history step', () => {
+    const before = history.length;
+    const e = click(tab('contacts'));
+    expect(e.defaultPrevented).toBe(true);
+    expect(visible()).toEqual(['contacts']);
+    expect(location.pathname).toBe('/friends');
+    expect(history.length).toBe(before);
+    expect(popped).not.toHaveBeenCalled();
   });
 
   it('follows the Back button, with the places as they were', () => {

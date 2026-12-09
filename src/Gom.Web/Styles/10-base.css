@@ -1,5 +1,8 @@
 /* One visible focus ring for everything that takes a key: the pair's accent, off the edge a little. */
 :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+/* No blue box on a touch (the web view's tap highlight), and no ring on what a touch or a click focused: only the keyboard shows one. */
+* { -webkit-tap-highlight-color: transparent; }
+:focus:not(:focus-visible) { outline: 0; }
 
 /* page column */
 .page { max-inline-size: 440px; margin-inline: auto; padding: 24px 18px 32px; display: flex; flex-direction: column; gap: 14px; }
@@ -113,3 +116,9 @@ form { display: flex; flex-direction: column; gap: 14px; }
 .card .hint { margin: 0; }
 
 
+
+/* Scrollbars: thin and pale, darker under the pointer (a phone's own are drawn over the content and keep to that). What scrolls keeps its
+   gutter, so a column does not widen or narrow as its list grows past the window or shrinks back (changing place, Friends to Groups). */
+* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 38%, transparent) transparent; }
+*:hover { scrollbar-color: color-mix(in srgb, var(--muted) 70%, transparent) transparent; }
+.items, .msgs, .info, .settings-menu .page, .settings-pane, dialog.pcard, .look-body, .gpick { scrollbar-gutter: stable; }

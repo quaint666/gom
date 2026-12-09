@@ -3,7 +3,7 @@ import { keyed } from 'lit-html/directives/keyed.js';
 import type { Api, Conversation, FriendLists, FriendRequest, Failure, Person, PersonCard, User } from '../api.js';
 import * as icons from '../icons.js';
 import { fold, matches } from '../search.js';
-import { appBar, avatar, coverStrip, errorBox, formatTime, outside, question, segmented, showQuestions, tabBar } from '../ui.js';
+import { appBar, avatar, coverStrip, coverUrl, errorBox, formatTime, outside, question, segmented, showQuestions, tabBar, viewable, viewedAvatarUrl } from '../ui.js';
 import { dismissDialog } from '../motion.js';
 import { limits } from '../limits.js';
 import { focusMenu, forgetHold, menuItem, menuPoint, menuView, openedByHold, placeMenu } from '../menu.js';
@@ -28,8 +28,6 @@ export function mountFriends(root: HTMLElement, api: Api, go: (path: string) => 
   let groups: Conversation[] = [];
   /** When you last talked with each friend (their one-to-one conversation's last message), by Gom ID. */
   let lastTalk = new Map<string, string>();
-  /** The one-to-one conversation with each friend that exists already, by Gom ID. */
-  let dmOf = new Map<string, string>();
   let tab: 'friends' | 'groups' = 'friends';
   let query = '';
   /** What the right-hand pane shows: a friend's page, the add-a-friend form, the requests, or nothing yet. A phone shows it as its own page. */
@@ -366,13 +364,14 @@ export function mountFriends(root: HTMLElement, api: Api, go: (path: string) => 
     if (p === undefined) return html`<div class="part contact"><p class="hint" data-empty>${say.friends.pickOne}</p></div>`;
     const c = cards.get(gomId);
     const shared = c?.commonGroups ?? [];
+    const pic = c?.avatar ?? p.avatar;
     const row = (mark: string, icon: TemplateResult, label: string, value: string | null, run: () => void, expanded?: boolean) => html`
       <li><button type="button" data-row=${mark} aria-expanded=${expanded === undefined ? nothing : expanded ? 'true' : 'false'} @click=${run}>
         <span class="lead-i">${icon}</span><span class="t"><b>${label}</b></span>${value === null ? nothing : html`<span class="gval">${value}</span>`}<span class="chev">${icons.chevron()}</span></button></li>`;
     return html`
       <div class="part contact" data-person=${gomId}>
-        <div class="contact-cover">${coverStrip(c?.cover)}</div>
-        <div class="info-top gtop contact-top">${avatar(p.displayName, false, true, c?.avatar ?? p.avatar, true)}
+        <div class="contact-cover">${c?.cover ? viewable('contact-cover', say.chat.viewCover, coverUrl(c.cover), p.displayName, coverStrip(c.cover), true) : coverStrip(null)}</div>
+        <div class="info-top gtop contact-top">${pic ? viewable('contact-picture', say.chat.viewAvatar, viewedAvatarUrl(pic), p.displayName, avatar(p.displayName, false, true, pic, true)) : avatar(p.displayName, false, true, null)}
           <h2>${p.displayName}</h2><small>@${p.gomId}</small>
           ${c?.about ? html`<p class="pf-about" data-about>${c.about}</p>` : nothing}</div>
         <div class="info-actions">
@@ -380,7 +379,6 @@ export function mountFriends(root: HTMLElement, api: Api, go: (path: string) => 
           <button class="btn" type="button" data-action="call" @click=${() => void message(p.gomId, '?call=1')}>${icons.call()}${say.calls.callShort}</button>
         </div>
         <ul class="nav gnav" data-person-rows>
-          ${dmOf.has(gomId) ? html`<li><a href="/c/${dmOf.get(gomId)}?info=media" data-row="media"><span class="lead-i">${icons.image()}</span><span class="t"><b>${say.chat.mediaRow}</b></span><span class="chev">${icons.chevron()}</span></a></li>` : nothing}
           ${shared.length === 0 ? nothing : row('shared', icons.users(), say.friends.sharedGroups, String(shared.length), () => { sharedOpen = !sharedOpen; update(); }, sharedOpen)}
         </ul>
         ${sharedOpen && shared.length > 0 ? html`<ul class="nav gnav shared" data-shared>${shared.map((g) => html`
@@ -448,7 +446,6 @@ export function mountFriends(root: HTMLElement, api: Api, go: (path: string) => 
     if (b.ok) blocked = b.data; else error = b;
     if (g.ok) {
       groups = g.data.filter((c) => c.kind === 'group');
-      dmOf = new Map(g.data.flatMap((c) => c.kind === 'direct' && c.peer?.gomId ? [[c.peer.gomId, c.id] as const] : []));
       lastTalk = new Map(g.data.flatMap((c) => c.kind === 'direct' && c.peer?.gomId && c.lastMessage ? [[c.peer.gomId, c.lastMessage.createdAt] as const] : []));
     } else error = g;
     update();

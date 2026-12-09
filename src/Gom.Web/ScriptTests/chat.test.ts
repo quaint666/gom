@@ -217,13 +217,15 @@ describe('chat: the list', () => {
     expect(rows()[0]!.getAttribute('href')).toBe(`/c/${C1}`);
   });
 
-  it('writes "Gọi" and "Thông tin" under the call and info icons of a chat, so they are easy to find', async () => {
+  it('keeps the call and info buttons in the header to their icons, each named for a screen reader and as a tooltip', async () => {
     start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [msg(1, 'minh')] }, api: {} });
     await flush();
-    const words = (sel: string) => text(root.querySelector(`${sel} .lbl`)!);
-    expect(words('[data-info]')).toBe('Thông tin');
-    expect(words('[data-info-page-open]')).toBe('Thông tin');
-    if (root.querySelector('[data-call-start]')) expect(words('[data-call-start]')).toBe('Gọi');
+    for (const sel of ['[data-info]', '[data-info-page-open]']) {
+      const b = root.querySelector<HTMLElement>(sel)!;
+      expect(b.querySelector('.lbl')).toBeNull();
+      expect(b.getAttribute('aria-label')).toBe('Thông tin cuộc trò chuyện');
+      expect(b.getAttribute('title')).toBe('Thông tin cuộc trò chuyện');
+    }
   });
 
   it('always has links to friends and settings', async () => {

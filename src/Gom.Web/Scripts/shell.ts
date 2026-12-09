@@ -89,21 +89,26 @@ export function createShell(o: ShellOptions): Shell {
   }
 
   const onPop = (): void => show(viewOf(location.pathname));
+  let sameTab = false;
+  /** A tap on the tab already shown does nothing: it is not a link to follow (that reloaded the page and made the tab inflate). Runs after the page's own handlers. */
+  const onSame = (e: MouseEvent): void => { if (sameTab) { sameTab = false; if (!e.defaultPrevented) e.preventDefault(); } };
   const onClick = (e: MouseEvent): void => {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const tab = (e.target as Element | null)?.closest<HTMLElement>('a.tab-i[data-tab]');
     const next = tab === null || tab === undefined ? undefined : ORDER.find((v) => v === tab.dataset['tab']);
-    if (next === undefined || next === now) return;
+    if (next === undefined) return;
+    if (next === now) { sameTab = true; return; }   // the page's own handler may act (Chats closes a chat); the browser must not load the page again
     e.preventDefault();
     e.stopImmediatePropagation();
     go(next);
   };
   addEventListener('popstate', onPop);
   document.addEventListener('click', onClick, true);
+  document.addEventListener('click', onSame);
 
   return {
     current: () => now,
-    stop() { removeEventListener('popstate', onPop); document.removeEventListener('click', onClick, true); },
+    stop() { removeEventListener('popstate', onPop); document.removeEventListener('click', onClick, true); document.removeEventListener('click', onSame); },
     open(path) {
       const place = (Object.keys(PATHS) as View[]).find((v) => PATHS[v] === path);
       if (place !== undefined) { go(place); return true; }

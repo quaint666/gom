@@ -123,6 +123,37 @@ public partial class StyleRulesTests
         Assert.Matches(@"\.list-pane::before \{[^}]*block-size: 3px;", css);
     }
 
+    /// <summary>H's screenshots: an empty "typing" strip left a gap above the composer; the round actions' words were hidden on a wide screen; a scrolling column widened when its scrollbar came and went; the look dialog's title sat against the close button.</summary>
+    [Fact]
+    public void The_things_that_looked_wrong_stay_fixed()
+    {
+        var dir = StylesDir();
+        var thread = File.ReadAllText(Path.Combine(dir, "30-thread.css"));
+        Assert.Matches(@"\.typing:empty \{ display: none; \}", thread);
+
+        var desktop = File.ReadAllText(Path.Combine(dir, "60-desktop.css"));
+        Assert.DoesNotMatch(@"\.info-actions \.lbl \{ display: none; \}", desktop);
+
+        var basecss = File.ReadAllText(Path.Combine(dir, "10-base.css"));
+        Assert.Matches(@"scrollbar-width: thin", basecss);
+        Assert.Matches(@"\.items, \.msgs, [^}]*scrollbar-gutter: stable", basecss);
+
+        // The left column is one width in Chats, Contacts and Settings (it grew when changing place).
+        var all = string.Join('\n', Directory.GetFiles(dir, "*.css").Select(File.ReadAllText));
+        Assert.Matches(@":root \{ --column: 360px; \}", all);
+        Assert.DoesNotMatch(@"grid-template-columns: \d+px minmax\(0, 1fr\)", all);
+
+        // A touch shows no blue box or ring; the foot bar of Settings and Contacts rests at the bottom whatever has loaded (H: it jumped).
+        Assert.Matches(@"\* \{ -webkit-tap-highlight-color: transparent; \}", basecss);
+        Assert.Matches(@":focus:not\(:focus-visible\) \{ outline: 0; \}", basecss);
+        var dialogs = File.ReadAllText(Path.Combine(dir, "90-dialogs.css"));
+        Assert.Matches(@"\.settings-menu \{ display: flex; flex-direction: column; min-block-size: 100dvh; \}", dialogs);
+
+        var pages = File.ReadAllText(Path.Combine(dir, "40-pages.css"));
+        Assert.Matches(@"\.pcard\.look \.look-head \{ justify-content: space-between;", pages);
+        Assert.DoesNotMatch(@"\.look-body \{ block-size:", pages);
+    }
+
     [GeneratedRegex(@"/\*.*?\*/", RegexOptions.Singleline)]
     private static partial Regex Comments();
     [GeneratedRegex(@"(?<![\w-])([a-zA-Z-]+)\s*:\s*([^;{}]+?)\s*(?=;|\})")]

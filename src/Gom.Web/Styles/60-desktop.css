@@ -1,8 +1,8 @@
 /* the desktop shell: the list (its foot has the three places), the thread and, when asked for, an info panel. A phone has no panel. */
 .info, .info-btn { display: none; }
 @media (min-width: 900px) {
-  .chat { grid-template-columns: 340px minmax(0, 1fr); }
-  .chat[data-infostate="open"] { grid-template-columns: 340px minmax(0, 1fr); }
+  .chat { grid-template-columns: var(--column) minmax(0, 1fr); }
+  .chat[data-infostate="open"] { grid-template-columns: var(--column) minmax(0, 1fr); }
   /* The 3 px bar along the top runs across every pane, not only the thread's header, so the window's top edge is one straight
      line (an installed app's title bar has the same colour). Each pane draws its own: a conversation's colour stays over it. */
   .list-pane, .info { border-block-start: 3px solid var(--btn); }
@@ -14,7 +14,7 @@
 }
 @media (min-width: 1200px) {
   .info-btn { display: inline-grid; }
-  .chat[data-infostate="open"] { grid-template-columns: 340px minmax(0, 1fr) 340px; }
+  .chat[data-infostate="open"] { grid-template-columns: var(--column) minmax(0, 1fr) 340px; }
   .info { display: flex; box-shadow: inset 1px 0 var(--border); }   /* a shadow, not a border: it starts under the top bar, with no notch */
 }
 /* What is inside the panel, beside a thread on a wide screen or as its own page on a phone. */
@@ -105,15 +105,9 @@ button.gm-main { cursor: pointer; }
 .gm-btns .btn { min-block-size: 40px; }
 .gnav .badge { flex: none; }
 
-/* The three round actions share the width, and a long label (English) wraps under its circle instead of pushing the panel wider. Beside the
-   thread the circles stand alone: each has its name as a tooltip and for a screen reader. */
+/* The three round actions share the width, and a long label (English) wraps under its circle instead of pushing the panel wider. */
 .info-actions { gap: 8px; }
 .info-actions .btn { flex: 1 1 0; min-inline-size: 0; text-align: center; overflow-wrap: anywhere; }
-@media (min-width: 1200px) {
-  .info-actions .lbl { display: none; }
-  .info-actions { gap: 20px; }
-  .info-actions .btn { flex: none; }
-}
 
 /* The group's card (from the header's picture or name): the picture and name close together, the first members, rows like the panel's. */
 .pcard-head.gcard-head { justify-content: space-between; align-items: center; }

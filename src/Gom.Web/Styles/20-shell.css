@@ -1,3 +1,4 @@
+:root { --column: 360px; }   /* the left column of Chats, Contacts and Settings is one width, so changing place never moves its edge */
 /* chat: the list on the left and the thread beside it on a wide screen; one at a time on a phone */
 /* The chat scrolls inside its own panes, never the page itself: a page that can scroll a little leaves the header off the top and a blank strip below the composer once the keyboard has come and gone. */
 html:has(> body[data-page="home"]), body[data-page="home"] { overflow: hidden; overscroll-behavior: none; }
