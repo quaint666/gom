@@ -57,8 +57,10 @@ namespace Gom.Web.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("height");
 
-                    b.Property<int>("Kind")
-                        .HasColumnType("integer")
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
                         .HasColumnName("kind");
 
                     b.Property<Guid?>("MessageId")
@@ -107,7 +109,7 @@ namespace Gom.Web.Migrations
                         {
                             t.HasCheckConstraint("ck_attachments_duration", "duration_ms IS NULL OR duration_ms >= 0");
 
-                            t.HasCheckConstraint("ck_attachments_kind", "kind in (0, 1, 2)");
+                            t.HasCheckConstraint("ck_attachments_kind", "kind IN ('image', 'file', 'video')");
 
                             t.HasCheckConstraint("ck_attachments_picture", "(width IS NULL OR width > 0) AND (height IS NULL OR height > 0)");
 
@@ -196,12 +198,15 @@ namespace Gom.Web.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("message_id");
 
-                    b.Property<int?>("Outcome")
-                        .HasColumnType("integer")
+                    b.Property<string>("Outcome")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
                         .HasColumnName("outcome");
 
-                    b.Property<int>("State")
-                        .HasColumnType("integer")
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
                         .HasColumnName("state");
 
                     b.Property<int>("Version")
@@ -222,7 +227,7 @@ namespace Gom.Web.Migrations
 
                     b.HasIndex("State")
                         .HasDatabaseName("ix_calls_state")
-                        .HasFilter("state IN (1, 2)");
+                        .HasFilter("state IN ('ringing', 'active')");
 
                     b.HasIndex("CallerId", "ClientId")
                         .IsUnique()
@@ -230,9 +235,9 @@ namespace Gom.Web.Migrations
 
                     b.ToTable("calls", null, t =>
                         {
-                            t.HasCheckConstraint("ck_calls_outcome", "(state = 3) = (outcome IS NOT NULL) AND (outcome IS NULL OR outcome IN (1, 2, 3, 4, 5))");
+                            t.HasCheckConstraint("ck_calls_outcome", "(state = 'ended') = (outcome IS NOT NULL) AND (outcome IS NULL OR outcome IN ('completed', 'missed', 'declined', 'busy', 'failed'))");
 
-                            t.HasCheckConstraint("ck_calls_state", "state IN (1, 2, 3)");
+                            t.HasCheckConstraint("ck_calls_state", "state IN ('ringing', 'active', 'ended')");
 
                             t.HasCheckConstraint("ck_calls_two", "caller_id <> callee_id");
                         });
@@ -454,10 +459,12 @@ namespace Gom.Web.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("pinned_at");
 
-                    b.Property<int>("Role")
+                    b.Property<string>("Role")
+                        .IsRequired()
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
-                        .HasDefaultValue(0)
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasDefaultValue("member")
                         .HasColumnName("role");
 
                     b.Property<bool>("WordsHidden")
@@ -472,7 +479,7 @@ namespace Gom.Web.Migrations
                     b.HasIndex("ConversationId")
                         .IsUnique()
                         .HasDatabaseName("ix_conversation_members_conversation_id")
-                        .HasFilter("role = 2");
+                        .HasFilter("role = 'leader'");
 
                     b.HasIndex("UserId")
                         .HasDatabaseName("ix_conversation_members_user_id");
@@ -485,13 +492,17 @@ namespace Gom.Web.Migrations
 
                             t.HasCheckConstraint("ck_conversation_members_joined", "joined_seq >= 0");
 
+                            t.HasCheckConstraint("ck_conversation_members_mute", "NOT (muted AND muted_until IS NOT NULL)");
+
                             t.HasCheckConstraint("ck_conversation_members_palette", "own_palette IS NULL OR own_palette IN ('ngoc', 'la', 'troi', 'man', 'nghe')");
 
                             t.HasCheckConstraint("ck_conversation_members_pattern", "own_pattern IS NULL OR own_pattern IN ('plain', 'men', 'tiles', 'terrazzo', 'chanh', 'nonla', 'banhchung', 'drum', 'lotus', 'blossom', 'dao', 'rice')");
 
+                            t.HasCheckConstraint("ck_conversation_members_pin", "pinned_at IS NOT NULL OR pin_order = 0");
+
                             t.HasCheckConstraint("ck_conversation_members_read", "last_read_seq >= 0");
 
-                            t.HasCheckConstraint("ck_conversation_members_role", "role IN (0, 1, 2)");
+                            t.HasCheckConstraint("ck_conversation_members_role", "role IN ('member', 'deputy', 'leader')");
                         });
                 });
 
@@ -764,8 +775,9 @@ namespace Gom.Web.Migrations
                         .HasDefaultValue(false)
                         .HasColumnName("mentions_all");
 
-                    b.Property<int?>("Notice")
-                        .HasColumnType("integer")
+                    b.Property<string>("Notice")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
                         .HasColumnName("notice");
 
                     b.Property<Guid?>("NoticeTargetId")
@@ -809,9 +821,9 @@ namespace Gom.Web.Migrations
 
                     b.ToTable("messages", null, t =>
                         {
-                            t.HasCheckConstraint("ck_messages_notice", "notice IS NULL OR notice IN (1, 2, 3, 4, 5, 6, 7, 8, 9, 10)");
+                            t.HasCheckConstraint("ck_messages_notice", "notice IS NULL OR notice IN ('added', 'removed', 'left', 'renamed', 'files_trimmed', 'messages_trimmed', 'restyled', 'call', 'disappearing', 'pictured')");
 
-                            t.HasCheckConstraint("ck_messages_notice_target", "(notice IS NOT NULL AND notice IN (1, 2)) = (notice_target_id IS NOT NULL)");
+                            t.HasCheckConstraint("ck_messages_notice_target", "(notice IS NOT NULL AND notice IN ('added', 'removed')) = (notice_target_id IS NOT NULL)");
 
                             t.HasCheckConstraint("ck_messages_seq", "seq > 0");
 

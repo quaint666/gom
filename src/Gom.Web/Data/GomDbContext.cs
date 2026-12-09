@@ -57,12 +57,14 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
         {
             e.ToTable("calls", t =>
             {
-                t.HasCheckConstraint("ck_calls_state", "state IN (1, 2, 3)");
-                t.HasCheckConstraint("ck_calls_outcome", "(state = 3) = (outcome IS NOT NULL) AND (outcome IS NULL OR outcome IN (1, 2, 3, 4, 5))");
+                t.HasCheckConstraint("ck_calls_state", "state IN ('ringing', 'active', 'ended')");
+                t.HasCheckConstraint("ck_calls_outcome", "(state = 'ended') = (outcome IS NOT NULL) AND (outcome IS NULL OR outcome IN ('completed', 'missed', 'declined', 'busy', 'failed'))");
                 t.HasCheckConstraint("ck_calls_two", "caller_id <> callee_id");
             });
             e.HasIndex(x => new { x.CallerId, x.ClientId }).IsUnique();
-            e.HasIndex(x => x.State).HasFilter("state IN (1, 2)");   // the calls that are not over: the janitor's and the busy check's
+            e.Property(x => x.State).HasConversion(Named<CallState>()).HasMaxLength(10);
+            e.Property(x => x.Outcome).HasConversion(Named<CallOutcome>()).HasMaxLength(10);
+            e.HasIndex(x => x.State).HasFilter("state IN ('ringing', 'active')");   // the calls that are not over: the janitor's and the busy check's
             e.HasIndex(x => x.MessageId);
             e.HasIndex(x => x.CalleeId);
             e.HasOne<Conversation>().WithMany().HasForeignKey(x => x.ConversationId).OnDelete(DeleteBehavior.Restrict);
@@ -229,9 +231,11 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
             {
                 t.HasCheckConstraint("ck_conversation_members_read", "last_read_seq >= 0");
                 t.HasCheckConstraint("ck_conversation_members_joined", "joined_seq >= 0");
-                t.HasCheckConstraint("ck_conversation_members_role", "role IN (0, 1, 2)");
+                t.HasCheckConstraint("ck_conversation_members_role", "role IN ('member', 'deputy', 'leader')");
                 t.HasCheckConstraint("ck_conversation_members_cleared", "cleared_seq >= 0");
                 t.HasCheckConstraint("ck_conversation_members_delivered", "delivered_seq >= 0");
+                t.HasCheckConstraint("ck_conversation_members_mute", "NOT (muted AND muted_until IS NOT NULL)");   // muted for good, or until a time: not both
+                t.HasCheckConstraint("ck_conversation_members_pin", "pinned_at IS NOT NULL OR pin_order = 0");
                 t.HasCheckConstraint("ck_conversation_members_palette", $"own_palette IS NULL OR own_palette IN ({Codes(Chat.Appearance.Palettes)})");
                 t.HasCheckConstraint("ck_conversation_members_pattern", $"own_pattern IS NULL OR own_pattern IN ({Codes(Chat.Appearance.Patterns)})");
             });
@@ -241,10 +245,10 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
             e.Property(x => x.OwnPattern).HasMaxLength(Chat.Appearance.CodeMaxLength);
             e.HasKey(x => new { x.ConversationId, x.UserId });
             e.HasIndex(x => x.UserId);
-            e.Property(x => x.Role).HasDefaultValue(GroupRole.Member);
+            e.Property(x => x.Role).HasConversion(Named<GroupRole>()).HasMaxLength(10).HasDefaultValue(GroupRole.Member);
             e.Property(x => x.Muted).HasDefaultValue(false);
             // At most one leader per conversation.
-            e.HasIndex(x => x.ConversationId).IsUnique().HasFilter("role = 2");
+            e.HasIndex(x => x.ConversationId).IsUnique().HasFilter("role = 'leader'");
             e.HasOne<Conversation>().WithMany().HasForeignKey(x => x.ConversationId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
         });
@@ -287,11 +291,12 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
             e.ToTable("messages", t =>
             {
                 t.HasCheckConstraint("ck_messages_seq", "seq > 0");
-                t.HasCheckConstraint("ck_messages_notice", "notice IS NULL OR notice IN (1, 2, 3, 4, 5, 6, 7, 8, 9, 10)");
-                t.HasCheckConstraint("ck_messages_notice_target", "(notice IS NOT NULL AND notice IN (1, 2)) = (notice_target_id IS NOT NULL)");
+                t.HasCheckConstraint("ck_messages_notice", "notice IS NULL OR notice IN ('added', 'removed', 'left', 'renamed', 'files_trimmed', 'messages_trimmed', 'restyled', 'call', 'disappearing', 'pictured')");
+                t.HasCheckConstraint("ck_messages_notice_target", "(notice IS NOT NULL AND notice IN ('added', 'removed')) = (notice_target_id IS NOT NULL)");
                 t.HasCheckConstraint("ck_messages_sticker", "sticker IS NULL OR (body = '' AND notice IS NULL)");
             });
             e.Property(x => x.Body).HasMaxLength(Chat.MessageEndpoints.MaxUnits);
+            e.Property(x => x.Notice).HasConversion(Named<NoticeKind>()).HasMaxLength(20);
             e.Property(x => x.Sticker).HasMaxLength(Chat.Stickers.MaxCodeLength);
             // Constant defaults, so adding the columns to a table of millions of messages changes no row.
             e.Property(x => x.Mentions).HasDefaultValueSql("'{}'");
@@ -336,13 +341,14 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
             e.ToTable("attachments");
             e.HasKey(x => x.Id);
             e.Property(x => x.Name).HasMaxLength(120);
+            e.Property(x => x.Kind).HasConversion(Named<AttachmentKind>()).HasMaxLength(10);
             e.Property(x => x.ContentType).HasMaxLength(100);
             e.HasIndex(x => x.ConversationId);
             e.HasIndex(x => new { x.MessageId, x.CreatedAt });   // the cleanup of uploads nobody used
             e.HasIndex(x => new { x.UploaderId, x.CreatedAt });  // a person's uploads of the last day, for the daily limit
             e.ToTable(t =>
             {
-                t.HasCheckConstraint("ck_attachments_kind", "kind in (0, 1, 2)");
+                t.HasCheckConstraint("ck_attachments_kind", "kind IN ('image', 'file', 'video')");
                 t.HasCheckConstraint("ck_attachments_size", "size >= 0");
                 t.HasCheckConstraint("ck_attachments_picture", "(width IS NULL OR width > 0) AND (height IS NULL OR height > 0)");
                 t.HasCheckConstraint("ck_attachments_duration", "duration_ms IS NULL OR duration_ms >= 0");
@@ -404,6 +410,10 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
 
     /// <summary>A list of codes as SQL text for a check constraint: 'a', 'b'. The codes are the code's own constants, so a new one is one change.</summary>
     private static string Codes(IEnumerable<string> codes) => string.Join(", ", codes.Select(c => $"'{c}'"));
+
+    /// <summary>An enum stored as its name in snake_case ("files_trimmed"), so a row reads in a plain query; a check constraint names the values.</summary>
+    private static Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<T, string> Named<T>() where T : struct, Enum =>
+        new(v => Snake(v.ToString()), v => Enum.Parse<T>(v.Replace("_", ""), true));
 
     private static string Snake(string name) =>
         System.Text.RegularExpressions.Regex.Replace(name, "(?<=[a-z0-9])([A-Z])", "_$1").ToLowerInvariant();
