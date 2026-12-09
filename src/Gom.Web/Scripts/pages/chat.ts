@@ -30,7 +30,7 @@ import type { Page } from '../chat/page.js';
 import { createPicker } from '../chat/picker.js';
 import { createPushOffer } from '../chat/pushoffer.js';
 import { dismissMenu, leaveInfo, leaveSheet, slideThread } from '../motion.js';
-import { avatarUrl, errorBox, outside } from '../ui.js';
+import { avatarUrl, errorBox, outside, tabBar } from '../ui.js';
 import { matches } from '../search.js';
 import { clip } from '../text.js';
 import { storedPattern } from '../theme.js';
@@ -106,8 +106,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   /** The search bar of the open conversation: what was asked, and what came back (null while waiting for the first answer). */
   /** Messages that just arrived from someone else in the open chat: they rise in once, and are forgotten a moment later. */
   const fresh = new Set<string>();
-  /** The gear menu in the side rail, and the info panel beside a thread (its open or closed state is remembered on this device). */
-  let gearOpen = false;
+  /** The info panel beside a thread (its open or closed state is remembered on this device). */
   let infoOpen = ((): boolean => { try { return localStorage.getItem('gom-info') === '1'; } catch { return false; } })();
   /** A phone: the conversation's information shown as its own page (never remembered), and its "clear" question. */
   let infoPage = false;
@@ -339,26 +338,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
         <b>${p.sender.id === me?.id ? say.common.you : p.sender.displayName}</b><small>${listTime(p.createdAt, deps.now())}</small>
         <span>${p.sticker ? say.common.sticker : clip(p.body, CLIP.result)}</span></button></li>`)}</ul>` : nothing}`;
 
-  /** The narrow bar on a wide screen: messages, contacts, and a gear for settings and signing out. */
-  const rail = () => html`
-    <nav class="rail" aria-label=${say.chat.navigation}>
-      <a class="rail-i active" href="/" aria-label=${say.chat.messages} aria-current="page" @click=${onHome}>${icons.logo()}</a>
-      <a class="rail-i has-badge" href="/friends" aria-label=${say.common.contacts}>${icons.users()}${notices.badge()}</a>
-      <button class="rail-i gear" type="button" data-gear aria-label=${say.chat.settingsAndAccount} aria-haspopup="menu" aria-expanded=${gearOpen ? 'true' : 'false'}
-        @click=${() => { gearOpen = !gearOpen; update(); }}>${icons.gear()}</button>
-    </nav>
-    ${gearOpen ? html`
-      <div class="scrim" data-gear-scrim @click=${() => dismissMenu(root, () => { gearOpen = false; update(); })}></div>
-      <div class="gearmenu" role="menu" aria-label=${say.chat.account} @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') dismissMenu(root, () => { gearOpen = false; update(); }); }}>
-        <a class="mi" role="menuitem" href="/settings">${icons.gear()}<span>${say.common.settings}</span></a>
-        ${me?.isOwner ? html`<a class="mi" role="menuitem" href="/settings/invites">${icons.users()}<span>${say.common.ownerPage}</span></a>` : nothing}
-        <button class="mi" type="button" role="menuitem" data-signout @click=${() => void signOut()}>${icons.signOut()}<span>${say.common.signOut}</span></button>
-      </div>` : nothing}`;
-
-  async function signOut(): Promise<void> {
-    const result = await api.signOut();
-    if (result.ok || result.error === 'unauthorized') go('/sign-in'); else { gearOpen = false; handleFailure(result); }
-  }
 
   /** A phone: opens the information page as a step in the history, so the back gesture closes it. */
   function openInfoPage(): void {
@@ -540,12 +519,9 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
 
   const view = () => html`
     <div class="chat" data-pane=${openId === null ? 'list' : 'thread'} data-infostate=${infoOpen && openId !== null ? 'open' : 'closed'}>
-      ${rail()}
       <section class="list-pane">
         <header class="bar">
           <a class="brand" href="/" aria-label=${say.chat.home} @click=${onHome}>${icons.logo()}<span>Gom</span></a>
-          <a class="ib has-badge" href="/friends" aria-label=${say.common.contacts}>${icons.users()}${notices.badge()}</a>
-          <a class="ib" href="/settings" aria-label=${say.common.settings}>${icons.gear()}</a>
         </header>
         ${chats === null || chats.length === 0 ? nothing : html`
           <div class="searchfield input list-search">${icons.search()}
@@ -557,6 +533,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
         ${errorBox(error)}
         ${notice === '' ? nothing : html`<p class="note" role="status">${notice}</p>`}
         ${me === null || chats === null ? nothing : shownChats().length === 0 && filter === '' ? empty() : listView()}
+        ${tabBar('chats', { badge: notices.badge(), onChats: onHome })}
       </section>
       ${threadPane()}
       ${openId !== null && infoOpen && chatOf(openId) !== undefined ? details.panel(chatOf(openId)!, threadOf(openId)) : nothing}

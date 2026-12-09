@@ -31,6 +31,7 @@ export const en: Strings = {
     search: 'Search',
     searchChats: 'Search conversations',
     contacts: 'Contacts',
+    chats: 'Chats',
     settings: 'Settings',
     ownerPage: 'Invites and members',
     signOut: 'Sign out',

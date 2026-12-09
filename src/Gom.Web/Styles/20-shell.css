@@ -16,11 +16,11 @@ html:has(> body[data-page="home"]), body[data-page="home"] { overflow: hidden; o
 button.item { inline-size: 100%; border-block: 0; border-inline-end: 0; background: none; font: inherit; text-align: start; cursor: pointer; }
 .av { inline-size: 48px; block-size: 48px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; font-size: 16px; flex: none; }
 .av.a1 { background: var(--tint); color: var(--tint-text); }
-.av.a2 { background: light-dark(#F1E6D2, #3A3220); color: light-dark(#5E4710, #EBD9AE); }
-.av.a3 { background: light-dark(#DDE8F3, #1F2E3D); color: light-dark(#234A70, #BBD6F0); }
-.av.a4 { background: light-dark(#F3DDD8, #3D2724); color: light-dark(#7A2E22, #F0C4BB); }
-.av.a5 { background: light-dark(#E7E0F1, #2C2640); color: light-dark(#4A3478, #D3C8EE); }
-.av.a6 { background: light-dark(#D8EEEC, #1B3433); color: light-dark(#1E5654, #B5E3DF); }
+.av.a2 { background: var(--av2-bg); color: var(--av2-ink); }
+.av.a3 { background: var(--av3-bg); color: var(--av3-ink); }
+.av.a4 { background: var(--av4-bg); color: var(--av4-ink); }
+.av.a5 { background: var(--av5-bg); color: var(--av5-ink); }
+.av.a6 { background: var(--av6-bg); color: var(--av6-ink); }
 .av.xl { inline-size: 72px; block-size: 72px; font-size: 26px; }
 /* a profile picture fills the circle; the square kept by the server is cut round here */
 .av.has-pic { overflow: hidden; }
@@ -29,11 +29,11 @@ button.item { inline-size: 100%; border-block: 0; border-inline-end: 0; backgrou
 .l1, .l2 { display: flex; align-items: baseline; gap: 6px; }
 .l2 { align-items: center; gap: 8px; margin-block-start: 2px; }
 .nm { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tm { margin-inline-start: auto; font-size: 12px; color: var(--muted); flex: none; }
+.tm { margin-inline-start: auto; font-size: 13px; color: var(--muted); flex: none; }
 .pv { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; font-size: 14px; }
 .item.unread .pv { color: var(--text); font-weight: 600; }
 .item.unread .tm { color: var(--link); font-weight: 600; }
-.badge { min-inline-size: 22px; block-size: 22px; border-radius: 11px; background: var(--badge); color: #fff; font-size: 12px; font-weight: 600; display: grid; place-items: center; padding-inline: 7px; flex: none; }
+.badge { min-inline-size: 22px; block-size: 22px; border-radius: 16px; background: var(--badge); color: var(--on-btn); font-size: 13px; font-weight: 600; display: grid; place-items: center; padding-inline: 7px; flex: none; }
 /* Marked unread by hand: a dot, no number. */
 .has-badge { position: relative; }
 .has-badge > .badge { position: absolute; inset-block-start: -2px; inset-inline-end: -6px; }
@@ -46,13 +46,13 @@ button.item { inline-size: 100%; border-block: 0; border-inline-end: 0; backgrou
 .row { position: relative; }
 .row .item { -webkit-touch-callout: none; }
 /* "Đã ẩn cuộc trò chuyện · Hoàn tác": at the foot of the list (over it, on a wide screen, so the open thread's composer stays clear) */
-.toast { position: fixed; z-index: 30; inset-block-end: max(12px, env(safe-area-inset-bottom)); inset-inline: 12px; margin-inline: auto; max-inline-size: 420px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 8px 8px 14px; border-radius: 12px; background: var(--tint); color: var(--tint-text); font-size: 14px; box-shadow: 0 6px 24px rgb(0 0 0 / .25); }
-@media (min-width: 900px) { .toast { inset-inline: 76px auto; inline-size: 316px; } }
+.toast { position: fixed; z-index: 30; inset-block-end: max(12px, env(safe-area-inset-bottom)); inset-inline: 12px; margin-inline: auto; max-inline-size: 420px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 8px 8px 14px; border-radius: 16px; background: var(--tint); color: var(--tint-text); font-size: 14px; box-shadow: 0 6px 24px var(--shadow); }
+@media (min-width: 900px) { .toast { inset-inline: 12px auto; inline-size: 316px; } }
 /* Pull down to reload (pull.ts): a circle that comes down with the finger and turns as it goes, then "Thả để tải lại" once far enough. */
 .pull { position: fixed; z-index: 30; inset-block-start: 0; inset-inline: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; transform: translateY(var(--pull-y, 0)); }
-.pull-dot { display: grid; place-items: center; inline-size: 40px; block-size: 40px; margin-block-start: -44px; border-radius: 50%; background: var(--surface); color: var(--muted); box-shadow: 0 2px 10px rgb(0 0 0 / .2); transform: rotate(var(--pull-turn, 0)); }
+.pull-dot { display: grid; place-items: center; inline-size: 40px; block-size: 40px; margin-block-start: -44px; border-radius: 50%; background: var(--surface); color: var(--muted); box-shadow: 0 2px 10px var(--shadow); transform: rotate(var(--pull-turn, 0)); }
 .pull[data-ready="true"] .pull-dot { background: var(--btn); color: var(--on-btn); }
-.pull-label { padding: 2px 10px; border-radius: 10px; background: var(--surface); color: var(--text); font-size: 13px; box-shadow: 0 2px 10px rgb(0 0 0 / .15); }
+.pull-label { padding: 2px 10px; border-radius: 8px; background: var(--surface); color: var(--text); font-size: 13px; box-shadow: 0 2px 10px var(--shadow); }
 .hidden-label { margin: 12px 16px 4px; font-size: 13px; font-weight: 600; color: var(--muted); }   /* "Đã ẩn": hidden ones a search found */
 .row-more { position: absolute; inset-inline-end: 6px; inset-block-start: 4px; inline-size: 36px; block-size: 36px; opacity: 0; background: var(--surface); }
 .row:has(.item.active) .row-more, .row-more:focus-visible, .row-more[aria-expanded="true"] { opacity: 1; }

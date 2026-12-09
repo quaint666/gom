@@ -62,6 +62,13 @@ describe('settings: where a refusal is said', () => {
 });
 
 describe('settings: the parts and their addresses', () => {
+  it('has the three places at the foot of the menu with Settings lit', async () => {
+    mountSettings(root, api(), vi.fn(), undefined, undefined, fakeNav('/settings'));
+    await flush();
+    expect(root.querySelector('.settings-menu .tabbar [aria-current="page"]')!.getAttribute('href')).toBe('/settings');
+    expect(root.querySelector('.settings-menu header.bar a[href="/"]')).toBeNull();
+  });
+
   it('knows a part by its address, and takes anything else for the menu', () => {
     expect(sectionOf('/settings')).toBeNull();
     expect(sectionOf('/settings/appearance')).toBe('appearance');

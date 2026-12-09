@@ -33,6 +33,7 @@ export const vi = {
     search: 'Tìm kiếm',
     searchChats: 'Tìm cuộc trò chuyện',
     contacts: 'Danh bạ',
+    chats: 'Trò chuyện',
     settings: 'Cài đặt',
     ownerPage: 'Lời mời và thành viên',
     signOut: 'Đăng xuất',

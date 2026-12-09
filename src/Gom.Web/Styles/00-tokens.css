@@ -22,6 +22,21 @@
   --warn-border: light-dark(#E3C77A, #6B5A2A);
 }
 
+/* Six avatar colours (a1 is the pair's own tint, in 20-shell.css) and the one shadow, the same in every pair. */
+:root {
+  --shadow: rgb(0 0 0 / .22);
+  --av2-bg: light-dark(#F1E6D2, #3A3220);
+  --av2-ink: light-dark(#5E4710, #EBD9AE);
+  --av3-bg: light-dark(#DDE8F3, #1F2E3D);
+  --av3-ink: light-dark(#234A70, #BBD6F0);
+  --av4-bg: light-dark(#F3DDD8, #3D2724);
+  --av4-ink: light-dark(#7A2E22, #F0C4BB);
+  --av5-bg: light-dark(#E7E0F1, #2C2640);
+  --av5-ink: light-dark(#4A3478, #D3C8EE);
+  --av6-bg: light-dark(#D8EEEC, #1B3433);
+  --av6-ink: light-dark(#1E5654, #B5E3DF);
+}
+
 /* The five pairs (docs/redesign.md section 2). Each block is a whole set: the paper, the words and the accent, light and dark, so a
    conversation that carries its own pair (a pane with data-palette) takes all of it; the page's own pair is on the root. The codes are
    Chat/Appearance.cs's and Scripts/theme.ts's, in this order; a test keeps them together and checks every block's contrast. Ngọc is the

@@ -3,7 +3,7 @@ import { keyed } from 'lit-html/directives/keyed.js';
 import type { Api, Conversation, FriendLists, FriendRequest, Failure, Person, PersonCard, User } from '../api.js';
 import * as icons from '../icons.js';
 import { fold, matches } from '../search.js';
-import { appBar, avatar, coverStrip, errorBox, formatTime, outside } from '../ui.js';
+import { appBar, avatar, coverStrip, errorBox, formatTime, outside, tabBar } from '../ui.js';
 import { dismissDialog } from '../motion.js';
 import { limits } from '../limits.js';
 import { focusMenu, forgetHold, menuItem, menuPoint, menuView, openedByHold, placeMenu } from '../menu.js';
@@ -287,7 +287,7 @@ export function mountFriends(root: HTMLElement, api: Api, go: (path: string) => 
   };
 
   const view = () => html`
-    ${appBar({ title: say.friends.title, back: '/' })}
+    ${appBar({ title: say.friends.title })}
     <div class="page">
       ${errorBox(error)}
       ${user === null ? nothing : html`
@@ -329,6 +329,7 @@ export function mountFriends(root: HTMLElement, api: Api, go: (path: string) => 
           <li class="li" data-blocked=${p.gomId}>${who(p)}
             ${button(say.friends.unblock, 'unblock', () => act(() => api.unblock(p.gomId)))}</li>`)) : nothing}`}
     </div>
+    ${tabBar('contacts')}
     ${menuOf()}${groupMenuOf()}${requestCard()}
     ${nowFriends === null ? nothing : html`
       <div class="toast" role="status" data-now-friends><span>${say.friends.nowFriends(nowFriends.displayName)}</span>
