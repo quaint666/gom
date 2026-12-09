@@ -373,3 +373,4 @@ One line each: the decision, then the reason.
 - 2026-12-09: Settings' profile card is headed by your cover (the plain tint when you have none), your picture lapping over its foot, then your name and ID.
 - 2026-12-09: The owner's storage page keeps its totals on one page and the two clean-ups (pictures and files, messages) each on a page of their own, opened from a row, with a way back; the previews and typed confirmation are unchanged.
 - 2026-12-09: An invite's two choices (how long it is good for, how many people it lets in) are buttons in the sliding choice, not lists.
+- 2026-12-09: Disappearing messages is a page in the chat's information panel: its warning (what it cannot reach) is a note in the open at the top, not a popup behind an icon (Norman: a warning that must be found is not read), then the lengths as buttons for those who may set it, else what it is now.

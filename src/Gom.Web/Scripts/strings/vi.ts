@@ -709,7 +709,7 @@ export const vi = {
     soundPosition: 'Vị trí trong bài',
     lasts: (seconds: number) => seconds < 3600 ? `${seconds / 60} phút` : seconds < 86_400 ? `${seconds / 3600} giờ` : seconds < 604_800 ? `${seconds / 86_400} ngày` : `${seconds / 604_800} tuần`,
     disappear: 'Tin nhắn tự xóa',
-    disappearAbout: 'Về tin nhắn tự xóa',
+    disappearNow: 'Hiện tại',
     disappearNote: 'Tin nhắn gửi sau khi bật sẽ tự xóa với mọi người sau thời gian này. Không xóa được thông báo đã hiện trên điện thoại, ảnh chụp màn hình hay bản đã chuyển tiếp.',
     disappearIn: (how: string) => `Tin nhắn tự xóa sau ${how}`,
     disappearOffChoice: 'Tắt',

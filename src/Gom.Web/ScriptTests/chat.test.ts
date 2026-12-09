@@ -7566,29 +7566,16 @@ describe('chat: disappearing messages', () => {
     expect(root.querySelector('[data-disappear-on]')!.getAttribute('aria-label')).toBe('Tin nhắn tự xóa sau 1 giờ');
   });
 
-  it('explains what it cannot reach in a small popup beside the label, not in the panel; a tap shows it and a tap outside, Escape or the ⓘ hides it', async () => {
+  it('says what it cannot reach in the open, as a note at the top of its page, with nothing hidden behind an icon', async () => {
     start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [msg(1, 'minh')] } });
     await flush();
     await openInfo();
     await openRow('disappear');
-    const btn = () => row().querySelector<HTMLButtonElement>('[data-disappear-note]')!;
-    const pop = () => row().querySelector<HTMLElement>('#disappear-note')!;
-    expect(pop().getAttribute('role')).toBe('tooltip');
-    expect(btn().getAttribute('aria-describedby')).toBe('disappear-note');
-    expect(btn().getAttribute('aria-label')).toBe('Về tin nhắn tự xóa');
-    expect(text(pop())).toContain('ảnh chụp màn hình');
-    expect(row().querySelector('.hint')).toBeNull();
-    expect(pop().hasAttribute('data-open')).toBe(false);
-    btn().click(); await flush();
-    expect(pop().hasAttribute('data-open')).toBe(true);
-    expect(btn().getAttribute('aria-expanded')).toBe('true');
-    row().querySelector<HTMLElement>('[data-note-scrim]')!.click(); await flush();
-    expect(pop().hasAttribute('data-open')).toBe(false);
-    btn().click(); await flush();
-    row().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await flush();
-    expect(pop().hasAttribute('data-open')).toBe(false);
-    btn().click(); await flush(); btn().click(); await flush();
-    expect(pop().hasAttribute('data-open')).toBe(false);
+    const note = row().querySelector<HTMLElement>('[data-disappear-note]')!;
+    expect(text(note)).toContain('ảnh chụp màn hình');
+    expect(note.getAttribute('role')).toBe('note');
+    expect(row().querySelector('[role="tooltip"], button[aria-expanded]')).toBeNull();
+    expect(row().firstElementChild).toBe(note);
   });
 
   it('lets either person in a one-to-one chat choose how long, from the eight lengths or off', async () => {
@@ -7597,11 +7584,12 @@ describe('chat: disappearing messages', () => {
     await flush();
     await openInfo();
     await openRow('disappear');
-    const select = row().querySelector<HTMLSelectElement>('select')!;
-    expect([...select.options].map((o) => o.textContent)).toEqual(['Tắt', '15 phút', '30 phút', '1 giờ', '3 giờ', '6 giờ', '12 giờ', '1 ngày', '1 tuần']);
-    expect(select.value).toBe('');
-    select.value = '3600';
-    select.dispatchEvent(new Event('change', { bubbles: true }));
+    const radios = () => [...row().querySelectorAll<HTMLInputElement>('input[name="disappear"]')];
+    expect(radios().map((r) => text(row().querySelector(`label[for="${r.id}"]`)!))).toEqual(['Tắt', '15 phút', '30 phút', '1 giờ', '3 giờ', '6 giờ', '12 giờ', '1 ngày', '1 tuần']);
+    expect(radios().find((r) => r.checked)!.value).toBe('');
+    const hour = radios().find((r) => r.value === '3600')!;
+    hour.checked = true;
+    hour.dispatchEvent(new Event('change', { bubbles: true }));
     await flush();
     expect(setDisappear).toHaveBeenCalledWith(C1, 3600);
     expect(root.querySelector('[data-disappear-on]')).not.toBeNull();
@@ -7612,8 +7600,8 @@ describe('chat: disappearing messages', () => {
     await flush();
     await openInfo();
     root.querySelector<HTMLElement>('[data-group-row="disappear"]')!.click(); await flush();
-    expect(row().querySelector('select')).toBeNull();
-    expect(text(row())).toContain('1 tuần');
+    expect(row().querySelector('input[name="disappear"]')).toBeNull();
+    expect(text(row().querySelector('[data-disappear-now]')!)).toBe('1 tuần');
     root.replaceChildren();
   });
 
@@ -7622,7 +7610,7 @@ describe('chat: disappearing messages', () => {
     await flush();
     await openInfo();
     root.querySelector<HTMLElement>('[data-group-row="disappear"]')!.click(); await flush();
-    expect(row().querySelector('select')).not.toBeNull();
+    expect(row().querySelector('input[name="disappear"]')).not.toBeNull();
   });
 
   it('puts the choice back and says why when the server refuses it', async () => {
@@ -7630,12 +7618,12 @@ describe('chat: disappearing messages', () => {
     await flush();
     await openInfo();
     await openRow('disappear');
-    const select = row().querySelector<HTMLSelectElement>('select')!;
-    select.value = '900';
-    select.dispatchEvent(new Event('change', { bubbles: true }));
+    const radio = row().querySelector<HTMLInputElement>('input[name="disappear"][value="900"]')!;
+    radio.checked = true;
+    radio.dispatchEvent(new Event('change', { bubbles: true }));
     await flush();
     expect(root.querySelector('[data-disappear-on]')).toBeNull();
-    expect(row().querySelector<HTMLSelectElement>('select')!.value).toBe('');
+    expect(row().querySelector<HTMLInputElement>('input[name="disappear"]:checked')!.value).toBe('');
   });
 });
 
@@ -7661,7 +7649,7 @@ describe('chat: a one-to-one chat\'s information has the group\'s look', () => {
     start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [msg(1, 'minh')] } });
     await flush();
     await openRow('disappear');
-    expect(panel().querySelector('[data-info-disappear] select')).not.toBeNull();
+    expect(panel().querySelector('[data-info-disappear] input[name="disappear"]')).not.toBeNull();
     expect(panel().querySelector('[data-group-rows]')).toBeNull();
     panel().querySelector<HTMLButtonElement>('[data-group-sub-back]')!.click();
     await flush();
