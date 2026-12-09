@@ -172,6 +172,8 @@ public partial class StyleRulesTests
         Assert.Contains(".gswitch > input[type=\"checkbox\"]", css);   // the group's join-approval switch too
         Assert.Contains("translate: 20px 0;", css);
         Assert.Contains("content: \"\\2713\";", css);
+    }
+
     /// <summary>A dangerous button is solid red with white words and its own hover and press colours (H), including the quieter one beside it (turn off two-step).</summary>
     [Fact]
     public void A_dangerous_button_is_solid_red_with_its_own_hover_and_press()
