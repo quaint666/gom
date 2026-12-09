@@ -1,6 +1,6 @@
 /* The one shape of a question (ui.ts `question`): what it is, the thing, what happens, a button named for the act, the way out under it. */
-.question { display: flex; flex-direction: column; gap: 16px; padding-block-start: 20px; }
-.question h2 { margin: 0; font-size: 19px; }
+dialog.pcard.question { display: flex; flex-direction: column; gap: 16px; padding-block-start: 20px; }
+dialog.question h2 { margin: 0; font-size: 19px; }
 .question .btn { margin: 0; }
 .question[open] { display: flex; }
 .question-thing { display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; border-radius: 16px; background: var(--hover); overflow-wrap: anywhere; }

@@ -13,6 +13,8 @@ beforeEach(() => { root = document.createElement('div'); document.body.replaceCh
 
 const me = { gomId: 'mom', displayName: 'Mẹ', isOwner: false };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+/** Picks Bạn bè or Nhóm in the sliding choice over the list. */
+const pick = (tab: 'friends' | 'groups') => { const r = root.querySelector<HTMLInputElement>(`input[name="contacts-tab"][value="${tab}"]`)!; r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); };
 const calls = (fetchFn: ReturnType<typeof vi.fn>) =>
   fetchFn.mock.calls.map((c) => [(c as unknown as [string, RequestInit])[0], (c as unknown as [string, RequestInit])[1].method]);
 
@@ -110,12 +112,90 @@ describe('friends page', () => {
   /** What the server gives for Lan's card: a cover, an "about", and no group in common (she found you by your link). */
   const lanCard = { id: 'u-lan', displayName: 'Lan', avatar: null, cover: 'cv1', about: 'Hàng xóm cũ', gomId: 'lan', friend: 'received', commonGroups: [] };
   /** Taps Lan's request row, and waits for her card. */
-  const openLan = async () => { root.querySelector<HTMLButtonElement>('[data-incoming="lan"] button[data-action="open-request"]')!.click(); await flush(); };
+  const openLan = async () => { root.querySelector<HTMLButtonElement>('[data-action="open-requests"]')!.click(); await flush(); root.querySelector<HTMLButtonElement>('[data-incoming="lan"] button[data-action="open-request"]')!.click(); await flush(); };
   const inCard = (action: string) => root.querySelector<HTMLButtonElement>(`[data-request-card] button[data-action="${action}"]`)!;
   /** A friend's "⋯" menu (unfriend, block) opens first; its actions are in `[data-row-actions]`, outside the row. */
   const tray = (id: string) => { root.querySelector<HTMLButtonElement>(`[data-friend="${id}"] button[data-more]`)!.click(); };
   const choose = (action: string) => { root.querySelector<HTMLButtonElement>(`[data-row-actions] button[data-${action}]`)!.click(); };
   const mount = (a = api()) => { mountFriends(root, a, vi.fn(), 'https://gom.test'); return a; };
+  /** The "+" over the list opens a menu; "Thêm bạn" in it puts the form on the right. */
+  const openAdd = async () => {
+    root.querySelector<HTMLButtonElement>('button[data-plus]')!.click(); await flush();
+    root.querySelector<HTMLButtonElement>('[data-row-actions] [data-add-friend]')!.click(); await flush();
+  };
+  /** Opens a friend's page by tapping their row. */
+  const openFriend = async (id: string) => { root.querySelector<HTMLButtonElement>(`[data-friend="${id}"] button[data-select]`)!.click(); await flush(); };
+
+  describe('a friend\'s page on the right', () => {
+    const minhCard = { id: 'u-minh', displayName: 'Minh', avatar: null, cover: 'cv9', about: 'Bạn thân', gomId: 'minh', friend: 'friends', commonGroups: [{ id: 'g1', title: 'Gia đình', memberCount: 4 }, { id: 'g2', title: 'Xóm', memberCount: 9 }] };
+    const withId = { ...lists, friends: [{ id: 'u-minh', gomId: 'minh', displayName: 'Minh' }] };
+    const mountMinh = async (extra = {}) => { const a = mount(api({ friends: vi.fn(async () => ok(withId)), person: vi.fn(async () => ok(minhCard)), ...extra })); await flush(); await openFriend('minh'); return a; };
+
+    it('opens on a tap, asking for the card by the id the list carries, and shows wallpaper, name, ID and about', async () => {
+      const a = await mountMinh();
+      expect(a.person).toHaveBeenCalledWith('u-minh');
+      expect(root.querySelector('.contacts')!.getAttribute('data-open')).toBe('person');
+      const page = root.querySelector('[data-person="minh"]')!;
+      expect(page.querySelector('img.pf-cover')).not.toBeNull();
+      expect(text(page.querySelector('h2')!)).toBe('Minh');
+      expect(text(page)).toContain('@minh');
+      expect(text(page.querySelector('[data-about]')!)).toBe('Bạn thân');
+      expect(root.querySelector('[data-friend="minh"] [data-select]')!.getAttribute('aria-current')).toBe('true');
+    });
+
+    it('has one round action with its word, "Nhắn tin", and it opens the chat', async () => {
+      const go = vi.fn();
+      const a = api({ friends: vi.fn(async () => ok(withId)), person: vi.fn(async () => ok(minhCard)), openDirect: vi.fn(async () => ok({ id: 'd1' })) });
+      mountFriends(root, a, go, 'https://gom.test'); await flush(); await openFriend('minh');
+      const actions = root.querySelectorAll('[data-person] .info-actions button');
+      expect([...actions].map((b) => text(b))).toEqual(['Nhắn tin']);
+      (actions[0] as HTMLButtonElement).click(); await flush();
+      expect(go).toHaveBeenCalledWith('/c/d1');
+    });
+
+    it('unfolds the shared groups in place, each opening its chat', async () => {
+      await mountMinh();
+      expect(root.querySelector('[data-shared]')).toBeNull();
+      const row = root.querySelector<HTMLButtonElement>('[data-row="shared"]')!;
+      expect(text(row)).toContain('Nhóm chung');
+      expect(text(row)).toContain('2');
+      row.click(); await flush();
+      expect(root.querySelector('[data-row="shared"]')!.getAttribute('aria-expanded')).toBe('true');
+      expect([...root.querySelectorAll('[data-shared-group]')].map((a) => a.getAttribute('href'))).toEqual(['/c/g1', '/c/g2']);
+      root.querySelector<HTMLButtonElement>('[data-row="shared"]')!.click(); await flush();
+      expect(root.querySelector('[data-shared]')).toBeNull();
+    });
+
+    it('keeps Xóa bạn and Chặn in a list of their own, apart from the rows, each asking first with the person named', async () => {
+      const a = await mountMinh();
+      const apart = root.querySelector('[data-person-danger]')!;
+      expect(apart.closest('[data-person-rows]')).toBeNull();
+      expect([...apart.querySelectorAll('button')].map((b) => text(b))).toEqual(['Xóa bạn', 'Chặn']);
+      apart.querySelector<HTMLButtonElement>('[data-row="block"]')!.click(); await flush();
+      expect(a.block).not.toHaveBeenCalled();
+      expect(text(root.querySelector('[data-question]')!)).toContain('Chặn Minh?');
+      root.querySelector<HTMLButtonElement>('[data-question-no]')!.click(); await flush();
+      expect(root.querySelector('[data-question]')).toBeNull();
+      apart.querySelector<HTMLButtonElement>('[data-row="unfriend"]')!.click(); await flush();
+      expect(text(root.querySelector('[data-question]')!)).toContain('Xóa bạn với Minh?');
+      expect(a.unfriend).not.toHaveBeenCalled();
+    });
+
+    it('closes the page when they are no longer a friend, and a phone\'s back arrow closes it too', async () => {
+      const gone = { ...withId, friends: [] };
+      const friends = vi.fn().mockResolvedValueOnce(ok(withId)).mockResolvedValue(ok(gone));
+      const a = await mountMinh({ friends });
+      root.querySelector<HTMLButtonElement>('[data-person-danger] [data-row="unfriend"]')!.click(); await flush();
+      root.querySelector<HTMLButtonElement>('[data-question-yes]')!.click(); await flush();
+      expect(a.unfriend).toHaveBeenCalledWith('minh');
+      expect(root.querySelector('.contacts')!.getAttribute('data-open')).toBe('');
+      expect(root.querySelector('[data-person]')).toBeNull();
+      const b = mount(api({ friends: vi.fn(async () => ok(withId)), person: vi.fn(async () => ok(minhCard)) })); await flush(); await openFriend('minh');
+      root.querySelector<HTMLButtonElement>('button[data-back]')!.click(); await flush();
+      expect(root.querySelector('.contacts')!.getAttribute('data-open')).toBe('');
+      expect(b.unfriend).not.toHaveBeenCalled();
+    });
+  });
 
   it('sends a signed-out visitor to sign in', async () => {
     const go = vi.fn();
@@ -128,6 +208,9 @@ describe('friends page', () => {
     mount();
     await flush();
     expect(text(root.querySelector('[data-friend="minh"]')!)).toContain('Minh');
+    expect(text(root.querySelector('[data-action="open-requests"]')!)).toContain('1 lời mời kết bạn');
+    expect(root.querySelector('[data-incoming]')).toBeNull();   // the requests are on the right, once opened
+    root.querySelector<HTMLButtonElement>('[data-action="open-requests"]')!.click(); await flush();
     expect(text(root.querySelector('[data-incoming="lan"]')!)).toContain('Lan');
     expect(text(root.querySelector('[data-outgoing="hoa"]')!)).toContain('Hoa');
     expect(text(root.querySelector('[data-blocked="bad"]')!)).toContain('Bad');
@@ -147,6 +230,7 @@ describe('friends page', () => {
   it('shows your own add-me link, to copy', async () => {
     mount();
     await flush();
+    await openAdd();
     const field = root.querySelector<HTMLInputElement>('input[data-mylink]')!;
     expect(field.value).toBe('https://gom.test/add/mom');
     expect(field.readOnly).toBe(true);
@@ -161,6 +245,7 @@ describe('friends page', () => {
   it('has an ID field that is not autofilled as a username and not autocorrected', async () => {
     mount();
     await flush();
+    await openAdd();
     const input = root.querySelector<HTMLInputElement>('input[name="friendId"]')!;
     expect(input.getAttribute('autocomplete')).toBe('off');
     expect(input.getAttribute('autocapitalize')).toBe('none');
@@ -172,6 +257,7 @@ describe('friends page', () => {
     const a = api({ askFriend: vi.fn(async () => ok({ status: 'pending' })) });
     mount(a);
     await flush();
+    await openAdd();
     fill(root, 'input[name="friendId"]', ' Cuong ');
     submit(root);
     await flush();
@@ -184,6 +270,7 @@ describe('friends page', () => {
   it('says "you are now friends" when the other had already asked', async () => {
     mount(api({ askFriend: vi.fn(async () => ok({ status: 'friends' })) }));
     await flush();
+    await openAdd();
     fill(root, 'input[name="friendId"]', 'lan');
     submit(root);
     await flush();
@@ -193,6 +280,7 @@ describe('friends page', () => {
   it('shows a refused request in words and keeps what was typed', async () => {
     mount(api({ askFriend: vi.fn(async () => fail('user_not_found', 404)) }));
     await flush();
+    await openAdd();
     fill(root, 'input[name="friendId"]', 'nobody');
     submit(root);
     await flush();
@@ -203,6 +291,7 @@ describe('friends page', () => {
   it('does not send an empty ID', async () => {
     const a = mount();
     await flush();
+    await openAdd();
     submit(root);
     await flush();
     expect(a.askFriend).not.toHaveBeenCalled();
@@ -229,14 +318,14 @@ describe('friends page', () => {
     tray('minh'); await flush();
     choose(method);
     await flush();
-    expect(text(root.querySelector('[data-sure="minh"]')!)).toContain(words);
+    expect(text(root.querySelector('[data-question]')!)).toContain(words);
     expect(text(root.querySelector('[data-sure="minh"]')!)).toContain('Minh');
     expect(a[method]).not.toHaveBeenCalled();
-    root.querySelector<HTMLButtonElement>('[data-confirm-sure]')!.click();
+    root.querySelector<HTMLButtonElement>('[data-question-yes]')!.click();
     await flush();
     expect(a[method]).toHaveBeenCalledWith('minh');
     expect(a.friends).toHaveBeenCalledTimes(2);
-    expect(root.querySelector('[data-sure]')).toBeNull();
+    expect(root.querySelector('[data-question]')).toBeNull();
   });
 
   it('opens unfriend and block in a menu like the chat list\'s, which closes back to the friend\'s "⋯"', async () => {
@@ -355,7 +444,7 @@ describe('friends page', () => {
   });
 
   describe('a group\'s menu in Contacts', () => {
-    const groupsTab = async (a = api()) => { mount(a); await flush(); root.querySelector<HTMLButtonElement>('[data-tab="groups"]')!.click(); await flush(); return a; };
+    const groupsTab = async (a = api()) => { mount(a); await flush(); pick('groups'); await flush(); return a; };
     const gmenu = () => root.querySelector('[data-row-actions]');
     const open = async () => { root.querySelector<HTMLButtonElement>('[data-more-group="g1"]')!.click(); await flush(); };
 
@@ -377,7 +466,7 @@ describe('friends page', () => {
       vi.useFakeTimers();
       try {
         mount(); await vi.advanceTimersByTimeAsync(0);
-        root.querySelector<HTMLButtonElement>('[data-tab="groups"]')!.click(); await vi.advanceTimersByTimeAsync(0);
+        pick('groups'); await vi.advanceTimersByTimeAsync(0);
         root.querySelector('[data-group="g1"]')!.closest('li')!.dispatchEvent(Object.assign(new Event('pointerdown', { bubbles: true }), { pointerType: 'touch', clientX: 5, clientY: 5 }));
         await vi.advanceTimersByTimeAsync(600);
         expect(gmenu()).not.toBeNull();
@@ -387,7 +476,7 @@ describe('friends page', () => {
     it('"Nhắn tin" goes to the group\'s chat, and a plain tap on the row still does', async () => {
       const go = vi.fn();
       mountFriends(root, api(), go, 'https://gom.test'); await flush();
-      root.querySelector<HTMLButtonElement>('[data-tab="groups"]')!.click(); await flush();
+      pick('groups'); await flush();
       await open();
       gmenu()!.querySelector<HTMLButtonElement>('[data-open-group]')!.click(); await flush();
       expect(go).toHaveBeenCalledWith('/c/g1');
@@ -397,7 +486,7 @@ describe('friends page', () => {
     it('"Thông tin nhóm" goes to the group\'s chat asking for its card', async () => {
       const go = vi.fn();
       mountFriends(root, api(), go, 'https://gom.test'); await flush();
-      root.querySelector<HTMLButtonElement>('[data-tab="groups"]')!.click(); await flush();
+      pick('groups'); await flush();
       await open();
       gmenu()!.querySelector<HTMLButtonElement>('[data-group-info]')!.click(); await flush();
       expect(go).toHaveBeenCalledWith('/c/g1?card=1');
@@ -441,28 +530,28 @@ describe('friends page', () => {
     });
   });
 
-  it('asks only under the friend you tapped, not under the others', async () => {
+  it('asks about the friend you tapped, in a dialog of its own, not about the others', async () => {
     const two = { ...lists, friends: [{ gomId: 'minh', displayName: 'Minh' }, { gomId: 'cuong', displayName: 'Cường' }] };
     mount(api({ friends: vi.fn(async () => ok(two)) }));
     await flush();
     tray('cuong'); await flush();
     choose('block');
     await flush();
-    expect(root.querySelectorAll('[data-sure]')).toHaveLength(1);
+    expect(root.querySelectorAll('[data-question]')).toHaveLength(1);
     expect(root.querySelector('[data-sure="cuong"]')).not.toBeNull();
-    expect(text(root.querySelector('[data-sure]')!)).toContain('Cường');
+    expect(text(root.querySelector('[data-question]')!)).toContain('Cường');
   });
 
-  it.each(['unfriend', 'block'] as const)('drops the question on "Hủy" and %s is not called', async (method) => {
+  it.each(['unfriend', 'block'] as const)('drops the question on "Không" and %s is not called', async (method) => {
     const a = mount();
     await flush();
     tray('minh'); await flush();
     choose(method);
     await flush();
-    root.querySelector<HTMLButtonElement>('[data-cancel-sure]')!.click();
+    root.querySelector<HTMLButtonElement>('[data-question-no]')!.click();
     await flush();
     expect(a[method]).not.toHaveBeenCalled();
-    expect(root.querySelector('[data-sure]')).toBeNull();
+    expect(root.querySelector('[data-question]')).toBeNull();
   });
 
   it('opens a conversation with a friend and goes to it', async () => {
@@ -470,7 +559,8 @@ describe('friends page', () => {
     const a = api({ openDirect: vi.fn(async () => ok({ id: 'c1' })) });
     mountFriends(root, a, go, 'https://gom.test');
     await flush();
-    root.querySelector<HTMLButtonElement>('[data-friend="minh"] button[data-action="message"]')!.click();
+    await openFriend('minh');
+    root.querySelector<HTMLButtonElement>('[data-person="minh"] button[data-action="message"]')!.click();
     await flush();
     expect(a.openDirect).toHaveBeenCalledWith('minh');
     expect(go).toHaveBeenCalledWith('/c/c1');
@@ -486,13 +576,17 @@ describe('friends page', () => {
     expect(root.querySelector('[data-request-card]')).not.toBeNull();   // still open: nothing was answered
   });
 
-  it('shows a request as a row to open, with no answer in the list itself', async () => {
-    mount();
+  it('shows a request as a row to open, with its answers as two icons beside it on the right', async () => {
+    const a = mount();
     await flush();
+    root.querySelector<HTMLButtonElement>('[data-action="open-requests"]')!.click(); await flush();
     const row = root.querySelector('[data-incoming="lan"]')!;
     expect(text(row)).toContain('@lan');
-    expect(row.querySelector('button[data-action="accept"], button[data-action="decline"]')).toBeNull();
+    expect(row.querySelector('button[data-action="accept"]')!.getAttribute('aria-label')).toBe('Chấp nhận');
+    expect(row.querySelector('button[data-action="decline"]')!.getAttribute('aria-label')).toBe('Từ chối');
     expect(root.querySelector('[data-request-card]')).toBeNull();
+    row.querySelector<HTMLButtonElement>('button[data-action="accept"]')!.click(); await flush();
+    expect(a.acceptFriend).toHaveBeenCalledWith('lan');
   });
 
   it('opens the request as a card: who asked, how they found you, their cover and about, and what accepting gives', async () => {
@@ -643,7 +737,7 @@ describe('contacts: tabs, recent and A to Z, and search', () => {
     const groups = [group('g1', 'Gia đình', 30), group('g2', 'Bạn đại học', 1), group('g3', 'Xóm trọ', 20), group('g4', 'Lớp 12A1', 10), group('g5', 'Họ Nguyễn', 40), group('g6', 'Câu cá', null)];
     mount(many, groups);
     await flush();
-    root.querySelector<HTMLButtonElement>('[data-tab="groups"]')!.click(); await flush();
+    pick('groups'); await flush();
     expect(after('[data-recent]')).toEqual(['g5', 'g1', 'g3', 'g4', 'g2']);
     expect(text(root.querySelector('[data-all]')!)).toBe('Tất cả · 6');
     expect(after('[data-all]')).toEqual(['g2', 'g6', 'g1', 'g5', 'g4', 'g3']);
@@ -657,25 +751,38 @@ describe('contacts: tabs, recent and A to Z, and search', () => {
     expect(row.textContent).toBe('B1');
   });
 
-  it('has a Groups tab with only the groups, and a way to make a new one', async () => {
+  it('has a Groups choice with only the groups', async () => {
     mount();
     await flush();
-    root.querySelector<HTMLButtonElement>('[data-tab="groups"]')!.click();
+    pick('groups');
     await flush();
     expect(root.querySelectorAll('[data-friend]')).toHaveLength(0);
     expect(root.querySelectorAll('[data-group]')).toHaveLength(1);
     expect(root.querySelector('[data-group="g1"]')!.getAttribute('href')).toBe('/c/g1');
     expect(text(root.querySelector('[data-group="g1"]')!)).toContain('4 thành viên');
-    expect(root.querySelector('a[data-new-group]')!.getAttribute('href')).toBe('/groups/new');
-    expect(root.querySelector('[data-tab="groups"]')!.getAttribute('aria-selected')).toBe('true');
+    expect(root.querySelector<HTMLInputElement>('input[name="contacts-tab"][value="groups"]')!.checked).toBe(true);
   });
 
-  it('keeps the add-friend form inside a closed box, in the page for the keyboard and a screen reader', async () => {
+  it('has one "+" over the list, and its menu offers both ways: add a friend and make a group', async () => {
+    const go = vi.fn();
+    mountFriends(root, fakeApi({ me: vi.fn(async () => ok({ id: 'u1', gomId: 'mom', displayName: 'Mẹ', isOwner: false })), friends: vi.fn(async () => ok({ ...lists })), blocks: vi.fn(async () => ok([])), conversations: vi.fn(async () => ok([])) }), go, 'https://gom.test');
+    await flush();
+    expect(root.querySelectorAll('button[data-plus]')).toHaveLength(1);
+    expect(root.querySelector('form[data-add]')).toBeNull();   // nothing on the right yet
+    root.querySelector<HTMLButtonElement>('button[data-plus]')!.click(); await flush();
+    expect([...root.querySelectorAll('[data-row-actions] [role="menuitem"]')].map((b) => text(b))).toEqual(['Thêm bạn', 'Nhóm mới']);
+    root.querySelector<HTMLButtonElement>('[data-row-actions] [data-new-group]')!.click(); await flush();
+    expect(go).toHaveBeenCalledWith('/groups/new');
+  });
+
+  it('puts the add-friend form on the right when "Thêm bạn" is chosen, with the send icon inside the field', async () => {
     mount();
     await flush();
-    const box = root.querySelector<HTMLDetailsElement>('details[data-addbox]')!;
-    expect(box.open).toBe(false);
-    expect(box.querySelector('form[data-add]')).not.toBeNull();
+    root.querySelector<HTMLButtonElement>('button[data-plus]')!.click(); await flush();
+    root.querySelector<HTMLButtonElement>('[data-row-actions] [data-add-friend]')!.click(); await flush();
+    expect(root.querySelector('.contacts')!.getAttribute('data-open')).toBe('add');
+    expect(root.querySelector('[data-add-pane] form[data-add] button[type="submit"]')!.getAttribute('aria-label')).toBe('Gửi lời mời');
+    expect(root.querySelector('[data-add-pane] [data-mylink]')).not.toBeNull();
   });
 });
 

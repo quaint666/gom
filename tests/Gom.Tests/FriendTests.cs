@@ -49,6 +49,20 @@ public class FriendTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    public async Task A_friend_in_the_list_carries_the_id_their_profile_page_is_opened_by()
+    {
+        var (a, ca) = await app.Member();
+        var friend = await app.AddUser();
+        await app.Befriend(a, friend);
+
+        var listed = (await Lists(ca)).GetProperty("friends")[0];
+
+        Assert.Equal(friend.Id, listed.GetProperty("id").GetGuid());
+        using var card = await app.Call(HttpMethod.Get, $"/api/people/{listed.GetProperty("id").GetGuid()}", cookie: ca);   // the same id opens their card
+        Assert.Equal(HttpStatusCode.OK, card.StatusCode);
+    }
+
+    [Fact]
     public async Task A_locked_member_drops_out_of_every_list()
     {
         var (a, ca) = await app.Member();
@@ -404,6 +418,9 @@ public class FriendTests(AppFixture app) : IClassFixture<AppFixture>
         var body = await r.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain("passwordHash", body, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain(b.Id.ToString(), body);
+        // A friend's id is already given to their friends (a conversation's `peer`) and opens their page; nothing else about them is.
+        using var json = System.Text.Json.JsonDocument.Parse(body);
+        var keys = json.RootElement.GetProperty("friends")[0].EnumerateObject().Select(p => p.Name).Order().ToArray();
+        Assert.Equal(new[] { "avatar", "displayName", "gomId", "id" }, keys);
     }
 }
