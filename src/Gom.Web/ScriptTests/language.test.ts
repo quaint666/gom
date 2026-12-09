@@ -63,8 +63,8 @@ describe('settings: language', () => {
     const a = fakeApi({ me: vi.fn(async () => ok(me)), sessions: vi.fn(async () => ok([])), pushState: vi.fn(async () => fail('unknown', 404)) });
     mountSettings(root, a, go);
     await flush();
-    expect(root.querySelector<HTMLInputElement>('#language-vi')!.checked).toBe(true);
-    root.querySelector<HTMLInputElement>('#language-en')!.dispatchEvent(new Event('change'));
+    expect(root.querySelector<HTMLInputElement>('input[name="language"][value="vi"]')!.checked).toBe(true);
+    root.querySelector<HTMLInputElement>('input[name="language"][value="en"]')!.dispatchEvent(new Event('change'));
     await flush();
     expect(a.setLanguage).toHaveBeenCalledWith('en');
     expect(localStorage.getItem('gom-language')).toBe('en');

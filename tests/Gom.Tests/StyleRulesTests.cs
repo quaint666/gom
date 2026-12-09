@@ -161,6 +161,14 @@ public partial class StyleRulesTests
         var pages = File.ReadAllText(Path.Combine(dir, "40-pages.css"));
         Assert.Matches(@"\.pcard\.look \.look-head \{ justify-content: space-between;", pages);
         Assert.DoesNotMatch(@"\.look-body \{ block-size:", pages);
+    /// <summary>Yes-or-no settings are switches (the knob slides, the track fills, a tick shows), not tick boxes; a list to pick several from keeps its boxes (H: some parts still used the old design).</summary>
+    [Fact]
+    public void A_yes_or_no_setting_is_a_switch_and_a_list_of_people_keeps_its_boxes()
+    {
+        var css = File.ReadAllText(Path.Combine(StylesDir(), "26-switch.css"));
+        Assert.Contains(":not(.picks) > .pick > input[type=\"checkbox\"] { appearance: none;", css);
+        Assert.Contains("translate: 20px 0;", css);
+        Assert.Contains("content: \"\\2713\";", css);
     }
 
     [GeneratedRegex(@"/\*.*?\*/", RegexOptions.Singleline)]

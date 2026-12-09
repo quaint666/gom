@@ -269,7 +269,8 @@ describe('settings: profile and appearance', () => {
     mountSettings(root, api(), vi.fn());
     await flush();
     expect(['system', 'light', 'dark'].map((v) => radio(v).checked)).toEqual([true, false, false]);
-    for (const v of ['system', 'light', 'dark']) expect(root.querySelector(`label[for="${radio(v).id}"]`)).not.toBeNull();
+    expect(root.querySelector('[data-scheme] .seg')).not.toBeNull();   // the three in one sliding-free choice, not a list of rows
+    expect([...root.querySelectorAll('[data-scheme] .seg-opt')].map((l) => text(l))).toEqual(['Theo hệ thống', 'Sáng', 'Tối']);
   });
 
   it('applies and remembers a choice at once, and going back to the system forgets it', async () => {
