@@ -43,6 +43,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import io.github.quaint666.gom.calls.CallService
@@ -208,7 +209,7 @@ class MainActivity : ComponentActivity() {
     /** The network came back: the "can't reach Gom" screen goes and the page loads again, as the browser's offline page does (`offline.js`). */
     private val network = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
-            runOnUiThread { if (offline.visibility == View.VISIBLE) { offline.visibility = View.GONE; web.reload() } }
+            runOnUiThread { if (offline.isVisible) { offline.visibility = View.GONE; web.reload() } }
         }
     }
 
