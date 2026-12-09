@@ -141,7 +141,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   /** What copying a message said ("copied", or that it could not be), and the timer (COPY_NOTE_MS) that takes it away. It shows just above the message field. */
   let copyNote: { text: string; timer: number } | null = null;
   const page: Page = { root, api, deps, update: () => update(), fail: (failure) => handleFailure(failure) };
-  const picker = createPicker(page, { openId: () => openId, setDraft: (id, text) => setDraft(id, text), sendSticker: (id, code) => void sendSticker(id, code), manage: () => go('/settings/my-stickers'), edit: (pack) => go(`/settings/my-stickers?pack=${encodeURIComponent(pack)}`) });
+  const picker = createPicker(page, { openId: () => openId, setDraft: (id, text) => setDraft(id, text), sendSticker: (id, code) => void sendSticker(id, code), manage: () => go('/settings/mystickers'), edit: (pack) => go(`/settings/mystickers?pack=${encodeURIComponent(pack)}`) });
   const pushOffer = createPushOffer(page);
   const voice = createVoiceBar(page, {
     thread: (id) => threadOf(id), closePanels: () => picker.close(), note: (words) => { notice = words; },
@@ -183,7 +183,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     myId: () => me?.id, openMenu: (m, at) => { menu = { id: m.id, confirming: false, ...(at ? { at } : {}) }; update(); },
     reply: (m) => startReply(m), heart: (m) => void reactions.set(m, HEART),
   });
-  const stickerPack = createStickerPack(page, { send: (conversation, code) => void sendSticker(conversation, code), edit: (pack) => go(`/settings/my-stickers?pack=${encodeURIComponent(pack)}`) });
+  const stickerPack = createStickerPack(page, { send: (conversation, code) => void sendSticker(conversation, code), edit: (pack) => go(`/settings/mystickers?pack=${encodeURIComponent(pack)}`) });
   const messages = createMessages(page, {
     me: () => me, chat: (id) => chatOf(id), members: (id) => people.get(id), avatar: (conversation, userId, name) => avatar(name, memberPicture(conversation, userId), 'sm'),
     recalled: (mine, name) => recalledText(mine, name), marked: (id) => search.marks(id), fresh: (id) => fresh.has(id), mentionsMe: (m) => mentionsMe(m),

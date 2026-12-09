@@ -52,6 +52,10 @@ export interface Limits {
   disappearChoices: number[];
   /** The name of one of the owner's sticker packs. */
   stickerPackChars: number;
+  /** Packs one person may make, stickers in one pack, and the largest picture of a sticker (bytes). */
+  stickerPacksPerPerson: number;
+  stickersPerPack: number;
+  stickerBytes: number;
 }
 
 /** Read from the page each time (it is small), so nothing here can drift from what the server sent. */
