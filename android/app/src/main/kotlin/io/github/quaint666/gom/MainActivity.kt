@@ -218,7 +218,9 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
-        if (origins.configured) runCatching { getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(network) }
+        if (origins.configured) {
+            try { getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(network) } catch (_: IllegalArgumentException) { /* it was never registered */ }
+        }
         super.onStop()
     }
 
