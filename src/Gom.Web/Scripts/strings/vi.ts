@@ -291,6 +291,7 @@ export const vi = {
     editName: 'Đổi tên',
   },
   storage: {
+    cleanUp: 'Dọn dẹp',
     title: 'Dung lượng',
     sent: (files: number, size: string) => `${files} ảnh, video và tệp · ${size}`,
     counted: (pictures: number, pictureSize: string, videos: number, videoSize: string, files: number, fileSize: string) =>

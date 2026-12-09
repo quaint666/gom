@@ -100,6 +100,7 @@ describe('storage page', () => {
       const a = api({ trimPreview: vi.fn(async () => ok(preview)) });
       mountStorage(root, a, vi.fn());
       await flush();
+      await click('[data-open-trim-files]');
       expect([...root.querySelectorAll<HTMLOptionElement>('#trim-kind option')].map((o) => o.value)).toEqual(['all', 'image', 'video', 'file']);
       set('#trim-day', '2026-01-01'); await flush();
       set('#trim-kind', 'video'); await flush();
@@ -111,6 +112,7 @@ describe('storage page', () => {
       const a = api({ trimPreview: vi.fn(async () => ok(preview)), trimFiles: vi.fn(async () => ok(preview)) });
       mountStorage(root, a, vi.fn());
       await flush();
+      await click('[data-open-trim-files]');
       expect(root.querySelector<HTMLButtonElement>('[data-trim-preview]')!.disabled).toBe(true);   // no date yet
       set('#trim-day', '2026-01-01'); await flush();
       set('#trim-kind', 'image'); await flush();
@@ -137,6 +139,7 @@ describe('storage page', () => {
     it('drops the preview when a choice changes, so what is confirmed is what was previewed', async () => {
       mountStorage(root, api({ trimPreview: vi.fn(async () => ok(preview)) }), vi.fn());
       await flush();
+      await click('[data-open-trim-files]');
       set('#trim-day', '2026-01-01'); await flush();
       await click('[data-trim-preview]');
       set('#trim-confirm', 'Delete'); await flush();
@@ -149,6 +152,7 @@ describe('storage page', () => {
       const none = { pictures: { count: 0, bytes: 0 }, videos: { count: 0, bytes: 0 }, files: { count: 0, bytes: 0 }, conversations: 0, before: '2026-01-01T09:30:00+00:00' };
       mountStorage(root, api({ trimPreview: vi.fn(async () => ok(none)) }), vi.fn());
       await flush();
+      await click('[data-open-trim-files]');
       set('#trim-day', '2026-01-01'); await flush();
       await click('[data-trim-preview]');
       expect(text(root.querySelector('[data-trim-none]')!)).toBe('Không có ảnh hay tệp nào khớp.');
@@ -158,12 +162,17 @@ describe('storage page', () => {
     it('asks for the day it is "sent up to and including"', async () => {
       mountStorage(root, api(), vi.fn());
       await flush();
-      expect(['trim-day', 'mtrim-day'].map((id) => text(root.querySelector(`label[for="${id}"]`)!))).toEqual(['Gửi đến hết ngày', 'Gửi đến hết ngày']);
+      await click('[data-open-trim-files]');
+      const first = text(root.querySelector('label[for="trim-day"]')!);
+      await click('[data-storage-back]');
+      await click('[data-open-trim-messages]');
+      expect([first, text(root.querySelector('label[for="mtrim-day"]')!)]).toEqual(['Gửi đến hết ngày', 'Gửi đến hết ngày']);
     });
 
     it('offers every group, and one-to-one chats only together', async () => {
       mountStorage(root, api(), vi.fn());
       await flush();
+      await click('[data-open-trim-files]');
       const options = [...root.querySelectorAll<HTMLOptionElement>('#trim-where option')].map((o) => [o.value, text(o)]);
       expect(options).toEqual([['all', 'Mọi cuộc trò chuyện'], ['direct', 'Mọi trò chuyện 1-1'], ['g1', 'Nhóm: Nhà mình'], ['g2', 'Nhóm: Bỏ trống']]);
     });
@@ -182,6 +191,7 @@ describe('storage page', () => {
       const a = api({ trimMessagesPreview: vi.fn(async () => ok(result)), trimMessages: vi.fn(async () => ok(result)) });
       mountStorage(root, a, vi.fn());
       await flush();
+      await click('[data-open-trim-messages]');
       expect(root.querySelector<HTMLButtonElement>('[data-mtrim-preview]')!.disabled).toBe(true);
       set('#mtrim-day', '2026-01-01'); await flush();
       set('#mtrim-where', 'direct'); await flush();
@@ -203,6 +213,7 @@ describe('storage page', () => {
       const none = { messages: 0, pictures: { count: 0, bytes: 0 }, videos: { count: 0, bytes: 0 }, files: { count: 0, bytes: 0 }, conversations: 0, before: '2026-01-01T09:30:00+00:00' };
       mountStorage(root, api({ trimMessagesPreview: vi.fn(async () => ok(none)) }), vi.fn());
       await flush();
+      await click('[data-open-trim-messages]');
       set('#mtrim-day', '2026-01-01'); await flush();
       await click('[data-mtrim-preview]');
       expect(text(root.querySelector('[data-mtrim-none]')!)).toBe('Không có tin nhắn nào khớp.');
@@ -218,6 +229,8 @@ describe('storage page', () => {
     const spy = vi.fn(async () => ok({ messages: 0, pictures: nothing, videos: nothing, files: nothing, conversations: 0, before: '2026-01-01T09:30:00+00:00' }));
     mountStorage(root, api({ [method]: spy }), vi.fn());
     await flush();
+    const click = async (selector: string) => { root.querySelector<HTMLButtonElement>(selector)!.click(); await flush(); };
+    await click(form === 'trim' ? '[data-open-trim-files]' : '[data-open-trim-messages]');
     const el = <T extends Element>(s: string) => root.querySelector<T & HTMLElement>(s)!;
     const change = async (s: string, value: string) => { el<HTMLInputElement>(s).value = value; el(s).dispatchEvent(new Event('change', { bubbles: true })); await flush(); };
     const preview = async () => { el<HTMLButtonElement>(`[data-${form}-preview]`).click(); await flush(); };
@@ -235,6 +248,20 @@ describe('storage page', () => {
     expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ announcements: true }));
     await change(`#${form}-where`, 'direct');
     expect(root.querySelector(`#${form}-announcements`)).toBeNull();
+  });
+
+  it('keeps the two clean-ups off the page of totals: a row each, each opening a page of its own with a way back', async () => {
+    mountStorage(root, api(), vi.fn());
+    await flush();
+    expect(root.querySelector('[data-trim], [data-mtrim]')).toBeNull();
+    expect([...root.querySelectorAll('[data-cleanups] button')].map((b) => text(b))).toEqual(['Dọn ảnh và tệp', 'Dọn tin nhắn']);
+    root.querySelector<HTMLButtonElement>('[data-open-trim-messages]')!.click(); await flush();
+    expect(root.querySelector('[data-mtrim]')).not.toBeNull();
+    expect(root.querySelector('[data-trim]')).toBeNull();
+    expect(root.querySelector('[data-total="disk"]')).toBeNull();   // the totals are not on this page
+    root.querySelector<HTMLButtonElement>('[data-storage-back]')!.click(); await flush();
+    expect(root.querySelector('[data-mtrim]')).toBeNull();
+    expect(root.querySelector('[data-total="disk"]')).not.toBeNull();
   });
 
   it('writes sizes up to gigabytes', () => {
