@@ -56,6 +56,32 @@ describe('Back closes what is on top', () => {
     expect(document.body.contains(menu)).toBe(false);
   });
 
+  it('makes the emoji and sticker panel an entry too: Back closes the panel (it hears Escape) and the chat stays', async () => {
+    const panel = document.createElement('div');
+    panel.setAttribute('data-picker', '');
+    let escaped = 0;
+    panel.addEventListener('keydown', (e) => { if (e.key === 'Escape') { escaped++; panel.remove(); } });
+    const seen: string[] = [];
+    const heard = () => seen.push('page');
+    addEventListener('popstate', heard);
+    document.body.append(panel); await tick();
+    expect(history.state).toEqual({ gomOverlay: expect.any(Number) });   // it is the entry we are on
+    history.back(); await tick();
+    removeEventListener('popstate', heard);
+    expect(escaped).toBe(1);
+    expect(document.body.contains(panel)).toBe(false);
+    expect(seen).toEqual([]);   // the chat never heard of it
+    expect(location.pathname).toBe('/c/1');
+  });
+
+  it('takes the panel\'s entry away when it is closed by its own button', async () => {
+    const panel = document.createElement('div');
+    panel.setAttribute('data-picker', '');
+    document.body.append(panel); await tick();
+    panel.remove(); await tick();
+    expect(history.state).toBeNull();
+  });
+
   it('leaves a dialog that closes itself on a pop to do so, and the page hears it', async () => {
     dialog.setAttribute('data-own-pop', '');
     let heard = 0;
