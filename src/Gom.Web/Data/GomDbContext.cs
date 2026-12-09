@@ -62,7 +62,7 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
                 t.HasCheckConstraint("ck_calls_two", "caller_id <> callee_id");
             });
             e.HasIndex(x => new { x.CallerId, x.ClientId }).IsUnique();
-            e.HasIndex(x => x.State);
+            e.HasIndex(x => x.State).HasFilter("state IN (1, 2)");   // the calls that are not over: the janitor's and the busy check's
             e.HasIndex(x => x.MessageId);
             e.HasIndex(x => x.CalleeId);
             e.HasOne<Conversation>().WithMany().HasForeignKey(x => x.ConversationId).OnDelete(DeleteBehavior.Restrict);
@@ -83,6 +83,8 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
         b.Entity<ContactMessage>(e =>
         {
             e.ToTable("contact_messages");
+            e.Property(x => x.Body).HasMaxLength(Auth.ContactEndpoints.BodyUnits);
+            e.Property(x => x.ReplyTo).HasMaxLength(Auth.ContactEndpoints.ReplyMaxChars * 8);
             e.HasIndex(x => x.CreatedAt);
         });
 
@@ -97,6 +99,8 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
                 t.HasCheckConstraint("ck_users_request", "requested_at IS NULL OR NOT is_owner");
                 t.HasCheckConstraint("ck_users_refused", "refused_at IS NULL OR requested_at IS NOT NULL");
                 t.HasCheckConstraint("ck_users_language", "language IN ('vi', 'en')");
+                t.HasCheckConstraint("ck_users_palette", $"palette IN ({Codes(Chat.Appearance.Palettes)})");
+                t.HasCheckConstraint("ck_users_pattern", $"pattern IN ({Codes(Chat.Appearance.Patterns)})");
             });
             e.Property(x => x.RequestNote).HasMaxLength(Auth.SignUpEndpoints.NoteMaxUnits);
             e.HasIndex(x => x.RequestedAt).HasFilter("requested_at IS NOT NULL");
@@ -119,7 +123,7 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
 
         b.Entity<Session>(e =>
         {
-            e.ToTable("sessions");
+            e.ToTable("sessions", t => t.HasCheckConstraint("ck_sessions_expiry", "expires_at >= created_at"));
             e.HasIndex(x => x.TokenHash).IsUnique();
             e.HasIndex(x => x.UserId);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
@@ -160,7 +164,6 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
             e.HasIndex(x => x.TokenHash).IsUnique();
             e.HasOne<User>().WithMany().HasForeignKey(x => x.CreatedBy).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.TargetUserId).OnDelete(DeleteBehavior.Restrict);
-            e.HasOne<User>().WithMany().HasForeignKey(x => x.ConsumedBy).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Conversation>().WithMany().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Restrict);
         });
 
@@ -205,6 +208,9 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
                 t.HasCheckConstraint("ck_conversations_kind", "kind IN ('direct', 'group', 'announce')");
                 t.HasCheckConstraint("ck_conversations_direct_key", "(kind = 'direct') = (direct_key IS NOT NULL)");
                 t.HasCheckConstraint("ck_conversations_last_seq", "last_seq >= 0");
+                t.HasCheckConstraint("ck_conversations_palette", $"palette IS NULL OR palette IN ({Codes(Chat.Appearance.Palettes)})");
+                t.HasCheckConstraint("ck_conversations_pattern", $"pattern IS NULL OR pattern IN ({Codes(Chat.Appearance.Patterns)})");
+                t.HasCheckConstraint("ck_conversations_disappear", "disappear_seconds IS NULL OR disappear_seconds > 0");
             });
             e.Property(x => x.Kind).HasConversion(v => v.ToString().ToLowerInvariant(), v => Enum.Parse<ConversationKind>(v, true)).HasMaxLength(10);
             e.Property(x => x.DirectKey).HasMaxLength(73);
@@ -226,6 +232,8 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
                 t.HasCheckConstraint("ck_conversation_members_role", "role IN (0, 1, 2)");
                 t.HasCheckConstraint("ck_conversation_members_cleared", "cleared_seq >= 0");
                 t.HasCheckConstraint("ck_conversation_members_delivered", "delivered_seq >= 0");
+                t.HasCheckConstraint("ck_conversation_members_palette", $"own_palette IS NULL OR own_palette IN ({Codes(Chat.Appearance.Palettes)})");
+                t.HasCheckConstraint("ck_conversation_members_pattern", $"own_pattern IS NULL OR own_pattern IN ({Codes(Chat.Appearance.Patterns)})");
             });
             e.Property(x => x.MarkedUnread).HasDefaultValue(false);
             e.Property(x => x.WordsHidden).HasDefaultValue(false);
@@ -265,7 +273,11 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
         });
         b.Entity<CustomSticker>(e =>
         {
-            e.ToTable("custom_stickers");
+            e.ToTable("custom_stickers", t =>
+            {
+                t.HasCheckConstraint("ck_custom_stickers_position", "position >= 0");
+                t.HasCheckConstraint("ck_custom_stickers_type", "content_type IN ('image/webp', 'image/gif')");
+            });
             e.Property(x => x.ContentType).HasMaxLength(20);
             e.HasOne<StickerPack>().WithMany().HasForeignKey(x => x.PackId).OnDelete(DeleteBehavior.Restrict);
             e.HasIndex(x => new { x.PackId, x.Position });
@@ -279,7 +291,7 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
                 t.HasCheckConstraint("ck_messages_notice_target", "(notice IS NOT NULL AND notice IN (1, 2)) = (notice_target_id IS NOT NULL)");
                 t.HasCheckConstraint("ck_messages_sticker", "sticker IS NULL OR (body = '' AND notice IS NULL)");
             });
-            e.Property(x => x.Body).HasMaxLength(16000);
+            e.Property(x => x.Body).HasMaxLength(Chat.MessageEndpoints.MaxUnits);
             e.Property(x => x.Sticker).HasMaxLength(Chat.Stickers.MaxCodeLength);
             // Constant defaults, so adding the columns to a table of millions of messages changes no row.
             e.Property(x => x.Mentions).HasDefaultValueSql("'{}'");
@@ -326,10 +338,15 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
             e.Property(x => x.Name).HasMaxLength(120);
             e.Property(x => x.ContentType).HasMaxLength(100);
             e.HasIndex(x => x.ConversationId);
-            e.HasIndex(x => x.MessageId);
             e.HasIndex(x => new { x.MessageId, x.CreatedAt });   // the cleanup of uploads nobody used
             e.HasIndex(x => new { x.UploaderId, x.CreatedAt });  // a person's uploads of the last day, for the daily limit
-            e.ToTable(t => t.HasCheckConstraint("ck_attachments_kind", "kind in (0, 1, 2)"));
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("ck_attachments_kind", "kind in (0, 1, 2)");
+                t.HasCheckConstraint("ck_attachments_size", "size >= 0");
+                t.HasCheckConstraint("ck_attachments_picture", "(width IS NULL OR width > 0) AND (height IS NULL OR height > 0)");
+                t.HasCheckConstraint("ck_attachments_duration", "duration_ms IS NULL OR duration_ms >= 0");
+            });
             e.HasOne<Conversation>().WithMany().HasForeignKey(x => x.ConversationId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.UploaderId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Message>().WithMany().HasForeignKey(x => x.MessageId).OnDelete(DeleteBehavior.Restrict);
@@ -384,6 +401,9 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
                 ix.SetDatabaseName($"ix_{entity.GetTableName()}_{string.Join('_', ix.Properties.Select(p => Snake(p.Name)))}");
         }
     }
+
+    /// <summary>A list of codes as SQL text for a check constraint: 'a', 'b'. The codes are the code's own constants, so a new one is one change.</summary>
+    private static string Codes(IEnumerable<string> codes) => string.Join(", ", codes.Select(c => $"'{c}'"));
 
     private static string Snake(string name) =>
         System.Text.RegularExpressions.Regex.Replace(name, "(?<=[a-z0-9])([A-Z])", "_$1").ToLowerInvariant();

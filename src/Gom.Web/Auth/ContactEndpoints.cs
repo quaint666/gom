@@ -24,6 +24,8 @@ public static class ContactEndpoints
 {
     public const int MaxChars = 2000;
     public const int ReplyMaxChars = 200;
+    /// <summary>The column's length (UTF-16 units): the limits above count what a person sees, and one such character can be several units.</summary>
+    public const int BodyUnits = MaxChars * 8;
 
     /// <param name="Website">Hidden on the page: a person never fills it in, a bot that fills every field does.</param>
     public sealed record ContactRequest(string? Body, string? ReplyTo, string? Website);
