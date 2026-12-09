@@ -194,7 +194,7 @@ export function showPicture(shown: { src: string; name: string }): void {
   const draw = () => {
     if (!open) return;
     render(html`
-      <dialog class="viewer" aria-label=${say.chat.viewer} data-picture-viewer
+      <dialog class="viewer" aria-label=${say.chat.viewer} data-picture-viewer data-own-pop
         @cancel=${(e: Event) => { e.preventDefault(); close(); }} @close=${close}
         @keydown=${(e: KeyboardEvent) => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); close(); } else zoomer.key(e); }}>
         <div class="viewer-bar">
