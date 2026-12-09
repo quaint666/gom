@@ -4,7 +4,7 @@
   .item, .mi, .btn, .ib, .clear, .brand, .tab, .chip, .person:is(a), .li.person, .emoji, .nav a, .nav button, .gm-main, .gadd, .gpick-row, .fwd-row, .info-person, .gstrip-more { transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease), border-color var(--dur) var(--ease), transform var(--dur) var(--ease); }
   .btn:active, .ib:active, .mi:active { transform: scale(.97); }
   @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
-  @keyframes pop { from { opacity: 0; transform: scale(.92); } }
+  @keyframes pop { from { opacity: 0; transform: scale(.96); } }
   @keyframes typing-dot { 0%, 60%, 100% { opacity: .35; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-3px); } }
   @keyframes sheet { from { transform: translateY(24px); opacity: 0; } }
   @keyframes fade { from { opacity: 0; } }
@@ -16,13 +16,13 @@
   /* A mouse that leaves the chip sideways keeps the card for a moment, so it can come back or reach the card. Where `display` cannot be
      transitioned the card just goes at once, as before. */
   @media (hover: hover) and (pointer: fine) {
-    .who-pop { transition: display 0s .25s allow-discrete; }
+    .who-pop { transition: display 0s .2s allow-discrete; }
     .chipbox:hover .who-pop, .chipbox[data-hush] .who-pop { transition-delay: 0s; }
   }
   /* Dialogs come in as menus do: the shade fades, the dialog pops from a little smaller on a computer and rises as a sheet on a phone
      (leaving is motion.ts's). The panel's inner views (members, pictures and files, disappearing messages, management) fade in. */
   @keyframes dialog-pop { from { opacity: 0; transform: scale(.96); } }
-  dialog.pcard[open], dialog.fwd[open] { animation: dialog-pop .15s var(--ease); }
+  dialog.pcard[open], dialog.fwd[open] { animation: dialog-pop .12s var(--ease); }
   dialog.pcard[open]::backdrop, dialog.fwd[open]::backdrop { animation: fade .15s var(--ease); }
   @media (max-width: 640px) { dialog.pcard[open], dialog.fwd[open] { animation: sheet .2s var(--ease); } }
   .info-view { animation: fade .15s var(--ease); }
@@ -38,20 +38,20 @@
   @media (hover: hover) and (pointer: fine) and (min-width: 600px) { .menu { animation: pop .12s var(--ease); transform-origin: top left; } }
   /* A phone's conversation opens and closes by a view transition (slideThread in motion.ts): the browser slides a picture of the page, in from
      the right with a fade, or out to the right with a fade. Swiping a message moves its row with left. */
-  @keyframes slide-in-snap { from { transform: translateX(24px); opacity: 0; } }
-  @keyframes slide-out-snap { to { transform: translateX(40%); opacity: 0; } }
+  @keyframes fade-in-snap { from { opacity: 0; } }
+  @keyframes fade-out-snap { to { opacity: 0; } }
   html[data-slide="in"]::view-transition-old(root) { animation: none; mix-blend-mode: normal; }
-  html[data-slide="in"]::view-transition-new(root) { animation: slide-in-snap .2s var(--ease) both; mix-blend-mode: normal; }
-  html[data-slide="out"]::view-transition-old(root) { animation: slide-out-snap .2s cubic-bezier(.4, 0, 1, 1) both; mix-blend-mode: normal; z-index: 2; }
+  html[data-slide="in"]::view-transition-new(root) { animation: fade-in-snap .15s var(--ease) both; mix-blend-mode: normal; }
+  html[data-slide="out"]::view-transition-old(root) { animation: fade-out-snap .15s var(--ease) both; mix-blend-mode: normal; z-index: 2; }
   html[data-slide="out"]::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
   /* Moving between Gom's pages (the list, Contacts, Settings): they cross-fade instead of the screen swapping at once, where the
      browser does it (Chrome, Android's web view, Safari 18.2+). The rule is here, in the stylesheet the offline worker serves too. */
   @view-transition { navigation: auto; }
-  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .22s; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .2s; }
   /* The info panel beside the thread slides in from the right; a tab's content and a Settings part fade in. */
-  @media (min-width: 1200px) { .chat[data-infostate="open"] .info { animation: slide-in .2s var(--ease); } }
-  /* The information page on a phone comes in from the right, as the thread does. */
-  @media (max-width: 1199.98px) { .info-sheet { animation: slide-in .2s var(--ease); } }
+  @media (min-width: 1200px) { .chat[data-infostate="open"] .info { animation: slide-in .18s var(--ease); } }
+  /* The information page on a phone fades in, as the thread does. */
+  @media (max-width: 1199.98px) { .info-sheet { animation: fade .15s var(--ease); } }
   [role="tabpanel"], .part:not([hidden]) { animation: fade .15s var(--ease); }
 }
 

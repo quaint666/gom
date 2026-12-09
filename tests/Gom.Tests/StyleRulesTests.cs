@@ -1,0 +1,100 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+
+namespace Gom.Tests;
+
+/// <summary>
+/// The look's rules (docs/redesign.md sections 4 and 12), checked on the stylesheet's parts: a colour is written only in the tokens
+/// file, a corner is 8, 16, 24 or round, no text is under 13 px, nothing is !important, and no movement lasts over 200 ms (waiting ones,
+/// that repeat, excepted). A part that has not been restyled yet is listed in <see cref="NotYet"/>; the PR that restyles it takes it off
+/// the list, so the list only shrinks.
+/// </summary>
+public partial class StyleRulesTests
+{
+    /// <summary>The parts still in the old look. Remove a part here in the same PR that restyles it.</summary>
+    private static readonly string[] NotYet = ["20-shell.css", "30-thread.css", "40-pages.css", "60-desktop.css", "70-media.css", "80-calls.css", "90-dialogs.css"];
+
+    private static string StylesDir()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Gom.slnx"))) dir = dir.Parent;
+        return Path.Combine(dir!.FullName, "src", "Gom.Web", "Styles");
+    }
+
+    /// <summary>Each checked part with its text, comments removed.</summary>
+    private static IEnumerable<(string Name, string Css)> Parts() =>
+        Directory.GetFiles(StylesDir(), "*.css").Order().Select(f => (Path.GetFileName(f), Comments().Replace(File.ReadAllText(f), "")))
+            .Where(p => !NotYet.Contains(p.Item1));
+
+    /// <summary>Every declaration of a part: property and value (a nested block's too, since the text is read flat).</summary>
+    private static IEnumerable<(string Name, string Property, string Value)> Declarations() =>
+        Parts().SelectMany(p => Declaration().Matches(p.Css).Select(m => (p.Name, m.Groups[1].Value.Trim().ToLowerInvariant(), m.Groups[2].Value.Trim())));
+
+    [Fact]
+    public void The_list_of_parts_not_yet_restyled_names_parts_that_exist()
+    {
+        var all = Directory.GetFiles(StylesDir(), "*.css").Select(f => Path.GetFileName(f)).ToHashSet();
+        Assert.All(NotYet, n => Assert.Contains(n, all));
+    }
+
+    [Fact]
+    public void A_colour_is_written_only_in_the_tokens_file()
+    {
+        var found = Parts().Where(p => p.Name != "00-tokens.css")
+            .SelectMany(p => Colour().Matches(p.Css).Select(m => $"{p.Name}: {m.Value}")).Distinct().ToList();
+        Assert.Empty(found);
+    }
+
+    [Fact]
+    public void A_corner_is_8_16_24_or_round()
+    {
+        var bad = new List<string>();
+        foreach (var (name, property, value) in Declarations().Where(d => d.Property.Contains("radius", StringComparison.Ordinal)))
+            foreach (var part in value.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+                if (!Corner().IsMatch(part)) bad.Add($"{name}: {property}: {value}");
+        Assert.Empty(bad.Distinct());
+    }
+
+    [Fact]
+    public void No_text_is_under_13_px()
+    {
+        var bad = Declarations().Where(d => d.Property == "font-size" && FontPx().Match(d.Value) is { Success: true } m
+            && double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) < 13).Select(d => $"{d.Name}: {d.Value}").Distinct().ToList();
+        Assert.Empty(bad);
+    }
+
+    [Fact]
+    public void Nothing_is_important()
+    {
+        Assert.Empty(Declarations().Where(d => d.Value.Contains("!important", StringComparison.Ordinal)).Select(d => $"{d.Name}: {d.Property}"));
+    }
+
+    [Fact]
+    public void No_movement_lasts_over_200_ms_unless_it_waits_and_repeats()
+    {
+        var bad = new List<string>();
+        foreach (var (name, property, value) in Declarations().Where(d => d.Property is "transition" or "animation" or "animation-duration" or "transition-duration" or "--dur"))
+        {
+            if (value.Contains("infinite", StringComparison.Ordinal)) continue;
+            foreach (Match m in Time().Matches(value))
+            {
+                var ms = double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) * (m.Groups[2].Value == "s" ? 1000 : 1);
+                if (ms > 200) bad.Add($"{name}: {property}: {m.Value}");
+            }
+        }
+        Assert.Empty(bad.Distinct());
+    }
+
+    [GeneratedRegex(@"/\*.*?\*/", RegexOptions.Singleline)]
+    private static partial Regex Comments();
+    [GeneratedRegex(@"(?<![\w-])([a-zA-Z-]+)\s*:\s*([^;{}]+?)\s*(?=;|\})")]
+    private static partial Regex Declaration();
+    [GeneratedRegex(@"#[0-9A-Fa-f]{3,8}\b|\b(?:rgb|rgba|hsl|hsla|oklch|oklab|lab|lch)\(")]
+    private static partial Regex Colour();
+    [GeneratedRegex(@"^(0|8px|16px|24px|999px|50%|100%|inherit|0px|var\(--r-[a-z]+\)|/)$")]
+    private static partial Regex Corner();
+    [GeneratedRegex(@"^([0-9.]+)px$")]
+    private static partial Regex FontPx();
+    [GeneratedRegex(@"(?<![\w.-])([0-9.]+)(ms|s)\b")]
+    private static partial Regex Time();
+}

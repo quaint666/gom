@@ -139,6 +139,8 @@ With less motion asked for, things change without moving.
 | Swipe to reply | as today | |
 | Changing mode or colour | at once | |
 
+Built in the controls PR: the phone's chat and page now fade (150 ms), the info panel eases in at 180 ms, menus and dialogs pop from 96%, a focus ring is global, hover is an 8% tint and press 16% (`10-base.css`, `50-motion.css`). The sliding pill, switch and pin movements come with the parts that have them.
+
 Cost: the pages already cross-fade; only a phone's chat has its own slide (`slideThread` and four view-transition rules in
 `50-motion.css`), so fade is mostly deleting them **[verified in the code; not built]**. Easing: today's `cubic-bezier(.2, .7, .2, 1)`.
 
@@ -211,7 +213,7 @@ recall). No database change.
 
 ## 12. Checks
 - A style test fails on a colour outside the tokens file, a corner or text size that is not a token, text under 13 px, `!important`,
-  or movement over 200 ms (waiting ones excepted) (to write). No linter.
+  or movement over 200 ms (waiting ones excepted): `StyleRulesTests`, written 2026-12-09. It skips the parts listed in `NotYet`; each PR that restyles a part takes it off the list. No linter.
 - The contrast test on the stylesheet stays green; run `npm run build` first.
 - Script tests for what changes, each run once against deliberately broken code. Android: `RulesTest` for `Notice.parse`.
 - Chrome and Firefox at phone and desktop width; WebKit; reduced motion; long Vietnamese strings; large text.
