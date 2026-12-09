@@ -17,6 +17,7 @@ export const en: Strings = {
     activities: 'Activities', objects: 'Objects', symbols: 'Symbols', flags: 'Flags',
   },
   common: {
+    backToSettings: 'Back to Settings',
     about: 'About',
     you: 'You',
     close: 'Close',

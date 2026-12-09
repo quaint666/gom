@@ -14,6 +14,7 @@ import { dismissDialog } from '../motion.js';
 import { errorText, passwordHint } from '../text.js';
 import { LANGUAGES, language, rememberLanguage, say, type Language } from '../say.js';
 import { limits } from '../limits.js';
+import { FROM_SETTINGS } from '../returnto.js';
 import { latestRelease } from './whatsnew.js';
 import { chooseCrop } from '../crop.js';
 import { chooseTakeCalls, rememberAppCalls, takesCallsHere } from '../calls/here.js';
@@ -325,9 +326,9 @@ export function mountSettings(root: HTMLElement, api: Api, go: (path: string) =>
         </button></li>
         <li><a href="/whats-new" data-whats-new-link><span class="lead-i" data-kind="app">${icons.sparkle()}</span>
           <span class="t"><b>${say.whatsNew.title}</b><small>${say.whatsNew.latest(latestRelease())}</small></span><span class="chev">${icons.chevron()}</span></a></li></ul>`}
-    <ul class="nav"><li><a href="/help" data-help-link><span class="lead-i" data-kind="app">${icons.info()}</span><span class="t"><b>${say.help.link}</b></span>
+    <ul class="nav"><li><a href="/help?${FROM_SETTINGS}" data-help-link><span class="lead-i" data-kind="app">${icons.info()}</span><span class="t"><b>${say.help.link}</b></span>
       <span class="chev">${icons.chevron()}</span></a></li>
-      <li><a href="/privacy" data-policy-link><span class="lead-i" data-kind="privacy">${icons.shield()}</span><span class="t"><b>${say.settings.policyRow}</b></span>
+      <li><a href="/privacy?${FROM_SETTINGS}" data-policy-link><span class="lead-i" data-kind="privacy">${icons.shield()}</span><span class="t"><b>${say.settings.policyRow}</b></span>
       <span class="chev">${icons.chevron()}</span></a></li>
       ${app?.source ? html`<li><a href=${app.source} target="_blank" rel="noopener" data-source-link><span class="lead-i" data-kind="app">${icons.file()}</span>
         <span class="t"><b>${say.settings.sourceRow}</b><small>${say.settings.sourceSummary}</small></span><span class="chev">${icons.chevron()}</span></a></li>` : nothing}</ul>
