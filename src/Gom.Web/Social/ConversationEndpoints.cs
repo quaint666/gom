@@ -292,7 +292,7 @@ public static class ConversationEndpoints
                     .Join(db.Users, x => x.SenderId, u => u.Id, (x, u) => new
                     {
                         x.Seq, Body = x.Body.Length > PreviewChars ? x.Body.Substring(0, PreviewChars) : x.Body, x.Sticker, x.CreatedAt, Deleted = x.DeletedAt != null, SenderId = u.Id, u.DisplayName,
-                        Attached = db.Attachments.Where(a => a.MessageId == x.Id).OrderBy(a => a.Position).Select(a => (int?)a.Kind).FirstOrDefault(),
+                        Attached = db.Attachments.Where(a => a.MessageId == x.Id).OrderBy(a => a.Position).Select(a => (AttachmentKind?)a.Kind).FirstOrDefault(),
                         // A call's line is the last thing too (Notices: a call is the one notice that is).
                         Call = db.Calls.Where(k => k.MessageId == x.Id).Select(k => new { k.CallerId, k.Outcome, k.CreatedAt, k.AnsweredAt, k.EndedAt }).FirstOrDefault(),
                     }).FirstOrDefault(),
@@ -347,7 +347,7 @@ public static class ConversationEndpoints
             lastMessage = r.Last is null ? null : new
             {
                 seq = r.Last.Seq, body = r.Last.Body, createdAt = r.Last.CreatedAt, deleted = r.Last.Deleted,
-                attachment = r.Last.Attached is { } kind ? Uploads.AttachmentDto.KindName((AttachmentKind)kind) : null,
+                attachment = r.Last.Attached is { } kind ? Uploads.AttachmentDto.KindName(kind) : null,
                 sticker = r.Last.Deleted ? null : r.Last.Sticker,
                 sender = new { id = r.Last.SenderId, displayName = r.Last.DisplayName },
                 call = r.Last.Call is { } k ? Chat.CallNoticeDto.Of(k.CallerId, k.Outcome, k.CreatedAt, k.AnsweredAt, k.EndedAt) : null,
