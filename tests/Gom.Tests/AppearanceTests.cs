@@ -297,16 +297,16 @@ public partial class AppearanceTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     /// <summary>
-    /// A phone's conversation is never animated itself: the browser slides a picture of the page (a view transition), in from the
-    /// right and out again.
+    /// A phone's conversation is never animated itself: the browser fades a picture of the page (a view transition) in and out.
     /// </summary>
     [Fact]
-    public void A_phones_conversation_slides_as_a_picture_and_is_never_animated_itself()
+    public void A_phones_conversation_fades_as_a_picture_and_is_never_animated_itself()
     {
         var css = Source("wwwroot", "css", "gom.css");
-        Assert.Contains("html[data-slide=\"in\"]::view-transition-new(root) { animation: slide-in-snap ", css);
-        Assert.Contains("html[data-slide=\"out\"]::view-transition-old(root) { animation: slide-out-snap ", css);
-        Assert.Matches(@"@keyframes slide-in-snap \{ from \{ transform: translateX\(\d+px\); opacity: 0; \} \}", css);
+        Assert.Contains("html[data-slide=\"in\"]::view-transition-new(root) { animation: fade-in-snap ", css);
+        Assert.Contains("html[data-slide=\"out\"]::view-transition-old(root) { animation: fade-out-snap ", css);
+        Assert.Matches(@"@keyframes fade-in-snap \{ from \{ opacity: 0; \} \}", css);
+        Assert.DoesNotContain("slide-in-snap", css, StringComparison.Ordinal);
         Assert.DoesNotContain("thread-in", css, StringComparison.Ordinal);
         // No rule gives the conversation pane or a message row an animation or a transition.
         Assert.DoesNotMatch(@"\.thread-pane[^{]*\{[^}]*\b(animation|transition):", css);
