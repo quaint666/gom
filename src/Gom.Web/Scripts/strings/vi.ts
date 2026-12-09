@@ -1094,6 +1094,24 @@ export const vi = {
     contactSend: 'Gửi',
     contactSent: 'Đã gửi. Cảm ơn bạn.',
   },
+  stickers: {
+    viewPack: 'Nhãn dán. Xem bộ',
+    removed: 'Nhãn dán đã bị gỡ',
+    byMaker: (maker: string, n: number) => `Của ${maker} · ${n} nhãn dán`,
+    byYou: (n: number) => `Của bạn · ${n} nhãn dán`,
+    save: 'Lưu bộ này',
+    unsave: 'Bỏ lưu',
+    savedNote: 'Đã lưu. Bộ này nằm trong bảng nhãn dán của bạn.',
+    editShort: 'Sửa',
+    edit: 'Sửa bộ này',
+    hide: 'Ẩn',
+    manage: 'Quản lý nhãn dán',
+    hidden: (name: string) => `Đã ẩn bộ “${name}”`,
+    unsaved: (name: string) => `Đã bỏ lưu bộ “${name}”`,
+    undo: 'Hoàn tác',
+    packOpen: (name: string) => `Bộ ${name}`,
+    gone: 'Bộ nhãn dán này không còn nữa.',
+  },
 };
 
 export type Strings = typeof vi;

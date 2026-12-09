@@ -25,6 +25,7 @@ import type { Thread } from '../chat/store.js';
 import { createTray, isVideoFile, type PreparedVideo } from '../chat/tray.js';
 import { createForward } from '../chat/forward.js';
 import { createPersonCard } from '../chat/personcard.js';
+import { createStickerPack } from '../chat/stickerpack.js';
 import { createSearch } from '../chat/search.js';
 import { createVoiceBar } from '../chat/voicebar.js';
 import type { Page } from '../chat/page.js';
@@ -140,7 +141,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   /** What copying a message said ("copied", or that it could not be), and the timer (COPY_NOTE_MS) that takes it away. It shows just above the message field. */
   let copyNote: { text: string; timer: number } | null = null;
   const page: Page = { root, api, deps, update: () => update(), fail: (failure) => handleFailure(failure) };
-  const picker = createPicker(page, { openId: () => openId, setDraft: (id, text) => setDraft(id, text), sendSticker: (id, code) => void sendSticker(id, code) });
+  const picker = createPicker(page, { openId: () => openId, setDraft: (id, text) => setDraft(id, text), sendSticker: (id, code) => void sendSticker(id, code), manage: () => go('/settings/my-stickers'), edit: (pack) => go(`/settings/my-stickers?pack=${encodeURIComponent(pack)}`) });
   const pushOffer = createPushOffer(page);
   const voice = createVoiceBar(page, {
     thread: (id) => threadOf(id), closePanels: () => picker.close(), note: (words) => { notice = words; },
@@ -182,11 +183,13 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     myId: () => me?.id, openMenu: (m, at) => { menu = { id: m.id, confirming: false, ...(at ? { at } : {}) }; update(); },
     reply: (m) => startReply(m), heart: (m) => void reactions.set(m, HEART),
   });
+  const stickerPack = createStickerPack(page, { send: (conversation, code) => void sendSticker(conversation, code), edit: (pack) => go(`/settings/my-stickers?pack=${encodeURIComponent(pack)}`) });
   const messages = createMessages(page, {
     me: () => me, chat: (id) => chatOf(id), members: (id) => people.get(id), avatar: (conversation, userId, name) => avatar(name, memberPicture(conversation, userId), 'sm'),
     recalled: (mine, name) => recalledText(mine, name), marked: (id) => search.marks(id), fresh: (id) => fresh.has(id), mentionsMe: (m) => mentionsMe(m),
     menuIsFor: (id) => menu?.id === id, toggleMenu: (id, at) => { menu = menu?.id === id ? null : { id, confirming: false, at }; update(); },
     reply: (m) => startReply(m), reveal: (message, conversationId) => void search.reveal({ id: message, conversationId }), person: (id) => personCard.open(id),
+    pack: (code, message, conversation) => stickerPack.open(code, message, conversation), stickerGone: (code) => stickerPack.gone(code), markStickerGone: (code) => stickerPack.markGone(code),
     view: (conversation, attachment, local) => viewer.open(conversation, attachment, local), appFile: (a) => choices.askAppFile(a),
     retry: (conversation, clientId) => outbox.retry(conversation, clientId), discard: (conversation, clientId) => outbox.discard(conversation, clientId),
     chips: (m) => reactions.chips(m), gestures,
@@ -493,6 +496,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
         ${t.below > 0 ? html`<button class="jump" type="button" data-jump-bottom @click=${() => { t.below = 0; t.stick = true; update(); }}>${icons.down()}<span>${say.chat.newBelow(t.below)}</span></button>` : nothing}
         ${forward.view()}
         ${personCard.view()}
+        ${stickerPack.view()}
         ${c === undefined ? nothing : typing.line(c.id, c.kind)}
         ${mentions.view()}
         ${c?.peer?.deleted ? html`

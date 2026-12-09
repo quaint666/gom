@@ -6014,8 +6014,8 @@ describe('chat: stickers', () => {
   it("shows the owner's packs after Gom's own, named as the owner named them, and sends one of theirs", async () => {
     const mine = 'c-0f8fad5bd9cb469fa16570867728950e';
     const stickerPacks = vi.fn(async () => ok([
-      { id: 'p1', name: 'Mèo nhà', stickers: [{ id: '0f8fad5bd9cb469fa16570867728950e', code: mine }] },
-      { id: 'p2', name: 'Trống', stickers: [] },   // an empty pack has nothing to show
+      { id: 'p1', name: 'Mèo nhà', standard: false, mine: true, saved: false, hidden: false, maker: 'Mẹ', stickers: [{ id: '0f8fad5bd9cb469fa16570867728950e', code: mine }] },
+      { id: 'p2', name: 'Trống', standard: false, mine: true, saved: false, hidden: false, maker: 'Mẹ', stickers: [] },   // an empty pack has nothing to show
     ]));
     const sendSticker = echo();
     open({ stickerPacks, sendSticker });
@@ -6023,8 +6023,8 @@ describe('chat: stickers', () => {
     await toggle();
     await flush();
     const buttons = [...panel()!.querySelectorAll('[data-sticker-pack]')];
-    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual([...STICKER_PACKS.map((p) => vietnamese.emojiGroups[p.key]), 'Mèo nhà']);
-    await pack(STICKER_PACKS.length);
+    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['Mèo nhà', ...STICKER_PACKS.map((p) => vietnamese.emojiGroups[p.key])]);   // yours before Gom's
+    await pack(0);
     expect(shown()).toEqual([mine]);
     expect(root.querySelector<HTMLImageElement>(`[data-send-sticker="${mine}"] img`)!.getAttribute('src')).toBe('/api/stickers/0f8fad5bd9cb469fa16570867728950e');
     await tap(mine);
@@ -6046,6 +6046,85 @@ describe('chat: stickers', () => {
     const names = [...panel()!.querySelectorAll('[data-sticker-pack]')].map((b) => b.getAttribute('aria-label'));
     expect(names).toContain('Mèo nhà');
     expect(names).not.toContain('Nhà mình');
+  });
+
+  describe('packs made by people', () => {
+    const own = 'c-0f8fad5bd9cb469fa16570867728950e';
+    const found = (over: Record<string, unknown> = {}) => ({ id: 'p1', name: 'Mèo nhà', standard: false, maker: 'Mẹ', mine: false, saved: false, stickers: [{ id: '0f8fad5bd9cb469fa16570867728950e', code: own }, { id: '1f8fad5bd9cb469fa16570867728950e', code: 'c-1f8fad5bd9cb469fa16570867728950e' }], ...over });
+    const listed = (over: Record<string, unknown> = {}) => ({ id: 'p1', name: 'Mèo nhà', standard: false, mine: false, saved: true, hidden: false, maker: 'Mẹ', stickers: [{ id: '0f8fad5bd9cb469fa16570867728950e', code: own }], ...over });
+    const sheet = () => root.querySelector<HTMLElement>('[data-pack-sheet]');
+
+    it('opens the pack of a sticker someone sent, with its name, maker and stickers, and saves it', async () => {
+      const packOfSticker = vi.fn(async () => ok(found()));
+      const saveStickerPack = vi.fn(async () => ok(undefined));
+      start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh', { lastSeq: 2 }), chat(C2, 'Lan')], history: { [C1]: [msg(1, 'minh', 'chào'), sticker(2, 'mom', own)] }, api: { packOfSticker, saveStickerPack } });
+      await flush();
+      root.querySelector<HTMLButtonElement>('[data-open-pack]')!.click();
+      await flush(); await flush();
+      expect(packOfSticker).toHaveBeenCalledWith('0f8fad5bd9cb469fa16570867728950e', expect.any(String));
+      expect(text(sheet()!)).toContain('Mèo nhà');
+      expect(text(root.querySelector('[data-pack-by]')!)).toBe('Của Mẹ · 2 nhãn dán');
+      expect(sheet()!.querySelectorAll('[data-pack-stickers] [data-send-sticker]')).toHaveLength(2);
+      expect(root.querySelector<HTMLButtonElement>('[data-send-sticker="' + own + '"]')!.disabled).toBe(true);   // not in the picker yet
+      root.querySelector<HTMLButtonElement>('[data-pack-save]')!.click();
+      await flush();
+      expect(saveStickerPack).toHaveBeenCalledWith('p1', '0f8fad5bd9cb469fa16570867728950e', expect.any(String));
+      expect(text(root.querySelector('[data-pack-save]')!)).toBe('Bỏ lưu');
+      expect(text(sheet()!)).toContain('Đã lưu. Bộ này nằm trong bảng nhãn dán của bạn.');
+    });
+
+    it('offers "Sửa bộ này" for your own pack, and nothing to save', async () => {
+      start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh', { lastSeq: 2 }), chat(C2, 'Lan')], history: { [C1]: [msg(1, 'minh', 'chào'), sticker(2, 'mom', own)] }, api: { packOfSticker: vi.fn(async () => ok(found({ mine: true }))) } });
+      await flush();
+      root.querySelector<HTMLButtonElement>('[data-open-pack]')!.click();
+      await flush(); await flush();
+      expect(root.querySelector('[data-pack-save]')).toBeNull();
+      expect(text(root.querySelector('[data-pack-edit]')!)).toBe('Sửa bộ này');
+      expect(text(root.querySelector('[data-pack-by]')!)).toBe('Của bạn · 2 nhãn dán');
+    });
+
+    it('says the pack is gone when the server finds nothing, and shows where a removed sticker was', async () => {
+      start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh', { lastSeq: 2 }), chat(C2, 'Lan')], history: { [C1]: [msg(1, 'minh', 'chào'), sticker(2, 'mom', own)] }, api: { packOfSticker: vi.fn(async () => fail('server', 404)) } });
+      await flush();
+      root.querySelector<HTMLButtonElement>('[data-open-pack]')!.click();
+      await flush(); await flush();
+      expect(root.querySelector('[data-pack-gone]')).not.toBeNull();
+      root.querySelector<HTMLButtonElement>('[data-pack-close]')!.click();
+      await flush();
+      root.querySelector('.msgs img.stk')!.dispatchEvent(new Event('error'));   // the picture is not there
+      await flush();
+      expect(text(root.querySelector('[data-sticker-gone]')!)).toBe('Nhãn dán đã bị gỡ');
+    });
+
+    it('lets the saved pack go from the panel after a moment, which "Hoàn tác" cancels, and hides a standard one the same way', async () => {
+      const unsaveStickerPack = vi.fn(async () => ok(undefined));
+      const hideStickerPack = vi.fn(async () => ok(undefined));
+      const standard = listed({ id: 'p9', name: 'Nhà mình', standard: true, saved: false, maker: null });
+      const h = start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh'), chat(C2, 'Lan')], history: { [C1]: [msg(1, 'minh', 'chào')] }, api: { stickerPacks: vi.fn(async () => ok([listed(), standard])), unsaveStickerPack, hideStickerPack } });
+      await flush();
+      await toggle(); await flush();
+      expect(text(root.querySelector('.pack-title')!)).toContain('Bỏ lưu');
+      root.querySelector<HTMLButtonElement>('[data-pack-unsave]')!.click();
+      await flush();
+      expect(text(root.querySelector('[data-pack-taken]')!)).toContain('Đã bỏ lưu bộ “Mèo nhà”');
+      expect(unsaveStickerPack).not.toHaveBeenCalled();
+      root.querySelector<HTMLButtonElement>('[data-pack-undo]')!.click();
+      await flush();
+      h.timers.forEach((t) => { if (t.live) t.fn(); });
+      await flush();
+      expect(unsaveStickerPack).not.toHaveBeenCalled();   // undone
+      root.querySelector<HTMLButtonElement>('[data-pack-unsave]')!.click();
+      await flush();
+      h.timers.forEach((t) => { if (t.live && t.ms >= 5000) t.fn(); });
+      await flush();
+      expect(unsaveStickerPack).toHaveBeenCalledWith('p1');
+      await pack(0);   // the standard one is now the first of yours
+      expect(root.querySelector('[data-pack-hide]')).not.toBeNull();
+      root.querySelector<HTMLButtonElement>('[data-pack-hide]')!.click();
+      await flush();
+      await toggle();   // closing the panel does what was asked at once
+      expect(hideStickerPack).toHaveBeenCalledWith('p9');
+    });
   });
 
   it('sends a sticker at once with a tap, shows it as a picture while it goes, and keeps the panel open', async () => {

@@ -8,7 +8,7 @@ import { linkify } from '../linkify.js';
 import { menuPoint } from '../menu.js';
 import { say } from '../say.js';
 import { avatar } from '../ui.js';
-import { stickerName, stickerUrl } from '../stickers.js';
+import { isCustomSticker, stickerName, stickerUrl } from '../stickers.js';
 import { errorText, formatSize } from '../text.js';
 import { audioCard } from './audio.js';
 import type { createGestures } from './gestures.js';
@@ -40,6 +40,11 @@ export interface MessagesContext {
   reply(m: Shown): void;
   reveal(message: string, conversation: string): void;
   person(userId: string): void;
+  /** A sticker of someone's own making was tapped: its pack opens. */
+  pack(code: string, message: string, conversation: string): void;
+  /** A sticker whose picture is gone (its pack was removed), and one found to be. */
+  stickerGone(code: string): boolean;
+  markStickerGone(code: string): void;
   view(conversation: string, attachment: string, local: string | null): void;
   appFile(a: Attachment): void;
   retry(conversation: string, clientId: string): void;
@@ -156,6 +161,18 @@ export function createMessages(page: Page, chat: MessagesContext) {
         ${a.durationMs ? html`<span class="vid-len" aria-hidden="true">${playLength(a.durationMs)}</span>` : nothing}</div>`;
 
   /** The pictures of a message as a grid, then its videos, then its files as cards. */
+  /**
+   * The sticker of a message: Gom's own is a picture; one made by someone is a button that opens its pack, and where its pack was removed
+   * the picture is not there and the words say so.
+   */
+  const stickerOf = (m: ChatMessage, code: string) => {
+    const picture = html`<img class="stk" data-sticker=${code} src=${stickerUrl(code)} alt=${say.common.stickerNamed(stickerName(code))} width="120" height="120" draggable="false"
+      @error=${() => { if (isCustomSticker(code)) chat.markStickerGone(code); }}>`;
+    if (!isCustomSticker(code)) return picture;
+    if (chat.stickerGone(code)) return html`<span class="txt gone" data-sticker-gone>${say.stickers.removed}</span>`;
+    return html`<button class="stk-btn" type="button" data-open-pack aria-label=${say.stickers.viewPack} @click=${(e: MouseEvent) => { e.stopPropagation(); chat.pack(code, m.id, m.conversationId); }}>${picture}</button>`;
+  };
+
   const attachmentsOf = (m: ChatMessage): TemplateResult | typeof nothing => {
     const all = m.attachments ?? [];
     if (all.length === 0) return nothing;
@@ -212,7 +229,7 @@ export function createMessages(page: Page, chat: MessagesContext) {
         <div class="bcol">
         <div class="bub" title=${clock(m.createdAt)} @contextmenu=${(e: MouseEvent) => chat.gestures.context(e, m, hasMenu)} @pointerdown=${(e: PointerEvent) => { chat.gestures.pressStart(e, m, hasMenu); chat.gestures.swipeStart(e, m, item.mine, answerable); }}
           @pointermove=${(e: PointerEvent) => { chat.gestures.pressMove(e); chat.gestures.swipeMove(e); }} @pointerup=${(e: PointerEvent) => { chat.gestures.swipeEnd(true); chat.gestures.tapEnd(e, m); chat.gestures.pressEnd(); }}
-          @pointercancel=${() => { chat.gestures.swipeEnd(false); chat.gestures.pressEnd(); }} @pointerleave=${chat.gestures.pressEnd}>${others && item.first ? html`<button class="sender" type="button" data-sender=${m.sender.id} @click=${(e: MouseEvent) => { e.stopPropagation(); chat.person(m.sender.id); }}>${m.sender.displayName}</button>` : nothing}${m.deleted ? html`<span class="txt gone">${chat.recalled(item.mine, others ? m.sender.displayName : null)}</span>` : html`${m.reply ? quote(m.reply, m.conversationId) : nothing}${m.sticker ? html`<img class="stk" data-sticker=${m.sticker} src=${stickerUrl(m.sticker)} alt=${say.common.stickerNamed(stickerName(m.sticker))} width="120" height="120" draggable="false">` : nothing}${attachmentsOf(m)}${m.body === '' ? nothing : html`<span class="txt">${words(m.body, m)}</span>`}`}
+          @pointercancel=${() => { chat.gestures.swipeEnd(false); chat.gestures.pressEnd(); }} @pointerleave=${chat.gestures.pressEnd}>${others && item.first ? html`<button class="sender" type="button" data-sender=${m.sender.id} @click=${(e: MouseEvent) => { e.stopPropagation(); chat.person(m.sender.id); }}>${m.sender.displayName}</button>` : nothing}${m.deleted ? html`<span class="txt gone">${chat.recalled(item.mine, others ? m.sender.displayName : null)}</span>` : html`${m.reply ? quote(m.reply, m.conversationId) : nothing}${m.sticker ? stickerOf(m, m.sticker) : nothing}${attachmentsOf(m)}${m.body === '' ? nothing : html`<span class="txt">${words(m.body, m)}</span>`}`}
           ${showTime ? html`<span class="ts">${m.editedAt && !m.deleted ? html`<span class="edited">${say.chat.edited}</span>` : nothing}${sending ? html`<span class="sending" role="img" aria-label=${m.state === 'sending' ? say.chat.sending : say.chat.waiting}>${icons.clock()}</span>` : clock(m.createdAt)}${tick === null ? nothing : html` <span class=${`tick t-${tick}`} role="img" aria-label=${tick === 'delivered' ? say.chat.delivered : say.chat.sent}>${tick === 'sent' ? icons.check() : icons.checks()}</span>`}</span>` : html`<span class="sr-only">${clock(m.createdAt)}</span>`}</div>
         ${chat.chips(m)}
         </div>
