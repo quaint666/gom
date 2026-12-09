@@ -34,7 +34,7 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
 
     /// <summary>
     /// The text without its accents ("Phở" is "Pho"), in the database: PostgreSQL's unaccent with its dictionary named, declared
-    /// immutable so an index can be built on it (migration SearchIndex). Only for use inside a query.
+    /// immutable so an index can be built on it (migration `Initial`). Only for use inside a query.
     /// </summary>
     public static string Unaccent(string text) => throw new InvalidOperationException("Only inside a database query.");
 
@@ -42,7 +42,7 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
     {
         // Search ignores accents ("pho" finds "Phở"). The extension ships with PostgreSQL's contrib package and is trusted, so the database's own owner can create it.
         b.HasPostgresExtension("unaccent");
-        // Search finds words inside messages through a trigram index on gom_unaccent(body) (migration SearchIndex); trusted too.
+        // Search finds words inside messages through a trigram index on gom_unaccent(body) (migration `Initial`); trusted too.
         b.HasPostgresExtension("pg_trgm");
         b.HasDbFunction(typeof(GomDbContext).GetMethod(nameof(Unaccent))!).HasName("gom_unaccent");
 
@@ -106,6 +106,7 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
                 t.HasCheckConstraint("ck_users_pattern", $"pattern IN ({Codes(Chat.Appearance.Patterns)})");
             });
             e.Property(x => x.RequestNote).HasMaxLength(Auth.SignUpEndpoints.NoteMaxUnits);
+            e.Property(x => x.TwoStepLastStep).HasDefaultValue(0L);
             e.HasIndex(x => x.RequestedAt).HasFilter("requested_at IS NOT NULL");
             // Everyone who was here before languages existed reads Vietnamese: the database says so, not only the C# default.
             e.Property(x => x.Language).HasMaxLength(2).HasDefaultValue(ServerText.DefaultLanguage);
@@ -174,6 +175,7 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
             });
             e.Property(x => x.Kind).HasConversion(v => v.ToString().ToLowerInvariant(), v => Enum.Parse<LinkKind>(v, true)).HasMaxLength(10);
             e.HasIndex(x => x.TokenHash).IsUnique();
+            e.Property(x => x.Uses).HasDefaultValue(0);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.CreatedBy).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.TargetUserId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Conversation>().WithMany().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Restrict);
@@ -250,6 +252,11 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
                 t.HasCheckConstraint("ck_conversation_members_palette", $"own_palette IS NULL OR own_palette IN ({Codes(Chat.Appearance.Palettes)})");
                 t.HasCheckConstraint("ck_conversation_members_pattern", $"own_pattern IS NULL OR own_pattern IN ({Codes(Chat.Appearance.Patterns)})");
             });
+            // Zero for everyone who was here before each column existed: the database says so, not only the C# default.
+            e.Property(x => x.JoinedSeq).HasDefaultValue(0L);
+            e.Property(x => x.ClearedSeq).HasDefaultValue(0L);
+            e.Property(x => x.DeliveredSeq).HasDefaultValue(0L);
+            e.Property(x => x.PinOrder).HasDefaultValue(0);
             e.Property(x => x.MarkedUnread).HasDefaultValue(false);
             e.Property(x => x.WordsHidden).HasDefaultValue(false);
             e.Property(x => x.OwnPalette).HasMaxLength(Chat.Appearance.CodeMaxLength);
@@ -268,6 +275,7 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
         {
             e.ToTable("sticker_packs");
             e.Property(x => x.Name).HasMaxLength(Chat.StickerPacks.NameChars);
+            e.Property(x => x.Standard).HasDefaultValue(false);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.MakerId).OnDelete(DeleteBehavior.Restrict);
             e.HasIndex(x => x.MakerId);
         });
@@ -356,6 +364,8 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
             e.ToTable("attachments");
             e.HasKey(x => x.Id);
             e.Property(x => x.Name).HasMaxLength(120);
+            e.Property(x => x.Position).HasDefaultValue(0);
+            e.Property(x => x.Animated).HasDefaultValue(false);
             e.Property(x => x.Kind).HasConversion(Named<AttachmentKind>()).HasMaxLength(10);
             e.Property(x => x.ContentType).HasMaxLength(100);
             e.HasIndex(x => x.ConversationId);

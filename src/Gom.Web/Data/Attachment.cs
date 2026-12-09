@@ -1,6 +1,6 @@
 namespace Gom.Web.Data;
 
-/// <summary>2 was a link preview's picture, removed with them (migration RemoveLinkPreviews deleted every such row).</summary>
+/// <summary>2 was a link preview's picture, removed with them (a migration, since folded into `Initial`, deleted every such row).</summary>
 public enum AttachmentKind { Image = 0, File = 1, Video = 2 }
 
 /// <summary>

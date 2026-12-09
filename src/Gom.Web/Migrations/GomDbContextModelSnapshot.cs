@@ -32,7 +32,9 @@ namespace Gom.Web.Migrations
                         .HasColumnName("id");
 
                     b.Property<bool>("Animated")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
+                        .HasDefaultValue(false)
                         .HasColumnName("animated");
 
                     b.Property<string>("ContentType")
@@ -74,7 +76,9 @@ namespace Gom.Web.Migrations
                         .HasColumnName("name");
 
                     b.Property<int>("Position")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
+                        .HasDefaultValue(0)
                         .HasColumnName("position");
 
                     b.Property<DateTimeOffset?>("RemovedAt")
@@ -407,11 +411,15 @@ namespace Gom.Web.Migrations
                         .HasColumnName("user_id");
 
                     b.Property<long>("ClearedSeq")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
                         .HasColumnName("cleared_seq");
 
                     b.Property<long>("DeliveredSeq")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
                         .HasColumnName("delivered_seq");
 
                     b.Property<long?>("HiddenSeq")
@@ -423,7 +431,9 @@ namespace Gom.Web.Migrations
                         .HasColumnName("joined_at");
 
                     b.Property<long>("JoinedSeq")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
                         .HasColumnName("joined_seq");
 
                     b.Property<long>("LastReadSeq")
@@ -457,7 +467,9 @@ namespace Gom.Web.Migrations
                         .HasColumnName("own_pattern");
 
                     b.Property<int>("PinOrder")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
+                        .HasDefaultValue(0)
                         .HasColumnName("pin_order");
 
                     b.Property<DateTimeOffset?>("PinnedAt")
@@ -1013,7 +1025,9 @@ namespace Gom.Web.Migrations
                         .HasColumnName("token_hash");
 
                     b.Property<int>("Uses")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
+                        .HasDefaultValue(0)
                         .HasColumnName("uses");
 
                     b.HasKey("Id")
@@ -1214,7 +1228,9 @@ namespace Gom.Web.Migrations
                         .HasColumnName("removed_at");
 
                     b.Property<bool>("Standard")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
+                        .HasDefaultValue(false)
                         .HasColumnName("standard");
 
                     b.HasKey("Id")
@@ -1372,7 +1388,9 @@ namespace Gom.Web.Migrations
                         .HasColumnName("two_step_key");
 
                     b.Property<long>("TwoStepLastStep")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
                         .HasColumnName("two_step_last_step");
 
                     b.HasKey("Id")

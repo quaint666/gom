@@ -59,7 +59,7 @@ Twelve replace the 34: Trơn, Gạch men hoa, Gạch bông, Đá mài, Hoa chanh
 Hoa mai, Hoa đào, Bát cơm. The floor tiles repeat densely and are drawn fainter (about 70%). Built 2026-12-09: codes `plain`, `men`, `tiles` (Gạch bông), `terrazzo`, `chanh`, `nonla`, `banhchung`, `drum` (now Bánh trung thu; the art is still the drum's), `lotus`, `blossom` (Hoa mai), `dao`, `rice` (Bát cơm); the tile files are in `wwwroot/patterns`, and the three washes are gone. The mark and icons moved to Ngọc's colour (`design/icons.py`).
 
 **Today's choices** (24 colours, 18 gradients, 34 backgrounds): every colour choice is reset to the default, Ngọc, on the account and on each
-conversation and member (decided 2026-12-09: users will not mind; migration `FivePairs`). Eight backgrounds carry over (Trơn, Gạch bông, Nón lá, Bánh chưng,
+conversation and member (decided 2026-12-09: users will not mind; migration `FivePairs`, since folded into `Initial`). Eight backgrounds carry over (Trơn, Gạch bông, Nón lá, Bánh chưng,
 Trống đồng as Bánh trung thu, Hoa sen, Hoa mai, Bông lúa as Bát cơm); the rest become Trơn.
 
 ## 4. Type, space and access
