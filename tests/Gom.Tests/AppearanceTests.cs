@@ -140,7 +140,7 @@ public partial class AppearanceTests(AppFixture app) : IClassFixture<AppFixture>
             var blackAt = css.IndexOf("\n" + blackOpen, StringComparison.Ordinal);
             Assert.True(blackAt >= 0, $"no pure black set for {code}");
             var black = Tokens(css[blackAt..css.IndexOf('}', blackAt)]).ToDictionary(k => "--" + k.Key["--black-".Length..], k => k.Value.Dark);
-            Assert.Equal(["--bg", "--border", "--hover", "--muted", "--pat", "--press", "--surface", "--text"], black.Keys.Order());
+            Assert.Equal(["--bg", "--border", "--card", "--hover", "--muted", "--pat", "--press", "--surface", "--text"], black.Keys.Order());
             result.Add((code, tokens, black));
         }
         return result;
@@ -171,6 +171,8 @@ public partial class AppearanceTests(AppFixture app) : IClassFixture<AppFixture>
                     ("grey text on the page", V("--muted"), V("--bg")),
                     ("grey text on a card", V("--muted"), V("--surface")),
                     ("words on a card", V("--text"), V("--surface")),
+                    ("words on a home card", V("--text"), V("--card")),
+                    ("grey text on a home card", V("--muted"), V("--card")),
                     ("tint text on the tint", V("--tint-text"), V("--tint")),
                     ("grey text on the background's pattern", V("--muted"), V("--pat")),
                 };

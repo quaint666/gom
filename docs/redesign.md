@@ -81,6 +81,8 @@ Trống đồng as Bánh trung thu, Hoa sen, Hoa mai, Bông lúa as Bát cơm); 
 cards, then the list. Cards: two to a row, a lone last card takes the whole row; round faces for people, square for groups. A bar at the
 foot: Trò chuyện, Danh bạ, Cài đặt. Trò chuyện, Danh bạ and Cài đặt share one top row. On a computer this is the left column.
 
+**Built in the Home PR:** the notice board row (Bảng tin, in your colour), pinned chats as cards in the colour they carry (own, else shared, else yours), "Nội dung đã ẩn", the menu's "Màu và hình nền" (sheet opening on "Chỉ mình tôi"), "Ẩn/Hiện nội dung" and "Chuyển lên trước/xuống sau" (the menu's way of dragging). **Not built yet:** dragging a card onto another with a finger or mouse, the lifted look while holding, and "Gọi" in the card menu.
+
 **Pinned cards** can be dragged onto each other to swap, on phone (hold, then drag) and computer. Holding lifts the card and shows
 its menu; moving then drags it. The menu: Gọi, Đánh dấu đã đọc, Tắt thông báo, Màu và hình nền, Ẩn nội dung, Di chuyển, Bỏ ghim.
 The chat's ⓘ page offers the card's actions too, so none needs a gesture. A new pin goes to the end. The undo bar stays until the

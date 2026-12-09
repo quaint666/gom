@@ -159,6 +159,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   const listMenu = createListMenu(page, {
     chat: (id) => chatOf(id), closeMenu: () => { menu = null; }, isMuted: (c) => isMuted(c), bell: (c) => choices.bell(c), askBlock: (id) => personCard.askBlock(id),
     leaveGroup: (id) => leaveGroup(id), note: (words) => { notice = words; }, refreshList: () => refreshList(), forget: (id, thread) => forget(id, thread),
+    look: (c) => choices.look(c), pinned: () => pinnedChats(),
   });
   const choices = createChoices(page, { chats: () => chats, isMuted: (c) => isMuted(c) });
   const reactions = createReactions(page, {
@@ -224,6 +225,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   const memberPicture = (conversation: string, userId: string): string | null | undefined => people.get(conversation)?.find((m) => m.id === userId)?.avatar;
 
   function preview(c: Conversation): string {
+    if (c.wordsHidden === true && c.kind !== 'announce') return say.chat.wordsHidden;
     const last = c.lastMessage;
     if (last === null) return say.chat.noMessagesYet;
     if (last.deleted) return recalledText(last.sender.id === me?.id, c.kind === 'group' ? last.sender.displayName : null);
@@ -232,14 +234,33 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     return who + (last.body !== '' ? last.body : last.sticker ? say.chat.sentSticker : last.attachment === 'image' ? say.chat.sentPicture : last.attachment === 'video' ? say.chat.sentVideo : last.attachment === 'file' ? say.chat.sentFile : '');
   }
 
+  /** Pinned conversations, up to four, in your order: the cards at the top of Home (the notice board is its own row). */
+  const pinnedChats = (): Conversation[] => shownChats().filter((c) => c.pinned === true && c.kind !== 'announce');
+
+  /** A card's colour: your own for it, else the shared one, else yours (no attribute: the page's own pair). */
+  const lookOf = (c: Conversation): string | typeof nothing => c.myPalette ?? c.palette ?? nothing;
+
+  const card = (c: Conversation) => html`
+    <li class="row hcard-cell"><a class="hcard ${c.unread > 0 || c.markedUnread ? 'unread' : ''} ${c.id === openId ? 'active' : ''}" href="/c/${c.id}" data-chat=${c.id} data-card data-palette=${lookOf(c)}
+      aria-current=${c.id === openId ? 'page' : nothing} @click=${(e: MouseEvent) => onRowClick(e, c.id)}
+      @contextmenu=${(e: MouseEvent) => listMenu.context(e, c.id)}
+      @pointerdown=${(e: PointerEvent) => listMenu.pressStart(e, c.id)} @pointermove=${listMenu.pressMove} @pointerup=${listMenu.pressEnd} @pointercancel=${listMenu.pressEnd} @pointerleave=${listMenu.pressEnd}>
+      <span class="hcard-face ${c.kind === 'group' ? 'sq' : ''}">${chatAvatar(c)}</span>
+      <span class="nm">${c.title ?? '…'}</span>
+      <span class="pv">${preview(c)}</span>
+      ${c.unread > 0 ? html`<span class="badge ${isMuted(c) ? 'muted' : ''}" aria-label=${say.chat.unreadCount(c.unread)}>${c.unread > 99 ? '99+' : c.unread}</span>`
+        : c.markedUnread ? html`<span class="badge dot ${isMuted(c) ? 'muted' : ''}" data-marked-unread role="img" aria-label=${say.chat.markUnread}></span>` : nothing}</a>
+      <button class="ib row-more" type="button" data-row-menu=${c.id} aria-label=${say.chat.optionsFor(c.title)} aria-haspopup="menu"
+        aria-expanded=${listMenu.isOpenFor(c.id) ? 'true' : 'false'} @click=${(e: MouseEvent) => listMenu.open(c.id, menuPoint(e))}>${icons.more()}</button></li>`;
+
   const row = (c: Conversation) => html`
-    <li class="row"><a class="item ${c.unread > 0 || c.markedUnread ? 'unread' : ''} ${c.id === openId ? 'active' : ''}" href="/c/${c.id}" data-chat=${c.id}
+    <li class="row"><a class="item ${c.kind === 'announce' ? 'board' : ''} ${c.unread > 0 || c.markedUnread ? 'unread' : ''} ${c.id === openId ? 'active' : ''}" href="/c/${c.id}" data-chat=${c.id}
       aria-current=${c.id === openId ? 'page' : nothing} @click=${(e: MouseEvent) => onRowClick(e, c.id)}
       @contextmenu=${(e: MouseEvent) => listMenu.context(e, c.id)}
       @pointerdown=${(e: PointerEvent) => listMenu.pressStart(e, c.id)} @pointermove=${listMenu.pressMove} @pointerup=${listMenu.pressEnd} @pointercancel=${listMenu.pressEnd} @pointerleave=${listMenu.pressEnd}>
       ${chatAvatar(c)}
       <div class="im">
-        <div class="l1">${c.pinned ? html`<span class="pin-mark" role="img" aria-label=${say.chat.pinnedMark}>${icons.pin()}</span>` : nothing}<span class="nm">${c.title ?? '…'}</span>${c.palette ? html`<span class="look-dot" data-palette=${c.palette} role="img" aria-label=${say.chat.ownLook}></span>` : nothing}${c.lastMessage ? html`<span class="tm">${listTime(c.lastMessage.createdAt, deps.now())}</span>` : nothing}</div>
+        <div class="l1">${c.pinned ? html`<span class="pin-mark" role="img" aria-label=${say.chat.pinnedMark}>${icons.pin()}</span>` : nothing}<span class="nm">${c.title ?? '…'}</span>${c.myPalette ?? c.palette ? html`<span class="look-dot" data-palette=${c.myPalette ?? c.palette} role="img" aria-label=${say.chat.ownLook}></span>` : nothing}${c.lastMessage ? html`<span class="tm">${listTime(c.lastMessage.createdAt, deps.now())}</span>` : nothing}</div>
         <div class="l2"><span class="pv ${c.lastMessage?.call && missedByMe(c.lastMessage.call, me?.id ?? '') ? 'missed-call' : ''}">${c.lastMessage?.call ? (c.lastMessage.call.callerId === me?.id ? icons.callOut() : icons.callIn()) : nothing}${preview(c)}</span>
           ${isMuted(c) ? html`<span class="mute-mark" role="img" aria-label=${say.chat.mutedMark}>${icons.bellOff()}</span>` : nothing}
           ${c.mentioned ? html`<span class="badge at" data-mentioned role="img" aria-label=${say.chat.mentionedYou}>@</span>` : nothing}
@@ -415,7 +436,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     // Worked out once a drawing, not once a message: seenText looks through the whole thread.
     const group = c?.kind === 'group', seen = messages.seenText(t, group), tick = messages.tickOf(t, c);
     return html`
-      <section class="thread-pane" data-palette=${c?.palette ?? nothing} @dragover=${(e: DragEvent) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); }}
+      <section class="thread-pane" data-palette=${c ? lookOf(c) : nothing} @dragover=${(e: DragEvent) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); }}
         @drop=${(e: DragEvent) => { if (e.dataTransfer?.files.length) { e.preventDefault(); tray.add(openId!, [...e.dataTransfer.files]); } }}>
         <header class="th-head">
           <a class="ib back" href="/" aria-label=${say.common.back} @click=${onBack}>${icons.back()}</a>
@@ -438,7 +459,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
         ${banner()}
         ${search.view()}
         ${pinBar(t)}
-        <div class="backdrop" data-pattern=${c?.pattern ?? storedPattern()}>
+        <div class="backdrop" data-pattern=${c?.myPattern ?? c?.pattern ?? storedPattern()}>
         <div class="msgs" @scroll=${(e: Event) => onScroll(openId!, e.target as HTMLElement)}>
           ${mentionAt.has(c?.id ?? '') ? html`<button class="tomention" type="button" data-to-mention aria-label=${say.chat.toMention}
             @click=${() => { const at = mentionAt.get(openId!); mentionAt.delete(openId!); if (at !== undefined) void search.reveal({ id: at.id, conversationId: openId! }); }}>@</button>` : nothing}
@@ -496,7 +517,15 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
    * yet), then groups, then hidden conversations under their own heading. Messages are searched inside a conversation only.
    */
   const listView = () => {
-    if (filter.trim() === '') return html`<div class="items"><ul class="rows">${repeat(shownChats(), (c) => c.id, row)}</ul></div>`;
+    if (filter.trim() === '') {
+      const pinned = pinnedChats();
+      const board = shownChats().filter((c) => c.kind === 'announce');
+      const rest = shownChats().filter((c) => c.kind !== 'announce' && c.pinned !== true);
+      return html`<div class="items">
+        ${board.length === 0 ? nothing : html`<ul class="rows">${repeat(board, (c) => c.id, row)}</ul>`}
+        ${pinned.length === 0 ? nothing : html`<ul class="cards" data-cards>${repeat(pinned, (c) => c.id, card)}</ul>`}
+        <ul class="rows">${repeat(rest, (c) => c.id, row)}</ul></div>`;
+    }
     const shown = visibleChats();
     const directs = shown.filter((c) => c.kind === 'direct');
     const groups = shown.filter((c) => c.kind === 'group' || c.kind === 'announce');

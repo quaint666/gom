@@ -5,7 +5,7 @@ import { lookPicker, type LookTab } from '../lookpicker.js';
 import { dismissDialog } from '../motion.js';
 import { say } from '../say.js';
 import type { Palette, Pattern } from '../theme.js';
-import { errorBox, outside } from '../ui.js';
+import { errorBox, outside, segmented } from '../ui.js';
 import type { Page } from './page.js';
 
 /** Zalo's choices, which the family knows. The phone works out the end, so "8 in the morning" is its own morning. */
@@ -29,7 +29,10 @@ export function createChoices(page: Page, chat: ChoicesContext) {
   let muting: string | null = null;
 
   /** The colour and background being chosen for a conversation (null: each person's own), from its info panel. */
-  let looking: { id: string; tab: LookTab; palette: string | null; pattern: string | null; busy: boolean; error: Failure | null } | null = null;
+  let looking: { id: string; scope: 'me' | 'all'; tab: LookTab; palette: string | null; pattern: string | null; busy: boolean; error: Failure | null } | null = null;
+  /** What a scope starts from: your own choice for you alone, or the shared one (null: follow the other: shared for you, each person's own for all). */
+  const lookOf = (c: Conversation | undefined, scope: 'me' | 'all'): { palette: string | null; pattern: string | null } =>
+    scope === 'me' ? { palette: c?.myPalette ?? null, pattern: c?.myPattern ?? null } : { palette: c?.palette ?? null, pattern: c?.pattern ?? null };
 
   /** An app file whose card was tapped: asked about before it is saved. */
   let appFile: Attachment | null = null;
@@ -63,18 +66,20 @@ export function createChoices(page: Page, chat: ChoicesContext) {
     const close = () => dismissDialog(root.querySelector('[data-look-panel]'), () => { looking = null; update(); });
     const save = async () => {
       l.busy = true; l.error = null; update();
-      const result = await api.setLook(l.id, l.palette, l.pattern);
+      const result = l.scope === 'me' ? await api.setMyLook(l.id, l.palette, l.pattern) : await api.setLook(l.id, l.palette, l.pattern);
       if (!result.ok) { l.busy = false; l.error = result; update(); return; }
       const c = chat.chats()?.find((x) => x.id === l.id);
-      if (c !== undefined) { c.palette = l.palette; c.pattern = l.pattern; }
+      if (c !== undefined) { if (l.scope === 'me') { c.myPalette = l.palette; c.myPattern = l.pattern; } else { c.palette = l.palette; c.pattern = l.pattern; } }
       close();
     };
     return html`
       <dialog class="pcard look" aria-labelledby="look-title" aria-describedby="look-note" data-look-panel data-modal @close=${close} @click=${outside(close)}
         @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); close(); } }}>
         <div class="pcard-head look-head"><h2 id="look-title">${say.chat.look}</h2><button class="ib" type="button" aria-label=${say.common.close} @click=${close}>${icons.close()}</button></div>
-        <p class="hint" id="look-note">${say.chat.lookNote}</p>
-        ${lookPicker({ tab: l.tab, onTab: (tab) => { l.tab = tab; update(); }, palette: l.palette as Palette | null, pattern: l.pattern as Pattern | null, each: true,
+        ${segmented({ name: 'look-scope', label: say.chat.lookScope, value: l.scope, options: [['me', say.chat.lookOnlyMe], ['all', say.chat.lookEveryone]],
+          onChange: (scope) => { Object.assign(l, { scope }, lookOf(chat.chats()?.find((x) => x.id === l.id), scope)); update(); } })}
+        <p class="hint" id="look-note">${l.scope === 'me' ? say.chat.lookNoteMe : say.chat.lookNote}</p>
+        ${lookPicker({ tab: l.tab, onTab: (tab) => { l.tab = tab; update(); }, palette: l.palette as Palette | null, pattern: l.pattern as Pattern | null, each: true, eachLabel: l.scope === 'me' ? say.chat.lookFollow : undefined,
           onPalette: (chosen) => { l.palette = chosen; update(); }, onPattern: (chosen) => { l.pattern = chosen; update(); } })}
         ${errorBox(l.error)}
         <button class="btn" type="button" data-look-save ?disabled=${l.busy} @click=${() => void save()}>${say.chat.lookSave}</button>
@@ -120,7 +125,7 @@ export function createChoices(page: Page, chat: ChoicesContext) {
 
   return {
     bell: onBell,
-    look(c: Conversation): void { looking = { id: c.id, tab: 'colour', palette: c.palette ?? null, pattern: c.pattern ?? null, busy: false, error: null }; update(); },
+    look(c: Conversation): void { looking = { id: c.id, scope: 'me', tab: 'colour', ...lookOf(c, 'me'), busy: false, error: null }; update(); },
     askAppFile(a: Attachment): void { appFile = a; update(); },
     muteView,
     lookView,
