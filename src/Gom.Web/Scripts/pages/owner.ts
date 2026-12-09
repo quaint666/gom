@@ -78,6 +78,8 @@ export function mountOwner(root: HTMLElement, api: Api, go: (path: string) => vo
   let people: { gomId: string; name: string }[] = [];
   let peopleQuery: Record<string, string> = {};
   let whereSaved: string | null = null;
+  /** The packs opened (each is folded away until asked for, so many packs are a short list). */
+  const openPacks = new Set<string>();
 
   /** Sticker packs (H): make one, add pictures to it, take one out, or delete a pack. Stickers already sent still show. */
   const packsView = () => html`
@@ -89,51 +91,67 @@ export function mountOwner(root: HTMLElement, api: Api, go: (path: string) => vo
         @input=${(e: Event) => { packName = (e.target as HTMLInputElement).value; }}></div>
       <button class="btn" type="submit" ?disabled=${packBusy}>${say.owner.makePack}</button>
     </form>
-    ${packs.map((p) => html`
-      <div class="card" data-pack=${p.id}>
-        <div class="pack-head"><b>${p.name}</b><small>${say.owner.stickerCount(p.stickers.length)}</small></div>
+    ${packs.map((p) => {
+      const w = where[p.id] ?? { everywhere: true, chats: [], people: [] };
+      const open = openPacks.has(p.id);
+      return html`
+      <details class="card pack" data-pack=${p.id} ?open=${open} @toggle=${(e: Event) => { const d = (e.target as HTMLDetailsElement); if (d.open) openPacks.add(p.id); else openPacks.delete(p.id); }}>
+        <summary class="pack-head"><span class="t"><b>${p.name}</b><small>${say.owner.stickerCount(p.stickers.length)}</small></span>
+          <span class="tag" data-pack-scope>${w.everywhere ? say.owner.scopeEveryoneShort : say.owner.scopeChosenCount(w.people.length + w.chats.length)}</span>${icons.chevron()}</summary>
         ${p.stickers.length === 0 ? nothing : html`<div class="stk-grid">${p.stickers.map((s) => html`
-          <div class="stk-own" data-pack-sticker=${s.id}><img src=${stickerUrl(s.code)} alt="" width="56" height="56" loading="lazy" draggable="false">
+          <div class="stk-own" data-pack-sticker=${s.id}><img src=${stickerUrl(s.code)} alt="" width="44" height="44" loading="lazy" draggable="false">
             <button class="ib tray-x" type="button" aria-label=${say.owner.removeSticker} data-remove-sticker @click=${() => void removeSticker(s.id)}>${icons.close()}</button></div>`)}</div>`}
         ${whereView(p.id)}
-        <label class="btn secondary ${packBusy ? 'busy' : ''}" data-add-stickers>${icons.image()} ${say.owner.addStickers}
-          <input class="file-input" type="file" accept="image/png,image/webp,image/jpeg,image/gif" multiple ?disabled=${packBusy}
-            @change=${(e: Event) => { const input = e.target as HTMLInputElement; void addStickers(p.id, [...(input.files ?? [])]); input.value = ''; }}></label>
+        <div class="pack-actions">
+          <label class="btn secondary small ${packBusy ? 'busy' : ''}" data-add-stickers>${icons.image()} ${say.owner.addStickers}
+            <input class="file-input" type="file" accept="image/png,image/webp,image/jpeg,image/gif" multiple ?disabled=${packBusy}
+              @change=${(e: Event) => { const input = e.target as HTMLInputElement; void addStickers(p.id, [...(input.files ?? [])]); input.value = ''; }}></label>
+          ${deletingPack === p.id ? nothing : html`<button class="btn small danger" type="button" data-delete-pack @click=${() => { deletingPack = p.id; update(); }}>${say.owner.deletePack}</button>`}
+        </div>
         ${deletingPack === p.id ? html`
           <div class="ask" role="group" data-delete-pack-ask><p>${say.owner.deletePackAsk(p.name)}</p>
             <button class="btn small danger" type="button" data-delete-pack-yes @click=${() => void deletePack(p.id)}>${say.owner.deletePack}</button>
-            <button class="btn secondary small" type="button" data-delete-pack-no @click=${() => { deletingPack = null; update(); }}>${say.common.no}</button></div>`
-        : html`<button class="btn secondary danger-text" type="button" data-delete-pack @click=${() => { deletingPack = p.id; update(); }}>${say.owner.deletePack}</button>`}
-      </div>`)}`;
+            <button class="btn secondary small" type="button" data-delete-pack-no @click=${() => { deletingPack = null; update(); }}>${say.common.no}</button></div>` : nothing}
+      </details>`; })}`;
 
   /**
-   * Every chat, or only for the people and in the chats chosen (the owner's own chats: they cannot see others); saved with its button.
-   * A person chosen has the pack in every chat they are in, even one between two others.
+   * Who has the pack: everyone, or only the people and chats chosen (the owner's own chats: they cannot see others), saved with its button.
+   * One search finds both people and chats; what is chosen shows as chips that come off with a tap. A person chosen has the pack in every
+   * chat they are in, even one between two others; a chat chosen gives it to everyone in it.
    */
   const whereView = (pack: string) => {
     const w = where[pack] ?? { everywhere: true, chats: [], people: [] };
     const set = (next: Where) => { where = { ...where, [pack]: next }; whereSaved = null; update(); };
     const query = peopleQuery[pack] ?? '';
-    const found = people.filter((p) => query.trim() === '' || matches(`${p.name} ${p.gomId}`, query));
+    const searching = query.trim() !== '';
+    const pickedPeople = people.filter((p) => w.people.includes(p.gomId));
+    const pickedChats = chats.filter((c) => w.chats.includes(c.id));
+    const results = [
+      ...people.filter((p) => !w.people.includes(p.gomId) && (!searching || matches(`${p.name} ${p.gomId}`, query))).map((p) => ({ kind: 'person' as const, id: p.gomId, name: p.name, small: `@${p.gomId}` })),
+      ...chats.filter((c) => !w.chats.includes(c.id) && (!searching || matches(c.title, query))).map((c) => ({ kind: 'chat' as const, id: c.id, name: c.title, small: '' })),
+    ].slice(0, searching ? 12 : 6);
+    const chip = (kind: 'person' | 'chat', id: string, name: string) => html`
+      <button class="chip" type="button" data-where-chip=${`${kind}:${id}`} aria-label=${say.owner.removeChosen(name)}
+        @click=${() => set(kind === 'person' ? { ...w, people: w.people.filter((x) => x !== id) } : { ...w, chats: w.chats.filter((x) => x !== id) })}>${name}${icons.close()}</button>`;
     return html`
-      <fieldset class="pack-where" data-pack-where=${pack}>
-        <legend>${say.owner.packWhere}</legend>
-        <label class="check"><input type="radio" name=${`where-${pack}`} data-where-everywhere .checked=${w.everywhere} @change=${() => set({ ...w, everywhere: true })}> ${say.owner.everywhere}</label>
-        <label class="check"><input type="radio" name=${`where-${pack}`} data-where-chosen .checked=${!w.everywhere} @change=${() => set({ ...w, everywhere: false })}> ${say.owner.onlyChosen}</label>
+      <div class="pack-where" data-pack-where=${pack}>
+        ${segmented({ name: `where-${pack}`, label: say.owner.packWhere, value: w.everywhere ? 'everyone' : 'chosen',
+          options: [['everyone', say.owner.scopeEveryone], ['chosen', say.owner.scopeChosen]] as const,
+          onChange: (v) => set({ ...w, everywhere: v === 'everyone' }) })}
         ${w.everywhere ? nothing : html`
-          <p class="pack-sub">${say.owner.chosenPeople}</p>
+          ${pickedPeople.length + pickedChats.length === 0 ? html`<p class="hint" data-where-none>${say.owner.noneChosen}</p>`
+            : html`<div class="chips" data-where-chips>${pickedPeople.map((p) => chip('person', p.gomId, p.name))}${pickedChats.map((c) => chip('chat', c.id, c.title))}</div>`}
           <div class="searchfield input">${icons.search()}
-            <input type="search" aria-label=${say.owner.findMembers} placeholder=${say.owner.findMembers} autocomplete="off" maxlength=${limits().nameChars} data-where-find
+            <input type="search" aria-label=${say.owner.findPeopleChats} placeholder=${say.owner.findPeopleChats} autocomplete="off" maxlength=${limits().nameChars} data-where-find
               .value=${query} @input=${(e: Event) => { peopleQuery = { ...peopleQuery, [pack]: (e.target as HTMLInputElement).value }; update(); }}></div>
-          <ul class="pack-chats">${found.map((p) => html`<li><label class="check"><input type="checkbox" data-where-person=${p.gomId} .checked=${w.people.includes(p.gomId)}
-            @change=${(e: Event) => set({ ...w, people: (e.target as HTMLInputElement).checked ? [...w.people, p.gomId] : w.people.filter((x) => x !== p.gomId) })}> ${p.name} <small>@${p.gomId}</small></label></li>`)}</ul>
-          <p class="pack-sub">${say.owner.chosenChats}</p>
-          <ul class="pack-chats">${chats.map((c) => html`<li><label class="check"><input type="checkbox" data-where-chat=${c.id} .checked=${w.chats.includes(c.id)}
-            @change=${(e: Event) => set({ ...w, chats: (e.target as HTMLInputElement).checked ? [...w.chats, c.id] : w.chats.filter((x) => x !== c.id) })}> ${c.title}</label></li>`)}</ul>
-          ${w.chats.length === 0 && w.people.length === 0 ? html`<p class="hint" data-where-none>${say.owner.noneChosen}</p>` : nothing}`}
+          <ul class="pack-results" data-where-results>${results.map((r) => html`
+            <li><button class="pack-result" type="button" data-where-person=${r.kind === 'person' ? r.id : nothing} data-where-chat=${r.kind === 'chat' ? r.id : nothing}
+              @click=${() => set(r.kind === 'person' ? { ...w, people: [...w.people, r.id] } : { ...w, chats: [...w.chats, r.id] })}>
+              ${icons.plus()}<span class="t"><b>${r.name}</b>${r.small === '' ? nothing : html`<small>${r.small}</small>`}</span><span class="tag">${r.kind === 'person' ? say.owner.personTag : say.owner.chatTag}</span></button></li>`)}</ul>
+          <p class="hint">${say.owner.chosenHint}</p>`}
         <button class="btn secondary small" type="button" data-where-save ?disabled=${packBusy} @click=${() => void saveWhere(pack)}>${say.owner.saveWhere}</button>
         ${whereSaved === pack ? html`<span class="hint" role="status">${say.owner.whereSaved}</span>` : nothing}
-      </fieldset>`;
+      </div>`;
   };
 
   async function saveWhere(pack: string): Promise<void> {

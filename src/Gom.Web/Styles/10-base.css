@@ -56,8 +56,6 @@ form { display: flex; flex-direction: column; gap: 14px; }
 .btn.secondary { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
 .btn.secondary:hover { background: color-mix(in srgb, var(--text) 8%, var(--surface)); }
 .btn.secondary:active { background: color-mix(in srgb, var(--text) 16%, var(--surface)); }
-.btn.danger { background: var(--err-bg); color: var(--err-text); border: 1px solid var(--err-border); }
-.btn.danger:hover { background: color-mix(in srgb, var(--err-border) 20%, var(--err-bg)); }
 .btn.small { min-block-size: 44px; inline-size: auto; padding-inline: 14px; font-size: 14px; flex: none; }
 .ib {
   display: inline-grid; place-items: center; inline-size: 44px; block-size: 44px; flex: none; border: 0; border-radius: 50%;
@@ -93,15 +91,6 @@ form { display: flex; flex-direction: column; gap: 14px; }
 .li .ask { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px; }
 .li .ask p { flex-basis: 100%; margin: 0; }
 /* Where a sticker pack shows: every chat, or a list of the owner's chats to tick. */
-.pack-where { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.pack-where legend { padding: 0; font-weight: 600; font-size: 14px; margin-block-end: 4px; }
-.pack-chats { list-style: none; margin: 0 0 0 28px; padding: 0; max-block-size: 240px; overflow-y: auto; }
-.pack-where .btn { align-self: flex-start; }
-.pack-where .pack-sub { margin: 8px 0 0; font-size: 13px; font-weight: 600; color: var(--muted); }
-.pack-where .check small { color: var(--muted); }
-.pack-where .check { display: flex; align-items: center; gap: 10px; min-block-size: 44px; margin: 0; font-weight: 400; font-size: 15px; }
-.pack-where .check input { margin: 0; }
-.pack-where .check input { inline-size: 20px; block-size: 20px; accent-color: var(--btn); flex: none; }
 /* An owner's list that starts folded (past links, refused requests): its title and count stay in view, a chevron that turns. */
 .fold { margin-block-start: 16px; }
 .fold > summary { list-style: none; display: flex; align-items: center; gap: 8px; min-block-size: 44px; color: var(--muted); font-weight: 600; cursor: pointer; }

@@ -28,7 +28,10 @@ button.info-person { inline-size: 100%; padding: 4px 6px; border: 0; border-radi
 button.info-person:hover { background: color-mix(in srgb, var(--tint) 50%, var(--surface)); }
 .info-person small { margin-inline-start: auto; color: var(--muted); font-size: 13px; }
 .danger-text, .btn.danger-text { color: var(--err-text); }
-.btn.danger-text:hover, .btn.danger-text:active { background: color-mix(in srgb, var(--err-text) 12%, var(--surface)); border-color: var(--err-text); }
+/* A dangerous button (a .btn that is .danger, or the quieter .danger-text one beside it): solid red, white words, its own hover and press. */
+.btn.danger, .btn.danger-text, .btn.secondary.danger, .btn.secondary.danger-text { background: var(--danger); color: var(--on-danger); border: 1px solid var(--danger); }
+.btn.danger:hover, .btn.danger-text:hover, .btn.secondary.danger:hover, .btn.secondary.danger-text:hover { background: var(--danger-hover); border-color: var(--danger-hover); }
+.btn.danger:active, .btn.danger-text:active, .btn.secondary.danger:active, .btn.secondary.danger-text:active { background: var(--danger-press); border-color: var(--danger-press); }
 /* Two-step sign-in (Settings › Account): the QR code on white, as a scanner needs it in either theme, and the key in groups of four. */
 .card .qr { align-self: center; inline-size: 200px; block-size: 200px; padding: 8px; border-radius: 16px; background: var(--on-btn); image-rendering: pixelated; }
 .card .key { margin: 0; text-align: center; }
@@ -203,4 +206,3 @@ a.profile { color: inherit; text-decoration: none; }
 .confirm-zone .hint { color: var(--err-text); }
 .confirm-zone label { color: var(--err-text); }
 .confirm-zone .input { background: var(--surface); }
-.confirm-zone .btn.danger { background: var(--err-border); color: var(--err-bg); border-color: var(--err-border); }

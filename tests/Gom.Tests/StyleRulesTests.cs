@@ -174,6 +174,19 @@ public partial class StyleRulesTests
         Assert.Contains("content: \"\\2713\";", css);
     }
 
+    /// <summary>A dangerous button is solid red with white words and its own hover and press colours (H), including the quieter one beside it (turn off two-step).</summary>
+    [Fact]
+    public void A_dangerous_button_is_solid_red_with_its_own_hover_and_press()
+    {
+        var dialogs = File.ReadAllText(Path.Combine(StylesDir(), "90-dialogs.css"));
+        Assert.Matches(@"\.btn\.danger, \.btn\.danger-text, \.btn\.secondary\.danger, \.btn\.secondary\.danger-text \{ background: var\(--danger\); color: var\(--on-danger\);", dialogs);
+        Assert.Matches(@"\.btn\.danger:hover[^{]*\{ background: var\(--danger-hover\);", dialogs);
+        Assert.Matches(@"\.btn\.danger:active[^{]*\{ background: var\(--danger-press\);", dialogs);
+        var tokens = File.ReadAllText(Path.Combine(StylesDir(), "00-tokens.css"));
+        Assert.Contains("--danger: ", tokens);
+        Assert.Contains("--danger-press: ", tokens);
+    }
+
     [GeneratedRegex(@"/\*.*?\*/", RegexOptions.Singleline)]
     private static partial Regex Comments();
     [GeneratedRegex(@"(?<![\w-])([a-zA-Z-]+)\s*:\s*([^;{}]+?)\s*(?=;|\})")]

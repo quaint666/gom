@@ -14,6 +14,11 @@
   --on-btn: #FFFFFF;
   /* ending or declining a call */
   --hang: #B3261E;
+  /* A button that does something dangerous: solid red with white words, darker under the pointer and darker again pressed (white keeps 4.5:1 on all three). */
+  --danger: light-dark(#B3261E, #C0392D);
+  --danger-hover: light-dark(#9C2019, #A92F24);
+  --danger-press: light-dark(#861B15, #8F261D);
+  --on-danger: #FFFFFF;
   --err-bg: light-dark(#FBE4E0, #3A1F1B);
   --err-text: light-dark(#7A1F14, #F4B8AF);
   --err-border: light-dark(#9A2C1E, #F4B8AF);
