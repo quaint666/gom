@@ -96,8 +96,9 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
             var mention = job.MentionOf(d.Person);
             var (title, body) = Words(job, chat.Kind, chat.Title, say, words: d.Level == PushLevel.Words, mention);
             object payload = job.Recalled ? new { c = job.ConversationId, m = job.MessageId, title, body = say.Recalled, recalled = true }
-                : d.Level == PushLevel.Nothing ? new { c = job.ConversationId, m = job.MessageId, title = "Gom", body = NamelessWords(say, mention), recalled = false }
-                : new { c = job.ConversationId, m = job.MessageId, title, body, recalled = false };
+                // `s` is the message's number: the browser tells the server it has it ("delivered").
+                : d.Level == PushLevel.Nothing ? new { c = job.ConversationId, m = job.MessageId, s = job.Seq, title = "Gom", body = NamelessWords(say, mention), recalled = false }
+                : new { c = job.ConversationId, m = job.MessageId, s = job.Seq, title, body, recalled = false };
             await SendAsync(db, d.Id, d.Endpoint, d.P256dh, d.Auth, payload, job.Recalled ? "normal" : "high", topic, now, ct);
         }
     }

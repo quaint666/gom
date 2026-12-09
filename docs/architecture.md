@@ -331,6 +331,8 @@ Where: `Chat/Live/SocketEndpoint.cs`, `Connection.cs`, `LiveDelivery.cs`, `Conne
   cursor counts steps, not messages. Anything a device missed, whether while offline, after a 1013, or across a server restart,
   comes back with one `sync`, up to 200 events a page. The page syncs the open thread at once and the other loaded ones when next
   opened.
+- A device says what it has received (`POST …/delivered`): an open page for what arrives or what its list shows, the service
+  worker for a notification. Others see it as `delivered` frames and in the answer of `…/reads`, whatever the read receipts switch.
 - A message counts as read when its conversation is open, the window in front and the newest message on screen. The server then
   tells the reader's own other devices (`readMine`), which drop the badge and the notification. The service worker keeps no
   notification for the conversation on the focused window.

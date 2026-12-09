@@ -15,8 +15,8 @@ import { callLength, callTitle, clock, missedByMe, noticeText, playLength, type 
 import type { Page } from './page.js';
 import type { Thread } from './store.js';
 
-/** The mark on your own message: one check when sent, two when seen, none otherwise. */
-export type Tick = 'sent' | 'seen' | null;
+/** The mark on your own message: sent, delivered or seen, none otherwise. */
+export type Tick = 'sent' | 'delivered' | 'seen' | null;
 
 /** What a message on screen can ask of the page. */
 export interface MessagesContext {
@@ -179,6 +179,12 @@ export function createMessages(page: Page, chat: MessagesContext) {
           <span class="fi"><b>${a.name}</b><small>${formatSize(a.size)}</small></span>${icons.download()}</a>`)}`;
   };
 
+  /** Seen, in a chat of two: their small picture. A group's "who" is the line under your last message; the mark there is an eye. */
+  const seenMark = (conversation: string) => {
+    const peer = chat.chat(conversation)?.peer;
+    return peer ? chat.avatar(conversation, peer.id, peer.displayName) : icons.eye();
+  };
+
   const bubble = (item: Extract<ThreadItem, { kind: 'msg' }>, group: boolean, seen: string | null, tick: Tick): TemplateResult => {
     const m = item.msg;
     const others = group && !item.mine;
@@ -206,7 +212,7 @@ export function createMessages(page: Page, chat: MessagesContext) {
         <div class="bub" title=${clock(m.createdAt)} @contextmenu=${(e: MouseEvent) => chat.gestures.context(e, m, hasMenu)} @pointerdown=${(e: PointerEvent) => { chat.gestures.pressStart(e, m, hasMenu); chat.gestures.swipeStart(e, m, item.mine, answerable); }}
           @pointermove=${(e: PointerEvent) => { chat.gestures.pressMove(e); chat.gestures.swipeMove(e); }} @pointerup=${(e: PointerEvent) => { chat.gestures.swipeEnd(true); chat.gestures.tapEnd(e, m); chat.gestures.pressEnd(); }}
           @pointercancel=${() => { chat.gestures.swipeEnd(false); chat.gestures.pressEnd(); }} @pointerleave=${chat.gestures.pressEnd}>${others && item.first ? html`<button class="sender" type="button" data-sender=${m.sender.id} @click=${(e: MouseEvent) => { e.stopPropagation(); chat.person(m.sender.id); }}>${m.sender.displayName}</button>` : nothing}${m.deleted ? html`<span class="txt gone">${chat.recalled(item.mine, others ? m.sender.displayName : null)}</span>` : html`${m.reply ? quote(m.reply, m.conversationId) : nothing}${m.sticker ? html`<img class="stk" data-sticker=${m.sticker} src=${stickerUrl(m.sticker)} alt=${say.common.stickerNamed(stickerName(m.sticker))} width="120" height="120" draggable="false">` : nothing}${attachmentsOf(m)}${m.body === '' ? nothing : html`<span class="txt">${words(m.body, m)}</span>`}`}
-          ${showTime ? html`<span class="ts">${m.editedAt && !m.deleted ? html`<span class="edited">${say.chat.edited}</span>` : nothing}${sending ? html`<span class="sending" role="img" aria-label=${m.state === 'sending' ? say.chat.sending : say.chat.waiting}>${icons.clock()}</span>` : clock(m.createdAt)}${tick === null ? nothing : html` <span class=${`tick t-${tick}`} role="img" aria-label=${tick === 'seen' ? say.chat.seen : say.chat.delivered}>${tick === 'seen' ? icons.checks() : icons.check()}</span>`}</span>` : html`<span class="sr-only">${clock(m.createdAt)}</span>`}</div>
+          ${showTime ? html`<span class="ts">${m.editedAt && !m.deleted ? html`<span class="edited">${say.chat.edited}</span>` : nothing}${sending ? html`<span class="sending" role="img" aria-label=${m.state === 'sending' ? say.chat.sending : say.chat.waiting}>${icons.clock()}</span>` : clock(m.createdAt)}${tick === null ? nothing : html` <span class=${`tick t-${tick}`} role="img" aria-label=${tick === 'seen' ? say.chat.seen : tick === 'delivered' ? say.chat.delivered : say.chat.sent}>${tick === 'sent' ? icons.check() : tick === 'delivered' ? icons.checks() : seenMark(m.conversationId)}</span>`}</span>` : html`<span class="sr-only">${clock(m.createdAt)}</span>`}</div>
         ${chat.chips(m)}
         </div>
         ${!item.mine ? tools : nothing}
@@ -248,13 +254,19 @@ export function createMessages(page: Page, chat: MessagesContext) {
     return bubble(item, group, seenText(item.msg), tick(item.msg));
   };
 
-  /** The mark on your own message: one check once it has gone out, two once it was seen (in a group, by everyone else). Nothing when you hide your reading, or for what is not yours. */
+  /**
+   * The mark on your own message: one check once the server has it, two once it has reached a device of everyone else, and then, once
+   * they have all seen it (and you share your reading), seen. Nothing for what is not yours.
+   */
   function tickOf(t: Thread, c: Conversation | undefined): (msg: Shown) => Tick {
     const others = c?.kind === 'group' ? Math.max(1, (c.memberCount ?? 2) - 1) : 1;
     return (msg) => {
       if (msg.sender.id !== chat.me()?.id || msg.state !== undefined || msg.deleted === true || msg.notice) return null;
-      const readers = t.reads.enabled ? [...t.reads.seqs.values()].filter((seq) => seq >= msg.seq).length : 0;
-      return readers >= others ? 'seen' : 'sent';
+      const readers = t.reads.enabled ? [...t.reads.seqs].filter(([, seq]) => seq >= msg.seq).map(([id]) => id) : [];
+      if (readers.length >= others) return 'seen';
+      // Someone seen reading it has it, whether or not their device's word of it has come.
+      const have = new Set([...readers, ...[...t.delivered].filter(([, seq]) => seq >= msg.seq).map(([id]) => id)]);
+      return have.size >= others ? 'delivered' : 'sent';
     };
   }
 

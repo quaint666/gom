@@ -12,6 +12,7 @@ namespace Gom.Web.Chat;
 public static class ReceiptEndpoints
 {
     public sealed record SwitchRequest(bool? Enabled);
+    public sealed record Position(Guid UserId, long Seq);
 
     public static void MapReceipts(this IEndpointRouteBuilder app)
     {
@@ -38,14 +39,18 @@ public static class ReceiptEndpoints
         var me = GomClaims.User(http.User);
         if (await Access.Of(db, id, me, ct) is not { } access) return Results.NotFound();
 
+        // Whose devices have it, for everyone in the conversation: not part of the switch below. Never for the announcements.
+        var delivered = access.Kind == ConversationKind.Announce ? [] : await db.Members.Where(m => m.ConversationId == id && m.UserId != me)
+            .Select(m => new Position(m.UserId, m.DeliveredSeq)).ToListAsync(ct);
+
         var iShare = await db.Users.Where(u => u.Id == me).Select(u => u.ShareReadReceipts).SingleAsync(ct);
-        if (!iShare) return Results.Ok(new { enabled = false, reads = Array.Empty<object>() });
+        if (!iShare) return Results.Ok(new { enabled = false, reads = Array.Empty<object>(), delivered });
         // Who has read the announcements is nobody's to see: it would name everyone in them.
-        if (access.Kind == ConversationKind.Announce) return Results.Ok(new { enabled = true, reads = Array.Empty<object>() });
+        if (access.Kind == ConversationKind.Announce) return Results.Ok(new { enabled = true, reads = Array.Empty<object>(), delivered });
 
         var reads = await (from m in db.Members where m.ConversationId == id && m.UserId != me
                            join u in db.Users on m.UserId equals u.Id where u.ShareReadReceipts
                            select new { userId = m.UserId, seq = m.LastReadSeq }).ToListAsync(ct);
-        return Results.Ok(new { enabled = true, reads });
+        return Results.Ok(new { enabled = true, reads, delivered });
     }
 }

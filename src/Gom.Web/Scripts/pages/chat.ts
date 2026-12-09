@@ -12,6 +12,7 @@ import { createFriendNotices } from '../chat/friendnotices.js';
 import { createMentions } from '../chat/mentions.js';
 import { createTyping } from '../chat/typing.js';
 import { createViewer } from '../chat/viewer.js';
+import { createReceipts } from '../chat/receipts.js';
 import { createDetails } from '../chat/details.js';
 import { createMessages } from '../chat/messages.js';
 import { createChoices } from '../chat/choices.js';
@@ -183,6 +184,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     search: () => search.start(), reveal: (m) => void search.reveal(m), view: (id, attachment) => viewer.open(id, attachment, null),
     picturesChanged: (id) => viewer.changed(id), pane: (c) => infoPane.view(c), closeInfoPage: () => closeInfoPage(), back: () => backFromInfoPage(), note: (words) => { notice = words; },
   });
+  const receipts = createReceipts(page, { held: (id) => threads.get(id), thread: (id) => threadOf(id) });
   const viewer = createViewer(page, {
     openId: () => openId, myId: () => me?.id, thread: (id) => threadOf(id), media: (id) => details.lists(id),
     loadMedia: (id, kind, older, to) => details.load(id, kind, older, to), forward: (a) => forward.start('', [a]),
@@ -197,7 +199,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   function threadOf(id: string): Thread {
     let t = threads.get(id);
     if (t === undefined) {
-      t = { messages: [], pending: [], hasMore: false, loading: false, loaded: false, lastReadAtOpen: 0, unreadAtOpen: 0, jump: false, below: 0, pins: [], pinsOpen: false, editing: null, draft: drafts?.load(id) ?? '', tray: [], replying: null, stick: true, cursor: 0, reads: { enabled: false, seqs: new Map() }, flushing: false, retryTimer: null, failures: 0, attempts: new Map() };
+      t = { messages: [], pending: [], hasMore: false, loading: false, loaded: false, lastReadAtOpen: 0, unreadAtOpen: 0, jump: false, below: 0, pins: [], pinsOpen: false, editing: null, draft: drafts?.load(id) ?? '', tray: [], replying: null, stick: true, cursor: 0, reads: { enabled: false, seqs: new Map() }, delivered: new Map(), flushing: false, retryTimer: null, failures: 0, attempts: new Map() };
       threads.set(id, t);
     }
     return t;
@@ -770,7 +772,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     t.loaded = true;
     update();
     markRead(id);
-    void fetchReads(id);
+    void receipts.fetch(id);
     void refreshPins(id);
   }
 
@@ -802,6 +804,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     const result = await api.conversations();
     if (!result.ok) { handleFailure(result); return; }
     chats = result.data.map(named);
+    receipts.listed(chats);
     error = null;
     update();
   }
@@ -827,7 +830,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   function catchUp(id: string): void {
     const t = threadOf(id);
     syncFrom(id, t.cursor);
-    void fetchReads(id);
+    void receipts.fetch(id);
     void refreshPins(id);
   }
 
@@ -863,6 +866,9 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     if (event.kind === 'deleted') viewer.changed(conversation);
 
     details.follow(conversation, event);
+
+    // Someone else's message is on this device now, whether or not anyone looks at it.
+    if (event.kind === 'created' && c.kind !== 'announce' && message.sender.id !== me?.id) receipts.have(conversation, event.seq);
 
     const t = threads.get(conversation);
     if (t !== undefined) {
@@ -933,15 +939,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       if (id === openId) void loadHistory(id);
     }
     if (id === openId && infoOpen) { void details.load(id, 'image'); void details.load(id, 'file'); }
-    update();
-  }
-
-  // ---- who has read
-
-  async function fetchReads(id: string): Promise<void> {
-    const result = await api.reads(id);
-    if (!result.ok) return;   // only a nicety: without it the line just does not show
-    threadOf(id).reads = { enabled: result.data.enabled, seqs: new Map(result.data.reads.map((r) => [r.userId, r.seq])) };
     update();
   }
 
@@ -1200,7 +1197,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       void refreshList().then(() => {
         if (openId === null) return;
         const t = threads.get(openId);
-        if (t?.loaded) { syncFrom(openId, t.cursor); void fetchReads(openId); }
+        if (t?.loaded) { syncFrom(openId, t.cursor); void receipts.fetch(openId); }
       });
     },
     event: (conversation, event) => {
@@ -1211,18 +1208,14 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     friends: () => void notices.refresh(true),
     conversations() {
       void refreshList();
-      if (openId !== null) void fetchReads(openId);   // a switch may have been flipped by someone
+      if (openId !== null) void receipts.fetch(openId);   // a switch may have been flipped by someone
     },
     hidden: (conversation, messageId) => drop(conversation, messageId),
     // Deleted for you on another device: what this page holds goes, and an open thread asks again (it is empty now, for you).
     cleared: (conversation) => afterTrim(conversation),
     pins: (conversation) => { if (threads.get(conversation)?.loaded) void refreshPins(conversation); },
-    read(conversation, userId, seq) {
-      const t = threads.get(conversation);
-      if (t === undefined || !t.reads.enabled || seq <= (t.reads.seqs.get(userId) ?? -1)) return;
-      t.reads.seqs.set(userId, seq);
-      update();
-    },
+    read: (conversation, userId, seq) => receipts.read(conversation, userId, seq),
+    delivered: (conversation, userId, seq) => receipts.delivered(conversation, userId, seq),
     events(conversation, events, hasMore) {
       askedFrom.delete(conversation);
       for (const e of events) apply(conversation, e);

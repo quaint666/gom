@@ -280,7 +280,7 @@ public static class ConversationEndpoints
             orderby (c.LastMessageAt ?? c.CreatedAt) descending
             select new
             {
-                c.Id, c.Kind, c.Title, c.LastSeq, c.JoinApproval, c.Palette, c.Pattern, c.DisappearSeconds, c.AvatarId, m.Role, m.LastReadSeq, m.Muted, m.MutedUntil, m.PinnedAt, m.PinOrder, m.OwnPalette, m.OwnPattern, m.WordsHidden, m.MarkedUnread, m.HiddenSeq,
+                c.Id, c.Kind, c.Title, c.LastSeq, c.JoinApproval, c.Palette, c.Pattern, c.DisappearSeconds, c.AvatarId, m.Role, m.LastReadSeq, m.Muted, m.MutedUntil, m.PinnedAt, m.PinOrder, m.DeliveredSeq, m.OwnPalette, m.OwnPattern, m.WordsHidden, m.MarkedUnread, m.HiddenSeq,
                 MemberCount = db.Members.Count(o => o.ConversationId == c.Id),
                 Peer = db.Members.Where(o => o.ConversationId == c.Id && o.UserId != me)
                     .Join(db.Users, o => o.UserId, u => u.Id, (o, u) => new
@@ -319,6 +319,7 @@ public static class ConversationEndpoints
             memberCount = r.MemberCount,
             lastSeq = r.LastSeq,
             lastReadSeq = r.LastReadSeq,
+            deliveredSeq = r.DeliveredSeq,
             unread = r.Unread,
             // Someone wrote your name (or "@all") in what you have not read: the list marks it, and the thread jumps to the first one.
             mentioned = r.FirstMention is not null,

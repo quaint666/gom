@@ -1602,6 +1602,36 @@ describe('chat: who has seen your message', () => {
     start({ path: `/c/${C1}`, chats, history: { [C1]: history }, api: { reads: vi.fn(async () => ok(reads)), ...extra } });
   const seen = () => root.querySelector('.seen');
   const tick = (id: string) => root.querySelector(`[data-msg="${id}"] .tick`);
+  const reached = (seq: number, read = 0) => open({ enabled: true, reads: [{ userId: 'u-minh', seq: read }], delivered: [{ userId: 'u-minh', seq }] } as never);
+
+  it('has one check once sent, two once it has reached them, and their small picture once seen', async () => {
+    reached(0);
+    await flush();
+    expect(tick('id1')!.getAttribute('aria-label')).toBe('Đã gửi');
+    const one = tick('id1')!.querySelector('svg')!.innerHTML;
+
+    document.body.replaceChildren(root = document.createElement('div'));
+    reached(1);
+    await flush();
+    expect(tick('id1')!.classList.contains('t-delivered')).toBe(true);
+    expect(tick('id1')!.getAttribute('aria-label')).toBe('Đã nhận');
+    expect(tick('id1')!.querySelector('svg')!.innerHTML).not.toBe(one);
+
+    document.body.replaceChildren(root = document.createElement('div'));
+    reached(1, 1);
+    await flush();
+    expect(tick('id1')!.getAttribute('aria-label')).toBe('Đã xem');
+    expect(tick('id1')!.querySelector('.av')).not.toBeNull();
+  });
+
+  it('turns to two checks the moment their device says it has it', async () => {
+    const h = reached(0);
+    await flush();
+
+    h.handlers().delivered!(C1, 'u-minh', 1);
+
+    expect(tick('id1')!.classList.contains('t-delivered')).toBe(true);
+  });
 
   it('marks your message with two checks once the other person has read up to it, and has no extra line in a chat of two', async () => {
     open({ enabled: true, reads: [{ userId: 'u-minh', seq: 1 }] });
@@ -7869,5 +7899,29 @@ describe('chat: whether the window is in front', () => {
     expect(inFront(false)).toBe(true);
     looks('hidden', true);
     expect([inFront(false), inFront(true)]).toEqual([false, false]);
+  });
+});
+
+describe('chat: telling the server what has reached this device', () => {
+  const two = () => [chat(C1, 'Minh', { lastSeq: 3, lastReadSeq: 1, deliveredSeq: 1 }), chat(C2, 'Lan', { lastSeq: 2, lastReadSeq: 2, deliveredSeq: 2 })];
+
+  it('says so for each conversation the list shows it did not have yet', async () => {
+    const h = start({ chats: two() });
+    await flush();
+
+    expect((h.api.markDelivered as ReturnType<typeof vi.fn>).mock.calls).toEqual([[C1, 3]]);
+  });
+
+  it('says so once for a burst of arriving messages, and never for your own', async () => {
+    const h = start({ chats: two() });
+    await flush();
+    const said = h.api.markDelivered as ReturnType<typeof vi.fn>;
+    said.mockClear();
+
+    h.handlers().events(C2, [created(msg(3, 'minh', 'a', at(11), C2)), created(msg(4, 'minh', 'b', at(11), C2))], false);
+    h.handlers().event(C1, created(msg(4, 'mom')));
+    await flush();
+
+    expect(said.mock.calls).toEqual([[C2, 4]]);
   });
 });

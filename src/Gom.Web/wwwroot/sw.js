@@ -84,6 +84,11 @@ self.addEventListener('push', (event) => {
     })());
     return;
   }
+  // This browser has the message: the sender's one check becomes two. The notification does not wait for it, and a failure is let go
+  // (the page says it again when it next opens).
+  const delivered = /^[0-9a-f-]{36}$/i.test(conversation) && Number.isSafeInteger(note.s)
+    ? fetch(`/api/conversations/${conversation}/delivered`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ seq: note.s }) }).catch(() => undefined)
+    : null;
   event.waitUntil((async () => {
     // The conversation on the screen in front of you needs no notification. Every push must still show something (Safari takes the
     // permission away otherwise), so it is shown without a sound and closed at once.
@@ -91,6 +96,7 @@ self.addEventListener('push', (event) => {
     const looking = conversation !== '' && windows.some((w) => w.focused && w.visibilityState === 'visible' && new URL(w.url).pathname === `/c/${conversation}`);
     await self.registration.showNotification(title, { body, tag, renotify: !looking, silent: looking, icon: ICON, data });
     if (looking) for (const n of await self.registration.getNotifications({ tag })) n.close();
+    await delivered;
   })());
 });
 

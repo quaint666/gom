@@ -255,6 +255,17 @@ describe('service worker: notifications', () => {
       .toEqual([['Gom', 'Tin nhắn mới', '/'], ['Gom', 'Tin nhắn mới', '/'], ['Gom', 'Tin nhắn mới', '/']]);
   });
 
+  it('tells the server the message has reached this device', async () => {
+    const asked: Array<[string, RequestInit | undefined]> = [];
+    const w = worker([], (async (url: unknown, init?: unknown) => { asked.push([String(url), init as RequestInit]); return new Response(null, { status: 204 }); }) as (r: unknown) => Promise<unknown>);
+
+    await w.fire('push', { data: { json: () => ({ c: C, s: 7, title: 'Minh', body: 'chào' }) } });
+    await w.fire('push', { data: { json: () => ({ c: C, s: 7, title: 'Minh', body: 'thu hồi', recalled: true }) } });
+    await w.fire('push', { data: { json: () => ({ title: 'Gom', body: 'x' }) } });
+
+    expect(asked.map(([url, init]) => [url, init?.method, init?.body])).toEqual([[`/api/conversations/${C}/delivered`, 'POST', '{"seq":7}']]);
+  });
+
   it('leaves nothing on screen, and makes no sound, for the conversation you are looking at', async () => {
     const looking = { url: `https://gom.test/c/${C}`, focus: async () => null, focused: true, visibilityState: 'visible' };
     const w = worker([looking]);

@@ -24,6 +24,8 @@ export interface Thread {
   cursor: number;
   /** How far each other member has read, if you and they both share it. */
   reads: { enabled: boolean; seqs: Map<string, number> };
+  /** How far each other member's devices have it. */
+  delivered: Map<string, number>;
   /** What you had read, and how many were new, when you opened it: the "new messages" divider. */
   lastReadAtOpen: number;
   unreadAtOpen: number;

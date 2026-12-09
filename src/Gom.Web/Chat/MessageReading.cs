@@ -18,6 +18,7 @@ public static class MessageReading
         api.MapGet("/messages", History);
         api.MapGet("/search", Search);
         api.MapPost("/read", MarkRead);
+        api.MapPost("/delivered", MarkDelivered);
         api.MapGet("/pins", ListPins);
     }
 
@@ -145,6 +146,25 @@ public static class MessageReading
             // Where the stream stands, so a device can ask for "everything after this" from here on.
             lastSeq = await db.Conversations.Where(c => c.Id == id).Select(c => c.LastSeq).SingleAsync(ct),
         });
+    }
+
+    // ---- delivered
+
+    /// <summary>A device of this person says it has the conversation up to here: an open page, or the browser taking a notification.</summary>
+    private static async Task<IResult> MarkDelivered(Guid id, ReadRequest request, HttpContext http, GomDbContext db, LiveDelivery live, CancellationToken ct)
+    {
+        var me = GomClaims.User(http.User);
+        if (await Access.Of(db, id, me, ct) is not { } access) return Results.NotFound();
+        if (request.Seq is null or < 0) return Error(StatusCodes.Status400BadRequest, "invalid_seq");
+
+        // Forward only, and never past the newest message.
+        var newest = await db.Conversations.Where(c => c.Id == id).Select(c => c.LastSeq).SingleAsync(ct);
+        var target = Math.Min(request.Seq.Value, newest);
+        var moved = await db.Members.Where(m => m.ConversationId == id && m.UserId == me && m.DeliveredSeq < target)
+            .ExecuteUpdateAsync(s => s.SetProperty(m => m.DeliveredSeq, target), ct);
+        // Whose devices have the announcements would name everyone in them, as who read them would.
+        if (moved > 0 && access.Kind != ConversationKind.Announce) await live.DeliveredChangedAsync(db, id, me, target);
+        return Results.NoContent();
     }
 
     // ---- read position

@@ -43,6 +43,8 @@ export interface LiveHandlers {
   friends?(): void;
   /** Someone has now read up to this number (only sent if you and they both share your reading). */
   read(conversation: string, userId: string, seq: number): void;
+  /** A member's device has this conversation up to this number. */
+  delivered?(conversation: string, userId: string, seq: number): void;
   /** You have read this conversation up to this number, here or on another of your devices. */
   readElsewhere?(conversation: string, seq: number): void;
   /** The pinned messages of this conversation changed: ask for them again. */
@@ -143,6 +145,7 @@ export function createLive(url: string, handlers: LiveHandlers, deps: LiveDeps =
       else if (frame.t === 'conversations') handlers.conversations();
       else if (frame.t === 'friends') handlers.friends?.();
       else if (frame.t === 'read' && typeof frame.c === 'string' && typeof frame.u === 'string' && typeof frame.seq === 'number') handlers.read(frame.c, frame.u, frame.seq);
+      else if (frame.t === 'delivered' && typeof frame.c === 'string' && typeof frame.u === 'string' && typeof frame.seq === 'number') handlers.delivered?.(frame.c, frame.u, frame.seq);
       else if (frame.t === 'readMine' && typeof frame.c === 'string' && typeof frame.seq === 'number') handlers.readElsewhere?.(frame.c, frame.seq);
       else if (frame.t === 'pins' && typeof frame.c === 'string') handlers.pins(frame.c);
       else if (frame.t === 'typing' && typeof frame.c === 'string' && typeof frame.u === 'string' && typeof frame.n === 'string') handlers.typing?.(frame.c, frame.u, frame.n);

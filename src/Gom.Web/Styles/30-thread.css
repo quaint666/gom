@@ -85,6 +85,7 @@ button.mention { padding: 0; border: 0; background: none; color: var(--link); fo
 .out .bub { background: var(--mine, var(--out)) fixed; color: var(--mine-ink, inherit); }
 .out .ts, .out .edited, .out .quote span { color: var(--mine-soft, var(--muted)); }
 .out .tick.t-seen, .out .bub a { color: var(--mine-ink, var(--link)); }
+.tick .av.sm { display: inline-grid; inline-size: 16px; block-size: 16px; font-size: 10px; vertical-align: -4px; background: var(--link); color: var(--surface); }
 .out .quote { background: var(--mine-quote, rgb(0 0 0 / .05)); border-inline-start-color: var(--mine-ink, var(--btn)); }
 .in:not(.last) .bub { border-end-start-radius: 6px; }
 .in:not(.first) .bub { border-start-start-radius: 6px; }

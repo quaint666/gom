@@ -147,6 +147,80 @@ public class ReceiptTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equivalent(new Dictionary<Guid, long> { [b.Id] = 1, [d.Id] = 1 }, seen.Reads);   // not C (hidden), not A (me)
     }
 
+    // ---- delivered: a device of theirs has it
+
+    private async Task<HttpStatusCode> Delivered(string? cookie, Guid chat, object body)
+    {
+        using var r = await app.Call(Post, $"/api/conversations/{chat}/delivered", body, cookie);
+        return r.StatusCode;
+    }
+
+    private async Task<Dictionary<Guid, long>> DeliveredTo(string cookie, Guid chat)
+    {
+        using var r = await app.Call(Get, $"/api/conversations/{chat}/reads", cookie: cookie);
+        return (await AppFixture.Json(r)).GetProperty("delivered").EnumerateArray().ToDictionary(x => x.GetProperty("userId").GetGuid(), x => x.GetProperty("seq").GetInt64());
+    }
+
+    private async Task<long> MyDelivered(string cookie, Guid chat)
+    {
+        using var r = await app.Call(Get, "/api/conversations", cookie: cookie);
+        return (await AppFixture.Json(r)).EnumerateArray().Single(c => c.GetProperty("id").GetGuid() == chat).GetProperty("deliveredSeq").GetInt64();
+    }
+
+    [Fact]
+    public async Task What_reached_a_device_moves_forward_only_and_never_past_the_newest()
+    {
+        var p = await NewPair();
+        using var m1 = await Send(p.CA, p.Chat, "một");
+        using var m2 = await Send(p.CA, p.Chat, "hai");
+        Assert.Equal(new Dictionary<Guid, long> { [p.B.Id] = 0 }, await DeliveredTo(p.CA, p.Chat));
+
+        Assert.Equal(HttpStatusCode.NoContent, await Delivered(p.CB, p.Chat, new { seq = 99 }));
+        Assert.Equal(HttpStatusCode.NoContent, await Delivered(p.CB, p.Chat, new { seq = 1 }));
+
+        Assert.Equal(new Dictionary<Guid, long> { [p.B.Id] = 2 }, await DeliveredTo(p.CA, p.Chat));
+        Assert.Equal(2, await MyDelivered(p.CB, p.Chat));
+    }
+
+    [Fact]
+    public async Task Delivered_shows_whatever_the_read_receipts_switch_says_and_says_nothing_of_reading()
+    {
+        var p = await NewPair();
+        using var m1 = await Send(p.CA, p.Chat, "một");
+        await SetReceipts(p.CB, false);
+        await Delivered(p.CB, p.Chat, new { seq = 1 });
+
+        Assert.Equal(1L, (await DeliveredTo(p.CA, p.Chat))[p.B.Id]);
+        Assert.Empty((await Reads(p.CA, p.Chat)).Reads);
+        await SetReceipts(p.CA, false);
+        Assert.Equal(1L, (await DeliveredTo(p.CA, p.Chat))[p.B.Id]);
+    }
+
+    [Fact]
+    public async Task Reading_alone_does_not_move_delivered_which_would_show_what_the_switch_hides()
+    {
+        var p = await NewPair();
+        using var m1 = await Send(p.CA, p.Chat, "một");
+        await SetReceipts(p.CB, false);
+        await Read(p.CB, p.Chat, 1);
+
+        Assert.Equal(0L, (await DeliveredTo(p.CA, p.Chat))[p.B.Id]);
+    }
+
+    [Fact]
+    public async Task Only_a_member_says_what_reached_them_with_a_number_and_from_our_own_pages()
+    {
+        var p = await NewPair();
+        var (_, outsider) = await app.Member();
+        using var foreign = await app.Call(Post, $"/api/conversations/{p.Chat}/delivered", new { seq = 1 }, p.CB, origin: "https://evil.test");
+
+        Assert.Equal(HttpStatusCode.NotFound, await Delivered(outsider, p.Chat, new { seq = 1 }));
+        Assert.Equal(HttpStatusCode.Unauthorized, await Delivered(null, p.Chat, new { seq = 1 }));
+        Assert.Equal(HttpStatusCode.BadRequest, await Delivered(p.CB, p.Chat, new { }));
+        Assert.Equal(HttpStatusCode.BadRequest, await Delivered(p.CB, p.Chat, new { seq = -1 }));
+        Assert.Equal(HttpStatusCode.Forbidden, foreign.StatusCode);
+    }
+
     [Fact]
     public async Task Someone_who_left_a_group_is_not_listed()
     {
