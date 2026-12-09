@@ -75,15 +75,10 @@ export const deadLink = (title: string, body: string): TemplateResult => html`
     <a class="btn secondary" href="/sign-in">${say.account.signIn}</a>
   </div>`;
 
-/**
- * A choice among two or three: one pill under the chosen label, which slides to the next (docs/redesign.md section 6). The pill's place
- * is a data attribute the stylesheet reads (`data-n`, `data-i`), since a style attribute is not allowed by the page's policy.
- */
+/** A choice among two or three: the chosen label is lit, and changing it is a quick switch with a fade (H: no sliding pill). */
 export function segmented<T extends string>(o: { name: string; label: string; value: T; options: readonly (readonly [T, string])[]; onChange: (value: T) => void }): TemplateResult {
-  const at = Math.max(0, o.options.findIndex(([v]) => v === o.value));
   return html`
-    <div class="seg" role="radiogroup" aria-label=${o.label} data-n=${o.options.length} data-i=${at}>
-      <span class="seg-pill" aria-hidden="true"></span>
+    <div class="seg" role="radiogroup" aria-label=${o.label}>
       ${o.options.map(([v, label]) => html`
         <label class="seg-opt"><input type="radio" name=${o.name} value=${v} .checked=${live(o.value === v)} @change=${() => o.onChange(v)}><span>${label}</span></label>`)}
     </div>`;

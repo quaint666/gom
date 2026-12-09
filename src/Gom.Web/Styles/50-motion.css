@@ -46,7 +46,7 @@
   /* Moving between Gom's pages (the list, Contacts, Settings): they cross-fade instead of the screen swapping at once, where the
      browser does it (Chrome, Android's web view, Safari 18.2+). The rule is here, in the stylesheet the offline worker serves too. */
   /* Changing place by the tab bar (shell.ts): the left column slides a little to where the new place is, the right one fades; the pill of the
-     tab bar glides on its own (its own name). The names are on only while it happens, so no other transition is changed by them. */
+     tab bar goes with its column. The names are on only while it happens, so no other transition is changed by them. */
   @keyframes tab-out-fwd { to { opacity: 0; transform: translateX(-24px); } }
   @keyframes tab-in-fwd { from { opacity: 0; transform: translateX(24px); } }
   @keyframes tab-out-back { to { opacity: 0; transform: translateX(24px); } }
