@@ -6367,6 +6367,18 @@ describe('the menu of a conversation in the list', () => {
     expect(menuEl()).not.toBeNull();
   });
 
+  it('a friend\'s menu offers "Gọi" where calls are taken, starting it without opening the chat; a group\'s does not', async () => {
+    const calls = { ready: vi.fn(() => true), start: vi.fn(async () => undefined), frame: vi.fn(), busy: vi.fn(() => false), leaving: vi.fn() };
+    start({ chats: [chat(C1, 'Minh'), chat(C3, 'Nhà', { kind: 'group', peer: null, memberCount: 3 })], calls });
+    await flush();
+    await openMenu(C3);
+    expect(item('call-chat')).toBeNull();
+    menuEl()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await flush();
+    await openMenu(C1);
+    item('call-chat')!.click();
+    expect(calls.start).toHaveBeenCalledWith(C1, { name: 'Minh', avatar: undefined });
+  });
+
   it('pins and unpins, then shows the list as the server now has it, with a pin mark', async () => {
     const h = start({ chats: [chat(C1, 'Minh'), chat(C2, 'Lan')] });
     await flush();
@@ -7206,6 +7218,38 @@ describe('call lines (mockups 29 and 30)', () => {
     expect(root.querySelectorAll('[data-call-back]')).toHaveLength(1);   // only on the missed one
     root.querySelector<HTMLButtonElement>('[data-call-back]')!.click();
     expect(calls.start).toHaveBeenCalledTimes(2);
+  });
+
+  it('starts the call by itself when Contacts asked for it (?call=1), once, and tidies the address', async () => {
+    window.history.replaceState(null, '', `/c/${C1}?call=1`);
+    try {
+      const calls = fakeCalls();
+      const h = start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], calls });
+      await flush();
+      expect(calls.start).toHaveBeenCalledTimes(1);
+      expect(calls.start).toHaveBeenCalledWith(C1, { name: 'Minh', avatar: undefined });
+      expect(h.nav.replace).toHaveBeenCalledWith(`/c/${C1}`);
+    } finally { window.history.replaceState(null, '', '/'); }
+  });
+
+  it('does not start a call it cannot make when asked for one in a group', async () => {
+    window.history.replaceState(null, '', `/c/${C1}?call=1`);
+    try {
+      const calls = fakeCalls();
+      start({ path: `/c/${C1}`, chats: [chat(C1, 'Nhà', { kind: 'group', peer: null, memberCount: 3 })], calls });
+      await flush();
+      expect(calls.start).not.toHaveBeenCalled();
+    } finally { window.history.replaceState(null, '', '/'); }
+  });
+
+  it('opens the pictures and files part of the information by itself when asked (?info=media)', async () => {
+    window.history.replaceState(null, '', `/c/${C1}?info=media`);
+    try {
+      const h = start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')] });
+      await flush();
+      expect(h.nav.replace).toHaveBeenCalledWith(`/c/${C1}`);
+      expect(root.querySelector('[data-group-sub-back]')).not.toBeNull();
+    } finally { window.history.replaceState(null, '', '/'); }
   });
 
   it('no call button in a group, with someone no longer a friend, on a page that takes none, or in an app that makes none', async () => {

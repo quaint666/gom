@@ -143,14 +143,30 @@ describe('friends page', () => {
       expect(root.querySelector('[data-friend="minh"] [data-select]')!.getAttribute('aria-current')).toBe('true');
     });
 
-    it('has one round action with its word, "Nhắn tin", and it opens the chat', async () => {
+    it('has round actions with their words, and "Nhắn tin" opens the chat', async () => {
       const go = vi.fn();
       const a = api({ friends: vi.fn(async () => ok(withId)), person: vi.fn(async () => ok(minhCard)), openDirect: vi.fn(async () => ok({ id: 'd1' })) });
       mountFriends(root, a, go, 'https://gom.test'); await flush(); await openFriend('minh');
       const actions = root.querySelectorAll('[data-person] .info-actions button');
-      expect([...actions].map((b) => text(b))).toEqual(['Nhắn tin']);
+      expect([...actions].map((b) => text(b))).toEqual(['Nhắn tin', 'Gọi']);
       (actions[0] as HTMLButtonElement).click(); await flush();
       expect(go).toHaveBeenCalledWith('/c/d1');
+    });
+
+    it('has "Gọi" beside "Nhắn tin", opening the chat asking for a call, and a pictures-and-files row where a chat exists', async () => {
+      const go = vi.fn();
+      const a = api({ friends: vi.fn(async () => ok(withId)), person: vi.fn(async () => ok(minhCard)), openDirect: vi.fn(async () => ok({ id: 'd1' })) });
+      mountFriends(root, a, go, 'https://gom.test'); await flush(); await openFriend('minh');
+      expect([...root.querySelectorAll('[data-person] .info-actions button')].map((b) => text(b))).toEqual(['Nhắn tin', 'Gọi']);
+      root.querySelector<HTMLButtonElement>('[data-action="call"]')!.click(); await flush();
+      expect(go).toHaveBeenCalledWith('/c/d1?call=1');
+      expect(root.querySelector('[data-row="media"]')!.getAttribute('href')).toBe('/c/d1?info=media');   // from the conversation list's one-to-one with minh
+    });
+
+    it('has no pictures-and-files row for a friend never written to', async () => {
+      const a = api({ friends: vi.fn(async () => ok(withId)), person: vi.fn(async () => ok(minhCard)), conversations: vi.fn(async () => ok([chatsList[0]])) });
+      mount(a); await flush(); await openFriend('minh');
+      expect(root.querySelector('[data-row="media"]')).toBeNull();
     });
 
     it('unfolds the shared groups in place, each opening its chat', async () => {

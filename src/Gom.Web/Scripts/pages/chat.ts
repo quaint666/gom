@@ -115,6 +115,12 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   let infoPage = false;
   /** Contacts' "Thông tin nhóm" arrives as `/c/<id>?card=1`: the group's card opens once the list says it is a group. */
   let wantCard = typeof location !== 'undefined' && new URLSearchParams(location.search).has('card');
+  /** Contacts opens a chat straight into a call (`?call=1`) or its information (`?info=1`, `?info=media` for the pictures and files). Done once the chat is known. */
+  let wantAction: 'call' | 'info' | 'media' | null = ((): 'call' | 'info' | 'media' | null => {
+    if (typeof location === 'undefined') return null;
+    const q = new URLSearchParams(location.search);
+    return q.has('call') ? 'call' : q.get('info') === 'media' ? 'media' : q.has('info') ? 'info' : null;
+  })();
   const people = new Map<string, GroupMember[]>();
   /** Conversations whose catch-up the server turned away and that are waiting to ask again. */
   const slowWaiting = new Set<string>();
@@ -160,7 +166,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   const tray = createTray(page, { openId: () => openId, thread: (id) => threadOf(id), note: (words) => { notice = words; }, post: (id, what) => outbox.post(id, what), signIn: () => go('/sign-in') });
   const outbox = createOutbox(page, { me: () => me, threads, thread: (id) => threadOf(id), has: (id) => chatOf(id) !== undefined, apply: (id, event) => apply(id, event), signIn: () => go('/sign-in') });
   const listMenu = createListMenu(page, {
-    chat: (id) => chatOf(id), closeMenu: () => { menu = null; }, isMuted: (c) => isMuted(c), bell: (c) => choices.bell(c), askBlock: (id) => personCard.askBlock(id),
+    chat: (id) => chatOf(id), closeMenu: () => { menu = null; }, isMuted: (c) => isMuted(c), bell: (c) => choices.bell(c), askBlock: (id) => personCard.askBlock(id), callable: (c) => messages.callable(c), call: (c) => messages.callIn(c),
     leaveGroup: (id) => leaveGroup(id), note: (words) => { notice = words; }, refreshList: () => refreshList(), forget: (id, thread) => forget(id, thread),
     look: (c) => choices.look(c), pinned: () => pinnedChats(),
   });
@@ -602,6 +608,14 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     render(view(), root);
     const asked = wantCard && openId !== null ? chatOf(openId) : undefined;
     if (asked?.kind === 'group') { wantCard = false; deps.nav.replace(`/c/${asked.id}`); infoPane.openCard(asked); return; }
+    const wanted = wantAction !== null && openId !== null ? chatOf(openId) : undefined;
+    if (wanted !== undefined) {
+      const action = wantAction;
+      wantAction = null;
+      deps.nav.replace(`/c/${wanted.id}`);
+      if (action === 'call') { if (messages.callable(wanted)) messages.callIn(wanted); }
+      else { showInfo(); if (action === 'media') infoPane.openMedia(wanted); }
+    }
     scheduleExpiry();
     placeMenu();
     showDialogs();
