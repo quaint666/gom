@@ -2,7 +2,7 @@ import { html, nothing, render } from 'lit-html';
 import type { Api, ContactMessage, CustomPack, Failure, Invite, Issued, JoinRequest, Member } from '../api.js';
 import * as icons from '../icons.js';
 import { matches } from '../search.js';
-import { errorBox, formatTime, question, showQuestions } from '../ui.js';
+import { errorBox, formatTime, question, segmented, showQuestions } from '../ui.js';
 import { limits } from '../limits.js';
 import { menuItem, menuPoint, menuView, placeMenu } from '../menu.js';
 import { say } from '../say.js';
@@ -306,12 +306,12 @@ export function mountOwner(root: HTMLElement, api: Api, go: (path: string) => vo
     const past = invites.filter((i) => i.status !== 'active');
     return html`
       <div class="card invite-form">
-        <div class="field"><label for="invite-days">${say.owner.validFor}</label>
-          <select id="invite-days" name="days" @change=${(e: Event) => { days = Number((e.target as HTMLSelectElement).value); }}>
-            ${DAYS.map((d) => html`<option value=${d} ?selected=${d === days}>${say.owner.days(d)}</option>`)}</select></div>
-        <div class="field"><label for="invite-uses">${say.owner.letsIn}</label>
-          <select id="invite-uses" name="uses" @change=${(e: Event) => { uses = Number((e.target as HTMLSelectElement).value); }}>
-            ${USES.map((u) => html`<option value=${u} ?selected=${u === uses}>${u === 0 ? say.owner.anyNumber : say.owner.people(u)}</option>`)}</select></div>
+        <div class="field" data-invite-days><span class="field-title">${say.owner.validFor}</span>
+          ${segmented({ name: 'invite-days', label: say.owner.validFor, value: String(days), options: DAYS.map((d) => [String(d), say.owner.days(d)] as const),
+            onChange: (v) => { days = Number(v); update(); } })}</div>
+        <div class="field" data-invite-uses><span class="field-title">${say.owner.letsIn}</span>
+          ${segmented({ name: 'invite-uses', label: say.owner.letsIn, value: String(uses), options: USES.map((u) => [String(u), u === 0 ? say.owner.anyNumber : say.owner.people(u)] as const),
+            onChange: (v) => { uses = Number(v); update(); } })}</div>
         ${groupField('invite-group', say.owner.addToGroup, group, (v) => { group = v; })}
         <button class="btn" type="button" data-create-invite @click=${makeInvite}>${say.owner.makeInvite}</button>
       </div>

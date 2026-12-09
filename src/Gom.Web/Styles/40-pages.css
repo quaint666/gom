@@ -109,3 +109,4 @@
 .rel[open] > summary::after { transform: rotate(-90deg); }
 .rel ul { margin: 0; padding: 0 14px 12px 32px; }
 .rel li { margin-block: 4px; }
+.field-title { display: block; margin-block-end: 6px; font-weight: 600; }

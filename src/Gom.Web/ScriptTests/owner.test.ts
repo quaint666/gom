@@ -91,29 +91,30 @@ describe('owner page', () => {
     const a = api({ createInvite: vi.fn(async () => ok({ id: 'i3', token: 'TOK', path: '/join/TOK', expiresAt: '2026-12-31T09:00:00Z' })) });
     mountOwner(root, a, vi.fn(), 'https://gom.test', 'invites');
     await flush();
-    const choose = (name: string, value: string) => { const sel = root.querySelector<HTMLSelectElement>(`select[name="${name}"]`)!; sel.value = value; sel.dispatchEvent(new Event('change', { bubbles: true })); };
-    choose('days', '30'); choose('uses', '0');
+    const choose = async (name: string, value: string) => { const r = root.querySelector<HTMLInputElement>(`input[name="invite-${name}"][value="${value}"]`)!; r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); await flush(); };
+    await choose('days', '30'); await choose('uses', '0');
     root.querySelector<HTMLButtonElement>('button[data-create-invite]')!.click();
     await flush();
     expect(a.createInvite).toHaveBeenCalledWith({ days: 30, uses: 0 });
     expect(text(root.querySelector('.card .hint')!)).toContain('30 ngày');
     expect(text(root.querySelector('.card .hint')!)).toContain('bất kỳ ai');
-    choose('uses', '1');
+    await choose('uses', '1');
     root.querySelector<HTMLButtonElement>('button[data-create-invite]')!.click();
     await flush();
     expect(a.createInvite).toHaveBeenLastCalledWith({ days: 30, uses: 1 });
     expect(text(root.querySelector('.card .hint')!)).toContain('một người');
   });
 
-  it('offers 1, 7 and 30 days and 1, 10 or any number of people, with 7 days and 10 people chosen', async () => {
+  it('offers the days and the number of people as buttons in a sliding choice, not lists: 1, 7 and 30 days; 1, 10 or any number, with 7 days and 10 people chosen', async () => {
     mountOwner(root, api(), vi.fn(), 'https://gom.test', 'invites');
     await flush();
-    const days = root.querySelector<HTMLSelectElement>('select[name="days"]')!;
-    const uses = root.querySelector<HTMLSelectElement>('select[name="uses"]')!;
-    expect([...days.options].map((o) => o.value)).toEqual(['1', '7', '30']);
-    expect([...uses.options].map((o) => o.value)).toEqual(['1', '10', '0']);
-    expect(days.value).toBe('7');
-    expect(uses.value).toBe('10');
+    expect(root.querySelector('select[name="days"], select[name="uses"]')).toBeNull();
+    const group = (name: string) => [...root.querySelectorAll<HTMLInputElement>(`input[name="invite-${name}"]`)];
+    expect(group('days').map((r) => r.value)).toEqual(['1', '7', '30']);
+    expect(group('uses').map((r) => r.value)).toEqual(['1', '10', '0']);
+    expect(group('days').find((r) => r.checked)!.value).toBe('7');
+    expect(group('uses').find((r) => r.checked)!.value).toBe('10');
+    expect(text(root.querySelector('[data-invite-uses] .seg')!)).toContain('Không giới hạn');
   });
 
   it('copies the link and says so, or says it failed', async () => {
