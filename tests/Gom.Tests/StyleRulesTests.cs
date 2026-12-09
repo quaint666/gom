@@ -188,6 +188,16 @@ public partial class StyleRulesTests
         Assert.Contains("--danger-press: ", tokens);
     }
 
+    /// <summary>On a wide screen the bar of Settings and Contacts stays put and only the page under it scrolls, so the scrollbar starts below the bar (H: stray pixels at the window's top edge in the installed app).</summary>
+    [Fact]
+    public void The_pane_beside_the_menu_scrolls_under_its_bar_not_as_a_whole()
+    {
+        var dialogs = File.ReadAllText(Path.Combine(StylesDir(), "90-dialogs.css"));
+        Assert.Matches(@"\.settings-pane \{ display: flex; flex-direction: column; min-block-size: 0; overflow: hidden; \}", dialogs);
+        Assert.Matches(@"\.settings-pane > \.page \{[^}]*overflow-y: auto;[^}]*scrollbar-gutter: stable;", dialogs);
+        Assert.DoesNotMatch(@"\.settings-pane \{[^}]*overflow-y: auto", dialogs);
+    }
+
     /// <summary>A dangerous row in a list (remove a friend, block, leave, disband) is a calm row with red icon and words and a faint red wash under the pointer and the finger, not a solid red one (H); and a choice among many is a row that opens a sheet with its chosen option filled.</summary>
     [Fact]
     public void A_dangerous_row_is_calm_and_a_picker_fills_its_chosen_option()

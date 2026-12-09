@@ -112,4 +112,4 @@ form { display: flex; flex-direction: column; gap: 14px; }
    gutter, so a column does not widen or narrow as its list grows past the window or shrinks back (changing place, Friends to Groups). */
 * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 38%, transparent) transparent; }
 *:hover { scrollbar-color: color-mix(in srgb, var(--muted) 70%, transparent) transparent; }
-.items, .msgs, .info, .settings-menu .page, .settings-pane, dialog.pcard, .look-body, .gpick { scrollbar-gutter: stable; }
+.items, .msgs, .info, .settings-menu .page, dialog.pcard, .look-body, .gpick { scrollbar-gutter: stable; }
