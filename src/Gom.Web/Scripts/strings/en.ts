@@ -378,7 +378,6 @@ export const en: Strings = {
     title: 'Contacts',
     plus: 'Add',
     pickOne: 'Pick a friend to see their page.',
-    sharedGroups: 'Groups in common',
     noRequests: 'No requests waiting.',
     optionsFor: (name: string) => `Options for ${name}`,
     friendsTab: 'Friends',

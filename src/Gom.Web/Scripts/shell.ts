@@ -29,6 +29,8 @@ export interface ShellOptions {
   title(page: string): string;
   /** Less motion is asked for. */
   still(): boolean;
+  /** Runs a job when the page has nothing else to do (the places not shown yet are built then); tests pass their own. */
+  idle?: (job: () => void) => void;
 }
 
 export interface Shell {
@@ -56,6 +58,10 @@ export function createShell(o: ShellOptions): Shell {
   const ensure = (v: View): void => { if (!mounted.has(v)) { mounted.add(v); o.mount[v](els[v]); } };
   ensure('chats');
   ensure(now);
+  /** The other places are built hidden once the page is quiet, so the first tap shows a finished screen instead of loading. */
+  const idle = o.idle ?? ((job: () => void) => { if (typeof requestIdleCallback === 'function') requestIdleCallback(job, { timeout: 4000 }); else setTimeout(job, 1500); });
+  let gone = false;
+  for (const v of ORDER) idle(() => { if (!gone) ensure(v); });
 
   const swap = (next: View): void => {
     ensure(next);
@@ -108,7 +114,7 @@ export function createShell(o: ShellOptions): Shell {
 
   return {
     current: () => now,
-    stop() { removeEventListener('popstate', onPop); document.removeEventListener('click', onClick, true); document.removeEventListener('click', onSame); },
+    stop() { gone = true; removeEventListener('popstate', onPop); document.removeEventListener('click', onClick, true); document.removeEventListener('click', onSame); },
     open(path) {
       const place = (Object.keys(PATHS) as View[]).find((v) => PATHS[v] === path);
       if (place !== undefined) { go(place); return true; }
