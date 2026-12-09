@@ -152,6 +152,17 @@ describe('settings: the parts and their addresses', () => {
     expect(open()).toBe('');
   });
 
+  it('keeps the open part while the view fades out to another tab (the address no longer Settings)', async () => {
+    const nav = fakeNav('/settings/appearance');
+    mountSettings(root, api(), vi.fn(), undefined, undefined, nav);
+    await flush();
+    expect(visible()).toEqual(['appearance']);
+    nav.back('/');   // the tab to Chats: the address moves on, this view is still on screen a moment
+    await flush();
+    expect(visible()).toEqual(['appearance']);
+    expect(open()).toBe('appearance');
+  });
+
   it('leaves a click with a modifier key to the browser (a new tab)', async () => {
     const nav = fakeNav('/settings');
     mountSettings(root, api(), vi.fn(), undefined, undefined, nav);
