@@ -35,6 +35,7 @@ public static class ConversationEndpoints
         api.MapPut("/{id:guid}/mute", SetMute);
         api.MapPut("/{id:guid}/look", SetLook);
         api.MapPut("/{id:guid}/pinned", SetPinned);
+        api.MapPut("/pins", OrderPins);
         api.MapPut("/{id:guid}/unread", SetUnread);
         api.MapPut("/{id:guid}/hidden", SetHidden);
         api.MapPost("/{id:guid}/clear", Clear);
@@ -59,7 +60,33 @@ public static class ConversationEndpoints
             if (on && await db.Members.CountAsync(m => m.UserId == me && m.PinnedAt != null && m.ConversationId != id, ct) >= options.Value.MaxPinnedConversations)
                 return Results.Json(new { error = "pin_limit" }, statusCode: StatusCodes.Status409Conflict);
             DateTimeOffset? at = on ? clock.GetUtcNow() : null;
-            await db.Members.Where(m => m.ConversationId == id && m.UserId == me).ExecuteUpdateAsync(s => s.SetProperty(m => m.PinnedAt, at), ct);
+            var end = on ? (await db.Members.Where(m => m.UserId == me && m.PinnedAt != null).MaxAsync(m => (int?)m.PinOrder, ct) ?? -1) + 1 : 0;
+            await db.Members.Where(m => m.ConversationId == id && m.UserId == me).ExecuteUpdateAsync(s => s.SetProperty(m => m.PinnedAt, at).SetProperty(m => m.PinOrder, end), ct);
+            await tx.CommitAsync(ct);
+        }
+        live.ConversationsChanged([me]);
+        return Results.NoContent();
+    }
+
+    public sealed record PinOrderRequest(Guid[]? Order);
+
+    /// <summary>Puts this person's pins in the order given, which names each of them once and nothing else.</summary>
+    private static async Task<IResult> OrderPins(PinOrderRequest request, HttpContext http, GomDbContext db, Chat.Live.LiveDelivery live,
+        Microsoft.Extensions.Options.IOptions<Chat.ChatOptions> options, CancellationToken ct)
+    {
+        if (request.Order is not { } order || order.Length > options.Value.MaxPinnedConversations || order.Distinct().Count() != order.Length) return InvalidSwitch();
+        var me = GomClaims.User(http.User);
+        await using (var tx = await db.Database.BeginTransactionAsync(ct))
+        {
+            await Locks.Person(db, me, ct);
+            var pinned = await db.Members.Where(m => m.UserId == me && m.PinnedAt != null).Select(m => m.ConversationId).ToListAsync(ct);
+            if (order.Length == 0 || pinned.Count != order.Length || !order.All(pinned.Contains)) return InvalidSwitch();
+            for (var i = 0; i < order.Length; i++)
+            {
+                var id = order[i];
+                var place = i;
+                await db.Members.Where(m => m.ConversationId == id && m.UserId == me).ExecuteUpdateAsync(s => s.SetProperty(m => m.PinOrder, place), ct);
+            }
             await tx.CommitAsync(ct);
         }
         live.ConversationsChanged([me]);
@@ -229,7 +256,7 @@ public static class ConversationEndpoints
             orderby (c.LastMessageAt ?? c.CreatedAt) descending
             select new
             {
-                c.Id, c.Kind, c.Title, c.LastSeq, c.JoinApproval, c.Palette, c.Pattern, c.DisappearSeconds, c.AvatarId, m.Role, m.LastReadSeq, m.Muted, m.MutedUntil, m.PinnedAt, m.MarkedUnread, m.HiddenSeq,
+                c.Id, c.Kind, c.Title, c.LastSeq, c.JoinApproval, c.Palette, c.Pattern, c.DisappearSeconds, c.AvatarId, m.Role, m.LastReadSeq, m.Muted, m.MutedUntil, m.PinnedAt, m.PinOrder, m.MarkedUnread, m.HiddenSeq,
                 MemberCount = db.Members.Count(o => o.ConversationId == c.Id),
                 Peer = db.Members.Where(o => o.ConversationId == c.Id && o.UserId != me)
                     .Join(db.Users, o => o.UserId, u => u.Id, (o, u) => new
@@ -256,8 +283,8 @@ public static class ConversationEndpoints
                         && !db.Hides.Any(h => h.UserId == me && h.MessageId == x.Id)).Select(x => new { x.Seq, x.Id }).FirstOrDefault(),
             }).ToListAsync(ct);
 
-        // The announcements first, then pinned ones, the latest pin on top. Hidden ones are listed too, marked, so a search can find them; the page leaves them out of view.
-        var ordered = rows.OrderByDescending(r => r.Kind == ConversationKind.Announce).ThenByDescending(r => r.PinnedAt.HasValue).ThenByDescending(r => r.PinnedAt).ToList();
+        // The announcements first, then pinned ones, in the order this person arranged them. Hidden ones are listed too, marked, so a search can find them; the page leaves them out of view.
+        var ordered = rows.OrderByDescending(r => r.Kind == ConversationKind.Announce).ThenByDescending(r => r.PinnedAt.HasValue).ThenBy(r => r.PinnedAt.HasValue ? r.PinOrder : 0).ToList();
         return Results.Ok(ordered.Select(r => new
         {
             id = r.Id,
