@@ -1,7 +1,6 @@
 import { html, nothing, render } from 'lit-html';
 import { live } from 'lit-html/directives/live.js';
 import type { Api, CustomPack, Failure } from '../api.js';
-import { chooseCrop, type Crop } from '../crop.js';
 import * as icons from '../icons.js';
 import { limits } from '../limits.js';
 import { say } from '../say.js';
@@ -10,21 +9,9 @@ import { errorBox, question, showQuestions } from '../ui.js';
 
 /**
  * "Nhãn dán của tôi": the packs you made, the ones you saved and the standard ones you hid; making a pack from your own pictures, adding to
- * one, taking a picture out, deleting it (asked first). A still picture is cropped first (a square, as for a profile picture) and sent as a
- * PNG; a moving GIF goes as it is. The server makes the small WebP. `edit` opens one pack at once (from the panel's "Sửa", `?pack=`).
+ * one, taking a picture out, deleting it (asked first). A picture goes up as it is (no cropping): the server makes the small WebP, keeping its
+ * shape and see-through parts, and keeps a moving GIF or WebP as sent. `?pack=` opens one pack at once (from the panel's "Sửa").
  */
-
-/** The part of a picture a crop chose, as a PNG (the picture upright, so a phone's turned photos are right). */
-export async function croppedPng(file: File, crop: Crop): Promise<Blob | null> {
-  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => null);
-  if (bitmap === null) return null;
-  const side = Math.max(1, Math.round(crop.size * Math.min(bitmap.width, bitmap.height)));
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = Math.min(side, 1024);
-  canvas.getContext('2d')?.drawImage(bitmap, crop.x * bitmap.width, crop.y * bitmap.height, side, side, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
-}
 
 interface Draft { id: string | null; name: string; stickers: { id: string; code: string }[] }
 
@@ -121,14 +108,7 @@ export function mountMyStickers(root: HTMLElement, api: Api, o: { pack: string |
     busy = true; update();
     for (const file of files) {
       if (draft === null) break;
-      let body: Blob | null = file;
-      if (file.type !== 'image/gif') {
-        const chosen = await chooseCrop(file);
-        if (chosen === null) continue;
-        if (chosen.crop !== undefined) body = await croppedPng(file, chosen.crop);
-      }
-      if (body === null) continue;
-      const result = await api.addSticker(id, body);
+      const result = await api.addSticker(id, file);
       if (result.ok) draft.stickers.push(result.data); else { error ??= result; if (result.error === 'pack_full') break; }
       update();
     }

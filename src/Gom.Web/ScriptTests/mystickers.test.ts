@@ -1,8 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeApi, fail, flush, ok, text } from './helpers.js';
-
-vi.mock('../Scripts/crop.js', () => ({ chooseCrop: vi.fn(async () => ({})) }));
-const { mountMyStickers } = await import('../Scripts/pages/mystickers.js');
+import { mountMyStickers } from '../Scripts/pages/mystickers.js';
 
 const code = 'c-0f8fad5bd9cb469fa16570867728950e';
 const pack = (over: Record<string, unknown> = {}) => ({ id: 'p1', name: 'Mèo nhà mình', standard: false, mine: true, saved: false, hidden: false, maker: 'Bạn', stickers: [{ id: 's1', code }], ...over });
