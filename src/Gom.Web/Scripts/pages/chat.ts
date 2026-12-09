@@ -7,12 +7,15 @@ import { linkify } from '../linkify.js';
 import { CLIP, avatarTone, buildThread, callLength, callPreview, callTitle, clock, initials, listTime, mergeMedia, mergeMessages, missedByMe, noticeText, playLength, type Shown, type ThreadItem } from '../chat/model.js';
 import type { LiveControl, LiveHandlers } from '../chat/live.js';
 import * as icons from '../icons.js';
-import { PRESS_SLOP_PX, endsHold, forgetHold, menuItem, menuPoint, openedByHold, placeMenu as placeMenuAt, pressOnShade } from '../menu.js';
+import { endsHold, forgetHold, menuItem, menuPoint, placeMenu as placeMenuAt, pressOnShade } from '../menu.js';
 import { createInfoPane } from '../chat/infopane.js';
 import { createFriendNotices } from '../chat/friendnotices.js';
 import { createMentions } from '../chat/mentions.js';
 import { createTyping } from '../chat/typing.js';
 import { createViewer } from '../chat/viewer.js';
+import { createChoices } from '../chat/choices.js';
+import { createGestures } from '../chat/gestures.js';
+import { EMOJI, HEART, createReactions } from '../chat/reactions.js';
 import { createListMenu } from '../chat/listmenu.js';
 import { createOutbox } from '../chat/outbox.js';
 import type { Thread } from '../chat/store.js';
@@ -24,14 +27,12 @@ import { createVoiceBar } from '../chat/voicebar.js';
 import type { Page } from '../chat/page.js';
 import { createPicker } from '../chat/picker.js';
 import { createPushOffer } from '../chat/pushoffer.js';
-import { dismissDialog, dismissMenu, leave, leaveInfo, leaveSheet, motionAllowed, slideThread } from '../motion.js';
-import { swipeReady, swiped, SWIPE_READY } from '../swipe.js';
+import { dismissMenu, leaveInfo, leaveSheet, slideThread } from '../motion.js';
 import { avatarUrl, errorBox, outside } from '../ui.js';
 import { matches } from '../search.js';
 import { clip, errorText, formatSize } from '../text.js';
 import { isAppFile } from '../appfiles.js';
-import { storedPattern, type Palette, type Pattern } from '../theme.js';
-import { lookPicker, type LookTab } from '../lookpicker.js';
+import { storedPattern } from '../theme.js';
 import { limits } from '../limits.js';
 import { say } from '../say.js';
 import { mountWaiting } from './waiting.js';
@@ -92,10 +93,6 @@ const shelf = (a: Attachment): 'image' | 'file' => a.kind === 'file' ? 'file' : 
 /** The mark on your own message: one check when sent, two when seen, none otherwise. */
 type Tick = 'sent' | 'seen' | null;
 
-/** The reactions the server accepts, in the order they are offered. */
-const EMOJI = ['👍', '❤️', '😆', '😮', '😢', '😡'] as const;
-/** What a double tap on a message chooses. */
-const HEART = EMOJI[1];
 const CONVERSATION_PATH = /^\/c\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
 const GAP_NEAR_BOTTOM_PX = 80;
 
@@ -114,8 +111,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   let scrollAnchor: number | null = null;
   /** `at` is where it was asked for (the pointer or the button), so a mouse gets it there; a finger always gets the sheet at the bottom. */
   let menu: { id: string; confirming: boolean; hide?: boolean; at?: { x: number; y: number } } | null = null;
-  /** The card of who reacted that a finger opened (a mouse or the keyboard shows it by hovering or focusing the chip instead). */
-  let whoOpen: { id: string; emoji: string } | null = null;
   /** The search bar of the open conversation: what was asked, and what came back (null while waiting for the first answer). */
   /** Messages that just arrived from someone else in the open chat: they rise in once, and are forgotten a moment later. */
   const fresh = new Set<string>();
@@ -139,12 +134,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   let filter = '';
   /** Your friends, asked for when a search above the list starts, so it finds a friend you have not written to yet. */
   let friends: Person[] | null = null;
-  /** The conversation whose "for how long" choices are open, when its bell was tapped to mute it. */
-  let muting: string | null = null;
-  /** The colour and background being chosen for a conversation (null: each person's own), from its info panel. */
-  let looking: { id: string; tab: LookTab; palette: string | null; pattern: string | null; busy: boolean; error: Failure | null } | null = null;
-  /** An app file whose card was tapped: asked about before it is saved. */
-  let appFile: Attachment | null = null;
   /** What copying a message said ("copied", or that it could not be), and the timer (COPY_NOTE_MS) that takes it away. It shows just above the message field. */
   let copyNote: { text: string; timer: number } | null = null;
   const page: Page = { root, api, deps, update: () => update(), fail: (failure) => handleFailure(failure) };
@@ -177,8 +166,17 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   const tray = createTray(page, { openId: () => openId, thread: (id) => threadOf(id), note: (words) => { notice = words; }, post: (id, what) => outbox.post(id, what), signIn: () => go('/sign-in') });
   const outbox = createOutbox(page, { me: () => me, threads, thread: (id) => threadOf(id), has: (id) => chatOf(id) !== undefined, apply: (id, event) => apply(id, event), signIn: () => go('/sign-in') });
   const listMenu = createListMenu(page, {
-    chat: (id) => chatOf(id), closeMenu: () => { menu = null; }, isMuted: (c) => isMuted(c), bell: (c) => onBell(c), askBlock: (id) => personCard.askBlock(id),
+    chat: (id) => chatOf(id), closeMenu: () => { menu = null; }, isMuted: (c) => isMuted(c), bell: (c) => choices.bell(c), askBlock: (id) => personCard.askBlock(id),
     leaveGroup: (id) => leaveGroup(id), note: (words) => { notice = words; }, refreshList: () => refreshList(), forget: (id, thread) => forget(id, thread),
+  });
+  const choices = createChoices(page, { chats: () => chats, isMuted: (c) => isMuted(c) });
+  const reactions = createReactions(page, {
+    me: () => me, chat: (id) => chatOf(id), memberPicture: (conversation, userId) => memberPicture(conversation, userId),
+    avatar: (name, picture, size) => avatar(name, picture, size), closeMenu: () => { menu = null; }, error: (failure) => { error = failure; },
+  });
+  const gestures = createGestures(page, {
+    myId: () => me?.id, openMenu: (m, at) => { menu = { id: m.id, confirming: false, ...(at ? { at } : {}) }; update(); },
+    reply: (m) => startReply(m), heart: (m) => void reactions.set(m, HEART),
   });
   const viewer = createViewer(page, {
     openId: () => openId, myId: () => me?.id, thread: (id) => threadOf(id), media: (id) => mediaOf(id),
@@ -303,7 +301,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
         <div class="ask"><button class="btn small" type="button" data-confirm-recall @click=${() => void recall(m)}>${say.chat.recall}</button>
         <button class="btn secondary small" type="button" data-cancel-recall @click=${close}>${say.common.cancel}</button></div>` : html`
         <div class="emoji-row" role="group" aria-label=${say.chat.react}>${EMOJI.map((e) => html`
-          <button class="emoji" type="button" data-react=${e} aria-label=${say.chat.reactWith(e)} @click=${() => void setReaction(m, e)}>${e}</button>`)}</div>
+          <button class="emoji" type="button" data-react=${e} aria-label=${say.chat.reactWith(e)} @click=${() => void reactions.set(m, e)}>${e}</button>`)}</div>
         <div class="items-grid">
         ${chatOf(m.conversationId)?.kind === 'announce' ? nothing : menuItem('reply', icons.reply(), say.chat.reply, () => startReply(m))}
         ${m.sticker ? nothing : menuItem('copy', icons.copy(), say.chat.copy, () => void copyText(m))}
@@ -326,32 +324,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   const saveItem = (a: Attachment): TemplateResult => html`
     <a class="mi" role="menuitem" href=${`/api/attachments/${a.id}`} download=${a.name} data-save
       @click=${() => { window.setTimeout(() => { menu = null; update(); }, 0); }}>${icons.download()}<span>${say.chat.save}</span></a>`;
-
-  /** Someone who reacted, as their badge shows them: you by your own picture, others by their group's or the 1:1 chat's. */
-  const reactorPicture = (conversation: string, id: string): string | null | undefined => id === me?.id ? me.avatar
-    : memberPicture(conversation, id) ?? (chatOf(conversation)?.peer?.id === id ? chatOf(conversation)?.peer?.avatar : null);
-
-  /**
-   * The reactions under a message: each emoji with how many chose it; yours is marked. Beside each chip is the card of who chose it,
-   * shown while a mouse hovers or the keyboard focuses the chip (CSS), or opened by a finger's tap. A click with a mouse chooses the
-   * emoji or takes yours back; a finger does that from the message's menu or a double tap, since its tap opens the card.
-   */
-  const chips = (m: Shown) => m.deleted || !m.reactions || m.reactions.length === 0 ? nothing : html`
-    <div class="reacts">${m.reactions.map((r) => {
-      const mine = r.users.some((u) => u.id === me?.id);
-      const open = whoOpen?.id === m.id && whoOpen.emoji === r.emoji;
-      return html`<span class="chipbox" @pointerenter=${placeWho} @focusin=${placeWho} @pointerleave=${unhush} @focusout=${unhush}>
-        <button class="chip ${mine ? 'mine' : ''}" type="button" data-chip=${r.emoji} aria-pressed=${mine ? 'true' : 'false'}
-          aria-label=${`${r.emoji}: ${r.users.map((u) => u.id === me?.id ? say.common.you : u.displayName).join(', ')}`}
-          @keydown=${(e: KeyboardEvent) => { if (e.key !== 'Escape') return; if (open) { e.stopPropagation(); closeWho(); } else (e.currentTarget as HTMLElement).closest('.chipbox')?.toggleAttribute('data-hush', true); }}
-          @click=${(e: MouseEvent) => tapChip(e, m, r.emoji, mine)}>${r.emoji}<span>${r.users.length}</span></button>
-        <div class="who-pop" aria-hidden="true" ?data-open=${open}><div class="who-head"><span>${r.emoji}</span><span>${r.users.length}</span></div><ul>${r.users.map((u) => {
-          const you = u.id === me?.id;
-          return you
-            ? html`<li class="own" data-remove @click=${() => removeMine(m)}>${avatar(me!.displayName, reactorPicture(m.conversationId, u.id), 'sm')}<span class="two"><span>${say.common.you}</span><span class="rm">${deps.coarsePointer() ? say.chat.tapToRemove : say.chat.clickToRemove}</span></span></li>`
-            : html`<li>${avatar(u.displayName, reactorPicture(m.conversationId, u.id), 'sm')}<span>${u.displayName}</span></li>`;
-        })}</ul></div></span>`;
-    })}</div>`;
 
   /** What a quote or the reply bar says of a message: its words, or with none, what it carried. */
   const quoted = (r: Reply) => r.snippet !== '' && r.snippet !== null ? r.snippet
@@ -473,7 +445,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
         : a.audio === true ? audioCard(a)
         : isAppFile(a.name) ? html`
         <a class="filecard" href=${`/api/attachments/${a.id}`} download=${a.name} data-file=${a.id} data-app-file
-          @click=${(e: MouseEvent) => { e.preventDefault(); appFile = a; update(); }}>${icons.file()}
+          @click=${(e: MouseEvent) => { e.preventDefault(); choices.askAppFile(a); }}>${icons.file()}
           <span class="fi"><b>${a.name}</b><small>${formatSize(a.size)}</small></span>${icons.download()}</a>
         <p class="appwarn" data-app-file-warning>${icons.alert()}<span>${say.chat.appFileWarning}</span></p>`
         : html`
@@ -505,11 +477,11 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
         ${item.mine ? tools : nothing}
         ${others ? (item.last ? html`<button class="av-btn" type="button" data-avatar=${m.sender.id} aria-label=${m.sender.displayName} @click=${() => personCard.open(m.sender.id)}>${avatar(m.sender.displayName, memberPicture(m.conversationId, m.sender.id), 'sm')}</button>` : html`<div class="sp"></div>`) : nothing}
         <div class="bcol">
-        <div class="bub" title=${clock(m.createdAt)} @contextmenu=${(e: MouseEvent) => onContext(e, m, hasMenu)} @pointerdown=${(e: PointerEvent) => { pressStart(e, m, hasMenu); swipeStart(e, m, item.mine, answerable); }}
-          @pointermove=${(e: PointerEvent) => { pressMove(e); swipeMove(e); }} @pointerup=${(e: PointerEvent) => { swipeEnd(true); tapEnd(e, m); pressEnd(); }}
-          @pointercancel=${() => { swipeEnd(false); pressEnd(); }} @pointerleave=${pressEnd}>${others && item.first ? html`<button class="sender" type="button" data-sender=${m.sender.id} @click=${(e: MouseEvent) => { e.stopPropagation(); personCard.open(m.sender.id); }}>${m.sender.displayName}</button>` : nothing}${m.deleted ? html`<span class="txt gone">${recalledText(item.mine, others ? m.sender.displayName : null)}</span>` : html`${m.reply ? quote(m.reply, m.conversationId) : nothing}${m.sticker ? html`<img class="stk" data-sticker=${m.sticker} src=${stickerUrl(m.sticker)} alt=${say.common.stickerNamed(stickerName(m.sticker))} width="120" height="120" draggable="false">` : nothing}${attachmentsOf(m)}${m.body === '' ? nothing : html`<span class="txt">${words(m.body, m)}</span>`}`}
+        <div class="bub" title=${clock(m.createdAt)} @contextmenu=${(e: MouseEvent) => gestures.context(e, m, hasMenu)} @pointerdown=${(e: PointerEvent) => { gestures.pressStart(e, m, hasMenu); gestures.swipeStart(e, m, item.mine, answerable); }}
+          @pointermove=${(e: PointerEvent) => { gestures.pressMove(e); gestures.swipeMove(e); }} @pointerup=${(e: PointerEvent) => { gestures.swipeEnd(true); gestures.tapEnd(e, m); gestures.pressEnd(); }}
+          @pointercancel=${() => { gestures.swipeEnd(false); gestures.pressEnd(); }} @pointerleave=${gestures.pressEnd}>${others && item.first ? html`<button class="sender" type="button" data-sender=${m.sender.id} @click=${(e: MouseEvent) => { e.stopPropagation(); personCard.open(m.sender.id); }}>${m.sender.displayName}</button>` : nothing}${m.deleted ? html`<span class="txt gone">${recalledText(item.mine, others ? m.sender.displayName : null)}</span>` : html`${m.reply ? quote(m.reply, m.conversationId) : nothing}${m.sticker ? html`<img class="stk" data-sticker=${m.sticker} src=${stickerUrl(m.sticker)} alt=${say.common.stickerNamed(stickerName(m.sticker))} width="120" height="120" draggable="false">` : nothing}${attachmentsOf(m)}${m.body === '' ? nothing : html`<span class="txt">${words(m.body, m)}</span>`}`}
           ${showTime ? html`<span class="ts">${m.editedAt && !m.deleted ? html`<span class="edited">${say.chat.edited}</span>` : nothing}${sending ? html`<span class="sending" role="img" aria-label=${m.state === 'sending' ? say.chat.sending : say.chat.waiting}>${icons.clock()}</span>` : clock(m.createdAt)}${tick === null ? nothing : html` <span class=${`tick t-${tick}`} role="img" aria-label=${tick === 'seen' ? say.chat.seen : say.chat.delivered}>${tick === 'seen' ? icons.checks() : icons.check()}</span>`}</span>` : html`<span class="sr-only">${clock(m.createdAt)}</span>`}</div>
-        ${chips(m)}
+        ${reactions.chips(m)}
         </div>
         ${!item.mine ? tools : nothing}
       </div>
@@ -705,8 +677,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   const infoActions = (c: Conversation) => html`
       <div class="info-actions">
         <button class="btn secondary small" type="button" data-info-search aria-label=${say.chat.searchMessages} title=${say.chat.searchMessages} @click=${() => { if (paneNow?.page) closeInfoPage(); search.start(); }}>${icons.search()}<span class="lbl">${say.chat.searchMessages}</span></button>
-        <button class="btn secondary small" type="button" data-info-mute aria-label=${isMuted(c) ? say.common.unmute : say.common.mute} title=${isMuted(c) ? say.common.unmute : say.common.mute} @click=${() => onBell(c)}>${isMuted(c) ? icons.bellOff() : icons.bell()}<span class="lbl">${isMuted(c) ? say.common.unmute : say.common.mute}</span></button>
-        ${c.kind === 'announce' ? nothing : html`<button class="btn secondary small" type="button" data-info-look aria-label=${say.chat.look} title=${say.chat.look} @click=${() => { looking = { id: c.id, tab: 'colour', palette: c.palette ?? null, pattern: c.pattern ?? null, busy: false, error: null }; update(); }}>${icons.palette()}<span class="lbl">${say.chat.look}</span></button>`}
+        <button class="btn secondary small" type="button" data-info-mute aria-label=${isMuted(c) ? say.common.unmute : say.common.mute} title=${isMuted(c) ? say.common.unmute : say.common.mute} @click=${() => choices.bell(c)}>${isMuted(c) ? icons.bellOff() : icons.bell()}<span class="lbl">${isMuted(c) ? say.common.unmute : say.common.mute}</span></button>
+        ${c.kind === 'announce' ? nothing : html`<button class="btn secondary small" type="button" data-info-look aria-label=${say.chat.look} title=${say.chat.look} @click=${() => choices.look(c)}>${icons.palette()}<span class="lbl">${say.chat.look}</span></button>`}
       </div>
       ${isMuted(c) && c.mutedUntil ? html`<p class="hint" data-muted-until>${say.chat.mutedUntil(clock(c.mutedUntil))}</p>` : nothing}`;
 
@@ -807,7 +779,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
           ${c === undefined ? nothing : html`<button class="ib wide" type="button" data-search aria-label=${say.chat.searchIn} aria-expanded=${search.isOpen() ? 'true' : 'false'}
             @click=${() => search.toggle()}>${icons.search()}</button>
           <button class="ib wide" type="button" data-mute aria-pressed=${isMuted(c) ? 'true' : 'false'}
-            aria-label=${isMuted(c) ? say.chat.unmuteAgain : say.common.mute} @click=${() => onBell(c)}>${isMuted(c) ? icons.bellOff() : icons.bell()}</button>`}
+            aria-label=${isMuted(c) ? say.chat.unmuteAgain : say.common.mute} @click=${() => choices.bell(c)}>${isMuted(c) ? icons.bellOff() : icons.bell()}</button>`}
           ${c === undefined ? nothing : html`<button class="ib info-btn" type="button" data-info aria-label=${say.chat.info} aria-pressed=${infoOpen ? 'true' : 'false'} @click=${toggleInfo}>${icons.info()}</button>
             <button class="ib info-page-btn" type="button" data-info-page-open aria-label=${say.chat.info} @click=${openInfoPage}>${icons.info()}</button>`}
         </header>
@@ -918,11 +890,11 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       ${openId !== null && infoPage && chatOf(openId) !== undefined ? infoSheet(chatOf(openId)!, threadOf(openId)) : nothing}
       ${listMenu.view()}
       ${openId === null ? personCard.view() : nothing}
-      ${muteView()}
+      ${choices.muteView()}
       ${openId !== null && chatOf(openId)?.kind === 'group' ? infoPane.overlays(chatOf(openId)!) : nothing}
-      ${appFileView()}
+      ${choices.appFileView()}
       ${forward.shareView()}
-      ${lookView()}
+      ${choices.lookView()}
       ${listMenu.undoView()}
       ${notices.view()}
     </div>`;
@@ -1315,98 +1287,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     return c.muted === true && (c.mutedUntil == null || Date.parse(c.mutedUntil) > deps.now().getTime());
   }
 
-  /** The bell: one tap turns a muted conversation back on; otherwise it asks for how long. */
-  function onBell(c: Conversation): void {
-    if (isMuted(c)) void setMuted(c, false, null);
-    else { muting = c.id; update(); }
-  }
-
-  /** Zalo's choices, which the family knows. The phone works out the end, so "8 in the morning" is its own morning. */
-  const MUTE_CHOICES: ReadonlyArray<readonly [string, string, (now: Date) => Date | null]> = [
-    ['1h', say.chat.muteFor1h, (now) => new Date(now.getTime() + 3_600_000)],
-    ['4h', say.chat.muteFor4h, (now) => new Date(now.getTime() + 4 * 3_600_000)],
-    ['8am', say.chat.muteTill8, (now) => { const d = new Date(now); d.setHours(8, 0, 0, 0); if (d <= now) d.setDate(d.getDate() + 1); return d; }],
-    ['always', say.chat.muteAlways, () => null],
-  ];
-
-  const muteView = () => {
-    const c = muting === null ? undefined : chats?.find((x) => x.id === muting);
-    if (c === undefined) return nothing;
-    const close = () => dismissDialog(root.querySelector('[data-mute-panel]'), () => { muting = null; update(); });
-    return html`
-      <dialog class="pcard mutes" aria-labelledby="mute-title" data-mute-panel data-modal @close=${close} @click=${outside(close)}
-        @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); close(); } }}>
-        <div class="pcard-head"><h2 id="mute-title">${say.common.mute}</h2><button class="ib" type="button" aria-label=${say.common.close} @click=${close}>${icons.close()}</button></div>
-        <ul class="info-list">${MUTE_CHOICES.map(([key, label, end]) => html`
-          <li><button class="info-person" type="button" data-mute-for=${key} @click=${() => { muting = null; void setMuted(c, true, end(deps.now())); }}>${label}</button></li>`)}</ul>
-      </dialog>`;
-  };
-
-  /**
-   * A conversation's own colour and background, for everyone in it: two tabs, each with "each person's own" first, then Save. The
-   * dots and tiles are the same ones Settings shows. On a phone it is a sheet from the bottom, like the other dialogs.
-   */
-  const lookView = () => {
-    const l = looking;
-    if (l === null) return nothing;
-    const close = () => dismissDialog(root.querySelector('[data-look-panel]'), () => { looking = null; update(); });
-    const save = async () => {
-      l.busy = true; l.error = null; update();
-      const result = await api.setLook(l.id, l.palette, l.pattern);
-      if (!result.ok) { l.busy = false; l.error = result; update(); return; }
-      const c = chats?.find((x) => x.id === l.id);
-      if (c !== undefined) { c.palette = l.palette; c.pattern = l.pattern; }
-      close();
-    };
-    return html`
-      <dialog class="pcard look" aria-labelledby="look-title" aria-describedby="look-note" data-look-panel data-modal @close=${close} @click=${outside(close)}
-        @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); close(); } }}>
-        <div class="pcard-head look-head"><h2 id="look-title">${say.chat.look}</h2><button class="ib" type="button" aria-label=${say.common.close} @click=${close}>${icons.close()}</button></div>
-        <p class="hint" id="look-note">${say.chat.lookNote}</p>
-        ${lookPicker({ tab: l.tab, onTab: (tab) => { l.tab = tab; update(); }, palette: l.palette as Palette | null, pattern: l.pattern as Pattern | null, each: true,
-          onPalette: (chosen) => { l.palette = chosen; update(); }, onPattern: (chosen) => { l.pattern = chosen; update(); } })}
-        ${errorBox(l.error)}
-        <button class="btn" type="button" data-look-save ?disabled=${l.busy} @click=${() => void save()}>${say.chat.lookSave}</button>
-      </dialog>`;
-  };
-
-  /** The question before an app file is saved. "Không" is the easy answer; "Vẫn tải" saves it as the card's link would have. */
-  const appFileView = () => {
-    const a = appFile;
-    if (a === null) return nothing;
-    const close = () => dismissDialog(root.querySelector('[data-app-file-panel]'), () => { appFile = null; update(); });
-    const save = () => {
-      const link = document.createElement('a');
-      link.href = `/api/attachments/${a.id}`;
-      link.download = a.name;
-      link.click();
-      close();
-    };
-    return html`
-      <dialog class="pcard appq" aria-labelledby="appfile-q" aria-describedby="appfile-note" data-app-file-panel data-modal @close=${close}
-        @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); close(); } }}>
-        <h2 id="appfile-q">${say.chat.appFileQ}</h2>
-        <p id="appfile-note" class="hint">${say.chat.appFileNote}</p>
-        <p class="hint"><b>${a.name}</b></p>
-        <div class="pcard-actions">
-          <button class="btn secondary" type="button" data-app-file-no @click=${close}>${say.common.no}</button>
-          <button class="btn secondary danger-text" type="button" data-app-file-yes @click=${save}>${say.chat.appFileYes}</button>
-        </div>
-      </dialog>`;
-  };
-
-  /** Shows the new state at once, and puts it back with the reason if the server says no. */
-  async function setMuted(c: Conversation, muted: boolean, until: Date | null): Promise<void> {
-    const before = { muted: c.muted, mutedUntil: c.mutedUntil };
-    c.muted = muted;
-    c.mutedUntil = until?.toISOString() ?? null;
-    update();
-    const result = await api.setMute(c.id, muted, until?.toISOString());
-    if (result.ok) return;
-    Object.assign(c, before);
-    handleFailure(result);
-  }
-
   // ---- opening the menu without the button
 
   /** Takes a conversation out of the list; with `thread`, what this page holds of its messages goes too. */
@@ -1427,104 +1307,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     if (e.clientX !== 0 || e.clientY !== 0) return { x: e.clientX, y: e.clientY };
     const r = (e.currentTarget as HTMLElement | null)?.getBoundingClientRect();
     return { x: r?.left ?? 0, y: r?.bottom ?? 0 };
-  }
-
-  /** Right-click (or the context-menu key) on a message that has a menu opens it there, instead of the browser's own. */
-  function onContext(e: MouseEvent, m: Shown, hasMenu: boolean): void {
-    if (!hasMenu) return;
-    // On an address, the browser's own menu (open, copy the address) is the one wanted.
-    if (!deps.coarsePointer() && (e.target as Element | null)?.closest?.('a.ext')) return;
-    e.preventDefault();
-    menu = { id: m.id, confirming: false, at: { x: e.clientX, y: e.clientY } };
-    update();
-  }
-
-  /** A finger held on a message for this long opens its menu. */
-  const LONG_PRESS_MS = 450;
-  let press: { timer: number; x: number; y: number } | null = null;
-
-  function pressStart(e: PointerEvent, m: Shown, hasMenu: boolean): void {
-    pressEnd();
-    if (!hasMenu || e.pointerType !== 'touch') return;
-    const timer = deps.timer.set(() => { press = null; openedByHold(); menu = { id: m.id, confirming: false }; update(); }, LONG_PRESS_MS);
-    press = { timer, x: e.clientX, y: e.clientY };
-  }
-
-  function pressMove(e: PointerEvent): void {
-    if (press !== null && Math.hypot(e.clientX - press.x, e.clientY - press.y) > PRESS_SLOP_PX) pressEnd();
-  }
-
-  function pressEnd(): void {
-    if (press === null) return;
-    deps.timer.clear(press.timer);
-    press = null;
-  }
-
-  /**
-   * Swipe to reply (a phone): a finger that drags a message sideways, someone else's to the right and your own to the left, moves it
-   * with the finger and brings in a round reply arrow on the side it leaves; letting go past `SWIPE_READY` starts the reply, as
-   * "Trả lời" in the menu does. A finger that first moves up or down is scrolling, and one that moves the other way is not a swipe.
-   * The row moves through a custom property (the page's policy allows no style attribute) and only while it is dragged.
-   */
-  let swipe: { row: HTMLElement; m: Shown; mine: boolean; x: number; y: number; moved: number; live: boolean } | null = null;
-
-  function swipeStart(e: PointerEvent, m: Shown, mine: boolean, hasMenu: boolean): void {
-    swipeEnd(false);
-    if (!hasMenu || e.pointerType !== 'touch' || !deps.coarsePointer()) return;
-    const row = (e.currentTarget as Element | null)?.closest<HTMLElement>('.mrow') ?? null;
-    if (row !== null) swipe = { row, m, mine, x: e.clientX, y: e.clientY, moved: 0, live: false };
-  }
-
-  function swipeMove(e: PointerEvent): void {
-    if (swipe === null) return;
-    const dx = e.clientX - swipe.x;
-    const dy = e.clientY - swipe.y;
-    if (!swipe.live) {
-      if (Math.hypot(dx, dy) <= PRESS_SLOP_PX) return;
-      if (Math.abs(dy) >= Math.abs(dx) || swiped(dx, swipe.mine) === 0) { swipe = null; return; }
-      swipe.live = true;
-      lastTap = null;
-      swipe.row.classList.add('swiping');
-    }
-    swipe.moved = swiped(dx, swipe.mine);
-    swipe.row.style.setProperty('--swipe', `${swipe.mine ? -swipe.moved : swipe.moved}px`);
-    swipe.row.style.setProperty('--swipe-on', String(Math.min(1, swipe.moved / SWIPE_READY)));
-    swipe.row.toggleAttribute('data-swipe-ready', swipeReady(swipe.moved));
-  }
-
-  /** The finger lifted (`release`) or the touch was taken away (a scroll the browser started, a call). */
-  function swipeEnd(release: boolean): void {
-    const s = swipe;
-    swipe = null;
-    if (s === null || !s.live) return;
-    const from = s.mine ? -s.moved : s.moved;
-    s.row.classList.remove('swiping');
-    s.row.removeAttribute('data-swipe-ready');
-    s.row.style.removeProperty('--swipe');
-    s.row.style.removeProperty('--swipe-on');
-    // The row comes back: it was moved only while dragged, so there is nothing left to undo at rest.
-    if (typeof s.row.animate === 'function' && motionAllowed()) s.row.animate([{ left: `${from}px` }, { left: '0px' }], { duration: 160, easing: 'ease-out' });
-    if (release && swipeReady(s.moved)) startReply(s.m);
-  }
-
-  /** Two taps on one message this close together (in milliseconds) are a double tap. */
-  const DOUBLE_TAP_MS = 300;
-  let lastTap: { id: string; at: number } | null = null;
-
-  /**
-   * A double tap with a finger hearts the message, as Messenger does: it adds ❤️ (and replaces another reaction of yours) and never takes
-   * one back. A tap that has a meaning of its own (a picture, a link, a quote, a button, a player) is not counted. Called as the finger
-   * lifts, before the press is ended: a press is kept only for a finger, and still there means it was a plain tap, not a hold or a scroll.
-   */
-  function tapEnd(e: PointerEvent, m: Shown): void {
-    if (press === null) return;
-    const first = lastTap;
-    lastTap = null;
-    if ((e.target as Element | null)?.closest?.('a, button, video, audio')) return;
-    const at = deps.now().getTime();
-    if (first === null || first.id !== m.id || at - first.at > DOUBLE_TAP_MS) { lastTap = { id: m.id, at }; return; }
-    if (m.reactions?.some((r) => r.emoji === HEART && r.users.some((u) => u.id === me?.id))) return;
-    void setReaction(m, HEART);
   }
 
   // ---- editing
@@ -1557,72 +1339,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     t.draft = '';
     update();
   }
-
-  // ---- reactions
-
-  /** Chooses an emoji for a message, or (null) takes yours back. The change comes back through the stream and is drawn then. */
-  async function setReaction(m: Shown, emoji: string | null): Promise<void> {
-    menu = null;
-    const result = emoji === null ? await api.unreact(m.conversationId, m.id) : await api.react(m.conversationId, m.id, emoji);
-    if (!result.ok) { error = result; update(); return; }
-    error = null;
-    update();
-  }
-
-  /**
-   * Your own row in a reaction's card was pressed (a finger or a mouse): takes your reaction back, as the chip does with a mouse. A card a
-   * finger opened closes as it goes, as Messenger's does; a mouse's card goes with the chip.
-   */
-  function removeMine(m: Shown): void {
-    if (whoOpen !== null) closeWho();
-    void setReaction(m, null);
-  }
-
-  /** A chip pressed: with a finger it opens (or, pressed again, closes) the card of who chose that emoji; with a mouse or a key it chooses. */
-  function tapChip(e: MouseEvent, m: Shown, emoji: string, mine: boolean): void {
-    if (!deps.coarsePointer()) { void setReaction(m, mine ? null : emoji); return; }
-    if (whoOpen?.id === m.id && whoOpen.emoji === emoji) { closeWho(); return; }
-    whoOpen = { id: m.id, emoji };
-    update();
-    placeWho({ currentTarget: (e.currentTarget as HTMLElement).closest('.chipbox') });
-    document.addEventListener('pointerdown', pressOutsideWho, true);
-  }
-
-  /**
-   * A press anywhere but the open card's chip closes it, and still does what it presses (the header, the message field, a link). Heard on
-   * the whole document while a card is open, as a shade could not cover the page from inside a message row.
-   */
-  function pressOutsideWho(e: PointerEvent): void {
-    if ((e.target as Element | null)?.closest?.('.chipbox')?.querySelector('.who-pop[data-open]')) return;   // its own chip: the tap toggles
-    closeWho();
-  }
-
-  /** The finger's card closed (a press elsewhere, the chip again, Escape): it shrinks a little and fades, as a menu does on a computer. */
-  function closeWho(): void {
-    document.removeEventListener('pointerdown', pressOutsideWho, true);
-    leave(root.querySelector('.who-pop[data-open]'), [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.96)' }], 100, () => { whoOpen = null; update(); });
-  }
-
-  /**
-   * Places a chip's card before it shows: above the chip, or below it when the messages pane has no room above; and on the chip's own
-   * side (its bubble's corner), or the other side when that would leave the screen. Measured hidden, so the numbers stay in the stylesheet.
-   */
-  function placeWho(e: { currentTarget: EventTarget | null }): void {
-    const box = e.currentTarget as HTMLElement | null;
-    const pop = box?.querySelector<HTMLElement>('.who-pop');
-    if (!box || !pop) return;
-    pop.removeAttribute('data-below');
-    pop.removeAttribute('data-flip');
-    pop.toggleAttribute('data-measure', true);
-    const card = pop.getBoundingClientRect();
-    pop.removeAttribute('data-measure');
-    const pane = box.closest('.msgs')?.getBoundingClientRect();
-    if (pane && card.top < pane.top) pop.toggleAttribute('data-below', true);
-    if (card.left < 0 || card.right > document.documentElement.clientWidth) pop.toggleAttribute('data-flip', true);
-  }
-
-  /** Escape hid a hover card; it may show again once the pointer or the focus has left its chip. */
-  const unhush = (e: Event): void => { (e.currentTarget as HTMLElement).removeAttribute('data-hush'); };
 
   // ---- pinned messages
 
