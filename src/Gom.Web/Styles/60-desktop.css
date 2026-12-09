@@ -64,8 +64,12 @@
 .gnav .danger, .gnav .danger .lead-i { color: var(--err-text); }
 .gnav .danger .lead-i { background: transparent; }
 /* A dangerous row goes red under the pointer and the finger (not the green of the others), so it is not tapped by accident; it asks first anyway. */
-.gnav .danger:hover, .gnav .danger:active { background: color-mix(in srgb, var(--err-text) 12%, var(--surface)); }
-.gnav .danger:hover .chev, .gnav .danger:active .chev { background: var(--err-text); color: var(--surface); }
+.gnav .danger:active { background: color-mix(in srgb, var(--err-text) 12%, var(--surface)); }
+.gnav .danger:active .chev { background: var(--err-text); color: var(--surface); }
+@media (hover: hover) {
+  .gnav .danger:hover { background: color-mix(in srgb, var(--err-text) 12%, var(--surface)); }
+  .gnav .danger:hover .chev { background: var(--err-text); color: var(--surface); }
+}
 .gsub { display: flex; align-items: center; gap: 6px; margin-inline-start: -8px; }
 .gsub b { font-size: 17px; }
 .gadd { display: flex; align-items: center; gap: 14px; min-block-size: 56px; padding: 8px 0; border: 0; background: none; color: var(--link); font: inherit; font-weight: 600; text-align: start; cursor: pointer; }

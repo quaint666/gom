@@ -114,11 +114,24 @@ export function mountSettings(root: HTMLElement, api: Api, go: (path: string) =>
     members: say.owner.members, stickers: say.owner.stickers, contact: say.owner.contactHeading, storage: say.settings.storage,
   })[s];
 
+  /** Whether the open part was opened from the menu in this page, so the menu is the entry before it in the history. */
+  let fromMenu = false;
+  /** The bar's back arrow: the same as the phone's back button, with no page load: one step back in the history when the menu is the entry before, else to the menu in place. */
+  function backToMenu(e: MouseEvent): void {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || nav === undefined) return;
+    e.preventDefault();
+    if (fromMenu) { fromMenu = false; history.back(); return; }
+    section = null;
+    nav.replace('/settings');
+    update();
+  }
+
   /** Opens a part in place (no new page), with its own address; a click with a modifier key opens the link as a browser does. */
   function open(e: MouseEvent, s: Section): void {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
     if (section === s) return;
+    if (section === null) fromMenu = true;
     section = s;
     nav?.push(`/settings/${s}`);
     update();
@@ -423,7 +436,7 @@ export function mountSettings(root: HTMLElement, api: Api, go: (path: string) =>
         ${tabBar('settings')}
       </div>
       <div class="settings-pane">
-        ${appBar({ title: title(openPart()), back: '/settings' })}
+        ${appBar({ title: title(openPart()), back: '/settings', onBack: backToMenu })}
         <div class="page">
           ${section === null ? nothing : errorBox(error)}
           ${user === null ? nothing : parts(user)}
