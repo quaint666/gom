@@ -109,11 +109,11 @@ public class MessageAttachmentTests(AppFixture app) : IClassFixture<AppFixture>
     {
         var p = await NewPair();
         var many = new List<Guid>();
-        for (var i = 0; i < 11; i++) many.Add(await Upload(p.Chat, p.CA, TestImages.Jpeg(40, 40), $"{i}.jpg"));
+        for (var i = 0; i < 51; i++) many.Add(await Upload(p.Chat, p.CA, TestImages.Jpeg(40, 40), $"{i}.jpg"));
         using var tooMany = await Say(p.Chat, p.CA, "x", many);
         Assert.Equal("too_many_attachments", await ErrorOf(tooMany));
-        using var ten = await Say(p.Chat, p.CA, "x", many.Take(10));
-        Assert.Equal(HttpStatusCode.OK, ten.StatusCode);
+        using var fifty = await Say(p.Chat, p.CA, "x", many.Take(50));
+        Assert.Equal(HttpStatusCode.OK, fifty.StatusCode);
     }
 
     [Fact]

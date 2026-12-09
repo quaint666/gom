@@ -95,7 +95,7 @@ button.gm-main { cursor: pointer; }
 /* One view of the panel (the rows, or one of them opened): it fades in when it changes. */
 .info-view { display: flex; flex-direction: column; gap: 12px; }
 /* The three actions are round buttons in a row, the name under each, in a group and in a one-to-one chat alike. */
-.info-actions { display: flex; flex-direction: row; justify-content: center; gap: 20px; }
+.info-actions { display: flex; flex-direction: row; align-items: flex-start; justify-content: center; gap: 20px; }   /* a label of two lines does not lift its circle above the others */
 .info-actions .btn { display: flex; align-items: center; flex-direction: column; gap: 6px; inline-size: auto; min-block-size: 0; padding: 0; border: 0; background: none; font-size: 13px; font-weight: 500; color: var(--text); }
 .info-actions .btn .i { inline-size: 20px; block-size: 20px; box-sizing: content-box; padding: 12px; border-radius: 50%; background: var(--hover); }
 .gswitch { display: flex; align-items: center; gap: 14px; min-block-size: 56px; cursor: pointer; }
