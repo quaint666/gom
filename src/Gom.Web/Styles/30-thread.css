@@ -131,7 +131,7 @@ button.mention { padding: 0; border: 0; background: none; color: var(--link); fo
 .seen-faces { display: flex; }
 .seen-face { display: flex; line-height: 0; }
 .seen-face + .seen-face { margin-inline-start: -5px; }
-.seen-face .av { inline-size: 16px; block-size: 16px; font-size: 8px; box-shadow: 0 0 0 1.5px var(--bg); }
+.seen-face .av { inline-size: 18px; block-size: 18px; font-size: 13px; line-height: 1; box-shadow: 0 0 0 1.5px var(--bg); }
 
 /* answering a message */
 .quote { display: flex; flex-direction: column; gap: 1px; inline-size: 100%; margin-block-end: 4px; padding: 4px 8px; border: 0; border-inline-start: 3px solid var(--btn); border-radius: 8px; background: var(--shade-soft); color: inherit; font: inherit; font-size: 13px; text-align: start; }
