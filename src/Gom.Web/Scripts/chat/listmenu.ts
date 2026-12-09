@@ -19,6 +19,9 @@ export interface ListMenuContext {
   isMuted(c: Conversation): boolean;
   bell(c: Conversation): void;
   askBlock(userId: string): void;
+  /** Whether a call can be started with this chat's person, and starting it. */
+  callable(c: Conversation): boolean;
+  call(c: Conversation): void;
   leaveGroup(conversation: string): Promise<void>;
   note(words: string): void;
   refreshList(): Promise<void>;
@@ -106,6 +109,7 @@ export function createListMenu(page: Page, chat: ListMenuContext) {
         <div class="ask"><button class="btn small" type="button" data-confirm-clear @click=${() => void clearConversation(c)}>${say.chat.deleteForMe}</button>
         <button class="btn secondary small" type="button" data-cancel-clear @click=${closeRowMenu}>${say.common.cancel}</button></div>` : rowMenu!.confirming === 'leave' ? leaveAsking(c) : html`
         <div class="items-grid">
+        ${chat.callable(c) ? menuItem('call-chat', icons.call(), say.calls.callShort, () => { rowMenu = null; chat.call(c); }) : nothing}
         ${c.kind === 'announce' ? nothing : c.pinned ? menuItem('unpin-chat', icons.pin(), say.chat.unpinChat, () => void setPinned(c, false)) : menuItem('pin-chat', icons.pin(), say.chat.pinChat, () => void setPinned(c, true))}
         ${c.kind === 'announce' ? nothing : html`${menuItem('look-chat', icons.palette(), say.chat.lookMenu, () => { rowMenu = null; chat.look(c); })}
         ${menuItem('words-chat', icons.eyeOff(), c.wordsHidden ? say.chat.showWords : say.chat.hideWords, () => void rowAction(api.setWordsHidden(c.id, c.wordsHidden !== true)))}`}

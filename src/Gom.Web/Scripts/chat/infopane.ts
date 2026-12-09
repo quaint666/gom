@@ -438,6 +438,8 @@ export function createInfoPane(ctx: InfoPaneContext) {
   return {
     /** Whether a part of the panel (members, pictures, disappearing messages) is open instead of the rows. */
     inSub: (): boolean => sub !== null,
+    /** Opens the pictures and files part of the panel (Contacts' "Ảnh, video và tệp"). */
+    openMedia(c: Conversation): void { prepare(c); sub = 'media'; ctx.update(); },
     /** Opens the group's card (the header's picture or name). */
     openCard(c: Conversation): void { prepare(c); cardOpen = true; ctx.update(); },
     /** What goes inside the information panel for this group. */
