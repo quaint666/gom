@@ -12,6 +12,8 @@ export function mountSignIn(root: HTMLElement, api: Api, go: (path: string) => v
   let gomId = '';
   let password = '';
   let shown = false;
+  /** "Quên mật khẩu?" was tapped: the note on how to get a reset link is shown. */
+  let forgot = false;
   let busy = false;
   let error: Failure | null = null;
   /** Whether the owner lets people ask to join; until the server says, the invite-only line. */
@@ -42,6 +44,8 @@ export function mountSignIn(root: HTMLElement, api: Api, go: (path: string) => v
         ${errorBox(error)}
         ${idField({ value: gomId, enterkeyhint: 'next', onInput: (v) => { gomId = v; } })}
         ${passwordField({ label: say.account.password, autocomplete: 'current-password', value: password, shown,
+          aside: html`<button class="linkish" type="button" data-forgot aria-expanded=${forgot ? 'true' : 'false'} @click=${() => { forgot = !forgot; update(); }}>${say.account.forgot}</button>`,
+          hint: forgot ? say.account.forgotNote : undefined,
           onInput: (v) => { password = v; }, onToggle: () => { shown = !shown; update(); } })}
         <button class="btn" type="submit" ?disabled=${busy}>${say.account.signIn}</button>
       </form>

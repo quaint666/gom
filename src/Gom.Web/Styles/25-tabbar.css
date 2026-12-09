@@ -1,12 +1,16 @@
 /* The foot of Home, Contacts and Settings: three places, the one you are in lit by a pill (docs/redesign.md section 5). On a computer it
    is the foot of the left column. The pill slides between pages by a view transition, as the other sliding pills do within a page. */
-.tabbar { position: sticky; inset-block-end: 0; z-index: 5; display: flex; flex: none; gap: 4px; padding: 4px 8px max(4px, env(safe-area-inset-bottom)); background: var(--surface); border-block-start: 1px solid var(--border); }
+.tabbar { margin-block-start: auto; position: sticky; inset-block-end: 0; z-index: 5; display: flex; flex: none; gap: 4px; padding: 4px 8px max(4px, env(safe-area-inset-bottom)); background: var(--surface); border-block-start: 1px solid var(--border); }
 .tab-i { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-block-size: 56px; border-radius: 16px; color: var(--muted); font-size: 13px; font-weight: 600; text-decoration: none; }
 .tab-i[aria-current="page"] { color: var(--tint-text); }
 .tab-i .pill { position: absolute; inset-block: 2px; inset-inline: 8px; border-radius: 16px; background: var(--tint); view-transition-name: tab-pill; }
 .tab-ic, .tab-lb { position: relative; }
 .tab-ic { display: grid; place-items: center; }
 .tab-ic .i { inline-size: 24px; block-size: 24px; }
+/* The three places are filled, the chat one being Gom's mark; every other icon in Gom is an outline. */
+.tab-ic .i { fill: currentColor; fill-rule: evenodd; stroke: none; }
+/* Contacts is one page, not a column: it fills the window so the bar rests at the foot while the list is still loading or short. */
+.has-foot { display: flex; flex-direction: column; min-block-size: 100dvh; }
 @media (hover: hover) and (pointer: fine) { .tab-i:not([aria-current="page"]):hover { background: color-mix(in srgb, var(--text) 8%, transparent); } }
 .tab-i:active { background: color-mix(in srgb, var(--text) 16%, transparent); }
 @media (prefers-reduced-motion: no-preference) {

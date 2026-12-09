@@ -19,6 +19,8 @@ export const errorBox = (failure: Failure | null): TemplateResult | typeof nothi
   failure === null ? nothing : html`<div class="alert" role="alert">${icons.alert()}<div>${errorText(failure)}</div></div>`;
 
 export interface PasswordFieldOptions {
+  /** Beside the label, at the far end ("Quên mật khẩu?"). */
+  aside?: TemplateResult | typeof nothing;
   label: string;
   /** The field's name and id; two password fields on one page need two. */
   name?: string;
@@ -33,7 +35,7 @@ export interface PasswordFieldOptions {
 /** One password field (never asked twice) with a show/hide button. Pasting is allowed. */
 export const passwordField = (o: PasswordFieldOptions): TemplateResult => html`
   <div class="field">
-    <label for=${o.name ?? 'password'}>${o.label}</label>
+    ${o.aside ? html`<div class="label-row"><label for=${o.name ?? 'password'}>${o.label}</label>${o.aside}</div>` : html`<label for=${o.name ?? 'password'}>${o.label}</label>`}
     <div class="input">
       <input id=${o.name ?? 'password'} name=${o.name ?? 'password'} type=${o.shown ? 'text' : 'password'} autocomplete=${o.autocomplete} required
         enterkeyhint="done" .value=${o.value} @input=${(e: Event) => o.onInput((e.target as HTMLInputElement).value)}>
@@ -87,6 +89,43 @@ export function segmented<T extends string>(o: { name: string; label: string; va
     </div>`;
 }
 
+export interface QuestionOptions {
+  /** What it is, as a question. */
+  title: string;
+  /** The thing itself, shown: who or what this is about. */
+  thing: TemplateResult;
+  /** What happens (and what does not), in a sentence or two. */
+  effect: string;
+  /** The button, named for the act ("Khóa tài khoản", never "Có"). */
+  act: string;
+  /** A way out, under the button (default "Không"). */
+  stay?: string;
+  danger?: boolean;
+  busy?: boolean;
+  onYes: () => void;
+  onNo: () => void;
+}
+
+/**
+ * Every question Gom asks before something that is hard to undo has one shape: what it is, the thing itself, what happens, a button
+ * named for the act, and the way out under it. A sheet from the bottom on a phone, a box in the middle on a computer (the dialogs'
+ * own styles). Open it with `showQuestions(root)` after drawing.
+ */
+export const question = (q: QuestionOptions): TemplateResult => html`
+  <dialog class="pcard question" aria-labelledby="question-title" aria-describedby="question-effect" data-question data-modal @close=${q.onNo} @click=${outside(q.onNo)}
+    @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); q.onNo(); } }}>
+    <h2 id="question-title">${q.title}</h2>
+    <div class="question-thing" data-question-thing>${q.thing}</div>
+    <p id="question-effect" class="hint">${q.effect}</p>
+    <button class="btn ${q.danger ? 'danger' : ''}" type="button" data-question-yes ?disabled=${q.busy === true} @click=${q.onYes}>${q.act}</button>
+    <button class="btn secondary" type="button" data-question-no @click=${q.onNo}>${q.stay ?? say.common.no}</button>
+  </dialog>`;
+
+/** Shows the questions just drawn (a dialog opens as a modal once, never twice). */
+export const showQuestions = (root: ParentNode): void => {
+  for (const d of root.querySelectorAll<HTMLDialogElement>('dialog[data-question]')) if (!d.open) { if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', ''); }
+};
+
 export type Tab = 'chats' | 'contacts' | 'settings';
 
 /**
@@ -101,8 +140,8 @@ export const tabBar = (active: Tab, o: { badge?: TemplateResult | typeof nothing
   return html`
     <nav class="tabbar" aria-label=${say.chat.navigation}>
       ${item('chats', '/', say.common.chats, icons.logo(), nothing, o.onChats)}
-      ${item('contacts', '/friends', say.common.contacts, icons.users(), o.badge ?? nothing)}
-      ${item('settings', '/settings', say.common.settings, icons.gear())}
+      ${item('contacts', '/friends', say.common.contacts, icons.usersFilled(), o.badge ?? nothing)}
+      ${item('settings', '/settings', say.common.settings, icons.gearFilled())}
     </nav>`;
 };
 

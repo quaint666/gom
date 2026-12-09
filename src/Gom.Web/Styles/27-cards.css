@@ -3,11 +3,15 @@
 .item.board { min-block-size: 56px; margin: 8px 12px; border-inline-start: 0; border-radius: 16px; background: var(--card); }
 .item.board .av { inline-size: 36px; block-size: 36px; background: var(--surface); }
 .item.board .pv { display: none; }
+/* The notice board's "..." sits inside its shape (the row has a margin the button would otherwise stick out of). */
+.board-row .row-more { inset-inline-end: 18px; inset-block: 50% auto; translate: 0 -50%; background: var(--surface); }
 .cards { list-style: none; margin: 0; padding: 4px 12px 8px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .cards > li:last-child:nth-child(odd) { grid-column: 1 / -1; }
-.hcard-cell { position: relative; }
-.hcard-cell .row-more { inset-block-start: auto; inset-block-end: 4px; }
-.hcard { position: relative; display: flex; flex-direction: column; gap: 4px; min-block-size: 112px; padding: 12px; border-radius: 16px; background: var(--card); color: var(--text); text-decoration: none; }
+.hcard-cell { position: relative; display: flex; }   /* the cards of a row are as tall as the tallest */
+/* The "..." of a card sits in the top corner, inside the shape, in the badge's place (the badge steps aside while it shows). */
+.hcard-cell .row-more { inset-block: 6px auto; inset-inline-end: 6px; inline-size: 36px; block-size: 36px; background: var(--surface); }
+@media (hover: hover) and (pointer: fine) { .hcard-cell:is(:hover, :focus-within) .badge { visibility: hidden; } }
+.hcard { position: relative; flex: 1; min-inline-size: 0; display: flex; flex-direction: column; gap: 4px; min-block-size: 112px; padding: 12px; border-radius: 16px; background: var(--card); color: var(--text); text-decoration: none; }
 .hcard.active { box-shadow: inset 0 0 0 2px var(--btn); }
 .hcard-face .av { inline-size: 40px; block-size: 40px; font-size: 15px; background: var(--surface); color: var(--tint-text); }
 .hcard-face.sq .av { border-radius: 8px; }

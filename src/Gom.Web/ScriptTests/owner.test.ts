@@ -51,9 +51,28 @@ describe('owner page', () => {
     expect([...menu.querySelectorAll('[role="menuitem"]')].map((b) => text(b))).toEqual(['Thu hồi lời mời']);
     menu.querySelector<HTMLButtonElement>('button[data-revoke]')!.click();
     await flush();
+    expect(a.revokeInvite).not.toHaveBeenCalled();   // asked first
+    root.querySelector<HTMLButtonElement>('[data-question-yes]')!.click();
+    await flush();
     expect(a.revokeInvite).toHaveBeenCalledWith('i1');
     expect(root.querySelector('[data-row-actions]')).toBeNull();
     expect(a.invites).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks before revoking an invite, saying what happens to people who joined, and "Không" keeps it', async () => {
+    const a = api();
+    mountOwner(root, a, vi.fn(), 'https://gom.test', 'invites');
+    await flush();
+    root.querySelector<HTMLButtonElement>('[data-invite="i1"] button[data-row-more]')!.click();
+    await flush();
+    root.querySelector<HTMLButtonElement>('button[data-revoke]')!.click();
+    await flush();
+    expect(text(root.querySelector('[data-question] h2')!)).toBe('Thu hồi lời mời này?');
+    expect(text(root.querySelector('[data-question] .hint')!)).toContain('vẫn ở lại');
+    expect(text(root.querySelector('[data-question-yes]')!)).toBe('Thu hồi lời mời');
+    root.querySelector<HTMLButtonElement>('[data-question-no]')!.click();
+    await flush();
+    expect(a.revokeInvite).not.toHaveBeenCalled();
   });
 
   it('creates an invite and shows the full link once, readable and copyable', async () => {
@@ -238,8 +257,25 @@ describe('contact messages', () => {
     await flush();
     root.querySelector<HTMLButtonElement>('[data-contact="c1"] [data-delete-contact]')!.click();
     await flush();
+    expect(a.deleteContact).not.toHaveBeenCalled();   // asked first
+    root.querySelector<HTMLButtonElement>('[data-question-yes]')!.click();
+    await flush();
     expect(a.deleteContact).toHaveBeenCalledWith('c1');
     expect(list).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks before deleting a letter, naming it and saying it cannot be brought back', async () => {
+    const a = api({ contactMessages: vi.fn(async () => ok({ messages: [note] })) });
+    mountOwner(root, a, vi.fn(), 'https://gom.test', 'contact');
+    await flush();
+    root.querySelector<HTMLButtonElement>('[data-contact="c1"] [data-delete-contact]')!.click();
+    await flush();
+    expect(text(root.querySelector('[data-question] h2')!)).toBe('Xóa thư này?');
+    expect(text(root.querySelector('[data-question-thing]')!)).toContain('Xin xóa ảnh');
+    expect(text(root.querySelector('[data-question] .hint')!)).toContain('không lấy lại được');
+    root.querySelector<HTMLButtonElement>('[data-question-no]')!.click();
+    await flush();
+    expect(a.deleteContact).not.toHaveBeenCalled();
   });
 
   it('says when there are none', async () => {
