@@ -58,5 +58,4 @@
 /* ticks on your own messages */
 .tick { display: inline-block; margin-inline-start: 2px; color: var(--muted); }
 .tick .i { inline-size: 14px; block-size: 14px; vertical-align: -3px; }
-.tick.t-seen { color: var(--link); }
 

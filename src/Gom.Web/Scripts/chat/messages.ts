@@ -15,8 +15,8 @@ import { callLength, callTitle, clock, missedByMe, noticeText, playLength, type 
 import type { Page } from './page.js';
 import type { Thread } from './store.js';
 
-/** The mark on your own message: sent, delivered or seen, none otherwise. */
-export type Tick = 'sent' | 'delivered' | 'seen' | null;
+/** The mark on your own message: sent or delivered, none otherwise. Seen is not a mark on a message but the line under the last one (see `seenText`). */
+export type Tick = 'sent' | 'delivered' | null;
 
 /** What a message on screen can ask of the page. */
 export interface MessagesContext {
@@ -179,12 +179,6 @@ export function createMessages(page: Page, chat: MessagesContext) {
           <span class="fi"><b>${a.name}</b><small>${formatSize(a.size)}</small></span>${icons.download()}</a>`)}`;
   };
 
-  /** Seen, in a chat of two: their small picture. A group's "who" is the line under your last message; the mark there is an eye. */
-  const seenMark = (conversation: string) => {
-    const peer = chat.chat(conversation)?.peer;
-    return peer ? chat.avatar(conversation, peer.id, peer.displayName) : icons.eye();
-  };
-
   const bubble = (item: Extract<ThreadItem, { kind: 'msg' }>, group: boolean, seen: string | null, tick: Tick): TemplateResult => {
     const m = item.msg;
     const others = group && !item.mine;
@@ -212,12 +206,12 @@ export function createMessages(page: Page, chat: MessagesContext) {
         <div class="bub" title=${clock(m.createdAt)} @contextmenu=${(e: MouseEvent) => chat.gestures.context(e, m, hasMenu)} @pointerdown=${(e: PointerEvent) => { chat.gestures.pressStart(e, m, hasMenu); chat.gestures.swipeStart(e, m, item.mine, answerable); }}
           @pointermove=${(e: PointerEvent) => { chat.gestures.pressMove(e); chat.gestures.swipeMove(e); }} @pointerup=${(e: PointerEvent) => { chat.gestures.swipeEnd(true); chat.gestures.tapEnd(e, m); chat.gestures.pressEnd(); }}
           @pointercancel=${() => { chat.gestures.swipeEnd(false); chat.gestures.pressEnd(); }} @pointerleave=${chat.gestures.pressEnd}>${others && item.first ? html`<button class="sender" type="button" data-sender=${m.sender.id} @click=${(e: MouseEvent) => { e.stopPropagation(); chat.person(m.sender.id); }}>${m.sender.displayName}</button>` : nothing}${m.deleted ? html`<span class="txt gone">${chat.recalled(item.mine, others ? m.sender.displayName : null)}</span>` : html`${m.reply ? quote(m.reply, m.conversationId) : nothing}${m.sticker ? html`<img class="stk" data-sticker=${m.sticker} src=${stickerUrl(m.sticker)} alt=${say.common.stickerNamed(stickerName(m.sticker))} width="120" height="120" draggable="false">` : nothing}${attachmentsOf(m)}${m.body === '' ? nothing : html`<span class="txt">${words(m.body, m)}</span>`}`}
-          ${showTime ? html`<span class="ts">${m.editedAt && !m.deleted ? html`<span class="edited">${say.chat.edited}</span>` : nothing}${sending ? html`<span class="sending" role="img" aria-label=${m.state === 'sending' ? say.chat.sending : say.chat.waiting}>${icons.clock()}</span>` : clock(m.createdAt)}${tick === null ? nothing : html` <span class=${`tick t-${tick}`} role="img" aria-label=${tick === 'seen' ? say.chat.seen : tick === 'delivered' ? say.chat.delivered : say.chat.sent}>${tick === 'sent' ? icons.check() : tick === 'delivered' ? icons.checks() : seenMark(m.conversationId)}</span>`}</span>` : html`<span class="sr-only">${clock(m.createdAt)}</span>`}</div>
+          ${showTime ? html`<span class="ts">${m.editedAt && !m.deleted ? html`<span class="edited">${say.chat.edited}</span>` : nothing}${sending ? html`<span class="sending" role="img" aria-label=${m.state === 'sending' ? say.chat.sending : say.chat.waiting}>${icons.clock()}</span>` : clock(m.createdAt)}${tick === null ? nothing : html` <span class=${`tick t-${tick}`} role="img" aria-label=${tick === 'delivered' ? say.chat.delivered : say.chat.sent}>${tick === 'sent' ? icons.check() : icons.checks()}</span>`}</span>` : html`<span class="sr-only">${clock(m.createdAt)}</span>`}</div>
         ${chat.chips(m)}
         </div>
         ${!item.mine ? tools : nothing}
       </div>
-      ${seen === null ? nothing : html`<div class="seen">${icons.checks()}<span>${seen}</span></div>`}
+      ${seen === null ? nothing : html`<div class="seen" data-seen>${icons.logo()}<span>${seen}</span></div>`}
       ${m.state === 'queued' ? html`<div class="queued-note">${m.error?.error === 'network' || m.error === undefined ? say.chat.willSendOnline : say.chat.willRetry}</div>` : nothing}
       ${m.state === 'failed' ? html`
         <div class="failed" role="alert">${icons.alert()}<span>${m.error ? errorText(m.error) : say.chat.notSent}</span>
@@ -263,18 +257,22 @@ export function createMessages(page: Page, chat: MessagesContext) {
     return (msg) => {
       if (msg.sender.id !== chat.me()?.id || msg.state !== undefined || msg.deleted === true || msg.notice) return null;
       const readers = t.reads.enabled ? [...t.reads.seqs].filter(([, seq]) => seq >= msg.seq).map(([id]) => id) : [];
-      if (readers.length >= others) return 'seen';
       // Someone seen reading it has it, whether or not their device's word of it has come.
       const have = new Set([...readers, ...[...t.delivered].filter(([, seq]) => seq >= msg.seq).map(([id]) => id)]);
       return have.size >= others ? 'delivered' : 'sent';
     };
   }
 
-  /** The "seen" line goes under your last sent message that has not been taken back, once someone has read up to it. */
+  /**
+   * "Seen", once, under the newest message of the conversation, and only when that message is yours (not taken back, nothing of yours
+   * still being sent after it), you share your reading, and someone has read up to it. The mark is Gom's own, never a person's picture:
+   * in a chat of two it says "Đã xem", in a group who: "Đã xem bởi 2".
+   */
   function seenText(t: Thread, group: boolean): (msg: Shown) => string | null {
-    const lastMine = [...t.messages].reverse().find((m) => m.sender.id === chat.me()?.id && m.deleted !== true && !m.notice);
-    const count = lastMine === undefined ? 0 : [...t.reads.seqs.values()].filter((seq) => seq >= lastMine.seq).length;
-    return (msg) => group && lastMine !== undefined && msg.id === lastMine.id && count > 0 ? say.chat.seenBy(count) : null;
+    const last = [...t.messages].reverse().find((m) => !m.notice);
+    const mine = last !== undefined && last.sender.id === chat.me()?.id && last.deleted !== true && t.pending.length === 0;
+    const count = mine && t.reads.enabled ? [...t.reads.seqs.values()].filter((seq) => seq >= last.seq).length : 0;
+    return (msg) => mine && msg.id === last.id && count > 0 ? (group ? say.chat.seenBy(count) : say.chat.seen) : null;
   }
 
   return { item: threadItem, words, quoted, tickOf, seenText, callable, callIn };
