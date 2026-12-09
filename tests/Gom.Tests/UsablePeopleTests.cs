@@ -42,17 +42,4 @@ public class UsablePeopleTests(AppFixture app) : IClassFixture<AppFixture>
             Assert.Equal(HttpStatusCode.NotFound, r.StatusCode);
         }
     }
-
-    [Fact]
-    public async Task A_sticker_pack_cannot_be_given_to_a_waiting_or_locked_person()
-    {
-        var (_, owner) = await app.Owner();
-        using var made = await app.Call(Post, "/api/owner/sticker-packs", new { name = "Gói" }, owner);
-        var pack = (await AppFixture.Json(made)).GetProperty("id").GetGuid();
-        foreach (var person in await Unreachable())
-        {
-            using var r = await app.Call(Put, $"/api/owner/sticker-packs/{pack}/where", new { everywhere = false, chats = Array.Empty<Guid>(), people = new[] { person.GomId } }, owner);
-            Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
-        }
-    }
 }

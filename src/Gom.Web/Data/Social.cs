@@ -252,41 +252,46 @@ public class GroupBan
     public DateTimeOffset CreatedAt { get; set; }
 }
 
-/// <summary>A pack of stickers the owner made (<see cref="Chat.StickerPacks"/>); shown after Gom's own in everyone's picker until deleted.</summary>
+/// <summary>
+/// A pack of stickers someone made from their own pictures (<see cref="Chat.StickerPacks"/>). It is in the maker's picker, in the picker of
+/// whoever saved it (<see cref="StickerPackSaved"/>) and, when the owner made it <see cref="Standard"/>, in everyone's after Gom's own.
+/// </summary>
 public class StickerPack
 {
     public Guid Id { get; set; }
     public string Name { get; set; } = "";
+    /// <summary>Who made it; null for a pack made while only the owner could (the owner's own).</summary>
+    public Guid? MakerId { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
-    /// <summary>Taken out of the picker; stickers of it already sent still show.</summary>
+    /// <summary>The maker took it out of everyone's picker; stickers of it already sent still show.</summary>
     public DateTimeOffset? DeletedAt { get; set; }
-    /// <summary>
-    /// In every conversation's picker (true), or only for the people (<see cref="StickerPackPerson"/>) and in the conversations
-    /// (<see cref="StickerPackChat"/>) the owner chose.
-    /// </summary>
-    public bool Everywhere { get; set; } = true;
+    /// <summary>The owner removed it entirely: its pictures are no longer served, and sent ones say they were removed.</summary>
+    public DateTimeOffset? RemovedAt { get; set; }
+    /// <summary>In everyone's picker (the owner's choice), unless they hid it (<see cref="StickerPackHidden"/>).</summary>
+    public bool Standard { get; set; }
 }
 
-/// <summary>Someone the owner chose for a pack that is not everywhere: they have it in every conversation they are in.</summary>
-public class StickerPackPerson
+/// <summary>A pack someone saved, from a message that showed it: it is in their picker.</summary>
+public class StickerPackSaved
+{
+    public Guid PackId { get; set; }
+    public Guid UserId { get; set; }
+    public DateTimeOffset SavedAt { get; set; }
+}
+
+/// <summary>A standard pack someone hid from their own picker.</summary>
+public class StickerPackHidden
 {
     public Guid PackId { get; set; }
     public Guid UserId { get; set; }
 }
 
-/// <summary>A conversation the owner chose for a pack that is not everywhere: everyone in it has the pack there.</summary>
-public class StickerPackChat
-{
-    public Guid PackId { get; set; }
-    public Guid ConversationId { get; set; }
-}
-
-/// <summary>One of the owner's stickers: its picture is in the blob store under its id, as kept (a WebP, or a moving GIF or WebP as sent).</summary>
+/// <summary>One sticker of a pack: its picture is in the blob store under its id, as kept (a WebP, or a moving GIF or WebP as sent).</summary>
 public class CustomSticker
 {
     public Guid Id { get; set; }
     public Guid PackId { get; set; }
-    /// <summary>Its place in the pack: the order the owner added them.</summary>
+    /// <summary>Its place in the pack: the order they were added.</summary>
     public int Position { get; set; }
     public string ContentType { get; set; } = "";
     public DateTimeOffset CreatedAt { get; set; }

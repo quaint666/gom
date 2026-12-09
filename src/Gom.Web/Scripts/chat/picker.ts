@@ -20,19 +20,11 @@ export function createPicker(page: Page, chat: PickerContext) {
   let picker: 'emoji' | 'stickers' | null = null;
   /** The pack of stickers shown: -1 is "Gần đây" (the ones this device sent lately). */
   let stickerPack = -1;
-  /**
-   * The owner's packs for the open conversation (a pack may be only in some), asked for the first time its stickers are shown, after
-   * Gom's own in the picker; `packsFor` says which conversation they are for.
-   */
+  /** The packs in your picker (made, saved, the owner's standard), asked for each time the sticker tab opens; null until then. */
   let customPacks: CustomPack[] | null = null;
-  let packsFor: string | null = null;
   function loadCustomPacks(): void {
-    const id = chat.openId();
-    if (id === null || (packsFor === id && customPacks !== null)) return;
-    packsFor = id; customPacks = [];
-    void api.stickerPacks(id).then((r) => {
-      if (packsFor !== id) return;
-      if (r.ok) { customPacks = r.data.filter((p) => p.stickers.length > 0); update(); } else customPacks = null;
+    void api.stickerPacks().then((r) => {
+      if (r.ok) { customPacks = r.data.filter((p) => p.stickers.length > 0 && !p.hidden); update(); } else customPacks = null;
     });
   }
   /** The group of emoji shown: -1 is "Gần đây". */
@@ -74,7 +66,7 @@ export function createPicker(page: Page, chat: PickerContext) {
     // Gom's own packs, then the owner's.
     const packs: { name: string; codes: readonly string[] }[] = [
       ...STICKER_PACKS.map((p) => ({ name: say.emojiGroups[p.key], codes: p.codes })),
-      ...(packsFor === chat.openId() ? customPacks ?? [] : []).map((p) => ({ name: p.name, codes: p.stickers.map((s) => s.code) })),
+      ...(customPacks ?? []).map((p) => ({ name: p.name, codes: p.stickers.map((s) => s.code) })),
     ];
     const pack = stickerPack === -1 && recent.length === 0 ? 0 : stickerPack;
     const shown = pack === -1 ? recent : packs[pack]?.codes ?? [];

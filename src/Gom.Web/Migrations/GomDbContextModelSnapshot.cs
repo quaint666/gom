@@ -1153,11 +1153,9 @@ namespace Gom.Web.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
 
-                    b.Property<bool>("Everywhere")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(true)
-                        .HasColumnName("everywhere");
+                    b.Property<Guid?>("MakerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("maker_id");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -1165,48 +1163,63 @@ namespace Gom.Web.Migrations
                         .HasColumnType("character varying(40)")
                         .HasColumnName("name");
 
+                    b.Property<DateTimeOffset?>("RemovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("removed_at");
+
+                    b.Property<bool>("Standard")
+                        .HasColumnType("boolean")
+                        .HasColumnName("standard");
+
                     b.HasKey("Id")
                         .HasName("pk_sticker_packs");
+
+                    b.HasIndex("MakerId")
+                        .HasDatabaseName("ix_sticker_packs_maker_id");
 
                     b.ToTable("sticker_packs", (string)null);
                 });
 
-            modelBuilder.Entity("Gom.Web.Data.StickerPackChat", b =>
+            modelBuilder.Entity("Gom.Web.Data.StickerPackHidden", b =>
                 {
-                    b.Property<Guid>("PackId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("pack_id");
-
-                    b.Property<Guid>("ConversationId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("conversation_id");
-
-                    b.HasKey("PackId", "ConversationId")
-                        .HasName("pk_sticker_pack_chats");
-
-                    b.HasIndex("ConversationId")
-                        .HasDatabaseName("ix_sticker_pack_chats_conversation_id");
-
-                    b.ToTable("sticker_pack_chats", (string)null);
-                });
-
-            modelBuilder.Entity("Gom.Web.Data.StickerPackPerson", b =>
-                {
-                    b.Property<Guid>("PackId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("pack_id");
-
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");
 
-                    b.HasKey("PackId", "UserId")
-                        .HasName("pk_sticker_pack_people");
+                    b.Property<Guid>("PackId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pack_id");
 
-                    b.HasIndex("UserId")
-                        .HasDatabaseName("ix_sticker_pack_people_user_id");
+                    b.HasKey("UserId", "PackId")
+                        .HasName("pk_sticker_pack_hidden");
 
-                    b.ToTable("sticker_pack_people", (string)null);
+                    b.HasIndex("PackId")
+                        .HasDatabaseName("ix_sticker_pack_hidden_pack_id");
+
+                    b.ToTable("sticker_pack_hidden", (string)null);
+                });
+
+            modelBuilder.Entity("Gom.Web.Data.StickerPackSaved", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<Guid>("PackId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pack_id");
+
+                    b.Property<DateTimeOffset>("SavedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("saved_at");
+
+                    b.HasKey("UserId", "PackId")
+                        .HasName("pk_sticker_pack_saved");
+
+                    b.HasIndex("PackId")
+                        .HasDatabaseName("ix_sticker_pack_saved_pack_id");
+
+                    b.ToTable("sticker_pack_saved", (string)null);
                 });
 
             modelBuilder.Entity("Gom.Web.Data.User", b =>
@@ -1726,38 +1739,47 @@ namespace Gom.Web.Migrations
                         .HasConstraintName("fk_sessions_user_id");
                 });
 
-            modelBuilder.Entity("Gom.Web.Data.StickerPackChat", b =>
+            modelBuilder.Entity("Gom.Web.Data.StickerPack", b =>
                 {
-                    b.HasOne("Gom.Web.Data.Conversation", null)
+                    b.HasOne("Gom.Web.Data.User", null)
                         .WithMany()
-                        .HasForeignKey("ConversationId")
+                        .HasForeignKey("MakerId")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_sticker_pack_chats_conversation_id");
-
-                    b.HasOne("Gom.Web.Data.StickerPack", null)
-                        .WithMany()
-                        .HasForeignKey("PackId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_sticker_pack_chats_pack_id");
+                        .HasConstraintName("fk_sticker_packs_maker_id");
                 });
 
-            modelBuilder.Entity("Gom.Web.Data.StickerPackPerson", b =>
+            modelBuilder.Entity("Gom.Web.Data.StickerPackHidden", b =>
                 {
                     b.HasOne("Gom.Web.Data.StickerPack", null)
                         .WithMany()
                         .HasForeignKey("PackId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
-                        .HasConstraintName("fk_sticker_pack_people_pack_id");
+                        .HasConstraintName("fk_sticker_pack_hidden_pack_id");
 
                     b.HasOne("Gom.Web.Data.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
-                        .HasConstraintName("fk_sticker_pack_people_user_id");
+                        .HasConstraintName("fk_sticker_pack_hidden_user_id");
+                });
+
+            modelBuilder.Entity("Gom.Web.Data.StickerPackSaved", b =>
+                {
+                    b.HasOne("Gom.Web.Data.StickerPack", null)
+                        .WithMany()
+                        .HasForeignKey("PackId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_sticker_pack_saved_pack_id");
+
+                    b.HasOne("Gom.Web.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_sticker_pack_saved_user_id");
                 });
 
             modelBuilder.Entity("Gom.Web.Data.User", b =>

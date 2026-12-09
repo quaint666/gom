@@ -6031,23 +6031,21 @@ describe('chat: stickers', () => {
     expect(sendSticker).toHaveBeenCalledWith(C1, expect.any(String), mine, undefined);
     expect(root.querySelector<HTMLImageElement>(`.msgs img.stk[data-sticker="${mine}"]`)!.getAttribute('src')).toBe('/api/stickers/0f8fad5bd9cb469fa16570867728950e');
     await toggle(); await toggle();
-    expect(stickerPacks).toHaveBeenCalledTimes(1);   // asked for once
-    expect(stickerPacks).toHaveBeenCalledWith(C1);
+    expect(stickerPacks).toHaveBeenCalledTimes(2);   // asked for each time the panel opens (a pack may have been saved since)
   });
 
-  it("asks for each conversation's own packs, since a pack may be only in some", async () => {
+  it('leaves out a standard pack the person hid', async () => {
     const mine = 'c-0f8fad5bd9cb469fa16570867728950e';
-    const stickerPacks = vi.fn(async (conversation?: string) => ok(conversation === C1 ? [{ id: 'p1', name: 'Mèo nhà', stickers: [{ id: '0f8fad5bd9cb469fa16570867728950e', code: mine }] }] : []));
+    const stickerPacks = vi.fn(async () => ok([
+      { id: 'p1', name: 'Mèo nhà', standard: false, mine: true, saved: false, hidden: false, maker: 'Mẹ', stickers: [{ id: '0f8fad5bd9cb469fa16570867728950e', code: mine }] },
+      { id: 'p3', name: 'Nhà mình', standard: true, mine: false, saved: false, hidden: true, maker: null, stickers: [{ id: '1f8fad5bd9cb469fa16570867728950e', code: 'c-1f8fad5bd9cb469fa16570867728950e' }] },
+    ]));
     open({ stickerPacks });
     await flush();
     await toggle(); await flush();
-    expect([...panel()!.querySelectorAll('[data-sticker-pack]')].map((b) => b.getAttribute('aria-label'))).toContain('Mèo nhà');
-    root.querySelector<HTMLAnchorElement>(`a[data-chat="${C2}"]`)!.click();
-    await flush();
-    if (panel() === null) await toggle();
-    await flush();
-    expect(stickerPacks).toHaveBeenLastCalledWith(C2);
-    expect([...panel()!.querySelectorAll('[data-sticker-pack]')].map((b) => b.getAttribute('aria-label'))).not.toContain('Mèo nhà');
+    const names = [...panel()!.querySelectorAll('[data-sticker-pack]')].map((b) => b.getAttribute('aria-label'));
+    expect(names).toContain('Mèo nhà');
+    expect(names).not.toContain('Nhà mình');
   });
 
   it('sends a sticker at once with a tap, shows it as a picture while it goes, and keeps the panel open', async () => {
