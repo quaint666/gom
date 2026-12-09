@@ -8,7 +8,7 @@ import { mountStorage } from './storage.js';
 import { applyBlack, applyPalette, chosenScheme, chooseScheme, rememberPattern, storedBlack, storedPalette, storedPattern, type Choice, type Palette, type Pattern } from '../theme.js';
 import type { Installer } from '../install.js';
 import { NO_PUSH_SERVICE, type Pusher } from '../push.js';
-import { appBar, tabBar, avatar, codeField, errorBox, formatTime, outside, passwordField, coverStrip, coverUrl, viewable, viewedAvatarUrl } from '../ui.js';
+import { appBar, tabBar, avatar, codeField, segmented, errorBox, formatTime, outside, passwordField, coverStrip, coverUrl, viewable, viewedAvatarUrl } from '../ui.js';
 import { lookPicker, type LookTab } from '../lookpicker.js';
 import { dismissDialog } from '../motion.js';
 import { errorText, passwordHint } from '../text.js';
@@ -363,13 +363,8 @@ export function mountSettings(root: HTMLElement, api: Api, go: (path: string) =>
     ${part('notifications', html`${push === null ? html`<p class="hint" data-push-unsupported>${say.settings.pushUnsupported}</p>` : pushCard(push)}${callsCard()}`)}
     ${part('appearance', html`
       <h2 class="section">${say.settings.schemeHeading}</h2>
-      <fieldset class="choices" data-scheme>
-        <legend class="sr-only">${say.settings.scheme}</legend>
-        ${SCHEMES.map(([value, label]) => html`
-          <div class="choice"><input type="radio" name="scheme" id=${`scheme-${value}`} value=${value} .checked=${live(scheme === value)}
-            @change=${() => { scheme = value; chooseScheme(value); update(); }}>
-            <label for=${`scheme-${value}`}>${label}</label></div>`)}
-      </fieldset>
+      <div data-scheme>${segmented({ name: 'scheme', label: say.settings.scheme, value: scheme, options: SCHEMES,
+        onChange: (value) => { scheme = value; chooseScheme(value); update(); } })}</div>
       <div class="pick"><input type="checkbox" id="black" data-black-switch aria-describedby="black-note" .checked=${live(black)}
         @change=${(e: Event) => { black = (e.target as HTMLInputElement).checked; applyBlack(black); update(); }}>
         <label for="black">${say.settings.black}</label></div>
@@ -378,13 +373,8 @@ export function mountSettings(root: HTMLElement, api: Api, go: (path: string) =>
       ${lookRow()}
       ${lookSheet()}
       <h2 class="section">${say.settings.language}</h2>
-      <fieldset class="choices" data-language>
-        <legend class="sr-only">${say.settings.language}</legend>
-        ${LANGUAGES.map(([value, label]) => html`
-          <div class="choice"><input type="radio" name="language" id=${`language-${value}`} value=${value} .checked=${live(language === value)}
-            ?disabled=${busy} @change=${() => void chooseLanguage(value)}>
-            <label for=${`language-${value}`} lang=${value}>${label}</label></div>`)}
-      </fieldset>`)}
+      <div data-language>${segmented({ name: 'language', label: say.settings.language, value: language, options: LANGUAGES,
+        onChange: (value) => { if (!busy) void chooseLanguage(value); } })}</div>`)}
     ${part('privacy', html`
       <h2 class="section">${say.settings.seen}</h2>
       <div class="card">

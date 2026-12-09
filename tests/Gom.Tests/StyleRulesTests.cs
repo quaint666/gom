@@ -163,6 +163,17 @@ public partial class StyleRulesTests
         Assert.DoesNotMatch(@"\.look-body \{ block-size:", pages);
     }
 
+    /// <summary>Yes-or-no settings are switches (the knob slides, the track fills, a tick shows), not tick boxes; a list to pick several from keeps its boxes (H: some parts still used the old design).</summary>
+    [Fact]
+    public void A_yes_or_no_setting_is_a_switch_and_a_list_of_people_keeps_its_boxes()
+    {
+        var css = File.ReadAllText(Path.Combine(StylesDir(), "26-switch.css"));
+        Assert.Contains("input[type=\"checkbox\"] { appearance: none;", css);
+        Assert.Contains(".gswitch > input[type=\"checkbox\"]", css);   // the group's join-approval switch too
+        Assert.Contains("translate: 20px 0;", css);
+        Assert.Contains("content: \"\\2713\";", css);
+    }
+
     [GeneratedRegex(@"/\*.*?\*/", RegexOptions.Singleline)]
     private static partial Regex Comments();
     [GeneratedRegex(@"(?<![\w-])([a-zA-Z-]+)\s*:\s*([^;{}]+?)\s*(?=;|\})")]

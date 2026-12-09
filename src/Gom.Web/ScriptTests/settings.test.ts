@@ -339,7 +339,7 @@ describe('settings: inside the parts', () => {
     const go = vi.fn();
     mountSettings(root, api({ setLanguage: vi.fn(async () => ok(undefined)) }), go, undefined, undefined, fakeNav('/settings/appearance'));
     await flush();
-    const english = root.querySelector<HTMLInputElement>('#language-en')!;
+    const english = root.querySelector<HTMLInputElement>('input[name="language"][value="en"]')!;
     english.checked = true;
     english.dispatchEvent(new Event('change'));
     await flush();
