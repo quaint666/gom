@@ -233,12 +233,13 @@ export function mountSettings(root: HTMLElement, api: Api, go: (path: string) =>
               @change=${(e: Event) => void setPushOn((e.target as HTMLInputElement).checked)}>
               <label for="push-on">${say.settings.pushOn}</label></div>
             ${p.subscribed ? html`
-              <fieldset class="choices" data-push-level>
-                <legend class="hint">${say.settings.pushShows}</legend>
-                ${([['words', say.settings.pushLevelWords], ['name', say.settings.pushLevelName], ['nothing', say.settings.pushLevelNothing]] as const).map(([value, label]) => html`
-                  <div class="choice"><input type="radio" name="push-level" id=${`push-${value}`} value=${value} .checked=${live(p.level === value)} ?disabled=${pushBusy}
-                    @change=${() => void setPushLevel(value)}><label for=${`push-${value}`}>${label}</label></div>`)}
-              </fieldset>` : nothing}
+              <div class="push-level" data-push-level>
+                <span class="field-title">${say.settings.pushShows}</span>
+                ${segmented<PushLevel>({ name: 'push-level', label: say.settings.pushShows, value: p.level, options: [['words', say.settings.pushLevelWords], ['name', say.settings.pushLevelName], ['nothing', say.settings.pushLevelNothing]], onChange: (value) => void setPushLevel(value) })}
+                <p class="hint">${say.settings.pushPreviewLead}</p>
+                <div class="push-preview" data-push-preview aria-live="polite"><span class="push-mark" aria-hidden="true">G</span>
+                  <span class="t"><b>${say.settings.pushPreview[p.level][0]}</b><small>${say.settings.pushPreview[p.level][1]}</small></span></div>
+              </div>` : nothing}
             ${p.subscribed && p.level === 'words' ? html`<p class="hint" data-push-words-note>${say.settings.pushWordsNote}</p>` : nothing}`}
         <p class="hint" role="status" data-push-status>${pushStatus}</p>
       </div>`;

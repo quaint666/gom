@@ -70,8 +70,9 @@ describe('settings: notifications', () => {
     expect(root.querySelector<HTMLInputElement>('[data-push-switch]')!.checked).toBe(true);
     expect(text(root.querySelector('[data-push-status]')!)).toContain('Đã bật');
     expect(root.querySelector('[data-push-level]')).not.toBeNull();
-    expect(root.querySelector<HTMLInputElement>('#push-words')!.checked).toBe(true);
+    expect(root.querySelector<HTMLInputElement>('[data-push-level] input[value="words"]')!.checked).toBe(true);
     expect(text(root.querySelector('[data-push-words-note]')!)).toContain('màn hình khóa');
+    expect(text(root.querySelector('[data-push-preview]')!)).toContain('ăn cơm chưa con?');   // what the lock screen will show
   });
 
   it('says so and registers nothing when the person does not allow it, or the browser fails', async () => {
@@ -102,18 +103,19 @@ describe('settings: notifications', () => {
     const a = api({ pushState: state(true, 'name') });
     mountSettings(root, a, vi.fn(), undefined, fakePusher());
     await flush();
-    expect(root.querySelector<HTMLInputElement>('#push-name')!.checked).toBe(true);
-    root.querySelector<HTMLInputElement>('#push-nothing')!.dispatchEvent(new Event('change'));
+    expect(root.querySelector<HTMLInputElement>('[data-push-level] input[value="name"]')!.checked).toBe(true);
+    root.querySelector<HTMLInputElement>('[data-push-level] input[value="nothing"]')!.dispatchEvent(new Event('change'));
     await flush();
     expect(a.setPush).toHaveBeenCalledWith(SUB, 'nothing');
-    expect(root.querySelector<HTMLInputElement>('#push-nothing')!.checked).toBe(true);
+    expect(root.querySelector<HTMLInputElement>('[data-push-level] input[value="nothing"]')!.checked).toBe(true);
+    expect(text(root.querySelector('[data-push-preview]')!)).toContain('GomTin nhắn mới');   // the preview follows the choice
   });
 
   it('says to turn it on again when the browser no longer has the subscription', async () => {
     const a = api({ pushState: state(true) });
     mountSettings(root, a, vi.fn(), undefined, fakePusher({ current: async () => null }));
     await flush();
-    root.querySelector<HTMLInputElement>('#push-nothing')!.dispatchEvent(new Event('change'));
+    root.querySelector<HTMLInputElement>('[data-push-level] input[value="nothing"]')!.dispatchEvent(new Event('change'));
     await flush();
     expect(a.setPush).not.toHaveBeenCalled();
     expect(root.querySelector<HTMLInputElement>('[data-push-switch]')!.checked).toBe(false);

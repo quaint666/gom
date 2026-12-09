@@ -19,8 +19,15 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
     [MemberData(nameof(Pages))]
     public async Task Each_page_is_served_as_html_for_its_script(string path, string page)
     {
-        using var response = await factory.CreateClient().GetAsync(path, cancellationToken: TestContext.Current.CancellationToken);
+        using var response = await factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }).GetAsync(path, cancellationToken: TestContext.Current.CancellationToken);
 
+        if (page is "home" or "settings" or "friends")
+        {
+            // Chats, Contacts and Settings are for someone signed in: nobody else sees the shell, even for a moment (H); the way back is kept.
+            Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+            Assert.Equal("/sign-in?next=" + Uri.EscapeDataString(path), response.Headers.Location?.OriginalString);
+            return;
+        }
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.StartsWith("text/html", response.Content.Headers.ContentType?.MediaType);
         var html = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);

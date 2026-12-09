@@ -246,7 +246,12 @@ var site = app.Configuration.GetSection("Site").Get<SiteOptions>() ?? new SiteOp
 foreach (var page in Pages.All)
 {
     var html = Assets.Apply(Pages.Render(shell, page, limits, site), fingerprints);
-    app.MapMethods(page.Route, ["GET", "HEAD"], () => Results.Content(html, "text/html; charset=utf-8"));
+    // Chats, Contacts and Settings are for someone signed in: without a session the sign-in page comes at once (with the way back), rather than
+    // the empty shell for a moment until the page's first request is refused.
+    if (Pages.NeedsSignIn(page)) app.MapMethods(page.Route, ["GET", "HEAD"], (HttpContext http) => http.User.Identity?.IsAuthenticated == true
+        ? Results.Content(html, "text/html; charset=utf-8")
+        : Results.Redirect("/sign-in?next=" + Uri.EscapeDataString(http.Request.Path + http.Request.QueryString)));
+    else app.MapMethods(page.Route, ["GET", "HEAD"], () => Results.Content(html, "text/html; charset=utf-8"));
 }
 foreach (var (from, to) in Pages.Moved) app.MapMethods(from, ["GET", "HEAD"], () => Results.Redirect(to));
 
