@@ -10,7 +10,7 @@ public sealed class UploadOptions
     public long MaxImageBytes { get; set; } = 10 * 1024 * 1024;
 
     /// <summary>How many pictures and files one message may carry.</summary>
-    public int MaxPerMessage { get; set; } = 10;
+    public int MaxPerMessage { get; set; } = 50;
 
     /// <summary>
     /// A moving picture (a GIF, or a WebP with frames) is kept as it was sent, so it has its own limits: its size in bytes, its frames,
@@ -63,7 +63,7 @@ public sealed class UploadOptions
     public int ImageWaitSeconds { get; set; } = 20;
 
     /// <summary>A person may upload this many in a burst, and this many per second after that.</summary>
-    public int UploadBurst { get; set; } = 12;
+    public int UploadBurst { get; set; } = 50;
     public double UploadPerSecond { get; set; } = 1;
 
     /// <summary>

@@ -167,7 +167,7 @@ public class ForwardCopyTests(AppFixture app) : IClassFixture<AppFixture>
         var s = await NewSet();
         var (_, original) = await SayWith(s.AB, s.CA, [1], "a.bin");
         HttpStatusCode last = HttpStatusCode.Created;
-        for (var i = 0; i < 40 && last == HttpStatusCode.Created; i++)
+        for (var i = 0; i < 80 && last == HttpStatusCode.Created; i++)
         {
             using var r = await Copy(s.AC, s.CA, original);
             last = r.StatusCode;

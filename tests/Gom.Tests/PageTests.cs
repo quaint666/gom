@@ -96,7 +96,7 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
         _ = page;
         var l = await LimitsOf(factory.CreateClient(), path);
         Assert.Equal(4000, l.GetProperty("messageChars").GetInt32());
-        Assert.Equal(10, l.GetProperty("attachments").GetInt32());
+        Assert.Equal(50, l.GetProperty("attachments").GetInt32());
         Assert.Equal(10 * 1024 * 1024, l.GetProperty("imageBytes").GetInt64());
         Assert.Equal(25 * 1024 * 1024, l.GetProperty("fileBytes").GetInt64());
         Assert.Equal(45 * 1024 * 1024, l.GetProperty("videoBytes").GetInt64());
