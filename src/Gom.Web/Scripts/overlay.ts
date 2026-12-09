@@ -1,9 +1,10 @@
 /**
- * Back closes what is on top. Every open dialog (a question, a card, a sheet) and every open menu is one entry of the browser's history,
+ * Back closes what is on top. Every open dialog (a question, a card, a sheet), every open menu and the emoji and sticker panel of a chat is
+ * one entry of the browser's history,
  * so the browser's Back, a phone's Back and Android's Back (the app's web view goes back) shut it first, and the page behind stays.
  * Closed any other way (its own button, a choice), its entry is taken away again. Nothing else in Gom needs to know: it watches the page.
  *
- * - An overlay is a `dialog[open]` or a `[role="menu"]` in the page. A dialog that closes itself on a pop (the picture viewer, the crop)
+ * - An overlay is a `dialog[open]`, a `[role="menu"]` or the chat's `[data-picker]` panel in the page; the last two hear Escape. A dialog that closes itself on a pop (the picture viewer, the crop)
  *   is marked `data-own-pop`: it gets its entry, and the pop is left to it.
  * - A page that moves on while an overlay is open (it pushes an address of its own) leaves the overlay's entry behind; a pop that lands
  *   on such an entry steps over it.
@@ -12,7 +13,7 @@ const MARK = 'gomOverlay';
 
 interface Entry { el: Element; id: number }
 
-const selector = 'dialog[open], [role="menu"]';
+const selector = 'dialog[open], [role="menu"], [data-picker]';
 /** What Back shut: it may still be in the page a moment (a menu moving out), and is no overlay any more. */
 const shutting = new WeakSet<Element>();
 
