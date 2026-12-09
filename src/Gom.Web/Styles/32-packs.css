@@ -1,4 +1,4 @@
-/* Sticker packs (the owner's): each a folded card with its name, size and who has it; opened, a compact grid, who has it (a choice and chips), and two small buttons. */
+/* Sticker packs (the owner's list of every pack): each a folded card with its name, maker and size; opened, a compact grid and, for the owner's own, a tick for "everyone". */
 .pack > summary.pack-head { display: flex; align-items: center; gap: 10px; min-block-size: 48px; cursor: pointer; list-style: none; }
 .pack > summary::-webkit-details-marker { display: none; }
 .pack-head .t { flex: 1; display: flex; flex-direction: column; min-inline-size: 0; }
@@ -6,19 +6,6 @@
 .pack-head > .i { inline-size: 18px; block-size: 18px; color: var(--muted); flex: none; }
 .pack[open] > summary > .i { rotate: 90deg; }
 .pack[open] > :not(summary) { margin-block-start: 12px; }
-.pack-where { display: flex; flex-direction: column; gap: 10px; }
-.pack-where .btn { align-self: flex-start; }
-.chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.chip { display: inline-flex; align-items: center; gap: 4px; min-block-size: 36px; padding-block: 0; padding-inline: 12px 8px; border: 0; border-radius: 999px; background: var(--tint); color: var(--tint-text); font: inherit; font-size: 14px; cursor: pointer; }
-.chip .i { inline-size: 16px; block-size: 16px; }
-.chip:hover { background: color-mix(in srgb, var(--tint) 80%, var(--text)); }
-.pack-results { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
-.pack-result { display: flex; align-items: center; gap: 10px; inline-size: 100%; min-block-size: 48px; padding: 6px 12px; border: 0; border-block-end: 1px solid var(--border); background: var(--surface); color: inherit; font: inherit; text-align: start; cursor: pointer; }
-.pack-results li:last-child .pack-result { border-block-end: 0; }
-.pack-result:hover { background: var(--hover); }
-.pack-result .i { inline-size: 18px; block-size: 18px; color: var(--link); flex: none; }
-.pack-result .t { flex: 1; display: flex; flex-direction: column; min-inline-size: 0; }
-.pack-result .t small { color: var(--muted); font-size: 13px; }
 .pack-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 @media (prefers-reduced-motion: no-preference) { .pack > summary > .i { transition: rotate .15s var(--ease); } }
 .pack .stk-grid { grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 2px; }

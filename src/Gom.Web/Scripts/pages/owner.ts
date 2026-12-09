@@ -1,5 +1,6 @@
 import { html, nothing, render } from 'lit-html';
-import type { Api, ContactMessage, CustomPack, Failure, Invite, Issued, JoinRequest, Member } from '../api.js';
+import { live } from 'lit-html/directives/live.js';
+import type { Api, ContactMessage, Failure, Invite, Issued, JoinRequest, Member, OwnerPack } from '../api.js';
 import * as icons from '../icons.js';
 import { matches } from '../search.js';
 import { errorBox, formatTime, question, segmented, showQuestions } from '../ui.js';
@@ -19,7 +20,7 @@ export type OwnerPart = typeof OWNER_PARTS[number];
 export interface OwnerCounts { activeInvites: number; waiting: number; signUpOpen: boolean; members: number; packs: number; contacts: number }
 
 export async function ownerCounts(api: Api): Promise<OwnerCounts | null> {
-  const [i, r, m, p, c] = await Promise.all([api.invites(), api.signUpRequests(), api.members(), api.stickerPacks(), api.contactMessages()]);
+  const [i, r, m, p, c] = await Promise.all([api.invites(), api.signUpRequests(), api.members(), api.allStickerPacks(), api.contactMessages()]);
   if (!i.ok || !r.ok || !m.ok || !p.ok || !c.ok) return null;
   return {
     activeInvites: i.data.filter((x) => x.status === 'active').length,
@@ -62,152 +63,52 @@ export function mountOwner(root: HTMLElement, api: Api, go: (path: string) => vo
   let contacts: ContactMessage[] = [];
   /** The open "..." menu: whose row, and where it was opened (none on a phone, where it is a sheet). */
   let menu: { kind: 'member' | 'invite'; id: string; at: { x: number; y: number } } | null = null;
-  /** Sticker packs made here: the packs, the name of a new one, the pack being deleted (asked first), and what went wrong. */
-  let packs: CustomPack[] = [];
-  let packName = '';
-  let deletingPack: string | null = null;
+  /** Every sticker pack, with its maker: the pack to remove entirely (asked first), and what went wrong. */
+  let packs: OwnerPack[] = [];
   let packError: Failure | null = null;
-  let packBusy = false;
-  /**
-   * Where each pack shows, as being chosen (saved with its own button): the people who have it wherever they talk, and the owner's
-   * chats where everyone has it; who and which chats there are to choose from; what was typed to find a person; the pack just saved.
-   */
-  type Where = { everywhere: boolean; chats: string[]; people: string[] };
-  let where: Record<string, Where> = {};
-  let chats: { id: string; title: string }[] = [];
-  let people: { gomId: string; name: string }[] = [];
-  let peopleQuery: Record<string, string> = {};
-  let whereSaved: string | null = null;
   /** The packs opened (each is folded away until asked for, so many packs are a short list). */
   const openPacks = new Set<string>();
+  /** Who the owner is (their own packs, made before makers were known, have no maker). */
+  let ownGomId = '';
+  let ownName = '';
 
-  /** Sticker packs (H): make one, add pictures to it, take one out, or delete a pack. Stickers already sent still show. */
+  /** Every pack in Gom, folded away until asked for. The owner's own can be made standard (in everyone's picker); another person's can only be looked at or removed. Who saved or sent a pack is not shown, and not known here. */
   const packsView = () => html`
     <p class="hint">${say.owner.stickersNote}</p>
     ${errorBox(packError)}
-    <form class="card" data-new-pack @submit=${(e: Event) => { e.preventDefault(); void createPack(); }}>
-      <label for="pack-name">${say.owner.packName}</label>
-      <div class="input"><input id="pack-name" name="pack-name" type="text" maxlength=${limits().stickerPackChars} autocomplete="off" required .value=${packName}
-        @input=${(e: Event) => { packName = (e.target as HTMLInputElement).value; }}></div>
-      <button class="btn" type="submit" ?disabled=${packBusy}>${say.owner.makePack}</button>
-    </form>
-    ${packs.map((p) => {
-      const w = where[p.id] ?? { everywhere: true, chats: [], people: [] };
+    ${packs.length === 0 ? html`<p class="hint" data-no-packs>${say.owner.noPacks}</p>` : packs.map((p) => {
       const open = openPacks.has(p.id);
+      const ownerMade = p.makerGomId === null || p.makerGomId === ownGomId;
       return html`
       <details class="card pack" data-pack=${p.id} ?open=${open} @toggle=${(e: Event) => { const d = (e.target as HTMLDetailsElement); if (d.open) openPacks.add(p.id); else openPacks.delete(p.id); }}>
-        <summary class="pack-head"><span class="t"><b>${p.name}</b><small>${say.owner.stickerCount(p.stickers.length)}</small></span>
-          <span class="tag" data-pack-scope>${w.everywhere ? say.owner.scopeEveryoneShort : say.owner.scopeChosenCount(w.people.length + w.chats.length)}</span>${icons.chevron()}</summary>
+        <summary class="pack-head"><span class="t"><b>${p.name}</b><small data-pack-line>${say.owner.packLine(p.maker ?? ownName, p.count, p.standard)}</small></span>${icons.chevron()}</summary>
+        ${ownerMade ? html`
+          <div class="pick" data-pack-standard><input type="checkbox" id=${`std-${p.id}`} .checked=${live(p.standard)} @change=${(e: Event) => void setStandard(p.id, (e.target as HTMLInputElement).checked)}>
+            <label for=${`std-${p.id}`}>${say.owner.standardLabel}</label></div>
+          <p class="hint">${say.owner.standardHint}</p>` : nothing}
         ${p.stickers.length === 0 ? nothing : html`<div class="stk-grid">${p.stickers.map((s) => html`
-          <div class="stk-own" data-pack-sticker=${s.id}><img src=${stickerUrl(s.code)} alt="" width="44" height="44" loading="lazy" draggable="false">
-            <button class="ib tray-x" type="button" aria-label=${say.owner.removeSticker} data-remove-sticker @click=${() => void removeSticker(s.id)}>${icons.close()}</button></div>`)}</div>`}
-        ${whereView(p.id)}
-        <div class="pack-actions">
-          <label class="btn secondary small ${packBusy ? 'busy' : ''}" data-add-stickers>${icons.image()} ${say.owner.addStickers}
-            <input class="file-input" type="file" accept="image/png,image/webp,image/jpeg,image/gif" multiple ?disabled=${packBusy}
-              @change=${(e: Event) => { const input = e.target as HTMLInputElement; void addStickers(p.id, [...(input.files ?? [])]); input.value = ''; }}></label>
-          ${deletingPack === p.id ? nothing : html`<button class="btn small danger" type="button" data-delete-pack @click=${() => { deletingPack = p.id; update(); }}>${say.owner.deletePack}</button>`}
-        </div>
-        ${deletingPack === p.id ? html`
-          <div class="ask" role="group" data-delete-pack-ask><p>${say.owner.deletePackAsk(p.name)}</p>
-            <button class="btn small danger" type="button" data-delete-pack-yes @click=${() => void deletePack(p.id)}>${say.owner.deletePack}</button>
-            <button class="btn secondary small" type="button" data-delete-pack-no @click=${() => { deletingPack = null; update(); }}>${say.common.no}</button></div>` : nothing}
-      </details>`; })}`;
-
-  /**
-   * Who has the pack: everyone, or only the people and chats chosen (the owner's own chats: they cannot see others), saved with its button.
-   * One search finds both people and chats; what is chosen shows as chips that come off with a tap. A person chosen has the pack in every
-   * chat they are in, even one between two others; a chat chosen gives it to everyone in it.
-   */
-  const whereView = (pack: string) => {
-    const w = where[pack] ?? { everywhere: true, chats: [], people: [] };
-    const set = (next: Where) => { where = { ...where, [pack]: next }; whereSaved = null; update(); };
-    const query = peopleQuery[pack] ?? '';
-    const searching = query.trim() !== '';
-    const pickedPeople = people.filter((p) => w.people.includes(p.gomId));
-    const pickedChats = chats.filter((c) => w.chats.includes(c.id));
-    const results = [
-      ...people.filter((p) => !w.people.includes(p.gomId) && (!searching || matches(`${p.name} ${p.gomId}`, query))).map((p) => ({ kind: 'person' as const, id: p.gomId, name: p.name, small: `@${p.gomId}` })),
-      ...chats.filter((c) => !w.chats.includes(c.id) && (!searching || matches(c.title, query))).map((c) => ({ kind: 'chat' as const, id: c.id, name: c.title, small: '' })),
-    ].slice(0, searching ? 12 : 6);
-    const chip = (kind: 'person' | 'chat', id: string, name: string) => html`
-      <button class="chip" type="button" data-where-chip=${`${kind}:${id}`} aria-label=${say.owner.removeChosen(name)}
-        @click=${() => set(kind === 'person' ? { ...w, people: w.people.filter((x) => x !== id) } : { ...w, chats: w.chats.filter((x) => x !== id) })}>${name}${icons.close()}</button>`;
-    return html`
-      <div class="pack-where" data-pack-where=${pack}>
-        ${segmented({ name: `where-${pack}`, label: say.owner.packWhere, value: w.everywhere ? 'everyone' : 'chosen',
-          options: [['everyone', say.owner.scopeEveryone], ['chosen', say.owner.scopeChosen]] as const,
-          onChange: (v) => set({ ...w, everywhere: v === 'everyone' }) })}
-        ${w.everywhere ? nothing : html`
-          ${pickedPeople.length + pickedChats.length === 0 ? html`<p class="hint" data-where-none>${say.owner.noneChosen}</p>`
-            : html`<div class="chips" data-where-chips>${pickedPeople.map((p) => chip('person', p.gomId, p.name))}${pickedChats.map((c) => chip('chat', c.id, c.title))}</div>`}
-          <div class="searchfield input">${icons.search()}
-            <input type="search" aria-label=${say.owner.findPeopleChats} placeholder=${say.owner.findPeopleChats} autocomplete="off" maxlength=${limits().nameChars} data-where-find
-              .value=${query} @input=${(e: Event) => { peopleQuery = { ...peopleQuery, [pack]: (e.target as HTMLInputElement).value }; update(); }}></div>
-          <ul class="pack-results" data-where-results>${results.map((r) => html`
-            <li><button class="pack-result" type="button" data-where-person=${r.kind === 'person' ? r.id : nothing} data-where-chat=${r.kind === 'chat' ? r.id : nothing}
-              @click=${() => set(r.kind === 'person' ? { ...w, people: [...w.people, r.id] } : { ...w, chats: [...w.chats, r.id] })}>
-              ${icons.plus()}<span class="t"><b>${r.name}</b>${r.small === '' ? nothing : html`<small>${r.small}</small>`}</span><span class="tag">${r.kind === 'person' ? say.owner.personTag : say.owner.chatTag}</span></button></li>`)}</ul>
-          <p class="hint">${say.owner.chosenHint}</p>`}
-        <button class="btn secondary small" type="button" data-where-save ?disabled=${packBusy} @click=${() => void saveWhere(pack)}>${say.owner.saveWhere}</button>
-        ${whereSaved === pack ? html`<span class="hint" role="status">${say.owner.whereSaved}</span>` : nothing}
-      </div>`;
-  };
-
-  async function saveWhere(pack: string): Promise<void> {
-    const w = where[pack] ?? { everywhere: true, chats: [], people: [] };
-    packError = null;
-    const result = await api.setPackWhere(pack, w.everywhere ? { everywhere: true, chats: [], people: [] } : w);
-    if (!result.ok) { packError = result; update(); return; }
-    whereSaved = pack;
-    update();
-  }
+          <div class="stk-own" data-pack-sticker=${s.id}><img src=${stickerUrl(s.code)} alt="" width="44" height="44" loading="lazy" draggable="false"></div>`)}</div>`}
+        ${ownerMade ? nothing : html`<button class="btn small danger" type="button" data-wipe-pack @click=${() => { asking = { kind: 'wipe', id: p.id, busy: false }; update(); }}>${say.owner.wipePack}</button>`}
+      </details>`;
+    })}`;
 
   async function loadPacks(): Promise<void> {
-    const [result, list, everyone] = await Promise.all([api.stickerPacks(), api.conversations(), api.members()]);
-    if (result.ok) {
-      packs = result.data;
-      where = Object.fromEntries(packs.map((p) => [p.id, { everywhere: p.everywhere !== false, chats: p.chats ?? [], people: p.people ?? [] }]));
-    } else packError = result;
-    if (list.ok) chats = list.data.filter((c) => !c.hidden).map((c) => ({ id: c.id, title: c.title ?? '…' }));
-    // Members still using Gom; the owner has every pack already.
-    if (everyone.ok) people = everyone.data.filter((m) => !m.isOwner && !m.disabled && !m.deleted).map((m) => ({ gomId: m.gomId, name: m.displayName }));
+    const [result, me] = await Promise.all([api.allStickerPacks(), api.me()]);
+    if (result.ok) packs = result.data; else packError = result;
+    if (me.ok) { ownGomId = me.data.gomId; ownName = me.data.displayName; }
     update();
   }
 
-  async function createPack(): Promise<void> {
-    if (packBusy) return;
-    packBusy = true; packError = null; update();
-    const result = await api.createStickerPack(packName);
-    packBusy = false;
-    if (!result.ok) { packError = result; update(); return; }
-    packName = '';
-    await loadPacks();
-    changed();
-  }
-
-  /** One picture at a time, in the order picked; the first that fails says why, and the rest still go. */
-  async function addStickers(pack: string, files: File[]): Promise<void> {
-    if (packBusy || files.length === 0) return;
-    packBusy = true; packError = null; update();
-    for (const file of files) {
-      const result = await api.addSticker(pack, file);
-      if (!result.ok) packError ??= result;
-    }
-    packBusy = false;
+  async function setStandard(id: string, standard: boolean): Promise<void> {
+    packError = null;
+    const result = await api.setPackStandard(id, standard);
+    if (!result.ok) packError = result;
     await loadPacks();
   }
 
-  async function removeSticker(id: string): Promise<void> {
-    const result = await api.deleteSticker(id);
-    if (!result.ok) { packError = result; update(); return; }
-    await loadPacks();
-  }
-
-  async function deletePack(id: string): Promise<void> {
-    const result = await api.deleteStickerPack(id);
-    deletingPack = null;
-    if (!result.ok) { packError = result; update(); return; }
+  async function wipePack(id: string): Promise<void> {
+    const result = await api.removeStickerPack(id);
+    if (!result.ok) packError = result;
     await loadPacks();
     changed();
   }
@@ -366,7 +267,7 @@ export function mountOwner(root: HTMLElement, api: Api, go: (path: string) => vo
   };
 
   /** The question being asked before something hard to undo: locking an account, revoking an invite, deleting a contact letter. */
-  let asking: { kind: 'lock' | 'revoke' | 'letter'; id: string; busy: boolean } | null = null;
+  let asking: { kind: 'lock' | 'revoke' | 'letter' | 'wipe'; id: string; busy: boolean } | null = null;
   const questionView = () => {
     if (asking === null) return nothing;
     const a = asking;
@@ -383,6 +284,12 @@ export function mountOwner(root: HTMLElement, api: Api, go: (path: string) => vo
       if (i === undefined) return nothing;
       return question({ title: say.owner.revokeQ, thing: html`<b>${STATUS[i.status]}</b><small>${say.owner.inviteLine(i.uses, String(i.maxUses ?? '∞'), formatTime(i.createdAt), say.owner.expires(formatTime(i.expiresAt)))}</small>`, effect: say.owner.revokeEffect, act: say.owner.revokeAct, danger: true, busy: a.busy,
         onYes: yes(() => revoke(a.id)), onNo: no });
+    }
+    if (a.kind === 'wipe') {
+      const p = packs.find((x) => x.id === a.id);
+      if (p === undefined) return nothing;
+      return question({ title: say.owner.wipeTitle(p.name), thing: html`<small>${say.owner.wipeThing(p.maker ?? ownName, p.count)}</small>`, effect: say.owner.wipeEffect, act: say.owner.wipePack, danger: true, busy: a.busy,
+        onYes: yes(() => wipePack(a.id)), onNo: no });
     }
     const c = contacts.find((x) => x.id === a.id);
     if (c === undefined) return nothing;

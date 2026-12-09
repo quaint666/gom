@@ -9,20 +9,22 @@ using Microsoft.Extensions.Options;
 namespace Gom.Web.Chat;
 
 /// <summary>
-/// Sticker packs the owner makes from their own pictures (H), shown in everyone's picker after Gom's own (<see cref="Stickers"/>). A still
-/// picture is made a WebP at most <see cref="Edge"/> pixels on its longer side, keeping its transparency; a moving GIF or WebP is checked
-/// frame by frame and kept as sent. A sticker's code in a message is "c-" and its id; one taken out of the picker, or its pack, still
-/// draws where it was sent, so its picture stays. A pack is in every conversation's picker, or only for the people and in the
-/// conversations the owner chose (H): a chosen person has it wherever they talk, a chosen conversation has it for everyone in it, and
-/// the owner has every pack. The server keeps to that for the picker and for every send; a sticker already sent shows to all.
+/// Sticker packs anyone makes from their own pictures (H), no approval. A still picture is made a WebP at most <see cref="Edge"/> pixels on its
+/// longer side, keeping its transparency; a moving GIF or WebP is checked frame by frame and kept as sent. A sticker's code in a message is "c-"
+/// and its id; one taken out of its pack, or a pack its maker deleted, still draws where it was sent. A pack is found by being sent one of its
+/// stickers: the server shows it (and lets it be saved) only to someone who can see that message. A person's picker is the packs they made, the
+/// ones they saved and, after Gom's own, the owner's standard ones they did not hide. The owner sees every pack and its maker (not who saved or
+/// sent it), may remove one entirely (its pictures then stop being served) and may make one standard.
 /// </summary>
 public static class StickerPacks
 {
     public sealed record PackRequest(string? Name);
-    public sealed record WhereRequest(bool Everywhere, List<Guid>? Chats, List<string>? People);
+    public sealed record StandardRequest(bool Standard);
 
     public const int NameChars = 40;
     public const int PerPack = 100;
+    /// <summary>Packs one person may have made (not counting any they saved).</summary>
+    public const int PerPerson = 10;
     public const long MaxBytes = 1024 * 1024;
     /// <summary>Sharp at 120 CSS pixels (a sticker in a message) on a screen of two pixels to one.</summary>
     public const int Edge = 240;
@@ -35,121 +37,225 @@ public static class StickerPacks
     public static Guid? IdOf(string? code) =>
         code is not null && code.StartsWith(Prefix, StringComparison.Ordinal) && Guid.TryParseExact(code.AsSpan(Prefix.Length), "N", out var id) ? id : null;
 
-    /// <summary>
-    /// The owner's packs this person has in this conversation: those everywhere, those chosen for the person, and those chosen for the
-    /// conversation (null: none). The owner has them all.
-    /// </summary>
-    private static IQueryable<StickerPack> For(GomDbContext db, Guid me, bool owner, Guid? conversation) =>
-        db.StickerPacks.Where(p => p.DeletedAt == null && (owner || p.Everywhere
-            || db.StickerPackPeople.Any(x => x.PackId == p.Id && x.UserId == me)
-            || (conversation != null && db.StickerPackChats.Any(x => x.PackId == p.Id && x.ConversationId == conversation))));
+    private static bool IsOwner(HttpContext http) => http.User.FindFirst(GomClaims.IsOwner)?.Value == "true";
 
-    /// <summary>Gom's own, or one of the owner's still in a pack this person has in this conversation.</summary>
-    public static async Task<bool> MaySend(GomDbContext db, string code, Guid conversation, Guid me, bool owner, CancellationToken ct) =>
+    /// <summary>The packs still in use (not deleted by their maker, not removed by the owner).</summary>
+    private static IQueryable<StickerPack> Live(GomDbContext db) => db.StickerPacks.Where(p => p.DeletedAt == null && p.RemovedAt == null);
+
+    /// <summary>The packs this person made (the owner's too, those made before anyone could).</summary>
+    private static IQueryable<StickerPack> MadeBy(GomDbContext db, Guid me, bool owner) => Live(db).Where(p => p.MakerId == me || (owner && p.MakerId == null));
+
+    /// <summary>The packs in this person's picker: made by them, saved by them, or standard.</summary>
+    private static IQueryable<StickerPack> For(GomDbContext db, Guid me, bool owner) =>
+        Live(db).Where(p => p.Standard || p.MakerId == me || (owner && p.MakerId == null) || db.StickerPackSaved.Any(x => x.PackId == p.Id && x.UserId == me));
+
+    /// <summary>Gom's own, or a sticker of a pack in this person's picker.</summary>
+    public static async Task<bool> MaySend(GomDbContext db, string code, Guid me, bool owner, CancellationToken ct) =>
         Stickers.Allowed.Contains(code)
-        || (IdOf(code) is { } id && await db.CustomStickers.AnyAsync(s => s.Id == id && s.DeletedAt == null && For(db, me, owner, conversation).Any(p => p.Id == s.PackId), ct));
+        || (IdOf(code) is { } id && await db.CustomStickers.AnyAsync(s => s.Id == id && s.DeletedAt == null && For(db, me, owner).Any(p => p.Id == s.PackId), ct));
 
     public static void MapStickerPacks(this IEndpointRouteBuilder app)
     {
         var api = app.MapGroup("/api").RequireAuthorization();
         api.MapGet("/sticker-packs", List);
+        api.MapPost("/sticker-packs", Create);
+        api.MapPut("/sticker-packs/{id:guid}", Rename);
+        api.MapDelete("/sticker-packs/{id:guid}", DeletePack);
+        api.MapPost("/sticker-packs/{id:guid}/stickers", Add);
+        api.MapPut("/sticker-packs/{id:guid}/saved", Save);
+        api.MapDelete("/sticker-packs/{id:guid}/saved", Unsave);
+        api.MapPut("/sticker-packs/{id:guid}/hidden", Hide);
+        api.MapDelete("/sticker-packs/{id:guid}/hidden", Unhide);
         api.MapGet("/stickers/{id:guid}", Fetch);
+        api.MapGet("/stickers/{id:guid}/pack", PackOf);
+        api.MapDelete("/stickers/{id:guid}", DeleteSticker);
         var owner = app.MapGroup("/api/owner").RequireAuthorization("Owner");
-        owner.MapPost("/sticker-packs", Create);
-        owner.MapDelete("/sticker-packs/{id:guid}", DeletePack);
-        owner.MapPost("/sticker-packs/{id:guid}/stickers", Add);
-        owner.MapDelete("/stickers/{id:guid}", DeleteSticker);
-        owner.MapPut("/sticker-packs/{id:guid}/where", SetWhere);
+        owner.MapGet("/sticker-packs", ListAll);
+        owner.MapDelete("/sticker-packs/{id:guid}", Remove);
+        owner.MapPut("/sticker-packs/{id:guid}/standard", SetStandard);
+    }
+
+    private sealed record Row(Guid Id, string Name, bool Standard, Guid? MakerId, string? Maker, DateTimeOffset At, bool Saved, bool Hidden);
+
+    private static IEnumerable<object> Shape(IEnumerable<Row> rows, ILookup<Guid, CustomSticker> stickers, Guid me, bool owner) => rows.Select(p => new
+    {
+        id = p.Id, name = p.Name, standard = p.Standard, mine = p.MakerId == me || (owner && p.MakerId is null), saved = p.Saved, hidden = p.Hidden, maker = p.Maker,
+        stickers = stickers[p.Id].Select(s => new { id = s.Id, code = CodeOf(s.Id) }),
+    });
+
+    /// <summary>
+    /// The packs in this person's picker, in the order it shows them: those they made or saved, newest first, then the standard ones, oldest
+    /// first (a hidden standard one is listed, marked, so it can be shown again).
+    /// </summary>
+    private static async Task<IResult> List(HttpContext http, GomDbContext db, CancellationToken ct)
+    {
+        var me = GomClaims.User(http.User);
+        var owner = IsOwner(http);
+        var rows = await (from p in For(db, me, owner)
+                          join u in db.Users on p.MakerId equals (Guid?)u.Id into makers
+                          from u in makers.DefaultIfEmpty()
+                          select new Row(p.Id, p.Name, p.Standard, p.MakerId, u.DisplayName, p.CreatedAt,
+                              db.StickerPackSaved.Any(x => x.PackId == p.Id && x.UserId == me),
+                              db.StickerPackHidden.Any(x => x.PackId == p.Id && x.UserId == me))).ToListAsync(ct);
+        var savedAt = await db.StickerPackSaved.Where(x => x.UserId == me).ToDictionaryAsync(x => x.PackId, x => x.SavedAt, ct);
+        bool Own(Row p) => p.MakerId == me || (owner && p.MakerId is null) || p.Saved;
+        var ordered = rows.Where(Own).OrderByDescending((p) => savedAt.TryGetValue(p.Id, out var at) && at > p.At ? at : p.At)
+            .Concat(rows.Where((p) => !Own(p)).OrderBy((p) => p.At)).ToList();
+        var ids = ordered.Select(p => p.Id).ToList();
+        var stickers = (await db.CustomStickers.Where(s => s.DeletedAt == null && ids.Contains(s.PackId)).OrderBy(s => s.Position).ToListAsync(ct)).ToLookup(s => s.PackId);
+        return Results.Ok(Shape(ordered, stickers, me, owner));
     }
 
     /// <summary>
-    /// The packs, oldest first, each with its stickers in the order they were added. With a conversation the person is in: their
-    /// picker there. Without one: the packs they have anywhere (everywhere, or chosen for them); for the owner every pack, with the
-    /// people and conversations it was chosen for.
+    /// The pack a sticker in a message belongs to, for someone who can see that message (a member, after they joined and cleared, the message not
+    /// deleted): its name, its maker and its stickers, and whether they have saved it. Anyone else, or a pack that is gone, finds nothing.
     /// </summary>
-    private static async Task<IResult> List(Guid? conversation, HttpContext http, GomDbContext db, CancellationToken ct)
+    private static async Task<IResult> PackOf(Guid id, Guid message, HttpContext http, GomDbContext db, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
-        var owner = http.User.FindFirst(GomClaims.IsOwner)?.Value == "true";
-        // A conversation someone is not in adds nothing for them.
-        var inIt = conversation is { } c && await db.Members.AnyAsync(m => m.ConversationId == c && m.UserId == me, ct);
-        var packs = await For(db, me, owner, inIt ? conversation : null).OrderBy(p => p.CreatedAt).Select(p => new { p.Id, p.Name, p.Everywhere }).ToListAsync(ct);
-        var ids = packs.Select(p => p.Id).ToList();
-        var stickers = await db.CustomStickers.Where(s => s.DeletedAt == null && ids.Contains(s.PackId)).OrderBy(s => s.Position)
-            .Select(s => new { s.Id, s.PackId }).ToListAsync(ct);
-        // Who and which conversations a pack was chosen for is the owner's business only.
-        var settings = owner && conversation is null;
-        var chats = settings ? await db.StickerPackChats.Where(x => ids.Contains(x.PackId)).ToListAsync(ct) : [];
-        var people = settings ? await db.StickerPackPeople.Where(x => ids.Contains(x.PackId))
-            .Join(db.Users, x => x.UserId, u => u.Id, (x, u) => new { x.PackId, u.GomId }).ToListAsync(ct) : [];
-        return Results.Ok(packs.Select(p => new
+        var pack = await PackSeenIn(db, id, message, me, ct);
+        if (pack is null) return Results.NotFound();
+        var owner = IsOwner(http);
+        var maker = pack.MakerId is { } m ? await db.Users.Where(u => u.Id == m).Select(u => u.DisplayName).SingleOrDefaultAsync(ct) : null;
+        var stickers = await db.CustomStickers.Where(s => s.DeletedAt == null && s.PackId == pack.Id).OrderBy(s => s.Position).ToListAsync(ct);
+        return Results.Ok(new
         {
-            id = p.Id, name = p.Name, everywhere = p.Everywhere,
-            chats = settings ? chats.Where(x => x.PackId == p.Id).Select(x => x.ConversationId) : null,
-            people = settings ? people.Where(x => x.PackId == p.Id).Select(x => x.GomId) : null,
-            stickers = stickers.Where(s => s.PackId == p.Id).Select(s => new { id = s.Id, code = CodeOf(s.Id) }),
-        }));
+            id = pack.Id, name = pack.Name, standard = pack.Standard, maker, mine = pack.MakerId == me || (owner && pack.MakerId is null),
+            saved = await db.StickerPackSaved.AnyAsync(x => x.PackId == pack.Id && x.UserId == me, ct),
+            stickers = stickers.Select(s => new { id = s.Id, code = CodeOf(s.Id) }),
+        });
     }
 
-    /// <summary>
-    /// Where a pack shows: everywhere, or for the people chosen (members still able to use Gom, by Gom ID) and in the conversations
-    /// chosen (each one the owner is in: they cannot see others).
-    /// </summary>
-    private static async Task<IResult> SetWhere(Guid id, WhereRequest request, HttpContext http, GomDbContext db, CancellationToken ct)
+    /// <summary>The live pack of a sticker that is the one sticker of a message this person can see; null otherwise.</summary>
+    private static async Task<StickerPack?> PackSeenIn(GomDbContext db, Guid sticker, Guid message, Guid me, CancellationToken ct)
+    {
+        var code = CodeOf(sticker);
+        var seen = await (from m in db.Messages
+                          join c in db.Members on m.ConversationId equals c.ConversationId
+                          where m.Id == message && m.Sticker == code && m.DeletedAt == null && c.UserId == me
+                              && m.Seq > c.JoinedSeq && m.Seq > c.ClearedSeq
+                          select m.Id).AnyAsync(ct);
+        if (!seen) return null;
+        return await Live(db).Where(p => db.CustomStickers.Any(s => s.Id == sticker && s.PackId == p.Id)).SingleOrDefaultAsync(ct);
+    }
+
+    /// <summary>Saves a pack to this person's picker; for a pack found in a message they can see (<c>?message=</c>), and not their own or a standard one.</summary>
+    private static async Task<IResult> Save(Guid id, Guid sticker, Guid message, HttpContext http, GomDbContext db, TimeProvider clock, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
-        var chosen = (request.Chats ?? []).Distinct().ToList();
-        if (await db.Members.CountAsync(m => m.UserId == me && chosen.Contains(m.ConversationId), ct) != chosen.Count) return Error(StatusCodes.Status400BadRequest, "invalid_member");
-        var wanted = (request.People ?? []).Select(g => (g ?? "").Trim().ToLowerInvariant()).Distinct().ToList();
-        // Only what can be a Gom ID is looked up; anything else is simply not found (and a NUL never reaches PostgreSQL).
-        var valid = wanted.Where(GomId.IsValid).ToList();
-        var people = await db.Users.Usable().Where(u => valid.Contains(u.GomId)).Select(u => u.Id).ToListAsync(ct);
-        if (people.Count != wanted.Count) return Error(StatusCodes.Status400BadRequest, "invalid_member");
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        if (await db.StickerPacks.Where(p => p.Id == id && p.DeletedAt == null).ExecuteUpdateAsync(s => s.SetProperty(p => p.Everywhere, request.Everywhere), ct) == 0) return Results.NotFound();
-        await db.StickerPackChats.Where(x => x.PackId == id).ExecuteDeleteAsync(ct);
-        await db.StickerPackPeople.Where(x => x.PackId == id).ExecuteDeleteAsync(ct);
-        if (!request.Everywhere)
+        var pack = await PackSeenIn(db, sticker, message, me, ct);
+        if (pack is null || pack.Id != id) return Results.NotFound();
+        if (!await db.StickerPackSaved.AnyAsync(x => x.PackId == id && x.UserId == me, ct))
         {
-            db.StickerPackChats.AddRange(chosen.Select(c => new StickerPackChat { PackId = id, ConversationId = c }));
-            db.StickerPackPeople.AddRange(people.Select(u => new StickerPackPerson { PackId = id, UserId = u }));
+            db.StickerPackSaved.Add(new StickerPackSaved { PackId = id, UserId = me, SavedAt = clock.GetUtcNow() });
+            await db.SaveChangesAsync(ct);
         }
-        await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
         return Results.NoContent();
     }
 
-    /// <summary>A sticker's picture, also one taken out of the picker (it may be in messages). It never changes under its id.</summary>
+    private static async Task<IResult> Unsave(Guid id, HttpContext http, GomDbContext db, CancellationToken ct)
+    {
+        var me = GomClaims.User(http.User);
+        await db.StickerPackSaved.Where(x => x.PackId == id && x.UserId == me).ExecuteDeleteAsync(ct);
+        return Results.NoContent();
+    }
+
+    /// <summary>Hides a standard pack from this person's own picker.</summary>
+    private static async Task<IResult> Hide(Guid id, HttpContext http, GomDbContext db, CancellationToken ct)
+    {
+        var me = GomClaims.User(http.User);
+        if (!await Live(db).AnyAsync(p => p.Id == id && p.Standard, ct)) return Results.NotFound();
+        if (!await db.StickerPackHidden.AnyAsync(x => x.PackId == id && x.UserId == me, ct))
+        {
+            db.StickerPackHidden.Add(new StickerPackHidden { PackId = id, UserId = me });
+            await db.SaveChangesAsync(ct);
+        }
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> Unhide(Guid id, HttpContext http, GomDbContext db, CancellationToken ct)
+    {
+        var me = GomClaims.User(http.User);
+        await db.StickerPackHidden.Where(x => x.PackId == id && x.UserId == me).ExecuteDeleteAsync(ct);
+        return Results.NoContent();
+    }
+
+    /// <summary>A sticker's picture, also one taken out of its pack (it may be in messages); not one of a pack the owner removed. It never changes under its id.</summary>
     private static async Task<IResult> Fetch(Guid id, HttpContext http, GomDbContext db, IBlobStore store, CancellationToken ct)
     {
-        var type = await db.CustomStickers.Where(s => s.Id == id).Select(s => s.ContentType).SingleOrDefaultAsync(ct);
+        var type = await (from s in db.CustomStickers join p in db.StickerPacks on s.PackId equals p.Id where s.Id == id && p.RemovedAt == null select s.ContentType).SingleOrDefaultAsync(ct);
         var stream = type is null ? null : store.OpenRead(id.ToString());
         if (stream is null) return Results.NotFound();
         http.Response.Headers.CacheControl = "private, max-age=31536000, immutable";
         return Results.Stream(stream, type);
     }
 
-    private static async Task<IResult> Create(PackRequest request, GomDbContext db, TimeProvider clock, CancellationToken ct)
+    private static async Task<IResult> Create(PackRequest request, HttpContext http, GomDbContext db, TimeProvider clock, CancellationToken ct)
     {
+        var me = GomClaims.User(http.User);
         var name = request.Name?.Trim() ?? "";
         if (name.Length == 0 || name.Length > NameChars || name.Any(char.IsControl)) return Error(StatusCodes.Status400BadRequest, "invalid_title");
-        var pack = new StickerPack { Id = Guid.NewGuid(), Name = name, CreatedAt = clock.GetUtcNow() };
+        if (await MadeBy(db, me, IsOwner(http)).CountAsync(ct) >= PerPerson) return Error(StatusCodes.Status400BadRequest, "too_many_packs");
+        var pack = new StickerPack { Id = Guid.NewGuid(), Name = name, MakerId = me, CreatedAt = clock.GetUtcNow() };
         db.StickerPacks.Add(pack);
         await db.SaveChangesAsync(ct);
         return Results.Ok(new { id = pack.Id, name = pack.Name, stickers = Array.Empty<object>() });
     }
 
-    private static async Task<IResult> DeletePack(Guid id, GomDbContext db, TimeProvider clock, CancellationToken ct)
+    private static async Task<IResult> Rename(Guid id, PackRequest request, HttpContext http, GomDbContext db, CancellationToken ct)
     {
-        var now = clock.GetUtcNow();
-        var changed = await db.StickerPacks.Where(p => p.Id == id && p.DeletedAt == null).ExecuteUpdateAsync(s => s.SetProperty(p => p.DeletedAt, now), ct);
+        var name = request.Name?.Trim() ?? "";
+        if (name.Length == 0 || name.Length > NameChars || name.Any(char.IsControl)) return Error(StatusCodes.Status400BadRequest, "invalid_title");
+        var changed = await MadeBy(db, GomClaims.User(http.User), IsOwner(http)).Where(p => p.Id == id).ExecuteUpdateAsync(s => s.SetProperty(p => p.Name, name), ct);
         return changed == 0 ? Results.NotFound() : Results.NoContent();
     }
 
-    private static async Task<IResult> DeleteSticker(Guid id, GomDbContext db, TimeProvider clock, CancellationToken ct)
+    /// <summary>The maker takes a pack out of everyone's picker; stickers already sent still show.</summary>
+    private static async Task<IResult> DeletePack(Guid id, HttpContext http, GomDbContext db, TimeProvider clock, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
-        var changed = await db.CustomStickers.Where(s => s.Id == id && s.DeletedAt == null).ExecuteUpdateAsync(s => s.SetProperty(x => x.DeletedAt, now), ct);
+        var changed = await MadeBy(db, GomClaims.User(http.User), IsOwner(http)).Where(p => p.Id == id).ExecuteUpdateAsync(s => s.SetProperty(p => p.DeletedAt, now), ct);
+        return changed == 0 ? Results.NotFound() : Results.NoContent();
+    }
+
+    private static async Task<IResult> DeleteSticker(Guid id, HttpContext http, GomDbContext db, TimeProvider clock, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        var mine = MadeBy(db, GomClaims.User(http.User), IsOwner(http));
+        var changed = await db.CustomStickers.Where(s => s.Id == id && s.DeletedAt == null && mine.Any(p => p.Id == s.PackId)).ExecuteUpdateAsync(s => s.SetProperty(x => x.DeletedAt, now), ct);
+        return changed == 0 ? Results.NotFound() : Results.NoContent();
+    }
+
+    /// <summary>Every pack, with its maker: the owner's view (not who saved or sent any of it).</summary>
+    private static async Task<IResult> ListAll(GomDbContext db, CancellationToken ct)
+    {
+        var rows = await (from p in Live(db)
+                          join u in db.Users on p.MakerId equals (Guid?)u.Id into makers
+                          from u in makers.DefaultIfEmpty()
+                          orderby p.CreatedAt
+                          select new { p.Id, p.Name, p.Standard, MakerName = u.DisplayName, MakerGomId = u.GomId, p.CreatedAt }).ToListAsync(ct);
+        var ids = rows.Select(r => r.Id).ToList();
+        var counts = await db.CustomStickers.Where(s => s.DeletedAt == null && ids.Contains(s.PackId)).GroupBy(s => s.PackId).Select(g => new { Id = g.Key, N = g.Count() }).ToDictionaryAsync(g => g.Id, g => g.N, ct);
+        var pictures = await db.CustomStickers.Where(s => s.DeletedAt == null && ids.Contains(s.PackId)).OrderBy(s => s.Position).Select(s => new { s.PackId, s.Id }).ToListAsync(ct);
+        return Results.Ok(rows.Select(r => new
+        {
+            id = r.Id, name = r.Name, standard = r.Standard, maker = r.MakerName, makerGomId = r.MakerGomId, count = counts.GetValueOrDefault(r.Id),
+            stickers = pictures.Where(x => x.PackId == r.Id).Select(x => new { id = x.Id, code = CodeOf(x.Id) }),
+        }));
+    }
+
+    /// <summary>"Gỡ hẳn": out of everyone's picker, and its pictures stop being served, so sent ones say they were removed.</summary>
+    private static async Task<IResult> Remove(Guid id, GomDbContext db, TimeProvider clock, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        var changed = await db.StickerPacks.Where(p => p.Id == id && p.RemovedAt == null).ExecuteUpdateAsync(s => s.SetProperty(p => p.RemovedAt, now), ct);
+        return changed == 0 ? Results.NotFound() : Results.NoContent();
+    }
+
+    /// <summary>Only the owner's own packs can be made standard for everyone (H).</summary>
+    private static async Task<IResult> SetStandard(Guid id, StandardRequest request, HttpContext http, GomDbContext db, CancellationToken ct)
+    {
+        var changed = await MadeBy(db, GomClaims.User(http.User), owner: true).Where(p => p.Id == id).ExecuteUpdateAsync(s => s.SetProperty(p => p.Standard, request.Standard), ct);
         return changed == 0 ? Results.NotFound() : Results.NoContent();
     }
 
@@ -158,7 +264,7 @@ public static class StickerPacks
         ImageLimiter images, UploadMemory memory, TimeProvider clock, CancellationToken ct)
     {
         var o = options.Value;
-        if (!await db.StickerPacks.AnyAsync(p => p.Id == id && p.DeletedAt == null, ct)) return Results.NotFound();
+        if (!await MadeBy(db, GomClaims.User(http.User), IsOwner(http)).AnyAsync(p => p.Id == id, ct)) return Results.NotFound();
         if (await db.CustomStickers.CountAsync(s => s.PackId == id && s.DeletedAt == null, ct) >= PerPack) return Error(StatusCodes.Status400BadRequest, "pack_full");
 
         if (http.Request.ContentLength > MaxBytes) return Error(StatusCodes.Status413PayloadTooLarge, "too_large");

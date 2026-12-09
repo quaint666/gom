@@ -58,7 +58,6 @@ public static class GroupPurge
     internal static async Task CloseGroup(GomDbContext db, Guid id, DateTimeOffset now, CancellationToken ct)
     {
         await db.Conversations.Where(c => c.Id == id).ExecuteUpdateAsync(s => s.SetProperty(c => c.ClosedAt, (DateTimeOffset?)now), ct);
-        await db.StickerPackChats.Where(x => x.ConversationId == id).ExecuteDeleteAsync(ct);
         // An invite that added people to it still works, without the group.
         await db.Links.Where(l => l.GroupId == id).ExecuteUpdateAsync(s => s.SetProperty(l => l.GroupId, (Guid?)null), ct);
         await db.JoinRequests.Where(x => x.ConversationId == id).ExecuteDeleteAsync(ct);

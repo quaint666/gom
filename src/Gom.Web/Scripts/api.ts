@@ -15,7 +15,7 @@ const SERVER_CODE_LIST = [
   'invalid_invite', 'too_large', 'animated_too_large', 'animated_avatar_too_large', 'invalid_crop', 'animated_cover', 'invalid_about', 'video_too_large', 'image_dimensions', 'invalid_image', 'busy', 'too_many_uploads', 'daily_upload_limit', 'empty_upload', 'invalid_attachment', 'too_many_attachments',
   'invalid_endpoint', 'invalid_keys', 'invalid_level', 'not_editable', 'invalid_sticker', 'invalid_mute', 'invalid_kind',
   'invalid_note', 'sign_up_closed', 'sign_up_full', 'pending_approval', 'not_a_request', 'invalid_language', 'invalid_palette', 'invalid_pattern',
-  'update_required', 'invalid_contact', 'contact_full', 'pack_full',
+  'update_required', 'invalid_contact', 'contact_full', 'pack_full', 'too_many_packs',
   'cannot_take_calls', 'in_call', 'call_waiting', 'too_many_calls', 'call_ended', 'call_answered', 'not_in_call', 'invalid_call', 'invalid_sdp',
   'unsupported_version', 'code_required', 'invalid_code', 'two_step_on', 'server',
 ] as const;
@@ -34,7 +34,12 @@ export type Standing = 'member' | 'pending' | 'refused';
 export interface User { id: string; gomId: string; displayName: string; isOwner: boolean; readReceipts?: boolean; avatar?: string | null; cover?: string | null; about?: string | null; standing?: Standing; language?: Language; palette?: string; pattern?: string; appCalls?: boolean; twoStep?: boolean }
 /** Someone asking to join, as the owner sees them. */
 /** One of the owner's packs: in every picker, or only for the chosen people (Gom IDs) and conversations (sent to the owner only). */
-export interface CustomPack { id: string; name: string; everywhere?: boolean; chats?: string[] | null; people?: string[] | null; stickers: { id: string; code: string }[] }
+/** A sticker pack in your picker (Chat/StickerPacks.cs): one you made (`mine`), one you saved, or a standard one of the owner's (`hidden` when you hid it). `maker` is null for the owner's first ones. */
+export interface CustomPack { id: string; name: string; standard: boolean; mine: boolean; saved: boolean; hidden: boolean; maker: string | null; stickers: { id: string; code: string }[] }
+/** A pack as the owner sees it: with its maker, and no word of who saved or sent it. */
+export interface OwnerPack { id: string; name: string; standard: boolean; maker: string | null; makerGomId: string | null; count: number; stickers: { id: string; code: string }[] }
+/** A pack found from a message that sent one of its stickers. */
+export interface FoundPack { id: string; name: string; standard: boolean; maker: string | null; mine: boolean; saved: boolean; stickers: { id: string; code: string }[] }
 export interface TwoStepKey { key: string; uri: string; qr: string }
 export interface JoinRequest { gomId: string; displayName: string; note: string; requestedAt: string; refused: boolean }
 /** A message to the owner from the privacy page's form. */
@@ -215,14 +220,24 @@ export interface Api {
   deleteAccount(gomId: string): Promise<Result<void>>;
   /** Makes this picture your profile picture (the server keeps a square from its middle); the answer is its id. */
   setAvatar(picture: Blob, crop?: Crop): Promise<Result<{ avatar: string }>>;
-  /** The owner's sticker packs, in everyone's picker after Gom's own. */
-  /** With a conversation: your picker there. Without: the packs you have anywhere; for the owner every pack with where it shows. */
-  stickerPacks(conversation?: string): Promise<Result<CustomPack[]>>;
-  setPackWhere(pack: string, where: { everywhere: boolean; chats: string[]; people: string[] }): Promise<Result<void>>;
+  /** Your picker's packs: those you made or saved, newest first, then the owner's standard ones. */
+  stickerPacks(): Promise<Result<CustomPack[]>>;
   createStickerPack(name: string): Promise<Result<CustomPack>>;
+  renameStickerPack(id: string, name: string): Promise<Result<void>>;
+  /** Takes your pack out of everyone's picker; stickers already sent still show. */
   deleteStickerPack(id: string): Promise<Result<void>>;
   addSticker(pack: string, picture: Blob): Promise<Result<{ id: string; code: string }>>;
   deleteSticker(id: string): Promise<Result<void>>;
+  /** The pack a sticker in a message belongs to (for someone who can see that message). */
+  packOfSticker(sticker: string, message: string): Promise<Result<FoundPack>>;
+  saveStickerPack(pack: string, sticker: string, message: string): Promise<Result<void>>;
+  unsaveStickerPack(pack: string): Promise<Result<void>>;
+  hideStickerPack(pack: string): Promise<Result<void>>;
+  showStickerPack(pack: string): Promise<Result<void>>;
+  /** The owner: every pack with its maker; make one of the owner's own standard; remove one entirely. */
+  allStickerPacks(): Promise<Result<OwnerPack[]>>;
+  setPackStandard(pack: string, standard: boolean): Promise<Result<void>>;
+  removeStickerPack(pack: string): Promise<Result<void>>;
   removeAvatar(): Promise<Result<void>>;
   /** The cover: a still picture, cut to the strip chosen. */
   setCover(picture: Blob, crop?: Crop): Promise<Result<{ cover: string }>>;
@@ -470,12 +485,20 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     twoStepOff: (code, password) => call('POST', '/api/me/two-step/off', { code, password }),
     deleteAccount: (gomId) => call('DELETE', '/api/me', { gomId }),
     setAvatar: (picture, crop) => call('PUT', `/api/me/avatar${cropQuery(crop)}`, picture),
-    stickerPacks: (conversation) => call('GET', conversation === undefined ? '/api/sticker-packs' : `/api/sticker-packs?conversation=${enc(conversation)}`),
-    setPackWhere: (pack, where) => call('PUT', `/api/owner/sticker-packs/${enc(pack)}/where`, where),
-    createStickerPack: (name) => call('POST', '/api/owner/sticker-packs', { name }),
-    deleteStickerPack: (id) => call('DELETE', `/api/owner/sticker-packs/${enc(id)}`),
-    addSticker: (pack, picture) => call('POST', `/api/owner/sticker-packs/${enc(pack)}/stickers`, picture),
-    deleteSticker: (id) => call('DELETE', `/api/owner/stickers/${enc(id)}`),
+    stickerPacks: () => call('GET', '/api/sticker-packs'),
+    createStickerPack: (name) => call('POST', '/api/sticker-packs', { name }),
+    renameStickerPack: (id, name) => call('PUT', `/api/sticker-packs/${enc(id)}`, { name }),
+    deleteStickerPack: (id) => call('DELETE', `/api/sticker-packs/${enc(id)}`),
+    addSticker: (pack, picture) => call('POST', `/api/sticker-packs/${enc(pack)}/stickers`, picture),
+    deleteSticker: (id) => call('DELETE', `/api/stickers/${enc(id)}`),
+    packOfSticker: (sticker, message) => call('GET', `/api/stickers/${enc(sticker)}/pack?message=${enc(message)}`),
+    saveStickerPack: (pack, sticker, message) => call('PUT', `/api/sticker-packs/${enc(pack)}/saved?sticker=${enc(sticker)}&message=${enc(message)}`),
+    unsaveStickerPack: (pack) => call('DELETE', `/api/sticker-packs/${enc(pack)}/saved`),
+    hideStickerPack: (pack) => call('PUT', `/api/sticker-packs/${enc(pack)}/hidden`),
+    showStickerPack: (pack) => call('DELETE', `/api/sticker-packs/${enc(pack)}/hidden`),
+    allStickerPacks: () => call('GET', '/api/owner/sticker-packs'),
+    setPackStandard: (pack, standard) => call('PUT', `/api/owner/sticker-packs/${enc(pack)}/standard`, { standard }),
+    removeStickerPack: (pack) => call('DELETE', `/api/owner/sticker-packs/${enc(pack)}`),
     removeAvatar: () => call('DELETE', '/api/me/avatar'),
     setCover: (picture, crop) => call('PUT', `/api/me/cover${cropQuery(crop)}`, picture),
     removeCover: () => call('DELETE', '/api/me/cover'),

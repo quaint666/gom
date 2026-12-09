@@ -116,6 +116,7 @@ public static class Pages
         contactKeepDays = contact.KeepDays,
         disappearChoices = Chat.Disappearing.Choices,
         stickerPackChars = Chat.StickerPacks.NameChars,
+        stickerPacksPerPerson = Chat.StickerPacks.PerPerson,
     });
 
     /// <summary>The shell made into one page, each value escaped for HTML text or a quoted attribute.</summary>

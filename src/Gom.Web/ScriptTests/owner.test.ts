@@ -288,99 +288,44 @@ describe('contact messages', () => {
 
 describe('owner page: sticker packs', () => {
   const code = 'c-0f8fad5bd9cb469fa16570867728950e';
-  const pack = (stickers = [{ id: 's1', code }]) => ({ id: 'p1', name: 'Mèo nhà', stickers });
+  const pack = (over: Record<string, unknown> = {}) => ({ id: 'p1', name: 'Mèo nhà', standard: false, maker: 'Mẹ', makerGomId: 'me_minh', count: 1, stickers: [{ id: 's1', code }], ...over });
+  const me = () => ok({ gomId: 'bi_nha', displayName: 'Bí Nhà', isOwner: true });
 
-  it('makes a pack, adds the pictures picked one by one, and lists it with its count', async () => {
-    let packs: ReturnType<typeof pack>[] = [];
-    const createStickerPack = vi.fn(async (name: string) => { packs = [{ ...pack([]), name }]; return ok(packs[0]); });
-    const addSticker = vi.fn(async () => { packs = [pack()]; return ok({ id: 's1', code }); });
-    mountOwner(root, api({ stickerPacks: vi.fn(async () => ok(packs)), createStickerPack, addSticker }), vi.fn(), 'https://gom.test', 'stickers');
+  it('lists every pack with its maker, and says nothing of who saved or sent it', async () => {
+    mountOwner(root, api({ allStickerPacks: vi.fn(async () => ok([pack(), pack({ id: 'p2', name: 'Nhà mình', maker: null, makerGomId: null, standard: true, count: 14 })])), me: vi.fn(async () => me()) }), vi.fn(), 'https://gom.test', 'stickers');
     await flush();
-    const name = root.querySelector<HTMLInputElement>('#pack-name')!;
-    name.value = 'Mèo nhà'; name.dispatchEvent(new Event('input', { bubbles: true }));
-    root.querySelector('[data-new-pack]')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-    await flush();
-    expect(createStickerPack).toHaveBeenCalledWith('Mèo nhà');
-    expect(text(root.querySelector('[data-pack="p1"]')!)).toContain('0/100 nhãn dán');
-    const input = root.querySelector<HTMLInputElement>('[data-pack="p1"] input[type="file"]')!;
-    const files = [new File([new Uint8Array([1])], 'a.png', { type: 'image/png' }), new File([new Uint8Array([2])], 'b.png', { type: 'image/png' })];
-    Object.defineProperty(input, 'files', { value: files, configurable: true });
-    input.dispatchEvent(new Event('change', { bubbles: true }));
-    await flush(); await flush();
-    expect(addSticker.mock.calls.map((c) => (c as unknown[])[1])).toEqual(files);
-    expect(root.querySelector<HTMLImageElement>('[data-pack-sticker="s1"] img')!.getAttribute('src')).toBe('/api/stickers/0f8fad5bd9cb469fa16570867728950e');
-    expect(text(root.querySelector('[data-pack="p1"]')!)).toContain('1/100 nhãn dán');
+    expect([...root.querySelectorAll('[data-pack-line]')].map((l) => text(l))).toEqual(['Của Mẹ · 1', 'Của Bí Nhà · 14 · Có sẵn cho mọi người']);
+    expect(text(root)).toContain('Gom không cho biết ai đã lưu hay gửi');
   });
 
-  it('shows a pack for everyone, or only for the people and chats chosen (one search, chips that come off, saved with its button)', async () => {
-    const setPackWhere = vi.fn(async () => ok(undefined));
-    const conversations = vi.fn(async () => ok([{ id: 'c1', kind: 'direct', title: 'Minh' }, { id: 'g1', kind: 'group', title: 'Nhà' }]));
-    const people = [
-      { gomId: 'boss', displayName: 'Boss', isOwner: true, disabled: false, createdAt: '2026-11-01T00:00:00Z' },
-      { gomId: 'lan', displayName: 'Lan', isOwner: false, disabled: false, createdAt: '2026-11-01T00:00:00Z' },
-      { gomId: 'khoa', displayName: 'Khóa', isOwner: false, disabled: true, createdAt: '2026-11-01T00:00:00Z' },
-      { gomId: 'mai', displayName: 'Đào Mai', isOwner: false, disabled: false, createdAt: '2026-11-01T00:00:00Z' },
-    ];
-    mountOwner(root, api({ stickerPacks: vi.fn(async () => ok([{ ...pack(), everywhere: true, chats: [], people: [] }])), conversations, members: vi.fn(async () => ok(people)), setPackWhere }), vi.fn(), 'https://gom.test', 'stickers');
+  it("makes the owner's own pack standard for everyone, and cannot for someone else's", async () => {
+    const setPackStandard = vi.fn(async () => ok(undefined));
+    mountOwner(root, api({ allStickerPacks: vi.fn(async () => ok([pack(), pack({ id: 'p2', name: 'Nhà mình', maker: null, makerGomId: null })])), setPackStandard, me: vi.fn(async () => me()) }), vi.fn(), 'https://gom.test', 'stickers');
     await flush();
-    const box = root.querySelector('[data-pack-where="p1"]')!;
-    expect(box.querySelector<HTMLInputElement>('input[value="everyone"]')!.checked).toBe(true);
-    expect(text(root.querySelector('[data-pack-scope]')!)).toBe('Mọi người');
-    expect(box.querySelector('[data-where-chat], [data-where-person], [data-where-find]')).toBeNull();
-    const chosen = box.querySelector<HTMLInputElement>('input[value="chosen"]')!;
-    chosen.checked = true; chosen.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(root.querySelector('[data-pack="p1"] [data-pack-standard]')).toBeNull();
+    const box = root.querySelector<HTMLInputElement>('[data-pack="p2"] [data-pack-standard] input')!;
+    box.checked = true; box.dispatchEvent(new Event('change', { bubbles: true }));
     await flush();
-    expect(text(root.querySelector('[data-where-none]')!)).toContain('chỉ bạn dùng được');
-    // Members still using Gom, not the owner (who has every pack) nor someone locked; their chats after them, in one list.
-    const found = () => [...root.querySelectorAll('[data-where-results] button')].map((i) => i.getAttribute('data-where-person') ?? i.getAttribute('data-where-chat'));
-    expect(found()).toEqual(['lan', 'mai', 'c1', 'g1']);
-    const find = root.querySelector<HTMLInputElement>('[data-where-find]')!;
-    find.value = 'dao'; find.dispatchEvent(new Event('input', { bubbles: true }));
-    await flush();
-    expect(found()).toEqual(['mai']);
-    root.querySelector<HTMLButtonElement>('[data-where-person="mai"]')!.click();
-    await flush();
-    expect(root.querySelector('[data-where-chip="person:mai"]')).not.toBeNull();   // chosen: a chip now, no longer in the results
-    expect(found()).toEqual([]);
-    find.value = ''; find.dispatchEvent(new Event('input', { bubbles: true }));
-    await flush();
-    root.querySelector<HTMLButtonElement>('[data-where-chat="g1"]')!.click();
-    await flush();
-    expect(text(root.querySelector('[data-pack-scope]')!)).toBe('Chọn lọc · 2');
-    root.querySelector<HTMLButtonElement>('[data-where-chip="person:lan"]')?.click();
-    root.querySelector<HTMLButtonElement>('[data-pack-where="p1"] [data-where-save]')!.click();
-    await flush();
-    expect(setPackWhere).toHaveBeenCalledWith('p1', { everywhere: false, chats: ['g1'], people: ['mai'] });
-    expect(text(root.querySelector('[data-pack-where="p1"]')!)).toContain('Đã lưu.');
-    root.querySelector<HTMLButtonElement>('[data-where-chip="chat:g1"]')!.click();   // a chip comes off with a tap
-    await flush();
-    expect(root.querySelector('[data-where-chip="chat:g1"]')).toBeNull();
+    expect(setPackStandard).toHaveBeenCalledWith('p2', true);
   });
 
-  it('says why a picture was turned away', async () => {
-    mountOwner(root, api({ stickerPacks: vi.fn(async () => ok([pack()])), addSticker: vi.fn(async () => fail('pack_full', 400)) }), vi.fn(), 'https://gom.test', 'stickers');
+  it("removes someone else's pack entirely only after asking, and says what happens", async () => {
+    const removeStickerPack = vi.fn(async () => ok(undefined));
+    mountOwner(root, api({ allStickerPacks: vi.fn(async () => ok([pack()])), removeStickerPack, me: vi.fn(async () => me()) }), vi.fn(), 'https://gom.test', 'stickers');
     await flush();
-    const input = root.querySelector<HTMLInputElement>('[data-pack="p1"] input[type="file"]')!;
-    Object.defineProperty(input, 'files', { value: [new File([new Uint8Array([1])], 'a.png')], configurable: true });
-    input.dispatchEvent(new Event('change', { bubbles: true }));
-    await flush(); await flush();
-    expect(text(root.querySelector('[role="alert"]')!)).toContain('Bộ này đã đủ 100 nhãn dán.');
+    root.querySelector<HTMLButtonElement>('[data-wipe-pack]')!.click();
+    await flush();
+    expect(removeStickerPack).not.toHaveBeenCalled();
+    expect(text(root.querySelector('[data-question]')!)).toContain('Nhãn dán đã bị gỡ');
+    expect(text(root.querySelector('[data-question]')!)).toContain('Của Mẹ · 1 nhãn dán');
+    root.querySelector<HTMLButtonElement>('[data-question-yes]')!.click();
+    await flush();
+    expect(removeStickerPack).toHaveBeenCalledWith('p1');
   });
 
-  it('takes a sticker out, and deletes a pack only after asking', async () => {
-    const deleteSticker = vi.fn(async () => ok(undefined));
-    const deleteStickerPack = vi.fn(async () => ok(undefined));
-    mountOwner(root, api({ stickerPacks: vi.fn(async () => ok([pack()])), deleteSticker, deleteStickerPack }), vi.fn(), 'https://gom.test', 'stickers');
+  it('keeps the owner away from a pack of their own: no button to remove it', async () => {
+    mountOwner(root, api({ allStickerPacks: vi.fn(async () => ok([pack({ maker: null, makerGomId: null })])), me: vi.fn(async () => me()) }), vi.fn(), 'https://gom.test', 'stickers');
     await flush();
-    root.querySelector<HTMLButtonElement>('[data-pack-sticker="s1"] [data-remove-sticker]')!.click();
-    await flush();
-    expect(deleteSticker).toHaveBeenCalledWith('s1');
-    root.querySelector<HTMLButtonElement>('[data-delete-pack]')!.click();
-    await flush();
-    expect(deleteStickerPack).not.toHaveBeenCalled();
-    expect(text(root.querySelector('[data-delete-pack-ask]')!)).toContain('nhãn dán đã gửi vẫn hiện');
-    root.querySelector<HTMLButtonElement>('[data-delete-pack-yes]')!.click();
-    await flush();
-    expect(deleteStickerPack).toHaveBeenCalledWith('p1');
+    expect(root.querySelector('[data-wipe-pack]')).toBeNull();
   });
 });

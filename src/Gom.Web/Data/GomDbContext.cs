@@ -29,8 +29,8 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
     public DbSet<FcmDevice> FcmDevices => Set<FcmDevice>();
     public DbSet<StickerPack> StickerPacks => Set<StickerPack>();
     public DbSet<CustomSticker> CustomStickers => Set<CustomSticker>();
-    public DbSet<StickerPackChat> StickerPackChats => Set<StickerPackChat>();
-    public DbSet<StickerPackPerson> StickerPackPeople => Set<StickerPackPerson>();
+    public DbSet<StickerPackSaved> StickerPackSaved => Set<StickerPackSaved>();
+    public DbSet<StickerPackHidden> StickerPackHidden => Set<StickerPackHidden>();
 
     /// <summary>
     /// The text without its accents ("Phở" is "Pho"), in the database: PostgreSQL's unaccent with its dictionary named, declared
@@ -245,23 +245,23 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
         {
             e.ToTable("sticker_packs");
             e.Property(x => x.Name).HasMaxLength(Chat.StickerPacks.NameChars);
-            e.Property(x => x.Everywhere).HasDefaultValue(true).HasSentinel(true);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.MakerId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => x.MakerId);
         });
-        b.Entity<StickerPackChat>(e =>
+        b.Entity<StickerPackSaved>(e =>
         {
-            e.ToTable("sticker_pack_chats");
-            e.HasKey(x => new { x.PackId, x.ConversationId });
-            e.HasOne<StickerPack>().WithMany().HasForeignKey(x => x.PackId).OnDelete(DeleteBehavior.Restrict);
-            e.HasOne<Conversation>().WithMany().HasForeignKey(x => x.ConversationId).OnDelete(DeleteBehavior.Restrict);
-            e.HasIndex(x => x.ConversationId);
-        });
-        b.Entity<StickerPackPerson>(e =>
-        {
-            e.ToTable("sticker_pack_people");
-            e.HasKey(x => new { x.PackId, x.UserId });
+            e.ToTable("sticker_pack_saved");
+            e.HasKey(x => new { x.UserId, x.PackId });
             e.HasOne<StickerPack>().WithMany().HasForeignKey(x => x.PackId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
-            e.HasIndex(x => x.UserId);
+            e.HasIndex(x => x.PackId);
+        });
+        b.Entity<StickerPackHidden>(e =>
+        {
+            e.ToTable("sticker_pack_hidden");
+            e.HasKey(x => new { x.UserId, x.PackId });
+            e.HasOne<StickerPack>().WithMany().HasForeignKey(x => x.PackId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
         });
         b.Entity<CustomSticker>(e =>
         {

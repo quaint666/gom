@@ -194,7 +194,7 @@ describe('settings: the parts and their addresses', () => {
       me: vi.fn(async () => ok({ ...me, isOwner: true })),
       invites: vi.fn(async () => ok([{ id: 'i1', createdAt: '2026-12-01T09:00:00Z', expiresAt: '2026-12-08T09:00:00Z', uses: 0, maxUses: 10, status: 'active', members: [] }])),
       members: vi.fn(async () => ok([{ gomId: 'boss', displayName: 'Boss', isOwner: true, disabled: false, createdAt: '2026-11-01T00:00:00Z' }])),
-      signUpRequests: requests, stickerPacks: vi.fn(async () => ok([])), contactMessages: vi.fn(async () => ok({ messages: [] })),
+      signUpRequests: requests, allStickerPacks: vi.fn(async () => ok([])), contactMessages: vi.fn(async () => ok({ messages: [] })),
     });
     mountSettings(root, a, vi.fn(), undefined, undefined, fakeNav('/settings/requests'));
     await flush(); await flush();
