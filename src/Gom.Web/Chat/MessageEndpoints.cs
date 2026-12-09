@@ -16,7 +16,8 @@ public static class MessageEndpoints
 {
     public sealed record SendRequest(string? ClientId, string? Body, Guid? ReplyTo = null, List<Guid>? Attachments = null, string? Sticker = null, List<Guid>? Mentions = null);
     /// <summary>The hard stop in UTF-16 units (the column size). A single "character" can be an endless run of combining marks, so counting characters alone is not enough.</summary>
-    private const int MaxUnits = 16000;
+    /// <summary>The longest message in UTF-16 units: the check before the real count, and the column's length.</summary>
+    public const int MaxUnits = 16000;
 
     public static void MapMessages(this IEndpointRouteBuilder app)
     {
@@ -106,7 +107,7 @@ public static class MessageEndpoints
 
             // Disappearing messages: the deadline is fixed now, from the setting as it is at this moment (the row is locked by the UPDATE).
             var lasts = await db.Conversations.Where(c => c.Id == id).Select(c => c.DisappearSeconds).SingleAsync(ct);
-            message = new Message { Id = Guid.NewGuid(), ConversationId = id, Seq = seq, SenderId = me, ClientId = clientId, Body = body, Sticker = request.Sticker, CreatedAt = now, ReplyToId = request.ReplyTo,
+            message = new Message { Id = Guid.CreateVersion7(), ConversationId = id, Seq = seq, SenderId = me, ClientId = clientId, Body = body, Sticker = request.Sticker, CreatedAt = now, ReplyToId = request.ReplyTo,
                 Mentions = mentioned, MentionsAll = mentionsAll, ExpiresAt = lasts is { } s ? now.AddSeconds(s) : null };
             db.Messages.Add(message);
             db.Events.Add(new MessageEvent { ConversationId = id, Seq = seq, Kind = EventKind.Created, MessageId = message.Id, CreatedAt = now });
