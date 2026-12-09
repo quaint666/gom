@@ -35,6 +35,46 @@ public class NoticeTests(CallFixture app) : IClassFixture<CallFixture>
     private static (string, string, string, string) Parts(JsonElement n) =>
         (n.GetProperty("title").GetString()!, n.GetProperty("body").GetString()!, n.GetProperty("url").GetString()!, n.GetProperty("tag").GetString()!);
 
+    private static (string?, string?, long?) Line(JsonElement n) =>
+        (n.GetProperty("sender").GetString(), n.GetProperty("text").GetString(), n.GetProperty("seq").ValueKind == JsonValueKind.Null ? null : n.GetProperty("seq").GetInt64());
+
+    [Fact]
+    public async Task It_gives_the_writer_the_words_and_the_number_for_a_stacked_notification_as_far_as_the_level_allows()
+    {
+        var p = await Pair();
+        await Say(p.CB, p.Chat, "một");
+        var id = await Say(p.CB, p.Chat, "hẹn 7 giờ nhé");
+
+        await app.App(p.CA, "words");
+        var (_, words) = await Notice(p.CA, $"c={p.Chat}&m={id}");
+        await app.App(p.CA, "name");
+        var (_, name) = await Notice(p.CA, $"c={p.Chat}&m={id}");
+        await app.App(p.CA, "nothing");
+        var (_, nothing) = await Notice(p.CA, $"c={p.Chat}&m={id}");
+
+        Assert.Equal((p.B.DisplayName, "hẹn 7 giờ nhé", 2L), Line(words));
+        Assert.Equal((p.B.DisplayName, "Tin nhắn mới", 2L), Line(name));
+        Assert.Equal((null, null, 2L), Line(nothing));   // no names or words, but "mark as read" still knows how far
+    }
+
+    [Fact]
+    public async Task In_a_group_the_words_come_without_the_name_in_front_and_a_message_taken_back_says_so()
+    {
+        var (a, ca) = await app.Member(); var (b, cb) = await app.Member();
+        await app.Befriend(a, b);
+        using var made = await app.Call(HttpMethod.Post, "/api/conversations/group", new { title = "Nhà", members = new[] { b.GomId } }, ca);
+        var chat = (await AppFixture.Json(made)).GetProperty("id").GetGuid();
+        var id = await Say(ca, chat, "ăn cơm");
+        await app.App(cb, "words");
+
+        var (_, said) = await Notice(cb, $"c={chat}&m={id}");
+        using var recall = await app.Call(HttpMethod.Delete, $"/api/conversations/{chat}/messages/{id}", cookie: ca);
+        var (_, recalled) = await Notice(cb, $"c={chat}&m={id}");
+
+        Assert.Equal((a.DisplayName, "ăn cơm"), (Line(said).Item1, Line(said).Item2));
+        Assert.Equal((a.DisplayName, "Tin nhắn đã được thu hồi"), (Line(recalled).Item1, Line(recalled).Item2));
+    }
+
     [Fact]
     public async Task At_the_words_level_it_says_who_wrote_and_what()
     {

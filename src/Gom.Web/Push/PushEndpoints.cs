@@ -102,7 +102,11 @@ public static class PushEndpoints
     }
 
     /// <summary>What the app's notification says, worded as a browser's would be, at this device's level and in its person's language.</summary>
-    public sealed record NoticeDto(string Title, string Body, string Url, string Tag);
+    /// <remarks>
+    /// <c>Sender</c> and <c>Text</c> are the same news in two parts, for a notification that stacks a conversation's lines; <c>Seq</c> is
+    /// the message's number, how far "mark as read" goes. All three are only for a message; at the level that names nobody, only the number.
+    /// </remarks>
+    public sealed record NoticeDto(string Title, string Body, string Url, string Tag, string? Sender = null, string? Text = null, long? Seq = null);
 
     /// <summary>
     /// The words of a notification for the Android app (docs/voice-calls.md, decision 43): FCM brings it only ids, and it asks here, with
@@ -171,9 +175,13 @@ public static class PushEndpoints
         var files = found.Message.DeletedAt is null ? (await MessageAttachments.For(db, [id], ct)).GetValueOrDefault(id)?.Attachments : null;
         var job = PushJob.From(found.Message, found.DisplayName, files);
         var mention = job.MentionOf(me);
-        if (level == PushLevel.Nothing) return Results.Ok(new NoticeDto("Gom", PushSender.NamelessWords(say, mention), url, tag));
-        var (title, body) = PushSender.Words(job, access.Kind, found.Title, say, words: level == PushLevel.Words, mention);
-        return Results.Ok(new NoticeDto(title, found.Message.DeletedAt is null ? body : say.Recalled, url, tag));
+        if (level == PushLevel.Nothing) return Results.Ok(new NoticeDto("Gom", PushSender.NamelessWords(say, mention), url, tag, Seq: found.Message.Seq));
+        var spoken = level == PushLevel.Words;
+        var (title, body) = PushSender.Words(job, access.Kind, found.Title, say, words: spoken, mention);
+        var recalled = found.Message.DeletedAt is not null;
+        return Results.Ok(new NoticeDto(title, recalled ? say.Recalled : body, url, tag,
+            access.Kind == ConversationKind.Announce ? say.Announcements : job.SenderName,   // the announcements name nobody in a notification
+            recalled ? say.Recalled : PushSender.What(job, say, spoken), found.Message.Seq));
     }
 
     private static PushLevel? ParseLevel(string? level) => level switch
