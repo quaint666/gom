@@ -101,6 +101,7 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
                 t.HasCheckConstraint("ck_users_request", "requested_at IS NULL OR NOT is_owner");
                 t.HasCheckConstraint("ck_users_refused", "refused_at IS NULL OR requested_at IS NOT NULL");
                 t.HasCheckConstraint("ck_users_language", "language IN ('vi', 'en')");
+                t.HasCheckConstraint("ck_users_name", "btrim(display_name) <> ''");
                 t.HasCheckConstraint("ck_users_palette", $"palette IN ({Codes(Chat.Appearance.Palettes)})");
                 t.HasCheckConstraint("ck_users_pattern", $"pattern IN ({Codes(Chat.Appearance.Patterns)})");
             });
@@ -125,7 +126,11 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
 
         b.Entity<Session>(e =>
         {
-            e.ToTable("sessions", t => t.HasCheckConstraint("ck_sessions_expiry", "expires_at >= created_at"));
+            e.ToTable("sessions", t =>
+            {
+                t.HasCheckConstraint("ck_sessions_expiry", "expires_at >= created_at");
+                t.HasCheckConstraint("ck_sessions_token", "length(token_hash) = 32");   // a SHA-256
+            });
             e.HasIndex(x => x.TokenHash).IsUnique();
             e.HasIndex(x => x.UserId);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
@@ -134,7 +139,11 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
 
         b.Entity<PushSubscription>(e =>
         {
-            e.ToTable("push_subscriptions", t => t.HasCheckConstraint("ck_push_level", "level IN ('name', 'nothing', 'words')"));
+            e.ToTable("push_subscriptions", t =>
+            {
+                t.HasCheckConstraint("ck_push_level", "level IN ('name', 'nothing', 'words')");
+                t.HasCheckConstraint("ck_push_keys", "length(p256dh) = 65 AND length(auth) = 16");   // an uncompressed P-256 point and the auth secret
+            });
             e.HasIndex(x => x.SessionId).IsUnique();
             e.HasIndex(x => x.Endpoint).IsUnique();
             // A session is ended by marking it, not deleting it; were it ever deleted, its notifications go with it.
@@ -161,6 +170,7 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
                 t.HasCheckConstraint("ck_links_target", "(kind = 'reset') = (target_user_id IS NOT NULL)");
                 t.HasCheckConstraint("ck_links_uses", "uses >= 0 AND (max_uses IS NULL OR (max_uses >= 1 AND uses <= max_uses))");
                 t.HasCheckConstraint("ck_links_group", "group_id IS NULL OR kind = 'invite'");
+                t.HasCheckConstraint("ck_links_token", "length(token_hash) = 32");   // a SHA-256
             });
             e.Property(x => x.Kind).HasConversion(v => v.ToString().ToLowerInvariant(), v => Enum.Parse<LinkKind>(v, true)).HasMaxLength(10);
             e.HasIndex(x => x.TokenHash).IsUnique();
@@ -210,6 +220,7 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
                 t.HasCheckConstraint("ck_conversations_kind", "kind IN ('direct', 'group', 'announce')");
                 t.HasCheckConstraint("ck_conversations_direct_key", "(kind = 'direct') = (direct_key IS NOT NULL)");
                 t.HasCheckConstraint("ck_conversations_last_seq", "last_seq >= 0");
+                t.HasCheckConstraint("ck_conversations_title", "title IS NULL OR btrim(title) <> ''");
                 t.HasCheckConstraint("ck_conversations_palette", $"palette IS NULL OR palette IN ({Codes(Chat.Appearance.Palettes)})");
                 t.HasCheckConstraint("ck_conversations_pattern", $"pattern IS NULL OR pattern IN ({Codes(Chat.Appearance.Patterns)})");
                 t.HasCheckConstraint("ck_conversations_disappear", "disappear_seconds IS NULL OR disappear_seconds > 0");
@@ -284,7 +295,8 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
             });
             e.Property(x => x.ContentType).HasMaxLength(20);
             e.HasOne<StickerPack>().WithMany().HasForeignKey(x => x.PackId).OnDelete(DeleteBehavior.Restrict);
-            e.HasIndex(x => new { x.PackId, x.Position });
+            // Taken as the next free place with the pack locked, so no two stickers share one.
+            e.HasIndex(x => new { x.PackId, x.Position }).IsUnique();
         });
         b.Entity<Message>(e =>
         {
@@ -294,6 +306,7 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
                 t.HasCheckConstraint("ck_messages_notice", "notice IS NULL OR notice IN ('added', 'removed', 'left', 'renamed', 'files_trimmed', 'messages_trimmed', 'restyled', 'call', 'disappearing', 'pictured')");
                 t.HasCheckConstraint("ck_messages_notice_target", "(notice IS NOT NULL AND notice IN ('added', 'removed')) = (notice_target_id IS NOT NULL)");
                 t.HasCheckConstraint("ck_messages_sticker", "sticker IS NULL OR (body = '' AND notice IS NULL)");
+                t.HasCheckConstraint("ck_messages_times", "(edited_at IS NULL OR edited_at >= created_at) AND (deleted_at IS NULL OR deleted_at >= created_at) AND (expires_at IS NULL OR expires_at > created_at)");
             });
             e.Property(x => x.Body).HasMaxLength(Chat.MessageEndpoints.MaxUnits);
             e.Property(x => x.Notice).HasConversion(Named<NoticeKind>()).HasMaxLength(20);
@@ -306,6 +319,8 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
             // Disappearing messages: the job finds those that are due without a scan.
             e.HasIndex(x => x.ExpiresAt).HasFilter("expires_at IS NOT NULL");
             e.HasIndex(x => new { x.SenderId, x.ClientId }).IsUnique();
+            // What a pin or an upload must point at: a message of its own conversation (their foreign keys name both).
+            e.HasAlternateKey(x => new { x.Id, x.ConversationId });
             e.HasOne<Conversation>().WithMany().HasForeignKey(x => x.ConversationId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.SenderId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.NoticeTargetId).OnDelete(DeleteBehavior.Restrict);
@@ -345,6 +360,7 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
             e.Property(x => x.ContentType).HasMaxLength(100);
             e.HasIndex(x => x.ConversationId);
             e.HasIndex(x => new { x.MessageId, x.CreatedAt });   // the cleanup of uploads nobody used
+            e.HasIndex(x => new { x.MessageId, x.ConversationId });
             e.HasIndex(x => new { x.UploaderId, x.CreatedAt });  // a person's uploads of the last day, for the daily limit
             e.ToTable(t =>
             {
@@ -355,16 +371,17 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
             });
             e.HasOne<Conversation>().WithMany().HasForeignKey(x => x.ConversationId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.UploaderId).OnDelete(DeleteBehavior.Restrict);
-            e.HasOne<Message>().WithMany().HasForeignKey(x => x.MessageId).OnDelete(DeleteBehavior.Restrict);
+            // An upload not yet in a message has none (MATCH SIMPLE skips a null); one that is in a message is in that message's conversation.
+            e.HasOne<Message>().WithMany().HasForeignKey(x => new { x.MessageId, x.ConversationId }).HasPrincipalKey(m => new { m.Id, m.ConversationId }).OnDelete(DeleteBehavior.Restrict);
         });
 
         b.Entity<MessagePin>(e =>
         {
             e.ToTable("message_pins");
             e.HasKey(x => new { x.ConversationId, x.MessageId });
-            e.HasIndex(x => x.MessageId);
+            e.HasIndex(x => new { x.MessageId, x.ConversationId });
             e.HasOne<Conversation>().WithMany().HasForeignKey(x => x.ConversationId).OnDelete(DeleteBehavior.Restrict);
-            e.HasOne<Message>().WithMany().HasForeignKey(x => x.MessageId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Message>().WithMany().HasForeignKey(x => new { x.MessageId, x.ConversationId }).HasPrincipalKey(m => new { m.Id, m.ConversationId }).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.PinnedBy).OnDelete(DeleteBehavior.Restrict);
         });
 
