@@ -19,6 +19,7 @@ export const vi = {
     activities: 'Hoạt động', objects: 'Đồ vật', symbols: 'Biểu tượng', flags: 'Cờ',
   },
   common: {
+    backToSettings: 'Về Cài đặt',
     about: 'Giới thiệu',
     you: 'Bạn',
     close: 'Đóng',

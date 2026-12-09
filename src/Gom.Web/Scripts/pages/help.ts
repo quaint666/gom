@@ -1,6 +1,7 @@
 import { html, render } from 'lit-html';
 import * as icons from '../icons.js';
 import { brand, gate } from '../ui.js';
+import { returnTo } from '../returnto.js';
 import { say } from '../say.js';
 
 /** The device this page is open on: inside the Android app, on an iPhone or iPad, or another browser. */
@@ -26,14 +27,15 @@ export function mountHelp(root: HTMLElement, device: HelpDevice): void {
         <ol>${s.items.map((item) => html`<li>${item}</li>`)}</ol>
       </details></section>`;
   };
+  const back = returnTo();
   render(html`
     <article class="page policy" data-help>
       ${gate()}
-      <a class="btn secondary small home-btn" href="/" data-home-top>${icons.back()}${say.help.home}</a>
-      <a class="policy-home" href="/">${brand()}</a>
+      <a class="btn secondary small home-btn" href=${back.href} data-home-top>${icons.back()}${back.label(say.help.home)}</a>
+      <a class="policy-home" href=${back.href}>${brand()}</a>
       <h1>${say.help.title}</h1>
       <p>${say.help.lead}</p>
       ${order.map(part)}
-      <a class="btn secondary home-btn" href="/" data-home>${icons.back()}${say.help.home}</a>
+      <a class="btn secondary home-btn" href=${back.href} data-home>${icons.back()}${back.label(say.help.home)}</a>
     </article>`, root);
 }
