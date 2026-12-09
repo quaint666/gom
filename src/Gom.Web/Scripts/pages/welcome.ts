@@ -1,7 +1,7 @@
 import { html, nothing, render } from 'lit-html';
 import type { Api, Failure } from '../api.js';
 import * as icons from '../icons.js';
-import { brand, errorBox } from '../ui.js';
+import { brand, gate, errorBox } from '../ui.js';
 import { say } from '../say.js';
 
 /**
@@ -19,7 +19,7 @@ export function mountWelcome(root: HTMLElement, api: Api, go: (path: string) => 
 
   const view = () => html`
     <div class="page welcome">
-      ${brand()}
+      ${gate()}${brand()}
       <div><h1>${name === '' ? say.welcome.titleNoName : say.welcome.title(name)}</h1><p class="lead">${say.welcome.lead}</p></div>
       ${errorBox(error)}
       <ul class="welcome-points">

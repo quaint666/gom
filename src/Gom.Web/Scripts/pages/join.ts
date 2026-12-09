@@ -1,6 +1,6 @@
 import { html, render } from 'lit-html';
 import type { Api, Failure } from '../api.js';
-import { brand, deadLink, errorBox, idField, passwordField } from '../ui.js';
+import { brand, gate, deadLink, errorBox, idField, passwordField } from '../ui.js';
 import * as icons from '../icons.js';
 import { limits } from '../limits.js';
 import { passwordHint } from '../text.js';
@@ -19,10 +19,10 @@ export function mountJoin(root: HTMLElement, api: Api, go: (path: string) => voi
 
   const view = () => {
     if (state.kind === 'dead') return deadLink(say.account.deadInvite, say.account.deadInviteNote);
-    if (state.kind === 'loading') return html`<div class="page">${brand()}</div>`;
+    if (state.kind === 'loading') return html`<div class="page">${gate()}${brand()}</div>`;
     return html`
       <div class="page">
-        ${brand()}
+        ${gate()}${brand()}
         <div><h1>${say.account.invited}</h1><p class="lead">${say.account.about}</p></div>
         <div class="note">${icons.logo()}<div><b>${state.invitedBy}</b> ${say.account.invitesYou}</div></div>
         <form @submit=${onSubmit}>

@@ -1,6 +1,6 @@
 import { html, render } from 'lit-html';
 import type { Api, Failure } from '../api.js';
-import { brand, errorBox, idField, passwordField } from '../ui.js';
+import { brand, gate, errorBox, idField, passwordField } from '../ui.js';
 import { limits } from '../limits.js';
 import { passwordHint } from '../text.js';
 import { say } from '../say.js';
@@ -19,16 +19,16 @@ export function mountSignUp(root: HTMLElement, api: Api, go: (path: string) => v
   let error: Failure | null = null;
 
   const view = () => {
-    if (state === 'loading') return html`<div class="page">${brand()}</div>`;
+    if (state === 'loading') return html`<div class="page">${gate()}${brand()}</div>`;
     if (state === 'closed') return html`
       <div class="page center" data-sign-up-closed>
-        ${brand()}
+        ${gate()}${brand()}
         <div><h1>${say.signUp.closed}</h1><p class="lead">${say.signUp.closedNote}</p></div>
         <a class="btn secondary" href="/sign-in">${say.account.signIn}</a>
       </div>`;
     return html`
       <div class="page">
-        ${brand()}
+        ${gate()}${brand()}
         <div><h1>${say.signUp.title}</h1><p class="lead">${say.signUp.lead}</p></div>
         <form @submit=${onSubmit} data-sign-up>
           ${errorBox(error)}

@@ -21,6 +21,14 @@ describe('sign-in page', () => {
     expect(root.querySelector('button[type="submit"]')!.textContent).toContain('Đăng nhập');
   });
 
+  it('sits behind the iron gate: a decorative band first, hidden from screen readers, before the logo', () => {
+    mountSignIn(root, fakeApi(), vi.fn());
+    const gate = root.querySelector('.page')!.firstElementChild!;
+    expect(gate.classList.contains('gate')).toBe(true);
+    expect(gate.getAttribute('aria-hidden')).toBe('true');
+    expect(gate.nextElementSibling!.classList.contains('logo')).toBe(true);
+  });
+
   it('signs in and goes to the home page', async () => {
     const api = fakeApi({ signIn: vi.fn(async () => ok(user)) });
     const go = vi.fn();

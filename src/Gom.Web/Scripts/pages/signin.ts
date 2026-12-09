@@ -1,6 +1,6 @@
 import { html, render } from 'lit-html';
 import type { Api, Failure } from '../api.js';
-import { brand, codeField, errorBox, idField, passwordField } from '../ui.js';
+import { brand, gate, codeField, errorBox, idField, passwordField } from '../ui.js';
 import { say } from '../say.js';
 
 /** Where to go after signing in: a path on this site, never another address. */
@@ -22,7 +22,7 @@ export function mountSignIn(root: HTMLElement, api: Api, go: (path: string) => v
 
   const codeStep = () => html`
     <div class="page">
-      ${brand()}
+      ${gate()}${brand()}
       <h1 class="center">${say.account.twoStepTitle}</h1>
       <form @submit=${onSubmit} data-code-step>
         ${errorBox(error)}
@@ -36,7 +36,7 @@ export function mountSignIn(root: HTMLElement, api: Api, go: (path: string) => v
 
   const view = () => asking ? codeStep() : html`
     <div class="page">
-      ${brand()}
+      ${gate()}${brand()}
       <h1 class="center">${say.account.signIn}</h1>
       <form @submit=${onSubmit}>
         ${errorBox(error)}

@@ -30,7 +30,7 @@
 .rb-i { display: grid; place-items: center; inline-size: 64px; block-size: 64px; border-radius: 50%; background: var(--surface); color: var(--text); border: 1px solid var(--border); }
 .rb-i .i { inline-size: 28px; block-size: 28px; }
 .rb[aria-pressed="true"] .rb-i { background: var(--text); color: var(--bg); border-color: var(--text); }
-.rb.hang .rb-i, .rb.answer .rb-i { inline-size: 72px; block-size: 72px; border: 0; color: #FFFFFF; }
+.rb.hang .rb-i, .rb.answer .rb-i { inline-size: 72px; block-size: 72px; border: 0; color: var(--on-btn); }
 .rb.hang .rb-i { background: var(--hang); }
 .rb.answer .rb-i { background: var(--btn); }
 .rb.hang .rb-i .i { transform: rotate(135deg); }
@@ -54,15 +54,13 @@ body:has(.call-bar) .chat { inset-block-start: calc(48px + env(safe-area-inset-t
 .cb-open b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cb-open span { opacity: .9; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .cb-open .i { inline-size: 18px; block-size: 18px; flex: none; }
-.cb-open:focus-visible, .cb-end:focus-visible { outline: 2px solid var(--on-btn); outline-offset: -4px; }
-.cb-end { display: grid; place-items: center; inline-size: 36px; block-size: 36px; border: 0; border-radius: 50%; background: var(--hang); color: #FFFFFF; cursor: pointer; flex: none; }
-.cb-end .i { inline-size: 18px; block-size: 18px; transform: rotate(135deg); }
+.cb-open:focus-visible { outline: 2px solid var(--on-btn); outline-offset: -4px; }
 @media (min-width: 900px) {
-  .call-screen { place-items: center; align-items: center; justify-content: center; background: rgb(20 26 22 / .45); }
-  .call-box { flex: none; inline-size: 380px; padding: 22px 24px 26px; border: 1px solid var(--border); border-radius: 20px; box-shadow: 0 16px 48px rgb(0 0 0 / .3); background-color: var(--surface); }
+  .call-screen { place-items: center; align-items: center; justify-content: center; background: var(--dim); }
+  .call-box { flex: none; inline-size: 380px; padding: 22px 24px 26px; border: 1px solid var(--border); border-radius: 24px; box-shadow: 0 16px 48px var(--shade); background-color: var(--surface); }
   .call-who { margin-block-start: 26px; }
   .call-who .av.xl { inline-size: 96px; block-size: 96px; font-size: 34px; }
   .call-grow { flex: none; block-size: 36px; }
 }
-.notice-row { align-self: center; max-inline-size: min(90%, 480px); margin-block: 8px; padding: 4px 12px; border-radius: 12px; background: color-mix(in srgb, var(--surface) 80%, transparent); color: var(--muted); font-size: 13px; text-align: center; overflow-wrap: anywhere; }
+.notice-row { align-self: center; max-inline-size: min(90%, 480px); margin-block: 8px; padding: 4px 12px; border-radius: 16px; background: color-mix(in srgb, var(--surface) 80%, transparent); color: var(--muted); font-size: 13px; text-align: center; overflow-wrap: anywhere; }
 

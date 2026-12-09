@@ -1,6 +1,6 @@
 import { html, nothing, render } from 'lit-html';
 import type { Api, Failure, User } from '../api.js';
-import { brand, errorBox } from '../ui.js';
+import { brand, gate, errorBox } from '../ui.js';
 import { say } from '../say.js';
 
 /**
@@ -16,7 +16,7 @@ export function mountWaiting(root: HTMLElement, api: Api, go: (path: string) => 
 
   const view = () => html`
     <div class="page center" data-waiting=${standing}>
-      ${brand()}
+      ${gate()}${brand()}
       ${errorBox(error)}
       ${standing === 'refused' ? html`
         <div><h1>${say.waiting.refused}</h1><p class="lead">${say.waiting.refusedNote}</p></div>

@@ -87,7 +87,8 @@ describe('the privacy policy', () => {
       expect(a.textContent?.trim()).toBe('Về trang chính');
       expect(a.querySelector('svg')).not.toBeNull();
     }
-    expect(root.querySelector('[data-privacy]')!.firstElementChild).toBe(top);
+    expect(root.querySelector('[data-privacy]')!.firstElementChild!.classList.contains('gate')).toBe(true);   // the gate across the very top
+    expect(root.querySelector('[data-privacy]')!.children[1]).toBe(top);
     expect(root.querySelector('[data-contact]')!.compareDocumentPosition(foot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(en.privacy.home).toBe('Return to Gom');
     expect(en.account.toHome).toBe('Return to Gom');
