@@ -5,7 +5,9 @@ that matter most, and the reason behind each choice, in this project's own situa
 one person on one server, with a few dozen people and a goal of 1,000 to 5,000 connections as a learning challenge.
 
 Every arrow was checked against the code on 2026-12-01 (release 1.7.2, plus #275 and #276), and what changed up to #339 was
-read against the code again on 2026-12-04; the file that shows it is named beside it. The reasons come from `docs/decisions.md` and `docs/voice-calls.md`, or from H, who said them in a session
+read against the code again on 2026-12-04; the file that shows it is named beside it. For 3.0.0 (2026-12-10) the text about the browser (7.11),
+the migrations (7.21) and the database's own rules (7.22) was written again; the arrows of the diagrams were **not** checked again
+since 2026-12-04 **[not re-verified]**. The reasons come from `docs/decisions.md` and `docs/voice-calls.md`, or from H, who said them in a session
 (marked). Where no reason was ever written down, the text says **why: not recorded** and does not make one up. The
 diagrams are Mermaid, which GitHub draws; the text beside each says the same in words.
 
@@ -41,8 +43,8 @@ flowchart TB
 ```
 
 Gom is one system with two kinds of people. A **member** has an account that the owner invited them to make (or that the owner
-approved after a request). The **owner** is a member who can also invite, approve, lock, manage sticker packs and trim old
-files and messages. Joining is by an invite link, or by a request that the owner approves; nobody else can open the door
+approved after a request). Any member can make sticker packs; the **owner** is a member who can also invite, approve, lock, remove
+or make standard any sticker pack and trim old files and messages. Joining is by an invite link, or by a request that the owner approves; nobody else can open the door
 (`Auth/SignUpEndpoints.cs`, `Auth/LinkEndpoints.cs`).
 
 Three outside services take part, and each is optional: Gom works without any of them.
@@ -539,8 +541,14 @@ backups matter (`docs/operations.md`).
 ### 7.11 The browser: no framework, lit-html, one bundle, several pages
 Chosen: TypeScript with lit-html, esbuild into one `main.js`, one shell HTML per route, tested with vitest and jsdom. Why
 (decisions of 2026-11-24): the same stack as Bloomy and Peekbox; plain `tsc` output cannot resolve `import 'lit-html'` in a
-browser without an import map, and one bundle is the smallest fix. Costs: the page code is large (`Scripts/pages/chat.ts` alone is about 3,300 lines), and
-there is no framework to lean on.
+browser without an import map, and one bundle is the smallest fix. Costs: the page code is large (`Scripts/pages/chat.ts` was about 3,300 lines; since the split of 2026-12-08 it is about 1,400 and
+the rest is in 27 modules under `Scripts/chat/`, each a `createX(page)` with private state), and there is no framework to lean on.
+
+The look (3.0.0) has one source: `Styles/00-tokens.css` holds every colour as a `light-dark()` pair, one block for each of the five
+colour pairs (Ngọc, Lá, Trời, Mận, Nghệ), a `--black-*` set for pure black and `--lift` for how deep dark is; the other stylesheets
+use only those tokens, and `StyleRulesTests` fails on a colour, corner, text size or movement outside the rules. Why: so nobody can
+make an unreadable combination, and a conversation's own pair (`data-palette` on its pane) takes a whole set at once
+(`docs/redesign.md` section 2).
 
 ### 7.12 Pictures: re-encoded on the server, stored on our own disk, SkiaSharp
 Why (decisions of 2026-11-24): uploads stay on our own disk behind a storage interface and are re-encoded server-side to strip
@@ -607,6 +615,22 @@ change that old pages cannot work with.
 Chosen: the `Dockerfile` makes the site and an `efbundle`, run before each start. Why: the final image holds no SDK, no Node and
 no source (a `Dockerfile` comment). Why the app does not migrate itself at start: **not recorded**; the README and operations
 notes say only that it does not.
+
+Since 3.0.0 the migrations are one, `Initial` (the 61 earlier ones squashed, with the `gom_unaccent` function and the search index
+written by hand at its end), so a new database is built in one step and a reader does not wade through 61. Why now: before the
+major release, with the schema checked identical to the old chain's (`docs/decisions.md`, 2026-12-10). A database already at the last
+old migration keeps its tables and has its history replaced by one row, by a script run once by hand (`docs/releases.md`, 3.0.0).
+
+### 7.22 The database holds the rules it can; a daily check holds the rest
+Chosen: a rule goes into the database when a constraint can say it (a length, a blank name, one time not before another, a pin or an
+upload pointing only at a message of its own conversation through a composite key, a unique place in a pack), and a limit that counts
+rows (100 stickers a pack, 10 packs a person) is counted under a lock on the row it protects, like the pin and upload limits. What a
+constraint cannot say (a counter not behind what was numbered, a direct chat's two people, an open group's one leader) is counted every
+day by `Consistency` and logged, never mended. Why (H, 2026-12-10, after two audits): code that keeps a rule alone is one bug from
+breaking it, and a race on a count is invisible in tests that send one request at a time. Costs: the composite key adds one index on
+`messages` (about 10 % of its size and 3 % of an insert's time, measured on 2 million rows); the daily check reads through the indexes
+(its time was not measured **[inferred]**). A speed found by measuring, not by reading: the conversation list once read every chat of the
+server for each person (`docs/decisions.md`, 2026-12-10).
 
 ## 8. What this design does not give
 

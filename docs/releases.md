@@ -12,7 +12,7 @@ app takes it as its version name.
 - **Minor** (1.1.0): anything new for the people using Gom.
 - **Patch** (1.0.1): fixes only.
 - **Major** (2.0.0): something people or operations must act on, such as an app and a server that can no longer work
-  together.
+  together, or a complete redesign of the look.
 - Changes to the build, CI or docs alone do not need a release; they go out with the next one.
 
 ## Making a release
@@ -50,6 +50,58 @@ another key. Staging APKs stay on the build machine.
 Between releases, staging may run newer code than its number says: the number moves only with step 2.
 
 ## What's new
+
+### 3.0.0 (10 December 2026)
+
+A complete redesign of the look, and the work around it (#353 to #421): Gom's own colours, shell and screens, stickers for everyone,
+Android notifications that answer, message delivery that holds, and a database that keeps more of its own rules. A major release
+because everyone's colour is set back (24 colours and 18 gradients became five pairs) and because the 61 migrations are now one, which
+**an operator must baseline once** (below). No new setting. The Android app's code changed (#408), so the app on Play moves to 3.0.0
+(version code 30000).
+
+**Operators: baseline each database once.** `Initial` makes the schema the 61 old migrations made (checked: identical columns,
+defaults, 82 indexes, constraints, the `gom_unaccent` function, extensions and data). A database that is already at the last old
+migration (`RulesInTheDatabase`) keeps its tables and swaps its history for one row, just before the first deploy of 3.0.0, or the
+migrate job would try to create tables that exist and the web container would not start. The script refuses a database that is not
+at the last old migration, and runs in one transaction:
+
+```sql
+BEGIN;
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261209170331_RulesInTheDatabase') THEN
+    RAISE EXCEPTION 'Not at the last old migration (RulesInTheDatabase) yet.';
+  END IF;
+END $$;
+INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+  SELECT '20261209175836_Initial', "ProductVersion" FROM "__EFMigrationsHistory" ORDER BY "MigrationId" DESC LIMIT 1;
+DELETE FROM "__EFMigrationsHistory" WHERE "MigrationId" <> '20261209175836_Initial';
+COMMIT;
+```
+
+A new database needs nothing. The migrate job then says "No migrations were applied" on a baselined one.
+
+**New**
+- The look (#366 to #402, #410, #411): five colour pairs, twelve backgrounds, a new logo and icons, a deeper dark with a depth slider
+  (pure black unchanged), Chats, Contacts and Settings as one page with three places at the foot, Contacts as list and detail, Home
+  cards for four pins in an order you set (#361, #379), the Notice board row, one "+" menu, and red buttons by how near the act is.
+- Per chat, your own colour and background and hidden notification words (#362); delivered ticks and the reader's picture (#365, #391).
+- Stickers for everyone (#405 to #407, #414): anyone makes packs from pictures as they are (10 packs of 100), saves a pack from a
+  message, and the owner may remove one or make one standard.
+- Back closes the open dialog, menu or emoji panel first, in browsers and in the app (#404, #421).
+- Android (#408): notifications stack per chat, with Reply and Mark as read inside them. Verified on an emulator on 2026-12-10
+  against production with a real push: the notification, Reply reaching the server, Mark as read clearing only what was shown.
+- Notification words come in parts with the message's number (#363); a device in use stays signed in (#364).
+
+**Fixed**
+- Message delivery: a page catches up after a lost connection, read means the chat is open and the message is on screen, a failed
+  send is kept (#353).
+- The conversation list read every chat on the server for each person; it now reads the person's own (142 ms and 101,000 page reads
+  for 104 chats on a server of 10,000 chats, now 17 ms and 3,900) (#417).
+- Sweep fixes (#420): a sender's name is 25 px to tap; an avatar's letter and emoji stay on one line under large text.
+- More rules are held by the database (#413, #415, #416, #418): lengths, names, times, a pin or upload in its own conversation,
+  readable names for coded values, ended sessions and links swept, the two sticker limits counted under a lock, and a daily check
+  that logs a drift. Details in `docs/decisions.md`.
 
 ### 2.1.0 (6 December 2026)
 

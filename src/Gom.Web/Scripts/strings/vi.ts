@@ -893,6 +893,20 @@ export const vi = {
     version: (version: string): string => `Bản ${version}`,
     latest: (version: string): string => `Mới nhất: v${version}`,
     releases: [
+      { version: '3.0.0', items: [
+        'Gom có diện mạo riêng: nền giấy ấm, logo và biểu tượng mới, và năm cặp màu (Ngọc, Lá, Trời, Mận, Nghệ) thay cho 24 màu và 18 màu chuyển sắc cũ. Màu của mọi người được đặt lại về Ngọc; chọn lại trong Cài đặt.',
+        'Có mười hai hình nền chat. Giao diện tối giờ sâu hơn một chút, với thanh trượt độ sâu trong Cài đặt; "Nền đen tuyệt đối" vẫn như cũ.',
+        'Trò chuyện, Danh bạ và Cài đặt là một trang, với ba chỗ ở chân màn hình. Trên máy tính, Danh bạ có danh sách ở bên trái và chi tiết ở bên phải.',
+        'Trang chủ có dòng Bảng tin, và các cuộc trò chuyện ghim (tối đa bốn) hiện thành thẻ: kéo để đổi thứ tự.',
+        'Mỗi cuộc trò chuyện có thể có màu và hình nền riêng, và bạn có thể ẩn phần chữ trong thông báo của riêng cuộc đó. Một nút "+" gom ảnh, tệp và các mục khác.',
+        'Dưới tin nhắn mới nhất của bạn: một dấu tích là đã gửi, hai dấu tích là đã tới họ, và ảnh của họ khi họ đã xem.',
+        'Nhãn dán cho mọi người: ai cũng làm được bộ nhãn dán từ ảnh của mình (tối đa 10 bộ, mỗi bộ 100 nhãn, không cần cắt ảnh), lưu bộ của người khác từ một tin nhắn, và quản lý trong "Nhãn dán của tôi".',
+        'Nút Back (trên điện thoại, trên Android và trong trình duyệt) đóng hộp thoại, menu hay bảng emoji đang mở trước, rồi mới quay lại trang trước.',
+        'Nút nguy hiểm màu đỏ theo mức gần với việc sắp xảy ra: hàng dịu trong menu, viền đỏ ở nút dẫn tới, và đỏ đặc chỉ ở nút làm thật.',
+        'Ứng dụng Android: thông báo xếp theo từng cuộc trò chuyện, có "Trả lời" ngay trong thông báo và "Đánh dấu đã đọc".',
+        'Gửi tin đáng tin hơn: sau khi mất kết nối, trang tự bắt kịp; tin gửi lỗi được giữ lại; tin chỉ tính là đã đọc khi bạn đang xem nó; thiết bị bạn đang dùng không bị đăng xuất.',
+        'Danh sách trò chuyện tải nhanh hơn khi máy chủ có nhiều người.',
+      ] },
       { version: '2.1.0', items: [
         'Trên điện thoại, mở và đóng một cuộc trò chuyện lại trượt mượt như trước, và tin nhắn của bạn vẫn giữ màu chuyển sắc khi trượt.',
         'Màu và hình nền giờ là một dòng trong Cài đặt. Chạm vào để mở bảng có xem trước và ba thẻ: Màu, Chuyển màu và Hình nền. Bảng này cũng dùng cho giao diện riêng của từng cuộc trò chuyện.',

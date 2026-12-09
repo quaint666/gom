@@ -5,8 +5,8 @@ namespace Gom.Web.Data;
 /// <summary>
 /// What should always be true of the data and no constraint can say (it takes counting rows or comparing two tables): a conversation's counter is
 /// not behind what was numbered with it, a direct chat has its two people, an open group has its one leader. Each check is a count of the
-/// conversations that break its rule, found through the indexes (a few milliseconds per thousand conversations, not a scan of the messages), so
-/// it can run every day. A drift is a bug somewhere else: it is logged, never "fixed" here.
+/// conversations that break its rule, found through the indexes (a look at the highest number of each conversation, not a scan of the
+/// messages), so it can run every day. A drift is a bug somewhere else: it is logged, never "fixed" here.
 /// </summary>
 public static class Consistency
 {
