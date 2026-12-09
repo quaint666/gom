@@ -46,7 +46,7 @@ public class AppFixture : IAsyncLifetime
             b.UseSetting("Uploads:MaxImageBytes", "200000");
             b.UseSetting("Uploads:MaxAnimatedAvatarBytes", "5000");
             b.UseSetting("Uploads:MaxPixels", "1000000");
-            b.UseSetting("Uploads:UploadBurst", "30");
+            b.UseSetting("Uploads:UploadBurst", "60");
             Settings(b);
             b.ConfigureServices(s =>
             {

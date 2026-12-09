@@ -337,7 +337,7 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
     public async Task A_flood_of_uploads_is_slowed_with_a_wait_time()
     {
         var p = await NewPair();
-        for (var i = 0; i < 30; i++) (await Upload(p.Chat, p.CA, new byte[] { 1 })).Dispose();   // the burst allowed in tests (the clock stands still)
+        for (var i = 0; i < 60; i++) (await Upload(p.Chat, p.CA, new byte[] { 1 })).Dispose();   // the burst allowed in tests (the clock stands still)
         using var r = await Upload(p.Chat, p.CA, new byte[] { 1 });
         Assert.Equal(HttpStatusCode.TooManyRequests, r.StatusCode);
         Assert.Equal("too_many_uploads", await ErrorOf(r));

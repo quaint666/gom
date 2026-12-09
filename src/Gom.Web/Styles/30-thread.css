@@ -146,6 +146,8 @@ button.quote { cursor: pointer; }
 .mrow.sticker .bub { background: none; border-color: transparent; padding: 0; }
 .stk { display: block; inline-size: 120px; block-size: 120px; object-fit: contain; user-select: none; -webkit-touch-callout: none; }
 .mrow.sticker .ts { float: none; display: block; margin: 2px 4px 0; text-align: end; }
+/* A sticker or a big emoji has no bubble: its time and ticks sit on the wall, so they take the wall's text colour, not the bubble's white. */
+.mrow.sticker .ts, .mrow.jumbo .ts, .mrow.sticker .ts .tick, .mrow.jumbo .ts .tick, .mrow.sticker .ts .edited, .mrow.jumbo .ts .edited { color: var(--muted); }
 /* A message of one to three emoji and nothing else: the emoji large, no bubble. */
 .mrow.jumbo .bub { background: none; border-color: transparent; padding: 0; }
 .mrow.jumbo .txt { font-size: 44px; line-height: 1.2; }

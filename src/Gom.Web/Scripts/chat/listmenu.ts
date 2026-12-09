@@ -33,7 +33,7 @@ export interface ListMenuContext {
   pinned(): Conversation[];
 }
 
-/** The "..." menu of a conversation in the list (also by right-click or a long press): pin, mark unread, mute, hide, delete for you. */
+/** The "..." menu of a conversation in the list (also by right-click or a long press), in groups that belong together: call and group; pin and move; colour and hidden words; unread and mute; then what ends or hides it (hide, block, leave, delete for you), in red where it is dangerous. */
 export function createListMenu(page: Page, chat: ListMenuContext) {
   const { root, api, deps, update, fail } = page;
   /** The "..." menu of one conversation in the list; `confirming` while it asks before deleting the conversation for you, or before leaving a group. */
@@ -110,17 +110,17 @@ export function createListMenu(page: Page, chat: ListMenuContext) {
         <button class="btn secondary small" type="button" data-cancel-clear @click=${closeRowMenu}>${say.common.cancel}</button></div>` : rowMenu!.confirming === 'leave' ? leaveAsking(c) : html`
         <div class="items-grid">
         ${chat.callable(c) ? menuItem('call-chat', icons.call(), say.calls.callShort, () => { rowMenu = null; chat.call(c); }) : nothing}
+        ${friend === null ? nothing : html`<a class="mi" role="menuitem" href=${`/groups/new?with=${encodeURIComponent(friend)}`} data-group-with>${icons.users()}<span>${say.chat.groupWith(c.title)}</span></a>`}
         ${c.kind === 'announce' ? nothing : c.pinned ? menuItem('unpin-chat', icons.pin(), say.chat.unpinChat, () => void setPinned(c, false)) : menuItem('pin-chat', icons.pin(), say.chat.pinChat, () => void setPinned(c, true))}
+        ${moves(c)}
         ${c.kind === 'announce' ? nothing : html`${menuItem('look-chat', icons.palette(), say.chat.lookMenu, () => { rowMenu = null; chat.look(c); })}
         ${menuItem('words-chat', icons.eyeOff(), c.wordsHidden ? say.chat.showWords : say.chat.hideWords, () => void rowAction(api.setWordsHidden(c.id, c.wordsHidden !== true)))}`}
-        ${moves(c)}
         ${unread ? menuItem('mark-read', icons.checks(), say.chat.markRead, () => void markAllRead(c)) : menuItem('mark-unread', icons.unread(), say.chat.markUnread, () => void setMarkedUnread(c))}
         ${chat.isMuted(c) ? menuItem('unmute-chat', icons.bell(), say.common.unmute, () => { rowMenu = null; chat.bell(c); })
           : menuItem('mute-chat', icons.bellOff(), say.common.mute, () => { rowMenu = null; chat.bell(c); })}
-        ${friend === null ? nothing : html`<a class="mi" role="menuitem" href=${`/groups/new?with=${encodeURIComponent(friend)}`} data-group-with>${icons.users()}<span>${say.chat.groupWith(c.title)}</span></a>`}
         ${c.kind === 'announce' ? nothing : html`${c.hidden ? menuItem('unhide-chat', icons.eye(), say.chat.unhide, () => void rowAction(api.setHidden(c.id, false)))
           : menuItem('hide-chat', icons.eyeOff(), say.chat.hide, () => void hideConversation(c))}
-        ${c.kind === 'direct' && c.peer !== null && !c.peer.deleted ? menuItem('block-chat', icons.block(), say.common.block, () => { rowMenu = null; chat.askBlock(c.peer!.id); }) : nothing}
+        ${c.kind === 'direct' && c.peer !== null && !c.peer.deleted ? menuItem('block-chat', icons.block(), say.common.block, () => { rowMenu = null; chat.askBlock(c.peer!.id); }, true) : nothing}
         ${c.kind === 'group' ? menuItem('leave-chat', icons.signOut(), say.common.leaveGroup, () => { rowMenu = { ...rowMenu!, confirming: 'leave' }; update(); root.querySelector<HTMLElement>('[data-confirm-leave], [data-cancel-leave]')?.focus(); }, true) : nothing}
         ${menuItem('clear-chat', icons.trash(), say.chat.clear, () => { rowMenu = { ...rowMenu!, confirming: 'clear' }; update(); root.querySelector<HTMLElement>('[data-confirm-clear]')?.focus(); }, true)}`}
         </div>
