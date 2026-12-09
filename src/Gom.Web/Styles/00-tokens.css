@@ -26,6 +26,12 @@
 :root {
   --shadow: rgb(0 0 0 / .22);
   --black: #000000;
+  /* Settings icons by kind: a white picture on a colour, the same in light, dark and pure black. */
+  --kind-notice: #A8453A;
+  --kind-look: #8A6212;
+  --kind-privacy: #2C5F88;
+  --kind-people: #3D6B35;
+  --kind-app: #566270;
   --viewer-bar: #111111;
   --gold: #C9A227;
   /* Shades and glass over pictures and bubbles, the same in every pair. */

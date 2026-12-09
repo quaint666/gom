@@ -21,10 +21,10 @@ export function mountHelp(root: HTMLElement, device: HelpDevice): void {
   const part = (d: HelpDevice) => {
     const s = say.help[d];
     return html`
-      <section data-help-part=${d}>
-        <h2>${s.heading}${d === device ? html` <small class="hint" data-this-device>· ${say.help.thisDevice}</small>` : ''}</h2>
+      <section data-help-part=${d}><details class="fold" ?open=${d === device}>
+        <summary>${icons.chevron()}<h2>${s.heading}${d === device ? html` <small class="hint" data-this-device>· ${say.help.thisDevice}</small>` : ''}</h2></summary>
         <ol>${s.items.map((item) => html`<li>${item}</li>`)}</ol>
-      </section>`;
+      </details></section>`;
   };
   render(html`
     <article class="page policy" data-help>

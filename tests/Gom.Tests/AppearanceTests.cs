@@ -185,6 +185,16 @@ public partial class AppearanceTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Empty(low);
     }
 
+    /// <summary>The Settings icons are a white picture on a colour for each kind, the same in every mode: white must be readable on each.</summary>
+    [Fact]
+    public void White_is_readable_on_every_Settings_icon_colour()
+    {
+        var css = Source("wwwroot", "css", "gom.css");
+        var kinds = Regex.Matches(css, @"--kind-([a-z]+): (#[0-9A-Fa-f]{6});").Select(m => (m.Groups[1].Value, m.Groups[2].Value)).ToList();
+        Assert.Equal(["app", "look", "notice", "people", "privacy"], kinds.Select(k => k.Item1).Order());
+        Assert.Empty(kinds.Where(k => Contrast("#FFFFFF", k.Item2) < 4.5).Select(k => k.Item1));
+    }
+
     /// <summary>The light paper is the same for every pair: only the dark half and the accent change with the pair.</summary>
     [Fact]
     public void The_light_paper_is_the_same_in_every_pair()

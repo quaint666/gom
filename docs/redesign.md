@@ -108,6 +108,8 @@ line of small links. The show-password control is an eye icon only.
 "Cá nhân", "Chủ nhóm Gom", "Ứng dụng". Switches stay in place; a choice among several opens its own page; "Màu và hình nền" has a live
 preview. "Nhãn dán của tôi" is a new row.
 
+**Built in the pages PR:** Settings icons coloured by kind, the help and privacy pages folded (this device's help part and the policy's first part open), and every stylesheet part but the calls' now follows the style test. Not built: the cover-headed profile card, the storage clean-up pages, the invite buttons, the disappearing-messages page, the two-step authenticator-first setup, and the public pages' gate look (that comes with the sign-in gate).
+
 **Questions** (one shape): what it is, the thing itself shown, what happens, a button named for the act, the way out under it. A sheet
 on a phone, a box on a computer. New questions before locking an account, revoking an invite and deleting a contact letter (each happens
 at one tap today **[verified]**). A leader who tries to leave a group gets a button to choose the next leader.

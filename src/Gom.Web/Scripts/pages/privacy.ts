@@ -53,10 +53,10 @@ export function mountPrivacy(root: HTMLElement, operator: string, api: Pick<Api,
       <h1>${say.privacy.title}</h1>
       <p class="hint" data-policy-date>${say.privacy.updated(date)}</p>
       <p data-policy-intro>${say.privacy.intro(who)}</p>
-      ${say.privacy.sections.map((s) => html`
-        <section><h2>${s.heading}</h2><ul>${s.items.map((item) => html`<li>${item}</li>`)}
+      ${say.privacy.sections.map((s, i) => html`
+        <section><details class="fold" ?open=${i === 0}><summary>${icons.chevron()}<h2>${s.heading}</h2></summary><ul>${s.items.map((item) => html`<li>${item}</li>`)}
           ${s.about === 'access' && proxy !== '' ? html`<li data-policy-proxy>${say.privacy.proxy(proxy)}</li>` : nothing}
-          ${s.about === 'keeping' && server.backupDays !== '' ? html`<li data-policy-backups>${say.privacy.backups(server.backupDays)}</li>` : nothing}</ul></section>`)}
+          ${s.about === 'keeping' && server.backupDays !== '' ? html`<li data-policy-backups>${say.privacy.backups(server.backupDays)}</li>` : nothing}</ul></details></section>`)}
       ${source === '' ? nothing : html`<section data-source><h2>${say.privacy.sourceHeading}</h2><p>${say.privacy.sourceLead} <a href=${source} target="_blank" rel="noopener" data-source-link>${source}</a></p></section>`}
       <section data-contact><h2>${say.privacy.contactHeading}</h2><p>${say.privacy.contactLead(limits().contactKeepDays)}</p>${form()}</section>
       <a class="btn secondary home-btn" href="/" data-home>${icons.back()}${say.privacy.home}</a>

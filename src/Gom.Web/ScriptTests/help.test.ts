@@ -17,6 +17,14 @@ beforeEach(() => {
   document.body.append(root);
 });
 
+describe('the help page folds the other devices', () => {
+  it('opens the part for this device and leaves the others closed, all in the page', () => {
+    mountHelp(root, 'android');
+    const open = (d: string) => root.querySelector<HTMLDetailsElement>(`[data-help-part="${d}"] details`)!.open;
+    expect([open('android'), open('web'), open('iphone')]).toEqual([true, false, false]);
+  });
+});
+
 const parts = () => [...root.querySelectorAll('[data-help-part]')].map((p) => p.getAttribute('data-help-part'));
 const nav = (userAgent: string, platform = 'Linux x86_64', maxTouchPoints = 0) => ({ userAgent, platform, maxTouchPoints });
 
