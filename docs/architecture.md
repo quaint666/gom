@@ -144,7 +144,9 @@ What each part is for, and the file that shows it:
 - **Auth** (`Auth/`). A person signs in with a Gom ID and a password (PBKDF2, 600,000 rounds, `PasswordService.cs`); an optional
   second step is a 6-digit code from an authenticator app (`Totp.cs`, `TwoStepEndpoints.cs`), its key kept sealed under the server's own
   key (`TwoStepKeys.cs`, setting `TwoStep__EncryptionKey`, required). A session is a random token in
-  the `__Host-gom` cookie (`SessionCookie.cs`), and the database keeps only its hash (`SessionAuthentication.cs`). Every request
+  the `__Host-gom` cookie (`SessionCookie.cs`), and the database keeps only its hash (`SessionAuthentication.cs`). It lasts
+  30 days after its last use, with no longest age unless `Auth__SessionMaxDays` is set; signing a device out, changing the password
+  or a reset ends it at once. Every request
   that changes something, and the WebSocket upgrade, must name one of Gom's own origins (`OriginCheck.cs`). Sign-in attempts
   are slowed per Gom ID and per address (`SignInThrottle.cs`), and hashing runs in a bounded number of slots (`HashLimiter.cs`).
   Security headers, including the Content-Security-Policy that allows only Gom's own scripts and styles, are on every response
