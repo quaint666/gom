@@ -195,10 +195,16 @@ public static class StickerPacks
         var me = GomClaims.User(http.User);
         var name = request.Name?.Trim() ?? "";
         if (name.Length == 0 || name.Length > NameChars || name.Any(char.IsControl)) return Error(StatusCodes.Status400BadRequest, "invalid_title");
-        if (await MadeBy(db, me, IsOwner(http)).CountAsync(ct) >= PerPerson) return Error(StatusCodes.Status400BadRequest, "too_many_packs");
         var pack = new StickerPack { Id = Guid.NewGuid(), Name = name, MakerId = me, CreatedAt = clock.GetUtcNow() };
-        db.StickerPacks.Add(pack);
-        await db.SaveChangesAsync(ct);
+        // Counted with the person locked, so two made at once cannot both be the last one that fits.
+        await using (var tx = await db.Database.BeginTransactionAsync(ct))
+        {
+            await Locks.Person(db, me, ct);
+            if (await MadeBy(db, me, IsOwner(http)).CountAsync(ct) >= PerPerson) return Error(StatusCodes.Status400BadRequest, "too_many_packs");
+            db.StickerPacks.Add(pack);
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+        }
         return Results.Ok(new { id = pack.Id, name = pack.Name, stickers = Array.Empty<object>() });
     }
 
@@ -308,9 +314,18 @@ public static class StickerPacks
         await store.WriteAsync(sticker.Id.ToString(), bytes, ct);
         try
         {
+            // Counted and placed with the pack locked, so two added at once cannot both be the last one that fits, or share a place.
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            await Locks.Pack(db, id, ct);
+            if (await db.CustomStickers.CountAsync(s => s.PackId == id && s.DeletedAt == null, ct) >= PerPack)
+            {
+                store.Delete(sticker.Id.ToString());
+                return Error(StatusCodes.Status400BadRequest, "pack_full");
+            }
             sticker.Position = (await db.CustomStickers.Where(s => s.PackId == id).MaxAsync(s => (int?)s.Position, ct) ?? -1) + 1;
             db.CustomStickers.Add(sticker);
             await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
         }
         catch
         {

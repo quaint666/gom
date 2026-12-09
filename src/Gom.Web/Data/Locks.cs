@@ -12,6 +12,10 @@ public static class Locks
     public static Task<int> Person(GomDbContext db, Guid id, CancellationToken ct) =>
         db.Database.ExecuteSqlAsync($"SELECT 1 FROM users WHERE id = {id} FOR NO KEY UPDATE", ct);
 
+    /// <summary>What one sticker pack holds (its count and its places). Its row, in the mode that lets rows pointing at it be written.</summary>
+    public static Task<int> Pack(GomDbContext db, Guid id, CancellationToken ct) =>
+        db.Database.ExecuteSqlAsync($"SELECT 1 FROM sticker_packs WHERE id = {id} FOR NO KEY UPDATE", ct);
+
     /// <summary>The day's messages to the owner, from everyone together: no row stands for them.</summary>
     public static Task<int> ContactMessages(GomDbContext db, CancellationToken ct) => Named(db, 1, ct);
 
