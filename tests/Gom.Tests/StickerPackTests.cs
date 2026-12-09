@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Gom.Web.Chat;
+using Microsoft.EntityFrameworkCore;
 using SkiaSharp;
 
 namespace Gom.Tests;
@@ -155,6 +156,30 @@ public class StickerPackTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Contains("\"stickerPacksPerPerson\":10", Gom.Web.Pages.Limits(new(), new(), new(), new()), StringComparison.Ordinal);
         Assert.Contains("\"stickersPerPack\":100", Gom.Web.Pages.Limits(new(), new(), new(), new()), StringComparison.Ordinal);
         Assert.Contains("\"stickerBytes\":1048576", Gom.Web.Pages.Limits(new(), new(), new(), new()), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Uploads_and_new_packs_arriving_together_cannot_pass_the_limits()
+    {
+        var (person, ca) = await app.Member();
+        var pack = await NewPack(ca);
+        var now = DateTimeOffset.UtcNow;
+        await using (var db = app.Db.NewContext())
+        {
+            // Two places left in the pack, and one more pack that fits (the first is made already).
+            db.CustomStickers.AddRange(Enumerable.Range(0, StickerPacks.PerPack - 2).Select(i => new Gom.Web.Data.CustomSticker { Id = Guid.NewGuid(), PackId = pack, ContentType = "image/webp", Position = i, CreatedAt = now }));
+            db.StickerPacks.AddRange(Enumerable.Range(0, StickerPacks.PerPerson - 2).Select(i => new Gom.Web.Data.StickerPack { Id = Guid.NewGuid(), Name = "p", MakerId = person.Id, CreatedAt = now }));
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+        var small = TestImages.PlainPng(8, 8);
+        var added = await Task.WhenAll(Enumerable.Range(0, 8).Select(async _ => { using var r = await Add(ca, pack, small); return r.StatusCode; }));
+        Assert.Equal(2, added.Count(c => c == HttpStatusCode.OK));
+        Assert.Equal(6, added.Count(c => c == HttpStatusCode.BadRequest));
+        var made = await Task.WhenAll(Enumerable.Range(0, 8).Select(async _ => { using var r = await app.Call(Post, "/api/sticker-packs", new { name = "đồng thời" }, ca); return r.StatusCode; }));
+        Assert.Equal(1, made.Count(c => c == HttpStatusCode.OK));
+        await using var check = app.Db.NewContext();
+        Assert.Equal(StickerPacks.PerPack, await check.CustomStickers.CountAsync(s => s.PackId == pack, TestContext.Current.CancellationToken));
+        Assert.Equal(StickerPacks.PerPerson, await check.StickerPacks.CountAsync(p => p.MakerId == person.Id, TestContext.Current.CancellationToken));
     }
 
     [Fact]

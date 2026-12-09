@@ -99,6 +99,9 @@ namespace Gom.Web.Migrations
                     b.HasIndex("ConversationId")
                         .HasDatabaseName("ix_attachments_conversation_id");
 
+                    b.HasIndex("MessageId", "ConversationId")
+                        .HasDatabaseName("ix_attachments_message_id_conversation_id");
+
                     b.HasIndex("MessageId", "CreatedAt")
                         .HasDatabaseName("ix_attachments_message_id_created_at");
 
@@ -388,6 +391,8 @@ namespace Gom.Web.Migrations
                             t.HasCheckConstraint("ck_conversations_palette", "palette IS NULL OR palette IN ('ngoc', 'la', 'troi', 'man', 'nghe')");
 
                             t.HasCheckConstraint("ck_conversations_pattern", "pattern IS NULL OR pattern IN ('plain', 'men', 'tiles', 'terrazzo', 'chanh', 'nonla', 'banhchung', 'drum', 'lotus', 'blossom', 'dao', 'rice')");
+
+                            t.HasCheckConstraint("ck_conversations_title", "title IS NULL OR btrim(title) <> ''");
                         });
                 });
 
@@ -539,6 +544,7 @@ namespace Gom.Web.Migrations
                         .HasName("pk_custom_stickers");
 
                     b.HasIndex("PackId", "Position")
+                        .IsUnique()
                         .HasDatabaseName("ix_custom_stickers_pack_id_position");
 
                     b.ToTable("custom_stickers", null, t =>
@@ -804,6 +810,9 @@ namespace Gom.Web.Migrations
                     b.HasKey("Id")
                         .HasName("pk_messages");
 
+                    b.HasAlternateKey("Id", "ConversationId")
+                        .HasName("ak_messages_id_conversation_id");
+
                     b.HasIndex("ExpiresAt")
                         .HasDatabaseName("ix_messages_expires_at")
                         .HasFilter("expires_at IS NOT NULL");
@@ -828,6 +837,8 @@ namespace Gom.Web.Migrations
                             t.HasCheckConstraint("ck_messages_seq", "seq > 0");
 
                             t.HasCheckConstraint("ck_messages_sticker", "sticker IS NULL OR (body = '' AND notice IS NULL)");
+
+                            t.HasCheckConstraint("ck_messages_times", "(edited_at IS NULL OR edited_at >= created_at) AND (deleted_at IS NULL OR deleted_at >= created_at) AND (expires_at IS NULL OR expires_at > created_at)");
                         });
                 });
 
@@ -913,11 +924,11 @@ namespace Gom.Web.Migrations
                     b.HasKey("ConversationId", "MessageId")
                         .HasName("pk_message_pins");
 
-                    b.HasIndex("MessageId")
-                        .HasDatabaseName("ix_message_pins_message_id");
-
                     b.HasIndex("PinnedBy")
                         .HasDatabaseName("ix_message_pins_pinned_by");
+
+                    b.HasIndex("MessageId", "ConversationId")
+                        .HasDatabaseName("ix_message_pins_message_id_conversation_id");
 
                     b.ToTable("message_pins", (string)null);
                 });
@@ -1029,6 +1040,8 @@ namespace Gom.Web.Migrations
 
                             t.HasCheckConstraint("ck_links_target", "(kind = 'reset') = (target_user_id IS NOT NULL)");
 
+                            t.HasCheckConstraint("ck_links_token", "length(token_hash) = 32");
+
                             t.HasCheckConstraint("ck_links_uses", "uses >= 0 AND (max_uses IS NULL OR (max_uses >= 1 AND uses <= max_uses))");
                         });
                 });
@@ -1083,6 +1096,8 @@ namespace Gom.Web.Migrations
 
                     b.ToTable("push_subscriptions", null, t =>
                         {
+                            t.HasCheckConstraint("ck_push_keys", "length(p256dh) = 65 AND length(auth) = 16");
+
                             t.HasCheckConstraint("ck_push_level", "level IN ('name', 'nothing', 'words')");
                         });
                 });
@@ -1138,6 +1153,8 @@ namespace Gom.Web.Migrations
                     b.ToTable("sessions", null, t =>
                         {
                             t.HasCheckConstraint("ck_sessions_expiry", "expires_at >= created_at");
+
+                            t.HasCheckConstraint("ck_sessions_token", "length(token_hash) = 32");
                         });
                 });
 
@@ -1393,6 +1410,8 @@ namespace Gom.Web.Migrations
 
                             t.HasCheckConstraint("ck_users_language", "language IN ('vi', 'en')");
 
+                            t.HasCheckConstraint("ck_users_name", "btrim(display_name) <> ''");
+
                             t.HasCheckConstraint("ck_users_palette", "palette IN ('ngoc', 'la', 'troi', 'man', 'nghe')");
 
                             t.HasCheckConstraint("ck_users_pattern", "pattern IN ('plain', 'men', 'tiles', 'terrazzo', 'chanh', 'nonla', 'banhchung', 'drum', 'lotus', 'blossom', 'dao', 'rice')");
@@ -1412,18 +1431,19 @@ namespace Gom.Web.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_attachments_conversation_id");
 
-                    b.HasOne("Gom.Web.Data.Message", null)
-                        .WithMany()
-                        .HasForeignKey("MessageId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .HasConstraintName("fk_attachments_message_id");
-
                     b.HasOne("Gom.Web.Data.User", null)
                         .WithMany()
                         .HasForeignKey("UploaderId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_attachments_uploader_id");
+
+                    b.HasOne("Gom.Web.Data.Message", null)
+                        .WithMany()
+                        .HasForeignKey("MessageId", "ConversationId")
+                        .HasPrincipalKey("Id", "ConversationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_attachments_message_id");
                 });
 
             modelBuilder.Entity("Gom.Web.Data.Block", b =>
@@ -1692,19 +1712,20 @@ namespace Gom.Web.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_message_pins_conversation_id");
 
-                    b.HasOne("Gom.Web.Data.Message", null)
-                        .WithMany()
-                        .HasForeignKey("MessageId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_message_pins_message_id");
-
                     b.HasOne("Gom.Web.Data.User", null)
                         .WithMany()
                         .HasForeignKey("PinnedBy")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_message_pins_pinned_by");
+
+                    b.HasOne("Gom.Web.Data.Message", null)
+                        .WithMany()
+                        .HasForeignKey("MessageId", "ConversationId")
+                        .HasPrincipalKey("Id", "ConversationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_message_pins_message_id");
                 });
 
             modelBuilder.Entity("Gom.Web.Data.MessageReaction", b =>
