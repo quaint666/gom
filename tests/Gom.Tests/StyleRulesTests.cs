@@ -203,6 +203,15 @@ public partial class StyleRulesTests
         Assert.Matches(@"\.page \{ inline-size: 100%; max-inline-size: 440px;", baseCss);
     }
 
+    /// <summary>On a phone the menu of Settings and of Contacts is fixed to the window and its list scrolls inside, so the page behind never moves (H: a slight swipe up was felt).</summary>
+    [Fact]
+    public void The_phone_menus_of_settings_and_contacts_scroll_inside_and_the_page_does_not()
+    {
+        var css = File.ReadAllText(Path.Combine(StylesDir(), "90-dialogs.css"));
+        Assert.Contains(".settings[data-open=\"\"] { position: fixed; inset: 0;", css);
+        Assert.Contains(".settings[data-open=\"\"] .settings-menu .page { overflow-y: auto;", css);
+    }
+
     [GeneratedRegex(@"/\*.*?\*/", RegexOptions.Singleline)]
     private static partial Regex Comments();
     [GeneratedRegex(@"(?<![\w-])([a-zA-Z-]+)\s*:\s*([^;{}]+?)\s*(?=;|\})")]

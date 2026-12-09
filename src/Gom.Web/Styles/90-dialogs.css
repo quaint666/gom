@@ -77,6 +77,10 @@ button.info-person:hover { background: color-mix(in srgb, var(--tint) 50%, var(-
 .part[hidden] { display: none; }
 @media (max-width: 899.98px) {
   .settings[data-open=""] .settings-pane, .settings:not([data-open=""]) .settings-menu { display: none; }
+  /* The menu (Settings, and Contacts' list) is fixed to the visible window like the chat, and its list scrolls inside it: the page behind never moves, so a short list does not give a little swipe and a long one does not carry the foot bar with it. */
+  .settings[data-open=""] { position: fixed; inset: 0; min-block-size: 0; display: flex; flex-direction: column; }
+  .settings[data-open=""] .settings-menu { flex: 1; min-block-size: 0; }
+  .settings[data-open=""] .settings-menu .page { overflow-y: auto; min-block-size: 0; overscroll-behavior: contain; }
 }
 @media (min-width: 900px) {
   /* Fixed to the window, as the chat is: the menu and the pane scroll, never the page behind them. */
