@@ -174,27 +174,29 @@ public partial class StyleRulesTests
         Assert.Contains("content: \"\\2713\";", css);
     }
 
-    /// <summary>A dangerous button is solid red with white words and its own hover and press colours (H), including the quieter one beside it (turn off two-step).</summary>
+    /// <summary>The button that does a dangerous thing is solid red with white words and its own hover and press colours; one that only leads to it (opens a question, waits for the typed confirmation, or the quieter capsule) is outlined red (H).</summary>
     [Fact]
-    public void A_dangerous_button_is_solid_red_with_its_own_hover_and_press()
+    public void A_dangerous_button_is_solid_red_and_one_that_leads_to_it_is_outlined()
     {
         var dialogs = File.ReadAllText(Path.Combine(StylesDir(), "90-dialogs.css"));
-        Assert.Matches(@"\.btn\.danger, \.btn\.danger-text, \.btn\.secondary\.danger, \.btn\.secondary\.danger-text \{ background: var\(--danger\); color: var\(--on-danger\);", dialogs);
+        Assert.Matches(@"\.btn\.danger, \.btn\.secondary\.danger \{ background: var\(--danger\); color: var\(--on-danger\);", dialogs);
         Assert.Matches(@"\.btn\.danger:hover[^{]*\{ background: var\(--danger-hover\);", dialogs);
         Assert.Matches(@"\.btn\.danger:active[^{]*\{ background: var\(--danger-press\);", dialogs);
+        Assert.Matches(@"\.btn\.danger-text, [^{]*\.btn\.danger\.ask, \.btn\.danger\.arm:disabled \{ background: transparent; color: var\(--err-text\); border: 1\.5px solid var\(--err-text\);", dialogs);
         var tokens = File.ReadAllText(Path.Combine(StylesDir(), "00-tokens.css"));
         Assert.Contains("--danger: ", tokens);
         Assert.Contains("--danger-press: ", tokens);
     }
 
-    /// <summary>A dangerous row in a list (remove a friend, block, leave, disband) is solid red with white words and its own hover and press colours (H), and a choice among many is a row that opens a sheet with its chosen option filled.</summary>
+    /// <summary>A dangerous row in a list (remove a friend, block, leave, disband) is a calm row with red icon and words and a faint red wash under the pointer and the finger, not a solid red one (H); and a choice among many is a row that opens a sheet with its chosen option filled.</summary>
     [Fact]
-    public void A_dangerous_row_is_solid_red_and_a_picker_fills_its_chosen_option()
+    public void A_dangerous_row_is_calm_and_a_picker_fills_its_chosen_option()
     {
         var desktop = File.ReadAllText(Path.Combine(StylesDir(), "60-desktop.css"));
-        Assert.Matches(@"\.gnav \.danger, [^{]*\{ background: var\(--danger\); color: var\(--on-danger\);", desktop);
-        Assert.Matches(@"\.gnav \.danger:active[^{]*\{ background: var\(--danger-press\);", desktop);
-        Assert.Matches(@"@media \(hover: hover\) \{\s*\.gnav \.danger:hover[^{]*\{ background: var\(--danger-hover\);", desktop);
+        Assert.Matches(@"\.gnav \.danger, [^{]*\{ color: var\(--err-text\); \}", desktop);
+        Assert.DoesNotMatch(@"\.gnav \.danger[^{]*\{ background: var\(--danger\)", desktop);
+        Assert.Matches(@"\.gnav \.danger:active \{ background: color-mix\(in srgb, var\(--danger\) 16%", desktop);
+        Assert.Matches(@"@media \(hover: hover\) \{\s*\.gnav \.danger:hover \{ background: color-mix", desktop);
         var dialogs = File.ReadAllText(Path.Combine(StylesDir(), "90-dialogs.css"));
         Assert.Matches(@"\.pick-opt\[aria-pressed=""true""\] \{ background: var\(--btn\); color: var\(--on-btn\);", dialogs);
     }

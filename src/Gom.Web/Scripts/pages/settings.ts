@@ -293,7 +293,7 @@ export function mountSettings(root: HTMLElement, api: Api, go: (path: string) =>
           <label for="delete-confirm">${say.settings.deleteConfirm(u.gomId)}</label>
           <div class="input"><input id="delete-confirm" name="confirm" type="text" autocomplete="off" autocapitalize="none" spellcheck="false"
             .value=${live(confirmDelete)} @input=${(e: Event) => { confirmDelete = (e.target as HTMLInputElement).value; update(); }}></div>
-          <button class="btn danger" type="submit" data-delete-button ?disabled=${busy || typed !== u.gomId}>${say.settings.deleteForever}</button>
+          <button class="btn danger arm" type="submit" data-delete-button ?disabled=${busy || typed !== u.gomId}>${say.settings.deleteForever}</button>
         </form>
       </details>`;
   };

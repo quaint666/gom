@@ -134,7 +134,7 @@ export function mountStorage(root: HTMLElement, api: Api, go: (path: string) => 
           <div class="field"><label for="mtrim-confirm">${say.storage.typeToConfirm(CONFIRM)}</label>
             <div class="input"><input id="mtrim-confirm" name="mtrim-confirm" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" .value=${mtrim.typed}
               @input=${(e: Event) => { mtrim.typed = (e.target as HTMLInputElement).value; update(); }}></div></div>
-          <button class="btn danger" type="button" data-mtrim-confirm ?disabled=${mtrim.typed !== CONFIRM || mtrim.busy} @click=${() => void runMessageTrim()}>${say.storage.deleteForever}</button></div>`}
+          <button class="btn danger arm" type="button" data-mtrim-confirm ?disabled=${mtrim.typed !== CONFIRM || mtrim.busy} @click=${() => void runMessageTrim()}>${say.storage.deleteForever}</button></div>`}
       ${mtrim.done === '' ? nothing : html`<p class="hint" role="status" data-mtrim-done>${mtrim.done}</p>`}
     </div>`;
 
@@ -159,7 +159,7 @@ export function mountStorage(root: HTMLElement, api: Api, go: (path: string) => 
           <div class="field"><label for="trim-confirm">${say.storage.typeToConfirm(CONFIRM)}</label>
             <div class="input"><input id="trim-confirm" name="trim-confirm" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" .value=${trim.typed}
               @input=${(e: Event) => { trim.typed = (e.target as HTMLInputElement).value; update(); }}></div></div>
-          <button class="btn danger" type="button" data-trim-confirm ?disabled=${trim.typed !== CONFIRM || trim.busy} @click=${() => void runTrim()}>${say.storage.deleteForever}</button></div>`}
+          <button class="btn danger arm" type="button" data-trim-confirm ?disabled=${trim.typed !== CONFIRM || trim.busy} @click=${() => void runTrim()}>${say.storage.deleteForever}</button></div>`}
       ${trim.done === '' ? nothing : html`<p class="hint" role="status" data-trim-done>${trim.done}</p>`}
     </div>`;
 
