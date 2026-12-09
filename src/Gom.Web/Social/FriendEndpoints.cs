@@ -50,7 +50,7 @@ public static class FriendEndpoints
 
         return Results.Ok(new
         {
-            friends = rows.Where(r => r.Status == FriendStatus.Accepted).Select(r => new { gomId = r.GomId, displayName = r.DisplayName, avatar = r.AvatarId }),
+            friends = rows.Where(r => r.Status == FriendStatus.Accepted).Select(r => new { id = r.OtherId, gomId = r.GomId, displayName = r.DisplayName, avatar = r.AvatarId }),
             incoming = rows.Where(r => r.Status == FriendStatus.Pending && r.RequestedBy != me)
                 .Select(r => new { id = r.OtherId, gomId = r.GomId, displayName = r.DisplayName, avatar = r.AvatarId, createdAt = r.CreatedAt }),
             outgoing = rows.Where(r => r.Status == FriendStatus.Pending && r.RequestedBy == me)
