@@ -149,6 +149,12 @@ public partial class StyleRulesTests
         var dialogs = File.ReadAllText(Path.Combine(dir, "90-dialogs.css"));
         Assert.Matches(@"\.settings-menu \{ display: flex; flex-direction: column; min-block-size: 100dvh; \}", dialogs);
 
+        // H: no pill slides between choices or places; the lit choice just switches, with a fade.
+        var seg = File.ReadAllText(Path.Combine(dir, "26-segmented.css"));
+        Assert.DoesNotContain("translate", seg);
+        Assert.DoesNotContain("seg-pill", seg);
+        Assert.DoesNotMatch("view-transition-name: tab-pill", string.Join('\n', Directory.GetFiles(dir, "*.css").Select(File.ReadAllText)));
+
         var pages = File.ReadAllText(Path.Combine(dir, "40-pages.css"));
         Assert.Matches(@"\.pcard\.look \.look-head \{ justify-content: space-between;", pages);
         Assert.DoesNotMatch(@"\.look-body \{ block-size:", pages);
