@@ -188,8 +188,13 @@ recall). No database change.
 - Unchanged: the call screens, their `colors.xml` and `CallColorsTest` (see section 4).
 
 ## 11. Delivery
-- Stacked PRs, each about 1,500 changed lines or fewer, retargeted to `main` and merged together by H (as #199 to #211); one type label
-  each. The first plan's 14 PRs and line estimates no longer hold: plan the split again at the start of the building session.
+- PRs of about 1,500 changed lines or fewer, one type label each. Order (H, 2026-12-09):
+  - **A, straight to `main` one at a time**, the current look unchanged: delivery fixes; the `chat.ts` split; delivered state; pin
+    order and four pins (the oldest of five is unpinned); your own colour, background and hidden words per chat; notification fields
+    and no 90-day sign-out.
+  - **B, stacked and merged together**, retargeted to `main` first: colour tokens and the five pairs; controls and movement; shell;
+    Home; chat; Settings and other pages; sign-in, questions, empty screens, calls.
+  - **C:** sticker packs, Android, then the release.
 - The server PR deploys before the APK ships.
 - Release: **3.0.0, a major** (decided). Amend `docs/releases.md`, Major bullet: add "a complete redesign of the look". Android version
   code 30000. The release PR is made only after H has deployed and tested the stack. The build VM builds the APK; the emulator is run
@@ -197,7 +202,10 @@ recall). No database change.
 - Docs to update with the build: `design/design-notes.md`, the mockups, `docs/android.md`, `docs/architecture.md` where it describes
   the front end, `README.md`, the in-app "what's new".
 - Code organisation: one stylesheet file per component, holding its states, widths and movement; one declaration per line; widths
-  600, 900 and 1200 px unless a screen needs another. `pages/chat.ts` is split into `Scripts/chat/` by moves alone, first.
+  600, 900 and 1200 px unless a screen needs another. A component moves into its own file in the PR that restyles it.
+- `pages/chat.ts` is one function with 55 shared variables, so it cannot be split by moves alone. It becomes `createX(page)` features
+  with private state in `Scripts/chat/`, shared data in `chat/store.ts` and shared pieces in `Scripts/ui/`, before the new look;
+  Settings, owner and friends are split in the PR that restyles each.
 
 ## 12. Checks
 - A style test fails on a colour outside the tokens file, a corner or text size that is not a token, text under 13 px, `!important`,

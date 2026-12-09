@@ -5,6 +5,7 @@ import type { Pusher, PushSupport } from '../Scripts/push.js';
 import type { LiveControl, LiveHandlers } from '../Scripts/chat/live.js';
 import { mountChat, type ChatDeps, type OutboxItem } from '../Scripts/pages/chat.js';
 import { STICKER_PACKS, STICKERS } from '../Scripts/stickers.js';
+import { inFront } from '../Scripts/ui.js';
 import { vi as vietnamese } from '../Scripts/strings/vi.js';
 import { fail, fakeApi, fill, flush, ok, text } from './helpers.js';
 
@@ -1270,11 +1271,15 @@ describe('chat: the outbox survives a reload', () => {
     expect(h.outbox.items).toEqual([]);
   });
 
-  it('does not keep a message the server refused, and does not keep one that was thrown away', async () => {
+  it('keeps a message the server refused until it is thrown away', async () => {
     const h = open({ send: vi.fn(async () => fail('not_friends', 403)) });
     await flush();
     write('bị từ chối');
     await flush();
+    expect(h.outbox.items).toMatchObject([{ body: 'bị từ chối', failed: { error: 'not_friends' } }]);
+
+    root.querySelector<HTMLButtonElement>('button[data-discard]')!.click();
+
     expect(h.outbox.items).toEqual([]);
   });
 
@@ -7709,5 +7714,160 @@ describe('chat: sharing into Gom (the app)', () => {
     field.value = 'lan';
     field.dispatchEvent(new Event('input', { bubbles: true }));
     expect(picks()).toEqual([C2]);
+  });
+});
+
+describe('chat: what has reached you and what you have read', () => {
+  const two = () => [chat(C1, 'Minh', { lastSeq: 1, lastReadSeq: 1 }), chat(C2, 'Lan')];
+  const go = async (id: string) => { root.querySelector<HTMLAnchorElement>(`a[data-chat="${id}"]`)!.click(); await flush(); };
+  /** The open thread scrolled to `top` of 1000 px, with 100 px of it on screen. */
+  const scrollTo = async (top: number) => {
+    const box = root.querySelector<HTMLElement>('.msgs')!;
+    Object.defineProperty(box, 'scrollHeight', { value: 1000, configurable: true });
+    Object.defineProperty(box, 'clientHeight', { value: 100, configurable: true });
+    box.scrollTop = top;
+    box.dispatchEvent(new Event('scroll'));
+    await flush();
+  };
+  const badge = (id: string) => root.querySelector(`[data-chat="${id}"] .badge`)?.textContent ?? null;
+  const opened = async (opts: Parameters<typeof start>[0] = {}) => {
+    const h = start({ path: `/c/${C1}`, chats: two(), history: { [C1]: [msg(1, 'minh')] }, ...opts });
+    await flush();
+    return h;
+  };
+
+  it('catches up a thread loaded earlier when it is opened after a reconnect, and only once', async () => {
+    const h = await opened();
+    await go(C2);
+    h.handlers().state(false);
+    h.handlers().state(true);
+    await flush();
+    expect(h.live.sync).not.toHaveBeenCalledWith(C1, 1);
+
+    await go(C1);
+    await go(C2);
+    await go(C1);
+
+    expect(h.live.sync.mock.calls.filter((c) => c[0] === C1)).toEqual([[C1, 1]]);
+  });
+
+  it('marks a one-to-one chat read when it is opened again, even if the person\'s card never came', async () => {
+    const h = await opened({ api: { personCard: vi.fn(async () => fail('server', 500)) } });
+    await go(C2);
+    h.handlers().event(C1, created(msg(2, 'minh')));
+    await flush();
+
+    await go(C1);
+
+    expect(h.api.markRead).toHaveBeenCalledWith(C1, 2);
+  });
+
+  it('does not count as read what arrives while you are scrolled up, until you come back down', async () => {
+    const h = await opened();
+    await scrollTo(200);
+
+    h.handlers().event(C1, created(msg(2, 'minh')));
+    await flush();
+    expect(h.api.markRead).not.toHaveBeenCalledWith(C1, 2);
+    expect(badge(C1)).toBe('1');
+
+    await scrollTo(900);
+
+    expect(h.api.markRead).toHaveBeenCalledWith(C1, 2);
+    expect(badge(C1)).toBeNull();
+  });
+
+  it('marks read and clears the notification when the window comes to the front', async () => {
+    const h = await opened();
+    h.visible.value = false;
+    h.handlers().event(C1, created(msg(2, 'minh')));
+    await flush();
+    expect(h.api.markRead).not.toHaveBeenCalledWith(C1, 2);
+    h.notes.mockClear();
+
+    h.visible.value = true;
+    window.dispatchEvent(new Event('focus'));
+    await flush();
+
+    expect(h.api.markRead).toHaveBeenCalledWith(C1, 2);
+    expect(h.notes).toHaveBeenCalledWith(C1);
+  });
+
+  it('clears the notification of a message that arrives while you are reading', async () => {
+    const h = await opened();
+    h.notes.mockClear();
+
+    h.handlers().event(C1, created(msg(2, 'minh')));
+    await flush();
+
+    expect(h.notes).toHaveBeenCalledWith(C1);
+  });
+
+  it('takes in what you read on another device: no badge, no notification', async () => {
+    const h = await opened({ path: '/', chats: [chat(C1, 'Minh', { lastSeq: 3, lastReadSeq: 1, unread: 2 })] });
+    const asked = (h.api.conversations as ReturnType<typeof vi.fn>).mock.calls.length;
+
+    h.handlers().readElsewhere!(C1, 3);
+    await flush();
+
+    expect(badge(C1)).toBeNull();
+    expect(h.notes).toHaveBeenCalledWith(C1);
+    expect((h.api.conversations as ReturnType<typeof vi.fn>).mock.calls.length).toBe(asked);
+  });
+
+  it('asks for the list again when another device read only part of it, and keeps the notification', async () => {
+    const h = await opened({ path: '/', chats: [chat(C1, 'Minh', { lastSeq: 3, lastReadSeq: 1, unread: 2 })] });
+    const asked = (h.api.conversations as ReturnType<typeof vi.fn>).mock.calls.length;
+
+    h.handlers().readElsewhere!(C1, 2);
+    await flush();
+
+    expect((h.api.conversations as ReturnType<typeof vi.fn>).mock.calls.length).toBe(asked + 1);
+    expect(h.notes).not.toHaveBeenCalled();
+  });
+
+  it('keeps a message that was turned away across a reload, still failed and not sent again by itself', async () => {
+    const h = await opened({ api: { send: vi.fn(async () => fail('not_friends', 403)) } });
+    compose('đừng mất');
+    submitForm();
+    await flush();
+    expect(h.outbox.items).toMatchObject([{ clientId: 'new-1', body: 'đừng mất', failed: { error: 'not_friends' } }]);
+
+    const send = vi.fn(async () => fail('not_friends', 403));
+    document.body.replaceChildren(root = document.createElement('div'));
+    await opened({ outbox: h.outbox.items, api: { send } });
+
+    expect(root.querySelector('[data-msg="new-1"]')!.getAttribute('data-state')).toBe('failed');
+    expect(root.querySelector('button[data-retry]')).not.toBeNull();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('asks from before the gap again when the server said to slow down', async () => {
+    const h = await opened();
+    h.handlers().event(C1, created(msg(5, 'minh')));
+    expect(h.live.sync).toHaveBeenLastCalledWith(C1, 1);
+    h.live.sync.mockClear();
+
+    h.handlers().slow(C1);
+    h.timers.find((t) => t.live && t.ms === 1000)!.fn();
+
+    expect(h.live.sync).toHaveBeenCalledWith(C1, 1);
+  });
+});
+
+describe('chat: whether the window is in front', () => {
+  const looks = (visibility: string, focus: boolean) => {
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(visibility as DocumentVisibilityState);
+    vi.spyOn(document, 'hasFocus').mockReturnValue(focus);
+    onTestFinished(() => { vi.restoreAllMocks(); });
+  };
+
+  it('needs the page shown and, in a browser, its window in use; the app has only the one window', () => {
+    looks('visible', false);
+    expect([inFront(false), inFront(true)]).toEqual([false, true]);
+    looks('visible', true);
+    expect(inFront(false)).toBe(true);
+    looks('hidden', true);
+    expect([inFront(false), inFront(true)]).toEqual([false, false]);
   });
 });

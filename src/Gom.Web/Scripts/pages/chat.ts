@@ -69,7 +69,7 @@ export interface ChatDeps {
 /** Remembered per device (browser storage) once "Để sau" is tapped: the banner does not come back there. */
 const PUSH_LATER = 'gom-push-later';
 
-export interface OutboxItem { conversation: string; clientId: string; body: string; createdAt: string; replyTo?: Reply; attachments?: Attachment[]; sticker?: string; mentions?: string[] }
+export interface OutboxItem { conversation: string; clientId: string; body: string; createdAt: string; replyTo?: Reply; attachments?: Attachment[]; sticker?: string; mentions?: string[]; failed?: Failure }
 
 /** How long to wait before asking again after the server said "slow down". */
 const SLOW_RETRY_MS = 1000;
@@ -240,6 +240,10 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   let found: string | null = null;
   /** Conversations whose catch-up the server turned away and that are waiting to ask again. */
   const slowWaiting = new Set<string>();
+  /** Per conversation, the step a catch-up was asked from and is not answered yet: the cursor may already be past the gap. */
+  const askedFrom = new Map<string, number>();
+  /** Loaded threads that were not on screen when the line came back: they catch up when next opened. */
+  const behind = new Set<string>();
   /** Who is typing, per conversation, in the order they began (the line does not shuffle), each with the timer that ends it. */
   const typers = new Map<string, Map<string, { name: string; timer: number }>>();
   /** When this page last said that you are typing, per conversation. */
@@ -1615,6 +1619,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     }
     // The arrow to the end shows while you are away from it: the page is drawn again when that changes, not on every scroll.
     if (wasStuck !== t.stick || hadNew !== t.below) update();
+    if (t.stick) markRead(id);
   }
 
   function onDraft(e: Event): void {
@@ -1776,9 +1781,10 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     update();
     deps.clearNotifications?.(id);
     if (!t.loaded) void loadHistory(id);
+    else if (behind.delete(id)) catchUp(id);
     // A 1:1 conversation's info panel lists the groups you share: that comes from the person's card, asked for as it opens.
     if (c?.peer && !cards.has(c.peer.id)) void loadCard(c.peer.id);
-    else markRead(id);
+    markRead(id);
     if (infoOpen) { void loadMedia(id, 'image'); void loadMedia(id, 'file'); }
     // A group's members are asked for when it opens: the side panel lists them, and the thread shows their pictures.
     void loadPeople(id);
@@ -1899,10 +1905,32 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
 
   // ---- reading and the list
 
+  /** Whether the newest message is on screen. */
+  function atEnd(): boolean {
+    const box = root.querySelector<HTMLElement>('.msgs');
+    return box !== null && box.scrollHeight - box.scrollTop - box.clientHeight < GAP_NEAR_BOTTOM_PX;
+  }
+
+  /** Read means: this conversation is open, the window is in front, and its newest message is on screen. */
+  const reading = (id: string): boolean => id === openId && deps.visible() && (threadOf(id).stick || atEnd());
+
+  /** Asks for what a thread already loaded has missed. */
+  function catchUp(id: string): void {
+    const t = threadOf(id);
+    syncFrom(id, t.cursor);
+    void fetchReads(id);
+    void refreshPins(id);
+  }
+
+  function syncFrom(id: string, after: number): void {
+    askedFrom.set(id, Math.min(after, askedFrom.get(id) ?? after));
+    live?.sync(id, after);
+  }
+
   function markRead(id: string): void {
     const c = chatOf(id);
     const t = threads.get(id);
-    if (c === undefined || t === undefined || !t.loaded || !deps.visible()) return;
+    if (c === undefined || t === undefined || !t.loaded || !reading(id)) return;
     const newest = newestSeq(t);
     // A conversation marked unread is read by opening it, even with nothing new in it.
     if (newest <= c.lastReadSeq && c.unread === 0 && !c.markedUnread) return;
@@ -1951,7 +1979,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
         setTimeout(() => { fresh.delete(message.id); }, 600);
       }
       // A number is missing: ask the server to fill in from the last step we knew of.
-      if (t.loaded && event.seq > had + 1) live?.sync(conversation, had);
+      if (t.loaded && event.seq > had + 1) syncFrom(conversation, had);
       t.cursor = Math.max(t.cursor, event.seq);
     }
 
@@ -1971,11 +1999,14 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
           createdAt: message.createdAt, sender: message.sender, deleted: message.deleted === true, attachment: message.attachments?.[0]?.kind ?? null, sticker: message.sticker ?? null, call,
         };
         const toRead = call ? missedByMe(call, me?.id ?? '') : message.sender.id !== me?.id && message.deleted !== true;
-        if (toRead && !(conversation === openId && deps.visible())) c.unread++;
+        const seen = reading(conversation);
+        if (toRead && !seen) c.unread++;
+        // Its notification may be on screen already: it is being read here.
+        if (toRead && seen) deps.clearNotifications?.(conversation);
         if (toRead && mentionsMe(message)) {
           // Not yet read: the list marks it; and in the thread, if you are reading further up, the arrow takes you to it.
-          if (!(conversation === openId && deps.visible())) { c.mentioned = true; c.firstMentionSeq ??= message.seq; c.firstMentionId ??= message.id; }
-          else if (!threadOf(conversation).stick && !mentionAt.has(conversation)) mentionAt.set(conversation, { id: message.id });
+          if (!seen) { c.mentioned = true; c.firstMentionSeq ??= message.seq; c.firstMentionId ??= message.id; }
+          if (conversation === openId && deps.visible() && !threadOf(conversation).stick && !mentionAt.has(conversation)) mentionAt.set(conversation, { id: message.id });
         }
         c.hidden = false;   // something new was said: a hidden conversation is back, as the server has it
         chats = [c, ...(chats ?? []).filter((x) => x !== c)];
@@ -3032,8 +3063,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   /** The whole outbox, written down so a reload or a discarded tab does not lose what has not gone yet. */
   function persist(): void {
     if (outbox === null) return;
-    outbox.save([...threads].flatMap(([id, t]) => t.pending.filter((p) => p.state !== 'failed')
-      .map((p) => ({ conversation: id, clientId: p.clientId, body: p.body, createdAt: p.createdAt, ...(p.reply ? { replyTo: p.reply } : {}), ...(p.attachments && p.attachments.length > 0 ? { attachments: p.attachments } : {}), ...(p.sticker ? { sticker: p.sticker } : {}), ...(p.mentions && p.mentions.length > 0 ? { mentions: p.mentions } : {}) }))));
+    outbox.save([...threads].flatMap(([id, t]) => t.pending
+      .map((p) => ({ ...(p.state === 'failed' && p.error ? { failed: p.error } : {}), conversation: id, clientId: p.clientId, body: p.body, createdAt: p.createdAt, ...(p.reply ? { replyTo: p.reply } : {}), ...(p.attachments && p.attachments.length > 0 ? { attachments: p.attachments } : {}), ...(p.sticker ? { sticker: p.sticker } : {}), ...(p.mentions && p.mentions.length > 0 ? { mentions: p.mentions } : {}) }))));
   }
 
   async function send(id: string): Promise<void> {
@@ -3156,6 +3187,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   function discard(id: string, clientId: string): void {
     const t = threadOf(id);
     t.pending = t.pending.filter((x) => x.clientId !== clientId);
+    persist();
     update();
   }
 
@@ -3166,7 +3198,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       if (chatOf(item.conversation) === undefined) continue;   // no longer in that conversation: let it go
       threadOf(item.conversation).pending.push({
         id: item.clientId, clientId: item.clientId, seq: 0, conversationId: item.conversation,
-        sender: { id: me.id, displayName: me.displayName }, body: item.body, createdAt: item.createdAt, state: 'queued', ...(item.replyTo ? { reply: item.replyTo } : {}), ...(item.attachments && item.attachments.length > 0 ? { attachments: item.attachments } : {}), ...(item.sticker ? { sticker: item.sticker } : {}), ...(item.mentions && item.mentions.length > 0 ? { mentions: item.mentions } : {}),
+        sender: { id: me.id, displayName: me.displayName }, body: item.body, createdAt: item.createdAt, ...(item.failed ? { state: 'failed' as const, error: item.failed } : { state: 'queued' as const }), ...(item.replyTo ? { reply: item.replyTo } : {}), ...(item.attachments && item.attachments.length > 0 ? { attachments: item.attachments } : {}), ...(item.sticker ? { sticker: item.sticker } : {}), ...(item.mentions && item.mentions.length > 0 ? { mentions: item.mentions } : {}),
       });
     }
     persist();
@@ -3182,12 +3214,14 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       offline = !connected;
       update();
       if (!connected) return;
+      for (const [id, t] of threads) if (t.loaded && id !== openId) behind.add(id);
+      askedFrom.clear();
       retryAll();
       void refreshFriends(false);   // a request may have come while this page was away: the push told of it, the badge catches up
       void refreshList().then(() => {
         if (openId === null) return;
         const t = threads.get(openId);
-        if (t?.loaded) { live?.sync(openId, t.cursor); void fetchReads(openId); }
+        if (t?.loaded) { syncFrom(openId, t.cursor); void fetchReads(openId); }
       });
     },
     event: (conversation, event) => {
@@ -3211,9 +3245,23 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       update();
     },
     events(conversation, events, hasMore) {
+      askedFrom.delete(conversation);
       for (const e of events) apply(conversation, e);
       const last = events[events.length - 1];
-      if (hasMore && last !== undefined) live?.sync(conversation, last.seq);
+      if (hasMore && last !== undefined) syncFrom(conversation, last.seq);
+    },
+    readElsewhere(conversation, seq) {
+      const c = chatOf(conversation);
+      if (c === undefined || seq <= c.lastReadSeq) return;
+      // Only part of it was read there: the server knows what is left.
+      if (seq < c.lastSeq) { void refreshList(); return; }
+      c.lastReadSeq = seq;
+      c.unread = 0;
+      c.mentioned = false;
+      c.firstMentionSeq = null;
+      c.firstMentionId = null;
+      deps.clearNotifications?.(conversation);
+      update();
     },
     slow(conversation) {
       // Too many catch-up requests too fast: wait a moment and ask again from where this device really is (one wait per conversation).
@@ -3222,7 +3270,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       deps.timer.set(() => {
         slowWaiting.delete(conversation);
         const t = threads.get(conversation);
-        if (t?.loaded) live?.sync(conversation, t.cursor);
+        if (t?.loaded) syncFrom(conversation, askedFrom.get(conversation) ?? t.cursor);
       }, SLOW_RETRY_MS);
     },
     ended: () => go('/sign-in'),
@@ -3243,6 +3291,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     retryAll();
     if (openId !== null) { markRead(openId); deps.clearNotifications?.(openId); }
   });
+  // The window comes to the front without having been hidden (another window was over it).
+  addEventListener('focus', () => { if (openId !== null && deps.visible()) { markRead(openId); deps.clearNotifications?.(openId); } });
 
   addEventListener('online', () => { live?.retryNow(); retryAll(); });
 

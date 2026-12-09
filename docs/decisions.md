@@ -351,3 +351,6 @@ One line each: the decision, then the reason.
 - 2026-12-09: A person may give a chat their own colour and background, seen only by them; arranging your own home must not repaint others'.
 - 2026-12-09: Filled icons only in the bottom bar (Apple's guidance), and two touches from the mark: the bubble tail and the typing dots.
 - 2026-12-09: 3.0.0 is built before encryption, so encryption's new screens are drawn once, in the new look.
+- 2026-12-09: A message is read only when its chat is open, the window in front and the newest message on screen; "seen" should mean seen.
+- 2026-12-09: Server work for 3.0.0 goes straight to `main` ahead of the look, so faults are fixed early and the stack of look changes stays small.
+- 2026-12-09: `chat.ts` becomes small `createX(page)` features with private state and one store, not classes or web components.

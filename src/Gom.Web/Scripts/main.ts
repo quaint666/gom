@@ -1,3 +1,4 @@
+import { inFront } from './ui.js';
 import { createApi, REQUEST_TIMEOUT_MS } from './api.js';
 import { mountAdd } from './pages/add.js';
 import { mountNewGroup } from './pages/newgroup.js';
@@ -189,7 +190,7 @@ const chatDeps = (): ChatDeps => ({
   now: () => new Date(),
   newId: () => crypto.randomUUID(),
   coarsePointer: () => matchMedia('(pointer: coarse)').matches,
-  visible: () => document.visibilityState === 'visible',
+  visible: () => inFront(appPusher !== undefined),
   timer: { set: (fn, ms) => window.setTimeout(fn, ms), clear: (id) => window.clearTimeout(id) },
   outbox: (gomId) => {
     const key = `gom-outbox:${gomId}`;
