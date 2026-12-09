@@ -11,11 +11,14 @@ export interface PickerContext {
   openId(): string | null;
   setDraft(conversation: string, text: string): void;
   sendSticker(conversation: string, code: string): void;
+  /** Goes to "Nhãn dán của tôi" (the gear), or to editing one of your own packs. */
+  manage(): void;
+  edit(pack: string): void;
 }
 
 /** The panel of emoji and stickers under the message field, and the button that opens it. */
 export function createPicker(page: Page, chat: PickerContext) {
-  const { root, api, update } = page;
+  const { root, api, deps, update } = page;
   /** The panel under the composer, open on its emoji or its sticker tab; the tab last used is remembered on this device. */
   let picker: 'emoji' | 'stickers' | null = null;
   /** The pack of stickers shown: -1 is "Gần đây" (the ones this device sent lately). */
@@ -26,6 +29,27 @@ export function createPicker(page: Page, chat: PickerContext) {
     void api.stickerPacks().then((r) => {
       if (r.ok) { customPacks = r.data.filter((p) => p.stickers.length > 0 && !p.hidden); update(); } else customPacks = null;
     });
+  }
+  /** A pack taken out of the panel a moment ago (unsaved or hidden), with its undo; the server is told when the moment passes. */
+  let taken: { pack: CustomPack; how: 'unsave' | 'hide'; timer: number } | null = null;
+  const UNDO_MS = 5000;
+  function settle(): void {
+    if (taken === null) return;
+    const t = taken; taken = null;
+    customPacks = customPacks?.filter((p) => p.id !== t.pack.id) ?? null;
+    deps.timer.clear(t.timer);
+    void (t.how === 'unsave' ? api.unsaveStickerPack(t.pack.id) : api.hideStickerPack(t.pack.id));
+  }
+  function take(pack: CustomPack, how: 'unsave' | 'hide'): void {
+    settle();
+    taken = { pack, how, timer: deps.timer.set(() => settle(), UNDO_MS) };
+    update();
+  }
+  function undo(): void {
+    if (taken === null) return;
+    deps.timer.clear(taken.timer);
+    taken = null;
+    update();
   }
   /** The group of emoji shown: -1 is "Gần đây". */
   let emojiGroup = recentEmoji().length > 0 ? -1 : 0;
@@ -63,13 +87,14 @@ export function createPicker(page: Page, chat: PickerContext) {
    */
   const stickerPanel = (id: string) => {
     const recent = recentStickers();
-    // Gom's own packs, then the owner's.
-    const packs: { name: string; codes: readonly string[] }[] = [
+    // What is yours (made, saved: the server sends them newest first) comes first, then Gom's own (the owner's standard packs are with yours).
+    const packs: { name: string; codes: readonly string[]; custom?: CustomPack }[] = [
+      ...(customPacks ?? []).filter((p) => p.id !== taken?.pack.id).map((p) => ({ name: p.name, codes: p.stickers.map((s) => s.code), custom: p })),
       ...STICKER_PACKS.map((p) => ({ name: say.emojiGroups[p.key], codes: p.codes })),
-      ...(customPacks ?? []).map((p) => ({ name: p.name, codes: p.stickers.map((s) => s.code) })),
     ];
-    const pack = stickerPack === -1 && recent.length === 0 ? 0 : stickerPack;
+    const pack = stickerPack === -1 && recent.length === 0 ? 0 : Math.min(stickerPack, packs.length - 1);
     const shown = pack === -1 ? recent : packs[pack]?.codes ?? [];
+    const here = pack === -1 ? undefined : packs[pack]?.custom;
     const tile = (code: string) => html`<button class="stk-pick" type="button" data-send-sticker=${code} aria-label=${say.chat.sendSticker(stickerName(code))}
       @click=${() => chat.sendSticker(id, code)}><img src=${stickerUrl(code)} alt="" loading="lazy" width="56" height="56" draggable="false"></button>`;
     const chooser = (index: number, face: TemplateResult | string, name: string) => html`
@@ -78,8 +103,15 @@ export function createPicker(page: Page, chat: PickerContext) {
     return html`
       <section class="stickers" role="tabpanel" aria-label=${say.common.sticker} data-sticker-panel>
         <div class="egroups">${recent.length > 0 ? chooser(-1, '🕘', say.common.recent) : nothing}${packs.map((p, i) =>
-          chooser(i, html`<img src=${stickerUrl(p.codes[0]!)} alt="" width="26" height="26" draggable="false">`, p.name))}</div>
-        <h3>${pack === -1 ? say.common.recent : packs[pack]?.name ?? ''}</h3>
+          chooser(i, html`<img src=${stickerUrl(p.codes[0]!)} alt="" width="26" height="26" draggable="false">`, p.name))}
+          <button class="egroup" type="button" data-manage-stickers aria-label=${say.stickers.manage} @click=${() => chat.manage()}>${icons.gear()}</button></div>
+        <div class="pack-title"><h3>${pack === -1 ? say.common.recent : packs[pack]?.name ?? ''}</h3>
+          ${here === undefined ? nothing
+            : here.mine ? html`<button class="btn secondary small" type="button" data-pack-edit aria-label=${say.stickers.edit} @click=${() => chat.edit(here.id)}>${say.stickers.editShort}</button>`
+            : here.saved ? html`<button class="btn secondary small" type="button" data-pack-unsave @click=${() => take(here, 'unsave')}>${say.stickers.unsave}</button>`
+            : here.standard ? html`<button class="btn secondary small" type="button" data-pack-hide @click=${() => take(here, 'hide')}>${say.stickers.hide}</button>` : nothing}</div>
+        ${taken === null ? nothing : html`<p class="hint undo-line" role="status" data-pack-taken>${taken.how === 'unsave' ? say.stickers.unsaved(taken.pack.name) : say.stickers.hidden(taken.pack.name)}
+          <button class="btn secondary small" type="button" data-pack-undo @click=${undo}>${say.stickers.undo}</button></p>`}
         <div class="stk-grid" data-shown-stickers>${shown.map(tile)}</div>
         <p class="credit">${say.chat.stickerCredit}</p>
       </section>`;
@@ -89,7 +121,7 @@ export function createPicker(page: Page, chat: PickerContext) {
 
   /** Opens or closes the panel, on the tab used last. Opening it puts the keyboard away on a phone, so the panel takes its place. */
   function togglePicker(): void {
-    if (picker !== null) { picker = null; update(); return; }
+    if (picker !== null) { picker = null; settle(); update(); return; }
     picker = ((): 'emoji' | 'stickers' => { try { return localStorage.getItem(PICKER_TAB) === 'emoji' ? 'emoji' : 'stickers'; } catch { return 'stickers'; } })();
     // Opens on "Gần đây" when there are some, else on the first pack; it then stays where the person put it, sending or not.
     stickerPack = recentStickers().length > 0 ? -1 : 0;
@@ -121,13 +153,14 @@ export function createPicker(page: Page, chat: PickerContext) {
     const target = e.target as Element | null;
     if (target?.closest?.('[data-picker], [data-picker-toggle]')) return;
     picker = null;
+    settle();
     update();
   }, true);
 
   return {
     isOpen: (): boolean => picker !== null,
     /** Puts the panel away; the caller draws. */
-    close(): void { picker = null; },
+    close(): void { picker = null; settle(); },
     button: () => html`<button class="ib picker-btn" type="button" data-picker-toggle aria-label=${say.chat.picker} aria-expanded=${picker !== null ? 'true' : 'false'}
               @click=${togglePicker}>${icons.smile()}</button>`,
     panel: (conversation: string) => picker === null ? nothing : pickerPanel(conversation, picker),

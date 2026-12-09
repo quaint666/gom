@@ -9,3 +9,16 @@
 .pack-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 @media (prefers-reduced-motion: no-preference) { .pack > summary > .i { transition: rotate .15s var(--ease); } }
 .pack .stk-grid { grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 2px; }
+
+/* The pack a sticker in a message belongs to: a sheet from a sticker's tap, its stickers, one action. */
+.pack-sheet .stk-grid { margin-block: 12px; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); max-block-size: 40dvh; overflow-y: auto; overscroll-behavior: contain; }
+.pack-sheet .stk-pick:disabled { cursor: default; }
+.pack-sheet .stk-pick:disabled:hover { background: none; }
+.pack-sheet .pcard-actions { justify-content: stretch; }
+.pack-sheet .pcard-actions .btn { flex: 1; }
+
+/* In the sticker panel: the open pack's name with its one small act beside it, and the line that says it was done, with its undo. */
+.pack-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pack-title h3 { margin: 0; }
+.undo-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-block: 4px; }
+.egroups [data-manage-stickers] { position: sticky; inset-inline-end: 0; background: var(--surface); }   /* the gear stays in view when the packs scroll */
