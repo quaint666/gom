@@ -2,17 +2,21 @@ import { html, nothing, render, type TemplateResult } from 'lit-html';
 import { live as liveValue } from 'lit-html/directives/live.js';
 import { repeat } from 'lit-html/directives/repeat.js';
 import type { Pusher } from '../push.js';
-import type { Api, Attachment, ChatEvent, ChatMessage, Conversation, Failure, GroupMember, MediaItem, Person, Reply, Result, User, CallLine } from '../api.js';
+import type { Api, Attachment, ChatEvent, ChatMessage, Conversation, Failure, GroupMember, MediaItem, Person, Reply, User, CallLine } from '../api.js';
 import { linkify } from '../linkify.js';
 import { CLIP, avatarTone, buildThread, callLength, callPreview, callTitle, clock, initials, listTime, mergeMedia, mergeMessages, missedByMe, noticeText, playLength, type Shown, type ThreadItem } from '../chat/model.js';
 import type { LiveControl, LiveHandlers } from '../chat/live.js';
 import * as icons from '../icons.js';
-import { endsHold, focusMenu, forgetHold, menuItem, menuPoint, openedByHold, placeMenu as placeMenuAt, pressOnShade } from '../menu.js';
+import { PRESS_SLOP_PX, endsHold, forgetHold, menuItem, menuPoint, openedByHold, placeMenu as placeMenuAt, pressOnShade } from '../menu.js';
 import { createInfoPane } from '../chat/infopane.js';
 import { createFriendNotices } from '../chat/friendnotices.js';
 import { createMentions } from '../chat/mentions.js';
 import { createTyping } from '../chat/typing.js';
 import { createViewer } from '../chat/viewer.js';
+import { createListMenu } from '../chat/listmenu.js';
+import { createOutbox } from '../chat/outbox.js';
+import type { Thread } from '../chat/store.js';
+import { createTray, isVideoFile, type PreparedVideo } from '../chat/tray.js';
 import { createForward } from '../chat/forward.js';
 import { createPersonCard } from '../chat/personcard.js';
 import { createSearch } from '../chat/search.js';
@@ -20,12 +24,11 @@ import { createVoiceBar } from '../chat/voicebar.js';
 import type { Page } from '../chat/page.js';
 import { createPicker } from '../chat/picker.js';
 import { createPushOffer } from '../chat/pushoffer.js';
-import { leaveAsk } from '../groupleave.js';
 import { dismissDialog, dismissMenu, leave, leaveInfo, leaveSheet, motionAllowed, slideThread } from '../motion.js';
 import { swipeReady, swiped, SWIPE_READY } from '../swipe.js';
 import { avatarUrl, errorBox, outside } from '../ui.js';
 import { matches } from '../search.js';
-import { clip, errorText, formatSize, tooManyAttachments } from '../text.js';
+import { clip, errorText, formatSize } from '../text.js';
 import { isAppFile } from '../appfiles.js';
 import { storedPattern, type Palette, type Pattern } from '../theme.js';
 import { lookPicker, type LookTab } from '../lookpicker.js';
@@ -80,43 +83,8 @@ export interface OutboxItem { conversation: string; clientId: string; body: stri
 
 /** How long to wait before asking again after the server said "slow down". */
 const SLOW_RETRY_MS = 1000;
-/** How many uploads go up at the same time. */
-const UPLOADS_AT_ONCE = 2;
-/** How many steps a tray item's progress bar moves in (each step is one drawing of the page). */
-const PROGRESS_STEPS = 20;
-/** How long "Hoàn tác" stays after a conversation is hidden. */
-const UNDO_HIDE_MS = 5000;
 const COPY_NOTE_MS = 2000;
-/** One picture or file chosen for the next message: it goes up at once, and joins the message when that is sent. */
-/**
- * Something chosen for the next message. A video is made smaller on this device first ('converting', with its progress), once:
- * `prepared` says that step is behind it, and `poster` is its still picture, sent after it.
- */
-interface TrayItem {
-  key: number; name: string; file: File | null; state: 'waiting' | 'converting' | 'uploading' | 'done' | 'failed'; progress: number; attachment?: Attachment; error?: Failure;
-  prepared?: boolean; poster?: Blob | null; preview?: string;
-  /** A voice message: sent on its own as soon as it is up. */
-  voice?: boolean;
-}
-
-/** A video picked on this device made ready to send: an MP4 Gom plays everywhere, and its first picture. */
-export interface PreparedVideo { video: Blob; poster: Blob | null }
-
-/** Whether a picked file is a video, by its type or, when the device gives none, its name. */
-export const isVideoFile = (file: File): boolean => file.type.startsWith('video/') || /\.(mp4|m4v|mov|webm|mkv|3gp)$/i.test(file.name);
-
-/** A small picture made on this device, as an address the page may show (the page's policy allows data: pictures). */
-const asDataUrl = (blob: Blob): Promise<string> => new Promise((resolve, reject) => {
-  const reader = new FileReader();
-  reader.onload = () => resolve(reader.result as string);
-  reader.onerror = () => reject(reader.error);
-  reader.readAsDataURL(blob);
-});
-
-/** "clip.mov" sent as "clip.mp4": the name says what it now is. */
-const mp4Name = (name: string): string => `${(name || 'video').replace(/\.[^./]*$/, '')}.mp4`;
-
-export { playLength };
+export { isVideoFile, playLength, type PreparedVideo };
 
 /** Which list of the side panel an attachment is in: videos are with the pictures, as in a phone's gallery. */
 const shelf = (a: Attachment): 'image' | 'file' => a.kind === 'file' ? 'file' : 'image';
@@ -124,53 +92,12 @@ const shelf = (a: Attachment): 'image' | 'file' => a.kind === 'file' ? 'file' : 
 /** The mark on your own message: one check when sent, two when seen, none otherwise. */
 type Tick = 'sent' | 'seen' | null;
 
-interface Thread {
-  messages: ChatMessage[];
-  pending: Shown[];
-  hasMore: boolean;
-  loading: boolean;
-  loaded: boolean;
-  /** The last step of the stream this device knows of. It runs ahead of the newest message when a message was taken back. */
-  cursor: number;
-  /** How far each other member has read, if you and they both share it. */
-  reads: { enabled: boolean; seqs: Map<string, number> };
-  /** What you had read, and how many were new, when you opened it: the "new messages" divider. */
-  lastReadAtOpen: number;
-  unreadAtOpen: number;
-  /** Opened with unread messages: the next time the divider is drawn, scroll to it instead of to the bottom. */
-  jump: boolean;
-  /** Messages from others that arrived while you were reading further up. */
-  below: number;
-  /** The messages pinned to the top, newest pin first. */
-  pins: ChatMessage[];
-  /** Whether the list of pins (more than the newest) is open. */
-  pinsOpen: boolean;
-  /** The message of yours whose words are being changed in the composer. */
-  editing: { id: string } | null;
-  draft: string;
-  /** The pictures and files chosen for the next message. */
-  tray: TrayItem[];
-  /** The message the next one will answer, shown above the composer. */
-  replying: Reply | null;
-  stick: boolean;
-  /** True while one message of this conversation is on its way: they go out one at a time, in the order written. */
-  flushing: boolean;
-  retryTimer: number | null;
-  /** Failed attempts in a row, for the wait before the next one. */
-  failures: number;
-  /** Attempts per message that the server (not the network) turned away. */
-  attempts: Map<string, number>;
-}
-
 /** The reactions the server accepts, in the order they are offered. */
 const EMOJI = ['👍', '❤️', '😆', '😮', '😢', '😡'] as const;
 /** What a double tap on a message chooses. */
 const HEART = EMOJI[1];
 const CONVERSATION_PATH = /^\/c\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
 const GAP_NEAR_BOTTOM_PX = 80;
-/** A busy or failing server is tried this many times before the message is called failed. A bad network is waited out for ever. */
-const MAX_SERVER_TRIES = 5;
-const MAX_RETRY_WAIT_MS = 30_000;
 
 /** The signed-in start page: the list of conversations and, beside it (or instead of it on a phone), the open thread. */
 export function mountChat(root: HTMLElement, api: Api, go: (path: string) => void, deps: ChatDeps): void {
@@ -182,7 +109,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   let error: Failure | null = null;
   let notice = '';
   let offline = false;
-  let outbox: ReturnType<ChatDeps['outbox']> | null = null;
   let drafts: ReturnType<NonNullable<ChatDeps['drafts']>> | null = null;
   let live: LiveControl | null = null;
   let scrollAnchor: number | null = null;
@@ -190,14 +116,11 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   let menu: { id: string; confirming: boolean; hide?: boolean; at?: { x: number; y: number } } | null = null;
   /** The card of who reacted that a finger opened (a mouse or the keyboard shows it by hovering or focusing the chip instead). */
   let whoOpen: { id: string; emoji: string } | null = null;
-  /** The "..." menu of one conversation in the list; `confirming` while it asks before deleting the conversation for you, or before leaving a group. */
-  let rowMenu: { id: string; confirming: 'clear' | 'leave' | null; at?: { x: number; y: number } } | null = null;
   /** The search bar of the open conversation: what was asked, and what came back (null while waiting for the first answer). */
   /** Messages that just arrived from someone else in the open chat: they rise in once, and are forgotten a moment later. */
   const fresh = new Set<string>();
   /** The gear menu in the side rail, and the info panel beside a thread (its open or closed state is remembered on this device). */
   let gearOpen = false;
-  let trayKey = 0;
   let infoOpen = ((): boolean => { try { return localStorage.getItem('gom-info') === '1'; } catch { return false; } })();
   /** A phone: the conversation's information shown as its own page (never remembered), and its "clear" question. */
   let infoPage = false;
@@ -222,8 +145,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   let looking: { id: string; tab: LookTab; palette: string | null; pattern: string | null; busy: boolean; error: Failure | null } | null = null;
   /** An app file whose card was tapped: asked about before it is saved. */
   let appFile: Attachment | null = null;
-  /** The conversation just hidden, while "Hoàn tác" is offered (UNDO_HIDE_MS), and the timer that takes the offer away. */
-  let undoHide: { id: string; timer: number } | null = null;
   /** What copying a message said ("copied", or that it could not be), and the timer (COPY_NOTE_MS) that takes it away. It shows just above the message field. */
   let copyNote: { text: string; timer: number } | null = null;
   const page: Page = { root, api, deps, update: () => update(), fail: (failure) => handleFailure(failure) };
@@ -231,7 +152,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   const pushOffer = createPushOffer(page);
   const voice = createVoiceBar(page, {
     thread: (id) => threadOf(id), closePanels: () => picker.close(), note: (words) => { notice = words; },
-    send: (conversation, name, file) => { threadOf(conversation).tray.push({ key: ++trayKey, name, file, state: 'waiting', progress: 0, voice: true }); update(); pumpTray(conversation); },
+    send: (conversation, name, file) => tray.voice(conversation, name, file),
   });
   const mentions = createMentions(page, {
     openId: () => openId, chat: (id) => chatOf(id), members: (id) => people.get(id), loadMembers: (id) => void loadPeople(id),
@@ -245,13 +166,19 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   });
   const forward = createForward(page, {
     me: () => me, shownChats: () => shownChats(), chats: () => chats ?? [], hiddenMatches: (words) => hiddenMatches(words), hiddenLabel: () => hiddenLabel(),
-    avatar: (c) => chatAvatar(c), title: (id) => chatOf(id)?.title ?? '', thread: (id) => threadOf(id), persist: () => persist(), flush: (id) => flush(id),
-    open: (id) => open(id), setDraft: (id, text) => setDraft(id, text), addFiles: (id, files) => addFiles(id, files),
+    avatar: (c) => chatAvatar(c), title: (id) => chatOf(id)?.title ?? '', thread: (id) => threadOf(id), persist: () => outbox.persist(), flush: (id) => outbox.flush(id),
+    open: (id) => open(id), setDraft: (id, text) => setDraft(id, text), addFiles: (id, files) => tray.add(id, files),
     closeMenu: () => { menu = null; }, note: (words) => { notice = words; }, signIn: () => go('/sign-in'),
   });
   const search = createSearch(page, {
     openId: () => openId, myId: () => me?.id, thread: (id) => threadOf(id), loadHistory: (id) => loadHistory(id), loadOlder: (id, to) => loadOlder(id, to),
     closeInfoPage: () => closeInfoPage(), scrollWithin: (box, el, where) => scrollWithin(box, el, where), clearError: () => { error = null; },
+  });
+  const tray = createTray(page, { openId: () => openId, thread: (id) => threadOf(id), note: (words) => { notice = words; }, post: (id, what) => outbox.post(id, what), signIn: () => go('/sign-in') });
+  const outbox = createOutbox(page, { me: () => me, threads, thread: (id) => threadOf(id), has: (id) => chatOf(id) !== undefined, apply: (id, event) => apply(id, event), signIn: () => go('/sign-in') });
+  const listMenu = createListMenu(page, {
+    chat: (id) => chatOf(id), closeMenu: () => { menu = null; }, isMuted: (c) => isMuted(c), bell: (c) => onBell(c), askBlock: (id) => personCard.askBlock(id),
+    leaveGroup: (id) => leaveGroup(id), note: (words) => { notice = words; }, refreshList: () => refreshList(), forget: (id, thread) => forget(id, thread),
   });
   const viewer = createViewer(page, {
     openId: () => openId, myId: () => me?.id, thread: (id) => threadOf(id), media: (id) => mediaOf(id),
@@ -313,8 +240,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   const row = (c: Conversation) => html`
     <li class="row"><a class="item ${c.unread > 0 || c.markedUnread ? 'unread' : ''} ${c.id === openId ? 'active' : ''}" href="/c/${c.id}" data-chat=${c.id}
       aria-current=${c.id === openId ? 'page' : nothing} @click=${(e: MouseEvent) => onRowClick(e, c.id)}
-      @contextmenu=${(e: MouseEvent) => onRowContext(e, c.id)}
-      @pointerdown=${(e: PointerEvent) => rowPressStart(e, c.id)} @pointermove=${rowPressMove} @pointerup=${rowPressEnd} @pointercancel=${rowPressEnd} @pointerleave=${rowPressEnd}>
+      @contextmenu=${(e: MouseEvent) => listMenu.context(e, c.id)}
+      @pointerdown=${(e: PointerEvent) => listMenu.pressStart(e, c.id)} @pointermove=${listMenu.pressMove} @pointerup=${listMenu.pressEnd} @pointercancel=${listMenu.pressEnd} @pointerleave=${listMenu.pressEnd}>
       ${chatAvatar(c)}
       <div class="im">
         <div class="l1">${c.pinned ? html`<span class="pin-mark" role="img" aria-label=${say.chat.pinnedMark}>${icons.pin()}</span>` : nothing}<span class="nm">${c.title ?? '…'}</span>${c.palette ? html`<span class="look-dot" data-palette=${c.palette} role="img" aria-label=${say.chat.ownLook}></span>` : nothing}${c.lastMessage ? html`<span class="tm">${listTime(c.lastMessage.createdAt, deps.now())}</span>` : nothing}</div>
@@ -325,7 +252,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
             : c.markedUnread ? html`<span class="badge dot ${isMuted(c) ? 'muted' : ''}" data-marked-unread role="img" aria-label=${say.chat.markUnread}></span>` : nothing}</div>
       </div></a>
       <button class="ib row-more" type="button" data-row-menu=${c.id} aria-label=${say.chat.optionsFor(c.title)} aria-haspopup="menu"
-        aria-expanded=${rowMenu?.id === c.id ? 'true' : 'false'} @click=${(e: MouseEvent) => openRowMenu(c.id, menuPoint(e))}>${icons.more()}</button></li>`;
+        aria-expanded=${listMenu.isOpenFor(c.id) ? 'true' : 'false'} @click=${(e: MouseEvent) => listMenu.open(c.id, menuPoint(e))}>${icons.more()}</button></li>`;
 
   /** The conversations in view: hidden ones are listed by the server (for a search) and left out here. */
   const shownChats = (): Conversation[] => (chats ?? []).filter((c) => c.hidden !== true);
@@ -554,23 +481,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
           <span class="fi"><b>${a.name}</b><small>${formatSize(a.size)}</small></span>${icons.download()}</a>`)}`;
   };
 
-  /** The big picture, with the others of its message one step away. Escape or a click outside closes it. */
-  /** What is chosen for the next message, above the box where it is written. */
-  const trayView = (t: Thread) => t.tray.length === 0 ? nothing : html`
-    <div class="atray" role="group" aria-label=${say.chat.tray} data-tray>
-      ${repeat(t.tray, (i) => i.key, (i) => html`
-        <div class=${`tray-item ${i.state}`} data-tray-item=${i.key}>
-          ${i.state === 'done' && i.attachment?.kind === 'image' ? html`<img src=${`/api/attachments/${i.attachment.id}/thumb`} alt=${i.name}>`
-            : i.preview !== undefined ? html`<img src=${i.preview} alt=${i.name}><span class="tray-play" aria-hidden="true">${icons.play()}</span>`
-            : html`<div class="tray-file">${icons.file()}<span>${i.name}</span></div>`}
-          ${i.state === 'converting' ? html`<progress max="1" value=${i.progress} aria-label=${say.chat.preparingVideo(i.name)} data-tray-converting></progress>` : nothing}
-          ${i.state === 'uploading' || i.state === 'waiting' ? html`<progress max="1" value=${i.state === 'waiting' ? 0 : i.progress} aria-label=${say.chat.uploading(i.name)}></progress>` : nothing}
-          ${i.state === 'failed' ? html`<div class="tray-err" role="alert">${i.error ? errorText(i.error) : say.chat.uploadFailed}
-            <button class="btn secondary small" type="button" data-tray-retry @click=${() => retryTray(i)}>${say.common.retry}</button></div>` : nothing}
-          <button class="ib tray-x" type="button" data-tray-remove aria-label=${say.chat.removeFile(i.name)} @click=${() => { t.tray = t.tray.filter((x) => x !== i); update(); }}>${icons.close()}</button>
-        </div>`)}
-    </div>`;
-
   const bubble = (item: Extract<ThreadItem, { kind: 'msg' }>, group: boolean, seen: string | null, tick: Tick): TemplateResult => {
     const m = item.msg;
     const others = group && !item.mine;
@@ -607,8 +517,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       ${m.state === 'queued' ? html`<div class="queued-note">${m.error?.error === 'network' || m.error === undefined ? say.chat.willSendOnline : say.chat.willRetry}</div>` : nothing}
       ${m.state === 'failed' ? html`
         <div class="failed" role="alert">${icons.alert()}<span>${m.error ? errorText(m.error) : say.chat.notSent}</span>
-          <button class="btn secondary small" type="button" data-retry @click=${() => retry(m.conversationId, m.clientId)}>${say.chat.resend}</button>
-          <button class="btn secondary small" type="button" data-discard @click=${() => discard(m.conversationId, m.clientId)}>${say.chat.discard}</button></div>` : nothing}`;
+          <button class="btn secondary small" type="button" data-retry @click=${() => outbox.retry(m.conversationId, m.clientId)}>${say.chat.resend}</button>
+          <button class="btn secondary small" type="button" data-discard @click=${() => outbox.discard(m.conversationId, m.clientId)}>${say.chat.discard}</button></div>` : nothing}`;
   };
 
   /** Whether this chat can be called from here: calls ready here, and a one-to-one chat with a friend (their ID is there only then). */
@@ -882,7 +792,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     const group = c?.kind === 'group', seen = seenText(t, group), tick = tickOf(t, c);
     return html`
       <section class="thread-pane" data-palette=${c?.palette ?? nothing} @dragover=${(e: DragEvent) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); }}
-        @drop=${(e: DragEvent) => { if (e.dataTransfer?.files.length) { e.preventDefault(); addFiles(openId!, [...e.dataTransfer.files]); } }}>
+        @drop=${(e: DragEvent) => { if (e.dataTransfer?.files.length) { e.preventDefault(); tray.add(openId!, [...e.dataTransfer.files]); } }}>
         <header class="th-head">
           <a class="ib back" href="/" aria-label=${say.common.back} @click=${onBack}>${icons.back()}</a>
           ${headAvatar(c)}
@@ -934,19 +844,19 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
               <div class="rb-text"><b>${say.chat.replyingTo(t.replying.sender?.id === me?.id ? say.chat.yourself : t.replying.sender?.displayName ?? '')}</b><span>${t.replying.sticker ? say.common.sticker : quoted(t.replying)}</span></div>
               <button class="ib" type="button" data-cancel-reply aria-label=${say.chat.cancelReply} @click=${() => { t.replying = null; update(); }}>${icons.close()}</button>
             </div>`}
-          ${trayView(t)}
+          ${tray.view(t)}
           ${voice.current()?.conversation === openId ? voice.bar(voice.current()!) : html`
           <form class="composer" @submit=${(e: Event) => { e.preventDefault(); void send(openId!); }}>
             ${t.editing === null ? html`
               <button class="ib attach" type="button" data-gallery aria-label=${say.chat.picturesAndVideos} @click=${() => root.querySelector<HTMLInputElement>('input[name="gallery"]')?.click()}>${icons.image()}</button>
               <input class="file-input" type="file" name="gallery" accept="image/*,video/*" multiple tabindex="-1" aria-hidden="true"
-                @change=${(e: Event) => { const input = e.target as HTMLInputElement; addFiles(openId!, [...(input.files ?? [])]); input.value = ''; }}>
+                @change=${(e: Event) => { const input = e.target as HTMLInputElement; tray.add(openId!, [...(input.files ?? [])]); input.value = ''; }}>
               <button class="ib attach" type="button" data-attach aria-label=${say.chat.attach} @click=${() => root.querySelector<HTMLInputElement>('input[name="files"]')?.click()}>${icons.attach()}</button>
               <input class="file-input" type="file" name="files" multiple tabindex="-1" aria-hidden="true"
-                @change=${(e: Event) => { const input = e.target as HTMLInputElement; addFiles(openId!, [...(input.files ?? [])]); input.value = ''; }}>` : nothing}
+                @change=${(e: Event) => { const input = e.target as HTMLInputElement; tray.add(openId!, [...(input.files ?? [])]); input.value = ''; }}>` : nothing}
             <div class="field">
             <textarea name="message" rows="1" data-kept aria-label=${say.chat.typeMessage} placeholder=${say.chat.typeMessage} autocomplete="off" enterkeyhint="enter"
-              .value=${liveValue(t.draft)} @input=${onDraft} @keydown=${onKey} @click=${(e: Event) => mentions.watch(e.target as HTMLTextAreaElement)} @keyup=${(e: KeyboardEvent) => { if (e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End') mentions.watch(e.target as HTMLTextAreaElement); }} @paste=${(e: ClipboardEvent) => onPaste(e)}
+              .value=${liveValue(t.draft)} @input=${onDraft} @keydown=${onKey} @click=${(e: Event) => mentions.watch(e.target as HTMLTextAreaElement)} @keyup=${(e: KeyboardEvent) => { if (e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End') mentions.watch(e.target as HTMLTextAreaElement); }} @paste=${(e: ClipboardEvent) => tray.paste(e)}
               @focus=${() => { if (picker.isOpen()) { picker.close(); update(); } }}></textarea>
             ${t.editing === null ? picker.button() : nothing}
             </div>
@@ -1006,14 +916,14 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       ${threadPane()}
       ${openId !== null && infoOpen && chatOf(openId) !== undefined ? infoPanel(chatOf(openId)!, threadOf(openId)) : nothing}
       ${openId !== null && infoPage && chatOf(openId) !== undefined ? infoSheet(chatOf(openId)!, threadOf(openId)) : nothing}
-      ${rowMenuView()}
+      ${listMenu.view()}
       ${openId === null ? personCard.view() : nothing}
       ${muteView()}
       ${openId !== null && chatOf(openId)?.kind === 'group' ? infoPane.overlays(chatOf(openId)!) : nothing}
       ${appFileView()}
       ${forward.shareView()}
       ${lookView()}
-      ${undoView()}
+      ${listMenu.undoView()}
       ${notices.view()}
     </div>`;
 
@@ -1090,7 +1000,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
 
   function onRowClick(e: MouseEvent, id: string): void {
     // The tap that may end a long press arrives with the menu already open; it does not also open the conversation.
-    if (rowMenu !== null) { e.preventDefault(); return; }
+    if (listMenu.isOpen()) { e.preventDefault(); return; }
     if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
     open(id);
@@ -1171,7 +1081,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     openId = id;
     const t = threadOf(id);
     const c = chatOf(id);
-    if (c?.hidden) unhide(c);
+    if (c?.hidden) listMenu.unhide(c);
     if (c !== undefined) { t.lastReadAtOpen = c.lastReadSeq; t.unreadAtOpen = c.unread; }
     if (c?.mentioned && c.firstMentionId) mentionAt.set(id, { id: c.firstMentionId }); else mentionAt.delete(id);
     t.stick = true;
@@ -1497,144 +1407,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     handleFailure(result);
   }
 
-  // ---- the "..." menu of a conversation in the list: pin, mark unread, mute, make a group, hide, delete for me (all yours alone)
-
-  function openRowMenu(id: string, at: { x: number; y: number }): void {
-    if (rowMenu?.id === id) return;   // the press and the browser's own long-press event both ask; the first one opens it
-    menu = null;
-    rowMenu = { id, confirming: null, at: deps.coarsePointer() ? undefined : at };
-    update();
-    focusMenu(root.querySelector<HTMLElement>('[data-conversation-menu]'));
-  }
-
-  /**
-   * A finger held on a row for half a second opens its menu, and the row takes the pressed tint meanwhile (CSS). Two things can say
-   * so, and the first wins: this timer, and the browser's own long-press event (`contextmenu`, below), which a phone sends at about
-   * the same time. Either may be missing on a given device, and a held finger that moves is scrolling.
-   */
-  const ROW_PRESS_MS = 500;
-  let rowPress: { timer: number; x: number; y: number } | null = null;
-
-  function rowPressStart(e: PointerEvent, id: string): void {
-    rowPressEnd();
-    if (e.pointerType !== 'touch') return;
-    const at = { x: e.clientX, y: e.clientY };
-    const timer = deps.timer.set(() => { rowPress = null; openedByHold(); openRowMenu(id, at); }, ROW_PRESS_MS);
-    rowPress = { timer, ...at };
-  }
-
-  function rowPressMove(e: PointerEvent): void {
-    if (rowPress !== null && Math.hypot(e.clientX - rowPress.x, e.clientY - rowPress.y) > PRESS_SLOP_PX) rowPressEnd();
-  }
-
-  function rowPressEnd(): void {
-    if (rowPress === null) return;
-    deps.timer.clear(rowPress.timer);
-    rowPress = null;
-  }
-
-  /** A right-click opens the row's menu there; a finger's long press does too (its own link menu from the browser is held back). */
-  function onRowContext(e: MouseEvent, id: string): void {
-    e.preventDefault();
-    if (deps.coarsePointer()) openedByHold();
-    openRowMenu(id, { x: e.clientX, y: e.clientY });
-  }
-
-  function closeRowMenu(): void {
-    const id = rowMenu?.id;
-    rowMenu = null;
-    update();
-    if (id !== undefined) root.querySelector<HTMLElement>(`[data-row-menu="${id}"]`)?.focus();
-  }
-
-  /** Leaving a group, asked inside the list's menu: a leader with others is told to hand over first, with nothing to confirm. */
-  const leaveAsking = (c: Conversation) => {
-    const ask = leaveAsk(c.role, (c.memberCount ?? 0) > 1);
-    return ask.handOver ? html`
-        <p data-leave-note>${ask.note}</p>
-        <div class="ask"><button class="btn small" type="button" data-cancel-leave @click=${closeRowMenu}>${say.common.close}</button></div>` : html`
-        <p>${say.chat.leaveQ}</p><p class="hint">${ask.note}</p>
-        <div class="ask"><button class="btn small danger" type="button" data-confirm-leave @click=${() => { rowMenu = null; void leaveGroup(c.id); }}>${say.common.leaveGroup}</button>
-        <button class="btn secondary small" type="button" data-cancel-leave @click=${closeRowMenu}>${say.chat.stay}</button></div>`;
-  };
-
-  const rowMenuView = () => {
-    const c = rowMenu === null ? undefined : chatOf(rowMenu.id);
-    if (c === undefined) return nothing;
-    const unread = c.unread > 0 || c.markedUnread === true;
-    const friend = c.kind === 'direct' && c.peer !== null && !c.peer.deleted && c.peer.gomId ? c.peer.gomId : null;
-    return html`
-      <div class="scrim" data-scrim @pointerdown=${pressOnShade} @click=${() => { if (!endsHold()) dismissMenu(root, closeRowMenu); }}></div>
-      <div class="menu" role="menu" tabindex="-1" aria-label=${say.chat.optionsFor(c.title)} data-conversation-menu
-        @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') dismissMenu(root, closeRowMenu); }}>
-      ${rowMenu!.confirming === 'clear' ? html`
-        <p>${say.chat.clearQ}</p>
-        <div class="ask"><button class="btn small" type="button" data-confirm-clear @click=${() => void clearConversation(c)}>${say.chat.deleteForMe}</button>
-        <button class="btn secondary small" type="button" data-cancel-clear @click=${closeRowMenu}>${say.common.cancel}</button></div>` : rowMenu!.confirming === 'leave' ? leaveAsking(c) : html`
-        <div class="items-grid">
-        ${c.kind === 'announce' ? nothing : c.pinned ? menuItem('unpin-chat', icons.pin(), say.chat.unpinChat, () => void setPinned(c, false)) : menuItem('pin-chat', icons.pin(), say.chat.pinChat, () => void setPinned(c, true))}
-        ${unread ? menuItem('mark-read', icons.checks(), say.chat.markRead, () => void markAllRead(c)) : menuItem('mark-unread', icons.unread(), say.chat.markUnread, () => void setMarkedUnread(c))}
-        ${isMuted(c) ? menuItem('unmute-chat', icons.bell(), say.common.unmute, () => { rowMenu = null; onBell(c); })
-          : menuItem('mute-chat', icons.bellOff(), say.common.mute, () => { rowMenu = null; onBell(c); })}
-        ${friend === null ? nothing : html`<a class="mi" role="menuitem" href=${`/groups/new?with=${encodeURIComponent(friend)}`} data-group-with>${icons.users()}<span>${say.chat.groupWith(c.title)}</span></a>`}
-        ${c.kind === 'announce' ? nothing : html`${c.hidden ? menuItem('unhide-chat', icons.eye(), say.chat.unhide, () => void rowAction(api.setHidden(c.id, false)))
-          : menuItem('hide-chat', icons.eyeOff(), say.chat.hide, () => void hideConversation(c))}
-        ${c.kind === 'direct' && c.peer !== null && !c.peer.deleted ? menuItem('block-chat', icons.block(), say.common.block, () => { rowMenu = null; personCard.askBlock(c.peer!.id); }) : nothing}
-        ${c.kind === 'group' ? menuItem('leave-chat', icons.signOut(), say.common.leaveGroup, () => { rowMenu = { ...rowMenu!, confirming: 'leave' }; update(); root.querySelector<HTMLElement>('[data-confirm-leave], [data-cancel-leave]')?.focus(); }, true) : nothing}
-        ${menuItem('clear-chat', icons.trash(), say.chat.clear, () => { rowMenu = { ...rowMenu!, confirming: 'clear' }; update(); root.querySelector<HTMLElement>('[data-confirm-clear]')?.focus(); }, true)}`}
-        </div>
-        <button class="btn secondary small close-menu" type="button" data-close-row-menu @click=${() => dismissMenu(root, closeRowMenu)}>${say.common.close}</button>`}
-      </div>`;
-  };
-
-  /** Each action: the server first, then the list as it now is (the other devices are told by the server). */
-  async function rowAction(result: Promise<Result<void>>, after?: () => void): Promise<void> {
-    rowMenu = null;
-    update();
-    const done = await result;
-    if (!done.ok) {
-      if (done.error === 'pin_limit') { notice = say.chat.pinChatLimit; update(); }
-      else handleFailure(done);
-      return;
-    }
-    after?.();
-    await refreshList();
-  }
-
-  const setPinned = (c: Conversation, on: boolean) => rowAction(api.setPinned(c.id, on));
-  const setMarkedUnread = (c: Conversation) => rowAction(api.setMarkedUnread(c.id, true));
-
-  /** "Mark as read": the read position moves to the end, which also clears a mark. */
-  const markAllRead = (c: Conversation) => rowAction(api.markRead(c.id, Math.max(c.lastSeq, c.lastReadSeq)));
-
-  /** Opening a hidden conversation brings it back to the list: on the page at once, then on the server (which tells your other devices). */
-  function unhide(c: Conversation): void {
-    c.hidden = false;
-    void api.setHidden(c.id, false).then((done) => { if (!done.ok) handleFailure(done); });
-  }
-
-  /** Leaves the list (and closes it, if it is open) until something new is said. */
-  const hideConversation = (c: Conversation) => rowAction(api.setHidden(c.id, true), () => { forget(c.id, false); offerUndoHide(c.id); });
-
-  /** For a moment after hiding: "Hoàn tác", for the tap that was a mistake. */
-  function offerUndoHide(id: string): void {
-    if (undoHide !== null) deps.timer.clear(undoHide.timer);
-    undoHide = { id, timer: deps.timer.set(() => { undoHide = null; update(); }, UNDO_HIDE_MS) };
-  }
-
-  function undoHiding(): void {
-    if (undoHide === null) return;
-    deps.timer.clear(undoHide.timer);
-    const { id } = undoHide;
-    undoHide = null;
-    void rowAction(api.setHidden(id, false));
-  }
-
-  const undoView = () => undoHide === null ? nothing : html`
-    <div class="toast" role="status" data-undo-hide><span>${say.chat.hiddenToast}</span>
-      <button class="btn secondary small" type="button" data-undo @click=${undoHiding}>${say.common.undo}</button></div>`;
-
-  const clearConversation = (c: Conversation) => rowAction(api.clearConversation(c.id), () => forget(c.id, true));
+  // ---- opening the menu without the button
 
   /** Takes a conversation out of the list; with `thread`, what this page holds of its messages goes too. */
   function forget(id: string, thread: boolean): void {
@@ -1644,11 +1417,9 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     update();
   }
 
-  // ---- opening the menu without the button
-
   /** Puts the open menu where it was asked for, after drawing (`menu.ts`). */
   function placeMenu(): void {
-    placeMenuAt(root.querySelector<HTMLElement>(rowMenu !== null ? '.menu[data-conversation-menu]' : '.menu'), rowMenu !== null ? rowMenu.at : menu?.at);
+    placeMenuAt(root.querySelector<HTMLElement>(listMenu.isOpen() ? '.menu[data-conversation-menu]' : '.menu'), listMenu.isOpen() ? listMenu.at() : menu?.at);
   }
 
   /** Where a click happened; the keyboard (no pointer) gets the button's own corner. */
@@ -1670,8 +1441,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
 
   /** A finger held on a message for this long opens its menu. */
   const LONG_PRESS_MS = 450;
-  /** The finger may drift this far (in pixels) and still count as holding still; further is a scroll. */
-  const PRESS_SLOP_PX = 10;
   let press: { timer: number; x: number; y: number } | null = null;
 
   function pressStart(e: PointerEvent, m: Shown, hasMenu: boolean): void {
@@ -1983,20 +1752,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     update();
   }
 
-  // ---- pictures and files
-
-  /** Puts what was chosen, pasted or dropped in the tray and starts sending it up. */
-  function addFiles(id: string, files: File[]): void {
-    const t = threadOf(id);
-    if (t.editing !== null || files.length === 0) return;
-    const most = limits().attachments;
-    const room = most - t.tray.length;
-    for (const file of files.slice(0, Math.max(0, room))) t.tray.push({ key: ++trayKey, name: file.name || say.chat.fileFallbackName, file, state: 'waiting', progress: 0 });
-    if (files.length > room) { notice = tooManyAttachments(most); }
-    update();
-    pumpTray(id);
-  }
-
   deps.shares?.onShare((share) => forward.share(share));
 
   // A keyboard's picture goes where a pasted one would: into the open conversation, only while its message box has the focus.
@@ -2004,100 +1759,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     if (openId === null) return;
     const box = root.querySelector('textarea[name="message"]');
     if (box === null || root.ownerDocument.activeElement !== box) return;
-    addFiles(openId, [file]);
+    tray.add(openId, [file]);
   });
-
-  function onPaste(e: ClipboardEvent): void {
-    const files = [...(e.clipboardData?.files ?? [])];
-    if (files.length === 0 || openId === null) return;   // text pastes as text
-    e.preventDefault();
-    addFiles(openId, files);
-  }
-
-  /** Keeps a couple of uploads going until every waiting one has gone up (or failed). */
-  function pumpTray(id: string): void {
-    const t = threadOf(id);
-    for (;;) {
-      if (t.tray.filter((i) => i.state === 'uploading' || i.state === 'converting').length >= UPLOADS_AT_ONCE) return;
-      const next = t.tray.find((i) => i.state === 'waiting');
-      if (next === undefined) return;
-      void uploadOne(id, t, next);
-    }
-  }
-
-
-  /**
-   * Progress for a tray item: the bar moves in steps of a twentieth. Each step draws the whole page again (every message on screen),
-   * and an upload or a video being made smaller reports far more often than that.
-   */
-  const progressOf = (item: TrayItem) => (fraction: number): void => {
-    const step = Math.floor(fraction * PROGRESS_STEPS);
-    const was = Math.floor(item.progress * PROGRESS_STEPS);
-    item.progress = fraction;
-    if (step !== was) update();
-  };
-  async function uploadOne(id: string, t: Thread, item: TrayItem): Promise<void> {
-    if (!item.prepared && isVideoFile(item.file!)) {
-      if (!await prepare(item)) { pumpTray(id); return; }
-      if (!t.tray.includes(item)) { pumpTray(id); return; }
-    }
-    item.state = 'uploading';
-    item.progress = 0;
-    update();
-    const result = await api.upload(id, item.file!, progressOf(item));
-    if (!t.tray.includes(item)) { pumpTray(id); return; }   // taken out while it was going up
-    // A video's still picture follows it; without one it still plays (it shows nothing until then).
-    if (result.ok && result.data.kind === 'video' && item.poster) await api.setPoster(result.data.id, item.poster);
-    if (result.ok && item.voice) {
-      t.tray = t.tray.filter((x) => x !== item);
-      update();
-      pumpTray(id);
-      await post(id, { body: '', attachments: [result.data] });
-      return;
-    }
-    if (result.ok) { item.state = 'done'; item.attachment = result.data; item.file = null; delete item.error; }
-    else if (result.error === 'unauthorized') { go('/sign-in'); return; }
-    else { item.state = 'failed'; item.error = result; }
-    update();
-    pumpTray(id);
-  }
-
-  /**
-   * Makes a picked video smaller on this device, once, to fit the limit. When this device cannot, or the video is too long to fit, it
-   * goes as it is if it is within the limit (the server keeps it as a video when it is an MP4, as a file when not); over the limit it
-   * fails here, before any upload.
-   * False when it failed.
-   */
-  async function prepare(item: TrayItem): Promise<boolean> {
-    const original = item.file!;
-    item.state = 'converting';
-    item.progress = 0;
-    update();
-    let ready: PreparedVideo | null = null;
-    try { ready = await deps.prepareVideo?.(original, progressOf(item), limits().videoBytes) ?? null; } catch { ready = null; }
-    item.prepared = true;
-    if (ready !== null) {
-      item.file = new File([ready.video], mp4Name(original.name), { type: 'video/mp4' });
-      item.poster = ready.poster;
-      if (ready.poster !== null) item.preview = await asDataUrl(ready.poster);
-    }
-    if (item.file!.size > limits().videoBytes) {
-      item.state = 'failed';
-      item.error = { ok: false, status: 413, error: 'video_too_large' };
-      item.file = original;
-      item.prepared = false;   // a retry tries the device again
-      update();
-      return false;
-    }
-    return true;
-  }
-
-  function retryTray(item: TrayItem): void {
-    if (item.file === null) return;
-    item.state = 'waiting'; delete item.error;
-    update();
-    if (openId !== null) pumpTray(openId);
-  }
 
   // ---- disappearing messages
 
@@ -2129,15 +1792,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     if (soonest !== Infinity) expiryTimer = deps.timer.set(() => { expiryTimer = null; expiryAt = Infinity; update(); }, Math.min(soonest - now, 2 ** 31 - 1));
   }
 
-  // ---- writing
-
-  /** The whole outbox, written down so a reload or a discarded tab does not lose what has not gone yet. */
-  function persist(): void {
-    if (outbox === null) return;
-    outbox.save([...threads].flatMap(([id, t]) => t.pending
-      .map((p) => ({ ...(p.state === 'failed' && p.error ? { failed: p.error } : {}), conversation: id, clientId: p.clientId, body: p.body, createdAt: p.createdAt, ...(p.reply ? { replyTo: p.reply } : {}), ...(p.attachments && p.attachments.length > 0 ? { attachments: p.attachments } : {}), ...(p.sticker ? { sticker: p.sticker } : {}), ...(p.mentions && p.mentions.length > 0 ? { mentions: p.mentions } : {}) }))));
-  }
-
   async function send(id: string): Promise<void> {
     const t = threadOf(id);
     if (t.editing !== null) { await saveEdit(id); return; }
@@ -2148,133 +1802,14 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     const mentioned = mentions.ids(id, body);
     setDraft(id, '');
     t.tray = [];
-    await post(id, { body, ...(ready.length > 0 ? { attachments: ready } : {}), ...(mentioned.length > 0 ? { mentions: mentioned } : {}) });
+    await outbox.post(id, { body, ...(ready.length > 0 ? { attachments: ready } : {}), ...(mentioned.length > 0 ? { mentions: mentioned } : {}) });
   }
 
   /** Sends a sticker at once (as the answer, if one is being written). Like words, it waits behind anything still on its way. */
   async function sendSticker(id: string, code: string): Promise<void> {
     if (me === null || threadOf(id).editing !== null) return;
     rememberSticker(code);
-    await post(id, { body: '', sticker: code });
-  }
-
-  /** Puts a message of yours in the conversation, as the answer if one is being written, and sends it. */
-  async function post(id: string, what: { body: string; attachments?: Attachment[]; sticker?: string; mentions?: string[] }): Promise<void> {
-    const t = threadOf(id);
-    const reply = t.replying;
-    t.replying = null;
-    const clientId = deps.newId();
-    // If an earlier message is still waiting, this one waits behind it: they must reach the server in the order written.
-    const waiting = t.pending.some((x) => x.state === 'queued');
-    t.pending.push({
-      id: clientId, clientId, seq: 0, conversationId: id, sender: { id: me!.id, displayName: me!.displayName }, ...what,
-      createdAt: deps.now().toISOString(), state: waiting ? 'queued' : 'sending', ...(reply ? { reply } : {}),
-    });
-    t.stick = true;
-    persist();
-    update();
-    if (!waiting) await flush(id);
-  }
-
-  /** Sends the waiting messages of one conversation, one at a time, until they are gone, or the network or server says wait. */
-  async function flush(id: string): Promise<void> {
-    const t = threadOf(id);
-    if (t.flushing) return;
-    t.flushing = true;
-    try {
-      for (;;) {
-        const p = t.pending.find((x) => x.state !== 'failed');
-        if (p === undefined) return;
-        p.state = 'sending';
-        delete p.error;
-        update();
-        const files = p.attachments?.map((a) => a.id) ?? [];
-        const result = p.sticker ? await api.sendSticker(id, p.clientId, p.sticker, p.reply?.id)
-          : p.mentions && p.mentions.length > 0 ? await api.send(id, p.clientId, p.body, p.reply?.id, files.length > 0 ? files : undefined, p.mentions)
-          : files.length > 0 ? await api.send(id, p.clientId, p.body, p.reply?.id, files) : await api.send(id, p.clientId, p.body, p.reply?.id);
-        if (result.ok) {
-          t.failures = 0;
-          t.attempts.delete(p.clientId);
-          apply(id, { seq: result.data.seq, kind: 'created', message: result.data });
-          persist();
-          continue;
-        }
-        if (result.error === 'unauthorized') { p.state = 'queued'; update(); go('/sign-in'); return; }
-        // The server wants a newer page: it waits, kept in the outbox, and goes once the page has reloaded.
-        if (result.error === 'update_required') { p.state = 'queued'; p.error = result; persist(); update(); return; }
-
-        const transient = result.error === 'network' || result.error === 'server' || result.error === 'too_many_messages';
-        const tries = (t.attempts.get(p.clientId) ?? 0) + (result.error === 'network' ? 0 : 1);
-        t.attempts.set(p.clientId, tries);
-        if (transient && tries < MAX_SERVER_TRIES) {
-          p.state = 'queued';
-          p.error = result;
-          persist();
-          update();
-          scheduleRetry(id, result);
-          return;
-        }
-        // Turned away for good: it stays, with the reason, and the ones behind it go on.
-        p.state = 'failed';
-        p.error = result;
-        t.attempts.delete(p.clientId);
-        persist();
-        update();
-      }
-    } finally {
-      t.flushing = false;
-    }
-  }
-
-  function scheduleRetry(id: string, failure: Failure): void {
-    const t = threadOf(id);
-    if (t.retryTimer !== null) deps.timer.clear(t.retryTimer);
-    const wait = failure.error === 'too_many_messages' && failure.retryAfter !== undefined
-      ? Math.max(1, failure.retryAfter) * 1000
-      : Math.min(MAX_RETRY_WAIT_MS, 1000 * 2 ** t.failures);
-    t.failures++;
-    t.retryTimer = deps.timer.set(() => { t.retryTimer = null; void flush(id); }, wait);
-  }
-
-  /** The connection is back (or the page is shown again): try everything that is waiting now rather than at the next tick of the timer. */
-  function retryAll(): void {
-    for (const [id, t] of threads) {
-      if (!t.pending.some((p) => p.state === 'queued')) continue;
-      if (t.retryTimer !== null) { deps.timer.clear(t.retryTimer); t.retryTimer = null; }
-      void flush(id);
-    }
-  }
-
-  function retry(id: string, clientId: string): void {
-    const t = threadOf(id);
-    const p = t.pending.find((x) => x.clientId === clientId);
-    if (p === undefined) return;
-    p.state = 'queued';
-    delete p.error;
-    persist();
-    void flush(id);
-  }
-
-  function discard(id: string, clientId: string): void {
-    const t = threadOf(id);
-    t.pending = t.pending.filter((x) => x.clientId !== clientId);
-    persist();
-    update();
-  }
-
-  /** Puts back what was left in the outbox when the page last closed, and sends it. The same ids make a second send harmless. */
-  function restoreOutbox(): void {
-    if (outbox === null || me === null) return;
-    for (const item of outbox.load()) {
-      if (chatOf(item.conversation) === undefined) continue;   // no longer in that conversation: let it go
-      threadOf(item.conversation).pending.push({
-        id: item.clientId, clientId: item.clientId, seq: 0, conversationId: item.conversation,
-        sender: { id: me.id, displayName: me.displayName }, body: item.body, createdAt: item.createdAt, ...(item.failed ? { state: 'failed' as const, error: item.failed } : { state: 'queued' as const }), ...(item.replyTo ? { reply: item.replyTo } : {}), ...(item.attachments && item.attachments.length > 0 ? { attachments: item.attachments } : {}), ...(item.sticker ? { sticker: item.sticker } : {}), ...(item.mentions && item.mentions.length > 0 ? { mentions: item.mentions } : {}),
-      });
-    }
-    persist();
-    update();
-    for (const [id, t] of threads) if (t.pending.length > 0) void flush(id);
+    await outbox.post(id, { body: '', sticker: code });
   }
 
   // ---- start
@@ -2287,7 +1822,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       if (!connected) return;
       for (const [id, t] of threads) if (t.loaded && id !== openId) behind.add(id);
       askedFrom.clear();
-      retryAll();
+      outbox.retryAll();
       void notices.refresh(false);   // a request may have come while this page was away: the push told of it, the badge catches up
       void refreshList().then(() => {
         if (openId === null) return;
@@ -2359,13 +1894,13 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   document.addEventListener('visibilitychange', () => {
     if (!deps.visible()) return;
     live?.retryNow();
-    retryAll();
+    outbox.retryAll();
     if (openId !== null) { markRead(openId); deps.clearNotifications?.(openId); }
   });
   // The window comes to the front without having been hidden (another window was over it).
   addEventListener('focus', () => { if (openId !== null && deps.visible()) { markRead(openId); deps.clearNotifications?.(openId); } });
 
-  addEventListener('online', () => { live?.retryNow(); retryAll(); });
+  addEventListener('online', () => { live?.retryNow(); outbox.retryAll(); });
 
   
   update();
@@ -2378,7 +1913,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     }
     me = result.data;
     rememberAppCalls(me.appCalls === true);
-    outbox = deps.outbox(me.gomId);
+    outbox.use(me.gomId);
     drafts = deps.drafts?.(me.gomId) ?? null;
     for (const [id, t] of threads) if (t.draft === '' && t.editing === null) t.draft = drafts?.load(id) ?? '';
     // A reload loses files picked but not sent, and a change being made to a sent message; typed words are kept (drafts).
@@ -2387,7 +1922,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     live.start();
     void notices.refresh(false);   // the number on the contacts icon; what is already waiting is not announced
     await refreshList();
-    restoreOutbox();
+    outbox.restore();
     if (openId !== null) show(openId);
     deps.shares?.ready();
     void pushOffer.offer();
