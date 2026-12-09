@@ -5,6 +5,7 @@ import type { Api, Failure, Person, PushLevel, PushState, SessionInfo, TwoStepKe
 import * as icons from '../icons.js';
 import { OWNER_PARTS, mountOwner, ownerCounts, type OwnerCounts, type OwnerPart } from './owner.js';
 import { mountStorage } from './storage.js';
+import { mountMyStickers } from './mystickers.js';
 import { applyBlack, applyPalette, chosenScheme, chooseScheme, rememberPattern, storedBlack, storedPalette, storedPattern, type Choice, type Palette, type Pattern } from '../theme.js';
 import type { Installer } from '../install.js';
 import { NO_PUSH_SERVICE, type Pusher } from '../push.js';
@@ -26,7 +27,7 @@ const SCHEMES: ReadonlyArray<readonly [Choice, string]> = [['system', say.settin
  * The parts of Settings, each at /settings/{code}: a phone shows the menu, then one part with a way back; a wide screen shows the menu
  * beside the open part (Hồ sơ when none is). The owner's parts are only for the owner. The server lists the same codes (Pages.cs).
  */
-export const SECTIONS = ['profile', 'notifications', 'appearance', 'privacy', 'account', ...OWNER_PARTS, 'storage'] as const;
+export const SECTIONS = ['profile', 'notifications', 'appearance', 'mystickers', 'privacy', 'account', ...OWNER_PARTS, 'storage'] as const;
 export type Section = typeof SECTIONS[number];
 const OWNER_ONLY: readonly Section[] = [...OWNER_PARTS, 'storage'];
 const isOwnerPart = (s: Section): s is OwnerPart => (OWNER_PARTS as readonly string[]).includes(s);
@@ -96,6 +97,8 @@ export function mountSettings(root: HTMLElement, api: Api, go: (path: string) =>
   let confirmDelete = '';
   /** The owner's counts under their menu rows (null: not known yet). */
   let counts: OwnerCounts | null = null;
+  /** How many sticker packs this person made (null: not known yet), under their row. */
+  let myPacks: number | null = null;
 
   const row = (s: SessionInfo) => html`
     <li class="li" data-session=${s.id}>
@@ -109,7 +112,7 @@ export function mountSettings(root: HTMLElement, api: Api, go: (path: string) =>
   /** The part shown in the pane: the open one, or Hồ sơ beside the menu on a wide screen. */
   const openPart = (): Section => section ?? 'profile';
   const title = (s: Section): string => ({
-    profile: say.settings.profile, notifications: say.settings.notifications, appearance: say.settings.appearanceAndLanguage,
+    profile: say.settings.profile, notifications: say.settings.notifications, appearance: say.settings.appearanceAndLanguage, mystickers: say.settings.myStickers,
     privacy: say.settings.privacy, account: say.settings.account, invites: say.owner.invites, requests: say.owner.signUp,
     members: say.owner.members, stickers: say.owner.stickers, contact: say.owner.contactHeading, storage: say.settings.storage,
   })[s];
@@ -143,6 +146,19 @@ export function mountSettings(root: HTMLElement, api: Api, go: (path: string) =>
     if (!(el instanceof HTMLElement) || embedded.has(el)) return;
     embedded.add(el);
     if (which === 'storage') mountStorage(el, api, go); else mountOwner(el, api, go, location.origin, which, () => void loadCounts());
+  }
+
+  async function loadMyPacks(): Promise<void> {
+    const r = await api.stickerPacks();
+    myPacks = r.ok ? r.data.filter((p) => p.mine).length : null;
+    update();
+  }
+
+  /** The person's own stickers, mounted once into their place; a change there renews the menu's count. */
+  function embedMine(el: Element | undefined): void {
+    if (!(el instanceof HTMLElement) || embedded.has(el)) return;
+    embedded.add(el);
+    mountMyStickers(el, api, { pack: new URLSearchParams(location.search).get('pack'), changed: () => void loadMyPacks() });
   }
 
   async function loadCounts(): Promise<void> {
@@ -291,6 +307,7 @@ export function mountSettings(root: HTMLElement, api: Api, go: (path: string) =>
         return push.subscribed ? say.settings.pushSummary[push.level] : say.settings.pushSummaryOff;
       }
       case 'appearance': return [SCHEMES.find(([v]) => v === scheme)?.[1] ?? '', say.settings.palettes[palette], LANGUAGES.find(([v]) => v === language)?.[1] ?? ''].join(' · ');
+      case 'mystickers': return myPacks === null ? '' : say.settings.stickersSummary(myPacks);
       case 'privacy': return say.settings.receiptsSummary(receipts);
       case 'account': return say.settings.accountSummary(sessions.length);
       case 'invites': return counts === null ? '' : say.settings.invitesSummary(counts.activeInvites);
@@ -304,13 +321,13 @@ export function mountSettings(root: HTMLElement, api: Api, go: (path: string) =>
   };
 
   const ICONS: Record<Section, () => TemplateResult> = {
-    profile: icons.users, notifications: icons.bell, appearance: icons.palette, privacy: icons.lock, account: icons.shield,
+    profile: icons.users, notifications: icons.bell, appearance: icons.palette, mystickers: icons.smile, privacy: icons.lock, account: icons.shield,
     invites: icons.copy, requests: icons.users, members: icons.users, stickers: icons.smile, contact: icons.info, storage: icons.disk,
   };
 
   /** What kind of thing a row is, for the colour of its icon (the same in every mode). */
   const KIND: Record<Section, 'notice' | 'look' | 'privacy' | 'people' | 'app'> = {
-    profile: 'people', notifications: 'notice', appearance: 'look', privacy: 'privacy', account: 'privacy',
+    profile: 'people', notifications: 'notice', appearance: 'look', mystickers: 'look', privacy: 'privacy', account: 'privacy',
     invites: 'people', requests: 'people', members: 'people', stickers: 'look', contact: 'app', storage: 'app',
   };
 
@@ -327,7 +344,7 @@ export function mountSettings(root: HTMLElement, api: Api, go: (path: string) =>
       @click=${(e: MouseEvent) => open(e, 'profile')}>
       <span class="profile-cover" data-profile-cover>${coverStrip(u.cover)}</span>${avatar(u.displayName, false, true, u.avatar)}
       <span class="t"><b>${u.displayName}</b><small>@${u.gomId}</small></span><span class="chev">${icons.chevron()}</span></a>
-    <ul class="nav">${(['notifications', 'appearance', 'privacy', 'account'] as const).map(navRow)}</ul>
+    <ul class="nav">${(['notifications', 'appearance', 'mystickers', 'privacy', 'account'] as const).map(navRow)}</ul>
     ${u.isOwner ? html`<h2 class="section">${say.settings.ownerHeading}</h2><ul class="nav">${OWNER_ONLY.map(navRow)}</ul>` : nothing}
     ${installer?.available() ? html`
       <ul class="nav"><li><button type="button" data-install-button @click=${installApp}>
@@ -404,6 +421,7 @@ export function mountSettings(root: HTMLElement, api: Api, go: (path: string) =>
             <div class="t"><b>${p.displayName}</b><small>@${p.gomId}</small></div>
             <button class="btn secondary small" type="button" @click=${() => void unblock(p.gomId)}>${say.friends.unblock}</button></li>`)}</ul>`}
       <p class="hint">${say.settings.blockedNote}</p>`)}
+    ${part('mystickers', openPart() === 'mystickers' ? html`<div class="embed" ${ref(embedMine)}></div>` : nothing)}
     ${part('account', html`
       <h2 class="section">${say.settings.password}</h2>
       <form class="card" data-password @submit=${savePassword}>
@@ -740,6 +758,7 @@ export function mountSettings(root: HTMLElement, api: Api, go: (path: string) =>
     const state = await api.pushState();
     if (state.ok) push = state.data;
     if (user.isOwner) void loadCounts();
+    void loadMyPacks();
     await load();
   });
 }

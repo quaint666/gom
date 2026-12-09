@@ -44,7 +44,7 @@ public static class Pages
     /// The parts of Settings, each at /settings/{code} (a phone shows one at a time, a wide screen the menu beside it); the owner's two
     /// are only for the owner, whose API checks it again. Scripts/pages/settings.ts lists the same codes; a test keeps them together.
     /// </summary>
-    public static readonly IReadOnlyList<string> SettingsSections = ["profile", "notifications", "appearance", "privacy", "account", "invites", "requests", "members", "stickers", "contact", "storage"];
+    public static readonly IReadOnlyList<string> SettingsSections = ["profile", "notifications", "appearance", "mystickers", "privacy", "account", "invites", "requests", "members", "stickers", "contact", "storage"];
 
     /// <summary>
     /// Addresses that moved, kept so old links and bookmarks still land: the owner's pages are parts of Settings, and the one owner's
@@ -117,6 +117,8 @@ public static class Pages
         disappearChoices = Chat.Disappearing.Choices,
         stickerPackChars = Chat.StickerPacks.NameChars,
         stickerPacksPerPerson = Chat.StickerPacks.PerPerson,
+        stickersPerPack = Chat.StickerPacks.PerPack,
+        stickerBytes = Chat.StickerPacks.MaxBytes,
     });
 
     /// <summary>The shell made into one page, each value escaped for HTML text or a quoted attribute.</summary>

@@ -153,6 +153,8 @@ public class StickerPackTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal((100, 10), (StickerPacks.PerPack, StickerPacks.PerPerson));
         Assert.Contains("\"stickerPackChars\":40", Gom.Web.Pages.Limits(new(), new(), new(), new()), StringComparison.Ordinal);
         Assert.Contains("\"stickerPacksPerPerson\":10", Gom.Web.Pages.Limits(new(), new(), new(), new()), StringComparison.Ordinal);
+        Assert.Contains("\"stickersPerPack\":100", Gom.Web.Pages.Limits(new(), new(), new(), new()), StringComparison.Ordinal);
+        Assert.Contains("\"stickerBytes\":1048576", Gom.Web.Pages.Limits(new(), new(), new(), new()), StringComparison.Ordinal);
     }
 
     [Fact]
