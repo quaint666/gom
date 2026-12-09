@@ -1,0 +1,58 @@
+import { html, nothing } from 'lit-html';
+import type { PushLevel } from '../api.js';
+import * as icons from '../icons.js';
+import { NO_PUSH_SERVICE } from '../push.js';
+import { say } from '../say.js';
+import type { Page } from './page.js';
+
+/** Remembered per device (browser storage) once "Để sau" is tapped: the banner does not come back there. */
+const PUSH_LATER = 'gom-push-later';
+
+/** The one-time banner that offers notifications on this device. */
+export function createPushOffer(page: Page) {
+  const { api, deps, update } = page;
+  /** The banner that offers notifications: the server's key and the level to register with, while it is offered. */
+  let pushOffer: { key: string; level: PushLevel; busy: boolean; failed: boolean; noService?: boolean } | null = null;
+  /** Once per device: turn notifications on from here (the browser asks in the tap itself), or not now. */
+  const pushBanner = () => pushOffer === null ? nothing : html`
+    <div class="pushbar" data-push-banner>
+      ${icons.bell()}
+      <span>${pushOffer.noService ? NO_PUSH_SERVICE : pushOffer.failed ? say.chat.pushFailed : say.chat.pushOffer}</span>
+      ${pushOffer.failed ? nothing : html`<button class="btn small" type="button" data-push-yes ?disabled=${pushOffer.busy} @click=${() => void acceptPush()}>${say.chat.turnOn}</button>`}
+      <button class="btn secondary small" type="button" data-push-later ?disabled=${pushOffer.busy} @click=${laterPush}>${pushOffer.failed ? say.common.close : say.chat.later}</button>
+    </div>`;
+
+  /** Offered only where it can work: push on at the server, this device not registered, the browser able and not blocking Gom. */
+  async function offerPush(): Promise<void> {
+    const p = deps.pusher;
+    if (p === undefined || p.support() !== 'ok' || p.permission() === 'denied') return;
+    try { if (localStorage.getItem(PUSH_LATER) === '1') return; } catch { /* no storage: offer it */ }
+    const state = await api.pushState();
+    if (!state.ok || state.data.subscribed) return;
+    pushOffer = { key: state.data.key, level: state.data.level, busy: false, failed: false };
+    update();
+  }
+
+  async function acceptPush(): Promise<void> {
+    const p = deps.pusher;
+    if (pushOffer === null || p === undefined || pushOffer.busy) return;
+    pushOffer.busy = true; update();
+    const sub = await p.subscribe(pushOffer.key);
+    const result = sub === 'denied' || sub === 'failed' || sub === 'no-service' ? null : await api.setPush(sub, pushOffer.level);
+    if (sub === 'denied' || result?.ok) pushOffer = null;   // refused: the browser will not ask again, and Settings explains
+    else if (sub === 'no-service') {
+      // It never can on this browser: said once, and not offered again here.
+      pushOffer = { ...pushOffer, busy: false, failed: true, noService: true };
+      try { localStorage.setItem(PUSH_LATER, '1'); } catch { /* it is just not remembered */ }
+    } else pushOffer = { ...pushOffer, busy: false, failed: true };
+    update();
+  }
+
+  function laterPush(): void {
+    pushOffer = null;
+    try { localStorage.setItem(PUSH_LATER, '1'); } catch { /* it is just not remembered */ }
+    update();
+  }
+
+  return { offer: offerPush, view: pushBanner };
+}

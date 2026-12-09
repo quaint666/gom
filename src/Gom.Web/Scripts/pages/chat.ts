@@ -1,14 +1,18 @@
 import { html, nothing, render, type TemplateResult } from 'lit-html';
 import { live as liveValue } from 'lit-html/directives/live.js';
 import { repeat } from 'lit-html/directives/repeat.js';
-import { NO_PUSH_SERVICE, type Pusher } from '../push.js';
-import type { Api, Attachment, CustomPack, ChatEvent, ChatMessage, Conversation, Failure, GroupMember, MediaItem, Person, PersonCard, PushLevel, Reply, Result, User, CallLine } from '../api.js';
+import type { Pusher } from '../push.js';
+import type { Api, Attachment, ChatEvent, ChatMessage, Conversation, Failure, GroupMember, MediaItem, Person, PersonCard, Reply, Result, User, CallLine } from '../api.js';
 import { linkify } from '../linkify.js';
 import { avatarTone, buildThread, callLength, callPreview, callTitle, clock, initials, listTime, mergeMedia, mergeMessages, missedByMe, noticeText, type Shown, type ThreadItem } from '../chat/model.js';
 import type { LiveControl, LiveHandlers } from '../chat/live.js';
 import * as icons from '../icons.js';
 import { endsHold, focusMenu, forgetHold, menuItem, menuPoint, openedByHold, placeMenu as placeMenuAt, pressOnShade } from '../menu.js';
 import { createInfoPane } from '../chat/infopane.js';
+import { createFriendNotices } from '../chat/friendnotices.js';
+import type { Page } from '../chat/page.js';
+import { createPicker } from '../chat/picker.js';
+import { createPushOffer } from '../chat/pushoffer.js';
 import { leaveAsk } from '../groupleave.js';
 import { dismissDialog, dismissMenu, leave, leaveInfo, leaveSheet, motionAllowed, slideThread } from '../motion.js';
 import { swipeReady, swiped, SWIPE_READY } from '../swipe.js';
@@ -22,8 +26,8 @@ import { lookPicker, type LookTab } from '../lookpicker.js';
 import { limits } from '../limits.js';
 import { say } from '../say.js';
 import { mountWaiting } from './waiting.js';
-import { STICKER_PACKS, recentStickers, rememberSticker, stickerName, stickerUrl } from '../stickers.js';
-import { EMOJI_GROUPS, emojiOf, onlyEmoji, recentEmoji, rememberEmoji } from '../emoji.js';
+import { rememberSticker, stickerName, stickerUrl } from '../stickers.js';
+import { onlyEmoji } from '../emoji.js';
 import type { Calls } from '../calls/call.js';
 import { takeShareFiles, type AppShare } from '../app.js';
 import { rememberAppCalls } from '../calls/here.js';
@@ -65,9 +69,6 @@ export interface ChatDeps {
   /** Voice calls: the page's own, or the Android app's; offered only when they are ready. */
   calls?: Calls;
 }
-
-/** Remembered per device (browser storage) once "Để sau" is tapped: the banner does not come back there. */
-const PUSH_LATER = 'gom-push-later';
 
 export interface OutboxItem { conversation: string; clientId: string; body: string; createdAt: string; replyTo?: Reply; attachments?: Attachment[]; sticker?: string; mentions?: string[]; failed?: Failure }
 
@@ -228,8 +229,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   /** After the next draw, move the viewer's strip to the current picture, at once: on opening, on a step, or when pictures came in front. */
   let viewerSync = false;
   let trayKey = 0;
-  /** The banner that offers notifications: the server's key and the level to register with, while it is offered. */
-  let pushOffer: { key: string; level: PushLevel; busy: boolean; failed: boolean; noService?: boolean } | null = null;
   let infoOpen = ((): boolean => { try { return localStorage.getItem('gom-info') === '1'; } catch { return false; } })();
   /** A phone: the conversation's information shown as its own page (never remembered), and its "clear" question. */
   let infoPage = false;
@@ -276,31 +275,14 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   let forwarding: { body: string; attachments: Attachment[]; sticker: string | null; picked: string[]; q: string; note: string; busy: boolean } | null = null;
   /** What another app shared into Gom, while the person picks the conversation for it (one only), with the search over the list. */
   let sharing: { share: AppShare; q: string; busy: boolean } | null = null;
-  /** The panel under the composer, open on its emoji or its sticker tab; the tab last used is remembered on this device. */
-  let picker: 'emoji' | 'stickers' | null = null;
   /** The conversation just hidden, while "Hoàn tác" is offered (UNDO_HIDE_MS), and the timer that takes the offer away. */
   let undoHide: { id: string; timer: number } | null = null;
   /** What copying a message said ("copied", or that it could not be), and the timer (COPY_NOTE_MS) that takes it away. It shows just above the message field. */
   let copyNote: { text: string; timer: number } | null = null;
-  /** The pack of stickers shown: -1 is "Gần đây" (the ones this device sent lately). */
-  let stickerPack = -1;
-  /**
-   * The owner's packs for the open conversation (a pack may be only in some), asked for the first time its stickers are shown, after
-   * Gom's own in the picker; `packsFor` says which conversation they are for.
-   */
-  let customPacks: CustomPack[] | null = null;
-  let packsFor: string | null = null;
-  function loadCustomPacks(): void {
-    const id = openId;
-    if (id === null || (packsFor === id && customPacks !== null)) return;
-    packsFor = id; customPacks = [];
-    void api.stickerPacks(id).then((r) => {
-      if (packsFor !== id) return;
-      if (r.ok) { customPacks = r.data.filter((p) => p.stickers.length > 0); update(); } else customPacks = null;
-    });
-  }
-  /** The group of emoji shown: -1 is "Gần đây". */
-  let emojiGroup = recentEmoji().length > 0 ? -1 : 0;
+  const page: Page = { root, api, deps, update: () => update(), fail: (failure) => handleFailure(failure) };
+  const picker = createPicker(page, { openId: () => openId, setDraft: (id, text) => setDraft(id, text), sendSticker: (id, code) => void sendSticker(id, code) });
+  const pushOffer = createPushOffer(page);
+  const notices = createFriendNotices(page, { writeTo: (gomId) => writeTo(gomId), openFriends: () => go('/friends') });
 
   function idFromPath(): string | null { return CONVERSATION_PATH.exec(deps.nav.path())?.[1]?.toLowerCase() ?? null; }
   const chatOf = (id: string | null): Conversation | undefined => (id === null ? undefined : chats?.find((c) => c.id === id));
@@ -978,7 +960,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   const rail = () => html`
     <nav class="rail" aria-label=${say.chat.navigation}>
       <a class="rail-i active" href="/" aria-label=${say.chat.messages} aria-current="page" @click=${onHome}>${icons.logo()}</a>
-      <a class="rail-i has-badge" href="/friends" aria-label=${say.common.contacts}>${icons.users()}${requestBadge()}</a>
+      <a class="rail-i has-badge" href="/friends" aria-label=${say.common.contacts}>${icons.users()}${notices.badge()}</a>
       <button class="rail-i gear" type="button" data-gear aria-label=${say.chat.settingsAndAccount} aria-haspopup="menu" aria-expanded=${gearOpen ? 'true' : 'false'}
         @click=${() => { gearOpen = !gearOpen; update(); }}>${icons.gear()}</button>
     </nav>
@@ -1299,100 +1281,14 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
             <div class="field">
             <textarea name="message" rows="1" data-kept aria-label=${say.chat.typeMessage} placeholder=${say.chat.typeMessage} autocomplete="off" enterkeyhint="enter"
               .value=${liveValue(t.draft)} @input=${onDraft} @keydown=${onKey} @click=${(e: Event) => watchMention(e.target as HTMLTextAreaElement)} @keyup=${(e: KeyboardEvent) => { if (e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End') watchMention(e.target as HTMLTextAreaElement); }} @paste=${(e: ClipboardEvent) => onPaste(e)}
-              @focus=${() => { if (picker !== null) { picker = null; update(); } }}></textarea>
-            ${t.editing === null ? html`<button class="ib picker-btn" type="button" data-picker-toggle aria-label=${say.chat.picker} aria-expanded=${picker !== null ? 'true' : 'false'}
-              @click=${togglePicker}>${icons.smile()}</button>` : nothing}
+              @focus=${() => { if (picker.isOpen()) { picker.close(); update(); } }}></textarea>
+            ${t.editing === null ? picker.button() : nothing}
             </div>
             ${voiceOffered(t) ? html`<button class="send" type="button" data-voice aria-label=${say.chat.recordVoice} @click=${() => void startVoice(openId!)}>${icons.mic()}</button>`
               : html`<button class="send" type="submit" aria-label=${say.chat.send} ?disabled=${t.tray.some((i) => i.state !== 'done')}>${icons.send()}</button>`}
           </form>`}
-          ${picker !== null && t.editing === null ? pickerPanel(openId!, picker) : nothing}`}
+          ${t.editing === null ? picker.panel(openId!) : nothing}`}
       </section>`;
-  }
-
-  /** The panel under the composer, where the keyboard would be: a tab of emoji and a tab of stickers. */
-  const pickerPanel = (id: string, tab: 'emoji' | 'stickers') => html`
-    <div class="picker" data-picker
-      @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') { picker = null; update(); root.querySelector<HTMLButtonElement>('[data-picker-toggle]')?.focus(); } }}>
-      <div class="picker-tabs" role="tablist" aria-label=${say.chat.picker}>
-        <button class="ptab" type="button" role="tab" data-tab="emoji" aria-selected=${tab === 'emoji' ? 'true' : 'false'} @click=${() => showTab('emoji')}>Emoji</button>
-        <button class="ptab" type="button" role="tab" data-tab="stickers" aria-selected=${tab === 'stickers' ? 'true' : 'false'} @click=${() => showTab('stickers')}>${say.common.sticker}</button>
-      </div>
-      ${tab === 'emoji' ? emojiPanel(id) : stickerPanel(id)}
-    </div>`;
-
-  /** The emoji, a group at a time (the ones used lately first, when there are some). A tap puts one where the cursor was. */
-  const emojiPanel = (id: string) => {
-    const recent = recentEmoji();
-    const group = emojiGroup === -1 && recent.length === 0 ? 0 : emojiGroup;
-    const shown = group === -1 ? recent : emojiOf(group);
-    const chooser = (index: number, face: string, name: string) => html`
-      <button class="egroup" type="button" data-emoji-group=${index} aria-label=${name} aria-pressed=${group === index ? 'true' : 'false'}
-        @click=${() => { emojiGroup = index; update(); }}>${face}</button>`;
-    return html`
-      <section class="emojis" role="tabpanel" aria-label="Emoji" data-emoji-panel>
-        <div class="egroups">${recent.length > 0 ? chooser(-1, '🕘', say.common.recent) : nothing}${EMOJI_GROUPS.map((g, i) => chooser(i, emojiOf(i)[0] ?? '', say.emojiGroups[g.key]))}</div>
-        <h3>${group === -1 ? say.common.recent : say.emojiGroups[EMOJI_GROUPS[group]!.key]}</h3>
-        <div class="e-grid">${shown.map((e) => html`<button class="e-pick" type="button" data-emoji=${e} aria-label=${e} @click=${() => insertEmoji(id, e)}>${e}</button>`)}</div>
-      </section>`;
-  };
-
-  /**
-   * The stickers, a pack at a time, as the emoji are shown a group at a time; "Gần đây" (sent lately from this device) comes first once
-   * there are some. Only the pack shown is fetched. A tap sends one at once, as Zalo does.
-   */
-  const stickerPanel = (id: string) => {
-    const recent = recentStickers();
-    // Gom's own packs, then the owner's.
-    const packs: { name: string; codes: readonly string[] }[] = [
-      ...STICKER_PACKS.map((p) => ({ name: say.emojiGroups[p.key], codes: p.codes })),
-      ...(packsFor === openId ? customPacks ?? [] : []).map((p) => ({ name: p.name, codes: p.stickers.map((s) => s.code) })),
-    ];
-    const pack = stickerPack === -1 && recent.length === 0 ? 0 : stickerPack;
-    const shown = pack === -1 ? recent : packs[pack]?.codes ?? [];
-    const tile = (code: string) => html`<button class="stk-pick" type="button" data-send-sticker=${code} aria-label=${say.chat.sendSticker(stickerName(code))}
-      @click=${() => void sendSticker(id, code)}><img src=${stickerUrl(code)} alt="" loading="lazy" width="56" height="56" draggable="false"></button>`;
-    const chooser = (index: number, face: TemplateResult | string, name: string) => html`
-      <button class="egroup" type="button" data-sticker-pack=${index} aria-label=${name} aria-pressed=${pack === index ? 'true' : 'false'}
-        @click=${() => { stickerPack = index; update(); }}>${face}</button>`;
-    return html`
-      <section class="stickers" role="tabpanel" aria-label=${say.common.sticker} data-sticker-panel>
-        <div class="egroups">${recent.length > 0 ? chooser(-1, '🕘', say.common.recent) : nothing}${packs.map((p, i) =>
-          chooser(i, html`<img src=${stickerUrl(p.codes[0]!)} alt="" width="26" height="26" draggable="false">`, p.name))}</div>
-        <h3>${pack === -1 ? say.common.recent : packs[pack]?.name ?? ''}</h3>
-        <div class="stk-grid" data-shown-stickers>${shown.map(tile)}</div>
-        <p class="credit">${say.chat.stickerCredit}</p>
-      </section>`;
-  };
-
-  const PICKER_TAB = 'gom-picker-tab';
-
-  /** Opens or closes the panel, on the tab used last. Opening it puts the keyboard away on a phone, so the panel takes its place. */
-  function togglePicker(): void {
-    if (picker !== null) { picker = null; update(); return; }
-    picker = ((): 'emoji' | 'stickers' => { try { return localStorage.getItem(PICKER_TAB) === 'emoji' ? 'emoji' : 'stickers'; } catch { return 'stickers'; } })();
-    // Opens on "Gần đây" when there are some, else on the first pack; it then stays where the person put it, sending or not.
-    stickerPack = recentStickers().length > 0 ? -1 : 0;
-    if (picker === 'stickers') loadCustomPacks();
-    root.querySelector<HTMLTextAreaElement>('.composer textarea')?.blur();
-    update();
-  }
-
-  function showTab(tab: 'emoji' | 'stickers'): void {
-    picker = tab;
-    if (tab === 'stickers') loadCustomPacks();
-    try { localStorage.setItem(PICKER_TAB, tab); } catch { /* just not remembered */ }
-    update();
-  }
-
-  /** Puts an emoji in the message field where the cursor was (it stays where it is after the field loses focus), without opening the keyboard. */
-  function insertEmoji(id: string, emoji: string): void {
-    const field = root.querySelector<HTMLTextAreaElement>('.composer textarea');
-    if (field === null) return;
-    field.setRangeText(emoji, field.selectionStart, field.selectionEnd, 'end');
-    setDraft(id, field.value);
-    rememberEmoji(emoji);
-    update();
   }
 
   /**
@@ -1427,7 +1323,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       <section class="list-pane">
         <header class="bar">
           <a class="brand" href="/" aria-label=${say.chat.home} @click=${onHome}>${icons.logo()}<span>Gom</span></a>
-          <a class="ib has-badge" href="/friends" aria-label=${say.common.contacts}>${icons.users()}${requestBadge()}</a>
+          <a class="ib has-badge" href="/friends" aria-label=${say.common.contacts}>${icons.users()}${notices.badge()}</a>
           <a class="ib" href="/settings" aria-label=${say.common.settings}>${icons.gear()}</a>
         </header>
         ${chats === null || chats.length === 0 ? nothing : html`
@@ -1436,7 +1332,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
               .value=${liveValue(filter)} @input=${(e: Event) => { filter = (e.target as HTMLInputElement).value; update(); loadFriends(); }}
               @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') { filter = ''; update(); } }}></div>`}
         ${banner()}
-        ${pushBanner()}
+        ${pushOffer.view()}
         ${errorBox(error)}
         ${notice === '' ? nothing : html`<p class="note" role="status">${notice}</p>`}
         ${me === null || chats === null ? nothing : shownChats().length === 0 && filter === '' ? empty() : listView()}
@@ -1452,49 +1348,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       ${sharing === null ? nothing : sharePanel(sharing)}
       ${lookView()}
       ${undoView()}
-      ${friendNoticeView()}
+      ${notices.view()}
     </div>`;
-
-  /** Once per device: turn notifications on from here (the browser asks in the tap itself), or not now. */
-  const pushBanner = () => pushOffer === null ? nothing : html`
-    <div class="pushbar" data-push-banner>
-      ${icons.bell()}
-      <span>${pushOffer.noService ? NO_PUSH_SERVICE : pushOffer.failed ? say.chat.pushFailed : say.chat.pushOffer}</span>
-      ${pushOffer.failed ? nothing : html`<button class="btn small" type="button" data-push-yes ?disabled=${pushOffer.busy} @click=${() => void acceptPush()}>${say.chat.turnOn}</button>`}
-      <button class="btn secondary small" type="button" data-push-later ?disabled=${pushOffer.busy} @click=${laterPush}>${pushOffer.failed ? say.common.close : say.chat.later}</button>
-    </div>`;
-
-  /** Offered only where it can work: push on at the server, this device not registered, the browser able and not blocking Gom. */
-  async function offerPush(): Promise<void> {
-    const p = deps.pusher;
-    if (p === undefined || p.support() !== 'ok' || p.permission() === 'denied') return;
-    try { if (localStorage.getItem(PUSH_LATER) === '1') return; } catch { /* no storage: offer it */ }
-    const state = await api.pushState();
-    if (!state.ok || state.data.subscribed) return;
-    pushOffer = { key: state.data.key, level: state.data.level, busy: false, failed: false };
-    update();
-  }
-
-  async function acceptPush(): Promise<void> {
-    const p = deps.pusher;
-    if (pushOffer === null || p === undefined || pushOffer.busy) return;
-    pushOffer.busy = true; update();
-    const sub = await p.subscribe(pushOffer.key);
-    const result = sub === 'denied' || sub === 'failed' || sub === 'no-service' ? null : await api.setPush(sub, pushOffer.level);
-    if (sub === 'denied' || result?.ok) pushOffer = null;   // refused: the browser will not ask again, and Settings explains
-    else if (sub === 'no-service') {
-      // It never can on this browser: said once, and not offered again here.
-      pushOffer = { ...pushOffer, busy: false, failed: true, noService: true };
-      try { localStorage.setItem(PUSH_LATER, '1'); } catch { /* it is just not remembered */ }
-    } else pushOffer = { ...pushOffer, busy: false, failed: true };
-    update();
-  }
-
-  function laterPush(): void {
-    pushOffer = null;
-    try { localStorage.setItem(PUSH_LATER, '1'); } catch { /* it is just not remembered */ }
-    update();
-  }
 
   /**
    * Scrolls the message list, and only it, so that `el` is at its top or in its middle (as far as the list can go). Not
@@ -1777,7 +1632,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     t.stick = true;
     t.jump = t.unreadAtOpen > 0;
     t.below = 0;
-    picker = null;
+    picker.close();
     update();
     deps.clearNotifications?.(id);
     if (!t.loaded) void loadHistory(id);
@@ -1836,50 +1691,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     scrollAnchor = root.querySelector<HTMLElement>('.msgs')?.scrollHeight ?? null;
     update();
   }
-
-  /**
-   * Friend requests waiting for this person's answer (Gom ID to name) and who is a friend: the contacts icon's number, and what a change
-   * is compared with to say who is new. Null until the first look, so opening the page never announces what was already there.
-   */
-  let waiting: Map<string, string> | null = null;
-  let friendIds: Set<string> | null = null;
-  /** The notice that someone asked to be friends, or became one: what it says, and the tap that follows. It goes by itself. */
-  let friendNotice: { text: string; action: string; run: () => void; timer: number } | null = null;
-  const FRIEND_NOTICE_MS = 8000;
-
-  function showFriendNotice(text: string, action: string, run: () => void): void {
-    if (friendNotice !== null) deps.timer.clear(friendNotice.timer);
-    const notice = { text, action, run, timer: deps.timer.set(() => { if (friendNotice === notice) { friendNotice = null; update(); } }, FRIEND_NOTICE_MS) };
-    friendNotice = notice;
-    update();
-  }
-
-  /**
-   * Looks at the friend lists again. With `tell` (a frame said they changed), a request that was not there before and someone who
-   * is a friend now and was not, are announced. A failure is ignored: this is only the badge and a notice.
-   */
-  async function refreshFriends(tell: boolean): Promise<void> {
-    const result = await api.friends();
-    if (!result.ok) return;
-    const was = waiting, wasFriends = friendIds;
-    waiting = new Map(result.data.incoming.map((p) => [p.gomId, p.displayName]));
-    friendIds = new Set(result.data.friends.map((p) => p.gomId));
-    if (tell && was !== null && wasFriends !== null) {
-      const asker = result.data.incoming.filter((p) => !was.has(p.gomId)).at(-1);
-      const friend = result.data.friends.find((p) => !wasFriends.has(p.gomId));
-      if (friend !== undefined) showFriendNotice(say.friends.nowFriends(friend.displayName), say.chat.message, () => void writeTo(friend.gomId));
-      else if (asker !== undefined) showFriendNotice(say.friends.wantsFriend(asker.displayName), say.friends.see, () => go('/friends'));
-    }
-    update();
-  }
-
-  /** The number on the contacts icon: how many requests wait for an answer. */
-  const requestBadge = () => waiting === null || waiting.size === 0 ? nothing
-    : html`<span class="badge" data-requests role="img" aria-label=${say.friends.requestCount(waiting.size)}>${waiting.size > 99 ? '99+' : waiting.size}</span>`;
-
-  const friendNoticeView = () => friendNotice === null ? nothing : html`
-    <div class="toast" role="status" data-friend-notice><span>${friendNotice.text}</span>
-      <button class="btn small" type="button" data-friend-notice-do @click=${() => { const n = friendNotice!; deps.timer.clear(n.timer); friendNotice = null; update(); n.run(); }}>${friendNotice.action}</button></div>`;
 
   /** Their one-to-one conversation (new friends have one already), opened. */
   async function writeTo(gomId: string): Promise<void> {
@@ -3011,7 +2822,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     if (recording !== null || deps.recordVoice === undefined || threadOf(id).editing !== null) return;
     const r: VoiceRecording = { conversation: id, recorder: null, seconds: 0, timer: null };
     recording = r;
-    picker = null;
+    picker.close();
     update();
     const started = await deps.recordVoice();
     if (recording !== r) { if (typeof started !== 'string') started.cancel(); return; }   // thrown away while the browser was asking
@@ -3217,7 +3028,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       for (const [id, t] of threads) if (t.loaded && id !== openId) behind.add(id);
       askedFrom.clear();
       retryAll();
-      void refreshFriends(false);   // a request may have come while this page was away: the push told of it, the badge catches up
+      void notices.refresh(false);   // a request may have come while this page was away: the push told of it, the badge catches up
       void refreshList().then(() => {
         if (openId === null) return;
         const t = threads.get(openId);
@@ -3229,7 +3040,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       apply(conversation, event);
     },
     typing: (conversation, userId, name) => showTyping(conversation, userId, name),
-    friends: () => void refreshFriends(true),
+    friends: () => void notices.refresh(true),
     conversations() {
       void refreshList();
       if (openId !== null) void fetchReads(openId);   // a switch may have been flipped by someone
@@ -3296,15 +3107,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
 
   addEventListener('online', () => { live?.retryNow(); retryAll(); });
 
-  // A press anywhere outside the emoji and sticker panel (and its button, which toggles it) closes the panel.
-  document.addEventListener('pointerdown', (e) => {
-    if (picker === null) return;
-    const target = e.target as Element | null;
-    if (target?.closest?.('[data-picker], [data-picker-toggle]')) return;
-    picker = null;
-    update();
-  }, true);
-
+  
   update();
   void api.me().then(async (result) => {
     if (!result.ok) { handleFailure(result); return; }
@@ -3322,11 +3125,11 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     deps.holdReload?.(() => deps.calls?.busy() === true || [...threads.values()].some((t) => t.tray.length > 0 || t.editing !== null) || recording !== null);
     live = deps.live(handlers);
     live.start();
-    void refreshFriends(false);   // the number on the contacts icon; what is already waiting is not announced
+    void notices.refresh(false);   // the number on the contacts icon; what is already waiting is not announced
     await refreshList();
     restoreOutbox();
     if (openId !== null) show(openId);
     deps.shares?.ready();
-    void offerPush();
+    void pushOffer.offer();
   });
 }
