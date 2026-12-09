@@ -312,7 +312,7 @@ describe('owner page: sticker packs', () => {
     expect(text(root.querySelector('[data-pack="p1"]')!)).toContain('1/100 nhãn dán');
   });
 
-  it('shows a pack for everyone, or only for the people and in the chats ticked, saved with its button', async () => {
+  it('shows a pack for everyone, or only for the people and chats chosen (one search, chips that come off, saved with its button)', async () => {
     const setPackWhere = vi.fn(async () => ok(undefined));
     const conversations = vi.fn(async () => ok([{ id: 'c1', kind: 'direct', title: 'Minh' }, { id: 'g1', kind: 'group', title: 'Nhà' }]));
     const people = [
@@ -324,28 +324,37 @@ describe('owner page: sticker packs', () => {
     mountOwner(root, api({ stickerPacks: vi.fn(async () => ok([{ ...pack(), everywhere: true, chats: [], people: [] }])), conversations, members: vi.fn(async () => ok(people)), setPackWhere }), vi.fn(), 'https://gom.test', 'stickers');
     await flush();
     const box = root.querySelector('[data-pack-where="p1"]')!;
-    expect(box.querySelector<HTMLInputElement>('[data-where-everywhere]')!.checked).toBe(true);
-    expect(box.querySelector('[data-where-chat], [data-where-person]')).toBeNull();
-    const chosen = box.querySelector<HTMLInputElement>('[data-where-chosen]')!;
+    expect(box.querySelector<HTMLInputElement>('input[value="everyone"]')!.checked).toBe(true);
+    expect(text(root.querySelector('[data-pack-scope]')!)).toBe('Mọi người');
+    expect(box.querySelector('[data-where-chat], [data-where-person], [data-where-find]')).toBeNull();
+    const chosen = box.querySelector<HTMLInputElement>('input[value="chosen"]')!;
     chosen.checked = true; chosen.dispatchEvent(new Event('change', { bubbles: true }));
     await flush();
     expect(text(root.querySelector('[data-where-none]')!)).toContain('chỉ bạn dùng được');
-    // Members still using Gom, not the owner (who has every pack) nor someone locked.
-    expect([...root.querySelectorAll('[data-where-person]')].map((i) => i.getAttribute('data-where-person'))).toEqual(['lan', 'mai']);
+    // Members still using Gom, not the owner (who has every pack) nor someone locked; their chats after them, in one list.
+    const found = () => [...root.querySelectorAll('[data-where-results] button')].map((i) => i.getAttribute('data-where-person') ?? i.getAttribute('data-where-chat'));
+    expect(found()).toEqual(['lan', 'mai', 'c1', 'g1']);
     const find = root.querySelector<HTMLInputElement>('[data-where-find]')!;
     find.value = 'dao'; find.dispatchEvent(new Event('input', { bubbles: true }));
     await flush();
-    expect([...root.querySelectorAll('[data-where-person]')].map((i) => i.getAttribute('data-where-person'))).toEqual(['mai']);
-    const mai = root.querySelector<HTMLInputElement>('[data-where-person="mai"]')!;
-    mai.checked = true; mai.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(found()).toEqual(['mai']);
+    root.querySelector<HTMLButtonElement>('[data-where-person="mai"]')!.click();
     await flush();
-    const nha = root.querySelector<HTMLInputElement>('[data-where-chat="g1"]')!;
-    nha.checked = true; nha.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(root.querySelector('[data-where-chip="person:mai"]')).not.toBeNull();   // chosen: a chip now, no longer in the results
+    expect(found()).toEqual([]);
+    find.value = ''; find.dispatchEvent(new Event('input', { bubbles: true }));
     await flush();
+    root.querySelector<HTMLButtonElement>('[data-where-chat="g1"]')!.click();
+    await flush();
+    expect(text(root.querySelector('[data-pack-scope]')!)).toBe('Chọn lọc · 2');
+    root.querySelector<HTMLButtonElement>('[data-where-chip="person:lan"]')?.click();
     root.querySelector<HTMLButtonElement>('[data-pack-where="p1"] [data-where-save]')!.click();
     await flush();
     expect(setPackWhere).toHaveBeenCalledWith('p1', { everywhere: false, chats: ['g1'], people: ['mai'] });
     expect(text(root.querySelector('[data-pack-where="p1"]')!)).toContain('Đã lưu.');
+    root.querySelector<HTMLButtonElement>('[data-where-chip="chat:g1"]')!.click();   // a chip comes off with a tap
+    await flush();
+    expect(root.querySelector('[data-where-chip="chat:g1"]')).toBeNull();
   });
 
   it('says why a picture was turned away', async () => {

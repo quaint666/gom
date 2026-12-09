@@ -175,8 +175,10 @@ button.quote { cursor: pointer; }
 .stk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 4px; }
 /* The owner's sticker packs (Settings › Owner): the pack's name and count, its stickers with a way to take one out, and a picture button. */
 .pack-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.stk-own { position: relative; display: grid; place-items: center; block-size: 64px; }
-.stk-own img { inline-size: 56px; block-size: 56px; object-fit: contain; }
+.stk-own { position: relative; display: grid; place-items: center; block-size: 52px; }
+.stk-own img { inline-size: 44px; block-size: 44px; object-fit: contain; }
+.stk-own .tray-x { inline-size: 22px; block-size: 22px; inset-block-start: 0; inset-inline-end: 0; }
+.stk-own .tray-x .i { inline-size: 12px; block-size: 12px; }
 label.btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
 label.btn.busy { opacity: .6; pointer-events: none; }
 .stk-pick img { object-fit: contain; }
