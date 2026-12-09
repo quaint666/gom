@@ -166,6 +166,10 @@ export const en: Strings = {
   settings: {
     title: 'Settings',
     language: 'Language',
+    darkDepth: 'How dark the dark is',
+    darkDeeper: 'Darker',
+    darkLighter: 'Lighter',
+    darkDepthNote: 'When the theme is dark: drag left for a ground nearer black. This device only; pure black below is unchanged.',
     black: 'Pure black',
     blackNote: 'When the look is dark. Saves battery on OLED screens. On this device only.',
     palette: 'Colour',

@@ -6,7 +6,7 @@ import * as icons from '../icons.js';
 import { OWNER_PARTS, mountOwner, ownerCounts, type OwnerCounts, type OwnerPart } from './owner.js';
 import { mountStorage } from './storage.js';
 import { mountMyStickers } from './mystickers.js';
-import { applyBlack, applyPalette, chosenScheme, chooseScheme, rememberPattern, storedBlack, storedPalette, storedPattern, type Choice, type Palette, type Pattern } from '../theme.js';
+import { LIFT_MAX, LIFT_MIN, applyBlack, applyLift, applyPalette, chosenScheme, chooseScheme, rememberPattern, storedBlack, storedLift, storedPalette, storedPattern, type Choice, type Palette, type Pattern } from '../theme.js';
 import type { Installer } from '../install.js';
 import { NO_PUSH_SERVICE, type Pusher } from '../push.js';
 import { appBar, tabBar, avatar, codeField, segmented, errorBox, formatTime, outside, passwordField, coverStrip, coverUrl, viewable, viewedAvatarUrl } from '../ui.js';
@@ -86,6 +86,8 @@ export function mountSettings(root: HTMLElement, api: Api, go: (path: string) =>
   /** The sheet for colour and background, while it is open: the tab shown. */
   let looking: { tab: LookTab } | null = null;
   let black = storedBlack();
+  /** How deep dark pages are on this device (percent of the pair's own dark; the slider). */
+  let lift = storedLift();
   let installStatus = '';
   /** A picture chosen for the profile, not saved yet: the file, and what the preview shows (read as a data: address, which the page's rules allow). */
   let pictureStatus = '';
@@ -396,6 +398,12 @@ export function mountSettings(root: HTMLElement, api: Api, go: (path: string) =>
       <h2 class="section">${say.settings.schemeHeading}</h2>
       <div data-scheme>${segmented({ name: 'scheme', label: say.settings.scheme, value: scheme, options: SCHEMES,
         onChange: (value) => { scheme = value; chooseScheme(value); update(); } })}</div>
+      <div class="field" data-dark-lift>
+        <label for="lift">${say.settings.darkDepth}</label>
+        <input id="lift" name="lift" type="range" min=${LIFT_MIN} max=${LIFT_MAX} step="1" .value=${live(String(lift))} ?disabled=${black} aria-describedby="lift-note"
+          @input=${(e: Event) => { lift = Number((e.target as HTMLInputElement).value); applyLift(lift); }}>
+        <div class="lift-ends" aria-hidden="true"><span>${say.settings.darkDeeper}</span><span>${say.settings.darkLighter}</span></div>
+        <p class="hint" id="lift-note">${say.settings.darkDepthNote}</p></div>
       <div class="pick"><input type="checkbox" id="black" data-black-switch aria-describedby="black-note" .checked=${live(black)}
         @change=${(e: Event) => { black = (e.target as HTMLInputElement).checked; applyBlack(black); update(); }}>
         <label for="black">${say.settings.black}</label></div>

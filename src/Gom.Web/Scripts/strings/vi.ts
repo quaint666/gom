@@ -169,6 +169,10 @@ export const vi = {
   settings: {
     title: 'Cài đặt',
     language: 'Ngôn ngữ',
+    darkDepth: 'Độ sâu của nền tối',
+    darkDeeper: 'Tối hơn',
+    darkLighter: 'Sáng hơn',
+    darkDepthNote: 'Khi giao diện tối: kéo sang trái cho nền gần đen hơn. Chỉ trên thiết bị này; nền đen tuyệt đối ở dưới thì không đổi.',
     black: 'Nền đen tuyệt đối',
     blackNote: 'Khi giao diện tối. Tiết kiệm pin trên màn hình OLED. Chỉ trên thiết bị này.',
     palette: 'Màu chủ đạo',
