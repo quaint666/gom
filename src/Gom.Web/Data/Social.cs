@@ -87,8 +87,10 @@ public class ConversationMember
     public bool Muted { get; set; }
     /// <summary>Muted for a while instead: quiet until this time, then loud again by itself. Never set together with <see cref="Muted"/>.</summary>
     public DateTimeOffset? MutedUntil { get; set; }
-    /// <summary>Pinned to the top of this person's list, the latest pin first. Theirs alone.</summary>
+    /// <summary>Pinned to the top of this person's list, in the order they arranged (<see cref="PinOrder"/>). Theirs alone.</summary>
     public DateTimeOffset? PinnedAt { get; set; }
+    /// <summary>Its place among the pins, smallest first; a new pin takes the end. Means nothing while not pinned.</summary>
+    public int PinOrder { get; set; }
     /// <summary>This person marked it unread to come back to it. Their read position does not move (others would see it go back); reading clears it.</summary>
     public bool MarkedUnread { get; set; }
     /// <summary>Hidden from this person's list until something newer than this number is said. Theirs alone.</summary>

@@ -86,28 +86,64 @@ public class ConversationMenuTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
-    public async Task The_latest_pin_is_on_top_and_pinning_again_changes_nothing()
+    public async Task A_new_pin_goes_after_the_others_and_pinning_again_changes_nothing()
     {
         var (a, ca) = await app.Member();
         var chats = new List<Guid>();
-        // chats[1] is the more recent; pinned the other way round, so only the time of the pin can put chats[0] on top.
+        // chats[1] is the more recent; pinned the other way round, so only the order of pinning can put chats[1] on top.
         for (var i = 0; i < 2; i++) { var (f, _) = await app.Member(); await app.Befriend(a, f); chats.Add(await app.OpenChat(ca, f.GomId)); app.Clock.Advance(TimeSpan.FromMinutes(1)); }
         await Switch(ca, chats[1], "pinned", new { on = true });
         app.Clock.Advance(TimeSpan.FromMinutes(1));
         await Switch(ca, chats[0], "pinned", new { on = true });
         app.Clock.Advance(TimeSpan.FromMinutes(1));
         Assert.Equal(HttpStatusCode.NoContent, await Switch(ca, chats[1], "pinned", new { on = true }));   // already pinned: keeps its place
+        Assert.Equal([chats[1], chats[0]], (await List(ca)).Take(2).Select(c => c.GetProperty("id").GetGuid()));
+    }
+
+    [Fact]
+    public async Task The_pins_can_be_put_in_another_order()
+    {
+        var (a, ca) = await app.Member();
+        var chats = new List<Guid>();
+        for (var i = 0; i < 3; i++) { var (f, _) = await app.Member(); await app.Befriend(a, f); chats.Add(await app.OpenChat(ca, f.GomId)); }
+        foreach (var chat in chats) await Switch(ca, chat, "pinned", new { on = true });
+
+        using var r = await app.Call(Put, "/api/conversations/pins", new { order = new[] { chats[2], chats[0], chats[1] } }, ca);
+
+        Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
+        Assert.Equal([chats[2], chats[0], chats[1]], (await List(ca)).Take(3).Select(c => c.GetProperty("id").GetGuid()));
+    }
+
+    [Fact]
+    public async Task An_order_that_is_not_exactly_your_pins_changes_nothing()
+    {
+        var (a, ca) = await app.Member();
+        var chats = new List<Guid>();
+        for (var i = 0; i < 3; i++) { var (f, _) = await app.Member(); await app.Befriend(a, f); chats.Add(await app.OpenChat(ca, f.GomId)); }
+        await Switch(ca, chats[0], "pinned", new { on = true });
+        await Switch(ca, chats[1], "pinned", new { on = true });
+
+        foreach (var order in new Guid[][] { [chats[1]], [chats[1], chats[0], chats[2]], [chats[1], chats[1]], [chats[2], chats[0]], [] })
+        {
+            using var r = await app.Call(Put, "/api/conversations/pins", new { order }, ca);
+            Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+        }
+        using var none = await app.Call(Put, "/api/conversations/pins", new { }, ca);
+        using var anonymous = await app.Call(Put, "/api/conversations/pins", new { order = new[] { chats[1], chats[0] } });
+
+        Assert.Equal(HttpStatusCode.BadRequest, none.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
         Assert.Equal([chats[0], chats[1]], (await List(ca)).Take(2).Select(c => c.GetProperty("id").GetGuid()));
     }
 
     [Fact]
-    public async Task At_most_five_are_pinned()
+    public async Task At_most_four_are_pinned()
     {
         var (a, ca) = await app.Member();
         var chats = new List<Guid>();
         for (var i = 0; i < 6; i++) { var (f, _) = await app.Member(); await app.Befriend(a, f); chats.Add(await app.OpenChat(ca, f.GomId)); }
-        foreach (var chat in chats.Take(5)) Assert.Equal(HttpStatusCode.NoContent, await Switch(ca, chat, "pinned", new { on = true }));
-        using var r = await app.Call(Put, $"/api/conversations/{chats[5]}/pinned", new { on = true }, ca);
+        foreach (var chat in chats.Take(4)) Assert.Equal(HttpStatusCode.NoContent, await Switch(ca, chat, "pinned", new { on = true }));
+        using var r = await app.Call(Put, $"/api/conversations/{chats[4]}/pinned", new { on = true }, ca);
         Assert.Equal(HttpStatusCode.Conflict, r.StatusCode);
         Assert.Equal("pin_limit", (await AppFixture.Json(r)).GetProperty("error").GetString());
     }

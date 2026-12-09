@@ -44,9 +44,9 @@ public class CountedLimitTests(AppFixture app) : IClassFixture<AppFixture>
         }
         using var client = app.Client();
         var answers = await AtOnce(client, i => Request(HttpMethod.Put, $"/api/conversations/{chats[i]}/pinned", JsonContent.Create(new { on = true }), ca));
-        Assert.Equal(5, answers.Count(s => s == HttpStatusCode.NoContent));
+        Assert.Equal(4, answers.Count(s => s == HttpStatusCode.NoContent));
         await using var db = app.Db.NewContext();
-        Assert.Equal(5, await db.Members.CountAsync(m => m.UserId == a.Id && m.PinnedAt != null, TestContext.Current.CancellationToken));
+        Assert.Equal(4, await db.Members.CountAsync(m => m.UserId == a.Id && m.PinnedAt != null, TestContext.Current.CancellationToken));
     }
 
     [Fact]

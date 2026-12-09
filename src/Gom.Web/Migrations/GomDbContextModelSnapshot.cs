@@ -420,6 +420,10 @@ namespace Gom.Web.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("muted_until");
 
+                    b.Property<int>("PinOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("pin_order");
+
                     b.Property<DateTimeOffset?>("PinnedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("pinned_at");
