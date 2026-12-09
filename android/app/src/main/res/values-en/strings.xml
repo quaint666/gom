@@ -54,4 +54,8 @@
     <string name="offline_text">Check your network and try again.</string>
     <string name="offline_retry">Try again</string>
     <string name="share_nothing">What was shared could not be read.</string>
+    <string name="reply">Reply</string>
+    <string name="mark_read">Mark as read</string>
+    <string name="reply_failed">Could not send your reply. Try again.</string>
+    <string name="you">You</string>
 </resources>

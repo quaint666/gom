@@ -186,6 +186,7 @@ const calls: Calls | undefined = webCalls ?? appPusher?.calls;
 const chatDeps = (): ChatDeps => ({
   clearNotifications: (conversation) => pusher.clear(conversation),
   pusher,
+  ...(appPusher === undefined ? {} : (({ viewing }) => ({ viewing }))(appPusher)),
   ...(appPusher === undefined ? {} : (({ onKeyboardImage, shares }) => ({ keyboardImages: onKeyboardImage, shares }))(appPusher)),
   prepareVideo,
   // Voice messages, where this browser (or the app's web view) can record.

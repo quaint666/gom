@@ -77,6 +77,8 @@ sealed interface FromPage {
     data object ShareReady : FromPage
     data object ShareDone : FromPage
     data class Clear(val conversation: String) : FromPage
+    /** The conversation the open page shows and the person is looking at, or none (the list, another page, the window behind): no notification for that one. */
+    data class Viewing(val conversation: String?) : FromPage
     data class Theme(val bar: Int?, val page: Int?) : FromPage
     /** Call the friend of this chat (sent only once the app's hello said it takes calls). */
     data class Call(val conversation: String, val name: String, val avatar: String?) : FromPage
@@ -92,6 +94,7 @@ sealed interface FromPage {
                 "share-ready" -> ShareReady
                 "share-done" -> ShareDone
                 "clear" -> m.optString("c").takeIf { it.isNotEmpty() }?.let { Clear(it) }
+                "viewing" -> Viewing(m.optString("c").takeIf { Push.isId(it) })
                 "theme" -> Theme(Colors.parse(m.optString("bar")), Colors.parse(m.optString("page")))
                 "call" -> m.optString("c").takeIf { io.github.quaint666.gom.calls.CallProtocol.isId(it) }?.let { c ->
                     Call(c, m.optString("name"), m.optString("avatar").takeIf { it.startsWith("/") && !it.startsWith("//") })
@@ -148,12 +151,16 @@ object Colors {
     }
 }
 
-/** A notification's words, as the server gives them (`GET /api/push/notice`). */
-data class Notice(val title: String, val body: String, val url: String, val tag: String) {
+/**
+ * A notification's words, as the server gives them (`GET /api/push/notice`). For a message there are also its [sender] and [text] (not at the
+ * level that names nobody) and its [seq], how far "mark as read" goes.
+ */
+data class Notice(val title: String, val body: String, val url: String, val tag: String, val sender: String? = null, val text: String? = null, val seq: Long? = null) {
     companion object {
         fun parse(json: String): Notice? = try {
             val o = JSONObject(json)
-            Notice(o.getString("title"), o.getString("body"), o.getString("url"), o.getString("tag"))
+            fun text(key: String): String? = if (o.isNull(key)) null else o.getString(key).takeIf { it.isNotEmpty() }
+            Notice(o.getString("title"), o.getString("body"), o.getString("url"), o.getString("tag"), text("sender"), text("text"), if (o.isNull("seq")) null else o.getLong("seq"))
                 .takeIf { it.title.isNotEmpty() && it.body.isNotEmpty() && it.url.startsWith("/") && it.tag.isNotEmpty() }
         } catch (_: JSONException) { null }
     }
@@ -178,6 +185,9 @@ sealed interface Push {
 
     companion object {
         private val id = Regex("^[0-9a-fA-F-]{36}$")
+
+        /** Whether this is a conversation or message id (they go into addresses, so they are checked). */
+        fun isId(value: String): Boolean = id.matches(value)
 
         /** Null for calls ([io.github.quaint666.gom.calls.CallPush]) and anything unknown or malformed. Ids are checked, since they go into an address. */
         fun parse(data: Map<String, String>): Push? {

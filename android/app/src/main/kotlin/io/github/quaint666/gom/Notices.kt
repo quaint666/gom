@@ -8,24 +8,36 @@ import android.content.Intent
 import android.webkit.CookieManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.Person
+import androidx.core.app.RemoteInput
 import androidx.core.net.toUri
 import io.github.quaint666.gom.calls.CallService
 import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * The app's notifications, made as the page's service worker makes a browser's (`wwwroot/sw.js`): one per conversation (a new
- * message replaces it, with sound), the words from the server, and a tap that opens the conversation.
+ * The app's notifications, made as the page's service worker makes a browser's (`wwwroot/sw.js`): one per conversation, the words from
+ * the server, and a tap that opens the conversation. A conversation's messages stack in one notification (a messaging style: who said
+ * what, the person's own words as "Bạn"), with Reply and "Đánh dấu đã đọc" ([NoticeReceiver]); each new message sounds. The server is told
+ * a message was delivered as soon as its notification is up, so the sender's tick does not wait for the page.
  */
 object Notices {
     const val MESSAGES = "messages"
     const val OWNER = "owner"
     private const val ID = 1
     private const val MESSAGE_ID = "gom.m"
+    /** The newest message number a notification shows (how far "mark as read" goes), in its extras. */
+    private const val SEQ = "gom.seq"
     private const val TIMEOUT_MS = 8_000
+    /** How many messages one conversation's notification keeps. */
+    private const val KEEP = 8
+
+    /** The conversation the open page shows and the person is looking at (the page says so, [FromPage.Viewing]); its messages are not announced. */
+    @Volatile var viewing: String? = null
 
     /** A message, an owner's notice or a friend request: worded by the server, or the app's own plain line when it cannot be (a 404, no network). */
     fun show(context: Context, push: Push) {
+        if (push is Push.Message && push.conversation == viewing) return   // on screen: the page has it already
         val notice = words(push.noticePath) ?: when (push) {
             is Push.Message -> Notice("Gom", context.getString(R.string.new_message), "/c/${push.conversation}", push.conversation)
             is Push.Owner -> if (push.kind == "join") Notice("Gom", context.getString(R.string.new_notice), "/settings/requests", "join-requests")
@@ -33,8 +45,12 @@ object Notices {
             is Push.Friend -> Notice("Gom", context.getString(R.string.new_notice), "/friends", "friends")
             is Push.Recall -> return
         }
-        post(context, notice, if (push is Push.Owner || push is Push.Friend) OWNER else MESSAGES, (push as? Push.Message)?.message, silent = false)
+        post(context, notice, if (push is Push.Owner || push is Push.Friend) OWNER else MESSAGES, (push as? Push.Message)?.message, silent = false, fresh = false)
+        if (push is Push.Message && notice.seq != null) delivered(push.conversation, notice.seq)
     }
+
+    /** Tells the server the message reached this phone (the sender's tick), though the page is not open. */
+    private fun delivered(conversation: String, seq: Long) { Requests.post("/api/conversations/$conversation/delivered", """{"seq":$seq}""") }
 
     /**
      * A message was taken back. Its notification, if still shown, now says so, without a sound; a newer one of the conversation
@@ -45,7 +61,7 @@ object Notices {
             .firstOrNull { it.tag == push.conversation && it.id == ID } ?: return
         if (shown.notification.extras.getString(MESSAGE_ID) != push.message) return
         val notice = words(push.noticePath) ?: return
-        post(context, notice, MESSAGES, push.message, silent = true)
+        post(context, notice, MESSAGES, push.message, silent = true, fresh = true)
     }
 
     /** Closes a conversation's notification, when the page opens it. */
@@ -54,30 +70,83 @@ object Notices {
     /** A call nobody answered here (a `call-end` push said "missed" or "busy"): worded by the server, a tap opening the chat. */
     fun missedCall(context: Context, call: String) {
         val notice = words("/api/push/notice?call=$call") ?: return
-        post(context, notice, CallService.MISSED_CALLS, null, silent = false)
+        post(context, notice, CallService.MISSED_CALLS, null, silent = false, fresh = true)
     }
 
-    private fun post(context: Context, notice: Notice, channel: String, message: String?, silent: Boolean) {
+    private fun active(context: Context, tag: String) = NotificationManagerCompat.from(context).activeNotifications.firstOrNull { it.tag == tag && it.id == ID }
+
+    private fun person(name: String): Person = Person.Builder().setName(name).build()
+
+    /** The conversation's stack: what it showed (the last few), and this message at the end; fresh starts over (a message taken back). */
+    private fun messaging(context: Context, notice: Notice, fresh: Boolean): NotificationCompat.MessagingStyle {
+        val style = NotificationCompat.MessagingStyle(person(context.getString(R.string.you)))
+        if (notice.title != notice.sender) { style.conversationTitle = notice.title; style.isGroupConversation = true }
+        if (!fresh) active(context, notice.tag)?.notification?.let { NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(it) }
+            ?.messages?.takeLast(KEEP - 1)?.forEach { style.addMessage(it) }
+        style.addMessage(notice.text.orEmpty(), System.currentTimeMillis(), person(notice.sender.orEmpty()))
+        return style
+    }
+
+    /** Reply (the words go through [NoticeReceiver]) and "Đánh dấu đã đọc" (up to the newest message the notification shows). */
+    private fun actions(context: Context, conversation: String, seq: Long): List<NotificationCompat.Action> {
+        fun intent(action: String) = Intent(context, NoticeReceiver::class.java).setAction(action)
+            .putExtra(NoticeReceiver.CONVERSATION, conversation).putExtra(NoticeReceiver.SEQ, seq)
+        val reply = NotificationCompat.Action.Builder(R.drawable.ic_notification, context.getString(R.string.reply),
+            PendingIntent.getBroadcast(context, conversation.hashCode(), intent(NoticeReceiver.REPLY), PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            .addRemoteInput(RemoteInput.Builder(NoticeReceiver.TEXT).setLabel(context.getString(R.string.reply)).build())
+            .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY).setShowsUserInterface(false).setAllowGeneratedReplies(true).build()
+        val read = NotificationCompat.Action.Builder(R.drawable.ic_notification, context.getString(R.string.mark_read),
+            PendingIntent.getBroadcast(context, conversation.hashCode() + 1, intent(NoticeReceiver.READ), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ).setShowsUserInterface(false).build()
+        return listOf(reply, read)
+    }
+
+    private fun post(context: Context, notice: Notice, channel: String, message: String?, silent: Boolean, fresh: Boolean) {
         val manager = NotificationManagerCompat.from(context)
         if (!manager.areNotificationsEnabled()) return
         val open = Intent(context, MainActivity::class.java)
             .setAction(Intent.ACTION_VIEW).setData(GomApp.origins.page(notice.url).toUri())
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val tap = PendingIntent.getActivity(context, notice.tag.hashCode(), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val built = NotificationCompat.Builder(context, channel)
+        val stacked = channel == MESSAGES && notice.sender != null && notice.text != null
+        val builder = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(context.getColor(R.color.gom))
             .setContentTitle(notice.title)
-            .setContentText(notice.body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(notice.body))
+            .setContentText(notice.text ?: notice.body)
+            .setStyle(if (stacked) messaging(context, notice, fresh) else NotificationCompat.BigTextStyle().bigText(notice.body))
             .setCategory(if (channel == MESSAGES) NotificationCompat.CATEGORY_MESSAGE else NotificationCompat.CATEGORY_SOCIAL)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setAutoCancel(true)
             .setSilent(silent)
             .setContentIntent(tap)
-            .apply { if (message != null) addExtras(android.os.Bundle().apply { putString(MESSAGE_ID, message) }) }
-            .build()
-        notify(manager, notice.tag, built)
+        if (channel == MESSAGES && notice.seq != null && Push.isId(notice.tag)) actions(context, notice.tag, notice.seq).forEach { builder.addAction(it) }
+        builder.addExtras(android.os.Bundle().apply {
+            if (message != null) putString(MESSAGE_ID, message)
+            if (notice.seq != null) putLong(SEQ, notice.seq)
+        })
+        notify(manager, notice.tag, builder.build())
+    }
+
+    /**
+     * The person's own reply, added to the conversation's notification as a line of theirs, silent. Reply's progress goes away with it. False
+     * when the notification is not there any more (the person swiped it).
+     */
+    fun addOwnLine(context: Context, conversation: String, text: String): Boolean {
+        val shown = active(context, conversation) ?: return false
+        val style = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(shown.notification) ?: return false
+        val none: Person? = null
+        style.addMessage(text, System.currentTimeMillis(), none)
+        notify(NotificationManagerCompat.from(context), conversation,
+            NotificationCompat.Builder.recoverBuilder(context, shown.notification).setStyle(style).setSilent(true).setOnlyAlertOnce(true).build())
+        return true
+    }
+
+    /** The notification as it was, quietly again: a reply that failed leaves Reply ready to try once more. */
+    fun restore(context: Context, conversation: String) {
+        val shown = active(context, conversation) ?: return
+        notify(NotificationManagerCompat.from(context), conversation,
+            NotificationCompat.Builder.recoverBuilder(context, shown.notification).setSilent(true).setOnlyAlertOnce(true).build())
     }
 
     @Suppress("MissingPermission")   // checked just before: areNotificationsEnabled covers POST_NOTIFICATIONS

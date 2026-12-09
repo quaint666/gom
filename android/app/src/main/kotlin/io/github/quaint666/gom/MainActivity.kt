@@ -6,6 +6,8 @@ import android.app.DownloadManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.Network
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -199,7 +201,25 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         super.onPause()
+        Notices.viewing = null   // the window is not being looked at: every message is announced (the page says so again when it is back)
         CookieManager.getInstance().flush()   // the session is kept even if Android stops the app now
+    }
+
+    /** The network came back: the "can't reach Gom" screen goes and the page loads again, as the browser's offline page does (`offline.js`). */
+    private val network = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            runOnUiThread { if (offline.visibility == View.VISIBLE) { offline.visibility = View.GONE; web.reload() } }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (origins.configured) getSystemService(ConnectivityManager::class.java)?.registerDefaultNetworkCallback(network)
+    }
+
+    override fun onStop() {
+        if (origins.configured) runCatching { getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(network) }
+        super.onStop()
     }
 
     override fun onDestroy() {
@@ -372,6 +392,7 @@ class MainActivity : ComponentActivity() {
             FromPage.ShareReady -> { pageReady = true; offerShare() }
             FromPage.ShareDone -> shares.drop()
             is FromPage.Clear -> Notices.clear(this, message.conversation)
+            is FromPage.Viewing -> Notices.viewing = message.conversation
             is FromPage.Theme -> paint(message.bar ?: getColor(R.color.gom), message.page ?: getColor(R.color.page))
             is FromPage.Call -> call(message)
         }

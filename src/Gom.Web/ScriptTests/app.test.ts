@@ -81,6 +81,14 @@ describe('app: notifications through the app', () => {
     expect(f.of('clear')).toEqual([{ t: 'clear', c: 'c-1' }]);
   });
 
+  it('tells the app which conversation is looked at, and when none is', () => {
+    const f = fakePort();
+    const pusher = createAppPusher(f.port);
+    pusher.viewing('c-1');
+    pusher.viewing(null);
+    expect(f.of('viewing')).toEqual([{ t: 'viewing', c: 'c-1' }, { t: 'viewing', c: '' }]);
+  });
+
   it('hears of its registration from the hello and of each new id FCM gives it', () => {
     const f = fakePort();
     const pusher = createAppPusher(f.port);
