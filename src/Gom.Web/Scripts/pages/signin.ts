@@ -37,7 +37,7 @@ export function mountSignIn(root: HTMLElement, api: Api, go: (path: string) => v
     </div>`;
 
   const view = () => asking ? codeStep() : html`
-    <div class="page">
+    <div class="page door">
       ${gate()}${brand()}
       <h1 class="center">${say.account.signIn}</h1>
       <form @submit=${onSubmit}>
@@ -49,8 +49,12 @@ export function mountSignIn(root: HTMLElement, api: Api, go: (path: string) => v
           onInput: (v) => { password = v; }, onToggle: () => { shown = !shown; update(); } })}
         <button class="btn" type="submit" ?disabled=${busy}>${say.account.signIn}</button>
       </form>
-      <p class="foot" data-sign-in-foot>${open ? html`${say.account.noAccount} <a href="/sign-up" data-ask-to-join>${say.account.askToJoin}</a>` : say.account.invitedOnly}</p>
-      <p class="foot"><a href="/help" data-help-link>${say.help.link}</a> · <a href="/privacy" data-policy-link>${say.account.policy}</a></p>
+      <div class="door-foot">
+        ${open ? html`<div class="rule" data-sign-in-foot><span>${say.account.noAccount}</span></div>
+          <a class="btn secondary" href="/sign-up" data-ask-to-join>${say.account.askToJoin}</a>`
+          : html`<p class="foot" data-sign-in-foot>${say.account.invitedOnly}</p>`}
+        <p class="legal"><a href="/help" data-help-link>${say.help.link}</a><span aria-hidden="true">·</span><a href="/privacy" data-policy-link>${say.account.policy}</a></p>
+      </div>
     </div>`;
   const update = () => render(view(), root);
 

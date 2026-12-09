@@ -21,7 +21,7 @@ export function mountJoin(root: HTMLElement, api: Api, go: (path: string) => voi
     if (state.kind === 'dead') return deadLink(say.account.deadInvite, say.account.deadInviteNote);
     if (state.kind === 'loading') return html`<div class="page">${gate()}${brand()}</div>`;
     return html`
-      <div class="page">
+      <div class="page door">
         ${gate()}${brand()}
         <div><h1>${say.account.invited}</h1><p class="lead">${say.account.about}</p></div>
         <div class="note">${icons.logo()}<div><b>${state.invitedBy}</b> ${say.account.invitesYou}</div></div>
@@ -39,8 +39,10 @@ export function mountJoin(root: HTMLElement, api: Api, go: (path: string) => voi
             onInput: (v) => { password = v; }, onToggle: () => { shown = !shown; update(); } })}
           <button class="btn" type="submit" ?disabled=${busy}>${say.account.createAccount}</button>
         </form>
-        <p class="foot">${say.account.haveAccount} <a href="/sign-in">${say.account.signIn}</a></p>
-        <p class="foot"><a href="/help" data-help-link>${say.help.link}</a></p>
+        <div class="door-foot">
+          <p class="foot">${say.account.haveAccount} <a href="/sign-in">${say.account.signIn}</a></p>
+          <p class="legal"><a href="/help" data-help-link>${say.help.link}</a><span aria-hidden="true">·</span><a href="/privacy" data-policy-link>${say.account.policy}</a></p>
+        </div>
       </div>`;
   };
   const update = () => render(view(), root);

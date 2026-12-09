@@ -35,6 +35,9 @@ public static class Pages
     public sealed record Page(string Route, string Name);
 
     /// <summary>The three places of the one-page shell (Chats, Contacts, Settings) need a session: without one, the server sends the person to sign in.</summary>
+    /// <summary>Where "next" may lead: an address on this site (one slash, then no second slash, backslash or space), else the start. The page's own <c>safeNext</c> keeps the same rule.</summary>
+    public static string SafeNext(string? next) => next is { Length: > 0 } && System.Text.RegularExpressions.Regex.IsMatch(next, @"^/(?![/\\])[^\s\\]*$") ? next : "/";
+
     public static bool NeedsSignIn(Page page) => page.Name is "home" or "settings" or "friends";
 
     /// <summary>

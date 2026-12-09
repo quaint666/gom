@@ -27,7 +27,7 @@ export function mountSignUp(root: HTMLElement, api: Api, go: (path: string) => v
         <a class="btn secondary" href="/sign-in">${say.account.signIn}</a>
       </div>`;
     return html`
-      <div class="page">
+      <div class="page door">
         ${gate()}${brand()}
         <div><h1>${say.signUp.title}</h1><p class="lead">${say.signUp.lead}</p></div>
         <form @submit=${onSubmit} data-sign-up>
@@ -50,8 +50,10 @@ export function mountSignUp(root: HTMLElement, api: Api, go: (path: string) => v
           </div>
           <button class="btn" type="submit" ?disabled=${busy}>${say.signUp.send}</button>
         </form>
-        <p class="foot">${say.account.haveAccount} <a href="/sign-in">${say.account.signIn}</a></p>
-        <p class="foot"><a href="/help" data-help-link>${say.help.link}</a></p>
+        <div class="door-foot">
+          <p class="foot">${say.account.haveAccount} <a href="/sign-in">${say.account.signIn}</a></p>
+          <p class="legal"><a href="/help" data-help-link>${say.help.link}</a><span aria-hidden="true">·</span><a href="/privacy" data-policy-link>${say.account.policy}</a></p>
+        </div>
       </div>`;
   };
   const update = () => render(view(), root);

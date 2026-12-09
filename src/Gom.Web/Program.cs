@@ -251,6 +251,10 @@ foreach (var page in Pages.All)
     if (Pages.NeedsSignIn(page)) app.MapMethods(page.Route, ["GET", "HEAD"], (HttpContext http) => http.User.Identity?.IsAuthenticated == true
         ? Results.Content(html, "text/html; charset=utf-8")
         : Results.Redirect("/sign-in?next=" + Uri.EscapeDataString(http.Request.Path + http.Request.QueryString)));
+    // Someone already signed in has no use for the sign-in page (it was an entry the back button went to after signing in): on to where they were headed.
+    else if (page.Name == "signin") app.MapMethods(page.Route, ["GET", "HEAD"], (HttpContext http) => http.User.Identity?.IsAuthenticated == true
+        ? Results.Redirect(Pages.SafeNext(http.Request.Query["next"]))
+        : Results.Content(html, "text/html; charset=utf-8"));
     else app.MapMethods(page.Route, ["GET", "HEAD"], () => Results.Content(html, "text/html; charset=utf-8"));
 }
 foreach (var (from, to) in Pages.Moved) app.MapMethods(from, ["GET", "HEAD"], () => Results.Redirect(to));

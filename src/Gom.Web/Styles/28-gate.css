@@ -1,3 +1,12 @@
 /* The iron folding gate across the top of the pages before sign-in, edge to edge: crossing bars between uprights, in the pair's accent. */
 .gate { inline-size: 100vw; margin-inline: calc(50% - 50vw); margin-block-start: -24px; block-size: 44px; background: var(--link); opacity: .55; mask-image: url("/gate.svg"); mask-repeat: repeat-x; pointer-events: none; }
 @media (forced-colors: active) { .gate { display: none; } }
+/* The foot of the pages before sign-in (the mockup): the way to join under a hairline and set at the foot of the window, then the two small links on one line. */
+.page.door { min-block-size: 100dvh; }
+.door-foot { margin-block-start: auto; padding-block-start: 24px; display: flex; flex-direction: column; gap: 8px; }
+.door-foot .btn { inline-size: 100%; }
+.rule { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 14px; }
+.rule::before, .rule::after { content: ""; flex: 1; block-size: 1px; background: var(--border); }
+.legal { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: 8px; margin: 0; font-size: 14px; color: var(--muted); }
+.legal a { display: inline-flex; align-items: center; min-block-size: 44px; padding-inline: 6px; color: var(--link); font-weight: 400; text-decoration: underline; }
+[data-forgot] { font-weight: 400; }   /* as the mockup draws it: a plain underlined link beside the label */
