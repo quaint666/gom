@@ -212,6 +212,18 @@ public partial class StyleRulesTests
         Assert.Contains(".settings[data-open=\"\"] .settings-menu .page { overflow-y: auto;", css);
     }
 
+    /// <summary>A menu item and a list row are lit by :hover only on a pointer that can hover, so after a held finger lifts the item under it does not stay lit as if chosen (H).</summary>
+    [Fact]
+    public void A_touch_does_not_leave_a_menu_item_or_a_row_lit()
+    {
+        var thread = File.ReadAllText(Path.Combine(StylesDir(), "30-thread.css"));
+        Assert.Contains("@media (hover: hover) { .mi:hover {", thread);
+        Assert.DoesNotMatch(@"(?m)^\.mi:hover", thread);
+        var shell = File.ReadAllText(Path.Combine(StylesDir(), "20-shell.css"));
+        Assert.Contains("@media (hover: hover) { .item:hover {", shell);
+        Assert.DoesNotMatch(@"(?m)^\.item:hover", shell);
+    }
+
     [GeneratedRegex(@"/\*.*?\*/", RegexOptions.Singleline)]
     private static partial Regex Comments();
     [GeneratedRegex(@"(?<![\w-])([a-zA-Z-]+)\s*:\s*([^;{}]+?)\s*(?=;|\})")]

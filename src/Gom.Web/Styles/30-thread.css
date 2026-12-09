@@ -334,11 +334,14 @@ button.fwd-row { inline-size: 100%; border: 0; background: none; color: inherit;
 .items-grid { display: grid; grid-template-columns: 1fr; gap: 0; }
 .mi { display: flex; align-items: center; justify-content: flex-start; gap: 16px; min-block-size: 56px; padding: 8px 12px; border: 0; border-radius: 8px; background: none; color: var(--text); font: inherit; font-size: 16px; text-align: start; cursor: pointer; }
 .mi .i { inline-size: 24px; block-size: 24px; flex: none; }
-.mi:hover { background: var(--hover); }
+.mi:active { background: var(--hover); }
+/* Only a pointer that can hover highlights what it is over: after a held finger lifts, a menu item must not stay lit as if chosen. */
+@media (hover: hover) { .mi:hover { background: var(--hover); } }
 a.mi { text-decoration: none; }
 .mi .i { color: var(--link); }
 .mi.danger, .mi.danger .i { color: var(--err-text); }
-.mi.danger:hover, .mi.danger:active { background: color-mix(in srgb, var(--err-text) 12%, var(--surface)); }
+.mi.danger:active { background: color-mix(in srgb, var(--err-text) 12%, var(--surface)); }
+@media (hover: hover) { .mi.danger:hover { background: color-mix(in srgb, var(--err-text) 12%, var(--surface)); } }
 @media (hover: hover) and (pointer: fine) and (min-width: 600px) {
   .scrim { background: transparent; }
   .menu {

@@ -103,6 +103,38 @@ describe('settings: the parts and their addresses', () => {
     expect(other.querySelector('[data-profile] [data-profile-cover] img')!.getAttribute('src')).toBe('/api/covers/cv7');
   });
 
+  it('the bar\'s back arrow goes one step back like the phone\'s back button, with no page load (a part opened from the menu)', async () => {
+    const nav = fakeNav('/settings');
+    mountSettings(root, api(), vi.fn(), undefined, undefined, nav);
+    await flush();
+    click(root.querySelector('[data-section-link="appearance"]')!);
+    await flush();
+    const back = vi.spyOn(history, 'back').mockImplementation(() => nav.back('/settings'));
+    const arrow = root.querySelector<HTMLAnchorElement>('.settings-pane .bar a.ib')!;
+    const e = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+    arrow.dispatchEvent(e);
+    await flush();
+    expect(e.defaultPrevented).toBe(true);   // the link is not followed (that loaded the page again)
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(open()).toBe('');
+    back.mockRestore();
+  });
+
+  it('the back arrow of a part opened by its address leads to the menu in place', async () => {
+    const nav = fakeNav('/settings/privacy');
+    mountSettings(root, api(), vi.fn(), undefined, undefined, nav);
+    await flush();
+    const back = vi.spyOn(history, 'back').mockImplementation(() => undefined);
+    const e = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+    root.querySelector('.settings-pane .bar a.ib')!.dispatchEvent(e);
+    await flush();
+    expect(e.defaultPrevented).toBe(true);
+    expect(back).not.toHaveBeenCalled();
+    expect(nav.replaced).toEqual(['/settings']);
+    expect(open()).toBe('');
+    back.mockRestore();
+  });
+
   it('opens a part in place with its own address, and Back returns to the menu', async () => {
     const nav = fakeNav('/settings');
     mountSettings(root, api(), vi.fn(), undefined, undefined, nav);

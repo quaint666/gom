@@ -140,11 +140,11 @@ export const tabBar = (active: Tab, o: { badge?: TemplateResult | typeof nothing
     </nav>`;
 };
 
-export interface BarOptions { title: string; back?: string; actions?: TemplateResult | typeof nothing }
+export interface BarOptions { title: string; back?: string; /** Takes the tap instead of the link (a page that can go back in place, with no load). */ onBack?: (e: MouseEvent) => void; actions?: TemplateResult | typeof nothing }
 
 export const appBar = (o: BarOptions): TemplateResult => html`
   <header class="bar">
-    ${o.back ? html`<a class="ib" href=${o.back} aria-label=${say.common.back}>${icons.back()}</a>` : nothing}
+    ${o.back ? html`<a class="ib" href=${o.back} aria-label=${say.common.back} @click=${o.onBack ?? nothing}>${icons.back()}</a>` : nothing}
     <h1>${o.title}</h1>
     ${o.actions ?? nothing}
   </header>`;
