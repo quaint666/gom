@@ -3,7 +3,7 @@ import { live } from 'lit-html/directives/live.js';
 import type { Api, ContactMessage, Failure, Invite, Issued, JoinRequest, Member, OwnerPack } from '../api.js';
 import * as icons from '../icons.js';
 import { matches } from '../search.js';
-import { errorBox, formatTime, question, segmented, showQuestions } from '../ui.js';
+import { errorBox, formatTime, picker, question, segmented, showQuestions } from '../ui.js';
 import { limits } from '../limits.js';
 import { menuItem, menuPoint, menuView, placeMenu } from '../menu.js';
 import { say } from '../say.js';
@@ -186,11 +186,8 @@ export function mountOwner(root: HTMLElement, api: Api, go: (path: string) => vo
     </li>`;
 
   /** A choice of one of the owner's groups, or none; shown only when there is a group to choose. */
-  const groupField = (id: string, label: string, value: string, pick: (v: string) => void) => groups.length === 0 ? nothing : html`
-    <div class="field"><label for=${id}>${label}</label>
-      <select id=${id} name=${id} data-group-choice=${id} @change=${(e: Event) => pick((e.target as HTMLSelectElement).value)}>
-        <option value="" ?selected=${value === ''}>${say.owner.noGroup}</option>
-        ${groups.map((g) => html`<option value=${g.id} ?selected=${g.id === value}>${g.title}</option>`)}</select></div>`;
+  const groupField = (id: string, label: string, value: string, pick: (v: string) => void) => groups.length === 0 ? nothing :
+    picker({ id, label, value, options: [['', say.owner.noGroup], ...groups.map((g): [string, string] => [g.id, g.title])], onChange: (v) => { pick(v); update(); } });
 
   /** A list that starts folded: past links, refused requests. Its count is in its title, so nothing hides unseen. */
   const folded = (title: string, attr: string, body: unknown) => html`

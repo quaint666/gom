@@ -95,15 +95,17 @@ describe('storage page', () => {
       el.dispatchEvent(new Event(el instanceof HTMLSelectElement || el.type !== 'text' ? 'change' : 'input', { bubbles: true }));
     };
     const click = async (selector: string) => { root.querySelector<HTMLButtonElement>(selector)!.click(); await flush(); };
+    const pickKind = async (value: string) => { const r = root.querySelector<HTMLInputElement>(`[data-trim-kind] input[value="${value}"]`)!; r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); await flush(); };
+    const pickPlace = async (id: string, value: string) => { await click(`[data-picker="${id}"] [data-value="${value}"]`); };
 
     it('can trim videos alone', async () => {
       const a = api({ trimPreview: vi.fn(async () => ok(preview)) });
       mountStorage(root, a, vi.fn());
       await flush();
       await click('[data-open-trim-files]');
-      expect([...root.querySelectorAll<HTMLOptionElement>('#trim-kind option')].map((o) => o.value)).toEqual(['all', 'image', 'video', 'file']);
+      expect([...root.querySelectorAll<HTMLInputElement>('[data-trim-kind] input')].map((o) => o.value)).toEqual(['all', 'image', 'video', 'file']);
       set('#trim-day', '2026-01-01'); await flush();
-      set('#trim-kind', 'video'); await flush();
+      await pickKind('video');
       await click('[data-trim-preview]');
       expect(a.trimPreview).toHaveBeenCalledWith(expect.objectContaining({ kind: 'video' }));
     });
@@ -115,8 +117,8 @@ describe('storage page', () => {
       await click('[data-open-trim-files]');
       expect(root.querySelector<HTMLButtonElement>('[data-trim-preview]')!.disabled).toBe(true);   // no date yet
       set('#trim-day', '2026-01-01'); await flush();
-      set('#trim-kind', 'image'); await flush();
-      set('#trim-where', 'g1'); await flush();
+      await pickKind('image');
+      await pickPlace('trim-where', 'g1');
       set('#trim-min', '1.5'); await flush();
       await click('[data-trim-preview]');
 
@@ -143,7 +145,7 @@ describe('storage page', () => {
       set('#trim-day', '2026-01-01'); await flush();
       await click('[data-trim-preview]');
       set('#trim-confirm', 'Delete'); await flush();
-      set('#trim-kind', 'file'); await flush();
+      await pickKind('file');
       expect(root.querySelector('[data-trim-summary]')).toBeNull();
       expect(root.querySelector('[data-trim-confirm]')).toBeNull();
     });
@@ -173,7 +175,7 @@ describe('storage page', () => {
       mountStorage(root, api(), vi.fn());
       await flush();
       await click('[data-open-trim-files]');
-      const options = [...root.querySelectorAll<HTMLOptionElement>('#trim-where option')].map((o) => [o.value, text(o)]);
+      const options = [...root.querySelectorAll<HTMLElement>('[data-picker="trim-where"] [data-value]')].map((o) => [o.dataset.value, text(o)]);
       expect(options).toEqual([['all', 'Mọi cuộc trò chuyện'], ['direct', 'Mọi trò chuyện 1-1'], ['g1', 'Nhóm: Nhà mình'], ['g2', 'Nhóm: Bỏ trống']]);
     });
   });
@@ -186,6 +188,7 @@ describe('storage page', () => {
       el.dispatchEvent(new Event(el instanceof HTMLSelectElement || el.type !== 'text' ? 'change' : 'input', { bubbles: true }));
     };
     const click = async (selector: string) => { root.querySelector<HTMLButtonElement>(selector)!.click(); await flush(); };
+    const pickPlace = async (id: string, value: string) => { await click(`[data-picker="${id}"] [data-value="${value}"]`); };
 
     it('previews, then trims only after Delete is typed exactly, and says what went', async () => {
       const a = api({ trimMessagesPreview: vi.fn(async () => ok(result)), trimMessages: vi.fn(async () => ok(result)) });
@@ -194,7 +197,7 @@ describe('storage page', () => {
       await click('[data-open-trim-messages]');
       expect(root.querySelector<HTMLButtonElement>('[data-mtrim-preview]')!.disabled).toBe(true);
       set('#mtrim-day', '2026-01-01'); await flush();
-      set('#mtrim-where', 'direct'); await flush();
+      await pickPlace('mtrim-where', 'direct');
       await click('[data-mtrim-preview]');
       const rule = { before: new Date('2026-01-02T00:00').toISOString(), where: 'direct', announcements: false };
       expect(a.trimMessagesPreview).toHaveBeenCalledWith(rule);
@@ -217,7 +220,7 @@ describe('storage page', () => {
       set('#mtrim-day', '2026-01-01'); await flush();
       await click('[data-mtrim-preview]');
       expect(text(root.querySelector('[data-mtrim-none]')!)).toBe('Không có tin nhắn nào khớp.');
-      set('#mtrim-where', 'g1'); await flush();
+      await pickPlace('mtrim-where', 'g1');
       expect(root.querySelector('[data-mtrim-none]')).toBeNull();
     });
   });
@@ -246,7 +249,7 @@ describe('storage page', () => {
     expect(root.querySelector(`[data-${form}-none]`)).toBeNull();
     await preview();
     expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ announcements: true }));
-    await change(`#${form}-where`, 'direct');
+    await click(`[data-picker="${form}-where"] [data-value="direct"]`);
     expect(root.querySelector(`#${form}-announcements`)).toBeNull();
   });
 
