@@ -95,6 +95,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   let me: User | null = null;
   let chats: Conversation[] | null = null;
   let openId: string | null = idFromPath();
+  /** How tall the message list was when last drawn (the keyboard shortening the window is told from it). */
+  let msgsHeight = 0;
   const threads = new Map<string, Thread>();
   let error: Failure | null = null;
   let notice = '';
@@ -614,6 +616,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   function update(): void {
     dropExpired();
     render(view(), root);
+    msgsHeight = root.querySelector<HTMLElement>('.msgs')?.clientHeight ?? 0;
     const asked = wantCard && openId !== null ? chatOf(openId) : undefined;
     if (asked?.kind === 'group') { wantCard = false; deps.nav.replace(`/c/${asked.id}`); infoPane.openCard(asked); return; }
     const wanted = wantAction !== null && openId !== null ? chatOf(openId) : undefined;
@@ -840,9 +843,13 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   async function refreshList(): Promise<void> {
     const result = await api.conversations();
     if (!result.ok) { handleFailure(result); return; }
+    const first = chats === null;
     chats = result.data.map(named);
     receipts.listed(chats);
     error = null;
+    // An address that opens the page on a conversation that is not here (a typo, an old link, one left long ago) is no place to stay: the list, and the address says so.
+    // (One that goes while it is open says so instead, as a group that ended.)
+    if (first && openId !== null && chatOf(openId) === undefined) { openId = null; deps.nav.replace('/'); }
     update();
   }
 
@@ -1304,6 +1311,16 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   addEventListener('focus', () => { if (openId !== null && deps.visible()) { markRead(openId); deps.clearNotifications?.(openId); } });
 
   addEventListener('online', () => { live?.retryNow(); outbox.retryAll(); });
+  // The keyboard opening shortens the window: someone reading the newest messages keeps them in view (they would sit behind the keyboard), as in Zalo.
+  const keepEnd = (): void => {
+    const box = root.querySelector<HTMLElement>('.msgs');
+    if (box === null) return;
+    const shrunk = msgsHeight - box.clientHeight;
+    if (msgsHeight > 0 && shrunk > 0 && box.scrollHeight - box.scrollTop - box.clientHeight < GAP_NEAR_BOTTOM_PX + shrunk) box.scrollTop = box.scrollHeight;
+    msgsHeight = box.clientHeight;
+  };
+  addEventListener('resize', keepEnd);
+  window.visualViewport?.addEventListener('resize', keepEnd);
 
   
   update();

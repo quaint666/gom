@@ -140,7 +140,7 @@ export async function chooseCrop(file: File, kind: 'picture' | 'cover' = 'pictur
 
     const draw = () => {
       render(html`
-        <dialog class="pcard crop ${cover ? 'wide' : ''}" aria-labelledby="crop-title" data-crop
+        <dialog class="pcard crop ${cover ? 'wide' : ''}" aria-labelledby="crop-title" data-crop data-own-pop
           @cancel=${(e: Event) => { e.preventDefault(); finish(null); }} @close=${() => finish(null)}
           @keydown=${(e: KeyboardEvent) => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); finish(null); } }}>
           <div class="pcard-head"><h2 id="crop-title">${cover ? say.crop.coverTitle : say.crop.title}</h2><button class="ib" type="button" data-crop-close aria-label=${say.common.close} @click=${() => finish(null)}>${icons.close()}</button></div>

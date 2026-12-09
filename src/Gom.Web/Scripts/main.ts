@@ -27,8 +27,11 @@ import { BLACK_STORAGE_KEY, PALETTE_STORAGE_KEY, applyBlack, applyPalette, apply
 import { showUpdateBar, versionOf, watchForUpdate } from './update.js';
 import { recordVoice } from './voice.js';
 import { createShell, viewOf, type Shell } from './shell.js';
+import { watchOverlays } from './overlay.js';
 
 const root = document.getElementById('app');
+// Back (the browser's, a phone's, Android's) closes an open dialog or menu before it leaves the page.
+watchOverlays();
 // A request to join that is still waiting is sent home, where the chat page shows its waiting screen.
 // The person's language, when it is not this page's, is remembered and the page loaded again in it.
 const api = createApi(undefined, undefined, {
