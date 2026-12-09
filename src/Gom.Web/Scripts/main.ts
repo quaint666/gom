@@ -26,6 +26,7 @@ import { language, pageTitle, rememberLanguage } from './say.js';
 import { BLACK_STORAGE_KEY, PALETTE_STORAGE_KEY, applyBlack, applyPalette, applyScheme, isPalette, isPattern, rememberPattern, storedBlack, storedPalette, storedScheme, syncThemeColor } from './theme.js';
 import { showUpdateBar, versionOf, watchForUpdate } from './update.js';
 import { recordVoice } from './voice.js';
+import { createShell, viewOf, type Shell } from './shell.js';
 
 const root = document.getElementById('app');
 // A request to join that is still waiting is sent home, where the chat page shows its waiting screen.
@@ -45,7 +46,9 @@ document.documentElement.lang = language;
 document.title = pageTitle(document.body.dataset['page'] ?? '');
 // The browser offers to install the app once, early: listen on every page so the settings page can use it.
 const installer = createInstaller(window);
-const go = (path: string): void => location.assign(path);
+/** Chats, Contacts and Settings are one page (shell.ts): an address that is one of them, or a chat, opens inside it; any other is a page. */
+let shell: Shell | undefined;
+const go = (path: string): void => { if (shell?.open(path) !== true) location.assign(path); };
 // /join/<token> and /reset/<token>
 const token = decodeURIComponent(location.pathname.split('/')[2] ?? '');
 
@@ -148,7 +151,8 @@ const prepareVideo: ChatDeps['prepareVideo'] = async (file, onProgress, maxBytes
  */
 /** A browser (not the app, which calls natively) with WebRTC and a microphone API: it can make and take calls. */
 const browserCanCall = port === undefined && typeof RTCPeerConnection === 'function' && navigator.mediaDevices?.getUserMedia !== undefined;
-const webCalls: Calls | undefined = browserCanCall && document.body.dataset['page'] === 'home' ? (() => {
+const SHELL_PAGES = ['home', 'friends', 'settings'];
+const webCalls: Calls | undefined = browserCanCall && SHELL_PAGES.includes(document.body.dataset['page'] ?? '') ? (() => {
     const host = document.createElement('div');
     host.className = 'call-host';
     document.body.append(host);
@@ -213,30 +217,37 @@ const chatDeps = (): ChatDeps => ({
   holdReload: (busy) => { pageBusy = busy; },
 });
 
-if (root) {
+const mountHome = (el: HTMLElement): void => {
+  mountChat(el, api, go, chatDeps());
+  // Pull the list down on a phone to reload. Only the chat page's own question decides (not a focused field: the search box
+  // being filled in is no reason to refuse a pull the person asked for).
+  const pullHost = document.createElement('div');
+  document.body.append(pullHost);
+  attachPull({
+    area: el, host: pullHost,
+    canStart: (target) => canPullList(target, el, (e) => getComputedStyle(e).display !== 'none'),
+    busy: () => pageBusy(),
+    reload: () => location.reload(),
+    later: (fn, ms) => { window.setTimeout(fn, ms); },
+  });
+};
+const mountSettingsHere = (el: HTMLElement): void => {
+  mountSettings(el, api, go, installer, pusher, { path: () => location.pathname, push: (path) => history.pushState(null, '', path), replace: (path) => history.replaceState(null, '', path), onPop: (callback) => addEventListener('popstate', callback) }, { version: document.body.dataset['version'] || null, appVersion: () => appPusher?.appVersion() ?? null, source: document.body.dataset['source'] ?? '', reload: () => { void reloadFresh(); } }, browserCanCall);
+};
+
+if (root && SHELL_PAGES.includes(document.body.dataset['page'] ?? '')) {
+  shell = createShell({
+    root, start: viewOf(location.pathname), title: pageTitle,
+    still: () => matchMedia('(prefers-reduced-motion: reduce)').matches,
+    mount: { chats: mountHome, contacts: (el) => mountFriends(el, api, go, location.origin), settings: mountSettingsHere },
+  });
+} else if (root) {
   switch (document.body.dataset['page']) {
     case 'signin': mountSignIn(root, api, go, new URLSearchParams(location.search).get('next')); break;
     case 'join': mountJoin(root, api, go, token); break;
     case 'welcome': mountWelcome(root, api, go, new URLSearchParams(location.search).get('group'), document.body.dataset['source'] ?? ''); break;
     case 'signup': mountSignUp(root, api, go); break;
     case 'reset': mountReset(root, api, go, token); break;
-    case 'home': {
-      mountChat(root, api, go, chatDeps());
-      // Pull the list down on a phone to reload. Only the chat page's own question decides (not a focused field: the search box
-      // being filled in is no reason to refuse a pull the person asked for).
-      const pullHost = document.createElement('div');
-      document.body.append(pullHost);
-      attachPull({
-        area: root, host: pullHost,
-        canStart: (target) => canPullList(target, root, (el) => getComputedStyle(el).display !== 'none'),
-        busy: () => pageBusy(),
-        reload: () => location.reload(),
-        later: (fn, ms) => { window.setTimeout(fn, ms); },
-      });
-      break;
-    }
-    case 'settings': mountSettings(root, api, go, installer, pusher, { path: () => location.pathname, push: (path) => history.pushState(null, '', path), replace: (path) => history.replaceState(null, '', path), onPop: (callback) => addEventListener('popstate', callback) }, { version: document.body.dataset['version'] || null, appVersion: () => appPusher?.appVersion() ?? null, source: document.body.dataset['source'] ?? '', reload: () => { void reloadFresh(); } }, browserCanCall); break;
-    case 'friends': mountFriends(root, api, go, location.origin); break;
     case 'add': mountAdd(root, api, go, token); break;
     case 'newgroup': mountNewGroup(root, api, go, new URLSearchParams(location.search).get('with')); break;
     case 'privacy': mountPrivacy(root, document.body.dataset['operator'] ?? '', api, document.body.dataset['source'] ?? '', { proxy: document.body.dataset['proxy'] ?? '', backupDays: document.body.dataset['backupDays'] ?? '' }); break;

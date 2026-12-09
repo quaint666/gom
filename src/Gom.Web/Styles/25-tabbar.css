@@ -17,3 +17,5 @@
   .tab-i { transition: background-color .1s var(--ease), color .15s var(--ease); }
   ::view-transition-group(tab-pill) { animation-duration: .18s; animation-timing-function: var(--ease); }
 }
+/* The three places are screens of one page (shell.ts): only the shown one takes any room. */
+.view[hidden] { display: none; }

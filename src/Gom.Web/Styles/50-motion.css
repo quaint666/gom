@@ -45,6 +45,21 @@
   html[data-slide="out"]::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
   /* Moving between Gom's pages (the list, Contacts, Settings): they cross-fade instead of the screen swapping at once, where the
      browser does it (Chrome, Android's web view, Safari 18.2+). The rule is here, in the stylesheet the offline worker serves too. */
+  /* Changing place by the tab bar (shell.ts): the left column slides a little to where the new place is, the right one fades; the pill of the
+     tab bar glides on its own (its own name). The names are on only while it happens, so no other transition is changed by them. */
+  @keyframes tab-out-fwd { to { opacity: 0; transform: translateX(-24px); } }
+  @keyframes tab-in-fwd { from { opacity: 0; transform: translateX(24px); } }
+  @keyframes tab-out-back { to { opacity: 0; transform: translateX(24px); } }
+  @keyframes tab-in-back { from { opacity: 0; transform: translateX(-24px); } }
+  html[data-shift="tabs"] :is(.list-pane, .contacts-menu, .settings-menu) { view-transition-name: left-col; }
+  html[data-shift="tabs"] :is(.thread-pane, .contacts-pane, .settings-pane) { view-transition-name: right-col; }
+  html[data-shift="tabs"]::view-transition-old(root), html[data-shift="tabs"]::view-transition-new(root) { animation: none; }
+  html[data-shift="tabs"]::view-transition-old(left-col) { animation: tab-out-fwd .16s var(--ease) both; }
+  html[data-shift="tabs"]::view-transition-new(left-col) { animation: tab-in-fwd .16s var(--ease) both; }
+  html[data-shift="tabs"][data-dir="back"]::view-transition-old(left-col) { animation-name: tab-out-back; }
+  html[data-shift="tabs"][data-dir="back"]::view-transition-new(left-col) { animation-name: tab-in-back; }
+  html[data-shift="tabs"]::view-transition-old(right-col) { animation: fade-out-snap .15s var(--ease) both; }
+  html[data-shift="tabs"]::view-transition-new(right-col) { animation: fade-in-snap .15s var(--ease) both; }
   @view-transition { navigation: auto; }
   ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .2s; }
   /* The info panel beside the thread slides in from the right; a tab's content and a Settings part fade in. */

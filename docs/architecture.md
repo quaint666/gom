@@ -98,7 +98,10 @@ flowchart TB
 - **Pages** are what a browser runs: one shell HTML per route with its page name and limits filled in, and one script bundle
   for all of them, plus a video converter that a page loads only when a video is picked (`Pages.cs`, `Assets.cs`,
   `Scripts/main.ts`, `build.mjs`). A service worker (`wwwroot/sw.js`) keeps the static files and shows
-  notifications; it never touches `/api` or the socket and never stores a page.
+  notifications; it never touches `/api` or the socket and never stores a page. Chats, Contacts and Settings are one page
+  once loaded (`Scripts/shell.ts`): the three screens sit side by side in the document and the tab bar shows one, so changing place
+  loads nothing, the socket and the lists stay, and the address (`/`, `/friends`, `/settings`) still moves so a reload, a link and
+  Back work; every other route is its own page as before.
 - **The Android app** (`android/`) is the same pages in a web view, plus what only an app can do: notifications from FCM and
   voice calls with Android's own call system (`docs/voice-calls.md`, section 1). The web view loads only Gom's own origin.
 
