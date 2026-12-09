@@ -184,3 +184,6 @@ export function playLength(ms: number | null | undefined): string {
   const two = (n: number) => String(n).padStart(2, '0');
   return h > 0 ? `${h}:${two(m)}:${two(sec)}` : `${m}:${two(sec)}`;
 }
+
+/** How much of a message a one-line preview shows: the pinned bar and panel, a search result or the pin list, what is being forwarded. */
+export const CLIP = { pin: 100, result: 160, forward: 120 } as const;
