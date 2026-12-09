@@ -248,15 +248,7 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
     /// </summary>
     public static (string Title, string Body) Words(PushJob job, ConversationKind kind, string? groupTitle, ServerText say, bool words = false, Mention mention = Mention.None)
     {
-        var what = words && job.Text.Length > 0 ? job.Text : job.Sticker ? say.SentSticker : (job.Images, job.Files, job.Videos) switch
-        {
-            ( > 0, > 0, 0) => say.SentPicturesAndFiles(job.Images, job.Files),
-            ( > 0, 0, 0) => say.SentPictures(job.Images),
-            (0, > 0, 0) => say.SentFiles(job.Files),
-            (0, 0, > 0) => say.SentVideos(job.Videos),
-            (var i, var f, > 0) => say.SentAttachments(i + f + job.Videos),
-            _ => say.NewMessage,
-        };
+        var what = What(job, say, words);
         if (kind == ConversationKind.Announce) return (say.Announcements, what);
         return kind == ConversationKind.Group ? (groupTitle ?? say.Group, mention switch
         {
@@ -265,6 +257,17 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
             _ => $"{job.SenderName}: {what}",
         }) : (job.SenderName, what);
     }
+
+    /// <summary>The message alone, without who or where: its words (with <paramref name="words"/>, when it has some), else what kind it is.</summary>
+    public static string What(PushJob job, ServerText say, bool words) => words && job.Text.Length > 0 ? job.Text : job.Sticker ? say.SentSticker : (job.Images, job.Files, job.Videos) switch
+    {
+        ( > 0, > 0, 0) => say.SentPicturesAndFiles(job.Images, job.Files),
+        ( > 0, 0, 0) => say.SentPictures(job.Images),
+        (0, > 0, 0) => say.SentFiles(job.Files),
+        (0, 0, > 0) => say.SentVideos(job.Videos),
+        (var i, var f, > 0) => say.SentAttachments(i + f + job.Videos),
+        _ => say.NewMessage,
+    };
 
     /// <summary>What a notification says at the level that names nobody: "a new message", or that someone named this person.</summary>
     public static string NamelessWords(ServerText say, Mention mention) => mention == Mention.You ? say.MentionedYouUnnamed : say.NewMessage;
