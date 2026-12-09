@@ -188,6 +188,23 @@ public partial class StyleRulesTests
         Assert.Contains("--danger-press: ", tokens);
     }
 
+    /// <summary>Dark is a little deeper than each pair's own dark half, by a slider (H): five blocks mix the dark surfaces with black by --lift, only when pure black is off; the default is the same in the stylesheet, the script and the first-paint file.</summary>
+    [Fact]
+    public void Dark_is_mixed_with_black_by_a_depth_the_slider_sets()
+    {
+        var tokens = File.ReadAllText(Path.Combine(StylesDir(), "00-tokens.css"));
+        var blocks = Regex.Matches(tokens, @":root:not\(\[data-black\]\)[^{]*\{ (--black-bg: color-mix\(in srgb, #[0-9A-Fa-f]{6} var\(--lift\), #000\);[^}]*)\}");
+        Assert.Equal(5, blocks.Count);
+        foreach (Match b in blocks) foreach (var v in new[] { "bg", "surface", "border", "hover", "press", "pat", "card" }) Assert.Contains($"--black-{v}: color-mix(in srgb, #", b.Groups[1].Value);
+        var web = Path.GetFullPath(Path.Combine(StylesDir(), ".."));
+        var theme = File.ReadAllText(Path.Combine(web, "Scripts", "theme.ts"));
+        var def = Regex.Match(theme, @"LIFT_DEFAULT = (\d+)").Groups[1].Value;
+        Assert.Contains($":root {{ --lift: {def}%; }}", tokens);
+        var init = File.ReadAllText(Path.Combine(web, "wwwroot", "theme-init.js"));
+        Assert.Contains("gom-dark-lift", init);
+        Assert.Contains("gom-dark-lift", theme);
+    }
+
     /// <summary>A dangerous row in a list (remove a friend, block, leave, disband) is a calm row with red icon and words and a faint red wash under the pointer and the finger, not a solid red one (H); and a choice among many is a row that opens a sheet with its chosen option filled.</summary>
     [Fact]
     public void A_dangerous_row_is_calm_and_a_picker_fills_its_chosen_option()
