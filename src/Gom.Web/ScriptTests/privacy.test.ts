@@ -78,6 +78,15 @@ describe('the privacy policy', () => {
     expect(root.querySelectorAll('section li').length).toBe(vi.privacy.sections.flatMap((s) => s.items).length);
   });
 
+  it('leads back to Settings when it was opened from there', () => {
+    history.replaceState(null, '', '/privacy?from=settings');
+    try {
+      mount('');
+      for (const sel of ['a.btn[data-home-top]', 'a.btn[data-home]', '.policy-home']) expect(root.querySelector(sel)!.getAttribute('href')).toBe('/settings');
+      expect(root.querySelector('a.btn[data-home]')!.textContent).toContain('Về Cài đặt');
+    } finally { history.replaceState(null, '', '/'); }
+  });
+
   it('leads back to Gom with a button at the top and one at the foot, after the contact form', () => {
     mount('');
     const top = root.querySelector<HTMLAnchorElement>('a.btn[data-home-top]')!;

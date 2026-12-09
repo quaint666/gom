@@ -60,6 +60,21 @@ describe('the setup guide', () => {
   });
 
   it('is linked from every page before signing in, the welcome page and Settings', () => {
-    for (const source of [signinSource, signupSource, joinSource, waitingSource, welcomeSource, settingsSource]) expect(source).toContain('href="/help" data-help-link');
+    for (const source of [signinSource, signupSource, joinSource, waitingSource, welcomeSource]) expect(source).toContain('href="/help" data-help-link');
+    expect(settingsSource).toContain('href="/help?${FROM_SETTINGS}" data-help-link');   // from Settings it leads back to Settings
+    expect(settingsSource).toContain('href="/privacy?${FROM_SETTINGS}" data-policy-link');
+  });
+
+  it('leads back to Settings when it was opened from there, else to the start of Gom', () => {
+    history.replaceState(null, '', '/help?from=settings');
+    try {
+      mountHelp(root, 'android');
+      for (const sel of ['[data-home-top]', '[data-home]', '.policy-home']) expect(root.querySelector(sel)!.getAttribute('href')).toBe('/settings');
+      expect(root.querySelector('[data-home]')!.textContent).toContain('Về Cài đặt');
+    } finally { history.replaceState(null, '', '/'); }
+    mountHelp(document.createElement('div'), 'android');
+    const other = document.createElement('div'); document.body.append(other);
+    mountHelp(other, 'android');
+    expect(other.querySelector('[data-home]')!.getAttribute('href')).toBe('/');
   });
 });

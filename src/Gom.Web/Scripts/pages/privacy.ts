@@ -3,6 +3,7 @@ import type { Api, Failure } from '../api.js';
 import * as icons from '../icons.js';
 import { limits } from '../limits.js';
 import { brand, gate, errorBox } from '../ui.js';
+import { returnTo } from '../returnto.js';
 import { say } from '../say.js';
 
 /** When the policy's words last changed: shown at the top, in the page's language. Change it with the words. */
@@ -46,11 +47,12 @@ export function mountPrivacy(root: HTMLElement, operator: string, api: Pick<Api,
         <button class="btn" type="submit" ?disabled=${busy}>${say.privacy.contactSend}</button>
       </form>`;
 
+  const back = returnTo();
   const view = () => html`
     <article class="page policy" data-privacy>
       ${gate()}
-      <a class="btn secondary small home-btn" href="/" data-home-top>${icons.back()}${say.privacy.home}</a>
-      <a class="policy-home" href="/">${brand()}</a>
+      <a class="btn secondary small home-btn" href=${back.href} data-home-top>${icons.back()}${back.label(say.privacy.home)}</a>
+      <a class="policy-home" href=${back.href}>${brand()}</a>
       <h1>${say.privacy.title}</h1>
       <p class="hint" data-policy-date>${say.privacy.updated(date)}</p>
       <p data-policy-intro>${say.privacy.intro(who)}</p>
@@ -60,7 +62,7 @@ export function mountPrivacy(root: HTMLElement, operator: string, api: Pick<Api,
           ${s.about === 'keeping' && server.backupDays !== '' ? html`<li data-policy-backups>${say.privacy.backups(server.backupDays)}</li>` : nothing}</ul></details></section>`)}
       ${source === '' ? nothing : html`<section data-source><h2>${say.privacy.sourceHeading}</h2><p>${say.privacy.sourceLead} <a href=${source} target="_blank" rel="noopener" data-source-link>${source}</a></p></section>`}
       <section data-contact><h2>${say.privacy.contactHeading}</h2><p>${say.privacy.contactLead(limits().contactKeepDays)}</p>${form()}</section>
-      <a class="btn secondary home-btn" href="/" data-home>${icons.back()}${say.privacy.home}</a>
+      <a class="btn secondary home-btn" href=${back.href} data-home>${icons.back()}${back.label(say.privacy.home)}</a>
     </article>`;
   const update = () => render(view(), root);
 

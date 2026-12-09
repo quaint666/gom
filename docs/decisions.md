@@ -380,3 +380,4 @@ One line each: the decision, then the reason.
 - 2026-12-09: A friend's "Nhóm chung" unfolds inside the same card, each group a step in under its row, and the row's arrow turns down while it is open (it was a second card below, with the arrow still pointing right).
 - 2026-12-09: No pill slides (H): the lit choice of a segmented control switches with a quick fade, and the tab bar's pill goes with its column instead of gliding between places.
 - 2026-12-09: The "seen" line's mark is the reader's own picture, not Gom's logo (H, after seeing the logo in use; this replaces the earlier "never a person's picture"): in a chat of two theirs, in a group the first three readers' faces overlapped and "Đã xem bởi N"; the rule for when it shows is unchanged.
+- 2026-12-09: Help and the privacy policy, opened from Settings (`?from=settings`), lead back to Settings, not to the start of Gom (H); opened any other way they still lead to Gom.
