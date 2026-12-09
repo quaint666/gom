@@ -309,7 +309,8 @@ export function mountSettings(root: HTMLElement, api: Api, go: (path: string) =>
 
   const menu = (u: User) => html`
     <a class="profile" href="/settings/profile" data-profile data-section-link="profile" aria-current=${openPart() === 'profile' ? 'page' : nothing}
-      @click=${(e: MouseEvent) => open(e, 'profile')}>${avatar(u.displayName, false, true, u.avatar)}
+      @click=${(e: MouseEvent) => open(e, 'profile')}>
+      <span class="profile-cover" data-profile-cover>${coverStrip(u.cover)}</span>${avatar(u.displayName, false, true, u.avatar)}
       <span class="t"><b>${u.displayName}</b><small>@${u.gomId}</small></span><span class="chev">${icons.chevron()}</span></a>
     <ul class="nav">${(['notifications', 'appearance', 'privacy', 'account'] as const).map(navRow)}</ul>
     ${u.isOwner ? html`<h2 class="section">${say.settings.ownerHeading}</h2><ul class="nav">${OWNER_ONLY.map(navRow)}</ul>` : nothing}

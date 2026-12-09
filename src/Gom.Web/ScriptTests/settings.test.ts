@@ -90,6 +90,19 @@ describe('settings: the parts and their addresses', () => {
     expect(open()).toBe('');
   });
 
+  it('heads the profile card with your cover, or the plain tint when you have none, with your picture and name under it', async () => {
+    mountSettings(root, api(), vi.fn());
+    await flush();
+    expect(root.querySelector('[data-profile] [data-profile-cover] svg.pf-cover')).not.toBeNull();
+    expect(root.querySelector('[data-profile] [data-profile-cover] img')).toBeNull();
+    expect(text(root.querySelector('[data-profile] .t')!)).toContain('Mẹ');
+    const other = document.createElement('div');
+    document.body.append(other);
+    mountSettings(other, api({ me: vi.fn(async () => ok({ ...me, cover: 'cv7' })) }), vi.fn());
+    await flush();
+    expect(other.querySelector('[data-profile] [data-profile-cover] img')!.getAttribute('src')).toBe('/api/covers/cv7');
+  });
+
   it('opens a part in place with its own address, and Back returns to the menu', async () => {
     const nav = fakeNav('/settings');
     mountSettings(root, api(), vi.fn(), undefined, undefined, nav);
