@@ -2,7 +2,7 @@ import { html, nothing, render } from 'lit-html';
 import type { Api, ContactMessage, CustomPack, Failure, Invite, Issued, JoinRequest, Member } from '../api.js';
 import * as icons from '../icons.js';
 import { matches } from '../search.js';
-import { errorBox, formatTime } from '../ui.js';
+import { errorBox, formatTime, question, showQuestions } from '../ui.js';
 import { limits } from '../limits.js';
 import { menuItem, menuPoint, menuView, placeMenu } from '../menu.js';
 import { say } from '../say.js';
@@ -222,13 +222,13 @@ export function mountOwner(root: HTMLElement, api: Api, go: (path: string) => vo
     if (menu === null) return nothing;
     const { kind, id } = menu;
     const pick = (run: () => void) => () => { closeMenu(false); run(); };
-    if (kind === 'invite') return menuView(say.owner.inviteOptions, [menuItem('revoke', icons.block(), say.owner.revokeInvite, pick(() => void revoke(id)), true)], () => closeMenu());
+    if (kind === 'invite') return menuView(say.owner.inviteOptions, [menuItem('revoke', icons.block(), say.owner.revokeInvite, pick(() => { asking = { kind: 'revoke', id, busy: false }; update(); }), true)], () => closeMenu());
     const m = members.find((x) => x.gomId === id);
     if (m === undefined) return nothing;
     return menuView(say.friends.optionsFor(m.displayName), m.disabled
       ? [menuItem('enable', icons.unlock(), say.owner.enable, pick(() => void setDisabled(id, false)))]
       : [menuItem('reset', icons.key(), say.owner.makeReset, pick(() => void makeReset(id))),
-        menuItem('disable', icons.lock(), say.owner.disable, pick(() => void setDisabled(id, true)), true)], () => closeMenu());
+        menuItem('disable', icons.lock(), say.owner.disable, pick(() => { asking = { kind: 'lock', id, busy: false }; update(); }), true)], () => closeMenu());
   };
 
   /** Closes the menu; by Escape, a tap outside or "Đóng", the focus goes back to the row's "...". */
@@ -294,7 +294,7 @@ export function mountOwner(root: HTMLElement, api: Api, go: (path: string) => vo
     <li class="li" data-contact=${c.id}>
       <div class="t"><small>${formatTime(c.createdAt)}${c.replyTo === null ? nothing : html` · ${say.owner.contactReply(c.replyTo)}`}</small>
         <span class="request-note">${c.body}</span></div>
-      <button class="btn secondary small" type="button" data-delete-contact @click=${() => answer(() => api.deleteContact(c.id))}>${say.owner.remove}</button>
+      <button class="btn secondary small" type="button" data-delete-contact @click=${() => { asking = { kind: 'letter', id: c.id, busy: false }; update(); }}>${say.owner.remove}</button>
     </li>`;
 
   const contactsView = () => html`
@@ -347,8 +347,33 @@ export function mountOwner(root: HTMLElement, api: Api, go: (path: string) => vo
     }
   };
 
-  const view = () => html`<div class="page owner-part" data-owner-part=${part}>${errorBox(error)}${body()}</div>${menuOf()}`;
-  const update = () => { render(view(), root); placeMenu(root.querySelector<HTMLElement>('[data-row-actions]'), menu?.at); };
+  /** The question being asked before something hard to undo: locking an account, revoking an invite, deleting a contact letter. */
+  let asking: { kind: 'lock' | 'revoke' | 'letter'; id: string; busy: boolean } | null = null;
+  const questionView = () => {
+    if (asking === null) return nothing;
+    const a = asking;
+    const no = () => { asking = null; update(); };
+    const yes = (run: () => Promise<void>) => () => { a.busy = true; update(); void run().then(() => { asking = null; update(); }); };
+    if (a.kind === 'lock') {
+      const m = members.find((x) => x.gomId === a.id);
+      if (m === undefined) return nothing;
+      return question({ title: say.owner.lockQ, thing: html`<b>${m.displayName}</b><small>@${m.gomId}</small>`, effect: say.owner.lockEffect, act: say.owner.lockAct, danger: true, busy: a.busy,
+        onYes: yes(() => setDisabled(a.id, true)), onNo: no });
+    }
+    if (a.kind === 'revoke') {
+      const i = invites.find((x) => x.id === a.id);
+      if (i === undefined) return nothing;
+      return question({ title: say.owner.revokeQ, thing: html`<b>${STATUS[i.status]}</b><small>${say.owner.inviteLine(i.uses, String(i.maxUses ?? '∞'), formatTime(i.createdAt), say.owner.expires(formatTime(i.expiresAt)))}</small>`, effect: say.owner.revokeEffect, act: say.owner.revokeAct, danger: true, busy: a.busy,
+        onYes: yes(() => revoke(a.id)), onNo: no });
+    }
+    const c = contacts.find((x) => x.id === a.id);
+    if (c === undefined) return nothing;
+    return question({ title: say.owner.letterQ, thing: html`<small>${formatTime(c.createdAt)}</small><span class="request-note">${c.body}</span>`, effect: say.owner.letterEffect, act: say.owner.letterAct, danger: true, busy: a.busy,
+      onYes: yes(async () => { await answer(() => api.deleteContact(a.id)); }), onNo: no });
+  };
+
+  const view = () => html`<div class="page owner-part" data-owner-part=${part}>${errorBox(error)}${body()}</div>${menuOf()}${questionView()}`;
+  const update = () => { render(view(), root); placeMenu(root.querySelector<HTMLElement>('[data-row-actions]'), menu?.at); showQuestions(root); };
 
   const show = (issued: Issued, note: string) => { link = { url: origin + issued.path, note }; copied = ''; error = null; };
 

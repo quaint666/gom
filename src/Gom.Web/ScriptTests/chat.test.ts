@@ -217,6 +217,15 @@ describe('chat: the list', () => {
     expect(rows()[0]!.getAttribute('href')).toBe(`/c/${C1}`);
   });
 
+  it('writes "Gọi" and "Thông tin" under the call and info icons of a chat, so they are easy to find', async () => {
+    start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [msg(1, 'minh')] }, api: {} });
+    await flush();
+    const words = (sel: string) => text(root.querySelector(`${sel} .lbl`)!);
+    expect(words('[data-info]')).toBe('Thông tin');
+    expect(words('[data-info-page-open]')).toBe('Thông tin');
+    if (root.querySelector('[data-call-start]')) expect(words('[data-call-start]')).toBe('Gọi');
+  });
+
   it('always has links to friends and settings', async () => {
     start();
     await flush();
@@ -4832,18 +4841,18 @@ describe('chat: pictures and files', () => {
     card.dispatchEvent(tap);
     await flush();
     expect(tap.defaultPrevented).toBe(true);
-    expect(text(root.querySelector('[data-app-file-panel]')!)).toContain('thiep_tet.APK');
-    root.querySelector<HTMLButtonElement>('[data-app-file-no]')!.click();
+    expect(text(root.querySelector('[data-question]')!)).toContain('thiep_tet.APK');
+    root.querySelector<HTMLButtonElement>('[data-question-no]')!.click();
     await flush();
-    expect(root.querySelector('[data-app-file-panel]')).toBeNull();
+    expect(root.querySelector('[data-question]')).toBeNull();
     expect(saved).toEqual([]);
 
     card.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
     await flush();
-    root.querySelector<HTMLButtonElement>('[data-app-file-yes]')!.click();
+    root.querySelector<HTMLButtonElement>('[data-question-yes]')!.click();
     await flush();
     expect(saved).toEqual(['/api/attachments/f1']);
-    expect(root.querySelector('[data-app-file-panel]')).toBeNull();
+    expect(root.querySelector('[data-question]')).toBeNull();
     click.mockRestore();
   });
 

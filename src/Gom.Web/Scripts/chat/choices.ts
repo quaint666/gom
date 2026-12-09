@@ -5,7 +5,7 @@ import { lookPicker, type LookTab } from '../lookpicker.js';
 import { dismissDialog } from '../motion.js';
 import { say } from '../say.js';
 import type { Palette, Pattern } from '../theme.js';
-import { errorBox, outside, segmented } from '../ui.js';
+import { errorBox, outside, question, segmented } from '../ui.js';
 import type { Page } from './page.js';
 
 /** Zalo's choices, which the family knows. The phone works out the end, so "8 in the morning" is its own morning. */
@@ -86,11 +86,11 @@ export function createChoices(page: Page, chat: ChoicesContext) {
       </dialog>`;
   };
 
-  /** The question before an app file is saved. "Không" is the easy answer; "Vẫn tải" saves it as the card's link would have. */
+  /** The question before an app file is saved, in the one shape of Gom's questions. "Không" is the easy answer; "Vẫn tải" saves it as the card's link would have. */
   const appFileView = () => {
     const a = appFile;
     if (a === null) return nothing;
-    const close = () => dismissDialog(root.querySelector('[data-app-file-panel]'), () => { appFile = null; update(); });
+    const close = () => dismissDialog(root.querySelector('[data-question]'), () => { appFile = null; update(); });
     const save = () => {
       const link = document.createElement('a');
       link.href = `/api/attachments/${a.id}`;
@@ -98,17 +98,7 @@ export function createChoices(page: Page, chat: ChoicesContext) {
       link.click();
       close();
     };
-    return html`
-      <dialog class="pcard appq" aria-labelledby="appfile-q" aria-describedby="appfile-note" data-app-file-panel data-modal @close=${close}
-        @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); close(); } }}>
-        <h2 id="appfile-q">${say.chat.appFileQ}</h2>
-        <p id="appfile-note" class="hint">${say.chat.appFileNote}</p>
-        <p class="hint"><b>${a.name}</b></p>
-        <div class="pcard-actions">
-          <button class="btn secondary" type="button" data-app-file-no @click=${close}>${say.common.no}</button>
-          <button class="btn secondary danger-text" type="button" data-app-file-yes @click=${save}>${say.chat.appFileYes}</button>
-        </div>
-      </dialog>`;
+    return question({ title: say.chat.appFileQ, thing: html`<b>${a.name}</b>`, effect: say.chat.appFileNote, act: say.chat.appFileYes, danger: true, onYes: save, onNo: close });
   };
 
   /** Shows the new state at once, and puts it back with the reason if the server says no. */

@@ -190,8 +190,42 @@ describe('owner: switching members off and on', () => {
     await flush();
     (await menuOf('minh')).querySelector<HTMLButtonElement>('button[data-disable]')!.click();
     await flush();
+    expect(a.disableMember).not.toHaveBeenCalled();   // asked first
+    root.querySelector<HTMLButtonElement>('[data-question-yes]')!.click();
+    await flush();
     expect(a.disableMember).toHaveBeenCalledWith('minh');
     expect(a.members).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks before locking an account in one shape: what it is, who, what happens, a button named for the act, the way out', async () => {
+    const a = api();
+    mountOwner(root, a, vi.fn(), 'https://gom.test', 'members');
+    await flush();
+    (await menuOf('minh')).querySelector<HTMLButtonElement>('button[data-disable]')!.click();
+    await flush();
+    const q = root.querySelector<HTMLElement>('[data-question]')!;
+    expect(text(q.querySelector('h2')!)).toBe('Khóa tài khoản này?');
+    expect(text(q.querySelector('[data-question-thing]')!)).toContain('Minh');
+    expect(text(q.querySelector('[data-question-thing]')!)).toContain('@minh');
+    expect(text(q.querySelector('.hint')!)).toContain('đăng xuất khỏi mọi thiết bị');
+    expect(text(q.querySelector('[data-question-yes]')!)).toBe('Khóa tài khoản');
+    expect(text(q.querySelector('[data-question-no]')!)).toBe('Không');
+    q.querySelector<HTMLButtonElement>('[data-question-no]')!.click();
+    await flush();
+    expect(root.querySelector('[data-question]')).toBeNull();
+    expect(a.disableMember).not.toHaveBeenCalled();
+  });
+
+  it('leaves the account alone when the question is closed with Escape', async () => {
+    const a = api();
+    mountOwner(root, a, vi.fn(), 'https://gom.test', 'members');
+    await flush();
+    (await menuOf('minh')).querySelector<HTMLButtonElement>('button[data-disable]')!.click();
+    await flush();
+    root.querySelector('[data-question]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await flush();
+    expect(root.querySelector('[data-question]')).toBeNull();
+    expect(a.disableMember).not.toHaveBeenCalled();
   });
 
   it('enables a member and reloads the list', async () => {
@@ -209,6 +243,8 @@ describe('owner: switching members off and on', () => {
     mountOwner(root, a, vi.fn(), 'https://gom.test', 'members');
     await flush();
     (await menuOf('minh')).querySelector<HTMLButtonElement>('button[data-disable]')!.click();
+    await flush();
+    root.querySelector<HTMLButtonElement>('[data-question-yes]')!.click();
     await flush();
     expect(root.querySelector('[role="alert"]')).not.toBeNull();
   });

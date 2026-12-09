@@ -37,6 +37,11 @@ form { display: flex; flex-direction: column; gap: 14px; }
 .input .prefix { color: var(--muted); }
 .hint { margin-block-start: 6px; font-size: 13px; color: var(--muted); }
 
+/* a label with something at its far end ("Quên mật khẩu?" beside Mật khẩu) */
+.label-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.label-row label { margin-block-end: 6px; }
+.linkish { min-block-size: 44px; padding: 0; border: 0; background: none; color: var(--link); font: inherit; font-size: 14px; font-weight: 600; text-decoration: underline; cursor: pointer; }
+
 /* buttons */
 .btn {
   display: flex; align-items: center; justify-content: center; gap: 8px; min-block-size: 48px; inline-size: 100%; padding-inline: 16px;
@@ -56,6 +61,8 @@ form { display: flex; flex-direction: column; gap: 14px; }
   background: transparent; color: var(--muted); cursor: pointer; text-decoration: none;
 }
 .ib:hover { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); }
+.ib.lab { align-content: center; justify-items: center; inline-size: auto; min-inline-size: 56px; block-size: 52px; padding-inline: 8px; border-radius: 16px; }
+.ib.lab .lbl { font-size: 13px; font-weight: 600; line-height: 1.2; }
 .ib:active { background: color-mix(in srgb, var(--text) 16%, transparent); }
 .ib[aria-pressed="true"] { color: var(--link); }
 
