@@ -1,28 +1,26 @@
 import { render } from 'lit-html';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { lookPicker, type LookPicker, type LookTab } from '../Scripts/lookpicker.js';
-import { GRADIENTS, PALETTES, PATTERNS } from '../Scripts/theme.js';
+import { PALETTES, PATTERNS } from '../Scripts/theme.js';
 
 const box = document.createElement('div');
 afterEach(() => { render(null, box); localStorage.clear(); });
 
 function draw(over: Partial<LookPicker> = {}) {
-  const o: LookPicker = { tab: 'colour', onTab: vi.fn(), palette: 'sage', pattern: 'plain', each: false, onPalette: vi.fn(), onPattern: vi.fn(), ...over };
+  const o: LookPicker = { tab: 'colour', onTab: vi.fn(), palette: 'ngoc', pattern: 'plain', each: false, onPalette: vi.fn(), onPattern: vi.fn(), ...over };
   render(lookPicker(o), box);
   return o;
 }
 const values = (selector: string) => [...box.querySelectorAll<HTMLInputElement>(`${selector} input`)].map((i) => i.value);
 
 describe('the colour and background picker', () => {
-  it('shows one group at a time: the plain colours, the gradients, or the backgrounds', () => {
+  it('shows one group at a time: the five pairs, or the backgrounds', () => {
     draw({ tab: 'colour' });
-    expect(values('[data-look-colours]')).toEqual(PALETTES.filter((p) => !GRADIENTS.includes(p)));
-    expect(box.querySelector('[data-look-gradients], [data-look-patterns]')).toBeNull();
-    draw({ tab: 'gradient' });
-    expect(values('[data-look-gradients]')).toEqual([...GRADIENTS]);
+    expect(values('[data-look-colours]')).toEqual([...PALETTES]);
+    expect(box.querySelector('[data-look-patterns]')).toBeNull();
     draw({ tab: 'pattern' });
     expect(values('[data-look-patterns]')).toEqual([...PATTERNS]);
-    expect(box.querySelectorAll('[role="tab"]')).toHaveLength(3);
+    expect(box.querySelectorAll('[role="tab"]')).toHaveLength(2);
     expect(box.querySelector('[role="tab"][aria-selected="true"]')!.getAttribute('data-look-tab')).toBe('pattern');
   });
 
@@ -37,28 +35,28 @@ describe('the colour and background picker', () => {
   });
 
   it('draws the choice in a preview and names it in a caption, but not on the dots and tiles', () => {
-    draw({ tab: 'gradient', palette: 'sunset', pattern: 'waves' });
+    draw({ tab: 'colour', palette: 'man', pattern: 'waves' });
     const preview = box.querySelector('[data-look-preview]')!;
-    expect(preview.getAttribute('data-palette')).toBe('sunset');
+    expect(preview.getAttribute('data-palette')).toBe('man');
     expect(preview.querySelector('.backdrop')!.getAttribute('data-pattern')).toBe('waves');
-    expect(box.querySelector('[data-look-caption]')!.textContent).toBe('Hoàng hôn · Sóng');
+    expect(box.querySelector('[data-look-caption]')!.textContent).toBe('Mận · Sóng');
     // every name is there for a screen reader, hidden from the eye
-    const labels = [...box.querySelectorAll('[data-look-gradients] label')];
+    const labels = [...box.querySelectorAll('[data-look-colours] label')];
     expect(labels.every((l) => l.querySelector('.sr-only') !== null && l.querySelectorAll('span:not(.sr-only):not(.dot)').length === 0)).toBe(true);
   });
 
   it('shows what this device last heard of when nothing is chosen, and tells the page what is chosen or which tab is wanted', () => {
-    localStorage.setItem('gom-palette', 'jade');
+    localStorage.setItem('gom-palette', 'la');
     localStorage.setItem('gom-pattern', 'dots');
     const o = draw({ tab: 'pattern', each: true, palette: null, pattern: null });
-    expect(box.querySelector('[data-look-preview]')!.getAttribute('data-palette')).toBe('jade');
+    expect(box.querySelector('[data-look-preview]')!.getAttribute('data-palette')).toBe('la');
     expect(box.querySelector('[data-look-preview] .backdrop')!.getAttribute('data-pattern')).toBe('dots');
     const waves = box.querySelector<HTMLInputElement>('[data-look-patterns] input[value="waves"]')!;
     waves.checked = true; waves.dispatchEvent(new Event('change'));
     expect(o.onPattern).toHaveBeenCalledWith('waves');
     box.querySelector<HTMLButtonElement>('[data-look-tab="colour"]')!.click();
     expect(o.onTab).toHaveBeenCalledWith('colour' satisfies LookTab);
-    const o2 = draw({ tab: 'colour', each: true, palette: 'sea' });
+    const o2 = draw({ tab: 'colour', each: true, palette: 'troi' });
     const each = box.querySelector<HTMLInputElement>('[data-look-colours] input[value=""]')!;
     each.checked = true; each.dispatchEvent(new Event('change'));
     expect(o2.onPalette).toHaveBeenCalledWith(null);

@@ -1273,7 +1273,7 @@ namespace Gom.Web.Migrations
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)")
-                        .HasDefaultValue("sage")
+                        .HasDefaultValue("ngoc")
                         .HasColumnName("palette");
 
                     b.Property<string>("PasswordHash")

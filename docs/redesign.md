@@ -1,6 +1,6 @@
 # The 3.0.0 redesign: Gom's own look
 
-Planning record, 2026-12-07 and 2026-12-08. Nothing here is built. **Decided** means H agreed; **as drawn** means it is in the drawings and
+Planning record, 2026-12-07 to 2026-12-09. Part A is built (#353 to #365); part B (the look) is built in a stack of PRs, and this file is updated in the PR that builds each part. **Decided** means H agreed; **as drawn** means it is in the drawings and
 H has not objected, but did not rule on it; **open** is listed in section 14. Claims are marked **[verified]** (seen in code or real
 output), **[stated]** or **[inferred]**, as in `next-session.md`.
 
@@ -19,7 +19,7 @@ build works from.
 - No online presence or status.
 
 ## 2. Colour (decided)
-Five fixed pairs replace the palettes and gradients: **Ngọc** (default), **Lá**, **Trời**, **Đào**, **Nghệ**. Nobody can choose an
+Five fixed pairs replace the palettes and gradients: **Ngọc** (default), **Lá**, **Trời**, **Mận**, **Nghệ** (codes `ngoc`, `la`, `troi`, `man`, `nghe`). Đào was too close to the danger red (0.05 apart in OKLab), so it became Mận, a plum. Nobody can choose an
 unreadable combination. A conversation's pair is the same for everyone in it and anyone in it may change it; your default is on your
 account; light, dark and pure black are per device.
 
@@ -28,9 +28,11 @@ account; light, dark and pure black are per device.
 | Ngọc | `#DCEFE6` / `#C0DED1` | `#2F6F66` | `#80C2B5` |
 | Lá | `#DFEDDC` / `#C6DCC1` | `#3D6B35` | `#9CCB8E` |
 | Trời | `#DDE8F0` / `#C3D6E4` | `#2C5F88` | `#8FC1E8` |
-| Đào | `#F3E0DC` / `#E6C7C0` | `#97463F` | `#F0A79F` |
+| Mận | `#F0DFE9` / `#E2C6D5` | `#7B3B6A` | `#E2A7D1` |
 | Nghệ | `#F2E6C4` / `#E4D29E` | `#7C5A0E` | `#E0BC6A` |
 
+- Mận's dark values are a first pass by turning the hue of the others; they pass the contrast test but have not been judged by eye on a screen.
+- A pair is one whole set of tokens (`[data-palette="man"]` in `00-tokens.css`: paper, words, accent, light and dark), so a conversation that carries its own pair, and a pure black set per pair, take all of it. Your bubble is the deep colour in every mode (`--out`), white words on it.
 - Light, every pair: page `#F5ECDC`, surface `#FDF9F1`, soft `#EADFCB`, line `#E4D8C2`, control edge `#8A7F6B`, text `#26231F`, quiet
   text `#5E574D`, danger `#9A2C1E`.
 - Dark takes your colour all through, noticeable and not loud:
@@ -40,7 +42,7 @@ account; light, dark and pure black are per device.
 | Ngọc | `#101818` | `#1E2B2A` | `#2B3C3A` | `#314140` | `#778E8B` | `#B3C2BE` | `#223130` | `#1E453D` |
 | Lá | `#111810` | `#202B1E` | `#2E3D2C` | `#344331` | `#7C8F78` | `#B6C3B0` | `#233021` | `#2A4531` |
 | Trời | `#0F171F` | `#1C2936` | `#2A3A4B` | `#2F4152` | `#748AA1` | `#B2BFCD` | `#1F2D3D` | `#263E55` |
-| Đào | `#1C1211` | `#312120` | `#442F2E` | `#4B3533` | `#9B7E7B` | `#CCB9B5` | `#342523` | `#523230` |
+| Mận | `#1A1218` | `#2D212B` | `#402F3C` | `#473542` | `#957E8E` | `#C8B9C1` | `#30252E` | `#4B3246` |
 | Nghệ | `#19150A` | `#2C2515` | `#3E341E` | `#453A22` | `#948564` | `#CABDA0` | `#2F2817` | `#4C3D12` |
 
 - Pure black: page and wall `#000000`; surfaces, soft and lines are the dark ones mixed about 70 to 75% over black.
@@ -57,8 +59,9 @@ Twelve replace the 34: Trơn, Gạch men hoa, Gạch bông, Đá mài, Hoa chanh
 Hoa mai, Hoa đào, Bát cơm. The floor tiles repeat densely and are drawn fainter (about 70%). The new tile art is outside the repository
 and has to be added to `wwwroot/patterns`.
 
-**Today's choices** (24 colours, 18 gradients, 34 backgrounds): each colour or gradient becomes the nearest of the five, a dropped
-background becomes Trơn (decided).
+**Today's choices** (24 colours, 18 gradients, 34 backgrounds): every colour choice is reset to the default, Ngọc, on the account and on each
+conversation and member (decided 2026-12-09: users will not mind; migration `FivePairs`). Eight backgrounds carry over (Trơn, Gạch bông, Nón lá, Bánh chưng,
+Trống đồng as Bánh trung thu, Hoa sen, Hoa mai, Bông lúa as Bát cơm); the rest become Trơn.
 
 ## 4. Type, space and access
 - Be Vietnam Pro stays (decided): drawn for Vietnamese. No font change.
@@ -160,7 +163,7 @@ Cost: the pages already cross-fade; only a phone's chat has its own slide (`slid
 - Four pins, not five (`MaxPinnedConversations` is 5 **[verified]**); a stored pin order (today the latest pin is first **[verified]**).
 - Stickers: ownership, saving and hiding, the owner's removal, the pack shown from a message.
 - Stop the 90-day sign-out for a device in daily use (decided). QR sign-in stays with the encryption session.
-- Mapping today's colour and background choices (section 3), per account and per conversation.
+- Resetting today's colour choices and mapping the backgrounds (section 3), per account and per conversation.
 - The in-chat search very likely shows two ✕ in Chrome (the browser's and Gom's) **[inferred, not tried]**.
 
 ## 9. Server (one small change, from the first plan)

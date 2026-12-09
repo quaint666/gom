@@ -21,22 +21,17 @@ export type Choice = 'system' | Scheme;
 export const chosenScheme = (): Choice => storedScheme() ?? 'system';
 export const chooseScheme = (choice: Choice): void => applyScheme(choice === 'system' ? null : choice);
 
-/** The colours a person can choose, in the order Settings shows them. The codes are Chat/Appearance.cs's (a server test checks). */
-export const PALETTES = ['sage', 'sea', 'lotus', 'turmeric', 'lavender', 'graphite', 'jade', 'indigo', 'plum', 'lacquer', 'coffee', 'moss', 'clay', 'sky', 'wine', 'rice',
-  'dragonfruit', 'cherry', 'orchid', 'mangosteen', 'cobalt', 'lagoon', 'lemongrass', 'stone',
-  'sunset', 'nightsea', 'forest', 'blossom', 'ember', 'candy', 'aurora', 'lime',
-  'orchidlagoon', 'plumwine', 'mist', 'dragonnight', 'cocoa', 'cobaltmist', 'honey', 'cherrynight', 'ocean', 'dragonsun'] as const;
-/** The last eighteen are gradients (`--mine` in Styles/00-tokens.css): Settings shows them on their own, as "Chuyển màu". */
-export const GRADIENTS: readonly Palette[] = PALETTES.slice(24);
+/** The five pairs a person can choose, in the order Settings shows them. The codes are Chat/Appearance.cs's (a server test checks). */
+export const PALETTES = ['ngoc', 'la', 'troi', 'man', 'nghe'] as const;
 export type Palette = typeof PALETTES[number];
 export const isPalette = (value: unknown): value is Palette => typeof value === 'string' && (PALETTES as readonly string[]).includes(value);
 
 const PALETTE_KEY = 'gom-palette';
 
-/** The colour this device last heard of (Settings, or the account on the last page); sage until then. */
+/** The colour this device last heard of (Settings, or the account on the last page); Ngọc until then. */
 export function storedPalette(): Palette {
   try { const value = localStorage.getItem(PALETTE_KEY); if (isPalette(value)) return value; } catch { /* storage off */ }
-  return 'sage';
+  return 'ngoc';
 }
 
 /**
@@ -44,7 +39,7 @@ export function storedPalette(): Palette {
  * gives the browser's bar the same colour.
  */
 export function applyPalette(palette: Palette, root: HTMLElement = document.documentElement): void {
-  if (palette === 'sage') delete root.dataset['palette']; else root.dataset['palette'] = palette;
+  if (palette === 'ngoc') delete root.dataset['palette']; else root.dataset['palette'] = palette;
   try { localStorage.setItem(PALETTE_KEY, palette); } catch { /* remembered for this page only */ }
   syncThemeColor(root);
 }

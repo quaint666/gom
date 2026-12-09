@@ -1,12 +1,10 @@
 import { html, nothing, type TemplateResult } from 'lit-html';
 import { live } from 'lit-html/directives/live.js';
 import { say } from './say.js';
-import { GRADIENTS, PALETTES, PATTERNS, storedPalette, storedPattern, type Palette, type Pattern } from './theme.js';
+import { PALETTES, PATTERNS, storedPalette, storedPattern, type Palette, type Pattern } from './theme.js';
 
-/** The three groups of choices: plain colours, colours that change (gradients), and the background behind the messages. */
-export type LookTab = 'colour' | 'gradient' | 'pattern';
-
-const SOLIDS: readonly Palette[] = PALETTES.filter((p) => !GRADIENTS.includes(p));
+/** The two groups of choices: the colour pair, and the background behind the messages. */
+export type LookTab = 'colour' | 'pattern';
 
 export interface LookPicker {
   tab: LookTab;
@@ -22,7 +20,7 @@ export interface LookPicker {
 }
 
 /**
- * Colour and background, chosen by sight: a small preview of a conversation in the choice, three tabs, and the open tab's dots or
+ * Colour and background, chosen by sight: a small preview of a conversation in the choice, two tabs, and the open tab's dots or
  * tiles in a box that scrolls (the tabs, the preview and the caption stay where they are). Names are for screen readers and the
  * caption; the dots and tiles carry none. Settings and a conversation's own look both draw it.
  */
@@ -47,9 +45,7 @@ export function lookPicker(o: LookPicker): TemplateResult {
 
   const [group, note] = o.tab === 'colour' ? [html`
       <fieldset class="swatches" data-look-colours><legend class="sr-only">${say.chat.lookColour}</legend>
-        ${o.each ? eachDot : nothing}${SOLIDS.map(dot)}</fieldset>`, say.settings.paletteNote]
-    : o.tab === 'gradient' ? [html`
-      <fieldset class="swatches" data-look-gradients><legend class="sr-only">${say.chat.lookGradient}</legend>${GRADIENTS.map(dot)}</fieldset>`, say.settings.gradientsNote]
+        ${o.each ? eachDot : nothing}${PALETTES.map(dot)}</fieldset>`, say.settings.paletteNote]
     : [html`
       <fieldset class="patterns" data-look-patterns><legend class="sr-only">${say.chat.lookPattern}</legend>
         ${o.each ? tile(null) : nothing}${PATTERNS.map(tile)}</fieldset>`, say.settings.patternNote];
@@ -59,7 +55,7 @@ export function lookPicker(o: LookPicker): TemplateResult {
       <span class="backdrop" data-pattern=${shownPattern}></span>
       <div class="look-bubbles"><span class="lb them">${say.chat.lookThem}</span><span class="lb me">${say.chat.lookMe}</span></div>
     </div>
-    <div class="tabs" role="tablist" aria-label=${say.chat.look}>${tab('colour', say.chat.lookColour)}${tab('gradient', say.chat.lookGradient)}${tab('pattern', say.chat.lookPattern)}</div>
+    <div class="tabs" role="tablist" aria-label=${say.chat.look}>${tab('colour', say.chat.lookColour)}${tab('pattern', say.chat.lookPattern)}</div>
     <p class="hint look-note" id="look-tab-note">${note}</p>
     <div class="look-body" role="tabpanel" aria-describedby="look-tab-note">${group}</div>
     <p class="look-caption" data-look-caption><b>${colourName}</b> · ${patternName}</p>`;

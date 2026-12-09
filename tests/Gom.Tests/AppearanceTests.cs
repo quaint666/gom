@@ -22,17 +22,17 @@ public partial class AppearanceTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
-    public async Task Everyone_starts_in_sage_and_a_colour_they_choose_follows_them_to_every_device()
+    public async Task Everyone_starts_in_Ngoc_and_a_colour_they_choose_follows_them_to_every_device()
     {
         var (user, cookie) = await app.Member();
-        Assert.Equal("sage", await PaletteOf(cookie));
-        using (var r = await app.Call(HttpMethod.Put, "/api/me/palette", new { palette = "lotus" }, cookie)) Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
-        Assert.Equal("lotus", await PaletteOf(await app.SignIn(user.GomId)));
+        Assert.Equal("ngoc", await PaletteOf(cookie));
+        using (var r = await app.Call(HttpMethod.Put, "/api/me/palette", new { palette = "man" }, cookie)) Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
+        Assert.Equal("man", await PaletteOf(await app.SignIn(user.GomId)));
     }
 
     [Theory]
-    [InlineData("pink")]
-    [InlineData("Sea")]
+    [InlineData("sage")]
+    [InlineData("Troi")]
     [InlineData("")]
     [InlineData(null)]
     public async Task Only_a_colour_Gom_has_is_accepted(string? palette)
@@ -41,7 +41,7 @@ public partial class AppearanceTests(AppFixture app) : IClassFixture<AppFixture>
         using var r = await app.Call(HttpMethod.Put, "/api/me/palette", new { palette }, cookie);
         Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
         Assert.Equal("invalid_palette", (await AppFixture.Json(r)).GetProperty("error").GetString());
-        Assert.Equal("sage", await PaletteOf(cookie));
+        Assert.Equal("ngoc", await PaletteOf(cookie));
     }
 
     [Fact]
@@ -53,8 +53,8 @@ public partial class AppearanceTests(AppFixture app) : IClassFixture<AppFixture>
 
         var css = Source("wwwroot", "css", "gom.css");
         var blocks = CssBlock().Matches(css).Select(m => m.Groups[1].Value).ToList();
-        Assert.Equal(Appearance.Palettes.Skip(1), blocks);   // sage is the default, in its own block
-        Assert.Contains(":root, [data-palette=\"sage\"] {", css);
+        Assert.Equal(Appearance.Palettes.Skip(1), blocks);   // Ngọc is the default, in the :root block too
+        Assert.Contains(":root, [data-palette=\"ngoc\"] {", css);
 
         foreach (var table in new[] { "vi.ts", "en.ts" })
         {
@@ -94,9 +94,9 @@ public partial class AppearanceTests(AppFixture app) : IClassFixture<AppFixture>
         var css = Source("wwwroot", "css", "gom.css");
         var tiles = Appearance.Patterns.Skip(1).Except(Appearance.Washes).ToList();
         Assert.Equal(tiles, PatternRule().Matches(css).Select(m => m.Groups[1].Value));   // plain has no tile, a wash has none either
-        // The mix the contrast test works out (22% light, 48% dark, 24% pure black) is the one the stylesheet draws.
-        Assert.Contains("light-dark(color-mix(in srgb, var(--btn) 22%, var(--bg)), color-mix(in srgb, var(--btn) 48%, var(--bg)))", css);
-        Assert.Contains("light-dark(color-mix(in srgb, var(--btn) 22%, var(--bg)), color-mix(in srgb, var(--btn) 24%, var(--bg)))", css);
+        // The mix the contrast test works out (18% light, 48% dark, 24% pure black) is the one the stylesheet draws.
+        Assert.Contains("light-dark(color-mix(in srgb, var(--btn) 18%, var(--bg)), color-mix(in srgb, var(--btn) 48%, var(--bg)))", css);
+        Assert.Contains("light-dark(color-mix(in srgb, var(--btn) 18%, var(--bg)), color-mix(in srgb, var(--btn) 24%, var(--bg)))", css);
         foreach (var wash in Appearance.Washes) Assert.Matches($@"\.backdrop\[data-pattern=""{wash}""\] \{{ background: ", css);
         Assert.Equal(Appearance.Patterns.TakeLast(Appearance.Washes.Count), Appearance.Washes);   // the washes come last
         foreach (var code in tiles)
@@ -121,46 +121,55 @@ public partial class AppearanceTests(AppFixture app) : IClassFixture<AppFixture>
         }
     }
 
-    /// <summary>
-    /// Every colour, light and dark: white on the button, links on the page, the tint's text on the tint, the words and times on your
-    /// own bubble, and grey text (a day, a notice) where it crosses the background's pattern, all at least 4.5 to 1 (WCAG AA), worked
-    /// out from the stylesheet itself.
-    /// </summary>
-    [Fact]
-    public void Every_colour_is_readable_in_light_in_dark_and_on_pure_black()
+    /// <summary>A pair's block of tokens, and the pure black set that goes with it: the five pairs, read from the stylesheet itself.</summary>
+    private static List<(string Code, Dictionary<string, (string Light, string Dark)> Tokens, Dictionary<string, string> Black)> Pairs()
     {
         var css = Source("wwwroot", "css", "gom.css");
-        var neutrals = Tokens(css[css.IndexOf(":root {", StringComparison.Ordinal)..css.IndexOf("\n}\n", StringComparison.Ordinal)]);
-        var sageAt = css.IndexOf(":root, [data-palette=\"sage\"] {", StringComparison.Ordinal);
-        var palettes = new Dictionary<string, Dictionary<string, (string Light, string Dark)>>
+        var result = new List<(string, Dictionary<string, (string, string)>, Dictionary<string, string>)>();
+        foreach (var code in Appearance.Palettes)
         {
-            ["sage"] = Tokens(css[sageAt..css.IndexOf('}', sageAt)]),
-        };
-        foreach (Match m in CssBlock().Matches(css)) palettes[m.Groups[1].Value] = Tokens(css[m.Index..css.IndexOf('}', m.Index)]);
-        Assert.Equal(Appearance.Palettes.Count, palettes.Count);
+            var open = code == Appearance.DefaultPalette ? ":root, [data-palette=\"ngoc\"] {" : $"[data-palette=\"{code}\"] {{";
+            var at = css.IndexOf("\n" + open, StringComparison.Ordinal);
+            Assert.True(at >= 0, $"no block for {code}");
+            var tokens = Tokens(css[at..css.IndexOf('}', at)]);
+            var blackOpen = code == Appearance.DefaultPalette ? ":root[data-black], :root[data-black] [data-palette=\"ngoc\"] {" : $":root[data-black][data-palette=\"{code}\"], :root[data-black] [data-palette=\"{code}\"] {{";
+            var blackAt = css.IndexOf("\n" + blackOpen, StringComparison.Ordinal);
+            Assert.True(blackAt >= 0, $"no pure black set for {code}");
+            var black = Tokens(css[blackAt..css.IndexOf('}', blackAt)]).ToDictionary(k => "--" + k.Key["--black-".Length..], k => k.Value.Dark);
+            Assert.Equal(["--bg", "--border", "--hover", "--muted", "--pat", "--press", "--surface", "--text"], black.Keys.Order());
+            result.Add((code, tokens, black));
+        }
+        return result;
+    }
 
-        // Pure black replaces the dark half of the neutrals (--black-bg for --bg, and so on); the accents keep their dark values.
-        var blackAt = css.IndexOf(":root[data-black] {", StringComparison.Ordinal);
-        Assert.True(blackAt >= 0, "no pure black block");
-        var black = Tokens(css[blackAt..css.IndexOf('}', blackAt)]).ToDictionary(k => "--" + k.Key["--black-".Length..], k => k.Value.Dark);
-        Assert.Equal(["--bg", "--border", "--hover", "--muted", "--press", "--surface", "--text"], black.Keys.Order());
-
+    /// <summary>
+    /// Every pair, light, dark and on pure black: white on the button, links and grey text on the page, the tint's text on the tint,
+    /// the words and times on your own bubble, and grey text where it crosses the background's pattern, all at least 4.5 to 1 (WCAG
+    /// AA), worked out from the stylesheet itself.
+    /// </summary>
+    [Fact]
+    public void Every_pair_is_readable_in_light_in_dark_and_on_pure_black()
+    {
+        var css = Source("wwwroot", "css", "gom.css");
+        var common = Tokens(css[css.IndexOf(":root {", StringComparison.Ordinal)..css.IndexOf("\n}\n", StringComparison.Ordinal)]);
         var low = new List<string>();
-        foreach (var (code, t) in palettes)
+        foreach (var (code, t, black) in Pairs())
             foreach (var mode in new[] { "light", "dark", "black" })
             {
-                string V(Dictionary<string, (string Light, string Dark)> from, string name) =>
-                    mode == "light" ? from[name].Light : mode == "black" && from == neutrals && black.TryGetValue(name, out var b) ? b : from[name].Dark;
+                string V(string name) => mode == "light" ? Pick(name).Light : mode == "black" && black.TryGetValue(name, out var b) ? b : Pick(name).Dark;
+                (string Light, string Dark) Pick(string name) => t.TryGetValue(name, out var v) ? v : common[name];
                 var pairs = new (string What, string Fore, string Back)[]
                 {
-                    ("white on the button", V(neutrals, "--on-btn"), V(t, "--btn")),
-                    ("link on the page", V(t, "--link"), V(neutrals, "--bg")),
-                    ("grey text on a card", V(neutrals, "--muted"), V(neutrals, "--surface")),
-                    ("tint text on the tint", V(t, "--tint-text"), V(t, "--tint")),
-                    ("words on your bubble", V(neutrals, "--text"), V(t, "--out")),
-                    ("times on your bubble", V(neutrals, "--muted"), V(t, "--out")),
-                    ("grey text on the background's pattern", V(neutrals, "--muted"), V(t, "--pat")),
-                    ("grey text on a wash", V(neutrals, "--muted"), Mix(V(neutrals, "--bg"), V(t, "--btn"), mode == "light" ? .22 : mode == "dark" ? .48 : .24)),
+                    ("white on the button", V("--on-btn"), V("--btn")),
+                    ("white on your bubble", V("--on-btn"), V("--out")),
+                    ("link on the page", V("--link"), V("--bg")),
+                    ("link on a card", V("--link"), V("--surface")),
+                    ("grey text on the page", V("--muted"), V("--bg")),
+                    ("grey text on a card", V("--muted"), V("--surface")),
+                    ("words on a card", V("--text"), V("--surface")),
+                    ("tint text on the tint", V("--tint-text"), V("--tint")),
+                    ("grey text on the background's pattern", V("--muted"), V("--pat")),
+                    ("grey text on a wash", V("--muted"), Mix(V("--bg"), V("--btn"), mode == "light" ? .18 : mode == "dark" ? .48 : .24)),
                 };
                 foreach (var (what, fore, back) in pairs)
                 {
@@ -171,65 +180,33 @@ public partial class AppearanceTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Empty(low);
     }
 
-    /// <summary>
-    /// The gradients are the last eighteen colours, and only they have one (--mine): your own messages in white on it, so white must be at
-    /// least 4.5 to 1 on every point of it, worked out in sRGB as browsers draw a linear-gradient by default.
-    /// </summary>
+    /// <summary>The light paper is the same for every pair: only the dark half and the accent change with the pair.</summary>
     [Fact]
-    public void Every_gradient_is_one_of_the_last_eighteen_colours_and_white_is_readable_on_every_point_of_it()
+    public void The_light_paper_is_the_same_in_every_pair()
     {
-        var css = Source("wwwroot", "css", "gom.css");
-        var gradients = new List<string>();
-        var low = new List<string>();
-        foreach (Match m in CssBlock().Matches(css))
-        {
-            var t = Tokens(css[m.Index..css.IndexOf('}', m.Index)]);
-            if (!t.TryGetValue("--mine", out var mine)) continue;
-            gradients.Add(m.Groups[1].Value);
-            Assert.Equal("#FFFFFF", t["--mine-ink"].Light);
-            var stops = Hex().Matches(mine.Light).Select(h => h.Value).ToArray();
-            Assert.True(stops.Length >= 2, $"{m.Groups[1].Value}: a gradient needs two colours or more");
-            Assert.Equal(t["--btn"].Light, stops[0]);   // the buttons take the first colour
-            for (var s = 0; s + 1 < stops.Length; s++)
-                for (var k = 0; k <= 20; k++)
-                {
-                    var point = Mix(stops[s], stops[s + 1], k / 20.0);
-                    var ratio = Contrast("#FFFFFF", point);
-                    if (ratio < 4.5) low.Add($"{m.Groups[1].Value} at {point}: {ratio:0.00}");
-                }
-        }
-        Assert.Equal(Appearance.Palettes.Skip(24), gradients);
-        Assert.Empty(low);
+        var pairs = Pairs();
+        foreach (var name in new[] { "--bg", "--surface", "--text", "--muted", "--border", "--edge", "--hover" })
+            Assert.Single(pairs.Select(p => p.Tokens[name].Light).Distinct());
+        Assert.Equal(Appearance.Palettes.Count, pairs.Select(p => p.Tokens["--btn"].Light).Distinct().Count());
     }
 
     /// <summary>
-    /// A colour must not vanish against the dark page: its button (and every point of a gradient) is at least 2.2 to 1 against the dark
-    /// background, as the least of the colours before it was (Vang, 2.24). A near-black colour was lost there: its dot and its bubble
-    /// had no edge. Not the 3 to 1 of WCAG's non-text rule: white on the button needs 4.5 to 1, and the two together leave too narrow a
-    /// band for the colours Gom has.
+    /// A pair must not vanish against its dark page: its button is at least 2.2 to 1 against the dark page and against pure black, as the
+    /// least of the colours before it was (2.24). Not the 3 to 1 of WCAG's non-text rule: white on the button needs 4.5 to 1, and the two
+    /// together leave too narrow a band.
     /// </summary>
     [Fact]
-    public void No_colour_and_no_point_of_a_gradient_vanishes_against_the_dark_page()
+    public void No_pair_vanishes_against_the_dark_page()
     {
-        var css = Source("wwwroot", "css", "gom.css");
-        var neutrals = Tokens(css[css.IndexOf(":root {", StringComparison.Ordinal)..css.IndexOf("\n}\n", StringComparison.Ordinal)]);
-        var page = neutrals["--bg"].Dark;
-        var sageAt = css.IndexOf(":root, [data-palette=\"sage\"] {", StringComparison.Ordinal);
-        var blocks = new List<(string Code, Dictionary<string, (string Light, string Dark)> Tokens)> { ("sage", Tokens(css[sageAt..css.IndexOf('}', sageAt)])) };
-        foreach (Match m in CssBlock().Matches(css)) blocks.Add((m.Groups[1].Value, Tokens(css[m.Index..css.IndexOf('}', m.Index)])));
         var low = new List<string>();
-        foreach (var (code, t) in blocks)
+        foreach (var (code, t, black) in Pairs())
         {
-            var stops = t.TryGetValue("--mine", out var mine) ? Hex().Matches(mine.Light).Select(h => h.Value).ToArray() : [t["--btn"].Dark];
-            for (var s = 0; s + 1 < Math.Max(stops.Length, 2); s++)
-                for (var k = 0; k <= 20; k++)
-                {
-                    var point = stops.Length == 1 ? stops[0] : Mix(stops[s], stops[s + 1], k / 20.0);
-                    var ratio = Contrast(point, page);
-                    if (ratio < 2.2) low.Add($"{code} at {point}: {ratio:0.00}");
-                }
+            var dark = Contrast(t["--btn"].Dark, t["--bg"].Dark);
+            var pure = Contrast(t["--btn"].Dark, black["--bg"]);
+            if (dark < 2.2) low.Add($"{code} on the dark page: {dark:0.00}");
+            if (pure < 2.2) low.Add($"{code} on pure black: {pure:0.00}");
         }
-        Assert.Empty(low.Distinct());
+        Assert.Empty(low);
     }
 
     private static string Mix(string a, string b, double t)
@@ -281,8 +258,6 @@ public partial class AppearanceTests(AppFixture app) : IClassFixture<AppFixture>
     private static partial Regex Names();
     [GeneratedRegex(@"([a-z]+): '")]
     private static partial Regex NameKey();
-    [GeneratedRegex(@"#[0-9A-Fa-f]{6}")]
-    private static partial Regex Hex();
     [GeneratedRegex(@"(--[a-z-]+):\s*([^;]+);")]
     private static partial Regex Token();
     // The dark half may be a var() with the default dark value as its fallback (pure black overrides it).
@@ -302,20 +277,14 @@ public partial class AppearanceTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.True(tint.Success && title.Success, "the rules of the open row were not found");
         var share = int.Parse(tint.Groups[1].Value, CultureInfo.InvariantCulture) / 100.0;
 
-        var neutrals = Tokens(css[css.IndexOf(":root {", StringComparison.Ordinal)..css.IndexOf("\n}\n", StringComparison.Ordinal)]);
-        var sageAt = css.IndexOf(":root, [data-palette=\"sage\"] {", StringComparison.Ordinal);
-        var palettes = new List<(string, Dictionary<string, (string Light, string Dark)>)> { ("sage", Tokens(css[sageAt..css.IndexOf('}', sageAt)])) };
-        foreach (Match m in CssBlock().Matches(css)) palettes.Add((m.Groups[1].Value, Tokens(css[m.Index..css.IndexOf('}', m.Index)])));
-        Assert.Equal(Appearance.Palettes.Count, palettes.Count);
-
         var low = new List<string>();
-        foreach (var (code, t) in palettes)
+        foreach (var (code, t, _) in Pairs())
             foreach (var light in new[] { true, false })
             {
-                string V(Dictionary<string, (string Light, string Dark)> from, string name) => light ? from[name].Light : from[name].Dark;
-                var back = Mix(V(neutrals, "--surface"), V(t, "--btn"), share);
+                string V(string name) => light ? t[name].Light : t[name].Dark;
+                var back = Mix(V("--surface"), V("--btn"), share);
                 var name = title.Groups[1].Value;
-                foreach (var (what, fore) in new[] { ("title", V(t.ContainsKey(name) ? t : neutrals, name)), ("line under it", V(neutrals, "--muted")) })
+                foreach (var (what, fore) in new[] { ("title", V(name)), ("line under it", V("--muted")) })
                 {
                     var ratio = Contrast(fore, back);
                     if (ratio < 4.5) low.Add($"{code} {(light ? "light" : "dark")}: {what} {ratio:0.00}");
@@ -325,9 +294,8 @@ public partial class AppearanceTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     /// <summary>
-    /// A gradient is fixed to the screen, and a transform or a fade on a bubble or anything around it ends that: each bubble then
-    /// shows the whole gradient, and a phone may leave it so until the page scrolls. So a phone's conversation is never animated
-    /// itself: the browser slides a picture of the page (a view transition), in from the right and out again.
+    /// A phone's conversation is never animated itself: the browser slides a picture of the page (a view transition), in from the
+    /// right and out again.
     /// </summary>
     [Fact]
     public void A_phones_conversation_slides_as_a_picture_and_is_never_animated_itself()
