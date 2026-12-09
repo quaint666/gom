@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApi } from '../Scripts/api.js';
 import { mountAdd } from '../Scripts/pages/add.js';
 import { avatarTone } from '../Scripts/chat/model.js';
@@ -177,6 +177,48 @@ describe('friends page', () => {
       const a = api({ friends: vi.fn(async () => ok(withId)), person: vi.fn(async () => ok({ ...minhCard, cover: null })) });
       mount(a); await flush(); await openFriend('minh');
       expect(root.querySelector('[data-person] button[data-contact-cover], [data-person] button[data-contact-picture]')).toBeNull();
+    });
+
+    describe('on a phone, the phone\'s back button returns from a friend\'s page to the list', () => {
+      const phone = (matches: boolean) => { window.matchMedia = ((q: string) => ({ matches: matches && q.includes('max-width: 899.98px'), media: q })) as typeof window.matchMedia; };
+      let real: typeof window.matchMedia;
+      beforeEach(() => { real = window.matchMedia; history.replaceState(null, '', '/friends'); });
+      afterEach(() => { window.matchMedia = real; vi.restoreAllMocks(); });
+
+      it('opening a friend is an entry of its own in the history; the arrow takes one step back and the pop shows the list', async () => {
+        phone(true);
+        const push = vi.spyOn(history, 'pushState');
+        await mountMinh();
+        expect(push).toHaveBeenCalledTimes(1);
+        expect(history.state).toEqual({ gomContacts: true });
+        expect(root.querySelector('[data-person]')).not.toBeNull();
+        const back = vi.spyOn(history, 'back').mockImplementation(() => { history.replaceState(null, '', '/friends'); dispatchEvent(new PopStateEvent('popstate')); });
+        root.querySelector<HTMLButtonElement>('[data-back]')!.click(); await flush();
+        expect(back).toHaveBeenCalledTimes(1);
+        expect(root.querySelector('[data-person]')).toBeNull();
+        expect(root.querySelector('.contacts')!.getAttribute('data-open')).toBe('');
+      });
+
+      it('a pop to the list entry closes the page, but leaving for another place does not touch it', async () => {
+        phone(true);
+        await mountMinh();
+        history.pushState(null, '', '/');   // another tab
+        dispatchEvent(new PopStateEvent('popstate'));
+        await flush();
+        expect(root.querySelector('[data-person]')).not.toBeNull();
+        history.replaceState({ gomContacts: true }, '', '/friends');   // back to the page's own entry
+        dispatchEvent(new PopStateEvent('popstate')); await flush();
+        expect(root.querySelector('[data-person]')).not.toBeNull();
+      });
+
+      it('a wide screen shows the list beside the page, so nothing is added to the history', async () => {
+        phone(false);
+        const push = vi.spyOn(history, 'pushState');
+        await mountMinh();
+        expect(push).not.toHaveBeenCalled();
+        root.querySelector<HTMLButtonElement>('[data-back]')!.click(); await flush();
+        expect(root.querySelector('[data-person]')).toBeNull();
+      });
     });
 
     it('does not list the groups in common on a friend page (the chat has them)', async () => {

@@ -103,6 +103,8 @@ On a computer the header, messages and bar share the same side edges (12 px); bu
 **Sign-in and the other pages before it** sit behind a full-width iron folding gate; "Quên mật khẩu?" beside the password label; one
 line of small links. The show-password control is an eye icon only.
 
+**Built in the behaviour PR (2026-12-09):** the sign-in foot as drawn (hairline, "Xin tham gia" button, the two small links on one line, at the foot of the window; the same on sign-up and the invite page).
+
 **Settings.** Profile card headed by your cover picture (at the app's 1600 by 600 shape; your wall and floor when you have none), then
 "Cá nhân", "Chủ nhóm Gom", "Ứng dụng". Switches stay in place; a choice among several opens its own page; "Màu và hình nền" has a live
 preview. "Nhãn dán của tôi" is a new row.

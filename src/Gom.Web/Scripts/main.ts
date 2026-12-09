@@ -243,7 +243,7 @@ if (root && SHELL_PAGES.includes(document.body.dataset['page'] ?? '')) {
   });
 } else if (root) {
   switch (document.body.dataset['page']) {
-    case 'signin': mountSignIn(root, api, go, new URLSearchParams(location.search).get('next')); break;
+    case 'signin': mountSignIn(root, api, (path) => location.replace(path), new URLSearchParams(location.search).get('next')); break;   // signed in, the sign-in page is not an entry to go back to
     case 'join': mountJoin(root, api, go, token); break;
     case 'welcome': mountWelcome(root, api, go, new URLSearchParams(location.search).get('group'), document.body.dataset['source'] ?? ''); break;
     case 'signup': mountSignUp(root, api, go); break;

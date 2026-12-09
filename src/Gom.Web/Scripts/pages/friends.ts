@@ -287,7 +287,7 @@ export function mountFriends(root: HTMLElement, api: Api, go: (path: string) => 
   /** The tinted row above the list: how many are waiting for an answer. It opens them on the right. */
   const requestsRow = () => lists.incoming.length === 0 ? nothing : html`
     <button class="item board requests-row" type="button" data-action="open-requests" aria-current=${detail?.kind === 'requests' ? 'true' : nothing}
-      @click=${() => { detail = { kind: 'requests' }; update(); }}>
+      @click=${() => open({ kind: 'requests' })}>
       <span class="av">${icons.users()}</span><span class="t"><b>${say.friends.requestCount(lists.incoming.length)}</b></span><span class="chev">${icons.chevron()}</span></button>`;
 
   const folded = (title: string, mark: string, rows: TemplateResult[]) => rows.length === 0 ? nothing : html`
@@ -384,7 +384,7 @@ export function mountFriends(root: HTMLElement, api: Api, go: (path: string) => 
   const pane = () => html`
     <div class="settings-pane contacts-pane">
       <header class="bar">
-        <button class="ib" type="button" data-back aria-label=${say.common.back} @click=${() => { detail = null; update(); }}>${icons.back()}</button>
+        <button class="ib" type="button" data-back aria-label=${say.common.back} @click=${closeDetail}>${icons.back()}</button>
         <h1>${paneTitle()}</h1>
       </header>
       ${detail === null ? html`<div class="empty welcome" data-pick><div class="big-icon">${icons.users()}</div><p class="lead">${say.friends.pickOne}</p></div>`
@@ -403,7 +403,7 @@ export function mountFriends(root: HTMLElement, api: Api, go: (path: string) => 
 
   /** The "+" menu: one icon over the list, two ways in. */
   const plusMenuOf = () => plusMenu === null ? nothing : menuView(say.friends.plus, [
-    menuItem('add-friend', icons.users(), say.friends.addFriend, () => { plusMenu = null; detail = { kind: 'add' }; update(); root.querySelector<HTMLElement>('#friend-id')?.focus(); }),
+    menuItem('add-friend', icons.users(), say.friends.addFriend, () => { plusMenu = null; open({ kind: 'add' }); root.querySelector<HTMLElement>('#friend-id')?.focus(); }),
     menuItem('new-group', icons.users(), say.friends.newGroup, () => go('/groups/new'))], () => { plusMenu = null; update(); root.querySelector<HTMLElement>('[data-plus]')?.focus(); });
 
   const update = () => {
@@ -415,10 +415,27 @@ export function mountFriends(root: HTMLElement, api: Api, go: (path: string) => 
     if (card !== null && !card.open) { if (typeof card.showModal === 'function') card.showModal(); else card.setAttribute('open', ''); }
   };
 
+  /** A phone shows the list or one page at a time; there a page opened from the list is an entry of its own in the history, so the phone's back button returns to the list (not to the tab before). */
+  const oneAtATime = (): boolean => typeof matchMedia === 'function' && matchMedia('(max-width: 899.98px)').matches;
+  const MARK = 'gomContacts';
+  function open(next: NonNullable<typeof detail>): void {
+    if (detail === null && oneAtATime()) history.pushState({ [MARK]: true }, '', location.pathname + location.search);
+    detail = next;
+    update();
+  }
+  /** The bar's back arrow: the same step as the back button. */
+  function closeDetail(): void {
+    if (history.state?.[MARK] === true) { history.back(); return; }   // the pop closes it
+    detail = null;
+    update();
+  }
+  addEventListener('popstate', () => {
+    if (detail !== null && location.pathname === '/friends' && history.state?.[MARK] !== true && oneAtATime()) { detail = null; update(); }
+  });
+
   /** A friend is opened on the right; their card (wallpaper, about) is fetched once. */
   async function openPerson(p: Person): Promise<void> {
-    detail = { kind: 'person', gomId: p.gomId };
-    update();
+    open({ kind: 'person', gomId: p.gomId });
     if (cards.has(p.gomId) || p.id === undefined) return;
     const result = await api.person(p.id);
     if (!result.ok) return;
