@@ -225,6 +225,7 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
                 t.HasCheckConstraint("ck_conversation_members_joined", "joined_seq >= 0");
                 t.HasCheckConstraint("ck_conversation_members_role", "role IN (0, 1, 2)");
                 t.HasCheckConstraint("ck_conversation_members_cleared", "cleared_seq >= 0");
+                t.HasCheckConstraint("ck_conversation_members_delivered", "delivered_seq >= 0");
             });
             e.Property(x => x.MarkedUnread).HasDefaultValue(false);
             e.Property(x => x.WordsHidden).HasDefaultValue(false);

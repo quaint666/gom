@@ -91,6 +91,11 @@ public class ConversationMember
     public DateTimeOffset? PinnedAt { get; set; }
     /// <summary>Its place among the pins, smallest first; a new pin takes the end. Means nothing while not pinned.</summary>
     public int PinOrder { get; set; }
+    /// <summary>
+    /// The last step of the stream one of this person's devices has said it received: the sender's "delivered". Moved only by that,
+    /// never by reading, so it tells nothing the read receipts switch hides.
+    /// </summary>
+    public long DeliveredSeq { get; set; }
     /// <summary>This person's own colour and background for the conversation, over the shared ones (null: follow those). Theirs alone.</summary>
     public string? OwnPalette { get; set; }
     public string? OwnPattern { get; set; }

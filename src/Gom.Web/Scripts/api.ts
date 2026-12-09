@@ -121,6 +121,8 @@ export interface PushState { key: string; subscribed: boolean; level: PushLevel 
 export interface Conversation {
   /** `peer.gomId` is there only while you are friends (the chat stays after an unfriend or a block; their ID does not). */
   id: string; kind: 'direct' | 'group' | 'announce'; title: string | null; peer: (Omit<Person, 'gomId'> & { gomId: string | null; id: string; deleted?: boolean }) | null; lastSeq: number; lastReadSeq: number;
+  /** How far your devices have said they have it. */
+  deliveredSeq?: number;
   unread: number; lastMessage: LastMessage | null; memberCount?: number; joinApproval?: boolean;
   /** Someone wrote your name (or "@all") in what you have not read; the first such message is `firstMentionId` (`firstMentionSeq`). */
   mentioned?: boolean; firstMentionSeq?: number | null; firstMentionId?: string | null;
@@ -262,7 +264,7 @@ export interface Api {
   /** "Still here", every `aliveSeconds` while in a call. */
   callAlive(id: string): Promise<Result<void>>;
   /** How far the other members have read. Empty, with `enabled: false`, when you have hidden yours. */
-  reads(conversation: string): Promise<Result<{ enabled: boolean; reads: { userId: string; seq: number }[] }>>;
+  reads(conversation: string): Promise<Result<{ enabled: boolean; reads: { userId: string; seq: number }[]; delivered?: { userId: string; seq: number }[] }>>;
   setReceipts(enabled: boolean): Promise<Result<void>>;
   /** The person's language, for every device and their notifications. */
   setLanguage(language: Language): Promise<Result<void>>;
@@ -283,6 +285,8 @@ export interface Api {
   /** Sends one picture or file to a conversation (not yet in a message). `onProgress` gets 0 to 1 while the bytes go up. */
   upload(conversation: string, file: Blob & { name?: string }, onProgress: (fraction: number) => void): Promise<Result<Attachment>>;
   markRead(conversation: string, seq: number): Promise<Result<void>>;
+  /** This device has the conversation up to here. */
+  markDelivered(conversation: string, seq: number): Promise<Result<void>>;
   edit(conversation: string, message: string, body: string, mentions?: string[]): Promise<Result<void>>;
   react(conversation: string, message: string, emoji: string): Promise<Result<void>>;
   unreact(conversation: string, message: string): Promise<Result<void>>;
@@ -540,6 +544,7 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     unreact: (conversation, message) => call('DELETE', `/api/conversations/${enc(conversation)}/messages/${enc(message)}/reaction`),
     edit: (conversation, message, body, mentions) => call('PATCH', `/api/conversations/${enc(conversation)}/messages/${enc(message)}`, { body, ...(mentions && mentions.length > 0 ? { mentions } : {}) }),
     markRead: (conversation, seq) => call('POST', `/api/conversations/${enc(conversation)}/read`, { seq }),
+    markDelivered: (conversation, seq) => call('POST', `/api/conversations/${enc(conversation)}/delivered`, { seq }),
   };
 }
 

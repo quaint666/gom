@@ -20,6 +20,8 @@ public static class Frames
     public static byte[] FriendsChanged() => Json(new { t = "friends" });
     /// <summary>"This person has now read up to here": for the thread's "seen" line.</summary>
     public static byte[] Read(Guid conversation, Guid reader, long seq) => Json(new { t = "read", c = conversation, u = reader, seq });
+    /// <summary>A member's device has the conversation up to here.</summary>
+    public static byte[] Delivered(Guid conversation, Guid person, long seq) => Json(new { t = "delivered", c = conversation, u = person, seq });
     /// <summary>To the reader's own devices, whatever their receipts switch says: it is their own unread count.</summary>
     public static byte[] ReadMine(Guid conversation, long seq) => Json(new { t = "readMine", c = conversation, seq });
     /// <summary>"This person deleted this message for themself": their other devices drop it.</summary>

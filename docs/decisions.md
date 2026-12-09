@@ -355,3 +355,4 @@ One line each: the decision, then the reason.
 - 2026-12-09: Server work for 3.0.0 goes straight to `main` ahead of the look, so faults are fixed early and the stack of look changes stays small.
 - 2026-12-09: `chat.ts` becomes small `createX(page)` features with private state and one store, not classes or web components.
 - 2026-12-09: No longest session by default (`Auth:SessionMaxDays` is 0): a device used at least every 30 days stays signed in. The cost: a stolen session cookie that is used lasts until the person signs that device out or changes the password.
+- 2026-12-09: Two ticks mean delivered: any device of everyone else has received it (an open page, or a browser taking the notification). The read receipts switch does not hide it, since it says the message arrived, not that anyone looked; reading never moves it, so it gives nothing away.

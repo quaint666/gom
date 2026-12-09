@@ -564,6 +564,23 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    public async Task What_reached_a_device_is_told_to_the_other_members_even_with_receipts_off_and_to_nobody_else()
+    {
+        var p = await NewPair();
+        var (_, stranger) = await app.Member();
+        using var first = await Send(p.CA, p.Chat, "tới chưa");
+        await Receipts(p.CB, false);
+        using var a = await ConnectReady(p.CA);
+        using var other = await ConnectReady(stranger);
+
+        using var said = await app.Call(HttpMethod.Post, $"/api/conversations/{p.Chat}/delivered", new { seq = 1 }, p.CB);
+
+        var frame = await NextOfType(a, "delivered");
+        Assert.Equal((p.Chat, p.B.Id, 1L), (frame.GetProperty("c").GetGuid(), frame.GetProperty("u").GetGuid(), frame.GetProperty("seq").GetInt64()));
+        await AssertSilent(other);
+    }
+
+    [Fact]
     public async Task Reading_tells_the_other_members_who_share_and_nobody_else()
     {
         var p = await NewPair();

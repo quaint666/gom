@@ -388,6 +388,10 @@ namespace Gom.Web.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("cleared_seq");
 
+                    b.Property<long>("DeliveredSeq")
+                        .HasColumnType("bigint")
+                        .HasColumnName("delivered_seq");
+
                     b.Property<long?>("HiddenSeq")
                         .HasColumnType("bigint")
                         .HasColumnName("hidden_seq");
@@ -464,6 +468,8 @@ namespace Gom.Web.Migrations
                     b.ToTable("conversation_members", null, t =>
                         {
                             t.HasCheckConstraint("ck_conversation_members_cleared", "cleared_seq >= 0");
+
+                            t.HasCheckConstraint("ck_conversation_members_delivered", "delivered_seq >= 0");
 
                             t.HasCheckConstraint("ck_conversation_members_joined", "joined_seq >= 0");
 

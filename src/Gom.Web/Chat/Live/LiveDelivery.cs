@@ -33,6 +33,23 @@ public sealed class LiveDelivery(ConnectionRegistry registry, ILogger<LiveDelive
             connection.TryEnqueue(frame);
     }
 
+    /// <summary>Tells the other members that this person's device has it. Whatever the read receipts switch says: it is not reading.</summary>
+    public async Task DeliveredChangedAsync(GomDbContext db, Guid conversation, Guid person, long seq)
+    {
+        try
+        {
+            var others = await db.Members.AsNoTracking().Where(m => m.ConversationId == conversation && m.UserId != person).Select(m => m.UserId).ToListAsync();
+            var frame = Frames.Delivered(conversation, person, seq);
+            foreach (var user in others)
+                foreach (var connection in registry.For(user))
+                    connection.TryEnqueue(frame);
+        }
+        catch (Exception e)
+        {
+            logger.LogWarning(e, "delivery notification failed; devices will see it the next time they look");
+        }
+    }
+
     /// <summary>
     /// Tells the other members that this person has read up to here, but only if they share their reading and the other member does too.
     /// Never to the reader themself.
