@@ -5,7 +5,11 @@
   .chat[data-infostate="open"] { grid-template-columns: 340px minmax(0, 1fr); }
   /* The 3 px bar along the top runs across every pane, not only the thread's header, so the window's top edge is one straight
      line (an installed app's title bar has the same colour). Each pane draws its own: a conversation's colour stays over it. */
+  .list-pane, .info { border-block-start: 3px solid var(--btn); }
   .thread-pane.none { border-block-start: 3px solid var(--btn); }
+  .list-pane { position: relative; }
+  /* The bar covers the top end of the list's side border, which would otherwise notch it where two panes meet. */
+  .list-pane::before { content: ""; position: absolute; inset-block-start: -3px; inset-inline: 0 -1px; block-size: 3px; background: var(--btn); }
   .list-pane > .bar { display: none; }
 }
 @media (min-width: 1200px) {
