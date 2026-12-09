@@ -127,3 +127,7 @@
 .qr-box { border: 1px solid var(--border); border-radius: 16px; padding: 4px 14px; }
 .qr-box summary { min-block-size: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
 .qr-box .qr { display: block; margin: 4px auto 12px; }
+
+/* The dark-depth slider (Settings › Appearance): a full-width range in the accent, its two ends named under it. */
+[data-dark-lift] input[type="range"] { inline-size: 100%; min-block-size: 44px; accent-color: var(--btn); }
+.lift-ends { display: flex; justify-content: space-between; color: var(--muted); font-size: 13px; }

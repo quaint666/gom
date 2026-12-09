@@ -85,3 +85,25 @@ export function applyBlack(on: boolean, root: HTMLElement = document.documentEle
 }
 
 export const BLACK_STORAGE_KEY = BLACK_KEY;
+
+const LIFT_KEY = 'gom-dark-lift';
+/** How near the pair's own dark a dark page is, in percent (100: its own; less is nearer black); the stylesheet's `--lift` has the same default. */
+export const LIFT_DEFAULT = 72;
+export const LIFT_MIN = 40;
+export const LIFT_MAX = 100;
+
+const clampLift = (n: number): number => Math.min(LIFT_MAX, Math.max(LIFT_MIN, Math.round(n)));
+
+/** This device's dark depth (a slider in Settings); the default when none was chosen. */
+export function storedLift(): number {
+  try { const n = Number(localStorage.getItem(LIFT_KEY)); return localStorage.getItem(LIFT_KEY) === null || !Number.isFinite(n) ? LIFT_DEFAULT : clampLift(n); } catch { return LIFT_DEFAULT; }
+}
+
+/** Draws dark pages at this depth now; `keep` also remembers it for this device (theme-init.js reads it before the next first paint). */
+export function applyLift(percent: number, keep = true, root: HTMLElement = document.documentElement): void {
+  const n = clampLift(percent);
+  root.style.setProperty('--lift', `${n}%`);
+  if (keep) { try { localStorage.setItem(LIFT_KEY, String(n)); } catch { /* this page only */ } }
+}
+
+export const LIFT_STORAGE_KEY = LIFT_KEY;

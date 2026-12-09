@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { PALETTES, applyBlack, applyPalette, applyScheme, chooseScheme, chosenScheme, isPalette, storedBlack, storedPalette, syncThemeColor } from '../Scripts/theme.js';
+import { LIFT_DEFAULT, LIFT_MAX, LIFT_MIN, PALETTES, applyBlack, applyLift, storedLift, applyPalette, applyScheme, chooseScheme, chosenScheme, isPalette, storedBlack, storedPalette, syncThemeColor } from '../Scripts/theme.js';
 
 describe('applyScheme', () => {
   beforeEach(() => {
@@ -97,5 +97,28 @@ describe('pure black', () => {
     applyBlack(false);
     expect(document.documentElement.hasAttribute('data-black')).toBe(false);
     expect(localStorage.getItem('gom-black')).toBeNull();
+  });
+});
+
+describe('dark depth (the slider)', () => {
+  beforeEach(() => { localStorage.clear(); document.documentElement.style.removeProperty('--lift'); });
+
+  it('is the default until one is chosen, and the chosen one is kept inside the range', () => {
+    expect(storedLift()).toBe(LIFT_DEFAULT);
+    applyLift(55);
+    expect(storedLift()).toBe(55);
+    expect(document.documentElement.style.getPropertyValue('--lift')).toBe('55%');
+    applyLift(5);
+    expect(storedLift()).toBe(LIFT_MIN);
+    applyLift(900);
+    expect(storedLift()).toBe(LIFT_MAX);
+    localStorage.setItem('gom-dark-lift', 'abc');
+    expect(storedLift()).toBe(LIFT_DEFAULT);
+  });
+
+  it('can be drawn without being kept (while the slider is dragged)', () => {
+    applyLift(60, false);
+    expect(document.documentElement.style.getPropertyValue('--lift')).toBe('60%');
+    expect(localStorage.getItem('gom-dark-lift')).toBeNull();
   });
 });

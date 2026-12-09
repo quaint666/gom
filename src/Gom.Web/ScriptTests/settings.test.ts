@@ -152,6 +152,23 @@ describe('settings: the parts and their addresses', () => {
     expect(open()).toBe('');
   });
 
+  it('has a slider for how dark the dark is: drawn at once, kept for the device, and off while pure black is on', async () => {
+    localStorage.clear();
+    mountSettings(root, api(), vi.fn(), undefined, undefined, fakeNav('/settings/appearance'));
+    await flush();
+    const slider = root.querySelector<HTMLInputElement>('#lift')!;
+    expect(slider.value).toBe('72');
+    slider.value = '50'; slider.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(document.documentElement.style.getPropertyValue('--lift')).toBe('50%');
+    expect(localStorage.getItem('gom-dark-lift')).toBe('50');
+    const black = root.querySelector<HTMLInputElement>('[data-black-switch]')!;
+    black.checked = true; black.dispatchEvent(new Event('change', { bubbles: true }));
+    await flush();
+    expect(root.querySelector<HTMLInputElement>('#lift')!.disabled).toBe(true);
+    black.checked = false; black.dispatchEvent(new Event('change', { bubbles: true }));
+    await flush();
+  });
+
   it('keeps the open part while the view fades out to another tab (the address no longer Settings)', async () => {
     const nav = fakeNav('/settings/appearance');
     mountSettings(root, api(), vi.fn(), undefined, undefined, nav);
