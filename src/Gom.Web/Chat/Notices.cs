@@ -38,7 +38,7 @@ public static class Notices
         kind == NoticeKind.Disappearing ? int.Parse(body, System.Globalization.CultureInfo.InvariantCulture) : null);
 
     /// <summary>The calls behind these call lines, by line.</summary>
-    private static async Task<Dictionary<Guid, CallNoticeDto>> CallsOf(GomDbContext db, IReadOnlyCollection<Guid> lines, CancellationToken ct)
+    internal static async Task<Dictionary<Guid, CallNoticeDto>> CallsOf(GomDbContext db, IReadOnlyCollection<Guid> lines, CancellationToken ct)
     {
         if (lines.Count == 0) return [];
         var rows = await db.Calls.AsNoTracking().Where(k => k.MessageId != null && lines.Contains(k.MessageId.Value))
