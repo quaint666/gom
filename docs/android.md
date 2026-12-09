@@ -2,6 +2,8 @@
 
 `android/` is the Android app: Gom's pages in a web view, with notifications through Firebase Cloud Messaging and voice calls of its own (`docs/voice-calls.md`); it lets the page use the microphone for voice messages. It needs the Android SDK (`ANDROID_HOME`, or `android/local.properties` with `sdk.dir=…`) and a JDK 17 or newer; the Gradle wrapper fetches the rest.
 
+Notifications stack per conversation (`Notices.kt`, a messaging-style notification) with two actions handled by `NoticeReceiver.kt`: Reply, which sends the typed words (one retry on the same client id, so a repeat cannot duplicate it) and marks the chat read up to the newest message the notification showed, and "Đánh dấu đã đọc", which marks only up to that message, never everything. The app reports a message delivered from its notification alone, does not announce the chat that is on screen, and shows an offline screen that goes away when the network returns. Back goes to the page before inside the web view, and the page's own overlays (a dialog, a menu, the emoji panel) take it first (`Scripts/overlay.ts`). Checked on an emulator on 2026-12-10 against production (`docs/redesign.md` section 10).
+
 There are two flavours, `prod` (`io.github.quaint666.gom`) and `staging` (`io.github.quaint666.gom.staging`, installed beside it). Each reads its settings from Gradle properties, normally in `~/.gradle/gradle.properties` and never in this repository:
 
 ```

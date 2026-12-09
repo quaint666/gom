@@ -36,7 +36,8 @@ Then open http://127.0.0.1:5080 and sign in. Uploads, notifications, calls and e
 | Where things stand and what comes next | `docs/next-session.md` |
 | How testers join | `docs/testers.md` |
 | The prompt for a whole-repository review | `docs/repo-review.md` |
-| The mockups and the design rules | `design/` |
+| The 3.0.0 look (what it is and why) | `docs/redesign.md` |
+| The design rules, and the mockups of the look before 3.0.0 | `design/` |
 | How to contribute, and how to report a security hole | `CONTRIBUTING.md`, `SECURITY.md` |
 
 ## Licence

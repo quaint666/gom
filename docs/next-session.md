@@ -1,58 +1,43 @@
 # Next session: where things stand and what comes next
 
-Last checked 2026-12-06: 2.1.0 is the newest release in `VERSION`; 2.0.0 is the newest published on GitHub **[verified: `gh release list`]**. What each release brought is in `docs/releases.md`, and the reasons are in
-`docs/decisions.md`. This file is only the present: where things stand, what is next, what is limited and what nobody has
-seen yet. Claims are marked **[verified]** (seen in the code or real output), **[stated]** (someone said so; who is given),
-or **[inferred]** (reasoned, not tried).
+Last checked 2026-12-10. `VERSION` says 3.0.0 (the release pull request that wrote this); the newest published on GitHub is 2.1.0
+**[verified: `gh release list`]**. What each release brought is in `docs/releases.md`, and the reasons are in `docs/decisions.md`. This
+file is only the present: where things stand, what is next, what is limited and what nobody has seen yet. Claims are marked
+**[verified]** (seen in the code or real output), **[stated]** (someone said so; who is given), or **[inferred]** (reasoned, not tried).
 
 ## 1. Where things stand
 
-- **3.0.0 is being built** **[stated: H, 2026-12-09]**: Gom's own look, the new Home, sticker packs for everyone, the app
-  notification work and the server notice fields. `docs/redesign.md` is what a build works from; section 11 gives the order.
-- **2.1.0** (#335 to #339) is made by the release pull request that wrote this: the slide, the colour and background sheet, 24 colours, 18 gradients, 34 backgrounds. H deployed `main` and looked at the colours and backgrounds on a phone: they look right **[stated: H, 2026-12-06]**. It is tagged `v2.1.0` **[verified: `git tag`]**. The Android app's code is unchanged since 2.0.0, so Play needs no new build **[verified: `git diff v2.0.0 -- android`]**. Not seen: Safari, Firefox and the app's web view for the slide.
-- **2.0.0** (#314 to #334) is tagged `v2.0.0`; its release says the web is live and the Android app is on Play's internal testing **[verified: `gh release view v2.0.0`]**. It holds: the
-  fourth whole-repository review's 17 findings fixed in ten batches (uploads required and one picture decoded at a time, roles
-  checked under the lock, counted limits, announcement privacy, sealed two-step keys only, logs and errors, code moves, the
-  start line, optional metrics); five fixes from a look through five years of exploits (Android share accepts only `content://`
-  addresses from other apps, a call's description must be one sound stream, pictures judged by their first bytes before
-  decoding, SkiaSharp 4.158.1, `npm ci --ignore-scripts`); and friend requests that are told and answered (#330 server and
-  pages, #331 the Android app): a number on the contacts icon, a notice, a push, and Gom's own person card with Chấp nhận, Từ
-  chối and Chặn. Also the encryption design (`docs/encryption.md`, section 10 the library). **[verified: `git log v1.9.0..main`]**
-- **Friend requests were checked** on a local copy in Chrome at phone size (badge, notice, card, accept, the new chat in both
-  lists), with 1,409 server and 1,264 page tests green **[verified: 2026-12-06]**. Not seen: a real push on a phone (needs the app
-  and FCM), the Android notice, and Firefox, WebKit and the app's web view.
-- **Why 2.0.0:** by `docs/releases.md`'s own rule this is a major release: the server now refuses to start without `Uploads__Path`,
-  `Calls__Enabled` and `Calls__AppsTakeCalls` no longer exist, a stored two-step key that does not open stops the app, and
-  `Metrics__Port` is new. H chose 2.0.0 over 1.10.0 **[stated: H, 2026-12-06]**; the release notes must say what an operator has to
-  set, and the homelab (online) must be told which build, and that staging deploys `main` by itself.
-- **1.9.0** (#301 to #312): H deployed `main` before it, tried the new parts behind the real proxy and on a phone, and
-  reported that they work, #311's moving small pictures after a second deploy **[stated: H, 2026-12-04]**. Released as `v1.9.0`.
-- **Before it** was 1.8.1, tagged `v1.8.1` on `edbd1f4`, published on GitHub 2026-12-03 **[verified: `gh release view
-  v1.8.1`]**, in production and on Play's internal testing (version code 10801) **[stated: the 1.8.1 session, 2026-12-04]**.
-  What 1.9.0 adds was swept on a local copy in Chrome, Firefox and WebKit on 2026-12-04, branch by branch; the sweep found
-  the hidden refusal, fixed in #309. #311 was checked the same day in the three, at desktop size: a test GIF moved in the
-  chat list, the header, beside a group message and in Settings, and stood still under reduced motion **[verified]**. The
-  Android app's code is unchanged since `v1.8.1`
-  **[verified: `git diff v1.8.1 -- android`]**, so the app gets all of it through the pages.
-- **Google Play:** H's account is verified and the app exists (`io.github.quaint666.gom`, free). **Internal testing** is where
-  the family and friends install from, and H and a friend on the tester list can open the app **[stated: H, 2026-12-02]**;
-  1.7.2's bundle sits unused on the closed track **[stated: H, 2026-12-01]**. Gom stays on internal testing, not public, for
-  now (`docs/decisions.md`). The listing, Data safety, app access (a reviewer account without two-step sign-in), content
-  rating, the foreground-service and full-screen-intent declarations were filled in **[stated: H]**.
-- **The Android app's updates** come from Play. The build machine uploads a tag itself (`docs/android.md`); its service
-  account may release to testing tracks of this app only. Its Gom permissions, seen in two screenshots of Play Console
-  (2026-12-02): Admin off; View app information and View app quality information on; Release to production off; Release apps
-  to testing tracks on; Manage testing tracks and tester lists off; Manage orders and Manage store presence off
-  **[verified: screenshots]**. Not seen: the rest of that page and the account-level permissions **[H says confirmed]**. The first upload, of 1.7.3, worked (1.8.0 went the same way):
-  built from the tag, signed by the upload key, release 10703 committed to the `internal` track **[verified: `gom-build`
-  output, 2026-12-02]**. A phone takes an update from Play by itself **[stated: H, 2026-12-02]**. A phone with an APK from before uninstalls it once, then installs from Play.
-- **Seen by a person on a phone:** a held finger in the app's WebView, focus returning in dialogs, and the rest of what was
-  waiting for a phone work **[stated: H, 2026-12-01]**. What nobody has seen is section 4.
-- **Size and speed** were measured on a local copy with 10 million messages, 21 people sending 30 a second with their
-  sockets open (2026-11-28, #208 to #211): sends 17 to 50 ms in the middle; a far search 7 to 25 ms (was 6.6 s); a trim of a
-  million messages and a disband of 800,000 with no failed send and at most 21 connections. Still slow and left so: the
-  owner's storage page (2.9 s) and trim previews (1 to 1.5 s), which count every message **[verified]**. The database memory
-  and the migration timeout that test found are in `docs/operations.md`.
+- **3.0.0 is built and on `main`**, and H has had it on staging **[stated: H, 2026-12-10]**: Gom's own look (`docs/redesign.md`), stickers for
+  everyone, the Android notifications that answer, message delivery that holds, and a database that keeps more of its own rules. The
+  tag, the GitHub release and the Play upload wait for H's word (`docs/releases.md`, step 4).
+- **The 61 migrations are one, `Initial`** (#419). A deployed database needs the one-time baseline in `docs/releases.md` (3.0.0) *before* its
+  first deploy of this code. Staging was baselined **[verified: H's output, 2026-12-10]**. Production's first deploy of it failed on the
+  missing baseline (the migrate job exited 1: the tables exist) **[stated: H's paste, 2026-12-10]**; the fix is the baseline script in
+  `docs/releases.md` (3.0.0), then the play run again. Check that production is up and its history is one row before anything else.
+- **Checked before the release** (2026-12-10): a browser sweep of phone, small phone, tablet and two desktop widths in light, dark, pure
+  black, reduced motion and text at 150 % found no overflow and no page error and led to two CSS fixes (#420); the pages ran in Firefox
+  and in Playwright's WebKit (over https, as its cookies need) with the main flows; the production build ran on an Android 16 emulator
+  with WebView 158, signed in as a test account that is friends only with H's own account: the notification, Reply, Mark as read, the
+  offline screen, Back with menus, and the keyboard pushing the chat up all worked, and the emoji panel not taking Back was found and
+  fixed (#421) **[verified]**. See section 4 for what was not seen.
+- **Speed and the database** were measured on a synthetic server of 200 people, 10,000 chats and 2 million messages (2026-12-10):
+  the conversation list read the whole server for each person (142 ms, now 17 ms), a send takes about 8 ms in the middle, 98 % of the
+  updates of read positions are in place, and the search index is about three quarters of an insert's cost and 218 MB at that size
+  **[verified; synthetic, not production]**. `pg_stat_statements` is on in staging and production **[stated: H's output]**: read it
+  after some days of real use (the query is in my notes; section 2).
+- **Google Play:** H's account is verified and the app exists (`io.github.quaint666.gom`, free). **Internal testing** is where the family
+  and friends install from; Gom stays there, not public, for now (`docs/decisions.md`). The listing, Data safety, app access (a reviewer
+  account without two-step sign-in), content rating, and the foreground-service and full-screen-intent declarations were filled in
+  **[stated: H]**. The build machine uploads a tag itself and promotes it to the closed track (`docs/android.md`); its service account may
+  release to testing tracks of this app only **[verified: screenshots, 2026-12-02]**. A phone takes an update from Play by itself
+  **[stated: H, 2026-12-02]**; a phone with an APK from before uninstalls it once, then installs from Play.
+- **The Android app's code changed** since 2.1.0 (#408, notifications), so the app on Play moves to 3.0.0 (version code 30000).
+- **Seen by a person on a phone** earlier: a held finger in the app's WebView, focus returning in dialogs, and the rest that waited for a
+  phone **[stated: H, 2026-12-01]**.
+- **Size and speed with text only** were measured with 10 million messages and 21 people sending 30 a second (2026-11-28, #208 to
+  #211): sends 17 to 50 ms in the middle; a far search 7 to 25 ms; a trim of a million messages and a disband of 800,000 with no failed
+  send. Still slow and left so: the owner's storage page (2.9 s) and trim previews (1 to 1.5 s). The database memory and the migration
+  timeout that test found are in `docs/operations.md`.
 - **Vulnerability reporting** on GitHub is on, so `SECURITY.md`'s link works **[verified: `gh api`, 2026-12-01]**.
 - **Tests:** CI's `tests` and `android` checks are the count; no number is kept here, since it is wrong the day after.
 
@@ -60,35 +45,31 @@ or **[inferred]** (reasoned, not tried).
 
 Each is discussed first (design, decisions, what cannot be verified), then built.
 
-**Message delivery** (H, 2026-12-08): the seven faults found by reading the code are fixed. Read means the chat is open, the window in
-front and the newest message on screen. Left:
-- The Android app still shows a notification for the chat on screen, and does not clear one read on another device: both go with the
-  app's 3.0.0 notification work (`docs/redesign.md` section 10).
-- A browser that is closed keeps its notification after you read on another device.
-- Delivered (two ticks): the Android app does not yet say so when only its notification arrives, so a message to a closed app
-  keeps one tick until Gom is opened there. That goes with its notification work.
-- Not seen on a device: the window-focus rule in Firefox and Safari, and the closed-at-once notification in Safari on an iPhone.
+0. **Finish the 3.0.0 release** (H, 2026-12-10), in this order, each on H's word: production up with the baseline done; the release
+   pull request merged; the commit production runs tagged `v3.0.0` and published on GitHub with the versions line; `gom-build v3.0.0
+   publish` to Play's internal testing and the promotion to `alpha`; then the Play listing images (phone, tablet, Chromebook; English on
+   some, Vietnamese on others), made from a seeded Vietnamese demo with no real people (the seed script and the plan are in my
+   notes, not in the repository).
+1. **Read `pg_stat_statements`** on staging after a few days of real use, then on production (H asked to be reminded): the calls and
+   mean time of the busiest statements. It decides whether anything else needs a look; the list query was the one found so far.
+2. **Left from message delivery:** a notification already read on another device is not cleared in the Android app (it needs a push
+   from the server, `docs/redesign.md` section 14); a browser that is closed keeps its notification after you read elsewhere; not seen
+   on a device: the window-focus rule in Firefox and Safari, and the closed-at-once notification in Safari on an iPhone.
+3. **The encryption session** (H, 2026-12-06): `docs/encryption.md` phases 3 to 8 at once, a release of its own (its number chosen then).
+   Nothing is built. Phase 3 holds the QR scan (or its typed-code alternative), the new-sign-in notice, QR codes for friend and invite
+   links, and the device keys, backup and recovery key. Library: ts-mls 2.0.0 pinned (section 10). Unmeasured: a real phone's camera,
+   the app's web view, Firefox 125 and Safari 17.5.
+4. **Going public on Play** is on hold (H, 2026-12-01). If it resumes: 12 testers for 14 days on the closed track (`docs/testers.md`),
+   then the production application.
 
-0. **The 3.0.0 redesign** (`docs/redesign.md`), with the delivery fixes above, comes first (H, 2026-12-09). Part A of its order is
-   in `main`: the delivery fixes, the delivered state, the `chat.ts` split into `Scripts/chat/` (the page's own
-   data and loading are still in `pages/chat.ts`, not yet in a store), four ordered pins, your own look and hidden words on the
-   server, the notification fields and no longest session. Next: part B, the look.
-1. **The encryption session** (H, 2026-12-06): `docs/encryption.md` phases 3 to 8 at once, one release after 2.0.0 (its number chosen then). Nothing is built. Phase 3 holds
-   the QR scan (or its typed-code alternative), the new-sign-in notice, QR codes for friend and invite links, and the device keys,
-   backup and recovery key. Library: ts-mls 2.0.0 pinned (section 10). Unmeasured: a real phone's camera, the app's web view, Firefox
-   125 and Safari 17.5.
-2. **Going public on Play** is on hold (H, 2026-12-01). If it resumes: 12 testers for 14 days on the closed track
-   (`docs/testers.md`), then the production application.
+Dropped for now (H, 2026-12-02): a webhook that posts into a group, link cards, and any Peekbox or Bloomy integration (Gom stays its own
+project; they keep calling `navigator.share`). Their designs are in the git history of this file.
 
-Dropped for now (H, 2026-12-02): a webhook that posts into a group, link cards, and any Peekbox or Bloomy integration (Gom stays
-its own project; they keep calling `navigator.share`). Their designs are in the git history of this file.
+Not being built [H, 2026-11-25]: a cache for reads or message search. Measured instead (2026-11-28 and 2026-12-10): reads were fast;
+what was slow got its own fix (#208, #210, #211, #417).
 
-Not being built [H, 2026-11-25]: a cache for reads or message search. Measured instead (2026-11-28): reads were fast; what
-was slow got its own fix (#208, #210, #211).
-
-Later: a load test of the app at its 512 MB limit with several people uploading pictures and videos (the 2026-11-28 test
-sent text only; the app peaked at about 220 MB); the next whole-repository review (`docs/repo-review.md`) at the end of
-the queue.
+Later: a load test of the app at its 512 MB limit with several people uploading pictures and videos (the 2026-11-28 test sent text only;
+the app peaked at about 220 MB); the next whole-repository review (`docs/repo-review.md`) at the end of the queue.
 
 ## 3. Known limits
 
@@ -115,7 +96,6 @@ small harmless limits, and the trim notice's reload.
 - The trim notice says "Ảnh và tệp gửi trước …" whatever the filters were; each trimmed file shows its own placeholder.
 - A page that receives a trim notice reloads that conversation from its newest page, so someone scrolled far up lands at
   the bottom.
-- The `TrimMessages` migration's `Down` cannot restore the reply key once a trim has left an answer to a removed message.
 - Notifications on Android pop up only after the site's notification category is set to show pop-ups; browsers create
   it at the default level **[stated: Chromium's behaviour, as researched on 2026-11-25]**.
 - Notifications cannot work in a browser without a push service of its own: Helium and ungoogled-chromium removed
@@ -167,8 +147,21 @@ small harmless limits, and the trim notice's reload.
   own page zoom no longer applies over the chat's picture viewer.
 - On a server rolled back to 1.8.1, the large profile pictures and covers stay on disk untouched (1.8.1's cleanup does not
   know their names) **[verified: the name pattern at `v1.8.1`]**.
+- A pin is at most four, in an order the person sets; a person who had five has the oldest unpinned. Everyone's colour was set back to
+  Ngọc when the five pairs replaced the 24 colours and 18 gradients (2026-12-09).
+- The sticker limits (100 a pack, 10 packs a person) count packs and stickers that are not deleted; a deleted sticker keeps its place
+  number, so a pack's numbers can pass 100.
+- An avatar's initials come from a name's first and last words, so "Nguyễn … (bạn cấp ba 12A1)" shows "N1".
 
 ## 4. Not verified yet
+
+From 3.0.0 (2026-12-10). Seen on an emulator only (Android 16, WebView 158), not on a phone: the notification with Reply and Mark as read,
+the offline screen, Back. Not seen anywhere: a real phone's text size (the sweep scaled each element's own size, which is like Android's
+text zoom but is not it), the held-menu highlight on a phone, the delivered tick from a push alone, the chat on screen staying quiet in the
+app, the cookie renewal from the app's requests, a screen reader, and Safari (macOS or iOS: only Playwright's WebKit was run). At 150 %
+text on a 320 px screen the tab labels wrap to two lines and a chat's name is cut to "Nguy…" next to the call and info buttons: both
+degrade gracefully and were left. The new database rules were run against a scratch database with deliberately dirty rows and the suite,
+and the baseline was run on a copy and on staging; production's own run is the first thing to confirm (section 1).
 
 From the work in 2.0.0: a real phone's push for a friend request or its acceptance, in a browser and in the app
 (the app's part is tested only as parsing); the friend-request card in Firefox, Safari and the app's web view. H tested the share fix
@@ -221,6 +214,4 @@ packs; the background names; videos from another phone.
 - The minimum page version was checked in Chrome and Firefox only.
 - Voice messages on Safari (Mac or iPhone): recorded only in Chrome and Firefox with fake microphones. Playwright's Linux
   WebKit has no `MediaRecorder`, so Gom rightly shows no microphone there.
-- Gradients on an iPhone: Safari supports a background fixed to the screen only in part, so each message may show the
-  whole gradient instead.
 - `autocomplete="one-time-code"` offering the two-step code from a notification.

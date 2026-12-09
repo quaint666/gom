@@ -1,5 +1,7 @@
 # Gom: design mockups
 
+**These are the look before 3.0.0** (sage green on cream, one set of 24 colours). Gom's own look since 3.0.0 is described in `docs/redesign.md`, written in `src/Gom.Web/Styles/`, and drawn in pictures that are kept outside this repository. The screens here still show what each screen holds and does; their colours, the Home, the foot of the page and the settings differ.
+
 Drawn 2026-11-24, voice calls added 2026-11-26. Thirty-five screens, each in light and dark: desktop at 1180 px wide, phone at 390 px wide. All text is Vietnamese; names, IDs, orders and the QR code are samples.
 
 ## The easiest way to look

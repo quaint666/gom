@@ -1,6 +1,6 @@
 # The 3.0.0 redesign: Gom's own look
 
-Planning record, 2026-12-07 to 2026-12-09. Part A is built (#353 to #365); part B (the look) is built in a stack of PRs, and this file is updated in the PR that builds each part. **Decided** means H agreed; **as drawn** means it is in the drawings and
+Planning record, 2026-12-07 to 2026-12-09, and what was built. **Released as 3.0.0 on 2026-12-10**: part A (#353 to #365), the look (#366 to #402, then #410 and #411), stickers for everyone (#405 to #407, #414), the Android notifications (#408) and the sweep (#420, #421). What was planned and is not built or not tried is in section 14. **Decided** means H agreed; **as drawn** means it is in the drawings and
 H has not objected, but did not rule on it; **open** is listed in section 14. Claims are marked **[verified]** (seen in code or real
 output), **[stated]** or **[inferred]**, as in `next-session.md`.
 
@@ -155,7 +155,7 @@ With less motion asked for, things change without moving.
 Built in the controls PR: the phone's chat and page now fade (150 ms), the info panel eases in at 180 ms, menus and dialogs pop from 96%, a focus ring is global, hover is an 8% tint and press 16% (`10-base.css`, `50-motion.css`). The sliding pill, switch and pin movements come with the parts that have them.
 
 Cost: the pages already cross-fade; only a phone's chat has its own slide (`slideThread` and four view-transition rules in
-`50-motion.css`), so fade is mostly deleting them **[verified in the code; not built]**. Easing: today's `cubic-bezier(.2, .7, .2, 1)`.
+`50-motion.css`), so fade is mostly deleting them. This was the plan; the notes above say what shipped. Easing: today's `cubic-bezier(.2, .7, .2, 1)`.
 
 ## 7. Stickers (decided)
 - Anyone makes packs from their own pictures; no approval; no importing other apps' packs. 10 packs a person, 100 stickers a pack.
@@ -203,6 +203,7 @@ recall). No database change.
   (**[verified]** in the API 26 additions; `minSdk` is 31). Check on the emulator: rows, the back arrow, inputs and bubbles.
 - Text size: no code; the app follows Android's font size.
 - Unchanged: the call screens, their `colors.xml` and `CallColorsTest` (see section 4).
+- **Built in #408** (2026-12-10), all but the last item of the first bullets: stacked notifications with Reply and "Đánh dấu đã đọc", delivery reported from the push alone, the chat looked at not announced, the cookie renewal and the offline screen that goes when the network returns. **Seen on an emulator on 2026-12-10, against production with a real push [verified]:** the notification (sender, text, both actions), Reply reaching the server and showing as "You" in it, Mark as read clearing the notification and marking only what it showed, the offline screen and its reload. **Not built:** clearing a notification already read on another device (it needs a push from the server). **Not seen:** the delivered tick from a push alone, the chat on screen staying quiet, the cookie renewal, a phone (only an emulator).
 
 ## 11. Delivery
 - PRs of about 1,500 changed lines or fewer, one type label each. Order (H, 2026-12-09):
@@ -237,6 +238,7 @@ Material 3 as a specification, Google Sans Flex and Material Symbols (the first 
 packs; syncing light, dark or pure black between devices.
 
 ## 14. Open, and not tried
+- **Not built, from this plan:** clearing a notification that was read on another device (section 10); the installed app's icon and splash recoloured (not checked); the first plan's Material parts (dropped, section 13).
 - Kept as today, only recoloured: the pull-to-reload circle, the new-version bar, the offer to turn on notifications, the
   new-messages divider, the double-tap heart (decided).
 - Icons: today's line set plus a few new ones for Settings and stickers, as drawn.

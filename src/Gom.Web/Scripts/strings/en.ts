@@ -879,6 +879,20 @@ export const en: Strings = {
     version: (version: string): string => `Version ${version}`,
     latest: (version: string): string => `Latest: v${version}`,
     releases: [
+      { version: '3.0.0', items: [
+        'Gom has a look of its own: warm paper, a new logo and icons, and five colour pairs (Ngọc, Lá, Trời, Mận and Nghệ) in place of the old 24 colours and 18 gradients. Everyone\u2019s colour is set back to Ngọc; choose again in Settings.',
+        'There are twelve chat backgrounds. Dark is a little deeper now, with a depth slider in Settings; \u201cPure black\u201d is as before.',
+        'Chats, Contacts and Settings are one page, with three places at the foot. On a computer, Contacts has the list on the left and the details on the right.',
+        'Home has the Notice board row, and pinned chats (four at most) show as cards: drag to change their order.',
+        'Each chat can have its own colour and background, and you can hide the words in that chat\u2019s notifications. One \u201c+\u201d button holds pictures, files and the rest.',
+        'Under your newest message: one tick means sent, two mean it reached them, and their picture shows once they have seen it.',
+        'Stickers for everyone: anyone can make a sticker pack from their own pictures (up to 10 packs of 100, no cropping), save someone else\u2019s pack from a message, and manage them in \u201cMy stickers\u201d.',
+        'Back (on a phone, on Android and in the browser) closes the open dialog, menu or emoji panel first, and only then goes to the page before.',
+        'Dangerous buttons are red by how near the act is: a calm row in a menu, an outlined red button that leads to it, and solid red only on the button that does it.',
+        'The Android app: notifications stack per chat, with Reply and Mark as read in the notification itself.',
+        'Sending is more dependable: after a lost connection a page catches up by itself, a failed send is kept, a message counts as read only while you are looking at it, and a device in use stays signed in.',
+        'The chat list loads faster when the server has many people.',
+      ] },
       { version: '2.1.0', items: [
         'On a phone, opening and closing a chat now slides smoothly again, and your own messages keep their colour gradient while it moves.',
         'Colour and background are one row in Settings. Tap it to open a sheet with a live preview and three tabs: Colours, Gradients and Backgrounds. The same sheet is used for a single chat\u2019s own look.',
