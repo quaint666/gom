@@ -327,7 +327,11 @@ Where: `Chat/Live/SocketEndpoint.cs`, `Connection.cs`, `LiveDelivery.cs`, `Conne
   a hint that is dropped, never queued against the client, when the pace is over.
 - A device's **cursor** is the last step of the stream it knows. A recall or an edit takes a number but adds no message, so the
   cursor counts steps, not messages. Anything a device missed, whether while offline, after a 1013, or across a server restart,
-  comes back with one `sync`, up to 200 events a page.
+  comes back with one `sync`, up to 200 events a page. The page syncs the open thread at once and the other loaded ones when next
+  opened.
+- A message counts as read when its conversation is open, the window in front and the newest message on screen. The server then
+  tells the reader's own other devices (`readMine`), which drop the badge and the notification. The service worker keeps no
+  notification for the conversation on the focused window.
 - A client that cannot keep up is closed, never waited for. The queue is bounded and each socket has its own writer, so one slow
   phone cannot hold up a send or another person's delivery.
 - Each `sync` costs a few queries, so a socket may only ask in a burst of 10 and then 2 a second; one that keeps ignoring

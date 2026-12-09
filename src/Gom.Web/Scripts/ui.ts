@@ -81,6 +81,12 @@ export const appBar = (o: BarOptions): TemplateResult => html`
 const dateFormat = new Intl.DateTimeFormat(say.locale, { dateStyle: 'medium', timeStyle: 'short' });
 export const formatTime = (iso: string): string => dateFormat.format(new Date(iso));
 
+/**
+ * Whether the page is what the person is looking at. A browser window can be shown and still behind another, so there it must also
+ * have the focus; the Android app has one window, and its web view does not always report focus.
+ */
+export const inFront = (inApp: boolean): boolean => document.visibilityState === 'visible' && (inApp || document.hasFocus());
+
 /** The device asks for less motion: moving pictures are then shown still. */
 const stillAsked = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 

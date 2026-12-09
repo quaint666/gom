@@ -84,7 +84,14 @@ self.addEventListener('push', (event) => {
     })());
     return;
   }
-  event.waitUntil(self.registration.showNotification(title, { body, tag, renotify: true, icon: ICON, data }));
+  event.waitUntil((async () => {
+    // The conversation on the screen in front of you needs no notification. Every push must still show something (Safari takes the
+    // permission away otherwise), so it is shown without a sound and closed at once.
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const looking = conversation !== '' && windows.some((w) => w.focused && w.visibilityState === 'visible' && new URL(w.url).pathname === `/c/${conversation}`);
+    await self.registration.showNotification(title, { body, tag, renotify: !looking, silent: looking, icon: ICON, data });
+    if (looking) for (const n of await self.registration.getNotifications({ tag })) n.close();
+  })());
 });
 
 // A tap opens its conversation: in a Gom window already open (brought to the front), or a new one.

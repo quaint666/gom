@@ -160,7 +160,11 @@ public static class MessageReading
         var target = Math.Min(request.Seq.Value, newest);
         var moved = await db.Members.Where(m => m.ConversationId == id && m.UserId == me && m.LastReadSeq < target)
             .ExecuteUpdateAsync(s => s.SetProperty(m => m.LastReadSeq, target), ct);
-        if (moved > 0) await live.ReadChangedAsync(db, id, me, target);   // only when it actually moved
+        if (moved > 0)   // only when it actually moved
+        {
+            live.ReadByMe(me, id, target);
+            await live.ReadChangedAsync(db, id, me, target);
+        }
         // Opening it is reading it: a "mark as unread" is done with, on every device.
         if (await db.Members.Where(m => m.ConversationId == id && m.UserId == me && m.MarkedUnread).ExecuteUpdateAsync(s => s.SetProperty(m => m.MarkedUnread, false), ct) > 0)
             live.ConversationsChanged([me]);

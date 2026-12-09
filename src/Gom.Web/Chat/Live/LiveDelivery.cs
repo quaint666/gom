@@ -25,6 +25,14 @@ public sealed class LiveDelivery(ConnectionRegistry registry, ILogger<LiveDelive
                 connection.TryEnqueue(frame);
     }
 
+    /// <summary>Tells this person's own open pages how far they have read, so the others drop the badge and the notification.</summary>
+    public void ReadByMe(Guid person, Guid conversation, long seq)
+    {
+        var frame = Frames.ReadMine(conversation, seq);
+        foreach (var connection in registry.For(person))
+            connection.TryEnqueue(frame);
+    }
+
     /// <summary>
     /// Tells the other members that this person has read up to here, but only if they share their reading and the other member does too.
     /// Never to the reader themself.

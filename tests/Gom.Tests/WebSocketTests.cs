@@ -219,6 +219,21 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    public async Task Reading_is_told_to_your_own_devices_even_with_receipts_off()
+    {
+        var p = await NewPair();
+        using var sent = await Send(p.CA, p.Chat, "one");
+        using var off = await app.Call(HttpMethod.Patch, "/api/me/receipts", new { enabled = false }, p.CB);
+        using var mine = await ConnectReady(p.CB);
+
+        using var read = await app.Call(HttpMethod.Post, $"/api/conversations/{p.Chat}/read", new { seq = 1 }, p.CB);
+
+        var frame = await NextOfType(mine, "readMine");
+        Assert.Equal(p.Chat, frame.GetProperty("c").GetGuid());
+        Assert.Equal(1, frame.GetProperty("seq").GetInt64());
+    }
+
+    [Fact]
     public async Task By_the_time_a_device_hears_of_a_message_it_is_already_in_the_database()
     {
         var p = await NewPair();
@@ -562,7 +577,8 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
 
         var frame = await Next(a);
         Assert.Equal(("read", p.Chat, p.B.Id, 1L), (frame.GetProperty("t").GetString(), frame.GetProperty("c").GetGuid(), frame.GetProperty("u").GetGuid(), frame.GetProperty("seq").GetInt64()));
-        await AssertSilent(bSelf);    // you are not told about your own reading
+        Assert.Equal("readMine", (await Next(bSelf)).GetProperty("t").GetString());
+        await AssertSilent(bSelf);    // your own devices get only that, never the receipt itself
         await AssertSilent(other);
     }
 

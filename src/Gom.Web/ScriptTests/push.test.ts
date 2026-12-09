@@ -203,7 +203,7 @@ describe('the device: what it can do', () => {
 });
 
 /** The service worker, run in a sandbox of its own with a pretend `self`. */
-function worker(windows: Array<{ url: string; focus: () => Promise<unknown>; navigate?: (u: string) => Promise<unknown> }> = [], fetchFn: (r: unknown) => Promise<unknown> = async () => new Response(''), kept: string[] = []) {
+function worker(windows: Array<{ url: string; focus: () => Promise<unknown>; navigate?: (u: string) => Promise<unknown>; focused?: boolean; visibilityState?: string }> = [], fetchFn: (r: unknown) => Promise<unknown> = async () => new Response(''), kept: string[] = []) {
   const listeners: Record<string, (e: unknown) => void> = {};
   const shown: Array<{ title: string; options: Record<string, unknown> }> = [];
   const openWindow = vi.fn(async () => null);
@@ -214,7 +214,7 @@ function worker(windows: Array<{ url: string; focus: () => Promise<unknown>; nav
       showNotification: async (title: string, options: Record<string, unknown>) => { shown.push({ title, options }); },
       // What is still on screen: the last one shown for each tag.
       getNotifications: async ({ tag }: { tag: string }) => shown.filter((s) => s.options['tag'] === tag).slice(-1)
-        .map((s) => ({ title: s.title, body: s.options['body'], data: s.options['data'] })),
+        .map((s) => ({ title: s.title, body: s.options['body'], data: s.options['data'], close: () => { shown.splice(0, shown.length, ...shown.filter((x) => x.options['tag'] !== tag)); } })),
     },
     clients: { matchAll: async () => windows, openWindow, claim: async () => undefined },
   };
@@ -234,7 +234,7 @@ function worker(windows: Array<{ url: string; focus: () => Promise<unknown>; nav
     listeners['fetch']!({ request: { method: 'GET', ...request }, respondWith: (p: Promise<unknown>) => { given = p; } });
     return given;
   };
-  return { fire, shown, openWindow, answer };
+  return { fire, shown, openWindow, answer, registration: self.registration };
 }
 
 describe('service worker: notifications', () => {
@@ -253,6 +253,26 @@ describe('service worker: notifications', () => {
     await w.fire('push', { data: { json: () => ({ c: '//evil.test', title: 5 }) } });
     expect(w.shown.map((s) => [s.title, s.options['body'], (s.options['data'] as { url: string }).url]))
       .toEqual([['Gom', 'Tin nhắn mới', '/'], ['Gom', 'Tin nhắn mới', '/'], ['Gom', 'Tin nhắn mới', '/']]);
+  });
+
+  it('leaves nothing on screen, and makes no sound, for the conversation you are looking at', async () => {
+    const looking = { url: `https://gom.test/c/${C}`, focus: async () => null, focused: true, visibilityState: 'visible' };
+    const w = worker([looking]);
+    const shows = vi.spyOn(w.registration, 'showNotification');
+
+    await w.fire('push', { data: { json: () => ({ c: C, title: 'Minh', body: 'chào' }) } });
+
+    expect(shows).toHaveBeenCalledWith('Minh', expect.objectContaining({ silent: true, renotify: false }));
+    expect(w.shown).toEqual([]);
+  });
+
+  it('notifies as usual when the window is behind, hidden, or on another conversation', async () => {
+    const at = (url: string, focused: boolean, visibilityState: string) => ({ url, focus: async () => null, focused, visibilityState });
+    for (const window of [at(`https://gom.test/c/${C}`, false, 'visible'), at(`https://gom.test/c/${C}`, true, 'hidden'), at('https://gom.test/', true, 'visible')]) {
+      const w = worker([window]);
+      await w.fire('push', { data: { json: () => ({ c: C, title: 'Minh', body: 'chào' }) } });
+      expect(w.shown).toEqual([{ title: 'Minh', options: expect.objectContaining({ renotify: true }) }]);
+    }
   });
 
   it('a tap brings an open Gom window forward on the conversation, or opens one', async () => {
