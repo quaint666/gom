@@ -380,9 +380,9 @@ export function mountFriends(root: HTMLElement, api: Api, go: (path: string) => 
         </div>
         <ul class="nav gnav" data-person-rows>
           ${shared.length === 0 ? nothing : row('shared', icons.users(), say.friends.sharedGroups, String(shared.length), () => { sharedOpen = !sharedOpen; update(); }, sharedOpen)}
+          ${sharedOpen ? shared.map((g) => html`
+            <li class="shared-item" data-shared><a href="/c/${g.id}" data-shared-group=${g.id}><span class="lead-i">${icons.users()}</span><span class="t"><b>${g.title}</b><small>${say.common.members(g.memberCount)}</small></span><span class="chev">${icons.chevron()}</span></a></li>`) : nothing}
         </ul>
-        ${sharedOpen && shared.length > 0 ? html`<ul class="nav gnav shared" data-shared>${shared.map((g) => html`
-          <li><a href="/c/${g.id}" data-shared-group=${g.id}><span class="lead-i">${icons.users()}</span><span class="t"><b>${g.title}</b><small>${say.common.members(g.memberCount)}</small></span><span class="chev">${icons.chevron()}</span></a></li>`)}</ul>` : nothing}
         <ul class="nav gnav apart" data-person-danger>
           <li><button class="danger" type="button" data-row="unfriend" @click=${() => { sure = { kind: 'unfriend', person: p }; update(); }}>
             <span class="lead-i">${icons.userMinus()}</span><span class="t"><b>${say.common.unfriend}</b></span><span class="chev">${icons.chevron()}</span></button></li>
