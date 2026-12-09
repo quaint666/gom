@@ -188,6 +188,7 @@ describe('friends page', () => {
       row.click(); await flush();
       expect(root.querySelector('[data-row="shared"]')!.getAttribute('aria-expanded')).toBe('true');
       expect([...root.querySelectorAll('[data-shared-group]')].map((a) => a.getAttribute('href'))).toEqual(['/c/g1', '/c/g2']);
+      expect(root.querySelector('[data-shared]')!.closest('ul')).toBe(root.querySelector('[data-row="shared"]')!.closest('ul'));   // inside the same card, not another one
       root.querySelector<HTMLButtonElement>('[data-row="shared"]')!.click(); await flush();
       expect(root.querySelector('[data-shared]')).toBeNull();
     });
