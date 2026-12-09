@@ -257,7 +257,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
         aria-expanded=${listMenu.isOpenFor(c.id) ? 'true' : 'false'} @click=${(e: MouseEvent) => listMenu.open(c.id, menuPoint(e))}>${icons.more()}</button></li>`;
 
   const row = (c: Conversation) => html`
-    <li class="row"><a class="item ${c.kind === 'announce' ? 'board' : ''} ${c.unread > 0 || c.markedUnread ? 'unread' : ''} ${c.id === openId ? 'active' : ''}" href="/c/${c.id}" data-chat=${c.id}
+    <li class="row ${c.kind === 'announce' ? 'board-row' : ''}"><a class="item ${c.kind === 'announce' ? 'board' : ''} ${c.unread > 0 || c.markedUnread ? 'unread' : ''} ${c.id === openId ? 'active' : ''}" href="/c/${c.id}" data-chat=${c.id}
       aria-current=${c.id === openId ? 'page' : nothing} @click=${(e: MouseEvent) => onRowClick(e, c.id)}
       @contextmenu=${(e: MouseEvent) => listMenu.context(e, c.id)}
       @pointerdown=${(e: PointerEvent) => listMenu.pressStart(e, c.id)} @pointermove=${listMenu.pressMove} @pointerup=${listMenu.pressEnd} @pointercancel=${listMenu.pressEnd} @pointerleave=${listMenu.pressEnd}>
@@ -451,13 +451,13 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
             : html`<div class="th-title"><b>${c?.title ?? '…'}</b>${c?.kind === 'announce' ? html`<small>${say.chat.announcementsSub}</small>` : nothing}</div>`}
           ${c?.disappearSeconds ? html`<span class="th-timer" role="img" data-disappear-on aria-label=${say.chat.disappearIn(say.chat.lasts(c.disappearSeconds))}
             title=${say.chat.disappearIn(say.chat.lasts(c.disappearSeconds))}>${icons.clock()}</span>` : nothing}
-          ${messages.callable(c) ? html`<button class="ib" type="button" data-call-start aria-label=${say.calls.call} @click=${() => messages.callIn(c)}>${icons.call()}</button>` : nothing}
+          ${messages.callable(c) ? html`<button class="ib lab" type="button" data-call-start aria-label=${say.calls.call} @click=${() => messages.callIn(c)}>${icons.call()}<span class="lbl">${say.calls.callShort}</span></button>` : nothing}
           ${c === undefined ? nothing : html`<button class="ib wide" type="button" data-search aria-label=${say.chat.searchIn} aria-expanded=${search.isOpen() ? 'true' : 'false'}
             @click=${() => search.toggle()}>${icons.search()}</button>
           <button class="ib wide" type="button" data-mute aria-pressed=${isMuted(c) ? 'true' : 'false'}
             aria-label=${isMuted(c) ? say.chat.unmuteAgain : say.common.mute} @click=${() => choices.bell(c)}>${isMuted(c) ? icons.bellOff() : icons.bell()}</button>`}
-          ${c === undefined ? nothing : html`<button class="ib info-btn" type="button" data-info aria-label=${say.chat.info} aria-pressed=${infoOpen ? 'true' : 'false'} @click=${toggleInfo}>${icons.info()}</button>
-            <button class="ib info-page-btn" type="button" data-info-page-open aria-label=${say.chat.info} @click=${openInfoPage}>${icons.info()}</button>`}
+          ${c === undefined ? nothing : html`<button class="ib lab info-btn" type="button" data-info aria-label=${say.chat.info} aria-pressed=${infoOpen ? 'true' : 'false'} @click=${toggleInfo}>${icons.info()}<span class="lbl">${say.chat.infoTitle}</span></button>
+            <button class="ib lab info-page-btn" type="button" data-info-page-open aria-label=${say.chat.info} @click=${openInfoPage}>${icons.info()}<span class="lbl">${say.chat.infoTitle}</span></button>`}
         </header>
         ${banner()}
         ${search.view()}

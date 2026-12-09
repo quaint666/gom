@@ -95,6 +95,24 @@ public partial class StyleRulesTests
         Assert.Contains(".sr-only {", tokens);
     }
 
+    /// <summary>The foot bar rests at the bottom of its column while the list is still coming (it once sat at the top of an empty one).</summary>
+    [Fact]
+    public void The_foot_bar_rests_at_the_bottom_whatever_is_loaded()
+    {
+        var css = File.ReadAllText(Path.Combine(StylesDir(), "25-tabbar.css"));
+        Assert.Matches(@"\.tabbar \{[^}]*margin-block-start: auto;", css);
+        Assert.Matches(@"\.has-foot \{[^}]*min-block-size: 100dvh;", css);
+    }
+
+    /// <summary>The cards of one row are as tall as the tallest (a card with a short preview once came out shorter than its neighbour).</summary>
+    [Fact]
+    public void The_cards_of_a_row_are_equally_tall()
+    {
+        var css = File.ReadAllText(Path.Combine(StylesDir(), "27-cards.css"));
+        Assert.Matches(@"\.hcard-cell \{[^}]*display: flex;", css);
+        Assert.Matches(@"\.hcard \{[^}]*flex: 1;", css);
+    }
+
     [GeneratedRegex(@"/\*.*?\*/", RegexOptions.Singleline)]
     private static partial Regex Comments();
     [GeneratedRegex(@"(?<![\w-])([a-zA-Z-]+)\s*:\s*([^;{}]+?)\s*(?=;|\})")]

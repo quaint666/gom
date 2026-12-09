@@ -112,6 +112,8 @@ preview. "Nhãn dán của tôi" is a new row.
 
 **Built in the gate PR:** the iron folding gate across the top of the pages before sign-in and the public Help and Privacy (decoration; `wwwroot/gate.svg`), no buttons on the minimised call bar (a tap anywhere brings the call back; it is ended from the full screen), and the calls' stylesheet under the style test, so every part now is. Not built: "Quên mật khẩu?" beside the password label (there is no self-service reset to point to), the one-shape questions and their new cases (locking an account, revoking an invite, deleting a contact letter), the empty screens' wording, and the sign-in links on one line.
 
+**Built in the small-things PR (2026-12-09):** the words "Gọi" and "Thông tin" under the call and info icons of a chat (H: every width), "Quên mật khẩu?" beside the password label opening a note to ask the owner for a reset link (no self-service reset exists), filled icons for the three places at the foot, and the one-shape question (`question()` in `ui.ts`) for locking an account, revoking an invite, deleting a contact letter and the install-file question.
+
 **Questions** (one shape): what it is, the thing itself shown, what happens, a button named for the act, the way out under it. A sheet
 on a phone, a box on a computer. New questions before locking an account, revoking an invite and deleting a contact letter (each happens
 at one tap today **[verified]**). A leader who tries to leave a group gets a button to choose the next leader.

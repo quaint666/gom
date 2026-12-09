@@ -1,0 +1,5 @@
+/* The one shape of a question (ui.ts `question`): what it is, the thing, what happens, a button named for the act, the way out under it. */
+.question { display: flex; flex-direction: column; gap: 12px; }
+.question[open] { display: flex; }
+.question-thing { display: flex; flex-direction: column; gap: 2px; padding: 12px; border-radius: 16px; background: var(--hover); overflow-wrap: anywhere; }
+.question-thing small { color: var(--muted); font-size: 13px; }

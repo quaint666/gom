@@ -21,6 +21,7 @@ const NONE: FriendLists = { friends: [], incoming: [], outgoing: [] };
 /** Contacts: friends and groups in two tabs with a search, and adding by ID or by your own link, answering requests, unfriending, blocking. */
 export function mountFriends(root: HTMLElement, api: Api, go: (path: string) => void, origin: string): void {
   forgetHold();
+  root.classList.add('has-foot');   // the page fills the window, so the foot bar rests at the bottom whatever is loaded
   let user: User | null = null;
   let lists: FriendLists = NONE;
   let blocked: Person[] = [];

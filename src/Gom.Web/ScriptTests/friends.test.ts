@@ -80,6 +80,11 @@ describe('sign-in remembers where you were going', () => {
 });
 
 describe('friends page', () => {
+  it('fills the window, so the foot bar rests at the bottom before the lists have come', () => {
+    mountFriends(root, fakeApi(), vi.fn(), 'https://gom.test');
+    expect(root.classList.contains('has-foot')).toBe(true);
+  });
+
   it('has the three places at the foot with Contacts lit, and no way back arrow in the top row', async () => {
     mountFriends(root, fakeApi(), vi.fn(), 'https://gom.test');
     await flush();

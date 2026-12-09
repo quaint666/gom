@@ -29,6 +29,17 @@ describe('sign-in page', () => {
     expect(gate.nextElementSibling!.classList.contains('logo')).toBe(true);
   });
 
+  it('has "Quên mật khẩu?" beside the password label, which says how to get a reset link and nothing else', () => {
+    mountSignIn(root, fakeApi(), vi.fn());
+    const forgot = root.querySelector<HTMLButtonElement>('[data-forgot]')!;
+    expect(forgot.closest('.label-row')!.querySelector('label')!.textContent).toBe('Mật khẩu');
+    expect(root.textContent).not.toContain('liên kết đặt lại mật khẩu');
+    forgot.click();
+    expect(root.querySelector('[data-forgot]')!.getAttribute('aria-expanded')).toBe('true');
+    expect(root.textContent).toContain('nhờ chủ Gom');
+    expect(root.querySelectorAll('form').length).toBe(1);
+  });
+
   it('signs in and goes to the home page', async () => {
     const api = fakeApi({ signIn: vi.fn(async () => ok(user)) });
     const go = vi.fn();
