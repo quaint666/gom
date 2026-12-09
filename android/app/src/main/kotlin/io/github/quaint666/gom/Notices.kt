@@ -138,7 +138,7 @@ object Notices {
         val none: Person? = null
         style.addMessage(text, System.currentTimeMillis(), none)
         notify(NotificationManagerCompat.from(context), conversation,
-            NotificationCompat.Builder.recoverBuilder(context, shown.notification).setStyle(style).setSilent(true).setOnlyAlertOnce(true).build())
+            NotificationCompat.Builder(context, shown.notification).setStyle(style).setSilent(true).setOnlyAlertOnce(true).build())
         return true
     }
 
@@ -146,7 +146,7 @@ object Notices {
     fun restore(context: Context, conversation: String) {
         val shown = active(context, conversation) ?: return
         notify(NotificationManagerCompat.from(context), conversation,
-            NotificationCompat.Builder.recoverBuilder(context, shown.notification).setSilent(true).setOnlyAlertOnce(true).build())
+            NotificationCompat.Builder(context, shown.notification).setSilent(true).setOnlyAlertOnce(true).build())
     }
 
     @Suppress("MissingPermission")   // checked just before: areNotificationsEnabled covers POST_NOTIFICATIONS
