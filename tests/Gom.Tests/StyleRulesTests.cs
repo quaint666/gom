@@ -187,6 +187,22 @@ public partial class StyleRulesTests
         Assert.Contains("--danger-press: ", tokens);
     }
 
+    /// <summary>The chosen option is filled (segmented, and the rows of a choice list: no radio dot), the switch's knob is white in every mode, and no page swipes sideways (H).</summary>
+    [Fact]
+    public void A_chosen_option_is_filled_the_knob_is_white_and_nothing_swipes_sideways()
+    {
+        var seg = File.ReadAllText(Path.Combine(StylesDir(), "26-segmented.css"));
+        Assert.Matches(@"\.seg \.seg-opt:has\(input:checked\) \{ background: var\(--btn\); color: var\(--on-btn\);", seg);
+        var pages = File.ReadAllText(Path.Combine(StylesDir(), "40-pages.css"));
+        Assert.Matches(@"\.choice:has\(input:checked\) \{[^}]*background: var\(--btn\); color: var\(--on-btn\);", pages);
+        Assert.Matches(@"\.choice input \{ position: absolute; opacity: 0;", pages);
+        var sw = File.ReadAllText(Path.Combine(StylesDir(), "26-switch.css"));
+        Assert.Contains("border-radius: 50%; background: var(--on-btn);", sw);
+        var baseCss = File.ReadAllText(Path.Combine(StylesDir(), "10-base.css"));
+        Assert.Contains("html, body { overflow-x: clip; }", baseCss);
+        Assert.Matches(@"\.page \{ inline-size: 100%; max-inline-size: 440px;", baseCss);
+    }
+
     [GeneratedRegex(@"/\*.*?\*/", RegexOptions.Singleline)]
     private static partial Regex Comments();
     [GeneratedRegex(@"(?<![\w-])([a-zA-Z-]+)\s*:\s*([^;{}]+?)\s*(?=;|\})")]

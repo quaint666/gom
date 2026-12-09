@@ -51,9 +51,13 @@
 .choices { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .choices legend { padding: 0; }
 .choice { display: flex; align-items: center; gap: 12px; min-block-size: 48px; padding-inline: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; }
-.choice input { inline-size: 22px; block-size: 22px; accent-color: var(--btn); flex: none; }
-.choice label { flex: 1; min-block-size: 44px; display: flex; align-items: center; gap: 10px; margin: 0; font-weight: 400; }
-.choice:has(input:checked) { border-color: var(--btn); background: var(--tint); }
+.choice { position: relative; }
+.choice input { position: absolute; opacity: 0; inset: 0; margin: 0; }   /* no radio dot or tick: the chosen row is filled, as in the segmented choice */
+.choice label { flex: 1; min-block-size: 44px; display: flex; align-items: center; gap: 10px; margin: 0; font-weight: 400; cursor: pointer; }
+.choice:has(input:checked) { border-color: var(--btn); background: var(--btn); color: var(--on-btn); font-weight: 600; }
+.choice:has(input:checked) label { font-weight: 600; }
+.choice:has(input:checked) small { color: inherit; }
+.choice:has(input:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; }
 /* The colours: each dot carries its palette's code, so it takes that block (in 00-tokens.css): a colour is written once. Six across, with no name
    on the dot (screen readers and the caption have it); in the dark a thin light edge keeps a dark colour visible against the page. */
 .swatches { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px 6px; justify-items: center; }

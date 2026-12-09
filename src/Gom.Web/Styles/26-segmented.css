@@ -2,6 +2,6 @@
 .seg { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 4px; border-radius: 999px; background: var(--hover); }
 .seg .seg-opt { position: relative; display: grid; place-items: center; min-block-size: 44px; margin: 0; padding-inline: 12px; border-radius: 999px; color: var(--muted); font-size: 15px; font-weight: 600; text-align: center; cursor: pointer; }
 .seg .seg-opt input { position: absolute; opacity: 0; inset: 0; margin: 0; }
-.seg .seg-opt:has(input:checked) { background: var(--tint); box-shadow: inset 0 0 0 1px var(--ring); color: var(--tint-text); }
+.seg .seg-opt:has(input:checked) { background: var(--btn); color: var(--on-btn); }   /* filled, so the choice reads at a glance */
 .seg .seg-opt:has(input:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; }
 @media (prefers-reduced-motion: no-preference) { .seg .seg-opt { transition: background-color .12s var(--ease), color .12s var(--ease), box-shadow .12s var(--ease); } }

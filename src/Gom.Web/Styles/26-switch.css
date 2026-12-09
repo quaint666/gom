@@ -1,10 +1,10 @@
-/* A switch (docs/redesign.md section 6): a yes or no that takes effect where it is. The label first, the track at the end; the knob slides and
+/* A switch (docs/redesign.md section 6): a yes or no that takes effect where it is. The label first, the track at the end; the knob (white in every mode) slides and
    the track fills when on, with a tick on the knob. A list of friends to pick from (.picks) keeps its tick boxes: those are many, not one. */
 :not(.picks) > .pick, .gswitch { flex-direction: row-reverse; }
 .gswitch > span { flex: 1; }
 :not(.picks) > .pick > label { padding-inline-start: 0; }
 :not(.picks) > .pick > input[type="checkbox"], .gswitch > input[type="checkbox"] { appearance: none; position: relative; flex: none; inline-size: 48px; block-size: 28px; margin: 0; border-radius: 999px; background: color-mix(in srgb, var(--text) 24%, var(--surface)); cursor: pointer; }
-:not(.picks) > .pick > input[type="checkbox"]::before, .gswitch > input[type="checkbox"]::before { content: ""; position: absolute; inset-block-start: 3px; inset-inline-start: 3px; inline-size: 22px; block-size: 22px; border-radius: 50%; background: var(--surface); display: grid; place-items: center; color: var(--btn); font-size: 14px; font-weight: 700; line-height: 1; }
+:not(.picks) > .pick > input[type="checkbox"]::before, .gswitch > input[type="checkbox"]::before { content: ""; position: absolute; inset-block-start: 3px; inset-inline-start: 3px; inline-size: 22px; block-size: 22px; border-radius: 50%; background: var(--on-btn); box-shadow: 0 1px 2px var(--shade-soft); display: grid; place-items: center; color: var(--btn); font-size: 14px; font-weight: 700; line-height: 1; }
 :not(.picks) > .pick > input[type="checkbox"]:checked, .gswitch > input[type="checkbox"]:checked { background: var(--btn); }
 :not(.picks) > .pick > input[type="checkbox"]:checked::before, .gswitch > input[type="checkbox"]:checked::before { content: "\2713"; translate: 20px 0; }
 :not(.picks) > .pick > input[type="checkbox"]:disabled, .gswitch > input[type="checkbox"]:disabled { opacity: .5; cursor: default; }
