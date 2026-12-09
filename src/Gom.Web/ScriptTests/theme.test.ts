@@ -60,14 +60,14 @@ describe('the person\'s colour', () => {
     localStorage.clear();
   });
 
-  it('is sage until one is chosen, marks the page with any other, and remembers it for the next page', () => {
-    expect(storedPalette()).toBe('sage');
-    applyPalette('lotus');
-    expect(document.documentElement.dataset['palette']).toBe('lotus');
-    expect(storedPalette()).toBe('lotus');
-    applyPalette('sage');
+  it('is Ngọc until one is chosen, marks the page with any other, and remembers it for the next page', () => {
+    expect(storedPalette()).toBe('ngoc');
+    applyPalette('man');
+    expect(document.documentElement.dataset['palette']).toBe('man');
+    expect(storedPalette()).toBe('man');
+    applyPalette('ngoc');
     expect(document.documentElement.dataset['palette']).toBeUndefined();
-    expect(storedPalette()).toBe('sage');
+    expect(storedPalette()).toBe('ngoc');
   });
 
   it('gives the browser\'s bar the colour the stylesheet resolves', () => {
@@ -80,9 +80,9 @@ describe('the person\'s colour', () => {
 
   it('ignores a stored code it does not know', () => {
     localStorage.setItem('gom-palette', 'neon');
-    expect(storedPalette()).toBe('sage');
+    expect(storedPalette()).toBe('ngoc');
     expect(isPalette('neon')).toBe(false);
-    expect(PALETTES).toHaveLength(42);   // twenty-four plain colours and eighteen gradients
+    expect(PALETTES).toHaveLength(5);
   });
 });
 

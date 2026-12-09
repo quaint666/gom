@@ -35,8 +35,8 @@
 .backdrop[data-pattern="dragonfly"] { --pattern: url("/patterns/dragonfly.svg"); }
 /* Washes: no tile, a soft run of the colour into the page. The colour is mixed with the page's own (sRGB, as a test works it out): 22% in the light,
    48% in the dark, 24% on pure black; grey text on it must read at 4.5 to 1, as on the tiles. */
-.backdrop { --wash: light-dark(color-mix(in srgb, var(--btn) 22%, var(--bg)), color-mix(in srgb, var(--btn) 48%, var(--bg))); }
-:root[data-black] .backdrop { --wash: light-dark(color-mix(in srgb, var(--btn) 22%, var(--bg)), color-mix(in srgb, var(--btn) 24%, var(--bg))); }
+.backdrop { --wash: light-dark(color-mix(in srgb, var(--btn) 18%, var(--bg)), color-mix(in srgb, var(--btn) 48%, var(--bg))); }
+:root[data-black] .backdrop { --wash: light-dark(color-mix(in srgb, var(--btn) 18%, var(--bg)), color-mix(in srgb, var(--btn) 24%, var(--bg))); }
 .backdrop[data-pattern="dawn"] { background: linear-gradient(180deg, var(--wash), var(--bg)); }
 .backdrop[data-pattern="haze"] { background: linear-gradient(135deg, var(--bg) 25%, var(--wash)); }
 .backdrop[data-pattern="spotlight"] { background: radial-gradient(120% 90% at 50% 0%, var(--wash), var(--bg) 70%); }
@@ -52,9 +52,9 @@
 /* mentions: a name written for someone, the list that offers them, the mark on a message that names you, and the arrow to the first one */
 .mention { font-weight: 600; border-radius: 6px; padding-inline: 3px; }
 .mention.lit { background: var(--tint); color: var(--tint-text); }
-.out .mention.lit { background: var(--mine-quote, rgb(0 0 0 / .12)); color: var(--mine-ink, inherit); }
+.out .mention.lit { background: rgb(0 0 0 / .18); color: var(--on-btn); }
 button.mention { padding: 0; border: 0; background: none; color: var(--link); font: inherit; font-weight: 600; cursor: pointer; }
-.out button.mention { color: var(--mine-ink, var(--link)); text-decoration: underline; }
+.out button.mention { color: var(--on-btn); text-decoration: underline; }
 .mrow.mentioned .bub { box-shadow: 0 0 0 2px var(--btn); }
 .mention-pop { list-style: none; margin: 0 8px 4px; padding: 4px; max-block-size: 40vh; overflow-y: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 -2px 12px rgb(0 0 0 / .12); }
 .mi-pick { display: flex; align-items: center; gap: 10px; inline-size: 100%; min-block-size: 44px; padding: 4px 10px; border: 0; border-radius: 8px; background: none; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
@@ -79,14 +79,12 @@ button.mention { padding: 0; border: 0; background: none; color: var(--link); fo
 .bub { padding: 8px 12px 6px; border-radius: 16px; overflow-wrap: anywhere; max-inline-size: 100%; }   /* never wider than its column: a file card's unbroken name (nowrap) would otherwise size the bubble past the screen */
 .in .bub { background: var(--surface); border: 1px solid var(--border); }
 .out .bub { background: var(--out); border: 1px solid transparent; }
-/* A gradient colour: your own messages are solid with white words, the gradient fixed to the screen, so each takes the colour of where
-   it sits and shifts as the chat scrolls, as Messenger does. Where a browser does not fix a background to the screen (Safari on an
-   iPhone), each shows the whole gradient. Only a colour with --mine sets the --mine-ink and --mine-soft these use. */
-.out .bub { background: var(--mine, var(--out)) fixed; color: var(--mine-ink, inherit); }
-.out .ts, .out .edited, .out .quote span { color: var(--mine-soft, var(--muted)); }
-.out .tick.t-seen, .out .bub a { color: var(--mine-ink, var(--link)); }
+/* Your own messages: the pair's deep colour with white words, in every mode. */
+.out .bub { color: var(--on-btn); }
+.out .ts, .out .edited, .out .quote span { color: rgb(255 255 255 / .82); }
+.out .tick.t-seen, .out .bub a { color: var(--on-btn); }
 .tick .av.sm { display: inline-grid; inline-size: 16px; block-size: 16px; font-size: 10px; vertical-align: -4px; background: var(--link); color: var(--surface); }
-.out .quote { background: var(--mine-quote, rgb(0 0 0 / .05)); border-inline-start-color: var(--mine-ink, var(--btn)); }
+.out .quote { background: rgb(0 0 0 / .18); border-inline-start-color: var(--on-btn); }
 .in:not(.last) .bub { border-end-start-radius: 6px; }
 .in:not(.first) .bub { border-start-start-radius: 6px; }
 .out:not(.last) .bub { border-end-end-radius: 6px; }
@@ -270,7 +268,7 @@ button.fwd-row { inline-size: 100%; border: 0; background: none; color: inherit;
 .bub:has(+ .reacts) { padding-block-end: 14px; }   /* room under the words, so the badge does not cover the time */
 .out .reacts { align-self: flex-start; justify-content: flex-start; margin-inline: 10px 0; }   /* on your own message the badge sits at the bubble's left corner; on others' at the right */
 .chip { display: inline-flex; align-items: center; gap: 3px; min-block-size: 24px; padding-inline: 6px; border: 2px solid var(--bg); border-radius: 12px; background: var(--surface); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; box-shadow: 0 0 0 1px var(--border); }
-.chip.mine { background: var(--out); box-shadow: 0 0 0 1px var(--btn); }
+.chip.mine { background: var(--tint); box-shadow: 0 0 0 1px var(--btn); }
 /* Who chose a reaction: a card above its chip (below when the pane has no room above), from the chip's own corner, in the ⓘ note's look.
    A mouse sees it while over the chip or the card, the keyboard while the chip has focus, a finger after a tap (data-open; chat.ts
    places it). The few pixels between chip and card still count as the card, so the pointer can move onto it; Escape hides it (data-hush). */
@@ -307,7 +305,7 @@ button.fwd-row { inline-size: 100%; border: 0; background: none; color: inherit;
 .bub { -webkit-touch-callout: none; touch-action: pan-y; }
 /* swipe to reply (a finger): the row follows it (--swipe, set from script) and a round reply arrow comes in from the side it leaves */
 .mrow { position: relative; }
-/* moved with left, not a transform: a transform would end the gradient's fixed background (--mine), and the bubble would show it whole */
+/* moved with left, not a transform */
 .mrow.swiping { left: var(--swipe, 0); }
 .swipe-ico { position: absolute; inset-block-start: 50%; margin-block-start: -18px; inline-size: 36px; block-size: 36px; display: none; place-items: center; border-radius: 50%; background: var(--surface); color: var(--muted); box-shadow: 0 1px 6px rgb(0 0 0 / .15); opacity: var(--swipe-on, 0); transform: scale(calc(.6 + .4 * var(--swipe-on, 0))); pointer-events: none; }
 .swipe-ico .i { inline-size: 20px; block-size: 20px; }

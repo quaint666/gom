@@ -77,7 +77,7 @@ describe('settings: colour', () => {
   const me = { id: 'u1', gomId: 'mom', displayName: 'Mẹ', isOwner: false, language: 'vi' as const };
   const swatch = (code: string) => root.querySelector<HTMLInputElement>(`[data-look-colours] input[value="${code}"]`)!;
 
-  it('shows the twenty-four, draws a chosen one at once and saves it; a refusal puts the old one back with the reason', async () => {
+  it('shows the five pairs, draws a chosen one at once and saves it; a refusal puts the old one back with the reason', async () => {
     localStorage.clear();
     delete document.documentElement.dataset['palette'];
     const setPalette = vi.fn().mockResolvedValueOnce(ok(undefined)).mockResolvedValueOnce(fail('invalid_palette', 400));
@@ -86,22 +86,22 @@ describe('settings: colour', () => {
     await flush();
     root.querySelector<HTMLButtonElement>('[data-look-open]')!.click();
     await flush();
-    expect(root.querySelectorAll('[data-look-colours] input')).toHaveLength(24);
-    expect(swatch('sage').checked).toBe(true);
-    expect(text(root.querySelector('[data-look-colours]')!)).toContain('Oải hương');
+    expect(root.querySelectorAll('[data-look-colours] input')).toHaveLength(5);
+    expect(swatch('ngoc').checked).toBe(true);
+    expect(text(root.querySelector('[data-look-colours]')!)).toContain('Nghệ');
 
-    swatch('jade').checked = true;
-    swatch('jade').dispatchEvent(new Event('change'));
-    expect(document.documentElement.dataset['palette']).toBe('jade');
+    swatch('troi').checked = true;
+    swatch('troi').dispatchEvent(new Event('change'));
+    expect(document.documentElement.dataset['palette']).toBe('troi');
     await flush();
-    expect(setPalette).toHaveBeenCalledWith('jade');
-    expect(localStorage.getItem('gom-palette')).toBe('jade');
+    expect(setPalette).toHaveBeenCalledWith('troi');
+    expect(localStorage.getItem('gom-palette')).toBe('troi');
 
-    swatch('moss').checked = true;
-    swatch('moss').dispatchEvent(new Event('change'));
+    swatch('nghe').checked = true;
+    swatch('nghe').dispatchEvent(new Event('change'));
     await flush();
-    expect(document.documentElement.dataset['palette']).toBe('jade');
-    expect(swatch('jade').checked).toBe(true);
+    expect(document.documentElement.dataset['palette']).toBe('troi');
+    expect(swatch('troi').checked).toBe(true);
     expect(text(root)).toContain('Gom chưa có màu này.');
     localStorage.clear();
     delete document.documentElement.dataset['palette'];
@@ -167,9 +167,9 @@ describe('settings: background', () => {
 describe('the API: the person\'s colour', () => {
   it('tells the page the account\'s colour', async () => {
     const onPalette = vi.fn();
-    const api = createApi(async () => new Response(JSON.stringify({ id: 'u1', gomId: 'mom', displayName: 'Mẹ', isOwner: false, palette: 'sea' })), undefined, { onPalette });
+    const api = createApi(async () => new Response(JSON.stringify({ id: 'u1', gomId: 'mom', displayName: 'Mẹ', isOwner: false, palette: 'troi' })), undefined, { onPalette });
     await api.me();
-    expect(onPalette).toHaveBeenCalledWith('sea');
+    expect(onPalette).toHaveBeenCalledWith('troi');
   });
 });
 

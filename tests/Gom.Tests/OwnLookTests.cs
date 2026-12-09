@@ -33,18 +33,18 @@ public class OwnLookTests(AppFixture app) : IClassFixture<AppFixture>
     {
         var (ca, cb, chat) = await Pair();
 
-        Assert.Equal(HttpStatusCode.NoContent, await Set(ca, chat, "my-look", new { palette = "sea", pattern = "waves" }));
-        Assert.Equal(HttpStatusCode.NoContent, await Set(cb, chat, "look", new { palette = "lotus", pattern = (string?)null }));
+        Assert.Equal(HttpStatusCode.NoContent, await Set(ca, chat, "my-look", new { palette = "troi", pattern = "waves" }));
+        Assert.Equal(HttpStatusCode.NoContent, await Set(cb, chat, "look", new { palette = "man", pattern = (string?)null }));
 
-        Assert.Equal(("sea", "waves", false, "lotus"), await Listed(ca, chat));
-        Assert.Equal((null, null, false, "lotus"), await Listed(cb, chat));
+        Assert.Equal(("troi", "waves", false, "man"), await Listed(ca, chat));
+        Assert.Equal((null, null, false, "man"), await Listed(cb, chat));
     }
 
     [Fact]
     public async Task Both_empty_follows_the_shared_one_again()
     {
         var (ca, _, chat) = await Pair();
-        await Set(ca, chat, "my-look", new { palette = "sea", pattern = "waves" });
+        await Set(ca, chat, "my-look", new { palette = "troi", pattern = "waves" });
 
         Assert.Equal(HttpStatusCode.NoContent, await Set(ca, chat, "my-look", new { palette = (string?)null, pattern = (string?)null }));
 
@@ -55,7 +55,7 @@ public class OwnLookTests(AppFixture app) : IClassFixture<AppFixture>
     public async Task Your_own_look_writes_no_line_in_the_conversation()
     {
         var (ca, _, chat) = await Pair();
-        await Set(ca, chat, "my-look", new { palette = "sea", pattern = "waves" });
+        await Set(ca, chat, "my-look", new { palette = "troi", pattern = "waves" });
 
         using var r = await app.Call(Get, $"/api/conversations/{chat}/messages", cookie: ca);
 
@@ -81,12 +81,12 @@ public class OwnLookTests(AppFixture app) : IClassFixture<AppFixture>
         var (ca, _, chat) = await Pair();
         var (_, outsider) = await app.Member();
 
-        Assert.Equal(HttpStatusCode.NotFound, await Set(outsider, chat, "my-look", new { palette = "sea" }));
+        Assert.Equal(HttpStatusCode.NotFound, await Set(outsider, chat, "my-look", new { palette = "troi" }));
         Assert.Equal(HttpStatusCode.NotFound, await Set(outsider, chat, "words-hidden", new { on = true }));
         Assert.Equal(HttpStatusCode.BadRequest, await Set(ca, chat, "my-look", new { palette = "not-a-colour" }));
         Assert.Equal(HttpStatusCode.BadRequest, await Set(ca, chat, "my-look", new { pattern = "not-a-pattern" }));
         Assert.Equal(HttpStatusCode.BadRequest, await Set(ca, chat, "words-hidden", new { }));
-        using var anonymous = await app.Call(Put, $"/api/conversations/{chat}/my-look", new { palette = "sea" });
+        using var anonymous = await app.Call(Put, $"/api/conversations/{chat}/my-look", new { palette = "troi" });
         Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
         Assert.Equal((null, null, false, null), await Listed(ca, chat));
     }

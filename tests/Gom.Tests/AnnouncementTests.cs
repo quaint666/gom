@@ -196,7 +196,7 @@ public class AnnouncementTests(AppFixture app) : IClassFixture<AppFixture>
     [Theory]
     [InlineData("PUT", "hidden", "{\"on\":true}")]
     [InlineData("POST", "clear", "{}")]
-    [InlineData("PUT", "look", "{\"palette\":\"forest\"}")]
+    [InlineData("PUT", "look", "{\"palette\":\"la\"}")]
     [InlineData("PUT", "disappear", "{\"seconds\":900}")]
     public async Task It_is_the_same_for_everyone_so_nobody_hides_clears_restyles_or_sets_it_to_disappear(string method, string what, string json)
     {

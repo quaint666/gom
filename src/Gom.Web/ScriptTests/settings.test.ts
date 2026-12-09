@@ -75,7 +75,7 @@ describe('settings: the parts and their addresses', () => {
     await flush();
     const row = (s: string) => text(root.querySelector(`[data-section-link="${s}"]`)!);
     expect(row('appearance')).toContain('Giao diện và ngôn ngữ');
-    expect(row('appearance')).toContain('Xanh lá');
+    expect(row('appearance')).toContain('Ngọc');
     expect(row('privacy')).toContain('Báo đã xem: bật');
     expect(row('account')).toContain('Mật khẩu · 2 thiết bị đang đăng nhập');
     expect(row('notifications')).toContain('Không có trên thiết bị này');
@@ -254,29 +254,24 @@ describe('settings: calls in this browser', () => {
 });
 
 describe('settings: colours', () => {
-  it('shows one row for the look, and in its sheet the twenty-four solid colours, then the eighteen gradients, and saves the one chosen', async () => {
+  it('shows one row for the look, and in its sheet the five pairs, and saves the one chosen', async () => {
     const setPalette = vi.fn(async () => ok(undefined));
     mountSettings(root, api({ setPalette }), vi.fn(), undefined, undefined, fakeNav('/settings/appearance'));
     await flush();
     expect(root.querySelector('[data-look-panel]')).toBeNull();
-    expect(text(root.querySelector('[data-look-open]')!)).toContain('Xanh lá');
+    expect(text(root.querySelector('[data-look-open]')!)).toContain('Ngọc');
     root.querySelector<HTMLButtonElement>('[data-look-open]')!.click();
     await flush();
     const codes = (selector: string) => [...root.querySelectorAll<HTMLInputElement>(`${selector} input[name="look-palette"]`)].map((i) => i.value);
-    expect(codes('[data-look-colours]')).toHaveLength(24);
-    root.querySelector<HTMLButtonElement>('[data-look-tab="gradient"]')!.click();
+    expect(codes('[data-look-colours]')).toEqual(['ngoc', 'la', 'troi', 'man', 'nghe']);
+    const man = root.querySelector<HTMLInputElement>('[data-look-colours] input[value="man"]')!;
+    man.checked = true;
+    man.dispatchEvent(new Event('change', { bubbles: true }));
     await flush();
-    expect(codes('[data-look-gradients]')).toEqual(['sunset', 'nightsea', 'forest', 'blossom', 'ember', 'candy', 'aurora', 'lime',
-      'orchidlagoon', 'plumwine', 'mist', 'dragonnight', 'cocoa', 'cobaltmist', 'honey', 'cherrynight', 'ocean', 'dragonsun']);
-    expect(text(root.querySelector('[data-look-gradients]')!)).toContain('Hoàng hôn');
-    const sunset = root.querySelector<HTMLInputElement>('[data-look-gradients] input[value="sunset"]')!;
-    sunset.checked = true;
-    sunset.dispatchEvent(new Event('change', { bubbles: true }));
-    await flush();
-    expect(setPalette).toHaveBeenCalledWith('sunset');
-    expect(document.documentElement.dataset['palette']).toBe('sunset');
-    expect(root.querySelector('[data-look-preview]')!.getAttribute('data-palette')).toBe('sunset');
-    expect(text(root.querySelector('[data-look-caption]')!)).toContain('Hoàng hôn');
+    expect(setPalette).toHaveBeenCalledWith('man');
+    expect(document.documentElement.dataset['palette']).toBe('man');
+    expect(root.querySelector('[data-look-preview]')!.getAttribute('data-palette')).toBe('man');
+    expect(text(root.querySelector('[data-look-caption]')!)).toContain('Mận');
     root.querySelector<HTMLButtonElement>('[data-look-done]')!.click();
     await flush();
     expect(root.querySelector('[data-look-panel]')).toBeNull();

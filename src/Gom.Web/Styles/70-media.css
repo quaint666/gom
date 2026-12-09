@@ -49,9 +49,9 @@
 .audiocard .mid { flex: 1; min-inline-size: 0; display: flex; flex-direction: column; gap: 2px; }
 .audiocard b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .audiocard small { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
-.out .audiocard small { color: var(--mine-soft, var(--muted)); }
+.out .audiocard small { color: rgb(255 255 255 / .82); }
 .audiocard .seek { inline-size: 100%; margin: 0; accent-color: var(--link); }
-.out .audiocard .seek { accent-color: var(--mine-ink, var(--link)); }
+.out .audiocard .seek { accent-color: var(--on-btn); }
 .audiocard audio { display: none; }
 .filecard .fi { flex: 1; min-inline-size: 0; display: flex; flex-direction: column; }
 .filecard b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
