@@ -27,6 +27,13 @@ describe('the privacy policy', () => {
     expect(root.querySelector('[data-source]')).toBeNull();
   });
 
+  it('folds its parts: the first is open, the others closed, and every part is in the page', () => {
+    mount('');
+    const folds = [...root.querySelectorAll<HTMLDetailsElement>('details.fold')];
+    expect(folds.length).toBeGreaterThan(3);
+    expect(folds.map((d) => d.open)).toEqual(folds.map((_, i) => i === 0));
+  });
+
   it('names who runs this Gom, as the server was configured', () => {
     mount('  Nguyễn An  ');
     expect(root.querySelector('[data-policy-intro]')?.textContent).toContain('do Nguyễn An vận hành');

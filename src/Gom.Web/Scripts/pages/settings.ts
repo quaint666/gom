@@ -293,10 +293,16 @@ export function mountSettings(root: HTMLElement, api: Api, go: (path: string) =>
     invites: icons.copy, requests: icons.users, members: icons.users, stickers: icons.smile, contact: icons.info, storage: icons.disk,
   };
 
+  /** What kind of thing a row is, for the colour of its icon (the same in every mode). */
+  const KIND: Record<Section, 'notice' | 'look' | 'privacy' | 'people' | 'app'> = {
+    profile: 'people', notifications: 'notice', appearance: 'look', privacy: 'privacy', account: 'privacy',
+    invites: 'people', requests: 'people', members: 'people', stickers: 'look', contact: 'app', storage: 'app',
+  };
+
   /** One row of the menu: a link to its part, the open one marked (a wide screen shows it beside the menu). */
   const navRow = (s: Section) => html`
     <li><a href=${`/settings/${s}`} data-section-link=${s} aria-current=${openPart() === s ? 'page' : nothing} @click=${(e: MouseEvent) => open(e, s)}>
-      <span class="lead-i">${ICONS[s]()}</span>
+      <span class="lead-i" data-kind=${KIND[s]}>${ICONS[s]()}</span>
       <span class="t"><b>${title(s)}</b><small>${summary(s)}</small></span>
       <span class="chev">${icons.chevron()}</span>
     </a></li>`;
@@ -309,20 +315,20 @@ export function mountSettings(root: HTMLElement, api: Api, go: (path: string) =>
     ${u.isOwner ? html`<h2 class="section">${say.settings.ownerHeading}</h2><ul class="nav">${OWNER_ONLY.map(navRow)}</ul>` : nothing}
     ${installer?.available() ? html`
       <ul class="nav"><li><button type="button" data-install-button @click=${installApp}>
-        <span class="lead-i">${icons.phone()}</span><span class="t"><b>${say.settings.installRow}</b><small>${say.settings.installSummary}</small></span>
+        <span class="lead-i" data-kind="app">${icons.phone()}</span><span class="t"><b>${say.settings.installRow}</b><small>${say.settings.installSummary}</small></span>
         <span class="chev">${icons.chevron()}</span></button></li></ul>` : nothing}
     ${installStatus === '' ? nothing : html`<p class="hint" role="status" data-install-status>${installStatus}</p>`}
     ${app === undefined ? nothing : html`
       <ul class="nav"><li><button type="button" data-reload-app @click=${() => app.reload()}>
-        <span class="lead-i">${icons.reload()}</span><span class="t"><b>${say.settings.reloadRow}</b><small data-versions>${say.settings.reloadSummary(app.version)}${app.appVersion?.() ? ` · ${say.settings.appVersion(app.appVersion()!)}` : ''}</small></span>
+        <span class="lead-i" data-kind="app">${icons.reload()}</span><span class="t"><b>${say.settings.reloadRow}</b><small data-versions>${say.settings.reloadSummary(app.version)}${app.appVersion?.() ? ` · ${say.settings.appVersion(app.appVersion()!)}` : ''}</small></span>
         </button></li>
-        <li><a href="/whats-new" data-whats-new-link><span class="lead-i">${icons.sparkle()}</span>
+        <li><a href="/whats-new" data-whats-new-link><span class="lead-i" data-kind="app">${icons.sparkle()}</span>
           <span class="t"><b>${say.whatsNew.title}</b><small>${say.whatsNew.latest(latestRelease())}</small></span><span class="chev">${icons.chevron()}</span></a></li></ul>`}
-    <ul class="nav"><li><a href="/help" data-help-link><span class="lead-i">${icons.info()}</span><span class="t"><b>${say.help.link}</b></span>
+    <ul class="nav"><li><a href="/help" data-help-link><span class="lead-i" data-kind="app">${icons.info()}</span><span class="t"><b>${say.help.link}</b></span>
       <span class="chev">${icons.chevron()}</span></a></li>
-      <li><a href="/privacy" data-policy-link><span class="lead-i">${icons.shield()}</span><span class="t"><b>${say.settings.policyRow}</b></span>
+      <li><a href="/privacy" data-policy-link><span class="lead-i" data-kind="privacy">${icons.shield()}</span><span class="t"><b>${say.settings.policyRow}</b></span>
       <span class="chev">${icons.chevron()}</span></a></li>
-      ${app?.source ? html`<li><a href=${app.source} target="_blank" rel="noopener" data-source-link><span class="lead-i">${icons.file()}</span>
+      ${app?.source ? html`<li><a href=${app.source} target="_blank" rel="noopener" data-source-link><span class="lead-i" data-kind="app">${icons.file()}</span>
         <span class="t"><b>${say.settings.sourceRow}</b><small>${say.settings.sourceSummary}</small></span><span class="chev">${icons.chevron()}</span></a></li>` : nothing}</ul>
     <button class="btn secondary signout" type="button" data-signout @click=${signOut}>${icons.signOut()}${say.common.signOut}</button>`;
 
