@@ -12,7 +12,7 @@ public class DataCleanTests(AppFixture app) : IClassFixture<AppFixture>
 
     private static Session Made(Guid user, DateTimeOffset created, DateTimeOffset expires, DateTimeOffset? revoked = null) => new()
     {
-        Id = Guid.NewGuid(), UserId = user, TokenHash = Guid.NewGuid().ToByteArray(), DeviceLabel = "test", CreatedAt = created, LastSeenAt = created, ExpiresAt = expires, RevokedAt = revoked,
+        Id = Guid.NewGuid(), UserId = user, TokenHash = Tokens.New().Hash, DeviceLabel = "test", CreatedAt = created, LastSeenAt = created, ExpiresAt = expires, RevokedAt = revoked,
     };
 
     [Fact]
@@ -25,7 +25,7 @@ public class DataCleanTests(AppFixture app) : IClassFixture<AppFixture>
         Session oldRevoked = Made(person.Id, now.AddDays(-60), now.AddDays(30), old), oldExpired = Made(person.Id, now.AddDays(-80), old);
         Session recentRevoked = Made(person.Id, now.AddDays(-5), now.AddDays(30), now.AddDays(-2)), live = Made(person.Id, now.AddDays(-1), now.AddDays(29));
         OneTimeLink Link(DateTimeOffset expires, DateTimeOffset? revoked = null, DateTimeOffset? consumed = null) => new()
-        { Id = Guid.NewGuid(), Kind = LinkKind.Invite, TokenHash = Guid.NewGuid().ToByteArray(), CreatedBy = owner.Id, CreatedAt = now.AddDays(-90), ExpiresAt = expires, RevokedAt = revoked, ConsumedAt = consumed };
+        { Id = Guid.NewGuid(), Kind = LinkKind.Invite, TokenHash = Tokens.New().Hash, CreatedBy = owner.Id, CreatedAt = now.AddDays(-90), ExpiresAt = expires, RevokedAt = revoked, ConsumedAt = consumed };
         OneTimeLink expiredLong = Link(old), revokedLong = Link(now.AddDays(5), old), usedLong = Link(now.AddDays(5), null, old), expiredRecent = Link(now.AddDays(-3)), open = Link(now.AddDays(5));
         await using (var db = app.Db.NewContext())
         {
@@ -51,6 +51,9 @@ public class DataCleanTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Theory]
+    [InlineData("UPDATE users SET display_name = '  ' WHERE gom_id = '{0}'")]
+    [InlineData("UPDATE conversations SET title = ' ' WHERE created_by = (SELECT id FROM users WHERE gom_id = '{0}')")]
+    [InlineData("UPDATE sessions SET token_hash = '\\x0102'::bytea WHERE user_id = (SELECT id FROM users WHERE gom_id = '{0}')")]
     [InlineData("UPDATE users SET palette = 'tim' WHERE gom_id = '{0}'")]
     [InlineData("UPDATE users SET pattern = 'none' WHERE gom_id = '{0}'")]
     [InlineData("UPDATE sessions SET expires_at = created_at - interval '1 second' WHERE user_id = (SELECT id FROM users WHERE gom_id = '{0}')")]
@@ -73,6 +76,77 @@ public class DataCleanTests(AppFixture app) : IClassFixture<AppFixture>
         await db.Database.ExecuteSqlRawAsync("UPDATE conversations SET created_by = {0} WHERE id = {1}", [person.Id, chat], Ct);
         var refused = await Assert.ThrowsAnyAsync<Exception>(() => db.Database.ExecuteSqlRawAsync(sql.Replace("{0}", person.GomId), Ct));
         Assert.Contains("violates check constraint", refused.ToString());
+    }
+
+    [Theory]
+    [InlineData("UPDATE messages SET edited_at = created_at - interval '1 second' WHERE sender_id = {0}", "violates check constraint")]
+    [InlineData("UPDATE messages SET deleted_at = created_at - interval '1 second' WHERE sender_id = {0}", "violates check constraint")]
+    [InlineData("UPDATE messages SET expires_at = created_at WHERE sender_id = {0}", "violates check constraint")]
+    public async Task A_message_is_not_edited_deleted_or_over_before_it_was_sent(string sql, string says)
+    {
+        var (person, _) = await app.Member();
+        var (other, _) = await app.Member();
+        await app.Befriend(person, other);
+        var cookie = await app.SignIn(person.GomId);
+        var chat = await app.OpenChat(cookie, other.GomId);
+        using (var sent = await app.Call(HttpMethod.Post, $"/api/conversations/{chat}/messages", new { clientId = Guid.NewGuid(), body = "xin chào" }, cookie)) Assert.True(sent.IsSuccessStatusCode);
+        await using var db = app.Db.NewContext();
+        var refused = await Assert.ThrowsAnyAsync<Exception>(() => db.Database.ExecuteSqlRawAsync(sql.Replace("{0}", $"'{person.Id}'"), Ct));
+        Assert.Contains(says, refused.ToString());
+    }
+
+    [Fact]
+    public async Task A_pin_or_an_upload_points_at_a_message_of_its_own_conversation()
+    {
+        var (a, _) = await app.Member();
+        var (b, _) = await app.Member();
+        var (c, _) = await app.Member();
+        await app.Befriend(a, b);
+        await app.Befriend(a, c);
+        var cookie = await app.SignIn(a.GomId);
+        var one = await app.OpenChat(cookie, b.GomId);
+        var two = await app.OpenChat(cookie, c.GomId);
+        using (var sent = await app.Call(HttpMethod.Post, $"/api/conversations/{one}/messages", new { clientId = Guid.NewGuid(), body = "xin chào" }, cookie)) Assert.True(sent.IsSuccessStatusCode);
+        await using var db = app.Db.NewContext();
+        var message = await db.Messages.Where(m => m.ConversationId == one).Select(m => m.Id).SingleAsync(Ct);
+
+        // In its own conversation both are accepted ...
+        db.Pins.Add(new MessagePin { ConversationId = one, MessageId = message, PinnedBy = a.Id, CreatedAt = DateTimeOffset.UtcNow });
+        db.Attachments.Add(new Attachment { Id = Guid.NewGuid(), ConversationId = one, MessageId = message, UploaderId = a.Id, Name = "a", ContentType = "image/png", Size = 1, CreatedAt = DateTimeOffset.UtcNow });
+        db.Attachments.Add(new Attachment { Id = Guid.NewGuid(), ConversationId = two, UploaderId = a.Id, Name = "b", ContentType = "image/png", Size = 1, CreatedAt = DateTimeOffset.UtcNow });   // not in a message yet
+        await db.SaveChangesAsync(Ct);
+
+        // ... in another one's, neither.
+        await using var wrongPin = app.Db.NewContext();
+        wrongPin.Pins.Add(new MessagePin { ConversationId = two, MessageId = message, PinnedBy = a.Id, CreatedAt = DateTimeOffset.UtcNow });
+        Assert.Contains("fk_message_pins_message_id", (await Assert.ThrowsAnyAsync<Exception>(() => wrongPin.SaveChangesAsync(Ct))).ToString());
+        await using var wrongFile = app.Db.NewContext();
+        wrongFile.Attachments.Add(new Attachment { Id = Guid.NewGuid(), ConversationId = two, MessageId = message, UploaderId = a.Id, Name = "c", ContentType = "image/png", Size = 1, CreatedAt = DateTimeOffset.UtcNow });
+        Assert.Contains("fk_attachments_message_id", (await Assert.ThrowsAnyAsync<Exception>(() => wrongFile.SaveChangesAsync(Ct))).ToString());
+    }
+
+    [Fact]
+    public async Task Sticker_places_in_a_pack_are_unique()
+    {
+        var (person, _) = await app.Member();
+        await using var db = app.Db.NewContext();
+        var pack = new StickerPack { Id = Guid.NewGuid(), Name = "x", MakerId = person.Id, CreatedAt = DateTimeOffset.UtcNow };
+        db.StickerPacks.Add(pack);
+        db.CustomStickers.Add(new CustomSticker { Id = Guid.NewGuid(), PackId = pack.Id, ContentType = "image/webp", Position = 0, CreatedAt = DateTimeOffset.UtcNow });
+        await db.SaveChangesAsync(Ct);
+        db.CustomStickers.Add(new CustomSticker { Id = Guid.NewGuid(), PackId = pack.Id, ContentType = "image/webp", Position = 0, CreatedAt = DateTimeOffset.UtcNow });
+        Assert.Contains("ix_custom_stickers_pack_id_position", (await Assert.ThrowsAnyAsync<Exception>(() => db.SaveChangesAsync(Ct))).ToString());
+    }
+
+    [Fact]
+    public async Task A_push_registration_needs_a_real_sized_key_and_secret()
+    {
+        var (person, _) = await app.Member();
+        var cookie = await app.SignIn(person.GomId);
+        await using var db = app.Db.NewContext();
+        var session = await db.Sessions.Where(s => s.UserId == person.Id).Select(s => s.Id).FirstAsync(Ct);
+        db.PushSubscriptions.Add(new PushSubscription { Id = Guid.NewGuid(), SessionId = session, Endpoint = "https://fcm.googleapis.com/fcm/send/short", P256dh = new byte[64], Auth = new byte[16], CreatedAt = DateTimeOffset.UtcNow });
+        Assert.Contains("ck_push_keys", (await Assert.ThrowsAnyAsync<Exception>(() => db.SaveChangesAsync(Ct))).ToString());
     }
 
     [Fact]
