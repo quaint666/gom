@@ -16,7 +16,9 @@ html:has(> body[data-page="home"]), body[data-page="home"] { overflow: hidden; o
 .item.active { background: var(--tint); border-inline-start-color: var(--btn); }
 /* A friend the list's search found with no conversation yet: a button drawn like the rows around it. */
 button.item { inline-size: 100%; border-block: 0; border-inline-end: 0; background: none; font: inherit; text-align: start; cursor: pointer; }
-.av { inline-size: 48px; block-size: 48px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; font-size: 16px; flex: none; }
+.av { inline-size: 48px; block-size: 48px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; font-size: 16px; flex: none;
+  /* With large text a letter and an emoji do not fit side by side: they are cut, not broken onto two lines. */
+  white-space: nowrap; overflow: hidden; }
 .av.a1 { background: var(--tint); color: var(--tint-text); }
 .av.a2 { background: var(--av2-bg); color: var(--av2-ink); }
 .av.a3 { background: var(--av3-bg); color: var(--av3-ink); }
