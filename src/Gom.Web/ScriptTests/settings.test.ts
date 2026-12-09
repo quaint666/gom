@@ -356,7 +356,7 @@ describe('settings: two-step sign-in', () => {
     card().dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
   };
 
-  it('explains it while off, then shows the QR code, the key in fours and a link for the app, and turns on with a code and the password', async () => {
+  it('explains it while off, then shows the QR code (open) and the key in fours on a computer, and turns on with a code and the password', async () => {
     const twoStepOn = vi.fn(async () => ok(undefined));
     mountSettings(root, api({ me: vi.fn(async () => ok({ ...me })), twoStepNew: vi.fn(async () => ok(key)), twoStepOn }), vi.fn(), undefined, undefined, fakeNav('/settings/account'));
     await flush();
@@ -367,12 +367,31 @@ describe('settings: two-step sign-in', () => {
     expect(card().dataset['twoStep']).toBe('setup');
     expect(card().querySelector<HTMLImageElement>('[data-two-step-qr]')!.getAttribute('src')).toBe(key.qr);
     expect(text(card().querySelector('[data-two-step-key]')!)).toBe('GEZD GNBV GY3T QOJQ GEZD GNBV GY3T QOJQ');
-    expect(card().querySelector<HTMLAnchorElement>('[data-two-step-app]')!.getAttribute('href')).toBe(key.uri);
+    expect(card().querySelector<HTMLDetailsElement>('[data-two-step-qr-box]')!.open).toBe(true);
+    expect(card().querySelector('[data-two-step-app]')).toBeNull();   // the app is on another device
     fillCard('123 456', 'my password');
     await flush();
     expect(twoStepOn).toHaveBeenCalledWith(key.key, '123 456', 'my password');
     expect(card().dataset['twoStep']).toBe('on');
     expect(text(card().querySelector('[data-two-step-status]')!)).toBe('Đã bật xác minh hai bước.');
+  });
+
+  it('on a phone opens the authenticator app first, with the QR code (for another phone) folded away and the key still shown', async () => {
+    const real = window.matchMedia;
+    window.matchMedia = ((q: string) => ({ matches: q === '(pointer: coarse)', media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as unknown as typeof window.matchMedia;
+    try {
+      mountSettings(root, api({ me: vi.fn(async () => ok({ ...me })), twoStepNew: vi.fn(async () => ok(key)) }), vi.fn(), undefined, undefined, fakeNav('/settings/account'));
+      await flush();
+      card().querySelector<HTMLButtonElement>('[data-two-step-start]')!.click();
+      await flush();
+      const app = card().querySelector<HTMLAnchorElement>('[data-two-step-app]')!;
+      expect(app.getAttribute('href')).toBe(key.uri);
+      const box = card().querySelector<HTMLDetailsElement>('[data-two-step-qr-box]')!;
+      expect(box.open).toBe(false);
+      expect(text(box.querySelector('summary')!)).toBe('Dùng điện thoại khác? Quét mã QR');
+      expect(app.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();   // the app comes before the code
+      expect(text(card().querySelector('[data-two-step-key]')!)).toContain('GEZD');
+    } finally { window.matchMedia = real; }
   });
 
   it('keeps the key on screen with the reason when the code is wrong', async () => {
