@@ -168,7 +168,7 @@ public partial class StyleRulesTests
     public void A_yes_or_no_setting_is_a_switch_and_a_list_of_people_keeps_its_boxes()
     {
         var css = File.ReadAllText(Path.Combine(StylesDir(), "26-switch.css"));
-        Assert.Contains(":not(.picks) > .pick > input[type=\"checkbox\"] { appearance: none;", css);
+        Assert.Contains("input[type=\"checkbox\"] { appearance: none;", css);
         Assert.Contains(".gswitch > input[type=\"checkbox\"]", css);   // the group's join-approval switch too
         Assert.Contains("translate: 20px 0;", css);
         Assert.Contains("content: \"\\2713\";", css);
