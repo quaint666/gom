@@ -128,7 +128,10 @@ button.mention { padding: 0; border: 0; background: none; color: var(--link); fo
 
 /* who has seen your message */
 .seen { align-self: flex-end; display: flex; align-items: center; gap: 4px; margin: 2px 4px 8px; font-size: 13px; color: var(--muted); }
-.seen .i { inline-size: 14px; block-size: 14px; color: var(--link); }
+.seen-faces { display: flex; }
+.seen-face { display: flex; line-height: 0; }
+.seen-face + .seen-face { margin-inline-start: -5px; }
+.seen-face .av { inline-size: 16px; block-size: 16px; font-size: 8px; box-shadow: 0 0 0 1.5px var(--bg); }
 
 /* answering a message */
 .quote { display: flex; flex-direction: column; gap: 1px; inline-size: 100%; margin-block-end: 4px; padding: 4px 8px; border: 0; border-inline-start: 3px solid var(--btn); border-radius: 8px; background: var(--shade-soft); color: inherit; font: inherit; font-size: 13px; text-align: start; }

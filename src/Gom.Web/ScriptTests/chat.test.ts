@@ -1623,10 +1623,12 @@ describe('chat: who has seen your message', () => {
   const open = (reads: { enabled: boolean; reads: { userId: string; seq: number }[] }, history = [mine1, theirs2], extra: Record<string, unknown> = {}) =>
     start({ path: `/c/${C1}`, chats, history: { [C1]: history }, api: { reads: vi.fn(async () => ok(reads)), ...extra } });
   const seen = () => root.querySelector('.seen');
+  /** The words of the line (the readers' pictures come before them). */
+  const seenWords = () => text(seen()!.lastElementChild!);
   const tick = (id: string) => root.querySelector(`[data-msg="${id}"] .tick`);
   const reached = (seq: number, read = 0) => open({ enabled: true, reads: [{ userId: 'u-minh', seq: read }], delivered: [{ userId: 'u-minh', seq }] } as never, [mine1]);
 
-  it('has one check once sent, two once it has reached them, and the line "Đã xem" with Gom\'s mark once seen', async () => {
+  it('has one check once sent, two once it has reached them, and the line "Đã xem" with the reader\'s picture once seen', async () => {
     reached(0);
     await flush();
     expect(tick('id1')!.getAttribute('aria-label')).toBe('Đã gửi');
@@ -1643,9 +1645,10 @@ describe('chat: who has seen your message', () => {
     reached(1, 1);
     await flush();
     expect(tick('id1')!.getAttribute('aria-label')).toBe('Đã nhận');   // the message keeps its two checks
-    expect(text(seen()!)).toBe('Đã xem');
-    expect(seen()!.querySelector('svg.logo-mark')).not.toBeNull();   // Gom's own mark, never their picture
-    expect(seen()!.querySelector('.av')).toBeNull();
+    expect(seenWords()).toBe('Đã xem');
+    expect(seen()!.querySelectorAll('[data-seen-reader] .av')).toHaveLength(1);   // the reader's own picture (their letter when they have none)
+    expect(text(seen()!.querySelector('[data-seen-reader] .av')!)).toBe('M');
+    expect(seen()!.querySelector('svg.logo-mark')).toBeNull();   // no longer Gom's mark
     expect(root.querySelector('.tick .av')).toBeNull();
   });
 
@@ -1661,7 +1664,7 @@ describe('chat: who has seen your message', () => {
   it('says "Đã xem" under your last message once the other person has read up to it', async () => {
     open({ enabled: true, reads: [{ userId: 'u-minh', seq: 1 }] }, [mine1]);
     await flush();
-    expect(text(seen()!)).toBe('Đã xem');
+    expect(seenWords()).toBe('Đã xem');
     expect(seen()!.parentElement!.querySelector('[data-msg="id1"]')).not.toBeNull();   // under that message
   });
 
@@ -1736,7 +1739,7 @@ describe('chat: who has seen your message', () => {
     expect(seen()).toBeNull();
     h.handlers().read(C1, 'u-minh', 1);
     await flush();
-    expect(text(seen()!)).toBe('Đã xem');
+    expect(seenWords()).toBe('Đã xem');
   });
 
   it('never goes backwards when an older reading arrives late', async () => {
@@ -1744,7 +1747,7 @@ describe('chat: who has seen your message', () => {
     await flush();
     h.handlers().read(C1, 'u-minh', 0);
     await flush();
-    expect(text(seen()!)).toBe('Đã xem');
+    expect(seenWords()).toBe('Đã xem');
   });
 
   it('ignores a reading in a conversation that is not open, and one while you have it hidden', async () => {
@@ -1790,13 +1793,19 @@ describe('chat: who has seen your message', () => {
       api: { reads: vi.fn(async () => ok({ enabled: true, reads: [{ userId: 'u-a', seq: 1 }, { userId: 'u-b', seq: 1 }, { userId: 'u-c', seq: 0 }] })) },
     });
     await flush();
-    expect(text(seen()!)).toBe('Đã xem bởi 2');
+    expect(seenWords()).toBe('Đã xem bởi 2');
+    expect(seen()!.querySelectorAll('[data-seen-reader]')).toHaveLength(2);   // a picture for each who has read
     h.handlers().read(G, 'u-a', 5);   // the same person reading further is still one person
     await flush();
-    expect(text(seen()!)).toBe('Đã xem bởi 2');
+    expect(seenWords()).toBe('Đã xem bởi 2');
     h.handlers().read(G, 'u-c', 1);   // a new person is one more
     await flush();
-    expect(text(seen()!)).toBe('Đã xem bởi 3');
+    expect(seenWords()).toBe('Đã xem bởi 3');
+    expect(seen()!.querySelectorAll('[data-seen-reader]')).toHaveLength(3);
+    h.handlers().read(G, 'u-d', 1);
+    await flush();
+    expect(seenWords()).toBe('Đã xem bởi 4');
+    expect(seen()!.querySelectorAll('[data-seen-reader]')).toHaveLength(3);   // no more than three faces; the words say how many
     expect(tick('id1')!.classList.contains('t-delivered')).toBe(true);   // all three others have read it, so it has certainly arrived
   });
 
@@ -1809,7 +1818,7 @@ describe('chat: who has seen your message', () => {
     });
     await flush();
     expect(tick('id1')!.classList.contains('t-sent')).toBe(true);
-    expect(text(seen()!)).toBe('Đã xem bởi 2');
+    expect(seenWords()).toBe('Đã xem bởi 2');
   });
 });
 
@@ -5404,7 +5413,7 @@ describe('chat: notices in a group', () => {
     });
     await flush();
     expect(root.querySelector('[data-notice] .tick')).toBeNull();
-    expect(text(root.querySelector('.seen')!)).toBe('Đã xem bởi 1');
+    expect(text(root.querySelector('.seen')!.lastElementChild!)).toBe('Đã xem bởi 1');
     expect(root.querySelector('[data-msg="id1"] .tick')).not.toBeNull();
     expect(h.api.reads).toHaveBeenCalled();
   });

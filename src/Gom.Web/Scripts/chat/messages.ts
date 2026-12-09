@@ -7,6 +7,7 @@ import * as icons from '../icons.js';
 import { linkify } from '../linkify.js';
 import { menuPoint } from '../menu.js';
 import { say } from '../say.js';
+import { avatar } from '../ui.js';
 import { stickerName, stickerUrl } from '../stickers.js';
 import { errorText, formatSize } from '../text.js';
 import { audioCard } from './audio.js';
@@ -14,6 +15,12 @@ import type { createGestures } from './gestures.js';
 import { callLength, callTitle, clock, missedByMe, noticeText, playLength, type Shown, type ThreadItem } from './model.js';
 import type { Page } from './page.js';
 import type { Thread } from './store.js';
+
+/** The line under the newest message when it has been read: who read it (their pictures), and the words. */
+export interface SeenMark { text: string; readers: Array<{ id: string; name: string; picture: string | null | undefined }> }
+
+/** How many readers' pictures the line shows (a group's others are in the words). */
+const SEEN_FACES = 3;
 
 /** The mark on your own message: sent or delivered, none otherwise. Seen is not a mark on a message but the line under the last one (see `seenText`). */
 export type Tick = 'sent' | 'delivered' | null;
@@ -179,7 +186,7 @@ export function createMessages(page: Page, chat: MessagesContext) {
           <span class="fi"><b>${a.name}</b><small>${formatSize(a.size)}</small></span>${icons.download()}</a>`)}`;
   };
 
-  const bubble = (item: Extract<ThreadItem, { kind: 'msg' }>, group: boolean, seen: string | null, tick: Tick): TemplateResult => {
+  const bubble = (item: Extract<ThreadItem, { kind: 'msg' }>, group: boolean, seen: SeenMark | null, tick: Tick): TemplateResult => {
     const m = item.msg;
     const others = group && !item.mine;
     const classes = `mrow ${item.mine ? 'out' : 'in'} ${item.first ? 'first' : ''} ${item.last ? 'last' : ''} ${m.deleted ? 'recalled' : ''} ${m.sticker && !m.deleted ? 'sticker' : ''} ${!m.deleted && !m.sticker && !m.reply && !m.attachments?.length && onlyEmoji(m.body) ? 'jumbo' : ''} ${chat.marked(m.id) ? 'found' : ''} ${chat.fresh(m.id) ? 'fresh' : ''} ${chat.mentionsMe(m) ? 'mentioned' : ''}`;
@@ -211,7 +218,7 @@ export function createMessages(page: Page, chat: MessagesContext) {
         </div>
         ${!item.mine ? tools : nothing}
       </div>
-      ${seen === null ? nothing : html`<div class="seen" data-seen>${icons.logo()}<span>${seen}</span></div>`}
+      ${seen === null ? nothing : html`<div class="seen" data-seen><span class="seen-faces" data-seen-faces>${seen.readers.slice(0, SEEN_FACES).map((r) => html`<span class="seen-face" data-seen-reader=${r.id}>${avatar(r.name, true, false, r.picture)}</span>`)}</span><span>${seen.text}</span></div>`}
       ${m.state === 'queued' ? html`<div class="queued-note">${m.error?.error === 'network' || m.error === undefined ? say.chat.willSendOnline : say.chat.willRetry}</div>` : nothing}
       ${m.state === 'failed' ? html`
         <div class="failed" role="alert">${icons.alert()}<span>${m.error ? errorText(m.error) : say.chat.notSent}</span>
@@ -240,7 +247,7 @@ export function createMessages(page: Page, chat: MessagesContext) {
       </div></div>`;
   };
 
-  const threadItem = (item: ThreadItem, group: boolean, seenText: (msg: Shown) => string | null, tick: (msg: Shown) => Tick) => {
+  const threadItem = (item: ThreadItem, group: boolean, seenText: (msg: Shown) => SeenMark | null, tick: (msg: Shown) => Tick) => {
     if (item.kind === 'day') return html`<div class="day">${item.label}</div>`;
     if (item.kind === 'new') return html`<div class="newdiv"><span>${say.chat.newMessages(item.count)}</span></div>`;
     if (item.kind === 'notice' && item.msg.notice?.call) return callCard(item.msg, item.msg.notice.call);
@@ -265,14 +272,21 @@ export function createMessages(page: Page, chat: MessagesContext) {
 
   /**
    * "Seen", once, under the newest message of the conversation, and only when that message is yours (not taken back, nothing of yours
-   * still being sent after it), you share your reading, and someone has read up to it. The mark is Gom's own, never a person's picture:
-   * in a chat of two it says "Đã xem", in a group who: "Đã xem bởi 2".
+   * still being sent after it), you share your reading, and someone has read up to it. The mark is the reader's own picture (H, as
+   * Messenger does it): in a chat of two theirs and "Đã xem", in a group the first few readers' and "Đã xem bởi 2".
    */
-  function seenText(t: Thread, group: boolean): (msg: Shown) => string | null {
+  function seenText(t: Thread, group: boolean): (msg: Shown) => SeenMark | null {
     const last = [...t.messages].reverse().find((m) => !m.notice);
     const mine = last !== undefined && last.sender.id === chat.me()?.id && last.deleted !== true && t.pending.length === 0;
-    const count = mine && t.reads.enabled ? [...t.reads.seqs.values()].filter((seq) => seq >= last.seq).length : 0;
-    return (msg) => mine && msg.id === last.id && count > 0 ? (group ? say.chat.seenBy(count) : say.chat.seen) : null;
+    const readerIds = mine && t.reads.enabled ? [...t.reads.seqs].filter(([id, seq]) => seq >= last.seq && id !== chat.me()?.id).map(([id]) => id) : [];
+    if (!mine || readerIds.length === 0) return () => null;
+    const c = chat.chat(last.conversationId);
+    const readers = readerIds.map((id) => {
+      const member = group ? chat.members(last.conversationId)?.find((m) => m.id === id) : undefined;
+      return c?.peer?.id === id ? { id, name: c.peer.displayName, picture: c.peer.avatar } : { id, name: member?.displayName ?? '?', picture: member?.avatar };
+    });
+    const mark: SeenMark = { text: group ? say.chat.seenBy(readerIds.length) : say.chat.seen, readers };
+    return (msg) => msg.id === last.id ? mark : null;
   }
 
   return { item: threadItem, words, quoted, tickOf, seenText, callable, callIn };
