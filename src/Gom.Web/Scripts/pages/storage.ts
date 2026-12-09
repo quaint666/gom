@@ -2,6 +2,7 @@ import { html, nothing, render } from 'lit-html';
 import { live } from 'lit-html/directives/live.js';
 import type { Api, Failure, GroupUse, MessageTrimResult, PersonUse, Storage, TrimResult, TrimRule } from '../api.js';
 import { formatSize } from '../text.js';
+import * as icons from '../icons.js';
 import { appBar, errorBox } from '../ui.js';
 import { say } from '../say.js';
 
@@ -34,6 +35,8 @@ export function mountStorage(root: HTMLElement, api: Api, go: (path: string) => 
   let storage: Storage | null = null;
   let error: Failure | null = null;
   let confirming: string | null = null;
+  /** The two clean-ups have a page each, opened from a row (null: the page of totals). */
+  let sub: 'files' | 'messages' | null = null;
   let busy = false;
   /** The trim form. Changing any choice drops the preview, so what is confirmed is always what was previewed. */
   let trim = { day: '', kind: 'all' as TrimRule['kind'], where: 'all', announcements: false, minMb: '', preview: null as TrimResult | null, typed: '', busy: false, done: '' };
@@ -76,8 +79,23 @@ export function mountStorage(root: HTMLElement, api: Api, go: (path: string) => 
     <p class="hint">${say.storage.directNote}</p>
     <h2 class="section">${say.storage.bySender}</h2>
     ${s.people.length === 0 ? html`<p class="hint" data-no-person>${say.storage.noSender}</p>` : html`<ul class="list">${s.people.map(personRow)}</ul>`}
-    ${trimCard(s)}
-    ${messageTrimCard(s)}`;
+    <h2 class="section">${say.storage.cleanUp}</h2>
+    <ul class="nav gnav" data-cleanups>
+      <li><button type="button" data-open-trim-files @click=${() => open('files')}><span class="lead-i" data-kind="app">${icons.image()}</span><span class="t"><b>${say.storage.trimFiles}</b></span><span class="chev">${icons.chevron()}</span></button></li>
+      <li><button type="button" data-open-trim-messages @click=${() => open('messages')}><span class="lead-i" data-kind="app">${icons.trash()}</span><span class="t"><b>${say.storage.trimMessages}</b></span><span class="chev">${icons.chevron()}</span></button></li>
+    </ul>`;
+
+  /** A clean-up's own page: a way back to the totals, and the form. */
+  const subPage = (s: Storage) => html`
+    <div class="gsub"><button class="ib" type="button" data-storage-back aria-label=${say.common.back} @click=${() => open(null)}>${icons.back()}</button>
+      <b>${sub === 'files' ? say.storage.trimFiles : say.storage.trimMessages}</b></div>
+    ${sub === 'files' ? trimCard(s) : messageTrimCard(s)}`;
+
+  function open(to: 'files' | 'messages' | null): void {
+    sub = to;
+    update();
+    root.querySelector<HTMLElement>(to === null ? '[data-cleanups] button' : '[data-storage-back]')?.focus();
+  }
 
   const rule = (): TrimRule => ({
     before: dayEnd(trim.day), kind: trim.kind, where: trim.where, announcements: trim.announcements,
@@ -103,7 +121,6 @@ export function mountStorage(root: HTMLElement, api: Api, go: (path: string) => 
   const mcounted = (r: MessageTrimResult) => say.storage.messagesWith(r.messages, counted(r));
 
   const messageTrimCard = (s: Storage) => html`
-    <h2 class="section">${say.storage.trimMessages}</h2>
     <div class="card" data-mtrim>
       <div class="field"><label for="mtrim-day">${say.storage.sentUpTo}</label>
         <div class="input"><input id="mtrim-day" name="mtrim-day" type="date" max=${isoDay(new Date())} .value=${mtrim.day} @change=${(e: Event) => mchoose({ day: (e.target as HTMLInputElement).value })}></div></div>
@@ -124,7 +141,6 @@ export function mountStorage(root: HTMLElement, api: Api, go: (path: string) => 
     </div>`;
 
   const trimCard = (s: Storage) => html`
-    <h2 class="section">${say.storage.trimFiles}</h2>
     <div class="card" data-trim>
       <div class="field"><label for="trim-day">${say.storage.sentUpTo}</label>
         <div class="input"><input id="trim-day" name="trim-day" type="date" max=${isoDay(new Date())} .value=${trim.day} @change=${(e: Event) => choose({ day: (e.target as HTMLInputElement).value })}></div></div>
@@ -158,7 +174,7 @@ export function mountStorage(root: HTMLElement, api: Api, go: (path: string) => 
     ${appBar({ title: say.storage.title, back: '/settings' })}
     <div class="page">
       ${errorBox(error)}
-      ${storage === null ? nothing : body(storage)}
+      ${storage === null ? nothing : sub === null ? body(storage) : subPage(storage)}
     </div>`;
   const update = () => render(view(), root);
 

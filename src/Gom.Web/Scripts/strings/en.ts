@@ -288,6 +288,7 @@ export const en: Strings = {
     editName: 'Change name',
   },
   storage: {
+    cleanUp: 'Clean up',
     title: 'Storage',
     sent: (files: number, size: string) => `${count(files, 'picture, video or file', 'pictures, videos and files')} · ${size}`,
     counted: (pictures: number, pictureSize: string, videos: number, videoSize: string, files: number, fileSize: string) =>
