@@ -893,6 +893,9 @@ export const vi = {
     version: (version: string): string => `Bản ${version}`,
     latest: (version: string): string => `Mới nhất: v${version}`,
     releases: [
+      { version: '3.0.1', items: [
+        'Trên máy tính, khi chưa mở cuộc trò chuyện nào, khoảng trống bên cạnh danh sách giờ cùng màu giấy ấm như ở Danh bạ và Cài đặt.',
+      ] },
       { version: '3.0.0', items: [
         'Gom có diện mạo riêng: nền giấy ấm, logo và biểu tượng mới, và năm cặp màu (Ngọc, Lá, Trời, Mận, Nghệ) thay cho 24 màu và 18 màu chuyển sắc cũ. Màu của mọi người được đặt lại về Ngọc; chọn lại trong Cài đặt.',
         'Có mười hai hình nền chat. Giao diện tối giờ sâu hơn một chút, với thanh trượt độ sâu trong Cài đặt; "Nền đen tuyệt đối" vẫn như cũ.',

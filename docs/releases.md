@@ -51,6 +51,12 @@ Between releases, staging may run newer code than its number says: the number mo
 
 ## What's new
 
+### 3.0.1 (10 December 2026)
+
+One small look: on a wide screen the empty pane beside the chat list, before a chat is opened, is the page's paper, as in Contacts
+and Settings, not the chat's wall colour. Dark and pure black look as before. No migration and no new setting. The Android app's
+code is unchanged since 3.0.0, so the app on Play stays 3.0.0 and gets this through the pages.
+
 ### 3.0.0 (10 December 2026)
 
 A complete redesign of the look, and the work around it (#353 to #421): Gom's own colours, shell and screens, stickers for everyone,

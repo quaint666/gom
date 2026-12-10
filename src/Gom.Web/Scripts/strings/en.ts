@@ -879,6 +879,9 @@ export const en: Strings = {
     version: (version: string): string => `Version ${version}`,
     latest: (version: string): string => `Latest: v${version}`,
     releases: [
+      { version: '3.0.1', items: [
+        'On a computer, before you open a chat, the space beside the list is now the same warm paper as in Contacts and Settings.',
+      ] },
       { version: '3.0.0', items: [
         'Gom has a look of its own: warm paper, a new logo and icons, and five colour pairs (Ngọc, Lá, Trời, Mận and Nghệ) in place of the old 24 colours and 18 gradients. Everyone\u2019s colour is set back to Ngọc; choose again in Settings.',
         'There are twelve chat backgrounds. Dark is a little deeper now, with a depth slider in Settings; \u201cPure black\u201d is as before.',

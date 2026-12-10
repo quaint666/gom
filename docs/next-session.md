@@ -1,6 +1,6 @@
 # Next session: where things stand and what comes next
 
-Last checked 2026-12-10. `VERSION` says 3.0.0 (the release pull request that wrote this); the newest published on GitHub is 2.1.0
+Last checked 2026-12-10. `VERSION` says 3.0.1 (the release pull request that wrote this); the newest published on GitHub is 3.0.0
 **[verified: `gh release list`]**. What each release brought is in `docs/releases.md`, and the reasons are in `docs/decisions.md`. This
 file is only the present: where things stand, what is next, what is limited and what nobody has seen yet. Claims are marked
 **[verified]** (seen in the code or real output), **[stated]** (someone said so; who is given), or **[inferred]** (reasoned, not tried).
