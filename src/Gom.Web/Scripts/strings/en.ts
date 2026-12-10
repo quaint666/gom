@@ -879,6 +879,9 @@ export const en: Strings = {
     version: (version: string): string => `Version ${version}`,
     latest: (version: string): string => `Latest: v${version}`,
     releases: [
+      { version: '3.0.2', items: [
+        'Upkeep in the Android app that Google Play asks for. Nothing should look or work differently; if a call misbehaves after updating, tell us.',
+      ] },
       { version: '3.0.1', items: [
         'On a computer, before you open a chat, the space beside the list is now the same warm paper as in Contacts and Settings.',
       ] },

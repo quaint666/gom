@@ -893,6 +893,9 @@ export const vi = {
     version: (version: string): string => `Bản ${version}`,
     latest: (version: string): string => `Mới nhất: v${version}`,
     releases: [
+      { version: '3.0.2', items: [
+        'Bảo trì ứng dụng Android theo yêu cầu của Google Play. Giao diện và cách dùng không đổi; nếu cuộc gọi trục trặc sau khi cập nhật, hãy báo cho chúng tôi.',
+      ] },
       { version: '3.0.1', items: [
         'Trên máy tính, khi chưa mở cuộc trò chuyện nào, khoảng trống bên cạnh danh sách giờ cùng màu giấy ấm như ở Danh bạ và Cài đặt.',
       ] },
