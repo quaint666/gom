@@ -51,6 +51,13 @@ Between releases, staging may run newer code than its number says: the number mo
 
 ## What's new
 
+### 3.0.2 (10 December 2026)
+
+The Android app only, for two Google Play warnings (#425): the release build is shrunk and obfuscated by R8, keeping the names
+WebRTC's native code looks up, and `androidx.fragment` is 1.9.1. The pages and the server change only by their version number. No
+migration and no new setting. The app moves to 3.0.2 (version code 30002). Checked on an emulator with a test call between two
+connections inside the app, not with a call between two phones.
+
 ### 3.0.1 (10 December 2026)
 
 One small look: on a wide screen the empty pane beside the chat list, before a chat is opened, is the page's paper, as in Contacts

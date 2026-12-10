@@ -19,10 +19,10 @@ const newer = (a: string, b: string) => { const [x, y] = [parse(a), parse(b)]; r
 describe('the what’s new page', () => {
   it('lists every release from 1.0.0, the newest first, with the newest open and the others folded', () => {
     mountWhatsNew(root);
-    expect(versions()).toEqual(['3.0.1', '3.0.0', '2.1.0', '2.0.0', '1.9.0', '1.8.1', '1.8.0', '1.7.3', '1.7.2', '1.7.1', '1.7.0', '1.6.0', '1.5.0', '1.4.0', '1.3.0', '1.2.1', '1.2.0', '1.1.0', '1.0.0']);
+    expect(versions()).toEqual(['3.0.2', '3.0.1', '3.0.0', '2.1.0', '2.0.0', '1.9.0', '1.8.1', '1.8.0', '1.7.3', '1.7.2', '1.7.1', '1.7.0', '1.6.0', '1.5.0', '1.4.0', '1.3.0', '1.2.1', '1.2.0', '1.1.0', '1.0.0']);
     const open = [...root.querySelectorAll<HTMLDetailsElement>('details[data-release]')].map((d) => d.open);
-    expect(open).toEqual([true, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false]);
-    expect(text(root.querySelector('[data-release="3.0.1"] summary')!)).toBe('Bản 3.0.1');
+    expect(open).toEqual([true, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false]);
+    expect(text(root.querySelector('[data-release="3.0.2"] summary')!)).toBe('Bản 3.0.2');
     expect(root.querySelectorAll('[data-release="1.4.0"] li').length).toBeGreaterThan(3);
   });
 
@@ -31,7 +31,7 @@ describe('the what’s new page', () => {
     const old = root.querySelector<HTMLDetailsElement>('[data-release="1.0.0"]')!;
     old.querySelector('summary')!.click();
     old.open = true;   // what the browser does with the tap
-    expect(root.querySelector<HTMLDetailsElement>('[data-release="3.0.1"]')!.open).toBe(true);
+    expect(root.querySelector<HTMLDetailsElement>('[data-release="3.0.2"]')!.open).toBe(true);
     expect(old.open).toBe(true);
   });
 
@@ -47,6 +47,6 @@ describe('the what’s new page', () => {
     expect([...a].sort((x, y) => newer(y, x))).toEqual(a);
     expect(a.at(-1)).toBe('1.0.0');
     for (const r of [...vietnamese.whatsNew.releases, ...en.whatsNew.releases]) expect(r.items.length).toBeGreaterThan(0);
-    expect(latestRelease()).toBe('3.0.1');
+    expect(latestRelease()).toBe('3.0.2');
   });
 });
