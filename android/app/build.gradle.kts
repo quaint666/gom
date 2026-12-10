@@ -87,11 +87,13 @@ android {
         debug {
             ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         }
-        // A release goes to Google Play, signed with the upload key (checkUploadKey below). Not shrunk: R8 halves the download but
-        // renames classes WebRTC's native code finds by name, so calls crash without extra rules (docs/decisions.md).
+        // A release goes to Google Play, signed with the upload key (checkUploadKey below). R8 shrinks, optimises and renames it, as
+        // Play asks of apps from February 2027; what native code finds by name is kept (proguard-rules.pro).
         release {
             signingConfig = signingConfigs.getByName("upload")
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true   // lint asks for the two together
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 
@@ -106,8 +108,6 @@ android {
         checkDependencies = true
         // Newer versions are chosen on purpose, when a pull request moves them; targetSdk follows Play's yearly rule (above).
         disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion", "OldTargetApi")
-        // Asks for androidx.fragment 1.3+ with the activity-result API, but the app has no fragments at all.
-        disable += "InvalidFragmentVersionForActivityResult"
     }
 
     testOptions {
@@ -170,6 +170,8 @@ dependencies {
     debugImplementation(libs.compose.ui.tooling.preview)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
+    // The app has no fragments, but Firebase brings androidx.fragment 1.1.0, which Play reports as outdated: ask for a current one.
+    constraints { implementation(libs.androidx.fragment) }
 
     testImplementation(libs.junit)
     // Android's own org.json is only a stub in local unit tests.

@@ -28,6 +28,9 @@ gom.upload.keyPassword=…
 
 `./gradlew bundleProdRelease` then builds `app/build/outputs/bundle/prodRelease/app-prod-release.aab`; without all four, a release build stops at once. Its version name is `VERSION`, and its version code the same number written as one (1.2.3 is 10203).
 
+A release is shrunk by R8, and `app/proguard-rules.pro` keeps what native code finds by name. CI cannot make a call: after changing
+those rules, WebRTC or the build tools, try one on a shrunk build.
+
 `./gradlew publishProdReleaseBundle` uploads it to Play's internal testing, rolled out to every tester at once (Gradle Play Publisher). It signs in to Play as a Google Cloud service account allowed to release to testing tracks of this app only, never production; its key is a JSON file named by one more property on the machine that builds it:
 
 ```
