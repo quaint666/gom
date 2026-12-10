@@ -185,6 +185,18 @@ public partial class AppearanceTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Empty(low);
     }
 
+    /// <summary>
+    /// The card of a call you made is on your bubble's colour, so its words take the bubble's own: the page's ink and grey
+    /// cannot be read there.
+    /// </summary>
+    [Fact]
+    public void Your_own_call_card_is_written_in_your_bubbles_colours()
+    {
+        var css = Source("wwwroot", "css", "gom.css");
+        Assert.Matches(@"\.out \.call-card \{[^}]*background: var\(--out\);[^}]*[ ;]color: var\(--on-btn\);", css);
+        Assert.Contains(".out .call-t small { color: var(--glass); }", css);
+    }
+
     /// <summary>The Settings icons are a white picture on a colour for each kind, the same in every mode: white must be readable on each.</summary>
     [Fact]
     public void White_is_readable_on_every_Settings_icon_colour()
