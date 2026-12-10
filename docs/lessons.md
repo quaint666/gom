@@ -57,3 +57,10 @@ test, a code comment or a decision in this repository records it; **[judgement]*
     `me`; a bare `.me` rule in another page's stylesheet (the profile card) stacked and boxed it, in every browser. No test saw it:
     jsdom draws no CSS, and the mockup had no other stylesheet. A look at the real page in three browsers did **[verified: 2026-12-02]**.
     Name a new class for what it is, scoped to its place, and look at every new element in the real app and not only a mockup.
+18. **Give each part its own file and state while it is small.** Gom did this late, more than once. `chat.ts` grew to 2,762 lines,
+    one function with 55 shared variables, which could not be split by moves alone and became `createX(page)` features in
+    `Scripts/chat/` **[verified: git history, redesign.md]**. One 1,131-line stylesheet made every style change a hunt and every
+    merge a conflict **[verified: decisions]**. On the server, six places wrote the conversation lock by hand although `LockGroup`
+    held it (bbb63f1), and shared code had to be moved out of the endpoint files (f464ca2) **[verified: git history]**. Before
+    adding to a long file, ask what the new thing owns and give that its own part; before writing a block a second time, make it
+    one function or component **[judgement]**.
