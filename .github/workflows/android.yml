@@ -41,3 +41,11 @@ jobs:
         run: >
           ./gradlew --no-daemon lintProdDebug lintStagingDebug testProdDebugUnitTest assembleProdDebug assembleStagingDebug
           -Pgom.prod.baseUrl=https://gom.example -Pgom.staging.baseUrl=https://gom-staging.example
+      # R8 runs only in a release build. The key is made here, signs nothing anyone installs, and goes with the runner.
+      - name: Release build (R8)
+        run: |
+          keytool -genkeypair -keystore "$RUNNER_TEMP/ci.p12" -storetype PKCS12 -storepass ci-throwaway -keypass ci-throwaway \
+            -alias ci -keyalg RSA -keysize 2048 -validity 1 -dname CN=ci
+          ./gradlew --no-daemon assembleProdRelease -Pgom.prod.baseUrl=https://gom.example \
+            -Pgom.upload.storeFile="$RUNNER_TEMP/ci.p12" -Pgom.upload.storePassword=ci-throwaway \
+            -Pgom.upload.keyAlias=ci -Pgom.upload.keyPassword=ci-throwaway

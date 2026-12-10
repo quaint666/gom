@@ -599,10 +599,12 @@ memory only. Why: REST keeps the rule from 7.2 (`voice-calls.md`, item 14); no t
 second slower to start (settled with H, 2026-11-26). The memory: it is short-lived, it holds the phones' network addresses, and
 the `calls` row keeps what matters (H, 2026-12-01). Costs: a server restart fails a call that is still ringing.
 
-### 7.19 The app is not shrunk with R8
-Chosen (H): a larger download. Why (decision of 2026-11-27): shrinking halves one phone's download (14.3 MB to 7.45 MB) but
-renames classes that WebRTC's native code looks up by name, and a shrunk build without keep rules crashed as a call was
-answered; keeping it safe would need a call test of every release build, which H judged not worth the saving.
+### 7.19 The app is shrunk with R8
+Chosen (H, 2026-12-10), replacing "not shrunk" of 2026-11-27. Why: from 15 February 2027 Google Play asks apps with more than
+10 MB of code for at least 25 % optimisation, shrinking and obfuscation, and may limit an app that falls short. WebRTC's native
+code looks Java classes up by name and ships no keep rules, so `android/app/proguard-rules.pro` keeps them; a shrunk build without
+those crashed as a call was answered. CI builds a release so that R8 runs on every change to the app. Costs: CI cannot make a call,
+so a change to the rules, to WebRTC or to the build tools needs a call tried on a shrunk build.
 
 ### 7.20 Updates reach open pages by themselves, only when nothing is lost
 Chosen: files are fingerprinted, the socket's `ready` frame names the page version, and a page reloads by itself only when that
