@@ -1,1 +1,1 @@
-A complete new look: warm paper, five colour pairs, new logo and icons, and a deeper dark mode. Chats, Contacts and Settings are one page. Everyone can make sticker packs. Notifications stack per chat, with Reply and Mark as read inside them. Back closes dialogs and menus first. Sending is more dependable. Plus fixes.
+A small fix on wide screens: the empty space beside the chat list now matches Contacts and Settings.
