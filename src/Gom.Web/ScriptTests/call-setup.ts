@@ -62,9 +62,9 @@ export class FakePeer implements PeerLike {
   state(s: string) { this.connectionState = s; this.onconnectionstatechange?.(); }
 }
 
-export function fakeTrack() { return { enabled: true, stopped: false, stop() { this.stopped = true; } }; }
+export function fakeTrack() { return { enabled: true, stopped: false, onended: null as (() => void) | null, stop() { this.stopped = true; } }; }
 
-export function setup(over: { api?: Partial<{ [K in keyof CallApi]: ReturnType<typeof vi.fn> }>; mic?: () => Promise<MediaStream>; phone?: boolean; takesCalls?: boolean; camera?: (facing: string) => Promise<MediaStream> } = {}) {
+export function setup(over: { api?: Partial<{ [K in keyof CallApi]: ReturnType<typeof vi.fn> }>; mic?: () => Promise<MediaStream>; phone?: boolean; takesCalls?: boolean; camera?: (facing: string) => Promise<MediaStream>; cameraCount?: number } = {}) {
   const host = document.createElement('div');
   document.body.replaceChildren(host);
   const peers: FakePeer[] = [];
@@ -99,6 +99,7 @@ export function setup(over: { api?: Partial<{ [K in keyof CallApi]: ReturnType<t
     mic: over.mic ?? (async () => stream),
     play: vi.fn(),
     camera: over.camera ?? openCamera,
+    cameraCount: async () => over.cameraCount ?? 2,
     picture: (t) => ({ of: t }) as unknown as MediaStream,
     ring,
     title: vi.fn(),

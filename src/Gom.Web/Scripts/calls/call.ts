@@ -6,6 +6,7 @@ import * as icons from '../icons.js';
 import { say } from '../say.js';
 import { errorText } from '../text.js';
 import { avatar } from '../ui.js';
+import { shapePictures } from './shape.js';
 import { createCallVideo, type CallVideo, type Facing, type VideoPeer } from './video.js';
 
 /**
@@ -47,6 +48,7 @@ export interface CallDeps {
   mic(): Promise<MediaStream>;
   /** The camera facing this way; rejects when the person refuses it or there is none. */
   camera(facing: Facing): Promise<MediaStream>;
+  cameraCount(): Promise<number>;
   /** A stream of this one track, for a video element. */
   picture(track: MediaStreamTrack): MediaStream;
   /** Plays the other side's sound. */
@@ -77,6 +79,8 @@ export interface Calls {
   hidden(on: boolean): void;
   /** A call frame from the socket. */
   frame(frame: CallFrame): void;
+  /** The socket came back: what a call missed while it was away is asked for. */
+  resync(): void;
   /** True while a call is on (ringing or connected): the page must not reload by itself. */
   busy(): boolean;
   /** The page is closing: a call it is in is hung up on the way out, so the other side is not left waiting. */
@@ -148,12 +152,17 @@ export function createCalls(deps: CallDeps): Calls {
     return createCallVideo({
       camera: (facing) => deps.camera(facing),
       picture: (track) => deps.picture(track),
+      cameras: () => deps.cameraCount(),
       tell: (on) => { const id = of().id; if (id !== null) void deps.api.callCamera(id, on); },
       changed: () => { if (of() === cur) draw(); },
     });
   }
 
-  function draw(): void { render(cur === null ? nothing : cur.minimised ? bar(cur) : screen(cur), deps.host); }
+  function draw(): void {
+    render(cur === null ? nothing : cur.minimised ? bar(cur) : screen(cur), deps.host);
+    shapePictures(deps.host);
+  }
+  const reshape = () => shapePictures(deps.host);
 
   /** Shrinks the call to the bar, or brings it back, and puts the focus on what was opened. */
   function minimise(c: Current, on: boolean): void {
@@ -379,6 +388,29 @@ export function createCalls(deps: CallDeps): Calls {
     draw();
   }
 
+  /** They answered: their description is taken and the connection comes up. */
+  function accepted(c: Current, sdp: string): void {
+    deps.ring.stop();
+    c.phase = 'connecting';
+    c.status = say.calls.connecting;
+    deadline(c);
+    draw();
+    c.video.answered();
+    void c.pc?.setRemoteDescription({ type: 'answer', sdp });
+  }
+
+  /** The server keeps the newest of each step, for a page that missed its frame while the socket was down. */
+  async function resync(c: Current, id: string): Promise<void> {
+    const read = await deps.api.getCall(id);
+    if (!live(c) || !read.ok) return;
+    const call = read.data;
+    if (call.state === 'ended') { finish(c, endingText(c, call.outcome ?? 'completed')); return; }
+    if (c.phase === 'incoming') { if (call.state === 'active') finish(c, ''); return; }   // answered on another device
+    c.video.peerCamera(call.peerCamera);
+    if (c.mine && c.phase === 'outgoing' && call.answer !== null) accepted(c, call.answer);
+    else if (call.sdp != null) await renegotiate(c, call.sdp.type, call.sdp.sdp, call.sdp.rev);
+  }
+
   async function answer(c: Current): Promise<void> {
     if (!live(c) || c.phase !== 'incoming' || c.id === null) return;
     const id = c.id;
@@ -474,14 +506,14 @@ export function createCalls(deps: CallDeps): Calls {
     const off = c.video.possible === false;
     const on = c.video.wanted && !off;
     return html`<div class="call-tools">
-      ${on && c.video.mine !== null && deps.phone() ? tool('flip', icons.flipCamera(), say.calls.flipCamera, () => c.video.flip()) : nothing}
+      ${on && c.video.mine !== null && c.video.several && deps.phone() ? tool('flip', icons.flipCamera(), say.calls.flipCamera, () => c.video.flip()) : nothing}
       ${tool('camera', on ? icons.videoCam() : icons.videoCamOff(), say.calls.camera, () => {
         if (off) { c.noVideo = true; draw(); return; }
         c.video.want(!c.video.wanted);
       }, off ? { off } : { pressed: on })}</div>`;
   }
 
-  const film = (cls: string, stream: MediaStream) => html`<video class=${cls} autoplay playsinline .muted=${true} .srcObject=${stream}></video>`;
+  const film = (cls: string, stream: MediaStream) => html`<video class=${cls} autoplay playsinline .muted=${true} .srcObject=${stream} @loadedmetadata=${reshape} @resize=${reshape}></video>`;
 
   function screen(c: Current): TemplateResult {
     const down = c.downSince !== null;
@@ -500,6 +532,7 @@ export function createCalls(deps: CallDeps): Calls {
         <div class="call-grow"></div>
         ${down ? html`<p class="call-note">${say.calls.reconnectNote}</p>`
           : going(c) && c.video.refused ? html`<p class="call-note" role="alert">${say.calls.needCamera}</p>`
+          : going(c) && c.video.lost ? html`<p class="call-note" role="alert">${say.calls.cameraStopped}</p>`
           : going(c) && c.noVideo ? html`<p class="call-note" role="alert">${say.errors.noVideo}</p>`
           : deps.phone() && going(c) ? html`<p class="call-note">${say.calls.keepOpen}</p>` : nothing}
         ${controls(c)}
@@ -536,19 +569,13 @@ export function createCalls(deps: CallDeps): Calls {
         if (f.kind === 'ended' && c?.mine && c.id === null) endedEarly.set(f.id, f.outcome);
         return;
       }
-      if (f.kind === 'accepted' && c.mine && live(c) && c.pc !== null) {
-        deps.ring.stop();
-        c.phase = 'connecting';
-        c.status = say.calls.connecting;
-        deadline(c);
-        draw();
-        c.video.answered();
-        void c.pc.setRemoteDescription({ type: 'answer', sdp: f.sdp });
-      } else if (f.kind === 'camera') c.video.peerCamera(f.on);
+      if (f.kind === 'accepted' && c.mine && live(c) && c.pc !== null) accepted(c, f.sdp);
+      else if (f.kind === 'camera') c.video.peerCamera(f.on);
       else if (f.kind === 'sdp') void renegotiate(c, f.type, f.sdp, f.rev);
       else if (f.kind === 'answered_elsewhere' && c.phase === 'incoming') finish(c, '');
       else if (f.kind === 'ended') finish(c, endingText(c, f.outcome));
     },
+    resync() { if (live(cur) && cur.id !== null) void resync(cur, cur.id); },
     busy: () => cur !== null && cur.phase !== 'ended',
     leaving() {
       const c = cur;

@@ -169,6 +169,7 @@ const webCalls: Calls | undefined = browserCanCall && SHELL_PAGES.includes(docum
       peer: (config) => new RTCPeerConnection(config) as unknown as PeerLike,
       mic: () => navigator.mediaDevices.getUserMedia({ audio: true }),
       camera: (facing) => navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 } } }),
+      cameraCount: async () => (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput').length,
       picture: (track) => new MediaStream([track]),
       play: (stream) => { sound.srcObject = stream; if (stream !== null) void sound.play().catch(() => undefined); },
       ring: createRing(),
