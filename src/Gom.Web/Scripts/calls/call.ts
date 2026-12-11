@@ -6,6 +6,7 @@ import * as icons from '../icons.js';
 import { say } from '../say.js';
 import { errorText } from '../text.js';
 import { avatar } from '../ui.js';
+import { createFloat, type FloatingWindows } from './float.js';
 import { shapePictures } from './shape.js';
 import { createCallVideo, type CallVideo, type Facing, type VideoPeer } from './video.js';
 
@@ -53,6 +54,8 @@ export interface CallDeps {
   picture(track: MediaStreamTrack): MediaStream;
   /** Plays the other side's sound. */
   play(stream: MediaStream | null): void;
+  /** The browser's floating windows, where it has them. */
+  floating?: FloatingWindows;
   ring: { incoming(): void; outgoing(): void; stop(): void };
   /** The tab's title while a call rings here; null puts the page's own back. */
   title(text: string | null): void;
@@ -158,14 +161,27 @@ export function createCalls(deps: CallDeps): Calls {
     });
   }
 
+  /** The call in a window of its own; the page keeps the bar meanwhile. Closed by the person, the whole call comes back. */
+  const float = createFloat(deps.floating, () => { if (live(cur)) minimise(cur, false); });
+  const canFloat = (): FloatingWindows | undefined => deps.phone() ? undefined : deps.floating;
+
+  async function floatOut(c: Current): Promise<void> {
+    await float.show();
+    if (!live(c)) float.close();
+    else if (float.open) minimise(c, true);
+  }
+
   function draw(): void {
     render(cur === null ? nothing : cur.minimised ? bar(cur) : screen(cur), deps.host);
     shapePictures(deps.host);
+    if (cur !== null && float.open) float.draw(floating(cur));
   }
-  const reshape = () => shapePictures(deps.host);
+  /** A picture arrived or changed size: wherever it is drawn (the page, or the floating window) is shaped again. */
+  const reshape = (e: Event) => { const drawn = (e.target as Element).closest('.call-screen, .call-float')?.parentElement; if (drawn) shapePictures(drawn); };
 
   /** Shrinks the call to the bar, or brings it back, and puts the focus on what was opened. */
   function minimise(c: Current, on: boolean): void {
+    if (!on) float.close();
     c.minimised = on;
     watch(c);
     draw();
@@ -179,6 +195,8 @@ export function createCalls(deps: CallDeps): Calls {
 
   /** Lets go of everything the call holds: the connection, the microphone, the sound, the timers. */
   function release(c: Current): void {
+    float.close();
+    canFloat()?.auto(null);
     for (const t of c.timers) deps.timer.clear(t);
     c.timers = [];
     c.pc?.close();
@@ -239,6 +257,7 @@ export function createCalls(deps: CallDeps): Calls {
     const pc = deps.peer({ iceServers });
     c.pc = pc;
     c.stream = stream;
+    canFloat()?.auto(() => void floatOut(c));
     for (const track of stream.getAudioTracks()) pc.addTrack(track, stream);
     // Their picture can come with no stream of its own: that must not take the sound's place.
     pc.ontrack = (e) => { if (live(c) && e.streams[0] !== undefined) deps.play(e.streams[0]); };
@@ -512,15 +531,40 @@ export function createCalls(deps: CallDeps): Calls {
   /** The buttons at the top right: your camera, and front or back on a phone while it is on. */
   function tools(c: Current): TemplateResult | typeof nothing {
     const ringingVideo = c.phase === 'incoming' && c.videoCall;
-    if (!ringingVideo && !(going(c) && c.video.possible !== null)) return nothing;
+    const camera = ringingVideo || (going(c) && c.video.possible !== null);
+    const floats = going(c) && canFloat() !== undefined;
+    if (!camera && !floats) return nothing;
+    const on = c.video.wanted && c.video.possible !== false;
+    return html`<div class="call-tools">
+      ${floats ? tool('float', icons.floatWindow(), say.calls.float, () => void floatOut(c)) : nothing}
+      ${camera && on && c.video.mine !== null && c.video.several && deps.phone() ? tool('flip', icons.flipCamera(), say.calls.flipCamera, () => c.video.flip()) : nothing}
+      ${camera ? cameraTool(c) : nothing}</div>`;
+  }
+
+  function cameraTool(c: Current): TemplateResult {
     const off = c.video.possible === false;
     const on = c.video.wanted && !off;
-    return html`<div class="call-tools">
-      ${on && c.video.mine !== null && c.video.several && deps.phone() ? tool('flip', icons.flipCamera(), say.calls.flipCamera, () => c.video.flip()) : nothing}
-      ${tool('camera', on ? icons.videoCam() : icons.videoCamOff(), say.calls.camera, () => {
-        if (off) { c.noVideo = true; draw(); return; }
-        c.video.want(!c.video.wanted);
-      }, off ? { off } : { pressed: on })}</div>`;
+    return tool('camera', on ? icons.videoCam() : icons.videoCamOff(), say.calls.camera, () => {
+      if (off) { c.noVideo = true; draw(); return; }
+      c.video.want(!c.video.wanted);
+    }, off ? { off } : { pressed: on });
+  }
+
+  /** What the floating window shows: their picture (or who it is), yours small, and mute, camera and end. */
+  function floating(c: Current): TemplateResult {
+    const theirs = c.video.theirs;
+    const mine = c.video.mine;
+    return html`<div class="call-float with-picture" data-phase=${c.phase}>
+      ${theirs !== null ? film('call-picture', theirs) : nothing}
+      ${mine !== null ? html`<div class="call-self">${film(c.video.front ? 'front' : '', mine)}</div>` : nothing}
+      <div class="call-who">${theirs !== null ? nothing : avatar(c.peer.name, false, true, c.peer.avatar)}
+        <h2>${c.peer.name}</h2><p class="call-state" role="status">${statusOf(c)}</p></div>
+      <div class="call-grow"></div>
+      <div class="call-float-ctl">
+        ${tool('mute', c.muted ? icons.micOff() : icons.mic(), say.calls.mute, () => toggleMute(c), { pressed: c.muted })}
+        ${c.video.possible === null ? nothing : cameraTool(c)}
+        <button class="call-tool hang" type="button" data-call="hang" aria-label=${say.calls.end} title=${say.calls.end} @click=${() => hangUp(c)}>${icons.call()}</button>
+      </div></div>`;
   }
 
   const film = (cls: string, stream: MediaStream) => html`<video class=${cls} autoplay playsinline .muted=${true} .srcObject=${stream} @loadedmetadata=${reshape} @resize=${reshape}></video>`;

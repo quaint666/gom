@@ -64,7 +64,7 @@ export class FakePeer implements PeerLike {
 
 export function fakeTrack() { return { enabled: true, stopped: false, onended: null as (() => void) | null, stop() { this.stopped = true; } }; }
 
-export function setup(over: { api?: Partial<{ [K in keyof CallApi]: ReturnType<typeof vi.fn> }>; mic?: () => Promise<MediaStream>; phone?: boolean; takesCalls?: boolean; camera?: (facing: string) => Promise<MediaStream>; cameraCount?: number } = {}) {
+export function setup(over: { api?: Partial<{ [K in keyof CallApi]: ReturnType<typeof vi.fn> }>; mic?: () => Promise<MediaStream>; phone?: boolean; takesCalls?: boolean; camera?: (facing: string) => Promise<MediaStream>; cameraCount?: number; floating?: boolean } = {}) {
   const host = document.createElement('div');
   document.body.replaceChildren(host);
   const peers: FakePeer[] = [];
@@ -124,10 +124,25 @@ export function setup(over: { api?: Partial<{ [K in keyof CallApi]: ReturnType<t
     clock = until;
     await flush();
   };
+  /** Windows the page has opened to float a call in, newest last. */
+  const windows: (Window & { closed: boolean; leave(): void })[] = [];
+  /** What the browser calls to float by itself (a switch to another tab). */
+  const auto: { open: (() => void) | null } = { open: null };
+  if (over.floating) deps.floating = {
+    open: async () => {
+      const document_ = document.implementation.createHTMLDocument();
+      let left: (() => void) | null = null;
+      const win = { document: document_, closed: false, addEventListener: (name: string, fn: () => void) => { if (name === 'pagehide') left = fn; },
+        close() { if (this.closed) return; this.closed = true; left?.(); }, leave() { this.close(); } };
+      windows.push(win as never);
+      return win as never;
+    },
+    auto: (open) => { auto.open = open; },
+  };
   const calls = createCalls(deps);
   const text = () => host.textContent?.replace(/\s+/g, ' ').trim() ?? '';
   const press = async (which: string) => { host.querySelector<HTMLButtonElement>(`[data-call="${which}"]`)!.click(); await flush(); };
-  return { calls, api, deps, host, peers, track, cameras, pass, text, press };
+  return { calls, api, deps, host, peers, track, cameras, pass, text, press, windows, auto };
 }
 
 /** Calls and waits until the offer has gone and it rings on the other side. */
