@@ -361,14 +361,18 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
         var phone = await app.SignIn(p.B.GomId, userAgent: "Phone");
         using var caller = await Connect(p.CA);
         using var other = await Connect(phone);
+        // A second tab of the browser that answers: the same session, ringing too.
+        using var tab = await Connect(p.CB);
         var id = await Ringing(p);
         Assert.Equal("incoming", (await CallFixture.NextCall(other)).GetProperty("kind").GetString());
+        Assert.Equal("incoming", (await CallFixture.NextCall(tab)).GetProperty("kind").GetString());
 
         using (var r = await app.Call(Post, $"/api/calls/{id}/accept", new { sdp = Answer, v = 1 }, p.CB)) Assert.Equal(HttpStatusCode.OK, r.StatusCode);
         var accepted = await CallFixture.NextCall(caller);
         Assert.Equal("accepted", accepted.GetProperty("kind").GetString());
         Assert.Equal(Answer, accepted.GetProperty("sdp").GetString());
         Assert.Equal("answered_elsewhere", (await CallFixture.NextCall(other)).GetProperty("kind").GetString());
+        Assert.Equal("answered_elsewhere", (await CallFixture.NextCall(tab)).GetProperty("kind").GetString());
 
         using (var r = await app.Call(Post, $"/api/calls/{id}/accept", new { sdp = Answer, v = 1 }, phone)) Assert.Equal("call_answered", await ErrorOf(r));
         Assert.Equal(JsonValueKind.Null, (await Read(id, phone)).GetProperty("offer").ValueKind);   // the device not in it no longer gets the offer
