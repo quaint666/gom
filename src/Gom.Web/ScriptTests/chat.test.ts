@@ -6487,8 +6487,19 @@ describe('the menu of a conversation in the list', () => {
     expect(menuEl()).not.toBeNull();
   });
 
+  it('has a call ask for what it missed when the socket comes back', async () => {
+    const calls = { ready: vi.fn(() => true), start: vi.fn(async () => undefined), frame: vi.fn(), busy: vi.fn(() => false), leaving: vi.fn(), video: vi.fn(() => false), hidden: vi.fn(), resync: vi.fn() };
+    const h = start({ chats: [chat(C1, 'Minh')], calls });
+    await flush();
+    calls.resync.mockClear();
+    h.handlers().state(false);
+    expect(calls.resync).not.toHaveBeenCalled();
+    h.handlers().state(true);
+    expect(calls.resync).toHaveBeenCalledTimes(1);
+  });
+
   it('a friend\'s menu offers "Gọi" where calls are taken, starting it without opening the chat; a group\'s does not', async () => {
-    const calls = { ready: vi.fn(() => true), start: vi.fn(async () => undefined), frame: vi.fn(), busy: vi.fn(() => false), leaving: vi.fn(), video: vi.fn(() => false), hidden: vi.fn() };
+    const calls = { ready: vi.fn(() => true), start: vi.fn(async () => undefined), frame: vi.fn(), busy: vi.fn(() => false), leaving: vi.fn(), video: vi.fn(() => false), hidden: vi.fn(), resync: vi.fn() };
     start({ chats: [chat(C1, 'Minh'), chat(C3, 'Nhà', { kind: 'group', peer: null, memberCount: 3 })], calls });
     await flush();
     await openMenu(C3);
@@ -7398,7 +7409,7 @@ describe('call lines (mockups 29 and 30)', () => {
     expect(root.querySelector('[data-call-line] button')).toBeNull();   // no "Gọi lại" where this page takes no calls
   });
 
-  const fakeCalls = (ready = true, video = false) => ({ video: vi.fn(() => video), hidden: vi.fn(), ready: vi.fn(() => ready), start: vi.fn(async () => undefined), frame: vi.fn(), busy: vi.fn(() => false), leaving: vi.fn() });
+  const fakeCalls = (ready = true, video = false) => ({ video: vi.fn(() => video), hidden: vi.fn(), ready: vi.fn(() => ready), start: vi.fn(async () => undefined), frame: vi.fn(), busy: vi.fn(() => false), leaving: vi.fn(), resync: vi.fn() });
 
   it('a friend\'s chat has a video button where video can be asked for, and a video call\'s line says so and calls back with video', async () => {
     const calls = fakeCalls(true, true);

@@ -509,6 +509,7 @@ export const en: Strings = {
     missedVideo: 'Missed video call',
     camera: 'Camera',
     cameraOn: 'Your camera is on',
+    cameraStopped: 'The camera stopped. Another app may be using it.',
     flipCamera: 'Switch camera',
     needCamera: 'Gom needs the camera for video. Allow it for this page in your browser settings.',
     voiceCall: 'Voice call',

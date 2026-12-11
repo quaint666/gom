@@ -69,6 +69,8 @@ body:has(.call-bar) .chat { inset-block-start: calc(48px + env(safe-area-inset-t
 .call-self video { inline-size: 100%; block-size: 100%; object-fit: cover; }
 .call-self video.front { transform: scaleX(-1); }
 .call-picture { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; object-fit: cover; background: var(--black); }
+.call-picture[data-whole] { object-fit: contain; }
+.call-self[data-wide] { inline-size: 148px; block-size: 104px; }
 .call-box.with-picture { overflow: hidden; }
 .with-picture > :not(.call-picture, .call-self, .call-tools, .call-min) { position: relative; }
 .with-picture .call-who { gap: 4px; margin-block-start: 0; max-inline-size: calc(100% - 128px); color: var(--on-btn); text-shadow: 0 1px 4px var(--black); }
@@ -83,11 +85,23 @@ body:has(.call-bar) .chat { inset-block-start: calc(48px + env(safe-area-inset-t
 @media (min-width: 900px) {
   .with-picture, .call-box:has(.call-self) { block-size: min(640px, 88vh); }
   .with-picture .call-grow { flex: 1; }
+  .call-box.with-picture[data-wide] { inline-size: min(760px, 92vw); block-size: min(520px, 88vh); }
   .call-screen { place-items: center; align-items: center; justify-content: center; background: var(--dim); }
   .call-box { flex: none; inline-size: 380px; padding: 22px 24px 26px; border: 1px solid var(--border); border-radius: 24px; box-shadow: 0 16px 48px var(--shade); background-color: var(--surface); }
   .call-who { margin-block-start: 26px; }
   .call-who .av.xl { inline-size: 96px; block-size: 96px; font-size: 34px; }
   .call-grow { flex: none; block-size: 36px; }
+}
+/* A short window, such as a phone on its side: everything smaller, so end and answer stay on screen; it scrolls if even that is too much. */
+@media (max-height: 520px) {
+  .call-box { overflow-y: auto; padding-block: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-bottom)); }
+  .call-who { gap: 4px; margin-block-start: 0; }
+  .call-who .av.xl { inline-size: 64px; block-size: 64px; font-size: 24px; }
+  .call-who h2 { font-size: 20px; }
+  .call-grow { flex: 1 0 8px; block-size: auto; }
+  .call-note { margin-block-end: 8px; }
+  .call-ctl.wide { margin-block-end: 0; }
+  .rb { gap: 4px; }
 }
 .notice-row { align-self: center; max-inline-size: min(90%, 480px); margin-block: 8px; padding: 4px 12px; border-radius: 16px; background: color-mix(in srgb, var(--surface) 80%, transparent); color: var(--muted); font-size: 13px; text-align: center; overflow-wrap: anywhere; }
 

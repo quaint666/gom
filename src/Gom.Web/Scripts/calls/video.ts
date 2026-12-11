@@ -23,6 +23,8 @@ export interface VideoDeps {
   camera(facing: Facing): Promise<MediaStream>;
   /** A stream of this one track, for a video element. */
   picture(track: MediaStreamTrack): MediaStream;
+  /** How many cameras there are; asked once one is open, as browsers only count them after the person allows it. */
+  cameras(): Promise<number>;
   /** Tells the server, once the call is answered. */
   tell(on: boolean): void;
   /** Something the screen shows changed. */
@@ -39,6 +41,10 @@ export interface CallVideo {
   readonly wanted: boolean;
   /** The camera was refused or could not be opened. */
   readonly refused: boolean;
+  /** The camera stopped by itself: unplugged, or taken by another program. */
+  readonly lost: boolean;
+  /** There is another camera to switch to. */
+  readonly several: boolean;
   /** Your own picture while your camera is on. */
   readonly mine: MediaStream | null;
   readonly front: boolean;
@@ -62,6 +68,8 @@ export function createCallVideo(deps: VideoDeps): CallVideo {
   let wanted = false;
   let paused = false;
   let refused = false;
+  let lost = false;
+  let several = false;
   let facing: Facing = 'user';
   let camera: MediaStream | null = null;
   let cameraFacing: Facing = 'user';
@@ -112,6 +120,8 @@ export function createCallVideo(deps: VideoDeps): CallVideo {
         await slot!.sender.replaceTrack(track!);
         mine = deps.picture(track!);
         await limit();
+        track!.onended = () => { if (camera !== stream) return; lost = true; wanted = false; run(); };
+        several = await deps.cameras().then((n) => n > 1, () => false);
       } catch {
         stop(camera);
         camera = null;
@@ -130,6 +140,8 @@ export function createCallVideo(deps: VideoDeps): CallVideo {
     get possible() { return possible; },
     get wanted() { return wanted; },
     get refused() { return refused; },
+    get lost() { return lost; },
+    get several() { return several; },
     get mine() { return mine; },
     get front() { return cameraFacing === 'user'; },
     get theirs() { return peerOn ? theirs : null; },
@@ -148,7 +160,7 @@ export function createCallVideo(deps: VideoDeps): CallVideo {
       theirs = deps.picture(slot.receiver.track);
       run();
     },
-    want(on) { wanted = on; if (on) refused = false; deps.changed(); run(); },
+    want(on) { wanted = on; if (on) { refused = false; lost = false; } deps.changed(); run(); },
     flip() { facing = facing === 'user' ? 'environment' : 'user'; run(); },
     pause(on) { if (paused === on) return; paused = on; run(); },
     answered() {

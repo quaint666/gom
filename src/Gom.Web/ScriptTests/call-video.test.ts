@@ -207,3 +207,130 @@ describe('video calls: their camera', () => {
   });
 });
 
+
+/** Gives a video element the sizes jsdom does not: the picture's own, and the room it is drawn in. */
+function sized(el: Element, picture: [number, number], room: [number, number] = [380, 640]) {
+  Object.defineProperties(el, {
+    videoWidth: { value: picture[0], configurable: true }, videoHeight: { value: picture[1], configurable: true },
+    clientWidth: { value: room[0], configurable: true }, clientHeight: { value: room[1], configurable: true },
+  });
+  el.dispatchEvent(new Event('resize'));
+}
+
+describe('video calls: the shape of a picture', () => {
+  it('shows the whole of their picture when it does not have the shape of the call', async () => {
+    const t = setup({ api: api() });
+    await answered(t);
+    t.calls.frame({ kind: 'camera', id: ID, c: CHAT, on: true });
+    const theirs = t.host.querySelector('.call-picture')!;
+
+    sized(theirs, [1280, 720]);
+    expect(theirs.hasAttribute('data-whole')).toBe(true);
+    expect(t.host.querySelector('.call-box')!.hasAttribute('data-wide')).toBe(true);   // a computer's card takes its shape
+
+    sized(theirs, [720, 1280]);
+    expect(theirs.hasAttribute('data-whole')).toBe(false);
+    expect(t.host.querySelector('.call-box')!.hasAttribute('data-wide')).toBe(false);
+  });
+
+  it('turns your own small picture with the camera', async () => {
+    const t = setup({ api: api() });
+    await answered(t, true);
+    const mine = t.host.querySelector('.call-self video')!;
+    sized(mine, [1280, 720], [104, 148]);
+    expect(t.host.querySelector('.call-self')!.hasAttribute('data-wide')).toBe(true);
+    sized(mine, [720, 1280], [104, 148]);
+    expect(t.host.querySelector('.call-self')!.hasAttribute('data-wide')).toBe(false);
+  });
+});
+
+describe('video calls: a camera that goes', () => {
+  it('turns off and says so when the camera stops by itself', async () => {
+    const t = setup({ api: api() });
+    await answered(t, true);
+    t.cameras[0]!.track.onended!();
+    await settle();
+    expect(t.api.callCamera).toHaveBeenLastCalledWith(ID, false);
+    expect(button(t, 'camera')!.getAttribute('aria-pressed')).toBe('false');
+    expect(sent(t).at(-1)).toBeNull();
+    expect(t.text()).toContain('Máy ảnh đã dừng');
+    expect(t.calls.busy()).toBe(true);
+
+    await press(t, 'camera');
+    expect(t.cameras).toHaveLength(2);
+    expect(t.text()).not.toContain('Máy ảnh đã dừng');
+  });
+
+  it('offers no switch where there is one camera', async () => {
+    const t = setup({ api: api(), phone: true, cameraCount: 1 });
+    await answered(t, true);
+    expect(button(t, 'flip')).toBeNull();
+  });
+});
+
+describe('calls: after the socket comes back', () => {
+  it('asks for the call again and takes their camera from it', async () => {
+    const t = setup({ api: { ...api(), getCall: vi.fn(async () => ok(info({ state: 'active', peerCamera: true }))) } });
+    await answered(t);
+    expect(t.host.querySelector('.call-picture')).toBeNull();
+    t.calls.resync();
+    await settle();
+    expect(t.host.querySelector('.call-picture')).not.toBeNull();
+  });
+
+  it('stops ringing here when another device answered meanwhile', async () => {
+    const t = setup({ api: { ...api(), getCall: vi.fn(async () => ok(info({ state: 'active' }))) } });
+    ringingIn(t, false);
+    t.calls.resync();
+    await settle();
+    expect(t.calls.busy()).toBe(false);
+  });
+
+  it('ends a call that ended meanwhile', async () => {
+    const t = setup({ api: { ...api(), getCall: vi.fn(async () => ok(info({ state: 'ended', outcome: 'completed' }))) } });
+    await answered(t);
+    t.calls.resync();
+    await settle();
+    expect(t.calls.busy()).toBe(false);
+  });
+
+  it('takes an answer it missed', async () => {
+    const t = setup({ api: { ...api(), getCall: vi.fn(async () => ok(info({ state: 'active', answer: 'v=0 their answer' }))) } });
+    await ringingOut(t);
+    t.calls.resync();
+    await settle();
+    expect(t.peers[0]!.remote.at(-1)).toEqual({ type: 'answer', sdp: 'v=0 their answer' });
+  });
+
+  it('answers a mid-call offer it missed', async () => {
+    const t = answering();
+    ringingIn(t, false);
+    await pickUp(t);
+    t.api.getCall.mockResolvedValue(ok(info({ state: 'active', sdp: { type: 'offer', sdp: 'v=0 offer again', rev: 2 } })));
+    t.calls.resync();
+    await settle();
+    t.peers[0]!.gatherNow();
+    await settle();
+    expect(t.api.callSdp).toHaveBeenCalledWith(ID, 'answer', 'v=0 answer+addresses');
+  });
+});
+
+describe('calls: the keyboard', () => {
+  it('keeps Tab inside the call screen, round both ends', async () => {
+    const t = setup({ api: api() });
+    await answered(t);
+    const all = [...t.host.querySelectorAll<HTMLButtonElement>('.call-screen button')];
+    const tab = (shiftKey: boolean) => {
+      const e = new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true, cancelable: true });
+      document.activeElement!.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    all.at(-1)!.focus();
+    expect(tab(false)).toBe(true);
+    expect(document.activeElement).toBe(all[0]);
+    expect(tab(true)).toBe(true);
+    expect(document.activeElement).toBe(all.at(-1));
+    all[1]!.focus();
+    expect(tab(false)).toBe(false);   // in the middle the browser moves it
+  });
+});
