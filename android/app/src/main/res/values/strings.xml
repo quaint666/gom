@@ -12,7 +12,7 @@
     <string name="call_incoming_video">Cuộc gọi video đến</string>
     <string name="call_camera">Máy ảnh</string>
     <string name="call_flip">Đổi máy ảnh</string>
-    <string name="call_need_camera">Gom cần máy ảnh để quay video. Hãy cho phép máy ảnh cho Gom trong Cài đặt của điện thoại.</string>
+    <string name="call_need_camera">Hãy cho phép máy ảnh cho Gom trong Cài đặt.</string>
     <string name="call_camera_stopped">Máy ảnh đã dừng. Có thể ứng dụng khác đang dùng.</string>
     <string name="call_no_video">Cuộc gọi này không bật được video.</string>
     <string name="call_voice">Cuộc gọi thoại Gom</string>
