@@ -100,6 +100,7 @@ class ProtocolTest {
         assertEquals(FromPage.Call(chat, "Minh", null), FromPage.parse("""{"t":"call","c":"$chat","name":"Minh","avatar":null}"""))
         assertEquals(FromPage.Call(chat, "Minh", null), FromPage.parse("""{"t":"call","c":"$chat","name":"Minh","avatar":"https://elsewhere.example/a.webp"}"""))
         assertNull(FromPage.parse("""{"t":"call","c":"../x","name":"Minh"}"""))
+        assertEquals(FromPage.Call(chat, "Minh", null, video = true), FromPage.parse("""{"t":"call","c":"$chat","name":"Minh","video":true}"""))
         assertNull(FromPage.parse("not json"))
         assertNull(FromPage.parse("[]"))
     }
@@ -118,6 +119,8 @@ class ProtocolTest {
         assertFalse(JSONObject(ToPage.hello("1.0.0", push = false, permission = "default", fid = null)).has("fid"))
         assertFalse(hello.has("calls"))   // a build that takes no calls says nothing of them, as an older app
         assertTrue(JSONObject(ToPage.hello("1.0.0", push = true, permission = "granted", fid = null, calls = true)).getBoolean("calls"))
+        assertTrue(JSONObject(ToPage.hello("1.0.0", push = true, permission = "granted", fid = null, calls = true)).getBoolean("video"))
+        assertFalse(JSONObject(ToPage.hello("1.0.0", push = true, permission = "granted", fid = null)).has("video"))
         assertEquals("fid-2", JSONObject(ToPage.enabled("fid-2")).getString("fid"))
         assertEquals("fid", JSONObject(ToPage.fid("fid-3")).getString("t"))
         assertEquals("denied", JSONObject(ToPage.denied).getString("t"))

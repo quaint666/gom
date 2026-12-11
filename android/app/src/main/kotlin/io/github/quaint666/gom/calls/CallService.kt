@@ -64,7 +64,7 @@ class CallService : LifecycleService() {
         engine = CallEngine(HttpCallServer(origin), WebRtcMedia(this), lifecycleScope, System::currentTimeMillis) { UUID.randomUUID().toString() }
         socket = CallSocket(origin, lifecycleScope, engine::frame, engine::resync)
         calls = CallsManager(this)
-        try { calls.registerAppWithTelecom(CallsManager.CAPABILITY_BASELINE) } catch (_: UnsupportedOperationException) { /* no Telecom: the call goes on without it */ }
+        try { calls.registerAppWithTelecom(CallsManager.CAPABILITY_SUPPORTS_VIDEO_CALLING) } catch (_: UnsupportedOperationException) { /* no Telecom: the call goes on without it */ }
         ringer = Ringer(this)
         audio = getSystemService(AudioManager::class.java)
         audio.addOnCommunicationDeviceChangedListener(mainExecutor, deviceChanged)
@@ -85,17 +85,21 @@ class CallService : LifecycleService() {
             DIAL -> {
                 val conversation = i.getStringExtra(EXTRA_CONVERSATION).orEmpty()
                 val peer = Peer(i.getStringExtra(EXTRA_NAME).orEmpty(), i.getStringExtra(EXTRA_AVATAR))
+                val video = i.getBooleanExtra(EXTRA_VIDEO, false)
                 // Android wants the call shown at once for every start it was asked for, also while a call is on (then that one).
                 val now = engine.view.value
                 if (now == null || now.phase == Phase.ENDED) show(ongoing(CallView(null, conversation, peer, mine = true, phase = Phase.OUTGOING)), IN_CALL)
                 else changed(now, now)
-                engine.start(conversation, peer)
+                engine.start(conversation, peer, video)
             }
             RING -> ring(i.getStringExtra(EXTRA_ID).orEmpty())
             ANSWER -> answer(fromTelecom = false)
             // On a call that has ended (its ending still shown), the notification's button closes it.
             HANG_UP -> if (engine.view.value?.phase == Phase.ENDED) engine.close() else engine.hangUp()
             MUTE -> engine.mute(i.getBooleanExtra(EXTRA_ON, false))
+            CAMERA -> engine.camera(i.getBooleanExtra(EXTRA_ON, false))
+            FLIP -> engine.flip()
+            PAUSE -> engine.pause(i.getBooleanExtra(EXTRA_ON, false))
             ROUTE -> route(i.getStringExtra(EXTRA_ID).orEmpty())
             CLOSE -> engine.close()
             ENDED -> {
@@ -123,7 +127,7 @@ class CallService : LifecycleService() {
             words = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Notices.words("/api/push/notice?call=$id") }
             // At the "nothing" level the server's title names nobody: the lock screen then shows no name (decision 8).
             locked.value = words.let { if (it == null) getString(R.string.call_voice) else it.title.takeIf { t -> t != info.callerName } }
-            engine.ringing(id, info.conversation, Peer(info.callerName, info.callerAvatar))
+            engine.ringing(id, info.conversation, Peer(info.callerName, info.callerAvatar), info.video)
         }
     }
 
@@ -135,7 +139,7 @@ class CallService : LifecycleService() {
         show(ongoing(v), IN_CALL)
         socket.open()
         engine.answer()
-        if (!fromTelecom) lifecycleScope.launch { control?.answer(CallAttributesCompat.CALL_TYPE_AUDIO_CALL) }
+        if (!fromTelecom) lifecycleScope.launch { control?.answer(callType(v.videoCall)) }
     }
 
     /** Follows the call: the notification, the socket, Android's call system, and the service's own end. */
@@ -154,6 +158,12 @@ class CallService : LifecycleService() {
             return
         }
         if (before == null || before.id != v.id && before.id != null) telecom(v)
+        // A picture came or went: Android's call system is told, and a picture is watched from the loudspeaker, not at the ear.
+        if (before != null && pictured(before) != pictured(v)) {
+            val video = pictured(v)
+            lifecycleScope.launch { control?.requestCallType(callType(video)) }
+            if (video) loudspeaker()
+        }
         when (v.phase) {
             Phase.INCOMING -> show(ringing(v.peer), ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL)
             Phase.OUTGOING, Phase.CONNECTING, Phase.ACTIVE -> {
@@ -171,13 +181,24 @@ class CallService : LifecycleService() {
         }
     }
 
+    /** A camera is on in a call that goes on, yours or theirs. */
+    private fun pictured(v: CallView): Boolean = v.phase != Phase.ENDED && (v.camera && v.video == true || v.peerCamera)
+
+    private fun callType(video: Boolean) = if (video) CallAttributesCompat.CALL_TYPE_VIDEO_CALL else CallAttributesCompat.CALL_TYPE_AUDIO_CALL
+
+    /** From the earpiece to the loudspeaker; a headset keeps the sound. */
+    private fun loudspeaker() {
+        val now = routes.value
+        if (now.current?.kind == RouteKind.EARPIECE) now.list.firstOrNull { it.kind == RouteKind.SPEAKER }?.let { route(it.id) }
+    }
+
     /** The call, told to Android's call system. Refused (another app's call is being set up), the call goes on without it. */
     private fun telecom(v: CallView) {
         telecom?.cancel()
         control = null
         val attributes = CallAttributesCompat(v.peer.name, Uri.fromParts("gom", v.id ?: v.conversation, null),
             if (v.mine) CallAttributesCompat.DIRECTION_OUTGOING else CallAttributesCompat.DIRECTION_INCOMING,
-            CallAttributesCompat.CALL_TYPE_AUDIO_CALL, 0)
+            callType(v.videoCall), 0)
         telecom = lifecycleScope.launch {
             try {
                 calls.addCall(attributes,
@@ -190,7 +211,15 @@ class CallService : LifecycleService() {
                     control = this
                     launch { isMuted.collect { muted -> if (engine.view.value?.muted != muted) engine.mute(muted) } }
                     launch { availableEndpoints.collect { list -> endpoints = list; refreshRoutes() } }
-                    launch { currentCallEndpoint.collect { now -> telecomCurrent = routeOf(now); refreshRoutes() } }
+                    launch {
+                        var first = true
+                        currentCallEndpoint.collect { now ->
+                            telecomCurrent = routeOf(now)
+                            refreshRoutes()
+                            // A video call dialled or answered here starts on the loudspeaker.
+                            if (first) { first = false; if (v.videoCall) loudspeaker() }
+                        }
+                    }
                 }
             } catch (_: CallException) { control = null }
         }
@@ -262,7 +291,7 @@ class CallService : LifecycleService() {
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(getColor(R.color.gom))
             .setContentTitle(peer.name)
-            .setContentText(getString(R.string.call_incoming))
+            .setContentText(getString(if (engine.view.value?.videoCall == true) R.string.call_incoming_video else R.string.call_incoming))
             .setStyle(NotificationCompat.CallStyle.forIncomingCall(person(peer), pending(HANG_UP), screen(CallActivity.ANSWER)))
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setPriority(NotificationCompat.PRIORITY_MAX)
@@ -281,7 +310,7 @@ class CallService : LifecycleService() {
         .setContentTitle(v.peer.name)
         .setContentText(getString(when {
             v.downSince != null -> R.string.call_reconnecting
-            v.phase == Phase.ACTIVE -> R.string.call_voice
+            v.phase == Phase.ACTIVE -> if (pictured(v)) R.string.call_video else R.string.call_voice
             v.phase == Phase.CONNECTING -> R.string.call_connecting
             v.ringing -> R.string.call_ringing
             else -> R.string.call_calling
@@ -366,6 +395,9 @@ class CallService : LifecycleService() {
         private const val ANSWER = "io.github.quaint666.gom.call.ANSWER"
         private const val HANG_UP = "io.github.quaint666.gom.call.HANG_UP"
         private const val MUTE = "io.github.quaint666.gom.call.MUTE"
+        private const val CAMERA = "io.github.quaint666.gom.call.CAMERA"
+        private const val FLIP = "io.github.quaint666.gom.call.FLIP"
+        private const val PAUSE = "io.github.quaint666.gom.call.PAUSE"
         private const val ROUTE = "io.github.quaint666.gom.call.ROUTE"
         private const val CLOSE = "io.github.quaint666.gom.call.CLOSE"
         private const val ENDED = "io.github.quaint666.gom.call.ENDED"
@@ -375,6 +407,7 @@ class CallService : LifecycleService() {
         private const val EXTRA_AVATAR = "avatar"
         private const val EXTRA_OUTCOME = "outcome"
         private const val EXTRA_ON = "on"
+        private const val EXTRA_VIDEO = "video"
 
         /** Whether this build makes and takes calls; the page offers calls only then (its hello says so). */
         const val AVAILABLE = true
@@ -399,6 +432,15 @@ class CallService : LifecycleService() {
         fun mute(context: Context, on: Boolean) = command(context, MUTE) { putExtra(EXTRA_ON, on) }
         fun route(context: Context, id: String) = command(context, ROUTE) { putExtra(EXTRA_ID, id) }
         fun close(context: Context) = command(context, CLOSE)
+        fun camera(context: Context, on: Boolean) = command(context, CAMERA) { putExtra(EXTRA_ON, on) }
+        fun flip(context: Context) = command(context, FLIP)
+        fun pause(context: Context, on: Boolean) = command(context, PAUSE) { putExtra(EXTRA_ON, on) }
+
+        /** The floating window's buttons, which Android sends to this service. */
+        fun muteButton(context: Context, on: Boolean): PendingIntent = PendingIntent.getService(context, if (on) 11 else 10,
+            Intent(context, CallService::class.java).setAction(MUTE).putExtra(EXTRA_ON, on), PendingIntent.FLAG_IMMUTABLE)
+        fun hangUpButton(context: Context): PendingIntent = PendingIntent.getService(context, 12,
+            Intent(context, CallService::class.java).setAction(HANG_UP), PendingIntent.FLAG_IMMUTABLE)
 
         /** Whether the service runs (a call is on here, ringing or not). */
         @Volatile var running = false
@@ -408,10 +450,10 @@ class CallService : LifecycleService() {
          * The page asked to call. Only with the microphone allowed, since the service starts as soon as it is asked and must then
          * show the call at once; the app is on screen, so the microphone may start.
          */
-        fun dial(context: Context, conversation: String, name: String, avatar: String?) {
+        fun dial(context: Context, conversation: String, name: String, avatar: String?, video: Boolean = false) {
             if (!CallProtocol.isId(conversation) || !hasMic(context)) return
             ContextCompat.startForegroundService(context, Intent(context, CallService::class.java).setAction(DIAL)
-                .putExtra(EXTRA_CONVERSATION, conversation).putExtra(EXTRA_NAME, name).putExtra(EXTRA_AVATAR, avatar))
+                .putExtra(EXTRA_CONVERSATION, conversation).putExtra(EXTRA_NAME, name).putExtra(EXTRA_AVATAR, avatar).putExtra(EXTRA_VIDEO, video))
             // The call screen comes up with it, as the page's does when it calls.
             context.startActivity(Intent(context, CallActivity::class.java).setAction(CallActivity.DIALLING)
                 .putExtra(CallActivity.EXTRA_NAME, name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -428,6 +470,9 @@ class CallService : LifecycleService() {
             if (!running) return
             context.startService(Intent(context, CallService::class.java).setAction(ENDED).putExtra(EXTRA_ID, id).putExtra(EXTRA_OUTCOME, outcome))
         }
+
+        fun hasCamera(context: Context) =
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
 
         fun hasMic(context: Context) =
             ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED

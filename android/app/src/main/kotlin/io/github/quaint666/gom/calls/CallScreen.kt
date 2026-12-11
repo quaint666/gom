@@ -14,6 +14,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,6 +33,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -67,15 +71,19 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import io.github.quaint666.gom.GomApp
 import io.github.quaint666.gom.R
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
+import org.webrtc.RendererCommon
+import org.webrtc.SurfaceViewRenderer
+import org.webrtc.VideoTrack
 
 /** The page's colours (`gom.css`), light or dark as the phone is; `CallColorsTest` keeps them the same. */
-private class Palette(
+private data class Palette(
     val bg: Color, val surface: Color, val text: Color, val muted: Color, val border: Color, val tint: Color, val link: Color,
     val btn: Color, val hang: Color, val warnBg: Color, val warnText: Color, val warnBorder: Color,
 )
@@ -93,6 +101,9 @@ private object Icons {
     val mic = listOf("M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3z", "M5 11a7 7 0 0014 0", "M12 18v3")
     val micOff = mic + "M3 3l18 18"
     val chevronDown = listOf("M6 9l6 6 6-6")
+    val camera = listOf("M4 7h10a1 1 0 011 1v8a1 1 0 01-1 1H4a1 1 0 01-1-1V8a1 1 0 011-1z", "M15 10.5l6-3.5v10l-6-3.5")
+    val cameraOff = camera + "M3 3l18 18"
+    val flip = listOf("M20 8a8 8 0 00-14-2L4 8", "M4 3v5h5", "M4 16a8 8 0 0014 2l2-2", "M20 21v-5h-5")
     val wifiOff = listOf("M2 8.8a15 15 0 0120 0", "M5 12.5a10 10 0 0114 0", "M8.5 16a5 5 0 017 0", "M12 19.5h.01", "M3 3l18 18")
     val check = listOf("M5 12.5l4.5 4.5L19 7.5")
     val close = listOf("M6 6l12 12", "M18 6L6 18")
@@ -126,7 +137,9 @@ private fun routeIcon(kind: RouteKind?) = when (kind) {
 
 /**
  * A call, full screen (mockups 21 to 28): who, what is happening, and one row of buttons. [locked]: shown over the lock screen, where
- * [hiddenTitle] stands in for the name when the person's notification level names nobody (decision 8, mockup 22).
+ * [hiddenTitle] stands in for the name when the person's notification level names nobody (decision 8, mockup 22). Video (section 2c):
+ * the camera button at the top right, your picture small under it, theirs filling the screen; [floating] is the picture-in-picture
+ * window, which shows only the picture.
  */
 @Composable
 fun CallScreen(
@@ -136,17 +149,35 @@ fun CallScreen(
     hiddenTitle: String?,
     act: CallActions,
     chooseRoute: Boolean,
+    pictures: VideoFeeds.Pictures = VideoFeeds.Pictures(),
+    floating: Boolean = false,
     onChooseRoute: (Boolean) -> Unit,
 ) {
-    val c = palette()
-    val dark = isSystemInDarkTheme()
     val v = view
+    val going = v != null && v.phase in setOf(Phase.OUTGOING, Phase.CONNECTING, Phase.ACTIVE)
+    val theirs = pictures.theirs?.takeIf { going && v.peerCamera == true }
+    val mine = pictures.mine?.takeIf { going }
+    if (floating) {
+        Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+            when {
+                theirs != null -> VideoView(theirs, Modifier.fillMaxSize())
+                mine != null -> VideoView(mine, Modifier.fillMaxSize(), mirror = pictures.front)
+                else -> Avatar(v?.peer?.name.orEmpty(), v?.peer?.avatar, palette(), short = true)
+            }
+        }
+        return
+    }
+    val plain = palette()
+    // Over their picture everything is white on dark glass, so it reads on any picture.
+    val c = if (theirs == null) plain else plain.copy(text = Color.White, muted = Color.White, surface = Color(0x66000000), border = Color.Transparent, bg = Color.Black)
+    val dark = isSystemInDarkTheme()
     val ringing = v == null || v.phase == Phase.INCOMING
     val overLock = locked && ringing
     // Nobody named on the lock screen at the "nothing" level (mockup 22), or before the server has said who calls.
     val anonymous = overLock && (hiddenTitle != null || v == null)
     val name = if (anonymous) stringResource(R.string.call_incoming) else v?.peer?.name.orEmpty()
-    BoxWithConstraints(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to c.tint, 0.62f to c.bg))) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to plain.tint, 0.62f to plain.bg))) {
+        if (theirs != null) VideoView(theirs, Modifier.fillMaxSize())
         // A short screen (a phone on its side): smaller, and scrolling, so the buttons and their words always fit.
         val short = maxHeight < 560.dp
         val lift = maxHeight * 0.13f
@@ -155,10 +186,10 @@ fun CallScreen(
             if (overLock) Clock(c)
             else Header(c, showMinimise = v != null && v.phase in setOf(Phase.OUTGOING, Phase.CONNECTING, Phase.ACTIVE), act.minimise)
             Spacer(Modifier.height(if (short) 8.dp else if (overLock) 28.dp else 40.dp))
-            if (anonymous) Anonymous(c, short) else Avatar(name, v?.peer?.avatar, c, short)
-            Spacer(Modifier.height(18.dp))
-            BasicText(name, style = TextStyle(color = c.text, fontSize = 28.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center))
-            Spacer(Modifier.height(12.dp))
+            if (anonymous) Anonymous(c, short) else if (theirs == null) Avatar(name, v?.peer?.avatar, c, short)
+            if (theirs == null) Spacer(Modifier.height(18.dp))
+            BasicText(name, style = TextStyle(color = c.text, fontSize = if (theirs == null) 28.sp else 18.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center))
+            Spacer(Modifier.height(if (theirs == null) 12.dp else 2.dp))
             if (anonymous) Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.lock, c.muted, 18.dp)
                 Spacer(Modifier.width(8.dp))
@@ -169,9 +200,19 @@ fun CallScreen(
                 BasicText(stringResource(R.string.call_reconnect_note), Modifier.widthIn(max = 320.dp).padding(bottom = 20.dp),
                     style = TextStyle(color = c.muted, fontSize = 14.sp, textAlign = TextAlign.Center))
             }
+            if (going && v.cameraRefused == true) {
+                BasicText(stringResource(R.string.call_need_camera), Modifier.widthIn(max = 320.dp).padding(bottom = 20.dp),
+                    style = TextStyle(color = c.muted, fontSize = 14.sp, textAlign = TextAlign.Center))
+            }
             Controls(v, routes, c, act, onChooseRoute)
             // Ringing, the two buttons sit higher, nearer the thumb (about a fifth of the way up, as Zalo has them), not at the very bottom.
             if (ringing && !short) Spacer(Modifier.height(lift))
+        }
+        CameraTools(v, mine != null, c, act)
+        if (mine != null) {
+            Box(Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(top = 76.dp, end = 14.dp).size(104.dp, 148.dp)) {
+                VideoView(mine, Modifier.fillMaxSize(), mirror = pictures.front, onTop = true)
+            }
         }
         if (chooseRoute && v != null) RouteSheet(routes, c, dark, onPick = { act.route(it); onChooseRoute(false) }, onDismiss = { onChooseRoute(false) })
     }
@@ -187,7 +228,54 @@ class CallActions(
     val close: () -> Unit,
     val callBack: () -> Unit,
     val message: () -> Unit,
+    val camera: (Boolean) -> Unit = {},
+    val flip: () -> Unit = {},
 )
+
+/** The buttons at the top right: your camera, and front or back while it is on. Ringing a video call, whether answering films. */
+@Composable
+private fun BoxScope.CameraTools(v: CallView?, filming: Boolean, c: Palette, act: CallActions) {
+    if (v == null) return
+    val ringingVideo = v.phase == Phase.INCOMING && v.videoCall
+    if (!ringingVideo && !(v.phase in setOf(Phase.OUTGOING, Phase.CONNECTING, Phase.ACTIVE) && v.video != null)) return
+    val off = v.video == false
+    val on = v.camera && !off
+    Row(Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(top = 12.dp, end = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (filming && on) Tool(Icons.flip, stringResource(R.string.call_flip), false, c, onClick = act.flip)
+        Tool(if (on) Icons.camera else Icons.cameraOff, stringResource(R.string.call_camera), on, c, faded = off) { act.camera(!on) }
+    }
+}
+
+@Composable
+private fun Tool(icon: List<String>, label: String, pressed: Boolean, c: Palette, faded: Boolean = false, onClick: () -> Unit) {
+    Box(Modifier.size(48.dp).graphicsLayer { alpha = if (faded) .55f else 1f }.clip(CircleShape).background(if (pressed) c.text else c.surface)
+        .border(1.dp, if (pressed) c.text else c.border, CircleShape).clickable(role = Role.Button, onClick = onClick)
+        .semantics { contentDescription = label; selected = pressed }, contentAlignment = Alignment.Center) {
+        Icon(icon, if (pressed) c.bg else c.text, 24.dp)
+    }
+}
+
+/** One of the call's pictures. [onTop]: drawn over the other picture (your own, over theirs). */
+@Composable
+private fun VideoView(track: VideoTrack, modifier: Modifier, mirror: Boolean = false, onTop: Boolean = false) {
+    key(track) {
+        var view by remember { mutableStateOf<SurfaceViewRenderer?>(null) }
+        AndroidView(factory = { context ->
+            SurfaceViewRenderer(context).also {
+                it.init(VideoFeeds.egl.eglBaseContext, null)
+                it.setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FILL)
+                it.setZOrderMediaOverlay(onTop)
+                view = it
+            }
+        }, modifier = modifier, update = { it.setMirror(mirror) }, onRelease = { it.release() })
+        val shown = view
+        if (shown != null) DisposableEffect(shown) {
+            track.addSink(shown)
+            // A call that has just ended has let its tracks go already.
+            onDispose { try { track.removeSink(shown) } catch (_: IllegalStateException) { } }
+        }
+    }
+}
 
 @Composable
 private fun Header(c: Palette, showMinimise: Boolean, minimise: () -> Unit) {
@@ -248,7 +336,7 @@ private fun Status(v: CallView?, c: Palette) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     if (v?.phase == Phase.ACTIVE) LaunchedEffect(v.connectedAt) { while (true) { now = System.currentTimeMillis(); delay(500) } }
     val text = when {
-        v == null || v.phase == Phase.INCOMING -> stringResource(R.string.call_incoming_voice)
+        v == null || v.phase == Phase.INCOMING -> stringResource(if (v?.videoCall == true) R.string.call_incoming_video else R.string.call_incoming_voice)
         v.phase == Phase.ENDED -> endingText(v.ending)
         v.phase == Phase.ACTIVE && v.connectedAt != null -> callLength(maxOf(0, now - v.connectedAt) / 1000)
         v.phase == Phase.CONNECTING -> stringResource(R.string.call_connecting)
@@ -324,7 +412,7 @@ private fun Controls(v: CallView?, routes: Routes, c: Palette, act: CallActions,
         when {
             v == null || v.phase == Phase.INCOMING -> {
                 RoundButton(Icons.call, stringResource(R.string.call_decline), Look.HANG, c, onClick = act.hangUp)
-                RoundButton(Icons.call, stringResource(R.string.call_answer), Look.ANSWER, c, pulse = true, onClick = act.answer)
+                RoundButton(if (v?.videoCall == true) Icons.camera else Icons.call, stringResource(R.string.call_answer), Look.ANSWER, c, pulse = true, onClick = act.answer)
             }
             v.phase == Phase.ENDED && v.ending?.problem == true ->
                 RoundButton(Icons.close, stringResource(R.string.call_close), Look.PLAIN, c, onClick = act.close)

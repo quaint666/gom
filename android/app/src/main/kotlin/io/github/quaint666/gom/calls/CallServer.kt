@@ -23,7 +23,9 @@ sealed interface Reply<out T> {
 interface CallServer {
     /** The servers for this device's connection: before calling ([conversation]), or for a call ringing or in progress ([call]). */
     suspend fun servers(conversation: String? = null, call: String? = null): Reply<Servers>
-    suspend fun start(conversation: String, clientId: String, offer: String): Reply<CallInfo>
+    suspend fun start(conversation: String, clientId: String, offer: String, video: Boolean): Reply<CallInfo>
+    /** Tells the other side your camera went on or off. */
+    suspend fun camera(id: String, on: Boolean): Reply<Unit>
     suspend fun get(id: String): Reply<CallInfo>
     suspend fun accept(id: String, answer: String): Reply<CallInfo>
     suspend fun decline(id: String): Reply<Unit>
@@ -43,14 +45,15 @@ class HttpCallServer(private val origin: String, private val client: OkHttpClien
             Servers.parse(it)
         }
 
-    override suspend fun start(conversation: String, clientId: String, offer: String): Reply<CallInfo> = post("/api/calls",
-        JSONObject().put("conversationId", conversation).put("clientId", clientId).put("sdp", offer).put("v", CallProtocol.VERSION)) { CallInfo.parse(it) }
+    override suspend fun start(conversation: String, clientId: String, offer: String, video: Boolean): Reply<CallInfo> = post("/api/calls",
+        JSONObject().put("conversationId", conversation).put("clientId", clientId).put("sdp", offer).put("v", CallProtocol.VERSION).put("video", video)) { CallInfo.parse(it) }
 
     override suspend fun get(id: String): Reply<CallInfo> = send(request("/api/calls/$id").get().build()) { CallInfo.parse(it) }
 
     override suspend fun accept(id: String, answer: String): Reply<CallInfo> =
         post("/api/calls/$id/accept", JSONObject().put("sdp", answer).put("v", CallProtocol.VERSION)) { CallInfo.parse(it) }
 
+    override suspend fun camera(id: String, on: Boolean): Reply<Unit> = post("/api/calls/$id/camera", JSONObject().put("on", on)) { }
     override suspend fun decline(id: String): Reply<Unit> = post("/api/calls/$id/decline", null) { }
     override suspend fun hangUp(id: String): Reply<Unit> = post("/api/calls/$id/hangup", null) { }
 

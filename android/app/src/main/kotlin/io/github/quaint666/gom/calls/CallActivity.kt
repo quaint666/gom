@@ -2,8 +2,14 @@ package io.github.quaint666.gom.calls
 
 import android.Manifest
 import android.app.KeyguardManager
+import android.app.PictureInPictureParams
+import android.app.RemoteAction
 import android.content.Intent
+import android.content.res.Configuration
+import android.graphics.Rect
+import android.graphics.drawable.Icon
 import android.os.Bundle
+import android.util.Rational
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
@@ -33,6 +39,17 @@ class CallActivity : ComponentActivity() {
     /** What waits for the microphone question's answer: answering, or calling back. */
     private var afterMic: (() -> Unit)? = null
 
+    /** The floating picture-in-picture window. */
+    private var floating by mutableStateOf(false)
+    private var afterCamera: ((Boolean) -> Unit)? = null
+
+    private val askCamera = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val then = afterCamera
+        afterCamera = null
+        if (!granted) android.widget.Toast.makeText(this, R.string.call_need_camera, android.widget.Toast.LENGTH_LONG).show()
+        then?.invoke(granted)
+    }
+
     private val askMicrophone = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         val then = afterMic
         afterMic = null
@@ -50,7 +67,7 @@ class CallActivity : ComponentActivity() {
             override fun handleOnBackPressed() = minimise()
         })
         val act = CallActions(
-            answer = { withMic { CallService.answer(this) } },
+            answer = { answer() },
             hangUp = { CallService.hangUp(this) },
             mute = { CallService.mute(this, it) },
             route = { CallService.route(this, it.id) },
@@ -58,6 +75,8 @@ class CallActivity : ComponentActivity() {
             close = { CallService.close(this); finish() },
             callBack = ::callBack,
             message = { openChat(); CallService.close(this) },
+            camera = ::camera,
+            flip = { CallService.flip(this) },
         )
         setContent {
             val view by CallService.view.collectAsState()
@@ -65,12 +84,15 @@ class CallActivity : ComponentActivity() {
             val hidden by CallService.lockedTitle.collectAsState()
             var choosing by remember { mutableStateOf(false) }
             val shown = view ?: dialling?.let { CallView(null, "", Peer(it), mine = true, phase = Phase.OUTGOING) }
-            CallScreen(shown, routes, locked, hidden, act, choosing) { choosing = it }
+            val pictures by VideoFeeds.pictures.collectAsState()
+            CallScreen(shown, routes, locked, hidden, act, choosing, pictures, floating) { choosing = it }
         }
         // The screen closes once the call it showed is over and its ending has been shown.
         lifecycleScope.launch {
             var seen = false
-            CallService.view.collect { v -> if (v != null) seen = true else if (seen) finish() }
+            CallService.view.collect { v ->
+                if (v != null) { seen = true; setPictureInPictureParams(floatingParams(v)) } else if (seen) finish()
+            }
         }
         handle(intent)
     }
@@ -87,7 +109,7 @@ class CallActivity : ComponentActivity() {
     }
 
     private fun handle(intent: Intent?) {
-        if (intent?.action == ANSWER) withMic { CallService.answer(this) }
+        if (intent?.action == ANSWER) answer()
         dialling = if (intent?.action == DIALLING) intent.getStringExtra(EXTRA_NAME).orEmpty() else null
     }
 
@@ -99,11 +121,62 @@ class CallActivity : ComponentActivity() {
     /** The ended call's "Call back": a new call in its place. */
     private fun callBack() {
         val v = CallService.view.value ?: return
-        withMic { CallService.dial(this, v.conversation, v.peer.name, v.peer.avatar) }
+        withMic { CallService.dial(this, v.conversation, v.peer.name, v.peer.avatar, v.videoCall) }
     }
 
-    /** Back to the app, on the chat with them; the call goes on. A call that has ended is closed as it is left. */
+    /** Answers, asking for what the call needs first; a refused camera answers with voice. */
+    private fun answer() = withMic {
+        val v = CallService.view.value
+        if (v?.camera == true && !CallService.hasCamera(this)) {
+            afterCamera = { granted ->
+                if (!granted) CallService.camera(this, false)
+                CallService.answer(this)
+            }
+            askCamera.launch(Manifest.permission.CAMERA)
+        } else CallService.answer(this)
+    }
+
+    private fun camera(on: Boolean) {
+        if (CallService.view.value?.video == false) {
+            android.widget.Toast.makeText(this, R.string.call_no_video, android.widget.Toast.LENGTH_LONG).show()
+        } else if (on && !CallService.hasCamera(this)) {
+            afterCamera = { granted -> if (granted) CallService.camera(this, true) }
+            askCamera.launch(Manifest.permission.CAMERA)
+        } else CallService.camera(this, on)
+    }
+
+    /** A call with a picture floats when the screen is left (the home gesture too); it carries a mute and an end button. */
+    private fun floatingParams(v: CallView): PictureInPictureParams {
+        val going = v.phase in setOf(Phase.OUTGOING, Phase.CONNECTING, Phase.ACTIVE)
+        val mute = if (v.muted) R.drawable.ic_pip_mic_off else R.drawable.ic_pip_mic
+        return PictureInPictureParams.Builder()
+            .setAutoEnterEnabled(going && floats(v))
+            .setAspectRatio(Rational(9, 16))
+            // What shrinks into the window: the whole screen.
+            .setSourceRectHint(Rect().also { window.decorView.getGlobalVisibleRect(it) })
+            .setActions(listOf(
+                RemoteAction(Icon.createWithResource(this, mute), getString(R.string.call_mute), getString(R.string.call_mute), CallService.muteButton(this, !v.muted)),
+                RemoteAction(Icon.createWithResource(this, R.drawable.ic_pip_end), getString(R.string.call_end), getString(R.string.call_end), CallService.hangUpButton(this)),
+            ))
+            .build()
+    }
+
+    private fun floats(v: CallView) = v.camera && v.video == true || v.peerCamera
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        floating = isInPictureInPictureMode
+    }
+
+    override fun onStart() {
+        super.onStart()
+        CallService.pause(this, false)
+    }
+
+    /** Back to the app, on the chat with them; the call goes on, floating when it has a picture. A call that has ended is closed. */
     private fun minimise() {
+        val v = CallService.view.value
+        if (v != null && v.phase != Phase.ENDED && floats(v) && enterPictureInPictureMode(floatingParams(v))) { openChat(); return }
         openChat()
         if (CallService.view.value?.phase == Phase.ENDED) CallService.close(this)
         finish()
@@ -111,6 +184,8 @@ class CallActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        // Not on screen and not floating (the screen off, the floating window closed): nothing is filmed until it is back.
+        if (!isChangingConfigurations) CallService.pause(this, true)
         // Left some other way (Home, another app): an ending nobody looks at is closed, so no call stays behind.
         if (!isChangingConfigurations && CallService.view.value?.phase == Phase.ENDED) CallService.close(this)
     }

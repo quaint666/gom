@@ -90,10 +90,17 @@ class MainActivity : ComponentActivity() {
     /** A call the page asked for, waiting for Android's microphone question. */
     private var dialling: FromPage.Call? = null
 
+    /** A video call goes ahead as voice when the camera is refused: the call screen says so. */
+    private val askCamera = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        val call = dialling
+        dialling = null
+        if (call != null) CallService.dial(this, call.conversation, call.name, call.avatar, call.video)
+    }
+
     private val askMicrophone = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         val call = dialling
         dialling = null
-        if (granted && call != null) CallService.dial(this, call.conversation, call.name, call.avatar)
+        if (granted && call != null) call(call)
         // Refused (or refused for good, when Android no longer asks): said, as the page says it in a browser.
         else if (call != null) android.widget.Toast.makeText(this, R.string.call_need_mic, android.widget.Toast.LENGTH_LONG).show()
     }
@@ -418,8 +425,9 @@ class MainActivity : ComponentActivity() {
     /** The page's call button: Android's microphone question first, as a browser asks before a call. */
     private fun call(call: FromPage.Call) {
         if (!CallService.AVAILABLE) return
-        if (CallService.hasMic(this)) CallService.dial(this, call.conversation, call.name, call.avatar)
-        else { dialling = call; askMicrophone.launch(Manifest.permission.RECORD_AUDIO) }
+        if (!CallService.hasMic(this)) { dialling = call; askMicrophone.launch(Manifest.permission.RECORD_AUDIO) }
+        else if (call.video && !CallService.hasCamera(this)) { dialling = call; askCamera.launch(Manifest.permission.CAMERA) }
+        else CallService.dial(this, call.conversation, call.name, call.avatar, call.video)
     }
 
     private fun register() = Registration.register(this) { fid -> bridge.send(if (fid != null) ToPage.enabled(fid) else ToPage.failed) }

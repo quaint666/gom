@@ -11,7 +11,8 @@ import kotlinx.coroutines.launch
 /**
  * Debug builds only: shows one of [CallScreenPreviews]' screens full size on a phone or emulator, with no call and no server
  * (`adb shell am start -n <package>/io.github.quaint666.gom.calls.CallPreviewActivity --es screen 25`). `--es screen loopback`
- * instead connects two of the app's WebRTC connections to each other, with no server, and logs how it went (tag GomLoopback);
+ * instead connects two of the app's WebRTC connections to each other, with no server, and logs how it went, a camera included (grant the
+ * camera first; tag GomLoopback);
  * `--es screen dial` starts a call as the page's button does, to a chat that does not exist; `ring` as a call's push does;
  * `ringtone` and `ringback` play the ringer for six seconds.
  */
@@ -40,8 +41,8 @@ class CallPreviewActivity : ComponentActivity() {
         val started = System.currentTimeMillis()
         val media = WebRtcMedia(this@CallPreviewActivity)
         val links = mutableListOf<String>()
-        val a = media.open(emptyList()) { links += "a $it" } ?: return@launch log("no microphone")
-        val b = media.open(emptyList()) { links += "b $it" } ?: return@launch log("no microphone")
+        val a = media.open(emptyList(), video = true) { links += "a $it" } ?: return@launch log("no microphone")
+        val b = media.open(emptyList(), video = false) { links += "b $it" } ?: return@launch log("no microphone")
         val offer = a.offer()
         log("offer ${offer.length} chars, ${offer.lines().count { it.startsWith("a=candidate") }} addresses")
         val answer = b.answer(offer)
@@ -49,6 +50,16 @@ class CallPreviewActivity : ComponentActivity() {
         a.accept(answer)
         for (i in 0 until 50) { if (links.count { it.endsWith("CONNECTED") } >= 2) break; delay(100) }
         log("links: $links after ${System.currentTimeMillis() - started} ms; stable ${a.stable} ${b.stable}")
+        // Video: one side's camera, drawn from what the other side receives; counted for two seconds, then off again.
+        var frames = 0
+        val count = org.webrtc.VideoSink { frames++ }
+        log("a has video ${a.picture}, b has video ${b.picture}, camera on: ${a.camera(true)}")
+        val theirs = VideoFeeds.pictures.value.theirs
+        theirs?.addSink(count)
+        delay(3000)
+        log("frames received: $frames")
+        theirs?.removeSink(count)
+        a.camera(false)
         val again = a.offer(restart = true)
         a.accept(b.answer(again))
         delay(1500)
