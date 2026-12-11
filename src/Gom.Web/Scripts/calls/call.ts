@@ -176,7 +176,8 @@ export function createCalls(deps: CallDeps): Calls {
     shapePictures(deps.host);
     if (cur !== null && float.open) float.draw(floating(cur));
   }
-  const reshape = () => shapePictures(deps.host);
+  /** A picture arrived or changed size: wherever it is drawn (the page, or the floating window) is shaped again. */
+  const reshape = (e: Event) => { const drawn = (e.target as Element).closest('.call-screen, .call-float')?.parentElement; if (drawn) shapePictures(drawn); };
 
   /** Shrinks the call to the bar, or brings it back, and puts the focus on what was opened. */
   function minimise(c: Current, on: boolean): void {

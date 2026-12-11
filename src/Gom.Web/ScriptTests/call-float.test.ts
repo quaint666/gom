@@ -67,6 +67,17 @@ describe('a call in a floating window', () => {
     expect(t.host.querySelector('.call-screen')).not.toBeNull();
   });
 
+  it('takes your camera\'s shape there too, once its picture arrives', async () => {
+    const t = desk();
+    await answered(t);
+    await click(inPage(t, 'float')!);
+    await click(inWindow(t, 'camera')!);
+    const mine = t.windows[0]!.document.querySelector('.call-self video')!;
+    Object.defineProperties(mine, { videoWidth: { value: 1280 }, videoHeight: { value: 720 } });
+    mine.dispatchEvent(new Event('resize'));
+    expect(t.windows[0]!.document.querySelector('.call-self')!.hasAttribute('data-wide')).toBe(true);
+  });
+
   it('closes when they hang up', async () => {
     const t = desk();
     await answered(t);
