@@ -127,4 +127,20 @@ class CallVideoEngineTest {
         s.engine.flip()
         assertEquals("flip", s.connection.did.last())
     }
+
+    @Test
+    fun a_camera_taken_away_turns_off_and_can_be_asked_for_again() = runTest {
+        val s = calling(video = true)
+        answered(s)
+        s.connection.onCameraLost()
+        runCurrent()
+        assertFalse(s.view!!.camera)
+        assertTrue(s.view!!.cameraStopped)
+        assertEquals(listOf("camera true", "camera false"), s.filmed)
+        assertEquals(listOf("camera true", "camera false"), s.told)
+        s.engine.camera(true)
+        runCurrent()
+        assertFalse(s.view!!.cameraStopped)
+        assertEquals("camera true", s.told.last())
+    }
 }

@@ -28,6 +28,8 @@ interface Connection {
     fun mute(on: Boolean)
     /** The connection has a video stream: made with its offer, or found in the other side's. */
     val picture: Boolean
+    /** Told when the camera stops by itself: taken by another app, or broken. */
+    var onCameraLost: () -> Unit
     /** Your camera on or off in that stream; false when it cannot be had. */
     suspend fun camera(on: Boolean): Boolean
     /** Front camera or back. */
@@ -86,6 +88,8 @@ data class CallView(
     val peerCamera: Boolean = false,
     /** The camera was refused or could not be opened. */
     val cameraRefused: Boolean = false,
+    /** The camera stopped by itself. */
+    val cameraStopped: Boolean = false,
 )
 
 /**
@@ -198,7 +202,14 @@ class CallEngine(
     private fun connect(c: Current, servers: List<IceServer>, video: Boolean): Connection? {
         val connection = media.open(servers, video) { link -> scope.launch { onLink(c, link) } } ?: return null
         c.connection = connection
+        connection.onCameraLost = { scope.launch { lost(c) } }
         return connection
+    }
+
+    private fun lost(c: Current) {
+        if (!live(c) || !c.view.camera) return
+        show(c) { it.copy(camera = false, cameraStopped = true) }
+        film(c)
     }
 
     private fun onLink(c: Current, link: Link) {
@@ -387,7 +398,7 @@ class CallEngine(
     fun camera(on: Boolean) {
         val c = cur ?: return
         if (!live(c) || c.view.video == false) return
-        show(c) { it.copy(camera = on, cameraRefused = if (on) false else it.cameraRefused) }
+        show(c) { it.copy(camera = on, cameraRefused = if (on) false else it.cameraRefused, cameraStopped = if (on) false else it.cameraStopped) }
         film(c)
     }
 

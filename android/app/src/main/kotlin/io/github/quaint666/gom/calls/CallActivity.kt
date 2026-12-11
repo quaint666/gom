@@ -94,6 +94,9 @@ class CallActivity : ComponentActivity() {
                 if (v != null) { seen = true; setPictureInPictureParams(floatingParams(v)) } else if (seen) finish()
             }
         }
+        lifecycleScope.launch {
+            VideoFeeds.pictures.collect { CallService.view.value?.let { setPictureInPictureParams(floatingParams(it)) } }
+        }
         handle(intent)
     }
 
@@ -151,7 +154,7 @@ class CallActivity : ComponentActivity() {
         val mute = if (v.muted) R.drawable.ic_pip_mic_off else R.drawable.ic_pip_mic
         return PictureInPictureParams.Builder()
             .setAutoEnterEnabled(going && floats(v))
-            .setAspectRatio(Rational(9, 16))
+            .setAspectRatio(if (floatingWide(v)) Rational(16, 9) else Rational(9, 16))
             // What shrinks into the window: the whole screen.
             .setSourceRectHint(Rect().also { window.decorView.getGlobalVisibleRect(it) })
             .setActions(listOf(
@@ -160,6 +163,9 @@ class CallActivity : ComponentActivity() {
             ))
             .build()
     }
+
+    /** The shape of what the window shows: their picture, else yours. */
+    private fun floatingWide(v: CallView) = VideoFeeds.pictures.value.let { if (v.peerCamera && it.theirs != null) it.theirsWide else it.mineWide }
 
     private fun floats(v: CallView) = v.camera && v.video == true || v.peerCamera
 

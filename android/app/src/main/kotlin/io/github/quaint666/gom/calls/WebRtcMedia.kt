@@ -153,6 +153,20 @@ private class RtcConnection(
 
     override val picture: Boolean get() = sender != null
 
+    @Volatile override var onCameraLost: () -> Unit = {}
+
+    /** The camera's own news: only a camera that is gone matters, and only while it is the one in use. */
+    private inner class Lost : CameraVideoCapturer.CameraEventsHandler {
+        var of: CameraVideoCapturer? = null
+        private fun gone() { if (of != null && of === capturer) { Log.w(CallLog.TAG, "camera lost"); onCameraLost() } }
+        override fun onCameraError(error: String?) = gone()
+        override fun onCameraDisconnected() = gone()
+        override fun onCameraFreezed(error: String?) = Unit
+        override fun onCameraOpening(name: String?) = Unit
+        override fun onFirstFrameAvailable() = Unit
+        override fun onCameraClosed() = Unit
+    }
+
     /** This video stream sends and takes a picture; what the camera gives, if it is on, goes on it. */
     private fun carry(slot: RtpTransceiver) {
         slot.direction = RtpTransceiver.RtpTransceiverDirection.SEND_RECV
@@ -169,7 +183,9 @@ private class RtcConnection(
         val front = VideoFeeds.pictures.value.front
         val name = cameras.deviceNames.firstOrNull { cameras.isFrontFacing(it) == front } ?: cameras.deviceNames.firstOrNull() ?: return false
         return try {
-            val capture = cameras.createCapturer(name, null) ?: return false
+            val news = Lost()
+            val capture = cameras.createCapturer(name, news) ?: return false
+            news.of = capture
             val helper = SurfaceTextureHelper.create("camera", VideoFeeds.egl.eglBaseContext)
             val source = factory.createVideoSource(false)
             capture.initialize(helper, app, source.capturerObserver)
@@ -180,7 +196,7 @@ private class RtcConnection(
             val parameters = sender.parameters
             parameters.encodings.forEach { it.maxBitrateBps = MAX_BITRATE }
             sender.parameters = parameters
-            VideoFeeds.pictures.update { it.copy(mine = video, front = cameras.isFrontFacing(name)) }
+            VideoFeeds.pictures.update { it.copy(mine = video, front = cameras.isFrontFacing(name), several = cameras.deviceNames.size > 1) }
             true
         } catch (e: RuntimeException) {   // another app holds the camera, or it will not start
             Log.w(CallLog.TAG, "camera not started: ${e.javaClass.simpleName}")
