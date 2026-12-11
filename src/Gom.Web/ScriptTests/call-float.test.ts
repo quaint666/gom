@@ -1,0 +1,89 @@
+import { describe, expect, it, vi } from 'vitest';
+import { CHAT, ID, ringingOut, servers, setup } from './call-setup.js';
+import { flush, ok } from './helpers.js';
+
+type T = ReturnType<typeof setup>;
+const api = () => ({ callServers: vi.fn(async () => ok({ ...servers, video: true })) });
+const settle = async () => { for (let i = 0; i < 4; i++) await flush(); };
+const desk = (over: Parameters<typeof setup>[0] = {}) => setup({ api: api(), floating: true, ...over });
+const inPage = (t: T, which: string) => t.host.querySelector<HTMLButtonElement>(`[data-call="${which}"]`);
+const inWindow = (t: T, which: string) => t.windows.at(-1)!.document.querySelector<HTMLButtonElement>(`[data-call="${which}"]`);
+const click = async (b: HTMLButtonElement) => { b.click(); await settle(); };
+
+async function answered(t: T) {
+  await ringingOut(t);
+  t.calls.frame({ kind: 'accepted', id: ID, c: CHAT, sdp: 'v=0 their answer' });
+  await settle();
+  t.peers[0]!.state('connected');
+  await settle();
+}
+
+describe('a call in a floating window', () => {
+  it('is offered only where the browser has such windows, at a computer', async () => {
+    for (const [t, there] of [[desk(), true], [desk({ phone: true }), false], [setup({ api: api() }), false]] as const) {
+      await answered(t);
+      expect(inPage(t, 'float') !== null).toBe(there);
+    }
+  });
+
+  it('moves there, leaving the bar in the page', async () => {
+    const t = desk();
+    await answered(t);
+    await click(inPage(t, 'float')!);
+    expect(t.windows).toHaveLength(1);
+    expect(t.host.querySelector('.call-bar')).not.toBeNull();
+    expect(t.host.querySelector('.call-screen')).toBeNull();
+    expect(t.windows[0]!.document.body.textContent).toContain('Mẹ');
+
+    t.calls.frame({ kind: 'camera', id: ID, c: CHAT, on: true });
+    expect(t.windows[0]!.document.querySelector('.call-picture')).not.toBeNull();
+  });
+
+  it('mutes, films and hangs up from there', async () => {
+    const t = desk();
+    await answered(t);
+    await click(inPage(t, 'float')!);
+    await click(inWindow(t, 'mute')!);
+    expect(t.track.enabled).toBe(false);
+    await click(inWindow(t, 'camera')!);
+    expect(t.cameras).toHaveLength(1);
+    expect(t.windows[0]!.document.querySelector('.call-self video')).not.toBeNull();
+    await click(inWindow(t, 'hang')!);
+    expect(t.api.hangUp).toHaveBeenCalledWith(ID);
+    expect(t.windows[0]!.closed).toBe(true);
+  });
+
+  it('brings the whole call back when the window is closed, or from the bar', async () => {
+    const t = desk();
+    await answered(t);
+    await click(inPage(t, 'float')!);
+    t.windows[0]!.leave();
+    await settle();
+    expect(t.host.querySelector('.call-screen')).not.toBeNull();
+
+    await click(inPage(t, 'float')!);
+    await click(inPage(t, 'open')!);
+    expect(t.windows[1]!.closed).toBe(true);
+    expect(t.host.querySelector('.call-screen')).not.toBeNull();
+  });
+
+  it('closes when they hang up', async () => {
+    const t = desk();
+    await answered(t);
+    await click(inPage(t, 'float')!);
+    t.calls.frame({ kind: 'ended', id: ID, c: CHAT, outcome: 'completed' });
+    expect(t.windows[0]!.closed).toBe(true);
+    expect(t.host.querySelector('.call-screen')).not.toBeNull();   // the ending is said in the page
+  });
+
+  it('can be opened by the browser itself while a call goes on, and only then', async () => {
+    const t = desk();
+    expect(t.auto.open).toBeNull();
+    await answered(t);
+    t.auto.open!();
+    await settle();
+    expect(t.windows).toHaveLength(1);
+    t.calls.frame({ kind: 'ended', id: ID, c: CHAT, outcome: 'completed' });
+    expect(t.auto.open).toBeNull();
+  });
+});
