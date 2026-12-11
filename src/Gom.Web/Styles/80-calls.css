@@ -92,5 +92,16 @@ body:has(.call-bar) .chat { inset-block-start: calc(48px + env(safe-area-inset-t
   .call-who .av.xl { inline-size: 96px; block-size: 96px; font-size: 34px; }
   .call-grow { flex: none; block-size: 36px; }
 }
+/* A short window, such as a phone on its side: everything smaller, so end and answer stay on screen; it scrolls if even that is too much. */
+@media (max-height: 520px) {
+  .call-box { overflow-y: auto; padding-block: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-bottom)); }
+  .call-who { gap: 4px; margin-block-start: 0; }
+  .call-who .av.xl { inline-size: 64px; block-size: 64px; font-size: 24px; }
+  .call-who h2 { font-size: 20px; }
+  .call-grow { flex: 1 0 8px; block-size: auto; }
+  .call-note { margin-block-end: 8px; }
+  .call-ctl.wide { margin-block-end: 0; }
+  .rb { gap: 4px; }
+}
 .notice-row { align-self: center; max-inline-size: min(90%, 480px); margin-block: 8px; padding: 4px 12px; border-radius: 16px; background: color-mix(in srgb, var(--surface) 80%, transparent); color: var(--muted); font-size: 13px; text-align: center; overflow-wrap: anywhere; }
 

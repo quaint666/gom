@@ -314,3 +314,23 @@ describe('calls: after the socket comes back', () => {
     expect(t.api.callSdp).toHaveBeenCalledWith(ID, 'answer', 'v=0 answer+addresses');
   });
 });
+
+describe('calls: the keyboard', () => {
+  it('keeps Tab inside the call screen, round both ends', async () => {
+    const t = setup({ api: api() });
+    await answered(t);
+    const all = [...t.host.querySelectorAll<HTMLButtonElement>('.call-screen button')];
+    const tab = (shiftKey: boolean) => {
+      const e = new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true, cancelable: true });
+      document.activeElement!.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    all.at(-1)!.focus();
+    expect(tab(false)).toBe(true);
+    expect(document.activeElement).toBe(all[0]);
+    expect(tab(true)).toBe(true);
+    expect(document.activeElement).toBe(all.at(-1));
+    all[1]!.focus();
+    expect(tab(false)).toBe(false);   // in the middle the browser moves it
+  });
+});

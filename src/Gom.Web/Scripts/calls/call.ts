@@ -358,6 +358,16 @@ export function createCalls(deps: CallDeps): Calls {
     return c;
   }
 
+  /** The call screen is a dialog over the whole page: Tab goes round its buttons, never into what is behind. The bar is not one. */
+  deps.host.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab') return;
+    const buttons = [...deps.host.querySelectorAll<HTMLElement>('.call-screen button')];
+    const first = buttons[0], last = buttons.at(-1);
+    if (document.activeElement !== (e.shiftKey ? first : last)) return;
+    e.preventDefault();
+    (e.shiftKey ? last : first)?.focus();
+  });
+
   async function start(conversation: string, peer: CallPeer, video = false): Promise<void> {
     if (cur !== null) return;
     const c = fresh({ id: null, conversation, peer, mine: true, phase: 'outgoing', status: say.calls.calling, videoCall: video });
