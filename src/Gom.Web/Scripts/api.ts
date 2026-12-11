@@ -110,6 +110,8 @@ export interface CallInfo {
   caller: { id: string; displayName: string }; offer: string | null; answer: string | null; ringSeconds: number; aliveSeconds: number;
   /** A camera has been on; their camera is on now. */
   video: boolean; peerCamera: boolean;
+  /** The other side's newest mid-call offer or answer, for a device that missed its frame. */
+  sdp?: { type: 'offer' | 'answer'; sdp: string; rev: number } | null;
 }
 export interface CallLine { callerId: string; outcome: 'completed' | 'missed' | 'declined' | 'busy' | 'failed'; startedAt: string; seconds: number; video: boolean }
 export interface Notice { type: 'added' | 'removed' | 'left' | 'renamed' | 'filesTrimmed' | 'messagesTrimmed' | 'restyled' | 'call' | 'disappearing' | 'pictured'; target?: Sender | null; title?: string | null; before?: string | null; call?: CallLine | null; seconds?: number | null }

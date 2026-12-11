@@ -1251,6 +1251,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       offline = !connected;
       update();
       if (!connected) return;
+      deps.calls?.resync();
       for (const [id, t] of threads) if (t.loaded && id !== openId) behind.add(id);
       askedFrom.clear();
       outbox.retryAll();

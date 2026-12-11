@@ -217,6 +217,7 @@ export function createAppPusher(port: AppPort, w: Window & typeof globalThis = w
       },
       // The app has its own socket during a call and rings by FCM: the page's frames, reloads and closing are not the call's.
       frame: () => undefined,
+      resync: () => undefined,
       busy: () => false,
       leaving: () => undefined,
     },
