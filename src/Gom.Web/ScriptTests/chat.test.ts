@@ -7382,7 +7382,7 @@ describe('chat: a reload by itself (a new version)', () => {
 describe('call lines (mockups 29 and 30)', () => {
   const callMsg = (seq: number, from: 'mom' | 'minh', outcome: 'completed' | 'missed' | 'declined' | 'busy' | 'failed', seconds = 0): ChatMessage => ({
     ...msg(seq, from, ''),
-    notice: { type: 'call', target: null, call: { callerId: from === 'mom' ? 'u-mom' : 'u-minh', outcome, startedAt: at(8, 12), seconds } },
+    notice: { type: 'call', target: null, call: { callerId: from === 'mom' ? 'u-mom' : 'u-minh', outcome, startedAt: at(8, 12), seconds, video: false } },
   });
 
   it('draws each call as a card on the side of whoever called, worded for the reader, a missed one marked', async () => {

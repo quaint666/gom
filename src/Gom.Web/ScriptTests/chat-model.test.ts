@@ -171,7 +171,7 @@ describe('notices in a thread', () => {
 });
 
 describe('call lines', () => {
-  const line = (outcome: CallLine['outcome'], callerId = 'u-a', seconds = 0): CallLine => ({ callerId, outcome, startedAt: '2026-12-10T08:12:00Z', seconds });
+  const line = (outcome: CallLine['outcome'], callerId = 'u-a', seconds = 0): CallLine => ({ callerId, outcome, startedAt: '2026-12-10T08:12:00Z', seconds, video: false });
 
   it('word each ending for whoever reads it', () => {
     const table = (['completed', 'missed', 'declined', 'busy', 'failed'] as const).map((o) => [o, callTitle(line(o), 'u-a'), callTitle(line(o), 'u-b')]);
