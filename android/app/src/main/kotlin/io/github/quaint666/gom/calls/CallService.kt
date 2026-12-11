@@ -100,7 +100,7 @@ class CallService : LifecycleService() {
             CAMERA -> engine.camera(i.getBooleanExtra(EXTRA_ON, false))
             FLIP -> engine.flip()
             PAUSE -> engine.pause(i.getBooleanExtra(EXTRA_ON, false))
-            ROUTE -> route(i.getStringExtra(EXTRA_ID).orEmpty())
+            ROUTE -> { speaker.chosen(); route(i.getStringExtra(EXTRA_ID).orEmpty()) }
             CLOSE -> engine.close()
             ENDED -> {
                 val id = i.getStringExtra(EXTRA_ID).orEmpty()
@@ -157,12 +157,12 @@ class CallService : LifecycleService() {
             stop()
             return
         }
-        if (before == null || before.id != v.id && before.id != null) telecom(v)
-        // A picture came or went: Android's call system is told, and a picture is watched from the loudspeaker, not at the ear.
+        if (before == null || before.id != v.id && before.id != null) { speaker = PictureSpeaker(); telecom(v) }
+        // A picture came or went: Android's call system is told, and the sound moves for it ([PictureSpeaker]).
         if (before != null && pictured(before) != pictured(v)) {
             val video = pictured(v)
             lifecycleScope.launch { control?.requestCallType(callType(video)) }
-            if (video) loudspeaker()
+            if (v.phase != Phase.ENDED) soundFor(video)
         }
         when (v.phase) {
             // Not again for a change the notification does not show (the camera button): a ringing notification posted over the call
@@ -190,11 +190,7 @@ class CallService : LifecycleService() {
 
     private fun callType(video: Boolean) = if (video) CallAttributesCompat.CALL_TYPE_VIDEO_CALL else CallAttributesCompat.CALL_TYPE_AUDIO_CALL
 
-    /** From the earpiece to the loudspeaker; a headset keeps the sound. */
-    private fun loudspeaker() {
-        val now = routes.value
-        if (now.current?.kind == RouteKind.EARPIECE) now.list.firstOrNull { it.kind == RouteKind.SPEAKER }?.let { route(it.id) }
-    }
+    private fun soundFor(picture: Boolean) { speaker.picture(picture, routes.value)?.let { route(it.id) } }
 
     /** The call, told to Android's call system. Refused (another app's call is being set up), the call goes on without it. */
     private fun telecom(v: CallView) {
@@ -221,7 +217,7 @@ class CallService : LifecycleService() {
                             telecomCurrent = routeOf(now)
                             refreshRoutes()
                             // A video call dialled or answered here starts on the loudspeaker.
-                            if (first) { first = false; if (v.videoCall) loudspeaker() }
+                            if (first) { first = false; if (v.videoCall) soundFor(true) }
                         }
                     }
                 }
@@ -231,6 +227,7 @@ class CallService : LifecycleService() {
 
     private var endpoints: List<CallEndpointCompat> = emptyList()
     private var telecomCurrent: Route? = null
+    private var speaker = PictureSpeaker()
 
     /**
      * Where the sound can go (Telecom's list, or Android's own devices when Telecom gives none) and where it really goes: Android's

@@ -34,6 +34,7 @@ internal class FakeConnection : Connection {
     /** The call has a video slot; whether a camera can be opened. */
     override var picture = false
     var hasCamera = true
+    override var onCameraLost: () -> Unit = {}
     override suspend fun camera(on: Boolean): Boolean { did += "camera $on"; return hasCamera }
     override fun flip() { did += "flip" }
     override var waitingForAnswer = false

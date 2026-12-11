@@ -79,6 +79,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
 import org.webrtc.RendererCommon
+import kotlinx.coroutines.flow.update
 import org.webrtc.SurfaceViewRenderer
 import org.webrtc.VideoTrack
 
@@ -160,8 +161,8 @@ fun CallScreen(
     if (floating) {
         Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
             when {
-                theirs != null -> VideoView(theirs, Modifier.fillMaxSize())
-                mine != null -> VideoView(mine, Modifier.fillMaxSize(), mirror = pictures.front)
+                theirs != null -> VideoView(theirs, Modifier.fillMaxSize(), onShape = ::theirsShape)
+                mine != null -> VideoView(mine, Modifier.fillMaxSize(), mirror = pictures.front, onShape = ::mineShape)
                 else -> Avatar(v?.peer?.name.orEmpty(), v?.peer?.avatar, palette(), short = true)
             }
         }
@@ -177,7 +178,7 @@ fun CallScreen(
     val anonymous = overLock && (hiddenTitle != null || v == null)
     val name = if (anonymous) stringResource(R.string.call_incoming) else v?.peer?.name.orEmpty()
     BoxWithConstraints(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to plain.tint, 0.62f to plain.bg))) {
-        if (theirs != null) VideoView(theirs, Modifier.fillMaxSize())
+        if (theirs != null) VideoView(theirs, Modifier.fillMaxSize(), onShape = ::theirsShape)
         // A short screen (a phone on its side): smaller, and scrolling, so the buttons and their words always fit.
         val short = maxHeight < 560.dp
         val lift = maxHeight * 0.13f
@@ -200,18 +201,20 @@ fun CallScreen(
                 BasicText(stringResource(R.string.call_reconnect_note), Modifier.widthIn(max = 320.dp).padding(bottom = 20.dp),
                     style = TextStyle(color = c.muted, fontSize = 14.sp, textAlign = TextAlign.Center))
             }
-            if (going && v.cameraRefused == true) {
-                BasicText(stringResource(R.string.call_need_camera), Modifier.widthIn(max = 320.dp).padding(bottom = 20.dp),
+            if (going && (v.cameraRefused || v.cameraStopped)) {
+                BasicText(stringResource(if (v.cameraStopped) R.string.call_camera_stopped else R.string.call_need_camera), Modifier.widthIn(max = 320.dp).padding(bottom = 20.dp),
                     style = TextStyle(color = c.muted, fontSize = 14.sp, textAlign = TextAlign.Center))
             }
             Controls(v, routes, c, act, onChooseRoute)
             // Ringing, the two buttons sit higher, nearer the thumb (about a fifth of the way up, as Zalo has them), not at the very bottom.
             if (ringing && !short) Spacer(Modifier.height(lift))
         }
-        CameraTools(v, mine != null, c, act)
+        CameraTools(v, mine != null && pictures.several, c, act)
         if (mine != null) {
-            Box(Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(top = 76.dp, end = 14.dp).size(104.dp, 148.dp)) {
-                VideoView(mine, Modifier.fillMaxSize(), mirror = pictures.front, onTop = true)
+            // Your own small picture takes the camera's shape.
+            Box(Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(top = 76.dp, end = 14.dp)
+                .size(if (pictures.mineWide) 148.dp else 104.dp, if (pictures.mineWide) 104.dp else 148.dp)) {
+                VideoView(mine, Modifier.fillMaxSize(), mirror = pictures.front, onTop = true, onShape = ::mineShape)
             }
         }
         if (chooseRoute && v != null) RouteSheet(routes, c, dark, onPick = { act.route(it); onChooseRoute(false) }, onDismiss = { onChooseRoute(false) })
@@ -255,19 +258,41 @@ private fun Tool(icon: List<String>, label: String, pressed: Boolean, c: Palette
     }
 }
 
-/** One of the call's pictures. [onTop]: drawn over the other picture (your own, over theirs). */
+private fun theirsShape(wide: Boolean) = VideoFeeds.pictures.update { it.copy(theirsWide = wide) }
+private fun mineShape(wide: Boolean) = VideoFeeds.pictures.update { it.copy(mineWide = wide) }
+
+/**
+ * One of the call's pictures. [onTop]: drawn over the other picture (your own, over theirs). A picture is cropped to fill its room
+ * only when it has the room's shape, wide or tall; else it is shown whole. [onShape] hears the picture's shape.
+ */
 @Composable
-private fun VideoView(track: VideoTrack, modifier: Modifier, mirror: Boolean = false, onTop: Boolean = false) {
+private fun VideoView(track: VideoTrack, modifier: Modifier, mirror: Boolean = false, onTop: Boolean = false, onShape: (Boolean) -> Unit) {
     key(track) {
         var view by remember { mutableStateOf<SurfaceViewRenderer?>(null) }
-        AndroidView(factory = { context ->
-            SurfaceViewRenderer(context).also {
-                it.init(VideoFeeds.egl.eglBaseContext, null)
-                it.setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FILL)
-                it.setZOrderMediaOverlay(onTop)
-                view = it
-            }
-        }, modifier = modifier, update = { it.setMirror(mirror) }, onRelease = { it.release() })
+        var wide by remember { mutableStateOf<Boolean?>(null) }
+        // Black round a picture shown whole: what lies over a picture is white, and must stay readable.
+        BoxWithConstraints(modifier.background(Color.Black), contentAlignment = Alignment.Center) {
+            val whole = wide != null && wide != (maxWidth > maxHeight)
+            val scaling = if (whole) RendererCommon.ScalingType.SCALE_ASPECT_FIT else RendererCommon.ScalingType.SCALE_ASPECT_FILL
+            AndroidView(factory = { context ->
+                SurfaceViewRenderer(context).also {
+                    it.init(VideoFeeds.egl.eglBaseContext, object : RendererCommon.RendererEvents {
+                        override fun onFirstFrameRendered() = Unit
+                        override fun onFrameResolutionChanged(width: Int, height: Int, rotation: Int) {
+                            val now = if (rotation % 180 == 0) width > height else height > width
+                            it.post { wide = now; onShape(now) }
+                        }
+                    })
+                    it.setZOrderMediaOverlay(onTop)
+                    view = it
+                }
+                // Given the whole room it fills it; left to measure itself it takes the picture's shape inside it.
+            }, modifier = if (whole) Modifier else Modifier.fillMaxSize(), update = {
+                it.setMirror(mirror)
+                it.setScalingType(scaling)
+                it.requestLayout()
+            }, onRelease = { it.release() })
+        }
         val shown = view
         if (shown != null) DisposableEffect(shown) {
             track.addSink(shown)

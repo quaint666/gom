@@ -17,6 +17,29 @@ data class Routes(val list: List<Route> = emptyList(), val current: Route? = nul
     }
 }
 
+/**
+ * A picture is watched from the loudspeaker, not at the ear. The loudspeaker taken for it is given back when the pictures go,
+ * unless the person chose where the sound goes meanwhile.
+ */
+class PictureSpeaker {
+    private var taken = false
+
+    /** A picture came ([on]) or the last one went: where the sound should move to, or null to leave it. */
+    fun picture(on: Boolean, routes: Routes): Route? {
+        fun first(kind: RouteKind) = routes.list.firstOrNull { it.kind == kind }
+        if (on) {
+            if (routes.current?.kind != RouteKind.EARPIECE) return null
+            return first(RouteKind.SPEAKER)?.also { taken = true }
+        }
+        if (!taken) return null
+        taken = false
+        return if (routes.current?.kind == RouteKind.SPEAKER) first(RouteKind.EARPIECE) else null
+    }
+
+    /** The person picked a route themselves. */
+    fun chosen() { taken = false }
+}
+
 fun routeOf(e: CallEndpointCompat): Route = Route(e.identifier.toString(), when (e.type) {
     CallEndpointCompat.TYPE_EARPIECE -> RouteKind.EARPIECE
     CallEndpointCompat.TYPE_SPEAKER -> RouteKind.SPEAKER
