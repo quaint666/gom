@@ -1,109 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CallInfo, CallServers } from '../Scripts/api.js';
-import { CONNECT_MS, createCalls, ENDED_MS, GATHER_MS, GIVE_UP_MS, RECONNECT_AFTER_MS, RENEW_BEFORE_S, type CallApi, type CallDeps, type PeerLike } from '../Scripts/calls/call.js';
+import { CONNECT_MS, ENDED_MS, GATHER_MS, GIVE_UP_MS, RECONNECT_AFTER_MS, RENEW_BEFORE_S } from '../Scripts/calls/call.js';
 import { fail, flush, ok } from './helpers.js';
 
-const CHAT = 'c-1';
-const ID = 'call-1';
-const servers: CallServers = { iceServers: [{ urls: 'stun:stun.example:3478' }], relay: false, seconds: 10_800 };
-const info = (over: Partial<CallInfo> = {}): CallInfo => ({
-  id: ID, conversationId: CHAT, state: 'ringing', outcome: null, callerId: 'u-me', calleeId: 'u-mom', caller: { id: 'u-me', displayName: 'Con' },
-  offer: null, answer: null, ringSeconds: 45, aliveSeconds: 30, ...over,
-});
-
-/** A WebRTC connection that does what a test tells it: gathering finishes when `gatherNow()` is called, the state moves on `state()`. */
-class FakePeer implements PeerLike {
-  local: RTCSessionDescriptionInit | null = null;
-  remote: RTCSessionDescriptionInit[] = [];
-  tracks: MediaStreamTrack[] = [];
-  closed = false;
-  iceGatheringState = 'new';
-  connectionState = 'new';
-  signalingState = 'stable';
-  configs: RTCConfiguration[] = [];
-  offers: (RTCOfferOptions | undefined)[] = [];
-  restarts = 0;
-  onicegatheringstatechange: (() => void) | null = null;
-  onconnectionstatechange: (() => void) | null = null;
-  ontrack: ((e: { streams: readonly MediaStream[] }) => void) | null = null;
-  constructor(readonly config: RTCConfiguration) {}
-  get localDescription() { return this.local === null ? null : { sdp: `${this.local.sdp}+addresses` }; }
-  addTrack(track: MediaStreamTrack) { this.tracks.push(track); }
-  async createOffer(options?: RTCOfferOptions) { this.offers.push(options); return { type: 'offer' as const, sdp: options?.iceRestart ? 'v=0 offer again' : 'v=0 offer' }; }
-  async createAnswer() { return { type: 'answer' as const, sdp: 'v=0 answer' }; }
-  async setLocalDescription(d: RTCSessionDescriptionInit) { this.local = d; this.iceGatheringState = 'gathering'; this.signalingState = d.type === 'offer' ? 'have-local-offer' : 'stable'; }
-  async setRemoteDescription(d: RTCSessionDescriptionInit) { this.remote.push(d); this.signalingState = d.type === 'offer' ? 'have-remote-offer' : 'stable'; }
-  setConfiguration(c: RTCConfiguration) { this.configs.push(c); }
-  restartIce() { this.restarts++; }
-  close() { this.closed = true; }
-  gatherNow() { this.iceGatheringState = 'complete'; this.onicegatheringstatechange?.(); }
-  state(s: string) { this.connectionState = s; this.onconnectionstatechange?.(); }
-}
-
-function fakeTrack() { return { enabled: true, stopped: false, stop() { this.stopped = true; } }; }
-
-function setup(over: { api?: Partial<{ [K in keyof CallApi]: ReturnType<typeof vi.fn> }>; mic?: () => Promise<MediaStream>; phone?: boolean; takesCalls?: boolean } = {}) {
-  const host = document.createElement('div');
-  document.body.replaceChildren(host);
-  const peers: FakePeer[] = [];
-  const track = fakeTrack();
-  const stream = { getTracks: () => [track], getAudioTracks: () => [track] } as unknown as MediaStream;
-  let clock = 0;
-  const timers = new Map<number, { at: number; fn: () => void }>();
-  let nextTimer = 1;
-  const api = {
-    callServers: vi.fn(async () => ok(servers)),
-    startCall: vi.fn(async () => ok(info())),
-    getCall: vi.fn(async () => ok(info({ offer: 'v=0 their offer' }))),
-    acceptCall: vi.fn(async () => ok(info({ state: 'active' }))),
-    declineCall: vi.fn(async () => ok(undefined)),
-    hangUp: vi.fn(async () => ok(undefined)),
-    callSdp: vi.fn(async () => ok({ rev: 1 })),
-    callAlive: vi.fn(async () => ok(undefined)),
-    ...over.api,
-  };
-  const ring = { incoming: vi.fn<() => void>(), outgoing: vi.fn<() => void>(), stop: vi.fn<() => void>() };
-  const deps: CallDeps & { ring: typeof ring } = {
-    api: api as unknown as CallApi, host,
-    peer: (config) => { const p = new FakePeer(config); peers.push(p); return p; },
-    mic: over.mic ?? (async () => stream),
-    play: vi.fn(),
-    ring,
-    title: vi.fn(),
-    guardLeaving: vi.fn(),
-    phone: () => over.phone ?? false,
-    takesCalls: () => over.takesCalls ?? true,
-    now: () => clock,
-    timer: { set: (fn, ms) => { const id = nextTimer++; timers.set(id, { at: clock + ms, fn }); return id; }, clear: (id) => { timers.delete(id); } },
-    newId: () => 'client-1',
-  };
-  /** Moves the clock on, running each timer that comes due, in order. */
-  const pass = async (ms: number) => {
-    const until = clock + ms;
-    for (;;) {
-      const due = [...timers.entries()].filter(([, t]) => t.at <= until).sort((a, b) => a[1].at - b[1].at)[0];
-      if (due === undefined) break;
-      timers.delete(due[0]);
-      clock = due[1].at;
-      due[1].fn();
-      for (let i = 0; i < 6; i++) await Promise.resolve();   // what the timer started settles (faster than a full flush, over hours)
-    }
-    clock = until;
-    await flush();
-  };
-  const calls = createCalls(deps);
-  const text = () => host.textContent?.replace(/\s+/g, ' ').trim() ?? '';
-  const press = async (which: string) => { host.querySelector<HTMLButtonElement>(`[data-call="${which}"]`)!.click(); await flush(); };
-  return { calls, api, deps, host, peers, track, pass, text, press };
-}
-
-/** Calls and waits until the offer has gone and it rings on the other side. */
-async function ringingOut(t: ReturnType<typeof setup>) {
-  const started = t.calls.start(CHAT, { name: 'Mẹ' });
-  await flush(); await flush();
-  t.peers[0]!.gatherNow();
-  await started;
-}
+import { CHAT, ID, servers, info, setup, ringingOut } from './call-setup.js';
 
 beforeEach(() => { document.title = 'Gom'; });
 
@@ -114,7 +13,7 @@ describe('calls: calling a friend', () => {
     expect(t.api.callServers).toHaveBeenCalledWith({ conversationId: CHAT });
     expect(t.peers[0]!.config.iceServers).toEqual(servers.iceServers);
     expect(t.peers[0]!.tracks).toHaveLength(1);
-    expect(t.api.startCall).toHaveBeenCalledWith(CHAT, 'client-1', 'v=0 offer+addresses');
+    expect(t.api.startCall).toHaveBeenCalledWith(CHAT, 'client-1', 'v=0 offer+addresses', false);
     expect(t.text()).toContain('Mẹ');
     expect(t.text()).toContain('Đang đổ chuông…');
     expect(t.deps.ring.outgoing).toHaveBeenCalled();
@@ -289,7 +188,7 @@ describe('calls: calling a friend', () => {
 });
 
 describe('calls: a call coming in', () => {
-  const incoming = { kind: 'incoming' as const, id: ID, c: CHAT, from: { id: 'u-mom', displayName: 'Mẹ' } };
+  const incoming = { kind: 'incoming' as const, id: ID, c: CHAT, from: { id: 'u-mom', displayName: 'Mẹ' }, video: false };
 
   it('rings, with the caller in the tab title, and Decline and Answer', async () => {
     const t = setup();
@@ -421,7 +320,7 @@ describe('calls: the call bar (mockups 34, 35)', () => {
     expect(t.text()).toContain('Đang đổ chuông…');
     expect(t.host.querySelectorAll('[data-call="open"] svg')).toHaveLength(2);   // the handset and the crossed mic
     const u = setup();
-    u.calls.frame({ kind: 'incoming', id: ID, c: CHAT, from: { id: 'u-mom', displayName: 'Mẹ' } });
+    u.calls.frame({ kind: 'incoming', id: ID, c: CHAT, from: { id: 'u-mom', displayName: 'Mẹ' }, video: false });
     expect(u.host.querySelector('[data-call="minimise"]')).toBeNull();
   });
 });
@@ -429,7 +328,7 @@ describe('calls: the call bar (mockups 34, 35)', () => {
 describe('calls: a browser that does not ring (Settings › Thông báo)', () => {
   it('neither rings nor shows a call coming in, but still makes its own calls', async () => {
     const t = setup({ takesCalls: false });
-    t.calls.frame({ kind: 'incoming', id: ID, c: CHAT, from: { id: 'u-mom', displayName: 'Mẹ' } });
+    t.calls.frame({ kind: 'incoming', id: ID, c: CHAT, from: { id: 'u-mom', displayName: 'Mẹ' }, video: false });
     expect(t.deps.ring.incoming).not.toHaveBeenCalled();
     expect(t.host.querySelector('[data-call="answer"]')).toBeNull();
     expect(t.calls.busy()).toBe(false);
@@ -474,7 +373,7 @@ describe('calls: a network change', () => {
 
   it('the person called never restarts, answers the caller\'s new offer, and ignores an older one', async () => {
     const t = setup();
-    t.calls.frame({ kind: 'incoming', id: ID, c: CHAT, from: { id: 'u-mom', displayName: 'Mẹ' } });
+    t.calls.frame({ kind: 'incoming', id: ID, c: CHAT, from: { id: 'u-mom', displayName: 'Mẹ' }, video: false });
     await t.press('answer');
     await flush();
     const pc = t.peers[0]!;

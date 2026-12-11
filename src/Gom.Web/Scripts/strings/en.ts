@@ -504,6 +504,12 @@ export const en: Strings = {
     remove: 'Delete',
   },
   calls: {
+    videoCall: 'Video call',
+    incomingVideo: 'Incoming video call',
+    missedVideo: 'Missed video call',
+    camera: 'Camera',
+    flipCamera: 'Switch camera',
+    needCamera: 'Gom needs the camera for video. Allow it for this page in your browser settings.',
     voiceCall: 'Voice call',
     noAnswer: 'No answer',
     declinedByThem: 'Call declined',
@@ -1056,7 +1062,7 @@ export const en: Strings = {
         'Sessions: the kind of device (for example "Chrome on Android") and when you signed in and last used it. Gom does not keep IP addresses with your account; an IP address is held briefly in memory only to stop password guessing and floods of requests to join.',
         'Notifications: the address your browser gives for sending notifications to your device, and the level of detail you choose.',
         'The Android app: the code Firebase gives the phone, used to wake it for a message or a call.',
-        'Voice calls (Android app): who called whom, when, for how long and how the call ended. Gom does not record calls.',
+        'Voice and video calls: who called whom, when, for how long, how the call ended and whether a camera was on. Gom does not record calls.',
       ] },
       { heading: 'Who can see it', about: 'access', items: [
         'Messages in a conversation are seen only by the people in that conversation.',
@@ -1067,7 +1073,7 @@ export const en: Strings = {
       { heading: 'Outside services', items: [
         "Browser notifications go through the browser maker's push service (Google, Mozilla, Apple or Microsoft). Their content is encrypted for your device alone; that service cannot read it.",
         "The Android app uses Google's Firebase Cloud Messaging to wake the phone. Gom sends only the ID of a message or call that way; the app fetches the content from Gom itself.",
-        'A call goes directly between the two phones when it can; when it cannot, its sound is relayed through Cloudflare. The sound is encrypted, so Cloudflare cannot hear it; Cloudflare sees IP addresses and connection times.',
+        'A call goes directly between the two phones when it can; when it cannot, its sound and picture are relayed through Cloudflare. Both are encrypted, so Cloudflare cannot hear or see them; Cloudflare sees IP addresses and connection times.',
         'Google Play distributes the Android app and has its own policy.',
         'Gom uses no analytics, tracking or advertising tools.',
       ] },

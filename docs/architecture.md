@@ -179,8 +179,9 @@ What each part is for, and the file that shows it:
   Bytes go through `IBlobStore`. Limits are settings (`docs/configuration.md`).
 - **Notifications** (`Push/`). After a send commits, a job goes on a bounded queue (512); `PushSender` works through it off the
   request path. Section 5.3 follows one.
-- **Calls** (`Chat/Call*.cs`, `Chat/Turn.cs`, `Push/CallPusher.cs`). Section 5.4 follows one. The server is ready for video
-  (`Chat/CallVideo.cs`: when a call may carry a picture, and each camera going on or off); the page and the app do not use it yet.
+- **Calls** (`Chat/Call*.cs`, `Chat/Turn.cs`, `Push/CallPusher.cs`). Section 5.4 follows one. Video: the server decides when a
+  call may carry a picture and passes on each camera going on or off (`Chat/CallVideo.cs`); the page films and shows
+  (`Scripts/calls/video.ts`). The app does not yet.
 - **Background jobs.** `AttachmentJanitor` deletes uploads no message took within an hour; `OrphanJanitor` deletes, at start and daily, stored
   files over a day old that no database row names (none when they are more than 20 and more than half of all); `DisappearingJanitor` deletes due
   messages every 30 seconds; `ContactJanitor` ages out contact messages; `CallSweeper` (run by `CallJanitor`) ends calls that

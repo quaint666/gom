@@ -473,6 +473,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
           ${c?.disappearSeconds ? html`<span class="th-timer" role="img" data-disappear-on aria-label=${say.chat.disappearIn(say.chat.lasts(c.disappearSeconds))}
             title=${say.chat.disappearIn(say.chat.lasts(c.disappearSeconds))}>${icons.clock()}</span>` : nothing}
           ${messages.callable(c) ? html`<button class="ib" type="button" data-call-start aria-label=${say.calls.call} title=${say.calls.call} @click=${() => messages.callIn(c)}>${icons.call()}</button>` : nothing}
+          ${messages.callable(c) && deps.calls?.video() === true ? html`<button class="ib" type="button" data-video-start aria-label=${say.calls.videoCall} title=${say.calls.videoCall} @click=${() => messages.callIn(c, true)}>${icons.videoCam()}</button>` : nothing}
           ${c === undefined ? nothing : html`<button class="ib wide" type="button" data-search aria-label=${say.chat.searchIn} aria-expanded=${search.isOpen() ? 'true' : 'false'}
             @click=${() => search.toggle()}>${icons.search()}</button>
           <button class="ib wide" type="button" data-mute aria-pressed=${isMuted(c) ? 'true' : 'false'}

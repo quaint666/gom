@@ -26,7 +26,7 @@
 .call-grow { flex: 1; }
 .call-note { margin: 0 0 18px; max-inline-size: 300px; font-size: 13px; color: var(--muted); }
 .call-ctl { display: flex; justify-content: center; align-items: flex-end; gap: 36px; inline-size: 100%; }
-.call-ctl.wide { justify-content: space-between; max-inline-size: 320px; }
+.call-ctl.wide { justify-content: space-between; max-inline-size: 264px; }
 .rb { display: flex; flex-direction: column; align-items: center; gap: 8px; min-inline-size: 76px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
 .rb-i { display: grid; place-items: center; inline-size: 64px; block-size: 64px; border-radius: 50%; background: var(--surface); color: var(--text); border: 1px solid var(--border); }
 .rb-i .i { inline-size: 28px; block-size: 28px; }
@@ -56,7 +56,32 @@ body:has(.call-bar) .chat { inset-block-start: calc(48px + env(safe-area-inset-t
 .cb-open span { opacity: .9; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .cb-open .i { inline-size: 18px; block-size: 18px; flex: none; }
 .cb-open:focus-visible { outline: 2px solid var(--on-btn); outline-offset: -4px; }
+/* Video (docs/voice-calls.md, 2c): your camera is a round button at the top right; your picture sits small under it. Their picture
+   fills the call, and what lies over it is white on a dark glass so it reads on any picture. */
+.call-tools { position: absolute; inset-inline-end: 10px; inset-block-start: max(14px, env(safe-area-inset-top)); display: flex; gap: 8px; z-index: 1; }
+.call-tool { display: grid; place-items: center; inline-size: 48px; block-size: 48px; border: 1px solid var(--border); border-radius: 50%; background: var(--surface); color: var(--text); box-shadow: 0 2px 8px var(--shade-soft); cursor: pointer; }
+.call-tool .i { inline-size: 24px; block-size: 24px; }
+.call-tool[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+.call-tool[aria-disabled="true"] { opacity: .55; }
+.call-tool:focus-visible { outline: 3px solid var(--ring); outline-offset: 3px; }
+.call-self { position: absolute; inset-inline-end: 14px; inset-block-start: calc(max(14px, env(safe-area-inset-top)) + 60px); z-index: 1; inline-size: 104px; block-size: 148px; border-radius: 16px; overflow: hidden; background: var(--black); box-shadow: 0 6px 20px var(--shade); }
+.call-self video { inline-size: 100%; block-size: 100%; object-fit: cover; }
+.call-self video.front { transform: scaleX(-1); }
+.call-picture { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; object-fit: cover; background: var(--black); }
+.call-box.with-picture { overflow: hidden; }
+.with-picture > :not(.call-picture, .call-self, .call-tools, .call-min) { position: relative; }
+.with-picture .call-who { gap: 4px; margin-block-start: 0; max-inline-size: calc(100% - 128px); color: var(--on-btn); text-shadow: 0 1px 4px var(--black); }
+.with-picture .call-who h2 { font-size: 18px; }
+.with-picture .call-state:not(.warn) { color: var(--on-btn); font-size: 14px; }
+.with-picture .call-note, .with-picture .rb { color: var(--on-btn); text-shadow: 0 1px 4px var(--black); }
+.with-picture .call-min, .with-picture .call-tool, .with-picture .rb-i { border-color: transparent; background: var(--shade-mid); color: var(--on-btn); }
+.with-picture .call-tool[aria-pressed="true"], .with-picture .rb[aria-pressed="true"] .rb-i { background: var(--on-btn); color: var(--black); }
+.with-picture .rb.hang .rb-i { background: var(--hang); }
+/* Ringing: the two buttons nearer each other and higher, as the Android app has them. */
+.call-ctl.wide { margin-block-end: 9vh; }
 @media (min-width: 900px) {
+  .with-picture, .call-box:has(.call-self) { block-size: min(640px, 88vh); }
+  .with-picture .call-grow { flex: 1; }
   .call-screen { place-items: center; align-items: center; justify-content: center; background: var(--dim); }
   .call-box { flex: none; inline-size: 380px; padding: 22px 24px 26px; border: 1px solid var(--border); border-radius: 24px; box-shadow: 0 16px 48px var(--shade); background-color: var(--surface); }
   .call-who { margin-block-start: 26px; }

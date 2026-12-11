@@ -247,7 +247,9 @@ export function createMessages(page: Page, chat: MessagesContext) {
   const callable = (c: Conversation | undefined): c is Conversation =>
     deps.calls?.ready() === true && c?.kind === 'direct' && c.peer !== null && !c.peer.deleted && c.peer.gomId !== null;
 
-  const callIn = (c: Conversation) => { void deps.calls?.start(c.id, { name: c.title ?? c.peer?.displayName ?? '', avatar: c.peer?.avatar }); };
+  const callIn = (c: Conversation, video = false) => {
+    void deps.calls?.start(c.id, { name: c.title ?? c.peer?.displayName ?? '', avatar: c.peer?.avatar }, video && deps.calls.video());
+  };
 
   /** A call's line (mockup 29): a card on the side of whoever called, worded for the reader, a missed one in red with "Gọi lại". */
   const callCard = (m: Shown, call: CallLine) => {
@@ -257,10 +259,10 @@ export function createMessages(page: Page, chat: MessagesContext) {
     const c = chat.chat(m.conversationId);
     return html`<div class="call-row ${mine ? 'out' : 'in'}" data-call-line=${m.id} data-outcome=${call.outcome}>
       <div class="call-card ${missed ? 'missed' : ''}">
-        <span class="call-i">${icons.call()}</span>
+        <span class="call-i">${call.video ? icons.videoCam() : icons.call()}</span>
         <span class="call-t"><b>${callTitle(call, me?.id ?? '')}</b>
           <small>${mine ? icons.callOut() : icons.callIn()}<span class="sr-only">${mine ? say.calls.outgoing : say.calls.incoming}</span>${call.outcome === 'completed' ? `${callLength(call.seconds)} · ` : ''}${clock(call.startedAt)}</small></span>
-        ${missed && callable(c) ? html`<button class="call-back" type="button" data-call-back @click=${() => callIn(c)}>${say.calls.callBack}</button>` : nothing}
+        ${missed && callable(c) ? html`<button class="call-back" type="button" data-call-back @click=${() => callIn(c, call.video)}>${say.calls.callBack}</button>` : nothing}
       </div></div>`;
   };
 

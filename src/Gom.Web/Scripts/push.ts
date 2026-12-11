@@ -12,7 +12,7 @@ export type PushSupport = 'ok' | 'unsupported' | 'needs-home-screen';
 export interface WebSubscription { endpoint: string; keys: { p256dh: string; auth: string } }
 
 /** What registers this device: a browser's subscription, or in the Android app its FCM installation id (`app.ts`). */
-export type DeviceSubscription = WebSubscription | { app: string };
+export type DeviceSubscription = WebSubscription | { app: string; video?: boolean };
 
 export interface Pusher {
   support(): PushSupport;

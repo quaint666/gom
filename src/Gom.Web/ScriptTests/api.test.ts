@@ -121,7 +121,7 @@ describe('api: voice calls', () => {
     const api = createApi(fetchFn as unknown as typeof fetch);
     await api.callServers({ conversationId: 'c1' });
     await api.callServers({ callId: 'k1' });
-    await api.startCall('c1', 'client-1', 'v=0 offer');
+    await api.startCall('c1', 'client-1', 'v=0 offer', false);
     await api.getCall('k1');
     await api.acceptCall('k1', 'v=0 answer');
     await api.declineCall('k1');
@@ -132,7 +132,7 @@ describe('api: voice calls', () => {
     expect(calls).toEqual([
       ['POST', '/api/calls/relay', { conversationId: 'c1' }],
       ['POST', '/api/calls/relay', { callId: 'k1' }],
-      ['POST', '/api/calls', { conversationId: 'c1', clientId: 'client-1', sdp: 'v=0 offer', v: 1 }],
+      ['POST', '/api/calls', { conversationId: 'c1', clientId: 'client-1', sdp: 'v=0 offer', v: 1, video: false }],
       ['GET', '/api/calls/k1', undefined],
       ['POST', '/api/calls/k1/accept', { sdp: 'v=0 answer', v: 1 }],
       ['POST', '/api/calls/k1/decline', undefined],
