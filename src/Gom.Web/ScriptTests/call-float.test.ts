@@ -78,6 +78,22 @@ describe('a call in a floating window', () => {
     expect(t.windows[0]!.document.querySelector('.call-self')!.hasAttribute('data-wide')).toBe(true);
   });
 
+  it('says there when the camera is refused or stops', async () => {
+    const t = desk({ camera: async () => { throw new Error('refused'); } });
+    await answered(t);
+    await click(inPage(t, 'float')!);
+    await click(inWindow(t, 'camera')!);
+    expect(t.windows[0]!.document.body.textContent).toContain('Gom cần máy ảnh');
+
+    const gone = desk();
+    await answered(gone);
+    await click(inPage(gone, 'float')!);
+    await click(inWindow(gone, 'camera')!);
+    gone.cameras[0]!.track.onended!();
+    await settle();
+    expect(gone.windows[0]!.document.body.textContent).toContain('Máy ảnh đã dừng');
+  });
+
   it('closes when they hang up', async () => {
     const t = desk();
     await answered(t);
