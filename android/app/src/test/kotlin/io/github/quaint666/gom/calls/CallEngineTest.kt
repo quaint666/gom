@@ -21,49 +21,6 @@ class CallEngineTest {
     private fun info(state: String = "ringing", offer: String? = "v=0 offer", answer: String? = null, outcome: String? = null, sdp: Description? = null) =
         CallInfo(id, chat, state, outcome, "Minh", null, offer, answer, sdp, 45, 30)
 
-    /** Records each step and answers as told. */
-    private class FakeServer : CallServer {
-        val asked = mutableListOf<String>()
-        var servers: Reply<Servers> = Reply.Ok(Servers(listOf(IceServer(listOf("stun:s.example"))), relay = false, seconds = 10_800))
-        var start: Reply<CallInfo>? = null
-        /** Holds the start's answer until completed (a slow server). */
-        var startGate: CompletableDeferred<Unit>? = null
-        var get: Reply<CallInfo>? = null
-        var accept: Reply<CallInfo>? = null
-        var alive: Reply<Unit> = Reply.Ok(Unit)
-
-        override suspend fun servers(conversation: String?, call: String?): Reply<Servers> { asked += "servers ${conversation ?: call}"; return servers }
-        override suspend fun start(conversation: String, clientId: String, offer: String): Reply<CallInfo> { asked += "start $conversation $offer"; startGate?.await(); return start!! }
-        override suspend fun get(id: String): Reply<CallInfo> { asked += "get"; return get!! }
-        override suspend fun accept(id: String, answer: String): Reply<CallInfo> { asked += "accept $answer"; return accept!! }
-        override suspend fun decline(id: String): Reply<Unit> { asked += "decline"; return Reply.Ok(Unit) }
-        override suspend fun hangUp(id: String): Reply<Unit> { asked += "hangup $id"; return Reply.Ok(Unit) }
-        override suspend fun sdp(id: String, type: String, sdp: String): Reply<Int> { asked += "sdp $type $sdp"; return Reply.Ok(1) }
-        override suspend fun alive(id: String): Reply<Unit> { asked += "alive"; return alive }
-    }
-
-    private class FakeConnection : Connection {
-        val did = mutableListOf<String>()
-        var offers = 0
-        override var waitingForAnswer = false
-        override var stable = true
-        override suspend fun offer(restart: Boolean): String { offers++; waitingForAnswer = true; did += "offer${if (restart) " restart" else ""}"; return "v=0 offer$offers" }
-        override suspend fun answer(offer: String): String { did += "answer to $offer"; return "v=0 answer" }
-        override suspend fun accept(answer: String) { waitingForAnswer = false; did += "took $answer" }
-        override fun servers(list: List<IceServer>) { did += "servers ${list.size}" }
-        override fun mute(on: Boolean) { did += "mute $on" }
-        override fun close() { did += "close" }
-    }
-
-    private class Setup(val scope: TestScope, mic: Boolean = true) {
-        val server = FakeServer()
-        val connection = FakeConnection()
-        var link: ((Link) -> Unit)? = null
-        val engine = CallEngine(server, { _, l -> if (mic) { link = l; connection } else null }, scope.backgroundScope,
-            { scope.testScheduler.currentTime }, { "client-1" })
-        val view get() = engine.view.value
-    }
-
     @Test
     fun calling_asks_for_servers_offers_every_address_and_rings_until_answered() = runTest {
         val s = Setup(this)

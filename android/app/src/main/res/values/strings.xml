@@ -8,6 +8,12 @@
     <string name="not_configured">Bản này được dựng mà không có địa chỉ máy chủ (gom.&lt;flavour&gt;.baseUrl).</string>
     <string name="channel_calls">Cuộc gọi</string>
     <string name="channel_missed_calls">Cuộc gọi nhỡ</string>
+    <string name="call_video">Cuộc gọi video Gom</string>
+    <string name="call_incoming_video">Cuộc gọi video đến</string>
+    <string name="call_camera">Máy ảnh</string>
+    <string name="call_flip">Đổi máy ảnh</string>
+    <string name="call_need_camera">Gom cần máy ảnh để quay video. Hãy cho phép máy ảnh cho Gom trong Cài đặt của điện thoại.</string>
+    <string name="call_no_video">Cuộc gọi này không bật được video.</string>
     <string name="call_voice">Cuộc gọi thoại Gom</string>
     <string name="call_incoming">Cuộc gọi đến</string>
     <string name="call_incoming_voice">Cuộc gọi thoại đến</string>

@@ -7,6 +7,12 @@
     <string name="not_configured">This build was made without a server address (gom.&lt;flavour&gt;.baseUrl).</string>
     <string name="channel_calls">Calls</string>
     <string name="channel_missed_calls">Missed calls</string>
+    <string name="call_video">Gom video call</string>
+    <string name="call_incoming_video">Incoming video call</string>
+    <string name="call_camera">Camera</string>
+    <string name="call_flip">Switch camera</string>
+    <string name="call_need_camera">Gom needs the camera for video. Allow the camera for Gom in the phone\'s Settings.</string>
+    <string name="call_no_video">Video can\'t be turned on in this call.</string>
     <string name="call_voice">Gom voice call</string>
     <string name="call_incoming">Incoming call</string>
     <string name="call_incoming_voice">Incoming voice call</string>

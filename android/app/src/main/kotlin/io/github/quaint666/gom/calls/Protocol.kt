@@ -10,12 +10,15 @@ import org.json.JSONObject
  */
 object CallProtocol {
     /**
-     * Whether an offer or answer describes exactly one stream (one "m=" line), and it is sound: the server's rule, checked again here
-     * before WebRTC reads what came from outside, so that a server that did not check cannot ask it to set up anything else.
+     * Whether an offer or answer has a video stream: it describes sound, then at most one picture, and nothing else (the server's
+     * rule), checked again here before WebRTC reads what came from outside, so that a server that did not check cannot ask it to set
+     * up anything else. Null when it is neither.
      */
-    fun oneAudio(sdp: String): Boolean {
+    fun picture(sdp: String): Boolean? {
         val streams = sdp.split('\r', '\n').filter { it.startsWith("m=") }
-        return streams.size == 1 && streams[0].startsWith("m=audio ")
+        if (streams.size !in 1..2 || !streams[0].startsWith("m=audio ")) return null
+        if (streams.size == 2 && !streams[1].startsWith("m=video ")) return null
+        return streams.size == 2
     }
 
     /** `CALL_PROTOCOL` in `Scripts/api.ts`; the server takes this and the one before. */
@@ -51,12 +54,12 @@ object CallProtocol {
 data class IceServer(val urls: List<String>, val username: String? = null, val credential: String? = null)
 
 /** `POST /api/calls/relay`: the servers to use, and how long the login lasts. */
-data class Servers(val iceServers: List<IceServer>, val relay: Boolean, val seconds: Long) {
+data class Servers(val iceServers: List<IceServer>, val relay: Boolean, val seconds: Long, val video: Boolean = false) {
     companion object {
         fun parse(json: String): Servers? = try {
             val o = JSONObject(json)
             val list = o.getJSONArray("iceServers")
-            Servers((0 until list.length()).mapNotNull { server(list.getJSONObject(it)) }, o.optBoolean("relay"), o.optLong("seconds", 0))
+            Servers((0 until list.length()).mapNotNull { server(list.getJSONObject(it)) }, o.optBoolean("relay"), o.optLong("seconds", 0), o.optBoolean("video"))
         } catch (_: JSONException) { null }
 
         private fun server(o: JSONObject): IceServer? {
@@ -90,6 +93,9 @@ data class CallInfo(
     val sdp: Description?,
     val ringSeconds: Long,
     val aliveSeconds: Long,
+    /** A camera has been on (from the start: a video call); their camera is on now. */
+    val video: Boolean = false,
+    val peerCamera: Boolean = false,
 ) {
     companion object {
         fun parse(json: String): CallInfo? = try {
@@ -98,7 +104,7 @@ data class CallInfo(
             CallInfo(o.getString("id"), o.getString("conversationId"), o.getString("state"), text(o, "outcome"),
                 o.optJSONObject("caller")?.let { text(it, "displayName") }.orEmpty(),
                 o.optJSONObject("caller")?.let { text(it, "avatar") }?.takeIf { CallProtocol.isId(it) }, text(o, "offer"), text(o, "answer"), sdp,
-                o.getLong("ringSeconds"), o.getLong("aliveSeconds"))
+                o.getLong("ringSeconds"), o.getLong("aliveSeconds"), o.optBoolean("video"), o.optBoolean("peerCamera"))
                 .takeIf { CallProtocol.isId(it.id) && CallProtocol.isId(it.conversation) }
         } catch (_: JSONException) { null }
 
@@ -114,6 +120,7 @@ sealed interface Frame {
     data class Accepted(override val id: String, val sdp: String) : Frame
     data class AnsweredElsewhere(override val id: String) : Frame
     data class Ended(override val id: String, val outcome: String) : Frame
+    data class Camera(override val id: String, val on: Boolean) : Frame
     data class Sdp(override val id: String, val description: Description) : Frame
 
     companion object {
@@ -130,6 +137,7 @@ sealed interface Frame {
                 "accepted" -> o.optString("sdp").takeIf { it.isNotEmpty() }?.let { Accepted(id, it) }
                 "answered_elsewhere" -> AnsweredElsewhere(id)
                 "ended" -> Ended(id, o.optString("outcome"))
+                "camera" -> (o.opt("on") as? Boolean)?.let { Camera(id, it) }
                 "sdp" -> {
                     val type = o.optString("type").takeIf { it == "offer" || it == "answer" } ?: return null
                     val sdp = o.optString("sdp").takeIf { it.isNotEmpty() } ?: return null

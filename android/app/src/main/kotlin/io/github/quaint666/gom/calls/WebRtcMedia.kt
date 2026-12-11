@@ -1,36 +1,49 @@
 package io.github.quaint666.gom.calls
 
 import android.content.Context
+import android.Manifest
+import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.util.Log
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import org.webrtc.AudioSource
 import org.webrtc.AudioTrack
+import org.webrtc.Camera2Enumerator
+import org.webrtc.CameraVideoCapturer
+import org.webrtc.DefaultVideoDecoderFactory
+import org.webrtc.DefaultVideoEncoderFactory
 import org.webrtc.DataChannel
 import org.webrtc.IceCandidate
 import org.webrtc.MediaConstraints
 import org.webrtc.MediaStream
+import org.webrtc.MediaStreamTrack
 import org.webrtc.PeerConnection
 import org.webrtc.PeerConnectionFactory
 import org.webrtc.RtpReceiver
 import org.webrtc.SdpObserver
+import org.webrtc.RtpSender
+import org.webrtc.RtpTransceiver
 import org.webrtc.SessionDescription
+import org.webrtc.SurfaceTextureHelper
+import org.webrtc.VideoSource
+import org.webrtc.VideoTrack
 import org.webrtc.audio.JavaAudioDeviceModule
 
 /**
- * The call's sound (decision 34): Google's WebRTC as `io.github.webrtc-sdk` builds it. The microphone with the phone's own echo and
+ * The call's sound and picture (decision 34; video: section 2c): Google's WebRTC as `io.github.webrtc-sdk` builds it. The microphone with the phone's own echo and
  * noise removal, played as a call's voice (`USAGE_VOICE_COMMUNICATION`, the voice-call stream Android's call guide asks for), so
  * Android's call system can send it to the earpiece, the speaker or a headset. Where the sound goes is Telecom's; WebRTC does no
- * routing of its own.
+ * routing of its own. A call that may carry a picture has its video stream from the first offer; the camera is put on it and taken off.
  */
 class WebRtcMedia(context: Context) : Media {
     private val app = context.applicationContext
 
-    override fun open(servers: List<IceServer>, link: (Link) -> Unit): Connection? {
+    override fun open(servers: List<IceServer>, video: Boolean, link: (Link) -> Unit): Connection? {
         if (!CallService.hasMic(app)) return null
         initialize(app)
         val voice = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
@@ -40,10 +53,13 @@ class WebRtcMedia(context: Context) : Media {
             .setUseHardwareNoiseSuppressor(true)
             .setAudioAttributes(voice)
             .createAudioDeviceModule()
-        val factory = PeerConnectionFactory.builder().setAudioDeviceModule(adm).createPeerConnectionFactory()
+        val factory = PeerConnectionFactory.builder().setAudioDeviceModule(adm)
+            .setVideoEncoderFactory(DefaultVideoEncoderFactory(VideoFeeds.egl.eglBaseContext, true, true))
+            .setVideoDecoderFactory(DefaultVideoDecoderFactory(VideoFeeds.egl.eglBaseContext))
+            .createPeerConnectionFactory()
         val source = factory.createAudioSource(MediaConstraints())
         val track = factory.createAudioTrack("mic", source)
-        return RtcConnection(factory, adm, source, track, servers, link).takeIf { it.ready }
+        return RtcConnection(app, factory, adm, source, track, servers, video, link).takeIf { it.ready }
             ?: run { track.dispose(); source.dispose(); factory.dispose(); adm.release(); null }
     }
 
@@ -62,11 +78,14 @@ class WebRtcMedia(context: Context) : Media {
 }
 
 private class RtcConnection(
+    private val app: Context,
     private val factory: PeerConnectionFactory,
     private val adm: JavaAudioDeviceModule,
     private val source: AudioSource,
     private val track: AudioTrack,
     servers: List<IceServer>,
+    /** The offer this side makes has a video stream. */
+    private val offersVideo: Boolean,
     private val link: (Link) -> Unit,
 ) : Connection {
     private val config = PeerConnection.RTCConfiguration(servers.map(::iceServer)).apply {
@@ -77,13 +96,26 @@ private class RtcConnection(
     /** Whether it ever connected, for the log when it closes. */
     @Volatile private var connected = false
 
+    /** What sends this side's picture; null in a call without a video stream. */
+    @Volatile private var sender: RtpSender? = null
+    private var capturer: CameraVideoCapturer? = null
+    private var texture: SurfaceTextureHelper? = null
+    private var cameraSource: VideoSource? = null
+    private var cameraTrack: VideoTrack? = null
+
     /** The connection; replaced only before anything is sent, when its first offer or answer had no addresses (see [withAddresses]). */
     @Volatile private var pc: PeerConnection? = newPc()
 
     /** A connection carrying the microphone, whose news counts only while it is the one in use. */
     private fun newPc(): PeerConnection? {
         val watch = Watch()
-        return factory.createPeerConnection(config, watch)?.also { watch.of = it; it.addTrack(track, listOf("gom")) }
+        return factory.createPeerConnection(config, watch)?.also {
+            watch.of = it
+            it.addTrack(track, listOf("gom"))
+            sender = null
+            if (offersVideo) carry(it.addTransceiver(MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO,
+                RtpTransceiver.RtpTransceiverInit(RtpTransceiver.RtpTransceiverDirection.SEND_RECV, listOf("gom"))))
+        }
     }
 
     private inner class Watch : PeerConnection.Observer {
@@ -110,10 +142,67 @@ private class RtcConnection(
         override fun onRemoveStream(stream: MediaStream) = Unit
         override fun onDataChannel(channel: DataChannel) = Unit
         override fun onRenegotiationNeeded() = Unit
-        override fun onAddTrack(receiver: RtpReceiver, streams: Array<out MediaStream>) = Unit   // the other side's voice plays by itself
+        // The other side's voice plays by itself; their picture goes to the screen.
+        override fun onAddTrack(receiver: RtpReceiver, streams: Array<out MediaStream>) {
+            val picture = receiver.track() as? VideoTrack ?: return
+            if (current) VideoFeeds.pictures.update { it.copy(theirs = picture) }
+        }
     }
 
     val ready: Boolean get() = pc != null
+
+    override val picture: Boolean get() = sender != null
+
+    /** This video stream sends and takes a picture; what the camera gives, if it is on, goes on it. */
+    private fun carry(slot: RtpTransceiver) {
+        slot.direction = RtpTransceiver.RtpTransceiverDirection.SEND_RECV
+        sender = slot.sender
+        (slot.receiver.track() as? VideoTrack)?.let { theirs -> VideoFeeds.pictures.update { it.copy(theirs = theirs) } }
+        cameraTrack?.let { slot.sender.setTrack(it, false) }
+    }
+
+    override suspend fun camera(on: Boolean): Boolean {
+        if (!on) { stopCamera(); return false }
+        val sender = sender ?: return false
+        if (app.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) return false
+        val cameras = Camera2Enumerator(app)
+        val front = VideoFeeds.pictures.value.front
+        val name = cameras.deviceNames.firstOrNull { cameras.isFrontFacing(it) == front } ?: cameras.deviceNames.firstOrNull() ?: return false
+        return try {
+            val capture = cameras.createCapturer(name, null) ?: return false
+            val helper = SurfaceTextureHelper.create("camera", VideoFeeds.egl.eglBaseContext)
+            val source = factory.createVideoSource(false)
+            capture.initialize(helper, app, source.capturerObserver)
+            capture.startCapture(WIDTH, HEIGHT, FRAMES)
+            val video = factory.createVideoTrack("camera", source)
+            capturer = capture; texture = helper; cameraSource = source; cameraTrack = video
+            sender.setTrack(video, false)
+            val parameters = sender.parameters
+            parameters.encodings.forEach { it.maxBitrateBps = MAX_BITRATE }
+            sender.parameters = parameters
+            VideoFeeds.pictures.update { it.copy(mine = video, front = cameras.isFrontFacing(name)) }
+            true
+        } catch (e: RuntimeException) {   // another app holds the camera, or it will not start
+            Log.w(CallLog.TAG, "camera not started: ${e.javaClass.simpleName}")
+            stopCamera()
+            false
+        }
+    }
+
+    override fun flip() {
+        capturer?.switchCamera(object : CameraVideoCapturer.CameraSwitchHandler {
+            override fun onCameraSwitchDone(front: Boolean) { VideoFeeds.pictures.update { it.copy(front = front) } }
+            override fun onCameraSwitchError(error: String?) { Log.w(CallLog.TAG, "camera not switched") }
+        })
+    }
+
+    private fun stopCamera() {
+        VideoFeeds.pictures.update { it.copy(mine = null) }
+        sender?.setTrack(null, false)
+        try { capturer?.stopCapture() } catch (_: InterruptedException) { Thread.currentThread().interrupt() }
+        capturer?.dispose(); cameraTrack?.dispose(); cameraSource?.dispose(); texture?.dispose()
+        capturer = null; cameraTrack = null; cameraSource = null; texture = null
+    }
 
     override val waitingForAnswer: Boolean get() = pc?.signalingState() == PeerConnection.SignalingState.HAVE_LOCAL_OFFER
     override val stable: Boolean get() = pc?.signalingState() == PeerConnection.SignalingState.STABLE
@@ -122,9 +211,9 @@ private class RtcConnection(
         if (restart) {   // mid-call: the connection in use restarts; with no network it has no addresses, and the call waits for one
             val pc = pc ?: return ""
             pc.restartIce()
-            return local(pc, create { pc.createOffer(it, audioOnly) })
+            return local(pc, create { pc.createOffer(it, MediaConstraints()) })
         }
-        return withAddresses { pc -> local(pc, create { pc.createOffer(it, audioOnly) }) }
+        return withAddresses { pc -> local(pc, create { pc.createOffer(it, MediaConstraints()) }) }
     }
 
     override suspend fun answer(offer: String): String {
@@ -132,7 +221,8 @@ private class RtcConnection(
         Log.i(CallLog.TAG, "offer there: ${CallLog.kinds(offer)}")
         return withAddresses { pc ->
             set { pc.setRemoteDescription(it, SessionDescription(SessionDescription.Type.OFFER, offer)) }
-            local(pc, create { pc.createAnswer(it, audioOnly) })
+            if (CallProtocol.picture(offer) == true) pc.transceivers.firstOrNull { it.mediaType == MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO }?.let(::carry)
+            local(pc, create { pc.createAnswer(it, MediaConstraints()) })
         }
     }
 
@@ -163,8 +253,8 @@ private class RtcConnection(
         set { pc.setRemoteDescription(it, SessionDescription(SessionDescription.Type.ANSWER, answer)) }
     }
 
-    /** Only a voice call's description reaches WebRTC ([CallProtocol.oneAudio]); another is left unread, and the call fails. */
-    private fun taken(what: String, sdp: String): Boolean = CallProtocol.oneAudio(sdp).also { if (!it) Log.w(CallLog.TAG, "$what there refused: not one sound stream") }
+    /** Only a call's description reaches WebRTC ([CallProtocol.picture]); another is left unread, and the call fails. */
+    private fun taken(what: String, sdp: String): Boolean = (CallProtocol.picture(sdp) != null).also { if (!it) Log.w(CallLog.TAG, "$what there refused: not a call's streams") }
 
     override fun servers(list: List<IceServer>) {
         config.iceServers = list.map(::iceServer)
@@ -175,6 +265,9 @@ private class RtcConnection(
 
     override fun close() {
         if (!connected) Log.i(CallLog.TAG, "closed before it connected")
+        stopCamera()
+        sender = null
+        VideoFeeds.pictures.value = VideoFeeds.Pictures()
         pc?.dispose()
         track.dispose()
         source.dispose()
@@ -224,10 +317,11 @@ private class RtcConnection(
         const val ATTEMPTS = 3
         const val RETRY_MS = 200L
 
-        val audioOnly = MediaConstraints().apply {
-            mandatory.add(MediaConstraints.KeyValuePair("OfferToReceiveAudio", "true"))
-            mandatory.add(MediaConstraints.KeyValuePair("OfferToReceiveVideo", "false"))
-        }
+        /** What the camera is asked for, and the most that goes out (as the page's `VIDEO_MAX_BITRATE`). */
+        const val WIDTH = 1280
+        const val HEIGHT = 720
+        const val FRAMES = 30
+        const val MAX_BITRATE = 1_500_000
 
         fun iceServer(s: IceServer): PeerConnection.IceServer = PeerConnection.IceServer.builder(s.urls)
             .apply { s.username?.let { setUsername(it) }; s.credential?.let { setPassword(it) } }

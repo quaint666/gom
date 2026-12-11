@@ -1,0 +1,130 @@
+package io.github.quaint666.gom.calls
+
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The video half of a call in the app, as the page's is tested (`ScriptTests/call-video.test.ts`). */
+@OptIn(ExperimentalCoroutinesApi::class)
+class CallVideoEngineTest {
+    private val id = "0b6c7f6e-3c1a-4b8e-9d55-1f2a3b4c5d6e"
+    private val chat = "6f1e2d3c-4b5a-4968-8776-655443322110"
+
+    private fun info(state: String = "ringing", offer: String? = "v=0 offer", video: Boolean = false, peerCamera: Boolean = false) =
+        CallInfo(id, chat, state, null, "Minh", null, offer, null, null, 45, 30, video, peerCamera)
+
+    private fun servers(video: Boolean) = Reply.Ok(Servers(listOf(IceServer(listOf("stun:s.example"))), relay = false, seconds = 10_800, video = video))
+
+    private fun TestScope.calling(video: Boolean, possible: Boolean = true): Setup {
+        val s = Setup(this)
+        s.server.servers = servers(possible)
+        s.server.start = Reply.Ok(info())
+        s.engine.start(chat, Peer("Minh"), video)
+        runCurrent()
+        return s
+    }
+
+    private fun TestScope.answered(s: Setup) {
+        s.engine.frame(Frame.Accepted(id, "v=0 answer"))
+        runCurrent()
+    }
+
+    private val Setup.told get() = server.asked.filter { it.startsWith("camera") }
+    private val Setup.filmed get() = connection.did.filter { it.startsWith("camera") }
+
+    @Test
+    fun a_video_call_films_from_the_start_and_the_server_hears_once_they_answer() = runTest {
+        val s = calling(video = true)
+        assertEquals("start $chat v=0 offer1 video", s.server.asked[1])
+        assertEquals(listOf("camera true"), s.filmed)
+        assertEquals(emptyList<String>(), s.told)
+        assertTrue(s.view!!.camera)
+        answered(s)
+        assertEquals(listOf("camera true"), s.told)
+    }
+
+    @Test
+    fun a_camera_goes_on_and_off_in_a_voice_call() = runTest {
+        val s = calling(video = false)
+        answered(s)
+        assertEquals(emptyList<String>(), s.filmed)
+        s.engine.camera(true)
+        runCurrent()
+        s.engine.camera(false)
+        runCurrent()
+        assertEquals(listOf("camera true", "camera false"), s.filmed)
+        assertEquals(listOf("camera true", "camera false"), s.told)
+    }
+
+    @Test
+    fun without_a_video_slot_there_is_no_camera() = runTest {
+        val s = calling(video = true, possible = false)
+        assertEquals("start $chat v=0 offer1", s.server.asked[1])
+        assertEquals(false, s.view!!.video)
+        s.engine.camera(true)
+        runCurrent()
+        assertEquals(emptyList<String>(), s.filmed)
+        assertFalse(s.view!!.camera)
+    }
+
+    @Test
+    fun a_camera_that_cannot_be_had_leaves_the_call_as_voice() = runTest {
+        val s = calling(video = false)
+        answered(s)
+        s.connection.hasCamera = false
+        s.engine.camera(true)
+        runCurrent()
+        assertFalse(s.view!!.camera)
+        assertTrue(s.view!!.cameraRefused)
+        assertEquals(emptyList<String>(), s.told)
+        assertTrue(s.view!!.phase != Phase.ENDED)
+    }
+
+    @Test
+    fun answering_a_video_call_films_unless_turned_off_while_it_rang() = runTest {
+        for (off in listOf(false, true)) {
+            val s = Setup(this)
+            s.server.servers = servers(true)
+            s.server.get = Reply.Ok(info(offer = "v=0 offer video", video = true, peerCamera = true))
+            s.server.accept = Reply.Ok(info(state = "active"))
+            s.engine.ringing(id, chat, Peer("Minh"), video = true)
+            assertEquals(emptyList<String>(), s.filmed)   // nothing is filmed before the answer
+            if (off) s.engine.camera(false)
+            s.engine.answer()
+            runCurrent()
+            assertEquals(if (off) emptyList() else listOf("camera true"), s.filmed)
+            assertEquals(if (off) emptyList() else listOf("camera true"), s.told)
+            assertTrue(s.view!!.peerCamera)
+        }
+    }
+
+    @Test
+    fun the_camera_pauses_with_the_screen_gone_and_comes_back() = runTest {
+        val s = calling(video = true)
+        answered(s)
+        s.engine.pause(true)
+        runCurrent()
+        s.engine.pause(false)
+        runCurrent()
+        assertEquals(listOf("camera true", "camera false", "camera true"), s.filmed)
+        assertEquals(listOf("camera true", "camera false", "camera true"), s.told)
+        assertTrue(s.view!!.camera)
+    }
+
+    @Test
+    fun their_camera_is_heard_of_and_flipping_is_the_connections() = runTest {
+        val s = calling(video = true)
+        answered(s)
+        s.engine.frame(Frame.Camera(id, true))
+        assertTrue(s.view!!.peerCamera)
+        s.engine.frame(Frame.Camera(id, false))
+        assertFalse(s.view!!.peerCamera)
+        s.engine.flip()
+        assertEquals("flip", s.connection.did.last())
+    }
+}
