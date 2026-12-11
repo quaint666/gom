@@ -241,46 +241,36 @@ numbers are for reference in the work that follows.
   real phones on 3.0.2 [stated: H].
 - **The loopback screen cannot judge video**: unshrunk it counts one frame in ten seconds. A real call is the test for a shrunk build.
 
+### Fixed and checked since (2026-12-11, later the same day)
+
+Fixed: a picture of another shape is shown whole, with black around it in the app (22); the floating window takes the camera's
+shape (23); a camera that stops or is taken says so (12, 17); the page asks for the call again after its socket comes back (18);
+front/back only with two cameras (2); the loudspeaker taken for a picture goes back (13); a short window fits end and answer and
+Tab stays in the call screen (19); a computer has a floating window (24); a second tab stops ringing when the first answers; the
+app's floating mute icon was invisible (Android's drawable reader needs an arc's flags apart; a test checks it).
+
+Checked **[verified]**: two Chrome pages and Firefox with Chrome, on a local server; the app on an Android 16 emulator calling
+Chrome, with the floating window's mute, end, expand, close and swipe, the notification's Hang Up and return, Back, screen off,
+landscape, a small screen, dark Vietnamese, the camera refused, the camera app taking the camera, a peer who cannot take video;
+Chrome calling the app: the ringing banner, decline, camera off while ringing.
+
+### Known, not fixed
+
+- **Reloading the page during a call sometimes loses the hang-up** (headless Chrome: the page sends it, the server never gets it,
+  about one reload in three or more). The other side shows "reconnecting" and gives up after a minute. Older than video; not tried in
+  a desktop or phone browser.
+- **Incoming calls on the emulator stay "connecting"**, as above; unchanged.
+
 ### Not tried
 
-Real devices and networks:
-1. A real phone's camera, both ways: picture, rotation, heat, battery. 2. Front and back switch (one fake camera on the emulator and
-in the browsers; the button also shows where there is only one camera). 3. Sound in a video call, and in any call: no test listened.
-4. Earpiece, speaker, wired and Bluetooth headsets with video; the emulator showed Speaker on in a voice call, not compared with the
-old app. 5. The relay with video, mobile data, a Wi-Fi to mobile switch, a weak network, the bitrate cap. 6. A real push ringing the
-app with a video call. 7. A long call (relay login renewal) with video.
+1. A real phone: camera both ways, front and back, sound (no test listened), earpiece, wired and Bluetooth headsets, heat and
+   battery, a long background call, Samsung's battery saving.
+2. The relay, mobile data, a network switch, a weak network, a real push, a very long call.
+3. A regular phone call during video (the emulator's test call showed nothing). Android's own call screens. Android 12 to 15.
+4. Safari (iPhone, Home Screen app, Mac), Chrome on Android, Edge; Chrome opening the floating window by itself.
 
-Android app:
-8. The floating window's mute and end buttons; tapping it to come back; swiping it away; the notification bringing the screen back.
-9. Camera pausing when the screen goes off and coming back (the test had the camera off at that moment). 10. Back gesture, rotation,
-landscape, a small screen, dark theme, Vietnamese on the call screens. 11. The camera permission refused, and the faded button with a
-peer who cannot take video. 12. A regular phone call arriving during a video call; another app taking the camera: nothing listens for
-a lost camera (`createCapturer(name, null)`). 13. Switching to the earpiece during video: the screen then goes off at the ear, by the
-existing rule; cameras off leaves the loudspeaker on. 14. Telecom's call type on the system's own screens. 15. Samsung (One UI)
-and Android 12 to 15 (only an Android 16 emulator).
-
-Web:
-16. Safari (iPhone, Home Screen app, Mac), Firefox with the real page, Chrome on Android. iOS mutes a hidden page's camera and may
-unmute on return [stated: reports]; nothing here handles a track muted or ended (`calls/video.ts`). 17. A camera unplugged or taken
-by another program. 18. A camera frame missed while the socket reconnects is not asked for again (the app asks, the page does not).
-19. A phone's landscape and a short window; dark theme with a picture; a keyboard and screen reader on the new buttons. 20. The
-camera refused in a real browser. 21. A new page calling an app from before video (server tests only).
-
-Look and size:
-22. **A landscape picture on an upright screen is cut to fill it** (a computer's camera on a phone shows about its middle third, and
-the other way round on the computer card) **[inferred from `object-fit: cover` and `SCALE_ASPECT_FILL`]**. 23. The floating window
-is always 9:16.
-
-Not built:
-24. The floating window on computers (next). It needs a click to open (`documentPictureInPicture.requestWindow`), starts blank, so
-styles are copied in, and is in Chrome, Edge and, by its docs, Firefox, not Safari [stated: Chrome's documentation]. Chrome can also
-open one by itself on a tab switch while the page uses the camera or microphone, after asking the person once [stated: Chrome's blog,
-about three years old; not tried].
-
-Before a release:
-25. Play's Data safety form and the camera permission. 26. `/help`'s setup guide says nothing of the camera; no "Có gì mới" words;
-the mockups in `design/` do not show video. 27. The version number and release notes. 28. The app's camera size and bitrate are
-copies of the page's with no test comparing them.
+Before a release: Play's Data safety form and the camera permission; `/help`'s guide, "Có gì mới" words and the mockups; the
+version number and notes. Decided (H): chat bubbles for messages after video is released; no floating bubble for voice calls.
 
 ## 3. Cloudflare TURN, the facts (docs updated June to November 2026 [verified: developers.cloudflare.com])
 
