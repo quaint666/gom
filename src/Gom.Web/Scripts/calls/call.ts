@@ -550,6 +550,9 @@ export function createCalls(deps: CallDeps): Calls {
     }, off ? { off } : { pressed: on });
   }
 
+  /** Why your camera is not on, when it should be. */
+  const cameraTrouble = (c: Current): string | null => c.video.refused ? say.calls.needCamera : c.video.lost ? say.calls.cameraStopped : null;
+
   /** What the floating window shows: their picture (or who it is), yours small, and mute, camera and end. */
   function floating(c: Current): TemplateResult {
     const theirs = c.video.theirs;
@@ -560,6 +563,7 @@ export function createCalls(deps: CallDeps): Calls {
       <div class="call-who">${theirs !== null ? nothing : avatar(c.peer.name, false, true, c.peer.avatar)}
         <h2>${c.peer.name}</h2><p class="call-state" role="status">${statusOf(c)}</p></div>
       <div class="call-grow"></div>
+      ${cameraTrouble(c) !== null ? html`<p class="call-note" role="alert">${cameraTrouble(c)}</p>` : nothing}
       <div class="call-float-ctl">
         ${tool('mute', c.muted ? icons.micOff() : icons.mic(), say.calls.mute, () => toggleMute(c), { pressed: c.muted })}
         ${c.video.possible === null ? nothing : cameraTool(c)}
@@ -585,8 +589,7 @@ export function createCalls(deps: CallDeps): Calls {
           <p class="call-state ${c.problem ? 'problem' : ''} ${down ? 'warn' : ''}" role=${c.problem ? 'alert' : 'status'} data-call-state>${down ? icons.wifiOff() : nothing}${statusOf(c)}</p></div>
         <div class="call-grow"></div>
         ${down ? html`<p class="call-note">${say.calls.reconnectNote}</p>`
-          : going(c) && c.video.refused ? html`<p class="call-note" role="alert">${say.calls.needCamera}</p>`
-          : going(c) && c.video.lost ? html`<p class="call-note" role="alert">${say.calls.cameraStopped}</p>`
+          : going(c) && cameraTrouble(c) !== null ? html`<p class="call-note" role="alert">${cameraTrouble(c)}</p>`
           : going(c) && c.noVideo ? html`<p class="call-note" role="alert">${say.errors.noVideo}</p>`
           : deps.phone() && going(c) ? html`<p class="call-note">${say.calls.keepOpen}</p>` : nothing}
         ${controls(c)}
