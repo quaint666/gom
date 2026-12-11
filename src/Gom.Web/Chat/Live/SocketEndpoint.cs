@@ -62,7 +62,7 @@ public static class SocketEndpoint
         var o = options.Value;
         var connection = new Connection(GomClaims.User(http.User), GomClaims.Session(http.User), new WebSocketSink(socket),
             o.SocketQueue, TimeSpan.FromSeconds(o.SocketSendTimeoutSeconds), loggers.CreateLogger<Connection>())
-            { TakesCalls = http.Request.Query["calls"] == "1" };
+            { TakesCalls = http.Request.Query["calls"] is [("1" or "2")], TakesVideo = http.Request.Query["calls"] == "2" };
         registry.Add(connection);
         var started = System.Diagnostics.Stopwatch.GetTimestamp();
         var writer = connection.RunWriter();

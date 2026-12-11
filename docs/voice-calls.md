@@ -193,6 +193,27 @@ the app's way.
 
 Not known yet: whether Chrome and Samsung Internet on Android play a web call through the earpiece or the speaker.
 
+## 2c. Video (agreed with H on 2026-12-11)
+
+One-to-one only. The server half is built; the page and the app are still to do.
+
+1. Either side turns their own camera on or off at any time, with no accept step (only friends can call). A camera never comes on
+   because the other side's did. A call can be started with the camera on; answering such a call turns yours on; a refused camera
+   leaves the call as voice.
+2. A call that may carry a picture has a video stream from its first offer, empty until a camera goes on, so no new offer or answer is
+   needed. This matters because only the caller ever sends a mid-call offer. Toggling this way was tried between two Chrome pages, two
+   Firefox pages, and the app on an Android 16 emulator with Chrome, in both directions **[verified: 2026-12-11; no real camera, relay
+   or Safari]**.
+3. It may carry one only when every device that would ring takes video: a page says `calls=2` on its socket, the app says `video` as it
+   registers. The caller hears it with the relay login (`video`), before making the offer. One old signed-in phone keeps its person to
+   voice until it is updated or signed out.
+4. `POST /api/calls/{id}/camera` `{on}` tells the other side's device by a `camera` frame; the call as read carries `peerCamera` for a
+   device that missed it, and `video`.
+5. The line in the chat says video when a camera was ever on; so do the ringing and missed-call words.
+6. Leaving the call screen pauses your camera and the sound goes on. The app has to stop it itself.
+7. 720p, at most 1.5 Mbps. In the app, the call is marked as video in Telecom (`requestCallType`) while either camera is on; the front or
+   back camera can be switched.
+
 ## 3. Cloudflare TURN, the facts (docs updated June to November 2026 [verified: developers.cloudflare.com])
 
 - **Price:** $0.05 per GB, counting only what Cloudflare sends to the phones; the first 1,000 GB a month free, shared

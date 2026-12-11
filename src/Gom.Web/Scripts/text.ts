@@ -110,6 +110,7 @@ export function errorText(failure: Failure): string {
     case 'not_in_call': return say.errors.notInCall;
     case 'invalid_call': return say.errors.invalidCall;
     case 'invalid_sdp': return say.errors.invalidSdp;
+    case 'no_video': return say.errors.noVideo;
     case 'unsupported_version': return say.errors.unsupportedVersion;
     case 'network': return say.errors.network;
     case 'server': return say.errors.server;

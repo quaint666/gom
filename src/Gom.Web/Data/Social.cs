@@ -141,6 +141,10 @@ public class Call
     public Guid ClientId { get; set; }
     /// <summary>The call protocol the caller spoke (<see cref="Chat.CallEndpoints.ProtocolVersion"/>).</summary>
     public int Version { get; set; }
+    /// <summary>The first offer carried a picture as well as sound, so every later offer and answer does, and cameras may go on.</summary>
+    public bool VideoSlot { get; set; }
+    /// <summary>A camera has been on: from the start for a video call, else from when one was first turned on. The line then says video.</summary>
+    public bool Video { get; set; }
     public CallState State { get; set; }
     public CallOutcome? Outcome { get; set; }
     public DateTimeOffset CreatedAt { get; set; }

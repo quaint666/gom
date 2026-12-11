@@ -220,6 +220,14 @@ namespace Gom.Web.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("version");
 
+                    b.Property<bool>("Video")
+                        .HasColumnType("boolean")
+                        .HasColumnName("video");
+
+                    b.Property<bool>("VideoSlot")
+                        .HasColumnType("boolean")
+                        .HasColumnName("video_slot");
+
                     b.HasKey("Id")
                         .HasName("pk_calls");
 
@@ -593,6 +601,10 @@ namespace Gom.Web.Migrations
                         .HasMaxLength(1024)
                         .HasColumnType("character varying(1024)")
                         .HasColumnName("token");
+
+                    b.Property<bool>("Video")
+                        .HasColumnType("boolean")
+                        .HasColumnName("video");
 
                     b.HasKey("Id")
                         .HasName("pk_fcm_devices");

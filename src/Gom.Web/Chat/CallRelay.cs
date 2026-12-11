@@ -21,6 +21,20 @@ public sealed class CallRelay(ConnectionRegistry registry, TurnRevoker revoker, 
 
     public sealed record Descriptions(string? Offer, string? Answer, int Rev, Guid? LastFrom, string? LastType, string? LastSdp);
 
+    /// <summary>The cameras that are on now, as (call, person): kept for a device that missed the frame.</summary>
+    private readonly ConcurrentDictionary<(Guid Call, Guid Person), bool> _cameras = new();
+
+    public void Camera(Guid call, Guid person, bool on)
+    {
+        if (on) _cameras[(call, person)] = true;
+        else _cameras.TryRemove((call, person), out _);
+    }
+
+    public bool CameraOn(Guid call, Guid person) => _cameras.ContainsKey((call, person));
+
+    /// <summary>Whether all of the person's open pages that take calls take video too.</summary>
+    public bool PagesTakeVideo(Guid person) => registry.For(person).All(c => !c.TakesCalls || c.TakesVideo);
+
     private readonly ConcurrentDictionary<Guid, Descriptions> _calls = new();
 
     public void Offer(Guid call, string sdp) => _calls[call] = new Descriptions(sdp, null, 0, null, null, null);
@@ -36,6 +50,7 @@ public sealed class CallRelay(ConnectionRegistry registry, TurnRevoker revoker, 
     public void Forget(Guid call)
     {
         _calls.TryRemove(call, out _);
+        foreach (var key in _cameras.Keys.Where(k => k.Call == call)) _cameras.TryRemove(key, out _);
         List<string>? names;
         lock (_gate) _logins.Remove(call, out names);
         foreach (var name in names ?? []) revoker.Revoke(name);

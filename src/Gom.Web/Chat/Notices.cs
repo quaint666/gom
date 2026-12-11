@@ -8,11 +8,11 @@ namespace Gom.Web.Chat;
 public sealed record NoticeDto(string Type, PersonDto? Target, string? Title, DateTimeOffset? Before = null, CallNoticeDto? Call = null, int? Seconds = null);
 
 /// <summary>A call's line in the chat: who called, how it ended, when it began, and how long it lasted once answered (seconds).</summary>
-public sealed record CallNoticeDto(Guid CallerId, string Outcome, DateTimeOffset StartedAt, int Seconds)
+public sealed record CallNoticeDto(Guid CallerId, string Outcome, DateTimeOffset StartedAt, int Seconds, bool Video)
 {
     /// <summary>From a call's row: its length counts from the answer, so a call never answered lasted nothing.</summary>
-    public static CallNoticeDto Of(Guid callerId, CallOutcome? outcome, DateTimeOffset createdAt, DateTimeOffset? answeredAt, DateTimeOffset? endedAt) =>
-        new(callerId, CallRecords.Name(outcome ?? CallOutcome.Failed), createdAt, answeredAt is { } a && endedAt is { } e && e > a ? (int)(e - a).TotalSeconds : 0);
+    public static CallNoticeDto Of(Guid callerId, CallOutcome? outcome, DateTimeOffset createdAt, DateTimeOffset? answeredAt, DateTimeOffset? endedAt, bool video) =>
+        new(callerId, CallRecords.Name(outcome ?? CallOutcome.Failed), createdAt, answeredAt is { } a && endedAt is { } e && e > a ? (int)(e - a).TotalSeconds : 0, video);
 }
 
 /// <summary>
@@ -42,8 +42,8 @@ public static class Notices
     {
         if (lines.Count == 0) return [];
         var rows = await db.Calls.AsNoTracking().Where(k => k.MessageId != null && lines.Contains(k.MessageId.Value))
-            .Select(k => new { Line = k.MessageId!.Value, k.CallerId, k.Outcome, k.CreatedAt, k.AnsweredAt, k.EndedAt }).ToListAsync(ct);
-        return rows.ToDictionary(r => r.Line, r => CallNoticeDto.Of(r.CallerId, r.Outcome, r.CreatedAt, r.AnsweredAt, r.EndedAt));
+            .Select(k => new { Line = k.MessageId!.Value, k.CallerId, k.Outcome, k.CreatedAt, k.AnsweredAt, k.EndedAt, k.Video }).ToListAsync(ct);
+        return rows.ToDictionary(r => r.Line, r => CallNoticeDto.Of(r.CallerId, r.Outcome, r.CreatedAt, r.AnsweredAt, r.EndedAt, r.Video));
     }
 
     /// <summary>
