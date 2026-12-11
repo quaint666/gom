@@ -201,7 +201,7 @@ fun CallScreen(
                 BasicText(stringResource(R.string.call_reconnect_note), Modifier.widthIn(max = 320.dp).padding(bottom = 20.dp),
                     style = TextStyle(color = c.muted, fontSize = 14.sp, textAlign = TextAlign.Center))
             }
-            if (going && (v?.cameraRefused == true || v?.cameraStopped == true)) {
+            if (going && (v.cameraRefused || v.cameraStopped)) {
                 BasicText(stringResource(if (v.cameraStopped) R.string.call_camera_stopped else R.string.call_need_camera), Modifier.widthIn(max = 320.dp).padding(bottom = 20.dp),
                     style = TextStyle(color = c.muted, fontSize = 14.sp, textAlign = TextAlign.Center))
             }
