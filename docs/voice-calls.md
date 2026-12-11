@@ -223,6 +223,65 @@ shrunk as Play's is; fake cameras, no relay. **Not tried:** a real phone's camer
 8. 720p, at most 1.5 Mbps. In the app, the call is marked as video in Telecom (`requestCallType`) while either camera is on; the front or
    back camera can be switched.
 
+## 2d. Video: what was found, and what is not tried (2026-12-11)
+
+The server, page and app parts are merged; nothing is released. Test on a real phone and computer after the next deploy. The
+numbers are for reference in the work that follows.
+
+### Found while building
+
+- **A camera needs no new offer** when the stream is there from the first one: tried between Chrome pages, Firefox pages, and the app
+  with Chrome, both directions **[verified]**.
+- **A ringing notification posted again drops its banner over the call screen** and takes the next tap at the top (the camera
+  button). Fixed: it is posted again only when what it shows changes, and alerts once **[verified: emulator]**.
+- **Incoming calls often stay "connecting" on the emulator**, with no STUN or relay set up. The app built without any video did the
+  same, 3 of 4 times, so video did not cause it. It mostly, not always, goes with an answer first made with no address and made again
+  (`WebRtcMedia.withAddresses`) **[verified; the cause is not known]**. WebRTC's Android network watch lives only while a connection
+  exists, which is why a first gathering can be empty [stated: a react-native-webrtc and a stream-video-js change]. Calls worked on
+  real phones on 3.0.2 [stated: H].
+- **The loopback screen cannot judge video**: unshrunk it counts one frame in ten seconds. A real call is the test for a shrunk build.
+
+### Not tried
+
+Real devices and networks:
+1. A real phone's camera, both ways: picture, rotation, heat, battery. 2. Front and back switch (one fake camera on the emulator and
+in the browsers; the button also shows where there is only one camera). 3. Sound in a video call, and in any call: no test listened.
+4. Earpiece, speaker, wired and Bluetooth headsets with video; the emulator showed Speaker on in a voice call, not compared with the
+old app. 5. The relay with video, mobile data, a Wi-Fi to mobile switch, a weak network, the bitrate cap. 6. A real push ringing the
+app with a video call. 7. A long call (relay login renewal) with video.
+
+Android app:
+8. The floating window's mute and end buttons; tapping it to come back; swiping it away; the notification bringing the screen back.
+9. Camera pausing when the screen goes off and coming back (the test had the camera off at that moment). 10. Back gesture, rotation,
+landscape, a small screen, dark theme, Vietnamese on the call screens. 11. The camera permission refused, and the faded button with a
+peer who cannot take video. 12. A regular phone call arriving during a video call; another app taking the camera: nothing listens for
+a lost camera (`createCapturer(name, null)`). 13. Switching to the earpiece during video: the screen then goes off at the ear, by the
+existing rule; cameras off leaves the loudspeaker on. 14. Telecom's call type on the system's own screens. 15. Samsung (One UI)
+and Android 12 to 15 (only an Android 16 emulator).
+
+Web:
+16. Safari (iPhone, Home Screen app, Mac), Firefox with the real page, Chrome on Android. iOS mutes a hidden page's camera and may
+unmute on return [stated: reports]; nothing here handles a track muted or ended (`calls/video.ts`). 17. A camera unplugged or taken
+by another program. 18. A camera frame missed while the socket reconnects is not asked for again (the app asks, the page does not).
+19. A phone's landscape and a short window; dark theme with a picture; a keyboard and screen reader on the new buttons. 20. The
+camera refused in a real browser. 21. A new page calling an app from before video (server tests only).
+
+Look and size:
+22. **A landscape picture on an upright screen is cut to fill it** (a computer's camera on a phone shows about its middle third, and
+the other way round on the computer card) **[inferred from `object-fit: cover` and `SCALE_ASPECT_FILL`]**. 23. The floating window
+is always 9:16.
+
+Not built:
+24. The floating window on computers (next). It needs a click to open (`documentPictureInPicture.requestWindow`), starts blank, so
+styles are copied in, and is in Chrome, Edge and, by its docs, Firefox, not Safari [stated: Chrome's documentation]. Chrome can also
+open one by itself on a tab switch while the page uses the camera or microphone, after asking the person once [stated: Chrome's blog,
+about three years old; not tried].
+
+Before a release:
+25. Play's Data safety form and the camera permission. 26. `/help`'s setup guide says nothing of the camera; no "Có gì mới" words;
+the mockups in `design/` do not show video. 27. The version number and release notes. 28. The app's camera size and bitrate are
+copies of the page's with no test comparing them.
+
 ## 3. Cloudflare TURN, the facts (docs updated June to November 2026 [verified: developers.cloudflare.com])
 
 - **Price:** $0.05 per GB, counting only what Cloudflare sends to the phones; the first 1,000 GB a month free, shared
