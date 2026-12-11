@@ -189,12 +189,12 @@ private class RtcConnection(
             val helper = SurfaceTextureHelper.create("camera", VideoFeeds.egl.eglBaseContext)
             val source = factory.createVideoSource(false)
             capture.initialize(helper, app, source.capturerObserver)
-            capture.startCapture(WIDTH, HEIGHT, FRAMES)
+            capture.startCapture(CallProtocol.VIDEO_WIDTH, CallProtocol.VIDEO_HEIGHT, FRAMES)
             val video = factory.createVideoTrack("camera", source)
             capturer = capture; texture = helper; cameraSource = source; cameraTrack = video
             sender.setTrack(video, false)
             val parameters = sender.parameters
-            parameters.encodings.forEach { it.maxBitrateBps = MAX_BITRATE }
+            parameters.encodings.forEach { it.maxBitrateBps = CallProtocol.VIDEO_MAX_BITRATE }
             sender.parameters = parameters
             VideoFeeds.pictures.update { it.copy(mine = video, front = cameras.isFrontFacing(name), several = cameras.deviceNames.size > 1) }
             true
@@ -333,11 +333,7 @@ private class RtcConnection(
         const val ATTEMPTS = 3
         const val RETRY_MS = 200L
 
-        /** What the camera is asked for, and the most that goes out (as the page's `VIDEO_MAX_BITRATE`). */
-        const val WIDTH = 1280
-        const val HEIGHT = 720
         const val FRAMES = 30
-        const val MAX_BITRATE = 1_500_000
 
         fun iceServer(s: IceServer): PeerConnection.IceServer = PeerConnection.IceServer.builder(s.urls)
             .apply { s.username?.let { setUsername(it) }; s.credential?.let { setPassword(it) } }

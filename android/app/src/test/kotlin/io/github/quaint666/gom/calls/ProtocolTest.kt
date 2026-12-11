@@ -46,6 +46,12 @@ class ProtocolTest {
     }
 
     @Test
+    fun the_camera_is_asked_for_and_limited_as_the_page_does() {
+        assertEquals(constant(page("calls/video.ts"), "VIDEO_MAX_BITRATE"), CallProtocol.VIDEO_MAX_BITRATE.toLong())
+        assertTrue("width: { ideal: ${CallProtocol.VIDEO_WIDTH} }, height: { ideal: ${CallProtocol.VIDEO_HEIGHT} }" in page("main.ts"))
+    }
+
+    @Test
     fun a_login_is_renewed_ten_minutes_before_it_runs_out_or_at_half_its_life() {
         assertEquals((3 * 3600 - 600) * 1000L, CallProtocol.renewAfterMs(3 * 3600))
         assertEquals(300_000L, CallProtocol.renewAfterMs(600))

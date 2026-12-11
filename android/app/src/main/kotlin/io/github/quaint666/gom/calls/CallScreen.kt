@@ -270,7 +270,8 @@ private fun VideoView(track: VideoTrack, modifier: Modifier, mirror: Boolean = f
     key(track) {
         var view by remember { mutableStateOf<SurfaceViewRenderer?>(null) }
         var wide by remember { mutableStateOf<Boolean?>(null) }
-        BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        // Black round a picture shown whole: what lies over a picture is white, and must stay readable.
+        BoxWithConstraints(modifier.background(Color.Black), contentAlignment = Alignment.Center) {
             val whole = wide != null && wide != (maxWidth > maxHeight)
             val scaling = if (whole) RendererCommon.ScalingType.SCALE_ASPECT_FIT else RendererCommon.ScalingType.SCALE_ASPECT_FILL
             AndroidView(factory = { context ->
