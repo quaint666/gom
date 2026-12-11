@@ -138,8 +138,11 @@ export function createCalls(deps: CallDeps): Calls {
   const live = (c: Current | null): c is Current => c !== null && c === cur && c.phase !== 'ended';
 
   let pageHidden = false;
-  /** The camera films only while the call is on screen. */
-  const watch = (c: Current) => c.video.pause(c.minimised || pageHidden);
+  /**
+   * On a phone the camera films only while the call is on screen. At a computer it stays on while you look at something else (another
+   * tab, the call as a bar), which the bar says.
+   */
+  const watch = (c: Current) => c.video.pause(deps.phone() && (c.minimised || pageHidden));
 
   function newVideo(of: () => Current): CallVideo {
     return createCallVideo({
@@ -507,7 +510,8 @@ export function createCalls(deps: CallDeps): Calls {
   function bar(c: Current): TemplateResult {
     return html`<div class="call-bar" data-call-bar>
       <button class="cb-open" type="button" data-call="open" aria-label=${say.calls.backTo(c.peer.name)} @click=${() => minimise(c, false)}>
-        ${icons.call()}<b>${c.peer.name}</b><span>· ${statusOf(c)}</span>${c.muted ? icons.micOff() : nothing}</button>
+        ${icons.call()}<b>${c.peer.name}</b><span>· ${statusOf(c)}</span>${c.muted ? icons.micOff() : nothing}
+        ${c.video.mine !== null ? html`<span class="cb-cam" role="img" aria-label=${say.calls.cameraOn} title=${say.calls.cameraOn}>${icons.videoCam()}</span>` : nothing}</button>
     </div>`;
   }
 
