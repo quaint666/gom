@@ -45,6 +45,9 @@ file is only the present: where things stand, what is next, what is limited and 
 
 Each is discussed first (design, decisions, what cannot be verified), then built.
 
+**Now: 1:1 video calls** (2026-12-11). Merged, not released. What is left, with what was found and never tried, is in
+`docs/voice-calls.md` section 2d.
+
 0. **Finish the 3.0.0 release** (H, 2026-12-10), in this order, each on H's word: production up with the baseline done; the release
    pull request merged; the commit production runs tagged `v3.0.0` and published on GitHub with the versions line; `gom-build v3.0.0
    publish` to Play's internal testing and the promotion to `alpha`; then the Play listing images (phone, tablet, Chromebook; English on
