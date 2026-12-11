@@ -512,6 +512,7 @@ export const vi = {
     incomingVideo: 'Cuộc gọi video đến',
     missedVideo: 'Cuộc gọi video nhỡ',
     camera: 'Máy ảnh',
+    cameraOn: 'Máy ảnh đang bật',
     flipCamera: 'Đổi máy ảnh',
     needCamera: 'Gom cần máy ảnh để quay video. Hãy cho phép trang này trong cài đặt trình duyệt.',
     voiceCall: 'Cuộc gọi thoại',

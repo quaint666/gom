@@ -55,6 +55,7 @@ body:has(.call-bar) .chat { inset-block-start: calc(48px + env(safe-area-inset-t
 .cb-open b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cb-open span { opacity: .9; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .cb-open .i { inline-size: 18px; block-size: 18px; flex: none; }
+.cb-cam { display: inline-flex; flex: none; }
 .cb-open:focus-visible { outline: 2px solid var(--on-btn); outline-offset: -4px; }
 /* Video (docs/voice-calls.md, 2c): your camera is a round button at the top right; your picture sits small under it. Their picture
    fills the call, and what lies over it is white on a dark glass so it reads on any picture. */

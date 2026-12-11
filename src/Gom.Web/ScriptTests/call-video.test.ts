@@ -137,8 +137,8 @@ describe('video calls: your camera', () => {
     expect(button(desk, 'flip')).toBeNull();
   });
 
-  it('pauses while the call is minimised or the page is hidden, and comes back', async () => {
-    const t = setup({ api: api() });
+  it('pauses on a phone while the call is minimised or the page is hidden, and comes back', async () => {
+    const t = setup({ api: api(), phone: true });
     await answered(t, true);
     await press(t, 'minimise');
     expect(t.cameras[0]!.track.stopped).toBe(true);
@@ -153,6 +153,21 @@ describe('video calls: your camera', () => {
     t.calls.hidden(false);
     await settle();
     expect(t.cameras).toHaveLength(3);
+  });
+
+  it('stays on at a computer, and the bar says the camera is on', async () => {
+    const t = setup({ api: api() });
+    await answered(t, true);
+    t.calls.hidden(true);
+    await press(t, 'minimise');
+    expect(t.cameras).toHaveLength(1);
+    expect(t.cameras[0]!.track.stopped).toBe(false);
+    expect(t.api.callCamera).toHaveBeenCalledTimes(1);
+    expect(t.host.querySelector('.call-bar [aria-label="Máy ảnh đang bật"]')).not.toBeNull();
+    await press(t, 'open');
+    await press(t, 'camera');
+    await press(t, 'minimise');
+    expect(t.host.querySelector('.call-bar [aria-label="Máy ảnh đang bật"]')).toBeNull();
   });
 
   it('is let go when the call ends', async () => {

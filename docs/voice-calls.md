@@ -211,7 +211,9 @@ computer size, with fake cameras **[verified: 2026-12-11; no relay, real camera,
 4. `POST /api/calls/{id}/camera` `{on}` tells the other side's device by a `camera` frame; the call as read carries `peerCamera` for a
    device that missed it, and `video`.
 5. The line in the chat says video when a camera was ever on; so do the ringing and missed-call words.
-6. Leaving the call screen pauses your camera and the sound goes on. The app has to stop it itself.
+6. Tucked away, the sound goes on. At a computer your camera stays on (another tab, the call as a bar, which shows a camera);
+   in a phone's browser it pauses. The app floats a video call in picture-in-picture with the camera on (H, 2026-12-11, replacing
+   "leaving pauses the camera"); at a computer a small floating window comes next.
 7. The screens (agreed on a mockup, 2026-12-11): your camera is a round button at the top right, on a voice call too, crossed out
    while off; front or back appears beside it on a phone. The bottom row is as before. Your picture is small under those buttons; theirs
    fills the call. Ringing a video call, the same button turns your camera off before you answer. The camera code is
