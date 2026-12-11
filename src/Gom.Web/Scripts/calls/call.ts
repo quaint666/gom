@@ -6,9 +6,10 @@ import * as icons from '../icons.js';
 import { say } from '../say.js';
 import { errorText } from '../text.js';
 import { avatar } from '../ui.js';
+import { createCallVideo, type CallVideo, type Facing, type VideoPeer } from './video.js';
 
 /**
- * Voice calls in the page (docs/voice-calls.md, section 2b): one call at a time, one-to-one with a friend, while a Gom page that takes
+ * Calls in the page, voice or video (docs/voice-calls.md, sections 2b and 2c; the camera is `video.ts`): one call at a time, one-to-one with a friend, while a Gom page that takes
  * calls is open. The steps go to the server as REST and its news comes back on the socket; the sound goes browser to browser. Each
  * offer and answer carries every address (no trickle ICE), so the page waits for them before sending, up to GATHER_MS.
  */
@@ -17,7 +18,7 @@ import { avatar } from '../ui.js';
 export interface CallPeer { name: string; avatar?: string | null }
 
 /** The part of RTCPeerConnection a call uses, so tests can stand in for it. */
-export interface PeerLike {
+export interface PeerLike extends VideoPeer {
   addTrack(track: MediaStreamTrack, stream: MediaStream): unknown;
   createOffer(options?: RTCOfferOptions): Promise<RTCSessionDescriptionInit>;
   createAnswer(): Promise<RTCSessionDescriptionInit>;
@@ -35,7 +36,7 @@ export interface PeerLike {
   close(): void;
 }
 
-export type CallApi = Pick<Api, 'callServers' | 'startCall' | 'getCall' | 'acceptCall' | 'declineCall' | 'hangUp' | 'callSdp' | 'callAlive'>;
+export type CallApi = Pick<Api, 'callServers' | 'startCall' | 'getCall' | 'acceptCall' | 'declineCall' | 'hangUp' | 'callSdp' | 'callAlive' | 'callCamera'>;
 
 export interface CallDeps {
   api: CallApi;
@@ -44,6 +45,10 @@ export interface CallDeps {
   peer(config: RTCConfiguration): PeerLike;
   /** The microphone; rejects when the person refuses it or there is none. */
   mic(): Promise<MediaStream>;
+  /** The camera facing this way; rejects when the person refuses it or there is none. */
+  camera(facing: Facing): Promise<MediaStream>;
+  /** A stream of this one track, for a video element. */
+  picture(track: MediaStreamTrack): MediaStream;
   /** Plays the other side's sound. */
   play(stream: MediaStream | null): void;
   ring: { incoming(): void; outgoing(): void; stop(): void };
@@ -64,8 +69,12 @@ export interface CallDeps {
 export interface Calls {
   /** Whether a call can be made from here now (always on a page; in the Android app, once the app has said it takes calls). */
   ready(): boolean;
-  /** Calls the friend of this one-to-one chat. Does nothing while a call is on. */
-  start(conversation: string, peer: CallPeer): Promise<void>;
+  /** Calls the friend of this one-to-one chat, with the camera on for a video call. Does nothing while a call is on. */
+  start(conversation: string, peer: CallPeer, video?: boolean): Promise<void>;
+  /** Whether a video call can be asked for from here. */
+  video(): boolean;
+  /** The page went out of sight, or came back: the camera is not left filming. */
+  hidden(on: boolean): void;
   /** A call frame from the socket. */
   frame(frame: CallFrame): void;
   /** True while a call is on (ringing or connected): the page must not reload by itself. */
@@ -114,6 +123,11 @@ interface Current {
   /** The newest mid-call offer or answer taken, so an older one arriving late is ignored. */
   rev: number;
   ringSeconds: number;
+  video: CallVideo;
+  /** It rang as a video call. */
+  videoCall: boolean;
+  /** "Video cannot be turned on in this call" is on the screen. */
+  noVideo: boolean;
 }
 
 export function createCalls(deps: CallDeps): Calls {
@@ -123,11 +137,25 @@ export function createCalls(deps: CallDeps): Calls {
 
   const live = (c: Current | null): c is Current => c !== null && c === cur && c.phase !== 'ended';
 
+  let pageHidden = false;
+  /** The camera films only while the call is on screen. */
+  const watch = (c: Current) => c.video.pause(c.minimised || pageHidden);
+
+  function newVideo(of: () => Current): CallVideo {
+    return createCallVideo({
+      camera: (facing) => deps.camera(facing),
+      picture: (track) => deps.picture(track),
+      tell: (on) => { const id = of().id; if (id !== null) void deps.api.callCamera(id, on); },
+      changed: () => { if (of() === cur) draw(); },
+    });
+  }
+
   function draw(): void { render(cur === null ? nothing : cur.minimised ? bar(cur) : screen(cur), deps.host); }
 
   /** Shrinks the call to the bar, or brings it back, and puts the focus on what was opened. */
   function minimise(c: Current, on: boolean): void {
     c.minimised = on;
+    watch(c);
     draw();
     deps.host.querySelector<HTMLElement>(on ? '[data-call="open"]' : '[data-call-first]')?.focus();
   }
@@ -145,6 +173,7 @@ export function createCalls(deps: CallDeps): Calls {
     c.pc = null;
     for (const track of c.stream?.getTracks() ?? []) track.stop();
     c.stream = null;
+    c.video.release();
     deps.play(null);
     deps.ring.stop();
     deps.title(null);
@@ -199,7 +228,8 @@ export function createCalls(deps: CallDeps): Calls {
     c.pc = pc;
     c.stream = stream;
     for (const track of stream.getAudioTracks()) pc.addTrack(track, stream);
-    pc.ontrack = (e) => { if (live(c)) deps.play(e.streams[0] ?? null); };
+    // Their picture can come with no stream of its own: that must not take the sound's place.
+    pc.ontrack = (e) => { if (live(c) && e.streams[0] !== undefined) deps.play(e.streams[0]); };
     pc.onconnectionstatechange = () => {
       if (!live(c)) return;
       const state = pc.connectionState;
@@ -307,10 +337,18 @@ export function createCalls(deps: CallDeps): Calls {
     (deps.host.querySelector<HTMLElement>('[data-call-first]'))?.focus();
   }
 
-  async function start(conversation: string, peer: CallPeer): Promise<void> {
+  /** A call as it begins, before anything has happened to it. */
+  function fresh(over: Pick<Current, 'id' | 'conversation' | 'peer' | 'mine' | 'phase' | 'status' | 'videoCall'>): Current {
+    const c: Current = { ...over, problem: false, muted: false, connectedAt: null, pc: null, stream: null, timers: [], cancelled: false, minimised: false,
+      downSince: null, rev: 0, ringSeconds: 45, noVideo: false, video: newVideo(() => c) };
+    if (over.videoCall) c.video.want(true);
+    watch(c);
+    return c;
+  }
+
+  async function start(conversation: string, peer: CallPeer, video = false): Promise<void> {
     if (cur !== null) return;
-    const c: Current = { id: null, conversation, peer, mine: true, phase: 'outgoing', status: say.calls.calling, problem: false, muted: false,
-      connectedAt: null, pc: null, stream: null, timers: [], cancelled: false, minimised: false, downSince: null, rev: 0, ringSeconds: 45 };
+    const c = fresh({ id: null, conversation, peer, mine: true, phase: 'outgoing', status: say.calls.calling, videoCall: video });
     begin(c);
     deps.guardLeaving(true);
     const stream = await microphone(c);
@@ -320,10 +358,11 @@ export function createCalls(deps: CallDeps): Calls {
     if (!servers.ok) { for (const t of stream.getTracks()) t.stop(); failed(c, servers); return; }
     const pc = connect(c, servers.data.iceServers, stream);
     renewLater(c, servers.data.seconds);
+    c.video.offered(pc, stream, servers.data.video);
     await pc.setLocalDescription(await pc.createOffer());
     const offer = await gathered(pc);
     if (!live(c)) return;
-    const started = await deps.api.startCall(conversation, deps.newId(), offer);
+    const started = await deps.api.startCall(conversation, deps.newId(), offer, video && servers.data.video);
     if (!started.ok) { if (live(c)) failed(c, started); return; }
     const call = started.data;
     if (c.cancelled || !live(c)) { void deps.api.hangUp(call.id); return; }
@@ -355,6 +394,8 @@ export function createCalls(deps: CallDeps): Calls {
     const pc = connect(c, servers.data.iceServers, stream);
     renewLater(c, servers.data.seconds);
     await pc.setRemoteDescription({ type: 'offer', sdp: info.data.offer });
+    c.video.answering(pc, servers.data.video);
+    c.video.peerCamera(info.data.peerCamera);
     await pc.setLocalDescription(await pc.createAnswer());
     const sdp = await gathered(pc);
     if (!live(c)) return;
@@ -367,6 +408,7 @@ export function createCalls(deps: CallDeps): Calls {
       else failed(c, accepted);
       return;
     }
+    c.video.answered();
     keepAlive(c, accepted.data.aliveSeconds);
   }
 
@@ -401,7 +443,7 @@ export function createCalls(deps: CallDeps): Calls {
   function controls(c: Current): TemplateResult {
     if (c.phase === 'incoming') return html`<div class="call-ctl wide">
       ${button('hang', icons.call(), say.calls.decline, () => hangUp(c))}
-      ${button('answer', icons.call(), say.calls.answer, () => void answer(c), { first: true })}</div>`;
+      ${button('answer', c.videoCall ? icons.videoCam() : icons.call(), say.calls.answer, () => void answer(c), { first: true })}</div>`;
     if (c.phase === 'ended') return c.problem
       ? html`<div class="call-ctl">${button('close', icons.close(), say.calls.close, () => close(c), { first: true })}</div>`
       : html``;
@@ -418,16 +460,44 @@ export function createCalls(deps: CallDeps): Calls {
 
   const going = (c: Current): boolean => c.phase === 'active' || c.phase === 'connecting' || c.phase === 'outgoing';
 
+  const tool = (name: string, icon: TemplateResult, label: string, onClick: () => void, extra: { pressed?: boolean; off?: boolean } = {}) => html`
+    <button class="call-tool" type="button" data-call=${name} aria-label=${label} title=${label}
+      aria-pressed=${extra.pressed === undefined ? nothing : extra.pressed ? 'true' : 'false'} aria-disabled=${extra.off === true ? 'true' : nothing} @click=${onClick}>${icon}</button>`;
+
+  /** The buttons at the top right: your camera, and front or back on a phone while it is on. */
+  function tools(c: Current): TemplateResult | typeof nothing {
+    const ringingVideo = c.phase === 'incoming' && c.videoCall;
+    if (!ringingVideo && !(going(c) && c.video.possible !== null)) return nothing;
+    const off = c.video.possible === false;
+    const on = c.video.wanted && !off;
+    return html`<div class="call-tools">
+      ${on && c.video.mine !== null && deps.phone() ? tool('flip', icons.flipCamera(), say.calls.flipCamera, () => c.video.flip()) : nothing}
+      ${tool('camera', on ? icons.videoCam() : icons.videoCamOff(), say.calls.camera, () => {
+        if (off) { c.noVideo = true; draw(); return; }
+        c.video.want(!c.video.wanted);
+      }, off ? { off } : { pressed: on })}</div>`;
+  }
+
+  const film = (cls: string, stream: MediaStream) => html`<video class=${cls} autoplay playsinline .muted=${true} .srcObject=${stream}></video>`;
+
   function screen(c: Current): TemplateResult {
     const down = c.downSince !== null;
-    return html`<div class="call-screen" role="dialog" aria-modal="true" aria-label=${c.phase === 'incoming' ? say.calls.incoming : say.calls.voiceCall} data-phase=${c.phase}>
-      <div class="call-box">
+    const theirs = going(c) ? c.video.theirs : null;
+    const mine = going(c) ? c.video.mine : null;
+    const ringing = c.videoCall ? say.calls.incomingVideo : say.calls.incoming;
+    return html`<div class="call-screen" role="dialog" aria-modal="true" aria-label=${c.phase === 'incoming' ? ringing : c.videoCall ? say.calls.videoCall : say.calls.voiceCall} data-phase=${c.phase}>
+      <div class="call-box ${theirs !== null ? 'with-picture' : ''}">
+        ${theirs !== null ? film('call-picture', theirs) : nothing}
         ${going(c) ? html`<button class="call-min" type="button" data-call="minimise" aria-label=${say.calls.minimise} @click=${() => minimise(c, true)}>${icons.chevronDown()}</button>` : nothing}
-        <div class="call-who">${avatar(c.peer.name, false, true, c.peer.avatar)}
+        ${tools(c)}
+        ${mine !== null ? html`<div class="call-self">${film(c.video.front ? 'front' : '', mine)}</div>` : nothing}
+        <div class="call-who">${theirs !== null ? nothing : avatar(c.peer.name, false, true, c.peer.avatar)}
           <h2>${c.peer.name}</h2>
           <p class="call-state ${c.problem ? 'problem' : ''} ${down ? 'warn' : ''}" role=${c.problem ? 'alert' : 'status'} data-call-state>${down ? icons.wifiOff() : nothing}${statusOf(c)}</p></div>
         <div class="call-grow"></div>
         ${down ? html`<p class="call-note">${say.calls.reconnectNote}</p>`
+          : going(c) && c.video.refused ? html`<p class="call-note" role="alert">${say.calls.needCamera}</p>`
+          : going(c) && c.noVideo ? html`<p class="call-note" role="alert">${say.errors.noVideo}</p>`
           : deps.phone() && going(c) ? html`<p class="call-note">${say.calls.keepOpen}</p>` : nothing}
         ${controls(c)}
       </div></div>`;
@@ -444,13 +514,15 @@ export function createCalls(deps: CallDeps): Calls {
   return {
     ready: () => true,
     start,
+    video: () => true,
+    hidden(on) { pageHidden = on; if (cur !== null) watch(cur); },
     frame(f) {
       const c = cur;
       if (f.kind === 'incoming') {
         if (c !== null) return;   // the server makes a second call "busy" for the person already in one
         if (!deps.takesCalls()) return;   // this browser does not ring: the app, or another device, takes the call
-        const next: Current = { id: f.id, conversation: f.c, peer: { name: f.from.displayName }, mine: false, phase: 'incoming', status: say.calls.incoming,
-          problem: false, muted: false, connectedAt: null, pc: null, stream: null, timers: [], cancelled: false, minimised: false, downSince: null, rev: 0, ringSeconds: 45 };
+        const next = fresh({ id: f.id, conversation: f.c, peer: { name: f.from.displayName }, mine: false, phase: 'incoming',
+          status: f.video ? say.calls.incomingVideo : say.calls.incoming, videoCall: f.video });
         begin(next);
         deps.ring.incoming();
         deps.title(say.calls.tabRinging(f.from.displayName));
@@ -466,8 +538,10 @@ export function createCalls(deps: CallDeps): Calls {
         c.status = say.calls.connecting;
         deadline(c);
         draw();
+        c.video.answered();
         void c.pc.setRemoteDescription({ type: 'answer', sdp: f.sdp });
-      } else if (f.kind === 'sdp') void renegotiate(c, f.type, f.sdp, f.rev);
+      } else if (f.kind === 'camera') c.video.peerCamera(f.on);
+      else if (f.kind === 'sdp') void renegotiate(c, f.type, f.sdp, f.rev);
       else if (f.kind === 'answered_elsewhere' && c.phase === 'incoming') finish(c, '');
       else if (f.kind === 'ended') finish(c, endingText(c, f.outcome));
     },

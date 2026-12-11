@@ -27,6 +27,10 @@ export const phone = () => icon('M8 3h8v18H8z', 'M11 18h2');
 /** A handset: a voice call. */
 export const call = () => icon('M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z');
 /** The microphone, and the microphone off (muted). */
+const VIDEO_CAM_PATHS = ['M4 7h10a1 1 0 011 1v8a1 1 0 01-1 1H4a1 1 0 01-1-1V8a1 1 0 011-1z', 'M15 10.5l6-3.5v10l-6-3.5'];
+export const videoCam = () => icon(...VIDEO_CAM_PATHS);
+export const videoCamOff = () => icon(...VIDEO_CAM_PATHS, 'M3 3l18 18');
+export const flipCamera = () => icon('M20 8a8 8 0 00-14-2L4 8', 'M4 3v5h5', 'M4 16a8 8 0 0014 2l2-2', 'M20 21v-5h-5');
 export const mic = () => icon('M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3z', 'M5 11a7 7 0 0014 0', 'M12 18v3');
 export const micOff = () => icon('M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3z', 'M5 11a7 7 0 0014 0', 'M12 18v3', 'M3 3l18 18');
 /** A call that came in, and one that went out. */

@@ -168,6 +168,8 @@ const webCalls: Calls | undefined = browserCanCall && SHELL_PAGES.includes(docum
       api, host,
       peer: (config) => new RTCPeerConnection(config) as unknown as PeerLike,
       mic: () => navigator.mediaDevices.getUserMedia({ audio: true }),
+      camera: (facing) => navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 } } }),
+      picture: (track) => new MediaStream([track]),
       play: (stream) => { sound.srcObject = stream; if (stream !== null) void sound.play().catch(() => undefined); },
       ring: createRing(),
       title: (text) => { document.title = text ?? ownTitle; },
@@ -179,6 +181,7 @@ const webCalls: Calls | undefined = browserCanCall && SHELL_PAGES.includes(docum
       newId: () => crypto.randomUUID(),
     });
     addEventListener('pagehide', () => made.leaving());
+    document.addEventListener('visibilitychange', () => made.hidden(document.visibilityState === 'hidden'));
     return made;
   })() : undefined;
 const calls: Calls | undefined = webCalls ?? appPusher?.calls;
@@ -192,7 +195,7 @@ const chatDeps = (): ChatDeps => ({
   // Voice messages, where this browser (or the app's web view) can record.
   ...(typeof MediaRecorder === 'function' && navigator.mediaDevices?.getUserMedia !== undefined ? { recordVoice } : {}),
   ...(calls === undefined ? {} : { calls }),
-  live: (handlers) => createLive(`${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/ws?page=${limits().pageVersion}${webCalls === undefined ? '' : '&calls=1'}`,
+  live: (handlers) => createLive(`${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/ws?page=${limits().pageVersion}${webCalls === undefined ? '' : '&calls=2'}`,
     { ...handlers, version: (v) => updates.heard(v), tooOld: () => { handlers.tooOld?.(); updates.tooOld(); } }),
   nav: { path: () => location.pathname, push: (path) => history.pushState(null, '', path), replace: (path) => history.replaceState(null, '', path), back: () => history.back(), onPop: (callback) => addEventListener('popstate', callback) },
   now: () => new Date(),

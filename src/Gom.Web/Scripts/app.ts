@@ -16,7 +16,8 @@ import type { DeviceSubscription, Pusher } from './push.js';
  *   do not know it simply ignore).
  * - Calls, added after protocol 1 shipped (docs/voice-calls.md, PR 6): an app that takes calls says `calls: true` in its hello, and
  *   the page's call buttons then send `{t: 'call', c, name, avatar}` (call the friend of this chat). The app makes the call itself,
- *   natively; an app that does not know the message ignores it, and an older app never says `calls`, so the page offers no call.
+ *   natively; an app that does not know the message ignores it, and an older app never says `calls`, so the page offers no call. An app
+ *   that also says `video: true` takes video: the page offers video calls (`{t: 'call', …, video: true}`) and registers it as such.
  * - Share into Gom, added after protocol 1 shipped: another app's "Share" sheet lists Gom, and the app keeps what was shared. The
  *   chat page, once its list is drawn, says `{t: 'share-ready'}`; the app then answers `{t: 'share', text?, files: [{url, name, type}]}`
  *   (each `url` is a path on Gom's own origin that only the app answers, see {@link takeShareFiles}). The page asks which conversation,
@@ -44,6 +45,8 @@ export interface AppHello {
   fid?: string;
   /** Whether this app makes and takes voice calls (it then has the microphone, Android's call system and FCM ringing). */
   calls?: boolean;
+  /** Whether its calls take video too. */
+  video?: boolean;
 }
 
 /** The app's object, when this page runs inside it. */
@@ -144,7 +147,8 @@ export function createAppPusher(port: AppPort, w: Window & typeof globalThis = w
   const registered: Array<(s: DeviceSubscription) => void> = [];
   const images: Array<(f: File) => void> = [];
   const shared: Array<(s: AppShare) => void> = [];
-  const tell = (id: string): void => { for (const r of registered) r({ app: id }); };
+  const device = (id: string): DeviceSubscription => (hello?.video === true ? { app: id, video: true } : { app: id });
+  const tell = (id: string): void => { for (const r of registered) r(device(id)); };
   const send = (m: object): void => { try { port.postMessage(JSON.stringify(m)); } catch { /* the app is going away */ } };
 
   port.onmessage = (event) => {
@@ -186,7 +190,7 @@ export function createAppPusher(port: AppPort, w: Window & typeof globalThis = w
       if (answer?.t === 'enabled') {
         fid = answer.fid;
         if (hello) hello = { ...hello, permission: 'granted' };
-        return { app: answer.fid };
+        return device(answer.fid);
       }
       if (answer?.t === 'denied') {
         if (hello) hello = { ...hello, permission: 'denied' };
@@ -194,20 +198,22 @@ export function createAppPusher(port: AppPort, w: Window & typeof globalThis = w
       }
       return 'failed';
     },
-    current: async () => (fid ? { app: fid } : null),
+    current: async () => (fid ? device(fid) : null),
     async unsubscribe() { fid = undefined; send({ t: 'disable' }); },
     clear(conversation) { send({ t: 'clear', c: conversation }); },
     viewing(conversation) { send({ t: 'viewing', c: conversation ?? '' }); },
     onRegistration(callback) {
       registered.push(callback);
-      if (fid) callback({ app: fid });
+      if (fid) callback(device(fid));
     },
     onKeyboardImage(callback) { images.push(callback); },
     shares: { onShare(callback) { shared.push(callback); }, ready() { send({ t: 'share-ready' }); }, done() { send({ t: 'share-done' }); } },
     calls: {
       ready: () => hello?.calls === true,
-      async start(conversation: string, peer: CallPeer) {
-        if (hello?.calls === true) send({ t: 'call', c: conversation, name: peer.name, avatar: peer.avatar ?? null });
+      video: () => hello?.video === true,
+      hidden: () => undefined,
+      async start(conversation: string, peer: CallPeer, video = false) {
+        if (hello?.calls === true) send({ t: 'call', c: conversation, name: peer.name, avatar: peer.avatar ?? null, ...(video ? { video: true } : {}) });
       },
       // The app has its own socket during a call and rings by FCM: the page's frames, reloads and closing are not the call's.
       frame: () => undefined,

@@ -195,7 +195,8 @@ Not known yet: whether Chrome and Samsung Internet on Android play a web call th
 
 ## 2c. Video (agreed with H on 2026-12-11)
 
-One-to-one only. The server half is built; the page and the app are still to do.
+One-to-one only. The server and the page are built; the app is still to do. A call was made between two Chrome pages on a local server, at phone and
+computer size, with fake cameras **[verified: 2026-12-11; no relay, real camera, Safari or Firefox in the real page]**.
 
 1. Either side turns their own camera on or off at any time, with no accept step (only friends can call). A camera never comes on
    because the other side's did. A call can be started with the camera on; answering such a call turns yours on; a refused camera
@@ -211,7 +212,11 @@ One-to-one only. The server half is built; the page and the app are still to do.
    device that missed it, and `video`.
 5. The line in the chat says video when a camera was ever on; so do the ringing and missed-call words.
 6. Leaving the call screen pauses your camera and the sound goes on. The app has to stop it itself.
-7. 720p, at most 1.5 Mbps. In the app, the call is marked as video in Telecom (`requestCallType`) while either camera is on; the front or
+7. The screens (agreed on a mockup, 2026-12-11): your camera is a round button at the top right, on a voice call too, crossed out
+   while off; front or back appears beside it on a phone. The bottom row is as before. Your picture is small under those buttons; theirs
+   fills the call. Ringing a video call, the same button turns your camera off before you answer. The camera code is
+   `Scripts/calls/video.ts`.
+8. 720p, at most 1.5 Mbps. In the app, the call is marked as video in Telecom (`requestCallType`) while either camera is on; the front or
    back camera can be switched.
 
 ## 3. Cloudflare TURN, the facts (docs updated June to November 2026 [verified: developers.cloudflare.com])

@@ -508,6 +508,12 @@ export const vi = {
   },
   /** A voice call's line in the chat and the list, worded for whoever reads it (design-notes rule 16). */
   calls: {
+    videoCall: 'Cuộc gọi video',
+    incomingVideo: 'Cuộc gọi video đến',
+    missedVideo: 'Cuộc gọi video nhỡ',
+    camera: 'Máy ảnh',
+    flipCamera: 'Đổi máy ảnh',
+    needCamera: 'Gom cần máy ảnh để quay video. Hãy cho phép trang này trong cài đặt trình duyệt.',
     voiceCall: 'Cuộc gọi thoại',
     noAnswer: 'Không trả lời',
     declinedByThem: 'Cuộc gọi bị từ chối',
@@ -1073,7 +1079,7 @@ export const vi = {
         'Phiên đăng nhập: loại thiết bị (ví dụ "Chrome trên Android") và thời điểm đăng nhập, dùng gần nhất. Gom không lưu địa chỉ IP cùng tài khoản; địa chỉ IP chỉ được giữ tạm trong bộ nhớ để chặn việc dò mật khẩu và gửi yêu cầu tham gia ồ ạt.',
         'Thông báo: địa chỉ trình duyệt cấp để gửi thông báo tới thiết bị của bạn, và mức chi tiết bạn chọn.',
         'Ứng dụng Android: mã mà Firebase cấp cho điện thoại để đánh thức nó khi có tin nhắn hay cuộc gọi.',
-        'Cuộc gọi thoại (ứng dụng Android): ai gọi ai, lúc nào, bao lâu và kết thúc thế nào. Gom không ghi âm cuộc gọi.',
+        'Cuộc gọi thoại và video: ai gọi ai, lúc nào, bao lâu, kết thúc thế nào và có bật máy ảnh không. Gom không ghi lại cuộc gọi.',
       ] },
       { heading: 'Ai thấy được', about: 'access', items: [
         'Tin nhắn trong một cuộc trò chuyện chỉ những người trong cuộc trò chuyện đó thấy.',
@@ -1084,7 +1090,7 @@ export const vi = {
       { heading: 'Dịch vụ bên ngoài', items: [
         'Thông báo trên trình duyệt đi qua dịch vụ đẩy của hãng làm trình duyệt (Google, Mozilla, Apple hoặc Microsoft). Nội dung được mã hóa cho riêng thiết bị của bạn; dịch vụ đó không đọc được.',
         'Ứng dụng Android dùng Firebase Cloud Messaging của Google để đánh thức điện thoại. Gom chỉ gửi qua đó mã số của tin nhắn hay cuộc gọi; ứng dụng tự lấy nội dung từ Gom.',
-        'Cuộc gọi đi thẳng giữa hai điện thoại khi có thể; khi không, âm thanh được chuyển tiếp qua Cloudflare. Âm thanh được mã hóa nên Cloudflare không nghe được; Cloudflare thấy địa chỉ IP và thời gian kết nối.',
+        'Cuộc gọi đi thẳng giữa hai điện thoại khi có thể; khi không, âm thanh và hình được chuyển tiếp qua Cloudflare. Cả hai được mã hóa nên Cloudflare không nghe hay xem được; Cloudflare thấy địa chỉ IP và thời gian kết nối.',
         'Google Play phát hành ứng dụng Android và có chính sách riêng.',
         'Gom không dùng công cụ phân tích, theo dõi hay quảng cáo nào.',
       ] },

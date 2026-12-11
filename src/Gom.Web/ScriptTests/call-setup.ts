@@ -1,0 +1,139 @@
+import { vi } from 'vitest';
+import type { CallInfo, CallServers } from '../Scripts/api.js';
+import { createCalls, type CallApi, type CallDeps, type PeerLike } from '../Scripts/calls/call.js';
+import { flush, ok } from './helpers.js';
+
+/** A page's calls with everything outside them faked: the server, the connection, the microphone, the camera and the clock. */
+
+export const CHAT = 'c-1';
+export const ID = 'call-1';
+export const servers: CallServers = { iceServers: [{ urls: 'stun:stun.example:3478' }], relay: false, seconds: 10_800, video: false };
+export const info = (over: Partial<CallInfo> = {}): CallInfo => ({
+  id: ID, conversationId: CHAT, state: 'ringing', outcome: null, callerId: 'u-me', calleeId: 'u-mom', caller: { id: 'u-me', displayName: 'Con' },
+  offer: null, answer: null, video: false, peerCamera: false, ringSeconds: 45, aliveSeconds: 30, ...over,
+});
+
+/** A WebRTC connection that does what a test tells it: gathering finishes when `gatherNow()` is called, the state moves on `state()`. */
+/** A connection's video slot: what is on it now, and its bitrate limit. */
+export class FakeVideo {
+  sent: (MediaStreamTrack | null)[] = [];
+  parameters = { encodings: [{}] as { maxBitrate?: number }[] };
+  receiver = { track: { kind: 'video' } as MediaStreamTrack };
+  sender = {
+    replaceTrack: async (track: MediaStreamTrack | null) => { this.sent.push(track); },
+    getParameters: () => this.parameters as unknown as RTCRtpSendParameters,
+    setParameters: async (p: RTCRtpSendParameters) => { this.parameters = p as unknown as typeof this.parameters; },
+  };
+  constructor(public direction: RTCRtpTransceiverDirection) {}
+}
+
+export class FakePeer implements PeerLike {
+  local: RTCSessionDescriptionInit | null = null;
+  remote: RTCSessionDescriptionInit[] = [];
+  tracks: MediaStreamTrack[] = [];
+  closed = false;
+  iceGatheringState = 'new';
+  connectionState = 'new';
+  signalingState = 'stable';
+  configs: RTCConfiguration[] = [];
+  offers: (RTCOfferOptions | undefined)[] = [];
+  restarts = 0;
+  onicegatheringstatechange: (() => void) | null = null;
+  onconnectionstatechange: (() => void) | null = null;
+  ontrack: ((e: { streams: readonly MediaStream[] }) => void) | null = null;
+  constructor(readonly config: RTCConfiguration) {}
+  get localDescription() { return this.local === null ? null : { sdp: `${this.local.sdp}+addresses` }; }
+  addTrack(track: MediaStreamTrack) { this.tracks.push(track); }
+  video: FakeVideo[] = [];
+  addTransceiver(_kind: 'video', init: RTCRtpTransceiverInit) { const t = new FakeVideo(init.direction ?? 'sendrecv'); this.video.push(t); return t; }
+  getTransceivers() { return this.video; }
+  async createOffer(options?: RTCOfferOptions) { this.offers.push(options); return { type: 'offer' as const, sdp: options?.iceRestart ? 'v=0 offer again' : 'v=0 offer' }; }
+  async createAnswer() { return { type: 'answer' as const, sdp: 'v=0 answer' }; }
+  async setLocalDescription(d: RTCSessionDescriptionInit) { this.local = d; this.iceGatheringState = 'gathering'; this.signalingState = d.type === 'offer' ? 'have-local-offer' : 'stable'; }
+  async setRemoteDescription(d: RTCSessionDescriptionInit) {
+    this.remote.push(d);
+    this.signalingState = d.type === 'offer' ? 'have-remote-offer' : 'stable';
+    if (d.type === 'offer' && d.sdp?.includes('video') && this.video.length === 0) this.video.push(new FakeVideo('recvonly'));
+  }
+  setConfiguration(c: RTCConfiguration) { this.configs.push(c); }
+  restartIce() { this.restarts++; }
+  close() { this.closed = true; }
+  gatherNow() { this.iceGatheringState = 'complete'; this.onicegatheringstatechange?.(); }
+  state(s: string) { this.connectionState = s; this.onconnectionstatechange?.(); }
+}
+
+export function fakeTrack() { return { enabled: true, stopped: false, stop() { this.stopped = true; } }; }
+
+export function setup(over: { api?: Partial<{ [K in keyof CallApi]: ReturnType<typeof vi.fn> }>; mic?: () => Promise<MediaStream>; phone?: boolean; takesCalls?: boolean; camera?: (facing: string) => Promise<MediaStream> } = {}) {
+  const host = document.createElement('div');
+  document.body.replaceChildren(host);
+  const peers: FakePeer[] = [];
+  const track = fakeTrack();
+  const stream = { getTracks: () => [track], getAudioTracks: () => [track] } as unknown as MediaStream;
+  /** Every camera opened, in order. */
+  const cameras: { facing: string; track: ReturnType<typeof fakeTrack> }[] = [];
+  const openCamera = async (facing: string) => {
+    const lens = fakeTrack();
+    cameras.push({ facing, track: lens });
+    return { getTracks: () => [lens], getVideoTracks: () => [lens] } as unknown as MediaStream;
+  };
+  let clock = 0;
+  const timers = new Map<number, { at: number; fn: () => void }>();
+  let nextTimer = 1;
+  const api = {
+    callServers: vi.fn(async () => ok(servers)),
+    startCall: vi.fn(async () => ok(info())),
+    getCall: vi.fn(async () => ok(info({ offer: 'v=0 their offer' }))),
+    acceptCall: vi.fn(async () => ok(info({ state: 'active' }))),
+    declineCall: vi.fn(async () => ok(undefined)),
+    hangUp: vi.fn(async () => ok(undefined)),
+    callSdp: vi.fn(async () => ok({ rev: 1 })),
+    callAlive: vi.fn(async () => ok(undefined)),
+    callCamera: vi.fn(async () => ok(undefined)),
+    ...over.api,
+  };
+  const ring = { incoming: vi.fn<() => void>(), outgoing: vi.fn<() => void>(), stop: vi.fn<() => void>() };
+  const deps: CallDeps & { ring: typeof ring } = {
+    api: api as unknown as CallApi, host,
+    peer: (config) => { const p = new FakePeer(config); peers.push(p); return p; },
+    mic: over.mic ?? (async () => stream),
+    play: vi.fn(),
+    camera: over.camera ?? openCamera,
+    picture: (t) => ({ of: t }) as unknown as MediaStream,
+    ring,
+    title: vi.fn(),
+    guardLeaving: vi.fn(),
+    phone: () => over.phone ?? false,
+    takesCalls: () => over.takesCalls ?? true,
+    now: () => clock,
+    timer: { set: (fn, ms) => { const id = nextTimer++; timers.set(id, { at: clock + ms, fn }); return id; }, clear: (id) => { timers.delete(id); } },
+    newId: () => 'client-1',
+  };
+  /** Moves the clock on, running each timer that comes due, in order. */
+  const pass = async (ms: number) => {
+    const until = clock + ms;
+    for (;;) {
+      const due = [...timers.entries()].filter(([, t]) => t.at <= until).sort((a, b) => a[1].at - b[1].at)[0];
+      if (due === undefined) break;
+      timers.delete(due[0]);
+      clock = due[1].at;
+      due[1].fn();
+      for (let i = 0; i < 6; i++) await Promise.resolve();   // what the timer started settles (faster than a full flush, over hours)
+    }
+    clock = until;
+    await flush();
+  };
+  const calls = createCalls(deps);
+  const text = () => host.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  const press = async (which: string) => { host.querySelector<HTMLButtonElement>(`[data-call="${which}"]`)!.click(); await flush(); };
+  return { calls, api, deps, host, peers, track, cameras, pass, text, press };
+}
+
+/** Calls and waits until the offer has gone and it rings on the other side. */
+export async function ringingOut(t: ReturnType<typeof setup>) {
+  const started = t.calls.start(CHAT, { name: 'Mẹ' });
+  await flush(); await flush();
+  t.peers[0]!.gatherNow();
+  await started;
+}
+

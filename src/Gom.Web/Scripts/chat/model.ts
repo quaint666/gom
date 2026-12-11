@@ -143,17 +143,17 @@ export const missedByMe = (call: CallLine, me: string): boolean => call.callerId
 export function callTitle(call: CallLine, me: string): string {
   const mine = call.callerId === me;
   switch (call.outcome) {
-    case 'completed': return say.calls.voiceCall;
-    case 'missed': return mine ? say.calls.noAnswer : say.calls.missed;
+    case 'completed': return call.video ? say.calls.videoCall : say.calls.voiceCall;
+    case 'missed': return mine ? say.calls.noAnswer : call.video ? say.calls.missedVideo : say.calls.missed;
     case 'declined': return mine ? say.calls.declinedByThem : say.calls.youDeclined;
-    case 'busy': return mine ? say.calls.busy : say.calls.missed;
+    case 'busy': return mine ? say.calls.busy : call.video ? say.calls.missedVideo : say.calls.missed;
     case 'failed': return say.calls.failed;
   }
 }
 
 /** The list's preview of a call: its words, and how long for one that was answered. */
 export const callPreview = (call: CallLine, me: string): string =>
-  call.outcome === 'completed' ? `${say.calls.voiceCall} · ${callLength(call.seconds)}` : callTitle(call, me);
+  call.outcome === 'completed' ? `${call.video ? say.calls.videoCall : say.calls.voiceCall} · ${callLength(call.seconds)}` : callTitle(call, me);
 
 /** A notice in words, from the point of view of whoever reads it ("Bạn" and "bạn" for yourself). */
 export function noticeText(m: ChatMessage, me: string): string {

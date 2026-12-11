@@ -211,7 +211,7 @@ describe('app: the server side of its registration', () => {
     await api.removePush({ app: 'fid-1' });
     await api.removePush(null);
     const calls = fetchFn.mock.calls.map((c) => { const [url, init] = c as unknown as [string, RequestInit]; return [url, init.method, init.body ? JSON.parse(init.body as string) : undefined]; });
-    expect(calls).toEqual([['/api/push/fcm', 'PUT', { token: 'fid-1', level: 'name' }], ['/api/push/fcm', 'DELETE', undefined], ['/api/push', 'DELETE', undefined]]);
+    expect(calls).toEqual([['/api/push/fcm', 'PUT', { token: 'fid-1', level: 'name', video: false }], ['/api/push/fcm', 'DELETE', undefined], ['/api/push', 'DELETE', undefined]]);
   });
 
   it('turning notifications off in Settings inside the app forgets the app, not a browser', async () => {

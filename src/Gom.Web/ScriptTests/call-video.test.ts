@@ -1,0 +1,194 @@
+import { describe, expect, it, vi } from 'vitest';
+import { CHAT, ID, info, ringingOut, servers, setup } from './call-setup.js';
+import { fail, flush, ok } from './helpers.js';
+
+const VIDEO_OFFER = 'v=0 their offer with video';
+
+type T = ReturnType<typeof setup>;
+const api = (video = true) => ({ callServers: vi.fn(async () => ok({ ...servers, video })) });
+const settle = async () => { for (let i = 0; i < 4; i++) await flush(); };
+const button = (t: T, which: string) => t.host.querySelector<HTMLButtonElement>(`[data-call="${which}"]`);
+const press = async (t: T, which: string) => { button(t, which)!.click(); await settle(); };
+const sent = (t: T) => t.peers[0]!.video[0]!.sent;
+
+/** Calls (with the camera already on when asked) and has them answer. */
+async function answered(t: T, video = false) {
+  const started = t.calls.start(CHAT, { name: 'Mẹ' }, video);
+  await settle();
+  t.peers[0]!.gatherNow();
+  await started;
+  t.calls.frame({ kind: 'accepted', id: ID, c: CHAT, sdp: 'v=0 their answer' });
+  await settle();
+  t.peers[0]!.state('connected');
+  await settle();
+}
+
+/** Their call rings here. */
+function ringingIn(t: T, video: boolean) {
+  t.calls.frame({ kind: 'incoming', id: ID, c: CHAT, from: { id: 'u-mom', displayName: 'Mẹ' }, video });
+}
+
+async function pickUp(t: T) {
+  button(t, 'answer')!.click();
+  await settle();
+  t.peers[0]!.gatherNow();
+  await settle();
+}
+
+const answering = () => setup({ api: { ...api(), getCall: vi.fn(async () => ok(info({ offer: VIDEO_OFFER, video: true }))) } });
+
+describe('video calls: the slot', () => {
+  it('makes a video slot with the offer only when the other side takes video', async () => {
+    const t = setup({ api: api() });
+    await ringingOut(t);
+    expect(t.peers[0]!.video.map((v) => v.direction)).toEqual(['sendrecv']);
+    expect(t.cameras).toHaveLength(0);
+
+    const old = setup({ api: api(false) });
+    await ringingOut(old);
+    expect(old.peers[0]!.video).toHaveLength(0);
+    expect(button(old, 'camera')!.getAttribute('aria-disabled')).toBe('true');
+    await press(old, 'camera');
+    expect(old.text()).toContain('không bật được video');
+    expect(old.cameras).toHaveLength(0);
+  });
+
+  it('answers a video offer ready to send as well as receive', async () => {
+    const t = answering();
+    ringingIn(t, false);
+    await pickUp(t);
+    expect(t.peers[0]!.video[0]!.direction).toBe('sendrecv');
+    expect(t.cameras).toHaveLength(0);
+  });
+});
+
+describe('video calls: your camera', () => {
+  it('turns on and off by the top button, and tells the other side', async () => {
+    const t = setup({ api: api() });
+    await answered(t);
+    expect(button(t, 'camera')!.getAttribute('aria-pressed')).toBe('false');
+
+    await press(t, 'camera');
+    expect(t.cameras.map((c) => c.facing)).toEqual(['user']);
+    expect(sent(t)).toEqual([t.cameras[0]!.track]);
+    expect(t.api.callCamera).toHaveBeenLastCalledWith(ID, true);
+    expect(button(t, 'camera')!.getAttribute('aria-pressed')).toBe('true');
+    expect(t.host.querySelector('.call-self video')).not.toBeNull();
+    expect(t.peers[0]!.video[0]!.parameters.encodings[0]!.maxBitrate).toBe(1_500_000);
+
+    await press(t, 'camera');
+    expect(sent(t).at(-1)).toBeNull();
+    expect(t.cameras[0]!.track.stopped).toBe(true);
+    expect(t.api.callCamera).toHaveBeenLastCalledWith(ID, false);
+    expect(t.host.querySelector('.call-self')).toBeNull();
+  });
+
+  it('is on from the start of a video call, and the server hears once they answer', async () => {
+    const t = setup({ api: api() });
+    const started = t.calls.start(CHAT, { name: 'Mẹ' }, true);
+    await settle();
+    t.peers[0]!.gatherNow();
+    await started;
+    expect(t.api.startCall).toHaveBeenCalledWith(CHAT, 'client-1', 'v=0 offer+addresses', true);
+    expect(t.cameras).toHaveLength(1);
+    expect(t.api.callCamera).not.toHaveBeenCalled();
+    t.calls.frame({ kind: 'accepted', id: ID, c: CHAT, sdp: 'v=0 their answer' });
+    await settle();
+    expect(t.api.callCamera).toHaveBeenCalledWith(ID, true);
+  });
+
+  it('comes on when a video call is answered, unless turned off while it rang', async () => {
+    const t = answering();
+    ringingIn(t, true);
+    expect(t.text()).toContain('Cuộc gọi video đến');
+    expect(button(t, 'answer')!.innerHTML).toContain('M15 10.5l6-3.5');   // the video camera, not the phone
+    expect(t.cameras).toHaveLength(0);   // nothing is filmed before the answer
+    await pickUp(t);
+    expect(t.cameras).toHaveLength(1);
+    expect(t.api.callCamera).toHaveBeenCalledWith(ID, true);
+
+    const off = answering();
+    ringingIn(off, true);
+    await press(off, 'camera');
+    await pickUp(off);
+    expect(off.cameras).toHaveLength(0);
+  });
+
+  it('stays off, and the call goes on, when the camera is refused', async () => {
+    const t = setup({ api: api(), camera: async () => { throw new Error('refused'); } });
+    await answered(t);
+    await press(t, 'camera');
+    expect(t.text()).toContain('Gom cần máy ảnh');
+    expect(button(t, 'camera')!.getAttribute('aria-pressed')).toBe('false');
+    expect(t.api.callCamera).not.toHaveBeenCalled();
+    expect(t.calls.busy()).toBe(true);
+  });
+
+  it('switches between the front and back camera on a phone only', async () => {
+    const t = setup({ api: api(), phone: true });
+    await answered(t, true);
+    await press(t, 'flip');
+    expect(t.cameras.map((c) => c.facing)).toEqual(['user', 'environment']);
+    expect(t.cameras[0]!.track.stopped).toBe(true);
+    expect(sent(t).at(-1)).toBe(t.cameras[1]!.track);
+
+    const desk = setup({ api: api() });
+    await answered(desk, true);
+    expect(button(desk, 'flip')).toBeNull();
+  });
+
+  it('pauses while the call is minimised or the page is hidden, and comes back', async () => {
+    const t = setup({ api: api() });
+    await answered(t, true);
+    await press(t, 'minimise');
+    expect(t.cameras[0]!.track.stopped).toBe(true);
+    expect(t.api.callCamera).toHaveBeenLastCalledWith(ID, false);
+    await press(t, 'open');
+    expect(t.cameras).toHaveLength(2);
+    expect(t.api.callCamera).toHaveBeenLastCalledWith(ID, true);
+
+    t.calls.hidden(true);
+    await settle();
+    expect(t.cameras[1]!.track.stopped).toBe(true);
+    t.calls.hidden(false);
+    await settle();
+    expect(t.cameras).toHaveLength(3);
+  });
+
+  it('is let go when the call ends', async () => {
+    const t = setup({ api: api() });
+    await answered(t, true);
+    await press(t, 'hang');
+    expect(t.cameras[0]!.track.stopped).toBe(true);
+  });
+});
+
+describe('video calls: their camera', () => {
+  it('fills the screen while it is on', async () => {
+    const t = setup({ api: api() });
+    await answered(t);
+    expect(t.host.querySelector('.call-picture')).toBeNull();
+    t.calls.frame({ kind: 'camera', id: ID, c: CHAT, on: true });
+    expect(t.host.querySelector('.call-picture')).not.toBeNull();
+    expect(t.host.querySelector('.call-box')!.classList).toContain('with-picture');
+    t.calls.frame({ kind: 'camera', id: ID, c: CHAT, on: false });
+    expect(t.host.querySelector('.call-picture')).toBeNull();
+  });
+
+  it('does not silence the call when their picture arrives with no stream', async () => {
+    const t = setup({ api: api() });
+    await answered(t);
+    t.peers[0]!.ontrack?.({ streams: [] });
+    expect(t.deps.play).not.toHaveBeenCalled();
+  });
+
+  it('leaves a refused call as it was', async () => {
+    const t = setup({ api: { ...api(), startCall: vi.fn(async () => fail('invalid_sdp')) } });
+    const started = t.calls.start(CHAT, { name: 'Mẹ' }, true);
+    await settle();
+    t.peers[0]!.gatherNow();
+    await started;
+    expect(t.cameras[0]!.track.stopped).toBe(true);
+  });
+});
+

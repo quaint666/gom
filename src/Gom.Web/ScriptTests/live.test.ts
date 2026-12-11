@@ -326,7 +326,7 @@ describe('live socket: voice calls', () => {
     last().say({ t: 'call', c: 'c1', kind: 'ended', outcome: 'missed' });          // no id
     last().say({ t: 'call', id: 'k', c: 'c1', kind: 'other' });
     expect(h.call.mock.calls.map((c) => c[0])).toEqual([
-      { kind: 'incoming', id: 'k', c: 'c1', from },
+      { kind: 'incoming', id: 'k', c: 'c1', from, video: false },
       { kind: 'accepted', id: 'k', c: 'c1', sdp: 'v=0' },
       { kind: 'answered_elsewhere', id: 'k', c: 'c1' },
       { kind: 'ended', id: 'k', c: 'c1', outcome: 'missed' },

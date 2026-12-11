@@ -101,12 +101,15 @@ export interface MediaItem { attachment: Attachment; messageId: string; seq: num
  * owner trimmed pictures and files, or messages, sent before `before`): not something anyone wrote.
  */
 /** A voice call's line: who called, how it ended, when it began, and how long it lasted once answered. */
-/** The servers a device's call connection may use: `relay` false means a direct connection only; `seconds` is how long the login lasts. */
-export interface CallServers { iceServers: RTCIceServer[]; relay: boolean; seconds: number }
+/** The servers a device's call connection may use: `relay` false means a direct connection only; `seconds` is how long the login lasts;
+ * `video` whether the call may carry a picture. */
+export interface CallServers { iceServers: RTCIceServer[]; relay: boolean; seconds: number; video: boolean }
 /** A call as one of its two people sees it; `offer` and `answer` only reach the devices that need them. */
 export interface CallInfo {
   id: string; conversationId: string; state: 'ringing' | 'active' | 'ended'; outcome: CallLine['outcome'] | null; callerId: string; calleeId: string;
   caller: { id: string; displayName: string }; offer: string | null; answer: string | null; ringSeconds: number; aliveSeconds: number;
+  /** A camera has been on; their camera is on now. */
+  video: boolean; peerCamera: boolean;
 }
 export interface CallLine { callerId: string; outcome: 'completed' | 'missed' | 'declined' | 'busy' | 'failed'; startedAt: string; seconds: number; video: boolean }
 export interface Notice { type: 'added' | 'removed' | 'left' | 'renamed' | 'filesTrimmed' | 'messagesTrimmed' | 'restyled' | 'call' | 'disappearing' | 'pictured'; target?: Sender | null; title?: string | null; before?: string | null; call?: CallLine | null; seconds?: number | null }
@@ -271,7 +274,9 @@ export interface Api {
   /** The servers for a call's connection: before calling (the chat) or answering (the call), or again during a long call. */
   callServers(about: { conversationId: string } | { callId: string }): Promise<Result<CallServers>>;
   /** Calls the friend of a one-to-one chat with this offer; `clientId` makes a retry the same call. */
-  startCall(conversation: string, clientId: string, offer: string): Promise<Result<CallInfo>>;
+  startCall(conversation: string, clientId: string, offer: string, video: boolean): Promise<Result<CallInfo>>;
+  /** Tells the other side your camera went on or off. */
+  callCamera(id: string, on: boolean): Promise<Result<void>>;
   getCall(id: string): Promise<Result<CallInfo>>;
   acceptCall(id: string, answer: string): Promise<Result<CallInfo>>;
   declineCall(id: string): Promise<Result<void>>;
@@ -507,7 +512,7 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     removeGroupAvatar: (conversation) => call('DELETE', `/api/conversations/${enc(conversation)}/avatar`),
     pushState: () => call('GET', '/api/push'),
     setPush: (subscription, level) => ('app' in subscription
-      ? call('PUT', '/api/push/fcm', { token: subscription.app, level })
+      ? call('PUT', '/api/push/fcm', { token: subscription.app, level, video: subscription.video === true })
       : call('PUT', '/api/push', { ...subscription, level })),
     removePush: (subscription) => call('DELETE', subscription && 'app' in subscription ? '/api/push/fcm' : '/api/push'),
     disableMember: (gomId) => call('POST', `/api/users/${enc(gomId)}/disable`),
@@ -559,7 +564,8 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     setPattern: (chosen) => call('PUT', '/api/me/pattern', { pattern: chosen }),
     recall: (conversation, message) => call('DELETE', `/api/conversations/${enc(conversation)}/messages/${enc(message)}`),
     callServers: (about) => call('POST', '/api/calls/relay', about),
-    startCall: (conversation, clientId, offer) => call('POST', '/api/calls', { conversationId: conversation, clientId, sdp: offer, v: CALL_PROTOCOL }),
+    startCall: (conversation, clientId, offer, video) => call('POST', '/api/calls', { conversationId: conversation, clientId, sdp: offer, v: CALL_PROTOCOL, video }),
+    callCamera: (id, on) => call('POST', `/api/calls/${enc(id)}/camera`, { on }),
     getCall: (id) => call('GET', `/api/calls/${enc(id)}`),
     acceptCall: (id, answer) => call('POST', `/api/calls/${enc(id)}/accept`, { sdp: answer, v: CALL_PROTOCOL }),
     declineCall: (id) => call('POST', `/api/calls/${enc(id)}/decline`),

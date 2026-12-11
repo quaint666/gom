@@ -6488,7 +6488,7 @@ describe('the menu of a conversation in the list', () => {
   });
 
   it('a friend\'s menu offers "Gọi" where calls are taken, starting it without opening the chat; a group\'s does not', async () => {
-    const calls = { ready: vi.fn(() => true), start: vi.fn(async () => undefined), frame: vi.fn(), busy: vi.fn(() => false), leaving: vi.fn() };
+    const calls = { ready: vi.fn(() => true), start: vi.fn(async () => undefined), frame: vi.fn(), busy: vi.fn(() => false), leaving: vi.fn(), video: vi.fn(() => false), hidden: vi.fn() };
     start({ chats: [chat(C1, 'Minh'), chat(C3, 'Nhà', { kind: 'group', peer: null, memberCount: 3 })], calls });
     await flush();
     await openMenu(C3);
@@ -6496,7 +6496,7 @@ describe('the menu of a conversation in the list', () => {
     menuEl()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await flush();
     await openMenu(C1);
     item('call-chat')!.click();
-    expect(calls.start).toHaveBeenCalledWith(C1, { name: 'Minh', avatar: undefined });
+    expect(calls.start).toHaveBeenCalledWith(C1, { name: 'Minh', avatar: undefined }, false);
   });
 
   it('pins and unpins, then shows the list as the server now has it, with a pin mark', async () => {
@@ -7398,14 +7398,28 @@ describe('call lines (mockups 29 and 30)', () => {
     expect(root.querySelector('[data-call-line] button')).toBeNull();   // no "Gọi lại" where this page takes no calls
   });
 
-  const fakeCalls = (ready = true) => ({ ready: vi.fn(() => ready), start: vi.fn(async () => undefined), frame: vi.fn(), busy: vi.fn(() => false), leaving: vi.fn() });
+  const fakeCalls = (ready = true, video = false) => ({ video: vi.fn(() => video), hidden: vi.fn(), ready: vi.fn(() => ready), start: vi.fn(async () => undefined), frame: vi.fn(), busy: vi.fn(() => false), leaving: vi.fn() });
+
+  it('a friend\'s chat has a video button where video can be asked for, and a video call\'s line says so and calls back with video', async () => {
+    const calls = fakeCalls(true, true);
+    const missed = callMsg(1, 'minh', 'missed');
+    missed.notice!.call!.video = true;
+    start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [missed] }, calls });
+    await flush();
+    expect(root.querySelector('[data-call-line] b')!.textContent).toBe('Cuộc gọi video nhỡ');
+    root.querySelector<HTMLButtonElement>('[data-video-start]')!.click();
+    expect(calls.start).toHaveBeenLastCalledWith(C1, { name: 'Minh', avatar: undefined }, true);
+    root.querySelector<HTMLButtonElement>('[data-call-back]')!.click();
+    expect(calls.start).toHaveBeenCalledTimes(2);
+    expect(calls.start).toHaveBeenLastCalledWith(C1, { name: 'Minh', avatar: undefined }, true);
+  });
 
   it('a friend\'s chat has a call button, and a missed call "Gọi lại", where this page takes calls', async () => {
     const calls = fakeCalls();
     start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [callMsg(1, 'minh', 'missed'), callMsg(2, 'minh', 'completed', 60)] }, calls });
     await flush();
     root.querySelector<HTMLButtonElement>('[data-call-start]')!.click();
-    expect(calls.start).toHaveBeenCalledWith(C1, { name: 'Minh', avatar: undefined });
+    expect(calls.start).toHaveBeenCalledWith(C1, { name: 'Minh', avatar: undefined }, false);
     expect(root.querySelectorAll('[data-call-back]')).toHaveLength(1);   // only on the missed one
     root.querySelector<HTMLButtonElement>('[data-call-back]')!.click();
     expect(calls.start).toHaveBeenCalledTimes(2);
@@ -7418,7 +7432,7 @@ describe('call lines (mockups 29 and 30)', () => {
       const h = start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], calls });
       await flush();
       expect(calls.start).toHaveBeenCalledTimes(1);
-      expect(calls.start).toHaveBeenCalledWith(C1, { name: 'Minh', avatar: undefined });
+      expect(calls.start).toHaveBeenCalledWith(C1, { name: 'Minh', avatar: undefined }, false);
       expect(h.nav.replace).toHaveBeenCalledWith(`/c/${C1}`);
     } finally { window.history.replaceState(null, '', '/'); }
   });
