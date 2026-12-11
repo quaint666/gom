@@ -253,7 +253,8 @@ public static partial class CallEndpoints
         relay.Answer(id, sdp);
         relay.Claim(id, me, session);
         relay.Send(call.CallerId, Frames.CallAccepted(id, call.ConversationId, sdp), onlySession: call.CallerSessionId);
-        relay.Send(me, Frames.CallAnsweredElsewhere(id, call.ConversationId), exceptSession: session);
+        // To every socket of theirs, this session's too: a second tab shares it. The page or app that answered is no longer ringing and ignores it.
+        relay.Send(me, Frames.CallAnsweredElsewhere(id, call.ConversationId));
         relay.Wake(new Push.CallPush(id, me, Ring: false, Until: now, Outcome: "answered", ExceptSession: session));
         var now2 = await db.Calls.AsNoTracking().SingleAsync(k => k.Id == id, ct);
         return await Described(db, now2, me, session, relay, o, ct);
