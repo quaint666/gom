@@ -195,8 +195,10 @@ Not known yet: whether Chrome and Samsung Internet on Android play a web call th
 
 ## 2c. Video (agreed with H on 2026-12-11)
 
-One-to-one only. The server and the page are built; the app is still to do. A call was made between two Chrome pages on a local server, at phone and
-computer size, with fake cameras **[verified: 2026-12-11; no relay, real camera, Safari or Firefox in the real page]**.
+One-to-one only. The server, the page and the app are built. **[verified: 2026-12-11]**: calls between two Chrome pages on a local server, and between
+the app on an Android 16 emulator and Chrome, voice and video, from either side, over the lock screen, floating, and in a build
+shrunk as Play's is; fake cameras, no relay. **Not tried:** a real phone's camera and sound routes, Safari, front and back cameras
+(the emulator has one).
 
 1. Either side turns their own camera on or off at any time, with no accept step (only friends can call). A camera never comes on
    because the other side's did. A call can be started with the camera on; answering such a call turns yours on; a refused camera

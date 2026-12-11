@@ -165,7 +165,11 @@ class CallService : LifecycleService() {
             if (video) loudspeaker()
         }
         when (v.phase) {
-            Phase.INCOMING -> show(ringing(v.peer), ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL)
+            // Not again for a change the notification does not show (the camera button): a ringing notification posted over the call
+            // screen takes the taps at its top. Each start Android was asked for is still answered ([before] is then [v] itself).
+            Phase.INCOMING -> if (before === v || before?.phase != Phase.INCOMING || before.peer != v.peer || before.videoCall != v.videoCall) {
+                show(ringing(v.peer), ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL)
+            }
             Phase.OUTGOING, Phase.CONNECTING, Phase.ACTIVE -> {
                 if (v.mine) socket.open()
                 show(ongoing(v), IN_CALL)
@@ -296,6 +300,8 @@ class CallService : LifecycleService() {
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setOngoing(true)
+            // An update (the caller's name arriving) does not drop the banner again over the screen already open.
+            .setOnlyAlertOnce(true)
             .setVisibility(if (hidden == null) NotificationCompat.VISIBILITY_PUBLIC else NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(public)
             .setFullScreenIntent(screen(null), true)

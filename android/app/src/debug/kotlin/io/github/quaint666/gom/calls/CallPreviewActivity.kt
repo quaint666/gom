@@ -50,16 +50,17 @@ class CallPreviewActivity : ComponentActivity() {
         a.accept(answer)
         for (i in 0 until 50) { if (links.count { it.endsWith("CONNECTED") } >= 2) break; delay(100) }
         log("links: $links after ${System.currentTimeMillis() - started} ms; stable ${a.stable} ${b.stable}")
-        // Video: one side's camera, drawn from what the other side receives; counted for two seconds, then off again.
+        // Video: the answering side's camera, counted as the offering side receives it (the two share one place for "their" picture,
+        // which holds the offering side's once it has the answer), then off again.
         var frames = 0
         val count = org.webrtc.VideoSink { frames++ }
-        log("a has video ${a.picture}, b has video ${b.picture}, camera on: ${a.camera(true)}")
+        log("a has video ${a.picture}, b has video ${b.picture}, camera on: ${b.camera(true)}")
         val theirs = VideoFeeds.pictures.value.theirs
         theirs?.addSink(count)
         delay(3000)
         log("frames received: $frames")
         theirs?.removeSink(count)
-        a.camera(false)
+        b.camera(false)
         val again = a.offer(restart = true)
         a.accept(b.answer(again))
         delay(1500)
