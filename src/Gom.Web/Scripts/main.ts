@@ -17,6 +17,7 @@ import { mountSettings } from './pages/settings.js';
 import { takesCallsHere } from './calls/here.js';
 import { appPort, createAppPusher, type AppPusher } from './app.js';
 import { createCalls, type Calls, type PeerLike } from './calls/call.js';
+import type { FloatingWindows } from './calls/float.js';
 import { createRing } from './calls/ring.js';
 import { createPusher, type Pusher } from './push.js';
 import { attachPull, canPullList } from './pull.js';
@@ -148,6 +149,21 @@ const prepareVideo: ChatDeps['prepareVideo'] = async (file, onProgress, maxBytes
   return converter.prepareVideo(file, onProgress, maxBytes);
 };
 
+/** The browser's floating windows (Document Picture-in-Picture), where it has them. */
+function floatingWindows(): { floating?: FloatingWindows } {
+  const pip = (window as unknown as { documentPictureInPicture?: { requestWindow(options: { width: number; height: number }): Promise<Window> } }).documentPictureInPicture;
+  if (pip === undefined) return {};
+  return {
+    floating: {
+      open: (width, height) => pip.requestWindow({ width, height }),
+      // Chrome calls this on a switch to another tab while the page uses the microphone, once the person allows it.
+      auto: (open) => {
+        try { navigator.mediaSession.setActionHandler('enterpictureinpicture' as MediaSessionAction, open); } catch { /* not known here */ }
+      },
+    },
+  };
+}
+
 /**
  * Voice calls, in a browser that has WebRTC and a microphone API (docs/voice-calls.md, 2b). Only the chat page takes calls: it tells
  * the server so on its socket. In the Android app the app makes and takes them natively, and the page's buttons only ask it to.
@@ -170,6 +186,7 @@ const webCalls: Calls | undefined = browserCanCall && SHELL_PAGES.includes(docum
       mic: () => navigator.mediaDevices.getUserMedia({ audio: true }),
       camera: (facing) => navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 } } }),
       cameraCount: async () => (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput').length,
+      ...floatingWindows(),
       picture: (track) => new MediaStream([track]),
       play: (stream) => { sound.srcObject = stream; if (stream !== null) void sound.play().catch(() => undefined); },
       ring: createRing(),

@@ -514,6 +514,7 @@ export const vi = {
     camera: 'Máy ảnh',
     cameraOn: 'Máy ảnh đang bật',
     cameraStopped: 'Máy ảnh đã dừng. Có thể ứng dụng khác đang dùng.',
+    float: 'Cửa sổ nổi',
     flipCamera: 'Đổi máy ảnh',
     needCamera: 'Gom cần máy ảnh để quay video. Hãy cho phép trang này trong cài đặt trình duyệt.',
     voiceCall: 'Cuộc gọi thoại',
