@@ -35,6 +35,8 @@ public sealed class ServerText
     public required string MissedCall { get; init; }
     /// <summary>A call ringing on the Android app: the caller's name is the title, at the levels that name people.</summary>
     public required string IncomingCall { get; init; }
+    public required string MissedVideoCall { get; init; }
+    public required string IncomingVideoCall { get; init; }
     /// <summary>The owner's notification of a message from the privacy page's form.</summary>
     public required string ContactMessage { get; init; }
     public required Func<int, string> SentPictures { get; init; }
@@ -63,6 +65,8 @@ public sealed class ServerText
         ContactMessage = "Có thư liên hệ mới",
         MissedCall = "Cuộc gọi nhỡ",
         IncomingCall = "Cuộc gọi đến",
+        MissedVideoCall = "Cuộc gọi video nhỡ",
+        IncomingVideoCall = "Cuộc gọi video đến",
         SentPictures = n => $"Đã gửi {n} ảnh",
         SentFiles = n => $"Đã gửi {n} file",
         SentPicturesAndFiles = (pictures, files) => $"Đã gửi {pictures} ảnh và {files} file",
@@ -89,6 +93,8 @@ public sealed class ServerText
         ContactMessage = "New message from the contact form",
         MissedCall = "Missed call",
         IncomingCall = "Incoming call",
+        MissedVideoCall = "Missed video call",
+        IncomingVideoCall = "Incoming video call",
         SentPictures = n => n == 1 ? "Sent a picture" : $"Sent {n} pictures",
         SentFiles = n => n == 1 ? "Sent a file" : $"Sent {n} files",
         SentPicturesAndFiles = (pictures, files) => $"Sent {Count(pictures, "picture", "pictures")} and {Count(files, "file", "files")}",

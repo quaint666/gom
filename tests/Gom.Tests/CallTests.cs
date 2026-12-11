@@ -33,12 +33,41 @@ public class CallFixture : AppFixture
     }));
 
     /// <summary>Registers the Android app on this session (so its person can take calls); returns the app's token.</summary>
-    public async Task<string> App(string cookie, string? level = null)
+    public async Task<string> App(string cookie, string? level = null, bool? video = null)
     {
         var token = "fcm-" + Guid.NewGuid().ToString("N");
-        using var r = await Call(HttpMethod.Put, "/api/push/fcm", new { token, level }, cookie);
+        using var r = await Call(HttpMethod.Put, "/api/push/fcm", new { token, level, video }, cookie);
         Assert.Equal(System.Net.HttpStatusCode.NoContent, r.StatusCode);
         return token;
+    }
+
+    /// <summary>A page's socket; <paramref name="calls"/> is what it says of itself ("1": takes calls; "2": with video).</summary>
+    public async Task<WebSocket> Page(string cookie, string? calls = null)
+    {
+        var client = Factory.Server.CreateWebSocketClient();
+        client.ConfigureRequest = r => { r.Headers["Cookie"] = $"__Host-gom={cookie}"; r.Headers["Origin"] = AppFixture.Origin; };
+        var ws = await client.ConnectAsync(new Uri("ws://localhost/ws" + (calls is null ? "" : "?calls=" + calls)), CancellationToken.None);
+        Assert.Equal("ready", (await Next(ws)).GetProperty("t").GetString());
+        return ws;
+    }
+
+    public static async Task<JsonElement> Next(WebSocket ws, TimeSpan? within = null)
+    {
+        using var cts = new CancellationTokenSource(within ?? TimeSpan.FromSeconds(5));
+        var buffer = new byte[65536];
+        var r = await ws.ReceiveAsync(buffer, cts.Token);
+        return JsonDocument.Parse(Encoding.UTF8.GetString(buffer, 0, r.Count)).RootElement.Clone();
+    }
+
+    /// <summary>The next call frame (skipping the conversation's own news, such as the call's line going out).</summary>
+    public static async Task<JsonElement> NextCall(WebSocket ws)
+    {
+        for (var i = 0; i < 10; i++)
+        {
+            var frame = await Next(ws);
+            if (frame.GetProperty("t").GetString() == "call") return frame;
+        }
+        throw new InvalidOperationException("no call frame");
     }
 
     protected override void Settings(IWebHostBuilder b)
@@ -199,33 +228,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
             scope.ServiceProvider.GetRequiredService<LiveDelivery>(), app.Factory.Services.GetRequiredService<Gom.Web.Push.PushQueue>(), app.Clock.GetUtcNow(), app.Factory.Services.GetRequiredService<IOptions<CallOptions>>().Value, default);
     }
 
-    private async Task<WebSocket> Connect(string cookie)
-    {
-        var client = app.Factory.Server.CreateWebSocketClient();
-        client.ConfigureRequest = r => { r.Headers["Cookie"] = $"__Host-gom={cookie}"; r.Headers["Origin"] = AppFixture.Origin; };
-        var ws = await client.ConnectAsync(new Uri("ws://localhost/ws"), CancellationToken.None);
-        Assert.Equal("ready", (await Next(ws)).GetProperty("t").GetString());
-        return ws;
-    }
-
-    private static async Task<JsonElement> Next(WebSocket ws, TimeSpan? within = null)
-    {
-        using var cts = new CancellationTokenSource(within ?? TimeSpan.FromSeconds(5));
-        var buffer = new byte[65536];
-        var r = await ws.ReceiveAsync(buffer, cts.Token);
-        return JsonDocument.Parse(Encoding.UTF8.GetString(buffer, 0, r.Count)).RootElement.Clone();
-    }
-
-    /// <summary>The next call frame (skipping the conversation's own news, such as the call's line going out).</summary>
-    private static async Task<JsonElement> NextCall(WebSocket ws)
-    {
-        for (var i = 0; i < 10; i++)
-        {
-            var frame = await Next(ws);
-            if (frame.GetProperty("t").GetString() == "call") return frame;
-        }
-        throw new InvalidOperationException("no call frame");
-    }
+    private Task<WebSocket> Connect(string cookie) => app.Page(cookie);
 
     // ---- who may call
 
@@ -338,7 +341,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
         var id = await Ringing(p);
         foreach (var ws in new[] { one, two })
         {
-            var frame = await NextCall(ws);
+            var frame = await CallFixture.NextCall(ws);
             Assert.Equal("incoming", frame.GetProperty("kind").GetString());
             Assert.Equal(id, frame.GetProperty("id").GetGuid());
             Assert.Equal(p.A.Id, frame.GetProperty("from").GetProperty("id").GetGuid());
@@ -359,13 +362,13 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
         using var caller = await Connect(p.CA);
         using var other = await Connect(phone);
         var id = await Ringing(p);
-        Assert.Equal("incoming", (await NextCall(other)).GetProperty("kind").GetString());
+        Assert.Equal("incoming", (await CallFixture.NextCall(other)).GetProperty("kind").GetString());
 
         using (var r = await app.Call(Post, $"/api/calls/{id}/accept", new { sdp = Answer, v = 1 }, p.CB)) Assert.Equal(HttpStatusCode.OK, r.StatusCode);
-        var accepted = await NextCall(caller);
+        var accepted = await CallFixture.NextCall(caller);
         Assert.Equal("accepted", accepted.GetProperty("kind").GetString());
         Assert.Equal(Answer, accepted.GetProperty("sdp").GetString());
-        Assert.Equal("answered_elsewhere", (await NextCall(other)).GetProperty("kind").GetString());
+        Assert.Equal("answered_elsewhere", (await CallFixture.NextCall(other)).GetProperty("kind").GetString());
 
         using (var r = await app.Call(Post, $"/api/calls/{id}/accept", new { sdp = Answer, v = 1 }, phone)) Assert.Equal("call_answered", await ErrorOf(r));
         Assert.Equal(JsonValueKind.Null, (await Read(id, phone)).GetProperty("offer").ValueKind);   // the device not in it no longer gets the offer
@@ -391,7 +394,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
         using var caller = await Connect(p.CA);
         var id = await Ringing(p);
         using (var r = await app.Call(Post, $"/api/calls/{id}/decline", cookie: p.CB)) Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
-        var ended = await NextCall(caller);
+        var ended = await CallFixture.NextCall(caller);
         Assert.Equal("ended", ended.GetProperty("kind").GetString());
         Assert.Equal("declined", ended.GetProperty("outcome").GetString());
         var line = await Line(p.Chat, p.CB);
@@ -558,7 +561,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
         using var callee = await Connect(p.CB);
         using (var r = await app.Call(Post, $"/api/calls/{id}/sdp", new { type = "offer", sdp = Offer }, p.CA))
             Assert.Equal(1, (await AppFixture.Json(r)).GetProperty("rev").GetInt32());
-        var frame = await NextCall(callee);
+        var frame = await CallFixture.NextCall(callee);
         Assert.Equal("sdp", frame.GetProperty("kind").GetString());
         Assert.Equal("offer", frame.GetProperty("type").GetString());
         Assert.Equal(1, frame.GetProperty("rev").GetInt32());
@@ -581,7 +584,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
         var going = await Answered(q);
         using var survivor = await Connect(q.CB);
         using (var r = await app.Call(Delete, "/api/me", new { gomId = q.A.GomId }, q.CA)) Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
-        Assert.Equal("ended", (await NextCall(survivor)).GetProperty("kind").GetString());
+        Assert.Equal("ended", (await CallFixture.NextCall(survivor)).GetProperty("kind").GetString());
         using (var r = await app.Call(Delete, "/api/me", new { gomId = p.A.GomId }, p.CA)) Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
         await using var db = app.Db.NewContext();
         Assert.False(await db.Calls.AnyAsync(k => k.Id == id || k.Id == going, cancellationToken: TestContext.Current.CancellationToken));

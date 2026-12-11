@@ -66,7 +66,7 @@ public static class PushEndpoints
         return Results.NoContent();
     }
 
-    public sealed record AppRequest(string? Token, string? Level);
+    public sealed record AppRequest(string? Token, string? Level, bool? Video);
 
     /// <summary>
     /// Registers this device's Android app (its FCM token), replacing what it had; the same token under another session moves here. The
@@ -83,7 +83,7 @@ public static class PushEndpoints
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await db.FcmDevices.Where(d => d.SessionId == session || d.Token == token).ExecuteDeleteAsync(ct);
         await db.PushSubscriptions.Where(p => p.SessionId == session).ExecuteDeleteAsync(ct);
-        db.FcmDevices.Add(new FcmDevice { Id = Guid.NewGuid(), SessionId = session, Token = token, Level = level, CreatedAt = clock.GetUtcNow() });
+        db.FcmDevices.Add(new FcmDevice { Id = Guid.NewGuid(), SessionId = session, Token = token, Level = level, Video = request.Video == true, CreatedAt = clock.GetUtcNow() });
         try { await db.SaveChangesAsync(ct); }
         catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
@@ -152,9 +152,9 @@ public static class PushEndpoints
         if (call is { } callId)
         {
             var k = await db.Calls.AsNoTracking().Where(k => k.Id == callId && k.CalleeId == me)
-                .Join(db.Users, k => k.CallerId, u => u.Id, (k, u) => new { k.ConversationId, k.State, k.Outcome, u.DisplayName }).SingleOrDefaultAsync(ct);
-            var words = k?.State == CallState.Ringing ? say.IncomingCall
-                : k?.State == CallState.Ended && k.Outcome is CallOutcome.Missed or CallOutcome.Busy ? say.MissedCall : null;
+                .Join(db.Users, k => k.CallerId, u => u.Id, (k, u) => new { k.ConversationId, k.State, k.Outcome, k.Video, u.DisplayName }).SingleOrDefaultAsync(ct);
+            var words = k?.State == CallState.Ringing ? (k.Video ? say.IncomingVideoCall : say.IncomingCall)
+                : k?.State == CallState.Ended && k.Outcome is CallOutcome.Missed or CallOutcome.Busy ? (k.Video ? say.MissedVideoCall : say.MissedCall) : null;
             if (k is null || words is null) return Results.NotFound();
             return Results.Ok(new NoticeDto(level == PushLevel.Nothing ? "Gom" : k.DisplayName, words, $"/c/{k.ConversationId}", k.ConversationId.ToString()));
         }

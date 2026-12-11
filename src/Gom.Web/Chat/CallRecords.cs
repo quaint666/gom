@@ -50,7 +50,7 @@ public static class CallRecords
         if (outcome is CallOutcome.Missed or CallOutcome.Busy)
         {
             var caller = await db.Users.Where(u => u.Id == call.CallerId).Select(u => u.DisplayName).SingleAsync(ct);
-            push.Enqueue(new Push.PushJob(call.ConversationId, notice.Seq, call.CallerId, caller, 0, 0, MessageId: notice.Id, MissedCall: true));
+            push.Enqueue(new Push.PushJob(call.ConversationId, notice.Seq, call.CallerId, caller, 0, 0, MessageId: notice.Id, MissedCall: true, VideoCall: call.Video));
         }
         return true;
     }

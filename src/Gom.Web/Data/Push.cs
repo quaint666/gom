@@ -30,5 +30,7 @@ public class FcmDevice
     public Guid SessionId { get; set; }
     public string Token { get; set; } = "";
     public PushLevel Level { get; set; }
+    /// <summary>Whether this app takes video in a call; one from before video does not say, and does not.</summary>
+    public bool Video { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
 }

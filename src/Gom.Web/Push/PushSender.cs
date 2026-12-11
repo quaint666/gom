@@ -124,7 +124,7 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
         {
             var say = ServerText.For(d.Language);
             var title = d.Level == PushLevel.Nothing ? "Gom" : job.SenderName;
-            await SendAsync(db, d.Id, d.Endpoint, d.P256dh, d.Auth, new { c = job.ConversationId, m = job.MessageId, title, body = say.MissedCall, recalled = false }, "high", topic, now, ct);
+            await SendAsync(db, d.Id, d.Endpoint, d.P256dh, d.Auth, new { c = job.ConversationId, m = job.MessageId, title, body = job.VideoCall ? say.MissedVideoCall : say.MissedCall, recalled = false }, "high", topic, now, ct);
         }
     }
 

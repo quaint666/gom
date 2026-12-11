@@ -15,7 +15,7 @@ namespace Gom.Web.Push;
 /// <paramref name="Friend"/>: not a message but a friend request or its acceptance (the sender is who asked or who accepted), told to <paramref name="Told"/>.
 /// </summary>
 public sealed record PushJob(Guid ConversationId, long Seq, Guid SenderId, string SenderName, int Images, int Files, bool Sticker = false,
-    string Text = "", Guid MessageId = default, bool Recalled = false, bool JoinRequest = false, int Videos = 0, bool Contact = false, bool MissedCall = false,
+    string Text = "", Guid MessageId = default, bool Recalled = false, bool JoinRequest = false, int Videos = 0, bool Contact = false, bool MissedCall = false, bool VideoCall = false,
     IReadOnlyList<Guid>? Mentioned = null, bool MentionsAll = false, bool OnlyMentioned = false, FriendEvent Friend = FriendEvent.None, Guid Told = default)
 {
     /// <summary>How this message names the person told: by name, by "@all", or not at all.</summary>

@@ -161,6 +161,7 @@ export const en: Strings = {
     notInCall: "You're not in this call.",
     invalidCall: 'You can only call a friend, in your chat with them.',
     invalidSdp: "The call couldn't connect.",
+    noVideo: "Video can't be turned on in this call.",
     unsupportedVersion: 'Gom has been updated. Reload the page to call.',
   },
   settings: {

@@ -164,6 +164,7 @@ export const vi = {
     notInCall: 'Bạn không ở trong cuộc gọi này.',
     invalidCall: 'Chỉ gọi được trong trò chuyện riêng với bạn bè.',
     invalidSdp: 'Không kết nối được cuộc gọi.',
+    noVideo: 'Cuộc gọi này không bật được video.',
     unsupportedVersion: 'Gom vừa được cập nhật. Tải lại trang để gọi.',
   },
   settings: {
