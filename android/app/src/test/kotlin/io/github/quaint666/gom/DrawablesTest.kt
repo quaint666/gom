@@ -12,7 +12,7 @@ class DrawablesTest {
     @Test
     fun every_arc_in_a_drawable_has_its_flags_apart() {
         val number = Regex("""-?(\d+\.\d+|\.\d+|\d+)""")
-        val bad = File("src/main/res").walk().filter { it.name.endsWith(".xml") && it.parentFile.name.startsWith("drawable") }.flatMap { file ->
+        val bad = File("src/main/res").walk().filter { it.name.endsWith(".xml") && it.parentFile?.name?.startsWith("drawable") == true }.flatMap { file ->
             Regex("""pathData="([^"]*)"""").findAll(file.readText()).flatMap { path ->
                 Regex("""[aA]([^a-zA-Z]*)""").findAll(path.groupValues[1]).filter { arc ->
                     val parts = number.findAll(arc.groupValues[1]).map { it.value }.toList()
