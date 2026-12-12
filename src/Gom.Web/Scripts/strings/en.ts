@@ -889,6 +889,11 @@ export const en: Strings = {
     version: (version: string): string => `Version ${version}`,
     latest: (version: string): string => `Latest: v${version}`,
     releases: [
+      { version: '3.1.0', items: [
+        'Video calls. In a one-to-one chat, turn your camera on at any time during a call, and off again whenever you like. Gom asks for the camera only the first time you turn it on.',
+        'While you are on a call, you can look at something else: the Android app shrinks the call into a small floating window, and on a computer Chrome, Edge and Firefox open a small window, with the call\u2019s buttons, above your other windows.',
+        'If another app takes the camera, Gom tells you and the call goes on with sound.',
+      ] },
       { version: '3.0.2', items: [
         'Upkeep in the Android app that Google Play asks for. Nothing should look or work differently; if a call misbehaves after updating, tell us.',
       ] },
@@ -1032,6 +1037,7 @@ export const en: Strings = {
       'Install Gom from Google Play with the link you were sent, open it and sign in.',
       'Notifications: when Gom asks, choose Allow. If you refused: Settings › Apps › Gom › Notifications, and turn them on.',
       'Microphone, for voice messages and calls: the first time, choose Allow while using the app. If you refused: Settings › Apps › Gom › Permissions › Microphone.',
+      'Camera, for video calls: the first time you turn your camera on, choose Allow while using the app. If you refused: Settings › Apps › Gom › Permissions › Camera.',
       'Battery, so calls always ring: Settings › Apps › Gom › Battery › Unrestricted. On a Samsung phone, also go to Settings › Device care › Battery › Background usage limits, and add Gom to Never sleeping apps.',
       'On Xiaomi, Oppo, Vivo and some other phones: if Gom\'s page has Autostart, turn it on.',
       'Android 14 and later: so calls show full screen on a locked phone, turn on Allow full-screen notifications for Gom. Gom reminds you if it is needed.',
@@ -1040,6 +1046,7 @@ export const en: Strings = {
       'Use a recent Chrome, Edge or Firefox, open Gom and sign in.',
       'Notifications: in Gom, go to Settings › Notifications and turn them on; when the browser asks, choose Allow. If you blocked them: click the icon beside the address, find Notifications, choose Allow, then reload the page.',
       'Microphone, for voice messages and calls: when the browser asks, choose Allow. If you blocked it: also from the icon beside the address.',
+      'Camera, for video calls: when the browser asks as you turn your camera on, choose Allow. If you blocked it: also from the icon beside the address.',
       'On an Android phone, so notifications pop up on screen: Settings › Apps › Chrome › Notifications, choose the Gom site\'s entry and turn on Pop on screen.',
       'Add Gom to your home screen to open it like an app: in Gom, Settings › Add Gom to your home screen, or from the browser\'s menu.',
     ] },
@@ -1048,6 +1055,7 @@ export const en: Strings = {
       'Open Gom in Safari, tap the Share button and choose "Add to Home Screen".',
       'Open Gom from that icon (not from Safari), go to Settings › Notifications and turn them on; when asked, choose Allow. Notifications only come when Gom is opened this way.',
       'Microphone, for voice messages and calls: when asked, choose Allow.',
+      'Camera, for video calls: when asked as you turn your camera on, choose Allow.',
     ] },
   },
   privacy: {

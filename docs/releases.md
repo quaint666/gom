@@ -51,6 +51,23 @@ Between releases, staging may run newer code than its number says: the number mo
 
 ## What's new
 
+### 3.1.0 (12 December 2026)
+
+One-to-one video calls (#431 to #440; the design is `docs/voice-calls.md`, section 2c). In a friend's chat the camera is a round
+button at the top right of a call, on a voice call too: it can be turned on and off at any time, with no new negotiation, so a call
+can start as voice and become video and back. 720p, at most 1.5 Mbps; the front or back camera on a phone. Away from the call, the
+Android app floats it in picture-in-picture (with mute and end in the window), and on a computer Chrome, Edge and Firefox open a small
+floating window with the buttons. A camera another app takes, or one the system refuses, is said in a line and the call goes on with
+sound. The chat's call rows and the missed-call words say video when a camera was ever on. One migration, `CallVideo`; no new setting.
+The Android app moves to 3.1.0 (version code 30100) and asks for the camera permission, only when a camera is first turned on.
+
+Checked: the page's and the app's tests, real Chrome and Firefox with fake cameras (phone, computer, short and dark windows, every
+button of the floating window), an Android 16 emulator against Chrome, and, on production after its deploy, the production app on
+the emulator against H's phone, both ways, voice then video, camera on and off. Not seen: front and back cameras (the emulator has
+one), the earpiece, headsets, a regular phone call during video, a long call on mobile data, Safari and Chrome on Android. Known and
+left, in `docs/voice-calls.md` section 2d: reloading a page during a call can lose the hang-up for up to a minute; a call to the
+emulator sometimes stays "connecting" (not seen on phones).
+
 ### 3.0.2 (10 December 2026)
 
 The Android app only, for two Google Play warnings (#425): the release build is shrunk and obfuscated by R8, keeping the names
