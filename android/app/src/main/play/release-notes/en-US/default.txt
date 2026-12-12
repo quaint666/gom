@@ -1,1 +1,1 @@
-Upkeep: a smaller, tidier build of the app, as Google Play asks. Nothing should look or work differently.
+Video calls: in a one-to-one call, turn your camera on at any time, and off again. A call keeps going in a small floating window while you use another app. Gom asks for the camera only when you first turn it on.

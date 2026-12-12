@@ -22,6 +22,8 @@ Open the images in `mockups/` (lossless WebP; any browser or GitHub shows them).
 
 `design-notes.md` has the colours, type, shapes and the product rules the screens assume.
 
+Video calls (2026-12-11) are not drawn here: the screens were agreed on a mockup kept outside this repository, and the rules are in `design-notes.md` (rule 16) and `docs/voice-calls.md` (section 2c).
+
 ## The sources
 `source/` holds four real HTML pages (`main-chat.html`, `onboarding-and-friends.html`, `states.html`, `calls.html`) with the CSS and the fonts. Open one in a browser to see every screen on one page, with a Light/Dark switch.
 

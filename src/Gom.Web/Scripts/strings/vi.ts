@@ -903,6 +903,11 @@ export const vi = {
     version: (version: string): string => `Bản ${version}`,
     latest: (version: string): string => `Mới nhất: v${version}`,
     releases: [
+      { version: '3.1.0', items: [
+        'Gọi video. Trong cuộc trò chuyện một-một, bạn bật máy ảnh bất cứ lúc nào trong cuộc gọi và tắt đi khi muốn. Gom chỉ xin quyền máy ảnh vào lần đầu bạn bật nó.',
+        'Đang gọi mà cần xem việc khác: ứng dụng Android thu cuộc gọi thành một cửa sổ nhỏ nổi trên màn hình; trên máy tính, Chrome, Edge và Firefox mở một cửa sổ nhỏ, có các nút của cuộc gọi, nằm trên các cửa sổ khác.',
+        'Nếu ứng dụng khác lấy mất máy ảnh, Gom báo cho bạn và cuộc gọi vẫn tiếp tục bằng tiếng.',
+      ] },
       { version: '3.0.2', items: [
         'Bảo trì ứng dụng Android theo yêu cầu của Google Play. Giao diện và cách dùng không đổi; nếu cuộc gọi trục trặc sau khi cập nhật, hãy báo cho chúng tôi.',
       ] },
@@ -1048,6 +1053,7 @@ export const vi = {
       'Cài Gom từ Google Play bằng đường dẫn được gửi cho bạn, mở ra và đăng nhập.',
       'Thông báo: khi Gom hỏi, chọn Cho phép. Nếu lỡ từ chối: Cài đặt › Ứng dụng › Gom › Thông báo, rồi bật lên.',
       'Micrô, cho tin nhắn thoại và cuộc gọi: lần đầu dùng, chọn Cho phép khi dùng ứng dụng. Nếu lỡ từ chối: Cài đặt › Ứng dụng › Gom › Quyền › Micrô.',
+      'Máy ảnh, cho cuộc gọi video: lần đầu bật máy ảnh, chọn Cho phép khi dùng ứng dụng. Nếu lỡ từ chối: Cài đặt › Ứng dụng › Gom › Quyền › Máy ảnh.',
       'Pin, để cuộc gọi luôn đổ chuông: Cài đặt › Ứng dụng › Gom › Pin › Không hạn chế. Trên điện thoại Samsung, vào thêm Cài đặt › Chăm sóc thiết bị › Pin › Giới hạn sử dụng nền, và thêm Gom vào Ứng dụng không bao giờ ngủ.',
       'Trên Xiaomi, Oppo, Vivo và vài hãng khác: nếu trang của Gom có mục Tự khởi chạy (Autostart), hãy bật lên.',
       'Android 14 trở lên: để cuộc gọi hiện toàn màn hình khi máy khóa, bật Cho phép thông báo toàn màn hình cho Gom. Gom sẽ nhắc nếu cần.',
@@ -1056,6 +1062,7 @@ export const vi = {
       'Dùng Chrome, Edge hoặc Firefox bản mới, mở Gom và đăng nhập.',
       'Thông báo: trong Gom, vào Cài đặt › Thông báo và bật; khi trình duyệt hỏi, chọn Cho phép. Nếu lỡ chặn: bấm biểu tượng cạnh địa chỉ trang, tìm Thông báo, chọn Cho phép rồi tải lại trang.',
       'Micrô, cho tin nhắn thoại và cuộc gọi: khi trình duyệt hỏi, chọn Cho phép. Nếu lỡ chặn: cũng ở biểu tượng cạnh địa chỉ trang.',
+      'Máy ảnh, cho cuộc gọi video: khi trình duyệt hỏi lúc bạn bật máy ảnh, chọn Cho phép. Nếu lỡ chặn: cũng ở biểu tượng cạnh địa chỉ trang.',
       'Trên điện thoại Android, để thông báo hiện lên màn hình: Cài đặt › Ứng dụng › Chrome › Thông báo, chọn mục của trang Gom và bật Hiện trên màn hình.',
       'Cài Gom lên màn hình chính để mở như một ứng dụng: trong Gom, Cài đặt › Cài Gom lên màn hình chính, hoặc từ menu của trình duyệt.',
     ] },
@@ -1064,6 +1071,7 @@ export const vi = {
       'Mở Gom bằng Safari, bấm nút Chia sẻ, chọn "Thêm vào MH chính".',
       'Mở Gom từ biểu tượng vừa thêm (không phải từ Safari), vào Cài đặt › Thông báo và bật; khi được hỏi, chọn Cho phép. Thông báo chỉ đến khi Gom được mở theo cách này.',
       'Micrô, cho tin nhắn thoại và cuộc gọi: khi được hỏi, chọn Cho phép.',
+      'Máy ảnh, cho cuộc gọi video: khi được hỏi lúc bạn bật máy ảnh, chọn Cho phép.',
     ] },
   },
   privacy: {
