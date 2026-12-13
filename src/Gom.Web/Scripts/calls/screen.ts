@@ -1,10 +1,12 @@
 import type { ErrorCode } from '../api.js';
+import type { Mix } from './mix.js';
 import { CAMERA_WHILE_SHARING, type VideoPeer, type VideoSlot } from './video.js';
 
 /**
  * The screen half of one call (docs/voice-calls.md, 2e): your screen going out, and theirs coming in. The screen is the call's second
  * video slot, made with the first offer and empty until sharing starts. The server holds who is sharing: nothing of your screen is
- * sent until it says the turn is yours, and theirs is shown only while it says they are sharing.
+ * sent until it says the turn is yours, and theirs is shown only while it says they are sharing. A computer's sound goes out mixed into
+ * the voice (`mix.ts`).
  */
 
 /** The voice's side of the connection: what `addTrack` hands back. */
@@ -24,6 +26,8 @@ export interface ScreenDeps {
   tell(on: boolean): Promise<ErrorCode | null>;
   /** The camera's limit while the screen goes out; null: the usual one. */
   cameraLimit(bps: number | null): void;
+  /** The voice and the computer's sound as one track. */
+  mix(mic: MediaStreamTrack, computer: MediaStreamTrack): Mix;
   /** Something the screen shows changed. */
   changed(): void;
 }
@@ -51,9 +55,13 @@ export interface CallScreenShare {
 }
 
 export const SCREEN_MAX_BITRATE = 2_500_000;
+/** The voice's limit while a computer's sound goes with it, so that music still sounds like music. */
+export const SOUND_SHARING_BITRATE = 96_000;
 
 export function createCallScreenShare(deps: ScreenDeps): CallScreenShare {
   let slot: VideoSlot | null = null;
+  let voice: { sender: AudioSender; mic: MediaStreamTrack } | null = null;
+  let mixed: Mix | null = null;
   let possible: boolean | null = null;
   let picking = false;
   let capture: MediaStream | null = null;
@@ -73,6 +81,37 @@ export function createCallScreenShare(deps: ScreenDeps): CallScreenShare {
     capture = null;
   }
 
+  async function limitVoice(bps: number | null): Promise<void> {
+    const parameters = voice!.sender.getParameters();
+    for (const encoding of parameters.encodings ?? []) {
+      if (bps === null) delete encoding.maxBitrate;
+      else encoding.maxBitrate = bps;
+    }
+    await voice!.sender.setParameters(parameters).catch(() => undefined);
+  }
+
+  /** Puts the computer's sound in with the voice; where the browser cannot, the screen goes without it. */
+  async function addSound(computer: MediaStreamTrack): Promise<void> {
+    try {
+      mixed = deps.mix(voice!.mic, computer);
+      await voice!.sender.replaceTrack(mixed.track);
+    } catch {
+      mixed?.close();
+      mixed = null;
+      return;
+    }
+    await limitVoice(SOUND_SHARING_BITRATE);
+  }
+
+  async function removeSound(): Promise<void> {
+    const was = mixed;
+    if (was === null || voice === null) return;
+    mixed = null;
+    await voice.sender.replaceTrack(voice.mic).catch(() => undefined);
+    await limitVoice(null);
+    was.close();
+  }
+
   async function send(stream: MediaStream): Promise<void> {
     if (capture !== stream) return;
     const refused = await deps.tell(true);
@@ -85,8 +124,13 @@ export function createCallScreenShare(deps: ScreenDeps): CallScreenShare {
       if (refused !== 'screen_taken') await deps.tell(false);
       return;
     }
+    const [computer] = stream.getAudioTracks();
+    if (computer !== undefined) await addSound(computer);
+    if (released) return;
+    // Sharp text first; with sound, likely a film or music, smooth motion first.
+    const moving = mixed !== null;
     const [track] = stream.getVideoTracks();
-    track!.contentHint = 'detail';
+    track!.contentHint = moving ? 'motion' : 'detail';
     try {
       await slot!.sender.replaceTrack(track!);
     } catch {
@@ -94,7 +138,7 @@ export function createCallScreenShare(deps: ScreenDeps): CallScreenShare {
       return;
     }
     const parameters = slot!.sender.getParameters();
-    parameters.degradationPreference = 'maintain-resolution';
+    parameters.degradationPreference = moving ? 'maintain-framerate' : 'maintain-resolution';
     for (const encoding of parameters.encodings ?? []) encoding.maxBitrate = SCREEN_MAX_BITRATE;
     await slot!.sender.setParameters(parameters).catch(() => undefined);
     deps.cameraLimit(CAMERA_WHILE_SHARING);
@@ -103,6 +147,7 @@ export function createCallScreenShare(deps: ScreenDeps): CallScreenShare {
   async function unsend(): Promise<void> {
     await slot?.sender.replaceTrack(null).catch(() => undefined);
     deps.cameraLimit(null);
+    await removeSound();
     await deps.tell(false);
   }
 
@@ -121,8 +166,9 @@ export function createCallScreenShare(deps: ScreenDeps): CallScreenShare {
     return { video: true, ...sound, selfBrowserSurface: 'exclude' };
   }
 
-  function use(to: VideoSlot): void {
+  function use(to: VideoSlot, sender: AudioSender, mic: MediaStreamTrack): void {
     slot = to;
+    voice = { sender, mic };
     theirs = deps.picture(to.receiver.track);
   }
 
@@ -131,16 +177,16 @@ export function createCallScreenShare(deps: ScreenDeps): CallScreenShare {
     get sharing() { return capture !== null; },
     get problem() { return problem; },
     get theirs() { return peerOn ? theirs : null; },
-    offered(peer, _sound, _mic, can) {
+    offered(peer, sound, mic, can) {
       possible = can;
-      if (can) use(peer.addTransceiver('video', { direction: 'sendrecv' }));
+      if (can) use(peer.addTransceiver('video', { direction: 'sendrecv' }), sound, mic);
     },
-    answering(peer, _sound, _mic, can) {
+    answering(peer, sound, mic, can) {
       const second = can ? peer.getTransceivers().filter((t) => t.receiver.track.kind === 'video')[1] : undefined;
       possible = second !== undefined;
       if (second === undefined) return;
       second.direction = 'sendrecv';
-      use(second);
+      use(second, sound, mic);
     },
     start() {
       if (released || slot === null || picking || capture !== null) return;
@@ -175,6 +221,8 @@ export function createCallScreenShare(deps: ScreenDeps): CallScreenShare {
     release() {
       released = true;
       drop();
+      mixed?.close();
+      mixed = null;
       slot = null;
       theirs = null;
     },

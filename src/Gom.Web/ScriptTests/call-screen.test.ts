@@ -272,3 +272,69 @@ describe('screen sharing: their screen', () => {
     expect(called.host.querySelector('.call-picture')).not.toBeNull();
   });
 });
+
+describe('screen sharing: the computer’s sound', () => {
+  /** What has been put in the voice's place, in order. */
+  const voice = (t: T) => t.peers[0]!.sound.sent;
+  const voiceLimit = (t: T) => t.peers[0]!.sound.parameters.encodings[0]!.maxBitrate;
+
+  async function sharing(over: Over = {}) {
+    const t = desk({ screenSound: true, ...over });
+    await answered(t);
+    await press(t, 'share');
+    return t;
+  }
+
+  it('mixes the computer’s sound into the voice while sharing', async () => {
+    const t = await sharing();
+    expect(t.mixes).toHaveLength(1);
+    expect(t.mixes[0]!.mic).toBe(t.track);
+    expect(t.mixes[0]!.computer).toBe(t.screens[0]!.sound);
+    expect(voice(t)).toEqual([t.mixes[0]!.track]);
+    expect(voiceLimit(t)).toBe(96_000);
+    expect(t.screens[0]!.track.contentHint).toBe('motion');
+    expect(t.peers[0]!.video[1]!.parameters).toMatchObject({ degradationPreference: 'maintain-framerate' });
+  });
+
+  it('leaves the voice alone when the picker gave no sound', async () => {
+    const t = await sharing({ screenSound: false });
+    expect(t.mixes).toHaveLength(0);
+    expect(voice(t)).toEqual([]);
+    expect(voiceLimit(t)).toBeUndefined();
+    await press(t, 'share');
+    expect(voice(t)).toEqual([]);
+  });
+
+  it('puts the microphone back on stop', async () => {
+    const t = await sharing();
+    await press(t, 'share');
+    expect(voice(t).at(-1)).toBe(t.track);
+    expect(t.mixes[0]!.closed).toBe(true);
+    expect(voiceLimit(t)).toBeUndefined();
+    expect(t.screens[0]!.sound!.stopped).toBe(true);
+  });
+
+  it('keeps the computer’s sound when the microphone is muted', async () => {
+    const t = await sharing();
+    await press(t, 'mute');
+    expect(t.track.enabled).toBe(false);   // silence into the mix
+    expect(t.mixes[0]!.computer).not.toMatchObject({ enabled: false });
+    expect(t.mixes[0]!.track.enabled).toBe(true);
+    expect(voice(t)).toEqual([t.mixes[0]!.track]);
+    expect(t.mixes[0]!.closed).toBe(false);
+  });
+
+  it('closes the mix when the call ends', async () => {
+    const t = await sharing();
+    await press(t, 'hang');
+    expect(t.mixes[0]!.closed).toBe(true);
+  });
+
+  it('shares without sound when the browser cannot mix it', async () => {
+    const t = await sharing({ mix: () => { throw new Error('no'); } });
+    expect(sent(t)).toEqual([t.screens[0]!.track]);
+    expect(voice(t)).toEqual([]);
+    expect(voiceLimit(t)).toBeUndefined();
+    expect(t.screens[0]!.track.contentHint).toBe('detail');
+  });
+});

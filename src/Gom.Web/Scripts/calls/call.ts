@@ -7,6 +7,7 @@ import { say } from '../say.js';
 import { errorText } from '../text.js';
 import { avatar } from '../ui.js';
 import { createFloat, type FloatingWindows } from './float.js';
+import type { Mix } from './mix.js';
 import { createCallScreenShare, type AudioSender, type CallScreenShare } from './screen.js';
 import { shapePictures } from './shape.js';
 import { createCallVideo, type CallVideo, type Facing, type VideoPeer } from './video.js';
@@ -57,6 +58,8 @@ export interface CallDeps {
   display?(options: DisplayMediaStreamOptions): Promise<MediaStream>;
   /** Whether the browser can leave this page's own sound out of what it captures. */
   restrictsOwnAudio(): boolean;
+  /** The voice and a shared computer's sound as one track (`mix.ts`). */
+  mix(mic: MediaStreamTrack, computer: MediaStreamTrack): Mix;
   /** Plays the other side's sound. */
   play(stream: MediaStream | null): void;
   /** The browser's floating windows, where it has them. */
@@ -181,6 +184,7 @@ export function createCalls(deps: CallDeps): Calls {
         return told.ok ? null : told.error;
       },
       cameraLimit: (bps) => of().video.limit(bps),
+      mix: (mic, computer) => deps.mix(mic, computer),
       changed: () => { if (of() === cur) draw(); },
     });
   }

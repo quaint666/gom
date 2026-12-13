@@ -70,7 +70,7 @@ export class FakePeer implements PeerLike {
 
 export function fakeTrack() { return { enabled: true, stopped: false, contentHint: '', onended: null as (() => void) | null, stop() { this.stopped = true; } }; }
 
-export function setup(over: { api?: Partial<{ [K in keyof CallApi]: ReturnType<typeof vi.fn> }>; mic?: () => Promise<MediaStream>; phone?: boolean; takesCalls?: boolean; camera?: (facing: string) => Promise<MediaStream>; cameraCount?: number; floating?: boolean; display?: false | (() => Promise<MediaStream>); restrictsOwnAudio?: boolean; screenSound?: boolean } = {}) {
+export function setup(over: { api?: Partial<{ [K in keyof CallApi]: ReturnType<typeof vi.fn> }>; mic?: () => Promise<MediaStream>; phone?: boolean; takesCalls?: boolean; camera?: (facing: string) => Promise<MediaStream>; cameraCount?: number; floating?: boolean; display?: false | (() => Promise<MediaStream>); restrictsOwnAudio?: boolean; screenSound?: boolean; mix?: CallDeps['mix'] } = {}) {
   const host = document.createElement('div');
   document.body.replaceChildren(host);
   const peers: FakePeer[] = [];
@@ -90,6 +90,13 @@ export function setup(over: { api?: Partial<{ [K in keyof CallApi]: ReturnType<t
     const heard = over.screenSound === true ? fakeTrack() : null;
     screens.push({ options, track: view, sound: heard });
     return { getTracks: () => (heard === null ? [view] : [view, heard]), getVideoTracks: () => [view], getAudioTracks: () => (heard === null ? [] : [heard]) } as unknown as MediaStream;
+  };
+  /** Every mix made of the voice and a computer's sound. */
+  const mixes: { mic: unknown; computer: unknown; track: ReturnType<typeof fakeTrack>; closed: boolean }[] = [];
+  const mix = (mic: MediaStreamTrack, computer: MediaStreamTrack) => {
+    const made = { mic, computer, track: fakeTrack(), closed: false };
+    mixes.push(made);
+    return { track: made.track as unknown as MediaStreamTrack, close: () => { made.closed = true; } };
   };
   let clock = 0;
   const timers = new Map<number, { at: number; fn: () => void }>();
@@ -118,6 +125,7 @@ export function setup(over: { api?: Partial<{ [K in keyof CallApi]: ReturnType<t
     picture: (t) => ({ of: t }) as unknown as MediaStream,
     ...(over.display === false ? {} : { display: over.display ?? openScreen }),
     restrictsOwnAudio: () => over.restrictsOwnAudio ?? false,
+    mix: over.mix ?? mix,
     ring,
     title: vi.fn(),
     guardLeaving: vi.fn(),
@@ -159,7 +167,7 @@ export function setup(over: { api?: Partial<{ [K in keyof CallApi]: ReturnType<t
   const calls = createCalls(deps);
   const text = () => host.textContent?.replace(/\s+/g, ' ').trim() ?? '';
   const press = async (which: string) => { host.querySelector<HTMLButtonElement>(`[data-call="${which}"]`)!.click(); await flush(); };
-  return { calls, api, deps, host, peers, track, cameras, screens, pass, text, press, windows, auto };
+  return { calls, api, deps, host, peers, track, cameras, screens, mixes, pass, text, press, windows, auto };
 }
 
 /** Calls and waits until the offer has gone and it rings on the other side. */
