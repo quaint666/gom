@@ -182,13 +182,14 @@ public static partial class CallEndpoints
         var me = GomClaims.User(http.User);
         var session = GomClaims.Session(http.User);
         Guid? inCall = null;
-        bool video;
+        bool video, screen;
         if (request.CallId is { } id)
         {
             var call = await Mine(db, id, me, ct);
             if (call is null) return Results.NotFound();
             if (call.State == CallState.Ended) return Error(StatusCodes.Status409Conflict, "call_ended");
             video = call.VideoSlot;
+            screen = call.ScreenSlot;
             if (InIt(call, session)) inCall = id;
             else if (!(call.State == CallState.Ringing && call.CalleeId == me)) return Error(StatusCodes.Status403Forbidden, "not_in_call");
         }
@@ -197,6 +198,7 @@ public static partial class CallEndpoints
             var (peer, refused) = await Callee(db, relay, conversation, me, clock.GetUtcNow(), ct);
             if (refused is not null) return refused;
             video = await TakesVideo(db, relay, peer, clock.GetUtcNow(), ct);
+            screen = video && await ShowsScreen(db, relay, peer, clock.GetUtcNow(), ct);
         }
         else return Error(StatusCodes.Status400BadRequest, "missing_fields");
 
@@ -207,7 +209,7 @@ public static partial class CallEndpoints
             if (inCall is { } call) relay.Issued(call, name);
             else relay.Issued(me, session, name, clock.GetUtcNow());
         }
-        return Results.Ok(new { iceServers = login.IceServers, relay = login.Username is not null, seconds = login.Seconds, video });
+        return Results.Ok(new { iceServers = login.IceServers, relay = login.Username is not null, seconds = login.Seconds, video, screen });
     }
 
     /// <summary>The call, for one of its two people (anyone else: not found).</summary>

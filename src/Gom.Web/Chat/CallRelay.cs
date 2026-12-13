@@ -35,6 +35,9 @@ public sealed class CallRelay(ConnectionRegistry registry, TurnRevoker revoker, 
     /// <summary>Whether all of the person's open pages that take calls take video too.</summary>
     public bool PagesTakeVideo(Guid person) => registry.For(person).All(c => !c.TakesCalls || c.TakesVideo);
 
+    /// <summary>Whether all of the person's open pages that take calls show a shared screen too.</summary>
+    public bool PagesTakeScreen(Guid person) => registry.For(person).All(c => !c.TakesCalls || c.TakesScreen);
+
     private readonly ConcurrentDictionary<Guid, Descriptions> _calls = new();
 
     public void Offer(Guid call, string sdp) => _calls[call] = new Descriptions(sdp, null, 0, null, null, null);

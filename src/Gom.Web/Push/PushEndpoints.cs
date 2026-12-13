@@ -66,7 +66,7 @@ public static class PushEndpoints
         return Results.NoContent();
     }
 
-    public sealed record AppRequest(string? Token, string? Level, bool? Video);
+    public sealed record AppRequest(string? Token, string? Level, bool? Video, bool? Screen);
 
     /// <summary>
     /// Registers this device's Android app (its FCM token), replacing what it had; the same token under another session moves here. The
@@ -83,7 +83,7 @@ public static class PushEndpoints
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await db.FcmDevices.Where(d => d.SessionId == session || d.Token == token).ExecuteDeleteAsync(ct);
         await db.PushSubscriptions.Where(p => p.SessionId == session).ExecuteDeleteAsync(ct);
-        db.FcmDevices.Add(new FcmDevice { Id = Guid.NewGuid(), SessionId = session, Token = token, Level = level, Video = request.Video == true, CreatedAt = clock.GetUtcNow() });
+        db.FcmDevices.Add(new FcmDevice { Id = Guid.NewGuid(), SessionId = session, Token = token, Level = level, Video = request.Video == true, Screen = request.Screen == true, CreatedAt = clock.GetUtcNow() });
         try { await db.SaveChangesAsync(ct); }
         catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {

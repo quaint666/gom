@@ -210,6 +210,10 @@ namespace Gom.Web.Migrations
                         .HasColumnType("character varying(10)")
                         .HasColumnName("outcome");
 
+                    b.Property<bool>("ScreenSlot")
+                        .HasColumnType("boolean")
+                        .HasColumnName("screen_slot");
+
                     b.Property<string>("State")
                         .IsRequired()
                         .HasMaxLength(10)
@@ -591,6 +595,10 @@ namespace Gom.Web.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("character varying(10)")
                         .HasColumnName("level");
+
+                    b.Property<bool>("Screen")
+                        .HasColumnType("boolean")
+                        .HasColumnName("screen");
 
                     b.Property<Guid>("SessionId")
                         .HasColumnType("uuid")

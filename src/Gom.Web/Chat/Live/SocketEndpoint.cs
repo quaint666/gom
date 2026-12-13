@@ -62,7 +62,11 @@ public static class SocketEndpoint
         var o = options.Value;
         var connection = new Connection(GomClaims.User(http.User), GomClaims.Session(http.User), new WebSocketSink(socket),
             o.SocketQueue, TimeSpan.FromSeconds(o.SocketSendTimeoutSeconds), loggers.CreateLogger<Connection>())
-            { TakesCalls = http.Request.Query["calls"] is [("1" or "2")], TakesVideo = http.Request.Query["calls"] == "2" };
+            {
+                // What the page can do, each number with all that the ones below it can: 1 takes calls, 2 their video, 3 shows a shared screen.
+                TakesCalls = http.Request.Query["calls"] is [("1" or "2" or "3")], TakesVideo = http.Request.Query["calls"] is [("2" or "3")],
+                TakesScreen = http.Request.Query["calls"] == "3",
+            };
         registry.Add(connection);
         var started = System.Diagnostics.Stopwatch.GetTimestamp();
         var writer = connection.RunWriter();

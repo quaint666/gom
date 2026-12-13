@@ -42,6 +42,8 @@ public sealed class Connection(Guid userId, Guid sessionId, IFrameSink sink, int
     public bool TakesCalls { get; init; }
     /// <summary>A page that takes calls and can take their video too (<c>?calls=2</c>).</summary>
     public bool TakesVideo { get; init; }
+    /// <summary>A page that takes video calls and can show a shared screen too (<c>?calls=3</c>).</summary>
+    public bool TakesScreen { get; init; }
 
     /// <summary>Queues a frame. False (and the connection is closed) when the client is too far behind or already closing.</summary>
     public bool TryEnqueue(byte[] frame)
