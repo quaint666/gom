@@ -325,12 +325,15 @@ describe('live socket: voice calls', () => {
     last().say({ t: 'call', id: 'k', c: 'c1', kind: 'sdp', type: 'x', sdp: 'v=0', rev: 2 });
     last().say({ t: 'call', c: 'c1', kind: 'ended', outcome: 'missed' });          // no id
     last().say({ t: 'call', id: 'k', c: 'c1', kind: 'other' });
+    last().say({ t: 'call', id: 'k', c: 'c1', kind: 'screen', on: true });
+    last().say({ t: 'call', id: 'k', c: 'c1', kind: 'screen' });                   // neither on nor off
     expect(h.call.mock.calls.map((c) => c[0])).toEqual([
       { kind: 'incoming', id: 'k', c: 'c1', from, video: false },
       { kind: 'accepted', id: 'k', c: 'c1', sdp: 'v=0' },
       { kind: 'answered_elsewhere', id: 'k', c: 'c1' },
       { kind: 'ended', id: 'k', c: 'c1', outcome: 'missed' },
       { kind: 'sdp', id: 'k', c: 'c1', type: 'offer', sdp: 'v=0', rev: 2 },
+      { kind: 'screen', id: 'k', c: 'c1', on: true },
     ]);
   });
 });

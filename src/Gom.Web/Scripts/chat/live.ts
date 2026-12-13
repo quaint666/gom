@@ -1,9 +1,10 @@
 import type { ChatEvent } from '../api.js';
 
-/** A call's news (the server's Frames.Call*): it rings here, it was answered (with the answer), answered on another device, ended, their camera went on or off, or a new offer or answer mid-call. */
+/** A call's news (the server's Frames.Call*): it rings here, it was answered (with the answer), answered on another device, ended, their camera or screen went on or off, or a new offer or answer mid-call. */
 export type CallFrame =
   | { kind: 'incoming'; id: string; c: string; from: { id: string; displayName: string }; video: boolean }
   | { kind: 'camera'; id: string; c: string; on: boolean }
+  | { kind: 'screen'; id: string; c: string; on: boolean }
   | { kind: 'accepted'; id: string; c: string; sdp: string }
   | { kind: 'answered_elsewhere'; id: string; c: string }
   | { kind: 'ended'; id: string; c: string; outcome: string }
@@ -15,7 +16,7 @@ export function callFrame(frame: Record<string, unknown>): CallFrame | null {
   if (typeof id !== 'string' || typeof c !== 'string') return null;
   const from = frame['from'] as { id?: unknown; displayName?: unknown } | null | undefined;
   if (kind === 'incoming' && typeof from?.id === 'string' && typeof from.displayName === 'string') return { kind, id, c, from: { id: from.id, displayName: from.displayName }, video: frame['video'] === true };
-  if (kind === 'camera' && typeof frame['on'] === 'boolean') return { kind, id, c, on: frame['on'] };
+  if ((kind === 'camera' || kind === 'screen') && typeof frame['on'] === 'boolean') return { kind, id, c, on: frame['on'] };
   if (kind === 'accepted' && typeof frame['sdp'] === 'string') return { kind, id, c, sdp: frame['sdp'] };
   if (kind === 'answered_elsewhere') return { kind, id, c };
   if (kind === 'ended' && typeof frame['outcome'] === 'string') return { kind, id, c, outcome: frame['outcome'] };

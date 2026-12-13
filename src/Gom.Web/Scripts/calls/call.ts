@@ -1,5 +1,5 @@
 import { html, nothing, render, type TemplateResult } from 'lit-html';
-import type { Api, Failure } from '../api.js';
+import type { Api, ErrorCode, Failure } from '../api.js';
 import type { CallFrame } from '../chat/live.js';
 import { callLength } from '../chat/model.js';
 import * as icons from '../icons.js';
@@ -7,11 +7,12 @@ import { say } from '../say.js';
 import { errorText } from '../text.js';
 import { avatar } from '../ui.js';
 import { createFloat, type FloatingWindows } from './float.js';
+import { createCallScreenShare, type AudioSender, type CallScreenShare } from './screen.js';
 import { shapePictures } from './shape.js';
 import { createCallVideo, type CallVideo, type Facing, type VideoPeer } from './video.js';
 
 /**
- * Calls in the page, voice or video (docs/voice-calls.md, sections 2b and 2c; the camera is `video.ts`): one call at a time, one-to-one with a friend, while a Gom page that takes
+ * Calls in the page, voice or video (docs/voice-calls.md, sections 2b, 2c and 2e; the camera is `video.ts`, the shared screen `screen.ts`): one call at a time, one-to-one with a friend, while a Gom page that takes
  * calls is open. The steps go to the server as REST and its news comes back on the socket; the sound goes browser to browser. Each
  * offer and answer carries every address (no trickle ICE), so the page waits for them before sending, up to GATHER_MS.
  */
@@ -21,7 +22,7 @@ export interface CallPeer { name: string; avatar?: string | null }
 
 /** The part of RTCPeerConnection a call uses, so tests can stand in for it. */
 export interface PeerLike extends VideoPeer {
-  addTrack(track: MediaStreamTrack, stream: MediaStream): unknown;
+  addTrack(track: MediaStreamTrack, stream: MediaStream): AudioSender;
   createOffer(options?: RTCOfferOptions): Promise<RTCSessionDescriptionInit>;
   createAnswer(): Promise<RTCSessionDescriptionInit>;
   setLocalDescription(description: RTCSessionDescriptionInit): Promise<void>;
@@ -38,7 +39,7 @@ export interface PeerLike extends VideoPeer {
   close(): void;
 }
 
-export type CallApi = Pick<Api, 'callServers' | 'startCall' | 'getCall' | 'acceptCall' | 'declineCall' | 'hangUp' | 'callSdp' | 'callAlive' | 'callCamera'>;
+export type CallApi = Pick<Api, 'callServers' | 'startCall' | 'getCall' | 'acceptCall' | 'declineCall' | 'hangUp' | 'callSdp' | 'callAlive' | 'callCamera' | 'callScreen'>;
 
 export interface CallDeps {
   api: CallApi;
@@ -52,6 +53,10 @@ export interface CallDeps {
   cameraCount(): Promise<number>;
   /** A stream of this one track, for a video element. */
   picture(track: MediaStreamTrack): MediaStream;
+  /** The browser's picker for sharing a screen; absent where the browser has none. */
+  display?(options: DisplayMediaStreamOptions): Promise<MediaStream>;
+  /** Whether the browser can leave this page's own sound out of what it captures. */
+  restrictsOwnAudio(): boolean;
   /** Plays the other side's sound. */
   play(stream: MediaStream | null): void;
   /** The browser's floating windows, where it has them. */
@@ -131,10 +136,13 @@ interface Current {
   rev: number;
   ringSeconds: number;
   video: CallVideo;
+  screen: CallScreenShare;
+  /** The voice's side of the connection. */
+  sound: AudioSender | null;
   /** It rang as a video call. */
   videoCall: boolean;
-  /** "Video cannot be turned on in this call" is on the screen. */
-  noVideo: boolean;
+  /** What was asked for that this call cannot do, while that is being said on the screen. */
+  cannot: 'video' | 'screen' | null;
 }
 
 export function createCalls(deps: CallDeps): Calls {
@@ -157,6 +165,22 @@ export function createCalls(deps: CallDeps): Calls {
       picture: (track) => deps.picture(track),
       cameras: () => deps.cameraCount(),
       tell: (on) => { const id = of().id; if (id !== null) void deps.api.callCamera(id, on); },
+      changed: () => { if (of() === cur) draw(); },
+    });
+  }
+
+  function newScreen(of: () => Current): CallScreenShare {
+    return createCallScreenShare({
+      display: (options) => deps.display!(options),
+      restrictsOwnAudio: () => deps.restrictsOwnAudio(),
+      picture: (track) => deps.picture(track),
+      tell: async (on) => {
+        const id = of().id;
+        if (id === null) return 'call_ended';
+        const told = await deps.api.callScreen(id, on);
+        return told.ok ? null : told.error;
+      },
+      cameraLimit: (bps) => of().video.limit(bps),
       changed: () => { if (of() === cur) draw(); },
     });
   }
@@ -204,6 +228,7 @@ export function createCalls(deps: CallDeps): Calls {
     for (const track of c.stream?.getTracks() ?? []) track.stop();
     c.stream = null;
     c.video.release();
+    c.screen.release();
     deps.play(null);
     deps.ring.stop();
     deps.title(null);
@@ -258,7 +283,7 @@ export function createCalls(deps: CallDeps): Calls {
     c.pc = pc;
     c.stream = stream;
     canFloat()?.auto(() => void floatOut(c));
-    for (const track of stream.getAudioTracks()) pc.addTrack(track, stream);
+    for (const track of stream.getAudioTracks()) c.sound = pc.addTrack(track, stream);
     // Their picture can come with no stream of its own: that must not take the sound's place.
     pc.ontrack = (e) => { if (live(c) && e.streams[0] !== undefined) deps.play(e.streams[0]); };
     pc.onconnectionstatechange = () => {
@@ -371,7 +396,7 @@ export function createCalls(deps: CallDeps): Calls {
   /** A call as it begins, before anything has happened to it. */
   function fresh(over: Pick<Current, 'id' | 'conversation' | 'peer' | 'mine' | 'phase' | 'status' | 'videoCall'>): Current {
     const c: Current = { ...over, problem: false, muted: false, connectedAt: null, pc: null, stream: null, timers: [], cancelled: false, minimised: false,
-      downSince: null, rev: 0, ringSeconds: 45, noVideo: false, video: newVideo(() => c) };
+      downSince: null, rev: 0, ringSeconds: 45, cannot: null, video: newVideo(() => c), screen: newScreen(() => c), sound: null };
     if (over.videoCall) c.video.want(true);
     watch(c);
     return c;
@@ -400,6 +425,7 @@ export function createCalls(deps: CallDeps): Calls {
     const pc = connect(c, servers.data.iceServers, stream);
     renewLater(c, servers.data.seconds);
     c.video.offered(pc, stream, servers.data.video);
+    c.screen.offered(pc, c.sound!, stream.getAudioTracks()[0]!, servers.data.screen);
     await pc.setLocalDescription(await pc.createOffer());
     const offer = await gathered(pc);
     if (!live(c)) return;
@@ -436,6 +462,8 @@ export function createCalls(deps: CallDeps): Calls {
     if (call.state === 'ended') { finish(c, endingText(c, call.outcome ?? 'completed')); return; }
     if (c.phase === 'incoming') { if (call.state === 'active') finish(c, ''); return; }   // answered on another device
     c.video.peerCamera(call.peerCamera);
+    c.screen.peerScreen(call.peerScreen);
+    c.screen.claimAgain();
     if (c.mine && c.phase === 'outgoing' && call.answer !== null) accepted(c, call.answer);
     else if (call.sdp != null) await renegotiate(c, call.sdp.type, call.sdp.sdp, call.sdp.rev);
   }
@@ -459,7 +487,9 @@ export function createCalls(deps: CallDeps): Calls {
     renewLater(c, servers.data.seconds);
     await pc.setRemoteDescription({ type: 'offer', sdp: info.data.offer });
     c.video.answering(pc, servers.data.video);
+    c.screen.answering(pc, c.sound!, stream.getAudioTracks()[0]!, servers.data.screen);
     c.video.peerCamera(info.data.peerCamera);
+    c.screen.peerScreen(info.data.peerScreen);
     await pc.setLocalDescription(await pc.createAnswer());
     const sdp = await gathered(pc);
     if (!live(c)) return;
@@ -499,9 +529,9 @@ export function createCalls(deps: CallDeps): Calls {
     draw();
   }
 
-  const button = (cls: string, icon: TemplateResult, label: string, onClick: () => void, extra: { first?: boolean; pressed?: boolean } = {}) => html`
+  const button = (cls: string, icon: TemplateResult, label: string, onClick: () => void, extra: { first?: boolean; pressed?: boolean; off?: boolean } = {}) => html`
     <button class="rb ${cls}" type="button" data-call=${cls} ?data-call-first=${extra.first === true}
-      aria-pressed=${extra.pressed === undefined ? nothing : extra.pressed ? 'true' : 'false'} @click=${onClick}>
+      aria-pressed=${extra.pressed === undefined ? nothing : extra.pressed ? 'true' : 'false'} aria-disabled=${extra.off === true ? 'true' : nothing} @click=${onClick}>
       <span class="rb-i">${icon}</span><span>${label}</span></button>`;
 
   function controls(c: Current): TemplateResult {
@@ -511,11 +541,23 @@ export function createCalls(deps: CallDeps): Calls {
     if (c.phase === 'ended') return c.problem
       ? html`<div class="call-ctl">${button('close', icons.close(), say.calls.close, () => close(c), { first: true })}</div>`
       : html``;
-    // The web cannot choose the speaker: its place stays empty, so the end button keeps the middle (mockups 31, 32).
+    // The web cannot choose the speaker: its place holds the screen's button, or stays empty so the end button keeps the middle (mockups 31, 32).
     return html`<div class="call-ctl">
-      <span class="rb blank" aria-hidden="true"></span>
+      ${shareButton(c)}
       ${button('hang', icons.call(), say.calls.end, () => hangUp(c), { first: true })}
       ${button('mute', c.muted ? icons.micOff() : icons.mic(), say.calls.mute, () => toggleMute(c), { pressed: c.muted })}</div>`;
+  }
+
+  /** A computer shares its screen; a phone only watches. */
+  function shareButton(c: Current): TemplateResult {
+    if (deps.display === undefined || deps.phone() || c.phase !== 'active') return html`<span class="rb blank" aria-hidden="true"></span>`;
+    const off = c.screen.possible !== true;
+    const on = c.screen.sharing;
+    return button('share', on ? icons.screenStop() : icons.screenShare(), on ? say.calls.stopShare : say.calls.share, () => {
+      if (off) { c.cannot = 'screen'; draw(); return; }
+      if (on) c.screen.stop();
+      else c.screen.start();
+    }, off ? { off } : { pressed: on });
   }
 
   /** The line under the name: the time while connected, "reconnecting" while the connection is down, else what is happening. */
@@ -545,13 +587,16 @@ export function createCalls(deps: CallDeps): Calls {
     const off = c.video.possible === false;
     const on = c.video.wanted && !off;
     return tool('camera', on ? icons.videoCam() : icons.videoCamOff(), say.calls.camera, () => {
-      if (off) { c.noVideo = true; draw(); return; }
+      if (off) { c.cannot = 'video'; draw(); return; }
       c.video.want(!c.video.wanted);
     }, off ? { off } : { pressed: on });
   }
 
   /** Why your camera is not on, when it should be. */
   const cameraTrouble = (c: Current): string | null => c.video.refused ? say.calls.needCamera : c.video.lost ? say.calls.cameraStopped : null;
+
+  const screenTrouble = (c: Current, problem: ErrorCode): string =>
+    problem === 'screen_taken' ? say.calls.screenTaken(c.peer.name) : errorText({ ok: false, status: 0, error: problem });
 
   /** What the floating window shows: their picture (or who it is), yours small, and mute, camera and end. */
   function floating(c: Current): TemplateResult {
@@ -575,7 +620,7 @@ export function createCalls(deps: CallDeps): Calls {
 
   function screen(c: Current): TemplateResult {
     const down = c.downSince !== null;
-    const theirs = going(c) ? c.video.theirs : null;
+    const theirs = going(c) ? c.screen.theirs ?? c.video.theirs : null;
     const mine = going(c) ? c.video.mine : null;
     const ringing = c.videoCall ? say.calls.incomingVideo : say.calls.incoming;
     return html`<div class="call-screen" role="dialog" aria-modal="true" aria-label=${c.phase === 'incoming' ? ringing : c.videoCall ? say.calls.videoCall : say.calls.voiceCall} data-phase=${c.phase}>
@@ -590,7 +635,9 @@ export function createCalls(deps: CallDeps): Calls {
         <div class="call-grow"></div>
         ${down ? html`<p class="call-note">${say.calls.reconnectNote}</p>`
           : going(c) && cameraTrouble(c) !== null ? html`<p class="call-note" role="alert">${cameraTrouble(c)}</p>`
-          : going(c) && c.noVideo ? html`<p class="call-note" role="alert">${say.errors.noVideo}</p>`
+          : going(c) && c.screen.problem !== null ? html`<p class="call-note" role="alert">${screenTrouble(c, c.screen.problem)}</p>`
+          : going(c) && c.cannot !== null ? html`<p class="call-note" role="alert">${c.cannot === 'video' ? say.errors.noVideo : say.calls.noScreen(c.peer.name)}</p>`
+          : going(c) && c.screen.sharing ? html`<p class="call-note" role="status">${say.calls.sharing(c.peer.name)}</p>`
           : deps.phone() && going(c) ? html`<p class="call-note">${say.calls.keepOpen}</p>` : nothing}
         ${controls(c)}
       </div></div>`;
@@ -628,6 +675,7 @@ export function createCalls(deps: CallDeps): Calls {
       }
       if (f.kind === 'accepted' && c.mine && live(c) && c.pc !== null) accepted(c, f.sdp);
       else if (f.kind === 'camera') c.video.peerCamera(f.on);
+      else if (f.kind === 'screen') c.screen.peerScreen(f.on);
       else if (f.kind === 'sdp') void renegotiate(c, f.type, f.sdp, f.rev);
       else if (f.kind === 'answered_elsewhere' && c.phase === 'incoming') finish(c, '');
       else if (f.kind === 'ended') finish(c, endingText(c, f.outcome));

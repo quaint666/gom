@@ -187,6 +187,8 @@ const webCalls: Calls | undefined = browserCanCall && SHELL_PAGES.includes(docum
       camera: (facing) => navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 } } }),
       cameraCount: async () => (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput').length,
       ...floatingWindows(),
+      ...(navigator.mediaDevices.getDisplayMedia === undefined ? {} : { display: (options) => navigator.mediaDevices.getDisplayMedia(options) }),
+      restrictsOwnAudio: () => (navigator.mediaDevices.getSupportedConstraints() as { restrictOwnAudio?: boolean }).restrictOwnAudio === true,
       picture: (track) => new MediaStream([track]),
       play: (stream) => { sound.srcObject = stream; if (stream !== null) void sound.play().catch(() => undefined); },
       ring: createRing(),
@@ -213,7 +215,7 @@ const chatDeps = (): ChatDeps => ({
   // Voice messages, where this browser (or the app's web view) can record.
   ...(typeof MediaRecorder === 'function' && navigator.mediaDevices?.getUserMedia !== undefined ? { recordVoice } : {}),
   ...(calls === undefined ? {} : { calls }),
-  live: (handlers) => createLive(`${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/ws?page=${limits().pageVersion}${webCalls === undefined ? '' : '&calls=2'}`,
+  live: (handlers) => createLive(`${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/ws?page=${limits().pageVersion}${webCalls === undefined ? '' : '&calls=3'}`,
     { ...handlers, version: (v) => updates.heard(v), tooOld: () => { handlers.tooOld?.(); updates.tooOld(); } }),
   nav: { path: () => location.pathname, push: (path) => history.pushState(null, '', path), replace: (path) => history.replaceState(null, '', path), back: () => history.back(), onPop: (callback) => addEventListener('popstate', callback) },
   now: () => new Date(),

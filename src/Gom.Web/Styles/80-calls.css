@@ -39,6 +39,7 @@
 .rb:hover .rb-i { filter: brightness(.95); }
 .rb:focus-visible { outline: none; }
 .rb:focus-visible .rb-i { outline: 3px solid var(--ring); outline-offset: 3px; }
+.rb[aria-disabled="true"] { opacity: .55; }
 .rb.blank { visibility: hidden; }
 .rb.blank::before { content: ""; inline-size: 64px; block-size: 64px; }
 .call-box { position: relative; }

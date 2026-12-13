@@ -102,14 +102,14 @@ export interface MediaItem { attachment: Attachment; messageId: string; seq: num
  */
 /** A voice call's line: who called, how it ended, when it began, and how long it lasted once answered. */
 /** The servers a device's call connection may use: `relay` false means a direct connection only; `seconds` is how long the login lasts;
- * `video` whether the call may carry a picture. */
-export interface CallServers { iceServers: RTCIceServer[]; relay: boolean; seconds: number; video: boolean }
+ * `video` whether the call may carry a picture, `screen` whether it may carry a shared screen too. */
+export interface CallServers { iceServers: RTCIceServer[]; relay: boolean; seconds: number; video: boolean; screen: boolean }
 /** A call as one of its two people sees it; `offer` and `answer` only reach the devices that need them. */
 export interface CallInfo {
   id: string; conversationId: string; state: 'ringing' | 'active' | 'ended'; outcome: CallLine['outcome'] | null; callerId: string; calleeId: string;
   caller: { id: string; displayName: string }; offer: string | null; answer: string | null; ringSeconds: number; aliveSeconds: number;
   /** A camera has been on; their camera is on now. */
-  video: boolean; peerCamera: boolean;
+  video: boolean; peerCamera: boolean; peerScreen: boolean;
   /** The other side's newest mid-call offer or answer, for a device that missed its frame. */
   sdp?: { type: 'offer' | 'answer'; sdp: string; rev: number } | null;
 }
@@ -279,6 +279,8 @@ export interface Api {
   startCall(conversation: string, clientId: string, offer: string, video: boolean): Promise<Result<CallInfo>>;
   /** Tells the other side your camera went on or off. */
   callCamera(id: string, on: boolean): Promise<Result<void>>;
+  /** Takes or gives back the one turn at sharing a screen. */
+  callScreen(id: string, on: boolean): Promise<Result<void>>;
   getCall(id: string): Promise<Result<CallInfo>>;
   acceptCall(id: string, answer: string): Promise<Result<CallInfo>>;
   declineCall(id: string): Promise<Result<void>>;
@@ -568,6 +570,7 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     callServers: (about) => call('POST', '/api/calls/relay', about),
     startCall: (conversation, clientId, offer, video) => call('POST', '/api/calls', { conversationId: conversation, clientId, sdp: offer, v: CALL_PROTOCOL, video }),
     callCamera: (id, on) => call('POST', `/api/calls/${enc(id)}/camera`, { on }),
+    callScreen: (id, on) => call('POST', `/api/calls/${enc(id)}/screen`, { on }),
     getCall: (id) => call('GET', `/api/calls/${enc(id)}`),
     acceptCall: (id, answer) => call('POST', `/api/calls/${enc(id)}/accept`, { sdp: answer, v: CALL_PROTOCOL }),
     declineCall: (id) => call('POST', `/api/calls/${enc(id)}/decline`),
