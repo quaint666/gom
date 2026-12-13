@@ -162,6 +162,8 @@ export const en: Strings = {
     invalidCall: 'You can only call a friend, in your chat with them.',
     invalidSdp: "The call couldn't connect.",
     noVideo: "Video can't be turned on in this call.",
+    screenTaken: 'The other person is sharing their screen.',
+    noScreen: "A screen can't be shared in this call.",
     unsupportedVersion: 'Gom has been updated. Reload the page to call.',
   },
   settings: {

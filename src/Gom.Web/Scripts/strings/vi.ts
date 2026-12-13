@@ -165,6 +165,8 @@ export const vi = {
     invalidCall: 'Chỉ gọi được trong trò chuyện riêng với bạn bè.',
     invalidSdp: 'Không kết nối được cuộc gọi.',
     noVideo: 'Cuộc gọi này không bật được video.',
+    screenTaken: 'Người kia đang chia sẻ màn hình.',
+    noScreen: 'Cuộc gọi này không chia sẻ màn hình được.',
     unsupportedVersion: 'Gom vừa được cập nhật. Tải lại trang để gọi.',
   },
   settings: {
