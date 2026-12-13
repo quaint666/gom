@@ -52,7 +52,9 @@ internal class Setup(val scope: TestScope, mic: Boolean = true) {
     val server = FakeServer()
     val connection = FakeConnection()
     var link: ((Link) -> Unit)? = null
-    val engine = CallEngine(server, { _, video, l -> if (mic) { link = l; connection.picture = video; connection } else null }, scope.backgroundScope,
+    /** Whether the connection was opened with a stream for a shared screen. */
+    var screen: Boolean? = null
+    val engine = CallEngine(server, { _, video, withScreen, l -> if (mic) { link = l; screen = withScreen; connection.picture = video; connection } else null }, scope.backgroundScope,
         { scope.testScheduler.currentTime }, { "client-1" })
     val view get() = engine.view.value
 }

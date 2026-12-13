@@ -158,7 +158,7 @@ class CallService : LifecycleService() {
             return
         }
         if (before == null || before.id != v.id && before.id != null) { speaker = PictureSpeaker(); telecom(v) }
-        // A picture came or went: Android's call system is told, and the sound moves for it ([PictureSpeaker]).
+        // A picture (a camera's, or their screen) came or went: Android's call system is told, and the sound moves for it ([PictureSpeaker]).
         if (before != null && pictured(before) != pictured(v)) {
             val video = pictured(v)
             lifecycleScope.launch { control?.requestCallType(callType(video)) }
@@ -186,7 +186,10 @@ class CallService : LifecycleService() {
     }
 
     /** A camera is on in a call that goes on, yours or theirs. */
-    private fun pictured(v: CallView): Boolean = v.phase != Phase.ENDED && (v.camera && v.video == true || v.peerCamera)
+    private fun filmed(v: CallView): Boolean = v.phase != Phase.ENDED && (v.camera && v.video == true || v.peerCamera)
+
+    /** There is something to look at: a camera, or their shared screen (which alone does not make it a video call by name). */
+    private fun pictured(v: CallView): Boolean = filmed(v) || v.phase != Phase.ENDED && v.peerScreen
 
     private fun callType(video: Boolean) = if (video) CallAttributesCompat.CALL_TYPE_VIDEO_CALL else CallAttributesCompat.CALL_TYPE_AUDIO_CALL
 
@@ -313,7 +316,7 @@ class CallService : LifecycleService() {
         .setContentTitle(v.peer.name)
         .setContentText(getString(when {
             v.downSince != null -> R.string.call_reconnecting
-            v.phase == Phase.ACTIVE -> if (pictured(v)) R.string.call_video else R.string.call_voice
+            v.phase == Phase.ACTIVE -> if (filmed(v)) R.string.call_video else R.string.call_voice
             v.phase == Phase.CONNECTING -> R.string.call_connecting
             v.ringing -> R.string.call_ringing
             else -> R.string.call_calling

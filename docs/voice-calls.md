@@ -275,7 +275,7 @@ version number and notes. Decided (H): chat bubbles for messages after video is 
 ## 2e. Screen sharing in 1:1 calls (agreed with H on 2026-12-13)
 
 **Why:** showing the other person something on your computer while talking. Not in this version: sharing from a phone, rooms, drawing on
-the shared screen, recording. Designed, not built.
+the shared screen, recording. Built on 2026-12-13, not released.
 
 1. A computer's browser can share; its button takes the empty left place in the bottom row. Phones and the app only watch. Sharing from
    the Android app comes later.
@@ -304,6 +304,13 @@ second stream only while the server says the other side is sharing.
 
 **Code:** the page's half is a new `Scripts/calls/screen.ts`. The app must tell the two video streams apart: today it takes any video
 track as the other person's camera (`WebRtcMedia.onAddTrack`).
+
+**As built, beyond the rules above:** an offer or answer may now be 40,000 characters (was 20,000: headless Chrome gave 7,163 with one
+video stream and 12,124 with two, before any relay address). In the app, a phone held sideways puts the cameras beside the screen, and a
+shared screen moves the sound to the speaker, as a camera does. **[verified: 2026-12-13]** two headless Chrome pages against a local
+server: the screen arrives, a second sharer is refused by name, both cameras run alongside. **Not tried:** real tab or computer sound and
+whether the other person's voice stays out of it, a real browser picker, Firefox or Safari as the sharer, the relay, a network change
+while sharing, a real phone.
 
 **Tests:** server tests for the third stream, the old-device case, the second sharer and clean-up; page tests with stand-ins; then two
 real browsers, and the app on the emulator.

@@ -211,7 +211,27 @@ describe('app: the server side of its registration', () => {
     await api.removePush({ app: 'fid-1' });
     await api.removePush(null);
     const calls = fetchFn.mock.calls.map((c) => { const [url, init] = c as unknown as [string, RequestInit]; return [url, init.method, init.body ? JSON.parse(init.body as string) : undefined]; });
-    expect(calls).toEqual([['/api/push/fcm', 'PUT', { token: 'fid-1', level: 'name', video: false }], ['/api/push/fcm', 'DELETE', undefined], ['/api/push', 'DELETE', undefined]]);
+    expect(calls).toEqual([['/api/push/fcm', 'PUT', { token: 'fid-1', level: 'name', video: false, screen: false }], ['/api/push/fcm', 'DELETE', undefined], ['/api/push', 'DELETE', undefined]]);
+  });
+
+  it('registers what the app says its calls take: video, and showing a shared screen', async () => {
+    const fetchFn = vi.fn(async () => new Response(null, { status: 204 }));
+    const api = createApi(fetchFn as unknown as typeof fetch);
+    const f = fakePort();
+    const pusher = createAppPusher(f.port);
+    f.answer(hello({ fid: 'fid-1', calls: true, video: true, screen: true }));
+    const device = await pusher.current();
+    expect(device).toEqual({ app: 'fid-1', video: true, screen: true });
+    await api.setPush(device!, 'name');
+    const [, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toEqual({ token: 'fid-1', level: 'name', video: true, screen: true });
+  });
+
+  it('says nothing of a screen for an app that does not show one', async () => {
+    const f = fakePort();
+    const pusher = createAppPusher(f.port);
+    f.answer(hello({ fid: 'fid-1', calls: true, video: true }));
+    expect(await pusher.current()).toEqual({ app: 'fid-1', video: true });
   });
 
   it('turning notifications off in Settings inside the app forgets the app, not a browser', async () => {

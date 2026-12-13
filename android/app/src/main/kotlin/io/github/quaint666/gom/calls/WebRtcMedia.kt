@@ -39,11 +39,13 @@ import org.webrtc.audio.JavaAudioDeviceModule
  * noise removal, played as a call's voice (`USAGE_VOICE_COMMUNICATION`, the voice-call stream Android's call guide asks for), so
  * Android's call system can send it to the earpiece, the speaker or a headset. Where the sound goes is Telecom's; WebRTC does no
  * routing of its own. A call that may carry a picture has its video stream from the first offer; the camera is put on it and taken off.
+ * A second video stream, when the offer has one, is for the other side's shared screen (section 2e): the app only watches it. The two
+ * are told apart by their place among the video streams, the camera first.
  */
 class WebRtcMedia(context: Context) : Media {
     private val app = context.applicationContext
 
-    override fun open(servers: List<IceServer>, video: Boolean, link: (Link) -> Unit): Connection? {
+    override fun open(servers: List<IceServer>, video: Boolean, screen: Boolean, link: (Link) -> Unit): Connection? {
         if (!CallService.hasMic(app)) return null
         initialize(app)
         val voice = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
@@ -59,7 +61,7 @@ class WebRtcMedia(context: Context) : Media {
             .createPeerConnectionFactory()
         val source = factory.createAudioSource(MediaConstraints())
         val track = factory.createAudioTrack("mic", source)
-        return RtcConnection(app, factory, adm, source, track, servers, video, link).takeIf { it.ready }
+        return RtcConnection(app, factory, adm, source, track, servers, video, screen, link).takeIf { it.ready }
             ?: run { track.dispose(); source.dispose(); factory.dispose(); adm.release(); null }
     }
 
@@ -86,6 +88,8 @@ private class RtcConnection(
     servers: List<IceServer>,
     /** The offer this side makes has a video stream. */
     private val offersVideo: Boolean,
+    /** And with it a second one, for the other side's screen. */
+    private val offersScreen: Boolean,
     private val link: (Link) -> Unit,
 ) : Connection {
     private val config = PeerConnection.RTCConfiguration(servers.map(::iceServer)).apply {
@@ -102,6 +106,9 @@ private class RtcConnection(
     private var texture: SurfaceTextureHelper? = null
     private var cameraSource: VideoSource? = null
     private var cameraTrack: VideoTrack? = null
+    /** What their camera and their shared screen arrive on; null without the stream. */
+    @Volatile private var theirCamera: VideoTrack? = null
+    @Volatile private var theirScreen: VideoTrack? = null
 
     /** The connection; replaced only before anything is sent, when its first offer or answer had no addresses (see [withAddresses]). */
     @Volatile private var pc: PeerConnection? = newPc()
@@ -113,10 +120,17 @@ private class RtcConnection(
             watch.of = it
             it.addTrack(track, listOf("gom"))
             sender = null
-            if (offersVideo) carry(it.addTransceiver(MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO,
-                RtpTransceiver.RtpTransceiverInit(RtpTransceiver.RtpTransceiverDirection.SEND_RECV, listOf("gom"))))
+            theirCamera = null
+            theirScreen = null
+            if (offersVideo) {
+                carry(videoStream(it))
+                if (offersScreen) watchScreen(videoStream(it))
+            }
         }
     }
+
+    private fun videoStream(pc: PeerConnection): RtpTransceiver = pc.addTransceiver(MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO,
+        RtpTransceiver.RtpTransceiverInit(RtpTransceiver.RtpTransceiverDirection.SEND_RECV, listOf("gom")))
 
     private inner class Watch : PeerConnection.Observer {
         var of: PeerConnection? = null
@@ -142,10 +156,10 @@ private class RtcConnection(
         override fun onRemoveStream(stream: MediaStream) = Unit
         override fun onDataChannel(channel: DataChannel) = Unit
         override fun onRenegotiationNeeded() = Unit
-        // The other side's voice plays by itself; their picture goes to the screen.
+        // The other side's voice plays by itself; their pictures go to the call screen, each by its stream's place, never by the order
+        // they arrive in.
         override fun onAddTrack(receiver: RtpReceiver, streams: Array<out MediaStream>) {
-            val picture = receiver.track() as? VideoTrack ?: return
-            if (current) VideoFeeds.pictures.update { it.copy(theirs = picture) }
+            if (current) showTheirs()
         }
     }
 
@@ -167,12 +181,21 @@ private class RtcConnection(
         override fun onCameraClosed() = Unit
     }
 
-    /** This video stream sends and takes a picture; what the camera gives, if it is on, goes on it. */
+    private fun showTheirs() = VideoFeeds.pictures.update { it.copy(theirs = theirCamera, screen = theirScreen) }
+
+    /** This video stream sends and takes a camera's picture; what this camera gives, if it is on, goes on it. */
     private fun carry(slot: RtpTransceiver) {
         slot.direction = RtpTransceiver.RtpTransceiverDirection.SEND_RECV
         sender = slot.sender
-        (slot.receiver.track() as? VideoTrack)?.let { theirs -> VideoFeeds.pictures.update { it.copy(theirs = theirs) } }
+        theirCamera = slot.receiver.track() as? VideoTrack
         cameraTrack?.let { slot.sender.setTrack(it, false) }
+        showTheirs()
+    }
+
+    /** Their shared screen arrives on this stream; nothing is sent on it. */
+    private fun watchScreen(slot: RtpTransceiver) {
+        theirScreen = slot.receiver.track() as? VideoTrack
+        showTheirs()
     }
 
     override suspend fun camera(on: Boolean): Boolean {
@@ -237,7 +260,13 @@ private class RtcConnection(
         Log.i(CallLog.TAG, "offer there: ${CallLog.kinds(offer)}")
         return withAddresses { pc ->
             set { pc.setRemoteDescription(it, SessionDescription(SessionDescription.Type.OFFER, offer)) }
-            if (CallProtocol.picture(offer) == true) pc.transceivers.firstOrNull { it.mediaType == MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO }?.let(::carry)
+            // The offer's video streams, in its order. Taken once for a connection: WebRTC's list, asked for again, disposes the
+            // handles it gave before, the tracks on the screen with them.
+            if (sender == null) {
+                val streams = pc.transceivers.filter { it.mediaType == MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO }
+                streams.getOrNull(0)?.let(::carry)
+                streams.getOrNull(1)?.let(::watchScreen)
+            }
             local(pc, create { pc.createAnswer(it, MediaConstraints()) })
         }
     }
@@ -269,8 +298,8 @@ private class RtcConnection(
         set { pc.setRemoteDescription(it, SessionDescription(SessionDescription.Type.ANSWER, answer)) }
     }
 
-    /** Only a call's description reaches WebRTC ([CallProtocol.picture]); another is left unread, and the call fails. */
-    private fun taken(what: String, sdp: String): Boolean = (CallProtocol.picture(sdp) != null).also { if (!it) Log.w(CallLog.TAG, "$what there refused: not a call's streams") }
+    /** Only a call's description reaches WebRTC ([CallProtocol.videos]); another is left unread, and the call fails. */
+    private fun taken(what: String, sdp: String): Boolean = (CallProtocol.videos(sdp) != null).also { if (!it) Log.w(CallLog.TAG, "$what there refused: not a call's streams") }
 
     override fun servers(list: List<IceServer>) {
         config.iceServers = list.map(::iceServer)

@@ -18,6 +18,7 @@ import type { DeviceSubscription, Pusher } from './push.js';
  *   the page's call buttons then send `{t: 'call', c, name, avatar}` (call the friend of this chat). The app makes the call itself,
  *   natively; an app that does not know the message ignores it, and an older app never says `calls`, so the page offers no call. An app
  *   that also says `video: true` takes video: the page offers video calls (`{t: 'call', …, video: true}`) and registers it as such.
+ *   One that says `screen: true` shows a screen the other side shares (section 2e), and is registered as such; it shares none.
  * - Share into Gom, added after protocol 1 shipped: another app's "Share" sheet lists Gom, and the app keeps what was shared. The
  *   chat page, once its list is drawn, says `{t: 'share-ready'}`; the app then answers `{t: 'share', text?, files: [{url, name, type}]}`
  *   (each `url` is a path on Gom's own origin that only the app answers, see {@link takeShareFiles}). The page asks which conversation,
@@ -47,6 +48,8 @@ export interface AppHello {
   calls?: boolean;
   /** Whether its calls take video too. */
   video?: boolean;
+  /** Whether its calls show a screen the other side shares. */
+  screen?: boolean;
 }
 
 /** The app's object, when this page runs inside it. */
@@ -147,7 +150,7 @@ export function createAppPusher(port: AppPort, w: Window & typeof globalThis = w
   const registered: Array<(s: DeviceSubscription) => void> = [];
   const images: Array<(f: File) => void> = [];
   const shared: Array<(s: AppShare) => void> = [];
-  const device = (id: string): DeviceSubscription => (hello?.video === true ? { app: id, video: true } : { app: id });
+  const device = (id: string): DeviceSubscription => ({ app: id, ...(hello?.video === true ? { video: true } : {}), ...(hello?.screen === true ? { screen: true } : {}) });
   const tell = (id: string): void => { for (const r of registered) r(device(id)); };
   const send = (m: object): void => { try { port.postMessage(JSON.stringify(m)); } catch { /* the app is going away */ } };
 

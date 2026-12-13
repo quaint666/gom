@@ -516,7 +516,7 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     removeGroupAvatar: (conversation) => call('DELETE', `/api/conversations/${enc(conversation)}/avatar`),
     pushState: () => call('GET', '/api/push'),
     setPush: (subscription, level) => ('app' in subscription
-      ? call('PUT', '/api/push/fcm', { token: subscription.app, level, video: subscription.video === true })
+      ? call('PUT', '/api/push/fcm', { token: subscription.app, level, video: subscription.video === true, screen: subscription.screen === true })
       : call('PUT', '/api/push', { ...subscription, level })),
     removePush: (subscription) => call('DELETE', subscription && 'app' in subscription ? '/api/push/fcm' : '/api/push'),
     disableMember: (gomId) => call('POST', `/api/users/${enc(gomId)}/disable`),

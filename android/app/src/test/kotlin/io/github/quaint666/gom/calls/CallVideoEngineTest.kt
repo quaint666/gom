@@ -129,6 +129,54 @@ class CallVideoEngineTest {
     }
 
     @Test
+    fun the_caller_opens_with_a_stream_for_a_screen_only_when_the_server_says_so() = runTest {
+        for (screen in listOf(true, false)) {
+            val s = Setup(this)
+            s.server.servers = Reply.Ok(Servers(listOf(IceServer(listOf("stun:s.example"))), relay = false, seconds = 10_800, video = true, screen = screen))
+            s.server.start = Reply.Ok(info())
+            s.engine.start(chat, Peer("Minh"))
+            runCurrent()
+            assertEquals(screen, s.screen)
+        }
+    }
+
+    @Test
+    fun their_shared_screen_is_heard_of() = runTest {
+        val s = calling(video = false)
+        answered(s)
+        assertFalse(s.view!!.peerScreen)
+        s.engine.frame(Frame.Screen(id, true))
+        assertTrue(s.view!!.peerScreen)
+        s.engine.frame(Frame.Screen(id, false))
+        assertFalse(s.view!!.peerScreen)
+    }
+
+    /** A frame missed while the socket was away: the call as read says who is sharing. */
+    @Test
+    fun a_resync_takes_their_shared_screen() = runTest {
+        val s = calling(video = false)
+        answered(s)
+        for (on in listOf(true, false)) {
+            s.server.get = Reply.Ok(info(state = "active").copy(peerScreen = on))
+            s.engine.resync()
+            runCurrent()
+            assertEquals(on, s.view!!.peerScreen)
+        }
+    }
+
+    @Test
+    fun answering_takes_a_screen_already_shared() = runTest {
+        val s = Setup(this)
+        s.server.servers = servers(true)
+        s.server.get = Reply.Ok(info(offer = "v=0 offer video").copy(peerScreen = true))
+        s.server.accept = Reply.Ok(info(state = "active"))
+        s.engine.ringing(id, chat, Peer("Minh"))
+        s.engine.answer()
+        runCurrent()
+        assertTrue(s.view!!.peerScreen)
+    }
+
+    @Test
     fun a_camera_taken_away_turns_off_and_can_be_asked_for_again() = runTest {
         val s = calling(video = true)
         answered(s)

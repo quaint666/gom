@@ -26,7 +26,7 @@ interface Connection {
     /** Fresh relay logins for the connection (a long call). */
     fun servers(list: List<IceServer>)
     fun mute(on: Boolean)
-    /** The connection has a video stream: made with its offer, or found in the other side's. */
+    /** The connection has a stream for cameras: made with its offer, or found in the other side's. */
     val picture: Boolean
     /** Told when the camera stops by itself: taken by another app, or broken. */
     var onCameraLost: () -> Unit
@@ -38,11 +38,12 @@ interface Connection {
 }
 
 /**
- * Opens a call's connection, or null when the microphone cannot be had. [video] makes a video stream with the offer (the caller's
- * side; the person called takes theirs from the offer). [link] hears how the connection is doing.
+ * Opens a call's connection, or null when the microphone cannot be had. [video] makes a video stream for the cameras with the offer,
+ * and [screen] with it a second one for a shared screen (the caller's side; the person called takes theirs from the offer). [link]
+ * hears how the connection is doing.
  */
 fun interface Media {
-    fun open(servers: List<IceServer>, video: Boolean, link: (Link) -> Unit): Connection?
+    fun open(servers: List<IceServer>, video: Boolean, screen: Boolean, link: (Link) -> Unit): Connection?
 }
 
 enum class Phase { OUTGOING, INCOMING, CONNECTING, ACTIVE, ENDED }
@@ -86,6 +87,8 @@ data class CallView(
     /** You want your camera on (it may be paused, the screen gone); theirs is on. */
     val camera: Boolean = false,
     val peerCamera: Boolean = false,
+    /** They are sharing their screen: the second video stream holds it (nothing on that stream is shown otherwise). */
+    val peerScreen: Boolean = false,
     /** The camera was refused or could not be opened. */
     val cameraRefused: Boolean = false,
     /** The camera stopped by itself. */
@@ -199,8 +202,8 @@ class CallEngine(
         if (yes) film(c)
     }
 
-    private fun connect(c: Current, servers: List<IceServer>, video: Boolean): Connection? {
-        val connection = media.open(servers, video) { link -> scope.launch { onLink(c, link) } } ?: return null
+    private fun connect(c: Current, servers: List<IceServer>, video: Boolean, screen: Boolean): Connection? {
+        val connection = media.open(servers, video, screen) { link -> scope.launch { onLink(c, link) } } ?: return null
         c.connection = connection
         connection.onCameraLost = { scope.launch { lost(c) } }
         return connection
@@ -314,7 +317,7 @@ class CallEngine(
         val servers = server.servers(conversation = c.view.conversation)
         if (!live(c)) return
         if (servers !is Reply.Ok) { finish(c, Ending.Refused((servers as Reply.Failed).error)); return }
-        val connection = connect(c, servers.data.iceServers, servers.data.video) ?: run { finish(c, Ending.NeedMic); return }
+        val connection = connect(c, servers.data.iceServers, servers.data.video, servers.data.screen) ?: run { finish(c, Ending.NeedMic); return }
         renewLater(c, servers.data.seconds)
         possible(c, servers.data.video)
         val offer = connection.offer()
@@ -354,11 +357,11 @@ class CallEngine(
         if (info !is Reply.Ok) { finish(c, Ending.Refused((info as Reply.Failed).error)); return }
         val offer = info.data.offer ?: run { finish(c, if (info.data.state == "ended") null else Ending.Failed); return }
         c.ringSeconds = info.data.ringSeconds
-        val connection = connect(c, servers.data.iceServers, video = false) ?: run { server.decline(id); finish(c, Ending.NeedMic); return }
+        val connection = connect(c, servers.data.iceServers, video = false, screen = false) ?: run { server.decline(id); finish(c, Ending.NeedMic); return }
         renewLater(c, servers.data.seconds)
         val answer = connection.answer(offer)
         if (!live(c)) return
-        show(c) { it.copy(peerCamera = info.data.peerCamera) }
+        show(c) { it.copy(peerCamera = info.data.peerCamera, peerScreen = info.data.peerScreen) }
         possible(c, connection.picture)
         deadline(c)
         when (val accepted = server.accept(id, answer)) {
@@ -441,6 +444,7 @@ class CallEngine(
                 film(c)
             }
             is Frame.Camera -> show(c) { it.copy(peerCamera = f.on) }
+            is Frame.Screen -> show(c) { it.copy(peerScreen = f.on) }
             is Frame.Sdp -> scope.launch { renegotiate(c, f.description) }
             is Frame.AnsweredElsewhere -> if (c.view.phase == Phase.INCOMING) finish(c, null)
             is Frame.Ended -> finish(c, endingOf(c, f.outcome))
@@ -462,7 +466,7 @@ class CallEngine(
         scope.launch {
             val info = (server.get(id) as? Reply.Ok)?.data ?: return@launch
             if (!live(c)) return@launch
-            show(c) { it.copy(peerCamera = info.peerCamera) }
+            show(c) { it.copy(peerCamera = info.peerCamera, peerScreen = info.peerScreen) }
             when {
                 info.state == "ended" -> finish(c, endingOf(c, info.outcome ?: "completed"))
                 c.view.mine && c.view.phase == Phase.OUTGOING && info.answer != null -> frame(Frame.Accepted(id, info.answer))

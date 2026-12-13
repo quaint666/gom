@@ -164,10 +164,12 @@ class CallActivity : ComponentActivity() {
             .build()
     }
 
-    /** The shape of what the window shows: their picture, else yours. */
-    private fun floatingWide(v: CallView) = VideoFeeds.pictures.value.let { if (v.peerCamera && it.theirs != null) it.theirsWide else it.mineWide }
+    /** The shape of what the window shows: their screen, else their picture, else yours. */
+    private fun floatingWide(v: CallView) = VideoFeeds.pictures.value.let {
+        if (v.peerScreen && it.screen != null) it.screenWide else if (v.peerCamera && it.theirs != null) it.theirsWide else it.mineWide
+    }
 
-    private fun floats(v: CallView) = v.camera && v.video == true || v.peerCamera
+    private fun floats(v: CallView) = v.camera && v.video == true || v.peerCamera || v.peerScreen
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)

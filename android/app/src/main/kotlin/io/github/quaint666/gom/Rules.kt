@@ -112,7 +112,7 @@ object ToPage {
     /** [calls]: this build makes and takes calls, so the page offers them (added after protocol 1, as `image` was). */
     fun hello(app: String, push: Boolean, permission: String, fid: String?, calls: Boolean = false): String = JSONObject()
         .put("t", "hello").put("v", PROTOCOL).put("app", app).put("push", push).put("permission", permission)
-        .apply { if (!fid.isNullOrEmpty()) put("fid", fid) }.apply { if (calls) put("calls", true).put("video", true) }.toString()
+        .apply { if (!fid.isNullOrEmpty()) put("fid", fid) }.apply { if (calls) put("calls", true).put("video", true).put("screen", true) }.toString()
 
     fun enabled(fid: String): String = JSONObject().put("t", "enabled").put("fid", fid).toString()
     fun fid(fid: String): String = JSONObject().put("t", "fid").put("fid", fid).toString()

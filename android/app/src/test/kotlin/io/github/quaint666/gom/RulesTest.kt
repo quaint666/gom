@@ -120,7 +120,9 @@ class ProtocolTest {
         assertFalse(hello.has("calls"))   // a build that takes no calls says nothing of them, as an older app
         assertTrue(JSONObject(ToPage.hello("1.0.0", push = true, permission = "granted", fid = null, calls = true)).getBoolean("calls"))
         assertTrue(JSONObject(ToPage.hello("1.0.0", push = true, permission = "granted", fid = null, calls = true)).getBoolean("video"))
+        assertTrue(JSONObject(ToPage.hello("1.0.0", push = true, permission = "granted", fid = null, calls = true)).getBoolean("screen"))
         assertFalse(JSONObject(ToPage.hello("1.0.0", push = true, permission = "granted", fid = null)).has("video"))
+        assertFalse(JSONObject(ToPage.hello("1.0.0", push = true, permission = "granted", fid = null)).has("screen"))
         assertEquals("fid-2", JSONObject(ToPage.enabled("fid-2")).getString("fid"))
         assertEquals("fid", JSONObject(ToPage.fid("fid-3")).getString("t"))
         assertEquals("denied", JSONObject(ToPage.denied).getString("t"))
