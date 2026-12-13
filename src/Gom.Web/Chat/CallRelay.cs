@@ -32,6 +32,26 @@ public sealed class CallRelay(ConnectionRegistry registry, TurnRevoker revoker, 
 
     public bool CameraOn(Guid call, Guid person) => _cameras.ContainsKey((call, person));
 
+    /// <summary>Who is sharing their screen in a call, one person at a time.</summary>
+    private readonly ConcurrentDictionary<Guid, Guid> _screens = new();
+
+    /// <summary>
+    /// Starts or stops this person's sharing. False: someone else is sharing, so it cannot start. <paramref name="changed"/>: whether this
+    /// changed anything (a claim made again, or a stop by someone not sharing, changes nothing). Adding the holder is the one atomic step.
+    /// </summary>
+    public bool TryScreen(Guid call, Guid person, bool on, out bool changed)
+    {
+        if (!on)
+        {
+            changed = _screens.TryRemove(KeyValuePair.Create(call, person));
+            return true;
+        }
+        changed = _screens.TryAdd(call, person);
+        return changed || ScreenOn(call, person);
+    }
+
+    public bool ScreenOn(Guid call, Guid person) => _screens.TryGetValue(call, out var holder) && holder == person;
+
     /// <summary>Whether all of the person's open pages that take calls take video too.</summary>
     public bool PagesTakeVideo(Guid person) => registry.For(person).All(c => !c.TakesCalls || c.TakesVideo);
 
@@ -53,6 +73,7 @@ public sealed class CallRelay(ConnectionRegistry registry, TurnRevoker revoker, 
     public void Forget(Guid call)
     {
         _calls.TryRemove(call, out _);
+        _screens.TryRemove(call, out _);
         foreach (var key in _cameras.Keys.Where(k => k.Call == call)) _cameras.TryRemove(key, out _);
         List<string>? names;
         lock (_gate) _logins.Remove(call, out names);

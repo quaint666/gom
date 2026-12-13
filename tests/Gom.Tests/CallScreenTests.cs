@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.WebSockets;
 using System.Text.Json;
 using Gom.Web.Chat;
 using Gom.Web.Data;
@@ -7,11 +8,11 @@ namespace Gom.Tests;
 
 /// <summary>
 /// Screen sharing in a call, the server's half: when a call may carry a screen. It is offered only when every device that would ring
-/// can show it, as a second picture stream in the first offer, after the camera's.
+/// can show it, as a second picture stream in the first offer, after the camera's. One person shares at a time, and the server holds who.
 /// </summary>
 public class CallScreenTests(CallFixture app) : IClassFixture<CallFixture>
 {
-    private static readonly HttpMethod Post = HttpMethod.Post;
+    private static readonly HttpMethod Get = HttpMethod.Get, Post = HttpMethod.Post;
     private const string Sound = "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n";
     private const string Picture = Sound + "m=video 9 UDP/TLS/RTP/SAVPF 96\r\n";
     private const string Screen = Picture + "m=video 9 UDP/TLS/RTP/SAVPF 96\r\n";
@@ -48,6 +49,32 @@ public class CallScreenTests(CallFixture app) : IClassFixture<CallFixture>
 
     private Task<HttpResponseMessage> Accept(Guid id, string cookie, string sdp) =>
         app.Call(Post, $"/api/calls/{id}/accept", new { sdp, v = CallEndpoints.ProtocolVersion }, cookie);
+
+    private async Task<Guid> Answered(Pair p, string sdp)
+    {
+        var id = await Ringing(p, sdp);
+        using var r = await Accept(id, p.CB, sdp);
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        return id;
+    }
+
+    private Task<HttpResponseMessage> Share(Guid id, string cookie, bool? on) => app.Call(Post, $"/api/calls/{id}/screen", new { on }, cookie);
+
+    private async Task Shares(Guid id, string cookie, bool on)
+    {
+        using var r = await Share(id, cookie, on);
+        Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
+    }
+
+    private async Task<bool> PeerShares(Guid id, string cookie)
+    {
+        using var r = await app.Call(Get, $"/api/calls/{id}", cookie: cookie);
+        return (await AppFixture.Json(r)).GetProperty("peerScreen").GetBoolean();
+    }
+
+    private Task<HttpResponseMessage> HangUp(Guid id, string cookie) => app.Call(Post, $"/api/calls/{id}/hangup", cookie: cookie);
+
+    private static async Task<string?> Kind(WebSocket ws) => (await CallFixture.NextCall(ws)).GetProperty("kind").GetString();
 
     private static async Task<string?> ErrorOf(HttpResponseMessage r) => (await AppFixture.Json(r)).GetProperty("error").GetString();
 
@@ -169,5 +196,101 @@ public class CallScreenTests(CallFixture app) : IClassFixture<CallFixture>
         Assert.InRange(sdp.Length, 29_000, 31_000);
         using var r = await Start(p, sdp);
         Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+    }
+
+    // ---- who is sharing
+
+    [Fact]
+    public async Task One_person_shares_at_a_time_and_the_other_device_is_told()
+    {
+        var p = await Friends();
+        var id = await Answered(p, Screen);
+        using var caller = await app.Page(p.CA, "3");
+        await Shares(id, p.CB, true);
+        var frame = await CallFixture.NextCall(caller);
+        Assert.Equal("screen", frame.GetProperty("kind").GetString());
+        Assert.Equal(id, frame.GetProperty("id").GetGuid());
+        Assert.Equal(p.Chat, frame.GetProperty("c").GetGuid());
+        Assert.True(frame.GetProperty("on").GetBoolean());
+        Assert.True(await PeerShares(id, p.CA));
+        Assert.False(await PeerShares(id, p.CB));   // your own is not the other side's
+
+        using (var r = await Share(id, p.CA, true))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, r.StatusCode);
+            Assert.Equal("screen_taken", await ErrorOf(r));
+        }
+        await Shares(id, p.CA, false);   // not theirs to stop
+        Assert.True(await PeerShares(id, p.CA));
+
+        await Shares(id, p.CB, false);
+        Assert.False((await CallFixture.NextCall(caller)).GetProperty("on").GetBoolean());
+        Assert.False(await PeerShares(id, p.CA));
+        await Shares(id, p.CA, true);
+        Assert.True(await PeerShares(id, p.CB));
+    }
+
+    [Fact]
+    public async Task Only_the_other_sides_device_in_the_call_is_told_and_only_of_a_change()
+    {
+        var p = await Friends();
+        var id = await Answered(p, Screen);
+        using var caller = await app.Page(p.CA, "3");
+        using var sharer = await app.Page(p.CB, "3");
+        using var tablet = await app.Page(await app.SignIn(p.A.GomId, userAgent: "Tablet"), "3");
+        await Shares(id, p.CB, true);
+        await Shares(id, p.CB, true);    // claimed again, as after the socket comes back
+        await Shares(id, p.CB, false);
+        await Shares(id, p.CB, false);
+        using (await HangUp(id, p.CA)) { }
+        Assert.Equal(["screen", "screen", "ended"], [await Kind(caller), await Kind(caller), await Kind(caller)]);
+        Assert.Equal("ended", await Kind(tablet));
+        Assert.Equal("ended", await Kind(sharer));
+    }
+
+    [Fact]
+    public async Task Only_a_device_in_an_answered_call_with_a_screen_stream_shares()
+    {
+        var p = await Friends();
+        var id = await Ringing(p, Screen);
+        using (var r = await Share(id, p.CA, true)) Assert.Equal("not_in_call", await ErrorOf(r));
+        using (var r = await Accept(id, p.CB, Screen)) Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        using (var r = await Share(id, await app.SignIn(p.B.GomId, userAgent: "Tablet"), true)) Assert.Equal("not_in_call", await ErrorOf(r));
+        using (var r = await Share(id, (await app.Member()).Cookie, true)) Assert.Equal(HttpStatusCode.NotFound, r.StatusCode);
+        using (var r = await Share(id, p.CA, null)) Assert.Equal("missing_fields", await ErrorOf(r));
+        using (await HangUp(id, p.CA)) { }
+        using (var r = await Share(id, p.CA, true)) Assert.Equal("call_ended", await ErrorOf(r));
+
+        var q = await Friends();
+        var video = await Answered(q, Picture);
+        using (var r = await Share(video, q.CA, true))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, r.StatusCode);
+            Assert.Equal("no_screen", await ErrorOf(r));
+        }
+    }
+
+    [Fact]
+    public async Task The_end_of_the_call_ends_the_sharing()
+    {
+        var p = await Friends();
+        var id = await Answered(p, Screen);
+        await Shares(id, p.CB, true);
+        using (await HangUp(id, p.CA)) { }
+        Assert.False(await PeerShares(id, p.CA));
+    }
+
+    [Fact]
+    public async Task A_shared_screen_does_not_make_the_line_say_video()
+    {
+        var p = await Friends();
+        var id = await Answered(p, Screen);
+        await Shares(id, p.CA, true);
+        await Shares(id, p.CA, false);
+        using (await HangUp(id, p.CA)) { }
+        using var r = await app.Call(Get, $"/api/conversations/{p.Chat}/messages", cookie: p.CA);
+        var line = (await AppFixture.Json(r)).GetProperty("messages").EnumerateArray()
+            .Single(m => m.TryGetProperty("notice", out var n) && n.ValueKind == JsonValueKind.Object);
+        Assert.False(line.GetProperty("notice").GetProperty("call").GetProperty("video").GetBoolean());
     }
 }

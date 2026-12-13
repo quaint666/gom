@@ -49,6 +49,8 @@ public static class Frames
     public static byte[] CallAnsweredElsewhere(Guid call, Guid conversation) => Json(new { t = "call", id = call, c = conversation, kind = "answered_elsewhere" });
     /// <summary>"Their camera went on or off": to the other side's device only.</summary>
     public static byte[] CallCamera(Guid call, Guid conversation, bool on) => Json(new { t = "call", id = call, c = conversation, kind = "camera", on });
+    /// <summary>"They started or stopped sharing their screen": to the other side's device only.</summary>
+    public static byte[] CallScreen(Guid call, Guid conversation, bool on) => Json(new { t = "call", id = call, c = conversation, kind = "screen", on });
     /// <summary>"The call is over", and how: to every device of both.</summary>
     public static byte[] CallEnded(Guid call, Guid conversation, string outcome) => Json(new { t = "call", id = call, c = conversation, kind = "ended", outcome });
     /// <summary>A new offer or answer mid-call (a network change): to the other side's device only.</summary>

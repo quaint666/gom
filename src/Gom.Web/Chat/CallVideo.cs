@@ -53,7 +53,7 @@ public static partial class CallEndpoints
         if (!call.VideoSlot) return Error(StatusCodes.Status409Conflict, "no_video");
         if (on && !call.Video) await db.Calls.Where(k => k.Id == id && k.State == CallState.Active).ExecuteUpdateAsync(s => s.SetProperty(k => k.Video, true), ct);
         relay.Camera(id, me, on);
-        var (other, otherSession) = me == call.CallerId ? (call.CalleeId, call.AnswerSessionId!.Value) : (call.CallerId, call.CallerSessionId);
+        var (other, otherSession) = OtherSide(call, me);
         relay.Send(other, Frames.CallCamera(id, call.ConversationId, on), onlySession: otherSession);
         return Results.NoContent();
     }

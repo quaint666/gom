@@ -45,6 +45,7 @@ public static partial class CallEndpoints
         api.MapPost("/{id:guid}/sdp", Renegotiate);
         api.MapPost("/{id:guid}/alive", Alive);
         api.MapPost("/{id:guid}/camera", Camera);
+        api.MapPost("/{id:guid}/screen", ShareScreen);
     }
 
     private static IResult TooMany(HttpContext http, TimeSpan wait)
@@ -92,7 +93,7 @@ public static partial class CallEndpoints
             callerId = k.CallerId, calleeId = k.CalleeId, caller = new { id = k.CallerId, displayName = callerName, avatar = callerAvatar },
             createdAt = k.CreatedAt, answeredAt = k.AnsweredAt, endedAt = k.EndedAt, v = k.Version,
             // The person called needs the offer to answer (any of their devices while it rings); afterwards only the two devices in it.
-            video = k.Video, peerCamera = relay.CameraOn(k.Id, callee ? k.CallerId : k.CalleeId),
+            video = k.Video, peerCamera = relay.CameraOn(k.Id, callee ? k.CallerId : k.CalleeId), peerScreen = relay.ScreenOn(k.Id, callee ? k.CallerId : k.CalleeId),
             offer = callee && (k.State == CallState.Ringing || (k.State == CallState.Active && inIt)) ? d?.Offer : null,
             answer = !callee && k.State == CallState.Active && inIt ? d?.Answer : null,
             // The newest mid-call offer or answer from the other side, for a device that missed its frame.
@@ -303,6 +304,10 @@ public static partial class CallEndpoints
     /// <summary>The two devices in an answered call, the only ones that may speak for it.</summary>
     private static bool InIt(Call k, Guid session) => k.State == CallState.Active && (session == k.CallerSessionId || session == k.AnswerSessionId);
 
+    /// <summary>In an answered call, the other person and their device in it.</summary>
+    private static (Guid Person, Guid Session) OtherSide(Call k, Guid me) =>
+        me == k.CallerId ? (k.CalleeId, k.AnswerSessionId!.Value) : (k.CallerId, k.CallerSessionId);
+
     /// <summary>A new offer or answer mid-call (an ICE restart after a network change, or fresh relay logins): passed to the other device.</summary>
     private static async Task<IResult> Renegotiate(Guid id, SdpRequest request, HttpContext http, GomDbContext db, CallRelay relay, CancellationToken ct)
     {
@@ -316,7 +321,7 @@ public static partial class CallEndpoints
         if (call.State == CallState.Ended) return Error(StatusCodes.Status409Conflict, "call_ended");
         if (!InIt(call, session)) return Error(StatusCodes.Status403Forbidden, "not_in_call");
         var rev = relay.Renegotiate(id, me, request.Type, sdp);
-        var (other, otherSession) = me == call.CallerId ? (call.CalleeId, call.AnswerSessionId!.Value) : (call.CallerId, call.CallerSessionId);
+        var (other, otherSession) = OtherSide(call, me);
         relay.Send(other, Frames.CallSdp(id, call.ConversationId, request.Type, sdp, rev), onlySession: otherSession);
         return Results.Ok(new { rev });
     }
