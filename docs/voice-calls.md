@@ -272,6 +272,44 @@ Chrome calling the app: the ringing banner, decline, camera off while ringing.
 Before a release: Play's Data safety form and the camera permission; `/help`'s guide, "Có gì mới" words and the mockups; the
 version number and notes. Decided (H): chat bubbles for messages after video is released; no floating bubble for voice calls.
 
+## 2e. Screen sharing in 1:1 calls (agreed with H on 2026-12-13)
+
+**Why:** showing the other person something on your computer while talking. Not in this version: sharing from a phone, rooms, drawing on
+the shared screen, recording. Designed, not built.
+
+1. A computer's browser can share; its button takes the empty left place in the bottom row. Phones and the app only watch. Sharing from
+   the Android app comes later.
+2. One person shares at a time. The server holds who; a second try is refused and says who is sharing
+   (`POST /api/calls/{id}/screen` `{on}`, a `screen` frame to the other device, `peerScreen` on the call as read).
+3. The camera stays as it is. The screen is a second video stream, in the first offer, empty until sharing starts, so no new offer is
+   needed. (Rejected: drawing the camera into the screen picture, since browsers slow drawing in a hidden tab and Gom's tab is usually
+   hidden while sharing.)
+4. It is offered only when every device that would ring can show it: a page says `calls=3`, the app says so as it registers. Otherwise
+   the call is as today, and the button is off with the reason.
+5. An offer or answer may then describe one sound stream, the camera and the screen, and nothing else.
+6. Computer sound, when the browser's picker gives it, is mixed into the microphone's audio. Muting the microphone leaves it playing.
+   It is sent at up to 96 kbit/s while sharing. (Rejected: a second sound stream, which is better quality but changes the server's
+   check, the app and both players.)
+7. The caller's own voice must not come back to them: the page asks the browser to leave Gom's sound out of the capture, and where the
+   browser cannot, offers a tab's sound only.
+8. The screen is sent at up to 2.5 Mbit/s, and the sharer's camera drops to 0.5 Mbit/s meanwhile. Sharp text comes first; with sound,
+   smooth motion comes first.
+9. The viewer sees the screen whole, unmirrored, with pinch zoom on a phone. On a computer the card grows and the cameras sit in a
+   column beside it; on a phone they sit below it.
+10. Minimising or switching windows keeps sharing. The browser's own "stop sharing" ends it too. So does the end of the call.
+11. The call's line in the chat does not change.
+
+**Limits:** the server controls who may share, but the media goes between the two devices and it cannot inspect it. A page shows the
+second stream only while the server says the other side is sharing.
+
+**Code:** the page's half is a new `Scripts/calls/screen.ts`. The app must tell the two video streams apart: today it takes any video
+track as the other person's camera (`WebRtcMedia.onAddTrack`).
+
+**Tests:** server tests for the third stream, the old-device case, the second sharer and clean-up; page tests with stand-ins; then two
+real browsers, and the app on the emulator.
+
+**Pull requests:** server, then page, then app. Released together.
+
 ## 3. Cloudflare TURN, the facts (docs updated June to November 2026 [verified: developers.cloudflare.com])
 
 - **Price:** $0.05 per GB, counting only what Cloudflare sends to the phones; the first 1,000 GB a month free, shared

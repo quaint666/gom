@@ -32,5 +32,7 @@ public class FcmDevice
     public PushLevel Level { get; set; }
     /// <summary>Whether this app takes video in a call; one from before video does not say, and does not.</summary>
     public bool Video { get; set; }
+    /// <summary>Whether this app shows a screen shared in a call; one from before screen sharing does not say, and does not.</summary>
+    public bool Screen { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
 }

@@ -33,15 +33,15 @@ public class CallFixture : AppFixture
     }));
 
     /// <summary>Registers the Android app on this session (so its person can take calls); returns the app's token.</summary>
-    public async Task<string> App(string cookie, string? level = null, bool? video = null)
+    public async Task<string> App(string cookie, string? level = null, bool? video = null, bool? screen = null)
     {
         var token = "fcm-" + Guid.NewGuid().ToString("N");
-        using var r = await Call(HttpMethod.Put, "/api/push/fcm", new { token, level, video }, cookie);
+        using var r = await Call(HttpMethod.Put, "/api/push/fcm", new { token, level, video, screen }, cookie);
         Assert.Equal(System.Net.HttpStatusCode.NoContent, r.StatusCode);
         return token;
     }
 
-    /// <summary>A page's socket; <paramref name="calls"/> is what it says of itself ("1": takes calls; "2": with video).</summary>
+    /// <summary>A page's socket; <paramref name="calls"/> is what it says of itself ("1": takes calls; "2": with video; "3": and shows a shared screen).</summary>
     public async Task<WebSocket> Page(string cookie, string? calls = null)
     {
         var client = Factory.Server.CreateWebSocketClient();

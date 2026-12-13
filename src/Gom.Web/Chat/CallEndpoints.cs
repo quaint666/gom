@@ -18,8 +18,11 @@ public static partial class CallEndpoints
 {
     /// <summary>The call protocol this server speaks. It also takes the one before, while apps catch up.</summary>
     public const int ProtocolVersion = 1;
-    /// <summary>An offer or answer with every address in it is a few kilobytes; this is far above that, and stops a flood.</summary>
-    public const int MaxSdpChars = 20_000;
+    /// <summary>
+    /// An offer or answer with every address in it is a few kilobytes, one that carries a screen over ten, and more on a computer with many
+    /// addresses (each stream lists them again); this is far above that, and stops a flood.
+    /// </summary>
+    public const int MaxSdpChars = 40_000;
 
     public static bool Supported(int? version) => version == ProtocolVersion || (version == ProtocolVersion - 1 && version >= 1);
 
@@ -42,6 +45,7 @@ public static partial class CallEndpoints
         api.MapPost("/{id:guid}/sdp", Renegotiate);
         api.MapPost("/{id:guid}/alive", Alive);
         api.MapPost("/{id:guid}/camera", Camera);
+        api.MapPost("/{id:guid}/screen", ShareScreen);
     }
 
     private static IResult TooMany(HttpContext http, TimeSpan wait)
@@ -89,7 +93,7 @@ public static partial class CallEndpoints
             callerId = k.CallerId, calleeId = k.CalleeId, caller = new { id = k.CallerId, displayName = callerName, avatar = callerAvatar },
             createdAt = k.CreatedAt, answeredAt = k.AnsweredAt, endedAt = k.EndedAt, v = k.Version,
             // The person called needs the offer to answer (any of their devices while it rings); afterwards only the two devices in it.
-            video = k.Video, peerCamera = relay.CameraOn(k.Id, callee ? k.CallerId : k.CalleeId),
+            video = k.Video, peerCamera = relay.CameraOn(k.Id, callee ? k.CallerId : k.CalleeId), peerScreen = relay.ScreenOn(k.Id, callee ? k.CallerId : k.CalleeId),
             offer = callee && (k.State == CallState.Ringing || (k.State == CallState.Active && inIt)) ? d?.Offer : null,
             answer = !callee && k.State == CallState.Active && inIt ? d?.Answer : null,
             // The newest mid-call offer or answer from the other side, for a device that missed its frame.
@@ -113,7 +117,7 @@ public static partial class CallEndpoints
         if (!Supported(request.V)) return Error(StatusCodes.Status400BadRequest, "unsupported_version");
         if (request.ConversationId is not { } conversation || request.ClientId is not { } clientId || clientId == Guid.Empty)
             return Error(StatusCodes.Status400BadRequest, "missing_fields");
-        if (CleanSdp(request.Sdp) is not var (sdp, picture)) return Error(StatusCodes.Status400BadRequest, "invalid_sdp");
+        if (CleanSdp(request.Sdp) is not var (sdp, picture, screen)) return Error(StatusCodes.Status400BadRequest, "invalid_sdp");
 
         // The same start sent again (a retry after a lost answer) is the same call.
         if (await db.Calls.AsNoTracking().SingleOrDefaultAsync(k => k.CallerId == me && k.ClientId == clientId, ct) is { } again)
@@ -121,8 +125,9 @@ public static partial class CallEndpoints
 
         var (peer, refused) = await Callee(db, relay, conversation, me, clock.GetUtcNow(), ct);
         if (refused is not null) return refused;
-        // The page was told before it made the offer (the relay login's "video"); a device signed in since then cannot take it.
+        // The page was told before it made the offer (the relay login's "video" and "screen"); a device signed in since then cannot take it.
         if (picture && !await TakesVideo(db, relay, peer, clock.GetUtcNow(), ct)) return Error(StatusCodes.Status400BadRequest, "invalid_sdp");
+        if (screen && !await ShowsScreen(db, relay, peer, clock.GetUtcNow(), ct)) return Error(StatusCodes.Status400BadRequest, "invalid_sdp");
 
         // They are calling me at this moment: that call is the one, so this device shows it as incoming.
         var crossing = await db.Calls.AsNoTracking().Where(k => k.CallerId == peer && k.CalleeId == me && k.State == CallState.Ringing).Select(k => (Guid?)k.Id).FirstOrDefaultAsync(ct);
@@ -134,7 +139,7 @@ public static partial class CallEndpoints
         var call = new Call
         {
             Id = Guid.CreateVersion7(), ConversationId = conversation, CallerId = me, CalleeId = peer, CallerSessionId = session, ClientId = clientId,
-            Version = request.V!.Value, State = CallState.Ringing, CreatedAt = now, VideoSlot = picture, Video = picture && request.Video == true,
+            Version = request.V!.Value, State = CallState.Ringing, CreatedAt = now, VideoSlot = picture, ScreenSlot = screen, Video = picture && request.Video == true,
         };
         // One row per person in a call: the key refuses a second call for either of them, atomically.
         await using (var tx = await db.Database.BeginTransactionAsync(ct))
@@ -182,13 +187,14 @@ public static partial class CallEndpoints
         var me = GomClaims.User(http.User);
         var session = GomClaims.Session(http.User);
         Guid? inCall = null;
-        bool video;
+        bool video, screen;
         if (request.CallId is { } id)
         {
             var call = await Mine(db, id, me, ct);
             if (call is null) return Results.NotFound();
             if (call.State == CallState.Ended) return Error(StatusCodes.Status409Conflict, "call_ended");
             video = call.VideoSlot;
+            screen = call.ScreenSlot;
             if (InIt(call, session)) inCall = id;
             else if (!(call.State == CallState.Ringing && call.CalleeId == me)) return Error(StatusCodes.Status403Forbidden, "not_in_call");
         }
@@ -197,6 +203,7 @@ public static partial class CallEndpoints
             var (peer, refused) = await Callee(db, relay, conversation, me, clock.GetUtcNow(), ct);
             if (refused is not null) return refused;
             video = await TakesVideo(db, relay, peer, clock.GetUtcNow(), ct);
+            screen = video && await ShowsScreen(db, relay, peer, clock.GetUtcNow(), ct);
         }
         else return Error(StatusCodes.Status400BadRequest, "missing_fields");
 
@@ -207,7 +214,7 @@ public static partial class CallEndpoints
             if (inCall is { } call) relay.Issued(call, name);
             else relay.Issued(me, session, name, clock.GetUtcNow());
         }
-        return Results.Ok(new { iceServers = login.IceServers, relay = login.Username is not null, seconds = login.Seconds, video });
+        return Results.Ok(new { iceServers = login.IceServers, relay = login.Username is not null, seconds = login.Seconds, video, screen });
     }
 
     /// <summary>The call, for one of its two people (anyone else: not found).</summary>
@@ -231,10 +238,10 @@ public static partial class CallEndpoints
         var session = GomClaims.Session(http.User);
         var o = options.Value;
         if (!Supported(request.V)) return Error(StatusCodes.Status400BadRequest, "unsupported_version");
-        if (CleanSdp(request.Sdp) is not var (sdp, picture)) return Error(StatusCodes.Status400BadRequest, "invalid_sdp");
+        if (CleanSdp(request.Sdp) is not var (sdp, picture, screen)) return Error(StatusCodes.Status400BadRequest, "invalid_sdp");
         var call = await Mine(db, id, me, ct);
         if (call is null || call.CalleeId != me) return Results.NotFound();
-        if (picture != call.VideoSlot) return Error(StatusCodes.Status400BadRequest, "invalid_sdp");
+        if (picture != call.VideoSlot || screen != call.ScreenSlot) return Error(StatusCodes.Status400BadRequest, "invalid_sdp");
         var now = clock.GetUtcNow();
         if (call.State == CallState.Ringing && RangOut(call, now, o)) { await CallRecords.EndAsync(db, relay, live, push, id, CallOutcome.Missed, now, ct); return Error(StatusCodes.Status409Conflict, "call_ended"); }
         if (call.State == CallState.Ringing && !await Friends(db, call.CallerId, me, ct)) { await CallRecords.EndAsync(db, relay, live, push, id, CallOutcome.Failed, now, ct); return Error(StatusCodes.Status403Forbidden, "not_friends"); }
@@ -297,20 +304,24 @@ public static partial class CallEndpoints
     /// <summary>The two devices in an answered call, the only ones that may speak for it.</summary>
     private static bool InIt(Call k, Guid session) => k.State == CallState.Active && (session == k.CallerSessionId || session == k.AnswerSessionId);
 
+    /// <summary>In an answered call, the other person and their device in it.</summary>
+    private static (Guid Person, Guid Session) OtherSide(Call k, Guid me) =>
+        me == k.CallerId ? (k.CalleeId, k.AnswerSessionId!.Value) : (k.CallerId, k.CallerSessionId);
+
     /// <summary>A new offer or answer mid-call (an ICE restart after a network change, or fresh relay logins): passed to the other device.</summary>
     private static async Task<IResult> Renegotiate(Guid id, SdpRequest request, HttpContext http, GomDbContext db, CallRelay relay, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
         var session = GomClaims.Session(http.User);
         if (request.Type is not ("offer" or "answer")) return Error(StatusCodes.Status400BadRequest, "invalid_sdp");
-        if (CleanSdp(request.Sdp) is not var (sdp, picture)) return Error(StatusCodes.Status400BadRequest, "invalid_sdp");
+        if (CleanSdp(request.Sdp) is not var (sdp, picture, screen)) return Error(StatusCodes.Status400BadRequest, "invalid_sdp");
         var call = await Mine(db, id, me, ct);
         if (call is null) return Results.NotFound();
-        if (picture != call.VideoSlot) return Error(StatusCodes.Status400BadRequest, "invalid_sdp");
+        if (picture != call.VideoSlot || screen != call.ScreenSlot) return Error(StatusCodes.Status400BadRequest, "invalid_sdp");
         if (call.State == CallState.Ended) return Error(StatusCodes.Status409Conflict, "call_ended");
         if (!InIt(call, session)) return Error(StatusCodes.Status403Forbidden, "not_in_call");
         var rev = relay.Renegotiate(id, me, request.Type, sdp);
-        var (other, otherSession) = me == call.CallerId ? (call.CalleeId, call.AnswerSessionId!.Value) : (call.CallerId, call.CallerSessionId);
+        var (other, otherSession) = OtherSide(call, me);
         relay.Send(other, Frames.CallSdp(id, call.ConversationId, request.Type, sdp, rev), onlySession: otherSession);
         return Results.Ok(new { rev });
     }

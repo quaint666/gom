@@ -145,6 +145,8 @@ public class Call
     public bool VideoSlot { get; set; }
     /// <summary>A camera has been on: from the start for a video call, else from when one was first turned on. The line then says video.</summary>
     public bool Video { get; set; }
+    /// <summary>The first offer carried a screen stream as well as the camera's, so every later offer and answer does, and a screen may be shared.</summary>
+    public bool ScreenSlot { get; set; }
     public CallState State { get; set; }
     public CallOutcome? Outcome { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
