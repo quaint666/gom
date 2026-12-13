@@ -513,6 +513,7 @@ export const en: Strings = {
     cameraOn: 'Your camera is on',
     share: 'Share',
     stopShare: 'Stop',
+    screenOn: 'You are sharing your screen',
     sharing: (name: string) => `You are sharing your screen. ${name} sees what you chose.`,
     noScreen: (name: string) => `${name} can't see a shared screen yet.`,
     screenTaken: (name: string) => `${name} is sharing their screen.`,

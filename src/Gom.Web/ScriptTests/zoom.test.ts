@@ -53,6 +53,18 @@ describe('zoom: a picture on its stage', () => {
     return { stage, zoomer, changed, picture: stage.querySelector('img')! };
   };
 
+  it('zooms a video put on the stage for it, and no other', () => {
+    document.body.innerHTML = '<div id="shared"><video class="screen"></video></div><div id="slide"><video></video></div>';
+    const shared = document.getElementById('shared')!, slide = document.getElementById('slide')!;
+    for (const stage of [shared, slide]) {
+      size(stage, { clientWidth: 400, clientHeight: 800 });
+      size(stage.querySelector('video')!, { offsetLeft: 0, offsetTop: 250, offsetWidth: 400, offsetHeight: 300 });
+      createZoomer(() => stage, vi.fn()).by(1);
+    }
+    expect(shared.querySelector('video')!.style.transform).toBe('translate(0px) scale(2)');
+    expect(slide.querySelector('video')!.style.transform).toBe('');   // a video in the chat's viewer keeps its own gestures
+  });
+
   it('steps up and down by half, says so, and puts the picture back', () => {
     const { zoomer, picture, changed } = setup();
     zoomer.by(0.5);

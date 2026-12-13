@@ -75,7 +75,8 @@ export function createZoomer(stage: () => HTMLElement | null, changed: () => voi
   let travelled = false;
   let pinch: { apart: number; x: number; y: number; from: Zoom } | null = null;
 
-  const picture = (): HTMLImageElement | null => stage()?.querySelector('img') ?? null;
+  // A picture, or a shared screen on a call's card. Other videos (the viewer's) keep their own gestures.
+  const picture = (): HTMLElement | null => stage()?.querySelector<HTMLElement>('img, video.screen') ?? null;
   const box = (): Box | null => {
     const s = stage(), p = picture();
     return s === null || p === null ? null : { stageWidth: s.clientWidth, stageHeight: s.clientHeight, left: p.offsetLeft, top: p.offsetTop, width: p.offsetWidth, height: p.offsetHeight };

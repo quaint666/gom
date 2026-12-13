@@ -517,6 +517,7 @@ export const vi = {
     cameraOn: 'Máy ảnh đang bật',
     share: 'Chia sẻ',
     stopShare: 'Dừng',
+    screenOn: 'Đang chia sẻ màn hình',
     sharing: (name: string) => `Bạn đang chia sẻ màn hình. ${name} thấy những gì bạn chọn.`,
     noScreen: (name: string) => `${name} chưa xem được màn hình.`,
     screenTaken: (name: string) => `${name} đang chia sẻ màn hình.`,

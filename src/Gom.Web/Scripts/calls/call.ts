@@ -9,6 +9,7 @@ import { avatar } from '../ui.js';
 import { createFloat, type FloatingWindows } from './float.js';
 import type { Mix } from './mix.js';
 import { createCallScreenShare, type AudioSender, type CallScreenShare } from './screen.js';
+import { createScreenView } from './screenview.js';
 import { shapePictures } from './shape.js';
 import { createCallVideo, type CallVideo, type Facing, type VideoPeer } from './video.js';
 
@@ -201,11 +202,14 @@ export function createCalls(deps: CallDeps): Calls {
 
   function draw(): void {
     render(cur === null ? nothing : cur.minimised ? bar(cur) : screen(cur), deps.host);
+    screenView.settle();
     shapePictures(deps.host);
     if (cur !== null && float.open) float.draw(floating(cur));
   }
   /** A picture arrived or changed size: wherever it is drawn (the page, or the floating window) is shaped again. */
   const reshape = (e: Event) => { const drawn = (e.target as Element).closest('.call-screen, .call-float')?.parentElement; if (drawn) shapePictures(drawn); };
+
+  const screenView = createScreenView(deps.host, reshape);
 
   /** Shrinks the call to the bar, or brings it back, and puts the focus on what was opened. */
   function minimise(c: Current, on: boolean): void {
@@ -602,12 +606,12 @@ export function createCalls(deps: CallDeps): Calls {
   const screenTrouble = (c: Current, problem: ErrorCode): string =>
     problem === 'screen_taken' ? say.calls.screenTaken(c.peer.name) : errorText({ ok: false, status: 0, error: problem });
 
-  /** What the floating window shows: their picture (or who it is), yours small, and mute, camera and end. */
+  /** What the floating window shows: their screen or picture (or who it is), yours small, and mute, camera and end. */
   function floating(c: Current): TemplateResult {
-    const theirs = c.video.theirs;
+    const theirs = c.screen.theirs ?? c.video.theirs;
     const mine = c.video.mine;
     return html`<div class="call-float with-picture" data-phase=${c.phase}>
-      ${theirs !== null ? film('call-picture', theirs) : nothing}
+      ${theirs !== null ? film(c.screen.theirs !== null ? 'call-picture screen' : 'call-picture', theirs) : nothing}
       ${mine !== null ? html`<div class="call-self">${film(c.video.front ? 'front' : '', mine)}</div>` : nothing}
       <div class="call-who">${theirs !== null ? nothing : avatar(c.peer.name, false, true, c.peer.avatar)}
         <h2>${c.peer.name}</h2><p class="call-state" role="status">${statusOf(c)}</p></div>
@@ -624,14 +628,18 @@ export function createCalls(deps: CallDeps): Calls {
 
   function screen(c: Current): TemplateResult {
     const down = c.downSince !== null;
-    const theirs = going(c) ? c.screen.theirs ?? c.video.theirs : null;
+    // Their screen takes the card, and their camera goes to a small tile beside yours.
+    const shared = going(c) ? c.screen.theirs : null;
+    const camera = going(c) ? c.video.theirs : null;
+    const theirs = shared ?? camera;
     const mine = going(c) ? c.video.mine : null;
     const ringing = c.videoCall ? say.calls.incomingVideo : say.calls.incoming;
     return html`<div class="call-screen" role="dialog" aria-modal="true" aria-label=${c.phase === 'incoming' ? ringing : c.videoCall ? say.calls.videoCall : say.calls.voiceCall} data-phase=${c.phase}>
-      <div class="call-box ${theirs !== null ? 'with-picture' : ''}">
-        ${theirs !== null ? film('call-picture', theirs) : nothing}
+      <div class="call-box ${theirs !== null ? 'with-picture' : ''}" ?data-screen=${shared !== null}>
+        ${shared !== null ? screenView.picture(shared) : camera !== null ? film('call-picture', camera) : nothing}
         ${going(c) ? html`<button class="call-min" type="button" data-call="minimise" aria-label=${say.calls.minimise} @click=${() => minimise(c, true)}>${icons.chevronDown()}</button>` : nothing}
         ${tools(c)}
+        ${shared !== null && camera !== null ? html`<div class="call-self peer">${film('', camera)}</div>` : nothing}
         ${mine !== null ? html`<div class="call-self">${film(c.video.front ? 'front' : '', mine)}</div>` : nothing}
         <div class="call-who">${theirs !== null ? nothing : avatar(c.peer.name, false, true, c.peer.avatar)}
           <h2>${c.peer.name}</h2>
@@ -652,7 +660,8 @@ export function createCalls(deps: CallDeps): Calls {
     return html`<div class="call-bar" data-call-bar>
       <button class="cb-open" type="button" data-call="open" aria-label=${say.calls.backTo(c.peer.name)} @click=${() => minimise(c, false)}>
         ${icons.call()}<b>${c.peer.name}</b><span>· ${statusOf(c)}</span>${c.muted ? icons.micOff() : nothing}
-        ${c.video.mine !== null ? html`<span class="cb-cam" role="img" aria-label=${say.calls.cameraOn} title=${say.calls.cameraOn}>${icons.videoCam()}</span>` : nothing}</button>
+        ${c.video.mine !== null ? html`<span class="cb-cam" role="img" aria-label=${say.calls.cameraOn} title=${say.calls.cameraOn}>${icons.videoCam()}</span>` : nothing}
+        ${c.screen.sharing ? html`<span class="cb-cam" role="img" aria-label=${say.calls.screenOn} title=${say.calls.screenOn}>${icons.screenShare()}</span>` : nothing}</button>
     </div>`;
   }
 

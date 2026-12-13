@@ -338,3 +338,123 @@ describe('screen sharing: the computer’s sound', () => {
     expect(t.screens[0]!.track.contentHint).toBe('detail');
   });
 });
+
+/** Gives an element the measures jsdom does not. */
+function measured(el: Element, values: Record<string, number>) {
+  for (const [name, value] of Object.entries(values)) Object.defineProperty(el, name, { value, configurable: true });
+}
+
+describe('screen sharing: how their screen looks', () => {
+  const box = (t: T) => t.host.querySelector('.call-box')!;
+  const trackOf = (el: Element | null) => ((el as HTMLVideoElement | null)?.srcObject as unknown as { of: MediaStreamTrack } | undefined)?.of;
+  const theirScreen = (t: T, on: boolean) => t.calls.frame({ kind: 'screen', id: ID, c: CHAT, on });
+  const theirCamera = (t: T, on: boolean) => t.calls.frame({ kind: 'camera', id: ID, c: CHAT, on });
+
+  async function watching(video = false, over: Over = {}) {
+    const t = desk(over);
+    await answered(t, video);
+    theirScreen(t, true);
+    await settle();
+    return t;
+  }
+
+  it('fills the card, whole and unmirrored', async () => {
+    const t = await watching();
+    expect(box(t).hasAttribute('data-screen')).toBe(true);
+    expect(box(t).classList).toContain('with-picture');
+    const picture = box(t).querySelector('.call-picture')!;
+    expect(picture.classList).toContain('screen');
+    expect(picture.classList).not.toContain('front');
+    expect(trackOf(picture)).toBe(t.peers[0]!.video[1]!.receiver.track);
+    expect(picture.parentElement!.classList).toContain('call-stage');   // what clips it once it is looked at closer
+    theirScreen(t, false);
+    expect(box(t).hasAttribute('data-screen')).toBe(false);
+  });
+
+  it('puts both cameras in small tiles beside it', async () => {
+    const t = await watching(true);
+    theirCamera(t, true);
+    const peer = box(t).querySelector('.call-self.peer video')!;
+    expect(trackOf(peer)).toBe(t.peers[0]!.video[0]!.receiver.track);
+    expect(peer.classList).not.toContain('front');
+    expect(trackOf(box(t).querySelector('.call-self:not(.peer) video'))).toBe(t.cameras[0]!.track);
+    expect(trackOf(box(t).querySelector('.call-picture'))).toBe(t.peers[0]!.video[1]!.receiver.track);
+
+    theirScreen(t, false);   // their camera takes the card back
+    expect(box(t).querySelector('.call-self.peer')).toBeNull();
+    expect(trackOf(box(t).querySelector('.call-picture'))).toBe(t.peers[0]!.video[0]!.receiver.track);
+  });
+
+  it('shows no empty tiles with both cameras off', async () => {
+    const t = await watching();
+    expect(box(t).querySelectorAll('.call-self')).toHaveLength(0);
+    expect(box(t).querySelector('.call-picture')).not.toBeNull();
+  });
+
+  it('turns each tile with its own camera', async () => {
+    const t = await watching(true);
+    theirCamera(t, true);
+    const [peer, mine] = [...box(t).querySelectorAll('.call-self')];
+    const video = mine!.querySelector('video')!;
+    measured(video, { videoWidth: 1280, videoHeight: 720 });
+    video.dispatchEvent(new Event('resize'));
+    expect(mine!.hasAttribute('data-wide')).toBe(true);
+    expect(peer!.hasAttribute('data-wide')).toBe(false);
+  });
+
+  it('shows that you are sharing on the minimised bar', async () => {
+    const t = desk();
+    await answered(t);
+    const marked = () => t.host.querySelector('.call-bar [aria-label="Đang chia sẻ màn hình"]');
+    await press(t, 'minimise');
+    expect(marked()).toBeNull();
+    await press(t, 'open');
+    await press(t, 'share');
+    await press(t, 'minimise');
+    expect(marked()).not.toBeNull();
+  });
+
+  /** The screen on the card, 400 by 800 with the picture 300 high in the middle, and one turn of the wheel over it. */
+  function wheel(t: T) {
+    const picture = box(t).querySelector<HTMLVideoElement>('.call-picture')!;
+    measured(picture.parentElement!, { clientWidth: 400, clientHeight: 800 });
+    measured(picture, { offsetLeft: 0, offsetTop: 250, offsetWidth: 400, offsetHeight: 300 });
+    picture.dispatchEvent(new WheelEvent('wheel', { deltaY: -600, bubbles: true, cancelable: true }));
+    return picture;
+  }
+
+  it('is looked at closer with the wheel', async () => {
+    const t = await watching();
+    expect(wheel(t).style.transform).toContain('scale(');
+  });
+
+  it('is looked at closer with two fingers', async () => {
+    const t = await watching();
+    const picture = box(t).querySelector<HTMLVideoElement>('.call-picture')!;
+    measured(picture.parentElement!, { clientWidth: 400, clientHeight: 800 });
+    measured(picture, { offsetLeft: 0, offsetTop: 250, offsetWidth: 400, offsetHeight: 300 });
+    const fingers = (type: string, apart: number) => picture.dispatchEvent(Object.assign(new Event(type, { bubbles: true, cancelable: true }),
+      { touches: [{ clientX: 200 - apart / 2, clientY: 400 }, { clientX: 200 + apart / 2, clientY: 400 }] }));
+    fingers('touchstart', 100);
+    fingers('touchmove', 200);
+    expect(picture.style.transform).toContain('scale(2)');
+  });
+
+  it('is as shown again after the window changes size, or another picture takes its place', async () => {
+    const t = await watching();
+    const picture = wheel(t);
+    const first = picture.style.transform;
+    expect(first).toContain('scale(');
+    window.dispatchEvent(new Event('resize'));
+    expect(picture.style.transform).toBe('');
+
+    wheel(t);
+    theirCamera(t, true);
+    theirScreen(t, false);
+    expect(box(t).querySelector<HTMLElement>('.call-picture')!.style.transform).toBe('');
+    theirScreen(t, true);
+    expect(box(t).querySelector<HTMLElement>('.call-picture')!.style.transform).toBe('');
+    // Nothing left over: the first turn of the wheel zooms only as much as it did the first time.
+    expect(wheel(t).style.transform).toBe(first);
+  });
+});
