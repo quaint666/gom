@@ -33,6 +33,8 @@ export interface VideoDeps {
 
 /** What goes out at most (720p; WebRTC lowers it on a weak network). */
 export const VIDEO_MAX_BITRATE = 1_500_000;
+/** The camera's limit while your screen goes out too (docs/voice-calls.md, 2e). */
+export const CAMERA_WHILE_SHARING = 500_000;
 
 export interface CallVideo {
   /** Whether the call can carry a picture; null until its connection is made. */
@@ -59,6 +61,8 @@ export interface CallVideo {
   pause(on: boolean): void;
   answered(): void;
   peerCamera(on: boolean): void;
+  /** A lower limit for your picture for now; null: the usual one. */
+  limit(bps: number | null): void;
   release(): void;
 }
 
@@ -79,6 +83,7 @@ export function createCallVideo(deps: VideoDeps): CallVideo {
   let answered = false;
   let told = false;
   let released = false;
+  let lowered: number | null = null;
   /** Camera changes run one at a time, so a quick off and on cannot leave two cameras open. */
   let queue: Promise<void> = Promise.resolve();
 
@@ -91,10 +96,10 @@ export function createCallVideo(deps: VideoDeps): CallVideo {
     deps.tell(on);
   }
 
-  async function limit(): Promise<void> {
+  async function applyLimit(): Promise<void> {
     if (slot === null) return;
     const parameters = slot.sender.getParameters();
-    for (const encoding of parameters.encodings ?? []) encoding.maxBitrate = VIDEO_MAX_BITRATE;
+    for (const encoding of parameters.encodings ?? []) encoding.maxBitrate = lowered ?? VIDEO_MAX_BITRATE;
     // Before the connection is agreed some browsers refuse this; it is set again once they answer.
     await slot.sender.setParameters(parameters).catch(() => undefined);
   }
@@ -119,7 +124,7 @@ export function createCallVideo(deps: VideoDeps): CallVideo {
         const [track] = stream.getVideoTracks();
         await slot!.sender.replaceTrack(track!);
         mine = deps.picture(track!);
-        await limit();
+        await applyLimit();
         track!.onended = () => { if (camera !== stream) return; lost = true; wanted = false; run(); };
         several = await deps.cameras().then((n) => n > 1, () => false);
       } catch {
@@ -165,9 +170,10 @@ export function createCallVideo(deps: VideoDeps): CallVideo {
     pause(on) { if (paused === on) return; paused = on; run(); },
     answered() {
       answered = true;
-      queue = queue.then(async () => { await limit(); report(); });
+      queue = queue.then(async () => { await applyLimit(); report(); });
     },
     peerCamera(on) { peerOn = on; deps.changed(); },
+    limit(bps) { lowered = bps; queue = queue.then(applyLimit); },
     release() {
       released = true;
       stop(camera);

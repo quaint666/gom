@@ -9,5 +9,5 @@ export function shapePictures(host: ParentNode): void {
   host.querySelector('.call-box')?.toggleAttribute('data-wide', wide(theirs));
   // Measured after the card has taken its shape.
   if (theirs !== null && theirs.videoWidth > 0) theirs.toggleAttribute('data-whole', wide(theirs) !== theirs.clientWidth > theirs.clientHeight);
-  host.querySelector('.call-self')?.toggleAttribute('data-wide', wide(host.querySelector<HTMLVideoElement>('.call-self video')));
+  for (const tile of host.querySelectorAll('.call-self')) tile.toggleAttribute('data-wide', wide(tile.querySelector('video')));
 }

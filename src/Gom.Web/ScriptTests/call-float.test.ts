@@ -114,3 +114,16 @@ describe('a call in a floating window', () => {
     expect(t.auto.open).toBeNull();
   });
 });
+
+describe('a shared screen in a floating window', () => {
+  it('takes their camera’s place there', async () => {
+    const t = desk({ api: { callServers: vi.fn(async () => ok({ ...servers, video: true, screen: true })) } });
+    await answered(t);
+    await click(inPage(t, 'float')!);
+    t.calls.frame({ kind: 'camera', id: ID, c: CHAT, on: true });
+    t.calls.frame({ kind: 'screen', id: ID, c: CHAT, on: true });
+    const picture = t.windows[0]!.document.querySelector<HTMLVideoElement>('.call-picture')!;
+    expect(picture.classList).toContain('screen');
+    expect((picture.srcObject as unknown as { of: MediaStreamTrack }).of).toBe(t.peers[0]!.video[1]!.receiver.track);
+  });
+});

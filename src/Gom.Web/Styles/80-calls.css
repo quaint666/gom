@@ -39,6 +39,7 @@
 .rb:hover .rb-i { filter: brightness(.95); }
 .rb:focus-visible { outline: none; }
 .rb:focus-visible .rb-i { outline: 3px solid var(--ring); outline-offset: 3px; }
+.rb[aria-disabled="true"] { opacity: .55; }
 .rb.blank { visibility: hidden; }
 .rb.blank::before { content: ""; inline-size: 64px; block-size: 64px; }
 .call-box { position: relative; }
@@ -92,8 +93,35 @@ body:has(.call-bar) .chat { inset-block-start: calc(48px + env(safe-area-inset-t
   .call-who .av.xl { inline-size: 96px; block-size: 96px; font-size: 34px; }
   .call-grow { flex: none; block-size: 36px; }
 }
+/* Their shared screen (2e): whole, between the name and the buttons, on black. The cameras are two small tiles: in a column beside it
+   on a computer, side by side under it on a phone. */
+.call-box[data-screen] { background: var(--black); }
+.call-box[data-screen] .call-stage { position: absolute; inset: 76px 0 144px; overflow: hidden; }
+.call-box[data-screen] .call-picture { object-fit: contain; touch-action: none; }
+@media (min-width: 900px) {
+  .call-box.with-picture[data-screen] { inline-size: min(1100px, 96vw); block-size: 92vh; }
+  .call-box[data-screen] .call-stage { inset-inline-end: 132px; }
+  /* A wide camera's tile needs a wider column. */
+  .call-box[data-screen]:has(.call-self[data-wide]) .call-stage { inset-inline-end: 176px; }
+  .call-box[data-screen]:has(.call-note) .call-stage { inset-block-end: 184px; }
+  .call-box[data-screen] .call-self.peer { inset-block-start: calc(max(14px, env(safe-area-inset-top)) + 218px); }
+}
+@media (max-width: 899px) {
+  .call-box[data-screen] .call-self { inset-block: auto 150px; inset-inline: 50% auto; margin-inline-start: 6px; }
+  .call-box[data-screen] .call-self.peer { inset-inline: auto 50%; margin-inline: 0 6px; }
+  /* A line above the buttons (such as "keep Gom on screen") must not be under the tiles. */
+  .call-box[data-screen]:has(.call-note) .call-self { inset-block-end: 196px; }
+}
+/* A phone on its side: the screen takes the height, and the tiles go small into the two bottom corners, beside the buttons. */
+@media (max-width: 899px) and (max-height: 520px) {
+  .call-box[data-screen] .call-stage { inset-block: 60px 112px; }
+  .call-box[data-screen] .call-self, .call-box[data-screen]:has(.call-note) .call-self { inset-block-end: 12px; inset-inline: auto 14px; margin-inline: 0; inline-size: 74px; block-size: 104px; }
+  .call-box[data-screen] .call-self.peer { inset-inline: 14px auto; }
+  .call-box[data-screen] .call-self[data-wide] { inline-size: 104px; block-size: 74px; }
+}
 /* The call floating over other programs (`calls/float.ts`): their picture, yours in the corner, and a row of small buttons. */
 .call-float { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px; overflow: hidden; text-align: center; background: var(--black); color: var(--on-btn); }
+.call-float .call-picture.screen { object-fit: contain; }
 .call-float .call-who { gap: 2px; margin: 0; max-inline-size: 60%; }
 .call-float .call-who .av.xl { inline-size: 64px; block-size: 64px; font-size: 24px; }
 .call-float .call-self { inset-inline-end: 8px; inset-block-start: 8px; inline-size: 64px; block-size: 90px; border-radius: 8px; }

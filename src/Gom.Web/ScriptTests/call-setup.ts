@@ -7,10 +7,10 @@ import { flush, ok } from './helpers.js';
 
 export const CHAT = 'c-1';
 export const ID = 'call-1';
-export const servers: CallServers = { iceServers: [{ urls: 'stun:stun.example:3478' }], relay: false, seconds: 10_800, video: false };
+export const servers: CallServers = { iceServers: [{ urls: 'stun:stun.example:3478' }], relay: false, seconds: 10_800, video: false, screen: false };
 export const info = (over: Partial<CallInfo> = {}): CallInfo => ({
   id: ID, conversationId: CHAT, state: 'ringing', outcome: null, callerId: 'u-me', calleeId: 'u-mom', caller: { id: 'u-me', displayName: 'Con' },
-  offer: null, answer: null, video: false, peerCamera: false, ringSeconds: 45, aliveSeconds: 30, ...over,
+  offer: null, answer: null, video: false, peerCamera: false, peerScreen: false, ringSeconds: 45, aliveSeconds: 30, ...over,
 });
 
 /** A WebRTC connection that does what a test tells it: gathering finishes when `gatherNow()` is called, the state moves on `state()`. */
@@ -43,17 +43,23 @@ export class FakePeer implements PeerLike {
   ontrack: ((e: { streams: readonly MediaStream[] }) => void) | null = null;
   constructor(readonly config: RTCConfiguration) {}
   get localDescription() { return this.local === null ? null : { sdp: `${this.local.sdp}+addresses` }; }
-  addTrack(track: MediaStreamTrack) { this.tracks.push(track); }
+  addTrack(track: MediaStreamTrack) { this.tracks.push(track); return this.sound.sender; }
   video: FakeVideo[] = [];
+  /** The voice's side of the connection: what addTrack returned. */
+  sound = new FakeVideo('sendrecv');
   addTransceiver(_kind: 'video', init: RTCRtpTransceiverInit) { const t = new FakeVideo(init.direction ?? 'sendrecv'); this.video.push(t); return t; }
-  getTransceivers() { return this.video; }
+  /** As a browser lists them: the voice's first, then the pictures in the order of the offer. */
+  getTransceivers() { return [{ direction: 'sendrecv' as RTCRtpTransceiverDirection, sender: this.sound.sender, receiver: { track: { kind: 'audio' } as MediaStreamTrack } }, ...this.video]; }
   async createOffer(options?: RTCOfferOptions) { this.offers.push(options); return { type: 'offer' as const, sdp: options?.iceRestart ? 'v=0 offer again' : 'v=0 offer' }; }
   async createAnswer() { return { type: 'answer' as const, sdp: 'v=0 answer' }; }
   async setLocalDescription(d: RTCSessionDescriptionInit) { this.local = d; this.iceGatheringState = 'gathering'; this.signalingState = d.type === 'offer' ? 'have-local-offer' : 'stable'; }
   async setRemoteDescription(d: RTCSessionDescriptionInit) {
     this.remote.push(d);
     this.signalingState = d.type === 'offer' ? 'have-remote-offer' : 'stable';
-    if (d.type === 'offer' && d.sdp?.includes('video') && this.video.length === 0) this.video.push(new FakeVideo('recvonly'));
+    if (d.type === 'offer' && d.sdp?.includes('video') && this.video.length === 0) {
+      this.video.push(new FakeVideo('recvonly'));
+      if (d.sdp.includes('screen')) this.video.push(new FakeVideo('recvonly'));
+    }
   }
   setConfiguration(c: RTCConfiguration) { this.configs.push(c); }
   restartIce() { this.restarts++; }
@@ -62,9 +68,9 @@ export class FakePeer implements PeerLike {
   state(s: string) { this.connectionState = s; this.onconnectionstatechange?.(); }
 }
 
-export function fakeTrack() { return { enabled: true, stopped: false, onended: null as (() => void) | null, stop() { this.stopped = true; } }; }
+export function fakeTrack() { return { enabled: true, stopped: false, contentHint: '', onended: null as (() => void) | null, stop() { this.stopped = true; } }; }
 
-export function setup(over: { api?: Partial<{ [K in keyof CallApi]: ReturnType<typeof vi.fn> }>; mic?: () => Promise<MediaStream>; phone?: boolean; takesCalls?: boolean; camera?: (facing: string) => Promise<MediaStream>; cameraCount?: number; floating?: boolean } = {}) {
+export function setup(over: { api?: Partial<{ [K in keyof CallApi]: ReturnType<typeof vi.fn> }>; mic?: () => Promise<MediaStream>; phone?: boolean; takesCalls?: boolean; camera?: (facing: string) => Promise<MediaStream>; cameraCount?: number; floating?: boolean; display?: false | (() => Promise<MediaStream>); restrictsOwnAudio?: boolean; screenSound?: boolean; mix?: CallDeps['mix'] } = {}) {
   const host = document.createElement('div');
   document.body.replaceChildren(host);
   const peers: FakePeer[] = [];
@@ -76,6 +82,21 @@ export function setup(over: { api?: Partial<{ [K in keyof CallApi]: ReturnType<t
     const lens = fakeTrack();
     cameras.push({ facing, track: lens });
     return { getTracks: () => [lens], getVideoTracks: () => [lens] } as unknown as MediaStream;
+  };
+  /** Every screen asked for: the options, and what was handed back. */
+  const screens: { options: DisplayMediaStreamOptions; track: ReturnType<typeof fakeTrack>; sound: ReturnType<typeof fakeTrack> | null }[] = [];
+  const openScreen = async (options: DisplayMediaStreamOptions) => {
+    const view = fakeTrack();
+    const heard = over.screenSound === true ? fakeTrack() : null;
+    screens.push({ options, track: view, sound: heard });
+    return { getTracks: () => (heard === null ? [view] : [view, heard]), getVideoTracks: () => [view], getAudioTracks: () => (heard === null ? [] : [heard]) } as unknown as MediaStream;
+  };
+  /** Every mix made of the voice and a computer's sound. */
+  const mixes: { mic: unknown; computer: unknown; track: ReturnType<typeof fakeTrack>; closed: boolean }[] = [];
+  const mix = (mic: MediaStreamTrack, computer: MediaStreamTrack) => {
+    const made = { mic, computer, track: fakeTrack(), closed: false };
+    mixes.push(made);
+    return { track: made.track as unknown as MediaStreamTrack, close: () => { made.closed = true; } };
   };
   let clock = 0;
   const timers = new Map<number, { at: number; fn: () => void }>();
@@ -90,6 +111,7 @@ export function setup(over: { api?: Partial<{ [K in keyof CallApi]: ReturnType<t
     callSdp: vi.fn(async () => ok({ rev: 1 })),
     callAlive: vi.fn(async () => ok(undefined)),
     callCamera: vi.fn(async () => ok(undefined)),
+    callScreen: vi.fn(async () => ok(undefined)),
     ...over.api,
   };
   const ring = { incoming: vi.fn<() => void>(), outgoing: vi.fn<() => void>(), stop: vi.fn<() => void>() };
@@ -101,6 +123,9 @@ export function setup(over: { api?: Partial<{ [K in keyof CallApi]: ReturnType<t
     camera: over.camera ?? openCamera,
     cameraCount: async () => over.cameraCount ?? 2,
     picture: (t) => ({ of: t }) as unknown as MediaStream,
+    ...(over.display === false ? {} : { display: over.display ?? openScreen }),
+    restrictsOwnAudio: () => over.restrictsOwnAudio ?? false,
+    mix: over.mix ?? mix,
     ring,
     title: vi.fn(),
     guardLeaving: vi.fn(),
@@ -142,7 +167,7 @@ export function setup(over: { api?: Partial<{ [K in keyof CallApi]: ReturnType<t
   const calls = createCalls(deps);
   const text = () => host.textContent?.replace(/\s+/g, ' ').trim() ?? '';
   const press = async (which: string) => { host.querySelector<HTMLButtonElement>(`[data-call="${which}"]`)!.click(); await flush(); };
-  return { calls, api, deps, host, peers, track, cameras, pass, text, press, windows, auto };
+  return { calls, api, deps, host, peers, track, cameras, screens, mixes, pass, text, press, windows, auto };
 }
 
 /** Calls and waits until the offer has gone and it rings on the other side. */
