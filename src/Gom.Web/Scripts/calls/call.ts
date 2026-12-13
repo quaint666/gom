@@ -146,7 +146,7 @@ interface Current {
   /** It rang as a video call. */
   videoCall: boolean;
   /** What was asked for that this call cannot do, while that is being said on the screen. */
-  cannot: 'video' | 'screen' | null;
+  cannot: 'video' | 'screen' | 'taken' | null;
 }
 
 export function createCalls(deps: CallDeps): Calls {
@@ -559,10 +559,11 @@ export function createCalls(deps: CallDeps): Calls {
   /** A computer shares its screen; a phone only watches. */
   function shareButton(c: Current): TemplateResult {
     if (deps.display === undefined || deps.phone() || c.phase !== 'active') return html`<span class="rb blank" aria-hidden="true"></span>`;
-    const off = c.screen.possible !== true;
     const on = c.screen.sharing;
+    const taken = !on && c.screen.theirs !== null;
+    const off = c.screen.possible !== true || taken;
     return button('share', on ? icons.screenStop() : icons.screenShare(), on ? say.calls.stopShare : say.calls.share, () => {
-      if (off) { c.cannot = 'screen'; draw(); return; }
+      if (off) { c.cannot = taken ? 'taken' : 'screen'; draw(); return; }
       if (on) c.screen.stop();
       else c.screen.start();
     }, off ? { off } : { pressed: on });
@@ -606,6 +607,10 @@ export function createCalls(deps: CallDeps): Calls {
   const screenTrouble = (c: Current, problem: ErrorCode): string =>
     problem === 'screen_taken' ? say.calls.screenTaken(c.peer.name) : errorText({ ok: false, status: 0, error: problem });
 
+  /** Why the button just pressed does nothing; that they are sharing is said only while they still are. */
+  const cannotNote = (c: Current): string | null => c.cannot === 'video' ? say.errors.noVideo : c.cannot === 'screen' ? say.calls.noScreen(c.peer.name)
+    : c.cannot === 'taken' && c.screen.theirs !== null ? say.calls.screenTaken(c.peer.name) : null;
+
   /** What the floating window shows: their screen or picture (or who it is), yours small, and mute, camera and end. */
   function floating(c: Current): TemplateResult {
     const theirs = c.screen.theirs ?? c.video.theirs;
@@ -648,7 +653,7 @@ export function createCalls(deps: CallDeps): Calls {
         ${down ? html`<p class="call-note">${say.calls.reconnectNote}</p>`
           : going(c) && cameraTrouble(c) !== null ? html`<p class="call-note" role="alert">${cameraTrouble(c)}</p>`
           : going(c) && c.screen.problem !== null ? html`<p class="call-note" role="alert">${screenTrouble(c, c.screen.problem)}</p>`
-          : going(c) && c.cannot !== null ? html`<p class="call-note" role="alert">${c.cannot === 'video' ? say.errors.noVideo : say.calls.noScreen(c.peer.name)}</p>`
+          : going(c) && cannotNote(c) !== null ? html`<p class="call-note" role="alert">${cannotNote(c)}</p>`
           : going(c) && c.screen.sharing ? html`<p class="call-note" role="status">${say.calls.sharing(c.peer.name)}</p>`
           : deps.phone() && going(c) ? html`<p class="call-note">${say.calls.keepOpen}</p>` : nothing}
         ${controls(c)}

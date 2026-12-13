@@ -248,6 +248,19 @@ describe('screen sharing: your screen', () => {
 });
 
 describe('screen sharing: their screen', () => {
+  it('greys the button while they share, and says who is sharing when pressed', async () => {
+    const t = desk();
+    await answered(t);
+    t.calls.frame({ kind: 'screen', id: ID, c: CHAT, on: true });
+    expect(button(t, 'share')!.getAttribute('aria-disabled')).toBe('true');
+    await press(t, 'share');
+    expect(t.screens).toHaveLength(0);
+    expect(t.text()).toContain('Mẹ đang chia sẻ màn hình');
+    t.calls.frame({ kind: 'screen', id: ID, c: CHAT, on: false });
+    expect(button(t, 'share')!.getAttribute('aria-disabled')).toBeNull();
+    expect(t.text()).not.toContain('Mẹ đang chia sẻ màn hình');
+  });
+
   it('shows their screen only while the server says so', async () => {
     const t = desk();
     await answered(t);
