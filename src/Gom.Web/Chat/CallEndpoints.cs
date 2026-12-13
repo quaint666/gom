@@ -18,8 +18,11 @@ public static partial class CallEndpoints
 {
     /// <summary>The call protocol this server speaks. It also takes the one before, while apps catch up.</summary>
     public const int ProtocolVersion = 1;
-    /// <summary>An offer or answer with every address in it is a few kilobytes; this is far above that, and stops a flood.</summary>
-    public const int MaxSdpChars = 20_000;
+    /// <summary>
+    /// An offer or answer with every address in it is a few kilobytes, one that carries a screen over ten, and more on a computer with many
+    /// addresses (each stream lists them again); this is far above that, and stops a flood.
+    /// </summary>
+    public const int MaxSdpChars = 40_000;
 
     public static bool Supported(int? version) => version == ProtocolVersion || (version == ProtocolVersion - 1 && version >= 1);
 
@@ -113,7 +116,7 @@ public static partial class CallEndpoints
         if (!Supported(request.V)) return Error(StatusCodes.Status400BadRequest, "unsupported_version");
         if (request.ConversationId is not { } conversation || request.ClientId is not { } clientId || clientId == Guid.Empty)
             return Error(StatusCodes.Status400BadRequest, "missing_fields");
-        if (CleanSdp(request.Sdp) is not var (sdp, picture)) return Error(StatusCodes.Status400BadRequest, "invalid_sdp");
+        if (CleanSdp(request.Sdp) is not var (sdp, picture, screen)) return Error(StatusCodes.Status400BadRequest, "invalid_sdp");
 
         // The same start sent again (a retry after a lost answer) is the same call.
         if (await db.Calls.AsNoTracking().SingleOrDefaultAsync(k => k.CallerId == me && k.ClientId == clientId, ct) is { } again)
@@ -121,8 +124,9 @@ public static partial class CallEndpoints
 
         var (peer, refused) = await Callee(db, relay, conversation, me, clock.GetUtcNow(), ct);
         if (refused is not null) return refused;
-        // The page was told before it made the offer (the relay login's "video"); a device signed in since then cannot take it.
+        // The page was told before it made the offer (the relay login's "video" and "screen"); a device signed in since then cannot take it.
         if (picture && !await TakesVideo(db, relay, peer, clock.GetUtcNow(), ct)) return Error(StatusCodes.Status400BadRequest, "invalid_sdp");
+        if (screen && !await ShowsScreen(db, relay, peer, clock.GetUtcNow(), ct)) return Error(StatusCodes.Status400BadRequest, "invalid_sdp");
 
         // They are calling me at this moment: that call is the one, so this device shows it as incoming.
         var crossing = await db.Calls.AsNoTracking().Where(k => k.CallerId == peer && k.CalleeId == me && k.State == CallState.Ringing).Select(k => (Guid?)k.Id).FirstOrDefaultAsync(ct);
@@ -134,7 +138,7 @@ public static partial class CallEndpoints
         var call = new Call
         {
             Id = Guid.CreateVersion7(), ConversationId = conversation, CallerId = me, CalleeId = peer, CallerSessionId = session, ClientId = clientId,
-            Version = request.V!.Value, State = CallState.Ringing, CreatedAt = now, VideoSlot = picture, Video = picture && request.Video == true,
+            Version = request.V!.Value, State = CallState.Ringing, CreatedAt = now, VideoSlot = picture, ScreenSlot = screen, Video = picture && request.Video == true,
         };
         // One row per person in a call: the key refuses a second call for either of them, atomically.
         await using (var tx = await db.Database.BeginTransactionAsync(ct))
@@ -233,10 +237,10 @@ public static partial class CallEndpoints
         var session = GomClaims.Session(http.User);
         var o = options.Value;
         if (!Supported(request.V)) return Error(StatusCodes.Status400BadRequest, "unsupported_version");
-        if (CleanSdp(request.Sdp) is not var (sdp, picture)) return Error(StatusCodes.Status400BadRequest, "invalid_sdp");
+        if (CleanSdp(request.Sdp) is not var (sdp, picture, screen)) return Error(StatusCodes.Status400BadRequest, "invalid_sdp");
         var call = await Mine(db, id, me, ct);
         if (call is null || call.CalleeId != me) return Results.NotFound();
-        if (picture != call.VideoSlot) return Error(StatusCodes.Status400BadRequest, "invalid_sdp");
+        if (picture != call.VideoSlot || screen != call.ScreenSlot) return Error(StatusCodes.Status400BadRequest, "invalid_sdp");
         var now = clock.GetUtcNow();
         if (call.State == CallState.Ringing && RangOut(call, now, o)) { await CallRecords.EndAsync(db, relay, live, push, id, CallOutcome.Missed, now, ct); return Error(StatusCodes.Status409Conflict, "call_ended"); }
         if (call.State == CallState.Ringing && !await Friends(db, call.CallerId, me, ct)) { await CallRecords.EndAsync(db, relay, live, push, id, CallOutcome.Failed, now, ct); return Error(StatusCodes.Status403Forbidden, "not_friends"); }
@@ -305,10 +309,10 @@ public static partial class CallEndpoints
         var me = GomClaims.User(http.User);
         var session = GomClaims.Session(http.User);
         if (request.Type is not ("offer" or "answer")) return Error(StatusCodes.Status400BadRequest, "invalid_sdp");
-        if (CleanSdp(request.Sdp) is not var (sdp, picture)) return Error(StatusCodes.Status400BadRequest, "invalid_sdp");
+        if (CleanSdp(request.Sdp) is not var (sdp, picture, screen)) return Error(StatusCodes.Status400BadRequest, "invalid_sdp");
         var call = await Mine(db, id, me, ct);
         if (call is null) return Results.NotFound();
-        if (picture != call.VideoSlot) return Error(StatusCodes.Status400BadRequest, "invalid_sdp");
+        if (picture != call.VideoSlot || screen != call.ScreenSlot) return Error(StatusCodes.Status400BadRequest, "invalid_sdp");
         if (call.State == CallState.Ended) return Error(StatusCodes.Status409Conflict, "call_ended");
         if (!InIt(call, session)) return Error(StatusCodes.Status403Forbidden, "not_in_call");
         var rev = relay.Renegotiate(id, me, request.Type, sdp);

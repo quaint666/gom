@@ -108,9 +108,9 @@ public class CallVideoTests(CallFixture app) : IClassFixture<CallFixture>
     [Theory]
     [InlineData("m=video 9 UDP/TLS/RTP/SAVPF 96\r\n", "")]                                  // a picture alone
     [InlineData(Sound, "m=audio 9 UDP/TLS/RTP/SAVPF 111\r\n")]                             // sound twice
-    [InlineData(Picture, "m=video 9 UDP/TLS/RTP/SAVPF 96\r\n")]                            // two pictures
+    [InlineData(Picture, "m=video 9 UDP/TLS/RTP/SAVPF 96\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\n")]   // three pictures (two: a camera and a screen)
     [InlineData(Picture, "m=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n")]          // and a data channel
-    public async Task A_video_offer_is_sound_then_one_picture_and_nothing_else(string start, string more)
+    public async Task A_video_offer_is_sound_then_its_pictures_and_nothing_else(string start, string more)
     {
         var p = await Friends();
         using var r = await Start(p, (start.StartsWith("v=0", StringComparison.Ordinal) ? start : "v=0\r\n" + start) + more);
