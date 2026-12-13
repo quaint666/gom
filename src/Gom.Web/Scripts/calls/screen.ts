@@ -39,6 +39,8 @@ export interface CallScreenShare {
   readonly sharing: boolean;
   /** Why your last try did not go through. */
   readonly problem: ErrorCode | null;
+  /** The last try ended with no screen picked. A browser refusing and a person closing its picker look the same. */
+  readonly nothingShared: boolean;
   /** Their screen while they share it. */
   readonly theirs: MediaStream | null;
   /** The caller's side: after the camera's slot, into the first offer. */
@@ -64,6 +66,7 @@ export function createCallScreenShare(deps: ScreenDeps): CallScreenShare {
   let mixed: Mix | null = null;
   let possible: boolean | null = null;
   let picking = false;
+  let nothingShared = false;
   let capture: MediaStream | null = null;
   let problem: ErrorCode | null = null;
   let peerOn = false;
@@ -176,6 +179,7 @@ export function createCallScreenShare(deps: ScreenDeps): CallScreenShare {
     get possible() { return possible; },
     get sharing() { return capture !== null; },
     get problem() { return problem; },
+    get nothingShared() { return nothingShared; },
     get theirs() { return peerOn ? theirs : null; },
     offered(peer, sound, mic, can) {
       possible = can;
@@ -191,6 +195,7 @@ export function createCallScreenShare(deps: ScreenDeps): CallScreenShare {
     start() {
       if (released || slot === null || picking || capture !== null) return;
       problem = null;
+      nothingShared = false;
       picking = true;
       deps.changed();
       void deps.display(options()).then((stream) => {
@@ -201,11 +206,16 @@ export function createCallScreenShare(deps: ScreenDeps): CallScreenShare {
         track.onended = () => { if (capture === stream) stop(); };
         deps.changed();
         run(() => send(stream));
-      }, () => { picking = false; });
+      }, () => {
+        picking = false;
+        nothingShared = true;
+        deps.changed();
+      });
     },
     stop,
     peerScreen(on) {
       peerOn = on;
+      if (on) nothingShared = false;
       if (!on && problem === 'screen_taken') problem = null;
       deps.changed();
     },

@@ -516,6 +516,8 @@ export const en: Strings = {
     screenOn: 'You are sharing your screen',
     sharing: (name: string) => `You are sharing your screen. ${name} sees what you chose.`,
     noScreen: (name: string) => `${name} can't see a shared screen yet.`,
+    noScreenHere: "A screen can't be shared in this call. A device, maybe one of yours, still has an older Gom.",
+    nothingShared: 'No screen was shared. If no list of screens came up, let your browser share the screen.',
     screenTaken: (name: string) => `${name} is sharing their screen.`,
     cameraStopped: 'The camera stopped. Another app may be using it.',
     float: 'Floating window',
@@ -897,6 +899,12 @@ export const en: Strings = {
     version: (version: string): string => `Version ${version}`,
     latest: (version: string): string => `Latest: v${version}`,
     releases: [
+      { version: '3.2.0', items: [
+        'Screen sharing in one-to-one calls. On a computer, press the button at the bottom left of the call and choose the screen, window or tab to show; the other person can watch on a computer, a phone or the Android app. Cameras stay on as before, and one person shares at a time.',
+        'Where the browser offers to share sound too, the other person hears your computer.',
+        'Look closer with two fingers on a phone, or the mouse wheel on a computer.',
+        'The share button is greyed while a device, yours or the other person’s, still has an older Gom: update the app from Google Play, or reload the open page.',
+      ] },
       { version: '3.1.0', items: [
         'Video calls. In a one-to-one chat, turn your camera on at any time during a call, and off again whenever you like. Gom asks for the camera only the first time you turn it on.',
         'While you are on a call, you can look at something else: the Android app shrinks the call into a small floating window, and on a computer Chrome, Edge and Firefox open a small window, with the call\u2019s buttons, above your other windows.',
@@ -1055,6 +1063,7 @@ export const en: Strings = {
       'Notifications: in Gom, go to Settings › Notifications and turn them on; when the browser asks, choose Allow. If you blocked them: click the icon beside the address, find Notifications, choose Allow, then reload the page.',
       'Microphone, for voice messages and calls: when the browser asks, choose Allow. If you blocked it: also from the icon beside the address.',
       'Camera, for video calls: when the browser asks as you turn your camera on, choose Allow. If you blocked it: also from the icon beside the address.',
+      'Screen sharing in a call, from a computer only: press the button at the bottom left of the call, then choose what to show. If no list comes up, allow your browser to record the screen in the computer’s settings.',
       'On an Android phone, so notifications pop up on screen: Settings › Apps › Chrome › Notifications, choose the Gom site\'s entry and turn on Pop on screen.',
       'Add Gom to your home screen to open it like an app: in Gom, Settings › Add Gom to your home screen, or from the browser\'s menu.',
     ] },

@@ -51,6 +51,21 @@ Between releases, staging may run newer code than its number says: the number mo
 
 ## What's new
 
+### 3.2.0 (14 December 2026)
+
+Screen sharing in one-to-one calls (#442 to #444; the design is `docs/voice-calls.md`, section 2e). A computer's browser shares a
+screen, window or tab, with the computer's sound where the browser gives it; the other side watches on a computer, a phone or the
+Android app, with pinch or wheel zoom, cameras still on. One person shares at a time, held by the server, and it is offered only when
+every device of the person called can show it. A try that shares nothing is now said in a line, and the person called is told the old
+device may be theirs. One migration, `CallScreen`; no new setting. The Android app moves to 3.2.0 (version code 30200).
+
+Checked: the page's and the server's tests; two headless Chrome pages, and Chrome, Firefox and Playwright's WebKit in pairs, against a
+local server on one machine (the shared picture a stand-in in Firefox and WebKit); an Android 16 emulator watching a browser's screen
+in a call the app placed (both cameras, pinch zoom, sideways, picture-in-picture, stop); the shrunk build's loopback test. Not seen:
+the app answering a call and then watching (calls to the emulator stayed "connecting", as they did on the app before this), a real
+phone, real tab or computer sound and whether the other person's voice stays out of it, a real screen picker in Firefox or Safari,
+the relay, a network change while sharing.
+
 ### 3.1.0 (12 December 2026)
 
 One-to-one video calls (#431 to #440; the design is `docs/voice-calls.md`, section 2c). In a friend's chat the camera is a round

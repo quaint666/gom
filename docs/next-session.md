@@ -1,7 +1,7 @@
 # Next session: where things stand and what comes next
 
-Last checked 2026-12-12. `VERSION` says 3.1.0 (the release pull request that wrote this); the newest published on GitHub is 3.0.2
-**[verified: `gh release list`]** until 3.1.0 is tagged. What each release brought is in `docs/releases.md`, and the reasons are in `docs/decisions.md`. This
+Last checked 2026-12-14. `VERSION` says 3.2.0 (the release pull request that wrote this); the newest published on GitHub is 3.1.0
+**[verified: `gh release list`]** until 3.2.0 is tagged. What each release brought is in `docs/releases.md`, and the reasons are in `docs/decisions.md`. This
 file is only the present: where things stand, what is next, what is limited and what nobody has seen yet. Claims are marked
 **[verified]** (seen in the code or real output), **[stated]** (someone said so; who is given), or **[inferred]** (reasoned, not tried).
 
@@ -47,7 +47,11 @@ Each is discussed first (design, decisions, what cannot be verified), then built
 
 **Done, in 3.1.0: 1:1 video calls** (2026-12-12), deployed to production and tried once there, the production app against H's phone, both
 ways, voice then video **[stated: H]**. What is left, with what was found and never tried, is in `docs/voice-calls.md` section 2d.
-**Next, after video: chat bubbles for messages** (H, 2026-12-12: yes for messages, no floating bubble for voice calls). Discuss first: a
+**Done, in 3.2.0: screen sharing in 1:1 calls** (2026-12-13), on staging and production **[stated: H]**. Left to try on real devices:
+the phone answering a call and then watching, and whether a friend hears themselves when tab or computer sound is shared. The rest
+never tried is in the 3.2.0 entry of `docs/releases.md`. Agreed for later, not designed (H, 2026-12-13): audio rooms, one per group
+chat with up to 8 people, sharing in them and from Android, and polls.
+**Next: chat bubbles for messages** (H, 2026-12-12: yes for messages, no floating bubble for voice calls). Discuss first: a
 shortcut per chat, `BubbleMetadata` on the message notification (`Notices.kt` already uses MessagingStyle), and a resizable activity that shows the chat.
 
 0. **Finish the 3.0.0 release** (H, 2026-12-10), in this order, each on H's word: production up with the baseline done; the release
