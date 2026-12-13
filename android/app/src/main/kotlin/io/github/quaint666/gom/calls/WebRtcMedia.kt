@@ -237,7 +237,7 @@ private class RtcConnection(
         Log.i(CallLog.TAG, "offer there: ${CallLog.kinds(offer)}")
         return withAddresses { pc ->
             set { pc.setRemoteDescription(it, SessionDescription(SessionDescription.Type.OFFER, offer)) }
-            if (CallProtocol.picture(offer) == true) pc.transceivers.firstOrNull { it.mediaType == MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO }?.let(::carry)
+            if ((CallProtocol.videos(offer) ?: 0) > 0) pc.transceivers.firstOrNull { it.mediaType == MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO }?.let(::carry)
             local(pc, create { pc.createAnswer(it, MediaConstraints()) })
         }
     }
@@ -269,8 +269,8 @@ private class RtcConnection(
         set { pc.setRemoteDescription(it, SessionDescription(SessionDescription.Type.ANSWER, answer)) }
     }
 
-    /** Only a call's description reaches WebRTC ([CallProtocol.picture]); another is left unread, and the call fails. */
-    private fun taken(what: String, sdp: String): Boolean = (CallProtocol.picture(sdp) != null).also { if (!it) Log.w(CallLog.TAG, "$what there refused: not a call's streams") }
+    /** Only a call's description reaches WebRTC ([CallProtocol.videos]); another is left unread, and the call fails. */
+    private fun taken(what: String, sdp: String): Boolean = (CallProtocol.videos(sdp) != null).also { if (!it) Log.w(CallLog.TAG, "$what there refused: not a call's streams") }
 
     override fun servers(list: List<IceServer>) {
         config.iceServers = list.map(::iceServer)

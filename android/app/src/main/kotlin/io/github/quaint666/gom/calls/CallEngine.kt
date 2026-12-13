@@ -86,6 +86,8 @@ data class CallView(
     /** You want your camera on (it may be paused, the screen gone); theirs is on. */
     val camera: Boolean = false,
     val peerCamera: Boolean = false,
+    /** They are sharing their screen: the second video stream holds it (nothing on that stream is shown otherwise). */
+    val peerScreen: Boolean = false,
     /** The camera was refused or could not be opened. */
     val cameraRefused: Boolean = false,
     /** The camera stopped by itself. */
@@ -358,7 +360,7 @@ class CallEngine(
         renewLater(c, servers.data.seconds)
         val answer = connection.answer(offer)
         if (!live(c)) return
-        show(c) { it.copy(peerCamera = info.data.peerCamera) }
+        show(c) { it.copy(peerCamera = info.data.peerCamera, peerScreen = info.data.peerScreen) }
         possible(c, connection.picture)
         deadline(c)
         when (val accepted = server.accept(id, answer)) {
@@ -441,6 +443,7 @@ class CallEngine(
                 film(c)
             }
             is Frame.Camera -> show(c) { it.copy(peerCamera = f.on) }
+            is Frame.Screen -> show(c) { it.copy(peerScreen = f.on) }
             is Frame.Sdp -> scope.launch { renegotiate(c, f.description) }
             is Frame.AnsweredElsewhere -> if (c.view.phase == Phase.INCOMING) finish(c, null)
             is Frame.Ended -> finish(c, endingOf(c, f.outcome))
@@ -462,7 +465,7 @@ class CallEngine(
         scope.launch {
             val info = (server.get(id) as? Reply.Ok)?.data ?: return@launch
             if (!live(c)) return@launch
-            show(c) { it.copy(peerCamera = info.peerCamera) }
+            show(c) { it.copy(peerCamera = info.peerCamera, peerScreen = info.peerScreen) }
             when {
                 info.state == "ended" -> finish(c, endingOf(c, info.outcome ?: "completed"))
                 c.view.mine && c.view.phase == Phase.OUTGOING && info.answer != null -> frame(Frame.Accepted(id, info.answer))

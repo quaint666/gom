@@ -9,18 +9,20 @@ import org.junit.Test
 
 class ProtocolTest {
     @Test
-    fun a_call_description_is_sound_then_at_most_one_picture_and_nothing_else() {
+    fun a_call_description_is_sound_then_at_most_a_camera_and_a_screen_and_nothing_else() {
         val sound = "m=audio 9 UDP/TLS/RTP/SAVPF 111"
         val picture = "m=video 9 UDP/TLS/RTP/SAVPF 96"
-        assertEquals(false, CallProtocol.picture("v=0\r\n$sound\r\na=mid:0\r\n"))
-        assertEquals(false, CallProtocol.picture("v=0\n$sound\n"))
-        assertEquals(true, CallProtocol.picture("v=0\r\n$sound\r\n$picture\r\n"))
-        assertNull(CallProtocol.picture("v=0\r\ns=-\r\n"))
-        assertNull(CallProtocol.picture("v=0\r\n$picture\r\n"))
-        assertNull(CallProtocol.picture("v=0\r\n$sound\r\n$sound\r\n"))
-        assertNull(CallProtocol.picture("v=0\r\n$sound\r\n$picture\r\n$picture\r\n"))
-        assertNull(CallProtocol.picture("v=0\r\n$sound\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\n"))
-        assertNull(CallProtocol.picture("v=0\r\n$sound\ra=x\r$picture\r\nm=application 9 x\r\n"))
+        assertEquals(0, CallProtocol.videos("v=0\r\n$sound\r\na=mid:0\r\n"))
+        assertEquals(0, CallProtocol.videos("v=0\n$sound\n"))
+        assertEquals(1, CallProtocol.videos("v=0\r\n$sound\r\n$picture\r\n"))
+        assertEquals(2, CallProtocol.videos("v=0\r\n$sound\r\n$picture\r\n$picture\r\n"))
+        assertNull(CallProtocol.videos("v=0\r\ns=-\r\n"))
+        assertNull(CallProtocol.videos("v=0\r\n$picture\r\n"))
+        assertNull(CallProtocol.videos("v=0\r\n$sound\r\n$sound\r\n"))
+        assertNull(CallProtocol.videos("v=0\r\n$sound\r\n$picture\r\n$sound\r\n"))
+        assertNull(CallProtocol.videos("v=0\r\n$sound\r\n$picture\r\n$picture\r\n$picture\r\n"))
+        assertNull(CallProtocol.videos("v=0\r\n$sound\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\n"))
+        assertNull(CallProtocol.videos("v=0\r\n$sound\ra=x\r$picture\r\nm=application 9 x\r\n"))
     }
 
     /** The page's scripts, beside the app in this repository (unit tests run in android/app). */
@@ -68,6 +70,8 @@ class ProtocolTest {
         assertEquals(10800L, s.seconds)
         assertEquals(false, s.video)
         assertEquals(true, Servers.parse("""{"iceServers":[],"relay":false,"seconds":1,"video":true}""")!!.video)
+        assertEquals(false, s.screen)
+        assertEquals(true, Servers.parse("""{"iceServers":[],"relay":false,"seconds":1,"video":true,"screen":true}""")!!.screen)
         assertNull(Servers.parse("{}"))
     }
 
@@ -83,6 +87,8 @@ class ProtocolTest {
         assertEquals(Description("offer", "v=0 x", 2), later.sdp)
         val seen = CallInfo.parse("""{"id":"$id","conversationId":"$chat","state":"active","ringSeconds":45,"aliveSeconds":30,"video":true,"peerCamera":true}""")!!
         assertEquals(true to true, seen.video to seen.peerCamera)
+        assertFalse(seen.peerScreen)
+        assertTrue(CallInfo.parse("""{"id":"$id","conversationId":"$chat","state":"active","ringSeconds":45,"aliveSeconds":30,"peerScreen":true}""")!!.peerScreen)
         assertNull(CallInfo.parse("""{"id":"../x","conversationId":"$chat","state":"ringing","ringSeconds":45,"aliveSeconds":30}"""))
         assertNull(CallInfo.parse("""{"id":"$id","conversationId":"$chat","state":"ringing"}"""))   // the server's times are needed
     }
@@ -101,6 +107,9 @@ class ProtocolTest {
         assertNull(Frame.parse("not json"))
         assertEquals(Frame.Camera(id, true), Frame.parse("""{"t":"call","id":"$id","c":"$chat","kind":"camera","on":true}"""))
         assertNull(Frame.parse("""{"t":"call","id":"$id","c":"$chat","kind":"camera"}"""))
+        assertEquals(Frame.Screen(id, true), Frame.parse("""{"t":"call","id":"$id","c":"$chat","kind":"screen","on":true}"""))
+        assertEquals(Frame.Screen(id, false), Frame.parse("""{"t":"call","id":"$id","c":"$chat","kind":"screen","on":false}"""))
+        assertNull(Frame.parse("""{"t":"call","id":"$id","c":"$chat","kind":"screen"}"""))
     }
 
     @Test
