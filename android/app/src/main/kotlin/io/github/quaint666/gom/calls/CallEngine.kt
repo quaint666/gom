@@ -26,7 +26,7 @@ interface Connection {
     /** Fresh relay logins for the connection (a long call). */
     fun servers(list: List<IceServer>)
     fun mute(on: Boolean)
-    /** The connection has a video stream: made with its offer, or found in the other side's. */
+    /** The connection has a stream for cameras: made with its offer, or found in the other side's. */
     val picture: Boolean
     /** Told when the camera stops by itself: taken by another app, or broken. */
     var onCameraLost: () -> Unit
@@ -38,11 +38,12 @@ interface Connection {
 }
 
 /**
- * Opens a call's connection, or null when the microphone cannot be had. [video] makes a video stream with the offer (the caller's
- * side; the person called takes theirs from the offer). [link] hears how the connection is doing.
+ * Opens a call's connection, or null when the microphone cannot be had. [video] makes a video stream for the cameras with the offer,
+ * and [screen] with it a second one for a shared screen (the caller's side; the person called takes theirs from the offer). [link]
+ * hears how the connection is doing.
  */
 fun interface Media {
-    fun open(servers: List<IceServer>, video: Boolean, link: (Link) -> Unit): Connection?
+    fun open(servers: List<IceServer>, video: Boolean, screen: Boolean, link: (Link) -> Unit): Connection?
 }
 
 enum class Phase { OUTGOING, INCOMING, CONNECTING, ACTIVE, ENDED }
@@ -201,8 +202,8 @@ class CallEngine(
         if (yes) film(c)
     }
 
-    private fun connect(c: Current, servers: List<IceServer>, video: Boolean): Connection? {
-        val connection = media.open(servers, video) { link -> scope.launch { onLink(c, link) } } ?: return null
+    private fun connect(c: Current, servers: List<IceServer>, video: Boolean, screen: Boolean): Connection? {
+        val connection = media.open(servers, video, screen) { link -> scope.launch { onLink(c, link) } } ?: return null
         c.connection = connection
         connection.onCameraLost = { scope.launch { lost(c) } }
         return connection
@@ -316,7 +317,7 @@ class CallEngine(
         val servers = server.servers(conversation = c.view.conversation)
         if (!live(c)) return
         if (servers !is Reply.Ok) { finish(c, Ending.Refused((servers as Reply.Failed).error)); return }
-        val connection = connect(c, servers.data.iceServers, servers.data.video) ?: run { finish(c, Ending.NeedMic); return }
+        val connection = connect(c, servers.data.iceServers, servers.data.video, servers.data.screen) ?: run { finish(c, Ending.NeedMic); return }
         renewLater(c, servers.data.seconds)
         possible(c, servers.data.video)
         val offer = connection.offer()
@@ -356,7 +357,7 @@ class CallEngine(
         if (info !is Reply.Ok) { finish(c, Ending.Refused((info as Reply.Failed).error)); return }
         val offer = info.data.offer ?: run { finish(c, if (info.data.state == "ended") null else Ending.Failed); return }
         c.ringSeconds = info.data.ringSeconds
-        val connection = connect(c, servers.data.iceServers, video = false) ?: run { server.decline(id); finish(c, Ending.NeedMic); return }
+        val connection = connect(c, servers.data.iceServers, video = false, screen = false) ?: run { server.decline(id); finish(c, Ending.NeedMic); return }
         renewLater(c, servers.data.seconds)
         val answer = connection.answer(offer)
         if (!live(c)) return

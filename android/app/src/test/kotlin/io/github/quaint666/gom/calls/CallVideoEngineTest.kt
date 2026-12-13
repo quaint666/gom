@@ -129,6 +129,18 @@ class CallVideoEngineTest {
     }
 
     @Test
+    fun the_caller_opens_with_a_stream_for_a_screen_only_when_the_server_says_so() = runTest {
+        for (screen in listOf(true, false)) {
+            val s = Setup(this)
+            s.server.servers = Reply.Ok(Servers(listOf(IceServer(listOf("stun:s.example"))), relay = false, seconds = 10_800, video = true, screen = screen))
+            s.server.start = Reply.Ok(info())
+            s.engine.start(chat, Peer("Minh"))
+            runCurrent()
+            assertEquals(screen, s.screen)
+        }
+    }
+
+    @Test
     fun their_shared_screen_is_heard_of() = runTest {
         val s = calling(video = false)
         answered(s)

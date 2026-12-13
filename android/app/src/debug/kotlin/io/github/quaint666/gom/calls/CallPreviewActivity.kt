@@ -41,8 +41,8 @@ class CallPreviewActivity : ComponentActivity() {
         val started = System.currentTimeMillis()
         val media = WebRtcMedia(this@CallPreviewActivity)
         val links = mutableListOf<String>()
-        val a = media.open(emptyList(), video = true) { links += "a $it" } ?: return@launch log("no microphone")
-        val b = media.open(emptyList(), video = false) { links += "b $it" } ?: return@launch log("no microphone")
+        val a = media.open(emptyList(), video = true, screen = true) { links += "a $it" } ?: return@launch log("no microphone")
+        val b = media.open(emptyList(), video = false, screen = false) { links += "b $it" } ?: return@launch log("no microphone")
         val offer = a.offer()
         log("offer ${offer.length} chars, ${offer.lines().count { it.startsWith("a=candidate") }} addresses")
         val answer = b.answer(offer)
@@ -50,6 +50,7 @@ class CallPreviewActivity : ComponentActivity() {
         a.accept(answer)
         for (i in 0 until 50) { if (links.count { it.endsWith("CONNECTED") } >= 2) break; delay(100) }
         log("links: $links after ${System.currentTimeMillis() - started} ms; stable ${a.stable} ${b.stable}")
+        log("a stream for a shared screen: ${VideoFeeds.pictures.value.screen != null}")
         // Video: the answering side's camera, counted as the offering side receives it (the two share one place for "their" picture,
         // which holds the offering side's once it has the answer), then off again.
         var frames = 0

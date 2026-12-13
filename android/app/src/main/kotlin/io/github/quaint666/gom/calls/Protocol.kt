@@ -29,6 +29,8 @@ object CallProtocol {
     const val VIDEO_WIDTH = 1280
     const val VIDEO_HEIGHT = 720
     const val VIDEO_MAX_BITRATE = 1_500_000
+    /** How many times bigger than whole a shared screen is pinched to (`ZOOM_MAX` in `Scripts/zoom.ts`). */
+    const val SCREEN_ZOOM_MAX = 4
     /** How long the "ended" screen stays (`ENDED_MS`). */
     const val ENDED_MS = 2_500L
     /** A connection down this long is restarted by the caller, then again this often (`RECONNECT_AFTER_MS`, `RECONNECT_EVERY_MS`). */

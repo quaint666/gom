@@ -68,6 +68,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -140,7 +141,7 @@ private fun routeIcon(kind: RouteKind?) = when (kind) {
  * A call, full screen (mockups 21 to 28): who, what is happening, and one row of buttons. [locked]: shown over the lock screen, where
  * [hiddenTitle] stands in for the name when the person's notification level names nobody (decision 8, mockup 22). Video (section 2c):
  * the camera button at the top right, your picture small under it, theirs filling the screen; [floating] is the picture-in-picture
- * window, which shows only the picture.
+ * window, which shows only the picture. While they share their screen, it takes the call ([SharedScreen]).
  */
 @Composable
 fun CallScreen(
@@ -158,9 +159,11 @@ fun CallScreen(
     val going = v != null && v.phase in setOf(Phase.OUTGOING, Phase.CONNECTING, Phase.ACTIVE)
     val theirs = pictures.theirs?.takeIf { going && v.peerCamera == true }
     val mine = pictures.mine?.takeIf { going }
+    val screen = pictures.screen?.takeIf { going && v.peerScreen }
     if (floating) {
         Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
             when {
+                screen != null -> ScreenPicture(screen, Modifier.fillMaxSize())
                 theirs != null -> VideoView(theirs, Modifier.fillMaxSize(), onShape = ::theirsShape)
                 mine != null -> VideoView(mine, Modifier.fillMaxSize(), mirror = pictures.front, onShape = ::mineShape)
                 else -> Avatar(v?.peer?.name.orEmpty(), v?.peer?.avatar, palette(), short = true)
@@ -170,7 +173,7 @@ fun CallScreen(
     }
     val plain = palette()
     // Over their picture everything is white on dark glass, so it reads on any picture.
-    val c = if (theirs == null) plain else plain.copy(text = Color.White, muted = Color.White, surface = Color(0x66000000), border = Color.Transparent, bg = Color.Black)
+    val c = if (theirs == null && screen == null) plain else plain.copy(text = Color.White, muted = Color.White, surface = Color(0x66000000), border = Color.Transparent, bg = Color.Black)
     val dark = isSystemInDarkTheme()
     val ringing = v == null || v.phase == Phase.INCOMING
     val overLock = locked && ringing
@@ -178,47 +181,78 @@ fun CallScreen(
     val anonymous = overLock && (hiddenTitle != null || v == null)
     val name = if (anonymous) stringResource(R.string.call_incoming) else v?.peer?.name.orEmpty()
     BoxWithConstraints(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to plain.tint, 0.62f to plain.bg))) {
-        if (theirs != null) VideoView(theirs, Modifier.fillMaxSize(), onShape = ::theirsShape)
         // A short screen (a phone on its side): smaller, and scrolling, so the buttons and their words always fit.
         val short = maxHeight < 560.dp
         val lift = maxHeight * 0.13f
-        Column(Modifier.fillMaxSize().safeDrawingPadding().then(if (short) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-            .padding(horizontal = 24.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (overLock) Clock(c)
-            else Header(c, showMinimise = v != null && v.phase in setOf(Phase.OUTGOING, Phase.CONNECTING, Phase.ACTIVE), act.minimise)
-            Spacer(Modifier.height(if (short) 8.dp else if (overLock) 28.dp else 40.dp))
-            if (anonymous) Anonymous(c, short) else if (theirs == null) Avatar(name, v?.peer?.avatar, c, short)
-            if (theirs == null) Spacer(Modifier.height(18.dp))
-            BasicText(name, style = TextStyle(color = c.text, fontSize = if (theirs == null) 28.sp else 18.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center))
-            Spacer(Modifier.height(if (theirs == null) 12.dp else 2.dp))
-            if (anonymous) Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.lock, c.muted, 18.dp)
-                Spacer(Modifier.width(8.dp))
-                BasicText(stringResource(R.string.call_unlock_to_see), style = TextStyle(color = c.muted, fontSize = 16.sp))
-            } else Status(v, c)
-            Spacer(if (short) Modifier.height(20.dp) else Modifier.weight(1f))
-            if (v?.downSince != null) {
-                BasicText(stringResource(R.string.call_reconnect_note), Modifier.widthIn(max = 320.dp).padding(bottom = 20.dp),
-                    style = TextStyle(color = c.muted, fontSize = 14.sp, textAlign = TextAlign.Center))
+        if (screen != null && v != null) SharedScreen(screen,
+            header = { SharingHeader(v, c, act.minimise) },
+            cameras = { long, narrow ->
+                if (theirs != null) CameraTile(theirs, pictures.theirsWide, mirror = false, long, narrow, Modifier, ::theirsShape)
+                if (mine != null) CameraTile(mine, pictures.mineWide, mirror = pictures.front, long, narrow, Modifier, ::mineShape)
+            },
+            controls = {
+                Notes(v, going, c)
+                Controls(v, routes, c, act, onChooseRoute)
+            })
+        else {
+            if (theirs != null) VideoView(theirs, Modifier.fillMaxSize(), onShape = ::theirsShape)
+            Column(Modifier.fillMaxSize().safeDrawingPadding().then(if (short) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                .padding(horizontal = 24.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (overLock) Clock(c)
+                else Header(c, showMinimise = v != null && v.phase in setOf(Phase.OUTGOING, Phase.CONNECTING, Phase.ACTIVE), act.minimise)
+                Spacer(Modifier.height(if (short) 8.dp else if (overLock) 28.dp else 40.dp))
+                if (anonymous) Anonymous(c, short) else if (theirs == null) Avatar(name, v?.peer?.avatar, c, short)
+                if (theirs == null) Spacer(Modifier.height(18.dp))
+                BasicText(name, style = TextStyle(color = c.text, fontSize = if (theirs == null) 28.sp else 18.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center))
+                Spacer(Modifier.height(if (theirs == null) 12.dp else 2.dp))
+                if (anonymous) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.lock, c.muted, 18.dp)
+                    Spacer(Modifier.width(8.dp))
+                    BasicText(stringResource(R.string.call_unlock_to_see), style = TextStyle(color = c.muted, fontSize = 16.sp))
+                } else Status(v, c)
+                Spacer(if (short) Modifier.height(20.dp) else Modifier.weight(1f))
+                Notes(v, going, c)
+                Controls(v, routes, c, act, onChooseRoute)
+                // Ringing, the two buttons sit higher, nearer the thumb (about a fifth of the way up, as Zalo has them), not at the very bottom.
+                if (ringing && !short) Spacer(Modifier.height(lift))
             }
-            if (going && (v.cameraRefused || v.cameraStopped)) {
-                BasicText(stringResource(if (v.cameraStopped) R.string.call_camera_stopped else R.string.call_need_camera), Modifier.widthIn(max = 320.dp).padding(bottom = 20.dp),
-                    style = TextStyle(color = c.muted, fontSize = 14.sp, textAlign = TextAlign.Center))
-            }
-            Controls(v, routes, c, act, onChooseRoute)
-            // Ringing, the two buttons sit higher, nearer the thumb (about a fifth of the way up, as Zalo has them), not at the very bottom.
-            if (ringing && !short) Spacer(Modifier.height(lift))
         }
         CameraTools(v, mine != null && pictures.several, c, act)
-        if (mine != null) {
-            // Your own small picture takes the camera's shape.
-            Box(Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(top = 76.dp, end = 14.dp)
-                .size(if (pictures.mineWide) 148.dp else 104.dp, if (pictures.mineWide) 104.dp else 148.dp)) {
-                VideoView(mine, Modifier.fillMaxSize(), mirror = pictures.front, onTop = true, onShape = ::mineShape)
-            }
-        }
+        if (screen == null && mine != null) CameraTile(mine, pictures.mineWide, mirror = pictures.front, 148.dp, 104.dp,
+            Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(top = 76.dp, end = 14.dp), ::mineShape)
         if (chooseRoute && v != null) RouteSheet(routes, c, dark, onPick = { act.route(it); onChooseRoute(false) }, onDismiss = { onChooseRoute(false) })
     }
+}
+
+/** What stands above the buttons: the word on a network change, and why your camera is off. */
+@Composable
+private fun Notes(v: CallView?, going: Boolean, c: Palette) {
+    if (v?.downSince != null) {
+        BasicText(stringResource(R.string.call_reconnect_note), Modifier.widthIn(max = 320.dp).padding(bottom = 20.dp),
+            style = TextStyle(color = c.muted, fontSize = 14.sp, textAlign = TextAlign.Center))
+    }
+    if (going && v != null && (v.cameraRefused || v.cameraStopped)) {
+        BasicText(stringResource(if (v.cameraStopped) R.string.call_camera_stopped else R.string.call_need_camera), Modifier.widthIn(max = 320.dp).padding(bottom = 20.dp),
+            style = TextStyle(color = c.muted, fontSize = 14.sp, textAlign = TextAlign.Center))
+    }
+}
+
+/** The top row over a shared screen: the way out, and who with how long, between it and the camera's buttons. */
+@Composable
+private fun SharingHeader(v: CallView, c: Palette, minimise: () -> Unit) {
+    Box(Modifier.fillMaxWidth().height(48.dp)) {
+        Header(c, showMinimise = true, minimise)
+        Column(Modifier.align(Alignment.CenterStart).padding(start = 56.dp, end = 112.dp)) {
+            BasicText(v.peer.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Bold))
+            Status(v, c)
+        }
+    }
+}
+
+/** A camera's picture as a small tile, in the camera's shape, [long] by [narrow]. */
+@Composable
+private fun CameraTile(track: VideoTrack, wide: Boolean, mirror: Boolean, long: Dp, narrow: Dp, modifier: Modifier, onShape: (Boolean) -> Unit) {
+    VideoView(track, modifier.size(if (wide) long else narrow, if (wide) narrow else long), mirror = mirror, onTop = true, onShape = onShape)
 }
 
 /** What the screen's buttons do: each tells the call service, or leaves the screen. */
@@ -262,43 +296,56 @@ private fun theirsShape(wide: Boolean) = VideoFeeds.pictures.update { it.copy(th
 private fun mineShape(wide: Boolean) = VideoFeeds.pictures.update { it.copy(mineWide = wide) }
 
 /**
- * One of the call's pictures. [onTop]: drawn over the other picture (your own, over theirs). A picture is cropped to fill its room
+ * One of the cameras' pictures. [onTop]: drawn over the other picture (your own, over theirs). A picture is cropped to fill its room
  * only when it has the room's shape, wide or tall; else it is shown whole. [onShape] hears the picture's shape.
  */
 @Composable
 private fun VideoView(track: VideoTrack, modifier: Modifier, mirror: Boolean = false, onTop: Boolean = false, onShape: (Boolean) -> Unit) {
     key(track) {
-        var view by remember { mutableStateOf<SurfaceViewRenderer?>(null) }
         var wide by remember { mutableStateOf<Boolean?>(null) }
         // Black round a picture shown whole: what lies over a picture is white, and must stay readable.
         BoxWithConstraints(modifier.background(Color.Black), contentAlignment = Alignment.Center) {
             val whole = wide != null && wide != (maxWidth > maxHeight)
             val scaling = if (whole) RendererCommon.ScalingType.SCALE_ASPECT_FIT else RendererCommon.ScalingType.SCALE_ASPECT_FILL
-            AndroidView(factory = { context ->
-                SurfaceViewRenderer(context).also {
-                    it.init(VideoFeeds.egl.eglBaseContext, object : RendererCommon.RendererEvents {
-                        override fun onFirstFrameRendered() = Unit
-                        override fun onFrameResolutionChanged(width: Int, height: Int, rotation: Int) {
-                            val now = if (rotation % 180 == 0) width > height else height > width
-                            it.post { wide = now; onShape(now) }
-                        }
-                    })
-                    it.setZOrderMediaOverlay(onTop)
-                    view = it
-                }
-                // Given the whole room it fills it; left to measure itself it takes the picture's shape inside it.
-            }, modifier = if (whole) Modifier else Modifier.fillMaxSize(), update = {
+            // Given the whole room it fills it; left to measure itself it takes the picture's shape inside it.
+            Renderer(track, if (whole) Modifier else Modifier.fillMaxSize(), onTop, onFrame = { width, height ->
+                val now = width > height
+                wide = now
+                onShape(now)
+            }) {
                 it.setMirror(mirror)
                 it.setScalingType(scaling)
                 it.requestLayout()
-            }, onRelease = { it.release() })
+            }
         }
-        val shown = view
-        if (shown != null) DisposableEffect(shown) {
-            track.addSink(shown)
-            // A call that has just ended has let its tracks go already.
-            onDispose { try { track.removeSink(shown) } catch (_: IllegalStateException) { } }
+    }
+}
+
+/**
+ * WebRTC's view with [track] drawn on it, under a `key` of the track. [onFrame] hears the picture's size as it is shown (turned),
+ * when it changes; [update] sets the view up.
+ */
+@Composable
+internal fun Renderer(track: VideoTrack, modifier: Modifier, onTop: Boolean, onFrame: (width: Int, height: Int) -> Unit, update: (SurfaceViewRenderer) -> Unit) {
+    var view by remember { mutableStateOf<SurfaceViewRenderer?>(null) }
+    AndroidView(factory = { context ->
+        SurfaceViewRenderer(context).also {
+            it.init(VideoFeeds.egl.eglBaseContext, object : RendererCommon.RendererEvents {
+                override fun onFirstFrameRendered() = Unit
+                override fun onFrameResolutionChanged(width: Int, height: Int, rotation: Int) {
+                    val turned = rotation % 180 != 0
+                    it.post { onFrame(if (turned) height else width, if (turned) width else height) }
+                }
+            })
+            it.setZOrderMediaOverlay(onTop)
+            view = it
         }
+    }, modifier = modifier, update = update, onRelease = { it.release() })
+    val shown = view
+    if (shown != null) DisposableEffect(shown) {
+        track.addSink(shown)
+        // A call that has just ended has let its tracks go already.
+        onDispose { try { track.removeSink(shown) } catch (_: IllegalStateException) { } }
     }
 }
 

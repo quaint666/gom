@@ -54,6 +54,11 @@ class ProtocolTest {
     }
 
     @Test
+    fun a_shared_screen_is_zoomed_as_far_as_the_page_zooms_a_picture() {
+        assertEquals(constant(page("zoom.ts"), "ZOOM_MAX"), CallProtocol.SCREEN_ZOOM_MAX.toLong())
+    }
+
+    @Test
     fun a_login_is_renewed_ten_minutes_before_it_runs_out_or_at_half_its_life() {
         assertEquals((3 * 3600 - 600) * 1000L, CallProtocol.renewAfterMs(3 * 3600))
         assertEquals(300_000L, CallProtocol.renewAfterMs(600))
