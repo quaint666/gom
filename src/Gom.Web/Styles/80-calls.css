@@ -103,6 +103,7 @@ body:has(.call-bar) .chat { inset-block-start: calc(48px + env(safe-area-inset-t
   .call-box[data-screen] .call-stage { inset-inline-end: 132px; }
   /* A wide camera's tile needs a wider column. */
   .call-box[data-screen]:has(.call-self[data-wide]) .call-stage { inset-inline-end: 176px; }
+  .call-box[data-screen]:has(.call-note) .call-stage { inset-block-end: 184px; }
   .call-box[data-screen] .call-self.peer { inset-block-start: calc(max(14px, env(safe-area-inset-top)) + 218px); }
 }
 @media (max-width: 899px) {
