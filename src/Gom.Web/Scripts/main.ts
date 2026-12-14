@@ -21,6 +21,7 @@ import type { FloatingWindows } from './calls/float.js';
 import { mixSound } from './calls/mix.js';
 import { createRing } from './calls/ring.js';
 import { screenTurner } from './calls/turn.js';
+import { screenAwake } from './calls/awake.js';
 import { createPusher, type Pusher } from './push.js';
 import { attachPull, canPullList } from './pull.js';
 import { mountSignIn } from './pages/signin.js';
@@ -199,6 +200,7 @@ const webCalls: Calls | undefined = browserCanCall && SHELL_PAGES.includes(docum
       guardLeaving: (on) => { if (on) addEventListener('beforeunload', askBeforeLeaving); else removeEventListener('beforeunload', askBeforeLeaving); },
       phone: () => matchMedia('(pointer: coarse)').matches,
       ...((turn) => (turn === undefined ? {} : { turn }))(screenTurner()),
+      ...((awake) => (awake === undefined ? {} : { awake }))(screenAwake()),
       sideways: () => matchMedia('(pointer: coarse) and (orientation: landscape)').matches,
       takesCalls: () => takesCallsHere(matchMedia('(pointer: coarse)').matches),
       now: () => performance.now(),

@@ -46,4 +46,14 @@ class CallShareRulesTest {
         assertFalse(showsShareNotice(view(Phase.ENDED).copy(sharing = true)))
         assertFalse(showsShareNotice(null))
     }
+
+    @Test
+    fun the_screen_stays_on_for_a_picture_or_a_share_and_not_for_a_voice_call() {
+        assertFalse(view().keepsScreenOn)
+        val lit = listOf(view().copy(peerScreen = true), view().copy(peerCamera = true), view().copy(camera = true, video = true), view().copy(sharing = true))
+        for (v in lit) {
+            assertTrue(v.keepsScreenOn)
+            assertFalse(v.copy(phase = Phase.ENDED).keepsScreenOn)
+        }
+    }
 }

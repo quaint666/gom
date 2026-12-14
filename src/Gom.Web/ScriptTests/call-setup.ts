@@ -115,6 +115,7 @@ export function setup(over: { api?: Partial<{ [K in keyof CallApi]: ReturnType<t
     ...over.api,
   };
   const turn = { lock: vi.fn(async () => undefined), unlock: vi.fn() };
+  const awake = vi.fn<(on: boolean) => void>();
   let sideways = over.sideways ?? false;
   const ring = { incoming: vi.fn<() => void>(), outgoing: vi.fn<() => void>(), stop: vi.fn<() => void>() };
   const deps: CallDeps & { ring: typeof ring } = {
@@ -131,6 +132,7 @@ export function setup(over: { api?: Partial<{ [K in keyof CallApi]: ReturnType<t
     ring,
     title: vi.fn(),
     guardLeaving: vi.fn(),
+    awake,
     phone: () => over.phone ?? false,
     takesCalls: () => over.takesCalls ?? true,
     ...(over.turn === false ? {} : { turn }),
@@ -173,7 +175,7 @@ export function setup(over: { api?: Partial<{ [K in keyof CallApi]: ReturnType<t
   /** The phone is turned (or turned back): what `sideways()` answers, and the page told so. */
   const side = (on: boolean) => { sideways = on; calls.turned(); };
   const press = async (which: string) => { host.querySelector<HTMLButtonElement>(`[data-call="${which}"]`)!.click(); await flush(); };
-  return { calls, api, deps, host, peers, track, cameras, screens, mixes, pass, text, press, windows, auto, turn, side };
+  return { calls, api, deps, host, peers, track, cameras, screens, mixes, pass, text, press, windows, auto, turn, awake, side };
 }
 
 /** Calls and waits until the offer has gone and it rings on the other side. */
