@@ -320,6 +320,87 @@ real browsers, and the app on the emulator.
 
 **Pull requests:** server, then page, then app. Released together.
 
+## 2f. Screen sharing from the app, and watching sideways (agreed with H on 2026-12-14)
+
+**Why:** finish screen sharing before chat bubbles: share from a phone, watch a shared screen properly on a phone held sideways,
+and never lose sight of a shared screen while in a call. Not in this version: sharing from a phone's browser (none can capture the
+screen), a floating window in a phone's browser, rooms, drawing on the screen, recording. All of it is released together as 3.3.0,
+with the 2026-12-14 fix (no flicker, sharp with sound) listed in the notes and in "Có gì mới".
+
+### Watching sideways (browser on a phone, and the app)
+
+1. It applies only while their screen is shown, on a phone held sideways. A computer is unchanged, and so is a call with cameras only.
+   Today a wide phone gets the computer's card: at 915×412 the screen is drawn 280×157, smaller than upright.
+2. The screen takes the full height. A panel on the right, 136 px wide, on a dark ground with an edge line, always visible (nothing
+   hides on a tap). From the top:
+   - minimise (an arrow, as today) beside their name and the time;
+   - their camera, taking the height that is left (their avatar while their camera is off), with yours small in its corner while
+     yours is on;
+   - two columns of round 48 px buttons with their words: Máy ảnh, Loa ngoài (app only), Tắt mic, Xoay dọc; a button left alone on
+     its row sits in the middle; a button that is on turns white;
+   - Kết thúc, a red button across the panel.
+3. Front or back works the same upright and sideways, as today: the same button, there only while your camera is on and the
+   phone has two, next to your own picture (upright at the top right, sideways on the cameras in the panel). What is otherwise
+   said above the buttons (the network changing, the camera refused or stopped) lies over the bottom of the screen.
+4. Upright, a button above the controls says "Xoay ngang". It turns the screen even when the phone's rotation is locked. The turn is
+   let go when their screen goes, the call is minimised or the call ends. The app asks Android for the orientation; a browser goes
+   full screen and locks it, and where it cannot (iPhone Safari) there is no button and the person turns the phone.
+
+### Sharing from the app
+
+1. "Chia sẻ" is a fourth button in the bottom row: speaker, share, mute, end. It is off, with the reason, when a device cannot show a
+   screen or the other side is sharing. While you share it reads "Dừng".
+2. Before Android 15, Gom asks first: "Thông báo hiện trên màn hình cũng được chia sẻ." (Hủy, Tiếp tục). From Android 15 the system
+   hides notification content and password typing from the viewer, so Gom does not ask.
+3. Android's own question follows, every time, offering one app or the whole screen.
+4. Once sharing, Gom stays on the call screen, as Discord does (H, 2026-12-14, replacing "go to the home screen"). With one app,
+   Android brings that app forward; with the whole screen, the other side sees what you see, so you switch to what you want shown.
+5. No floating window while you share, since it would be captured. The call's notification says so and has "Dừng chia sẻ".
+6. Sharing stops from the button, the notification, Android's status bar chip, a locked screen (Android does this) or the end of
+   the call. Each tells the server.
+7. Your camera pauses while Gom is off screen, as today. The sound goes to the speaker, as for a picture, and the screen is not
+   turned off by the earpiece sensor.
+8. Sent as a computer sends it: sharp first, at most 2.5 Mbit/s (about 1.1 GB an hour at most). The capture's longer side is at most
+   1920, and follows a turned phone.
+9. The phone's sound goes with it, always, with no switch: only what Android lets another app capture (media, games and unnamed
+   sounds, from apps that allow it), never a call's voice. Muting the microphone leaves it playing. Sent at up to 96 kbit/s.
+
+### A shared screen while the call is minimised
+
+1. Browser: the call's bar says "… đang chia sẻ màn hình" with "Xem"; a tap opens the call.
+2. App: the call's notification says the same, with "Xem" and "Kết thúc", and alerts once for each share. This covers a voice call
+   minimised before the share began, which has no floating window and cannot open one from behind.
+3. A floating window that is already open shows the screen, as today.
+4. Rooms, when built, keep this rule: the floating window of anyone in a room shows its shared screen.
+
+### Code
+
+- **Server:** no change. `POST /api/calls/{id}/screen` takes any device in the call, and the stream is offered only when the devices
+  called can show one.
+- **Page:** the sideways panel is its own template and style part; `calls/call.ts` gets no longer than it must. Sideways is a coarse
+  pointer and landscape, not a width. Colours are tokens.
+- **App:** the second video stream becomes send and receive, set before an answer is made. `ScreenCapturerAndroid` (it registers the
+  stop callback and resizes the display itself) is given the permission's result; `onCapturedContentResize` (Android 14 and later) and a display listener (all versions) change its format. The
+  call service adds the `mediaProjection` type after the permission, with `FOREGROUND_SERVICE_MEDIA_PROJECTION` in the manifest.
+- **Phone sound:** `AudioPlaybackCaptureConfiguration`, mixed into the microphone in the audio module's buffer callback. Muting moves
+  from `track.setEnabled` to the module's microphone mute, which empties the microphone before the mix.
+- **Play:** the new service type needs a declaration with a use case, a description and a video of starting a share (H).
+
+### Settled on an emulator (Android 16, 2026-12-14)
+
+- A running `phoneCall|microphone` service may add `mediaProjection` after the permission.
+- With one app, Android brings the chosen app forward; going to the home screen was then stopped only by Android's block on
+  starting activities, and choosing Gom itself left the other side with black. So Gom goes nowhere (rule 4).
+
+**Not verified:** a real phone's capture and sound; what the audio processing does to music mixed into the microphone; the mute
+above was read in the library's m150 source, not tried; iPhone Safari full screen; that Play needs no change to Data safety.
+
+**Tests:** page tests with stand-ins for turning and the minimised bar; the sideways layout in a real browser at 915×412 and 800×360;
+app unit tests with the call fakes; on the emulator, a share started from the app and watched in a browser; then a real phone.
+
+**Pull requests:** sideways in the browser, sideways in the app, sharing the picture, phone sound, the minimised call. `/help`,
+"Có gì mới", `docs/releases.md` and the Play notes go in the release pull request.
+
 ## 3. Cloudflare TURN, the facts (docs updated June to November 2026 [verified: developers.cloudflare.com])
 
 - **Price:** $0.05 per GB, counting only what Cloudflare sends to the phones; the first 1,000 GB a month free, shared
