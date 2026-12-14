@@ -51,6 +51,8 @@ class CallService : LifecycleService() {
     /** The words for the ringing notification (`GET /api/push/notice?call=`): no name at the "nothing" level. */
     private var words: Notice? = null
     private var foreground = 0
+    /** The call screen is not shown, floating neither: as it says when it goes and comes (its PAUSE). */
+    private var away = false
     private lateinit var ringer: Ringer
     private lateinit var audio: AudioManager
     /** Android's own word on where the call's sound goes: the route shown is the one really in use (see [route]). */
@@ -102,7 +104,7 @@ class CallService : LifecycleService() {
             FLIP -> engine.flip()
             SHARE -> IntentCompat.getParcelableExtra(i, EXTRA_GRANT, Intent::class.java)?.let(::shareScreen)
             STOP_SHARE -> engine.stopShare()
-            PAUSE -> engine.pause(i.getBooleanExtra(EXTRA_ON, false))
+            PAUSE -> { away = i.getBooleanExtra(EXTRA_ON, false); engine.pause(away) }
             ROUTE -> { speaker.chosen(); route(i.getStringExtra(EXTRA_ID).orEmpty()) }
             CLOSE -> engine.close()
             ENDED -> {
@@ -190,7 +192,7 @@ class CallService : LifecycleService() {
             }
             Phase.OUTGOING, Phase.CONNECTING, Phase.ACTIVE -> {
                 if (v.mine) socket.open()
-                show(ongoing(v), inCall(v))
+                show(ongoing(v, alert = alertsShare(before, v, away)), inCall(v))
                 if (v.phase == Phase.ACTIVE && before?.phase != Phase.ACTIVE && v.mine) lifecycleScope.launch { control?.setActive() }
             }
             Phase.ENDED -> {
@@ -330,23 +332,26 @@ class CallService : LifecycleService() {
             .apply { flags = flags or Notification.FLAG_INSISTENT }   // the ringtone repeats until answered or stopped
     }
 
-    private fun ongoing(v: CallView): Notification = NotificationCompat.Builder(this, CALLS)
+    /** A call going on, silent but for the one post that says their share has begun ([alert]). */
+    private fun ongoing(v: CallView, alert: Boolean = false): Notification = NotificationCompat.Builder(this, CALLS)
         .setSmallIcon(R.drawable.ic_notification)
         .setColor(getColor(R.color.gom))
         .setContentTitle(v.peer.name)
-        .setContentText(getString(when {
-            v.downSince != null -> R.string.call_reconnecting
-            v.sharing -> R.string.call_sharing
-            v.phase == Phase.ACTIVE -> if (filmed(v)) R.string.call_video else R.string.call_voice
-            v.phase == Phase.CONNECTING -> R.string.call_connecting
-            v.ringing -> R.string.call_ringing
-            else -> R.string.call_calling
-        }))
+        .setContentText(when {
+            v.downSince != null -> getString(R.string.call_reconnecting)
+            v.peerScreen -> getString(R.string.call_they_share, v.peer.name)
+            v.sharing -> getString(R.string.call_sharing)
+            v.phase == Phase.ACTIVE -> getString(if (filmed(v)) R.string.call_video else R.string.call_voice)
+            v.phase == Phase.CONNECTING -> getString(R.string.call_connecting)
+            v.ringing -> getString(R.string.call_ringing)
+            else -> getString(R.string.call_calling)
+        })
         .setStyle(NotificationCompat.CallStyle.forOngoingCall(person(v.peer), pending(HANG_UP)))
         .setCategory(NotificationCompat.CATEGORY_CALL)
         .setOngoing(true)
-        .setSilent(true)
+        .setSilent(!alert)
         .apply { v.connectedAt?.let { setUsesChronometer(true).setWhen(it).setShowWhen(true) } }
+        .apply { if (v.peerScreen) addAction(0, getString(R.string.call_watch), screen(null)) }
         .apply { if (v.sharing) addAction(0, getString(R.string.call_stop_share), pending(STOP_SHARE)) }
         .setContentIntent(screen(null))
         .build()

@@ -11,3 +11,10 @@ val CallView.shareable: Boolean
 
 /** Leaving the call screen floats it: there is a picture to look at, and you are not sharing (the window would be captured). */
 val CallView.floats: Boolean get() = !sharing && (camera && video == true || peerCamera || peerScreen)
+
+/**
+ * Their share has just begun in a call that goes on, while the call screen is [away] (not shown, and not floating): the call's
+ * notification then alerts, once for each share.
+ */
+fun alertsShare(before: CallView?, now: CallView, away: Boolean): Boolean =
+    away && now.phase != Phase.ENDED && now.peerScreen && before?.peerScreen != true
