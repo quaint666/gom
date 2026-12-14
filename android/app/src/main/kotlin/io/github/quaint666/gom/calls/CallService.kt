@@ -369,7 +369,8 @@ class CallService : LifecycleService() {
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(getColor(R.color.gom))
             .setContentTitle(getString(R.string.call_sharing))
-            .setContentText(v.peer.name)
+            // Public, or Android blanks it, button and all, while the whole screen is shared. So it names nobody: it can be read locked.
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setSilent(true)
             .addAction(0, getString(R.string.call_stop_share), pending(STOP_SHARE))
