@@ -18,3 +18,6 @@ val CallView.floats: Boolean get() = !sharing && (camera && video == true || pee
  */
 fun alertsShare(before: CallView?, now: CallView, away: Boolean): Boolean =
     away && now.phase != Phase.ENDED && now.peerScreen && before?.peerScreen != true
+
+/** While your screen goes out, "Stop sharing" stands in a notification of its own: a button on the call's cannot be read on every phone. */
+fun showsShareNotice(v: CallView?): Boolean = v != null && v.sharing && v.phase != Phase.ENDED
