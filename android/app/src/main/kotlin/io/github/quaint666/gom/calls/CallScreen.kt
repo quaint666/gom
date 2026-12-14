@@ -22,8 +22,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -85,7 +85,7 @@ import org.webrtc.SurfaceViewRenderer
 import org.webrtc.VideoTrack
 
 /** The page's colours (`gom.css`), light or dark as the phone is; `CallColorsTest` keeps them the same. */
-private data class Palette(
+internal data class Palette(
     val bg: Color, val surface: Color, val text: Color, val muted: Color, val border: Color, val tint: Color, val link: Color,
     val btn: Color, val hang: Color, val warnBg: Color, val warnText: Color, val warnBorder: Color,
 )
@@ -97,7 +97,7 @@ private fun palette(): Palette = Palette(colorResource(R.color.page), colorResou
     colorResource(R.color.call_warn_border))
 
 /** The page's icons (`Scripts/icons.ts`, and the mockups' for the sound routes): 24-unit strokes. */
-private object Icons {
+internal object Icons {
     val chat = listOf("M4 5h16v11H11l-4 4v-4H4z")
     val call = listOf("M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z")
     val mic = listOf("M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3z", "M5 11a7 7 0 0014 0", "M12 18v3")
@@ -114,10 +114,11 @@ private object Icons {
     val phone = listOf("M8 3h8a1 1 0 011 1v16a1 1 0 01-1 1H8a1 1 0 01-1-1V4a1 1 0 011-1z", "M11 18h2")
     val headset = listOf("M4 15v-3a8 8 0 0116 0v3", "M4 15h3v5H4z", "M17 15h3v5h-3z")
     val lock = listOf("M6 11h12v9H6z", "M8.5 11V8a3.5 3.5 0 017 0v3")
+    val turn = listOf("M7 7h10a1 1 0 011 1v8a1 1 0 01-1 1H7a1 1 0 01-1-1V8a1 1 0 011-1z", "M3 9a9 9 0 016-6M9 3H6M9 3v3", "M21 15a9 9 0 01-6 6M15 21h3M15 21v-3")
 }
 
 @Composable
-private fun Icon(paths: List<String>, tint: Color, size: Dp = 24.dp, rotate: Boolean = false) {
+internal fun Icon(paths: List<String>, tint: Color, size: Dp = 24.dp, rotate: Boolean = false) {
     val parsed = remember(paths) { paths.map { PathParser().parsePathString(it).toPath() } }
     Canvas(Modifier.size(size)) {
         val k = this.size.minDimension / 24f
@@ -141,7 +142,7 @@ private fun routeIcon(kind: RouteKind?) = when (kind) {
  * A call, full screen (mockups 21 to 28): who, what is happening, and one row of buttons. [locked]: shown over the lock screen, where
  * [hiddenTitle] stands in for the name when the person's notification level names nobody (decision 8, mockup 22). Video (section 2c):
  * the camera button at the top right, your picture small under it, theirs filling the screen; [floating] is the picture-in-picture
- * window, which shows only the picture. While they share their screen, it takes the call ([SharedScreen]).
+ * window, which shows only the picture. While they share their screen, it takes the call ([SharedScreen]; sideways, [SidePanel]).
  */
 @Composable
 fun CallScreen(
@@ -184,7 +185,10 @@ fun CallScreen(
         // A short screen (a phone on its side): smaller, and scrolling, so the buttons and their words always fit.
         val short = maxHeight < 560.dp
         val lift = maxHeight * 0.13f
-        if (screen != null && v != null) SharedScreen(screen,
+        // Sideways, their screen has the full height and everything else stands in a panel beside it (section 2f).
+        val panel = screen != null && v != null && maxWidth > maxHeight
+        if (panel) SidePanel(v, routes, pictures, c, act, onChooseRoute)
+        else if (screen != null && v != null) SharedScreen(screen,
             header = { SharingHeader(v, c, act.minimise) },
             cameras = { long, narrow ->
                 if (theirs != null) CameraTile(theirs, pictures.theirsWide, mirror = false, long, narrow, Modifier, ::theirsShape)
@@ -192,11 +196,12 @@ fun CallScreen(
             },
             controls = {
                 Notes(v, going, c)
+                TurnButton(c) { act.turn(true) }
                 Controls(v, routes, c, act, onChooseRoute)
             })
         else {
             if (theirs != null) VideoView(theirs, Modifier.fillMaxSize(), onShape = ::theirsShape)
-            Column(Modifier.fillMaxSize().safeDrawingPadding().then(if (short) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+            Column(Modifier.fillMaxSize().padding(safeArea()).then(if (short) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                 .padding(horizontal = 24.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (overLock) Clock(c)
                 else Header(c, showMinimise = v != null && v.phase in setOf(Phase.OUTGOING, Phase.CONNECTING, Phase.ACTIVE), act.minimise)
@@ -217,16 +222,16 @@ fun CallScreen(
                 if (ringing && !short) Spacer(Modifier.height(lift))
             }
         }
-        CameraTools(v, mine != null && pictures.several, c, act)
+        if (!panel) CameraTools(v, mine != null && pictures.several, c, act)
         if (screen == null && mine != null) CameraTile(mine, pictures.mineWide, mirror = pictures.front, 148.dp, 104.dp,
-            Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(top = 76.dp, end = 14.dp), ::mineShape)
+            Modifier.align(Alignment.TopEnd).padding(safeArea()).padding(top = 76.dp, end = 14.dp), ::mineShape)
         if (chooseRoute && v != null) RouteSheet(routes, c, dark, onPick = { act.route(it); onChooseRoute(false) }, onDismiss = { onChooseRoute(false) })
     }
 }
 
 /** What stands above the buttons: the word on a network change, and why your camera is off. */
 @Composable
-private fun Notes(v: CallView?, going: Boolean, c: Palette) {
+internal fun Notes(v: CallView?, going: Boolean, c: Palette) {
     if (v?.downSince != null) {
         BasicText(stringResource(R.string.call_reconnect_note), Modifier.widthIn(max = 320.dp).padding(bottom = 20.dp),
             style = TextStyle(color = c.muted, fontSize = 14.sp, textAlign = TextAlign.Center))
@@ -267,6 +272,8 @@ class CallActions(
     val message: () -> Unit,
     val camera: (Boolean) -> Unit = {},
     val flip: () -> Unit = {},
+    /** The screen turned sideways (true) or upright, for a shared screen. */
+    val turn: (sideways: Boolean) -> Unit = {},
 )
 
 /** The buttons at the top right: your camera, and front or back while it is on. Ringing a video call, whether answering films. */
@@ -277,7 +284,7 @@ private fun BoxScope.CameraTools(v: CallView?, filming: Boolean, c: Palette, act
     if (!ringingVideo && !(v.phase in setOf(Phase.OUTGOING, Phase.CONNECTING, Phase.ACTIVE) && v.video != null)) return
     val off = v.video == false
     val on = v.camera && !off
-    Row(Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(top = 12.dp, end = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.align(Alignment.TopEnd).padding(safeArea()).padding(top = 12.dp, end = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (filming && on) Tool(Icons.flip, stringResource(R.string.call_flip), false, c, onClick = act.flip)
         Tool(if (on) Icons.camera else Icons.cameraOff, stringResource(R.string.call_camera), on, c, faded = off) { act.camera(!on) }
     }
@@ -292,15 +299,15 @@ private fun Tool(icon: List<String>, label: String, pressed: Boolean, c: Palette
     }
 }
 
-private fun theirsShape(wide: Boolean) = VideoFeeds.pictures.update { it.copy(theirsWide = wide) }
-private fun mineShape(wide: Boolean) = VideoFeeds.pictures.update { it.copy(mineWide = wide) }
+internal fun theirsShape(wide: Boolean) = VideoFeeds.pictures.update { it.copy(theirsWide = wide) }
+internal fun mineShape(wide: Boolean) = VideoFeeds.pictures.update { it.copy(mineWide = wide) }
 
 /**
  * One of the cameras' pictures. [onTop]: drawn over the other picture (your own, over theirs). A picture is cropped to fill its room
  * only when it has the room's shape, wide or tall; else it is shown whole. [onShape] hears the picture's shape.
  */
 @Composable
-private fun VideoView(track: VideoTrack, modifier: Modifier, mirror: Boolean = false, onTop: Boolean = false, onShape: (Boolean) -> Unit) {
+internal fun VideoView(track: VideoTrack, modifier: Modifier, mirror: Boolean = false, onTop: Boolean = false, onShape: (Boolean) -> Unit) {
     key(track) {
         var wide by remember { mutableStateOf<Boolean?>(null) }
         // Black round a picture shown whole: what lies over a picture is white, and must stay readable.
@@ -362,6 +369,17 @@ private fun Header(c: Palette, showMinimise: Boolean, minimise: () -> Unit) {
     }
 }
 
+/** Upright, above the buttons while their screen is shown: turns the screen sideways for it. */
+@Composable
+private fun TurnButton(c: Palette, onClick: () -> Unit) {
+    Row(Modifier.padding(bottom = 16.dp).heightIn(min = 48.dp).clip(CircleShape).background(SideColours.key)
+        .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.turn, c.text, 22.dp)
+        Spacer(Modifier.width(8.dp))
+        BasicText(stringResource(R.string.call_turn_side), style = TextStyle(color = c.text, fontSize = 14.sp))
+    }
+}
+
 /** The time over the lock screen, as Android's own ringing screen shows it (mockup 23). */
 @Composable
 private fun Clock(c: Palette) {
@@ -385,9 +403,9 @@ private fun Anonymous(c: Palette, short: Boolean) {
 
 /** The other person's picture, as Zalo shows it; their initial until it has come, or when they have none (CallPictures). */
 @Composable
-private fun Avatar(name: String, avatar: String?, c: Palette, short: Boolean) {
+internal fun Avatar(name: String, avatar: String?, c: Palette, short: Boolean, size: Dp = if (short) 72.dp else 120.dp) {
     val picture by produceState<ImageBitmap?>(null, avatar) { value = avatar?.let { CallPictures.load(GomApp.origins.origin, it) } }
-    Box(Modifier.size(if (short) 72.dp else 120.dp).clip(CircleShape).background(c.tint), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(size).clip(CircleShape).background(c.tint), contentAlignment = Alignment.Center) {
         val shown = picture
         if (shown != null) Image(shown, contentDescription = null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         else BasicText(name.trim().firstOrNull()?.uppercase() ?: "", style = TextStyle(color = c.link, fontSize = if (short) 28.sp else 42.sp, fontWeight = FontWeight.Bold))
@@ -395,7 +413,13 @@ private fun Avatar(name: String, avatar: String?, c: Palette, short: Boolean) {
 }
 
 @Composable
-private fun Status(v: CallView?, c: Palette) {
+internal fun Status(v: CallView?, c: Palette, narrow: Boolean = false) {
+    // [narrow]: the side panel's head, with room for small words only.
+    val size = if (narrow) 13.sp else 16.sp
+    if (v?.downSince != null && narrow) {
+        BasicText(stringResource(R.string.call_reconnecting), style = TextStyle(color = c.muted, fontSize = size))
+        return
+    }
     if (v?.downSince != null) {
         Row(Modifier.clip(RoundedCornerShape(999.dp)).background(c.warnBg).border(1.dp, c.warnBorder, RoundedCornerShape(999.dp))
             .padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -417,7 +441,7 @@ private fun Status(v: CallView?, c: Palette) {
     }
     val problem = v?.ending?.problem == true
     BasicText(text, Modifier.widthIn(max = 320.dp).semantics { if (problem) stateDescription = text },
-        style = TextStyle(color = if (problem) c.hang else c.muted, fontSize = 16.sp, textAlign = TextAlign.Center))
+        style = TextStyle(color = if (problem) c.hang else c.muted, fontSize = size, textAlign = if (narrow) TextAlign.Start else TextAlign.Center))
 }
 
 @Composable
@@ -440,6 +464,20 @@ private fun endingText(e: Ending?): String = when (e) {
         else -> R.string.call_error_other
     })
     Ending.Ended, null -> stringResource(R.string.call_ended)
+}
+
+/** The speaker button as both layouts draw it: lit, and for a screen reader [pressed] when it is a switch. */
+internal class SpeakerKey(val icon: List<String>, val label: String, val on: Boolean, val pressed: Boolean?, val press: () -> Unit)
+
+/** The speaker, or a choice of where the sound goes when a headset is there too (mockups 25, 26). */
+@Composable
+internal fun speakerKey(routes: Routes, act: CallActions, onChooseRoute: (Boolean) -> Unit): SpeakerKey {
+    val current = routes.current
+    val onSpeaker = current?.kind == RouteKind.SPEAKER
+    val speaker = stringResource(R.string.call_speaker)
+    return if (routes.choice) SpeakerKey(routeIcon(current?.kind), current?.takeIf { it.kind == RouteKind.BLUETOOTH }?.name ?: speaker,
+        current?.kind != RouteKind.EARPIECE, null) { onChooseRoute(true) }
+    else SpeakerKey(Icons.speaker, speaker, onSpeaker, onSpeaker) { routes.toggle?.let(act.route) }
 }
 
 private enum class Look { PLAIN, PRESSED, HANG, ANSWER }
@@ -493,17 +531,8 @@ private fun Controls(v: CallView?, routes: Routes, c: Palette, act: CallActions,
                 RoundButton(Icons.chat, stringResource(R.string.call_message), Look.PLAIN, c, onClick = act.message)
             }
             else -> {
-                // The left button: the speaker, or a choice of where the sound goes when a headset is there too (mockups 25, 26).
-                val current = routes.current
-                val onSpeaker = current?.kind == RouteKind.SPEAKER
-                if (routes.choice) {
-                    RoundButton(routeIcon(current?.kind), current?.takeIf { it.kind == RouteKind.BLUETOOTH }?.name ?: stringResource(R.string.call_speaker),
-                        if (current?.kind == RouteKind.EARPIECE) Look.PLAIN else Look.PRESSED, c) { onChooseRoute(true) }
-                } else {
-                    RoundButton(Icons.speaker, stringResource(R.string.call_speaker), if (onSpeaker) Look.PRESSED else Look.PLAIN, c, pressed = onSpeaker) {
-                        routes.toggle?.let(act.route)
-                    }
-                }
+                val speaker = speakerKey(routes, act, onChooseRoute)
+                RoundButton(speaker.icon, speaker.label, if (speaker.on) Look.PRESSED else Look.PLAIN, c, pressed = speaker.pressed, onClick = speaker.press)
                 RoundButton(Icons.call, stringResource(R.string.call_end), Look.HANG, c, onClick = act.hangUp)
                 RoundButton(if (v.muted) Icons.micOff else Icons.mic, stringResource(R.string.call_mute), if (v.muted) Look.PRESSED else Look.PLAIN, c,
                     pressed = v.muted) { act.mute(!v.muted) }
@@ -517,7 +546,7 @@ private fun Controls(v: CallView?, routes: Routes, c: Palette, act: CallActions,
 private fun RouteSheet(routes: Routes, c: Palette, dark: Boolean, onPick: (Route) -> Unit, onDismiss: () -> Unit) {
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (dark) 0.55f else 0.4f)).clickable(onClick = onDismiss)) {
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
-            .background(c.surface).clickable(enabled = false) {}.safeDrawingPadding().padding(20.dp)) {
+            .background(c.surface).clickable(enabled = false) {}.padding(safeArea()).padding(20.dp)) {
             Box(Modifier.align(Alignment.CenterHorizontally).size(36.dp, 4.dp).clip(CircleShape).background(c.border))
             Spacer(Modifier.height(16.dp))
             BasicText(stringResource(R.string.call_listen_with), style = TextStyle(color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Bold))
