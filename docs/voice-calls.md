@@ -353,7 +353,8 @@ with the 2026-12-14 fix (no flicker, sharp with sound) listed in the notes and i
 2. Before Android 15, Gom asks first: "Thông báo hiện trên màn hình cũng được chia sẻ." (Hủy, Tiếp tục). From Android 15 the system
    hides notification content and password typing from the viewer, so Gom does not ask.
 3. Android's own question follows, every time, offering one app or the whole screen.
-4. Once sharing, Gom goes to the phone's home screen, so your chats are not shown by accident (see "To settle first").
+4. Once sharing, Gom stays on the call screen, as Discord does (H, 2026-12-14, replacing "go to the home screen"). With one app,
+   Android brings that app forward; with the whole screen, the other side sees what you see, so you switch to what you want shown.
 5. No floating window while you share, since it would be captured. The call's notification says so and has "Dừng chia sẻ".
 6. Sharing stops from the button, the notification, Android's status bar chip, a locked screen (Android does this) or the end of
    the call. Each tells the server.
@@ -379,16 +380,17 @@ with the 2026-12-14 fix (no flicker, sharp with sound) listed in the notes and i
 - **Page:** the sideways panel is its own template and style part; `calls/call.ts` gets no longer than it must. Sideways is a coarse
   pointer and landscape, not a width. Colours are tokens.
 - **App:** the second video stream becomes send and receive, set before an answer is made. `ScreenCapturerAndroid` (it registers the
-  stop callback and resizes the display itself) is given the permission's result; `onCapturedContentResize` changes its format. The
+  stop callback and resizes the display itself) is given the permission's result; `onCapturedContentResize` (Android 14 and later) and a display listener (all versions) change its format. The
   call service adds the `mediaProjection` type after the permission, with `FOREGROUND_SERVICE_MEDIA_PROJECTION` in the manifest.
 - **Phone sound:** `AudioPlaybackCaptureConfiguration`, mixed into the microphone in the audio module's buffer callback. Muting moves
   from `track.setEnabled` to the module's microphone mute, which empties the microphone before the mix.
 - **Play:** the new service type needs a declaration with a use case, a description and a video of starting a share (H).
 
-### To settle first, on an emulator, before the sharing code
+### Settled on an emulator (Android 16, 2026-12-14)
 
-- Whether a running `phoneCall|microphone` service may add `mediaProjection` after the permission.
-- "One app": whether Android brings the chosen app forward, and how Gom can tell which was chosen, so that going home does not hide it.
+- A running `phoneCall|microphone` service may add `mediaProjection` after the permission.
+- With one app, Android brings the chosen app forward; going to the home screen was then stopped only by Android's block on
+  starting activities, and choosing Gom itself left the other side with black. So Gom goes nowhere (rule 4).
 
 **Not verified:** a real phone's capture and sound; what the audio processing does to music mixed into the microphone; the mute
 above was read in the library's m150 source, not tried; iPhone Safari full screen; that Play needs no change to Data safety.
