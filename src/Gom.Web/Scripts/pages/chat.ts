@@ -90,6 +90,8 @@ const COPY_NOTE_MS = 2000;
 export { isVideoFile, playLength, type PreparedVideo };
 
 const CONVERSATION_PATH = /^\/c\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+/** How long the microphone ignores a tap after the send button was in its place. */
+const MIC_AFTER_SEND_MS = 500;
 const GAP_NEAR_BOTTOM_PX = 80;
 
 /** The signed-in start page: the list of conversations and, beside it (or instead of it on a phone), the open thread. */
@@ -508,16 +510,16 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
           ${t.editing === null ? nothing : html`
             <div class="replybar" data-editbar>
               <div class="rb-text"><b>${say.chat.editing}</b></div>
-              <button class="ib" type="button" data-cancel-edit aria-label=${say.chat.cancelEdit} @click=${() => { t.editing = null; t.draft = ''; update(); }}>${icons.close()}</button>
+              <button class="ib" type="button" data-cancel-edit aria-label=${say.chat.cancelEdit} @click=${() => cancelAnswering(t)}>${icons.close()}</button>
             </div>`}
           ${t.replying === null ? nothing : html`
             <div class="replybar" data-replybar>
               <div class="rb-text"><b>${say.chat.replyingTo(t.replying.sender?.id === me?.id ? say.chat.yourself : t.replying.sender?.displayName ?? '')}</b><span>${t.replying.sticker ? say.common.sticker : messages.quoted(t.replying)}</span></div>
-              <button class="ib" type="button" data-cancel-reply aria-label=${say.chat.cancelReply} @click=${() => { t.replying = null; update(); }}>${icons.close()}</button>
+              <button class="ib" type="button" data-cancel-reply aria-label=${say.chat.cancelReply} @click=${() => cancelAnswering(t)}>${icons.close()}</button>
             </div>`}
           ${tray.view(t)}
           ${voice.current()?.conversation === openId ? voice.bar(voice.current()!) : html`
-          <form class="composer" @submit=${(e: Event) => { e.preventDefault(); void send(openId!); }}>
+          <form class="composer" @submit=${(e: Event) => { e.preventDefault(); holdMic(); void send(openId!); }}>
             ${t.editing === null ? html`
               <button class="ib attach" type="button" data-plus aria-label=${say.chat.plus} aria-haspopup="menu" aria-expanded=${attachOpen ? 'true' : 'false'}
                 @click=${() => { attachOpen = !attachOpen; update(); }}>${icons.plus()}</button>
@@ -537,8 +539,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
               @focus=${() => { if (picker.isOpen()) { picker.close(); update(); } }}></textarea>
             ${t.editing === null ? picker.button() : nothing}
             </div>
-            ${voice.offered(t) ? html`<button class="send" type="button" data-voice aria-label=${say.chat.recordVoice} @click=${() => void voice.start(openId!)}>${icons.mic()}</button>`
-              : html`<button class="send" type="submit" aria-label=${say.chat.send} ?disabled=${t.tray.some((i) => i.state !== 'done')}>${icons.send()}</button>`}
+            ${voice.offered(t) ? html`<button class="send" type="button" data-voice aria-label=${say.chat.recordVoice} @click=${() => { if (micHeld === null) void voice.start(openId!); }}>${icons.mic()}</button>`
+              : html`<button class="send" type="submit" aria-label=${say.chat.send} @mousedown=${keepFocus} ?disabled=${t.tray.some((i) => i.state !== 'done')}>${icons.send()}</button>`}
           </form>`}
           ${t.editing === null ? picker.panel(openId!) : nothing}`}
       </section>`;
@@ -764,8 +766,31 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     if (t.editing === null) drafts?.save(id, text);
   }
 
+  /** The send button takes no focus: a phone would close its keyboard. */
+  const keepFocus = (e: Event) => e.preventDefault();
+
+  /** The microphone takes the send button's place as the words go; for a moment a tap there is the send's second tap, not a recording. */
+  let micHeld: number | null = null;
+  function holdMic(): void {
+    if (deps.recordVoice === undefined) return;
+    if (micHeld !== null) deps.timer.clear(micHeld);
+    micHeld = deps.timer.set(() => { micHeld = null; }, MIC_AFTER_SEND_MS);
+  }
+
+  /** Lets go of the change or the answer being written (its ✕, or Escape). A change's words go with it; an answer's stay. */
+  function cancelAnswering(t: Thread): void {
+    if (t.editing !== null) { t.editing = null; t.draft = ''; }
+    else t.replying = null;
+    update();
+  }
+
   function onKey(e: KeyboardEvent): void {
     if (mentions.onKey(e)) return;
+    if (e.key === 'Escape' && !e.isComposing && openId !== null) {
+      const t = threadOf(openId);
+      if (t.editing !== null || t.replying !== null) { e.preventDefault(); cancelAnswering(t); }
+      return;
+    }
     // Enter sends on a keyboard; Shift+Enter is a new line; a word still being composed (Telex, VNI) must not be cut off.
     if (e.key !== 'Enter' || e.shiftKey || e.isComposing || deps.coarsePointer() || openId === null) return;
     e.preventDefault();

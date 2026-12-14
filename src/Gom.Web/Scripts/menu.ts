@@ -14,6 +14,8 @@ import { say } from './say.js';
  * within a moment of its lifting, is let be. Any later press on the shade is a real tap and closes the menu as usual.
  */
 const END_OF_HOLD_MS = 400;
+/** The short buzz under a finger as its held menu opens, where the device can. */
+const HOLD_BUZZ_MS = 10;
 let held = false;
 let fingerDown = false;
 let liftedAt = -Infinity;
@@ -21,7 +23,10 @@ if (typeof document !== 'undefined') {
   document.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') fingerDown = true; }, true);
   for (const type of ['pointerup', 'pointercancel']) document.addEventListener(type, () => { if (fingerDown) { fingerDown = false; liftedAt = performance.now(); } }, true);
 }
-export const openedByHold = (): void => { held = fingerDown; };
+export const openedByHold = (): void => {
+  held = fingerDown;
+  if (fingerDown) navigator.vibrate?.(HOLD_BUZZ_MS);
+};
 export const pressOnShade = (): void => { held = false; };
 /** A page starting knows of no finger down and no hold to end. */
 export const forgetHold = (): void => { held = false; fingerDown = false; };
