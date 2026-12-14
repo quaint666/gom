@@ -46,8 +46,7 @@
     <string name="call_no_screen">%1$s chưa xem được màn hình.</string>
     <string name="call_no_screen_here">Cuộc gọi này không chia sẻ màn hình được. Một thiết bị còn dùng Gom bản cũ, có thể là của bạn.</string>
     <string name="call_screen_failed">Chưa chia sẻ được màn hình. Hãy thử lại.</string>
-    <string name="call_they_share">%1$s đang chia sẻ màn hình</string>
-    <string name="call_watch">Xem</string>
+    <string name="call_they_share">%1$s đang chia sẻ màn hình. Chạm để xem.</string>
     <string name="call_back">Gọi lại</string>
     <string name="call_message">Nhắn tin</string>
     <string name="call_close">Đóng</string>

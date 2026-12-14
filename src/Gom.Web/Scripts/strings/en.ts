@@ -527,7 +527,7 @@ export const en: Strings = {
     float: 'Floating window',
     flipCamera: 'Switch camera',
     turnSide: 'Turn sideways',
-    turnUp: 'Turn upright',
+    turnUp: 'Rotate',
     needCamera: 'Gom needs the camera for video. Allow it for this page in your browser settings.',
     voiceCall: 'Voice call',
     noAnswer: 'No answer',

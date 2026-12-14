@@ -368,8 +368,9 @@ with the 2026-12-14 fix (no flicker, sharp with sound) listed in the notes and i
 ### A shared screen while the call is minimised
 
 1. Browser: the call's bar says "… đang chia sẻ màn hình" with "Xem"; a tap opens the call.
-2. App: the call's notification says the same, with "Xem" and "Kết thúc", and alerts once for each share. This covers a voice call
-   minimised before the share began, which has no floating window and cannot open one from behind.
+2. App: the call's notification says the same and "Chạm để xem", and alerts once for each share. It has no button of its own for
+   this: Samsung's One UI draws a second button on a call's notification white on white in dark mode (H, 2026-12-14).
+   This covers a voice call minimised before the share began, which has no floating window and cannot open one from behind.
 3. A floating window that is already open shows the screen, as today.
 4. Rooms, when built, keep this rule: the floating window of anyone in a room shows its shared screen.
 
@@ -394,8 +395,8 @@ with the 2026-12-14 fix (no flicker, sharp with sound) listed in the notes and i
 
 ### As built (2026-12-14)
 
-- While a call's notification shows, Android keeps the status bar and the app cannot hide it, so sideways the panel and the
-  picture stand under it.
+- While a call's notification shows, some Androids (the Android 16 emulator; not H's Samsung) keep the status bar and the app
+  cannot hide it: sideways the panel stands under it, and the clock lies over the picture's corner.
 - In the browser the upright button only ever reads "Xoay ngang": sideways shows the panel, which has "Xoay dọc".
 - The app uses its own screen paddings read while drawing (`SafeArea.kt`): Compose's padding did not measure again after a turn.
 - On a very short screen the panel scrolls, with "Kết thúc" below.
