@@ -77,6 +77,8 @@ export interface CallDeps {
   phone(): boolean;
   /** Turns the phone (`turn.ts`); absent where the browser cannot. */
   turn?: Turner;
+  /** Keeps the screen on while true (`awake.ts`); absent where the browser cannot. */
+  awake?(on: boolean): void;
   /** A phone held sideways. */
   sideways(): boolean;
   /** Whether this browser rings for a call (`calls/here.ts`); when not, a call to you rings elsewhere and is not shown here. */
@@ -218,8 +220,12 @@ export function createCalls(deps: CallDeps): Calls {
     deps.turn!.unlock();
   }
 
+  /** Something to look at: a camera's picture or a shared screen, either way. A voice call lets the screen sleep. */
+  const pictured = (c: Current): boolean => c.screen.sharing || c.screen.theirs !== null || c.video.mine !== null || c.video.theirs !== null;
+
   function draw(): void {
     letTurnGo();
+    deps.awake?.(cur !== null && going(cur) && pictured(cur));
     render(cur === null ? nothing : cur.minimised ? bar(cur) : screen(cur), deps.host);
     screenView.settle();
     shapePictures(deps.host);

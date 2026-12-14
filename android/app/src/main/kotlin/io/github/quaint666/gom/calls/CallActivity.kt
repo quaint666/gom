@@ -13,6 +13,7 @@ import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Bundle
 import android.util.Rational
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
@@ -113,6 +114,8 @@ class CallActivity : ComponentActivity() {
             CallService.view.collect { v ->
                 if (v != null) { seen = true; setPictureInPictureParams(floatingParams(v)) } else if (seen) finish()
                 if (v?.turnable != true) letTurnGo()
+                if (v?.keepsScreenOn == true) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 if (v?.shareable != true) warning = false
             }
         }

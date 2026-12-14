@@ -60,6 +60,8 @@ class CallService : LifecycleService() {
     private val deviceChanged = AudioManager.OnCommunicationDeviceChangedListener { refreshRoutes() }
     /** Turns the screen off while the phone is at the ear (the earpiece in use, a call going on). */
     private var ear: PowerManager.WakeLock? = null
+    /** Keeps the screen on while yours is being shown: you are then in other apps, where the call screen's own flag does not reach. */
+    private var lit: PowerManager.WakeLock? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -75,9 +77,13 @@ class CallService : LifecycleService() {
         ear = getSystemService(PowerManager::class.java)
             .takeIf { it.isWakeLockLevelSupported(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK) }
             ?.newWakeLock(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK, "gom:call")
+        // Deprecated for windows, which have their own flag; a share has no window of Gom's in front, and nothing else does this.
+        @Suppress("DEPRECATION")
+        val dim = PowerManager.SCREEN_DIM_WAKE_LOCK
+        lit = getSystemService(PowerManager::class.java).newWakeLock(dim, "gom:share")
         lifecycleScope.launch {
             var last: CallView? = null
-            engine.view.collect { v -> changed(last, v); last = v; shown.value = v; earLock() }
+            engine.view.collect { v -> changed(last, v); last = v; shown.value = v; earLock(); shareLight(v) }
         }
     }
 
@@ -284,6 +290,13 @@ class CallService : LifecycleService() {
         }
     }
 
+    private fun shareLight(v: CallView?) {
+        val lock = lit ?: return
+        val want = v?.sharing == true && v.phase != Phase.ENDED
+        if (want && !lock.isHeld) lock.acquire(EAR_MAX_MS)
+        else if (!want && lock.isHeld) lock.release()
+    }
+
     /** The screen goes off at the ear only while the earpiece plays a call that goes on. */
     private fun earLock() {
         val lock = ear ?: return
@@ -417,6 +430,7 @@ class CallService : LifecycleService() {
         audio.removeOnCommunicationDeviceChangedListener(deviceChanged)
         audio.clearCommunicationDevice()   // a device set directly is let go with the call
         if (ear?.isHeld == true) ear?.release()
+        if (lit?.isHeld == true) lit?.release()
         shown.value = null
         locked.value = null
         routes.value = Routes()

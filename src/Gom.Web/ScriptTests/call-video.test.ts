@@ -334,3 +334,18 @@ describe('calls: the keyboard', () => {
     expect(tab(false)).toBe(false);   // in the middle the browser moves it
   });
 });
+
+describe('video calls: the screen stays on', () => {
+  it('while there is a picture, not in a voice call, and no longer once the call is over', async () => {
+    const t = setup({ api: api() });
+    await answered(t);
+    expect(t.awake).toHaveBeenLastCalledWith(false);
+    await press(t, 'camera');
+    expect(t.awake).toHaveBeenLastCalledWith(true);
+    await press(t, 'camera');
+    expect(t.awake).toHaveBeenLastCalledWith(false);
+    await press(t, 'camera');
+    await press(t, 'hang');
+    expect(t.awake).toHaveBeenLastCalledWith(false);
+  });
+});
