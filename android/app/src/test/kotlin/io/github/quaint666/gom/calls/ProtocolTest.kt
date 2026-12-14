@@ -54,6 +54,23 @@ class ProtocolTest {
     }
 
     @Test
+    fun a_shared_screen_is_sent_as_the_page_sends_one() {
+        assertEquals(2_500_000, CallProtocol.SCREEN_MAX_BITRATE)
+        assertEquals(constant(page("calls/video.ts"), "CAMERA_WHILE_SHARING"), CallProtocol.CAMERA_WHILE_SHARING.toLong())
+        assertEquals(constant(page("calls/screen.ts"), "SCREEN_MAX_BITRATE"), CallProtocol.SCREEN_MAX_BITRATE.toLong())
+    }
+
+    @Test
+    fun the_capture_is_at_most_1920_on_its_longer_side() {
+        assertEquals(1920, CallProtocol.SCREEN_LONG_SIDE)
+        assertEquals(864 to 1920, captureSize(1080, 2400))
+        assertEquals(1920 to 864, captureSize(2400, 1080))
+        assertEquals(720 to 1280, captureSize(720, 1280))
+        val (w, h) = captureSize(1081, 1921)
+        assertTrue(w % 2 == 0 && h % 2 == 0 && w <= 1920 && h <= 1920)
+    }
+
+    @Test
     fun a_shared_screen_is_zoomed_as_far_as_the_page_zooms_a_picture() {
         assertEquals(constant(page("zoom.ts"), "ZOOM_MAX"), CallProtocol.SCREEN_ZOOM_MAX.toLong())
     }

@@ -16,6 +16,9 @@ internal class FakeServer : CallServer {
     var get: Reply<CallInfo>? = null
     var accept: Reply<CallInfo>? = null
     var alive: Reply<Unit> = Reply.Ok(Unit)
+    var screen: Reply<Unit> = Reply.Ok(Unit)
+    /** Holds the claim's answer until completed (a slow server). */
+    var screenGate: CompletableDeferred<Unit>? = null
 
     override suspend fun servers(conversation: String?, call: String?): Reply<Servers> { asked += "servers ${conversation ?: call}"; return servers }
     override suspend fun start(conversation: String, clientId: String, offer: String, video: Boolean): Reply<CallInfo> { asked += "start $conversation $offer${if (video) " video" else ""}"; startGate?.await(); return start!! }
@@ -26,6 +29,7 @@ internal class FakeServer : CallServer {
     override suspend fun sdp(id: String, type: String, sdp: String): Reply<Int> { asked += "sdp $type $sdp"; return Reply.Ok(1) }
     override suspend fun alive(id: String): Reply<Unit> { asked += "alive"; return alive }
     override suspend fun camera(id: String, on: Boolean): Reply<Unit> { asked += "camera $on"; return Reply.Ok(Unit) }
+    override suspend fun screen(id: String, on: Boolean): Reply<Unit> { asked += "screen $on"; screenGate?.await(); return if (on) screen else Reply.Ok(Unit) }
 }
 
 internal class FakeConnection : Connection {
@@ -37,10 +41,16 @@ internal class FakeConnection : Connection {
     override var onCameraLost: () -> Unit = {}
     override suspend fun camera(on: Boolean): Boolean { did += "camera $on"; return hasCamera }
     override fun flip() { did += "flip" }
+    /** The call has a stream to send a screen on; whether the capture can start. */
+    override var screenSlot = false
+    var canShare = true
+    override var onShareEnded: () -> Unit = {}
+    override suspend fun share(grant: ScreenGrant): Boolean { did += "share"; return canShare }
+    override suspend fun unshare() { did += "unshare" }
     override var waitingForAnswer = false
     override var stable = true
     override suspend fun offer(restart: Boolean): String { offers++; waitingForAnswer = true; did += "offer${if (restart) " restart" else ""}"; return "v=0 offer$offers" }
-    override suspend fun answer(offer: String): String { did += "answer to $offer"; if ("video" in offer) picture = true; return "v=0 answer" }
+    override suspend fun answer(offer: String): String { did += "answer to $offer"; if ("video" in offer) picture = true; if ("screen" in offer) screenSlot = true; return "v=0 answer" }
     override suspend fun accept(answer: String) { waitingForAnswer = false; did += "took $answer" }
     override fun servers(list: List<IceServer>) { did += "servers ${list.size}" }
     override fun mute(on: Boolean) { did += "mute $on" }
@@ -54,7 +64,7 @@ internal class Setup(val scope: TestScope, mic: Boolean = true) {
     var link: ((Link) -> Unit)? = null
     /** Whether the connection was opened with a stream for a shared screen. */
     var screen: Boolean? = null
-    val engine = CallEngine(server, { _, video, withScreen, l -> if (mic) { link = l; screen = withScreen; connection.picture = video; connection } else null }, scope.backgroundScope,
+    val engine = CallEngine(server, { _, video, withScreen, l -> if (mic) { link = l; screen = withScreen; connection.picture = video; connection.screenSlot = withScreen; connection } else null }, scope.backgroundScope,
         { scope.testScheduler.currentTime }, { "client-1" })
     val view get() = engine.view.value
 }
