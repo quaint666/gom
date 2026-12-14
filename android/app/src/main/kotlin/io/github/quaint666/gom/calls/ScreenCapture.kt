@@ -56,6 +56,9 @@ internal class ScreenCapture(private val context: Context, factory: PeerConnecti
         }
     }
 
+    /** Android's leave as taken up, for the phone's sound to be captured with it too. */
+    val projection: MediaProjection? get() = capturer.mediaProjection
+
     /**
      * The screen's two sides from its bounds, and which of them is across from the display itself: the bounds, read outside a
      * window, may still be those from before a turn when the display says it has turned.

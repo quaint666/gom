@@ -184,7 +184,8 @@ What each part is for, and the file that shows it:
   (`Scripts/calls/video.ts`), and so does the app (`calls/WebRtcMedia.kt`, `calls/CallScreen.kt`). Screen sharing: a second video
   stream, offered when every device that would ring shows one; the server holds who is sharing (`Chat/CallScreen.cs`), a computer's
   page shares and mixes in its sound (`Scripts/calls/screen.ts`, `mix.ts`), the app shares its phone's screen
-  (`calls/ScreenCapture.kt`), and pages and the app watch.
+  (`calls/ScreenCapture.kt`) with what the phone plays mixed into the microphone
+  (`calls/PhoneSound.kt`), and pages and the app watch.
 - **Background jobs.** `AttachmentJanitor` deletes uploads no message took within an hour; `OrphanJanitor` deletes, at start and daily, stored
   files over a day old that no database row names (none when they are more than 20 and more than half of all); `DisappearingJanitor` deletes due
   messages every 30 seconds; `ContactJanitor` ages out contact messages; `CallSweeper` (run by `CallJanitor`) ends calls that
