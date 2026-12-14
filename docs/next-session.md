@@ -51,7 +51,9 @@ ways, voice then video **[stated: H]**. What is left, with what was found and ne
 the phone answering a call and then watching, and whether a friend hears themselves when tab or computer sound is shared. The rest
 never tried is in the 3.2.0 entry of `docs/releases.md`. Agreed for later, not designed (H, 2026-12-13): audio rooms, one per group
 chat with up to 8 people, sharing in them and from Android, and polls.
-**Next: chat bubbles for messages** (H, 2026-12-12: yes for messages, no floating bubble for voice calls). Discuss first: a
+**Next: finish screen sharing** (H, 2026-12-14), designed in `docs/voice-calls.md` 2f and not built: watching sideways, sharing from
+the app, a minimised call saying a screen is shared. Released together as 3.3.0.
+**Then: chat bubbles for messages** (H, 2026-12-12: yes for messages, no floating bubble for voice calls). Discuss first: a
 shortcut per chat, `BubbleMetadata` on the message notification (`Notices.kt` already uses MessagingStyle), and a resizable activity that shows the chat.
 
 0. **Finish the 3.0.0 release** (H, 2026-12-10), in this order, each on H's word: production up with the baseline done; the release
