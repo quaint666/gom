@@ -351,7 +351,6 @@ class CallService : LifecycleService() {
         .setOngoing(true)
         .setSilent(!alert)
         .apply { v.connectedAt?.let { setUsesChronometer(true).setWhen(it).setShowWhen(true) } }
-        .apply { if (v.peerScreen) addAction(0, getString(R.string.call_watch), screen(null)) }
         .apply { if (v.sharing) addAction(0, getString(R.string.call_stop_share), pending(STOP_SHARE)) }
         .setContentIntent(screen(null))
         .build()
