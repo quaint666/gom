@@ -355,7 +355,8 @@ with the 2026-12-14 fix (no flicker, sharp with sound) listed in the notes and i
 3. Android's own question follows, every time, offering one app or the whole screen.
 4. Once sharing, Gom stays on the call screen, as Discord does (H, 2026-12-14, replacing "go to the home screen"). With one app,
    Android brings that app forward; with the whole screen, the other side sees what you see, so you switch to what you want shown.
-5. No floating window while you share, since it would be captured. The call's notification says so and has "Dừng chia sẻ".
+5. No floating window while you share, since it would be captured. A notification of its own says "Đang chia sẻ màn hình" and has
+   "Dừng chia sẻ": Samsung's One UI draws a second button on a call's notification white on white in dark mode (H, 2026-12-14).
 6. Sharing stops from the button, the notification, Android's status bar chip, a locked screen (Android does this) or the end of
    the call. Each tells the server.
 7. Your camera pauses while Gom is off screen, as today. The sound goes to the speaker, as for a picture, and the screen is not

@@ -36,4 +36,14 @@ class CallShareRulesTest {
         assertTrue(alertsShare(view(), shared, away = true))                       // and a second one
         assertFalse(alertsShare(view(), shared.copy(phase = Phase.ENDED), away = true))
     }
+
+    /** "Stop sharing" has a notification of its own (Samsung draws a second button on a call's notification white on white). */
+    @Test
+    fun a_notification_with_stop_stands_only_while_you_share() {
+        assertTrue(showsShareNotice(view().copy(sharing = true)))
+        assertTrue(showsShareNotice(view(Phase.CONNECTING).copy(sharing = true)))
+        assertFalse(showsShareNotice(view()))
+        assertFalse(showsShareNotice(view(Phase.ENDED).copy(sharing = true)))
+        assertFalse(showsShareNotice(null))
+    }
 }

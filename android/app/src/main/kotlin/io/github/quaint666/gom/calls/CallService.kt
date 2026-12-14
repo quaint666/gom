@@ -13,6 +13,7 @@ import android.media.AudioManager
 import android.os.PowerManager
 import android.telecom.DisconnectCause
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.Person
 import androidx.core.app.ServiceCompat
 import androidx.core.content.IntentCompat
@@ -164,6 +165,7 @@ class CallService : LifecycleService() {
 
     /** Follows the call: the notification, the socket, Android's call system, and the service's own end. */
     private fun changed(before: CallView?, v: CallView?) {
+        if (showsShareNotice(before) != showsShareNotice(v)) shareNotice(v?.takeIf(::showsShareNotice))
         when {
             v?.phase == Phase.INCOMING -> ringer.incoming()
             v?.phase == Phase.OUTGOING && v.ringing -> ringer.ringback()
@@ -340,7 +342,6 @@ class CallService : LifecycleService() {
         .setContentText(when {
             v.downSince != null -> getString(R.string.call_reconnecting)
             v.peerScreen -> getString(R.string.call_they_share, v.peer.name)
-            v.sharing -> getString(R.string.call_sharing)
             v.phase == Phase.ACTIVE -> getString(if (filmed(v)) R.string.call_video else R.string.call_voice)
             v.phase == Phase.CONNECTING -> getString(R.string.call_connecting)
             v.ringing -> getString(R.string.call_ringing)
@@ -351,9 +352,31 @@ class CallService : LifecycleService() {
         .setOngoing(true)
         .setSilent(!alert)
         .apply { v.connectedAt?.let { setUsesChronometer(true).setWhen(it).setShowWhen(true) } }
-        .apply { if (v.sharing) addAction(0, getString(R.string.call_stop_share), pending(STOP_SHARE)) }
         .setContentIntent(screen(null))
         .build()
+
+    /**
+     * The notification with "Stop sharing" while [v] shares, gone when null. An ordinary one, apart from the call's (see
+     * [showsShareNotice]); silent, as a banner would be seen by the other side. Without the notification permission there is none, and
+     * the call screen and Android's status bar chip still stop the share.
+     */
+    @Suppress("MissingPermission")   // checked just before: areNotificationsEnabled covers POST_NOTIFICATIONS
+    private fun shareNotice(v: CallView?) {
+        val manager = NotificationManagerCompat.from(this)
+        if (v == null) return manager.cancel(SHARE_ID)
+        if (!manager.areNotificationsEnabled()) return
+        val notification = NotificationCompat.Builder(this, CALLS)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setColor(getColor(R.color.gom))
+            .setContentTitle(getString(R.string.call_sharing))
+            .setContentText(v.peer.name)
+            .setOngoing(true)
+            .setSilent(true)
+            .addAction(0, getString(R.string.call_stop_share), pending(STOP_SHARE))
+            .setContentIntent(screen(null))
+            .build()
+        try { manager.notify(SHARE_ID, notification) } catch (_: SecurityException) { /* the permission went in between */ }
+    }
 
     /** The call is over and its ending shows on the call screen: no "Hang up" any more, a tap opens the ending. */
     private fun ended(v: CallView): Notification = NotificationCompat.Builder(this, CALLS)
@@ -387,6 +410,7 @@ class CallService : LifecycleService() {
 
     override fun onDestroy() {
         running = false
+        shareNotice(null)
         socket.close()
         ringer.stop()
         audio.removeOnCommunicationDeviceChangedListener(deviceChanged)
@@ -412,6 +436,8 @@ class CallService : LifecycleService() {
         const val MISSED_CALLS = "missed_calls"
         private const val OLD_CALLS = "calls"
         private const val CALL_ID = 2
+        /** The sharing notification's; 3 and 4 are the call screen's pending intents. */
+        private const val SHARE_ID = 5
         private const val OPEN = 3
         private const val ANSWERING = 4
         private const val UNREAD_ENDING_MS = 60_000L
