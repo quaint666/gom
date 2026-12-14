@@ -242,4 +242,12 @@ describe('their screen while the call is minimised', () => {
     expect(bar(t)).toContain('Mẹ đang chia sẻ màn hình');
     expect(opener(t).querySelectorAll('svg')).toHaveLength(2);   // the screen, and the crossed mic
   });
+
+  it('says reconnecting while the connection is down, not that they share', async () => {
+    const t = await minimised();
+    await theirScreen(t, true);
+    t.peers[0]!.state('disconnected');
+    await settle();
+    expect(bar(t)).toBe('Mẹ· Đang kết nối lại…');
+  });
 });
