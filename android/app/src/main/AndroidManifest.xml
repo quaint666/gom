@@ -6,7 +6,8 @@
     <!-- The offline screen goes when the network comes back. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Calls (docs/voice-calls.md, decision 30): the microphone, Android's call system for an app's own calls, the service that keeps
-         a call going (phoneCall, and microphone once the person answers or calls), and ringing over the lock screen. -->
+         a call going (phoneCall, microphone once the person answers or calls, mediaProjection while the screen is shared), and ringing
+         over the lock screen. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Video calls: asked for only when a camera is first turned on. A device without a camera still gets the app from Play. -->
     <uses-permission android:name="android.permission.CAMERA" />
@@ -16,6 +17,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_PHONE_CALL" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <!-- Sharing this phone's screen in a call, after Android's own question each time. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <!-- The screen goes off while the phone is at the ear. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -73,7 +76,7 @@
         <service
             android:name=".calls.CallService"
             android:exported="false"
-            android:foregroundServiceType="phoneCall|microphone" />
+            android:foregroundServiceType="phoneCall|microphone|mediaProjection" />
 
         <!-- Reply and "Mark as read" on a message notification: only the app's own notifications can send to it. -->
         <receiver

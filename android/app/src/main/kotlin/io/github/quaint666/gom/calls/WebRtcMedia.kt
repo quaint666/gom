@@ -24,6 +24,7 @@ import org.webrtc.MediaStream
 import org.webrtc.MediaStreamTrack
 import org.webrtc.PeerConnection
 import org.webrtc.PeerConnectionFactory
+import org.webrtc.RtpParameters
 import org.webrtc.RtpReceiver
 import org.webrtc.SdpObserver
 import org.webrtc.RtpSender
@@ -39,8 +40,8 @@ import org.webrtc.audio.JavaAudioDeviceModule
  * noise removal, played as a call's voice (`USAGE_VOICE_COMMUNICATION`, the voice-call stream Android's call guide asks for), so
  * Android's call system can send it to the earpiece, the speaker or a headset. Where the sound goes is Telecom's; WebRTC does no
  * routing of its own. A call that may carry a picture has its video stream from the first offer; the camera is put on it and taken off.
- * A second video stream, when the offer has one, is for the other side's shared screen (section 2e): the app only watches it. The two
- * are told apart by their place among the video streams, the camera first.
+ * A second video stream, when the offer has one, is for a shared screen (sections 2e and 2f): theirs arrives on it, and yours goes
+ * out on it. The two are told apart by their place among the video streams, the camera first.
  */
 class WebRtcMedia(context: Context) : Media {
     private val app = context.applicationContext
@@ -88,7 +89,7 @@ private class RtcConnection(
     servers: List<IceServer>,
     /** The offer this side makes has a video stream. */
     private val offersVideo: Boolean,
-    /** And with it a second one, for the other side's screen. */
+    /** And with it a second one, for a shared screen. */
     private val offersScreen: Boolean,
     private val link: (Link) -> Unit,
 ) : Connection {
@@ -106,6 +107,9 @@ private class RtcConnection(
     private var texture: SurfaceTextureHelper? = null
     private var cameraSource: VideoSource? = null
     private var cameraTrack: VideoTrack? = null
+    /** What sends this phone's screen; null in a call without a stream for one. */
+    @Volatile private var screenSender: RtpSender? = null
+    private var capture: ScreenCapture? = null
     /** What their camera and their shared screen arrive on; null without the stream. */
     @Volatile private var theirCamera: VideoTrack? = null
     @Volatile private var theirScreen: VideoTrack? = null
@@ -120,11 +124,12 @@ private class RtcConnection(
             watch.of = it
             it.addTrack(track, listOf("gom"))
             sender = null
+            screenSender = null
             theirCamera = null
             theirScreen = null
             if (offersVideo) {
                 carry(videoStream(it))
-                if (offersScreen) watchScreen(videoStream(it))
+                if (offersScreen) carryScreen(videoStream(it))
             }
         }
     }
@@ -169,6 +174,10 @@ private class RtcConnection(
 
     @Volatile override var onCameraLost: () -> Unit = {}
 
+    override val screenSlot: Boolean get() = screenSender != null
+
+    @Volatile override var onShareEnded: () -> Unit = {}
+
     /** The camera's own news: only a camera that is gone matters, and only while it is the one in use. */
     private inner class Lost : CameraVideoCapturer.CameraEventsHandler {
         var of: CameraVideoCapturer? = null
@@ -192,8 +201,10 @@ private class RtcConnection(
         showTheirs()
     }
 
-    /** Their shared screen arrives on this stream; nothing is sent on it. */
-    private fun watchScreen(slot: RtpTransceiver) {
+    /** A shared screen's stream: theirs arrives on it, and this phone's goes out on it while shared. */
+    private fun carryScreen(slot: RtpTransceiver) {
+        slot.direction = RtpTransceiver.RtpTransceiverDirection.SEND_RECV
+        screenSender = slot.sender
         theirScreen = slot.receiver.track() as? VideoTrack
         showTheirs()
     }
@@ -216,9 +227,7 @@ private class RtcConnection(
             val video = factory.createVideoTrack("camera", source)
             capturer = capture; texture = helper; cameraSource = source; cameraTrack = video
             sender.setTrack(video, false)
-            val parameters = sender.parameters
-            parameters.encodings.forEach { it.maxBitrateBps = CallProtocol.VIDEO_MAX_BITRATE }
-            sender.parameters = parameters
+            limit(sender, if (this.capture == null) CallProtocol.VIDEO_MAX_BITRATE else CallProtocol.CAMERA_WHILE_SHARING)
             VideoFeeds.pictures.update { it.copy(mine = video, front = cameras.isFrontFacing(name), several = cameras.deviceNames.size > 1) }
             true
         } catch (e: RuntimeException) {   // another app holds the camera, or it will not start
@@ -243,6 +252,41 @@ private class RtcConnection(
         capturer = null; cameraTrack = null; cameraSource = null; texture = null
     }
 
+    override suspend fun share(grant: ScreenGrant): Boolean {
+        val to = screenSender ?: return false
+        endShare()
+        return try {
+            val started = ScreenCapture(app, factory, grant) { onShareEnded() }
+            capture = started
+            to.setTrack(started.track, false)
+            // Sharp text first: the screen's size is kept and frames are dropped, as the page sends one.
+            limit(to, CallProtocol.SCREEN_MAX_BITRATE, keepSize = true)
+            sender?.let { limit(it, CallProtocol.CAMERA_WHILE_SHARING) }
+            true
+        } catch (e: RuntimeException) {   // the leave was used or taken back, or the capture will not start
+            Log.w(CallLog.TAG, "screen not shared: ${e.javaClass.simpleName}")
+            endShare()
+            false
+        }
+    }
+
+    override suspend fun unshare() = endShare()
+
+    private fun endShare() {
+        val was = capture ?: return
+        capture = null
+        screenSender?.setTrack(null, false)
+        sender?.let { limit(it, CallProtocol.VIDEO_MAX_BITRATE) }
+        was.stop()
+    }
+
+    private fun limit(sender: RtpSender, bitsPerSecond: Int, keepSize: Boolean = false) {
+        val parameters = sender.parameters
+        parameters.encodings.forEach { it.maxBitrateBps = bitsPerSecond }
+        if (keepSize) parameters.degradationPreference = RtpParameters.DegradationPreference.MAINTAIN_RESOLUTION
+        sender.parameters = parameters
+    }
+
     override val waitingForAnswer: Boolean get() = pc?.signalingState() == PeerConnection.SignalingState.HAVE_LOCAL_OFFER
     override val stable: Boolean get() = pc?.signalingState() == PeerConnection.SignalingState.STABLE
 
@@ -265,7 +309,7 @@ private class RtcConnection(
             if (sender == null) {
                 val streams = pc.transceivers.filter { it.mediaType == MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO }
                 streams.getOrNull(0)?.let(::carry)
-                streams.getOrNull(1)?.let(::watchScreen)
+                streams.getOrNull(1)?.let(::carryScreen)
             }
             local(pc, create { pc.createAnswer(it, MediaConstraints()) })
         }
@@ -310,8 +354,10 @@ private class RtcConnection(
 
     override fun close() {
         if (!connected) Log.i(CallLog.TAG, "closed before it connected")
+        endShare()
         stopCamera()
         sender = null
+        screenSender = null
         VideoFeeds.pictures.value = VideoFeeds.Pictures()
         pc?.dispose()
         track.dispose()

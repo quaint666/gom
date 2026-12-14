@@ -29,6 +29,11 @@ object CallProtocol {
     const val VIDEO_WIDTH = 1280
     const val VIDEO_HEIGHT = 720
     const val VIDEO_MAX_BITRATE = 1_500_000
+    /** The most a shared screen sends, and the camera meanwhile (the page's limits: a test compares them). */
+    const val SCREEN_MAX_BITRATE = 2_500_000
+    const val CAMERA_WHILE_SHARING = 500_000
+    /** The longer side of what is captured of this phone's screen. */
+    const val SCREEN_LONG_SIDE = 1920
     /** How many times bigger than whole a shared screen is pinched to (`ZOOM_MAX` in `Scripts/zoom.ts`). */
     const val SCREEN_ZOOM_MAX = 4
     /** How long the "ended" screen stays (`ENDED_MS`). */
@@ -54,6 +59,14 @@ object CallProtocol {
 
     /** A call or conversation id, checked, since it goes into an address. */
     fun isId(value: String?): Boolean = value != null && id.matches(value)
+}
+
+/** The capture's size for a screen or window of this size: its shape, the longer side at most [CallProtocol.SCREEN_LONG_SIDE], even, never enlarged. */
+fun captureSize(width: Int, height: Int): Pair<Int, Int> {
+    val longer = maxOf(width, height, 1)
+    val limit = minOf(longer, CallProtocol.SCREEN_LONG_SIDE)
+    fun side(n: Int) = maxOf(2, n * limit / longer / 2 * 2)
+    return side(width) to side(height)
 }
 
 /** A relay or STUN server for the connection, as the server hands them out. */

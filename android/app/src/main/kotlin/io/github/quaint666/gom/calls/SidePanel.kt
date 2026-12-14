@@ -75,7 +75,7 @@ internal fun SidePanel(v: CallView, routes: Routes, pictures: VideoFeeds.Picture
         Box(Modifier.weight(1f).fillMaxHeight().padding(safeArea(WindowInsetsSides.Start))) {
             pictures.screen?.let { ScreenPicture(it, Modifier.fillMaxSize()) }
             // What is otherwise said above the buttons lies over the bottom of the screen.
-            if (v.downSince != null || v.cameraRefused || v.cameraStopped) {
+            if (v.downSince != null || v.cameraRefused || v.cameraStopped || v.screenProblem != null) {
                 Column(Modifier.align(Alignment.BottomCenter).padding(12.dp).clip(RoundedCornerShape(16.dp)).background(Color(0x99000000))
                     .padding(start = 12.dp, end = 12.dp, top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Notes(v, going = true, c)
