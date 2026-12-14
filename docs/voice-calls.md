@@ -392,6 +392,14 @@ with the 2026-12-14 fix (no flicker, sharp with sound) listed in the notes and i
 - With one app, Android brings the chosen app forward; going to the home screen was then stopped only by Android's block on
   starting activities, and choosing Gom itself left the other side with black. So Gom goes nowhere (rule 4).
 
+### As built (2026-12-14)
+
+- While a call's notification shows, Android keeps the status bar and the app cannot hide it, so sideways the panel and the
+  picture stand under it.
+- In the browser the upright button only ever reads "Xoay ngang": sideways shows the panel, which has "Xoay dọc".
+- The app uses its own screen paddings read while drawing (`SafeArea.kt`): Compose's padding did not measure again after a turn.
+- On a very short screen the panel scrolls, with "Kết thúc" below.
+
 **Not verified:** a real phone's capture and sound; what the audio processing does to music mixed into the microphone; the mute
 above was read in the library's m150 source, not tried; iPhone Safari full screen; that Play needs no change to Data safety.
 
