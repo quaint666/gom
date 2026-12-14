@@ -44,6 +44,8 @@
     <string name="call_no_screen">%1$s can\'t see a shared screen yet.</string>
     <string name="call_no_screen_here">A screen can\'t be shared in this call. A device, maybe one of yours, still has an older Gom.</string>
     <string name="call_screen_failed">Couldn\'t share the screen. Try again.</string>
+    <string name="call_they_share">%1$s is sharing their screen</string>
+    <string name="call_watch">Watch</string>
     <string name="call_back">Call back</string>
     <string name="call_message">Message</string>
     <string name="call_close">Close</string>
