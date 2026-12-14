@@ -277,6 +277,13 @@ public partial class StyleRulesTests
         Assert.DoesNotMatch(@"(?m)^\.item:hover", shell);
     }
 
+    /// <summary>A sticker sent as an answer sat at the left edge of the quote above it, away from the side your messages are on (H).</summary>
+    [Fact]
+    public void Your_sticker_under_a_quote_stays_on_your_side()
+    {
+        Assert.Contains(".mrow.out.sticker .bub { display: flex; flex-direction: column; align-items: flex-end; }", File.ReadAllText(Path.Combine(StylesDir(), "30-thread.css")));
+    }
+
     [GeneratedRegex(@"/\*.*?\*/", RegexOptions.Singleline)]
     private static partial Regex Comments();
     [GeneratedRegex(@"(?<![\w-])([a-zA-Z-]+)\s*:\s*([^;{}]+?)\s*(?=;|\})")]
