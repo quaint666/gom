@@ -110,13 +110,10 @@ class CallActivity : ComponentActivity() {
         // The screen closes once the call it showed is over and its ending has been shown.
         lifecycleScope.launch {
             var seen = false
-            var sending: Boolean? = null
             CallService.view.collect { v ->
                 if (v != null) { seen = true; setPictureInPictureParams(floatingParams(v)) } else if (seen) finish()
                 if (v?.turnable != true) letTurnGo()
                 if (v?.shareable != true) warning = false
-                if (sending == false && v?.sending == true) leaveForSharing()
-                sending = v?.sending
             }
         }
         lifecycleScope.launch {
@@ -194,14 +191,6 @@ class CallActivity : ComponentActivity() {
         asking = true
         CallService.view.value?.let { setPictureInPictureParams(floatingParams(it)) }
         askScreen.launch(getSystemService(MediaProjectionManager::class.java).createScreenCaptureIntent())
-    }
-
-    /**
-     * Once your screen is going out Gom leaves it for the phone's home screen, so a chat is not shown by accident (section 2f). No
-     * floating window opens, which would be captured: the settings just set for this view say so ([floats]).
-     */
-    private fun leaveForSharing() {
-        startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     /** The button's turn of the screen for their shared screen: it holds also when the phone's rotation is locked. */

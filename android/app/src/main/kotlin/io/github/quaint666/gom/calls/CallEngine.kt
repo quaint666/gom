@@ -107,8 +107,6 @@ data class CallView(
     val screenPossible: Boolean? = null,
     /** You are sharing: from the leave given until it stops. */
     val sharing: Boolean = false,
-    /** And your screen is going out: the server has agreed and the capture runs. */
-    val sending: Boolean = false,
     /** Why your last try did not go through: the server's error, "network" or "capture_failed". */
     val screenProblem: String? = null,
 )
@@ -177,7 +175,7 @@ class CallEngine(
         if (c !== cur || c.view.phase == Phase.ENDED) return
         release(c)
         if (ending == null) { cur = null; state.value = null; return }
-        show(c) { it.copy(phase = Phase.ENDED, ending = ending, downSince = null, ringing = false, sharing = false, sending = false) }
+        show(c) { it.copy(phase = Phase.ENDED, ending = ending, downSince = null, ringing = false, sharing = false) }
         if (!ending.problem) later(c, CallProtocol.ENDED_MS) { close() }
     }
 
@@ -467,15 +465,13 @@ class CallEngine(
         if (!connection.share(grant)) {
             show(c) { it.copy(sharing = false, screenProblem = "capture_failed") }
             server.screen(id, false)
-            return
         }
-        if (live(c) && c.view.sharing) show(c) { it.copy(sending = true) }
     }
 
     fun stopShare() {
         val c = cur ?: return
         if (!live(c) || !c.view.sharing) return
-        show(c) { it.copy(sharing = false, sending = false) }
+        show(c) { it.copy(sharing = false) }
         scope.launch {
             c.screen.withLock {
                 c.connection?.unshare()
