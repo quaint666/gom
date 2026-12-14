@@ -92,7 +92,7 @@ internal data class Palette(
 )
 
 @Composable
-private fun palette(): Palette = Palette(colorResource(R.color.page), colorResource(R.color.call_surface), colorResource(R.color.call_text),
+internal fun palette(): Palette = Palette(colorResource(R.color.page), colorResource(R.color.call_surface), colorResource(R.color.call_text),
     colorResource(R.color.call_muted), colorResource(R.color.call_border), colorResource(R.color.call_tint), colorResource(R.color.call_link),
     colorResource(R.color.gom), colorResource(R.color.call_hang), colorResource(R.color.call_warn_bg), colorResource(R.color.call_warn_text),
     colorResource(R.color.call_warn_border))
@@ -115,6 +115,9 @@ internal object Icons {
     val phone = listOf("M8 3h8a1 1 0 011 1v16a1 1 0 01-1 1H8a1 1 0 01-1-1V4a1 1 0 011-1z", "M11 18h2")
     val headset = listOf("M4 15v-3a8 8 0 0116 0v3", "M4 15h3v5H4z", "M17 15h3v5h-3z")
     val lock = listOf("M6 11h12v9H6z", "M8.5 11V8a3.5 3.5 0 017 0v3")
+    private val monitor = listOf("M3 5h18v11H3z", "M8 20h8M12 16v4")
+    val screenShare = monitor + "M12 13V8M9.5 10.5L12 8l2.5 2.5"
+    val screenStop = monitor + "M9.5 8l5 5M14.5 8l-5 5"
     val turn = listOf("M7 7h10a1 1 0 011 1v8a1 1 0 01-1 1H7a1 1 0 01-1-1V8a1 1 0 011-1z", "M3 9a9 9 0 016-6M9 3H6M9 3v3", "M21 15a9 9 0 01-6 6M15 21h3M15 21v-3")
 }
 
@@ -230,17 +233,24 @@ fun CallScreen(
     }
 }
 
-/** What stands above the buttons: the word on a network change, and why your camera is off. */
+/** What stands above the buttons: the word on a network change, why your camera is off, and why your screen was not shared. */
 @Composable
 internal fun Notes(v: CallView?, going: Boolean, c: Palette) {
-    if (v?.downSince != null) {
-        BasicText(stringResource(R.string.call_reconnect_note), Modifier.widthIn(max = 320.dp).padding(bottom = 20.dp),
-            style = TextStyle(color = c.muted, fontSize = 14.sp, textAlign = TextAlign.Center))
-    }
+    if (v?.downSince != null) Note(stringResource(R.string.call_reconnect_note), c)
     if (going && v != null && (v.cameraRefused || v.cameraStopped)) {
-        BasicText(stringResource(if (v.cameraStopped) R.string.call_camera_stopped else R.string.call_need_camera), Modifier.widthIn(max = 320.dp).padding(bottom = 20.dp),
-            style = TextStyle(color = c.muted, fontSize = 14.sp, textAlign = TextAlign.Center))
+        Note(stringResource(if (v.cameraStopped) R.string.call_camera_stopped else R.string.call_need_camera), c)
     }
+    if (going && v?.screenProblem != null) Note(when (v.screenProblem) {
+        "screen_taken" -> stringResource(R.string.call_screen_taken, v.peer.name)
+        "no_screen" -> if (v.mine) stringResource(R.string.call_no_screen, v.peer.name) else stringResource(R.string.call_no_screen_here)
+        "network" -> stringResource(R.string.call_error_network)
+        else -> stringResource(R.string.call_screen_failed)
+    }, c)
+}
+
+@Composable
+private fun Note(text: String, c: Palette) {
+    BasicText(text, Modifier.widthIn(max = 320.dp).padding(bottom = 20.dp), style = TextStyle(color = c.muted, fontSize = 14.sp, textAlign = TextAlign.Center))
 }
 
 /** The top row over a shared screen: the way out, and who with how long, between it and the camera's buttons. */
@@ -275,6 +285,8 @@ class CallActions(
     val flip: () -> Unit = {},
     /** The screen turned sideways (true) or upright, for a shared screen. */
     val turn: (sideways: Boolean) -> Unit = {},
+    val share: () -> Unit = {},
+    val stopShare: () -> Unit = {},
 )
 
 /** The buttons at the top right: your camera, and front or back while it is on. Ringing a video call, whether answering films. */
@@ -484,7 +496,8 @@ internal fun speakerKey(routes: Routes, act: CallActions, onChooseRoute: (Boolea
 private enum class Look { PLAIN, PRESSED, HANG, ANSWER }
 
 @Composable
-private fun RoundButton(icon: List<String>, label: String, look: Look, c: Palette, pressed: Boolean? = null, pulse: Boolean = false, onClick: () -> Unit) {
+private fun RoundButton(icon: List<String>, label: String, look: Look, c: Palette, pressed: Boolean? = null, pulse: Boolean = false, faded: Boolean = false,
+    onClick: () -> Unit) {
     val big = look == Look.HANG || look == Look.ANSWER
     val (fill, ink) = when (look) {
         Look.HANG -> c.hang to Color.White
@@ -499,7 +512,7 @@ private fun RoundButton(icon: List<String>, label: String, look: Look, c: Palett
         val t by beat.animateFloat(0f, 1f, infiniteRepeatable(tween(1400, easing = LinearEasing), RepeatMode.Restart), label = "ring")
         Box(Modifier.size(72.dp).graphicsLayer { scaleX = 1f + .45f * t; scaleY = 1f + .45f * t; alpha = .45f * (1f - t) }.clip(CircleShape).background(fill))
     }
-    Column(Modifier.widthIn(min = 76.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick)
+    Column(Modifier.widthIn(min = 76.dp).graphicsLayer { alpha = if (faded) .55f else 1f }.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick)
         .semantics { if (pressed != null) selected = pressed }, horizontalAlignment = Alignment.CenterHorizontally) {
         // Every button takes the big one's height, so the labels under a row line up (as in the mockups).
         Box(Modifier.size(72.dp), contentAlignment = Alignment.Center) {
@@ -534,9 +547,12 @@ private fun Controls(v: CallView?, routes: Routes, c: Palette, act: CallActions,
             else -> {
                 val speaker = speakerKey(routes, act, onChooseRoute)
                 RoundButton(speaker.icon, speaker.label, if (speaker.on) Look.PRESSED else Look.PLAIN, c, pressed = speaker.pressed, onClick = speaker.press)
-                RoundButton(Icons.call, stringResource(R.string.call_end), Look.HANG, c, onClick = act.hangUp)
+                // Your screen: greyed where it cannot be shared now, and a tap then says why.
+                RoundButton(if (v.sharing) Icons.screenStop else Icons.screenShare, stringResource(if (v.sharing) R.string.call_stop else R.string.call_share),
+                    if (v.sharing) Look.PRESSED else Look.PLAIN, c, faded = !v.sharing && !v.shareable) { if (v.sharing) act.stopShare() else act.share() }
                 RoundButton(if (v.muted) Icons.micOff else Icons.mic, stringResource(R.string.call_mute), if (v.muted) Look.PRESSED else Look.PLAIN, c,
                     pressed = v.muted) { act.mute(!v.muted) }
+                RoundButton(Icons.call, stringResource(R.string.call_end), Look.HANG, c, onClick = act.hangUp)
             }
         }
     }

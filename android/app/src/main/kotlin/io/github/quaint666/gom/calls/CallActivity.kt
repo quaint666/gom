@@ -9,6 +9,8 @@ import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.Rect
 import android.graphics.drawable.Icon
+import android.media.projection.MediaProjectionManager
+import android.os.Build
 import android.os.Bundle
 import android.util.Rational
 import androidx.activity.ComponentActivity
@@ -44,6 +46,19 @@ class CallActivity : ComponentActivity() {
     private var floating by mutableStateOf(false)
     private var afterCamera: ((Boolean) -> Unit)? = null
 
+    /** Gom's own question before Android's, open (before Android 15). */
+    private var warning by mutableStateOf(false)
+    /** Android's screen question is open: leaving the screen for it must not float the call. */
+    private var asking = false
+
+    private val askScreen = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        asking = false
+        val grant = result.data
+        // Given, the floating settings wait for the share to show in the view; refused, they go back at once.
+        if (result.resultCode == RESULT_OK && grant != null) CallService.share(this, grant)
+        else CallService.view.value?.let { setPictureInPictureParams(floatingParams(it)) }
+    }
+
     private val askCamera = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         val then = afterCamera
         afterCamera = null
@@ -65,7 +80,7 @@ class CallActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() = minimise()
+            override fun handleOnBackPressed() { if (warning) warning = false else minimise() }
         })
         val act = CallActions(
             answer = { answer() },
@@ -79,6 +94,8 @@ class CallActivity : ComponentActivity() {
             camera = ::camera,
             flip = { CallService.flip(this) },
             turn = ::turn,
+            share = ::share,
+            stopShare = { CallService.stopShare(this) },
         )
         setContent {
             val view by CallService.view.collectAsState()
@@ -88,13 +105,18 @@ class CallActivity : ComponentActivity() {
             val shown = view ?: dialling?.let { CallView(null, "", Peer(it), mine = true, phase = Phase.OUTGOING) }
             val pictures by VideoFeeds.pictures.collectAsState()
             CallScreen(shown, routes, locked, hidden, act, choosing, pictures, floating) { choosing = it }
+            if (warning && !floating) ShareWarning(onCancel = { warning = false }, onContinue = { warning = false; askForScreen() })
         }
         // The screen closes once the call it showed is over and its ending has been shown.
         lifecycleScope.launch {
             var seen = false
+            var sending: Boolean? = null
             CallService.view.collect { v ->
                 if (v != null) { seen = true; setPictureInPictureParams(floatingParams(v)) } else if (seen) finish()
                 if (v?.turnable != true) letTurnGo()
+                if (v?.shareable != true) warning = false
+                if (sending == false && v?.sending == true) leaveForSharing()
+                sending = v?.sending
             }
         }
         lifecycleScope.launch {
@@ -151,6 +173,37 @@ class CallActivity : ComponentActivity() {
         } else CallService.camera(this, on)
     }
 
+    /** "Share": Gom's warning where Android hides nothing from a viewer, then Android's own question; or why it cannot be done. */
+    private fun share() {
+        val v = CallService.view.value ?: return
+        if (!v.shareable) {
+            val why = when {
+                v.peerScreen -> getString(R.string.call_screen_taken, v.peer.name)
+                v.screenPossible == false -> noScreen(v)
+                else -> getString(R.string.call_share_not_yet)
+            }
+            android.widget.Toast.makeText(this, why, android.widget.Toast.LENGTH_LONG).show()
+        } else if (warnsBeforeSharing(Build.VERSION.SDK_INT)) warning = true
+        else askForScreen()
+    }
+
+    private fun noScreen(v: CallView) = if (v.mine) getString(R.string.call_no_screen, v.peer.name) else getString(R.string.call_no_screen_here)
+
+    /** Android's question: one app or the whole screen, asked every time. */
+    private fun askForScreen() {
+        asking = true
+        CallService.view.value?.let { setPictureInPictureParams(floatingParams(it)) }
+        askScreen.launch(getSystemService(MediaProjectionManager::class.java).createScreenCaptureIntent())
+    }
+
+    /**
+     * Once your screen is going out Gom leaves it for the phone's home screen, so a chat is not shown by accident (section 2f). No
+     * floating window opens, which would be captured: the settings just set for this view say so ([floats]).
+     */
+    private fun leaveForSharing() {
+        startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
     /** The button's turn of the screen for their shared screen: it holds also when the phone's rotation is locked. */
     private fun turn(sideways: Boolean) {
         requestedOrientation = if (sideways) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
@@ -166,7 +219,7 @@ class CallActivity : ComponentActivity() {
         val going = v.phase in setOf(Phase.OUTGOING, Phase.CONNECTING, Phase.ACTIVE)
         val mute = if (v.muted) R.drawable.ic_pip_mic_off else R.drawable.ic_pip_mic
         return PictureInPictureParams.Builder()
-            .setAutoEnterEnabled(going && floats(v))
+            .setAutoEnterEnabled(going && v.floats && !asking)
             .setAspectRatio(if (floatingWide(v)) Rational(16, 9) else Rational(9, 16))
             // What shrinks into the window: the whole screen.
             .setSourceRectHint(Rect().also { window.decorView.getGlobalVisibleRect(it) })
@@ -181,8 +234,6 @@ class CallActivity : ComponentActivity() {
     private fun floatingWide(v: CallView) = VideoFeeds.pictures.value.let {
         if (v.peerScreen && it.screen != null) it.screenWide else if (v.peerCamera && it.theirs != null) it.theirsWide else it.mineWide
     }
-
-    private fun floats(v: CallView) = v.camera && v.video == true || v.peerCamera || v.peerScreen
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
@@ -199,7 +250,7 @@ class CallActivity : ComponentActivity() {
     private fun minimise() {
         letTurnGo()
         val v = CallService.view.value
-        if (v != null && v.phase != Phase.ENDED && floats(v) && enterPictureInPictureMode(floatingParams(v))) { openChat(); return }
+        if (v != null && v.phase != Phase.ENDED && v.floats && enterPictureInPictureMode(floatingParams(v))) { openChat(); return }
         openChat()
         if (CallService.view.value?.phase == Phase.ENDED) CallService.close(this)
         finish()

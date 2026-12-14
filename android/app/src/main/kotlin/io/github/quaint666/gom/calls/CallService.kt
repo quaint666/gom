@@ -15,6 +15,7 @@ import android.telecom.DisconnectCause
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
 import androidx.core.app.ServiceCompat
+import androidx.core.content.IntentCompat
 import androidx.core.content.ContextCompat
 import androidx.core.telecom.CallAttributesCompat
 import androidx.core.telecom.CallControlScope
@@ -39,7 +40,7 @@ import kotlinx.coroutines.launch
  * the call with Android's call system (`core-telecom`), so Android treats it as a call (the microphone with the screen off, the
  * earpiece, a regular phone call arriving). It runs the [CallEngine], opens the call's socket, and shows the call as a notification:
  * ringing (full screen over the lock screen), and in progress. While ringing it is only `phoneCall`; the microphone is added once the
- * person answers or calls, since Android lets an app start the microphone only after a tap.
+ * person answers or calls, since Android lets an app start the microphone only after a tap; `mediaProjection` while the screen is shared.
  */
 class CallService : LifecycleService() {
     private lateinit var engine: CallEngine
@@ -99,6 +100,8 @@ class CallService : LifecycleService() {
             MUTE -> engine.mute(i.getBooleanExtra(EXTRA_ON, false))
             CAMERA -> engine.camera(i.getBooleanExtra(EXTRA_ON, false))
             FLIP -> engine.flip()
+            SHARE -> IntentCompat.getParcelableExtra(i, EXTRA_GRANT, Intent::class.java)?.let(::shareScreen)
+            STOP_SHARE -> engine.stopShare()
             PAUSE -> engine.pause(i.getBooleanExtra(EXTRA_ON, false))
             ROUTE -> { speaker.chosen(); route(i.getStringExtra(EXTRA_ID).orEmpty()) }
             CLOSE -> engine.close()
@@ -142,6 +145,21 @@ class CallService : LifecycleService() {
         if (!fromTelecom) lifecycleScope.launch { control?.answer(callType(v.videoCall)) }
     }
 
+    /**
+     * Android's leave to capture the screen has come. The service takes the screen's type before the capture starts (Android 14 and
+     * later ask that), and gives it back when the share is not taken up.
+     */
+    private fun shareScreen(grant: Intent) {
+        val v = engine.view.value ?: return
+        if (!v.shareable) return
+        show(ongoing(v), IN_CALL or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+        engine.share(ScreenGrant(grant))
+        engine.view.value?.let { if (!it.sharing) changed(it, it) }
+    }
+
+    /** What a call going on is to Android; while sharing, also a screen capture. */
+    private fun inCall(v: CallView) = if (v.sharing) IN_CALL or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION else IN_CALL
+
     /** Follows the call: the notification, the socket, Android's call system, and the service's own end. */
     private fun changed(before: CallView?, v: CallView?) {
         when {
@@ -172,13 +190,15 @@ class CallService : LifecycleService() {
             }
             Phase.OUTGOING, Phase.CONNECTING, Phase.ACTIVE -> {
                 if (v.mine) socket.open()
-                show(ongoing(v), IN_CALL)
+                show(ongoing(v), inCall(v))
                 if (v.phase == Phase.ACTIVE && before?.phase != Phase.ACTIVE && v.mine) lifecycleScope.launch { control?.setActive() }
             }
             Phase.ENDED -> {
                 socket.close()
                 disconnect(v)
-                show(ended(v), foreground.takeIf { it != 0 } ?: ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL)
+                // Never the screen's type: the capture is over, and Android refuses that type without one.
+                val type = foreground.takeIf { it != 0 } ?: ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL
+                show(ended(v), type and ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION.inv())
                 // An ending that waits to be read is closed by the screen; one nobody opens still goes after a while.
                 if (v.ending?.problem == true) lifecycleScope.launch { delay(UNREAD_ENDING_MS); if (engine.view.value === v) engine.close() }
             }
@@ -188,8 +208,8 @@ class CallService : LifecycleService() {
     /** A camera is on in a call that goes on, yours or theirs. */
     private fun filmed(v: CallView): Boolean = v.phase != Phase.ENDED && (v.camera && v.video == true || v.peerCamera)
 
-    /** There is something to look at: a camera, or their shared screen (which alone does not make it a video call by name). */
-    private fun pictured(v: CallView): Boolean = filmed(v) || v.phase != Phase.ENDED && v.peerScreen
+    /** There is something to look at: a camera, or a shared screen (which alone does not make it a video call by name). */
+    private fun pictured(v: CallView): Boolean = filmed(v) || v.phase != Phase.ENDED && (v.peerScreen || v.sharing)
 
     private fun callType(video: Boolean) = if (video) CallAttributesCompat.CALL_TYPE_VIDEO_CALL else CallAttributesCompat.CALL_TYPE_AUDIO_CALL
 
@@ -264,7 +284,7 @@ class CallService : LifecycleService() {
     private fun earLock() {
         val lock = ear ?: return
         val v = engine.view.value
-        val want = v != null && v.phase in setOf(Phase.OUTGOING, Phase.CONNECTING, Phase.ACTIVE) && routes.value.current?.kind == RouteKind.EARPIECE
+        val want = v != null && !v.sharing && v.phase in setOf(Phase.OUTGOING, Phase.CONNECTING, Phase.ACTIVE) && routes.value.current?.kind == RouteKind.EARPIECE
         if (want && !lock.isHeld) lock.acquire(EAR_MAX_MS)
         else if (!want && lock.isHeld) lock.release(PowerManager.RELEASE_FLAG_WAIT_FOR_NO_PROXIMITY)
     }
@@ -316,6 +336,7 @@ class CallService : LifecycleService() {
         .setContentTitle(v.peer.name)
         .setContentText(getString(when {
             v.downSince != null -> R.string.call_reconnecting
+            v.sharing -> R.string.call_sharing
             v.phase == Phase.ACTIVE -> if (filmed(v)) R.string.call_video else R.string.call_voice
             v.phase == Phase.CONNECTING -> R.string.call_connecting
             v.ringing -> R.string.call_ringing
@@ -326,6 +347,7 @@ class CallService : LifecycleService() {
         .setOngoing(true)
         .setSilent(true)
         .apply { v.connectedAt?.let { setUsesChronometer(true).setWhen(it).setShowWhen(true) } }
+        .apply { if (v.sharing) addAction(0, getString(R.string.call_stop_share), pending(STOP_SHARE)) }
         .setContentIntent(screen(null))
         .build()
 
@@ -407,6 +429,9 @@ class CallService : LifecycleService() {
         private const val ROUTE = "io.github.quaint666.gom.call.ROUTE"
         private const val CLOSE = "io.github.quaint666.gom.call.CLOSE"
         private const val ENDED = "io.github.quaint666.gom.call.ENDED"
+        private const val SHARE = "io.github.quaint666.gom.call.SHARE"
+        private const val STOP_SHARE = "io.github.quaint666.gom.call.STOP_SHARE"
+        private const val EXTRA_GRANT = "grant"
         private const val EXTRA_ID = "id"
         private const val EXTRA_CONVERSATION = "conversation"
         private const val EXTRA_NAME = "name"
@@ -440,6 +465,9 @@ class CallService : LifecycleService() {
         fun close(context: Context) = command(context, CLOSE)
         fun camera(context: Context, on: Boolean) = command(context, CAMERA) { putExtra(EXTRA_ON, on) }
         fun flip(context: Context) = command(context, FLIP)
+        /** Shares the screen; [grant] is what Android's question gave. */
+        fun share(context: Context, grant: Intent) = command(context, SHARE) { putExtra(EXTRA_GRANT, grant) }
+        fun stopShare(context: Context) = command(context, STOP_SHARE)
         fun pause(context: Context, on: Boolean) = command(context, PAUSE) { putExtra(EXTRA_ON, on) }
 
         /** The floating window's buttons, which Android sends to this service. */

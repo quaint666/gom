@@ -34,8 +34,18 @@ interface Connection {
     suspend fun camera(on: Boolean): Boolean
     /** Front camera or back. */
     fun flip()
+    /** The call has a stream to send this phone's screen on (section 2f). */
+    val screenSlot: Boolean
+    /** Told when Android ends the capture by itself: a locked screen, or the status bar's chip. */
+    var onShareEnded: () -> Unit
+    /** This phone's screen on that stream; false when it cannot be captured. */
+    suspend fun share(grant: ScreenGrant): Boolean
+    suspend fun unshare()
     fun close()
 }
+
+/** Android's leave to capture the screen, as its question gave it; only the connection looks inside. */
+class ScreenGrant(val data: Any)
 
 /**
  * Opens a call's connection, or null when the microphone cannot be had. [video] makes a video stream for the cameras with the offer,
@@ -93,6 +103,14 @@ data class CallView(
     val cameraRefused: Boolean = false,
     /** The camera stopped by itself. */
     val cameraStopped: Boolean = false,
+    /** Whether this call can carry your screen; null until that is known. */
+    val screenPossible: Boolean? = null,
+    /** You are sharing: from the leave given until it stops. */
+    val sharing: Boolean = false,
+    /** And your screen is going out: the server has agreed and the capture runs. */
+    val sending: Boolean = false,
+    /** Why your last try did not go through: the server's error, "network" or "capture_failed". */
+    val screenProblem: String? = null,
 )
 
 /** Their shared screen is shown, so a phone may be turned sideways to watch it (section 2f). */
@@ -127,6 +145,8 @@ class CallEngine(
         var told = false
         /** Camera changes run one at a time, so a quick off and on cannot leave two cameras open. */
         val camera = Mutex()
+        /** Screen changes too, so a stop never overtakes the start before it. */
+        val screen = Mutex()
     }
 
     private var cur: Current? = null
@@ -157,7 +177,7 @@ class CallEngine(
         if (c !== cur || c.view.phase == Phase.ENDED) return
         release(c)
         if (ending == null) { cur = null; state.value = null; return }
-        show(c) { it.copy(phase = Phase.ENDED, ending = ending, downSince = null, ringing = false) }
+        show(c) { it.copy(phase = Phase.ENDED, ending = ending, downSince = null, ringing = false, sharing = false, sending = false) }
         if (!ending.problem) later(c, CallProtocol.ENDED_MS) { close() }
     }
 
@@ -209,6 +229,7 @@ class CallEngine(
         val connection = media.open(servers, video, screen) { link -> scope.launch { onLink(c, link) } } ?: return null
         c.connection = connection
         connection.onCameraLost = { scope.launch { lost(c) } }
+        connection.onShareEnded = { scope.launch { if (c === cur) stopShare() } }
         return connection
     }
 
@@ -323,6 +344,7 @@ class CallEngine(
         val connection = connect(c, servers.data.iceServers, servers.data.video, servers.data.screen) ?: run { finish(c, Ending.NeedMic); return }
         renewLater(c, servers.data.seconds)
         possible(c, servers.data.video)
+        show(c) { it.copy(screenPossible = servers.data.screen && connection.screenSlot) }
         val offer = connection.offer()
         if (!live(c)) return
         val started = server.start(c.view.conversation, newId(), offer, c.view.videoCall && servers.data.video)
@@ -364,7 +386,7 @@ class CallEngine(
         renewLater(c, servers.data.seconds)
         val answer = connection.answer(offer)
         if (!live(c)) return
-        show(c) { it.copy(peerCamera = info.data.peerCamera, peerScreen = info.data.peerScreen) }
+        show(c) { it.copy(peerCamera = info.data.peerCamera, peerScreen = info.data.peerScreen, screenPossible = servers.data.screen && connection.screenSlot) }
         possible(c, connection.picture)
         deadline(c)
         when (val accepted = server.accept(id, answer)) {
@@ -421,6 +443,61 @@ class CallEngine(
         if (live(c) && c.filming) c.connection?.flip()
     }
 
+    /** Shares this phone's screen, with Android's leave for it: only in an answered call that can carry it, while they do not share. */
+    fun share(grant: ScreenGrant) {
+        val c = cur ?: return
+        if (!live(c) || !c.answered || !c.view.shareable) return
+        show(c) { it.copy(sharing = true, screenProblem = null) }
+        scope.launch { c.screen.withLock { send(c, grant) } }
+    }
+
+    /** Claims the turn and only then captures, as the page does (`screen.ts`); a try that does not go through gives the turn back. */
+    private suspend fun send(c: Current, grant: ScreenGrant) {
+        val connection = c.connection
+        val id = c.view.id
+        if (!live(c) || !c.view.sharing || connection == null || id == null) return
+        val claim = server.screen(id, true)
+        if (!live(c) || !c.view.sharing) return   // stopped meanwhile: what stopped it tells the server next
+        if (claim is Reply.Failed) {
+            show(c) { it.copy(sharing = false, screenProblem = claim.error ?: "network") }
+            // Unless the turn is someone else's, the server may have heard: give it back.
+            if (claim.error != "screen_taken") server.screen(id, false)
+            return
+        }
+        if (!connection.share(grant)) {
+            show(c) { it.copy(sharing = false, screenProblem = "capture_failed") }
+            server.screen(id, false)
+            return
+        }
+        if (live(c) && c.view.sharing) show(c) { it.copy(sending = true) }
+    }
+
+    fun stopShare() {
+        val c = cur ?: return
+        if (!live(c) || !c.view.sharing) return
+        show(c) { it.copy(sharing = false, sending = false) }
+        scope.launch {
+            c.screen.withLock {
+                c.connection?.unshare()
+                c.view.id?.let { server.screen(it, false) }
+            }
+        }
+    }
+
+    /** The server may have forgotten who is sharing (it restarted): says so again, and stops if the other side has the turn. */
+    private fun claimAgain(c: Current) {
+        scope.launch {
+            c.screen.withLock {
+                val id = c.view.id
+                if (!live(c) || !c.view.sharing || id == null) return@withLock
+                val claim = server.screen(id, true)
+                if ((claim as? Reply.Failed)?.error != "screen_taken" || !live(c) || !c.view.sharing) return@withLock
+                stopShare()
+                show(c) { it.copy(screenProblem = "screen_taken") }
+            }
+        }
+    }
+
     fun mute(on: Boolean) {
         val c = cur ?: return
         if (!live(c)) return
@@ -447,7 +524,7 @@ class CallEngine(
                 film(c)
             }
             is Frame.Camera -> show(c) { it.copy(peerCamera = f.on) }
-            is Frame.Screen -> show(c) { it.copy(peerScreen = f.on) }
+            is Frame.Screen -> show(c) { it.copy(peerScreen = f.on, screenProblem = it.screenProblem.takeUnless { p -> !f.on && p == "screen_taken" }) }
             is Frame.Sdp -> scope.launch { renegotiate(c, f.description) }
             is Frame.AnsweredElsewhere -> if (c.view.phase == Phase.INCOMING) finish(c, null)
             is Frame.Ended -> finish(c, endingOf(c, f.outcome))
@@ -470,6 +547,7 @@ class CallEngine(
             val info = (server.get(id) as? Reply.Ok)?.data ?: return@launch
             if (!live(c)) return@launch
             show(c) { it.copy(peerCamera = info.peerCamera, peerScreen = info.peerScreen) }
+            if (info.state != "ended") claimAgain(c)
             when {
                 info.state == "ended" -> finish(c, endingOf(c, info.outcome ?: "completed"))
                 c.view.mine && c.view.phase == Phase.OUTGOING && info.answer != null -> frame(Frame.Accepted(id, info.answer))

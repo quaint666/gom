@@ -1,0 +1,13 @@
+package io.github.quaint666.gom.calls
+
+/** The choices around sharing a screen (section 2f) that need no phone. */
+
+/** Before Android 15 a viewer sees notifications and typed passwords, so Gom asks first; from 15 the system hides them. */
+fun warnsBeforeSharing(sdk: Int): Boolean = sdk < 35
+
+/** Your screen can be shared now: the call is answered, every device can show it, and neither side is sharing. */
+val CallView.shareable: Boolean
+    get() = (phase == Phase.CONNECTING || phase == Phase.ACTIVE) && screenPossible == true && !peerScreen && !sharing
+
+/** Leaving the call screen floats it: there is a picture to look at, and you are not sharing (the window would be captured). */
+val CallView.floats: Boolean get() = !sharing && (camera && video == true || peerCamera || peerScreen)
