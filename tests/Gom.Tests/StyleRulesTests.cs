@@ -14,6 +14,18 @@ public partial class StyleRulesTests
     /// <summary>The parts still in the old look. Remove a part here in the same PR that restyles it.</summary>
     private static readonly string[] NotYet = [];
 
+    [Fact]
+    public void The_requests_row_lines_up_a_card_with_a_cover_has_no_gutter_and_an_open_row_menu_hides_the_time()
+    {
+        var dir = StylesDir();
+        // Both classes: the row is also a ".item.board", whose margin pushed it out to the side when this one lost to it.
+        Assert.Matches(@"\.item\.requests-row \{[^}]*margin: 0;", File.ReadAllText(Path.Combine(dir, "31-contacts.css")));
+        // A kept gutter stopped a card's cover short of its right edge.
+        Assert.Matches(@"dialog\.pcard:not\(:has\(\.pf-cover\)\)[^{}]*\{ scrollbar-gutter: stable; \}", File.ReadAllText(Path.Combine(dir, "10-base.css")));
+        Assert.Matches(@"@media not \(\(hover: hover\) and \(pointer: fine\)\) \{[\s\S]*?\.row:has\(\.row-more\[aria-expanded=""true""\]\) \.tm \{ visibility: hidden; \}", File.ReadAllText(Path.Combine(dir, "20-shell.css")));
+    }
+
+
     private static string StylesDir()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

@@ -72,6 +72,7 @@ button.item { inline-size: 100%; border-block: 0; border-inline-end: 0; backgrou
   .row:not(:has(.item.active)) .row-more:not(:focus-visible, [aria-expanded="true"]) { visibility: hidden; }
   .row-more { inline-size: 44px; block-size: 44px; inset-block-start: 50%; translate: 0 -50%; }
   .row:has(.item.active) .item { padding-inline-end: 50px; }
+  .row:has(.row-more[aria-expanded="true"]) .tm { visibility: hidden; }
 }
 
 

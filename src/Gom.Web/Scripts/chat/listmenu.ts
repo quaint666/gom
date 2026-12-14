@@ -95,6 +95,35 @@ export function createListMenu(page: Page, chat: ListMenuContext) {
         <button class="btn secondary small" type="button" data-cancel-leave @click=${closeRowMenu}>${say.chat.stay}</button></div>`;
   };
 
+  /** The menu's items in groups that belong together, a line between each; a group with nothing for this chat is left out. */
+  const groups = (c: Conversation, friend: string | null, unread: boolean) => {
+    const announce = c.kind === 'announce';
+    return [
+      [
+        chat.callable(c) ? menuItem('call-chat', icons.call(), say.calls.callShort, () => { rowMenu = null; chat.call(c); }) : nothing,
+        friend === null ? nothing : html`<a class="mi" role="menuitem" href=${`/groups/new?with=${encodeURIComponent(friend)}`} data-group-with>${icons.users()}<span>${say.chat.groupWith(c.title)}</span></a>`,
+      ],
+      [
+        announce ? nothing : c.pinned ? menuItem('unpin-chat', icons.pin(), say.chat.unpinChat, () => void setPinned(c, false)) : menuItem('pin-chat', icons.pin(), say.chat.pinChat, () => void setPinned(c, true)),
+        moves(c),
+        unread ? menuItem('mark-read', icons.checks(), say.chat.markRead, () => void markAllRead(c)) : menuItem('mark-unread', icons.unread(), say.chat.markUnread, () => void setMarkedUnread(c)),
+        chat.isMuted(c) ? menuItem('unmute-chat', icons.bell(), say.common.unmute, () => { rowMenu = null; chat.bell(c); })
+          : menuItem('mute-chat', icons.bellOff(), say.common.mute, () => { rowMenu = null; chat.bell(c); }),
+      ],
+      announce ? [] : [
+        menuItem('look-chat', icons.palette(), say.chat.lookMenu, () => { rowMenu = null; chat.look(c); }),
+        menuItem('words-chat', c.wordsHidden ? icons.unlock() : icons.lock(), c.wordsHidden ? say.chat.showWords : say.chat.hideWords, () => void rowAction(api.setWordsHidden(c.id, c.wordsHidden !== true))),
+        c.hidden ? menuItem('unhide-chat', icons.eye(), say.chat.unhide, () => void rowAction(api.setHidden(c.id, false)))
+          : menuItem('hide-chat', icons.eyeOff(), say.chat.hide, () => void hideConversation(c)),
+      ],
+      announce ? [] : [
+        c.kind === 'direct' && c.peer !== null && !c.peer.deleted ? menuItem('block-chat', icons.block(), say.common.block, () => { rowMenu = null; chat.askBlock(c.peer!.id); }, true) : nothing,
+        c.kind === 'group' ? menuItem('leave-chat', icons.signOut(), say.common.leaveGroup, () => { rowMenu = { ...rowMenu!, confirming: 'leave' }; update(); root.querySelector<HTMLElement>('[data-confirm-leave], [data-cancel-leave]')?.focus(); }, true) : nothing,
+        menuItem('clear-chat', icons.trash(), say.chat.clear, () => { rowMenu = { ...rowMenu!, confirming: 'clear' }; update(); root.querySelector<HTMLElement>('[data-confirm-clear]')?.focus(); }, true),
+      ],
+    ].filter((items) => items.some((item) => item !== nothing)).map((items) => html`<div class="mi-group">${items}</div>`);
+  };
+
   const rowMenuView = () => {
     const c = rowMenu === null ? undefined : chat.chat(rowMenu.id);
     if (c === undefined) return nothing;
@@ -108,22 +137,7 @@ export function createListMenu(page: Page, chat: ListMenuContext) {
         <p>${say.chat.clearQ}</p>
         <div class="ask"><button class="btn small" type="button" data-confirm-clear @click=${() => void clearConversation(c)}>${say.chat.deleteForMe}</button>
         <button class="btn secondary small" type="button" data-cancel-clear @click=${closeRowMenu}>${say.common.cancel}</button></div>` : rowMenu!.confirming === 'leave' ? leaveAsking(c) : html`
-        <div class="items-grid">
-        ${chat.callable(c) ? menuItem('call-chat', icons.call(), say.calls.callShort, () => { rowMenu = null; chat.call(c); }) : nothing}
-        ${friend === null ? nothing : html`<a class="mi" role="menuitem" href=${`/groups/new?with=${encodeURIComponent(friend)}`} data-group-with>${icons.users()}<span>${say.chat.groupWith(c.title)}</span></a>`}
-        ${c.kind === 'announce' ? nothing : c.pinned ? menuItem('unpin-chat', icons.pin(), say.chat.unpinChat, () => void setPinned(c, false)) : menuItem('pin-chat', icons.pin(), say.chat.pinChat, () => void setPinned(c, true))}
-        ${moves(c)}
-        ${c.kind === 'announce' ? nothing : html`${menuItem('look-chat', icons.palette(), say.chat.lookMenu, () => { rowMenu = null; chat.look(c); })}
-        ${menuItem('words-chat', icons.eyeOff(), c.wordsHidden ? say.chat.showWords : say.chat.hideWords, () => void rowAction(api.setWordsHidden(c.id, c.wordsHidden !== true)))}`}
-        ${unread ? menuItem('mark-read', icons.checks(), say.chat.markRead, () => void markAllRead(c)) : menuItem('mark-unread', icons.unread(), say.chat.markUnread, () => void setMarkedUnread(c))}
-        ${chat.isMuted(c) ? menuItem('unmute-chat', icons.bell(), say.common.unmute, () => { rowMenu = null; chat.bell(c); })
-          : menuItem('mute-chat', icons.bellOff(), say.common.mute, () => { rowMenu = null; chat.bell(c); })}
-        ${c.kind === 'announce' ? nothing : html`${c.hidden ? menuItem('unhide-chat', icons.eye(), say.chat.unhide, () => void rowAction(api.setHidden(c.id, false)))
-          : menuItem('hide-chat', icons.eyeOff(), say.chat.hide, () => void hideConversation(c))}
-        ${c.kind === 'direct' && c.peer !== null && !c.peer.deleted ? menuItem('block-chat', icons.block(), say.common.block, () => { rowMenu = null; chat.askBlock(c.peer!.id); }, true) : nothing}
-        ${c.kind === 'group' ? menuItem('leave-chat', icons.signOut(), say.common.leaveGroup, () => { rowMenu = { ...rowMenu!, confirming: 'leave' }; update(); root.querySelector<HTMLElement>('[data-confirm-leave], [data-cancel-leave]')?.focus(); }, true) : nothing}
-        ${menuItem('clear-chat', icons.trash(), say.chat.clear, () => { rowMenu = { ...rowMenu!, confirming: 'clear' }; update(); root.querySelector<HTMLElement>('[data-confirm-clear]')?.focus(); }, true)}`}
-        </div>
+        <div class="items-grid">${groups(c, friend, unread)}</div>
         <button class="btn secondary small close-menu" type="button" data-close-row-menu @click=${() => dismissMenu(root, closeRowMenu)}>${say.common.close}</button>`}
       </div>`;
   };

@@ -8260,3 +8260,65 @@ describe('chat: telling the server what has reached this device', () => {
     expect(said.mock.calls).toEqual([[C2, 4]]);
   });
 });
+
+describe('chat: small comforts', () => {
+  const setup = async (api: Record<string, unknown> = {}, recordVoice?: ChatDeps['recordVoice']) => {
+    const send = vi.fn(async () => ok({ ...msg(2, 'mom', 'x'), clientId: 'new-1' }));
+    const h = start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [msg(1, 'minh')] }, api: { send, ...api }, ...(recordVoice ? { recordVoice } : {}) });
+    await flush();
+    return { send, h, field: () => root.querySelector<HTMLTextAreaElement>('textarea')! };
+  };
+  const escape = (el: HTMLElement) => { el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); };
+
+  it('pressing the send button leaves the focus in the message field, so a phone keeps its keyboard', async () => {
+    await setup();
+    compose('chào');
+    await flush();
+    const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    root.querySelector('.composer button[type="submit"]')!.dispatchEvent(down);
+    expect(down.defaultPrevented).toBe(true);
+  });
+
+  it('the microphone that takes the send button’s place ignores a tap for half a second, so a double tap does not record', async () => {
+    const recordVoice = vi.fn(async () => 'denied' as const);
+    const { h } = await setup({}, recordVoice);
+    const mic = () => root.querySelector<HTMLButtonElement>('.composer [data-voice]')!;
+    compose('chào');
+    await flush();
+    root.querySelector<HTMLButtonElement>('.composer button[type="submit"]')!.click();
+    await flush();
+    mic().click();
+    await flush();
+    expect(recordVoice).not.toHaveBeenCalled();
+    h.timers.filter((t) => t.live && t.ms === 500).at(-1)!.fn();
+    mic().click();
+    await flush();
+    expect(recordVoice).toHaveBeenCalledOnce();
+  });
+
+  it('Escape takes back an answer being written, keeping the words', async () => {
+    const { field } = await setup();
+    root.querySelector<HTMLButtonElement>('button[data-reply], button[data-quick-reply]')!.click();
+    await flush();
+    compose('đang viết');
+    expect(root.querySelector('[data-replybar]')).not.toBeNull();
+    escape(field());
+    await flush();
+    expect(root.querySelector('[data-replybar]')).toBeNull();
+    expect(field().value).toBe('đang viết');
+  });
+
+  it('the list menu comes in groups that belong together', async () => {
+    start({ chats: [chat(C1, 'Minh')] });
+    await flush();
+    rows()[0]!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    await flush();
+    const groups = [...root.querySelectorAll('[data-conversation-menu] .mi-group')].map((g) => [...g.querySelectorAll('.mi')].map((i) => [...i.attributes].map((a) => a.name).find((n) => n.startsWith('data-'))));
+    expect(groups).toEqual([
+      ['data-group-with'],
+      ['data-pin-chat', 'data-mark-unread', 'data-mute-chat'],
+      ['data-look-chat', 'data-words-chat', 'data-hide-chat'],
+      ['data-block-chat', 'data-clear-chat'],
+    ]);
+  });
+});

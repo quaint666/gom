@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { placeMenu } from '../Scripts/menu.js';
+import { describe, expect, it, vi } from 'vitest';
+import { forgetHold, openedByHold, placeMenu } from '../Scripts/menu.js';
 
 /** A drawn menu of the given height (jsdom draws nothing, so its height is set by hand). */
 const menuOf = (height: number) => {
@@ -32,5 +32,22 @@ describe('a row menu\'s place', () => {
     const pop = menuOf(120);
     placeMenu(pop, undefined);
     expect(pop.style.getPropertyValue('--y')).toBe('');
+  });
+});
+
+describe('a held finger\'s menu', () => {
+  const touch = (type: string) => document.dispatchEvent(Object.assign(new Event(type), { pointerType: 'touch' }));
+
+  it('buzzes briefly as it opens, and only for a finger', () => {
+    const vibrate = vi.fn();
+    Object.defineProperty(navigator, 'vibrate', { value: vibrate, configurable: true });
+    forgetHold();
+    openedByHold();
+    expect(vibrate).not.toHaveBeenCalled();
+    touch('pointerdown');
+    openedByHold();
+    expect(vibrate).toHaveBeenCalledWith(10);
+    touch('pointerup');
+    forgetHold();
   });
 });
