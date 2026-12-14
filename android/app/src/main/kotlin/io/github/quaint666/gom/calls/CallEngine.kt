@@ -129,12 +129,19 @@ class CallEngine(
     private val state = MutableStateFlow<CallView?>(null)
     val view: StateFlow<CallView?> = state
 
+    private companion object {
+        /** [Current.offered] for an offer that never left. */
+        const val LOST = -1L
+    }
+
     private class Current(var view: CallView) {
         var connection: Connection? = null
         val jobs = mutableListOf<Job>()
         /** Hung up before the server gave the call its id: hung up as soon as it does. */
         var cancelled = false
         var rev = 0
+        /** When a restart's offer went out, [LOST] when it could not be sent; null before the first. */
+        var offered: Long? = null
         var ringSeconds = 0L
         var answered = false
         var paused = false
@@ -273,10 +280,15 @@ class CallEngine(
     private suspend fun restart(c: Current) {
         val connection = c.connection
         val id = c.view.id
-        if (!live(c) || connection == null || id == null || !connection.stable) return
+        if (!live(c) || connection == null || id == null) return
+        if (!connection.stable && !(connection.waitingForAnswer && offerLost(c))) return
+        c.offered = now()
         val offer = connection.offer(restart = true)
-        if (live(c)) server.sdp(id, "offer", offer)
+        if (live(c) && server.sdp(id, "offer", offer) is Reply.Failed) c.offered = LOST
     }
+
+    /** Whether the restart's offer still waiting will get no answer: it never left, or none has come in [CallProtocol.ANSWER_WAIT_MS]. */
+    private fun offerLost(c: Current): Boolean = c.offered.let { it != null && (it == LOST || now() - it >= CallProtocol.ANSWER_WAIT_MS) }
 
     /** A mid-call offer (the caller restarted) is answered; an answer (to my restart) is taken. Older ones are ignored. */
     private suspend fun renegotiate(c: Current, d: Description) {

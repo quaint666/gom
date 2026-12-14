@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { CONNECT_MS, ENDED_MS, GATHER_MS, GIVE_UP_MS, RECONNECT_AFTER_MS, RENEW_BEFORE_S } from '../Scripts/calls/call.js';
+import { CONNECT_MS, ENDED_MS, GATHER_MS, GIVE_UP_MS, RECONNECT_AFTER_MS, RECONNECT_EVERY_MS, RENEW_BEFORE_S } from '../Scripts/calls/call.js';
 import { fail, flush, ok } from './helpers.js';
 
 import { CHAT, ID, servers, info, setup, ringingOut } from './call-setup.js';
@@ -360,6 +360,34 @@ describe('calls: a network change', () => {
     pc.state('connected');
     await flush();
     expect(t.text()).not.toContain('Đang kết nối lại…');
+  });
+
+  const offersSent = (t: ReturnType<typeof setup>) => t.api.callSdp.mock.calls.filter((c) => c[1] === 'offer').length;
+  /** One check of the connection while it is down: the restart it may begin, gathered and sent. */
+  const check = async (t: ReturnType<typeof setup>, ms: number) => { await t.pass(ms); t.peers[0]!.gatherNow(); await flush(); await flush(); };
+
+  it('makes the offer again at the next check when it could not be sent, as with the network still away', async () => {
+    const t = setup();
+    await talking(t);
+    t.api.callSdp.mockResolvedValueOnce({ ok: false, status: 0, error: 'network' });
+    t.peers[0]!.state('disconnected');
+    await check(t, RECONNECT_AFTER_MS);
+    expect(offersSent(t)).toBe(1);
+    await check(t, RECONNECT_EVERY_MS);
+    expect(offersSent(t)).toBe(2);
+    expect(t.peers[0]!.restarts).toBe(2);
+  });
+
+  it('waits for the answer to an offer that was sent, and makes another when none comes in 15 s', async () => {
+    const t = setup();
+    await talking(t);
+    t.peers[0]!.state('disconnected');
+    await check(t, RECONNECT_AFTER_MS);
+    await check(t, RECONNECT_EVERY_MS);
+    await check(t, RECONNECT_EVERY_MS);
+    expect(offersSent(t)).toBe(1);
+    await check(t, RECONNECT_EVERY_MS);
+    expect(offersSent(t)).toBe(2);
   });
 
   it('a connection back on its own within 2 s is not restarted', async () => {

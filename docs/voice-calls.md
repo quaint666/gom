@@ -177,7 +177,8 @@ the app's way.
    touched the page, the ringing screen is still there.
 7. Each offer and answer waits up to 3 s for its addresses, then goes with what it has (no trickle ICE, as agreed in 2a).
 8. After a network change only the caller restarts the connection (`restartIce()` and a new offer through `/sdp`), when it
-   stays down about 2 s or fails, so the two never offer at once.
+   stays down about 2 s or fails, so the two never offer at once. An offer that cannot be sent is made again at the next check
+   (every 5 s); one that was sent and has no answer after 15 s is taken as lost, and another is made.
 9. At 2 h 50 min the page asks for a fresh relay login, applies it and restarts (decision 22).
 10. A microphone refused: "Gom cần micro để gọi" with how to allow it; the call does not start, or a ringing one is declined.
 11. With no relay set up, a direct connection only (decision 24); if that fails, "Không kết nối được". An answered call that

@@ -196,11 +196,24 @@ class CallEngineTest {
         advanceTimeBy(CallProtocol.RECONNECT_AFTER_MS + 1)
         assertEquals(listOf("offer restart"), s.connection.did)
         assertEquals("sdp offer v=0 offer2", s.server.asked.last())
+        // Sent: its answer is waited for before another is made.
+        advanceTimeBy(2 * CallProtocol.RECONNECT_EVERY_MS)
+        assertEquals(1, s.connection.did.count { it == "offer restart" })
         advanceTimeBy(CallProtocol.RECONNECT_EVERY_MS)
         assertEquals(2, s.connection.did.count { it == "offer restart" })
-        advanceTimeBy(CallProtocol.GIVE_UP_MS - CallProtocol.RECONNECT_EVERY_MS)   // the check at 62 s, the first past 60 s
+        advanceTimeBy(CallProtocol.GIVE_UP_MS - 3 * CallProtocol.RECONNECT_EVERY_MS)   // the check at 62 s, the first past 60 s
         assertEquals(Ending.Failed, s.view!!.ending)
         assertTrue("hangup $id" in s.server.asked)
+    }
+
+    @Test
+    fun an_offer_that_could_not_be_sent_is_made_again_at_the_next_check() = runTest {
+        val s = inCall(mine = true)
+        s.server.sdpFails = 1
+        s.link!!(Link.DOWN)
+        advanceTimeBy(CallProtocol.RECONNECT_AFTER_MS + 1)
+        advanceTimeBy(CallProtocol.RECONNECT_EVERY_MS)
+        assertEquals(2, s.connection.did.count { it == "offer restart" })
     }
 
     @Test
