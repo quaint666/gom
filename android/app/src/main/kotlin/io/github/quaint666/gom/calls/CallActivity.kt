@@ -5,6 +5,7 @@ import android.app.KeyguardManager
 import android.app.PictureInPictureParams
 import android.app.RemoteAction
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.Rect
 import android.graphics.drawable.Icon
@@ -77,6 +78,7 @@ class CallActivity : ComponentActivity() {
             message = { openChat(); CallService.close(this) },
             camera = ::camera,
             flip = { CallService.flip(this) },
+            turn = ::turn,
         )
         setContent {
             val view by CallService.view.collectAsState()
@@ -92,6 +94,7 @@ class CallActivity : ComponentActivity() {
             var seen = false
             CallService.view.collect { v ->
                 if (v != null) { seen = true; setPictureInPictureParams(floatingParams(v)) } else if (seen) finish()
+                if (v?.turnable != true) letTurnGo()
             }
         }
         lifecycleScope.launch {
@@ -148,6 +151,16 @@ class CallActivity : ComponentActivity() {
         } else CallService.camera(this, on)
     }
 
+    /** The button's turn of the screen for their shared screen: it holds also when the phone's rotation is locked. */
+    private fun turn(sideways: Boolean) {
+        requestedOrientation = if (sideways) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+    }
+
+    /** The screen goes back to following the phone: their screen has gone, or the call is minimised or over. */
+    private fun letTurnGo() {
+        if (requestedOrientation != ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED) requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    }
+
     /** A call with a picture floats when the screen is left (the home gesture too); it carries a mute and an end button. */
     private fun floatingParams(v: CallView): PictureInPictureParams {
         val going = v.phase in setOf(Phase.OUTGOING, Phase.CONNECTING, Phase.ACTIVE)
@@ -174,6 +187,7 @@ class CallActivity : ComponentActivity() {
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         floating = isInPictureInPictureMode
+        if (isInPictureInPictureMode) letTurnGo()   // the home gesture minimises too
     }
 
     override fun onStart() {
@@ -183,6 +197,7 @@ class CallActivity : ComponentActivity() {
 
     /** Back to the app, on the chat with them; the call goes on, floating when it has a picture. A call that has ended is closed. */
     private fun minimise() {
+        letTurnGo()
         val v = CallService.view.value
         if (v != null && v.phase != Phase.ENDED && floats(v) && enterPictureInPictureMode(floatingParams(v))) { openChat(); return }
         openChat()

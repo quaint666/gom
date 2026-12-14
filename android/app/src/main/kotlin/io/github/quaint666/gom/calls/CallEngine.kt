@@ -95,6 +95,9 @@ data class CallView(
     val cameraStopped: Boolean = false,
 )
 
+/** Their shared screen is shown, so a phone may be turned sideways to watch it (section 2f). */
+val CallView.turnable: Boolean get() = peerScreen && phase != Phase.INCOMING && phase != Phase.ENDED
+
 /**
  * One call at a time, as the page's `createCalls` (`Scripts/calls/call.ts`) runs it, without its screen: the call steps with the
  * server, the connection, keeping it alive, restarting it after a network change (the caller only), and renewing relay logins.

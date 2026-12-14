@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -34,22 +33,16 @@ import org.webrtc.RendererCommon
 import org.webrtc.VideoTrack
 
 /**
- * A call while they share their screen (section 2e): [header] on top, the screen whole in the room between, the two cameras small
- * below it (beside it on a phone on its side), and [controls] at the bottom. [cameras] is told the long and short side of a tile.
+ * A call held upright while they share their screen (section 2e): [header] on top, the screen whole in the room between, the two
+ * cameras small below it, and [controls] at the bottom. [cameras] is told the long and short side of a tile. Sideways is [SidePanel].
  */
 @Composable
 internal fun SharedScreen(track: VideoTrack, header: @Composable () -> Unit, cameras: @Composable (Dp, Dp) -> Unit, controls: @Composable ColumnScope.() -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
-        val sideways = maxWidth > maxHeight
+    Box(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
         Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             header()
-            if (sideways) Row(Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                ScreenPicture(track, Modifier.weight(1f).fillMaxHeight())
-                Column(Modifier.padding(start = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { cameras(88.dp, 62.dp) }
-            } else {
-                ScreenPicture(track, Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp))
-                Row(Modifier.padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) { cameras(148.dp, 104.dp) }
-            }
+            ScreenPicture(track, Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp))
+            Row(Modifier.padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) { cameras(148.dp, 104.dp) }
             controls()
         }
     }
