@@ -1,4 +1,5 @@
 import { html, type TemplateResult } from 'lit-html';
+import { live } from 'lit-html/directives/live.js';
 import { createZoomer, touchListeners } from '../zoom.js';
 
 /**
@@ -20,7 +21,7 @@ export function createScreenView(host: HTMLElement, reshape: (e: Event) => void)
   addEventListener('resize', () => zoomer.reset());
   return {
     // The stage clips the picture once it is bigger than as shown, so it never covers the name or the buttons.
-    picture: (stream) => html`<div class="call-stage"><video class="call-picture screen" autoplay playsinline .muted=${true} .srcObject=${stream} @loadedmetadata=${reshape} @resize=${reshape}
+    picture: (stream) => html`<div class="call-stage"><video class="call-picture screen" autoplay playsinline .muted=${true} .srcObject=${live(stream)} @loadedmetadata=${reshape} @resize=${reshape}
       @wheel=${wheel} @pointerdown=${zoomer.down} @pointermove=${zoomer.move} @pointerup=${zoomer.up} @pointercancel=${zoomer.up}
       @touchstart=${touch.start} @touchmove=${touch.move} @touchend=${touch.end} @touchcancel=${touch.end}></video></div>`,
     settle() {

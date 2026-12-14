@@ -1,4 +1,5 @@
 import { html, nothing, render, type TemplateResult } from 'lit-html';
+import { live as liveValue } from 'lit-html/directives/live.js';
 import type { Api, ErrorCode, Failure } from '../api.js';
 import type { CallFrame } from '../chat/live.js';
 import { callLength } from '../chat/model.js';
@@ -632,7 +633,8 @@ export function createCalls(deps: CallDeps): Calls {
       </div></div>`;
   }
 
-  const film = (cls: string, stream: MediaStream) => html`<video class=${cls} autoplay playsinline .muted=${true} .srcObject=${stream} @loadedmetadata=${reshape} @resize=${reshape}></video>`;
+  // `liveValue`: lit would set an object again on every draw, and a player given its stream again starts over, which flickers.
+  const film = (cls: string, stream: MediaStream) => html`<video class=${cls} autoplay playsinline .muted=${true} .srcObject=${liveValue(stream)} @loadedmetadata=${reshape} @resize=${reshape}></video>`;
 
   function screen(c: Current): TemplateResult {
     const down = c.downSince !== null;

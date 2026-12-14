@@ -490,3 +490,22 @@ describe('screen sharing: how their screen looks', () => {
     expect(wheel(t).style.transform).toBe(first);
   });
 });
+
+describe('screen sharing: the picture stays put', () => {
+  it('gives a player its stream once, not again on every redraw: each time would restart it, which flickers', async () => {
+    const t = desk();
+    await answered(t, true);
+    t.calls.frame({ kind: 'screen', id: ID, c: CHAT, on: true });
+    await settle();
+    const players = [...t.host.querySelectorAll('video')];
+    expect(players.length).toBeGreaterThan(1);   // their screen and your own camera
+    let again = 0;
+    for (const v of players) {
+      const stream = v.srcObject;
+      Object.defineProperty(v, 'srcObject', { configurable: true, get: () => stream, set: () => { again++; } });
+    }
+    await press(t, 'mute');
+    await press(t, 'mute');
+    expect(again).toBe(0);
+  });
+});
