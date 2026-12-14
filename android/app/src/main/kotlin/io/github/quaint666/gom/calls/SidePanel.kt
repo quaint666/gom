@@ -84,7 +84,8 @@ internal fun SidePanel(v: CallView, routes: Routes, pictures: VideoFeeds.Picture
         }
         Box(Modifier.width(1.dp).fillMaxHeight().background(SideColours.edge))
         BoxWithConstraints(Modifier.fillMaxHeight().background(SideColours.ground)
-            .padding(safeArea(WindowInsetsSides.End + WindowInsetsSides.Vertical))) {
+            // Android keeps the status bar over a call that goes on, whatever the app asks: the panel stays under it.
+            .padding(safeArea(WindowInsetsSides.End + WindowInsetsSides.Vertical, underStatusBar = true))) {
             val short = maxHeight < SHORT * LocalDensity.current.fontScale
             Column(Modifier.width(WIDTH).fillMaxHeight().then(if (short) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                 .padding(horizontal = 8.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -97,7 +98,10 @@ internal fun SidePanel(v: CallView, routes: Routes, pictures: VideoFeeds.Picture
     }
 }
 
-/** Android's status and navigation bars are away while this is shown; a swipe from the edge brings them for a moment. */
+/**
+ * Android's status and navigation bars are asked away while this is shown; a swipe from the edge brings them for a moment. While a
+ * call goes on Android's own system screen keeps the status bar drawn all the same.
+ */
 @Composable
 private fun FullHeight() {
     val view = LocalView.current
