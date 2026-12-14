@@ -24,4 +24,16 @@ class CallShareRulesTest {
             assertFalse(v.copy(sharing = true).floats)
         }
     }
+
+    /** A call screen out of sight hears of their share by its notification, once for each share (a banner over the screen would take its taps). */
+    @Test
+    fun their_share_alerts_once_and_only_with_the_call_screen_away() {
+        val shared = view().copy(peerScreen = true)
+        assertTrue(alertsShare(view(), shared, away = true))
+        assertFalse(alertsShare(view(), shared, away = false))
+        assertFalse(alertsShare(shared, shared.copy(muted = true), away = true))   // the same share, going on
+        assertFalse(alertsShare(shared, view(), away = true))                      // it ended
+        assertTrue(alertsShare(view(), shared, away = true))                       // and a second one
+        assertFalse(alertsShare(view(), shared.copy(phase = Phase.ENDED), away = true))
+    }
 }
