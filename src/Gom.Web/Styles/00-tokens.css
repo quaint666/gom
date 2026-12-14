@@ -14,6 +14,12 @@
   --on-btn: #FFFFFF;
   /* ending or declining a call */
   --hang: #B3261E;
+  /* The panel beside a shared screen on a phone held sideways: dark in every scheme, as the picture beside it is. */
+  --side-bg: #161B19;
+  --side-edge: #2C3330;
+  --side-key: #2A322F;
+  --side-muted: #AAB5B0;
+  --side-warn: #EBD3A6;
   /* A button that does something dangerous: solid red with white words, darker under the pointer and darker again pressed (white keeps 4.5:1 on all three). */
   --danger: light-dark(#B3261E, #C0392D);
   --danger-hover: light-dark(#9C2019, #A92F24);

@@ -256,6 +256,8 @@ flowchart TB
   (`CallSocket.kt`) and uses the web view's cookie, so there is no second sign-in (`CallServer.kt`).
 - Calls on the web page itself use the same server steps through `Scripts/calls/`, with the browser's own WebRTC; they work only
   while a Gom page is open.
+- A page on a phone held sideways shows their shared screen at full height with a panel beside it (`Scripts/calls/sidepanel.ts`);
+  upright, a button turns the phone where the browser can lock the orientation (`turn.ts`).
 
 ## 5. Four journeys
 

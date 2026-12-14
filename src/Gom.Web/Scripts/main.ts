@@ -20,6 +20,7 @@ import { createCalls, type Calls, type PeerLike } from './calls/call.js';
 import type { FloatingWindows } from './calls/float.js';
 import { mixSound } from './calls/mix.js';
 import { createRing } from './calls/ring.js';
+import { screenTurner } from './calls/turn.js';
 import { createPusher, type Pusher } from './push.js';
 import { attachPull, canPullList } from './pull.js';
 import { mountSignIn } from './pages/signin.js';
@@ -197,6 +198,8 @@ const webCalls: Calls | undefined = browserCanCall && SHELL_PAGES.includes(docum
       title: (text) => { document.title = text ?? ownTitle; },
       guardLeaving: (on) => { if (on) addEventListener('beforeunload', askBeforeLeaving); else removeEventListener('beforeunload', askBeforeLeaving); },
       phone: () => matchMedia('(pointer: coarse)').matches,
+      ...((turn) => (turn === undefined ? {} : { turn }))(screenTurner()),
+      sideways: () => matchMedia('(pointer: coarse) and (orientation: landscape)').matches,
       takesCalls: () => takesCallsHere(matchMedia('(pointer: coarse)').matches),
       now: () => performance.now(),
       timer: { set: (fn, ms) => window.setTimeout(fn, ms), clear: (id) => window.clearTimeout(id) },
@@ -204,6 +207,7 @@ const webCalls: Calls | undefined = browserCanCall && SHELL_PAGES.includes(docum
     });
     addEventListener('pagehide', () => made.leaving());
     document.addEventListener('visibilitychange', () => made.hidden(document.visibilityState === 'hidden'));
+    matchMedia('(orientation: landscape)').addEventListener('change', () => made.turned());
     return made;
   })() : undefined;
 const calls: Calls | undefined = webCalls ?? appPusher?.calls;

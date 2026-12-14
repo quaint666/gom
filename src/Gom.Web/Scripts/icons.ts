@@ -35,6 +35,8 @@ export const videoCamOff = () => icon(...VIDEO_CAM_PATHS, 'M3 3l18 18');
 const SCREEN_PATHS = ['M3 5h18v11H3z', 'M8 20h8M12 16v4'];
 export const screenShare = () => icon(...SCREEN_PATHS, 'M12 13V8M9.5 10.5L12 8l2.5 2.5');
 export const screenStop = () => icon(...SCREEN_PATHS, 'M9.5 8l5 5M14.5 8l-5 5');
+/** A phone turned a quarter, with the arrows of the turn. */
+export const turn = () => icon('M7 7h10a1 1 0 011 1v8a1 1 0 01-1 1H7a1 1 0 01-1-1V8a1 1 0 011-1z', 'M3 9a9 9 0 016-6M9 3H6M9 3v3', 'M21 15a9 9 0 01-6 6M15 21h3M15 21v-3');
 export const floatWindow = () => icon('M3 5h18v14H3z', 'M12 12h6v4h-6z');
 export const flipCamera = () => icon('M20 8a8 8 0 00-14-2L4 8', 'M4 3v5h5', 'M4 16a8 8 0 0014 2l2-2', 'M20 21v-5h-5');
 export const mic = () => icon('M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3z', 'M5 11a7 7 0 0014 0', 'M12 18v3');
