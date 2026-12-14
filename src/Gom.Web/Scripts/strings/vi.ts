@@ -4,6 +4,8 @@
  */
 /** An unread count as the list's badge shows it: past 99, "99+" (the server counts no further than 100). */
 const upTo99 = (n: number): string => (n > 99 ? '99+' : String(n));
+/** Said on the minimised call's bar, and as a sentence when a second sharer is refused. */
+const theyShare = (name: string): string => `${name} đang chia sẻ màn hình`;
 
 export const vi = {
   /** Dates and numbers are written as this locale writes them. */
@@ -522,7 +524,9 @@ export const vi = {
     noScreen: (name: string) => `${name} chưa xem được màn hình.`,
     noScreenHere: 'Cuộc gọi này không chia sẻ màn hình được. Một thiết bị còn dùng Gom bản cũ, có thể là của bạn.',
     nothingShared: 'Chưa chia sẻ màn hình nào. Nếu không thấy danh sách màn hình để chọn, hãy cho trình duyệt quyền chia sẻ màn hình.',
-    screenTaken: (name: string) => `${name} đang chia sẻ màn hình.`,
+    screenTaken: (name: string) => `${theyShare(name)}.`,
+    theyShare,
+    watch: 'Xem',
     cameraStopped: 'Máy ảnh đã dừng. Có thể ứng dụng khác đang dùng.',
     float: 'Cửa sổ nổi',
     flipCamera: 'Đổi máy ảnh',

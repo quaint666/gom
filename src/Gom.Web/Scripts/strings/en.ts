@@ -4,6 +4,8 @@ import type { Strings } from './vi.js';
 const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 /** An unread count as the list's badge shows it: past 99, "99+" (the server counts no further than 100). */
 const upTo99 = (n: number): string => (n > 99 ? '99+' : String(n));
+/** Said on the minimised call's bar, and as a sentence when a second sharer is refused. */
+const theyShare = (name: string): string => `${name} is sharing their screen`;
 
 /** Every piece of text the pages show, in English. Same shape as vi.ts: a line missing here is a build error. */
 export const en: Strings = {
@@ -518,7 +520,9 @@ export const en: Strings = {
     noScreen: (name: string) => `${name} can't see a shared screen yet.`,
     noScreenHere: "A screen can't be shared in this call. A device, maybe one of yours, still has an older Gom.",
     nothingShared: 'No screen was shared. If no list of screens came up, let your browser share the screen.',
-    screenTaken: (name: string) => `${name} is sharing their screen.`,
+    screenTaken: (name: string) => `${theyShare(name)}.`,
+    theyShare,
+    watch: 'Watch',
     cameraStopped: 'The camera stopped. Another app may be using it.',
     float: 'Floating window',
     flipCamera: 'Switch camera',

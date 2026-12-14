@@ -194,3 +194,60 @@ describe('the panel beside their screen, sideways', () => {
     expect(t.host.querySelector('.side-note')!.textContent).toContain('Gom cần máy ảnh');
   });
 });
+
+describe('their screen while the call is minimised', () => {
+  const bar = (t: T) => t.host.querySelector('.call-bar')!.textContent!.replace(/\s+/g, ' ').trim();
+  const opener = (t: T) => t.host.querySelector<HTMLButtonElement>('.cb-open')!;
+
+  async function minimised(over: Over = {}) {
+    const t = await watching(over);
+    await theirScreen(t, false);
+    await press(t, 'minimise');
+    return t;
+  }
+
+  it('says on the bar that they share, and offers to watch', async () => {
+    const t = await minimised();
+    expect(bar(t)).toBe('Mẹ· 0:00');
+    await theirScreen(t, true);
+    expect(bar(t)).toContain('Mẹ đang chia sẻ màn hình');
+    expect(bar(t)).toContain('Xem');
+    expect(bar(t)).not.toContain('0:00');
+    expect(opener(t).getAttribute('aria-label')).toBe('Mẹ đang chia sẻ màn hình. Xem');
+    // One button, not two: the whole bar opens the call.
+    expect(t.host.querySelectorAll('.call-bar button')).toHaveLength(1);
+  });
+
+  it('opens the call, on their screen, when tapped', async () => {
+    const t = await minimised();
+    await theirScreen(t, true);
+    opener(t).click();
+    await settle();
+    expect(t.host.querySelector('.call-bar')).toBeNull();
+    expect(t.host.querySelector('.call-screen .call-stage video')).not.toBeNull();
+  });
+
+  it('goes back to the name and time when they stop', async () => {
+    const t = await minimised();
+    await theirScreen(t, true);
+    await theirScreen(t, false);
+    expect(bar(t)).toBe('Mẹ· 0:00');
+    expect(opener(t).getAttribute('aria-label')).toBe('Quay lại cuộc gọi với Mẹ');
+  });
+
+  it('says so on a computer too, and keeps the muted mark', async () => {
+    const t = await watching({ phone: false });
+    await press(t, 'mute');
+    await press(t, 'minimise');
+    expect(bar(t)).toContain('Mẹ đang chia sẻ màn hình');
+    expect(opener(t).querySelectorAll('svg')).toHaveLength(2);   // the screen, and the crossed mic
+  });
+
+  it('says reconnecting while the connection is down, not that they share', async () => {
+    const t = await minimised();
+    await theirScreen(t, true);
+    t.peers[0]!.state('disconnected');
+    await settle();
+    expect(bar(t)).toBe('Mẹ· Đang kết nối lại…');
+  });
+});

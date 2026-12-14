@@ -734,11 +734,14 @@ export function createCalls(deps: CallDeps): Calls {
 
   /** The call minimised: a bar across the top of the chat page; a tap anywhere on it brings the call back. It has no buttons of its own: the call is ended from the full screen. */
   function bar(c: Current): TemplateResult {
+    // Their screen is not to be missed: it takes the place of the name and time, with the word that a tap shows it.
+    const shared = going(c) && c.downSince === null && c.screen.theirs !== null ? say.calls.theyShare(c.peer.name) : null;
     return html`<div class="call-bar" data-call-bar>
-      <button class="cb-open" type="button" data-call="open" aria-label=${say.calls.backTo(c.peer.name)} @click=${() => minimise(c, false)}>
-        ${icons.call()}<b>${c.peer.name}</b><span>· ${statusOf(c)}</span>${c.muted ? icons.micOff() : nothing}
+      <button class="cb-open" type="button" data-call="open" aria-label=${shared !== null ? `${shared}. ${say.calls.watch}` : say.calls.backTo(c.peer.name)} @click=${() => minimise(c, false)}>
+        ${shared !== null ? html`${icons.screenShare()}<b>${shared}</b>` : html`${icons.call()}<b>${c.peer.name}</b><span>· ${statusOf(c)}</span>`}${c.muted ? icons.micOff() : nothing}
         ${c.video.mine !== null ? html`<span class="cb-cam" role="img" aria-label=${say.calls.cameraOn} title=${say.calls.cameraOn}>${icons.videoCam()}</span>` : nothing}
-        ${c.screen.sharing ? html`<span class="cb-cam" role="img" aria-label=${say.calls.screenOn} title=${say.calls.screenOn}>${icons.screenShare()}</span>` : nothing}</button>
+        ${c.screen.sharing ? html`<span class="cb-cam" role="img" aria-label=${say.calls.screenOn} title=${say.calls.screenOn}>${icons.screenShare()}</span>` : nothing}
+        ${shared !== null ? html`<span class="cb-see">${say.calls.watch}</span>` : nothing}</button>
     </div>`;
   }
 
