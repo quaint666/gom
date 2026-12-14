@@ -13,7 +13,7 @@
 #
 # Every base image is pinned by tag and digest (the same as Peekbox's, checked on 2026-11-20). Bump them on purpose, together:
 # the runtime must not be older than the EF packages in the csproj (10.0.15).
-FROM node:26.14.0-alpine3.24@sha256:0b8e30cad39525bc7475b098af04fae90f37a981945a51bc129288087ec9129f AS assets
+FROM node:26.15.0-alpine3.24@sha256:5ad993aa6dbdfde1ee44f2e9d3cfba127e9985815965d4269b7ade77b54a8392 AS assets
 
 WORKDIR /build
 COPY src/Gom.Web/package.json src/Gom.Web/package-lock.json ./
@@ -25,7 +25,7 @@ COPY src/Gom.Web/wwwroot/theme-init.js ./wwwroot/
 # The check fails the build if nothing came out.
 RUN npm run build && [ -s wwwroot/js/main.js ] && [ -s wwwroot/js/video.js ] && [ -s wwwroot/assets.json ]
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0.404-alpine3.24@sha256:0294f285d062afacc8b5f6d7febb0cd4ee879320e5585fa15f2f4ebf1feb9ba7 AS restore
+FROM mcr.microsoft.com/dotnet/sdk:10.0.405-alpine3.24@sha256:044eb0d119adb0b9f8a2a9ad039742d61aa70ff17a8e9d67648464250da0193e AS restore
 
 WORKDIR /src
 # Restore first: this layer is reused until a package changes.
@@ -63,7 +63,7 @@ RUN ConnectionStrings__Default="Host=placeholder;Database=placeholder" \
 # Vietnamese). krb5-libs: without it the database driver prints "Cannot load library libgssapi_krb5.so.2" when it connects.
 # fontconfig: the picture library's native part (SkiaSharp, for making uploaded pictures smaller) is linked against it, even though
 # no text is ever drawn; without it the first upload fails with "Unable to load shared library 'libSkiaSharp'".
-FROM mcr.microsoft.com/dotnet/aspnet:10.0.15-alpine3.24@sha256:21c3f9798416cba4c0576a947c286231cb71ea2884896cb968253f5c9668f930 AS web
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16-alpine3.24@sha256:9dd98219c969bce690111b002347724bbcb903c4604ec3bd09b452ed640b816a AS web
 RUN apk add --no-cache icu-libs icu-data-full tzdata krb5-libs fontconfig
 ENV DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=false
 WORKDIR /app
