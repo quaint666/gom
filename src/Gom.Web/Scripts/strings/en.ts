@@ -522,6 +522,8 @@ export const en: Strings = {
     cameraStopped: 'The camera stopped. Another app may be using it.',
     float: 'Floating window',
     flipCamera: 'Switch camera',
+    turnSide: 'Turn sideways',
+    turnUp: 'Turn upright',
     needCamera: 'Gom needs the camera for video. Allow it for this page in your browser settings.',
     voiceCall: 'Voice call',
     noAnswer: 'No answer',

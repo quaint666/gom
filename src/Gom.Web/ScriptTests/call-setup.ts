@@ -70,7 +70,7 @@ export class FakePeer implements PeerLike {
 
 export function fakeTrack() { return { enabled: true, stopped: false, contentHint: '', onended: null as (() => void) | null, stop() { this.stopped = true; } }; }
 
-export function setup(over: { api?: Partial<{ [K in keyof CallApi]: ReturnType<typeof vi.fn> }>; mic?: () => Promise<MediaStream>; phone?: boolean; takesCalls?: boolean; camera?: (facing: string) => Promise<MediaStream>; cameraCount?: number; floating?: boolean; display?: false | (() => Promise<MediaStream>); restrictsOwnAudio?: boolean; screenSound?: boolean; mix?: CallDeps['mix'] } = {}) {
+export function setup(over: { api?: Partial<{ [K in keyof CallApi]: ReturnType<typeof vi.fn> }>; mic?: () => Promise<MediaStream>; phone?: boolean; takesCalls?: boolean; camera?: (facing: string) => Promise<MediaStream>; cameraCount?: number; floating?: boolean; display?: false | (() => Promise<MediaStream>); restrictsOwnAudio?: boolean; screenSound?: boolean; mix?: CallDeps['mix']; sideways?: boolean; turn?: false } = {}) {
   const host = document.createElement('div');
   document.body.replaceChildren(host);
   const peers: FakePeer[] = [];
@@ -114,6 +114,8 @@ export function setup(over: { api?: Partial<{ [K in keyof CallApi]: ReturnType<t
     callScreen: vi.fn(async () => ok(undefined)),
     ...over.api,
   };
+  const turn = { lock: vi.fn(async () => undefined), unlock: vi.fn() };
+  let sideways = over.sideways ?? false;
   const ring = { incoming: vi.fn<() => void>(), outgoing: vi.fn<() => void>(), stop: vi.fn<() => void>() };
   const deps: CallDeps & { ring: typeof ring } = {
     api: api as unknown as CallApi, host,
@@ -131,6 +133,8 @@ export function setup(over: { api?: Partial<{ [K in keyof CallApi]: ReturnType<t
     guardLeaving: vi.fn(),
     phone: () => over.phone ?? false,
     takesCalls: () => over.takesCalls ?? true,
+    ...(over.turn === false ? {} : { turn }),
+    sideways: () => sideways,
     now: () => clock,
     timer: { set: (fn, ms) => { const id = nextTimer++; timers.set(id, { at: clock + ms, fn }); return id; }, clear: (id) => { timers.delete(id); } },
     newId: () => 'client-1',
@@ -166,8 +170,10 @@ export function setup(over: { api?: Partial<{ [K in keyof CallApi]: ReturnType<t
   };
   const calls = createCalls(deps);
   const text = () => host.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  /** The phone is turned (or turned back): what `sideways()` answers, and the page told so. */
+  const side = (on: boolean) => { sideways = on; calls.turned(); };
   const press = async (which: string) => { host.querySelector<HTMLButtonElement>(`[data-call="${which}"]`)!.click(); await flush(); };
-  return { calls, api, deps, host, peers, track, cameras, screens, mixes, pass, text, press, windows, auto };
+  return { calls, api, deps, host, peers, track, cameras, screens, mixes, pass, text, press, windows, auto, turn, side };
 }
 
 /** Calls and waits until the offer has gone and it rings on the other side. */

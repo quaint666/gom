@@ -12,6 +12,7 @@ import type { Mix } from './mix.js';
 import { createCallScreenShare, type AudioSender, type CallScreenShare } from './screen.js';
 import { createScreenView } from './screenview.js';
 import { shapePictures } from './shape.js';
+import type { Turner } from './turn.js';
 import { createCallVideo, type CallVideo, type Facing, type VideoPeer } from './video.js';
 
 /**
@@ -73,6 +74,10 @@ export interface CallDeps {
   guardLeaving(on: boolean): void;
   /** A phone's browser: the call screen asks to keep Gom on screen, since a page in the background loses the microphone. */
   phone(): boolean;
+  /** Turns the phone (`turn.ts`); absent where the browser cannot. */
+  turn?: Turner;
+  /** A phone held sideways. */
+  sideways(): boolean;
   /** Whether this browser rings for a call (`calls/here.ts`); when not, a call to you rings elsewhere and is not shown here. */
   takesCalls(): boolean;
   /** Milliseconds, any steady clock. */
@@ -90,6 +95,8 @@ export interface Calls {
   video(): boolean;
   /** The page went out of sight, or came back: the camera is not left filming. */
   hidden(on: boolean): void;
+  /** The phone was turned: drawn again for the way it is held now. */
+  turned(): void;
   /** A call frame from the socket. */
   frame(frame: CallFrame): void;
   /** The socket came back: what a call missed while it was away is asked for. */
@@ -158,6 +165,8 @@ export function createCalls(deps: CallDeps): Calls {
   const live = (c: Current | null): c is Current => c !== null && c === cur && c.phase !== 'ended';
 
   let pageHidden = false;
+  /** The turn button was pressed and the phone has not been let go since. */
+  let turnedByUs = false;
   /**
    * On a phone the camera films only while the call is on screen. At a computer it stays on while you look at something else (another
    * tab, the call as a bar), which the bar says.
@@ -201,7 +210,15 @@ export function createCalls(deps: CallDeps): Calls {
     else if (float.open) minimise(c, true);
   }
 
+  /** A turn lasts only while their screen is in front of you: gone, minimised or the call over, the phone is let go. */
+  function letTurnGo(): void {
+    if (!turnedByUs || (cur !== null && !cur.minimised && going(cur) && cur.screen.theirs !== null)) return;
+    turnedByUs = false;
+    deps.turn!.unlock();
+  }
+
   function draw(): void {
+    letTurnGo();
     render(cur === null ? nothing : cur.minimised ? bar(cur) : screen(cur), deps.host);
     screenView.settle();
     shapePictures(deps.host);
@@ -570,6 +587,17 @@ export function createCalls(deps: CallDeps): Calls {
     }, off ? { off } : { pressed: on });
   }
 
+  /** The way out of how the phone is held now; the word follows the real orientation, however it came about. */
+  function turn(): void {
+    turnedByUs = true;
+    void deps.turn!.lock(deps.sideways() ? 'portrait' : 'landscape');
+  }
+
+  function turnButton(): TemplateResult {
+    return html`<div class="call-turn-row"><button class="call-turn" type="button" data-call="turn" @click=${turn}>
+      ${icons.turn()}<span>${deps.sideways() ? say.calls.turnUp : say.calls.turnSide}</span></button></div>`;
+  }
+
   /** The line under the name: the time while connected, "reconnecting" while the connection is down, else what is happening. */
   const statusOf = (c: Current): string => c.downSince !== null ? say.calls.reconnecting
     : c.phase === 'active' && c.connectedAt !== null ? callLength(Math.round((deps.now() - c.connectedAt) / 1000)) : c.status;
@@ -662,6 +690,7 @@ export function createCalls(deps: CallDeps): Calls {
           : going(c) && c.screen.nothingShared ? html`<p class="call-note" role="status">${say.calls.nothingShared}</p>`
           : going(c) && c.screen.sharing ? html`<p class="call-note" role="status">${say.calls.sharing(c.peer.name)}</p>`
           : deps.phone() && going(c) ? html`<p class="call-note">${say.calls.keepOpen}</p>` : nothing}
+        ${shared !== null && deps.phone() && deps.turn !== undefined ? turnButton() : nothing}
         ${controls(c)}
       </div></div>`;
   }
@@ -681,6 +710,7 @@ export function createCalls(deps: CallDeps): Calls {
     start,
     video: () => true,
     hidden(on) { pageHidden = on; if (cur !== null) watch(cur); },
+    turned: () => draw(),
     frame(f) {
       const c = cur;
       if (f.kind === 'incoming') {

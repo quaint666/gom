@@ -215,6 +215,7 @@ export function createAppPusher(port: AppPort, w: Window & typeof globalThis = w
       ready: () => hello?.calls === true,
       video: () => hello?.video === true,
       hidden: () => undefined,
+      turned: () => undefined,
       async start(conversation: string, peer: CallPeer, video = false) {
         if (hello?.calls === true) send({ t: 'call', c: conversation, name: peer.name, avatar: peer.avatar ?? null, ...(video ? { video: true } : {}) });
       },
