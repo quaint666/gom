@@ -905,6 +905,11 @@ export const en: Strings = {
     version: (version: string): string => `Version ${version}`,
     latest: (version: string): string => `Latest: v${version}`,
     releases: [
+      { version: '3.3.1', items: [
+        'Fixed: on some phones, such as a Samsung in dark mode, the words on the "Stop sharing" and "Watch" buttons of the call notification could not be read.',
+        'While you share your screen, "Stop sharing" is in a notification of its own. When the other person starts sharing, tap the call notification to watch.',
+        'To get these fixes, update the Gom app from Google Play.',
+      ] },
       { version: '3.3.0', items: [
         'Screen sharing from the Android app: in a one-to-one call, press Share, then choose one app or the whole screen. The sound of music, video and games on the phone goes with it, where that app allows it. Locking the phone stops the sharing.',
         'Watch a shared screen sideways: turn your phone, or press Turn sideways. The screen takes the full height, with the buttons beside it. On an iPhone, turn the phone yourself.',

@@ -51,6 +51,15 @@ Between releases, staging may run newer code than its number says: the number mo
 
 ## What's new
 
+### 3.3.1 (14 December 2026)
+
+Fixes to 3.3.0's screen sharing (#460, #461). On Samsung's One UI in dark mode the second button on a call's notification is white on
+white, so neither "Stop sharing" nor "Watch" could be read (seen on a phone). "Stop sharing" now has a notification of its own while
+you share; "Watch" is gone, as a tap on the call's notification opens it. The side panel's English "Turn upright" reads "Rotate". No
+migration, no new setting, no new permission. The Android app moves to 3.3.1 (version code 30301).
+
+Checked: the app's, the page's and the server's tests. Not seen: the new notification on a Samsung phone.
+
 ### 3.3.0 (14 December 2026)
 
 Screen sharing finished for one-to-one calls (#446 to #453; the design is `docs/voice-calls.md`, sections 2e and 2f). The Android app

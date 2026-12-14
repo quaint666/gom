@@ -919,6 +919,11 @@ export const vi = {
     version: (version: string): string => `Bản ${version}`,
     latest: (version: string): string => `Mới nhất: v${version}`,
     releases: [
+      { version: '3.3.1', items: [
+        'Sửa lỗi: trên một số điện thoại, như Samsung ở chế độ tối, chữ trên nút "Dừng chia sẻ" và nút "Xem" trong thông báo cuộc gọi không đọc được.',
+        'Khi bạn chia sẻ màn hình, "Dừng chia sẻ" nằm ở một thông báo riêng. Khi người kia bắt đầu chia sẻ, chạm vào thông báo cuộc gọi để xem.',
+        'Để nhận các sửa lỗi này, hãy cập nhật ứng dụng Gom từ Google Play.',
+      ] },
       { version: '3.3.0', items: [
         'Chia sẻ màn hình từ ứng dụng Android: trong cuộc gọi riêng, bấm "Chia sẻ" rồi chọn một ứng dụng hoặc cả màn hình. Tiếng nhạc, phim, trò chơi trên máy cũng được gửi theo, nếu ứng dụng đó cho phép. Khóa máy thì việc chia sẻ tự dừng.',
         'Xem màn hình được chia sẻ theo chiều ngang: xoay điện thoại, hoặc bấm "Xoay ngang". Màn hình chiếm cả chiều cao, các nút nằm bên cạnh. Trên iPhone thì tự xoay máy.',
