@@ -142,6 +142,8 @@ class CallEngine(
         var rev = 0
         /** When a restart's offer went out, [LOST] when it could not be sent; null before the first. */
         var offered: Long? = null
+        /** Looks for a restart's answer until it is taken. */
+        var chase: Job? = null
         var ringSeconds = 0L
         var answered = false
         var paused = false
@@ -283,8 +285,24 @@ class CallEngine(
         if (!live(c) || connection == null || id == null) return
         if (!connection.stable && !(connection.waitingForAnswer && offerLost(c))) return
         c.offered = now()
+        chase(c)
         val offer = connection.offer(restart = true)
         if (live(c) && server.sdp(id, "offer", offer) is Reply.Failed) c.offered = LOST
+    }
+
+    /**
+     * A restart is not over until its answer is in, also when this side is connected again: the offer may never have arrived, and the
+     * other side is then still down. Looks again every [CallProtocol.RECONNECT_EVERY_MS] until the answer is taken.
+     */
+    private fun chase(c: Current) {
+        if (c.chase?.isActive == true) return
+        c.chase = scope.launch {
+            do {
+                delay(CallProtocol.RECONNECT_EVERY_MS)
+                if (!live(c) || c.connection?.waitingForAnswer != true) break
+                restart(c)
+            } while (true)
+        }.also { c.jobs += it }
     }
 
     /** Whether the restart's offer still waiting will get no answer: it never left, or none has come in [CallProtocol.ANSWER_WAIT_MS]. */

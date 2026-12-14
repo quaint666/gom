@@ -217,6 +217,17 @@ class CallEngineTest {
     }
 
     @Test
+    fun an_offer_that_never_left_is_still_sent_once_this_side_is_connected_again() = runTest {
+        val s = inCall(mine = true)
+        s.server.sdpFails = 1
+        s.link!!(Link.DOWN)
+        advanceTimeBy(CallProtocol.RECONNECT_AFTER_MS + 1)
+        s.link!!(Link.CONNECTED)
+        advanceTimeBy(CallProtocol.RECONNECT_EVERY_MS + 1)
+        assertEquals(2, s.connection.did.count { it == "offer restart" })
+    }
+
+    @Test
     fun the_person_called_never_restarts_but_answers_the_callers_newest_offer() = runTest {
         val s = inCall(mine = false)
         s.link!!(Link.DOWN)

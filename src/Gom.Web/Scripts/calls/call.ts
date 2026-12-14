@@ -151,6 +151,8 @@ interface Current {
   rev: number;
   /** A restart's offer: when it went out, or 'lost' when it could not be sent; null before the first. */
   offered: number | 'lost' | null;
+  /** Whether a restart's answer is being looked for. */
+  chasing: boolean;
   ringSeconds: number;
   video: CallVideo;
   screen: CallScreenShare;
@@ -361,12 +363,28 @@ export function createCalls(deps: CallDeps): Calls {
     const pc = c.pc;
     if (!live(c) || pc === null || c.id === null || (pc.signalingState !== 'stable' && !(pc.signalingState === 'have-local-offer' && offerLost(c)))) return;
     c.offered = deps.now();
+    chase(c);
     pc.restartIce?.();
     await pc.setLocalDescription(await pc.createOffer({ iceRestart: true }));
     const sdp = await gathered(pc, true);
     if (!live(c) || c.id === null) return;
     const sent = await deps.api.callSdp(c.id, 'offer', sdp);
     if (!sent.ok) c.offered = 'lost';
+  }
+
+  /**
+   * A restart is not over until its answer is in, also when this side is connected again: the offer may never have arrived, and the other
+   * side is then still down. Looks again every RECONNECT_EVERY_MS until the answer is taken.
+   */
+  function chase(c: Current): void {
+    if (c.chasing) return;
+    c.chasing = true;
+    const next = () => c.timers.push(deps.timer.set(() => {
+      if (!live(c) || (c.pc?.signalingState !== 'have-local-offer')) { c.chasing = false; return; }
+      void restart(c);
+      next();
+    }, RECONNECT_EVERY_MS));
+    next();
   }
 
   /** Whether the restart's offer still waiting will get no answer: it never left, or none has come in ANSWER_WAIT_MS. */
@@ -433,7 +451,7 @@ export function createCalls(deps: CallDeps): Calls {
   /** A call as it begins, before anything has happened to it. */
   function fresh(over: Pick<Current, 'id' | 'conversation' | 'peer' | 'mine' | 'phase' | 'status' | 'videoCall'>): Current {
     const c: Current = { ...over, problem: false, muted: false, connectedAt: null, pc: null, stream: null, timers: [], cancelled: false, minimised: false,
-      downSince: null, rev: 0, offered: null, ringSeconds: 45, cannot: null, video: newVideo(() => c), screen: newScreen(() => c), sound: null };
+      downSince: null, rev: 0, offered: null, chasing: false, ringSeconds: 45, cannot: null, video: newVideo(() => c), screen: newScreen(() => c), sound: null };
     if (over.videoCall) c.video.want(true);
     watch(c);
     return c;

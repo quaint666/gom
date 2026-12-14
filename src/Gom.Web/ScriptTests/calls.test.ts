@@ -378,6 +378,17 @@ describe('calls: a network change', () => {
     expect(t.peers[0]!.restarts).toBe(2);
   });
 
+  it('still sends an offer that never left once its own side is connected again: the other side may not be', async () => {
+    const t = setup();
+    await talking(t);
+    t.api.callSdp.mockResolvedValueOnce({ ok: false, status: 0, error: 'network' });
+    t.peers[0]!.state('disconnected');
+    await check(t, RECONNECT_AFTER_MS);
+    t.peers[0]!.state('connected');
+    await check(t, RECONNECT_EVERY_MS);
+    expect(offersSent(t)).toBe(2);
+  });
+
   it('waits for the answer to an offer that was sent, and makes another when none comes in 15 s', async () => {
     const t = setup();
     await talking(t);
