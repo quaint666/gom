@@ -51,10 +51,13 @@ class WebRtcMedia(context: Context) : Media {
         initialize(app)
         val voice = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
+        // Idle until the screen is shared: then the phone's own sound goes into the microphone's buffers.
+        val sound = SoundMix()
         val adm = JavaAudioDeviceModule.builder(app)
             .setUseHardwareAcousticEchoCanceler(true)
             .setUseHardwareNoiseSuppressor(true)
             .setAudioAttributes(voice)
+            .setAudioBufferCallback { buffer, _, channels, sampleRate, bytes, capturedAt -> sound.add(buffer, bytes, sampleRate, channels); capturedAt }
             .createAudioDeviceModule()
         val factory = PeerConnectionFactory.builder().setAudioDeviceModule(adm)
             .setVideoEncoderFactory(DefaultVideoEncoderFactory(VideoFeeds.egl.eglBaseContext, true, true))
@@ -62,7 +65,7 @@ class WebRtcMedia(context: Context) : Media {
             .createPeerConnectionFactory()
         val source = factory.createAudioSource(MediaConstraints())
         val track = factory.createAudioTrack("mic", source)
-        return RtcConnection(app, factory, adm, source, track, servers, video, screen, link).takeIf { it.ready }
+        return RtcConnection(app, factory, adm, sound, source, track, servers, video, screen, link).takeIf { it.ready }
             ?: run { track.dispose(); source.dispose(); factory.dispose(); adm.release(); null }
     }
 
@@ -84,6 +87,7 @@ private class RtcConnection(
     private val app: Context,
     private val factory: PeerConnectionFactory,
     private val adm: JavaAudioDeviceModule,
+    private val phoneSound: SoundMix,
     private val source: AudioSource,
     private val track: AudioTrack,
     servers: List<IceServer>,
@@ -107,6 +111,8 @@ private class RtcConnection(
     private var texture: SurfaceTextureHelper? = null
     private var cameraSource: VideoSource? = null
     private var cameraTrack: VideoTrack? = null
+    /** What sends the microphone, and with it the phone's sound while sharing. */
+    @Volatile private var voiceSender: RtpSender? = null
     /** What sends this phone's screen; null in a call without a stream for one. */
     @Volatile private var screenSender: RtpSender? = null
     private var capture: ScreenCapture? = null
@@ -122,7 +128,7 @@ private class RtcConnection(
         val watch = Watch()
         return factory.createPeerConnection(config, watch)?.also {
             watch.of = it
-            it.addTrack(track, listOf("gom"))
+            voiceSender = it.addTrack(track, listOf("gom"))
             sender = null
             screenSender = null
             theirCamera = null
@@ -262,6 +268,8 @@ private class RtcConnection(
             // Sharp text first: the screen's size is kept and frames are dropped, as the page sends one.
             limit(to, CallProtocol.SCREEN_MAX_BITRATE, keepSize = true)
             sender?.let { limit(it, CallProtocol.CAMERA_WHILE_SHARING) }
+            voiceSender?.let { limit(it, CallProtocol.SOUND_SHARING_BITRATE) }
+            started.projection?.let(phoneSound::share)
             true
         } catch (e: RuntimeException) {   // the leave was used or taken back, or the capture will not start
             Log.w(CallLog.TAG, "screen not shared: ${e.javaClass.simpleName}")
@@ -275,12 +283,14 @@ private class RtcConnection(
     private fun endShare() {
         val was = capture ?: return
         capture = null
+        phoneSound.stop()
         screenSender?.setTrack(null, false)
         sender?.let { limit(it, CallProtocol.VIDEO_MAX_BITRATE) }
+        voiceSender?.let { limit(it, null) }
         was.stop()
     }
 
-    private fun limit(sender: RtpSender, bitsPerSecond: Int, keepSize: Boolean = false) {
+    private fun limit(sender: RtpSender, bitsPerSecond: Int?, keepSize: Boolean = false) {
         val parameters = sender.parameters
         parameters.encodings.forEach { it.maxBitrateBps = bitsPerSecond }
         if (keepSize) parameters.degradationPreference = RtpParameters.DegradationPreference.MAINTAIN_RESOLUTION
@@ -350,7 +360,8 @@ private class RtcConnection(
         pc?.setConfiguration(config)
     }
 
-    override fun mute(on: Boolean) { track.setEnabled(!on) }
+    // The microphone is emptied, not the track turned off: the phone's sound, mixed in after it, still goes while sharing.
+    override fun mute(on: Boolean) { adm.setMicrophoneMute(on) }
 
     override fun close() {
         if (!connected) Log.i(CallLog.TAG, "closed before it connected")

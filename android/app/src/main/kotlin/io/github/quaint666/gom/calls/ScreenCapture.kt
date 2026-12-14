@@ -55,6 +55,9 @@ internal class ScreenCapture(private val context: Context, factory: PeerConnecti
         }
     }
 
+    /** Android's leave as taken up, for the phone's sound to be captured with it too. */
+    val projection: MediaProjection? get() = capturer.mediaProjection
+
     private fun screenSize(): Pair<Int, Int> =
         context.getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds.let { captureSize(it.width(), it.height()) }
 

@@ -32,6 +32,8 @@ object CallProtocol {
     /** The most a shared screen sends, and the camera meanwhile (the page's limits: a test compares them). */
     const val SCREEN_MAX_BITRATE = 2_500_000
     const val CAMERA_WHILE_SHARING = 500_000
+    /** The voice's limit while the phone's sound goes with it, so that music still sounds like music (the page's). */
+    const val SOUND_SHARING_BITRATE = 96_000
     /** The longer side of what is captured of this phone's screen. */
     const val SCREEN_LONG_SIDE = 1920
     /** How many times bigger than whole a shared screen is pinched to (`ZOOM_MAX` in `Scripts/zoom.ts`). */
