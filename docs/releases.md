@@ -51,6 +51,21 @@ Between releases, staging may run newer code than its number says: the number mo
 
 ## What's new
 
+### 3.3.0 (14 December 2026)
+
+Screen sharing finished for one-to-one calls (#446 to #453; the design is `docs/voice-calls.md`, sections 2e and 2f). The Android app
+shares its screen, one app or the whole of it, with what the phone plays mixed into the microphone; muting leaves that sound going. A
+phone held sideways shows a shared screen at full height with the buttons in a side panel, in the app and in a browser, which has a
+button to turn it where the browser can. A minimised call says when the other side shares. Fixed: the picture no longer flickers, and
+stays sharp when sound is shared too (#446). No migration and no new setting. The app asks for one new foreground service type,
+`mediaProjection`, which Play wants declared before it takes the upload. The Android app moves to 3.3.0 (version code 30300).
+
+Checked: the page's, the server's and the app's tests; the sideways page in headless Chrome against a local server, with a stand-in for
+the shared screen; on an Android 16 emulator, a share from the app watched in Chromium (rotation, each way of stopping, one app and the
+whole screen, no floating window, the minimised call's banner), and a shrunk build sharing. Not seen: a real phone, so neither the
+phone's sound nor whether muting silences the microphone while it plays; the warning and rotation on Android 12 and 13; a real
+orientation lock in a browser; Safari; the relay.
+
 ### 3.2.0 (14 December 2026)
 
 Screen sharing in one-to-one calls (#442 to #444; the design is `docs/voice-calls.md`, section 2e). A computer's browser shares a

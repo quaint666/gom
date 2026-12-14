@@ -905,6 +905,13 @@ export const en: Strings = {
     version: (version: string): string => `Version ${version}`,
     latest: (version: string): string => `Latest: v${version}`,
     releases: [
+      { version: '3.3.0', items: [
+        'Screen sharing from the Android app: in a one-to-one call, press Share, then choose one app or the whole screen. The sound of music, video and games on the phone goes with it, where that app allows it. Locking the phone stops the sharing.',
+        'Watch a shared screen sideways: turn your phone, or press Turn sideways. The screen takes the full height, with the buttons beside it. On an iPhone, turn the phone yourself.',
+        'If you have minimised a call and the other person starts sharing, Gom tells you: on the call bar in a browser, or by a notification from the app.',
+        'Fixed: a shared screen no longer flickers, and its writing stays sharp when sound is shared too.',
+        'To share from your phone, update the Gom app from Google Play.',
+      ] },
       { version: '3.2.0', items: [
         'Screen sharing in one-to-one calls. On a computer, press the button at the bottom left of the call and choose the screen, window or tab to show; the other person can watch on a computer, a phone or the Android app. Cameras stay on as before, and one person shares at a time.',
         'Where the browser offers to share sound too, the other person hears your computer.',
@@ -1069,7 +1076,7 @@ export const en: Strings = {
       'Notifications: in Gom, go to Settings › Notifications and turn them on; when the browser asks, choose Allow. If you blocked them: click the icon beside the address, find Notifications, choose Allow, then reload the page.',
       'Microphone, for voice messages and calls: when the browser asks, choose Allow. If you blocked it: also from the icon beside the address.',
       'Camera, for video calls: when the browser asks as you turn your camera on, choose Allow. If you blocked it: also from the icon beside the address.',
-      'Screen sharing in a call, from a computer only: press the button at the bottom left of the call, then choose what to show. If no list comes up, allow your browser to record the screen in the computer’s settings.',
+      'Screen sharing in a call: on a computer, press the button at the bottom left of the call; in the Android app, press Share. Then choose what to show. If a computer shows no list, allow your browser to record the screen in the computer’s settings.',
       'On an Android phone, so notifications pop up on screen: Settings › Apps › Chrome › Notifications, choose the Gom site\'s entry and turn on Pop on screen.',
       'Add Gom to your home screen to open it like an app: in Gom, Settings › Add Gom to your home screen, or from the browser\'s menu.',
     ] },
