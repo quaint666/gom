@@ -61,6 +61,12 @@ class ProtocolTest {
     }
 
     @Test
+    fun the_voice_carrying_the_phones_sound_has_the_pages_limit() {
+        assertEquals(96_000, CallProtocol.SOUND_SHARING_BITRATE)
+        assertEquals(constant(page("calls/screen.ts"), "SOUND_SHARING_BITRATE"), CallProtocol.SOUND_SHARING_BITRATE.toLong())
+    }
+
+    @Test
     fun the_capture_is_at_most_1920_on_its_longer_side() {
         assertEquals(1920, CallProtocol.SCREEN_LONG_SIDE)
         assertEquals(864 to 1920, captureSize(1080, 2400))
