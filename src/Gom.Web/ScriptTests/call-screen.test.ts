@@ -324,8 +324,9 @@ describe('screen sharing: the computer’s sound', () => {
     expect(t.mixes[0]!.computer).toBe(t.screens[0]!.sound);
     expect(voice(t)).toEqual([t.mixes[0]!.track]);
     expect(voiceLimit(t)).toBe(96_000);
-    expect(t.screens[0]!.track.contentHint).toBe('motion');
-    expect(t.peers[0]!.video[1]!.parameters).toMatchObject({ degradationPreference: 'maintain-framerate' });
+    // Sharp all the same: a shared tab comes with its sound ticked, and favouring motion blurred its text.
+    expect(t.screens[0]!.track.contentHint).toBe('detail');
+    expect(t.peers[0]!.video[1]!.parameters).toMatchObject({ degradationPreference: 'maintain-resolution' });
   });
 
   it('leaves the voice alone when the picker gave no sound', async () => {

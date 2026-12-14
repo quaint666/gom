@@ -130,10 +130,9 @@ export function createCallScreenShare(deps: ScreenDeps): CallScreenShare {
     const [computer] = stream.getAudioTracks();
     if (computer !== undefined) await addSound(computer);
     if (released) return;
-    // Sharp text first; with sound, likely a film or music, smooth motion first.
-    const moving = mixed !== null;
+    // Sharp text first, sound or not: a tab comes with its sound ticked, and favouring motion lowered the resolution until text blurred.
     const [track] = stream.getVideoTracks();
-    track!.contentHint = moving ? 'motion' : 'detail';
+    track!.contentHint = 'detail';
     try {
       await slot!.sender.replaceTrack(track!);
     } catch {
@@ -141,7 +140,7 @@ export function createCallScreenShare(deps: ScreenDeps): CallScreenShare {
       return;
     }
     const parameters = slot!.sender.getParameters();
-    parameters.degradationPreference = moving ? 'maintain-framerate' : 'maintain-resolution';
+    parameters.degradationPreference = 'maintain-resolution';
     for (const encoding of parameters.encodings ?? []) encoding.maxBitrate = SCREEN_MAX_BITRATE;
     await slot!.sender.setParameters(parameters).catch(() => undefined);
     deps.cameraLimit(CAMERA_WHILE_SHARING);
