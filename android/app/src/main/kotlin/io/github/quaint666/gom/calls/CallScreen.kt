@@ -496,8 +496,8 @@ internal fun speakerKey(routes: Routes, act: CallActions, onChooseRoute: (Boolea
 private enum class Look { PLAIN, PRESSED, HANG, ANSWER }
 
 @Composable
-private fun RoundButton(icon: List<String>, label: String, look: Look, c: Palette, pressed: Boolean? = null, pulse: Boolean = false, faded: Boolean = false,
-    onClick: () -> Unit) {
+private fun RoundButton(icon: List<String>, label: String, look: Look, c: Palette, modifier: Modifier = Modifier, pressed: Boolean? = null,
+    pulse: Boolean = false, faded: Boolean = false, onClick: () -> Unit) {
     val big = look == Look.HANG || look == Look.ANSWER
     val (fill, ink) = when (look) {
         Look.HANG -> c.hang to Color.White
@@ -505,7 +505,7 @@ private fun RoundButton(icon: List<String>, label: String, look: Look, c: Palett
         Look.PRESSED -> c.text to c.bg
         Look.PLAIN -> c.surface to c.text
     }
-    Box(contentAlignment = Alignment.TopCenter) {
+    Box(modifier, contentAlignment = Alignment.TopCenter) {
     // Ringing, a soft ring grows out of Answer and fades, again and again; drawn outside the button, which clips its own press.
     if (pulse) {
         val beat = rememberInfiniteTransition(label = "answer")
@@ -545,14 +545,16 @@ private fun Controls(v: CallView?, routes: Routes, c: Palette, act: CallActions,
                 RoundButton(Icons.chat, stringResource(R.string.call_message), Look.PLAIN, c, onClick = act.message)
             }
             else -> {
+                // Four to a row: each takes a quarter, so that on a narrow phone none is squeezed out.
+                val quarter = Modifier.weight(1f)
                 val speaker = speakerKey(routes, act, onChooseRoute)
-                RoundButton(speaker.icon, speaker.label, if (speaker.on) Look.PRESSED else Look.PLAIN, c, pressed = speaker.pressed, onClick = speaker.press)
+                RoundButton(speaker.icon, speaker.label, if (speaker.on) Look.PRESSED else Look.PLAIN, c, quarter, pressed = speaker.pressed, onClick = speaker.press)
                 // Your screen: greyed where it cannot be shared now, and a tap then says why.
                 RoundButton(if (v.sharing) Icons.screenStop else Icons.screenShare, stringResource(if (v.sharing) R.string.call_stop else R.string.call_share),
-                    if (v.sharing) Look.PRESSED else Look.PLAIN, c, faded = !v.sharing && !v.shareable) { if (v.sharing) act.stopShare() else act.share() }
-                RoundButton(if (v.muted) Icons.micOff else Icons.mic, stringResource(R.string.call_mute), if (v.muted) Look.PRESSED else Look.PLAIN, c,
+                    if (v.sharing) Look.PRESSED else Look.PLAIN, c, quarter, faded = !v.sharing && !v.shareable) { if (v.sharing) act.stopShare() else act.share() }
+                RoundButton(if (v.muted) Icons.micOff else Icons.mic, stringResource(R.string.call_mute), if (v.muted) Look.PRESSED else Look.PLAIN, c, quarter,
                     pressed = v.muted) { act.mute(!v.muted) }
-                RoundButton(Icons.call, stringResource(R.string.call_end), Look.HANG, c, onClick = act.hangUp)
+                RoundButton(Icons.call, stringResource(R.string.call_end), Look.HANG, c, quarter, onClick = act.hangUp)
             }
         }
     }
