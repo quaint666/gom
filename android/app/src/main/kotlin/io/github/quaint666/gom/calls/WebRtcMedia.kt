@@ -269,7 +269,7 @@ private class RtcConnection(
             limit(to, CallProtocol.SCREEN_MAX_BITRATE, keepSize = true)
             sender?.let { limit(it, CallProtocol.CAMERA_WHILE_SHARING) }
             voiceSender?.let { limit(it, CallProtocol.SOUND_SHARING_BITRATE) }
-            started.projection?.let(phoneSound::share)
+            started.projection?.let { from -> phoneSound.share { rate, channels -> PhoneSound(from, rate, channels) } }
             true
         } catch (e: RuntimeException) {   // the leave was used or taken back, or the capture will not start
             Log.w(CallLog.TAG, "screen not shared: ${e.javaClass.simpleName}")
