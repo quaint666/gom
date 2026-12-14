@@ -68,3 +68,14 @@ describe('a sound file in a message', () => {
     expect([clockOf(0), clockOf(7.9), clockOf(204), clockOf(3723), clockOf(Number.NaN)]).toEqual(['0:00', '0:07', '3:24', '1:02:03', '0:00']);
   });
 });
+
+describe('a sound card\'s speed', () => {
+  it('goes round 1, 1.5 and 2, and is kept for when the sound loads', () => {
+    const host = document.createElement('div');
+    render(audioCard({ id: 's1', kind: 'file', name: 'Ghi âm.wav', size: 4, width: null, height: null, audio: true }), host);
+    const button = host.querySelector<HTMLButtonElement>('[data-audio-speed]')!;
+    const sound = host.querySelector('audio')!;
+    const seen = [1, 2, 3].map(() => { button.click(); return [button.textContent, sound.playbackRate, sound.defaultPlaybackRate]; });
+    expect(seen).toEqual([['1.5×', 1.5, 1.5], ['2×', 2, 2], ['1×', 1, 1]]);
+  });
+});

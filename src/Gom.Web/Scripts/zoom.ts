@@ -12,6 +12,10 @@ const STEP = 0.5;
 const WHEEL = 0.0015;
 /** A press that moved this far was a drag, not a click. */
 const DRAG = 4;
+/** Two taps this close in time and place are a double tap, which zooms to TAP_ZOOM and back. */
+const DOUBLE_TAP_MS = 300;
+const DOUBLE_TAP_SLOP = 30;
+const TAP_ZOOM = 2;
 
 /** How much bigger than as shown, and how far moved from there. */
 export interface Zoom { zoom: number; x: number; y: number }
@@ -73,6 +77,9 @@ export function createZoomer(stage: () => HTMLElement | null, changed: () => voi
   const pointers = new Set<number>();
   let drag: { x: number; y: number; from: Zoom } | null = null;
   let travelled = false;
+  /** Where the press now on began, and the tap before it, on the picture. */
+  let pressed: { x: number; y: number } | null = null;
+  let tapped: { at: number; x: number; y: number } | null = null;
   let pinch: { apart: number; x: number; y: number; from: Zoom } | null = null;
 
   // A picture, or a shared screen on a call's card. Other videos (the viewer's) keep their own gestures.
@@ -98,7 +105,7 @@ export function createZoomer(stage: () => HTMLElement | null, changed: () => voi
     return { apart: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), ...onStage((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2) };
   };
   const reset = () => {
-    view = { ...NONE }; drag = null; pinch = null; pointers.clear();
+    view = { ...NONE }; drag = null; pinch = null; pressed = null; tapped = null; pointers.clear();
     if (moved !== null) place(moved);
     moved = null;
   };
@@ -119,6 +126,7 @@ export function createZoomer(stage: () => HTMLElement | null, changed: () => voi
     down(e) {
       pointers.add(e.pointerId);
       travelled = false;
+      pressed = pointers.size === 1 && e.button === 0 && e.target === picture() ? { x: e.clientX, y: e.clientY } : null;
       drag = view.zoom > 1 && pointers.size === 1 && e.button === 0 ? { x: e.clientX, y: e.clientY, from: view } : null;
       if (drag !== null) (e.currentTarget as Element | null)?.setPointerCapture?.(e.pointerId);
     },
@@ -129,7 +137,18 @@ export function createZoomer(stage: () => HTMLElement | null, changed: () => voi
       if (Math.hypot(dx, dy) > DRAG) travelled = true;
       set(clampZoom({ zoom: drag.from.zoom, x: drag.from.x + dx, y: drag.from.y + dy }, b));
     },
-    up(e) { pointers.delete(e.pointerId); drag = null; },
+    up(e) {
+      pointers.delete(e.pointerId);
+      drag = null;
+      const from = pressed;
+      pressed = null;
+      // A press the browser took over (a swipe to the next picture) ends as cancelled, and is no tap.
+      if (from === null || e.type !== 'pointerup' || pinch !== null || Math.hypot(e.clientX - from.x, e.clientY - from.y) > DRAG) { tapped = null; return; }
+      if (tapped !== null && e.timeStamp - tapped.at <= DOUBLE_TAP_MS && Math.hypot(e.clientX - tapped.x, e.clientY - tapped.y) <= DOUBLE_TAP_SLOP) {
+        tapped = null;
+        to(view.zoom > 1 ? 1 : TAP_ZOOM, onStage(e.clientX, e.clientY));
+      } else tapped = { at: e.timeStamp, x: e.clientX, y: e.clientY };
+    },
     touchStart(e) { if (e.touches.length === 2 && picture() !== null) { pinch = { ...between(e), from: view }; drag = null; } },
     touchMove(e) {
       const b = box();

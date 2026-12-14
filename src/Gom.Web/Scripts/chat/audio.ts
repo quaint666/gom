@@ -44,6 +44,19 @@ function seekTo(e: Event): void {
   if (Number.isFinite(sound.duration) && sound.duration > 0) sound.currentTime = (Number(seek.value) / 1000) * sound.duration;
 }
 
+/** The speeds a sound goes round: a long voice message is heard faster. */
+const SPEEDS = [1, 1.5, 2];
+
+/** The card's speed button: the next speed, for this sound. Kept as the default too, which the browser goes back to when it loads. */
+function faster(e: Event): void {
+  const { sound } = parts(e);
+  const next = SPEEDS[(SPEEDS.indexOf(sound.defaultPlaybackRate) + 1) % SPEEDS.length]!;
+  sound.defaultPlaybackRate = next;
+  sound.playbackRate = next;
+  // Its words are written here and not by the template, so a page drawn again leaves them.
+  (e.currentTarget as Element).textContent = `${next}×`;
+}
+
 const playing = (on: boolean) => (e: Event) => { parts(e).card.toggleAttribute('data-playing', on); };
 
 export const audioCard = (a: Attachment): TemplateResult => html`
@@ -55,6 +68,7 @@ export const audioCard = (a: Attachment): TemplateResult => html`
       <input class="seek" type="range" min="0" max="1000" value="0" data-audio-seek aria-label=${say.chat.soundPosition} @input=${seekTo}>
       <small data-audio-time>${formatSize(a.size)}</small>
     </div>
+    <button class="speed" type="button" data-audio-speed title=${say.chat.soundSpeed} @click=${faster}>1×</button>
     <a class="ib small" href=${`/api/attachments/${a.id}`} download=${a.name} aria-label=${say.chat.save} data-file=${a.id}>${icons.download()}</a>
     <audio preload="none" src=${`/api/attachments/${a.id}?play=true`}
       @loadedmetadata=${show} @timeupdate=${show} @play=${playing(true)} @pause=${playing(false)} @ended=${playing(false)}></audio>

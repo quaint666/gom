@@ -791,6 +791,13 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       if (t.editing !== null || t.replying !== null) { e.preventDefault(); cancelAnswering(t); }
       return;
     }
+    // Up in an empty field, on a keyboard: change the last thing you wrote.
+    if (e.key === 'ArrowUp' && !e.shiftKey && !deps.coarsePointer() && openId !== null) {
+      const t = threadOf(openId);
+      const last = t.draft === '' && t.editing === null ? [...t.messages].reverse().find((m) => !m.notice && m.sender.id === me?.id) : undefined;
+      if (last !== undefined && last.deleted !== true && !last.sticker && last.body !== '') { e.preventDefault(); startEdit(last); }
+      return;
+    }
     // Enter sends on a keyboard; Shift+Enter is a new line; a word still being composed (Telex, VNI) must not be cut off.
     if (e.key !== 'Enter' || e.shiftKey || e.isComposing || deps.coarsePointer() || openId === null) return;
     e.preventDefault();

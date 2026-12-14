@@ -8322,3 +8322,27 @@ describe('chat: small comforts', () => {
     ]);
   });
 });
+
+describe('chat: the up arrow', () => {
+  const up = async () => { root.querySelector('textarea')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true })); await flush(); };
+
+  it('in an empty field opens your last message to change it', async () => {
+    start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [msg(1, 'mom', 'câu của mẹ'), msg(2, 'minh', 'câu của Minh')] } });
+    await flush();
+    await up();
+    expect(root.querySelector('[data-editbar]')).not.toBeNull();
+    expect(root.querySelector('textarea')!.value).toBe('câu của mẹ');
+  });
+
+  it('does nothing with words in the field, or on a phone', async () => {
+    const h = start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [msg(1, 'mom', 'câu của mẹ')] } });
+    await flush();
+    compose('đang viết');
+    await up();
+    expect(root.querySelector('[data-editbar]')).toBeNull();
+    compose('');
+    h.coarse.value = true;
+    await up();
+    expect(root.querySelector('[data-editbar]')).toBeNull();
+  });
+});

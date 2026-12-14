@@ -155,3 +155,41 @@ describe('zoom: one picture on its own', () => {
     expect(dialog()).toBeNull();
   });
 });
+
+describe('zoom: a double tap', () => {
+  const setup = () => {
+    document.body.innerHTML = '<div><img></div>';
+    const stage = document.querySelector('div')!;
+    measured(stage);
+    const zoomer = createZoomer(() => stage, () => undefined);
+    for (const type of ['pointerdown', 'pointerup', 'pointercancel'] as const) {
+      stage.addEventListener(type, (e) => (type === 'pointerdown' ? zoomer.down(e as PointerEvent) : zoomer.up(e as PointerEvent)));
+    }
+    const img = stage.querySelector('img')!;
+    const tap = (el: Element, end = 'pointerup') => { pointer(el, 'pointerdown', 200, 400); pointer(el, end, 200, 400); };
+    return { stage, img, zoomer, tap };
+  };
+
+  it('zooms to twice on the picture, and back with another', () => {
+    const { img, zoomer, tap } = setup();
+    tap(img);
+    expect(zoomer.zoomed()).toBe(false);
+    tap(img);
+    expect(zoomer.percent()).toBe(200);
+    tap(img);
+    tap(img);
+    expect(zoomer.percent()).toBe(100);
+  });
+
+  it('is not two taps beside the picture, nor a swipe the browser took over', () => {
+    const { stage, img, zoomer, tap } = setup();
+    tap(stage);
+    tap(stage);
+    expect(zoomer.zoomed()).toBe(false);
+    tap(img);
+    tap(img, 'pointercancel');
+    tap(img);
+    expect(zoomer.zoomed()).toBe(false);
+  });
+});
+
