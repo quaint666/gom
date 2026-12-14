@@ -26,7 +26,9 @@ internal class FakeServer : CallServer {
     override suspend fun accept(id: String, answer: String): Reply<CallInfo> { asked += "accept $answer"; return accept!! }
     override suspend fun decline(id: String): Reply<Unit> { asked += "decline"; return Reply.Ok(Unit) }
     override suspend fun hangUp(id: String): Reply<Unit> { asked += "hangup $id"; return Reply.Ok(Unit) }
-    override suspend fun sdp(id: String, type: String, sdp: String): Reply<Int> { asked += "sdp $type $sdp"; return Reply.Ok(1) }
+    /** How many of the next offers and answers do not get through (no network). */
+    var sdpFails = 0
+    override suspend fun sdp(id: String, type: String, sdp: String): Reply<Int> { asked += "sdp $type $sdp"; return if (sdpFails-- > 0) Reply.Failed("network") else Reply.Ok(1) }
     override suspend fun alive(id: String): Reply<Unit> { asked += "alive"; return alive }
     override suspend fun camera(id: String, on: Boolean): Reply<Unit> { asked += "camera $on"; return Reply.Ok(Unit) }
     override suspend fun screen(id: String, on: Boolean): Reply<Unit> { asked += "screen $on"; screenGate?.await(); return if (on) screen else Reply.Ok(Unit) }
@@ -48,7 +50,7 @@ internal class FakeConnection : Connection {
     override suspend fun share(grant: ScreenGrant): Boolean { did += "share"; return canShare }
     override suspend fun unshare() { did += "unshare" }
     override var waitingForAnswer = false
-    override var stable = true
+    override val stable: Boolean get() = !waitingForAnswer
     override suspend fun offer(restart: Boolean): String { offers++; waitingForAnswer = true; did += "offer${if (restart) " restart" else ""}"; return "v=0 offer$offers" }
     override suspend fun answer(offer: String): String { did += "answer to $offer"; if ("video" in offer) picture = true; if ("screen" in offer) screenSlot = true; return "v=0 answer" }
     override suspend fun accept(answer: String) { waitingForAnswer = false; did += "took $answer" }

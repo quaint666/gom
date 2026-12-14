@@ -119,6 +119,8 @@ export const RECONNECT_AFTER_MS = 2000;
 export const RECONNECT_EVERY_MS = 5000;
 /** Down this long, the call is given up. */
 export const GIVE_UP_MS = 60_000;
+/** A restart's offer with no answer this long is taken as lost on the way, and another is made. */
+export const ANSWER_WAIT_MS = 15_000;
 /** Answered but never connected this long (a network that lets nothing through): the call is given up, never left "connecting". */
 export const CONNECT_MS = 30_000;
 /** A relay login is renewed this long before it runs out (3 h logins: at 2 h 50 min; decision 22). */
@@ -149,6 +151,10 @@ interface Current {
   downSince: number | null;
   /** The newest mid-call offer or answer taken, so an older one arriving late is ignored. */
   rev: number;
+  /** A restart's offer: when it went out, or 'lost' when it could not be sent; null before the first. */
+  offered: number | 'lost' | null;
+  /** Whether a restart's answer is being looked for. */
+  chasing: boolean;
   ringSeconds: number;
   video: CallVideo;
   screen: CallScreenShare;
@@ -361,12 +367,34 @@ export function createCalls(deps: CallDeps): Calls {
   /** A new offer that gathers every address again (an ICE restart), sent through the server; the answer comes as a frame. */
   async function restart(c: Current): Promise<void> {
     const pc = c.pc;
-    if (!live(c) || pc === null || c.id === null || pc.signalingState !== 'stable') return;
+    if (!live(c) || pc === null || c.id === null || (pc.signalingState !== 'stable' && !(pc.signalingState === 'have-local-offer' && offerLost(c)))) return;
+    c.offered = deps.now();
+    chase(c);
     pc.restartIce?.();
     await pc.setLocalDescription(await pc.createOffer({ iceRestart: true }));
     const sdp = await gathered(pc, true);
-    if (live(c) && c.id !== null) await deps.api.callSdp(c.id, 'offer', sdp);
+    if (!live(c) || c.id === null) return;
+    const sent = await deps.api.callSdp(c.id, 'offer', sdp);
+    if (!sent.ok) c.offered = 'lost';
   }
+
+  /**
+   * A restart is not over until its answer is in, also when this side is connected again: the offer may never have arrived, and the other
+   * side is then still down. Looks again every RECONNECT_EVERY_MS until the answer is taken.
+   */
+  function chase(c: Current): void {
+    if (c.chasing) return;
+    c.chasing = true;
+    const next = () => c.timers.push(deps.timer.set(() => {
+      if (!live(c) || (c.pc?.signalingState !== 'have-local-offer')) { c.chasing = false; return; }
+      void restart(c);
+      next();
+    }, RECONNECT_EVERY_MS));
+    next();
+  }
+
+  /** Whether the restart's offer still waiting will get no answer: it never left, or none has come in ANSWER_WAIT_MS. */
+  const offerLost = (c: Current): boolean => c.offered === 'lost' || (c.offered !== null && deps.now() - c.offered >= ANSWER_WAIT_MS);
 
   /** A mid-call offer (the caller restarted) is answered; an answer (to my restart) is taken. Older ones are ignored. */
   async function renegotiate(c: Current, type: 'offer' | 'answer', sdp: string, rev: number): Promise<void> {
@@ -429,7 +457,7 @@ export function createCalls(deps: CallDeps): Calls {
   /** A call as it begins, before anything has happened to it. */
   function fresh(over: Pick<Current, 'id' | 'conversation' | 'peer' | 'mine' | 'phase' | 'status' | 'videoCall'>): Current {
     const c: Current = { ...over, problem: false, muted: false, connectedAt: null, pc: null, stream: null, timers: [], cancelled: false, minimised: false,
-      downSince: null, rev: 0, ringSeconds: 45, cannot: null, video: newVideo(() => c), screen: newScreen(() => c), sound: null };
+      downSince: null, rev: 0, offered: null, chasing: false, ringSeconds: 45, cannot: null, video: newVideo(() => c), screen: newScreen(() => c), sound: null };
     if (over.videoCall) c.video.want(true);
     watch(c);
     return c;
