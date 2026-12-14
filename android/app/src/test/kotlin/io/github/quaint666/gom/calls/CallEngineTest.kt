@@ -7,6 +7,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -280,5 +281,14 @@ class CallEngineTest {
         s.engine.start(chat, Peer("Minh"))
         assertEquals(Phase.OUTGOING, s.view!!.phase)
         assertNull(s.view!!.ending)
+    }
+
+    /** The turn button is there only for their shared screen (section 2f). */
+    @Test
+    fun turnable_only_while_their_screen_is_shared() {
+        fun view(phase: Phase, peerScreen: Boolean) = CallView(id, chat, Peer("Minh"), mine = true, phase = phase, peerScreen = peerScreen)
+        assertTrue(view(Phase.ACTIVE, peerScreen = true).turnable)
+        assertFalse(view(Phase.ACTIVE, peerScreen = false).turnable)
+        assertFalse(view(Phase.ENDED, peerScreen = true).turnable)
     }
 }
