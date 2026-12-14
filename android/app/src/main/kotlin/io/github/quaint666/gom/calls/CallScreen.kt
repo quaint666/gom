@@ -232,13 +232,14 @@ fun CallScreen(
     }
 }
 
-/** What stands above the buttons: the word on a network change, why your camera is off, and why your screen was not shared. */
+/** What stands above the buttons: the word on a network change, why your camera is off, and what became of sharing your screen. */
 @Composable
 internal fun Notes(v: CallView?, going: Boolean, c: Palette) {
     if (v?.downSince != null) Note(stringResource(R.string.call_reconnect_note), c)
     if (going && v != null && (v.cameraRefused || v.cameraStopped)) {
         Note(stringResource(if (v.cameraStopped) R.string.call_camera_stopped else R.string.call_need_camera), c)
     }
+    if (going && v?.sharing == true) Note(stringResource(R.string.call_sharing_note, v.peer.name), c)
     if (going && v?.screenProblem != null) Note(when (v.screenProblem) {
         "screen_taken" -> stringResource(R.string.call_screen_taken, v.peer.name)
         "no_screen" -> if (v.mine) stringResource(R.string.call_no_screen, v.peer.name) else stringResource(R.string.call_no_screen_here)
