@@ -19,6 +19,7 @@ import { createChoices } from '../chat/choices.js';
 import { createGestures } from '../chat/gestures.js';
 import { EMOJI, HEART, createReactions } from '../chat/reactions.js';
 import { createListMenu } from '../chat/listmenu.js';
+import { createListFilter } from '../chat/listfilter.js';
 import { cardsDrag } from '../chat/cardsdrag.js';
 import { createOutbox } from '../chat/outbox.js';
 import type { Thread } from '../chat/store.js';
@@ -173,6 +174,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   });
   const tray = createTray(page, { openId: () => openId, thread: (id) => threadOf(id), note: (words) => { notice = words; }, post: (id, what) => outbox.post(id, what), signIn: () => go('/sign-in') });
   const outbox = createOutbox(page, { me: () => me, threads, thread: (id) => threadOf(id), has: (id) => chatOf(id) !== undefined, apply: (id, event) => apply(id, event), signIn: () => go('/sign-in') });
+  const listFilter = createListFilter(page, { chats: () => shownChats(), openId: () => openId });
   const listMenu = createListMenu(page, {
     chat: (id) => chatOf(id), closeMenu: () => { menu = null; }, isMuted: (c) => isMuted(c), bell: (c) => choices.bell(c), askBlock: (id) => personCard.askBlock(id), callable: (c) => messages.callable(c), call: (c) => messages.callIn(c),
     leaveGroup: (id) => leaveGroup(id), note: (words) => { notice = words; }, refreshList: () => refreshList(), forget: (id, thread) => forget(id, thread),
@@ -243,8 +245,17 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   const pictureOf = (c: Conversation): string | null | undefined => c.kind === 'group' ? c.avatar : c.peer?.avatar;
   const memberPicture = (conversation: string, userId: string): string | null | undefined => people.get(conversation)?.find((m) => m.id === userId)?.avatar;
 
-  function preview(c: Conversation): string {
+  /** What is typed and not sent in a chat that is not open: the list shows it in place of the last message. */
+  function unsent(c: Conversation): string {
+    if (c.id === openId) return '';
+    const t = threads.get(c.id);
+    return (t === undefined ? drafts?.load(c.id) ?? '' : t.editing === null ? t.draft : '').trim();
+  }
+
+  function preview(c: Conversation): string | TemplateResult {
     if (c.wordsHidden === true && c.kind !== 'announce') return say.chat.wordsHidden;
+    const draft = unsent(c);
+    if (draft !== '') return html`<b class="draft">${say.chat.draft}</b> ${draft}`;
     const last = c.lastMessage;
     if (last === null) return say.chat.noMessagesYet;
     if (last.deleted) return recalledText(last.sender.id === me?.id, c.kind === 'group' ? last.sender.displayName : null);
@@ -287,7 +298,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       ${chatAvatar(c)}
       <div class="im">
         <div class="l1">${c.pinned ? html`<span class="pin-mark" role="img" aria-label=${say.chat.pinnedMark}>${icons.pin()}</span>` : nothing}<span class="nm">${c.title ?? '…'}</span>${c.myPalette ?? c.palette ? html`<span class="look-dot" data-palette=${c.myPalette ?? c.palette} role="img" aria-label=${say.chat.ownLook}></span>` : nothing}${c.lastMessage ? html`<span class="tm">${listTime(c.lastMessage.createdAt, deps.now())}</span>` : nothing}</div>
-        <div class="l2"><span class="pv ${c.lastMessage?.call && missedByMe(c.lastMessage.call, me?.id ?? '') ? 'missed-call' : ''}">${c.lastMessage?.call ? (c.lastMessage.call.callerId === me?.id ? icons.callOut() : icons.callIn()) : nothing}${preview(c)}</span>
+        <div class="l2"><span class="pv ${c.lastMessage?.call && unsent(c) === '' && missedByMe(c.lastMessage.call, me?.id ?? '') ? 'missed-call' : ''}">${c.lastMessage?.call && unsent(c) === '' ? (c.lastMessage.call.callerId === me?.id ? icons.callOut() : icons.callIn()) : nothing}${preview(c)}</span>
           ${isMuted(c) ? html`<span class="mute-mark" role="img" aria-label=${say.chat.mutedMark}>${icons.bellOff()}</span>` : nothing}
           ${c.mentioned ? html`<span class="badge at" data-mentioned role="img" aria-label=${say.chat.mentionedYou}>@</span>` : nothing}
           ${c.unread > 0 ? html`<span class="badge ${isMuted(c) ? 'muted' : ''}" aria-label=${say.chat.unreadCount(c.unread)}>${c.unread > 99 ? '99+' : c.unread}</span>`
@@ -341,9 +352,10 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
         <p>${say.chat.hideQ}</p>
         <div class="ask"><button class="btn small" type="button" data-confirm-hide @click=${() => void hide(m)}>${say.chat.deleteForMe}</button>
         <button class="btn secondary small" type="button" data-cancel-hide @click=${close}>${say.common.cancel}</button></div>` : menu.confirming ? html`
-        <p>${say.chat.recallQ}</p>
-        <div class="ask"><button class="btn small" type="button" data-confirm-recall @click=${() => void recall(m)}>${say.chat.recall}</button>
-        <button class="btn secondary small" type="button" data-cancel-recall @click=${close}>${say.common.cancel}</button></div>` : html`
+        <p><b>${say.chat.removeQ}</b></p>
+        <button class="mi two danger" type="button" data-confirm-recall @click=${() => void recall(m)}>${icons.undo()}<span><b>${say.chat.recallAll}</b><small>${say.chat.recallAllNote}</small></span></button>
+        <button class="mi two" type="button" data-confirm-hide @click=${() => void hide(m)}>${icons.trash()}<span><b>${say.chat.deleteForMe}</b><small>${say.chat.deleteForMeNote}</small></span></button>
+        <button class="btn secondary small" type="button" data-cancel-recall @click=${close}>${say.common.cancel}</button>` : html`
         <div class="emoji-row" role="group" aria-label=${say.chat.react}>${EMOJI.map((e) => html`
           <button class="emoji" type="button" data-react=${e} aria-label=${say.chat.reactWith(e)} @click=${() => void reactions.set(m, e)}>${e}</button>`)}</div>
         <div class="items-grid">
@@ -353,8 +365,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
         ${m.body === '' && !m.sticker && kept.length === 0 ? nothing : menuItem('forward', icons.forward(), say.chat.forward, () => { menu = null; forward.start(m.body, kept, m.sticker ?? null); })}
         ${m.attachments?.length === 1 && kept.length === 1 ? saveItem(kept[0]!) : nothing}
         ${mine && !m.sticker ? menuItem('edit', icons.pencil(), say.chat.edit, () => startEdit(m)) : nothing}
-        ${menuItem('hide', icons.trash(), say.chat.deleteForMe, () => { menu = { id: m.id, confirming: false, hide: true }; update(); })}
-        ${mine ? menuItem('recall', icons.undo(), say.chat.recall, () => { menu = { id: m.id, confirming: true }; update(); }, true) : nothing}
+        ${mine ? menuItem('recall', icons.undo(), say.chat.removeMessage, () => { menu = { id: m.id, confirming: true }; update(); }, true)
+          : menuItem('hide', icons.trash(), say.chat.deleteForMe, () => { menu = { id: m.id, confirming: false, hide: true }; update(); })}
         </div>
         <button class="btn secondary small close-menu" type="button" data-cancel-recall @click=${dismiss}>${say.common.close}</button>`}
       </div>`;
@@ -552,6 +564,11 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
    */
   const listView = () => {
     if (filter.trim() === '') {
+      const unread = listFilter.unread();
+      if (unread !== null) {
+        return unread.length === 0 ? html`<p class="hint nomatch" data-no-unread>${say.chat.noUnread}</p>`
+          : html`<div class="items"><ul class="rows">${repeat(unread, (c) => c.id, row)}</ul></div>`;
+      }
       const pinned = pinnedChats();
       const board = shownChats().filter((c) => c.kind === 'announce');
       const rest = shownChats().filter((c) => c.kind !== 'announce' && c.pinned !== true);
@@ -591,6 +608,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
             <input type="search" name="filter" aria-label=${say.common.searchChats} placeholder=${say.common.search} autocomplete="off" maxlength=${limits().nameChars}
               .value=${liveValue(filter)} @input=${(e: Event) => { filter = (e.target as HTMLInputElement).value; update(); loadFriends(); }}
               @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') { filter = ''; update(); } }}></div>`}
+        ${chats === null || chats.length === 0 || filter.trim() !== '' ? nothing : html`<div class="list-filter">${listFilter.control()}</div>`}
         ${banner()}
         ${pushOffer.view()}
         ${errorBox(error)}

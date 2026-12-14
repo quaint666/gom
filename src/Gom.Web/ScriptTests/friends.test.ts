@@ -636,14 +636,14 @@ describe('friends page', () => {
     expect(root.querySelector('[data-request-card]')).not.toBeNull();   // still open: nothing was answered
   });
 
-  it('shows a request as a row to open, with its answers as two icons beside it on the right', async () => {
+  it('shows a request as a row to open, with its answers as two worded buttons under the name', async () => {
     const a = mount();
     await flush();
     root.querySelector<HTMLButtonElement>('[data-action="open-requests"]')!.click(); await flush();
     const row = root.querySelector('[data-incoming="lan"]')!;
     expect(text(row)).toContain('@lan');
-    expect(row.querySelector('button[data-action="accept"]')!.getAttribute('aria-label')).toBe('Chấp nhận');
-    expect(row.querySelector('button[data-action="decline"]')!.getAttribute('aria-label')).toBe('Từ chối');
+    expect(text(row.querySelector('.request-acts button[data-action="accept"]')!)).toBe('Chấp nhận');
+    expect(text(row.querySelector('.request-acts button[data-action="decline"]')!)).toBe('Từ chối');
     expect(root.querySelector('[data-request-card]')).toBeNull();
     row.querySelector<HTMLButtonElement>('button[data-action="accept"]')!.click(); await flush();
     expect(a.acceptFriend).toHaveBeenCalledWith('lan');
