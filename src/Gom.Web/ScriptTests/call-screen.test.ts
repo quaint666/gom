@@ -154,15 +154,34 @@ describe('screen sharing: your screen', () => {
     expect(t.text()).not.toContain('đang chia sẻ màn hình');
   });
 
-  it('does nothing when the picker is cancelled', async () => {
-    const display = vi.fn(async (): Promise<MediaStream> => { throw new Error('cancelled'); });
+  it('says that nothing was shared when the picker is cancelled or the browser refuses, which look the same', async () => {
+    const display = vi.fn(async (): Promise<MediaStream> => { throw new DOMException('no', 'NotAllowedError'); });
     const t = desk({ display });
     await answered(t);
     await press(t, 'share');
     expect(t.api.callScreen).not.toHaveBeenCalled();
+    expect(t.host.querySelector('[role="status"].call-note')!.textContent).toBe(
+      'Chưa chia sẻ màn hình nào. Nếu không thấy danh sách màn hình để chọn, hãy cho trình duyệt quyền chia sẻ màn hình.');
     expect(t.host.querySelector('[role="alert"]')).toBeNull();
     await press(t, 'share');
     expect(display).toHaveBeenCalledTimes(2);
+  });
+
+  it('drops that line when the other side starts sharing', async () => {
+    const t = desk({ display: async (): Promise<MediaStream> => { throw new Error('no'); } });
+    await answered(t);
+    await press(t, 'share');
+    t.calls.frame({ kind: 'screen', id: ID, c: CHAT, on: true });
+    await settle();
+    expect(t.text()).not.toContain('Chưa chia sẻ màn hình nào');
+  });
+
+  it('tells the person called that the old device may be theirs, not the caller\'s', async () => {
+    const t = setup({ api: api(false) });
+    await pickedUp(t);
+    await press(t, 'share');
+    expect(t.host.querySelector('.call-note')!.textContent).toBe(
+      'Cuộc gọi này không chia sẻ màn hình được. Một thiết bị còn dùng Gom bản cũ, có thể là của bạn.');
   });
 
   it('opens one picker at a time, inside the click', async () => {

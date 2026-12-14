@@ -275,7 +275,7 @@ version number and notes. Decided (H): chat bubbles for messages after video is 
 ## 2e. Screen sharing in 1:1 calls (agreed with H on 2026-12-13)
 
 **Why:** showing the other person something on your computer while talking. Not in this version: sharing from a phone, rooms, drawing on
-the shared screen, recording. Built on 2026-12-13, not released.
+the shared screen, recording. Built on 2026-12-13, released in 3.2.0.
 
 1. A computer's browser can share; its button takes the empty left place in the bottom row. Phones and the app only watch. Sharing from
    the Android app comes later.
@@ -285,7 +285,8 @@ the shared screen, recording. Built on 2026-12-13, not released.
    needed. (Rejected: drawing the camera into the screen picture, since browsers slow drawing in a hidden tab and Gom's tab is usually
    hidden while sharing.)
 4. It is offered only when every device that would ring can show it: a page says `calls=3`, the app says so as it registers. Otherwise
-   the call is as today, and the button is off with the reason.
+   the call is as today, and the button is off with the reason. Only the devices of the person called are checked, so that person is
+   told the old device may be one of theirs.
 5. An offer or answer may then describe one sound stream, the camera and the screen, and nothing else.
 6. Computer sound, when the browser's picker gives it, is mixed into the microphone's audio. Muting the microphone leaves it playing.
    It is sent at up to 96 kbit/s while sharing. (Rejected: a second sound stream, which is better quality but changes the server's
@@ -296,7 +297,8 @@ the shared screen, recording. Built on 2026-12-13, not released.
    smooth motion comes first.
 9. The viewer sees the screen whole, unmirrored, with pinch zoom on a phone. On a computer the card grows and the cameras sit in a
    column beside it; on a phone they sit below it.
-10. Minimising or switching windows keeps sharing. The browser's own "stop sharing" ends it too. So does the end of the call.
+10. A try that shares nothing (the picker closed, or the browser refusing: the two look the same to a page) is said in a line.
+    Minimising or switching windows keeps sharing. The browser's own "stop sharing" ends it too. So does the end of the call.
 11. The call's line in the chat does not change.
 
 **Limits:** the server controls who may share, but the media goes between the two devices and it cannot inspect it. A page shows the

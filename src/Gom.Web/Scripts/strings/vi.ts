@@ -520,6 +520,8 @@ export const vi = {
     screenOn: 'Đang chia sẻ màn hình',
     sharing: (name: string) => `Bạn đang chia sẻ màn hình. ${name} thấy những gì bạn chọn.`,
     noScreen: (name: string) => `${name} chưa xem được màn hình.`,
+    noScreenHere: 'Cuộc gọi này không chia sẻ màn hình được. Một thiết bị còn dùng Gom bản cũ, có thể là của bạn.',
+    nothingShared: 'Chưa chia sẻ màn hình nào. Nếu không thấy danh sách màn hình để chọn, hãy cho trình duyệt quyền chia sẻ màn hình.',
     screenTaken: (name: string) => `${name} đang chia sẻ màn hình.`,
     cameraStopped: 'Máy ảnh đã dừng. Có thể ứng dụng khác đang dùng.',
     float: 'Cửa sổ nổi',
@@ -911,6 +913,12 @@ export const vi = {
     version: (version: string): string => `Bản ${version}`,
     latest: (version: string): string => `Mới nhất: v${version}`,
     releases: [
+      { version: '3.2.0', items: [
+        'Chia sẻ màn hình trong cuộc gọi riêng. Trên máy tính, bấm nút ở góc dưới bên trái cuộc gọi rồi chọn màn hình, cửa sổ hoặc thẻ muốn cho xem; người kia xem được trên máy tính, điện thoại và ứng dụng Android. Máy ảnh vẫn bật như thường, và mỗi lúc chỉ một người chia sẻ.',
+        'Nếu trình duyệt cho chọn chia sẻ cả âm thanh, người kia nghe được tiếng từ máy tính của bạn.',
+        'Xem gần hơn: chụm hai ngón trên điện thoại, hoặc lăn chuột trên máy tính.',
+        'Nút chia sẻ bị mờ khi còn một thiết bị, của bạn hoặc của người kia, dùng Gom bản cũ: cập nhật ứng dụng từ Google Play, hoặc tải lại trang đang mở.',
+      ] },
       { version: '3.1.0', items: [
         'Gọi video. Trong cuộc trò chuyện một-một, bạn bật máy ảnh bất cứ lúc nào trong cuộc gọi và tắt đi khi muốn. Gom chỉ xin quyền máy ảnh vào lần đầu bạn bật nó.',
         'Đang gọi mà cần xem việc khác: ứng dụng Android thu cuộc gọi thành một cửa sổ nhỏ nổi trên màn hình; trên máy tính, Chrome, Edge và Firefox mở một cửa sổ nhỏ, có các nút của cuộc gọi, nằm trên các cửa sổ khác.',
@@ -1071,6 +1079,7 @@ export const vi = {
       'Thông báo: trong Gom, vào Cài đặt › Thông báo và bật; khi trình duyệt hỏi, chọn Cho phép. Nếu lỡ chặn: bấm biểu tượng cạnh địa chỉ trang, tìm Thông báo, chọn Cho phép rồi tải lại trang.',
       'Micrô, cho tin nhắn thoại và cuộc gọi: khi trình duyệt hỏi, chọn Cho phép. Nếu lỡ chặn: cũng ở biểu tượng cạnh địa chỉ trang.',
       'Máy ảnh, cho cuộc gọi video: khi trình duyệt hỏi lúc bạn bật máy ảnh, chọn Cho phép. Nếu lỡ chặn: cũng ở biểu tượng cạnh địa chỉ trang.',
+      'Chia sẻ màn hình trong cuộc gọi, chỉ trên máy tính: bấm nút ở góc dưới bên trái cuộc gọi rồi chọn thứ muốn cho xem. Nếu không thấy danh sách để chọn, hãy cho trình duyệt quyền ghi màn hình trong cài đặt của máy.',
       'Trên điện thoại Android, để thông báo hiện lên màn hình: Cài đặt › Ứng dụng › Chrome › Thông báo, chọn mục của trang Gom và bật Hiện trên màn hình.',
       'Cài Gom lên màn hình chính để mở như một ứng dụng: trong Gom, Cài đặt › Cài Gom lên màn hình chính, hoặc từ menu của trình duyệt.',
     ] },

@@ -607,8 +607,11 @@ export function createCalls(deps: CallDeps): Calls {
   const screenTrouble = (c: Current, problem: ErrorCode): string =>
     problem === 'screen_taken' ? say.calls.screenTaken(c.peer.name) : errorText({ ok: false, status: 0, error: problem });
 
+  /** The server only checks the devices of the person called: to them, the old one is one of their own (or the caller's page is). */
+  const noScreenNote = (c: Current): string => c.mine ? say.calls.noScreen(c.peer.name) : say.calls.noScreenHere;
+
   /** Why the button just pressed does nothing; that they are sharing is said only while they still are. */
-  const cannotNote = (c: Current): string | null => c.cannot === 'video' ? say.errors.noVideo : c.cannot === 'screen' ? say.calls.noScreen(c.peer.name)
+  const cannotNote = (c: Current): string | null => c.cannot === 'video' ? say.errors.noVideo : c.cannot === 'screen' ? noScreenNote(c)
     : c.cannot === 'taken' && c.screen.theirs !== null ? say.calls.screenTaken(c.peer.name) : null;
 
   /** What the floating window shows: their screen or picture (or who it is), yours small, and mute, camera and end. */
@@ -654,6 +657,7 @@ export function createCalls(deps: CallDeps): Calls {
           : going(c) && cameraTrouble(c) !== null ? html`<p class="call-note" role="alert">${cameraTrouble(c)}</p>`
           : going(c) && c.screen.problem !== null ? html`<p class="call-note" role="alert">${screenTrouble(c, c.screen.problem)}</p>`
           : going(c) && cannotNote(c) !== null ? html`<p class="call-note" role="alert">${cannotNote(c)}</p>`
+          : going(c) && c.screen.nothingShared ? html`<p class="call-note" role="status">${say.calls.nothingShared}</p>`
           : going(c) && c.screen.sharing ? html`<p class="call-note" role="status">${say.calls.sharing(c.peer.name)}</p>`
           : deps.phone() && going(c) ? html`<p class="call-note">${say.calls.keepOpen}</p>` : nothing}
         ${controls(c)}
