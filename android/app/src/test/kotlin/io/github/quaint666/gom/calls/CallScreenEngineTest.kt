@@ -56,13 +56,11 @@ class CallScreenEngineTest {
         s.engine.share(grant)
         runCurrent()
         assertTrue(s.view!!.sharing)          // the service needs it for its type
-        assertFalse(s.view!!.sending)         // nothing goes before the server says the turn is yours
         assertEquals(listOf("screen true"), s.claimed)
-        assertEquals(emptyList<String>(), s.sent)
+        assertEquals(emptyList<String>(), s.sent)   // nothing goes before the server says the turn is yours
         s.server.screenGate!!.complete(Unit)
         runCurrent()
         assertEquals(listOf("share"), s.sent)
-        assertTrue(s.view!!.sending)
     }
 
     @Test
@@ -101,7 +99,6 @@ class CallScreenEngineTest {
         runCurrent()
         assertEquals(listOf("screen true", "screen false"), s.claimed)
         assertFalse(s.view!!.sharing)
-        assertFalse(s.view!!.sending)
         assertEquals("capture_failed", s.view!!.screenProblem)
     }
 
@@ -139,7 +136,8 @@ class CallScreenEngineTest {
         assertEquals(true, s.view!!.screenPossible)
         s.engine.share(grant)
         runCurrent()
-        assertTrue(s.view!!.sending)
+        assertTrue(s.view!!.sharing)
+        assertEquals(listOf("share"), s.sent)
     }
 
     @Test
@@ -147,7 +145,6 @@ class CallScreenEngineTest {
         val s = sharing()
         s.engine.stopShare()
         assertFalse(s.view!!.sharing)
-        assertFalse(s.view!!.sending)
         runCurrent()
         assertEquals(listOf("share", "unshare"), s.sent)
         assertEquals(listOf("screen true", "screen false"), s.claimed)
@@ -194,7 +191,6 @@ class CallScreenEngineTest {
         val s = sharing()
         s.engine.frame(Frame.Ended(id, "completed"))
         assertFalse(s.view!!.sharing)
-        assertFalse(s.view!!.sending)
         assertEquals("close", s.connection.did.last())
     }
 

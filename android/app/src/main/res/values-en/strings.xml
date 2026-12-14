@@ -36,6 +36,7 @@
     <string name="call_stop">Stop</string>
     <string name="call_stop_share">Stop sharing</string>
     <string name="call_sharing">Sharing your screen</string>
+    <string name="call_sharing_note">You are sharing your screen. %1$s sees what you chose.</string>
     <string name="call_share_warning">Notifications that show on screen are shared too.</string>
     <string name="call_cancel">Cancel</string>
     <string name="call_continue">Continue</string>

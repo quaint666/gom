@@ -37,6 +37,7 @@
     <string name="call_stop">Dừng</string>
     <string name="call_stop_share">Dừng chia sẻ</string>
     <string name="call_sharing">Đang chia sẻ màn hình</string>
+    <string name="call_sharing_note">Bạn đang chia sẻ màn hình. %1$s thấy những gì bạn chọn.</string>
     <string name="call_share_warning">Thông báo hiện trên màn hình cũng được chia sẻ.</string>
     <string name="call_cancel">Hủy</string>
     <string name="call_continue">Tiếp tục</string>
