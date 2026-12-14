@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -202,7 +201,7 @@ fun CallScreen(
             })
         else {
             if (theirs != null) VideoView(theirs, Modifier.fillMaxSize(), onShape = ::theirsShape)
-            Column(Modifier.fillMaxSize().safeDrawingPadding().then(if (short) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+            Column(Modifier.fillMaxSize().padding(safeArea()).then(if (short) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                 .padding(horizontal = 24.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (overLock) Clock(c)
                 else Header(c, showMinimise = v != null && v.phase in setOf(Phase.OUTGOING, Phase.CONNECTING, Phase.ACTIVE), act.minimise)
@@ -225,7 +224,7 @@ fun CallScreen(
         }
         if (!panel) CameraTools(v, mine != null && pictures.several, c, act)
         if (screen == null && mine != null) CameraTile(mine, pictures.mineWide, mirror = pictures.front, 148.dp, 104.dp,
-            Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(top = 76.dp, end = 14.dp), ::mineShape)
+            Modifier.align(Alignment.TopEnd).padding(safeArea()).padding(top = 76.dp, end = 14.dp), ::mineShape)
         if (chooseRoute && v != null) RouteSheet(routes, c, dark, onPick = { act.route(it); onChooseRoute(false) }, onDismiss = { onChooseRoute(false) })
     }
 }
@@ -285,7 +284,7 @@ private fun BoxScope.CameraTools(v: CallView?, filming: Boolean, c: Palette, act
     if (!ringingVideo && !(v.phase in setOf(Phase.OUTGOING, Phase.CONNECTING, Phase.ACTIVE) && v.video != null)) return
     val off = v.video == false
     val on = v.camera && !off
-    Row(Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(top = 12.dp, end = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.align(Alignment.TopEnd).padding(safeArea()).padding(top = 12.dp, end = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (filming && on) Tool(Icons.flip, stringResource(R.string.call_flip), false, c, onClick = act.flip)
         Tool(if (on) Icons.camera else Icons.cameraOff, stringResource(R.string.call_camera), on, c, faded = off) { act.camera(!on) }
     }
@@ -547,7 +546,7 @@ private fun Controls(v: CallView?, routes: Routes, c: Palette, act: CallActions,
 private fun RouteSheet(routes: Routes, c: Palette, dark: Boolean, onPick: (Route) -> Unit, onDismiss: () -> Unit) {
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (dark) 0.55f else 0.4f)).clickable(onClick = onDismiss)) {
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
-            .background(c.surface).clickable(enabled = false) {}.safeDrawingPadding().padding(20.dp)) {
+            .background(c.surface).clickable(enabled = false) {}.padding(safeArea()).padding(20.dp)) {
             Box(Modifier.align(Alignment.CenterHorizontally).size(36.dp, 4.dp).clip(CircleShape).background(c.border))
             Spacer(Modifier.height(16.dp))
             BasicText(stringResource(R.string.call_listen_with), style = TextStyle(color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Bold))

@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -38,7 +37,7 @@ import org.webrtc.VideoTrack
  */
 @Composable
 internal fun SharedScreen(track: VideoTrack, header: @Composable () -> Unit, cameras: @Composable (Dp, Dp) -> Unit, controls: @Composable ColumnScope.() -> Unit) {
-    Box(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
+    Box(Modifier.fillMaxSize().background(Color.Black).padding(safeArea())) {
         Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             header()
             ScreenPicture(track, Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp))

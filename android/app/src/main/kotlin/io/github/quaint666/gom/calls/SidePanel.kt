@@ -9,19 +9,15 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -76,7 +72,7 @@ private val SHORT_FACE = 68.dp
 internal fun SidePanel(v: CallView, routes: Routes, pictures: VideoFeeds.Pictures, c: Palette, act: CallActions, onChooseRoute: (Boolean) -> Unit) {
     FullHeight()
     Row(Modifier.fillMaxSize().background(Color.Black)) {
-        Box(Modifier.weight(1f).fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start))) {
+        Box(Modifier.weight(1f).fillMaxHeight().padding(safeArea(WindowInsetsSides.Start))) {
             pictures.screen?.let { ScreenPicture(it, Modifier.fillMaxSize()) }
             // What is otherwise said above the buttons lies over the bottom of the screen.
             if (v.downSince != null || v.cameraRefused || v.cameraStopped) {
@@ -88,7 +84,7 @@ internal fun SidePanel(v: CallView, routes: Routes, pictures: VideoFeeds.Picture
         }
         Box(Modifier.width(1.dp).fillMaxHeight().background(SideColours.edge))
         BoxWithConstraints(Modifier.fillMaxHeight().background(SideColours.ground)
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Vertical))) {
+            .padding(safeArea(WindowInsetsSides.End + WindowInsetsSides.Vertical))) {
             val short = maxHeight < SHORT * LocalDensity.current.fontScale
             Column(Modifier.width(WIDTH).fillMaxHeight().then(if (short) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                 .padding(horizontal = 8.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -182,7 +178,8 @@ private fun Keys(v: CallView, routes: Routes, act: CallActions, onChooseRoute: (
 
 @Composable
 private fun RoundKey(k: Key, width: Dp) {
-    Column(Modifier.width(width).alpha(if (k.faded) .55f else 1f).clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button, onClick = k.press)
+    // No rounded clip round the whole button: its corners would cut into words as wide as the column.
+    Column(Modifier.width(width).alpha(if (k.faded) .55f else 1f).clickable(role = Role.Button, onClick = k.press)
         .semantics { k.pressed?.let { selected = it } }, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(48.dp).clip(CircleShape).background(if (k.on) Color.White else SideColours.key), contentAlignment = Alignment.Center) {
             Icon(k.icon, if (k.on) Color.Black else Color.White, 22.dp)
