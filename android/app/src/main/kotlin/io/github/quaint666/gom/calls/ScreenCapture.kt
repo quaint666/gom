@@ -7,6 +7,7 @@ import android.media.projection.MediaProjection
 import android.os.Handler
 import android.os.Looper
 import android.view.Display
+import android.view.Surface
 import android.view.WindowManager
 import org.webrtc.PeerConnectionFactory
 import org.webrtc.ScreenCapturerAndroid
@@ -55,8 +56,19 @@ internal class ScreenCapture(private val context: Context, factory: PeerConnecti
         }
     }
 
-    private fun screenSize(): Pair<Int, Int> =
-        context.getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds.let { captureSize(it.width(), it.height()) }
+    /**
+     * The screen's two sides from its bounds, and which of them is across from the display itself: the bounds, read outside a
+     * window, may still be those from before a turn when the display says it has turned.
+     */
+    private fun screenSize(): Pair<Int, Int> {
+        val bounds = context.getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds
+        val long = maxOf(bounds.width(), bounds.height())
+        val short = minOf(bounds.width(), bounds.height())
+        val display = displays.getDisplay(Display.DEFAULT_DISPLAY)
+        val turned = display.rotation == Surface.ROTATION_90 || display.rotation == Surface.ROTATION_270
+        val upright = (display.mode.physicalHeight >= display.mode.physicalWidth) != turned
+        return if (upright) captureSize(short, long) else captureSize(long, short)
+    }
 
     private fun follow(next: Pair<Int, Int>) {
         if (stopped || next == size) return
