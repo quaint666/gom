@@ -293,8 +293,9 @@ the shared screen, recording. Built on 2026-12-13, released in 3.2.0.
    check, the app and both players.)
 7. The caller's own voice must not come back to them: the page asks the browser to leave Gom's sound out of the capture, and where the
    browser cannot, offers a tab's sound only.
-8. The screen is sent at up to 2.5 Mbit/s, and the sharer's camera drops to 0.5 Mbit/s meanwhile. Sharp text comes first; with sound,
-   smooth motion comes first.
+8. The screen is sent at up to 2.5 Mbit/s, and the sharer's camera drops to 0.5 Mbit/s meanwhile. Sharp text comes first, with sound
+   or without, so a shared film may be choppy. (Until 2026-12-14, sharing with sound put smooth motion first; the browser then lowered
+   the resolution and a shared tab, whose sound is ticked by default, was blurry.)
 9. The viewer sees the screen whole, unmirrored, with pinch zoom on a phone. On a computer the card grows and the cameras sit in a
    column beside it; on a phone they sit below it.
 10. A try that shares nothing (the picker closed, or the browser refusing: the two look the same to a page) is said in a line.

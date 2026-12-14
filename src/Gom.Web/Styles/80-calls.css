@@ -100,7 +100,8 @@ body:has(.call-bar) .chat { inset-block-start: calc(48px + env(safe-area-inset-t
 .call-box[data-screen] .call-picture { object-fit: contain; touch-action: none; }
 @media (min-width: 900px) {
   .call-box.with-picture[data-screen] { inline-size: min(1100px, 96vw); block-size: 92vh; }
-  .call-box[data-screen] .call-stage { inset-inline-end: 132px; }
+  /* The column is kept only while a camera's tile is in it, else the screen sits in the middle. */
+  .call-box[data-screen]:has(.call-self) .call-stage { inset-inline-end: 132px; }
   /* A wide camera's tile needs a wider column. */
   .call-box[data-screen]:has(.call-self[data-wide]) .call-stage { inset-inline-end: 176px; }
   .call-box[data-screen]:has(.call-note) .call-stage { inset-block-end: 184px; }

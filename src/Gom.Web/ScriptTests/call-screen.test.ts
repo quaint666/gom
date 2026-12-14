@@ -324,8 +324,9 @@ describe('screen sharing: the computer’s sound', () => {
     expect(t.mixes[0]!.computer).toBe(t.screens[0]!.sound);
     expect(voice(t)).toEqual([t.mixes[0]!.track]);
     expect(voiceLimit(t)).toBe(96_000);
-    expect(t.screens[0]!.track.contentHint).toBe('motion');
-    expect(t.peers[0]!.video[1]!.parameters).toMatchObject({ degradationPreference: 'maintain-framerate' });
+    // Sharp all the same: a shared tab comes with its sound ticked, and favouring motion blurred its text.
+    expect(t.screens[0]!.track.contentHint).toBe('detail');
+    expect(t.peers[0]!.video[1]!.parameters).toMatchObject({ degradationPreference: 'maintain-resolution' });
   });
 
   it('leaves the voice alone when the picker gave no sound', async () => {
@@ -488,5 +489,24 @@ describe('screen sharing: how their screen looks', () => {
     expect(box(t).querySelector<HTMLElement>('.call-picture')!.style.transform).toBe('');
     // Nothing left over: the first turn of the wheel zooms only as much as it did the first time.
     expect(wheel(t).style.transform).toBe(first);
+  });
+});
+
+describe('screen sharing: the picture stays put', () => {
+  it('gives a player its stream once, not again on every redraw: each time would restart it, which flickers', async () => {
+    const t = desk();
+    await answered(t, true);
+    t.calls.frame({ kind: 'screen', id: ID, c: CHAT, on: true });
+    await settle();
+    const players = [...t.host.querySelectorAll('video')];
+    expect(players.length).toBeGreaterThan(1);   // their screen and your own camera
+    let again = 0;
+    for (const v of players) {
+      const stream = v.srcObject;
+      Object.defineProperty(v, 'srcObject', { configurable: true, get: () => stream, set: () => { again++; } });
+    }
+    await press(t, 'mute');
+    await press(t, 'mute');
+    expect(again).toBe(0);
   });
 });
