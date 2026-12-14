@@ -183,7 +183,9 @@ What each part is for, and the file that shows it:
   call may carry a picture and passes on each camera going on or off (`Chat/CallVideo.cs`); the page films and shows
   (`Scripts/calls/video.ts`), and so does the app (`calls/WebRtcMedia.kt`, `calls/CallScreen.kt`). Screen sharing: a second video
   stream, offered when every device that would ring shows one; the server holds who is sharing (`Chat/CallScreen.cs`), a computer's
-  page shares and mixes in its sound (`Scripts/calls/screen.ts`, `mix.ts`), and pages and the app watch.
+  page shares and mixes in its sound (`Scripts/calls/screen.ts`, `mix.ts`), and pages and the app watch. A page on a phone held
+  sideways shows their screen at full height with a panel beside it (`Scripts/calls/sidepanel.ts`); upright, a button turns the
+  phone where the browser can lock the orientation (`turn.ts`).
 - **Background jobs.** `AttachmentJanitor` deletes uploads no message took within an hour; `OrphanJanitor` deletes, at start and daily, stored
   files over a day old that no database row names (none when they are more than 20 and more than half of all); `DisappearingJanitor` deletes due
   messages every 30 seconds; `ContactJanitor` ages out contact messages; `CallSweeper` (run by `CallJanitor`) ends calls that
