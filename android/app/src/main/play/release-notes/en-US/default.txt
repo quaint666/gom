@@ -1,1 +1,1 @@
-Share your phone's screen in a one-to-one call, with the sound of its music, video and games. Turn the phone sideways to watch a shared screen at full height. Gom tells you when a friend starts sharing while the call is minimised. Update on every phone you use, so your friends can share with you.
+Fixes for screen sharing in calls: "Stop sharing" is now in a notification of its own that can be read on every phone, and you tap the call notification to watch when a friend starts sharing.
