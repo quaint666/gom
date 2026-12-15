@@ -54,7 +54,8 @@ public static class FriendEndpoints
             incoming = rows.Where(r => r.Status == FriendStatus.Pending && r.RequestedBy != me)
                 .Select(r => new { id = r.OtherId, gomId = r.GomId, displayName = r.DisplayName, avatar = r.AvatarId, createdAt = r.CreatedAt }),
             outgoing = rows.Where(r => r.Status == FriendStatus.Pending && r.RequestedBy == me)
-                .Select(r => new { gomId = r.GomId, displayName = r.DisplayName, avatar = r.AvatarId, createdAt = r.CreatedAt }),
+                // No picture: whoever was asked has not chosen to be known yet, and the picture would not be served (PeopleEndpoints.MayKnow).
+                .Select(r => new { gomId = r.GomId, displayName = r.DisplayName, createdAt = r.CreatedAt }),
         });
     }
 

@@ -14,14 +14,17 @@ public static class PeopleEndpoints
     }
 
     /// <summary>
-    /// Whether this person may see who that one is (their name, their picture): themself, a friend, or someone they share a conversation
-    /// with now. The announcement channel does not count: everyone is in it.
+    /// Whether this person may see who that one is (their name, their picture): themself, a friend, someone who asked them to be friends
+    /// and waits for the answer (their card already shows it; not one they blocked, whose request they are never shown), or someone they
+    /// share a conversation with now. The announcement channel does not count: everyone is in it. Someone they asked themself does not
+    /// count until they accept: they have not chosen to be known.
     /// </summary>
     internal static async Task<bool> MayKnow(GomDbContext db, Guid me, Guid userId, CancellationToken ct)
     {
         if (userId == me) return true;
         var (low, high) = Friendship.Order(me, userId);
-        return await db.Friendships.AnyAsync(f => f.UserLow == low && f.UserHigh == high && f.Status == FriendStatus.Accepted, ct)
+        return await db.Friendships.AnyAsync(f => f.UserLow == low && f.UserHigh == high && (f.Status == FriendStatus.Accepted
+                   || (f.Status == FriendStatus.Pending && f.RequestedBy == userId && !db.Blocks.Any(b => b.BlockerId == me && b.BlockedId == userId))), ct)
             || await (from mine in db.Members where mine.UserId == me
                       join theirs in db.Members on mine.ConversationId equals theirs.ConversationId
                       where theirs.UserId == userId && db.Conversations.Any(c => c.Id == mine.ConversationId && c.Kind != ConversationKind.Announce)
