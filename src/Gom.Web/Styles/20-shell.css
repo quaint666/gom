@@ -61,6 +61,8 @@ button.item { inline-size: 100%; border-block: 0; border-inline-end: 0; backgrou
 .row-more { position: absolute; inset-inline-end: 6px; inset-block-start: 4px; inline-size: 36px; block-size: 36px; opacity: 0; background: var(--surface); }
 .row:has(.item.active) .row-more, .row-more:focus-visible, .row-more[aria-expanded="true"] { opacity: 1; }
 .row:has(.item.active) .row-more { background: var(--tint); }
+.list-filter { padding: 8px 12px 0; }
+.pv .draft { color: var(--err-text); font-weight: 600; }
 .pin-mark { display: grid; place-items: center; color: var(--muted); flex: none; }
 .pin-mark svg { inline-size: 14px; block-size: 14px; }
 @media (hover: hover) and (pointer: fine) {

@@ -338,6 +338,9 @@ button.fwd-row { inline-size: 100%; border: 0; background: none; color: inherit;
 .menu::before { content: ""; align-self: center; flex: none; inline-size: 40px; block-size: 4px; border-radius: 8px; background: var(--border); }
 .items-grid { display: grid; grid-template-columns: 1fr; gap: 0; }
 .mi-group { display: grid; }
+/* A choice that says what it does under its name (taking a message away). */
+.mi.two span { display: flex; flex-direction: column; }
+.mi.two small { font-size: 13px; color: var(--muted); }
 .mi-group + .mi-group { margin-block-start: 4px; padding-block-start: 4px; border-block-start: 1px solid var(--border); }
 .mi { display: flex; align-items: center; justify-content: flex-start; gap: 16px; min-block-size: 56px; padding: 8px 12px; border: 0; border-radius: 8px; background: none; color: var(--text); font: inherit; font-size: 16px; text-align: start; cursor: pointer; }
 .mi .i { inline-size: 24px; block-size: 24px; flex: none; }

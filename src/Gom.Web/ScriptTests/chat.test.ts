@@ -2618,10 +2618,28 @@ describe('chat: deleting a message for yourself', () => {
   it('is offered on someone else\'s message and on your own', async () => {
     open();
     await flush();
-    for (const id of ['id1', 'id2']) {
-      await menuOf(id);
-      expect(root.querySelector('button[data-hide]')).not.toBeNull();
-    }
+    await menuOf('id1');
+    expect(root.querySelector('button[data-hide]')).not.toBeNull();
+    expect(root.querySelector('button[data-recall]')).toBeNull();
+    // Your own: one "Gỡ", which then asks which of the two.
+    await menuOf('id2');
+    expect(root.querySelector('button[data-hide]')).toBeNull();
+    root.querySelector<HTMLButtonElement>('button[data-recall]')!.click();
+    await flush();
+    expect(text(root.querySelector('.menu [data-confirm-recall]')!)).toContain('Thu hồi với mọi người');
+    expect(text(root.querySelector('.menu [data-confirm-hide]')!)).toContain('Người khác vẫn thấy');
+  });
+
+  it('your own message can be deleted just for you from the same choice', async () => {
+    const h = open();
+    await flush();
+    await menuOf('id2');
+    root.querySelector<HTMLButtonElement>('button[data-recall]')!.click();
+    await flush();
+    root.querySelector<HTMLButtonElement>('[data-confirm-hide]')!.click();
+    await flush();
+    expect(h.api.hideMessage).toHaveBeenCalledWith(C1, 'id2');
+    expect(row('id2')).toBeNull();
   });
 
   it('asks first and says the others still see it, and does nothing until yes', async () => {
@@ -8344,5 +8362,38 @@ describe('chat: the up arrow', () => {
     h.coarse.value = true;
     await up();
     expect(root.querySelector('[data-editbar]')).toBeNull();
+  });
+});
+
+describe('chat: the list shows what is typed, and can show the unread ones alone', () => {
+  const rowText = (id: string) => text(root.querySelector(`[data-chat="${id}"]`)!);
+  const pick = async (value: string) => {
+    const radio = root.querySelector<HTMLInputElement>(`input[name="chats-shown"][value="${value}"]`)!;
+    radio.checked = true;
+    radio.dispatchEvent(new Event('change', { bubbles: true }));
+    await flush();
+  };
+
+  it('shows words typed and not sent in place of the last message, in a chat that is not open', async () => {
+    start({ chats: [chat(C1, 'Minh'), chat(C2, 'Lan')], drafts: new Map([[`mom:${C1}`, 'về trễ nha']]) });
+    await flush();
+    expect(rowText(C1)).toContain('Nháp: về trễ nha');
+    expect(rowText(C2)).not.toContain('Nháp');
+  });
+
+  it('"Chưa đọc" leaves the unread ones; "Tất cả" brings the rest back', async () => {
+    start({ chats: [{ ...chat(C1, 'Minh'), unread: 2 }, chat(C2, 'Lan')] });
+    await flush();
+    await pick('unread');
+    expect(rows().map((r) => r.dataset.chat)).toEqual([C1]);
+    await pick('all');
+    expect(rows()).toHaveLength(2);
+  });
+
+  it('says so when there is nothing unread', async () => {
+    start({ chats: [chat(C1, 'Minh')] });
+    await flush();
+    await pick('unread');
+    expect(root.querySelector('[data-no-unread]')).not.toBeNull();
   });
 });
