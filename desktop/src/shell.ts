@@ -1,0 +1,170 @@
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { BrowserWindow, Menu, app, dialog, ipcMain, session, type IpcMainInvokeEvent } from 'electron';
+import { parseAddress } from './address.js';
+import { handleFromPage, type Bridge } from './bridge.js';
+import { allowedOrigins, withEnvironment, type Config } from './config.js';
+import { mayUseBridge } from './guard.js';
+import { buildAppMenu } from './menu.js';
+import { createNotifier } from './notify.js';
+import { lockPermissions } from './permissions.js';
+import { openMessage, settingsMessage, type Settings } from './protocol.js';
+import { openSetupWindow } from './setup.js';
+import { readConfig, writeConfig } from './store.js';
+import { STRINGS, pickLanguage } from './strings.js';
+import { createTray, type AppTray } from './tray.js';
+import { createMainWindow } from './window.js';
+
+const CHANNEL = 'gom:desktop';
+
+/** Closing the dialog of the first close with Escape is neither answer: Gom quits this once, and asks again next time. */
+const DISMISSED = 2;
+
+/**
+ * Starts the app: one window onto the server's pages, a tray icon, notifications the page asks for, and the server screen when no
+ * server is known. The state lives here, in one place: the config as the file holds it (`stored`) and as this run uses it
+ * (`effective`, with `GOM_SERVER` and `GOM_ALSO_ALLOW` over it, which are never written to the file).
+ */
+export function startShell(): void {
+  if (!app.requestSingleInstanceLock()) { app.quit(); return; }
+
+  const here = import.meta.dirname;
+  const strings = STRINGS[pickLanguage(app.getLocale(), process.env['GOM_LANGUAGE'])];
+  const icon = join(here, 'assets', 'icon.png');
+  const setupFile = join(here, 'setup.html');
+  const setupUrl = pathToFileURL(setupFile).href;
+  const configFile = join(app.getPath('userData'), 'config.json');
+
+  let stored = readConfig(configFile);
+  let effective = withEnvironment(stored, process.env);
+  let win: BrowserWindow | null = null;
+  let setup: BrowserWindow | null = null;
+  let tray: AppTray | null = null;
+  let quitting = false;
+  let leaving = false;
+  let unread = 0;
+  let pageTitle = 'Gom';
+
+  const settings = (): Settings => ({ notifications: effective.notifications, level: effective.level, closeToTray: effective.closeToTray });
+  const keep = (patch: Partial<Config>): void => {
+    stored = { ...stored, ...patch };
+    effective = withEnvironment(stored, process.env);
+    writeConfig(configFile, stored);
+  };
+
+  /** Speaks to the page, and only to the server's own page. */
+  const send = (message: string): void => {
+    if (win === null || win.isDestroyed()) return;
+    const frame = win.webContents.mainFrame;
+    if (mayUseBridge(frame.origin, effective.server)) frame.send(CHANNEL, message);
+  };
+  const retitle = (): void => { win?.setTitle(unread > 0 ? `(${unread}) ${pageTitle}` : pageTitle); };
+  const quit = (): void => { quitting = true; app.quit(); };
+  const showMain = (): void => {
+    if (win === null) return;
+    if (win.isMinimized()) win.restore();
+    win.show();
+    win.focus();
+  };
+
+  const notifier = createNotifier(icon, (conversation) => { showMain(); send(openMessage(conversation)); });
+
+  /** A choice changed (in Settings, the tray or the menu): kept, shown everywhere, and told to the page. */
+  const change = (patch: Partial<Settings>): Settings => {
+    keep(patch);
+    if (patch.notifications === false) notifier.clearAll();
+    tray?.refresh(settings(), unread);
+    Menu.setApplicationMenu(menu());
+    return settings();
+  };
+  const changeAndTell = (patch: Partial<Settings>): void => send(settingsMessage(change(patch)));
+
+  const bridge: Bridge = {
+    version: app.getVersion(),
+    settings,
+    change,
+    show: notifier.show,
+    clear: notifier.clear,
+    unread(count) { unread = count; tray?.refresh(settings(), count); retitle(); },
+    send,
+  };
+
+  const menu = (): Menu => buildAppMenu({
+    strings, settings: settings(), devtools: process.env['GOM_DEVTOOLS'] === '1',
+    setKeepRunning: (on) => changeAndTell({ closeToTray: on }), changeServer: () => openSetup(), quit,
+  });
+
+  /** The window's close button, Alt+F4 and the like: hides it to the tray, or quits, as the person chose (asked once, the first time). */
+  async function leave(): Promise<void> {
+    if (win === null || leaving) return;
+    leaving = true;
+    try {
+      if (!effective.closeAsked) {
+        const { response } = await dialog.showMessageBox(win, {
+          type: 'question', title: 'Gom', message: strings.closeTitle, detail: strings.closeDetail,
+          buttons: [strings.closeKeep, strings.closeQuit], defaultId: 0, cancelId: DISMISSED, noLink: true,
+        });
+        if (response === DISMISSED) { quit(); return; }
+        changeAndTell({ closeToTray: response === 0 });
+        keep({ closeAsked: true });
+      }
+      if (effective.closeToTray) win.hide(); else quit();
+    } finally { leaving = false; }
+  }
+
+  function openMain(): void {
+    if (effective.server === null) return;
+    if (win === null) {
+      const created = createMainWindow({ preload: join(here, 'preload.cjs'), icon, allowed: () => allowedOrigins(effective) });
+      win = created;
+      created.once('ready-to-show', () => created.show());
+      created.on('close', (event) => { if (!quitting) { event.preventDefault(); void leave(); } });
+      created.on('closed', () => { win = null; });
+      created.on('page-title-updated', (event, title) => { event.preventDefault(); pageTitle = title; retitle(); });
+    }
+    void win.loadURL(effective.server);
+    showMain();
+  }
+
+  function openSetup(): void {
+    if (setup !== null) { setup.focus(); return; }
+    const opened = openSetupWindow({ file: setupFile, preload: join(here, 'preload-setup.cjs'), icon, parent: win });
+    setup = opened;
+    opened.on('closed', () => { setup = null; if (win === null) app.quit(); });
+  }
+
+  const fromSetup = (event: IpcMainInvokeEvent): boolean => event.senderFrame?.url === setupUrl;
+  ipcMain.handle('setup:words', (event) => (!fromSetup(event) ? null : {
+    title: strings.setupTitle, lead: strings.setupLead, label: strings.setupLabel, hint: strings.setupHint, save: strings.setupSave,
+    errors: strings.setupErrors, current: effective.server ?? '',
+  }));
+  ipcMain.handle('setup:save', (event, input: unknown) => {
+    if (!fromSetup(event)) return { ok: false, reason: 'invalid' };
+    const address = parseAddress(typeof input === 'string' ? input : '');
+    if (!address.ok) return address;
+    keep({ server: address.origin });
+    setup?.close();
+    openMain();
+    return { ok: true };
+  });
+
+  // Only the server's own page may speak to the app; a sign-in page that is also allowed to load, or any other page, is not heard.
+  ipcMain.on(CHANNEL, (event, data: unknown) => {
+    if (mayUseBridge(event.senderFrame?.origin ?? null, effective.server)) handleFromPage(bridge, data);
+  });
+
+  app.on('second-instance', () => showMain());
+  app.on('before-quit', () => { quitting = true; notifier.clearAll(); });
+  // Closing the window hides it or quits through `leave`; the app is not ended by the last window closing.
+  app.on('window-all-closed', () => undefined);
+
+  void app.whenReady().then(() => {
+    lockPermissions(session.defaultSession, () => effective.server);
+    Menu.setApplicationMenu(menu());
+    tray = createTray({
+      icon, strings, open: showMain, changeServer: openSetup, quit,
+      setNotifications: (on) => changeAndTell({ notifications: on }), setKeepRunning: (on) => changeAndTell({ closeToTray: on }),
+    }, settings());
+    if (effective.server === null) openSetup(); else openMain();
+  });
+}

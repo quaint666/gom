@@ -1,0 +1,29 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Gom</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; margin: 0; padding: 28px; background: #fcf8f1; color: #2b2723; }
+  h1 { font-size: 20px; margin: 0 0 6px; }
+  p { margin: 0 0 18px; }
+  label { display: block; font-weight: 600; margin-bottom: 6px; }
+  input { width: 100%; box-sizing: border-box; font: inherit; padding: 9px 11px; border: 1px solid #b9b0a3; border-radius: 8px; }
+  small { display: block; color: #6b6358; margin-top: 4px; }
+  button { margin-top: 18px; font: inherit; font-weight: 600; padding: 9px 18px; border: 0; border-radius: 8px; background: #2f6f66; color: #fff; }
+  [data-error] { color: #a3261c; min-height: 1.4em; margin: 10px 0 0; }
+</style>
+</head>
+<body>
+<h1>Gom</h1>
+<p data-lead></p>
+<form>
+  <label for="address" data-label></label>
+  <input id="address" type="text" autocomplete="off" spellcheck="false">
+  <small data-hint></small>
+  <p data-error role="alert"></p>
+  <button type="submit"></button>
+</form>
+</body>
+</html>

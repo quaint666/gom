@@ -1,15 +1,21 @@
 {
   "name": "gom-desktop",
+  "productName": "Gom",
   "version": "0.0.0",
   "private": true,
   "description": "Gom's Linux desktop app: the pages in a window of their own, with a tray icon and desktop notifications (docs/desktop.md).",
   "type": "module",
+  "main": "dist/main.js",
   "scripts": {
+    "build": "node build.mjs",
     "check": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "start": "node build.mjs && electron ."
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
+    "electron": "45.7.0",
+    "esbuild": "^0.28.2",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   },
