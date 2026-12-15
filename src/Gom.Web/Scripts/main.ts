@@ -16,6 +16,7 @@ import { mountWhatsNew } from './pages/whatsnew.js';
 import { mountSettings } from './pages/settings.js';
 import { takesCallsHere } from './calls/here.js';
 import { appPort, createAppPusher, type AppPusher } from './app.js';
+import { createDesktop, desktopPort } from './desktop.js';
 import { createCalls, type Calls, type PeerLike } from './calls/call.js';
 import type { FloatingWindows } from './calls/float.js';
 import { mixSound } from './calls/mix.js';
@@ -125,8 +126,11 @@ async function reloadFresh(): Promise<void> {
  * server whenever it is new to this tab, so an id FCM changed while the app was closed is put right the next time it opens.
  */
 const port = appPort();
+/** Inside the desktop app: it announces messages the page hears of, as it has no push service (`desktop.ts`). */
+const desktopHere = desktopPort();
+const desktop = desktopHere === undefined ? undefined : createDesktop(desktopHere);
 let appPusher: AppPusher | undefined;
-const pusher: Pusher = port === undefined ? createPusher() : (() => {
+const pusher: Pusher = desktop !== undefined ? desktop.pusher : port === undefined ? createPusher() : (() => {
   const l = limits();
   const app = createAppPusher(port, window, Math.max(l.imageBytes, l.animatedBytes));
   app.onRegistration((sub) => void (async () => {
@@ -217,6 +221,7 @@ const calls: Calls | undefined = webCalls ?? appPusher?.calls;
 const chatDeps = (): ChatDeps => ({
   clearNotifications: (conversation) => pusher.clear(conversation),
   pusher,
+  ...(desktop === undefined ? {} : { desktop }),
   ...(appPusher === undefined ? {} : (({ viewing }) => ({ viewing }))(appPusher)),
   ...(appPusher === undefined ? {} : (({ onKeyboardImage, shares }) => ({ keyboardImages: onKeyboardImage, shares }))(appPusher)),
   prepareVideo,
@@ -267,7 +272,7 @@ const mountHome = (el: HTMLElement): void => {
   });
 };
 const mountSettingsHere = (el: HTMLElement): void => {
-  mountSettings(el, api, go, installer, pusher, { path: () => location.pathname, push: (path) => history.pushState(null, '', path), replace: (path) => history.replaceState(null, '', path), onPop: (callback) => addEventListener('popstate', callback) }, { version: document.body.dataset['version'] || null, appVersion: () => appPusher?.appVersion() ?? null, source: document.body.dataset['source'] ?? '', reload: () => { void reloadFresh(); } }, browserCanCall);
+  mountSettings(el, api, go, installer, pusher, { path: () => location.pathname, push: (path) => history.pushState(null, '', path), replace: (path) => history.replaceState(null, '', path), onPop: (callback) => addEventListener('popstate', callback) }, { version: document.body.dataset['version'] || null, appVersion: () => appPusher?.appVersion() ?? desktop?.appVersion() ?? null, source: document.body.dataset['source'] ?? '', reload: () => { void reloadFresh(); } }, browserCanCall, desktop);
 };
 
 if (root && SHELL_PAGES.includes(document.body.dataset['page'] ?? '')) {

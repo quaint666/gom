@@ -32,6 +32,8 @@ import { createVoiceBar } from '../chat/voicebar.js';
 import type { Page } from '../chat/page.js';
 import { createPicker } from '../chat/picker.js';
 import { createPushOffer } from '../chat/pushoffer.js';
+import { noteText } from '../chat/desktopnotes.js';
+import type { Desktop } from '../desktop.js';
 import { dismissMenu, leaveInfo, leaveSheet, slideThread } from '../motion.js';
 import { avatarUrl, errorBox, outside, tabBar } from '../ui.js';
 import { matches } from '../search.js';
@@ -55,6 +57,8 @@ export interface ChatDeps {
   /** A phone or tablet: Enter makes a new line there, because the send button is for sending. */
   coarsePointer(): boolean;
   visible(): boolean;
+  /** The desktop app, when this page is in one: notifications and the badge come from here, since a desktop window has no push service. */
+  desktop?: Pick<Desktop, 'notify' | 'unread' | 'onOpen' | 'settings'>;
   timer: { set(fn: () => void, ms: number): number; clear(id: number): void };
   /** Messages written but not yet delivered, kept for this person across a reload. */
   outbox(gomId: string): { load(): OutboxItem[]; save(items: OutboxItem[]): void };
@@ -260,9 +264,25 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     if (last === null) return say.chat.noMessagesYet;
     if (last.deleted) return recalledText(last.sender.id === me?.id, c.kind === 'group' ? last.sender.displayName : null);
     if (last.call) return callPreview(last.call, me?.id ?? '');
+    return lastLine(c, last);
+  }
+
+  /** A message as a line of text: who said it (in a group, and "You:"), then its words, or what it carried. */
+  function lastLine(c: Conversation, last: NonNullable<Conversation['lastMessage']>): string {
     const who = c.kind === 'announce' ? '' : last.sender.id === me?.id ? `${say.common.you}: ` : c.kind === 'group' ? `${last.sender.displayName}: ` : '';
     return who + (last.body !== '' ? last.body : last.sticker ? say.chat.sentSticker : last.attachment === 'image' ? say.chat.sentPicture : last.attachment === 'video' ? say.chat.sentVideo : last.attachment === 'file' ? say.chat.sentFile : '');
   }
+
+  /** The desktop app announces a message that is new here, not read, and not from a muted conversation (`desktop.ts`). */
+  function announce(c: Conversation): void {
+    const last = c.lastMessage;
+    if (last === null || deps.desktop === undefined) return;
+    const line = last.call ? callPreview(last.call, me?.id ?? '') : lastLine(c, last);
+    deps.desktop.notify({ c: c.id, ...noteText(c.title ?? c.peer?.displayName ?? '', line, deps.desktop.settings().level, c.wordsHidden === true) });
+  }
+
+  /** What the desktop app's badge counts: unread messages of conversations that are not muted, and each one marked unread. */
+  const unreadTotal = (): number => (chats ?? []).reduce((n, c) => n + (isMuted(c) ? 0 : c.unread + (c.unread === 0 && c.markedUnread ? 1 : 0)), 0);
 
   /** Pinned conversations, up to four, in your order: the cards at the top of Home (the notice board is its own row). */
   const pinnedChats = (): Conversation[] => shownChats().filter((c) => c.pinned === true && c.kind !== 'announce');
@@ -653,6 +673,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     dropExpired();
     render(view(), root);
     tellViewing();
+    deps.desktop?.unread(unreadTotal());
     msgsHeight = root.querySelector<HTMLElement>('.msgs')?.clientHeight ?? 0;
     const asked = wantCard && openId !== null ? chatOf(openId) : undefined;
     if (asked?.kind === 'group') { wantCard = false; deps.nav.replace(`/c/${asked.id}`); infoPane.openCard(asked); return; }
@@ -1021,6 +1042,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
         const toRead = call ? missedByMe(call, me?.id ?? '') : message.sender.id !== me?.id && message.deleted !== true;
         const seen = reading(conversation);
         if (toRead && !seen) c.unread++;
+        if (toRead && !seen && !isMuted(c)) announce(c);
         // Its notification may be on screen already: it is being read here.
         if (toRead && seen) deps.clearNotifications?.(conversation);
         if (toRead && mentionsMe(message)) {
@@ -1234,6 +1256,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   }
 
   deps.shares?.onShare((share) => forward.share(share));
+  deps.desktop?.onOpen((id) => { if (chatOf(id) !== undefined) open(id); });   // a notification was clicked
 
   // A keyboard's picture goes where a pasted one would: into the open conversation, only while its message box has the focus.
   deps.keyboardImages?.((file) => {

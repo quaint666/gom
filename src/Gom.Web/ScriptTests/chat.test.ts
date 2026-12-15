@@ -49,7 +49,7 @@ interface Harness {
   busy: () => boolean;
 }
 
-function start(opts: { lastSeq?: Record<string, number>; outbox?: Harness['outbox']['items']; path?: string; chats?: Conversation[]; history?: Record<string, ChatMessage[]>; hasMore?: boolean; api?: Record<string, unknown>; pusher?: Pusher; prepareVideo?: ChatDeps['prepareVideo']; recordVoice?: ChatDeps['recordVoice']; drafts?: Map<string, string>; keyboardImages?: ChatDeps['keyboardImages']; shares?: ChatDeps['shares']; calls?: ChatDeps['calls']; viewing?: ChatDeps['viewing'] } = {}): Harness {
+function start(opts: { lastSeq?: Record<string, number>; outbox?: Harness['outbox']['items']; path?: string; chats?: Conversation[]; history?: Record<string, ChatMessage[]>; hasMore?: boolean; api?: Record<string, unknown>; pusher?: Pusher; prepareVideo?: ChatDeps['prepareVideo']; recordVoice?: ChatDeps['recordVoice']; drafts?: Map<string, string>; keyboardImages?: ChatDeps['keyboardImages']; shares?: ChatDeps['shares']; calls?: ChatDeps['calls']; viewing?: ChatDeps['viewing']; desktop?: ChatDeps['desktop'] } = {}): Harness {
   const history = opts.history ?? {};
   later.ms = 0;
   const api = fakeApi({
@@ -109,6 +109,7 @@ function start(opts: { lastSeq?: Record<string, number>; outbox?: Harness['outbo
     ...(opts.shares ? { shares: opts.shares } : {}),
     ...(opts.calls ? { calls: opts.calls } : {}),
     ...(opts.viewing ? { viewing: opts.viewing } : {}),
+    ...(opts.desktop ? { desktop: opts.desktop } : {}),
   };
   mountChat(root, api, go, deps);
   return { api, handlers: () => captured!, live, nav, go, visible, coarse, timers, outbox, notes, drafts, busy: () => busy() };
@@ -8395,5 +8396,124 @@ describe('chat: the list shows what is typed, and can show the unread ones alone
     await flush();
     await pick('unread');
     expect(root.querySelector('[data-no-unread]')).not.toBeNull();
+  });
+});
+
+describe('chat: the desktop app announces new messages', () => {
+  type Note = { c: string; title: string; body: string };
+  /** The part of the desktop app the chat page uses: what it was asked to show, the badge, and a way to click a notification. */
+  function fakeDesktop(level: 'words' | 'name' | 'nothing' = 'words') {
+    const notes: Note[] = [];
+    const badges: number[] = [];
+    let opened: (c: string) => void = () => undefined;
+    const desktop: NonNullable<ChatDeps['desktop']> = {
+      notify: (n) => { notes.push(n); },
+      unread: (n) => { badges.push(n); },
+      onOpen: (cb) => { opened = cb; },
+      settings: () => ({ notifications: true, level, closeToTray: true }),
+    };
+    return { desktop, notes, badges, click: (c: string) => opened(c) };
+  }
+  const here = { path: '/' };
+
+  it('announces a message from someone else that is not being read: the name over the words', async () => {
+    const d = fakeDesktop();
+    const h = start({ path: here.path, chats: [chat(C1, 'Minh')], desktop: d.desktop });
+    await flush();
+    h.handlers().event(C1, created(msg(1, 'minh', 'ăn cơm chưa con?')));
+    await flush();
+    expect(d.notes).toEqual([{ c: C1, title: 'Minh', body: 'ăn cơm chưa con?' }]);
+  });
+
+  it('says the sender\'s name before the words in a group', async () => {
+    const d = fakeDesktop();
+    const h = start({ path: '/', chats: [chat(C1, 'Gia đình', { kind: 'group', title: 'Gia đình', peer: null })], desktop: d.desktop });
+    await flush();
+    h.handlers().event(C1, created(msg(1, 'minh', 'tối nay về sớm')));
+    await flush();
+    expect(d.notes).toEqual([{ c: C1, title: 'Gia đình', body: 'Minh: tối nay về sớm' }]);
+  });
+
+  it('does not announce your own message, a muted conversation, or what is being read right here', async () => {
+    const d = fakeDesktop();
+    const h = start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh'), chat(C2, 'Bố', { muted: true })], desktop: d.desktop });
+    await flush();
+    h.handlers().event(C1, created(msg(1, 'mom', 'của tôi')));
+    h.handlers().event(C2, created(msg(1, 'minh', 'đã tắt tiếng', at(10, 1), C2)));
+    h.handlers().event(C1, created(msg(2, 'minh', 'đang đọc')));   // C1 is open, and the window is in front
+    await flush();
+    expect(d.notes).toEqual([]);
+  });
+
+  it('announces a message in the open conversation when the window is hidden (closed to the tray)', async () => {
+    const d = fakeDesktop();
+    const h = start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], desktop: d.desktop });
+    await flush();
+    h.visible.value = false;
+    h.handlers().event(C1, created(msg(1, 'minh', 'có ai không')));
+    await flush();
+    expect(d.notes).toEqual([{ c: C1, title: 'Minh', body: 'có ai không' }]);
+  });
+
+  it('announces a muted conversation again once its mute has ended', async () => {
+    const d = fakeDesktop();
+    const h = start({ path: '/', chats: [chat(C1, 'Minh', { muted: true, mutedUntil: new Date(NOW.getTime() + 60_000).toISOString() })], desktop: d.desktop });
+    await flush();
+    h.handlers().event(C1, created(msg(1, 'minh', 'trong lúc tắt')));
+    later.ms = 120_000;
+    h.handlers().event(C1, created(msg(2, 'minh', 'hết tắt rồi')));
+    await flush();
+    expect(d.notes.map((n) => n.body)).toEqual(['hết tắt rồi']);
+  });
+
+  it('says less at the person\'s level, and never the words of a conversation whose words are hidden', async () => {
+    const name = fakeDesktop('name');
+    let h = start({ path: '/', chats: [chat(C1, 'Minh')], desktop: name.desktop });
+    await flush();
+    h.handlers().event(C1, created(msg(1, 'minh', 'bí mật')));
+    await flush();
+    expect(name.notes).toEqual([{ c: C1, title: 'Minh', body: 'Tin nhắn mới' }]);
+
+    const nothing = fakeDesktop('nothing');
+    h = start({ path: '/', chats: [chat(C1, 'Minh')], desktop: nothing.desktop });
+    await flush();
+    h.handlers().event(C1, created(msg(1, 'minh', 'bí mật')));
+    await flush();
+    expect(nothing.notes).toEqual([{ c: C1, title: 'Gom', body: 'Tin nhắn mới' }]);
+
+    const hidden = fakeDesktop('words');
+    h = start({ path: '/', chats: [chat(C1, 'Minh', { wordsHidden: true })], desktop: hidden.desktop });
+    await flush();
+    h.handlers().event(C1, created(msg(1, 'minh', 'bí mật')));
+    await flush();
+    expect(hidden.notes).toEqual([{ c: C1, title: 'Minh', body: 'Tin nhắn mới' }]);
+  });
+
+  it('counts the unread messages of conversations that are not muted for the badge', async () => {
+    const d = fakeDesktop();
+    const h = start({ path: '/', chats: [chat(C1, 'Minh', { unread: 3 }), chat(C2, 'Bố', { unread: 5, muted: true })], desktop: d.desktop });
+    await flush();
+    expect(d.badges.at(-1)).toBe(3);
+    h.handlers().event(C1, created(msg(1, 'minh', 'thêm')));
+    await flush();
+    expect(d.badges.at(-1)).toBe(4);
+  });
+
+  it('opens the conversation of a notification that was clicked, and ignores one it does not know', async () => {
+    const d = fakeDesktop();
+    const h = start({ path: '/', chats: [chat(C1, 'Minh'), chat(C2, 'Bố')], desktop: d.desktop });
+    await flush();
+    d.click('99999999-9999-4999-8999-999999999999');
+    await flush();
+    expect(h.nav.push).not.toHaveBeenCalled();
+    d.click(C2);
+    await flush();
+    expect(h.nav.push).toHaveBeenCalledWith(`/c/${C2}`);
+  });
+
+  it('is as it was without the desktop app', async () => {
+    const h = start({ path: '/', chats: [chat(C1, 'Minh')] });
+    await flush();
+    expect(() => h.handlers().event(C1, created(msg(1, 'minh', 'bình thường')))).not.toThrow();
   });
 });

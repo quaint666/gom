@@ -9,6 +9,8 @@ import { mountMyStickers } from './mystickers.js';
 import { LIFT_MAX, LIFT_MIN, applyBlack, applyLift, applyPalette, chosenScheme, chooseScheme, rememberPattern, storedBlack, storedLift, storedPalette, storedPattern, type Choice, type Palette, type Pattern } from '../theme.js';
 import type { Installer } from '../install.js';
 import { NO_PUSH_SERVICE, type Pusher } from '../push.js';
+import { desktopCard } from './desktopcard.js';
+import type { Desktop } from '../desktop.js';
 import { appBar, tabBar, avatar, codeField, segmented, errorBox, formatTime, outside, passwordField, coverStrip, coverUrl, viewable, viewedAvatarUrl } from '../ui.js';
 import { lookPicker, type LookTab } from '../lookpicker.js';
 import { dismissDialog } from '../motion.js';
@@ -52,7 +54,7 @@ export interface AppReload { version: string | null; appVersion?: () => string |
 /**
  * `browserCalls`: this is a browser that can take calls (not the app, which rings natively), so Settings offers the switch for it.
  */
-export function mountSettings(root: HTMLElement, api: Api, go: (path: string) => void, installer?: Installer, pusher?: Pusher, nav?: SettingsNav, app?: AppReload, browserCalls = false): void {
+export function mountSettings(root: HTMLElement, api: Api, go: (path: string) => void, installer?: Installer, pusher?: Pusher, nav?: SettingsNav, app?: AppReload, browserCalls = false, desktop?: Desktop): void {
   let section: Section | null = sectionOf(nav?.path() ?? '/settings');
   let user: User | null = null;
   let blocked: Person[] = [];
@@ -304,6 +306,7 @@ export function mountSettings(root: HTMLElement, api: Api, go: (path: string) =>
   const summary = (s: Section): string => {
     switch (s) {
       case 'notifications': {
+        if (desktop !== undefined) { const d = desktop.settings(); return d.notifications ? say.settings.pushSummary[d.level] : say.settings.pushSummaryOff; }
         const support = pusher?.support() ?? 'unsupported';
         if (push === null || support === 'unsupported') return say.settings.pushSummaryNone;
         return push.subscribed ? say.settings.pushSummary[push.level] : say.settings.pushSummaryOff;
@@ -393,7 +396,7 @@ export function mountSettings(root: HTMLElement, api: Api, go: (path: string) =>
 
   const parts = (u: User) => html`
     ${part('profile', html`${pictureCard(u)}${profileRows(u)}`)}
-    ${part('notifications', html`${push === null ? html`<p class="hint" data-push-unsupported>${say.settings.pushUnsupported}</p>` : pushCard(push)}${callsCard()}`)}
+    ${part('notifications', html`${desktop !== undefined ? desktopCard(desktop) : push === null ? html`<p class="hint" data-push-unsupported>${say.settings.pushUnsupported}</p>` : pushCard(push)}${callsCard()}`)}
     ${part('appearance', html`
       <h2 class="section">${say.settings.schemeHeading}</h2>
       <div data-scheme>${segmented({ name: 'scheme', label: say.settings.scheme, value: scheme, options: SCHEMES,
@@ -479,6 +482,7 @@ export function mountSettings(root: HTMLElement, api: Api, go: (path: string) =>
     shownError = error;
     if (error !== null) root.querySelector('.settings > * > .page > [role="alert"]')?.scrollIntoView?.({ block: 'center' });
   };
+  desktop?.onSettings(() => update());   // the app changed a choice (its tray menu), or answered one
 
   async function load(): Promise<void> {
     const [result, blocks] = await Promise.all([api.sessions(), api.blocks()]);
