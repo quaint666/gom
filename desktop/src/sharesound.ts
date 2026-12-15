@@ -20,6 +20,8 @@ export interface ShareSound {
   offer(): Promise<void>;
   /** Takes the sound away (the share ended, the page went, the app quits). */
   stop(): Promise<void>;
+  /** Removes what an earlier run of the app left behind; once, when the app starts. */
+  clean(): Promise<void>;
 }
 
 /**
@@ -41,5 +43,6 @@ export function createShareSound(deps: ShareSoundDeps): ShareSound {
       deps.send(soundMessage(SOURCE_LABEL));
     },
     stop: () => deps.rig.stop(),
+    clean: () => deps.rig.clean(),
   };
 }

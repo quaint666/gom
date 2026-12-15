@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createRig, SINK, SOURCE, WATCH_MS, type Run } from '../src/soundrig.js';
+import { createRig, PROBE_MS, SINK, SOURCE, WATCH_MS, type Run } from '../src/soundrig.js';
 
 const node = (id: number, props: Record<string, unknown>) => ({ id, type: 'PipeWire:Interface:Node', info: { props } });
 const port = (id: number, owner: number, direction: string, channel: string) =>
@@ -77,6 +77,24 @@ describe('createRig', () => {
     const t = tools({ fail: 'pactl load-module module-remap-source' });
     await expect(createRig({ run: t.run, own: () => new Set() }).start('mpv')).rejects.toThrow();
     expect(t.calls).toContain('pactl unload-module 40');
+  });
+  it('removes what an earlier run left, and only that, when asked to clean', async () => {
+    const t = tools({ leftover: `7\tmodule-null-sink\tsink_name=${SINK}\n8\tmodule-null-sink\tsink_name=other\n9\tmodule-remap-source\tsource_name=${SOURCE}` });
+    await createRig({ run: t.run, own: () => new Set() }).clean();
+    expect(t.calls).toEqual(['pactl list short modules', 'pactl unload-module 9', 'pactl unload-module 7']);
+  });
+  it('cleans nothing, and says nothing, when the sound system cannot be asked', async () => {
+    const t = tools({ fail: 'pactl list' });
+    await expect(createRig({ run: t.run, own: () => new Set() }).clean()).resolves.toBeUndefined();
+  });
+  it('asks the quick questions with a short wait, so a stuck sound system does not hold a share up', async () => {
+    const waits: Array<number | undefined> = [];
+    const run: Run = (file, args, timeoutMs) => { waits.push(timeoutMs); return tools().run(file, args, timeoutMs); };
+    const rig = createRig({ run, own: () => new Set() });
+    await rig.available();
+    await rig.apps();
+    expect(waits).toHaveLength(4);
+    expect(waits.every((w) => w === PROBE_MS)).toBe(true);
   });
   it('is not available, and lists no apps, when the tools fail', async () => {
     const t = tools({ fail: 'pw-' });

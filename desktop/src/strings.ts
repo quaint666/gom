@@ -28,6 +28,9 @@ export interface Strings {
   soundTitle: string;
   soundApps: string;
   soundNone: string;
+  offlineTitle: string;
+  offlineLead: string;
+  offlineHint: string;
 }
 
 export const STRINGS: Record<Language, Strings> = {
@@ -54,6 +57,9 @@ export const STRINGS: Record<Language, Strings> = {
     soundTitle: 'Chia sẻ âm thanh từ ứng dụng',
     soundApps: 'Ứng dụng đang phát âm thanh',
     soundNone: 'Không chia sẻ âm thanh',
+    offlineTitle: 'Gom · không kết nối được',
+    offlineLead: 'Không kết nối được máy chủ',
+    offlineHint: 'Gom sẽ tự thử lại. Muốn dùng địa chỉ khác, chọn Đổi máy chủ… trong khay hệ thống hoặc trong menu Gom.',
   },
   en: {
     trayOpen: 'Open Gom',
@@ -78,5 +84,8 @@ export const STRINGS: Record<Language, Strings> = {
     soundTitle: 'Share sound from an app',
     soundApps: 'Apps playing sound',
     soundNone: 'No sound',
+    offlineTitle: 'Gom · cannot connect',
+    offlineLead: 'Cannot reach the server',
+    offlineHint: 'Gom keeps trying. To use another address, choose Change server… in the tray or the Gom menu.',
   },
 };

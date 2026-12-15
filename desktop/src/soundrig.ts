@@ -9,12 +9,14 @@ const SINK_LABEL = 'Gom-share';
 export const SOURCE_LABEL = 'Gom-shared-sound';
 /** How often the chosen app's streams are looked at again, so a new video or tab is heard within about this long. */
 export const WATCH_MS = 1000;
+/** How long the quick questions (are the tools there, which apps play) may take: a stuck sound system must not hold a share up for long. */
+export const PROBE_MS = 3000;
 
 /** Runs a program and gives what it printed; rejects when it fails or does not finish in time. */
-export type Run = (file: string, args: string[]) => Promise<string>;
+export type Run = (file: string, args: string[], timeoutMs?: number) => Promise<string>;
 
-export const run: Run = (file, args) => new Promise((resolve, reject) => {
-  execFile(file, args, { maxBuffer: 32 * 1024 * 1024, timeout: 10_000 }, (error, out) => (error === null ? resolve(out) : reject(error)));
+export const run: Run = (file, args, timeoutMs = 10_000) => new Promise((resolve, reject) => {
+  execFile(file, args, { maxBuffer: 32 * 1024 * 1024, timeout: timeoutMs }, (error, out) => (error === null ? resolve(out) : reject(error)));
 });
 
 export interface Rig {
@@ -26,6 +28,8 @@ export interface Rig {
   start(app: string): Promise<void>;
   /** Takes the links and both modules away. Safe to call when nothing runs. */
   stop(): Promise<void>;
+  /** Removes what an earlier run left loaded (it was killed, the computer lost power): called once when the app starts. */
+  clean(): Promise<void>;
 }
 
 /**
@@ -40,7 +44,8 @@ export function createRig(deps: { run?: Run; own(): ReadonlySet<number> }): Rig 
   let timer: ReturnType<typeof setInterval> | null = null;
   let busy = false;
 
-  const dump = async (): Promise<unknown> => JSON.parse(await exec('pw-dump', [])) as unknown;
+  const dump = async (timeoutMs?: number): Promise<unknown> => JSON.parse(await exec('pw-dump', [], timeoutMs)) as unknown;
+  const names = [`sink_name=${SINK}`, `source_name=${SOURCE}`];
   const unload = async (ids: readonly number[]): Promise<void> => { for (const id of [...ids].reverse()) await exec('pactl', ['unload-module', String(id)]).catch(() => undefined); };
   const load = async (module: string, args: string[]): Promise<number> => {
     const id = Number((await exec('pactl', ['load-module', module, ...args])).trim());
@@ -60,17 +65,20 @@ export function createRig(deps: { run?: Run; own(): ReadonlySet<number> }): Rig 
   }
 
   const rig: Rig = {
-    available: () => Promise.all([exec('pactl', ['info']), exec('pw-dump', ['--version']), exec('pw-link', ['--version'])]).then(() => true, () => false),
-    apps: () => dump().then((graph) => appsPlaying(graph, deps.own()), () => []),
+    available: () => Promise.all([exec('pactl', ['info'], PROBE_MS), exec('pw-dump', ['--version'], PROBE_MS), exec('pw-link', ['--version'], PROBE_MS)]).then(() => true, () => false),
+    apps: () => dump(PROBE_MS).then((graph) => appsPlaying(graph, deps.own()), () => []),
     async start(app) {
       await rig.stop();
       try {
-        await unload(leftoverModules(await exec('pactl', ['list', 'short', 'modules']), [`sink_name=${SINK}`, `source_name=${SOURCE}`]));
+        await rig.clean();
         await load('module-null-sink', [`sink_name=${SINK}`, `sink_properties=device.description=${SINK_LABEL}`]);
         await load('module-remap-source', [`master=${SINK}.monitor`, `source_name=${SOURCE}`, `source_properties=device.description=${SOURCE_LABEL}`]);
       } catch (error) { await rig.stop(); throw error; }
       await follow(app);
       timer = setInterval(() => { void follow(app); }, WATCH_MS);
+    },
+    async clean() {
+      await unload(leftoverModules(await exec('pactl', ['list', 'short', 'modules']).catch(() => ''), names));
     },
     async stop() {
       if (timer !== null) { clearInterval(timer); timer = null; }
