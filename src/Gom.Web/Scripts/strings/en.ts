@@ -662,6 +662,14 @@ export const en: Strings = {
     pickMembers: 'Choose members',
     create: 'Create group',
   },
+  desktop: {
+    on: 'Show a notification for new messages on this computer',
+    closeTitle: 'When the window is closed:',
+    closeTray: 'Keep Gom running',
+    closeQuit: 'Quit',
+    closeTrayNote: 'Gom stays in the system tray to announce new messages. To quit it for good, right-click its tray icon and choose Quit. On GNOME the tray needs the AppIndicator extension.',
+    closeQuitNote: 'Closing the window quits Gom, so it does not announce new messages.',
+  },
   app: {
     newVersion: 'A new version of Gom is ready.',
     reloadsItself: 'Gom reloads by itself when you switch away.',

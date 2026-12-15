@@ -666,6 +666,14 @@ export const vi = {
     pickMembers: 'Chọn thành viên',
     create: 'Tạo nhóm',
   },
+  desktop: {
+    on: 'Hiện thông báo tin nhắn mới trên máy tính này',
+    closeTitle: 'Khi đóng cửa sổ:',
+    closeTray: 'Gom chạy nền',
+    closeQuit: 'Thoát hẳn',
+    closeTrayNote: 'Gom vẫn chạy ở khay hệ thống để thông báo tin mới. Muốn thoát hẳn: bấm chuột phải vào biểu tượng ở khay và chọn Thoát. Trên GNOME, khay cần tiện ích AppIndicator.',
+    closeQuitNote: 'Đóng cửa sổ là thoát: khi đó Gom không thông báo tin mới.',
+  },
   app: {
     newVersion: 'Có bản mới của Gom.',
     reloadsItself: 'Gom tự tải lại khi bạn chuyển sang việc khác.',

@@ -210,6 +210,9 @@ describe('the Vietnamese spelling', () => {
   it('writes xóa, khóa and hóa with the mark on the second vowel, never xoá, khoá or hoá', () => {
     const strings = everyString(vietnamese);
     expect(strings.length).toBeGreaterThan(500);
-    expect(strings.filter((t) => /(x|kh|h)o[áÁ]/i.test(t))).toEqual([]);
+    // Only as words of their own: "thoát" (quit) has "hoá" inside it and is spelt right.
+    expect(strings.filter((t) => /(?<!\p{L})(x|kh|h)o[áÁ]/iu.test(t))).toEqual([]);
+    expect(/(?<!\p{L})(x|kh|h)o[áÁ]/iu.test('Thoát')).toBe(false);
+    expect(/(?<!\p{L})(x|kh|h)o[áÁ]/iu.test('Khoá tài khoản')).toBe(true);
   });
 });

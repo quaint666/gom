@@ -1,0 +1,135 @@
+import type { DeviceSubscription, Pusher } from './push.js';
+
+/**
+ * The page's side of the desktop app (`desktop/`: Gom's pages in a window of their own on Linux). The app puts a `gomDesktop` object on
+ * Gom's own pages only; messages both ways are JSON strings with a protocol version from the start, as `app.ts`'s are. It is not
+ * `gomApp` (Android's), and an app that says nothing leaves the page exactly as a browser has it, calls included.
+ *
+ * A desktop window has no push service, so nothing reaches it from outside: the page is what hears of a new message (it holds the
+ * live connection), and it asks the app to show the notification. The page keeps running, hidden, while the window is closed to the
+ * tray; once the app is quit there is nothing to notify. What a notification says (the whole message, the name, nothing) is
+ * worked out here, from the person's choice, so the app only shows text it is given.
+ *
+ * Protocol 1:
+ * - page → app: `{t: 'hello', v}`, `{t: 'notify', c, title, body}` (a message to announce, for conversation `c`), `{t: 'unread', n}`
+ *   (what the badge counts), `{t: 'clear', c}` (that conversation is on screen: close its notifications), and
+ *   `{t: 'set', notifications?, level?, closeToTray?}` (the person changed a choice in Settings).
+ * - app → page: `{t: 'hello', v, app, notifications, level, closeToTray}`, `{t: 'settings', notifications, level, closeToTray}` (the
+ *   choices as the app keeps them: after a `set`, or when the tray menu changed one) and `{t: 'open', c}` (a notification was
+ *   clicked: show that conversation).
+ */
+export const DESKTOP_PROTOCOL = 1;
+
+/** The object the app puts on the page: it takes strings, and hands the app's messages to `onmessage`. */
+export interface DesktopPort {
+  postMessage(message: string): void;
+  onmessage: ((event: { data: unknown }) => void) | null;
+}
+
+/** What a notification shows: the words, the name only, or nothing but "a new message" (the same three as a phone's). */
+export type NoteLevel = 'words' | 'name' | 'nothing';
+
+/** The choices this computer keeps: the app holds them (a person's phone and computer are set apart), the page shows and changes them. */
+export interface DesktopSettings {
+  /** Show a notification for a new message while the app is open (open, or closed to the tray). */
+  notifications: boolean;
+  level: NoteLevel;
+  /** Closing the window keeps Gom running in the tray (so notifications go on); off, closing it quits. */
+  closeToTray: boolean;
+}
+
+/** What is assumed until the app has said hello. */
+export const DESKTOP_DEFAULTS: DesktopSettings = { notifications: true, level: 'words', closeToTray: true };
+
+export interface Desktop {
+  /** The app's own version ("3.4.0"), once it has said hello. */
+  appVersion(): string | null;
+  settings(): DesktopSettings;
+  /** Changes some choices: they show at once, and the app keeps them (and says so, with `settings`). */
+  change(patch: Partial<DesktopSettings>): void;
+  /** Called when the app says what the choices are now. */
+  onSettings(callback: () => void): void;
+  /** Asks the app to show a notification; nothing is sent when the person has turned them off. */
+  notify(note: { c: string; title: string; body: string }): void;
+  /** What the badge counts (a number that has not changed is not sent again). */
+  unread(total: number): void;
+  clear(conversation: string): void;
+  /** Called with the conversation of a notification the person clicked. */
+  onOpen(callback: (conversation: string) => void): void;
+  /** Notifications are the app's, not a push service's: the page's own notification code finds nothing to subscribe to. */
+  pusher: Pusher;
+}
+
+/** The app's object, when this page runs inside it. */
+export const desktopPort = (w: Window = window): DesktopPort | undefined => {
+  const port = (w as Window & { gomDesktop?: unknown }).gomDesktop;
+  return typeof port === 'object' && port !== null && typeof (port as DesktopPort).postMessage === 'function' ? port as DesktopPort : undefined;
+};
+
+const LEVELS: readonly NoteLevel[] = ['words', 'name', 'nothing'];
+
+/** The choices in a message from the app, or null when it does not carry all three. */
+const settingsOf = (m: Record<string, unknown>): DesktopSettings | null =>
+  typeof m['notifications'] === 'boolean' && typeof m['closeToTray'] === 'boolean' && LEVELS.includes(m['level'] as NoteLevel)
+    ? { notifications: m['notifications'], level: m['level'] as NoteLevel, closeToTray: m['closeToTray'] } : null;
+
+const parse = (data: unknown): Record<string, unknown> | null => {
+  try {
+    const m = JSON.parse(typeof data === 'string' ? data : '') as unknown;
+    return typeof m === 'object' && m !== null && typeof (m as { t?: unknown }).t === 'string' ? m as Record<string, unknown> : null;
+  } catch { return null; }
+};
+
+export function createDesktop(port: DesktopPort): Desktop {
+  let version: string | null = null;
+  let current: DesktopSettings = { ...DESKTOP_DEFAULTS };
+  let badge = -1;
+  const changed: Array<() => void> = [];
+  const opened: Array<(conversation: string) => void> = [];
+  const send = (m: object): void => { try { port.postMessage(JSON.stringify(m)); } catch { /* the app is going away */ } };
+
+  port.onmessage = (event) => {
+    const m = parse(event.data);
+    if (m === null) return;
+    if (m['t'] === 'hello') {
+      if (typeof m['app'] === 'string') version = m['app'];
+      const s = settingsOf(m);
+      if (s !== null) { current = s; for (const f of changed) f(); }
+    } else if (m['t'] === 'settings') {
+      const s = settingsOf(m);
+      if (s !== null) { current = s; for (const f of changed) f(); }
+    } else if (m['t'] === 'open') {
+      if (typeof m['c'] === 'string' && m['c'] !== '') for (const f of opened) f(m['c']);
+    }
+  };
+  send({ t: 'hello', v: DESKTOP_PROTOCOL });
+
+  const pusher: Pusher = {
+    support: () => 'unsupported',
+    permission: () => (current.notifications ? 'granted' : 'denied'),
+    subscribe: async (): Promise<DeviceSubscription | 'denied' | 'failed' | 'no-service'> => 'failed',
+    current: async () => null,
+    unsubscribe: async () => undefined,
+    clear: (conversation) => send({ t: 'clear', c: conversation }),
+  };
+
+  return {
+    appVersion: () => version,
+    settings: () => ({ ...current }),
+    change(patch) {
+      current = { ...current, ...patch };
+      send({ t: 'set', ...patch });
+      for (const f of changed) f();
+    },
+    onSettings(callback) { changed.push(callback); },
+    notify(note) { if (current.notifications) send({ t: 'notify', ...note }); },
+    unread(total) {
+      if (total === badge) return;
+      badge = total;
+      send({ t: 'unread', n: total });
+    },
+    clear: (conversation) => send({ t: 'clear', c: conversation }),
+    onOpen(callback) { opened.push(callback); },
+    pusher,
+  };
+}
