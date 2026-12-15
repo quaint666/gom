@@ -1,0 +1,18 @@
+import { cpSync, mkdirSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { build } from 'esbuild';
+
+/**
+ * Bundles the shell into dist/: the main process as one ES module, and the two preload scripts as CommonJS (a sandboxed window
+ * takes a preload only in that form). Electron itself is not bundled. The page and picker files that are not code are copied.
+ */
+export async function buildShell() {
+  mkdirSync('dist', { recursive: true });
+  const common = { bundle: true, platform: 'node', target: 'node24', external: ['electron'], logLevel: 'warning' };
+  await build({ ...common, entryPoints: ['src/main.ts'], outfile: 'dist/main.js', format: 'esm' });
+  for (const name of ['preload', 'preload-setup']) await build({ ...common, entryPoints: [`src/${name}.ts`], outfile: `dist/${name}.cjs`, format: 'cjs' });
+  cpSync('src/setup.html', 'dist/setup.html');
+  cpSync('assets', 'dist/assets', { recursive: true });
+}
+
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) await buildShell();

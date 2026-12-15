@@ -1,0 +1,50 @@
+# The Linux desktop app
+
+`desktop/` is Gom for a Linux desktop: the server's own pages in an Electron window of their own, with a tray icon and desktop
+notifications. It is not a second client: the page is served by the server, so a new version of the web reaches the app at once. The app
+itself changes when Electron's security updates, or what only an app can do, change. Packages (deb, rpm, AUR) come in later parts;
+until then it runs from the source.
+
+## Running it
+
+    cd desktop && npm ci && npm run build && npx electron .
+
+The first run shows a screen for the server's address (https; http only for this computer), and keeps it in `config.json` in the
+user's config folder (`~/.config/Gom/`). Nothing is built in. For a run that must not touch the file: `GOM_SERVER` and
+`GOM_ALSO_ALLOW` (comma-separated: another origin a sign-in in front of the server needs) win over it and are never written.
+`GOM_LANGUAGE` (`vi` or `en`) overrides the computer's language, and `GOM_DEVTOOLS=1` puts the developer tools in the View menu.
+"Change server" is in the tray menu and the window's menu.
+
+## What it does
+
+- **Window.** Closing it (the button, Alt+F4) hides it to the tray or quits, as the person chose. The first time it asks, and says what
+  each answer means (GNOME shows tray icons only with the AppIndicator extension); Escape quits that once and asks again. The choice is
+  in Gom's Settings, the tray menu and the window's menu. Minimising is only minimising.
+- **Notifications.** There is no push service in a desktop window, so the page, which holds the live connection, tells the app to show
+  a notification (`Scripts/desktop.ts`, the `gomDesktop` object). The page decides which: a new message from someone else, not being
+  read, in a conversation that is not muted. What it says (words, name, nothing), and whether there are any, is the person's choice on
+  that computer. One notification per conversation; the unread count is in the tray's tooltip and the window's title. Once the app is
+  quit there is nothing to announce, and a message that came while the connection was down is not announced when it returns.
+- **Calls and sharing.** Calls are the page's own, over WebRTC in the window. Sharing the screen is refused for now.
+
+## How it is kept safe
+
+The window is sandboxed, has no Node, and shows only the server's origin (and what `GOM_ALSO_ALLOW` names); other web and mail links go
+to the system's browser, and anything else is refused (`src/guard.ts`, compared as parsed, never by how an address starts). The camera,
+microphone, notifications, copying and full screen are answered yes only to the server's own pages. Only the server's own page may use
+the bridge: another allowed origin is shown but not heard. What the page sends is read only if complete and of the right kind
+(`src/protocol.ts`). A notification's body is escaped and cut (`src/notifytext.ts`): Electron on Linux hands the text to the notification
+service as it is, and a service shows bold text and links from it, so a message written as a link would be one.
+
+## What it does not do yet
+
+No screen share. No packages. No notification while the app is quit, and none for what came while the connection was down. A link that
+opens a new window on an allowed origin is refused. Not tried: Wayland, the tray on GNOME, typing Vietnamese, the keyring.
+
+## Files
+
+`src/shell.ts` ties it together (config, window, tray, close, bridge, server screen); `window.ts`, `permissions.ts`, `tray.ts`,
+`menu.ts`, `notify.ts` and `setup.ts` are Electron's parts; `address.ts`, `config.ts`, `guard.ts`, `protocol.ts`, `bridge.ts`,
+`notes.ts`, `notifytext.ts`, `store.ts` and `strings.ts` need no window and are tested alone (`npm test`). `tests/launch.test.ts` starts the
+real app under a virtual display (`xvfb-run`) against a stand-in server, with a stand-in `xdg-open`, and needs a network the first time (Electron
+fetches its program then). `build.mjs` bundles the main process and the two preloads.

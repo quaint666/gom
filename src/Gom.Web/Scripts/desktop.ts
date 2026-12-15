@@ -20,10 +20,14 @@ import type { DeviceSubscription, Pusher } from './push.js';
  */
 export const DESKTOP_PROTOCOL = 1;
 
-/** The object the app puts on the page: it takes strings, and hands the app's messages to `onmessage`. */
+/**
+ * The object the app puts on the page: it takes strings, and hands the app's messages to `onmessage`, or, where an app cannot give the
+ * page a property to assign (Electron's isolated bridge), to the function given to `listen`.
+ */
 export interface DesktopPort {
   postMessage(message: string): void;
-  onmessage: ((event: { data: unknown }) => void) | null;
+  onmessage?: ((event: { data: unknown }) => void) | null;
+  listen?(callback: (message: string) => void): void;
 }
 
 /** What a notification shows: the words, the name only, or nothing but "a new message" (the same three as a phone's). */
@@ -88,8 +92,8 @@ export function createDesktop(port: DesktopPort): Desktop {
   const opened: Array<(conversation: string) => void> = [];
   const send = (m: object): void => { try { port.postMessage(JSON.stringify(m)); } catch { /* the app is going away */ } };
 
-  port.onmessage = (event) => {
-    const m = parse(event.data);
+  const hear = (data: unknown): void => {
+    const m = parse(data);
     if (m === null) return;
     if (m['t'] === 'hello') {
       if (typeof m['app'] === 'string') version = m['app'];
@@ -102,6 +106,8 @@ export function createDesktop(port: DesktopPort): Desktop {
       if (typeof m['c'] === 'string' && m['c'] !== '') for (const f of opened) f(m['c']);
     }
   };
+  if (typeof port.listen === 'function') port.listen(hear);
+  else port.onmessage = (event) => hear(event.data);
   send({ t: 'hello', v: DESKTOP_PROTOCOL });
 
   const pusher: Pusher = {

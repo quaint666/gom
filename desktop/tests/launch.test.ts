@@ -1,0 +1,143 @@
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+// The real shell, launched under a virtual display against a stand-in server whose pages report what they see. It proves the
+// parts that need Electron itself: the bridge reaching the server's own page and nobody else, the permissions, the navigation lock.
+// It needs xvfb-run and, the first time, a network (Electron fetches its program when it is first started).
+const haveXvfb = spawnSync('which', ['xvfb-run']).status === 0;
+
+const PAGE_A = `<!doctype html><meta charset="utf-8"><script>
+const post = (k, v) => fetch('/report', { method: 'POST', body: JSON.stringify({ k, v }) });
+(async () => {
+  const d = window.gomDesktop;
+  await post('bridge', { postMessage: typeof d?.postMessage, listen: typeof d?.listen });
+  d.listen((m) => post('heard', m));
+  d.postMessage(JSON.stringify({ t: 'hello', v: 1 }));
+  d.postMessage('not json');
+  d.postMessage(JSON.stringify({ t: 'set', level: 'name' }));
+  d.postMessage(JSON.stringify({ t: 'notify', c: 'c1', title: '<b>x</b>', body: '<a href="1">y</a>' }));
+  await post('geolocation', await new Promise((r) => navigator.geolocation.getCurrentPosition(() => r('granted'), (e) => r('denied:' + e.code))));
+  await post('notifications', await Notification.requestPermission());
+  try { await navigator.mediaDevices.getDisplayMedia({ video: true }); await post('display', 'granted'); } catch (e) { await post('display', e.name); }
+  const before = location.href;
+  location.href = location.origin.replace('127.0.0.1', '127.0.0.2') + '/third';   // a web address that is not allowed: the system's, not the window's
+  await new Promise((r) => setTimeout(r, 1500));
+  await post('stayed', location.href === before);
+  await post('done', true);
+  location.href = location.origin.replace('127.0.0.1', 'localhost') + '/other';
+})();
+</script>`;
+
+// Another origin that is allowed to load (a sign-in in front of the server, say): the window shows it, but it must not be heard.
+const PAGE_B = `<!doctype html><meta charset="utf-8"><script>
+const post = (k, v) => fetch('/report', { method: 'POST', body: JSON.stringify({ k, v }) });
+(async () => {
+  const d = window.gomDesktop;
+  let heard = 0;
+  d?.listen(() => { heard++; });
+  d?.postMessage(JSON.stringify({ t: 'hello', v: 1 }));
+  d?.postMessage(JSON.stringify({ t: 'set', level: 'nothing', closeToTray: false }));
+  await new Promise((r) => setTimeout(r, 2000));
+  await post('otherOriginHeard', heard);
+  await post('otherDone', true);
+})();
+</script>`;
+
+// If the window ever followed a link to an address that is not allowed, this is the page it would show.
+const PAGE_THIRD = `<!doctype html><meta charset="utf-8"><script>fetch('/report', { method: 'POST', body: JSON.stringify({ k: 'thirdLoaded', v: true }) });</script>`;
+
+describe.skipIf(!haveXvfb)('the shell, launched', () => {
+  const reports = new Map<string, unknown[]>();
+  let server: Server;
+  let child: ChildProcess | undefined;
+  let userData = '';
+  let opened = '';   // what the shell handed to the system (a stand-in xdg-open writes it here)
+  let port = 0;
+
+  const waitFor = async (key: string, ms: number): Promise<void> => {
+    const until = Date.now() + ms;
+    while (!reports.has(key)) {
+      if (Date.now() > until) throw new Error(`the shell never reported "${key}"; got ${JSON.stringify([...reports.keys()])}`);
+      await new Promise((r) => setTimeout(r, 200));
+    }
+  };
+  const got = (key: string): unknown[] => reports.get(key) ?? [];
+
+  beforeAll(async () => {
+    const built = spawnSync('node', ['build.mjs'], { cwd: new URL('..', import.meta.url).pathname, encoding: 'utf8' });
+    if (built.status !== 0) throw new Error(`the build failed: ${built.stderr}`);
+    // The system's way of opening a link is a stand-in that only writes down what it was given, so no browser is ever started.
+    const bin = mkdtempSync(join(tmpdir(), 'gom-bin-'));
+    opened = join(bin, 'opened.txt');
+    writeFileSync(join(bin, 'xdg-open'), '#!/bin/sh\necho "$1" >> "$GOM_OPENED"\n');
+    chmodSync(join(bin, 'xdg-open'), 0o755);
+    server = createServer((request, response) => {
+      if (request.method === 'POST' && request.url === '/report') {
+        let body = '';
+        request.on('data', (chunk) => { body += String(chunk); });
+        request.on('end', () => {
+          const { k, v } = JSON.parse(body) as { k: string; v: unknown };
+          reports.set(k, [...got(k), v]);
+          response.end('ok');
+        });
+        return;
+      }
+      response.setHeader('content-type', 'text/html');
+      response.end(request.url === '/other' ? PAGE_B : request.url === '/third' ? PAGE_THIRD : PAGE_A);
+    });
+    await new Promise<void>((resolve) => server.listen(0, '0.0.0.0', resolve));
+    port = (server.address() as { port: number }).port;
+    userData = mkdtempSync(join(tmpdir(), 'gom-launch-'));
+    child = spawn('xvfb-run', ['-a', '-s', '-screen 0 1280x800x24', './node_modules/.bin/electron', '.', `--user-data-dir=${userData}`], {
+      cwd: new URL('..', import.meta.url).pathname, detached: true, stdio: 'ignore',
+      // The server is one origin (127.0.0.1), the other page the same server by another name (localhost), allowed beside it.
+      env: { ...process.env, PATH: `${join(opened, '..')}:${process.env['PATH'] ?? ''}`, GOM_OPENED: opened, GOM_SERVER: `http://127.0.0.1:${port}`, GOM_ALSO_ALLOW: `http://localhost:${port}`, GOM_LANGUAGE: 'en' },
+    });
+    await waitFor('otherDone', 150_000);
+  }, 200_000);
+
+  afterAll(() => {
+    if (child?.pid !== undefined) { try { process.kill(-child.pid, 'SIGTERM'); } catch { /* already gone */ } }
+    server?.close();
+    if (userData !== '') rmSync(userData, { recursive: true, force: true });
+    if (opened !== '') rmSync(join(opened, '..'), { recursive: true, force: true });
+  });
+
+  it('gives the server\'s own page the bridge, and answers its hello with the app\'s version and choices', () => {
+    expect(got('bridge')).toEqual([{ postMessage: 'function', listen: 'function' }]);
+    const heard = got('heard').map((m) => JSON.parse(m as string) as Record<string, unknown>);
+    expect(heard[0]).toEqual({ t: 'hello', v: 1, app: '0.0.0', notifications: true, level: 'words', closeToTray: true });
+  });
+
+  it('keeps a choice the page changes, answers it, and ignores a message it cannot read', () => {
+    const heard = got('heard').map((m) => JSON.parse(m as string) as Record<string, unknown>);
+    expect(heard).toHaveLength(2);   // the hello and the change: not json, and the notification, are not answered
+    expect(heard[1]).toEqual({ t: 'settings', notifications: true, level: 'name', closeToTray: true });
+    const file = JSON.parse(readFileSync(join(userData, 'config.json'), 'utf8')) as Record<string, unknown>;
+    expect(file['level']).toBe('name');
+    expect(file['server']).toBeNull();   // GOM_SERVER is for this run only: it is never written
+  });
+
+  it('answers permissions only for what Gom uses: no location, notifications yes, and no screen share for now', () => {
+    expect(got('geolocation')).toEqual(['denied:1']);
+    expect(got('notifications')).toEqual(['granted']);
+    expect(got('display')).toEqual(['AbortError']);   // refused: the page takes any rejection as "nothing shared"
+  });
+
+  it('neither hears nor speaks to another origin that is allowed to load: the window shows it, but it has no say', () => {
+    expect(got('otherOriginHeard')).toEqual([0]);
+    const file = JSON.parse(readFileSync(join(userData, 'config.json'), 'utf8')) as Record<string, unknown>;
+    expect(file['level']).toBe('name');            // what the server's page chose; the other origin's "nothing" was not taken
+    expect(file['closeToTray']).toBe(true);
+  });
+
+  it('keeps the window on the server\'s pages: a web address that is not allowed goes to the system, and the window stays', () => {
+    expect(got('stayed')).toEqual([true]);
+    expect(got('thirdLoaded')).toEqual([]);
+    expect(existsSync(opened) ? readFileSync(opened, 'utf8').trim().split('\n') : []).toEqual([`http://127.0.0.2:${port}/third`]);
+  });
+});

@@ -64,6 +64,7 @@ flowchart TB
         direction TB
         pages["<b>Pages</b><br/>[Container: TypeScript, lit-html,<br/>one bundle and a service worker]<br/>Chat, settings, sign-in,<br/>runs in any browser"]:::container
         app["<b>Android app</b><br/>[Container: Kotlin, WebView,<br/>Compose, WebRTC]<br/>Shows the pages, adds notifications<br/>and native voice calls"]:::container
+        desktop["<b>Desktop app</b><br/>[Container: Electron, TypeScript]<br/>Shows the pages in a window, adds<br/>a tray icon and notifications"]:::container
         server["<b>Server</b><br/>[Container: ASP.NET Core 10, Kestrel]<br/>REST API, the /ws socket,<br/>the pages, background jobs"]:::container
         db[("<b>PostgreSQL 19</b><br/>[Container: EF Core 10, Npgsql]<br/>Accounts, sessions, conversations,<br/>messages and their event stream,<br/>calls, push registrations")]:::container
         files[("<b>Uploads folder</b><br/>[Container: files on disk,<br/>behind IBlobStore]<br/>Pictures, files, videos,<br/>sounds, avatars, covers, stickers")]:::container
@@ -73,7 +74,9 @@ flowchart TB
     turn["<b>Cloudflare Realtime TURN</b><br/>[External system]"]:::ext
     member -->|"Uses in a browser"| pages
     member -->|"Uses on Android"| app
+    member -->|"Uses on Linux"| desktop
     app -->|"Loads in its web view"| pages
+    desktop -->|"Loads in its window"| pages
     pages -->|"REST and WebSocket<br/>HTTPS, wss"| server
     app -->|"Call steps, notification words<br/>HTTPS, and a socket during a call"| server
     server -->|"SQL"| db
@@ -106,6 +109,10 @@ flowchart TB
   Back work; every other route is its own page as before.
 - **The Android app** (`android/`) is the same pages in a web view, plus what only an app can do: notifications from FCM and
   voice calls with Android's own call system (`docs/voice-calls.md`, section 1). The web view loads only Gom's own origin.
+- **The desktop app** (`desktop/`, for Linux) is the same pages in an Electron window, plus a tray icon and desktop notifications. A
+  desktop window has no push service, so the page, which holds the live connection, asks the app to show each notification through a
+  small bridge (`Scripts/desktop.ts` is its side, `desktop/src/protocol.ts` the app's). The window loads only the server's own origin
+  and, if a sign-in in front of it needs one, one more; `docs/desktop.md` says how it works and what it does not do.
 
 ## 3. The server's components
 

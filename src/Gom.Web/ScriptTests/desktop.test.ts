@@ -94,6 +94,42 @@ describe('desktop: the conversation with the app', () => {
   });
 });
 
+describe('desktop: an app that has the page listen through a function (Electron)', () => {
+  /** An app that cannot give the page an assignable `onmessage`, so it takes a listener instead. */
+  function fakeListeningApp() {
+    const sent: Array<Record<string, unknown>> = [];
+    let listener: ((message: string) => void) | null = null;
+    const port: DesktopPort = { postMessage: (m) => { sent.push(JSON.parse(m) as Record<string, unknown>); }, listen: (callback) => { listener = callback; } };
+    return { port, sent, say: (m: unknown) => listener?.(typeof m === 'string' ? m : JSON.stringify(m)) };
+  }
+
+  it('hears the app, as through onmessage', () => {
+    const app = fakeListeningApp();
+    const desktop = createDesktop(app.port);
+    const opened = vi.fn();
+    desktop.onOpen(opened);
+    app.say(hello);
+    app.say({ t: 'open', c: 'c-1' });
+    expect(desktop.appVersion()).toBe('3.4.0');
+    expect(desktop.settings()).toEqual({ notifications: false, level: 'name', closeToTray: false });
+    expect(opened).toHaveBeenCalledWith('c-1');
+  });
+
+  it('still says hello first, and ignores what it cannot use', () => {
+    const app = fakeListeningApp();
+    const desktop = createDesktop(app.port);
+    app.say('not json');
+    app.say({ t: 'settings', notifications: 'yes' });
+    expect(app.sent).toEqual([{ t: 'hello', v: 1 }]);
+    expect(desktop.settings()).toEqual(DESKTOP_DEFAULTS);
+  });
+
+  it('is found as the app\'s object like the other form', () => {
+    const port = { postMessage: () => undefined, listen: () => undefined };
+    expect(desktopPort({ gomDesktop: port } as unknown as Window)).toBe(port);
+  });
+});
+
 describe('desktop: what the page asks of the app', () => {
   it('asks for a notification while they are on, and not once they are off', () => {
     const app = fakeApp();
