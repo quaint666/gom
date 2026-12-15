@@ -929,6 +929,16 @@ export const vi = {
     version: (version: string): string => `Bản ${version}`,
     latest: (version: string): string => `Mới nhất: v${version}`,
     releases: [
+      { version: '3.3.2', items: [
+        'Sửa lỗi cuộc gọi: sau khi đổi mạng (Wi-Fi sang 4G), cuộc gọi không còn kẹt ở "Đang kết nối lại" rồi tắt.',
+        'Âm thanh chia sẻ từ máy tính rõ và đầy hơn. Nếu tiếng từ máy tính bị ngắt, người chia sẻ được báo.',
+        'Màn hình không tự tắt khi cuộc gọi có video hoặc đang chia sẻ màn hình.',
+        'Tin nhắn của bạn có một nút "Gỡ", rồi chọn thu hồi với mọi người hay chỉ xóa với bạn.',
+        'Danh sách trò chuyện hiện tin đang soạn dở ("Nháp"), lọc được tin chưa đọc, và menu được chia nhóm.',
+        'Tin nhắn thoại nghe được nhanh 1,5 và 2 lần; ngày luôn hiện ở trên khi cuộn; chạm hai lần để phóng to ảnh.',
+        'Bàn phím không tự đóng sau khi gửi; lời mời kết bạn có nút "Chấp nhận", "Từ chối" rõ chữ; vài lỗi hiển thị được sửa.',
+        'Để nhận các sửa lỗi trong ứng dụng Android, hãy cập nhật Gom từ Google Play.',
+      ] },
       { version: '3.3.1', items: [
         'Sửa lỗi: trên một số điện thoại, như Samsung ở chế độ tối, chữ trên nút "Dừng chia sẻ" và nút "Xem" trong thông báo cuộc gọi không đọc được.',
         'Khi bạn chia sẻ màn hình, "Dừng chia sẻ" nằm ở một thông báo riêng. Khi người kia bắt đầu chia sẻ, chạm vào thông báo cuộc gọi để xem.',

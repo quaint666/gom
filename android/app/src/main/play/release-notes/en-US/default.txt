@@ -1,1 +1,1 @@
-Fixes for screen sharing in calls: "Stop sharing" is now in a notification of its own that can be read on every phone, and you tap the call notification to watch when a friend starts sharing.
+Calls recover after a network change. The screen stays on for video and shared screens. Shared phone sound comes back if Android drops it. Also: clearer shared sound, a simpler way to remove a message, drafts and an unread filter, voice speed, and small fixes.

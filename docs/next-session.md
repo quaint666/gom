@@ -1,7 +1,7 @@
 # Next session: where things stand and what comes next
 
-Last checked 2026-12-14. `VERSION` says 3.3.1 (the release pull request that wrote this); the newest published on GitHub is 3.3.0
-**[verified: `gh release list`]** until 3.3.1 is tagged. What each release brought is in `docs/releases.md`, and the reasons are in `docs/decisions.md`. This
+Last checked 2026-12-15. `VERSION` says 3.3.2 (the release pull request that wrote this); the newest published on GitHub is 3.3.1
+**[verified: `gh release list`]** until 3.3.2 is tagged. What each release brought is in `docs/releases.md`, and the reasons are in `docs/decisions.md`. This
 file is only the present: where things stand, what is next, what is limited and what nobody has seen yet. Claims are marked
 **[verified]** (seen in the code or real output), **[stated]** (someone said so; who is given), or **[inferred]** (reasoned, not tried).
 
@@ -55,6 +55,10 @@ chat with up to 8 people, sharing in them and from Android, and polls.
 sideways in a phone's browser and the phone's sound, muted or not, were tried on a call **[stated: H, 2026-12-14]**. Not seen: on a
 phone, 3.3.1's "Stop sharing" notification; whether muting silences a real microphone while the phone's sound goes; a first press of
 "Dừng" after coming back by the notification was ignored 2 times in 14 on the emulator **[verified]**, cause unknown.
+**3.3.2: what is left.** H and a friend try it on production (`docs/testing.md`); bugs go into 3.3.3. Open: a shared Meet tab's sound
+stopped after about 30 minutes while the Meet still played for the sharer (seen once on 3.3.1 **[stated: H]**). The old code captured
+it with echo cancelling, noise suppression and automatic volume on **[verified]**, which 3.3.2 turns off; the silence itself was not
+reproduced.
 **Next: chat bubbles for messages** (H, 2026-12-12: yes for messages, no floating bubble for voice calls). Discuss first: a
 shortcut per chat, `BubbleMetadata` on the message notification (`Notices.kt` already uses MessagingStyle), and a resizable activity that shows the chat.
 
