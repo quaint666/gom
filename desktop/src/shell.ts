@@ -8,8 +8,11 @@ import { mayUseBridge } from './guard.js';
 import { buildAppMenu } from './menu.js';
 import { createNotifier } from './notify.js';
 import { lockPermissions } from './permissions.js';
+import { createPicker } from './picker.js';
 import { openMessage, settingsMessage, type Settings } from './protocol.js';
+import { createShare, onWayland } from './screen.js';
 import { openSetupWindow } from './setup.js';
+import { listSources } from './sources.js';
 import { readConfig, writeConfig } from './store.js';
 import { STRINGS, pickLanguage } from './strings.js';
 import { createTray, type AppTray } from './tray.js';
@@ -33,6 +36,7 @@ export function startShell(): void {
   const icon = join(here, 'assets', 'icon.png');
   const setupFile = join(here, 'setup.html');
   const setupUrl = pathToFileURL(setupFile).href;
+  const pickerFile = join(here, 'picker.html');
   const configFile = join(app.getPath('userData'), 'config.json');
 
   let stored = readConfig(configFile);
@@ -66,6 +70,17 @@ export function startShell(): void {
     win.show();
     win.focus();
   };
+
+  // Sharing the screen: our own picker on X11; on Wayland the system's dialog chooses (`screen.ts`).
+  const wayland = onWayland(process.env);
+  const pickSource = createPicker();
+  const share = createShare({
+    server: () => effective.server, wayland, sources: () => listSources(wayland),
+    choose: (sources) => pickSource({
+      file: pickerFile, preload: join(here, 'preload-picker.cjs'), icon, parent: win,
+      words: { title: strings.pickerTitle, screens: strings.pickerScreens, windows: strings.pickerWindows, cancel: strings.pickerCancel },
+    }, sources),
+  });
 
   const notifier = createNotifier(icon, (conversation) => { showMain(); send(openMessage(conversation)); });
 
@@ -159,7 +174,7 @@ export function startShell(): void {
   app.on('window-all-closed', () => undefined);
 
   void app.whenReady().then(() => {
-    lockPermissions(session.defaultSession, () => effective.server);
+    lockPermissions(session.defaultSession, () => effective.server, share);
     Menu.setApplicationMenu(menu());
     tray = createTray({
       icon, strings, open: showMain, changeServer: openSetup, quit,

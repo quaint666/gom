@@ -25,7 +25,11 @@ user's config folder (`~/.config/Gom/`). Nothing is built in. For a run that mus
   read, in a conversation that is not muted. What it says (words, name, nothing), and whether there are any, is the person's choice on
   that computer. One notification per conversation; the unread count is in the tray's tooltip and the window's title. Once the app is
   quit there is nothing to announce, and a message that came while the connection was down is not announced when it returns.
-- **Calls and sharing.** Calls are the page's own, over WebRTC in the window. Sharing the screen is refused for now.
+- **Calls and sharing.** Calls are the page's own, over WebRTC in the window. Electron has no picker for sharing the screen, so the app
+  has its own. On X11 a small window lists the screens and windows with a picture of each, and the one clicked is shared; Cancel, Escape
+  or closing it shares nothing, which the page takes as "not sharing". On Wayland there is no list to show: the system's own dialog
+  chooses, and the one source it returns is used (`src/screen.ts`). Only the server's own page is answered, for video only and one
+  request at a time. Sound is not shared: Electron's system-audio answer (`loopback`) gives a silent track on Linux **[verified]**.
 
 ## How it is kept safe
 
@@ -38,13 +42,13 @@ service as it is, and a service shows bold text and links from it, so a message 
 
 ## What it does not do yet
 
-No screen share. No packages. No notification while the app is quit, and none for what came while the connection was down. A link that
-opens a new window on an allowed origin is refused. Not tried: Wayland, the tray on GNOME, typing Vietnamese, the keyring.
+No sound in a screen share. No packages. No notification while the app is quit, and none for what came while the connection was down. A link that
+opens a new window on an allowed origin is refused. Not tried: Wayland (so the portal path of screen share is written from the docs, not seen), the tray on GNOME, typing Vietnamese, the keyring.
 
 ## Files
 
 `src/shell.ts` ties it together (config, window, tray, close, bridge, server screen); `window.ts`, `permissions.ts`, `tray.ts`,
-`menu.ts`, `notify.ts` and `setup.ts` are Electron's parts; `address.ts`, `config.ts`, `guard.ts`, `protocol.ts`, `bridge.ts`,
-`notes.ts`, `notifytext.ts`, `store.ts` and `strings.ts` need no window and are tested alone (`npm test`). `tests/launch.test.ts` starts the
+`menu.ts`, `notify.ts`, `setup.ts`, `picker.ts` and `sources.ts` are Electron's parts; `address.ts`, `config.ts`, `guard.ts`, `protocol.ts`, `bridge.ts`,
+`notes.ts`, `notifytext.ts`, `screen.ts`, `store.ts` and `strings.ts` need no window and are tested alone (`npm test`). `tests/launch.test.ts` starts the
 real app under a virtual display (`xvfb-run`) against a stand-in server, with a stand-in `xdg-open`, and needs a network the first time (Electron
-fetches its program then). `build.mjs` bundles the main process and the two preloads.
+fetches its program then). The launch test also clicks the real picker, through Chromium's debugging port. `build.mjs` bundles the main process and the three preloads.
