@@ -1,0 +1,64 @@
+/**
+ * The app's side of the page's `gomDesktop` conversation (`Scripts/desktop.ts` in the server's project is the page's side, and
+ * describes the messages). Everything the page says is treated as untrusted: a message is read only if every part it needs is
+ * there and of the right kind, and what it carries is bounded.
+ */
+export const DESKTOP_PROTOCOL = 1;
+
+export type NoteLevel = 'words' | 'name' | 'nothing';
+export const LEVELS: readonly NoteLevel[] = ['words', 'name', 'nothing'];
+
+/** The choices a computer keeps, and the page shows in Settings. */
+export interface Settings { notifications: boolean; level: NoteLevel; closeToTray: boolean }
+
+export type FromPage =
+  | { t: 'hello'; v: number }
+  | { t: 'notify'; c: string; title: string; body: string }
+  | { t: 'unread'; n: number }
+  | { t: 'clear'; c: string }
+  | { t: 'set'; patch: Partial<Settings> };
+
+/** A conversation's id is a UUID; anything much longer is not one. */
+export const MAX_ID = 64;
+/** Far above what the page sends (it cuts a message's words to the list's preview), so only a page gone wrong is cut. */
+export const MAX_TEXT = 2000;
+export const MAX_BADGE = 99_999;
+
+const isId = (v: unknown): v is string => typeof v === 'string' && v !== '' && v.length <= MAX_ID;
+
+/** What the page said, or null when it is not a message this app takes. */
+export function parseFromPage(data: unknown): FromPage | null {
+  let m: Record<string, unknown>;
+  try {
+    const parsed = JSON.parse(typeof data === 'string' ? data : '') as unknown;
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null;
+    m = parsed as Record<string, unknown>;
+  } catch { return null; }
+
+  switch (m['t']) {
+    case 'hello': return typeof m['v'] === 'number' && Number.isInteger(m['v']) ? { t: 'hello', v: m['v'] } : null;
+    case 'notify':
+      return isId(m['c']) && typeof m['title'] === 'string' && typeof m['body'] === 'string'
+        ? { t: 'notify', c: m['c'], title: m['title'].slice(0, MAX_TEXT), body: m['body'].slice(0, MAX_TEXT) } : null;
+    case 'unread':
+      return typeof m['n'] === 'number' && Number.isInteger(m['n']) && m['n'] >= 0 ? { t: 'unread', n: Math.min(m['n'], MAX_BADGE) } : null;
+    case 'clear': return isId(m['c']) ? { t: 'clear', c: m['c'] } : null;
+    case 'set': {
+      const patch: Partial<Settings> = {};
+      if (typeof m['notifications'] === 'boolean') patch.notifications = m['notifications'];
+      if (typeof m['closeToTray'] === 'boolean') patch.closeToTray = m['closeToTray'];
+      if (LEVELS.includes(m['level'] as NoteLevel)) patch.level = m['level'] as NoteLevel;
+      return Object.keys(patch).length === 0 ? null : { t: 'set', patch };
+    }
+    default: return null;
+  }
+}
+
+/** The answer to the page's hello: this app's version and the choices it keeps. */
+export const helloMessage = (version: string, s: Settings): string => JSON.stringify({ t: 'hello', v: DESKTOP_PROTOCOL, app: version, ...s });
+
+/** The choices as they are now (after a `set`, or when the tray menu changed one). */
+export const settingsMessage = (s: Settings): string => JSON.stringify({ t: 'settings', ...s });
+
+/** A notification was clicked: the page shows that conversation. */
+export const openMessage = (conversation: string): string => JSON.stringify({ t: 'open', c: conversation });
