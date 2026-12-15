@@ -538,6 +538,105 @@ describe('chat: older messages', () => {
   });
 });
 
+describe('chat: a long thread at the bottom', () => {
+  /** Messages `from` to `to`, newest first, as the server answers a page. */
+  const run = (from: number, to: number): ChatMessage[] => Array.from({ length: to - from + 1 }, (_, i) => msg(to - i, 'minh'));
+  const SLOW = 30_000;   // jsdom draws 400 rows slowly
+
+  it('drops its oldest rows past 400 and offers them back, so a page left open does not grow for good', async () => {
+    const h = start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh', { lastSeq: 400 })], api: { history: vi.fn(async () => ok({ messages: run(1, 400), hasMore: false, lastSeq: 400 })) } });
+    await flush();
+    expect(bubbles()).toHaveLength(400);
+    expect(root.querySelector('button[data-older]')).toBeNull();
+
+    h.handlers().event(C1, created(msg(401, 'minh')));   // the 401st: cut to the newest 300 (102 to 401)
+    await flush();
+
+    expect(bubbles()).toHaveLength(300);
+    expect(bubbles()[0]!.getAttribute('data-msg')).toBe('id102');
+    expect(bubbles().at(-1)!.getAttribute('data-msg')).toBe('id401');
+    expect(root.querySelector('button[data-older]')).not.toBeNull();
+  }, SLOW);
+
+  it('pages back from the oldest row it kept', async () => {
+    const history = vi.fn(async (_id: string, before?: number) => before === undefined
+      ? ok({ messages: run(1, 400), hasMore: false, lastSeq: 400 })
+      : ok({ messages: run(100, 101), hasMore: false, lastSeq: 400 }));
+    const h = start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh', { lastSeq: 400 })], api: { history } });
+    await flush();
+    h.handlers().event(C1, created(msg(401, 'minh')));
+    await flush();
+
+    root.querySelector<HTMLButtonElement>('button[data-older]')!.click();
+    await flush();
+
+    expect(history).toHaveBeenLastCalledWith(C1, 102, undefined);
+    expect(bubbles()[0]!.getAttribute('data-msg')).toBe('id100');
+  }, SLOW);
+
+  it('keeps every row while the reader is further up, where it would take away what is being read', async () => {
+    const history = vi.fn(async (_id: string, before?: number) => before === undefined
+      ? ok({ messages: run(101, 450), hasMore: true, lastSeq: 450 })
+      : ok({ messages: run(1, 100), hasMore: false, lastSeq: 450 }));
+    const h = start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh', { lastSeq: 450 })], api: { history } });
+    await flush();
+    root.querySelector<HTMLButtonElement>('button[data-older]')!.click();   // reading back: no longer at the bottom
+    await flush();
+    expect(bubbles()).toHaveLength(450);
+
+    h.handlers().event(C1, created(msg(451, 'minh')));
+    await flush();
+
+    expect(bubbles()).toHaveLength(451);
+    expect(bubbles()[0]!.getAttribute('data-msg')).toBe('id1');
+  }, SLOW);
+
+  /** A thread of 451 rows with the reader up in it (they paged back), ready to come back down. */
+  async function readingBack(): Promise<void> {
+    const history = vi.fn(async (_id: string, before?: number) => before === undefined
+      ? ok({ messages: run(101, 450), hasMore: true, lastSeq: 450 })
+      : ok({ messages: run(1, 100), hasMore: false, lastSeq: 450 }));
+    const h = start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh', { lastSeq: 450 })], api: { history } });
+    await flush();
+    root.querySelector<HTMLButtonElement>('button[data-older]')!.click();
+    await flush();
+    h.handlers().event(C1, created(msg(451, 'minh')));
+    await flush();
+    expect(bubbles()).toHaveLength(451);
+  }
+
+  it('cuts it when the reader scrolls back down to the bottom', async () => {
+    await readingBack();
+    root.querySelector('.msgs')!.dispatchEvent(new Event('scroll'));   // jsdom has no layout: every box is "at the bottom"
+    await flush();
+    expect(bubbles()).toHaveLength(300);
+    expect(bubbles()[0]!.getAttribute('data-msg')).toBe('id152');
+  }, SLOW);
+
+  it('cuts it when the reader presses the arrow to the latest message', async () => {
+    await readingBack();
+    root.querySelector<HTMLButtonElement>('button[data-to-end]')!.click();
+    await flush();
+    expect(bubbles()).toHaveLength(300);
+    expect(bubbles()[0]!.getAttribute('data-msg')).toBe('id152');
+  }, SLOW);
+
+  it('cuts the thread once the reader is back at the bottom, and takes the "new messages" divider away with the rows it stood by', async () => {
+    const h = start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh', { lastSeq: 400, lastReadSeq: 50, unread: 350 })], api: { history: vi.fn(async () => ok({ messages: run(1, 400), hasMore: false, lastSeq: 400 })) } });
+    await flush();
+    expect(root.querySelector('.newdiv')).not.toBeNull();   // the reader starts at the first unread message, not at the bottom
+
+    root.querySelector<HTMLButtonElement>('button[data-to-end]')!.click();
+    await flush();
+    expect(bubbles()).toHaveLength(400);   // exactly 400: not yet past it
+    h.handlers().event(C1, created(msg(401, 'minh')));
+    await flush();
+
+    expect(bubbles()[0]!.getAttribute('data-msg')).toBe('id102');
+    expect(root.querySelector('.newdiv')).toBeNull();
+  }, SLOW);
+});
+
 describe('chat: live updates', () => {
   const chats = [withLast(msg(1, 'minh'), { lastReadSeq: 1 }), chat(C2, 'Lan')];
 

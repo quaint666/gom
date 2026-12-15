@@ -23,6 +23,7 @@ import { createListFilter } from '../chat/listfilter.js';
 import { cardsDrag } from '../chat/cardsdrag.js';
 import { createOutbox } from '../chat/outbox.js';
 import type { Thread } from '../chat/store.js';
+import { trimmedToNewest } from '../chat/trim.js';
 import { createTray, isVideoFile, type PreparedVideo } from '../chat/tray.js';
 import { createForward } from '../chat/forward.js';
 import { createPersonCard } from '../chat/personcard.js';
@@ -509,8 +510,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
         </div>
         ${menuOverlay(t)}
         ${viewer.view()}
-        ${t.stick ? nothing : html`<button class="toend" type="button" data-to-end aria-label=${say.chat.toLatest} @click=${() => { t.below = 0; t.stick = true; update(); }}>${icons.down()}</button>`}
-        ${t.below > 0 ? html`<button class="jump" type="button" data-jump-bottom @click=${() => { t.below = 0; t.stick = true; update(); }}>${icons.down()}<span>${say.chat.newBelow(t.below)}</span></button>` : nothing}
+        ${t.stick ? nothing : html`<button class="toend" type="button" data-to-end aria-label=${say.chat.toLatest} @click=${() => toLatest(t)}>${icons.down()}</button>`}
+        ${t.below > 0 ? html`<button class="jump" type="button" data-jump-bottom @click=${() => toLatest(t)}>${icons.down()}<span>${say.chat.newBelow(t.below)}</span></button>` : nothing}
         ${forward.view()}
         ${personCard.view()}
         ${stickerPack.view()}
@@ -749,12 +750,36 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     onBack(e);
   }
 
+  /**
+   * At the bottom, a long thread drops its oldest rows (`chat/trim.ts`) and offers them back through "Tải tin cũ hơn". Not while the
+   * reader is further up (they are reading what would go), while loading, or while the jump to the first unread message is pending.
+   */
+  function trimAtBottom(t: Thread): void {
+    if (!t.stick || !t.loaded || t.loading || t.jump) return;
+    const kept = trimmedToNewest(t.messages);
+    if (kept === null) return;
+    t.messages = kept;
+    t.hasMore = true;
+    // The "new messages" divider goes before the first message after what was read at opening; with the older ones gone it would
+    // land on the first row kept. The reader is at the bottom, and has read to it.
+    if (kept[0]!.seq > t.lastReadAtOpen) t.unreadAtOpen = 0;
+  }
+
+  /** The arrow to the latest message: to the bottom, where an old thread is trimmed. */
+  function toLatest(t: Thread): void {
+    t.below = 0;
+    t.stick = true;
+    trimAtBottom(t);
+    update();
+  }
+
   function onScroll(id: string, box: HTMLElement): void {
     const t = threadOf(id);
     const wasStuck = t.stick;
     const hadNew = t.below;
     t.stick = box.scrollHeight - box.scrollTop - box.clientHeight < GAP_NEAR_BOTTOM_PX;
     if (t.stick) t.below = 0;
+    if (t.stick && !wasStuck) trimAtBottom(t);
     // The arrow to a mention goes once that message has come into view.
     const at = mentionAt.get(id);
     const target = at === undefined ? null : box.querySelector<HTMLElement>(`[data-msg="${at.id}"]`);
@@ -1001,6 +1026,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       // A number is missing: ask the server to fill in from the last step we knew of.
       if (t.loaded && event.seq > had + 1) syncFrom(conversation, had);
       t.cursor = Math.max(t.cursor, event.seq);
+      trimAtBottom(t);
     }
 
     if (event.seq > c.lastSeq) {
