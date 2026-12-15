@@ -39,6 +39,8 @@ export interface CallScreenShare {
   readonly sharing: boolean;
   /** Why your last try did not go through. */
   readonly problem: ErrorCode | null;
+  /** The computer's sound stopped by itself while the screen went on. */
+  readonly soundLost: boolean;
   /** The last try ended with no screen picked. A browser refusing and a person closing its picker look the same. */
   readonly nothingShared: boolean;
   /** Their screen while they share it. */
@@ -59,6 +61,8 @@ export interface CallScreenShare {
 export const SCREEN_MAX_BITRATE = 2_500_000;
 /** The voice's limit while a computer's sound goes with it, so that music still sounds like music. */
 export const SOUND_SHARING_BITRATE = 96_000;
+/** A computer's sound is taken as it plays: these are for a voice at a microphone, and work on a film or music too unless told not to. */
+const UNPROCESSED = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
 
 export function createCallScreenShare(deps: ScreenDeps): CallScreenShare {
   let slot: VideoSlot | null = null;
@@ -67,6 +71,7 @@ export function createCallScreenShare(deps: ScreenDeps): CallScreenShare {
   let possible: boolean | null = null;
   let picking = false;
   let nothingShared = false;
+  let soundLost = false;
   let capture: MediaStream | null = null;
   let problem: ErrorCode | null = null;
   let peerOn = false;
@@ -104,6 +109,8 @@ export function createCallScreenShare(deps: ScreenDeps): CallScreenShare {
       return;
     }
     await limitVoice(SOUND_SHARING_BITRATE);
+    // Unplugged headphones or a changed output can end the capture's sound, and the picture goes on: the sharer is told.
+    computer.onended = () => { if (mixed !== null) { soundLost = true; deps.changed(); } };
   }
 
   async function removeSound(): Promise<void> {
@@ -163,8 +170,8 @@ export function createCallScreenShare(deps: ScreenDeps): CallScreenShare {
   function options(): PickerOptions {
     // Their own voice must not come back to them: Gom's sound is left out of the capture, or else only a tab's sound is offered.
     const sound: PickerOptions = deps.restrictsOwnAudio()
-      ? { audio: { restrictOwnAudio: true } as MediaTrackConstraints, systemAudio: 'include' }
-      : { audio: true, systemAudio: 'exclude', windowAudio: 'exclude' };
+      ? { audio: { ...UNPROCESSED, restrictOwnAudio: true } as MediaTrackConstraints, systemAudio: 'include' }
+      : { audio: { ...UNPROCESSED }, systemAudio: 'exclude', windowAudio: 'exclude' };
     return { video: true, ...sound, selfBrowserSurface: 'exclude' };
   }
 
@@ -179,6 +186,7 @@ export function createCallScreenShare(deps: ScreenDeps): CallScreenShare {
     get sharing() { return capture !== null; },
     get problem() { return problem; },
     get nothingShared() { return nothingShared; },
+    get soundLost() { return soundLost && capture !== null; },
     get theirs() { return peerOn ? theirs : null; },
     offered(peer, sound, mic, can) {
       possible = can;
@@ -195,6 +203,7 @@ export function createCallScreenShare(deps: ScreenDeps): CallScreenShare {
       if (released || slot === null || picking || capture !== null) return;
       problem = null;
       nothingShared = false;
+      soundLost = false;
       picking = true;
       deps.changed();
       void deps.display(options()).then((stream) => {

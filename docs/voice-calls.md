@@ -291,6 +291,8 @@ the shared screen, recording. Built on 2026-12-13, released in 3.2.0.
    told the old device may be one of theirs.
 5. An offer or answer may then describe one sound stream, the camera and the screen, and nothing else.
 6. Computer sound, when the browser's picker gives it, is mixed into the microphone's audio. Muting the microphone leaves it playing.
+   It is captured unprocessed (no echo cancelling, noise suppression or automatic volume, which are for a voice), and the
+   sharer is told if it ends by itself.
    It is sent at up to 96 kbit/s while sharing. (Rejected: a second sound stream, which is better quality but changes the server's
    check, the app and both players.)
 7. The caller's own voice must not come back to them: the page asks the browser to leave Gom's sound out of the capture, and where the

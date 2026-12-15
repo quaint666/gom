@@ -524,6 +524,7 @@ export const vi = {
     noScreen: (name: string) => `${name} chưa xem được màn hình.`,
     noScreenHere: 'Cuộc gọi này không chia sẻ màn hình được. Một thiết bị còn dùng Gom bản cũ, có thể là của bạn.',
     nothingShared: 'Chưa chia sẻ màn hình nào. Nếu không thấy danh sách màn hình để chọn, hãy cho trình duyệt quyền chia sẻ màn hình.',
+    soundLost: 'Âm thanh từ máy tính đã ngắt. Dừng chia sẻ rồi chia sẻ lại để có tiếng.',
     screenTaken: (name: string) => `${theyShare(name)}.`,
     theyShare,
     watch: 'Xem',
