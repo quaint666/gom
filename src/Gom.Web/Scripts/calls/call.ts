@@ -693,7 +693,8 @@ export function createCalls(deps: CallDeps): Calls {
     if (!going(c)) return null;
     const alert = cameraTrouble(c) ?? (c.screen.problem !== null ? screenTrouble(c, c.screen.problem) : cannotNote(c));
     if (alert !== null) return html`<p class="call-note" role="alert">${alert}</p>`;
-    const status = c.screen.nothingShared ? say.calls.nothingShared : c.screen.sharing ? say.calls.sharing(c.peer.name) : null;
+    const status = c.screen.nothingShared ? say.calls.nothingShared : c.screen.soundLost ? say.calls.soundLost
+      : c.screen.sharing ? say.calls.sharing(c.peer.name) : null;
     return status === null ? null : html`<p class="call-note" role="status">${status}</p>`;
   }
 

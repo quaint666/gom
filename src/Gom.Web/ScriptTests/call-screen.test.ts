@@ -103,12 +103,14 @@ describe('screen sharing: your screen', () => {
     const can = desk({ restrictsOwnAudio: true });
     await answered(can);
     await press(can, 'share');
-    expect(can.screens[0]!.options).toEqual({ video: true, audio: { restrictOwnAudio: true }, systemAudio: 'include', selfBrowserSurface: 'exclude' });
+    // The computer's sound unprocessed: a browser's voice filters would work on a film's sound too.
+    const raw = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+    expect(can.screens[0]!.options).toEqual({ video: true, audio: { ...raw, restrictOwnAudio: true }, systemAudio: 'include', selfBrowserSurface: 'exclude' });
 
     const cannot = desk();
     await answered(cannot);
     await press(cannot, 'share');
-    expect(cannot.screens[0]!.options).toEqual({ video: true, audio: true, systemAudio: 'exclude', windowAudio: 'exclude', selfBrowserSurface: 'exclude' });
+    expect(cannot.screens[0]!.options).toEqual({ video: true, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }, systemAudio: 'exclude', windowAudio: 'exclude', selfBrowserSurface: 'exclude' });
   });
 
   it('stops by the button and by the browser’s own stop', async () => {
@@ -355,6 +357,16 @@ describe('screen sharing: the computer’s sound', () => {
     expect(t.mixes[0]!.track.enabled).toBe(true);
     expect(voice(t)).toEqual([t.mixes[0]!.track]);
     expect(t.mixes[0]!.closed).toBe(false);
+  });
+
+  it('tells the sharer when the computer’s sound ends by itself, until the share is stopped', async () => {
+    const t = await sharing();
+    expect(t.host.textContent).not.toContain('Âm thanh từ máy tính đã ngắt');
+    t.screens[0]!.sound!.onended!();
+    await settle();
+    expect(t.host.textContent).toContain('Âm thanh từ máy tính đã ngắt');
+    await press(t, 'share');
+    expect(t.host.textContent).not.toContain('Âm thanh từ máy tính đã ngắt');
   });
 
   it('closes the mix when the call ends', async () => {

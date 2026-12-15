@@ -520,6 +520,7 @@ export const en: Strings = {
     noScreen: (name: string) => `${name} can't see a shared screen yet.`,
     noScreenHere: "A screen can't be shared in this call. A device, maybe one of yours, still has an older Gom.",
     nothingShared: 'No screen was shared. If no list of screens came up, let your browser share the screen.',
+    soundLost: 'The computer’s sound stopped. Stop sharing and share again to get it back.',
     screenTaken: (name: string) => `${theyShare(name)}.`,
     theyShare,
     watch: 'Watch',
