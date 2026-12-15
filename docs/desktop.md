@@ -40,15 +40,31 @@ the bridge: another allowed origin is shown but not heard. What the page sends i
 (`src/protocol.ts`). A notification's body is escaped and cut (`src/notifytext.ts`): Electron on Linux hands the text to the notification
 service as it is, and a service shows bold text and links from it, so a message written as a link would be one.
 
+## Packages
+
+`npm run package` (in `desktop/`) builds the shell and packs a deb and an rpm into `release/` with electron-builder
+(`electron-builder.yml`; pinned in `package.json`, as Electron is). Both carry the release number from the repository's `VERSION` file
+(`package.mjs` refuses anything but one number), install the program in `/opt/Gom`, put `gom-desktop` on the PATH, and add a launcher
+(category Network, InstantMessaging, Chat) and an icon. The installer chooses the sandbox for the system: a setuid `chrome-sandbox`
+only where the kernel has no user namespaces, and on Ubuntu 24 and later an AppArmor profile that allows them. The deb is about 100 MB
+(275 MB installed), the rpm about the same. The package names the libraries it needs (electron-builder's lists, with the sound library added: a clean install test showed the deb could not start without it).
+
+`.github/workflows/desktop.yml` type-checks and tests the app under a virtual display, builds both packages, and installs each in a clean
+Debian 13, Ubuntu 24.04, Ubuntu 26.04 and Fedora container (`packaging/check.sh`, which runs `packaging/inside.sh`: the version is
+`VERSION`'s, no library is missing, the launcher is valid, the real program stays running for 12 seconds on a virtual display, and removing the package leaves nothing; the sandbox is left off there, as a container cannot make its namespaces, so it is tried on a real desktop). A pull request
+keeps the packages as run files for a week and publishes nothing. When a release is published (its tag must be `v` plus `VERSION`), the
+same packages are built, checked, and attached to it with `SHA256SUMS`: that job alone may write to the repository. Packages for an
+`apt` or `dnf` source, and the AUR package, come later.
+
 ## What it does not do yet
 
-No sound in a screen share. No packages. No notification while the app is quit, and none for what came while the connection was down. A link that
+No sound in a screen share. No `apt` or `dnf` source, no AUR package, no arm64 or AppImage. No notification while the app is quit, and none for what came while the connection was down. A link that
 opens a new window on an allowed origin is refused. Not tried: Wayland (so the portal path of screen share is written from the docs, not seen), the tray on GNOME, typing Vietnamese, the keyring.
 
 ## Files
 
 `src/shell.ts` ties it together (config, window, tray, close, bridge, server screen); `window.ts`, `permissions.ts`, `tray.ts`,
-`menu.ts`, `notify.ts`, `setup.ts`, `picker.ts` and `sources.ts` are Electron's parts; `address.ts`, `config.ts`, `guard.ts`, `protocol.ts`, `bridge.ts`,
+`menu.ts`, `notify.ts`, `setup.ts`, `picker.ts` and `sources.ts` are Electron's parts; `package.mjs`, `electron-builder.yml` and `packaging/` make and check the packages; `address.ts`, `config.ts`, `guard.ts`, `protocol.ts`, `bridge.ts`,
 `notes.ts`, `notifytext.ts`, `screen.ts`, `store.ts` and `strings.ts` need no window and are tested alone (`npm test`). `tests/launch.test.ts` starts the
 real app under a virtual display (`xvfb-run`) against a stand-in server, with a stand-in `xdg-open`, and needs a network the first time (Electron
 fetches its program then). The launch test also clicks the real picker, through Chromium's debugging port. `build.mjs` bundles the main process and the three preloads.

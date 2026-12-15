@@ -32,3 +32,6 @@ src/Gom.Web/wwwroot/theme-init.*.js
 
 # Local review scripts (seed helpers, probes, race and load runs); they hold dev-only passwords and stay out of the repository
 tools/review/
+
+# What electron-builder makes (desktop/package.mjs)
+desktop/release/

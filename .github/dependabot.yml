@@ -33,6 +33,14 @@ updates:
     groups:
       npm: { update-types: [minor, patch] }
 
+  # The Linux app: Electron's majors are not held back (a new one comes every 8 weeks and only three are supported).
+  - package-ecosystem: npm
+    directory: /desktop
+    schedule: { interval: weekly }
+    labels: [enhancement]
+    groups:
+      npm: { update-types: [minor, patch] }
+
   - package-ecosystem: docker
     directory: /
     schedule: { interval: weekly }

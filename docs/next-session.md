@@ -91,13 +91,13 @@ shortcut per chat, `BubbleMetadata` on the message notification (`Notices.kt` al
    window. (b) **Screen share.** Done for video: the app's own picker on X11 and the system's dialog on Wayland (`desktop/src/screen.ts`;
    the Wayland path is written from Electron's docs and not yet seen). Sound is the next part: `audio: 'loopback'` gives a silent track on
    Linux, and Chromium lists no "monitor" input **[verified]**; what works is a virtual speaker and microphone made with `pactl`, and one
-   chosen app's output linked to it with `pw-link` (no echo, no native module), tested here with tones and to be tried on Wayland. (c) **Packaging and CI:**
-   electron-builder (`deb`, `rpm`, `AppImage`), the program `gom-desktop` in `/opt/Gom`, icons from `wwwroot/icons`, the version from
-   `VERSION`, a workflow that builds on pull requests and attaches the files with `SHA256SUMS` to a release, `xvfb` for the launch test,
-   and a Dependabot entry for `desktop/` that does not ignore Electron majors (three are supported, a new one every 8 weeks). (d) **The
+   chosen app's output linked to it with `pw-link` (no echo, no native module), tested here with tones and to be tried on Wayland. (c) **Packaging and CI:** done (`desktop/electron-builder.yml`, `desktop/package.mjs`,
+   `.github/workflows/desktop.yml`): a deb and an rpm for x64 with the version from `VERSION`, installed and checked in clean Debian,
+   Ubuntu and Fedora containers, and attached to a release with `SHA256SUMS` when the owner publishes it. Not built: AppImage, arm64. (d) **The
    AUR package** `gom-desktop-bin`, built from the release's deb, with a script that bumps its version and checksum; publishing it is H's.
-   (e) **Updates through `apt` and `dnf`** need signed repositories (`reprepro`, `createrepo_c`, a GPG key, GitHub Pages) and a decision
-   on who holds the key; not started. The AUR updates when its version is bumped. (f) **Real-desktop checks:** Wayland screen share
+   (e) **Updates through `apt` and `dnf`:** signed repositories (`reprepro`, `createrepo_c`, one GPG key kept off CI and
+   used by a script the owner runs after each release), served as static files by the Gom server itself from a folder set in
+   configuration (H, 2026-12-15; if Cloudflare's terms or a tunnel get in the way, a bucket or a DNS-only name instead); not started. (f) **Real-desktop checks:** Wayland screen share
    through the portal, the tray on GNOME (AppIndicator), Vietnamese typing (ibus, fcitx), Ubuntu's limit on user namespaces for
    Chromium's sandbox (the package needs the setuid `chrome-sandbox`), the keyring, and a click on a real notification.
 
