@@ -1,3 +1,4 @@
+import { addToShare, sharedSoundTrack, type Devices } from './desktopsound.js';
 import type { DeviceSubscription, Pusher } from './push.js';
 
 /**
@@ -17,8 +18,12 @@ import type { DeviceSubscription, Pusher } from './push.js';
  * - app → page: `{t: 'hello', v, app, notifications, level, closeToTray}`, `{t: 'settings', notifications, level, closeToTray}` (the
  *   choices as the app keeps them: after a `set`, or when the tray menu changed one) and `{t: 'open', c}` (a notification was
  *   clicked: show that conversation).
+ *
+ * Protocol 2 adds sound with a shared screen: app → page `{t: 'sound', label}` (the label of a microphone the app made, which carries one
+ * app's sound; sent before the share starts) and page → app `{t: 'soundoff'}` (that share has ended). An app offers sound only to a
+ * page that said hello with 2 or more.
  */
-export const DESKTOP_PROTOCOL = 1;
+export const DESKTOP_PROTOCOL = 2;
 
 /**
  * The object the app puts on the page: it takes strings, and hands the app's messages to `onmessage`, or, where an app cannot give the
@@ -60,6 +65,11 @@ export interface Desktop {
   clear(conversation: string): void;
   /** Called with the conversation of a notification the person clicked. */
   onOpen(callback: (conversation: string) => void): void;
+  /**
+   * Wraps the page's way of sharing the screen: when the app has made a microphone with one app's sound for this share, its track is
+   * added to the share, and the app is told when the share ends.
+   */
+  display(show: (options: DisplayMediaStreamOptions) => Promise<MediaStream>, devices: Devices): (options: DisplayMediaStreamOptions) => Promise<MediaStream>;
   /** Notifications are the app's, not a push service's: the page's own notification code finds nothing to subscribe to. */
   pusher: Pusher;
 }
@@ -88,6 +98,7 @@ export function createDesktop(port: DesktopPort): Desktop {
   let version: string | null = null;
   let current: DesktopSettings = { ...DESKTOP_DEFAULTS };
   let badge = -1;
+  let soundLabel: string | null = null;
   const changed: Array<() => void> = [];
   const opened: Array<(conversation: string) => void> = [];
   const send = (m: object): void => { try { port.postMessage(JSON.stringify(m)); } catch { /* the app is going away */ } };
@@ -102,6 +113,8 @@ export function createDesktop(port: DesktopPort): Desktop {
     } else if (m['t'] === 'settings') {
       const s = settingsOf(m);
       if (s !== null) { current = s; for (const f of changed) f(); }
+    } else if (m['t'] === 'sound') {
+      if (typeof m['label'] === 'string' && m['label'] !== '') soundLabel = m['label'];
     } else if (m['t'] === 'open') {
       if (typeof m['c'] === 'string' && m['c'] !== '') for (const f of opened) f(m['c']);
     }
@@ -136,6 +149,17 @@ export function createDesktop(port: DesktopPort): Desktop {
     },
     clear: (conversation) => send({ t: 'clear', c: conversation }),
     onOpen(callback) { opened.push(callback); },
+    display: (show, devices) => async (options) => {
+      soundLabel = null;
+      const share = await show(options);
+      const label = soundLabel;
+      soundLabel = null;
+      if (label === null) return share;
+      const track = await sharedSoundTrack(label, devices);
+      if (track === null) send({ t: 'soundoff' });
+      else addToShare(share, track, () => send({ t: 'soundoff' }));
+      return share;
+    },
     pusher,
   };
 }

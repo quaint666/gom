@@ -25,6 +25,9 @@ export interface Strings {
   pickerScreens: string;
   pickerWindows: string;
   pickerCancel: string;
+  soundTitle: string;
+  soundApps: string;
+  soundNone: string;
 }
 
 export const STRINGS: Record<Language, Strings> = {
@@ -48,6 +51,9 @@ export const STRINGS: Record<Language, Strings> = {
     pickerScreens: 'Màn hình',
     pickerWindows: 'Cửa sổ',
     pickerCancel: 'Hủy',
+    soundTitle: 'Chia sẻ âm thanh từ ứng dụng',
+    soundApps: 'Ứng dụng đang phát âm thanh',
+    soundNone: 'Không chia sẻ âm thanh',
   },
   en: {
     trayOpen: 'Open Gom',
@@ -69,5 +75,8 @@ export const STRINGS: Record<Language, Strings> = {
     pickerScreens: 'Screens',
     pickerWindows: 'Windows',
     pickerCancel: 'Cancel',
+    soundTitle: 'Share sound from an app',
+    soundApps: 'Apps playing sound',
+    soundNone: 'No sound',
   },
 };

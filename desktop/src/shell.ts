@@ -11,6 +11,8 @@ import { lockPermissions } from './permissions.js';
 import { createPicker } from './picker.js';
 import { openMessage, settingsMessage, type Settings } from './protocol.js';
 import { createShare, onWayland } from './screen.js';
+import { createShareSound } from './sharesound.js';
+import { createRig } from './soundrig.js';
 import { openSetupWindow } from './setup.js';
 import { listSources } from './sources.js';
 import { readConfig, writeConfig } from './store.js';
@@ -74,10 +76,20 @@ export function startShell(): void {
   // Sharing the screen: our own picker on X11; on Wayland the system's dialog chooses (`screen.ts`).
   const wayland = onWayland(process.env);
   const pickSource = createPicker();
+  const pickerWindow = { file: pickerFile, preload: join(here, 'preload-picker.cjs'), icon };
+  // Sound with the share, from one app: asked after the screen is chosen, and only when the page can use it (`sharesound.ts`).
+  const shareSound = createShareSound({
+    rig: createRig({ own: () => new Set(app.getAppMetrics().map((m) => m.pid)) }),
+    choose: (apps) => pickSource({
+      ...pickerWindow, parent: win,
+      words: { title: strings.soundTitle, screens: '', windows: strings.soundApps, cancel: strings.soundNone },
+    }, apps),
+    send: (message) => send(message),
+  });
   const share = createShare({
-    server: () => effective.server, wayland, sources: () => listSources(wayland),
+    server: () => effective.server, wayland, sources: () => listSources(wayland), sound: () => shareSound.offer(),
     choose: (sources) => pickSource({
-      file: pickerFile, preload: join(here, 'preload-picker.cjs'), icon, parent: win,
+      ...pickerWindow, parent: win,
       words: { title: strings.pickerTitle, screens: strings.pickerScreens, windows: strings.pickerWindows, cancel: strings.pickerCancel },
     }, sources),
   });
@@ -101,6 +113,8 @@ export function startShell(): void {
     show: notifier.show,
     clear: notifier.clear,
     unread(count) { unread = count; tray?.refresh(settings(), count); retitle(); },
+    hello: (version) => shareSound.pageSays(version),
+    soundOff: () => { void shareSound.stop(); },
     send,
   };
 
@@ -134,7 +148,9 @@ export function startShell(): void {
       win = created;
       created.once('ready-to-show', () => created.show());
       created.on('close', (event) => { if (!quitting) { event.preventDefault(); void leave(); } });
-      created.on('closed', () => { win = null; });
+      created.on('closed', () => { win = null; void shareSound.stop(); });
+      // A page that loads again (a reload, another address) has ended its share, and with it the sound made for it.
+      created.webContents.on('did-start-navigation', (_event, _url, inPlace, isMainFrame) => { if (isMainFrame && !inPlace) void shareSound.stop(); });
       created.on('page-title-updated', (event, title) => { event.preventDefault(); pageTitle = title; retitle(); });
     }
     void win.loadURL(effective.server);
@@ -169,7 +185,7 @@ export function startShell(): void {
   });
 
   app.on('second-instance', () => showMain());
-  app.on('before-quit', () => { quitting = true; notifier.clearAll(); });
+  app.on('before-quit', () => { quitting = true; notifier.clearAll(); void shareSound.stop(); });
   // Closing the window hides it or quits through `leave`; the app is not ended by the last window closing.
   app.on('window-all-closed', () => undefined);
 

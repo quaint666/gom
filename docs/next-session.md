@@ -89,9 +89,11 @@ shortcut per chat, `BubbleMetadata` on the message notification (`Notices.kt` al
    then the production application.
 5. **The Linux desktop app**, in this order (H, 2026-12-15), each part discussed first and shown as a diff. (a) Done: the page's side, the rules, the
    window. (b) **Screen share.** Done for video: the app's own picker on X11 and the system's dialog on Wayland (`desktop/src/screen.ts`;
-   the Wayland path is written from Electron's docs and not yet seen). Sound is the next part: `audio: 'loopback'` gives a silent track on
-   Linux, and Chromium lists no "monitor" input **[verified]**; what works is a virtual speaker and microphone made with `pactl`, and one
-   chosen app's output linked to it with `pw-link` (no echo, no native module), tested here with tones and to be tried on Wayland. (c) **Packaging and CI:** done (`desktop/electron-builder.yml`, `desktop/package.mjs`,
+   the Wayland path is written from Electron's docs and not yet seen). Sound is built, from one chosen app: `audio: 'loopback'` gives a silent track on
+   Linux, and Chromium lists no "monitor" input **[verified]**, so the app makes a virtual speaker and microphone with `pactl`, links the
+   app's output to it with `pw-link`, and the page opens that microphone (`docs/desktop.md`). A real tone came out of the microphone on
+   PipeWire 1.6 **[verified, laptop]**; Ubuntu 24.04 has 1.0.5 **[stated: Ubuntu's package page]**, and Wayland and the real Electron
+   window are not yet tried. (c) **Packaging and CI:** done (`desktop/electron-builder.yml`, `desktop/package.mjs`,
    `.github/workflows/desktop.yml`): a deb and an rpm for x64 with the version from `VERSION`, installed and checked in clean Debian,
    Ubuntu and Fedora containers, and attached to a release with `SHA256SUMS` when the owner publishes it. Not built: AppImage, arm64. (d) **The AUR package** `gom-desktop-bin`: done in `desktop/aur/` (built from the release's deb, checked in a clean Arch in CI); its
    `pkgver` is set by `aur/update.sh` after the first desktop release (3.4.0), and publishing it to the AUR is H's. (e) **Updates through `apt` and `dnf`:** signed repositories (`reprepro`, `createrepo_c`, one GPG key kept off CI and

@@ -8,7 +8,7 @@ function fakeBridge(initial: Settings = { notifications: true, level: 'words', c
     version: '3.4.0',
     settings: () => ({ ...settings }),
     change: vi.fn((patch: Partial<Settings>) => { settings = { ...settings, ...patch }; return { ...settings }; }),
-    show: vi.fn(), clear: vi.fn(), unread: vi.fn(), send: vi.fn(),
+    show: vi.fn(), clear: vi.fn(), unread: vi.fn(), send: vi.fn(), hello: vi.fn(), soundOff: vi.fn(),
   };
   return bridge;
 }
@@ -18,7 +18,8 @@ describe('what the page says', () => {
   it('is answered with the app\'s version and choices when it says hello', () => {
     const b = fakeBridge();
     say(b, { t: 'hello', v: 1 });
-    expect(JSON.parse((b.send as ReturnType<typeof vi.fn>).mock.calls[0]![0] as string)).toEqual({ t: 'hello', v: 1, app: '3.4.0', notifications: true, level: 'words', closeToTray: true });
+    expect(b.hello).toHaveBeenCalledWith(1);
+    expect(JSON.parse((b.send as ReturnType<typeof vi.fn>).mock.calls[0]![0] as string)).toEqual({ t: 'hello', v: 2, app: '3.4.0', notifications: true, level: 'words', closeToTray: true });
   });
 
   it('shows a notification, made safe, while they are on', () => {
@@ -31,6 +32,12 @@ describe('what the page says', () => {
     const b = fakeBridge({ notifications: false, level: 'words', closeToTray: true });
     say(b, { t: 'notify', c: 'c-1', title: 'Minh', body: 'x' });
     expect(b.show).not.toHaveBeenCalled();
+  });
+
+  it('takes the sound away when the page says its share ended', () => {
+    const b = fakeBridge();
+    say(b, { t: 'soundoff' });
+    expect(b.soundOff).toHaveBeenCalledOnce();
   });
 
   it('counts the badge and closes a conversation\'s notification', () => {

@@ -10,6 +10,10 @@ export interface Bridge {
   show(conversation: string, note: { title: string; body: string }): void;
   clear(conversation: string): void;
   unread(count: number): void;
+  /** The page said hello and speaks protocol `version`. */
+  hello(version: number): void;
+  /** The page's share has ended: the sound made for it is taken away. */
+  soundOff(): void;
   send(message: string): void;
 }
 
@@ -18,10 +22,11 @@ export function handleFromPage(bridge: Bridge, data: unknown): void {
   const m = parseFromPage(data);
   if (m === null) return;
   switch (m.t) {
-    case 'hello': bridge.send(helloMessage(bridge.version, bridge.settings())); return;
+    case 'hello': bridge.hello(m.v); bridge.send(helloMessage(bridge.version, bridge.settings())); return;
     case 'notify': if (bridge.settings().notifications) bridge.show(m.c, notificationText(m.title, m.body)); return;
     case 'unread': bridge.unread(m.n); return;
     case 'clear': bridge.clear(m.c); return;
+    case 'soundoff': bridge.soundOff(); return;
     case 'set': bridge.send(settingsMessage(bridge.change(m.patch))); return;
   }
 }

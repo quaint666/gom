@@ -28,8 +28,8 @@ describe('desktop: the conversation with the app', () => {
   it('says hello at once, with its protocol version', () => {
     const app = fakeApp();
     createDesktop(app.port);
-    expect(DESKTOP_PROTOCOL).toBe(1);
-    expect(app.sent).toEqual([{ t: 'hello', v: 1 }]);
+    expect(DESKTOP_PROTOCOL).toBe(2);
+    expect(app.sent).toEqual([{ t: 'hello', v: 2 }]);
   });
 
   it('assumes the defaults until the app answers, and then takes its choices and version', () => {
@@ -120,7 +120,7 @@ describe('desktop: an app that has the page listen through a function (Electron)
     const desktop = createDesktop(app.port);
     app.say('not json');
     app.say({ t: 'settings', notifications: 'yes' });
-    expect(app.sent).toEqual([{ t: 'hello', v: 1 }]);
+    expect(app.sent).toEqual([{ t: 'hello', v: 2 }]);
     expect(desktop.settings()).toEqual(DESKTOP_DEFAULTS);
   });
 

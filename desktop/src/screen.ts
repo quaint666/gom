@@ -16,6 +16,8 @@ export interface ShareDeps {
   sources(): Promise<Source[]>;
   /** Shows the picker and gives the id the person clicked, or null when they cancelled or closed it. */
   choose(sources: Source[]): Promise<string | null>;
+  /** Once a source is picked, and before it is answered: offers sound from an app, if there is any way to. Never needed for the share to work. */
+  sound(): Promise<void>;
 }
 
 /** A Wayland session: the compositor says so, and a display to talk to is set. Anything else is treated as X11. */
@@ -31,10 +33,12 @@ export function createShare(deps: ShareDeps): (request: ShareRequest, answer: Sh
   let busy = false;
   const pick = async (): Promise<Source | null> => {
     const sources = await deps.sources();
-    if (deps.wayland) return sources[0] ?? null;
-    if (sources.length === 0) return null;
-    const id = await deps.choose(sources);
-    return sources.find((s) => s.id === id) ?? null;
+    let source: Source | null;
+    if (deps.wayland) source = sources[0] ?? null;
+    else if (sources.length === 0) source = null;
+    else { const id = await deps.choose(sources); source = sources.find((s) => s.id === id) ?? null; }
+    if (source !== null) await deps.sound().catch(() => undefined);
+    return source;
   };
   return (request, answer) => {
     if (!mayUseBridge(originOf(request.securityOrigin), deps.server()) || !request.videoRequested || busy) { answer(null); return; }

@@ -29,7 +29,15 @@ user's config folder (`~/.config/Gom/`). Nothing is built in. For a run that mus
   has its own. On X11 a small window lists the screens and windows with a picture of each, and the one clicked is shared; Cancel, Escape
   or closing it shares nothing, which the page takes as "not sharing". On Wayland there is no list to show: the system's own dialog
   chooses, and the one source it returns is used (`src/screen.ts`). Only the server's own page is answered, for video only and one
-  request at a time. Sound is not shared: Electron's system-audio answer (`loopback`) gives a silent track on Linux **[verified]**.
+  request at a time. Sound is shared from one app, chosen after the screen
+  (`src/sharesound.ts`, `src/soundrig.ts`): Electron's own answer (`loopback`) gives a silent track on Linux and Chromium hides monitor
+  inputs **[verified]**, so the app makes a PipeWire null sink and a microphone from its monitor, links the chosen app's output to the
+  sink with `pw-link` (beside its link to the speakers, so the person still hears it), and tells the page the microphone's label; the page
+  opens it and adds its track to the share (`Scripts/desktopsound.ts`). The friend hears that app and nothing else, so not their own voice
+  from the call. Gom itself is left out of the list, a new stream of the chosen app is linked within a second, and everything made is
+  removed when the share ends, the page reloads or the app quits. It needs `pactl`, `pw-dump` and `pw-link` (PipeWire's tools); without
+  them, or when no app is playing, or for a page that speaks protocol 1, nothing is asked and the share has no sound, as before. The
+  packages do not depend on those tools.
 
 ## How it is kept safe
 
@@ -69,7 +77,7 @@ account and an ssh key are needed). Its `pkgver` is the release the files were l
 
 ## What it does not do yet
 
-No sound in a screen share. No `apt` or `dnf` source, no arm64 or AppImage, and the AUR package is not yet published. No notification while the app is quit, and none for what came while the connection was down. A link that
+Sound in a screen share is from one chosen app and needs PipeWire's tools; a stream that starts and stops many times is followed once a second, so its first moments can be missed. No `apt` or `dnf` source, no arm64 or AppImage, and the AUR package is not yet published. No notification while the app is quit, and none for what came while the connection was down. A link that
 opens a new window on an allowed origin is refused. Not tried: Wayland (so the portal path of screen share is written from the docs, not seen), the tray on GNOME, typing Vietnamese, the keyring.
 
 ## Files
