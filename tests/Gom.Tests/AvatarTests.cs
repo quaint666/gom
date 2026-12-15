@@ -184,6 +184,36 @@ public class AvatarTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    public async Task Someone_whose_friend_request_waits_for_my_answer_is_seen_by_me_and_not_the_other_way_round()
+    {
+        var (a, ca) = await app.Member(); var (b, cb) = await app.Member(); var (_, cs) = await app.Member();
+        var asker = await SetAvatar(ca, Photo()); var asked = await SetAvatar(cb, Photo());
+        using (var ask = await app.Call(Post, "/api/friends/requests", new { gomId = b.GomId }, ca)) Assert.Equal(HttpStatusCode.OK, ask.StatusCode);
+
+        using (var seen = await Fetch(cb, asker)) Assert.Equal(HttpStatusCode.OK, seen.StatusCode);       // the one asked sees who asks
+        using (var notYet = await Fetch(ca, asked)) Assert.Equal(HttpStatusCode.NotFound, notYet.StatusCode);   // the one who asked does not see back
+        using (var stranger = await Fetch(cs, asker)) Assert.Equal(HttpStatusCode.NotFound, stranger.StatusCode);
+        using (var incoming = await app.Call(Get, "/api/friends", cookie: cb))
+            Assert.Equal(asker, (await AppFixture.Json(incoming)).GetProperty("incoming")[0].GetProperty("avatar").GetGuid());
+        using (var outgoing = await app.Call(Get, "/api/friends", cookie: ca))
+            Assert.False((await AppFixture.Json(outgoing)).GetProperty("outgoing")[0].TryGetProperty("avatar", out _));   // a picture the page could not load
+
+        using (var declined = await app.Call(Delete, $"/api/friends/requests/{a.GomId}", cookie: cb)) Assert.Equal(HttpStatusCode.NoContent, declined.StatusCode);
+        using (var gone = await Fetch(cb, asker)) Assert.Equal(HttpStatusCode.NotFound, gone.StatusCode);   // answered: no longer waiting
+    }
+
+    [Fact]
+    public async Task A_request_from_someone_I_blocked_shows_me_nothing_of_them()
+    {
+        var (a, ca) = await app.Member(); var (b, cb) = await app.Member();
+        var asker = await SetAvatar(ca, Photo());
+        using (var block = await app.Call(Post, $"/api/blocks/{a.GomId}", cookie: cb)) Assert.Equal(HttpStatusCode.NoContent, block.StatusCode);
+        using (var ask = await app.Call(Post, "/api/friends/requests", new { gomId = b.GomId }, ca)) Assert.Equal(HttpStatusCode.OK, ask.StatusCode);   // they see it as waiting
+
+        using (var hidden = await Fetch(cb, asker)) Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode);
+    }
+
+    [Fact]
     public async Task The_lists_that_show_people_say_which_picture()
     {
         var (a, ca) = await app.Member(); var (b, cb) = await app.Member();

@@ -113,6 +113,17 @@ public class CoverTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    public async Task The_cover_of_someone_whose_request_waits_for_my_answer_is_seen_on_their_card()
+    {
+        var (a, ca) = await app.Member(); var (b, cb) = await app.Member();
+        var id = await SetCover(ca, Photo(800, 600));
+        using (var ask = await app.Call(HttpMethod.Post, "/api/friends/requests", new { gomId = b.GomId }, ca)) Assert.Equal(HttpStatusCode.OK, ask.StatusCode);
+
+        using (var card = await app.Call(Get, $"/api/people/{a.Id}", cookie: cb)) Assert.Equal(id, (await AppFixture.Json(card)).GetProperty("cover").GetGuid());
+        using (var seen = await Cover(cb, id)) Assert.Equal(800, seen.Width);   // the card names it, so it must be there to fetch
+    }
+
+    [Fact]
     public async Task Me_and_the_card_say_which_and_only_those_who_may_see_the_person_may_fetch_it()
     {
         var (a, ca) = await app.Member(); var (b, cb) = await app.Member(); var (_, stranger) = await app.Member();
