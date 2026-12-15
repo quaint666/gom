@@ -93,9 +93,8 @@ shortcut per chat, `BubbleMetadata` on the message notification (`Notices.kt` al
    Linux, and Chromium lists no "monitor" input **[verified]**; what works is a virtual speaker and microphone made with `pactl`, and one
    chosen app's output linked to it with `pw-link` (no echo, no native module), tested here with tones and to be tried on Wayland. (c) **Packaging and CI:** done (`desktop/electron-builder.yml`, `desktop/package.mjs`,
    `.github/workflows/desktop.yml`): a deb and an rpm for x64 with the version from `VERSION`, installed and checked in clean Debian,
-   Ubuntu and Fedora containers, and attached to a release with `SHA256SUMS` when the owner publishes it. Not built: AppImage, arm64. (d) **The
-   AUR package** `gom-desktop-bin`, built from the release's deb, with a script that bumps its version and checksum; publishing it is H's.
-   (e) **Updates through `apt` and `dnf`:** signed repositories (`reprepro`, `createrepo_c`, one GPG key kept off CI and
+   Ubuntu and Fedora containers, and attached to a release with `SHA256SUMS` when the owner publishes it. Not built: AppImage, arm64. (d) **The AUR package** `gom-desktop-bin`: done in `desktop/aur/` (built from the release's deb, checked in a clean Arch in CI); its
+   `pkgver` is set by `aur/update.sh` after the first desktop release (3.4.0), and publishing it to the AUR is H's. (e) **Updates through `apt` and `dnf`:** signed repositories (`reprepro`, `createrepo_c`, one GPG key kept off CI and
    used by a script the owner runs after each release), served as static files by the Gom server itself from a folder set in
    configuration (H, 2026-12-15; if Cloudflare's terms or a tunnel get in the way, a bucket or a DNS-only name instead); not started. (f) **Real-desktop checks:** Wayland screen share
    through the portal, the tray on GNOME (AppIndicator), Vietnamese typing (ibus, fcitx), Ubuntu's limit on user namespaces for
@@ -255,6 +254,10 @@ packs; the background names; videos from another phone.
   WebKit has no `MediaRecorder`, so Gom rightly shows no microphone there.
 - `autocomplete="one-time-code"` offering the two-step code from a notification.
 
+- **Dependabot's security updates for npm in `desktop/`** (`minimatch`, `tar`, `glob`) fail, and will keep failing: they are nested in
+  `electron-builder` 26, whose update would have to downgrade it, and they run only when the packages are built, not in the app (H,
+  2026-12-15: wait for electron-builder 27; then bump it and run the container checks again). `@types/node` was bumped to 26 by
+  Dependabot although the decision (2026-12-15) is types matching Electron's Node (24).
 - **The Linux desktop app:** Wayland (the window, the portal's screen share), the tray on GNOME, a click on a real notification, typing
   Vietnamese, the keyring, the Wayland screen share and sound in it, and a package installed on Debian, Ubuntu, Fedora or Arch (nothing is packaged yet).
   Seen: the window on X11 under a virtual display, the real shell against a stand-in server (`desktop/tests/launch.test.ts`), and a

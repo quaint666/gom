@@ -1,0 +1,27 @@
+pkgbase = gom-desktop-bin
+	pkgdesc = Gom, a small chat for family and friends, as a Linux desktop app
+	pkgver = 3.4.0
+	pkgrel = 1
+	url = https://github.com/quaint666/gom
+	arch = x86_64
+	license = AGPL-3.0-or-later
+	depends = gtk3
+	depends = libnotify
+	depends = nss
+	depends = libxss
+	depends = libxtst
+	depends = xdg-utils
+	depends = at-spi2-core
+	depends = util-linux-libs
+	depends = libsecret
+	depends = alsa-lib
+	depends = dbus
+	depends = expat
+	depends = hicolor-icon-theme
+	provides = gom-desktop
+	options = !strip
+	options = !debug
+	source = gom-desktop_3.4.0_amd64.deb::https://github.com/quaint666/gom/releases/download/v3.4.0/gom-desktop_3.4.0_amd64.deb
+	sha256sums = SKIP
+
+pkgname = gom-desktop-bin

@@ -29,7 +29,9 @@ app takes it as its version name.
    is public and permanent, so it is made only when the owner says so. The notes start with the versions line (below).
 5. Publishing the release also builds the Linux app's packages from the tag (`desktop.yml`) and attaches the deb, the rpm and
    `SHA256SUMS` to it a few minutes later; the job fails, and attaches nothing, if the tag is not `v` plus `VERSION` or a package does
-   not install in a clean Debian, Ubuntu or Fedora. Nothing to do by hand (`docs/desktop.md`).
+   not install in a clean Debian, Ubuntu, Fedora or Arch. Nothing to do by hand (`docs/desktop.md`).
+   Once those files are on the release, the Arch package is set to it with `desktop/aur/update.sh`, its changed `PKGBUILD` and `.SRCINFO`
+   are committed, and the owner pushes the two files to the AUR (`docs/desktop.md`, "The AUR package").
 6. The tag is built and sent to Google Play's internal testing by the build machine (`publishProdReleaseBundle`, `docs/android.md`):
    testers' phones update from Play by themselves. What Play shows them is `android/app/src/main/play/release-notes/en-US/default.txt`,
    which the release pull request changes too (at most 500 characters).
