@@ -1,5 +1,5 @@
 #!/bin/sh
-# Runs inside a distribution's container (see check.sh): installs the package from /pkg, checks what it left on the computer,
+# Runs inside a distribution's container (see check.sh and aur/check.sh): installs the package from /pkg, checks what it left on the computer,
 # and removes it. $1 is the release number the package must carry.
 set -eu
 want="$1"
@@ -11,6 +11,12 @@ if command -v apt-get >/dev/null 2>&1; then
   apt-get install -y -qq /pkg/gom-desktop_*.deb >/dev/null
   have=$(dpkg-query -W -f='${Version}' gom-desktop)
   remove() { apt-get remove -y -qq gom-desktop >/dev/null; }
+elif command -v pacman >/dev/null 2>&1; then
+  # Arch: the package is the AUR one, built from the deb (aur/check.sh); its name is gom-desktop-bin.
+  pacman -Syu --noconfirm --needed desktop-file-utils xorg-server-xvfb xorg-xauth >/dev/null 2>&1
+  pacman -U --noconfirm /pkg/gom-desktop-bin-*.pkg.tar.zst >/dev/null 2>&1
+  have=$(pacman -Q gom-desktop-bin | cut -d' ' -f2 | sed 's/-[0-9][0-9]*$//')
+  remove() { pacman -R --noconfirm gom-desktop-bin >/dev/null; }
 else
   dnf -q -y install desktop-file-utils xorg-x11-server-Xvfb xorg-x11-xauth
   dnf -q -y install /pkg/gom-desktop-*.rpm

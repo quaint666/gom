@@ -54,17 +54,28 @@ Debian 13, Ubuntu 24.04, Ubuntu 26.04, Fedora 44 and Fedora 45 container (`packa
 `VERSION`'s, no library is missing, the launcher is valid, the real program stays running for 12 seconds on a virtual display, and removing the package leaves nothing; the sandbox is left off there, as a container cannot make its namespaces, so it is tried on a real desktop). A pull request
 keeps the packages as run files for a week and publishes nothing. When a release is published (its tag must be `v` plus `VERSION`), the
 same packages are built, checked, and attached to it with `SHA256SUMS`: that job alone may write to the repository. Packages for an
-`apt` or `dnf` source, and the AUR package, come later.
+`apt` or `dnf` source comes later.
+
+## The AUR package
+
+`aur/` holds `gom-desktop-bin` for Arch (`PKGBUILD`, `.SRCINFO`): it downloads the release's deb, unpacks it into `/opt/Gom`, puts
+`gom-desktop` on the PATH, makes the sandbox helper setuid (as the deb's installer does) and moves Electron's and Chromium's licences to
+where Arch keeps them. Its `pkgver` and the deb's checksum are set after a release is published, by `aur/update.sh` (the checksum is read
+from the release's `SHA256SUMS`; `aur/srcinfo.sh` writes `.SRCINFO` with Arch's own makepkg, in a container). `aur/check.sh` builds the
+package from a deb in a clean Arch container, runs `namcap` (its one complaint, that a program lives in `/opt`, is expected), and installs,
+starts and removes it like the other distributions; CI runs it on every change. `.SRCINFO` must match `PKGBUILD`, and the check fails when
+it does not. Publishing is the owner's: copy `PKGBUILD` and `.SRCINFO` to the AUR's git repository of `gom-desktop-bin` and push (an AUR
+account and an ssh key are needed). Its `pkgver` is the release the files were last set to, and stays that until `update.sh` is run.
 
 ## What it does not do yet
 
-No sound in a screen share. No `apt` or `dnf` source, no AUR package, no arm64 or AppImage. No notification while the app is quit, and none for what came while the connection was down. A link that
+No sound in a screen share. No `apt` or `dnf` source, no arm64 or AppImage, and the AUR package is not yet published. No notification while the app is quit, and none for what came while the connection was down. A link that
 opens a new window on an allowed origin is refused. Not tried: Wayland (so the portal path of screen share is written from the docs, not seen), the tray on GNOME, typing Vietnamese, the keyring.
 
 ## Files
 
 `src/shell.ts` ties it together (config, window, tray, close, bridge, server screen); `window.ts`, `permissions.ts`, `tray.ts`,
-`menu.ts`, `notify.ts`, `setup.ts`, `picker.ts` and `sources.ts` are Electron's parts; `package.mjs`, `electron-builder.yml` and `packaging/` make and check the packages; `address.ts`, `config.ts`, `guard.ts`, `protocol.ts`, `bridge.ts`,
+`menu.ts`, `notify.ts`, `setup.ts`, `picker.ts` and `sources.ts` are Electron's parts; `package.mjs`, `electron-builder.yml`, `packaging/` and `aur/` make and check the packages; `address.ts`, `config.ts`, `guard.ts`, `protocol.ts`, `bridge.ts`,
 `notes.ts`, `notifytext.ts`, `screen.ts`, `store.ts` and `strings.ts` need no window and are tested alone (`npm test`). `tests/launch.test.ts` starts the
 real app under a virtual display (`xvfb-run`) against a stand-in server, with a stand-in `xdg-open`, and needs a network the first time (Electron
 fetches its program then). The launch test also clicks the real picker, through Chromium's debugging port. `build.mjs` bundles the main process and the three preloads.

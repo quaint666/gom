@@ -1,0 +1,35 @@
+# Maintainer: quaint666 <305786177+quaint666@users.noreply.github.com>
+# Gom's Linux desktop app, repacked from the deb that is attached to each GitHub release (docs/desktop.md). `update.sh` sets pkgver and
+# the checksum after a release is published; nothing else here changes from release to release.
+pkgname=gom-desktop-bin
+pkgver=3.4.0
+pkgrel=1
+pkgdesc='Gom, a small chat for family and friends, as a Linux desktop app'
+arch=('x86_64')
+url='https://github.com/quaint666/gom'
+license=('AGPL-3.0-or-later')
+depends=('gtk3' 'libnotify' 'nss' 'libxss' 'libxtst' 'xdg-utils' 'at-spi2-core' 'util-linux-libs' 'libsecret' 'alsa-lib' 'dbus' 'expat' 'hicolor-icon-theme')
+provides=('gom-desktop')
+# The program is Electron's own, already built: stripping it would only slow the package down.
+options=('!strip' '!debug')
+_deb="gom-desktop_${pkgver}_amd64.deb"
+source=("${_deb}::${url}/releases/download/v${pkgver}/${_deb}")
+sha256sums=('SKIP')
+
+package() {
+  # makepkg does not unpack a deb: it is an ar archive holding the files in data.tar.*.
+  mkdir deb
+  bsdtar -xf "${srcdir}/${_deb}" -C deb
+  bsdtar -xf deb/data.tar.* -C "${pkgdir}"
+
+  # What the deb's installer script would do: the command on the PATH, and the sandbox helper setuid (needed where the kernel has no
+  # user namespaces, as on linux-hardened; harmless where it has).
+  install -d "${pkgdir}/usr/bin"
+  ln -s /opt/Gom/gom-desktop "${pkgdir}/usr/bin/gom-desktop"
+  chmod 4755 "${pkgdir}/opt/Gom/chrome-sandbox"
+
+  # Ubuntu's AppArmor profile is of no use here, and Electron's and Chromium's licences go where Arch keeps licences.
+  rm -f "${pkgdir}/opt/Gom/resources/apparmor-profile"
+  install -d "${pkgdir}/usr/share/licenses/${pkgname}"
+  mv "${pkgdir}/opt/Gom/LICENSE.electron.txt" "${pkgdir}/opt/Gom/LICENSES.chromium.html" "${pkgdir}/usr/share/licenses/${pkgname}/"
+}
