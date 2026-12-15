@@ -31,7 +31,8 @@
 .question-who .t { display: flex; flex-direction: column; min-inline-size: 0; }
 .question-who small { color: var(--muted); }
 .requests-row + .list, .requests-row + .fold { margin-block-start: 0; }
-.contacts .li .ib.yes { color: var(--link); }
+.li .acts.request-acts { flex-basis: 100%; padding-inline-start: 56px; }
+.request-acts .btn { flex: 1; }
 @media (prefers-reduced-motion: no-preference) { .contacts-pane .page { animation: fade .15s var(--ease); } }
 @media (max-width: 899.98px) {
   .contacts[data-open=""] .contacts-pane, .contacts:not([data-open=""]) .contacts-menu { display: none; }

@@ -3,6 +3,7 @@ import { keyed } from 'lit-html/directives/keyed.js';
 import type { Api, Conversation, FriendLists, FriendRequest, Failure, Person, PersonCard, User } from '../api.js';
 import * as icons from '../icons.js';
 import { fold, matches } from '../search.js';
+import { listTime } from '../chat/model.js';
 import { appBar, avatar, coverStrip, coverUrl, errorBox, formatTime, outside, question, segmented, showQuestions, tabBar, viewable, viewedAvatarUrl } from '../ui.js';
 import { dismissDialog } from '../motion.js';
 import { limits } from '../limits.js';
@@ -350,9 +351,11 @@ export function mountFriends(root: HTMLElement, api: Api, go: (path: string) => 
       <ul class="list">${lists.incoming.map((p) => html`
         <li class="li person" data-incoming=${p.gomId}>
           <button class="rowmain" type="button" data-action="open-request" @click=${() => void openRequest(p)}>${avatar(p.displayName, false, false, p.avatar)}
-            <span class="t"><b>${p.displayName}</b><small>@${p.gomId} · ${formatTime(p.createdAt)}</small></span></button>
-          <button class="ib yes" type="button" data-action="accept" aria-label=${say.friends.accept} @click=${() => void answer(() => api.acceptFriend(p.gomId), p)}>${icons.check()}</button>
-          <button class="ib" type="button" data-action="decline" aria-label=${say.friends.decline} @click=${() => void answer(() => api.withdrawFriend(p.gomId))}>${icons.close()}</button>
+            <span class="t"><b>${p.displayName}</b><small>@${p.gomId} · ${listTime(p.createdAt, new Date())}</small></span></button>
+          <div class="acts request-acts">
+            <button class="btn small" type="button" data-action="accept" @click=${() => void answer(() => api.acceptFriend(p.gomId), p)}>${say.friends.accept}</button>
+            <button class="btn secondary small" type="button" data-action="decline" @click=${() => void answer(() => api.withdrawFriend(p.gomId))}>${say.friends.decline}</button>
+          </div>
         </li>`)}</ul>`}
     </div>`;
 
