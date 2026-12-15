@@ -50,7 +50,7 @@ only where the kernel has no user namespaces, and on Ubuntu 24 and later an AppA
 (275 MB installed), the rpm about the same. The package names the libraries it needs (electron-builder's lists, with the sound library added: a clean install test showed the deb could not start without it).
 
 `.github/workflows/desktop.yml` type-checks and tests the app under a virtual display, builds both packages, and installs each in a clean
-Debian 13, Ubuntu 24.04, Ubuntu 26.04 and Fedora container (`packaging/check.sh`, which runs `packaging/inside.sh`: the version is
+Debian 13, Ubuntu 24.04, Ubuntu 26.04, Fedora 44 and Fedora 45 container (`packaging/check.sh`, which runs `packaging/inside.sh`: the version is
 `VERSION`'s, no library is missing, the launcher is valid, the real program stays running for 12 seconds on a virtual display, and removing the package leaves nothing; the sandbox is left off there, as a container cannot make its namespaces, so it is tried on a real desktop). A pull request
 keeps the packages as run files for a week and publishes nothing. When a release is published (its tag must be `v` plus `VERSION`), the
 same packages are built, checked, and attached to it with `SHA256SUMS`: that job alone may write to the repository. Packages for an
