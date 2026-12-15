@@ -745,6 +745,7 @@ export const vi = {
     edit: 'Chỉnh sửa',
     save: 'Lưu về máy',
     playSound: (name: string) => `Phát ${name}`,
+    soundSpeed: 'Tốc độ phát',
     soundPosition: 'Vị trí trong bài',
     lasts: (seconds: number) => seconds < 3600 ? `${seconds / 60} phút` : seconds < 86_400 ? `${seconds / 3600} giờ` : seconds < 604_800 ? `${seconds / 86_400} ngày` : `${seconds / 604_800} tuần`,
     disappear: 'Tin nhắn tự xóa',

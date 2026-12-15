@@ -284,6 +284,12 @@ public partial class StyleRulesTests
         Assert.Contains(".mrow.out.sticker .bub { display: flex; flex-direction: column; align-items: flex-end; }", File.ReadAllText(Path.Combine(StylesDir(), "30-thread.css")));
     }
 
+    [Fact]
+    public void The_day_of_what_is_on_the_screen_stays_at_the_top_of_the_thread()
+    {
+        Assert.Matches(@"\.day \{ position: sticky; inset-block-start: 4px;", File.ReadAllText(Path.Combine(StylesDir(), "30-thread.css")));
+    }
+
     [GeneratedRegex(@"/\*.*?\*/", RegexOptions.Singleline)]
     private static partial Regex Comments();
     [GeneratedRegex(@"(?<![\w-])([a-zA-Z-]+)\s*:\s*([^;{}]+?)\s*(?=;|\})")]

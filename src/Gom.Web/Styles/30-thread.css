@@ -41,7 +41,7 @@ button.mention { padding: 0; border: 0; background: none; color: var(--link); fo
 .badge.at { background: var(--gold); color: var(--viewer-bar); }
 .tomention { position: sticky; inset-block-start: 8px; align-self: flex-end; z-index: 3; flex: none; margin-block-end: -40px; display: inline-grid; place-items: center; inline-size: 40px; block-size: 40px; padding: 0; border: 0; border-radius: 50%; background: var(--gold); color: var(--viewer-bar); font: inherit; font-size: 18px; font-weight: 700; box-shadow: 0 2px 8px var(--shade); cursor: pointer; }
 .msgs .more { align-self: center; margin-block-end: 8px; }
-.day { align-self: center; font-size: 13px; color: var(--muted); background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 2px 12px; margin-block: 6px 10px; }
+.day { position: sticky; inset-block-start: 4px; z-index: 2; min-inline-size: 9rem; text-align: center; align-self: center; font-size: 13px; color: var(--muted); background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 2px 12px; margin-block: 6px 10px; }
 .newdiv { display: flex; align-items: center; gap: 10px; margin-block: 10px 8px; color: var(--tint-text); font-size: 13px; font-weight: 600; }
 .newdiv::before, .newdiv::after { content: ""; block-size: 1px; background: var(--border); flex: 1; }
 .newdiv span { background: var(--tint); padding: 2px 12px; border-radius: 999px; }

@@ -738,6 +738,7 @@ export const en: Strings = {
     edit: 'Edit',
     save: 'Save to device',
     playSound: (name: string) => `Play ${name}`,
+    soundSpeed: 'Playback speed',
     soundPosition: 'Position in the sound',
     lasts: (seconds: number) => seconds < 3600 ? `${seconds / 60} minutes` : seconds < 86_400 ? (seconds === 3600 ? '1 hour' : `${seconds / 3600} hours`) : seconds < 604_800 ? (seconds === 86_400 ? '1 day' : `${seconds / 86_400} days`) : (seconds === 604_800 ? '1 week' : `${seconds / 604_800} weeks`),
     disappear: 'Disappearing messages',
