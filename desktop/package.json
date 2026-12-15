@@ -4,17 +4,26 @@
   "version": "0.0.0",
   "private": true,
   "description": "Gom's Linux desktop app: the pages in a window of their own, with a tray icon and desktop notifications (docs/desktop.md).",
+  "homepage": "https://github.com/quaint666/gom",
+  "license": "AGPL-3.0-or-later",
+  "author": {
+    "name": "quaint666",
+    "email": "305786177+quaint666@users.noreply.github.com"
+  },
+  "desktopName": "gom-desktop.desktop",
   "type": "module",
   "main": "dist/main.js",
   "scripts": {
     "build": "node build.mjs",
     "check": "tsc --noEmit",
     "test": "vitest run",
-    "start": "node build.mjs && electron ."
+    "start": "node build.mjs && electron .",
+    "package": "node package.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
     "electron": "45.7.0",
+    "electron-builder": "26.18.0",
     "esbuild": "^0.28.2",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
