@@ -87,12 +87,11 @@ shortcut per chat, `BubbleMetadata` on the message notification (`Notices.kt` al
    the app's web view, Firefox 125 and Safari 17.5.
 4. **Going public on Play** is on hold (H, 2026-12-01). If it resumes: 12 testers for 14 days on the closed track (`docs/testers.md`),
    then the production application.
-5. **The Linux desktop app**, in this order (H, 2026-12-15), each part discussed first and shown as a diff. (a) Done or in review: the
-   page's side, the rules, the window. (b) **Screen share.** Electron gives no picker: without a handler `getDisplayMedia` fails
-   (`NotSupportedError`), with one that refuses it fails as `AbortError`, which the page takes as "nothing shared" **[verified]**; with
-   one that gives the first screen, it works on X11 under a virtual display **[verified]**. X11 needs the app's own picker over
-   `desktopCapturer.getSources`; on Wayland the portal should choose **[inferred]**. `audio: 'loopback'` returned a track on Linux though
-   Electron's docs say Windows only; whether it carries sound is not known (no audio server in the test). (c) **Packaging and CI:**
+5. **The Linux desktop app**, in this order (H, 2026-12-15), each part discussed first and shown as a diff. (a) Done: the page's side, the rules, the
+   window. (b) **Screen share.** Done for video: the app's own picker on X11 and the system's dialog on Wayland (`desktop/src/screen.ts`;
+   the Wayland path is written from Electron's docs and not yet seen). Sound is the next part: `audio: 'loopback'` gives a silent track on
+   Linux, and Chromium lists no "monitor" input **[verified]**; what works is a virtual speaker and microphone made with `pactl`, and one
+   chosen app's output linked to it with `pw-link` (no echo, no native module), tested here with tones and to be tried on Wayland. (c) **Packaging and CI:**
    electron-builder (`deb`, `rpm`, `AppImage`), the program `gom-desktop` in `/opt/Gom`, icons from `wwwroot/icons`, the version from
    `VERSION`, a workflow that builds on pull requests and attaches the files with `SHA256SUMS` to a release, `xvfb` for the launch test,
    and a Dependabot entry for `desktop/` that does not ignore Electron majors (three are supported, a new one every 8 weeks). (d) **The
@@ -257,7 +256,7 @@ packs; the background names; videos from another phone.
 - `autocomplete="one-time-code"` offering the two-step code from a notification.
 
 - **The Linux desktop app:** Wayland (the window, the portal's screen share), the tray on GNOME, a click on a real notification, typing
-  Vietnamese, the keyring, sound in a screen share, and a package installed on Debian, Ubuntu, Fedora or Arch (nothing is packaged yet).
+  Vietnamese, the keyring, the Wayland screen share and sound in it, and a package installed on Debian, Ubuntu, Fedora or Arch (nothing is packaged yet).
   Seen: the window on X11 under a virtual display, the real shell against a stand-in server (`desktop/tests/launch.test.ts`), and a
   notification reaching a stand-in notification service with its body escaped **[verified]**. A local `dotnet test` of
   `ContactTests.Messages_past_their_time_are_deleted_and_never_listed` failed alone and on a clean `main` on one machine and passed in a

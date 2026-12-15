@@ -4,7 +4,7 @@ export type Language = 'vi' | 'en';
 export const pickLanguage = (locale: string, override: string | undefined): Language =>
   override === 'vi' || override === 'en' ? override : locale.toLowerCase().startsWith('vi') ? 'vi' : 'en';
 
-/** The words of what the app shows itself: the tray, the menu, the question on the first close and the server screen. */
+/** The words of what the app shows itself: the tray, the menu, the question on the first close, the server screen and the screen picker. */
 export interface Strings {
   trayOpen: string;
   trayNotifications: string;
@@ -21,6 +21,10 @@ export interface Strings {
   closeDetail: string;
   closeKeep: string;
   closeQuit: string;
+  pickerTitle: string;
+  pickerScreens: string;
+  pickerWindows: string;
+  pickerCancel: string;
 }
 
 export const STRINGS: Record<Language, Strings> = {
@@ -40,6 +44,10 @@ export const STRINGS: Record<Language, Strings> = {
     closeDetail: 'Gom sẽ nằm ở khay hệ thống để báo tin nhắn mới. Muốn thoát hẳn: bấm chuột phải vào biểu tượng ở khay và chọn Thoát. Nếu bạn không thấy biểu tượng khay (trên GNOME cần tiện ích AppIndicator), hãy chọn Thoát hẳn. Bạn đổi lại được trong Cài đặt của Gom.',
     closeKeep: 'Giữ chạy nền',
     closeQuit: 'Thoát hẳn',
+    pickerTitle: 'Chọn nội dung để chia sẻ',
+    pickerScreens: 'Màn hình',
+    pickerWindows: 'Cửa sổ',
+    pickerCancel: 'Hủy',
   },
   en: {
     trayOpen: 'Open Gom',
@@ -57,5 +65,9 @@ export const STRINGS: Record<Language, Strings> = {
     closeDetail: 'Gom will stay in the system tray to announce new messages. To quit it for good, right-click its tray icon and choose Quit. If you do not see a tray icon (on GNOME it needs the AppIndicator extension), choose Quit for good. You can change this later in Gom\'s Settings.',
     closeKeep: 'Keep running',
     closeQuit: 'Quit for good',
+    pickerTitle: 'Choose what to share',
+    pickerScreens: 'Screens',
+    pickerWindows: 'Windows',
+    pickerCancel: 'Cancel',
   },
 };

@@ -1,13 +1,15 @@
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
+import { createServer as createSocketServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 // The real shell, launched under a virtual display against a stand-in server whose pages report what they see. It proves the
 // parts that need Electron itself: the bridge reaching the server's own page and nobody else, the permissions, the navigation lock.
-// It needs xvfb-run and, the first time, a network (Electron fetches its program when it is first started).
+// The picker for sharing the screen is the real window, clicked through Chromium's debugging port. It needs xvfb-run and, the first
+// time, a network (Electron fetches its program when it is first started).
 const haveXvfb = spawnSync('which', ['xvfb-run']).status === 0;
 
 const PAGE_A = `<!doctype html><meta charset="utf-8"><script>
@@ -22,7 +24,11 @@ const post = (k, v) => fetch('/report', { method: 'POST', body: JSON.stringify({
   d.postMessage(JSON.stringify({ t: 'notify', c: 'c1', title: '<b>x</b>', body: '<a href="1">y</a>' }));
   await post('geolocation', await new Promise((r) => navigator.geolocation.getCurrentPosition(() => r('granted'), (e) => r('denied:' + e.code))));
   await post('notifications', await Notification.requestPermission());
-  try { await navigator.mediaDevices.getDisplayMedia({ video: true }); await post('display', 'granted'); } catch (e) { await post('display', e.name); }
+  // Sharing the screen twice: the test clicks a source in the picker the first time and cancels the second.
+  for (const round of ['pick', 'cancel']) {
+    await post('displayAsked', round);
+    try { const track = (await navigator.mediaDevices.getDisplayMedia({ video: true })).getVideoTracks()[0]; await post('display', 'video:' + track.readyState); track.stop(); } catch (e) { await post('display', e.name); }
+  }
   const before = location.href;
   location.href = location.origin.replace('127.0.0.1', '127.0.0.2') + '/third';   // a web address that is not allowed: the system's, not the window's
   await new Promise((r) => setTimeout(r, 1500));
@@ -66,6 +72,39 @@ describe.skipIf(!haveXvfb)('the shell, launched', () => {
     }
   };
   const got = (key: string): unknown[] => reports.get(key) ?? [];
+  const waitForCount = async (key: string, count: number, ms: number): Promise<void> => {
+    const until = Date.now() + ms;
+    while (got(key).length < count) {
+      if (Date.now() > until) throw new Error(`the shell reported "${key}" ${got(key).length} times, not ${count}`);
+      await new Promise((r) => setTimeout(r, 200));
+    }
+  };
+
+  /**
+   * Runs a script in a picker window (found through the debugging port) until it answers true, and says which window that was.
+   * A window already used is skipped: a picker that was just closed can still be listed for a moment. The scripts click after a short
+   * delay, so the answer is read before the window closes.
+   */
+  const inPicker = async (debugPort: number, script: string, used: string[]): Promise<string> => {
+    const until = Date.now() + 60_000;
+    while (Date.now() < until) {
+      const targets = await fetch(`http://127.0.0.1:${debugPort}/json`).then((r) => r.json() as Promise<{ url: string; webSocketDebuggerUrl: string }[]>).catch(() => []);
+      const target = targets.find((t) => t.url.endsWith('/picker.html') && !used.includes(t.webSocketDebuggerUrl));
+      if (target !== undefined) {
+        const socket = new WebSocket(target.webSocketDebuggerUrl);
+        const done = await new Promise<boolean>((resolve) => {
+          socket.onopen = () => socket.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression: script, returnByValue: true } }));
+          socket.onmessage = (message) => { resolve(((JSON.parse(String(message.data)) as { result?: { result?: { value?: unknown } } }).result?.result?.value) === true); };
+          socket.onerror = () => resolve(false);
+          socket.onclose = () => resolve(false);
+        });
+        socket.close();
+        if (done) return target.webSocketDebuggerUrl;
+      }
+      await new Promise((r) => setTimeout(r, 300));
+    }
+    throw new Error(`the picker never showed what the script needed; the page reported ${JSON.stringify([...reports])}`);
+  };
 
   beforeAll(async () => {
     const built = spawnSync('node', ['build.mjs'], { cwd: new URL('..', import.meta.url).pathname, encoding: 'utf8' });
@@ -92,12 +131,23 @@ describe.skipIf(!haveXvfb)('the shell, launched', () => {
     await new Promise<void>((resolve) => server.listen(0, '0.0.0.0', resolve));
     port = (server.address() as { port: number }).port;
     userData = mkdtempSync(join(tmpdir(), 'gom-launch-'));
-    child = spawn('xvfb-run', ['-a', '-s', '-screen 0 1280x800x24', './node_modules/.bin/electron', '.', `--user-data-dir=${userData}`], {
+    const debugPort = await new Promise<number>((resolve) => {
+      const probe = createSocketServer().listen(0, '127.0.0.1', () => { const free = (probe.address() as { port: number }).port; probe.close(() => resolve(free)); });
+    });
+    child = spawn('xvfb-run', ['-a', '-s', '-screen 0 1280x800x24', './node_modules/.bin/electron', '.', `--user-data-dir=${userData}`, `--remote-debugging-port=${debugPort}`], {
       cwd: new URL('..', import.meta.url).pathname, detached: true, stdio: 'ignore',
       // The server is one origin (127.0.0.1), the other page the same server by another name (localhost), allowed beside it.
-      env: { ...process.env, PATH: `${join(opened, '..')}:${process.env['PATH'] ?? ''}`, GOM_OPENED: opened, GOM_SERVER: `http://127.0.0.1:${port}`, GOM_ALSO_ALLOW: `http://localhost:${port}`, GOM_LANGUAGE: 'en' },
+      env: { ...process.env, PATH: `${join(opened, '..')}:${process.env['PATH'] ?? ''}`, GOM_OPENED: opened, GOM_SERVER: `http://127.0.0.1:${port}`, GOM_ALSO_ALLOW: `http://localhost:${port}`, GOM_LANGUAGE: 'en', XDG_SESSION_TYPE: 'x11', WAYLAND_DISPLAY: '' },
     });
-    await waitFor('otherDone', 150_000);
+    // The person's part: click the first source the picker shows, then cancel the next time it is shown.
+    const press = (selector: string): string => `(() => { const b = document.querySelector('${selector}'); if (b === null) return false; setTimeout(() => b.click(), 50); return true; })()`;
+    const clicks = (async () => {
+      await waitForCount('displayAsked', 1, 150_000);
+      const first = await inPicker(debugPort, press('[data-source]'), []);
+      await waitForCount('displayAsked', 2, 60_000);
+      await inPicker(debugPort, press('[data-cancel]'), [first]);
+    })();
+    await Promise.all([waitFor('otherDone', 150_000), clicks]);
   }, 200_000);
 
   afterAll(() => {
@@ -122,10 +172,13 @@ describe.skipIf(!haveXvfb)('the shell, launched', () => {
     expect(file['server']).toBeNull();   // GOM_SERVER is for this run only: it is never written
   });
 
-  it('answers permissions only for what Gom uses: no location, notifications yes, and no screen share for now', () => {
+  it('answers permissions only for what Gom uses: no location, and notifications yes', () => {
     expect(got('geolocation')).toEqual(['denied:1']);
     expect(got('notifications')).toEqual(['granted']);
-    expect(got('display')).toEqual(['AbortError']);   // refused: the page takes any rejection as "nothing shared"
+  });
+
+  it('shares the screen the person clicks in its picker, and nothing when they cancel it', () => {
+    expect(got('display')).toEqual(['video:live', 'AbortError']);   // the page takes any rejection as "nothing shared"
   });
 
   it('neither hears nor speaks to another origin that is allowed to load: the window shows it, but it has no say', () => {
