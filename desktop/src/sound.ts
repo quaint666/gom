@@ -69,3 +69,17 @@ export function linksToMake(dump: unknown, streams: readonly number[], sink: str
   }
   return wanted;
 }
+
+/**
+ * The ids of modules a run of Gom left loaded (a crash, a kill), from `pactl list short modules`: lines of id, name and arguments,
+ * separated by tabs. Only a module that carries one of the given names is taken, never another program's.
+ */
+export function leftoverModules(listing: string, names: readonly string[]): number[] {
+  const found: number[] = [];
+  for (const line of listing.split('\n')) {
+    const [id, , args = ''] = line.split('\t');
+    const number = Number(id);
+    if (Number.isInteger(number) && number >= 0 && names.some((name) => args.split(/\s+/).includes(name))) found.push(number);
+  }
+  return found;
+}

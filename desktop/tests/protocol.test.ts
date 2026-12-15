@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { DESKTOP_PROTOCOL, MAX_BADGE, MAX_ID, MAX_TEXT, helloMessage, openMessage, parseFromPage, settingsMessage } from '../src/protocol.js';
+import { DESKTOP_PROTOCOL, MAX_BADGE, MAX_ID, MAX_TEXT, helloMessage, openMessage, parseFromPage, settingsMessage, soundMessage } from '../src/protocol.js';
 
 const send = (m: unknown): ReturnType<typeof parseFromPage> => parseFromPage(JSON.stringify(m));
 
@@ -8,7 +8,7 @@ describe('the protocol the page speaks', () => {
   it('is the same version as the page\'s (Scripts/desktop.ts)', () => {
     const page = readFileSync(new URL('../../src/Gom.Web/Scripts/desktop.ts', import.meta.url), 'utf8');
     expect(Number(/export const DESKTOP_PROTOCOL = (\d+);/.exec(page)?.[1])).toBe(DESKTOP_PROTOCOL);
-    expect(DESKTOP_PROTOCOL).toBe(1);
+    expect(DESKTOP_PROTOCOL).toBe(2);
   });
 });
 
@@ -58,11 +58,16 @@ describe('parseFromPage: what the page says', () => {
 describe('what the app says', () => {
   it('answers hello with its version and the choices, as the page reads them', () => {
     expect(JSON.parse(helloMessage('3.4.0', { notifications: false, level: 'name', closeToTray: false })))
-      .toEqual({ t: 'hello', v: 1, app: '3.4.0', notifications: false, level: 'name', closeToTray: false });
+      .toEqual({ t: 'hello', v: 2, app: '3.4.0', notifications: false, level: 'name', closeToTray: false });
   });
 
   it('says the choices, and a clicked notification', () => {
     expect(JSON.parse(settingsMessage({ notifications: true, level: 'nothing', closeToTray: true }))).toEqual({ t: 'settings', notifications: true, level: 'nothing', closeToTray: true });
     expect(JSON.parse(openMessage('c-1'))).toEqual({ t: 'open', c: 'c-1' });
+  });
+
+  it('names the microphone that carries a share\'s sound, and hears that a share ended', () => {
+    expect(JSON.parse(soundMessage('Gom-shared-sound'))).toEqual({ t: 'sound', label: 'Gom-shared-sound' });
+    expect(parseFromPage(JSON.stringify({ t: 'soundoff' }))).toEqual({ t: 'soundoff' });
   });
 });

@@ -3,7 +3,8 @@
  * describes the messages). Everything the page says is treated as untrusted: a message is read only if every part it needs is
  * there and of the right kind, and what it carries is bounded.
  */
-export const DESKTOP_PROTOCOL = 1;
+/** 2 added shared sound (`soundoff` from the page, `sound` from the app); the app offers sound only to a page that said it speaks 2. */
+export const DESKTOP_PROTOCOL = 2;
 
 export type NoteLevel = 'words' | 'name' | 'nothing';
 export const LEVELS: readonly NoteLevel[] = ['words', 'name', 'nothing'];
@@ -16,6 +17,7 @@ export type FromPage =
   | { t: 'notify'; c: string; title: string; body: string }
   | { t: 'unread'; n: number }
   | { t: 'clear'; c: string }
+  | { t: 'soundoff' }
   | { t: 'set'; patch: Partial<Settings> };
 
 /** A conversation's id is a UUID; anything much longer is not one. */
@@ -43,6 +45,7 @@ export function parseFromPage(data: unknown): FromPage | null {
     case 'unread':
       return typeof m['n'] === 'number' && Number.isInteger(m['n']) && m['n'] >= 0 ? { t: 'unread', n: Math.min(m['n'], MAX_BADGE) } : null;
     case 'clear': return isId(m['c']) ? { t: 'clear', c: m['c'] } : null;
+    case 'soundoff': return { t: 'soundoff' };
     case 'set': {
       const patch: Partial<Settings> = {};
       if (typeof m['notifications'] === 'boolean') patch.notifications = m['notifications'];
@@ -62,3 +65,9 @@ export const settingsMessage = (s: Settings): string => JSON.stringify({ t: 'set
 
 /** A notification was clicked: the page shows that conversation. */
 export const openMessage = (conversation: string): string => JSON.stringify({ t: 'open', c: conversation });
+
+/**
+ * A shared screen has sound from one app: the page opens the microphone with this label (a device the app made) and adds its track to
+ * the share. Sent before the share is answered, so the page has it when its share starts.
+ */
+export const soundMessage = (label: string): string => JSON.stringify({ t: 'sound', label });

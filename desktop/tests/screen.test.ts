@@ -6,12 +6,13 @@ const screen: Source = { id: 'screen:0:0', name: 'Entire screen', kind: 'screen'
 const window1: Source = { id: 'window:9:0', name: 'Editor', kind: 'window', thumbnail: '' };
 
 /** A share with stand-in sources and picker; `asked` says what the code asked for, and `answers` what the page got. */
-function setup(options: { wayland?: boolean; sources?: () => Promise<Source[]>; choose?: (s: Source[]) => Promise<string | null> } = {}) {
-  const asked = { sources: 0, choose: 0 };
+function setup(options: { wayland?: boolean; sources?: () => Promise<Source[]>; choose?: (s: Source[]) => Promise<string | null>; sound?: () => Promise<void> } = {}) {
+  const asked = { sources: 0, choose: 0, sound: 0 };
   const share = createShare({
     server: () => SERVER, wayland: options.wayland ?? false,
     sources: () => { asked.sources++; return (options.sources ?? (() => Promise.resolve([screen, window1])))(); },
     choose: (sources) => { asked.choose++; return (options.choose ?? (() => Promise.resolve(screen.id)))(sources); },
+    sound: () => { asked.sound++; return (options.sound ?? (() => Promise.resolve()))(); },
   });
   const request = (over: Partial<{ securityOrigin: string; videoRequested: boolean }> = {}): Promise<Parameters<ShareAnswer>[0]> =>
     new Promise((resolve) => share({ securityOrigin: SERVER, videoRequested: true, ...over }, resolve));
@@ -88,8 +89,28 @@ describe('who may ask', () => {
   });
 
   it('answers nothing before a server is known', async () => {
-    const share = createShare({ server: () => null, wayland: false, sources: () => Promise.resolve([screen]), choose: () => Promise.resolve(screen.id) });
+    const share = createShare({ server: () => null, wayland: false, sources: () => Promise.resolve([screen]), choose: () => Promise.resolve(screen.id), sound: () => Promise.resolve() });
     expect(await new Promise((resolve) => share({ securityOrigin: SERVER, videoRequested: true }, resolve))).toBeNull();
+  });
+
+  it('offers sound once a source is picked, before the answer, on X11 and on Wayland', async () => {
+    for (const wayland of [false, true]) {
+      const order: string[] = [];
+      const t = setup({ wayland, sound: () => { order.push('sound'); return Promise.resolve(); } });
+      await t.request().then(() => order.push('answered'));
+      expect(order, wayland ? 'wayland' : 'x11').toEqual(['sound', 'answered']);
+    }
+  });
+
+  it('does not offer sound when nothing was picked', async () => {
+    const cancelled = setup({ choose: () => Promise.resolve(null) });
+    expect(await cancelled.request()).toBeNull();
+    expect(cancelled.asked.sound).toBe(0);
+  });
+
+  it('still shares the screen when the sound step fails', async () => {
+    const broken = setup({ sound: () => Promise.reject(new Error('no pipewire')) });
+    expect(await broken.request()).toEqual({ video: { id: screen.id, name: screen.name } });
   });
 
   it('shares only video: a request for sound alone is refused', async () => {

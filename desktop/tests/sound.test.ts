@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { appsPlaying, linksToMake } from '../src/sound.js';
+import { appsPlaying, leftoverModules, linksToMake } from '../src/sound.js';
 
 const node = (id: number, props: Record<string, unknown>) => ({ id, type: 'PipeWire:Interface:Node', info: { props } });
 const stream = (id: number, name: string, pid: number) => node(id, { 'media.class': 'Stream/Output/Audio', 'application.name': name, 'application.process.id': pid });
@@ -52,5 +52,22 @@ describe('linksToMake', () => {
     expect(linksToMake(dump, [70], 'missing')).toEqual([]);
     expect(linksToMake(dump, [999], 'gom_share')).toEqual([]);
     expect(linksToMake(null, [70], 'gom_share')).toEqual([]);
+  });
+});
+
+describe('leftoverModules', () => {
+  const listing = [
+    '3\tmodule-null-sink\tsink_name=gom_share sink_properties=device.description=x',
+    '4\tmodule-remap-source\tmaster=gom_share.monitor source_name=gom_share_sound',
+    '5\tmodule-null-sink\tsink_name=other',
+    '6\tmodule-loopback\tsource=gom_share_soundtrack',
+    'junk', '',
+  ].join('\n');
+  it('takes only modules that carry one of the names exactly', () => {
+    expect(leftoverModules(listing, ['sink_name=gom_share', 'source_name=gom_share_sound'])).toEqual([3, 4]);
+  });
+  it('takes none from an empty or odd listing', () => {
+    expect(leftoverModules('', ['sink_name=gom_share'])).toEqual([]);
+    expect(leftoverModules('x\ty\tsink_name=gom_share', ['sink_name=gom_share'])).toEqual([]);
   });
 });
