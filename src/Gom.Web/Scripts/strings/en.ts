@@ -915,6 +915,16 @@ export const en: Strings = {
     version: (version: string): string => `Version ${version}`,
     latest: (version: string): string => `Latest: v${version}`,
     releases: [
+      { version: '3.3.2', items: [
+        'Fixed: after a network change (Wi-Fi to mobile data) a call could stay on "Reconnecting" and then end.',
+        'Sound shared from a computer is clearer and fuller. If it stops, the person sharing is told.',
+        'The screen stays on in a call with video or a shared screen.',
+        'Your own message has one "Remove" button, then you choose: take it back for everyone, or delete it just for you.',
+        'The chat list shows what you have typed and not sent ("Draft"), can show unread chats alone, and its menu is grouped.',
+        'Voice messages play at 1.5 and 2 times; the date stays in view while you scroll; tap a picture twice to zoom.',
+        'The keyboard stays open after Send; friend requests have "Accept" and "Decline" in words; a few layout fixes.',
+        'For the fixes in the Android app, update Gom from Google Play.',
+      ] },
       { version: '3.3.1', items: [
         'Fixed: on some phones, such as a Samsung in dark mode, the words on the "Stop sharing" and "Watch" buttons of the call notification could not be read.',
         'While you share your screen, "Stop sharing" is in a notification of its own. When the other person starts sharing, tap the call notification to watch.',

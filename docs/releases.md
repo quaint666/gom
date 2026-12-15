@@ -51,6 +51,21 @@ Between releases, staging may run newer code than its number says: the number mo
 
 ## What's new
 
+### 3.3.2 (15 December 2026)
+
+Fixes and small comforts (#464 to #471), numbered a patch so people get them at once (H); what to try on it is `docs/testing.md`.
+Calls: a restart whose offer is lost is offered again until answered (before, the call sat on "Reconnecting" until given up); the screen
+stays on while there is a picture or a shared screen; a computer's sound is shared without echo cancelling, noise suppression and
+automatic volume, and the sharer is told when it ends; the app makes a dead capture of the phone's sound again. Chat: one "Gỡ" for your
+own message; drafts and an unread filter in the list; the list's menu in groups; worded answers to friend requests; a voice speed button;
+the day stays in view; a double tap zooms; ↑ edits your last message; the keyboard stays after Send; a sticker answer stays on your side.
+No migration, no new setting, no new permission. The Android app moves to 3.3.2 (version code 30302).
+
+Checked: the page's, the server's and the app's tests; the pages in Chrome at phone size; on an Android emulator, a call surviving a
+network switch and the screen staying on in a video call but not in a voice call; recordings of shared sound before and after. Not
+seen: a shared sound that went silent after about half an hour was not reproduced (55 minutes, old code and new), so its cause is not
+proven; the dead phone capture, which the emulator could not be made to cause.
+
 ### 3.3.1 (14 December 2026)
 
 Fixes to 3.3.0's screen sharing (#460, #461). On Samsung's One UI in dark mode the second button on a call's notification is white on
