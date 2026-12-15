@@ -5,6 +5,9 @@
 .tab-i[aria-current="page"] { color: var(--tint-text); }
 .tab-i .pill { position: absolute; inset-block: 2px; inset-inline: 8px; border-radius: 16px; background: var(--tint); }
 .tab-ic, .tab-lb { position: relative; }
+/* With large text a label can need two lines: centred under its icon, the icons kept level, and never wider than its tab. */
+.tab-i { min-inline-size: 0; text-align: center; justify-content: flex-start; padding-block: 6px; }
+.tab-lb { max-inline-size: 100%; line-height: 1.15; overflow-wrap: anywhere; }
 .tab-ic { display: grid; place-items: center; }
 .tab-ic .i { inline-size: 24px; block-size: 24px; }
 /* The three places are filled, the chat one being Gom's mark; every other icon in Gom is an outline. */
