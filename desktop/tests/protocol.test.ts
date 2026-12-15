@@ -1,0 +1,68 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { DESKTOP_PROTOCOL, MAX_BADGE, MAX_ID, MAX_TEXT, helloMessage, openMessage, parseFromPage, settingsMessage } from '../src/protocol.js';
+
+const send = (m: unknown): ReturnType<typeof parseFromPage> => parseFromPage(JSON.stringify(m));
+
+describe('the protocol the page speaks', () => {
+  it('is the same version as the page\'s (Scripts/desktop.ts)', () => {
+    const page = readFileSync(new URL('../../src/Gom.Web/Scripts/desktop.ts', import.meta.url), 'utf8');
+    expect(Number(/export const DESKTOP_PROTOCOL = (\d+);/.exec(page)?.[1])).toBe(DESKTOP_PROTOCOL);
+    expect(DESKTOP_PROTOCOL).toBe(1);
+  });
+});
+
+describe('parseFromPage: what the page says', () => {
+  it('reads each message as the page writes it', () => {
+    expect(send({ t: 'hello', v: 1 })).toEqual({ t: 'hello', v: 1 });
+    expect(send({ t: 'notify', c: 'c-1', title: 'Minh', body: 'ăn cơm chưa?' })).toEqual({ t: 'notify', c: 'c-1', title: 'Minh', body: 'ăn cơm chưa?' });
+    expect(send({ t: 'unread', n: 3 })).toEqual({ t: 'unread', n: 3 });
+    expect(send({ t: 'clear', c: 'c-1' })).toEqual({ t: 'clear', c: 'c-1' });
+    expect(send({ t: 'set', closeToTray: false })).toEqual({ t: 'set', patch: { closeToTray: false } });
+    expect(send({ t: 'set', notifications: false, level: 'name' })).toEqual({ t: 'set', patch: { notifications: false, level: 'name' } });
+  });
+
+  it('is nothing for what is not JSON, not an object, or has no known type', () => {
+    for (const m of ['', 'not json', '[]', 'null', '7', '{}', '{"t":5}', '{"t":"who"}']) expect(parseFromPage(m)).toBeNull();
+    expect(parseFromPage({ t: 'hello', v: 1 })).toBeNull();   // an object, not the string the page sends
+    expect(parseFromPage(undefined)).toBeNull();
+  });
+
+  it('is nothing for a message missing a part, or with a part of the wrong kind', () => {
+    for (const m of [
+      { t: 'hello' }, { t: 'hello', v: '1' }, { t: 'hello', v: 1.5 },
+      { t: 'notify', c: 'c', title: 'x' }, { t: 'notify', c: 'c', body: 'x' }, { t: 'notify', c: 5, title: 'x', body: 'y' }, { t: 'notify', c: '', title: 'x', body: 'y' },
+      { t: 'unread' }, { t: 'unread', n: '3' }, { t: 'unread', n: -1 }, { t: 'unread', n: 1.5 },
+      { t: 'clear' }, { t: 'clear', c: 7 },
+      { t: 'set' }, { t: 'set', level: 'loud' }, { t: 'set', notifications: 'yes' },
+    ]) expect(send(m), JSON.stringify(m)).toBeNull();
+  });
+
+  it('keeps only the known choices of a set, and the right kind of each', () => {
+    expect(send({ t: 'set', notifications: true, level: 'loud', closeToTray: 'no', other: 1 })).toEqual({ t: 'set', patch: { notifications: true } });
+  });
+
+  it('bounds what it carries', () => {
+    expect(MAX_ID).toBe(64);
+    expect(MAX_TEXT).toBe(2000);
+    expect(MAX_BADGE).toBe(99_999);
+    expect(send({ t: 'clear', c: 'x'.repeat(65) })).toBeNull();
+    expect(send({ t: 'clear', c: 'x'.repeat(64) })).not.toBeNull();
+    expect(send({ t: 'unread', n: 10_000_000 })).toEqual({ t: 'unread', n: 99_999 });
+    const note = send({ t: 'notify', c: 'c', title: 'x'.repeat(5000), body: 'y'.repeat(5000) });
+    expect(note).toMatchObject({ t: 'notify' });
+    if (note?.t === 'notify') { expect(note.title).toHaveLength(2000); expect(note.body).toHaveLength(2000); }
+  });
+});
+
+describe('what the app says', () => {
+  it('answers hello with its version and the choices, as the page reads them', () => {
+    expect(JSON.parse(helloMessage('3.4.0', { notifications: false, level: 'name', closeToTray: false })))
+      .toEqual({ t: 'hello', v: 1, app: '3.4.0', notifications: false, level: 'name', closeToTray: false });
+  });
+
+  it('says the choices, and a clicked notification', () => {
+    expect(JSON.parse(settingsMessage({ notifications: true, level: 'nothing', closeToTray: true }))).toEqual({ t: 'settings', notifications: true, level: 'nothing', closeToTray: true });
+    expect(JSON.parse(openMessage('c-1'))).toEqual({ t: 'open', c: 'c-1' });
+  });
+});
