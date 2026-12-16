@@ -286,6 +286,8 @@ export const vi = {
     reloadRow: 'Tải lại Gom',
     policyRow: 'Chính sách quyền riêng tư',
     appVersion: (version: string) => `ứng dụng ${version}`,
+    appUpdateRow: 'Có bản ứng dụng Gom mới',
+    appUpdateSummary: (version: string) => `Đã có phiên bản ${version} · mở trang tải về`,
     sourceRow: 'Mã nguồn và báo lỗi',
     sourceSummary: 'Trên GitHub: xem mã, báo lỗi, góp ý',
     reloadSummary: (version: string | null): string => version === null ? 'Lấy bản mới nhất' : `Phiên bản v${version} · lấy bản mới nhất`,

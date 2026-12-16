@@ -283,6 +283,8 @@ export const en: Strings = {
     reloadRow: 'Reload Gom',
     policyRow: 'Privacy policy',
     appVersion: (version: string) => `app ${version}`,
+    appUpdateRow: 'A newer Gom app is available',
+    appUpdateSummary: (version: string) => `Version ${version} is out · opens the download page`,
     sourceRow: 'Source code and bug reports',
     sourceSummary: 'On GitHub: read the code, report a bug, suggest something',
     reloadSummary: (version: string | null): string => version === null ? 'Get the latest version' : `Version v${version} · get the latest`,
