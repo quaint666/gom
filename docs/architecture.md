@@ -7,7 +7,7 @@ one person on one server, with a few dozen people and a goal of 1,000 to 5,000 c
 Every arrow was checked against the code on 2026-12-01 (release 1.7.2, plus #275 and #276), and what changed up to #339 was
 read against the code again on 2026-12-04; the file that shows it is named beside it. For 3.0.0 (2026-12-10) the text about the browser (7.11),
 the migrations (7.21) and the database's own rules (7.22) was written again; the arrows of the diagrams were **not** checked again
-since 2026-12-04 **[not re-verified]**. The reasons come from `docs/decisions.md` and `docs/voice-calls.md`, or from H, who said them in a session
+since 2026-12-04 **[not re-verified]**. On 2026-12-17 the text about the offline pages, the sockets' stop, the Linux app, the Android app's offline screen and App Links, and the CI jobs was brought up to date from the code and `docs/decisions.md` (the Android diagram gained the offline screen; the others were not redrawn). The reasons come from `docs/decisions.md` and `docs/voice-calls.md`, or from H, who said them in a session
 (marked). Where no reason was ever written down, the text says **why: not recorded** and does not make one up. The
 diagrams are Mermaid, which GitHub draws; the text beside each says the same in words.
 
@@ -23,7 +23,7 @@ Contents: 1 The system, 2 The containers, 3 The server's components, 4 The Andro
 
 ```mermaid
 flowchart TB
-    member["<b>Member</b><br/>[Person]<br/>Family or friend with an account,<br/>on the web or in the Android app"]:::person
+    member["<b>Member</b><br/>[Person]<br/>Family or friend with an account,<br/>on the web, in the Android app<br/>or in the Linux app"]:::person
     owner["<b>Owner</b><br/>[Person]<br/>The one person who runs this Gom:<br/>invites, approves requests, trims storage"]:::person
     gom["<b>Gom</b><br/>[Software system]<br/>A small chat: messages, groups, pictures,<br/>files, voice messages, voice calls"]:::system
     webpush["<b>Browser push services</b><br/>[External system]<br/>Google, Mozilla, Apple and Microsoft:<br/>deliver Web Push to browsers"]:::ext
@@ -103,14 +103,19 @@ flowchart TB
 - **Pages** are what a browser runs: one shell HTML per route with its page name and limits filled in, and one script bundle
   for all of them, plus a video converter that a page loads only when a video is picked (`Pages.cs`, `Assets.cs`,
   `Scripts/main.ts`, `build.mjs`). A service worker (`wwwroot/sw.js`) keeps the static files, shows
-  the "no connection" page (`offline.html`) when a page cannot be fetched or the server answers 502, 503, 504 or 530, and shows
+  the "no connection" page (`offline.html`, in the language the pages' own rule picks, with a button for the other, and trying again
+  after 1, 5, 15 and then every 60 s) when a page cannot be fetched or the server answers 502, 503, 504 or 530, and shows
   notifications; it never touches `/api` or the socket and never stores a page. Chats, Contacts and Settings are one page
   once loaded (`Scripts/shell.ts`): the three screens sit side by side in the document and the tab bar shows one, so changing place
   loads nothing, the socket and the lists stay, and the address (`/`, `/friends`, `/settings`) still moves so a reload, a link and
   Back work; every other route is its own page as before.
 - **The Android app** (`android/`) is the same pages in a web view, plus what only an app can do: notifications from FCM and
-  voice calls with Android's own call system (`docs/voice-calls.md`, section 1). The web view loads only Gom's own origin.
-- **The desktop app** (`desktop/`, for Linux) is the same pages in an Electron window, plus a tray icon and desktop notifications. A
+  voice calls with Android's own call system (`docs/voice-calls.md`, section 1), its own "can't reach Gom" screen over the page, and
+  https App Links for invite links (the server vouches for the app in `/.well-known/assetlinks.json`, from settings). The web view loads
+  only Gom's own origin.
+- **The desktop app** (`desktop/`, for Linux) is the same pages in an Electron window, plus a tray icon and desktop notifications, an alert for
+  a ringing call with Mute and Hang up in the tray (and `gom-desktop --toggle-mute` for a key the person binds), its own "cannot connect"
+  page and a page that loads again by itself when its process dies, and a pasted invite that lands on the join page. A
   desktop window has no push service, so the page, which holds the live connection, asks the app to show each notification through a
   small bridge (`Scripts/desktop.ts` is its side, `desktop/src/protocol.ts` the app's). The window loads only the server's own origin
   and, if a sign-in in front of it needs one, one more; `docs/desktop.md` says how it works and what it does not do.
@@ -226,12 +231,14 @@ flowchart TB
         engine["<b>CallEngine and Protocol</b><br/>[Component: Kotlin]<br/>The call's state machine and<br/>the server's call protocol"]:::component
         media["<b>WebRtcMedia</b><br/>[Component: WebRTC]<br/>Peer connection, audio,<br/>restart after a network change"]:::component
         callserver["<b>CallServer and CallSocket</b><br/>[Component: OkHttp]<br/>Call steps over REST, a socket only<br/>during a call, the web view's cookie"]:::component
+        offline["<b>OfflineScreen, RetryCycle</b><br/>[Component: Compose]<br/>The can't-reach-Gom screen over<br/>the page, with its own retries"]:::component
         screen["<b>CallActivity, CallScreen, Ringer</b><br/>[Component: Compose]<br/>The ringing and in-call screens<br/>over the lock screen"]:::component
     end
     srv["<b>Server</b><br/>[Container: ASP.NET Core]"]:::container
     fcm -->|"data-only pushes"| pushsvc
     pushsvc -->|"a ring starts it"| callsvc
     main <-->|"page and app talk"| bridge
+    main -->|"shows when Gom cannot be reached"| offline
     main -->|"starts a call the page asked for"| callsvc
     callsvc -->|"drives"| engine
     callsvc -->|"shows"| screen
@@ -246,6 +253,12 @@ flowchart TB
     classDef component fill:#85bbf0,stroke:#5d82a8,color:#000
 ```
 
+- When Gom cannot be reached (no network, or the main page answered 502, 503, 504 or 530 as Cloudflare and the proxy do with the server away)
+  the app draws the web's "no connection" page natively (`OfflineScreen.kt`, the tries in `RetryCycle.kt`, the rules in `OfflineRules.kt`) in
+  the phone's language: "Try again" now, and by itself after 1, 5, 15 and then every 60 s, or at once when the network returns.
+- An invite link (`https://<the build's server>/join/<token>`) opens the app and not the browser: the manifest's filter is `autoVerify`, and
+  Android checks the server's `assetlinks.json` (the package and the signing keys' fingerprints, which are server settings, never in the
+  repository). Where the check has not passed, the link opens a chooser or the browser, as any link does (`docs/android.md`).
 - The page and the app talk through one object, `gomApp` (`Bridge.kt`, `Scripts/app.ts`). It carries only: the page's hello
   and the app's answer, turning notifications on and off (the FCM registration), clearing a conversation's notifications, the
   colours of Android's bars, starting a call, and a share from another app. Android puts it only on pages of Gom's origin, and
@@ -349,7 +362,9 @@ Where: `Chat/Live/SocketEndpoint.cs`, `Connection.cs`, `LiveDelivery.cs`, `Conne
 - The socket carries news to the device; it is not how a device sends (section 7.2). Besides `sync` it takes only `typing`,
   a hint that is dropped, never queued against the client, when the pace is over.
 - A device's **cursor** is the last step of the stream it knows. A recall or an edit takes a number but adds no message, so the
-  cursor counts steps, not messages. Anything a device missed, whether while offline, after a 1013, or across a server restart,
+  cursor counts steps, not messages. When the server stops it closes every socket with 1012 ("restarting") before it waits for
+  requests to finish, so a page reconnects and shows its bar at once and not 30 seconds later (`ConnectionRegistry.CloseAll`).
+  Anything a device missed, whether while offline, after a 1013, or across a server restart,
   comes back with one `sync`, up to 200 events a page. The page syncs the open thread at once and the other loaded ones when next
   opened.
 - A device says what it has received (`POST …/delivered`): an open page for what arrives or what its list shows, the service
@@ -484,10 +499,16 @@ flowchart LR
   (`docs/configuration.md`). The start line of the log names the release and the commit.
 - **One image** built from the `Dockerfile` holds the site and a migration bundle (`/app/efbundle`), which is run before each
   start: the app does not migrate itself. The image has no SDK, no Node and no source. Base images are pinned by tag and digest.
+- **When the server is away**, what the person meets is the proxy's. With a Cloudflare tunnel down it answers 530, with the app down the proxy
+  answers 502; both arrive as ordinary responses, not as a network failure, so each client treats 502, 503, 504 and 530 as "away" itself (the
+  service worker, the Linux app, the Android app). A first visit with no page cached yet gets the proxy's own page: nothing of Gom's can show
+  before something of Gom's has loaded.
 - **CI** (`.github/workflows/`): `tests` runs the TypeScript check, the page tests, the bundle and `dotnet test` against
   PostgreSQL 19; `images` builds the image, runs the bundle twice against a throwaway database, checks that the site refuses to
   start with no connection string, smoke-tests a page, sign-in and a WebSocket, and pushes the image from `main` only; `android`
-  lints, unit-tests and builds both flavours' debug builds with no secrets; `codeql` scans. Dependabot proposes updates weekly.
+  lints, unit-tests and builds both flavours' debug builds with no secrets; `desktop` type-checks and tests the Linux app under a virtual
+  display, builds its deb and rpm, installs each in clean Debian, Ubuntu and Fedora containers and the AUR package in Arch, and attaches them to a
+  published release; `codeql` scans. Dependabot proposes updates weekly.
 - **Everything environment-specific is configuration** (`docs/configuration.md`, `docs/operations.md`): the connection string,
   allowed origins, the uploads path, push and call keys, limits. The repository is public and holds none of it.
 
@@ -650,17 +671,33 @@ breaking it, and a race on a count is invisible in tests that send one request a
 (its time was not measured **[inferred]**). A speed found by measuring, not by reading: the conversation list once read every chat of the
 server for each person (`docs/decisions.md`, 2026-12-10).
 
+### 7.23 The "no connection" page is baked into each client, with no Cloudflare Worker
+Chosen (H, 2026-12-16): the page lives in each client (the service worker's `offline.html`, the Linux app's own page, the Android app's native
+screen), written once for the web and drawn again for the two apps, with the same two cases (no network on the device, or Gom not answering)
+and the same tries. Why: a Worker or a custom error page at Cloudflare would cover a first visit too, but a custom error page needs a paid plan
+and a Worker is one more outside part to keep and pay for in a project that avoids them. What it does not give: a first visit during an
+outage, with nothing of Gom's loaded yet, still shows Cloudflare's own page (section 6).
+
+### 7.24 The Linux app is Electron, got from the release or built
+Chosen (H, 2026-12-15): Electron, not Tauri (WebKitGTK has no `RTCPeerConnection`, so no calls), as a deb and an rpm attached to each GitHub
+release, the AUR package built from the deb, and a build from source for anything else. Why: the complaint was a browser's memory on weak
+computers, and the app is the same pages in one window. No `apt` or `dnf` source and no AUR upload yet (H, 2026-12-17: planned for the near
+future, not now; AUR registration is closed at the moment): updates are by hand, and Settings tells the person when one is out. Costs: about 100 MB a
+package and 275 MB installed (`docs/desktop.md`).
+
 ## 8. What this design does not give
 
-- **High availability.** One process, one database, one uploads folder. A restart drops sockets (they reconnect) and fails a
+- **High availability.** One process, one database, one uploads folder. A restart closes the sockets (they reconnect at once) and fails a
   ringing call. There is no failover.
 - **Delivery guarantees for notifications.** They are best effort and are never retried (7.15). Messages themselves are
   guaranteed by the database and the cursor.
-- **Calls beyond two people, video, or iPhone calls with the app closed.** One-to-one voice only; group calls would need a
-  media server (`voice-calls.md`).
+- **Calls beyond two people, or iPhone calls with the app closed.** One-to-one voice and video, with screen sharing; group calls would
+  need a media server (`voice-calls.md`).
 - **Notifications on a phone without Google Play services** (7.14).
 - **Secrets at rest beyond the basics.** The two-step key is sealed (AES-256-GCM, `TwoStepKeys.cs`), and there are no backup codes
   (`docs/next-session.md`, section 3).
+- **A first visit during an outage.** The proxy's own page shows, since nothing of Gom's has loaded to show anything better (7.23).
+- **Updates of the Linux app by themselves, yet.** It is downloaded again by hand until the `apt` and `dnf` sources exist; Settings says when a newer one is out (7.24).
 - **Backups.** They are run outside this repository; what Gom asks of them is in `docs/operations.md`.
 - **A load test with uploads.** One with 10 million messages of text was run (`docs/next-session.md`); a test with several people
   uploading pictures and videos is still to do.

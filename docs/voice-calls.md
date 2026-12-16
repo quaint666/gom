@@ -416,6 +416,19 @@ app unit tests with the call fakes; on the emulator, a share started from the ap
 **Pull requests:** sideways in the browser, sideways in the app, sharing the picture, phone sound, the minimised call. `/help`,
 "Có gì mới", `docs/releases.md` and the Play notes go in the release pull request.
 
+## 2g. Calls on a computer, and in the Linux app (2026-12-16)
+
+- **The call window on a computer** (from 900 px wide, with a pointer) gives a shared screen the whole call box, 16:9 kept, with the name and
+  the buttons over it on a shade; they fade after 3 s without the pointer or a key and come back at the next one (`CONTROLS_MS`, `data-idle`
+  in `calls/call.ts`). A phone, a tablet and a phone on its side keep the room above and below as before. A line about something that did
+  not work (a screen picker closed, nothing shared) goes by itself after 8 s (`NOTE_MS`).
+- **In the Linux app** the page tells the app how the call stands (`{t:'call', s, name, video, muted}`) and the app asks the page to do what its
+  own buttons do (`{t:'call', do}`). A ring while the window is not in front is a notification that stays until the call is answered,
+  declined or over, with Answer and Decline, silent because the page rings itself; while a call is on the tray has Mute and Hang up, and
+  `gom-desktop --toggle-mute` (a key the person binds) presses Mute. Details and what was seen on a real desktop: `docs/desktop.md`.
+- Not tried: the alert on Plasma and on Ubuntu 26.04's desktop; a call over a Linux app's resume from sleep beyond the page's own
+  watchdog (it catches it within a second on a stand-in page).
+
 ## 3. Cloudflare TURN, the facts (docs updated June to November 2026 [verified: developers.cloudflare.com])
 
 - **Price:** $0.05 per GB, counting only what Cloudflare sends to the phones; the first 1,000 GB a month free, shared
