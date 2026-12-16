@@ -15,6 +15,7 @@ import { appBar, tabBar, avatar, codeField, segmented, errorBox, formatTime, out
 import { lookPicker, type LookTab } from '../lookpicker.js';
 import { dismissDialog } from '../motion.js';
 import { errorText, passwordHint } from '../text.js';
+import { olderThan } from '../versions.js';
 import { LANGUAGES, language, rememberLanguage, say, type Language } from '../say.js';
 import { limits } from '../limits.js';
 import { FROM_SETTINGS } from '../returnto.js';
@@ -43,13 +44,17 @@ export function sectionOf(path: string): Section | null {
   return (SECTIONS as readonly string[]).includes(code ?? '') ? code as Section : null;
 }
 
+/** Whether the app is an older release than the server's: only where the app is got by hand (`releases`), and only on plain versions. */
+const newerApp = (app: AppReload): boolean => !!app.releases && !!app.version && !!app.appVersion?.() && olderThan(app.appVersion()!, app.version);
+
 /** The version this page runs, and "Tải lại Gom": a reload that fetches every kept file again. */
 /**
  * `version`: the release the server says it is ("1.0.0", `data-version`), shown as v1.0.0; null when it says none. `appVersion`: inside
  * the Android app, the app's own (it may be a release or two behind: most of Gom is the pages). `source`: where the code and bug
- * reports are (`data-source`, Site:SourceUrl); empty hides the row.
+ * reports are (`data-source`, Site:SourceUrl); empty hides the row. `releases`: where the desktop app is got (only that app is updated by
+ * hand); with it, an app older than the server's release is told so.
  */
-export interface AppReload { version: string | null; appVersion?: () => string | null; source?: string; reload(): void }
+export interface AppReload { version: string | null; appVersion?: () => string | null; source?: string; releases?: string; reload(): void }
 
 /**
  * `browserCalls`: this is a browser that can take calls (not the app, which rings natively), so Settings offers the switch for it.
@@ -360,6 +365,8 @@ export function mountSettings(root: HTMLElement, api: Api, go: (path: string) =>
       <ul class="nav"><li><button type="button" data-reload-app @click=${() => app.reload()}>
         <span class="lead-i" data-kind="app">${icons.reload()}</span><span class="t"><b>${say.settings.reloadRow}</b><small data-versions>${say.settings.reloadSummary(app.version)}${app.appVersion?.() ? ` · ${say.settings.appVersion(app.appVersion()!)}` : ''}</small></span>
         </button></li>
+        ${newerApp(app) ? html`<li><a href=${app.releases!} target="_blank" rel="noopener" data-app-update><span class="lead-i" data-kind="app">${icons.download()}</span>
+          <span class="t"><b>${say.settings.appUpdateRow}</b><small>${say.settings.appUpdateSummary(app.version!)}</small></span><span class="chev">${icons.chevron()}</span></a></li>` : nothing}
         <li><a href="/whats-new" data-whats-new-link><span class="lead-i" data-kind="app">${icons.sparkle()}</span>
           <span class="t"><b>${say.whatsNew.title}</b><small>${say.whatsNew.latest(latestRelease())}</small></span><span class="chev">${icons.chevron()}</span></a></li></ul>`}
     <ul class="nav"><li><a href="/help?${FROM_SETTINGS}" data-help-link><span class="lead-i" data-kind="app">${icons.info()}</span><span class="t"><b>${say.help.link}</b></span>

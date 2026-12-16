@@ -278,7 +278,7 @@ const mountHome = (el: HTMLElement): void => {
   });
 };
 const mountSettingsHere = (el: HTMLElement): void => {
-  mountSettings(el, api, go, installer, pusher, { path: () => location.pathname, push: (path) => history.pushState(null, '', path), replace: (path) => history.replaceState(null, '', path), onPop: (callback) => addEventListener('popstate', callback) }, { version: document.body.dataset['version'] || null, appVersion: () => appPusher?.appVersion() ?? desktop?.appVersion() ?? null, source: document.body.dataset['source'] ?? '', reload: () => { void reloadFresh(); } }, browserCanCall, desktop);
+  mountSettings(el, api, go, installer, pusher, { path: () => location.pathname, push: (path) => history.pushState(null, '', path), replace: (path) => history.replaceState(null, '', path), onPop: (callback) => addEventListener('popstate', callback) }, { version: document.body.dataset['version'] || null, appVersion: () => appPusher?.appVersion() ?? desktop?.appVersion() ?? null, source: document.body.dataset['source'] ?? '', ...(desktop !== undefined && document.body.dataset['source'] ? { releases: `${document.body.dataset['source']}/releases/latest` } : {}), reload: () => { void reloadFresh(); } }, browserCanCall, desktop);
 };
 
 if (root && SHELL_PAGES.includes(document.body.dataset['page'] ?? '')) {

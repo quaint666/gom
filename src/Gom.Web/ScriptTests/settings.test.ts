@@ -268,6 +268,24 @@ describe('settings: reloading Gom', () => {
     expect(text(link)).toContain('Mã nguồn và báo lỗi');
   });
 
+  it('in the desktop app, tells an app older than the server\'s release where to get the new one, and says nothing otherwise', async () => {
+    const releases = 'https://github.com/quaint666/gom/releases/latest';
+    const mount = async (appVersion: string | null, extra: Record<string, unknown>): Promise<void> => {
+      mountSettings(root, api(), vi.fn(), undefined, undefined, fakeNav('/settings'), { version: '3.4.0', appVersion: () => appVersion, reload: vi.fn(), ...extra });
+      await flush();
+    };
+    await mount('3.3.2', { releases });
+    const link = root.querySelector<HTMLAnchorElement>('[data-app-update]')!;
+    expect(link.getAttribute('href')).toBe(releases);
+    expect(link.getAttribute('rel')).toBe('noopener');
+    expect(text(link)).toContain('Có bản ứng dụng Gom mới');
+    expect(text(link)).toContain('3.4.0');
+    for (const [app, extra] of [['3.4.0', { releases }], ['3.5.0', { releases }], ['3.3.2', {}], ['dev', { releases }], [null, { releases }]] as const) {
+      await mount(app, extra);
+      expect(root.querySelector('[data-app-update]'), `${String(app)} ${JSON.stringify(extra)}`).toBeNull();
+    }
+  });
+
   it('has a row under the version that names the latest release and opens the page, with its own icon', async () => {
     mountSettings(root, api(), vi.fn(), undefined, undefined, fakeNav('/settings'), { version: '1.3.0', source: 'https://github.com/quaint666/gom', reload: vi.fn() });
     await flush();

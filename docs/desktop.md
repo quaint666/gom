@@ -50,6 +50,7 @@ user's config folder (`~/.config/Gom/`). Nothing is built in. For a run that mus
 
 ## Starting at sign-in, and the log
 
+- **A newer app.** Settings (the row under "Reload Gom") tells the person when the server's release is newer than the app's (`hello`'s `app`, compared as plain `MAJOR.MINOR.PATCH`; anything else says nothing) and links to the repository's latest release page (`Site:SourceUrl` + `/releases/latest`). The app updates itself nowhere and shows no tray item or dialog for it; there is no "not now" (the row is a quiet line the person can ignore). The server's release stands for the newest one, which holds while a release is deployed with its tag.
 - **Start at login** is a choice (off by default) in Gom's Settings, the tray menu and the Gom menu. On: the app writes the standard
   autostart entry (`~/.config/autostart/gom-desktop.desktop`, or under `XDG_CONFIG_HOME`; GNOME, KDE, Xfce and the like read it) that
   starts the installed program, and with `--hidden` when closing the window goes to the tray, so it opens to the tray with no window;
