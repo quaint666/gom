@@ -2,7 +2,7 @@
 
 A small web chat for family and friends, joined by invite or by asking and being approved by the owner, with message history kept on the server so it is there on every device. On the web, as an Android app (`android/`) and as a Linux desktop app (`desktop/`). The UI is in Vietnamese, with English as each person's choice; code and docs are in English.
 
-Status: in use by the family, in production and on a staging host; the Android app is on Google Play's internal testing for the family and friends, and the Linux app (deb and rpm, with an apt and dnf source) has come with each release since 3.4.0 (`docs/desktop.md`). What each release brought is in `docs/releases.md`; what is not built yet and what comes next is in `docs/next-session.md`.
+Status: in use by the family, in production and on a staging host; the Android app is on Google Play's internal testing for the family and friends, and the Linux app (deb and rpm, with an apt, dnf and pacman source) has come with each release since 3.4.0 (`docs/desktop.md`). What each release brought is in `docs/releases.md`; what is not built yet and what comes next is in `docs/next-session.md`.
 
 ## What it does
 
@@ -14,7 +14,11 @@ One-to-one and group chats with message history kept on the server, so a new pho
 
 **Android** comes from Google Play's internal testing (ask the owner to add you to the tester list), or is built from source (`docs/android.md`). Opening an invite link in the app needs the server's two `AppLinks` settings (`docs/configuration.md`).
 
-**Linux** (Debian, Ubuntu, Fedora), with updates through the system's own:
+**Linux** (Debian, Ubuntu, Fedora, Arch), with updates through the system's own. One line finds your system, adds Gom's source and installs:
+
+    curl -fsSL https://quaint666.github.io/gom/install.sh | sh
+
+Or the same by hand:
 
     # Debian and Ubuntu
     sudo install -d -m 0755 /etc/apt/keyrings
@@ -26,7 +30,14 @@ One-to-one and group chats with message history kept on the server, so a new pho
     sudo curl -fsSL https://quaint666.github.io/gom/gom.repo -o /etc/yum.repos.d/gom.repo
     sudo dnf install gom-desktop
 
-The first start asks for your Gom's address (or paste an invite link). To update, run `sudo apt update && sudo apt full-upgrade` or `sudo dnf upgrade --refresh`; Settings in the app says when a newer version is out. Older versions still in the repository (the newest three) install with `sudo apt install gom-desktop=3.4.0` or `sudo dnf install gom-desktop-3.4.0`. The install page, <https://quaint666.github.io/gom/>, has the same steps and the key's fingerprint.
+    # Arch
+    curl -fsSL https://quaint666.github.io/gom/gom.asc -o /tmp/gom.asc
+    sudo pacman-key --add /tmp/gom.asc
+    sudo pacman-key --lsign-key <the fingerprint on the install page>
+    printf '\n[gom]\nSigLevel = Required\nServer = https://quaint666.github.io/gom/arch/$arch\n' | sudo tee -a /etc/pacman.conf
+    sudo pacman -Syu gom-desktop-bin
+
+The first start asks for your Gom's address (or paste an invite link). To update, run `sudo apt update && sudo apt full-upgrade`, `sudo dnf upgrade --refresh` or `sudo pacman -Syu`; Settings in the app says when a newer version is out. Older versions still in the apt and dnf sources (the newest three; Arch has only the newest) install with `sudo apt install gom-desktop=3.4.0` or `sudo dnf install gom-desktop-3.4.0`. The install page, <https://quaint666.github.io/gom/>, has the same steps and the key's fingerprint.
 
 Without the package source: download the `.deb` or `.rpm` from the [latest release](https://github.com/quaint666/gom/releases/latest) and run `sudo apt install ./gom-desktop_*.deb` or `sudo dnf install ./gom-desktop-*.rpm` (a downloaded file does not update by itself). On another system, build it: `git clone` this repository, then `cd desktop && npm ci && npm run package` writes both packages into `desktop/release/` (the `rpm` tools are needed), or `npm run build && npx electron .` runs it from the source. An AUR package (`desktop/aur/`) is written and waits for the AUR to take new accounts. Details: `docs/desktop.md`.
 
@@ -39,9 +50,9 @@ Without the package source: download the `.deb` or `.rpm` from the [latest relea
 | Server | ASP.NET Core 10 (Kestrel) with raw WebSockets (no SignalR), EF Core 10 and Npgsql on PostgreSQL 19, SkiaSharp for pictures, QRCoder, OpenTelemetry metrics; one Docker image with a separate migration bundle |
 | Web | TypeScript with lit-html and no framework, bundled by esbuild, several pages and one bundle; a service worker for the "no connection" page, kept files and notifications; mediabunny converts a picked video in the browser; tests with vitest and jsdom |
 | Android | Kotlin 2.5 and Jetpack Compose around a WebView, Firebase Cloud Messaging, Android's call system (Telecom), WebRTC and OkHttp for calls, R8-shrunk release builds, minSdk 31; built by Gradle (AGP 9.5) on a build machine |
-| Linux | Electron 45 around the same pages, with a tray, notifications and a screen picker; packaged by electron-builder as a deb and an rpm, with an apt and dnf repository on GitHub Pages and an AUR package definition |
+| Linux | Electron 45 around the same pages, with a tray, notifications and a screen picker; packaged by electron-builder as a deb and an rpm, with an apt, dnf and pacman repository on GitHub Pages and an AUR package definition |
 | Calls and notifications | WebRTC with Cloudflare Realtime TURN, REST for the call steps; Web Push and Firebase Cloud Messaging for notifications (never retried, best effort) |
-| Build and checks | GitHub Actions: `tests` (TypeScript check, page tests, `dotnet test` against PostgreSQL 19), `images`, `android`, `desktop` (packages installed in clean Debian, Ubuntu, Fedora and Arch containers), `repo` (the apt and dnf repository), `codeql`; Dependabot weekly |
+| Build and checks | GitHub Actions: `tests` (TypeScript check, page tests, `dotnet test` against PostgreSQL 19), `images`, `android`, `desktop` (packages installed in clean Debian, Ubuntu, Fedora and Arch containers), `repo` (the apt, dnf and pacman repository), `codeql`; Dependabot weekly |
 | Where it runs | A container behind one or more reverse proxies, PostgreSQL 19 and a volume for uploads; everything environment-specific is configuration, and the repository holds none of it |
 
 ## Run it locally

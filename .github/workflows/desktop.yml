@@ -6,7 +6,8 @@
 # the run for a week, never published from a pull request.
 # When a GitHub release is published, the same packages are built from its tag, checked again, and attached to the release with
 # SHA256SUMS: that last job alone may write to the repository. The tag must be the number in VERSION.
-# The apt and dnf repository (desktop/repo/) is made and tried here too, with a key of its own for the run: add it, install, upgrade, remove,
+# The apt, dnf and pacman repository (desktop/repo/) is made and tried here too, with a key of its own for the run: add it, install, upgrade,
+# remove (by hand and by install.sh),
 # and turn down a tampered, an unsigned and a wrongly keyed copy. The real one, signed with the project's key, is built by repo.yml.
 # The app's own checks need Electron's sandbox, which Ubuntu's runners forbid by default (AppArmor limits user namespaces): the
 # first step lifts that on the runner only, as every Electron project's CI does.
@@ -108,14 +109,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: ["debian:13", "ubuntu:24.04", "ubuntu:26.04", "fedora:44", "fedora:45"]
+        image: ["debian:13", "ubuntu:24.04", "ubuntu:26.04", "fedora:44", "fedora:45", "archlinux:latest"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: gom-desktop-packages
           path: desktop/release
-      - name: The apt and dnf repository, signed with a key made for this run, from a stand-in 0.0.1 and the built packages
+      - name: The apt, dnf and pacman repository, signed with a key made for this run, from a stand-in 0.0.1 and the built packages
         run: |
           export GNUPGHOME="$(mktemp -d)"
           gpg --batch --quiet --passphrase "" --quick-generate-key "Gom test repo <test@invalid>" rsa4096 sign never

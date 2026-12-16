@@ -21,7 +21,8 @@ linux:
   electronLanguages: [en, vi]
   maintainer: quaint666 <305786177+quaint666@users.noreply.github.com>
   synopsis: A small chat for family and friends
-  description: Gom for the Linux desktop. It shows your Gom server's pages in a window of their own, with a tray icon and desktop notifications.
+  # A launcher shows this under the name, and cuts a long one off (electron-builder has no separate line for it).
+  description: Chat for family and friends
 # The lists are electron-builder's own, with the sound library added: its default leaves out ALSA, which Electron loads at start, and a
 # clean install test found the program unable to start without it. A list given here replaces the default, so all of it is written out.
 deb:
