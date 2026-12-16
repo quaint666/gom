@@ -7,6 +7,20 @@ let root: HTMLElement;
 beforeEach(() => { root = document.createElement('div'); document.body.replaceChildren(root); });
 
 describe('sign-in page', () => {
+  it('has the language choice at the foot, for someone who reads the other language, and on the code step too', async () => {
+    mountSignIn(root, fakeApi(), vi.fn());
+    expect(root.querySelectorAll('[data-language-choice]')).toHaveLength(1);
+    expect(root.querySelector('.door-foot [data-language-choice]')).not.toBeNull();
+    const signIn = vi.fn().mockResolvedValueOnce(fail('code_required', 401));
+    mountSignIn(root, fakeApi({ signIn }), vi.fn());
+    fill(root, 'input[name="gomId"]', 'me');
+    fill(root, 'input[type="password"]', 'matkhau-dai-123');
+    submit(root);
+    await flush();
+    expect(root.querySelector('[data-code-step]')).not.toBeNull();
+    expect(root.querySelector('.door-foot [data-language-choice]')).not.toBeNull();
+  });
+
   it('has a real form with the right autofill hints and a labelled, required, non-autocorrected ID', () => {
     mountSignIn(root, fakeApi(), vi.fn());
     const id = root.querySelector<HTMLInputElement>('input[name="gomId"]')!;

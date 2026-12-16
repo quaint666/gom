@@ -1,6 +1,6 @@
 import { html, render } from 'lit-html';
 import type { Api, Failure } from '../api.js';
-import { brand, gate, codeField, errorBox, idField, passwordField } from '../ui.js';
+import { brand, gate, codeField, errorBox, idField, languageChoice, passwordField } from '../ui.js';
 import { say } from '../say.js';
 
 /** Where to go after signing in: a path on this site, never another address. */
@@ -23,7 +23,7 @@ export function mountSignIn(root: HTMLElement, api: Api, go: (path: string) => v
   let code = '';
 
   const codeStep = () => html`
-    <div class="page">
+    <div class="page door">
       ${gate()}${brand()}
       <h1 class="center">${say.account.twoStepTitle}</h1>
       <form @submit=${onSubmit} data-code-step>
@@ -34,6 +34,7 @@ export function mountSignIn(root: HTMLElement, api: Api, go: (path: string) => v
         <button class="btn secondary" type="button" data-code-back @click=${() => { asking = false; code = ''; password = ''; error = null; update(); }}>${say.account.back}</button>
       </form>
       <p class="foot">${say.account.twoStepLost}</p>
+      <div class="door-foot">${languageChoice()}</div>
     </div>`;
 
   const view = () => asking ? codeStep() : html`
@@ -50,6 +51,7 @@ export function mountSignIn(root: HTMLElement, api: Api, go: (path: string) => v
         <button class="btn" type="submit" ?disabled=${busy}>${say.account.signIn}</button>
       </form>
       <div class="door-foot">
+        ${languageChoice()}
         ${open ? html`<div class="rule" data-sign-in-foot><span>${say.account.noAccount}</span></div>
           <a class="btn secondary" href="/sign-up" data-ask-to-join>${say.account.askToJoin}</a>`
           : html`<p class="foot" data-sign-in-foot>${say.account.invitedOnly}</p>`}

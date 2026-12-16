@@ -5,6 +5,8 @@
 .page.door { min-block-size: 100dvh; }
 .door-foot { margin-block-start: auto; padding-block-start: 24px; display: flex; flex-direction: column; gap: 8px; }
 .door-foot .btn { inline-size: 100%; }
+/* The language choice at the foot of the pages before sign-in: the Settings switch, not stretched across a wide column. */
+.lang-choice { inline-size: 100%; max-inline-size: 240px; margin-inline: auto; }
 .rule { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 14px; }
 .rule::before, .rule::after { content: ""; flex: 1; block-size: 1px; background: var(--border); }
 .legal { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: 8px; margin: 0; font-size: 14px; color: var(--muted); }

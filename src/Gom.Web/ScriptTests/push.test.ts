@@ -6,7 +6,7 @@ import { fail, fakeApi, flush, ok, text } from './helpers.js';
 import swSource from '../wwwroot/sw.js?raw';
 import offlineSource from '../wwwroot/offline.js?raw';
 import offlineHtml from '../wwwroot/offline.html?raw';
-import { chosenLanguage } from '../Scripts/say.js';
+import { chosenLanguage, LANGUAGES } from '../Scripts/say.js';
 
 let root: HTMLElement;
 beforeEach(() => { root = document.createElement('div'); document.body.replaceChildren(root); });
@@ -446,6 +446,13 @@ describe('the "no connection" page', () => {
     for (const [stored, browser] of [[null, 'en-US'], [null, 'en'], [null, 'vi-VN'], [null, 'fr-FR'], ['vi', 'en-US'], ['en', 'vi-VN'], ['xx', 'en-US'], ['xx', 'vi']] as const) {
       run({ stored, browser });
       expect(document.documentElement.lang, `${stored} ${browser}`).toBe(chosenLanguage(() => stored, browser));
+    }
+  });
+
+  it('has words for every language the pages offer, so a new language cannot be added without them', () => {
+    for (const [code] of LANGUAGES) {
+      run({ stored: code, browser: 'fr-FR' });
+      expect(document.documentElement.lang, code).toBe(code);
     }
   });
 

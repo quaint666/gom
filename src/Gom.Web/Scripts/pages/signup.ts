@@ -1,6 +1,6 @@
 import { html, render } from 'lit-html';
 import type { Api, Failure } from '../api.js';
-import { brand, gate, errorBox, idField, passwordField } from '../ui.js';
+import { brand, gate, errorBox, idField, languageChoice, passwordField } from '../ui.js';
 import { limits } from '../limits.js';
 import { passwordHint } from '../text.js';
 import { say } from '../say.js';
@@ -25,6 +25,7 @@ export function mountSignUp(root: HTMLElement, api: Api, go: (path: string) => v
         ${gate()}${brand()}
         <div><h1>${say.signUp.closed}</h1><p class="lead">${say.signUp.closedNote}</p></div>
         <a class="btn secondary" href="/sign-in">${say.account.signIn}</a>
+        ${languageChoice()}
       </div>`;
     return html`
       <div class="page door">
@@ -51,6 +52,7 @@ export function mountSignUp(root: HTMLElement, api: Api, go: (path: string) => v
           <button class="btn" type="submit" ?disabled=${busy}>${say.signUp.send}</button>
         </form>
         <div class="door-foot">
+          ${languageChoice()}
           <p class="foot">${say.account.haveAccount} <a href="/sign-in">${say.account.signIn}</a></p>
           <p class="legal"><a href="/help" data-help-link>${say.help.link}</a><span aria-hidden="true">·</span><a href="/privacy" data-policy-link>${say.account.policy}</a></p>
         </div>

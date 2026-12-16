@@ -7,12 +7,24 @@ let root: HTMLElement;
 beforeEach(() => { root = document.createElement('div'); document.body.replaceChildren(root); });
 
 describe('join page', () => {
+  it('has the language choice at the foot of the sign-up form, and a reset link\'s form too', async () => {
+    mountJoin(root, fakeApi({ peekInvite: vi.fn(async () => ok({ invitedBy: 'Mẹ' })) }), vi.fn(), 'tok');
+    await flush();
+    expect(root.querySelectorAll('[data-language-choice]')).toHaveLength(1);
+    expect(root.querySelector('.door-foot [data-language-choice]')).not.toBeNull();
+    mountReset(root, fakeApi({ peekReset: vi.fn(async () => ok({ gomId: 'me_yeu', displayName: 'Mẹ' })) }), vi.fn(), 'tok');
+    await flush();
+    expect(root.querySelectorAll('[data-language-choice]')).toHaveLength(1);
+    expect(root.querySelector('.door-foot [data-language-choice]')).not.toBeNull();
+  });
+
   it('shows the "invite no longer works" screen for a dead link, with a way to sign in', async () => {
     const api = fakeApi({ peekInvite: vi.fn(async () => fail('invalid_link', 404)) });
     mountJoin(root, api, vi.fn(), 'dead-token');
     await flush();
     expect(text(root)).toContain('Lời mời không dùng được nữa');
     expect(root.querySelector('a[href="/sign-in"]')).not.toBeNull();
+    expect(root.querySelector('[data-language-choice]')).not.toBeNull();
     expect(root.querySelector('form')).toBeNull();
   });
 

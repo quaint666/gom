@@ -1,6 +1,6 @@
 import { html, render } from 'lit-html';
 import type { Api, Failure } from '../api.js';
-import { brand, gate, deadLink, errorBox, idField, passwordField } from '../ui.js';
+import { brand, gate, deadLink, errorBox, idField, languageChoice, passwordField } from '../ui.js';
 import * as icons from '../icons.js';
 import { limits } from '../limits.js';
 import { passwordHint } from '../text.js';
@@ -40,6 +40,7 @@ export function mountJoin(root: HTMLElement, api: Api, go: (path: string) => voi
           <button class="btn" type="submit" ?disabled=${busy}>${say.account.createAccount}</button>
         </form>
         <div class="door-foot">
+          ${languageChoice()}
           <p class="foot">${say.account.haveAccount} <a href="/sign-in">${say.account.signIn}</a></p>
           <p class="legal"><a href="/help" data-help-link>${say.help.link}</a><span aria-hidden="true">·</span><a href="/privacy" data-policy-link>${say.account.policy}</a></p>
         </div>
