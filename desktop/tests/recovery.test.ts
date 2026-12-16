@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ABORTED, RETRY_STEPS, STABLE_MS, createRecovery } from '../src/recovery.js';
+import { ABORTED, AWAY_STATUSES, RETRY_STEPS, STABLE_MS, createRecovery } from '../src/recovery.js';
 
 function setup() {
   const calls: string[] = [];
-  const recovery = createRecovery({ load: () => calls.push('load'), showOffline: () => calls.push('offline') });
-  return { recovery, calls };
+  const waits: number[] = [];
+  const recovery = createRecovery({ load: () => calls.push('load'), showOffline: (wait) => { calls.push('offline'); waits.push(wait); }, now: () => Date.now() });
+  return { recovery, calls, waits };
 }
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
@@ -108,5 +109,75 @@ describe('createRecovery: when it counts as recovered', () => {
     recovery.stop();
     await vi.advanceTimersByTimeAsync(RETRY_STEPS.at(-1)! * 2);
     expect(calls).toEqual([]);
+  });
+});
+
+describe('createRecovery: a server that answers that it is away', () => {
+  it('counts 502, 503, 504 and 530 as a failure: the app\'s page is shown, with the wait, and the page is loaded again after it', async () => {
+    expect(AWAY_STATUSES).toEqual([502, 503, 504, 530]);
+    for (const status of AWAY_STATUSES) {
+      const { recovery, calls, waits } = setup();
+      recovery.answered(status);
+      expect(calls, String(status)).toEqual(['offline']);
+      expect(waits[0], String(status)).toBe(RETRY_STEPS[0]);
+      await vi.advanceTimersByTimeAsync(RETRY_STEPS[0]!);
+      expect(calls, String(status)).toEqual(['offline', 'load']);
+    }
+  });
+  it('leaves every other answer alone', async () => {
+    const { recovery, calls } = setup();
+    for (const status of [200, 204, 301, 302, 401, 403, 404, 500]) recovery.answered(status);
+    await vi.advanceTimersByTimeAsync(RETRY_STEPS.at(-1)! * 2);
+    expect(calls).toEqual([]);
+  });
+  it('does not count the proxy\'s error page as loaded, so the waits keep growing while the server stays away', async () => {
+    const { recovery, calls, waits } = setup();
+    for (let i = 0; i < RETRY_STEPS.length; i++) {
+      recovery.answered(530);
+      recovery.loaded();   // the error page "finishes loading" after it was answered
+      await vi.advanceTimersByTimeAsync(STABLE_MS + RETRY_STEPS[i]!);
+    }
+    expect(waits).toEqual([...RETRY_STEPS]);
+    expect(calls.filter((c) => c === 'load')).toHaveLength(RETRY_STEPS.length);
+  });
+  it('counts the server\'s page as loaded once it answers properly again', async () => {
+    const { recovery, waits } = setup();
+    recovery.answered(530);
+    await vi.advanceTimersByTimeAsync(RETRY_STEPS[0]!);
+    recovery.answered(200);
+    recovery.loaded();
+    await vi.advanceTimersByTimeAsync(STABLE_MS);   // stable: the next failure starts from the first wait again
+    recovery.answered(530);
+    expect(waits).toEqual([RETRY_STEPS[0], RETRY_STEPS[0]]);
+  });
+  it('tells the page the time that is left when a failure comes while a wait is already running', async () => {
+    const { recovery, waits } = setup();
+    recovery.loadFailed(-102, true);
+    await vi.advanceTimersByTimeAsync(300);
+    recovery.answered(530);
+    expect(waits).toEqual([RETRY_STEPS[0], RETRY_STEPS[0]! - 300]);
+  });
+});
+
+describe('createRecovery: trying now', () => {
+  it('loads the page at once and cancels the wait, so it is not loaded twice', async () => {
+    const { recovery, calls } = setup();
+    recovery.loadFailed(-102, true);
+    recovery.retryNow();
+    expect(calls).toEqual(['offline', 'load']);
+    await vi.advanceTimersByTimeAsync(RETRY_STEPS.at(-1)! * 2);
+    expect(calls).toEqual(['offline', 'load']);
+  });
+  it('loads the page when nothing was waiting', () => {
+    const { recovery, calls } = setup();
+    recovery.retryNow();
+    expect(calls).toEqual(['load']);
+  });
+  it('keeps the next wait growing when the try fails again', async () => {
+    const { recovery, waits } = setup();
+    recovery.loadFailed(-102, true);
+    recovery.retryNow();
+    recovery.loadFailed(-102, true);
+    expect(waits).toEqual([RETRY_STEPS[0], RETRY_STEPS[1]]);
   });
 });

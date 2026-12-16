@@ -36,8 +36,14 @@ export interface Strings {
   soundApps: string;
   soundNone: string;
   offlineTitle: string;
-  offlineLead: string;
-  offlineHint: string;
+  offlineNetworkTitle: string;
+  offlineNetworkLead: string;
+  offlineServerTitle: string;
+  offlineServerLead: string;
+  offlineRetry: string;
+  /** The status line while waiting: `{n}` is the seconds left. */
+  offlineWaiting: string;
+  offlineTrying: string;
 }
 
 export const STRINGS: Record<Language, Strings> = {
@@ -71,9 +77,14 @@ export const STRINGS: Record<Language, Strings> = {
     soundTitle: 'Chia sẻ âm thanh từ ứng dụng',
     soundApps: 'Ứng dụng đang phát âm thanh',
     soundNone: 'Không chia sẻ âm thanh',
-    offlineTitle: 'Gom · không kết nối được',
-    offlineLead: 'Không kết nối được máy chủ',
-    offlineHint: 'Gom sẽ tự thử lại. Muốn dùng địa chỉ khác, chọn Đổi máy chủ… trong khay hệ thống hoặc trong menu Gom.',
+    offlineTitle: 'Gom: mất kết nối',
+    offlineNetworkTitle: 'Chưa có mạng',
+    offlineNetworkLead: 'Gom cần mạng để mở tin nhắn. Kiểm tra kết nối rồi thử lại.',
+    offlineServerTitle: 'Gom đang nghỉ một chút',
+    offlineServerLead: 'Máy chủ chưa trả lời, có thể đang bảo trì.',
+    offlineRetry: 'Thử lại',
+    offlineWaiting: 'Tự thử lại sau {n} giây',
+    offlineTrying: 'Đang thử lại…',
   },
   en: {
     trayOpen: 'Open Gom',
@@ -105,8 +116,13 @@ export const STRINGS: Record<Language, Strings> = {
     soundTitle: 'Share sound from an app',
     soundApps: 'Apps playing sound',
     soundNone: 'No sound',
-    offlineTitle: 'Gom · cannot connect',
-    offlineLead: 'Cannot reach the server',
-    offlineHint: 'Gom keeps trying. To use another address, choose Change server… in the tray or the Gom menu.',
+    offlineTitle: 'Gom: no connection',
+    offlineNetworkTitle: 'No connection',
+    offlineNetworkLead: 'Gom needs a network to open your messages. Check your connection and try again.',
+    offlineServerTitle: 'Gom is taking a short rest',
+    offlineServerLead: 'The server is not answering. It may be down for maintenance.',
+    offlineRetry: 'Try again',
+    offlineWaiting: 'Trying again in {n} s',
+    offlineTrying: 'Trying again…',
   },
 };
