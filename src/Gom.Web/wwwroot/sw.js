@@ -13,7 +13,31 @@ const WAIT_MS = 8000;
 const KEPT_WAIT_MS = 3000;
 // What the server's side says when Gom's server is not there (`offline.js` has the same list).
 const AWAY = [502, 503, 504, 530];
-const giveUp = (ms) => new Promise((_, fail) => setTimeout(fail, ms));
+const TIMEOUT = 'timeout';
+const giveUp = (ms) => new Promise((_, fail) => setTimeout(() => fail(new Error(TIMEOUT)), ms));
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+// A page that fails or is answered "away" at once is asked for once more, quickly, before the "no connection" page shows: a tunnel or
+// a proxy that drops one request in a while is then not seen at all. A page that hangs has waited long enough already.
+const RETRY_MS = 400;
+// Why the "no connection" page was last given, for that page to say in the console (the question "why did it show?" has no other answer).
+let lastFallback = '';
+async function pageOrOffline(request) {
+  let away = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const response = await Promise.race([fetch(request), giveUp(WAIT_MS)]);
+      if (!AWAY.includes(response.status)) return response;
+      away = response;
+      lastFallback = `the server answered ${response.status}`;
+    } catch (error) {
+      const hung = error instanceof Error && error.message === TIMEOUT;
+      lastFallback = hung ? `no answer in ${WAIT_MS / 1000} s` : `the request failed (${error?.name ?? 'error'})`;
+      if (hung) break;
+    }
+    if (attempt === 0) await pause(RETRY_MS);
+  }
+  return (await caches.match(OFFLINE)) ?? away ?? Response.error();
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(STATIC).then((cache) => cache.addAll(KEPT)).then(() => self.skipWaiting()));
@@ -32,12 +56,15 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || url.pathname.startsWith('/api/') || url.pathname === '/ws') return;
 
+  // A browser that guesses the next page (Chrome's prefetch, which Cloudflare's Speed Brain asks for) fetches it ahead with `Sec-Purpose:
+  // prefetch`, and Cloudflare answers a page it will not prefetch with 503 and `cf-speculation-refused`. That answer must stay what it is:
+  // the browser drops a refused prefetch and loads the page itself on the click. Turned into the "no connection" page, it was kept and
+  // shown on the click for a second, on any link, until the page tried again.
+  if (/prefetch/i.test(request.headers.get('Sec-Purpose') ?? request.headers.get('Purpose') ?? '')) return;
   if (request.mode === 'navigate') {
     // A server that is away may still be answered for: Cloudflare says 530 with the tunnel down and 502 with the app down. That is a
     // page that came in, not a failure, so it is told apart here and gets the same "no connection" page.
-    event.respondWith(Promise.race([fetch(request), giveUp(WAIT_MS)])
-      .then(async (response) => (AWAY.includes(response.status) ? (await caches.match(OFFLINE)) ?? response : response))
-      .catch(() => caches.match(OFFLINE)));
+    event.respondWith(pageOrOffline(request));
     return;
   }
   if (isStatic(url)) {
@@ -56,6 +83,7 @@ self.addEventListener('fetch', (event) => {
 
 // "Tải lại Gom" in Settings: drop every kept file and fetch the ones kept from the start again, then answer so the page reloads.
 self.addEventListener('message', (event) => {
+  if (event.data === 'why') { event.source?.postMessage({ why: lastFallback }); return; }
   if (event.data !== 'refresh') return;
   event.waitUntil(caches.keys()
     .then((names) => Promise.all(names.map((n) => caches.delete(n))))

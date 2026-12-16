@@ -501,7 +501,7 @@ flowchart LR
   start: the app does not migrate itself. The image has no SDK, no Node and no source. Base images are pinned by tag and digest.
 - **When the server is away**, what the person meets is the proxy's. With a Cloudflare tunnel down it answers 530, with the app down the proxy
   answers 502; both arrive as ordinary responses, not as a network failure, so each client treats 502, 503, 504 and 530 as "away" itself (the
-  service worker, the Linux app, the Android app). A first visit with no page cached yet gets the proxy's own page: nothing of Gom's can show
+  service worker, the Linux app, the Android app); the service worker asks once more after 0.4 s for a page that failed or was answered "away" before it shows the "no connection" page, so one dropped request is not seen, and that page says in the console why it was shown. A first visit with no page cached yet gets the proxy's own page: nothing of Gom's can show
   before something of Gom's has loaded.
 - **CI** (`.github/workflows/`): `tests` runs the TypeScript check, the page tests, the bundle and `dotnet test` against
   PostgreSQL 19; `images` builds the image, runs the bundle twice against a throwaway database, checks that the site refuses to
