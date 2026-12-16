@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { DESKTOP_PROTOCOL, MAX_BADGE, MAX_ID, MAX_TEXT, helloMessage, openMessage, parseFromPage, settingsMessage, soundMessage } from '../src/protocol.js';
+import { DESKTOP_PROTOCOL, MAX_BADGE, MAX_ID, MAX_NAME, MAX_TEXT, callMessage, helloMessage, openMessage, parseFromPage, settingsMessage, soundMessage } from '../src/protocol.js';
 
 const send = (m: unknown): ReturnType<typeof parseFromPage> => parseFromPage(JSON.stringify(m));
 
@@ -70,5 +70,27 @@ describe('what the app says', () => {
   it('names the microphone that carries a share\'s sound, and hears that a share ended', () => {
     expect(JSON.parse(soundMessage('Gom-shared-sound'))).toEqual({ t: 'sound', label: 'Gom-shared-sound' });
     expect(parseFromPage(JSON.stringify({ t: 'soundoff' }))).toEqual({ t: 'soundoff' });
+  });
+});
+
+describe('a call', () => {
+  const ringing = { t: 'call', s: 'incoming', name: 'Mẹ', video: false, muted: false };
+
+  it('is read as the page writes it, in each of its three states', () => {
+    for (const state of ['incoming', 'active', 'none']) expect(send({ ...ringing, s: state })).toEqual({ ...ringing, s: state });
+    expect(send({ ...ringing, video: true, muted: true })).toEqual({ ...ringing, video: true, muted: true });
+  });
+
+  it('is nothing with a state it does not know, or a part missing or of the wrong kind', () => {
+    for (const bad of [{ ...ringing, s: 'ringing' }, { ...ringing, s: 7 }, { ...ringing, name: 5 }, { ...ringing, video: 'yes' }, { ...ringing, muted: 1 }]) expect(send(bad)).toBeNull();
+    for (const missing of ['s', 'name', 'video', 'muted']) expect(send(Object.fromEntries(Object.entries(ringing).filter(([k]) => k !== missing)))).toBeNull();
+  });
+
+  it('cuts a very long name', () => {
+    expect((send({ ...ringing, name: 'x'.repeat(MAX_NAME + 50) }) as { name: string }).name).toHaveLength(MAX_NAME);
+  });
+
+  it('is told to the page as the action the person chose', () => {
+    for (const action of ['answer', 'decline', 'mute', 'hangup'] as const) expect(JSON.parse(callMessage(action))).toEqual({ t: 'call', do: action });
   });
 });

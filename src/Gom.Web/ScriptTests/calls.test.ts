@@ -462,3 +462,106 @@ describe('calls: long calls', () => {
     expect(pc.restarts).toBe(1);
   });
 });
+
+describe('calls: what the desktop app is told, and what it can ask', () => {
+  const incoming = { kind: 'incoming' as const, id: ID, c: CHAT, from: { id: 'u-mom', displayName: 'Mẹ' }, video: false };
+  const watch = (t: ReturnType<typeof setup>) => {
+    const states: unknown[] = [];
+    t.calls.onState!((s) => states.push(s));
+    return states;
+  };
+
+  it('tells that a call rings, with who and whether it is video, and that it is over, each once', async () => {
+    const t = setup();
+    const states = watch(t);
+    t.calls.frame(incoming);
+    expect(states).toEqual([{ s: 'incoming', name: 'Mẹ', video: false, muted: false }]);
+    t.calls.frame({ kind: 'answered_elsewhere', id: ID, c: CHAT });
+    expect(states).toEqual([{ s: 'incoming', name: 'Mẹ', video: false, muted: false }, { s: 'none', name: '', video: false, muted: false }]);
+    const v = setup();
+    const videoStates = watch(v);
+    v.calls.frame({ ...incoming, video: true });
+    expect(videoStates).toEqual([{ s: 'incoming', name: 'Mẹ', video: true, muted: false }]);
+  });
+
+  it('tells that a call is on from the moment you call, and whether the microphone is off', async () => {
+    const t = setup();
+    const states = watch(t);
+    await ringingOut(t);
+    expect(states.at(-1)).toEqual({ s: 'active', name: 'Mẹ', video: false, muted: false });
+    await t.press('mute');
+    expect(states.at(-1)).toEqual({ s: 'active', name: 'Mẹ', video: false, muted: true });
+    await t.press('hang');
+    expect(states.at(-1)).toEqual({ s: 'none', name: '', video: false, muted: false });
+  });
+
+  it('says nothing of a call that has not changed, however often the screen is drawn again', async () => {
+    const t = setup();
+    const states = watch(t);
+    t.calls.frame(incoming);
+    t.calls.turned();
+    t.calls.turned();
+    t.calls.hidden(true);
+    expect(states).toHaveLength(1);
+  });
+
+  it('answers a call that rings when asked to, as the Answer button does', async () => {
+    const t = setup();
+    t.calls.frame(incoming);
+    t.calls.answer!();
+    await flush();
+    expect(t.api.callServers).toHaveBeenCalledWith({ callId: ID });
+    expect(t.deps.ring.stop).toHaveBeenCalled();
+  });
+
+  it('declines a call that rings when asked to, and does not hang up one that is on', async () => {
+    const t = setup();
+    t.calls.frame(incoming);
+    t.calls.decline!();
+    expect(t.api.declineCall).toHaveBeenCalledWith(ID);
+    const u = setup();
+    await ringingOut(u);
+    u.calls.decline!();
+    expect(u.api.hangUp).not.toHaveBeenCalled();
+    expect(u.api.declineCall).not.toHaveBeenCalled();
+  });
+
+  it('mutes and hangs up a call that is on when asked to, and leaves a call that only rings alone', async () => {
+    const t = setup();
+    await ringingOut(t);
+    t.calls.mute!();
+    expect(t.track.enabled).toBe(false);
+    t.calls.mute!();
+    expect(t.track.enabled).toBe(true);
+    t.calls.hangUp!();
+    expect(t.api.hangUp).toHaveBeenCalledWith(ID);
+    const u = setup();
+    u.calls.frame(incoming);
+    u.calls.mute!();
+    u.calls.hangUp!();
+    expect(u.api.hangUp).not.toHaveBeenCalled();
+    expect(u.api.declineCall).not.toHaveBeenCalled();
+  });
+
+  it('does not answer a call that is already on (a late Answer click), and does not mute one that only rings', async () => {
+    const t = setup();
+    await ringingOut(t);
+    const asked = t.api.callServers.mock.calls.length;
+    t.calls.answer!();
+    await flush();
+    expect(t.api.callServers.mock.calls.length).toBe(asked);
+    const u = setup();
+    const states = watch(u);
+    u.calls.frame(incoming);
+    u.calls.mute!();
+    expect(states).toEqual([{ s: 'incoming', name: 'Mẹ', video: false, muted: false }]);   // the microphone was never on: nothing to turn off
+  });
+
+  it('does nothing for a late click when there is no call', () => {
+    const t = setup();
+    for (const f of [t.calls.answer!, t.calls.decline!, t.calls.mute!, t.calls.hangUp!]) f();
+    expect(t.api.hangUp).not.toHaveBeenCalled();
+    expect(t.api.declineCall).not.toHaveBeenCalled();
+    expect(t.api.callServers).not.toHaveBeenCalled();
+  });
+});
