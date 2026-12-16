@@ -17,6 +17,8 @@ linux:
   syncDesktopName: true
   category: Network;InstantMessaging;Chat
   icon: assets/icon.png
+  # Only the languages the app speaks (Gom's pages are English and Vietnamese, and so are the app's own words): the others are about 7 MB of Chromium's own text.
+  electronLanguages: [en, vi]
   maintainer: quaint666 <305786177+quaint666@users.noreply.github.com>
   synopsis: A small chat for family and friends
   description: Gom for the Linux desktop. It shows your Gom server's pages in a window of their own, with a tray icon and desktop notifications.
@@ -24,6 +26,8 @@ linux:
 # clean install test found the program unable to start without it. A list given here replaces the default, so all of it is written out.
 deb:
   packageCategory: net
+  # fpm's default level for the deb is lighter than the rpm's (xz 9): level 9 makes the file about 10 % smaller.
+  fpm: [--deb-compression-level, "9"]
   depends: [libgtk-3-0, libnotify4, libnss3, libxss1, libxtst6, xdg-utils, libatspi2.0-0, libuuid1, libsecret-1-0, "libasound2t64 | libasound2"]
 rpm:
   # Without this the rpm does not own /opt/Gom and its folders, and removing the package leaves them behind.
