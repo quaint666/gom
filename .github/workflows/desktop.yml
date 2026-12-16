@@ -57,6 +57,10 @@ jobs:
       - name: A virtual display and the rpm tools
         run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb rpm
       - run: npm ci --ignore-scripts
+      # Electron fetches its program the first time it is used. Test files run side by side, and two of them use it: left to them, one
+      # starts the program while the other is still writing it (spawn ETXTBSY).
+      - name: Fetch Electron before the tests
+        run: node node_modules/electron/install.js
       - name: TypeScript compiles
         run: npm run check
       - name: Tests (the real app under a virtual display)
