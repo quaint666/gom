@@ -34,7 +34,7 @@ describe('sign-up page', () => {
     expect(root.querySelector('.door-foot [data-language-choice]')).not.toBeNull();
     mountSignUp(root, fakeApi(), vi.fn());
     await flush();
-    expect(root.querySelector('[data-sign-up-closed] [data-language-choice]')).not.toBeNull();
+    expect(root.querySelector('[data-sign-up-closed] .door-foot [data-language-choice]')).not.toBeNull();
   });
 
   it('says it is closed when the owner has not opened it', async () => {

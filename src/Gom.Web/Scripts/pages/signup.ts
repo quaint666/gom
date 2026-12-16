@@ -21,11 +21,12 @@ export function mountSignUp(root: HTMLElement, api: Api, go: (path: string) => v
   const view = () => {
     if (state === 'loading') return html`<div class="page">${gate()}${brand()}</div>`;
     if (state === 'closed') return html`
-      <div class="page center" data-sign-up-closed>
+      <div class="page door center" data-sign-up-closed>
         ${gate()}${brand()}
-        <div><h1>${say.signUp.closed}</h1><p class="lead">${say.signUp.closedNote}</p></div>
+        <h1>${say.signUp.closed}</h1>
+        <p class="lead">${say.signUp.closedNote}</p>
         <a class="btn secondary" href="/sign-in">${say.account.signIn}</a>
-        ${languageChoice()}
+        <div class="door-foot">${languageChoice()}</div>
       </div>`;
     return html`
       <div class="page door">

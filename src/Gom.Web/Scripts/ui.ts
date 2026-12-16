@@ -68,12 +68,13 @@ export const idField = (o: IdFieldOptions): TemplateResult => html`
 
 /** The "this link no longer works" screen, for a dead invite or reset link. */
 export const deadLink = (title: string, body: string): TemplateResult => html`
-  <div class="page center">
+  <div class="page door center">
     ${gate()}${brand()}
     <div class="big-icon">${icons.clock()}</div>
-    <div><h1>${title}</h1><p class="lead">${body}</p></div>
+    <h1>${title}</h1>
+    <p class="lead">${body}</p>
     <a class="btn secondary" href="/sign-in">${say.account.signIn}</a>
-    ${languageChoice()}
+    <div class="door-foot">${languageChoice()}</div>
   </div>`;
 
 /** A choice among two or three: the chosen label is lit, and changing it is a quick switch with a fade (H: no sliding pill). */

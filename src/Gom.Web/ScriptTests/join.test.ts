@@ -24,7 +24,7 @@ describe('join page', () => {
     await flush();
     expect(text(root)).toContain('Lời mời không dùng được nữa');
     expect(root.querySelector('a[href="/sign-in"]')).not.toBeNull();
-    expect(root.querySelector('[data-language-choice]')).not.toBeNull();
+    expect(root.querySelector('.door-foot [data-language-choice]')).not.toBeNull();
     expect(root.querySelector('form')).toBeNull();
   });
 
