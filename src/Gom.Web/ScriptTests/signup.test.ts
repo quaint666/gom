@@ -26,6 +26,17 @@ describe('sign-in: asking to join', () => {
 describe('sign-up page', () => {
   const open = (extra = {}) => fakeApi({ signUpOpen: vi.fn(async () => ok({ open: true })), ...extra });
 
+  it('has the language choice at the foot of the form and under the "closed" note', async () => {
+    mountSignUp(root, open(), vi.fn());
+    await flush();
+    expect(root.querySelector('form')).not.toBeNull();
+    expect(root.querySelectorAll('[data-language-choice]')).toHaveLength(1);
+    expect(root.querySelector('.door-foot [data-language-choice]')).not.toBeNull();
+    mountSignUp(root, fakeApi(), vi.fn());
+    await flush();
+    expect(root.querySelector('[data-sign-up-closed] .door-foot [data-language-choice]')).not.toBeNull();
+  });
+
   it('says it is closed when the owner has not opened it', async () => {
     mountSignUp(root, fakeApi(), vi.fn());
     await flush();

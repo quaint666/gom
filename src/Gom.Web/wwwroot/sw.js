@@ -11,6 +11,8 @@ const isStatic = (url) => /^\/(js|css|fonts|icons|stickers|patterns)\//.test(url
 // screen for as long as the browser waits. A page that has not come in this long gets the "no connection" page instead.
 const WAIT_MS = 8000;
 const KEPT_WAIT_MS = 3000;
+// What the server's side says when Gom's server is not there (`offline.js` has the same list).
+const AWAY = [502, 503, 504, 530];
 const giveUp = (ms) => new Promise((_, fail) => setTimeout(fail, ms));
 
 self.addEventListener('install', (event) => {
@@ -31,11 +33,17 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin || url.pathname.startsWith('/api/') || url.pathname === '/ws') return;
 
   if (request.mode === 'navigate') {
-    event.respondWith(Promise.race([fetch(request), giveUp(WAIT_MS)]).catch(() => caches.match(OFFLINE)));
+    // A server that is away may still be answered for: Cloudflare says 530 with the tunnel down and 502 with the app down. That is a
+    // page that came in, not a failure, so it is told apart here and gets the same "no connection" page.
+    event.respondWith(Promise.race([fetch(request), giveUp(WAIT_MS)])
+      .then(async (response) => (AWAY.includes(response.status) ? (await caches.match(OFFLINE)) ?? response : response))
+      .catch(() => caches.match(OFFLINE)));
     return;
   }
   if (isStatic(url)) {
     const network = fetch(request).then((response) => {
+      // With the server away, Cloudflare answers every file with its own error: not the file, so the stored copy is used.
+      if (AWAY.includes(response.status)) throw new TypeError('the server is away');
       if (response.ok) { const copy = response.clone(); void caches.open(STATIC).then((cache) => cache.put(request, copy)); }
       return response;
     });

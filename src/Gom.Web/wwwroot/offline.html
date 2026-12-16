@@ -1,18 +1,28 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
-<title>Gom: mất kết nối</title>
+<title>Gom: no connection</title>
 <link rel="stylesheet" href="/css/gom.css">
 </head>
 <body>
-<main class="page">
-  <h1>Mất kết nối</h1>
-  <p class="lead">Gom cần mạng để mở tin nhắn. Hãy kiểm tra kết nối rồi thử lại.</p>
-  <a class="btn" href="/" data-retry>Thử lại</a>
+<main class="page center">
+  <div class="empty">
+    <!-- Two cases, one shown by offline.js: the device has no network, or Gom's server does not answer (the default, as it is also what a page without script says).
+         The words are English here and in the other language in offline.js, which picks by the person's choice (the same one the pages use). -->
+    <div class="big-icon" data-case="network" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 8.8a15 15 0 0120 0"></path><path d="M5 12.5a10 10 0 0114 0"></path><path d="M8.5 16a5 5 0 017 0"></path><path d="M12 19.5h.01"></path><path d="M3 3l18 18"></path></svg></div>
+    <div class="big-icon" data-case="server"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3a9 9 0 100 18 9 9 0 000-18z"></path><path d="M12 7v5l3 2"></path></svg></div>
+    <h2 data-case="network" data-k="networkTitle" hidden>No connection</h2>
+    <h2 data-case="server" data-k="serverTitle">Gom is taking a short rest</h2>
+    <p class="lead" data-case="network" data-k="networkLead" hidden>Gom needs a network to open your messages. Check your connection and try again.</p>
+    <p class="lead" data-case="server" data-k="serverLead">The server is not answering. It may be down for maintenance.</p>
+    <a class="btn" href="/" data-retry data-k="retry">Try again</a>
+    <p class="hint" data-status role="status"></p>
+    <button class="linkish" type="button" data-language data-k="other">Tiếng Việt</button>
+  </div>
 </main>
 <script src="/offline.js"></script>
 </body>

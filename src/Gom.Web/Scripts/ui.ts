@@ -7,7 +7,7 @@ import type { Failure } from './api.js';
 import * as icons from './icons.js';
 import { avatarTone, initials } from './chat/model.js';
 import { errorText } from './text.js';
-import { say } from './say.js';
+import { LANGUAGES, language, rememberLanguage, say, type Language } from './say.js';
 
 /** The iron folding gate across the top of the pages before sign-in (and the public Help and Privacy): decoration only, drawn by the stylesheet. */
 export const gate = (): TemplateResult => html`<div class="gate" aria-hidden="true"></div>`;
@@ -68,11 +68,13 @@ export const idField = (o: IdFieldOptions): TemplateResult => html`
 
 /** The "this link no longer works" screen, for a dead invite or reset link. */
 export const deadLink = (title: string, body: string): TemplateResult => html`
-  <div class="page center">
+  <div class="page door center">
     ${gate()}${brand()}
     <div class="big-icon">${icons.clock()}</div>
-    <div><h1>${title}</h1><p class="lead">${body}</p></div>
+    <h1>${title}</h1>
+    <p class="lead">${body}</p>
     <a class="btn secondary" href="/sign-in">${say.account.signIn}</a>
+    <div class="door-foot">${languageChoice()}</div>
   </div>`;
 
 /** A choice among two or three: the chosen label is lit, and changing it is a quick switch with a fade (H: no sliding pill). */
@@ -82,6 +84,23 @@ export function segmented<T extends string>(o: { name: string; label: string; va
       ${o.options.map(([v, label]) => html`
         <label class="seg-opt"><input type="radio" name=${o.name} value=${v} .checked=${live(o.value === v)} @change=${() => o.onChange(v)}><span>${label}</span></label>`)}
     </div>`;
+}
+
+/**
+ * The language choice on the pages before sign-in (sign-in, sign-up, an invite, a reset link): the same control Settings has. With two or
+ * three languages it is that switch; with more it is the picker (a sheet with a search box), so a new language is one more entry in
+ * `LANGUAGES`, not a new design. The choice is remembered on this device and the page loads again in it; once someone signs in, their
+ * account's own language still wins (`api.ts`, `onLanguage`).
+ */
+export function languageChoice(o: { languages?: readonly (readonly [Language, string])[]; current?: Language; onChange?: (value: Language) => void; reload?: () => void } = {}): TemplateResult {
+  const languages = o.languages ?? LANGUAGES;
+  const current = o.current ?? language;
+  const reload = o.reload ?? (() => { location.reload(); });
+  const onChange = o.onChange ?? ((value: Language) => { if (value !== language) { rememberLanguage(value); reload(); } });
+  const label = say.settings.language;
+  return html`<div class="lang-choice" data-language-choice>${languages.length <= 3
+    ? segmented({ name: 'door-language', label, value: current, options: languages, onChange })
+    : picker({ id: 'door-language', label, value: current, options: languages, onChange: (v) => onChange(v as Language) })}</div>`;
 }
 
 /** From this many options a picker shows a search box. */

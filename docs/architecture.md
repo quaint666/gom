@@ -102,7 +102,8 @@ flowchart TB
   database: a message row names its files by id (`docs/operations.md`).
 - **Pages** are what a browser runs: one shell HTML per route with its page name and limits filled in, and one script bundle
   for all of them, plus a video converter that a page loads only when a video is picked (`Pages.cs`, `Assets.cs`,
-  `Scripts/main.ts`, `build.mjs`). A service worker (`wwwroot/sw.js`) keeps the static files and shows
+  `Scripts/main.ts`, `build.mjs`). A service worker (`wwwroot/sw.js`) keeps the static files, shows
+  the "no connection" page (`offline.html`) when a page cannot be fetched or the server answers 502, 503, 504 or 530, and shows
   notifications; it never touches `/api` or the socket and never stores a page. Chats, Contacts and Settings are one page
   once loaded (`Scripts/shell.ts`): the three screens sit side by side in the document and the tab bar shows one, so changing place
   loads nothing, the socket and the lists stay, and the address (`/`, `/friends`, `/settings`) still moves so a reload, a link and

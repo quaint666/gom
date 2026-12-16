@@ -1125,7 +1125,6 @@ describe('chat: the connection banner', () => {
 
     h.handlers().state(false);
     await flush();
-    expect(root.querySelector('.thread-pane .warn')).not.toBeNull();   // a phone shows only this pane
     expect(text(root.querySelector('.warn')!)).toContain('Mất kết nối');
     expect(root.querySelector('.warn')!.getAttribute('role')).toBe('status');
 
@@ -1134,12 +1133,50 @@ describe('chat: the connection banner', () => {
     expect(root.querySelector('.warn')).toBeNull();
   });
 
+  it('is one bar across the whole window, above both panes, not one in each pane', async () => {
+    const h = start({ path: `/c/${C1}`, chats, history: { [C1]: [msg(1, 'minh')] } });
+    await flush();
+    h.handlers().state(false);
+    await flush();
+    expect(root.querySelectorAll('.warn')).toHaveLength(1);
+    expect(root.querySelector('.chat > .warn')).not.toBeNull();
+    expect(root.querySelector('.list-pane .warn, .thread-pane .warn')).toBeNull();
+  });
+
   it('shows on the list as well, so a phone showing only the list still knows', async () => {
     const h = start({ chats });
     await flush();
     h.handlers().state(false);
     await flush();
-    expect(root.querySelector('.list-pane .warn')).not.toBeNull();
+    expect(root.querySelectorAll('.chat > .warn')).toHaveLength(1);
+  });
+
+  it('has a "Thử lại" that tries to connect at once', async () => {
+    const h = start({ chats });
+    await flush();
+    h.handlers().state(false);
+    await flush();
+    h.live.retryNow.mockClear();
+    (root.querySelector('.warn [data-retry]') as HTMLElement).click();
+    expect(h.live.retryNow).toHaveBeenCalledOnce();
+  });
+
+  it('shows at once when the browser says it is offline, before the socket has noticed, and goes when it is back', async () => {
+    const online = vi.spyOn(navigator, 'onLine', 'get');
+    try {
+      const h = start({ chats });
+      await flush();
+      expect(root.querySelector('.warn')).toBeNull();
+      online.mockReturnValue(false);
+      dispatchEvent(new Event('offline'));
+      await flush();
+      expect(root.querySelector('.warn')).not.toBeNull();
+      online.mockReturnValue(true);
+      dispatchEvent(new Event('online'));
+      await flush();
+      expect(root.querySelector('.warn')).toBeNull();
+      expect(h.live.retryNow).toHaveBeenCalled();
+    } finally { online.mockRestore(); }
   });
 });
 

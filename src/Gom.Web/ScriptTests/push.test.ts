@@ -1,10 +1,12 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApi } from '../Scripts/api.js';
 import { mountSettings } from '../Scripts/pages/settings.js';
 import { createPusher, SUBSCRIBE_WAIT_MS, type Pusher, type PushSupport } from '../Scripts/push.js';
 import { fail, fakeApi, flush, ok, text } from './helpers.js';
 import swSource from '../wwwroot/sw.js?raw';
 import offlineSource from '../wwwroot/offline.js?raw';
+import offlineHtml from '../wwwroot/offline.html?raw';
+import { chosenLanguage, LANGUAGES } from '../Scripts/say.js';
 
 let root: HTMLElement;
 beforeEach(() => { root = document.createElement('div'); document.body.replaceChildren(root); });
@@ -314,6 +316,16 @@ describe('service worker: no connection', () => {
     expect(await worker([], async () => { throw new TypeError('offline'); }).answer(PAGE)).toBe('kept /offline.html');
   });
 
+  it('gives the "no connection" page for what Cloudflare and the server say when Gom is away (502, 503, 504, 530), and the page for any other answer', async () => {
+    for (const status of [502, 503, 504, 530]) {
+      expect(await worker([], async () => new Response('Cloudflare', { status })).answer(PAGE)).toBe('kept /offline.html');
+    }
+    for (const status of [200, 302, 401, 404, 500]) {
+      const page = new Response('the page', { status });
+      expect(await worker([], async () => page).answer(PAGE)).toBe(page);
+    }
+  });
+
   it('stops waiting for a page that hangs, and gives the "no connection" page after 8 seconds', async () => {
     vi.useFakeTimers();
     try {
@@ -349,18 +361,40 @@ describe('service worker: no connection', () => {
     expect(await worker([], async () => fresh, [CSS]).answer({ url: CSS, mode: 'no-cors' })).toBe(fresh);
     expect(await worker([], async () => { throw new TypeError('offline'); }, [CSS]).answer({ url: CSS, mode: 'no-cors' })).toBe(`kept ${CSS}`);
   });
+
+  it('gives a stored copy of a file, not the error page, when the server says it is away (the "no connection" page needs its styles and script)', async () => {
+    const CSS = 'https://gom.test/css/gom.css';
+    for (const status of [502, 503, 504, 530]) {
+      expect(await worker([], async () => new Response('Cloudflare', { status }), [CSS]).answer({ url: CSS, mode: 'no-cors' })).toBe(`kept ${CSS}`);
+    }
+    const fine = new Response('fresh', { status: 200 });
+    expect(await worker([], async () => fine, [CSS]).answer({ url: CSS, mode: 'no-cors' })).toBe(fine);
+  });
 });
 
 describe('the "no connection" page', () => {
-  function run() {
-    document.body.innerHTML = '<a href="/" data-retry>Thử lại</a>';
-    const listeners: Record<string, () => void> = {};
-    const location = { reload: vi.fn() };
-    new Function('document', 'location', 'addEventListener', offlineSource)(document, location, (type: string, fn: () => void) => { listeners[type] = fn; });
-    return { location, listeners };
+  type Run = { onLine?: boolean; browser?: string; stored?: string | null; fetchFn?: (url: string, init: unknown) => Promise<{ status: number; body?: { cancel(): Promise<void> } }> };
+  function run(opts: Run = {}) {
+    document.body.innerHTML = `<div data-case="network" hidden></div><div data-case="server"></div><a href="/" data-retry data-k="retry">Try again</a><p data-status></p><button data-language data-k="other">Tiếng Việt</button>`;
+    return start(opts);
   }
+  function start(opts: Run) {
+    const listeners: Record<string, () => void> = {};
+    const location = { reload: vi.fn(), href: 'https://gom.test/c/abc' };
+    const fetchFn = vi.fn(opts.fetchFn ?? (async () => { throw new TypeError('offline'); }));
+    const store: Record<string, string> = opts.stored == null ? {} : { 'gom-language': opts.stored };
+    const localStorage = { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => { store[k] = v; } };
+    new Function('document', 'location', 'addEventListener', 'navigator', 'fetch', 'localStorage', offlineSource)(
+      document, location, (type: string, fn: () => void) => { listeners[type] = fn; }, { onLine: opts.onLine ?? true, language: opts.browser ?? 'en-US' }, fetchFn, localStorage);
+    return { location, listeners, fetchFn, store };
+  }
+  const status = () => document.querySelector('[data-status]')!.textContent;
+  const shown = () => [...document.querySelectorAll('[data-case]')].filter((e) => !(e as HTMLElement).hidden).map((e) => (e as HTMLElement).dataset['case']);
 
-  it('tries the same address again, not the home page, when "Thử lại" is tapped', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('tries the same address again, not the home page, when "Try again" is tapped', () => {
     const { location } = run();
     const click = new MouseEvent('click', { bubbles: true, cancelable: true });
     document.querySelector('[data-retry]')!.dispatchEvent(click);
@@ -372,6 +406,88 @@ describe('the "no connection" page', () => {
     const { location, listeners } = run();
     listeners['online']!();
     expect(location.reload).toHaveBeenCalledOnce();
+  });
+
+  it('says "no network" when the device is offline, and "Gom is resting" when the network is there', () => {
+    run({ onLine: false });
+    expect(shown()).toEqual(['network']);
+    run({ onLine: true });
+    expect(shown()).toEqual(['server']);
+  });
+
+  it('counts down to a try, and tries after 1, 5, 15 and then every 60 seconds, without reloading while the server stays away', async () => {
+    const { location, fetchFn } = run();
+    expect(status()).toBe('Trying again in 1 s');
+    for (const wait of [1, 5, 15, 60, 60]) {
+      const before = fetchFn.mock.calls.length;
+      await vi.advanceTimersByTimeAsync((wait - 1) * 1000 + 500);
+      expect(fetchFn.mock.calls.length).toBe(before);   // still waiting
+      await vi.advanceTimersByTimeAsync(600);
+      expect(fetchFn.mock.calls.length).toBe(before + 1);
+    }
+    expect(location.reload).not.toHaveBeenCalled();
+  });
+
+  it('keeps waiting when the server answers that it is away (502, 503, 504, 530), and reloads on any other answer', async () => {
+    for (const away of [502, 503, 504, 530]) {
+      const { location } = run({ fetchFn: async () => ({ status: away }) });
+      await vi.advanceTimersByTimeAsync(1600);
+      expect(location.reload).not.toHaveBeenCalled();
+    }
+    for (const fine of [200, 302, 401, 404]) {
+      const { location, fetchFn } = run({ fetchFn: async () => ({ status: fine }) });
+      await vi.advanceTimersByTimeAsync(1600);
+      expect(location.reload).toHaveBeenCalledOnce();
+      expect(fetchFn).toHaveBeenCalledWith('https://gom.test/c/abc', { cache: 'no-store' });
+    }
+  });
+
+  it('picks its language as the pages do: the remembered choice, else English for an English browser and Vietnamese for any other', () => {
+    for (const [stored, browser] of [[null, 'en-US'], [null, 'en'], [null, 'vi-VN'], [null, 'fr-FR'], ['vi', 'en-US'], ['en', 'vi-VN'], ['xx', 'en-US'], ['xx', 'vi']] as const) {
+      run({ stored, browser });
+      expect(document.documentElement.lang, `${stored} ${browser}`).toBe(chosenLanguage(() => stored, browser));
+    }
+  });
+
+  it('has words for every language the pages offer, so a new language cannot be added without them', () => {
+    for (const [code] of LANGUAGES) {
+      run({ stored: code, browser: 'fr-FR' });
+      expect(document.documentElement.lang, code).toBe(code);
+    }
+  });
+
+  it('says its words in Vietnamese for a Vietnamese choice, in the status line, the button and the title too', () => {
+    run({ stored: 'vi' });
+    expect(status()).toBe('Tự thử lại sau 1 giây');
+    expect(document.querySelector('[data-retry]')!.textContent).toBe('Thử lại');
+    expect(document.querySelector('[data-language]')!.textContent).toBe('English');
+    expect(document.title).toBe('Gom: mất kết nối');
+  });
+
+  it('has a button for the other language that changes the page at once, keeps counting, and is remembered for the pages (the same key)', () => {
+    const { store } = run({ browser: 'en-US' });
+    expect(document.querySelector('[data-language]')!.textContent).toBe('Tiếng Việt');
+    (document.querySelector('[data-language]') as HTMLElement).click();
+    expect(store['gom-language']).toBe('vi');
+    expect(document.documentElement.lang).toBe('vi');
+    expect(document.querySelector('[data-retry]')!.textContent).toBe('Thử lại');
+
+    expect(status()).toMatch(/^Tự thử lại sau \d+ giây$/);
+    (document.querySelector('[data-language]') as HTMLElement).click();
+    expect(store['gom-language']).toBe('en');
+    expect(status()).toMatch(/^Trying again in \d+ s$/);
+  });
+
+  it('is English in offline.html itself (a browser without the script), the same words as the script\'s English', () => {
+    const page = new DOMParser().parseFromString(offlineHtml, 'text/html');
+    for (const script of page.querySelectorAll('script')) script.remove();   // the script is run by the test itself
+    document.body.replaceChildren(...page.body.childNodes);
+    const before = [...document.querySelectorAll('[data-k]')].map((e) => e.textContent);
+    expect(before.length).toBeGreaterThan(4);
+    expect(page.documentElement.lang).toBe('en');
+    start({ browser: 'en-US' });
+    expect([...document.querySelectorAll('[data-k]')].map((e) => e.textContent)).toEqual(before);
+    expect(document.title).toBe('Gom: no connection');
   });
 });
 
