@@ -26,6 +26,21 @@ public partial class StyleRulesTests
     }
 
 
+    [Fact]
+    public void A_shared_screen_fills_a_computers_window_with_room_for_two_lines_of_note_and_a_phones_is_as_it_was()
+    {
+        var css = File.ReadAllText(Path.Combine(StylesDir(), "80-calls.css"));
+        // A computer's window (from 900 px): the call is as wide and tall as the window allows, not 1100 by 92vh.
+        Assert.Matches(@"@media \(min-width: 900px\) \{[^@]*?\.call-box\.with-picture\[data-screen\] \{ inline-size: min\(1500px, 96vw\); block-size: 96vh; \}", css);
+        // The line above the buttons is two lines at most there, and the screen keeps room for two (it was room for one, so three lines sat on the picture).
+        Assert.Matches(@"@media \(min-width: 900px\) \{[^@]*?\.call-box\[data-screen\] \.call-note \{ max-inline-size: min\(560px, 100%\); \}", css);
+        Assert.Matches(@"\.call-box\[data-screen\]:has\(\.call-note\) \.call-stage \{ inset-block-end: 204px; \}", css);
+        Assert.Matches(@"@media \(min-width: 900px\) \{ \.call-box\[data-screen\]:has\(\.call-turn\):has\(\.call-note\) \.call-stage \{ inset-block-end: 268px; \} \}", css);
+        // A phone and a tablet (under 900 px) keep what they had: the stage's room above and below, and the tiles under the screen.
+        Assert.Matches(@"\.call-box\[data-screen\] \.call-stage \{ position: absolute; inset: 76px 0 144px; overflow: hidden; \}", css);
+        Assert.Matches(@"@media \(max-width: 899px\) \{\s*\.call-box\[data-screen\] \.call-self \{ inset-block: auto 150px; inset-inline: 50% auto; margin-inline-start: 6px; \}", css);
+    }
+
     private static string StylesDir()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

@@ -100,12 +100,15 @@ body:has(.call-bar) .chat { inset-block-start: calc(48px + env(safe-area-inset-t
 .call-box[data-screen] .call-stage { position: absolute; inset: 76px 0 144px; overflow: hidden; }
 .call-box[data-screen] .call-picture { object-fit: contain; touch-action: none; }
 @media (min-width: 900px) {
-  .call-box.with-picture[data-screen] { inline-size: min(1100px, 96vw); block-size: 92vh; }
+  /* A computer's window is wide: their screen gets as much of it as the controls leave (it was 1100 by 92vh, which left a large screen small). */
+  .call-box.with-picture[data-screen] { inline-size: min(1500px, 96vw); block-size: 96vh; }
+  /* A line above the buttons is two lines at most here, so the screen's room for it is fixed and never under the words. */
+  .call-box[data-screen] .call-note { max-inline-size: min(560px, 100%); }
   /* The column is kept only while a camera's tile is in it, else the screen sits in the middle. */
   .call-box[data-screen]:has(.call-self) .call-stage { inset-inline-end: 132px; }
   /* A wide camera's tile needs a wider column. */
   .call-box[data-screen]:has(.call-self[data-wide]) .call-stage { inset-inline-end: 176px; }
-  .call-box[data-screen]:has(.call-note) .call-stage { inset-block-end: 184px; }
+  .call-box[data-screen]:has(.call-note) .call-stage { inset-block-end: 204px; }
   .call-box[data-screen] .call-self.peer { inset-block-start: calc(max(14px, env(safe-area-inset-top)) + 218px); }
 }
 @media (max-width: 899px) {
@@ -128,7 +131,7 @@ body:has(.call-bar) .chat { inset-block-start: calc(48px + env(safe-area-inset-t
 .call-turn .i { inline-size: 24px; block-size: 24px; }
 .call-turn:focus-visible { outline: 3px solid var(--ring); outline-offset: 3px; }
 .call-box[data-screen]:has(.call-turn) .call-stage { inset-block-end: 208px; }
-@media (min-width: 900px) { .call-box[data-screen]:has(.call-turn):has(.call-note) .call-stage { inset-block-end: 248px; } }
+@media (min-width: 900px) { .call-box[data-screen]:has(.call-turn):has(.call-note) .call-stage { inset-block-end: 268px; } }
 @media (max-width: 899px) {
   .call-box[data-screen]:has(.call-turn) .call-self { inset-block-end: 214px; }
   .call-box[data-screen]:has(.call-turn):has(.call-note) .call-self { inset-block-end: 260px; }
