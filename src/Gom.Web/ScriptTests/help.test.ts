@@ -21,7 +21,7 @@ describe('the help page folds the other devices', () => {
   it('opens the part for this device and leaves the others closed, all in the page', () => {
     mountHelp(root, 'android');
     const open = (d: string) => root.querySelector<HTMLDetailsElement>(`[data-help-part="${d}"] details`)!.open;
-    expect([open('android'), open('web'), open('iphone')]).toEqual([true, false, false]);
+    expect([open('android'), open('web'), open('linux'), open('iphone')]).toEqual([true, false, false, false]);
   });
 });
 
@@ -31,13 +31,13 @@ const nav = (userAgent: string, platform = 'Linux x86_64', maxTouchPoints = 0) =
 describe('the setup guide', () => {
   it('puts the part for this device first and marks it, then the others', () => {
     mountHelp(root, 'android');
-    expect(parts()).toEqual(['android', 'web', 'iphone']);
+    expect(parts()).toEqual(['android', 'web', 'linux', 'iphone']);
     expect(root.querySelectorAll('[data-this-device]')).toHaveLength(1);
     expect(root.querySelector('[data-help-part="android"] [data-this-device]')?.textContent).toContain('Máy này');
     root.replaceWith(root = document.createElement('main'));
     document.body.append(root);
     mountHelp(root, 'iphone');
-    expect(parts()).toEqual(['iphone', 'web', 'android']);
+    expect(parts()).toEqual(['iphone', 'web', 'linux', 'android']);
   });
 
   it('tells Android app users to let Gom use the battery without limits, and iPhone users to add Gom to the Home Screen first', () => {
@@ -53,10 +53,12 @@ describe('the setup guide', () => {
     expect(helpDevice(false, nav('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 'MacIntel', 5))).toBe('iphone');
     expect(helpDevice(false, nav('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 'MacIntel', 0))).toBe('web');
     expect(helpDevice(false, nav('Mozilla/5.0 (Linux; Android 15) Chrome/140'))).toBe('web');
+    expect(helpDevice(false, nav('Mozilla/5.0 (X11; Linux x86_64) Chrome/140'))).toBe('linux');
+    expect(helpDevice(false, nav('Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) Chrome/140'))).toBe('web');
   });
 
   it('has as many steps in English as in Vietnamese', () => {
-    for (const d of ['android', 'web', 'iphone'] as const) expect(en.help[d].items).toHaveLength(vi.help[d].items.length);
+    for (const d of ['android', 'web', 'linux', 'iphone'] as const) expect(en.help[d].items).toHaveLength(vi.help[d].items.length);
   });
 
   it('is linked from every page before signing in, the welcome page and Settings', () => {
@@ -76,5 +78,25 @@ describe('the setup guide', () => {
     const other = document.createElement('div'); document.body.append(other);
     mountHelp(other, 'android');
     expect(other.querySelector('[data-home]')!.getAttribute('href')).toBe('/');
+  });
+});
+
+describe('the Linux part of the setup guide', () => {
+  it('comes first, open and marked, on a Linux computer, with the commands and a link to the latest release', () => {
+    mountHelp(root, 'linux', 'https://github.com/quaint666/gom');
+    expect(parts()[0]).toBe('linux');
+    expect(root.querySelector<HTMLDetailsElement>('[data-help-part="linux"] details')!.open).toBe(true);
+    expect(root.querySelector('[data-help-part="linux"] [data-this-device]')).not.toBeNull();
+    const text = root.querySelector('[data-help-part="linux"]')!.textContent!;
+    expect(text).toContain('sudo apt install ./gom-desktop_*.deb');
+    expect(text).toContain('sudo dnf install ./gom-desktop-*.rpm');
+    const link = root.querySelector<HTMLAnchorElement>('[data-linux-download]')!;
+    expect(link.getAttribute('href')).toBe('https://github.com/quaint666/gom/releases/latest');
+    expect(link.getAttribute('rel')).toBe('noopener');
+  });
+  it('offers no link when no source is configured, and is closed on other devices', () => {
+    mountHelp(root, 'web');
+    expect(root.querySelector('[data-linux-download]')).toBeNull();
+    expect(root.querySelector<HTMLDetailsElement>('[data-help-part="linux"] details')!.open).toBe(false);
   });
 });

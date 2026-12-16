@@ -2,8 +2,19 @@
 
 `desktop/` is Gom for a Linux desktop: the server's own pages in an Electron window of their own, with a tray icon and desktop
 notifications. It is not a second client: the page is served by the server, so a new version of the web reaches the app at once. The app
-itself changes when Electron's security updates, or what only an app can do, change. Packages (deb, rpm, AUR) come in later parts;
-until then it runs from the source.
+itself changes when Electron's security updates, or what only an app can do, change.
+
+## Getting it
+
+- **From a release (Debian, Ubuntu, Fedora).** Each release on GitHub carries the deb, the rpm and `SHA256SUMS` (the release job attaches them
+  once the packages have installed in clean systems). Download the file and install it: `sudo apt install ./gom-desktop_*.deb`, or
+  `sudo dnf install ./gom-desktop-*.rpm`. Nothing updates it afterwards, for now: an `apt` and a `dnf` source (and the AUR) are planned for the near future, and until then a newer release is downloaded and
+  installed over the old one the same way. Settings tells the person when the server's release is newer than the app (see "A newer app").
+  Gom's setup guide has these steps, with a button to the latest release, first on a Linux computer, and the welcome page offers the same link
+  there; both build the address from `Site:SourceUrl` (`/releases/latest`), so no address is written in the repository.
+- **Build it yourself.** `git clone` the repository, then in `desktop/`: `npm ci` and `npm run package` write the deb and the rpm into
+  `release/` (the rpm tools are needed: `rpm` on Debian and Ubuntu); install them as above. `npm ci && npm run build && npx electron .` runs it
+  from the source without installing. On Arch, `aur/` holds the package definition: `makepkg -si` there builds it from a release's deb.
 
 ## Running it
 

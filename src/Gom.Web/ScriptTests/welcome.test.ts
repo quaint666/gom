@@ -46,6 +46,22 @@ describe('welcome page', () => {
     expect(root.querySelector('[data-source-link]')!.getAttribute('href')).toBe('https://github.com/quaint666/gom');
   });
 
+  it('offers the Linux app only to a Linux computer that is not already the app, and only with a source', async () => {
+    const src = 'https://github.com/quaint666/gom';
+    const mount = async (source: string, linux: boolean): Promise<void> => {
+      mountWelcome(root, fakeApi({ me: vi.fn(async () => ok(me)), conversations: vi.fn(async () => ok([])) }), vi.fn(), null, source, linux);
+      await flush();
+    };
+    await mount(src, true);
+    const link = root.querySelector<HTMLAnchorElement>('[data-welcome-linux]')!;
+    expect(link.getAttribute('href')).toBe(`${src}/releases/latest`);
+    expect(link.getAttribute('rel')).toBe('noopener');
+    for (const [source, linux] of [[src, false], ['', true]] as const) {
+      await mount(source, linux);
+      expect(root.querySelector('[data-welcome-linux]')).toBeNull();
+    }
+  });
+
   it('sends someone signed out to sign in', async () => {
     const go = vi.fn();
     mountWelcome(root, fakeApi({ me: vi.fn(async () => fail('unauthorized', 401)) }), go, null);

@@ -291,13 +291,13 @@ if (root && SHELL_PAGES.includes(document.body.dataset['page'] ?? '')) {
   switch (document.body.dataset['page']) {
     case 'signin': mountSignIn(root, api, (path) => location.replace(path), new URLSearchParams(location.search).get('next')); break;   // signed in, the sign-in page is not an entry to go back to
     case 'join': mountJoin(root, api, go, token); break;
-    case 'welcome': mountWelcome(root, api, go, new URLSearchParams(location.search).get('group'), document.body.dataset['source'] ?? ''); break;
+    case 'welcome': mountWelcome(root, api, go, new URLSearchParams(location.search).get('group'), document.body.dataset['source'] ?? '', desktopHere === undefined && helpDevice(port !== undefined) === 'linux'); break;
     case 'signup': mountSignUp(root, api, go); break;
     case 'reset': mountReset(root, api, go, token); break;
     case 'add': mountAdd(root, api, go, token); break;
     case 'newgroup': mountNewGroup(root, api, go, new URLSearchParams(location.search).get('with')); break;
     case 'privacy': mountPrivacy(root, document.body.dataset['operator'] ?? '', api, document.body.dataset['source'] ?? '', { proxy: document.body.dataset['proxy'] ?? '', backupDays: document.body.dataset['backupDays'] ?? '' }); break;
-    case 'help': mountHelp(root, helpDevice(port !== undefined)); break;
+    case 'help': mountHelp(root, helpDevice(port !== undefined), document.body.dataset['source'] ?? ''); break;
     case 'whatsnew': mountWhatsNew(root); break;
   }
 }
