@@ -1,4 +1,5 @@
 import com.github.triplet.gradle.androidpublisher.ReleaseStatus
+import java.net.URI
 
 plugins {
     alias(libs.plugins.android.application)
@@ -23,6 +24,9 @@ val releaseCode: Int = release.split('.').map(String::toInt).let { (major, minor
 /** Play's upload key (Google keeps the app's own signing key): from the build machine's Gradle properties, never this repository. */
 val upload: Map<String, String> =
     listOf("storeFile", "storePassword", "keyAlias", "keyPassword").associateWith { setting("gom.upload.$it") }
+
+/** The host of a server's address, for the manifest's invite-link filter; a build with no address set gets a name that is never a real site. */
+fun hostOf(address: String): String = runCatching { URI(address).host }.getOrNull().orEmpty().ifEmpty { "gom.invalid" }
 
 /** A Java string literal for BuildConfig. */
 fun literal(value: String): String = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
@@ -63,6 +67,7 @@ android {
     productFlavors.configureEach {
         val prefix = "gom.$name."
         buildConfigField("String", "BASE_URL", literal(setting(prefix + "baseUrl")))
+        manifestPlaceholders["gomHost"] = hostOf(setting(prefix + "baseUrl"))
         buildConfigField("String", "ALSO_ALLOW", literal(setting(prefix + "alsoAllow")))
         buildConfigField("String", "FIREBASE_PROJECT_ID", literal(setting(prefix + "firebase.projectId")))
         buildConfigField("String", "FIREBASE_APP_ID", literal(setting(prefix + "firebase.appId")))

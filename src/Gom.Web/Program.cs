@@ -106,6 +106,9 @@ builder.Services.AddHostedService<DisappearingJanitor>();
 builder.Services.AddSingleton<Gom.Web.Social.GroupPurgeSignal>();
 builder.Services.AddHostedService<Gom.Web.Social.GroupPurger>();
 builder.Services.Configure<PushOptions>(builder.Configuration.GetSection("Push"));
+builder.Services.AddOptions<AppLinksOptions>().Bind(builder.Configuration.GetSection("AppLinks"))
+    .Validate(o => AppLinks.Problem(o) is null, "AppLinks: the settings are not usable (see docs/configuration.md).")
+    .ValidateOnStart();
 builder.Services.Configure<ContactOptions>(builder.Configuration.GetSection("Contact"));
 builder.Services.Configure<CallOptions>(builder.Configuration.GetSection("Calls"));
 builder.Services.AddSingleton<CallRelay>();
@@ -279,6 +282,8 @@ foreach (var page in Pages.All)
 foreach (var (from, to) in Pages.Moved) app.MapMethods(from, ["GET", "HEAD"], () => Results.Redirect(to));
 // An address that is no page of Gom's (a typo, an old link) takes the person home rather than to an empty page. Only a browser asking for a page (it
 // accepts HTML) is sent: the API, a scrape, a file that is not there and anything but a GET keep their plain 404 or 405.
+
+app.MapAppLinks();   // which Android app opens this server's invite links (settings AppLinks__*)
 
 // 200 only when the database answers; a monitor or a proxy can poll this.
 app.MapMethods("/healthz", ["GET", "HEAD"], async (GomDbContext db, CancellationToken ct) =>

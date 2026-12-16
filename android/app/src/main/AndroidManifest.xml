@@ -51,6 +51,14 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- An invite link (https://<this build's server>/join/...) opens here and not in a browser: the server vouches for the app in
+                 /.well-known/assetlinks.json (docs/android.md). The host is this build's server, from its Gradle settings. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="${gomHost}" android:pathPrefix="/join/" />
+            </intent-filter>
             <!-- "Share" in another app lists Gom: words, pictures, video, voice and files go to a conversation chosen in the page. -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
