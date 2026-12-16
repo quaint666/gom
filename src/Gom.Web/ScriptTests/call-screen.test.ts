@@ -178,6 +178,91 @@ describe('screen sharing: your screen', () => {
     expect(t.text()).not.toContain('Chưa chia sẻ màn hình nào');
   });
 
+  it('takes the "nothing was shared" line off by itself after 8 seconds, and shows it again for the next closed picker', async () => {
+    const t = desk({ display: async (): Promise<MediaStream> => { throw new Error('no'); } });
+    await answered(t);
+    await press(t, 'share');
+    expect(t.text()).toContain('Chưa chia sẻ màn hình nào');
+    await t.pass(8000 - 100);
+    expect(t.text()).toContain('Chưa chia sẻ màn hình nào');
+    await t.pass(200);
+    expect(t.text()).not.toContain('Chưa chia sẻ màn hình nào');
+    expect(t.host.querySelector('.call-note')).toBeNull();
+    await press(t, 'share');
+    expect(t.text()).toContain('Chưa chia sẻ màn hình nào');
+  });
+
+  it('does not start the time again when something else changes meanwhile, and starts it again when the picker is closed once more', async () => {
+    const t = desk({ display: async (): Promise<MediaStream> => { throw new Error('no'); } });
+    await answered(t);
+    await press(t, 'share');
+    await t.pass(5000);
+    t.calls.frame({ kind: 'screen', id: ID, c: CHAT, on: false });   // the screen changes (not "nothing shared" itself)
+    await settle();
+    await t.pass(8000 - 5000 + 100);
+    expect(t.text()).not.toContain('Chưa chia sẻ màn hình nào');   // 8 s after it came, not after the change
+    await press(t, 'share');
+    await t.pass(5000);
+    await press(t, 'share');   // closed once more
+    await t.pass(5000);
+    expect(t.text()).toContain('Chưa chia sẻ màn hình nào');   // 5 s after the second, not 10 s after the first
+    await t.pass(8000 - 5000 + 100);
+    expect(t.text()).not.toContain('Chưa chia sẻ màn hình nào');
+  });
+
+  it('takes the "cannot" notes off by themselves too (a button that does nothing here), and clears them at once on the next press', async () => {
+    const old = setup({ api: api(false) });
+    await answered(old);
+    await press(old, 'share');
+    expect(old.text()).toContain('Mẹ chưa xem được màn hình');
+    await old.pass(8000 - 100);
+    expect(old.text()).toContain('Mẹ chưa xem được màn hình');
+    await old.pass(200);
+    expect(old.text()).not.toContain('Mẹ chưa xem được màn hình');
+    await press(old, 'share');
+    expect(old.text()).toContain('Mẹ chưa xem được màn hình');
+    await old.pass(8000 - 100);
+    await press(old, 'share');   // pressed again: the time starts again
+    await old.pass(8000 - 100);
+    expect(old.text()).toContain('Mẹ chưa xem được màn hình');
+  });
+
+  it('clears the last "cannot" at once when another button is pressed that works (the camera), without waiting for the time', async () => {
+    const old = setup({ api: api(false) });
+    await answered(old);
+    await press(old, 'share');
+    expect(old.text()).toContain('Mẹ chưa xem được màn hình');
+    await press(old, 'camera');
+    expect(old.cameras).toHaveLength(1);
+    expect(old.text()).not.toContain('Mẹ chưa xem được màn hình');
+  });
+
+  it('does not bring back an old "they are already sharing" line when they share again later', async () => {
+    const t = desk();
+    await answered(t);
+    t.calls.frame({ kind: 'screen', id: ID, c: CHAT, on: true });
+    await settle();
+    await press(t, 'share');   // refused: they are sharing
+    expect(t.text()).toContain('Mẹ đang chia sẻ màn hình');
+    t.calls.frame({ kind: 'screen', id: ID, c: CHAT, on: false });
+    await settle();
+    expect(t.text()).not.toContain('Mẹ đang chia sẻ màn hình');
+    await press(t, 'share');   // now it goes through
+    await press(t, 'share');   // and ends
+    t.calls.frame({ kind: 'screen', id: ID, c: CHAT, on: true });
+    await settle();
+    expect(t.host.querySelector('[role="alert"]')).toBeNull();   // no line about a press that was long ago
+  });
+
+  it('leaves no timer running when the call ends with a note on the screen', async () => {
+    const t = desk({ display: async (): Promise<MediaStream> => { throw new Error('no'); } });
+    await answered(t);
+    await press(t, 'share');
+    await press(t, 'hang');
+    await t.pass(16000);
+    expect(t.host.querySelector('.call-note')).toBeNull();
+  });
+
   it('tells the person called that the old device may be theirs, not the caller\'s', async () => {
     const t = setup({ api: api(false) });
     await pickedUp(t);
