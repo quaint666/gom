@@ -929,6 +929,16 @@ export const en: Strings = {
     version: (version: string): string => `Version ${version}`,
     latest: (version: string): string => `Latest: v${version}`,
     releases: [
+      { version: '3.4.0', items: [
+        'A Linux app for Debian, Ubuntu and Fedora: download it from Gom\u2019s releases page on GitHub. Settings tells you when a newer one is out.',
+        'When Gom cannot be reached, a clear screen says whether it is your network or Gom, and tries again by itself. The Android and Linux apps have it too.',
+        'When the connection drops, one bar across the whole window says so, with a "Try again" button.',
+        'The sign-in, sign-up and invite screens have a language choice at the bottom.',
+        'On a computer, a shared screen fills the call window; the name and buttons fade away until you move the mouse.',
+        'A note in a call that something did not work goes away by itself.',
+        'The name and size of a file on your own message are easier to read.',
+        'Invite links open in the Android app once Gom\u2019s server is set up for it. For the changes in the Android app, update Gom from Google Play.',
+      ] },
       { version: '3.3.2', items: [
         'Fixed: after a network change (Wi-Fi to mobile data) a call could stay on "Reconnecting" and then end.',
         'Sound shared from a computer is clearer and fuller. If it stops, the person sharing is told.',

@@ -1,1 +1,1 @@
-Calls recover after a network change. The screen stays on for video and shared screens. Shared phone sound comes back if Android drops it. Also: clearer shared sound, a simpler way to remove a message, drafts and an unread filter, voice speed, and small fixes.
+Invite links open in the app. When Gom cannot be reached, a clear screen says why and tries again by itself. Also: a Linux app, a larger shared screen on computers, a language choice on the sign-in screens, and small fixes.

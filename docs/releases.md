@@ -56,6 +56,28 @@ Between releases, staging may run newer code than its number says: the number mo
 
 ## What's new
 
+### 3.4.0 (17 December 2026)
+
+The Linux desktop app, offline screens on every client, and invite links in the Android app (#473 to #500). **The Linux app** (`desktop/`,
+`docs/desktop.md`) is the same pages in an Electron window with a tray, notifications, screen sharing with one app's sound, a call alert with
+Mute and Hang up (and `gom-desktop --toggle-mute`), start at sign-in, recovery, a "cannot connect" page and a pasted invite that lands on the
+join page; its deb and rpm are attached to this release with `SHA256SUMS`, and Settings tells the person when the server is newer than the app.
+**Offline:** one bar across the web window; a "no connection" page with two cases (no network, Gom not answering) and the same tries on the web, in
+the Linux app and in the Android app; 502, 503, 504 and 530 count as the server being away; the server closes its sockets with 1012 on a stop. A language
+choice at the foot of the sign-in, sign-up, invite, reset and dead-link screens. Calls: on a computer a shared screen fills the call box with the
+name and buttons fading over it; a note about what did not work goes by itself after 8 s. A file card on your own message is readable in every colour.
+The setup guide and the welcome page point a Linux computer to the download.
+**Android:** the app's own "can't reach Gom" screen, and https App Links for `/join/` links (version code 30400). **Before the links open in the app,
+the production server needs two settings** (`docs/configuration.md`, "Opening invite links in the Android app"): `AppLinks__AndroidPackage` and
+`AppLinks__AndroidFingerprints__0`, the Play app signing key's SHA-256; without them the server answers 404 for the file and links open the browser.
+No migration, no new permission. The Linux packages are unsigned and not in an `apt` or `dnf` source yet; the AUR package is written and not uploaded.
+
+Checked: the page's, the server's, the desktop's (176) and the app's tests, with deliberate breaks for each new one; the packages installed and
+run in clean Debian 13, Ubuntu 24.04 and 26.04, Fedora 44 and 45 and Arch (CI); the web offline page in real Chrome with a service worker and a
+proxy answering 530 (back to the app 13 s after the server returned); the Linux app on Ubuntu 24.04 GNOME Wayland; the Android offline screen and
+the `/join/` link on an emulator. Not seen: Android's real App Links check against the live file (needs the deploy and a Play install); Plasma and
+Ubuntu 26.04's desktop; typing Vietnamese and the keyring in the Linux app; Safari and Firefox.
+
 ### 3.3.2 (15 December 2026)
 
 Fixes and small comforts (#464 to #471), numbered a patch so people get them at once (H); what to try on it is `docs/testing.md`.
