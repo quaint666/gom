@@ -30,7 +30,7 @@ user's config folder (`~/.config/Gom/`). Nothing is built in. For a run that mus
   the call is answered, declined or over (critical, never timing out, silent because the page rings by itself) with Answer and Decline;
   the buttons ask the page to do what its own do (`{t:'call', do}`), Answer brings the window forward, and so does a click on the alert.
   It follows the notifications choice and the level (at "nothing" it says "Incoming call" with no name), and there is none when the
-  window is already in front. While a call is on, the tray menu has Mute (a checkbox that follows the page) and Hang up. Seen working on
+  window is already in front. While a call is on, the tray menu has Mute (a checkbox that follows the page) and Hang up. A key bound to `gom-desktop --toggle-mute` (set in the desktop's own keyboard settings; the app has no global shortcut of its own, since Wayland has no portable way to grab one) mutes or unmutes the call: the running app takes the second start's word, presses the page's Mute, shows no window, and the second start ends. With no call on, or no Gom running, it does nothing (`src/command.ts`). Seen working on
   GNOME 46 (Wayland): the alert stays on screen, its buttons deliver, a click brings a hidden or hidden-behind window forward, and the
   ring plays from a window closed to the tray. A desktop whose notification area does not advertise `actions` shows the alert without
   buttons (a click still raises the window), and Wayland may only flash an icon instead of raising (`src/callalert.ts`).

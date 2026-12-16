@@ -33,6 +33,17 @@ const post = (k, v) => fetch('/report', { method: 'POST', body: JSON.stringify({
   location.href = location.origin.replace('127.0.0.1', '127.0.0.2') + '/third';   // a web address that is not allowed: the system's, not the window's
   await new Promise((r) => setTimeout(r, 1500));
   await post('stayed', location.href === before);
+  // No call yet: a second start with --toggle-mute (run by the test) must not press anything. The page waits for the test's word.
+  let idleMutes = 0;
+  d.listen((m) => { if (JSON.parse(m).do === 'mute') idleMutes++; });
+  await post('idleReady', true);
+  while ((await (await fetch('/proceed')).text()) !== 'yes') await new Promise((r) => setTimeout(r, 200));
+  await post('idleMutes', idleMutes);
+  // A call is on: a second start of the program with --toggle-mute (run by the test) must reach this page as the Mute button.
+  d.postMessage(JSON.stringify({ t: 'call', s: 'active', name: 'Mai', video: false, muted: false }));
+  await post('callOn', true);
+  const mute = await new Promise((resolve) => { d.listen((m) => { if (JSON.parse(m).do === 'mute') resolve('mute'); }); setTimeout(() => resolve('none'), 40000); });
+  await post('muteAsked', mute);
   await post('done', true);
   location.href = location.origin.replace('127.0.0.1', 'localhost') + '/other';
 })();
@@ -63,6 +74,9 @@ describe.skipIf(!haveXvfb)('the shell, launched', () => {
   let userData = '';
   let opened = '';   // what the shell handed to the system (a stand-in xdg-open writes it here)
   let port = 0;
+  let proceed = false;   // the test's word to the page that the quiet start has ended
+  let quietStatus: number | null = -1;   // how a start with --toggle-mute and no running program ended
+  let secondStatus: number | null = -1;   // how the second start ended
 
   const waitFor = async (key: string, ms: number): Promise<void> => {
     const until = Date.now() + ms;
@@ -125,6 +139,7 @@ describe.skipIf(!haveXvfb)('the shell, launched', () => {
         });
         return;
       }
+      if (request.url === '/proceed') { response.end(proceed ? 'yes' : 'no'); return; }
       response.setHeader('content-type', 'text/html');
       response.end(request.url === '/other' ? PAGE_B : request.url === '/third' ? PAGE_THIRD : PAGE_A);
     });
@@ -147,7 +162,22 @@ describe.skipIf(!haveXvfb)('the shell, launched', () => {
       await waitForCount('displayAsked', 2, 60_000);
       await inPicker(debugPort, press('[data-cancel]'), [first]);
     })();
-    await Promise.all([waitFor('otherDone', 150_000), clicks]);
+    // The person's other part: a key bound to `gom-desktop --toggle-mute` starts the program a second time, which hands over and ends.
+    const toggled = (async () => {
+      const start = (data: string): ReturnType<typeof spawnSync> => spawnSync('xvfb-run', ['-a', './node_modules/.bin/electron', '.', `--user-data-dir=${data}`, '--toggle-mute'], {
+        cwd: new URL('..', import.meta.url).pathname, encoding: 'utf8', timeout: 60_000, env: { ...process.env, GOM_LANGUAGE: 'en' },
+      });
+      await waitFor('idleReady', 150_000);
+      start(userData);   // a call is not on: nothing to press
+      proceed = true;
+      await waitFor('callOn', 150_000);
+      secondStatus = start(userData).status;
+      // No program is running under this other folder: the start has nothing to mute and ends at once, with no window.
+      const lone = mkdtempSync(join(tmpdir(), 'gom-lone-'));
+      quietStatus = start(lone).status;
+      rmSync(lone, { recursive: true, force: true });
+    })();
+    await Promise.all([waitFor('otherDone', 150_000), clicks, toggled]);
   }, 200_000);
 
   afterAll(() => {
@@ -164,7 +194,7 @@ describe.skipIf(!haveXvfb)('the shell, launched', () => {
   });
 
   it('keeps a choice the page changes, answers it, and ignores a message it cannot read', () => {
-    const heard = got('heard').map((m) => JSON.parse(m as string) as Record<string, unknown>);
+    const heard = got('heard').map((m) => JSON.parse(m as string) as Record<string, unknown>).filter((m) => m['t'] !== 'call');
     expect(heard).toHaveLength(2);   // the hello and the change: not json, and the notification, are not answered
     expect(heard[1]).toEqual({ t: 'settings', notifications: true, level: 'name', closeToTray: true, startAtLogin: false });
     const file = JSON.parse(readFileSync(join(userData, 'config.json'), 'utf8')) as Record<string, unknown>;
@@ -186,6 +216,16 @@ describe.skipIf(!haveXvfb)('the shell, launched', () => {
     const file = JSON.parse(readFileSync(join(userData, 'config.json'), 'utf8')) as Record<string, unknown>;
     expect(file['level']).toBe('name');            // what the server's page chose; the other origin's "nothing" was not taken
     expect(file['closeToTray']).toBe(true);
+  });
+
+  it('turns a second start with --toggle-mute into the Mute button on the page, and the second start ends by itself', () => {
+    expect(got('muteAsked')).toEqual(['mute']);
+    expect(secondStatus).toBe(0);
+  });
+
+  it('presses nothing when no call is on, and a start with --toggle-mute that finds no running program ends at once', () => {
+    expect(got('idleMutes')).toEqual([0]);
+    expect(quietStatus).toBe(0);
   });
 
   it('keeps the window on the server\'s pages: a web address that is not allowed goes to the system, and the window stays', () => {
