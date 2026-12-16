@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { BrowserWindow, Menu, app, dialog, ipcMain, session, shell, type IpcMainInvokeEvent } from 'electron';
 import { parseAddress } from './address.js';
+import { isToggleMute } from './command.js';
 import { HIDDEN_FLAG, autostartPath, setAutostart } from './autostart.js';
 import { handleFromPage, type Bridge } from './bridge.js';
 import { createCallAlert } from './callalert.js';
@@ -39,6 +40,8 @@ const DISMISSED = 2;
  */
 export function startShell(): void {
   if (!app.requestSingleInstanceLock()) { app.quit(); return; }
+  // Started only to mute a call, and no Gom is running: there is no call to mute, and nothing to open.
+  if (isToggleMute(process.argv)) { app.quit(); return; }
 
   const here = import.meta.dirname;
   const language = pickLanguage(app.getLocale(), process.env['GOM_LANGUAGE']);
@@ -83,6 +86,7 @@ export function startShell(): void {
     const frame = win.webContents.mainFrame;
     if (mayUseBridge(frame.origin, effective.server)) frame.send(CHANNEL, message);
   };
+  let callActive = false;
   const retitle = (): void => { win?.setTitle(unread > 0 ? `(${unread}) ${pageTitle}` : pageTitle); };
   const quit = (): void => { quitting = true; app.quit(); };
   const showMain = (): void => {
@@ -150,7 +154,7 @@ export function startShell(): void {
     unread(count) { unread = count; tray?.refresh(settings(), count); retitle(); },
     hello: (version) => shareSound.pageSays(version),
     soundOff: () => { void shareSound.stop(); },
-    call(state) { callAlert.update(state); tray?.setCall({ active: state.s === 'active', muted: state.muted }); },
+    call(state) { callActive = state.s === 'active'; callAlert.update(state); tray?.setCall({ active: state.s === 'active', muted: state.muted }); },
     send,
   };
 
@@ -272,7 +276,8 @@ export function startShell(): void {
     if (mayUseBridge(event.senderFrame?.origin ?? null, effective.server)) handleFromPage(bridge, data);
   });
 
-  app.on('second-instance', () => showMain());
+  // `gom-desktop --toggle-mute` (a key bound by the person in the desktop's own settings) presses the call's Mute button and shows nothing.
+  app.on('second-instance', (_event, argv) => { if (!isToggleMute(argv)) showMain(); else if (callActive) send(callMessage('mute')); });
   app.on('before-quit', () => { quitting = true; notifier.clearAll(); callAlert.clear(); void shareSound.stop(); });
   // Closing the window hides it or quits through `leave`; the app is not ended by the last window closing.
   app.on('window-all-closed', () => undefined);
