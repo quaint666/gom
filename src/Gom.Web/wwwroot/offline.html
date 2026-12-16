@@ -9,10 +9,18 @@
 <link rel="stylesheet" href="/css/gom.css">
 </head>
 <body>
-<main class="page">
-  <h1>Mất kết nối</h1>
-  <p class="lead">Gom cần mạng để mở tin nhắn. Hãy kiểm tra kết nối rồi thử lại.</p>
-  <a class="btn" href="/" data-retry>Thử lại</a>
+<main class="page center">
+  <div class="empty">
+    <!-- Two cases, one shown by offline.js: the device has no network, or Gom's server does not answer (the default, as it is also what a page without script says). -->
+    <div class="big-icon" data-case="network" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 8.8a15 15 0 0120 0"></path><path d="M5 12.5a10 10 0 0114 0"></path><path d="M8.5 16a5 5 0 017 0"></path><path d="M12 19.5h.01"></path><path d="M3 3l18 18"></path></svg></div>
+    <div class="big-icon" data-case="server"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3a9 9 0 100 18 9 9 0 000-18z"></path><path d="M12 7v5l3 2"></path></svg></div>
+    <h2 data-case="network" hidden>Chưa có mạng</h2>
+    <h2 data-case="server">Gom đang nghỉ một chút</h2>
+    <p class="lead" data-case="network" hidden>Gom cần mạng để mở tin nhắn. Kiểm tra kết nối rồi thử lại.</p>
+    <p class="lead" data-case="server">Máy chủ chưa trả lời, có thể đang bảo trì.</p>
+    <a class="btn" href="/" data-retry>Thử lại</a>
+    <p class="hint" data-status role="status"></p>
+  </div>
 </main>
 <script src="/offline.js"></script>
 </body>

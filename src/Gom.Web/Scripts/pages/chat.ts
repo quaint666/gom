@@ -336,7 +336,12 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   const hiddenMatches = (q: string): Conversation[] => q.trim() === '' ? [] : (chats ?? []).filter((c) => c.hidden === true && matches(c.title ?? '', q));
   const hiddenLabel = () => html`<h3 class="hidden-label" data-hidden-label>${say.chat.hiddenLabel}</h3>`;
 
-  const banner = () => offline ? html`<div class="warn" role="status">${icons.wifiOff()}<span>${say.chat.offline}</span></div>` : nothing;
+  /** The browser can say it is offline long before the socket notices (up to a minute and a half): either one shows the bar. */
+  const isOffline = (): boolean => offline || !navigator.onLine;
+  /** One bar across the whole window, above both panes, with a way to try again now. */
+  const banner = () => isOffline()
+    ? html`<div class="warn" role="status">${icons.wifiOff()}<span>${say.chat.offline}</span><button class="linkish" type="button" data-retry @click=${() => live?.retryNow()}>${say.common.retry}</button></div>`
+    : nothing;
 
   const empty = () => html`
     <div class="empty">
@@ -516,7 +521,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
           ${c === undefined ? nothing : html`<button class="ib info-btn" type="button" data-info aria-label=${say.chat.info} title=${say.chat.info} aria-pressed=${infoOpen ? 'true' : 'false'} @click=${toggleInfo}>${icons.info()}</button>
             <button class="ib info-page-btn" type="button" data-info-page-open aria-label=${say.chat.info} title=${say.chat.info} @click=${openInfoPage}>${icons.info()}</button>`}
         </header>
-        ${banner()}
         ${search.view()}
         ${pinBar(t)}
         <div class="backdrop" data-pattern=${c?.myPattern ?? c?.pattern ?? storedPattern()}>
@@ -620,6 +624,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
 
   const view = () => html`
     <div class="chat" data-pane=${openId === null ? 'list' : 'thread'} data-infostate=${infoOpen && openId !== null ? 'open' : 'closed'}>
+      ${banner()}
       <section class="list-pane">
         <header class="bar">
           <a class="brand" href="/" aria-label=${say.chat.home} @click=${onHome}>${icons.logo()}<span>Gom</span></a>
@@ -630,7 +635,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
               .value=${liveValue(filter)} @input=${(e: Event) => { filter = (e.target as HTMLInputElement).value; update(); loadFriends(); }}
               @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') { filter = ''; update(); } }}></div>`}
         ${chats === null || chats.length === 0 || filter.trim() !== '' ? nothing : html`<div class="list-filter">${listFilter.control()}</div>`}
-        ${banner()}
         ${pushOffer.view()}
         ${errorBox(error)}
         ${notice === '' ? nothing : html`<p class="note" role="status">${notice}</p>`}
@@ -1428,7 +1432,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   // The window comes to the front without having been hidden (another window was over it).
   addEventListener('focus', () => { if (openId !== null && deps.visible()) { markRead(openId); deps.clearNotifications?.(openId); } });
 
-  addEventListener('online', () => { live?.retryNow(); outbox.retryAll(); });
+  addEventListener('online', () => { update(); live?.retryNow(); outbox.retryAll(); });
+  addEventListener('offline', () => update());
   // The keyboard opening shortens the window: someone reading the newest messages keeps them in view (they would sit behind the keyboard), as in Zalo.
   const keepEnd = (): void => {
     const box = root.querySelector<HTMLElement>('.msgs');

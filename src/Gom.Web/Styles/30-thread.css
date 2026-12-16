@@ -98,6 +98,10 @@ button.mention { padding: 0; border: 0; background: none; color: var(--link); fo
 }
 
 .warn { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--warn-bg); color: var(--warn-text); border-block-end: 1px solid var(--warn-border); font-size: 14px; }
+/* The offline bar is one row across the whole window (both panes), above them; with it the panes move down to the second row. */
+.chat:has(> .warn) { grid-template-rows: auto minmax(0, 1fr); }
+.chat > .warn { grid-column: 1 / -1; }
+.warn .linkish { margin-inline-start: auto; flex: none; min-block-size: 0; color: inherit; }
 /* the one-time offer of notifications, under the list's search */
 .pushbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 6px 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 16px; background: var(--tint); font-size: 14px; }
 .pushbar > span { flex: 1 1 calc(100% - 40px); }   /* the words take the first line, the buttons go under them together */

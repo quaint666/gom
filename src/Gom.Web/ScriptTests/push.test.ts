@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApi } from '../Scripts/api.js';
 import { mountSettings } from '../Scripts/pages/settings.js';
 import { createPusher, SUBSCRIBE_WAIT_MS, type Pusher, type PushSupport } from '../Scripts/push.js';
@@ -314,6 +314,16 @@ describe('service worker: no connection', () => {
     expect(await worker([], async () => { throw new TypeError('offline'); }).answer(PAGE)).toBe('kept /offline.html');
   });
 
+  it('gives the "no connection" page for what Cloudflare and the server say when Gom is away (502, 503, 504, 530), and the page for any other answer', async () => {
+    for (const status of [502, 503, 504, 530]) {
+      expect(await worker([], async () => new Response('Cloudflare', { status })).answer(PAGE)).toBe('kept /offline.html');
+    }
+    for (const status of [200, 302, 401, 404, 500]) {
+      const page = new Response('the page', { status });
+      expect(await worker([], async () => page).answer(PAGE)).toBe(page);
+    }
+  });
+
   it('stops waiting for a page that hangs, and gives the "no connection" page after 8 seconds', async () => {
     vi.useFakeTimers();
     try {
@@ -349,16 +359,31 @@ describe('service worker: no connection', () => {
     expect(await worker([], async () => fresh, [CSS]).answer({ url: CSS, mode: 'no-cors' })).toBe(fresh);
     expect(await worker([], async () => { throw new TypeError('offline'); }, [CSS]).answer({ url: CSS, mode: 'no-cors' })).toBe(`kept ${CSS}`);
   });
+
+  it('gives a stored copy of a file, not the error page, when the server says it is away (the "no connection" page needs its styles and script)', async () => {
+    const CSS = 'https://gom.test/css/gom.css';
+    for (const status of [502, 503, 504, 530]) {
+      expect(await worker([], async () => new Response('Cloudflare', { status }), [CSS]).answer({ url: CSS, mode: 'no-cors' })).toBe(`kept ${CSS}`);
+    }
+    const fine = new Response('fresh', { status: 200 });
+    expect(await worker([], async () => fine, [CSS]).answer({ url: CSS, mode: 'no-cors' })).toBe(fine);
+  });
 });
 
 describe('the "no connection" page', () => {
-  function run() {
-    document.body.innerHTML = '<a href="/" data-retry>Thử lại</a>';
+  function run(opts: { onLine?: boolean; fetchFn?: (url: string, init: unknown) => Promise<{ status: number; body?: { cancel(): Promise<void> } }> } = {}) {
+    document.body.innerHTML = `<div data-case="network" hidden></div><div data-case="server"></div><a href="/" data-retry>Thử lại</a><p data-status></p>`;
     const listeners: Record<string, () => void> = {};
-    const location = { reload: vi.fn() };
-    new Function('document', 'location', 'addEventListener', offlineSource)(document, location, (type: string, fn: () => void) => { listeners[type] = fn; });
-    return { location, listeners };
+    const location = { reload: vi.fn(), href: 'https://gom.test/c/abc' };
+    const fetchFn = vi.fn(opts.fetchFn ?? (async () => { throw new TypeError('offline'); }));
+    new Function('document', 'location', 'addEventListener', 'navigator', 'fetch', offlineSource)(document, location, (type: string, fn: () => void) => { listeners[type] = fn; }, { onLine: opts.onLine ?? true }, fetchFn);
+    return { location, listeners, fetchFn };
   }
+  const status = () => document.querySelector('[data-status]')!.textContent;
+  const shown = () => [...document.querySelectorAll('[data-case]')].filter((e) => !(e as HTMLElement).hidden).map((e) => (e as HTMLElement).dataset['case']);
+
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
 
   it('tries the same address again, not the home page, when "Thử lại" is tapped', () => {
     const { location } = run();
@@ -372,6 +397,43 @@ describe('the "no connection" page', () => {
     const { location, listeners } = run();
     listeners['online']!();
     expect(location.reload).toHaveBeenCalledOnce();
+  });
+
+  it('says "no network" when the device is offline, and "Gom is resting" when the network is there', () => {
+    run({ onLine: false });
+    expect(shown()).toEqual(['network']);
+    run({ onLine: true });
+    expect(shown()).toEqual(['server']);
+  });
+
+  it('counts down to a try, and tries after 1, 5, 15 and then every 60 seconds, without reloading while the server stays away', async () => {
+    const { location, fetchFn } = run();
+    expect(status()).toBe('Tự thử lại sau 1 giây');
+    const waits: number[] = [];
+    for (const wait of [1, 5, 15, 60, 60]) {
+      const before = fetchFn.mock.calls.length;
+      await vi.advanceTimersByTimeAsync((wait - 1) * 1000 + 500);
+      expect(fetchFn.mock.calls.length).toBe(before);   // still waiting
+      await vi.advanceTimersByTimeAsync(600);
+      expect(fetchFn.mock.calls.length).toBe(before + 1);
+      waits.push(wait);
+    }
+    expect(waits).toEqual([1, 5, 15, 60, 60]);
+    expect(location.reload).not.toHaveBeenCalled();
+  });
+
+  it('keeps waiting when the server answers that it is away (502, 503, 504, 530), and reloads on any other answer', async () => {
+    for (const away of [502, 503, 504, 530]) {
+      const { location } = run({ fetchFn: async () => ({ status: away }) });
+      await vi.advanceTimersByTimeAsync(1600);
+      expect(location.reload).not.toHaveBeenCalled();
+    }
+    for (const fine of [200, 302, 401, 404]) {
+      const { location, fetchFn } = run({ fetchFn: async () => ({ status: fine }) });
+      await vi.advanceTimersByTimeAsync(1600);
+      expect(location.reload).toHaveBeenCalledOnce();
+      expect(fetchFn).toHaveBeenCalledWith('https://gom.test/c/abc', { cache: 'no-store' });
+    }
   });
 });
 

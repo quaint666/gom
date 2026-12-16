@@ -170,6 +170,9 @@ builder.Services.AddHostedService<OwnerSeedingService>();
 builder.Services.AddHostedService<Gom.Web.Chat.AnnouncementsSeedingService>();   // after the owner exists
 
 var app = builder.Build();
+// A server that is stopping (a deploy, a restart) tells its sockets, so every page reconnects by itself at once. Without this they stay open
+// until Kestrel's 30 s shutdown wait ends (seen with a real page: the bar came 30 s after the stop), or are found dead a minute later.
+app.Lifetime.ApplicationStopping.Register(() => app.Services.GetRequiredService<ConnectionRegistry>().CloseAll(ConnectionRegistry.ServerRestarting, "server restarting"));
 Stickers.Load(app.Environment.WebRootPath);   // the sticker pictures are the list of stickers
 if (serverLimits.Warning(ServerLimits.OpenFilesLimit()) is { } limitWarning) app.Logger.LogWarning("{Warning}", limitWarning);
 

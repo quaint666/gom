@@ -75,7 +75,8 @@ public class InstallableTests(WebApplicationFactory<Program> factory) : IClassFi
         using var offline = await client.GetAsync("/offline.html", cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, offline.StatusCode);
         var page = await offline.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
-        Assert.Contains("Mất kết nối", page);
+        Assert.Contains("Chưa có mạng", page);
+        Assert.Contains("Gom đang nghỉ một chút", page);
         // "Thử lại" loads the same address again through this script; the page policy allows only scripts of our own.
         Assert.Contains("<script src=\"/offline.js\"></script>", page);
         using var script = await client.GetAsync("/offline.js", cancellationToken: TestContext.Current.CancellationToken);

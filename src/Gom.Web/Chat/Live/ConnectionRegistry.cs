@@ -8,6 +8,9 @@ public sealed class ConnectionRegistry(IOptions<ChatOptions> options)
     /// <summary>The close code that tells a device its session is over: go to sign-in, do not reconnect.</summary>
     public const int SessionEnded = 4401;
 
+    /// <summary>The close code that tells a device the server is stopping (a deploy, a restart): it reconnects by itself, with the page's usual waits.</summary>
+    public const int ServerRestarting = 1012;
+
     private readonly Dictionary<Guid, List<Connection>> _byUser = [];
     private readonly Lock _gate = new();
 
@@ -46,6 +49,14 @@ public sealed class ConnectionRegistry(IOptions<ChatOptions> options)
         Connection[] hit;
         lock (_gate) hit = [.. _byUser.Values.SelectMany(l => l).Where(c => c.SessionId == sessionId)];
         foreach (var c in hit) c.Close(SessionEnded, "session ended");
+    }
+
+    /// <summary>Ends every socket with one code. A server that stops says so, so pages notice at once and not after Kestrel's shutdown wait or a minute of silence.</summary>
+    public void CloseAll(int code, string reason)
+    {
+        Connection[] all;
+        lock (_gate) all = [.. _byUser.Values.SelectMany(l => l)];
+        foreach (var c in all) c.Close(code, reason);
     }
 
     /// <summary>Ends every socket of a person, except those of one session (the device that is changing its own password).</summary>
