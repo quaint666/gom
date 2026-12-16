@@ -29,20 +29,23 @@ learn from, never to copy. Communities have several conversations at once, and t
    addresses: accepted. A blocked pair hear each other through the relay; the one who blocked is warned and can mute.
 
 ## Approaches: how a thread is stored
-- **A. A conversation with a parent group (picked, my call).** Its own `last_seq`, so sending, history, unread, mute, search and delivery
+- **A. A conversation with a parent group (picked).** Its own `last_seq`, so sending, history, unread, mute, search and delivery
   are the code that exists. Cost: membership must follow the group's, and every place that lists conversations must leave threads out.
 - **B. A `thread_id` on messages in the group's own stream.** No new membership. Cost: read positions, unread counts, mute and history
   paging all need a second version.
 
 Rooms are not conversations: a table of rooms, who is in one held by the server (as a 1:1 call's holder is), set-up data in memory.
 
-## Open (my lean first)
-1. **A 1:1 call to someone in a room.** They get "busy" and a missed call (agreed 2026-12-13); a mockup later showed it ringing. Lean: busy.
-2. **Thread notifications.** Lean: only for people who wrote in it or are mentioned; others see the unread count. A group's mute covers
-   its threads.
-3. **Ending a thread.** Lean: closed by its starter, the leader or a deputy; read-only under "Đã đóng", can be reopened, never by itself.
-4. **Encryption** (`docs/encryption.md`) is per conversation. With approach A an encrypted group's threads need the group's keys or their
-   own. Not designed; settle it before either is built.
+## Settled (H, 2026-12-16)
+- **A 1:1 call to someone in a room** gets "busy" and a missed call.
+- **Thread notifications** go only to people who wrote in the thread or are mentioned; others see the unread count. A group's mute covers
+  its threads.
+- **A thread ends** when its starter, the leader or a deputy closes it: read-only under "Đã đóng", can be reopened, never by itself.
+- **Threads are stored** as approach A.
+
+## Open
+- **Encryption** (`docs/encryption.md`) is per conversation. An encrypted group's threads need the group's keys or their own. Not
+  designed; settle it before either is built.
 
 ## Build order
 1. Threads: server, then pages. The Android app gets them through its pages; only its notifications change.
