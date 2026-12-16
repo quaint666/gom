@@ -479,11 +479,12 @@ describe('the "no connection" page', () => {
   });
 
   it('is English in offline.html itself (a browser without the script), the same words as the script\'s English', () => {
-    const body = offlineHtml.slice(offlineHtml.indexOf('<body>') + 6, offlineHtml.indexOf('</body>')).replace(/<script[^>]*><\/script>/, '');
-    document.body.innerHTML = body;
+    const page = new DOMParser().parseFromString(offlineHtml, 'text/html');
+    for (const script of page.querySelectorAll('script')) script.remove();   // the script is run by the test itself
+    document.body.replaceChildren(...page.body.childNodes);
     const before = [...document.querySelectorAll('[data-k]')].map((e) => e.textContent);
     expect(before.length).toBeGreaterThan(4);
-    expect(offlineHtml).toContain('<html lang="en">');
+    expect(page.documentElement.lang).toBe('en');
     start({ browser: 'en-US' });
     expect([...document.querySelectorAll('[data-k]')].map((e) => e.textContent)).toEqual(before);
     expect(document.title).toBe('Gom: no connection');
