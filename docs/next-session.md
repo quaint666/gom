@@ -270,10 +270,12 @@ packs; the background names; videos from another phone.
   WebKit has no `MediaRecorder`, so Gom rightly shows no microphone there.
 - `autocomplete="one-time-code"` offering the two-step code from a notification.
 
-- **Dependabot's security updates for npm in `desktop/`** (`minimatch`, `tar`, `glob`) fail, and will keep failing: they are nested in
-  `electron-builder` 26, whose update would have to downgrade it, and they run only when the packages are built, not in the app (H,
-  2026-12-15: wait for electron-builder 27; then bump it and run the container checks again). `@types/node` was bumped to 26 by
-  Dependabot although the decision (2026-12-15) is types matching Electron's Node (24).
+- **Dependabot's security alerts for npm in `desktop/`** (21 on 2026-12-17: `tar` 18, `minimatch` 2, `glob` 1; all development-only, nested in
+  `electron-builder` 26, which runs when the packages are built and is not in the app). `tar` is forced to 8.1.9 by an `overrides` entry in
+  `desktop/package.json` (H, 2026-12-17): electron-builder uses it only to unpack tool archives of targets Gom does not build, and the deb
+  built and every test passed with it. The other three stay: `minimatch` 10 and `glob` 7 cannot be forced, as `@electron/asar` calls their old
+  interfaces and breaks packaging (tried). Wait for electron-builder 27 (alpha now), then drop the override, bump it and run the container
+  checks again. `@types/node` was bumped to 26 by Dependabot although the decision (2026-12-15) is types matching Electron's Node (24).
 - **The Linux desktop app:** Wayland (the window, the portal's screen share), the tray on GNOME, a click on a real notification, typing
   Vietnamese, the keyring, the Wayland screen share and sound in it, and a package installed on Debian, Ubuntu, Fedora or Arch (nothing is packaged yet).
   Seen: the window on X11 under a virtual display, the real shell against a stand-in server (`desktop/tests/launch.test.ts`), and a
