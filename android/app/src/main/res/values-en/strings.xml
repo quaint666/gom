@@ -78,7 +78,10 @@
     <string name="offline_server_title">Gom is taking a short rest</string>
     <string name="offline_server_text">The server is not answering. It may be down for maintenance.</string>
     <string name="offline_retry">Try again</string>
-    <string name="offline_retry_in">Trying again in %1$d s</string>
+    <plurals name="offline_retry_in">
+        <item quantity="one">Trying again in %1$d second</item>
+        <item quantity="other">Trying again in %1$d seconds</item>
+    </plurals>
     <string name="offline_trying">Trying again…</string>
     <string name="share_nothing">What was shared could not be read.</string>
     <string name="reply">Reply</string>

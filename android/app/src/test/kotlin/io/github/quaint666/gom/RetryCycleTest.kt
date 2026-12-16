@@ -116,6 +116,26 @@ class RetryCycleTest {
         assertTrue(ticker.waiting)
     }
 
+    @Test fun coming_back_while_a_try_is_still_on_its_way_does_not_start_another_countdown() {
+        cycle.failed(); ticker.advance(1)   // trying
+        cycle.pause()
+        cycle.resume(showing = true)
+        assertFalse(ticker.waiting)
+        assertEquals(1, tries)
+        cycle.failed()   // that try failed: now the next step
+        assertTrue(ticker.waiting)
+    }
+
+    @Test fun coming_back_twice_counts_down_once() {
+        cycle.failed(); cycle.pause()
+        said.clear()
+        cycle.resume(showing = true)
+        cycle.resume(showing = true)
+        assertEquals(listOf<RetryStatus>(RetryStatus.Waiting(1)), said)
+        ticker.advance(1)
+        assertEquals(1, tries)
+    }
+
     @Test fun coming_back_to_a_page_that_is_not_showing_the_screen_does_nothing() {
         cycle.pause()
         cycle.resume(showing = false)

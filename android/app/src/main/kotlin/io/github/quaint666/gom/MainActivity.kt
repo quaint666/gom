@@ -319,7 +319,6 @@ class MainActivity : ComponentActivity() {
             }
 
             // A load that ends without having failed takes the screen away (the web view says "finished" for a page that failed too).
-            override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) { offline.loadStarted() }
             override fun onPageFinished(view: WebView, url: String?) { offline.loadFinished() }
 
             // The page's renderer died (Android reclaimed it): start again rather than let the app close.

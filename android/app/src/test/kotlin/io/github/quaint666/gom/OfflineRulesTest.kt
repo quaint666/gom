@@ -23,6 +23,17 @@ class OfflineRulesTest {
         assertEquals(OfflineRules.Cause.SERVER, OfflineRules.causeOf(true))
     }
 
+    @Test fun a_failure_is_held_until_the_load_that_ends_takes_it_even_when_it_came_before_the_load_started() {
+        val outcome = LoadOutcome()
+        outcome.fail()   // an HTTP error: told before the page starts
+        assertTrue(outcome.end())
+        assertFalse(outcome.end())   // the next load starts clean
+        assertFalse(LoadOutcome().end())
+        outcome.fail(); outcome.fail()
+        assertTrue(outcome.end())
+        assertFalse(outcome.end())
+    }
+
     @Test fun the_steps_are_the_web_pages() {
         // offline.js: const STEPS = [1, 5, 15, 60]; const AWAY = [502, 503, 504, 530]
         val js = java.io.File("../../src/Gom.Web/wwwroot/offline.js").readText()

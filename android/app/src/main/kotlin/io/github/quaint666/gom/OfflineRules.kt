@@ -22,3 +22,21 @@ object OfflineRules {
 
     fun causeOf(hasNetwork: Boolean): Cause = if (hasNetwork) Cause.SERVER else Cause.NETWORK
 }
+
+/**
+ * Whether the load that is ending failed. The web view says "finished" for a page that failed too, and for an HTTP error it tells the
+ * app BEFORE it says the page started (seen on an emulator, 2026-12-16), so a failure is held until the load that ends takes it: not
+ * cleared when a load starts.
+ */
+class LoadOutcome {
+    private var failed = false
+
+    fun fail() { failed = true }
+
+    /** A load ended: whether it had failed. The next load starts clean. */
+    fun end(): Boolean {
+        val had = failed
+        failed = false
+        return had
+    }
+}

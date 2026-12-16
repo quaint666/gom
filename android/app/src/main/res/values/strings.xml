@@ -79,7 +79,9 @@
     <string name="offline_server_title">Gom đang nghỉ một chút</string>
     <string name="offline_server_text">Máy chủ chưa trả lời, có thể đang bảo trì.</string>
     <string name="offline_retry">Thử lại</string>
-    <string name="offline_retry_in">Tự thử lại sau %1$d giây</string>
+    <plurals name="offline_retry_in">
+        <item quantity="other">Tự thử lại sau %1$d giây</item>
+    </plurals>
     <string name="offline_trying">Đang thử lại…</string>
     <string name="share_nothing">Không đọc được nội dung được chia sẻ.</string>
     <string name="reply">Trả lời</string>

@@ -17,6 +17,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.core.view.isVisible
 
 /**
  * The "can't reach Gom" screen, over the page: the web page's own (`offline.html`) drawn natively, with the same two cases (the phone has
@@ -51,8 +52,8 @@ class OfflineScreen(private val context: Context, private val tryAgain: () -> Un
         }
     }
 
-    /** Whether the load in progress has failed: the web view says "finished" for a page that failed too, and that must not hide this screen. */
-    private var failedThisLoad = false
+    /** Whether the load that ends has failed: the web view says "finished" for a page that failed too, and that must not hide this screen. */
+    private val outcome = LoadOutcome()
 
     private val icon = ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
     private val title = TextView(context).apply {
@@ -77,7 +78,7 @@ class OfflineScreen(private val context: Context, private val tryAgain: () -> Un
 
     private val root = FrameLayout(context).apply {
         setBackgroundColor(colour(R.color.page))
-        visibility = View.GONE
+        isVisible = false
         isClickable = true   // nothing under it is touched
         val circle = FrameLayout(context).apply {
             background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(colour(R.color.call_tint)) }
@@ -108,14 +109,14 @@ class OfflineScreen(private val context: Context, private val tryAgain: () -> Un
 
     private val cycle = RetryCycle(ticker, attempt = { tryAgain() }, say = { s ->
         status.text = when (s) {
-            is RetryStatus.Waiting -> context.getString(R.string.offline_retry_in, s.seconds)
+            is RetryStatus.Waiting -> context.resources.getQuantityString(R.plurals.offline_retry_in, s.seconds, s.seconds)
             RetryStatus.Trying -> context.getString(R.string.offline_trying)
             RetryStatus.Idle -> ""
         }
     })
 
     val view: View get() = root
-    val visible: Boolean get() = root.visibility == View.VISIBLE
+    val visible: Boolean get() = root.isVisible
 
     private fun show(cause: OfflineRules.Cause) {
         val network = cause == OfflineRules.Cause.NETWORK
@@ -124,21 +125,19 @@ class OfflineScreen(private val context: Context, private val tryAgain: () -> Un
         lead.setText(if (network) R.string.offline_network_text else R.string.offline_server_text)
     }
 
-    /** A page starts to load: it has not failed yet. */
-    fun loadStarted() { failedThisLoad = false }
-
     /** The page could not be reached (no network, or the server said it is away): this screen shows, and tries again by itself. */
     fun failed() {
-        failedThisLoad = true
+        outcome.fail()
         show(OfflineRules.causeOf(hasNetwork()))
-        root.visibility = View.VISIBLE
+        root.isVisible = true
         cycle.failed()
     }
 
     /** The load ended: a page that did not fail takes this screen away. */
     fun loadFinished() {
-        if (failedThisLoad || !visible) return
-        root.visibility = View.GONE
+        val failed = outcome.end()
+        if (failed || !visible) return
+        root.isVisible = false
         cycle.stop()
     }
 
