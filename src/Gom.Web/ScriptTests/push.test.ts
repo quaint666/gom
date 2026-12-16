@@ -326,6 +326,47 @@ describe('service worker: no connection', () => {
     }
   });
 
+  it('asks once more, quickly, for a page that fails or is answered "away" the first time, and shows the "no connection" page only when the second try fails too', async () => {
+    const page = new Response('the page');
+    let calls = 0;
+    expect(await worker([], async () => { calls++; if (calls === 1) throw new TypeError('reset'); return page; }).answer(PAGE)).toBe(page);
+    expect(calls).toBe(2);
+    calls = 0;
+    expect(await worker([], async () => { calls++; return calls === 1 ? new Response('Cloudflare', { status: 530 }) : page; }).answer(PAGE)).toBe(page);
+    expect(calls).toBe(2);
+    calls = 0;
+    expect(await worker([], async () => { calls++; throw new TypeError('offline'); }).answer(PAGE)).toBe('kept /offline.html');
+    expect(calls).toBe(2);   // twice, not more
+    calls = 0;
+    expect(await worker([], async () => { calls++; return new Response('Cloudflare', { status: 502 }); }).answer(PAGE)).toBe('kept /offline.html');
+    expect(calls).toBe(2);
+  });
+
+  it('does not ask again for a page that hung: it had its 8 seconds', async () => {
+    vi.useFakeTimers();
+    try {
+      let calls = 0;
+      let settled: unknown = 'waiting';
+      void worker([], () => { calls++; return new Promise(() => undefined); }).answer(PAGE)!.then((r) => { settled = r; });
+      await vi.advanceTimersByTimeAsync(9000);
+      expect(settled).toBe('kept /offline.html');
+      expect(calls).toBe(1);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('tells the "no connection" page why it was given, when asked', async () => {
+    const w = worker([], async () => new Response('Cloudflare', { status: 530 }));
+    await w.answer(PAGE);
+    const said: unknown[] = [];
+    await w.fire('message', { data: 'why', source: { postMessage: (m: unknown) => said.push(m) } });
+    expect(said).toEqual([{ why: 'the server answered 530' }]);
+    const failing = worker([], async () => { throw new TypeError('offline'); });
+    await failing.answer(PAGE);
+    const again: unknown[] = [];
+    await failing.fire('message', { data: 'why', source: { postMessage: (m: unknown) => again.push(m) } });
+    expect(again).toEqual([{ why: 'the request failed (TypeError)' }]);
+  });
+
   it('stops waiting for a page that hangs, and gives the "no connection" page after 8 seconds', async () => {
     vi.useFakeTimers();
     try {

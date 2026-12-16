@@ -38,6 +38,17 @@ const showStatus = () => { if (status) status.textContent = text === 'trying' ? 
 
 // Cases: no network on this device, or the server does not answer (what the page says without this script).
 const network = typeof navigator !== 'undefined' && navigator.onLine === false;
+
+// Why the service worker gave this page (a status, a failed request, no answer): said in the console, and kept on the page, so "it showed
+// for a second" can be answered.
+if (typeof navigator !== 'undefined' && navigator.serviceWorker?.controller) {
+  navigator.serviceWorker.addEventListener('message', (event) => {
+    if (typeof event.data?.why !== 'string' || event.data.why === '') return;
+    document.documentElement.dataset.why = event.data.why;
+    console.info('Gom: this page was shown because', event.data.why);
+  });
+  navigator.serviceWorker.controller.postMessage('why');
+}
 for (const el of document.querySelectorAll('[data-case]')) el.hidden = el.dataset.case !== (network ? 'network' : 'server');
 
 function apply() {
