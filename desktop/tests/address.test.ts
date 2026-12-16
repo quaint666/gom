@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseAddress } from '../src/address.js';
 
@@ -35,5 +36,20 @@ describe('parseAddress', () => {
   it('refuses an address with a user name or a password in it', () => {
     expect(parseAddress('https://me:secret@gom.example.org')).toEqual({ ok: false, reason: 'invalid' });
     expect(parseAddress('https://me@gom.example.org')).toEqual({ ok: false, reason: 'invalid' });
+  });
+
+  const token = 'a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8s9T0uVw';
+  it('keeps the path of an invite (the link someone was sent), and only that', () => {
+    expect(token).toHaveLength(43);
+    expect(parseAddress(`https://gom.example.org/join/${token}`)).toEqual({ ok: true, origin: 'https://gom.example.org', invite: `/join/${token}` });
+    expect(parseAddress(`http://127.0.0.1:5080/join/${token}?x=1#y`)).toEqual({ ok: true, origin: 'http://127.0.0.1:5080', invite: `/join/${token}` });
+    for (const path of [`/join/${token}/more`, `/join/${token.slice(1)}`, `/join/${token}x`, `/join/${token.replace('a', '!')}`, `/c/${token}`, `/JOIN/${token}`, '/join/', '/join', `//join/${token}`])
+      expect(parseAddress(`https://gom.example.org${path}`), path).toEqual({ ok: true, origin: 'https://gom.example.org' });
+  });
+
+  it('has the invite token as long as the server makes it (32 random bytes in base64url, 43 characters)', () => {
+    const tokens = readFileSync(new URL('../../src/Gom.Web/Auth/Tokens.cs', import.meta.url), 'utf8');
+    expect(tokens).toContain('RandomNumberGenerator.GetBytes(32)');
+    expect(Math.ceil((32 * 4) / 3)).toBe(43);
   });
 });

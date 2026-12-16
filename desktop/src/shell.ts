@@ -191,6 +191,8 @@ export function startShell(): void {
   /** Started at sign-in (`--hidden`): the first window opens to the tray, but only where closing it goes to the tray too. */
   let firstOpen = true;
   let hideNow = false;
+  /** Where the first load goes after the server's address, when it was pasted as an invite (`/join/...`); forgotten once a page has loaded. */
+  let landing = '';
 
   function openMain(): void {
     if (effective.server === null) return;
@@ -203,7 +205,7 @@ export function startShell(): void {
       // The window fills again by itself when its page's process dies or the server cannot be reached (`recovery.ts`).
       const web = created.webContents;
       const mine = createRecovery({
-        load: () => { if (effective.server !== null && !created.isDestroyed()) void created.loadURL(effective.server).catch(() => undefined); },
+        load: () => { if (effective.server !== null && !created.isDestroyed()) void created.loadURL(effective.server + landing).catch(() => undefined); },
         showOffline: (waitMs) => {
           if (effective.server !== null && !created.isDestroyed()) {
             void created.loadURL(offlinePage({
@@ -224,14 +226,14 @@ export function startShell(): void {
         mine.answered(status);
       });
       // Only the server's own page counts as loaded: the app's "cannot connect" page loads fine, and must not reset the waits.
-      web.on('did-finish-load', () => { if (effective.server !== null && web.getURL().startsWith(effective.server)) mine.loaded(); });
+      web.on('did-finish-load', () => { if (effective.server !== null && web.getURL().startsWith(effective.server)) { landing = ''; mine.loaded(); } });
       created.on('close', (event) => { if (!quitting) { event.preventDefault(); void leave(); } });
       created.on('closed', () => { win = null; recovery?.stop(); recovery = null; void shareSound.stop(); bridge.call({ s: 'none', name: '', video: false, muted: false }); });
       // A page that loads again (a reload, another address) has ended its share, and with it the sound made for it.
       created.webContents.on('did-start-navigation', (_event, _url, inPlace, isMainFrame) => { if (isMainFrame && !inPlace) { void shareSound.stop(); bridge.call({ s: 'none', name: '', video: false, muted: false }); } });
       created.on('page-title-updated', (event, title) => { event.preventDefault(); pageTitle = title; retitle(); });
     }
-    void win.loadURL(effective.server).catch(() => undefined);
+    void win.loadURL(effective.server + landing).catch(() => undefined);
     if (!hideNow) showMain();
   }
 
@@ -252,6 +254,7 @@ export function startShell(): void {
     const address = parseAddress(typeof input === 'string' ? input : '');
     if (!address.ok) return address;
     keep({ server: address.origin });
+    landing = address.invite ?? '';
     setup?.close();
     openMain();
     return { ok: true };
