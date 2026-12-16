@@ -15,7 +15,7 @@ learn from, never to copy. Communities have several conversations at once, and t
 
 ## Audio rooms
 1. A group has any number of rooms. Any member makes one; its maker, the leader or a deputy renames or deletes it, only while it is empty.
-2. At most 8 people in a room (a server setting). One room at a time. A ninth gets "the room is full".
+2. At most 6 people in a room (a server setting). One room at a time. A seventh gets "the room is full".
 3. A headphones button in the header and the rows of the list lead in. You see who is inside before joining. Mic on at join; no ringing.
 4. The room screen is the 1:1 call screen: minimise arrow, faces (a ring for talking, a crossed mic for muted), Share, Leave, Mute.
    Minimised, it is the call bar with the room's name and one mute button; the whole bar opens the room.
@@ -27,6 +27,13 @@ learn from, never to copy. Communities have several conversations at once, and t
    one within 10 minutes). An older app sees the line and is asked to update.
 8. People in a room connect to each other directly (as 1:1 calls do, relay as fallback), so members who are not friends see each other's IP
    addresses: accepted. A blocked pair hear each other through the relay; the one who blocked is warned and can mute.
+9. Faces fill the space and shrink as the room fills; a room never scrolls. Phone upright: two across (128 px up to four people, about 100 px
+   at five or six). Sideways: the buttons move to a column on the right; one row up to four, two rows of three above that. Computer: a
+   wider card, three across at five and six. While a screen is shared: upright, two rows of three with names (60 px); sideways, three
+   across in the side panel (40 px).
+10. Later, not in the first build: a big room (up to 12, a server setting) goes through a self-hosted media server, reachable over IPv6 only; the
+    choice is made when the room is created, and only shown where such a server is set up. Small rooms stay peer-to-peer and work on any
+    network. Its end-to-end encryption comes with the later encryption work. Open: its call screen.
 
 ## Approaches: how a thread is stored
 - **A. A conversation with a parent group (picked).** Its own `last_seq`, so sending, history, unread, mute, search and delivery
@@ -49,7 +56,7 @@ Rooms are not conversations: a table of rooms, who is in one held by the server 
 
 ## Build order
 1. Threads: server, then pages. The Android app gets them through its pages; only its notifications change.
-2. A throwaway test with 8 devices: phone heat and battery, seven connections with the screen off, sharing to seven viewers.
+2. A throwaway test with 6 devices: phone heat and battery, five connections with the screen off, sharing to five viewers.
 3. Audio rooms in pages, then natively in the Android app (calls there are Kotlin, so rooms are built twice).
 4. Screen sharing in rooms.
 
