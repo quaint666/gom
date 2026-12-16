@@ -52,8 +52,9 @@ export const gear = () => icon(
 );
 /** The filled pictures of the bottom bar: the centre of the gear is a hole (one path, the even-odd rule). */
 export const gearFilled = () => html`<svg class="i fill" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d=${'M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z M12 15a3 3 0 100-6 3 3 0 000 6z'}></path></svg>`;
-export const usersFilled = () => html`<svg class="i fill" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2.5 20c0-3.5 2.9-6 6.5-6s6.5 2.5 6.5 6zM15.7 4.1a3.5 3.5 0 010 6.8 5.3 5.3 0 000-6.8zM17.4 14.2c2.4.5 4.1 2.4 4.1 5.8h-4.3c0-2.2-.5-4.1-1.6-5.5z"></path></svg>`;
+export const usersFilled = () => html`<svg class="i fill" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2.5 20c0-3.5 2.9-6 6.5-6s6.5 2.5 6.5 6zM17.2 11.4a2.8 2.8 0 100-5.6 2.8 2.8 0 000 5.6zM16.9 14c3 0 5.1 2.2 5.1 6h-5.1c0-2.2-.7-4.1-1.9-5.4.6-.4 1.2-.6 1.9-.6z"></path></svg>`;
 export const users = () => icon('M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7z', 'M2.5 20c0-3.5 2.9-6 6.5-6s6.5 2.5 6.5 6', 'M16 4.3a3.5 3.5 0 010 6.4', 'M18 14.3c2 .7 3.5 2.5 3.5 5.7');
+export const userPlus = () => icon('M10 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7z', 'M3.5 20c0-3.5 2.9-6 6.5-6s6.5 2.5 6.5 6', 'M18.5 6.5v5', 'M16 9h5');
 export const signOut = () => icon('M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4', 'M16 17l5-5-5-5', 'M21 12H9');
 export const send = () => icon('M4 12l16-8-6 16-3-7-7-1z');
 export const wifiOff = () => icon('M2 8.8a15 15 0 0120 0', 'M5 12.5a10 10 0 0114 0', 'M8.5 16a5 5 0 017 0', 'M12 19.5h.01', 'M3 3l18 18');

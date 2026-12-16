@@ -406,7 +406,7 @@ export function mountFriends(root: HTMLElement, api: Api, go: (path: string) => 
 
   /** The "+" menu: one icon over the list, two ways in. */
   const plusMenuOf = () => plusMenu === null ? nothing : menuView(say.friends.plus, [
-    menuItem('add-friend', icons.users(), say.friends.addFriend, () => { plusMenu = null; open({ kind: 'add' }); root.querySelector<HTMLElement>('#friend-id')?.focus(); }),
+    menuItem('add-friend', icons.userPlus(), say.friends.addFriend, () => { plusMenu = null; open({ kind: 'add' }); root.querySelector<HTMLElement>('#friend-id')?.focus(); }),
     menuItem('new-group', icons.users(), say.friends.newGroup, () => go('/groups/new'))], () => { plusMenu = null; update(); root.querySelector<HTMLElement>('[data-plus]')?.focus(); });
 
   const update = () => {
