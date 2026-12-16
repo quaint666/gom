@@ -681,8 +681,8 @@ outage, with nothing of Gom's loaded yet, still shows Cloudflare's own page (sec
 ### 7.24 The Linux app is Electron, got from the release or built
 Chosen (H, 2026-12-15): Electron, not Tauri (WebKitGTK has no `RTCPeerConnection`, so no calls), as a deb and an rpm attached to each GitHub
 release, the AUR package built from the deb, and a build from source for anything else. Why: the complaint was a browser's memory on weak
-computers, and the app is the same pages in one window. No `apt` or `dnf` source and no AUR upload yet (H, 2026-12-17: planned for the near
-future, not now; AUR registration is closed at the moment): updates are by hand, and Settings tells the person when one is out. Costs: about 89 MB a
+computers, and the app is the same pages in one window. An `apt` and `dnf` repository on GitHub Pages, signed with a key kept as an Actions secret (H, 2026-12-17), brings updates through the system's own
+update (`docs/desktop.md`); the AUR upload waits for AUR registration to reopen. Costs: about 89 MB a
 package and 268 MB installed (`docs/desktop.md`).
 
 ## 8. What this design does not give
@@ -697,7 +697,7 @@ package and 268 MB installed (`docs/desktop.md`).
 - **Secrets at rest beyond the basics.** The two-step key is sealed (AES-256-GCM, `TwoStepKeys.cs`), and there are no backup codes
   (`docs/next-session.md`, section 3).
 - **A first visit during an outage.** The proxy's own page shows, since nothing of Gom's has loaded to show anything better (7.23).
-- **Updates of the Linux app by themselves, yet.** It is downloaded again by hand until the `apt` and `dnf` sources exist; Settings says when a newer one is out (7.24).
+- **Updates of the Linux app for someone who installed a downloaded file.** They add the repository once; until then it is downloaded again by hand, and Settings says when a newer one is out (7.24).
 - **Backups.** They are run outside this repository; what Gom asks of them is in `docs/operations.md`.
 - **A load test with uploads.** One with 10 million messages of text was run (`docs/next-session.md`); a test with several people
   uploading pictures and videos is still to do.

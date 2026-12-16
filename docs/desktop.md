@@ -139,7 +139,30 @@ only where the kernel has no user namespaces, and on Ubuntu 24 and later an AppA
 Debian 13, Ubuntu 24.04, Ubuntu 26.04, Fedora 44 and Fedora 45 container (`packaging/check.sh`, which runs `packaging/inside.sh`: the version is
 `VERSION`'s, no library is missing, the launcher is valid, the real program stays running for 12 seconds on a virtual display, and removing the package leaves nothing; the sandbox is left off there, as a container cannot make its namespaces, so it is tried on a real desktop). A pull request
 keeps the packages as run files for a week and publishes nothing. When a release is published (its tag must be `v` plus `VERSION`), the
-same packages are built, checked, and attached to it with `SHA256SUMS`: that job alone may write to the repository. There is no `apt` or `dnf` source: the packages are downloaded from the release ("Getting it").
+same packages are built, checked, and attached to it with `SHA256SUMS`: that job alone may write to the repository. Once the project's key and GitHub Pages are set up, `repo.yml` also builds the apt and dnf repository from the newest three releases' packages ("Updates through apt and dnf").
+
+## Updates through apt and dnf
+
+`repo/` makes a signed apt and dnf repository from release packages, served by GitHub Pages at `https://<owner>.github.io/<repository>/`
+(`<owner>` and `<repository>` are this repository's; no address is written in the files). A person adds it with the steps on its front page:
+for Debian and Ubuntu, save `gom.asc` in `/etc/apt/keyrings/` and `gom.sources` in `/etc/apt/sources.list.d/`, then `apt install gom-desktop`; for
+Fedora, save `gom.repo` in `/etc/yum.repos.d/`, then `dnf install gom-desktop`. After that `apt upgrade` and `dnf upgrade` bring each release
+(`apt full-upgrade` when a release adds a library; `dnf upgrade --refresh` to look at once, as dnf checks every 6 hours).
+
+- **What is made** (`repo/make.sh`, in a clean Debian container, the same one locally and in CI): `deb/` with the pool, `dists/stable/main/binary-amd64/Packages`
+  and a `Release` signed as `InRelease` and `Release.gpg`; `rpm/x86_64/` with the rpms signed one by one and `repodata/` with `repomd.xml.asc`;
+  `gom.asc` (the public key), `gom.sources`, `gom.repo` and `index.html`, with the address filled in. The site holds the newest three releases, which
+  is also how long a person can pin an older version (`apt install gom-desktop=3.4.0`, `dnf install gom-desktop-3.4.0`).
+- **The key** is made for this alone (RSA 4096, no passphrase, no expiry set yet) and lives as the secret `GOM_REPO_SIGNING_KEY` of the
+  `repo-publish` environment, which asks the owner before `repo.yml` runs; the owner keeps a backup, as GitHub never shows a secret again. The public
+  key is on the site. Losing the key means everyone adds a new one.
+- **When:** `repo.yml` runs after the `desktop` workflow has attached a published release's packages, from the newest three releases that carry them,
+  each checked against its `SHA256SUMS` (the repository keeps no state; the releases are the store), and by hand (Actions > repo > Run workflow).
+- **Tried on every change to `desktop/`** (`desktop.yml`, job `repo`) with a key made for the run: add the repository the way the page says in a clean
+  Debian 13, Ubuntu 24.04 and 26.04, Fedora 44 and 45, install a stand-in 0.0.1, upgrade to the built package with the system's update, remove it, and
+  check that a tampered, an unsigned and a wrongly keyed copy (`repo/spoil.sh`) are each turned down.
+- **What it does not give:** the packages in it are unsigned by the vendor except through the repository's key; no arm64; no old versions beyond the
+  newest three; the package does not add the repository by itself, so a person who installed from a downloaded file adds it once.
 
 ## The AUR package
 
@@ -161,6 +184,7 @@ Seen on a real desktop (Ubuntu 24.04, GNOME 46, Wayland, in a virtual machine): 
 
 ## Files
 
+`repo/` and `.github/workflows/repo.yml` make the apt and dnf repository ("Updates through apt and dnf").
 `src/shell.ts` ties it together (config, window, tray, close, bridge, server screen, recovery); `window.ts`, `permissions.ts`, `tray.ts`,
 `menu.ts`, `notify.ts`, `setup.ts`, `picker.ts` and `sources.ts` are Electron's parts; `package.mjs`, `electron-builder.yml`, `packaging/` and `aur/` make and check the packages; `address.ts`, `autostart.ts`, `command.ts`, `config.ts`, `guard.ts`, `log.ts`, `offline.ts`, `protocol.ts`, `bridge.ts`,
 `callalert.ts`, `notes.ts`, `notifytext.ts`, `recovery.ts`, `report.ts`, `screen.ts`, `store.ts` and `strings.ts` need no window and are tested alone (`npm test`). `tests/launch.test.ts` starts the
