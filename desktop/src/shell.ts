@@ -19,8 +19,8 @@ import { createShareSound } from './sharesound.js';
 import { createRig } from './soundrig.js';
 import { openSetupWindow } from './setup.js';
 import { listSources } from './sources.js';
-import { createRecovery, type Recovery } from './recovery.js';
-import { offlinePage } from './offline.js';
+import { AWAY_STATUSES, createRecovery, type Recovery } from './recovery.js';
+import { isOfflineAddress, offlinePage } from './offline.js';
 import { readConfig, tryWriteConfig } from './store.js';
 import { STRINGS, pickLanguage } from './strings.js';
 import { createTray, type AppTray } from './tray.js';
@@ -40,7 +40,8 @@ export function startShell(): void {
   if (!app.requestSingleInstanceLock()) { app.quit(); return; }
 
   const here = import.meta.dirname;
-  const strings = STRINGS[pickLanguage(app.getLocale(), process.env['GOM_LANGUAGE'])];
+  const language = pickLanguage(app.getLocale(), process.env['GOM_LANGUAGE']);
+  const strings = STRINGS[language];
   const icon = join(here, 'assets', 'icon.png');
   const setupFile = join(here, 'setup.html');
   const setupUrl = pathToFileURL(setupFile).href;
@@ -196,15 +197,25 @@ export function startShell(): void {
       const web = created.webContents;
       const mine = createRecovery({
         load: () => { if (effective.server !== null && !created.isDestroyed()) void created.loadURL(effective.server).catch(() => undefined); },
-        showOffline: () => {
+        showOffline: (waitMs) => {
           if (effective.server !== null && !created.isDestroyed()) {
-            void created.loadURL(offlinePage({ title: strings.offlineTitle, lead: strings.offlineLead, hint: strings.offlineHint }, effective.server)).catch(() => undefined);
+            void created.loadURL(offlinePage({
+              lang: language, title: strings.offlineTitle, networkTitle: strings.offlineNetworkTitle, networkLead: strings.offlineNetworkLead,
+              serverTitle: strings.offlineServerTitle, serverLead: strings.offlineServerLead, retry: strings.offlineRetry,
+              changeServer: strings.trayChangeServer, waiting: strings.offlineWaiting, trying: strings.offlineTrying,
+            }, effective.server, waitMs / 1000)).catch(() => undefined);
           }
         },
       });
       recovery = mine;
       web.on('render-process-gone', (_event, details) => { log.write(`page process ended: ${details.reason}`); mine.renderGone(details.reason); });
       web.on('did-fail-load', (_event, code, _description, _url, isMainFrame) => { if (isMainFrame && code !== -3) log.write(`page did not load: error ${String(code)}`); mine.loadFailed(code, isMainFrame); });
+      // An answer that says the server is away (Cloudflare's 530 with the tunnel down, 502 with the app down) loads fine, so it is told apart here.
+      web.on('did-frame-navigate', (_event, url, status, _text, isMainFrame) => {
+        if (!isMainFrame || effective.server === null || !url.startsWith(effective.server)) return;
+        if (AWAY_STATUSES.includes(status)) log.write(`the server answered ${String(status)}`);
+        mine.answered(status);
+      });
       // Only the server's own page counts as loaded: the app's "cannot connect" page loads fine, and must not reset the waits.
       web.on('did-finish-load', () => { if (effective.server !== null && web.getURL().startsWith(effective.server)) mine.loaded(); });
       created.on('close', (event) => { if (!quitting) { event.preventDefault(); void leave(); } });
@@ -237,6 +248,13 @@ export function startShell(): void {
     setup?.close();
     openMain();
     return { ok: true };
+  });
+
+  // The "cannot connect" page's two buttons: only from that page, in the window's main frame.
+  ipcMain.on('gom:offline', (event, what: unknown) => {
+    if (win === null || event.senderFrame !== win.webContents.mainFrame || !isOfflineAddress(event.senderFrame?.url ?? '')) return;
+    if (what === 'retry') recovery?.retryNow();
+    else if (what === 'server') openSetup();
   });
 
   // Only the server's own page may speak to the app; a sign-in page that is also allowed to load, or any other page, is not heard.

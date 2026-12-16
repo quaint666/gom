@@ -60,15 +60,29 @@ user's config folder (`~/.config/Gom/`). Nothing is built in. For a run that mus
 
 ## When something fails
 
-Tried on the Wayland test VM (Ubuntu 24.04) by killing, starving and breaking parts on purpose (2026-12-16) **[verified]**; the fixes are
+Tried on the Wayland test VMs (Ubuntu 24.04 and 26.04) by killing, starving and breaking parts on purpose (2026-12-16) **[verified]**; the fixes are
 in `src/recovery.ts`, `src/offline.ts`, `src/store.ts` and `src/soundrig.ts`.
 
 - **The page's process dies** (the system's memory killer, a crash): the window used to stay blank for good, and a page that holds the
   live connection while hidden in the tray would have stopped announcing messages without a sign. The window now loads the page again
   after 1 s, then 5, 15 and 60 s if it keeps dying; a page that stays up for a minute starts the waits over.
 - **The server cannot be reached** (down when the app starts, a wrong address, a TLS error): the window used to stay blank and never
-  came back. It now shows the app's own "Cannot reach the server" page with the address and where to change it, and asks again on the
-  same waits. It does not tell a down server from a wrong address.
+  came back. It now shows the app's own page (`src/offline.ts`), the same as the web page's (`wwwroot/offline.html`): two cases, "No
+  connection" when the computer says it is offline (`navigator.onLine` in the page, so it follows the network coming and going) and "Gom is
+  taking a short rest" otherwise; the server's address; a "Try again" button; the wait counting down; and "Change server…". It asks again
+  after 1 s, then 5, 15 and every 60 s, and at once when the network returns or the button is pressed. It follows the system's light or dark
+  and speaks the computer's language (the app has no language setting of its own, so there is no button for the other one). It does not
+  tell a down server from a wrong address.
+- **The server answers, but says it is away** (Cloudflare's 530 with its tunnel down, 502 with the app down, 503, 504): the page loads
+  fine, so nothing failed. `did-frame-navigate` gives the status (`did-fail-load` does not fire), and `recovery.answered` treats those four
+  as a failure: the proxy's page is replaced by the app's, and it does not count as loaded (so the waits keep growing). The page's script runs
+  under a policy that names it by its hash, and its two buttons reach the app through `gomOffline`, which the shell answers only from
+  that page's own address in the main frame.
+- **A window closed to the tray keeps its timers** (answered on Ubuntu 24.04 and 26.04, GNOME, by really closing the window): the window is
+  created with `backgroundThrottling: false`, so the page reports itself visible (`document.hidden` is false) and its timers are not
+  slowed; with the setting on, the same page reported hidden and its 200 ms timer slipped to 1 s. A 7-minute hidden run had no gap
+  over 201 ms, and after a frozen, dead-link resume the page's watchdog saw the silence on its first tick, 0.03 s after the thaw, so a
+  reconnect after the computer wakes is not delayed by the window being hidden.
 - **The settings file cannot be written** (a full or read-only disk): the person used to get a raw stack trace ("A JavaScript error
   occurred in the main process"). The choice now holds until the app is closed and is not saved.
 - **The app is killed while sharing sound:** the two PipeWire devices it made used to stay, visible in the system's sound settings, until
