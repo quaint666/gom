@@ -13,7 +13,7 @@ The first run shows a screen for the server's address (https; http only for this
 user's config folder (`~/.config/Gom/`). Nothing is built in. For a run that must not touch the file: `GOM_SERVER` and
 `GOM_ALSO_ALLOW` (comma-separated: another origin a sign-in in front of the server needs) win over it and are never written.
 `GOM_LANGUAGE` (`vi` or `en`) overrides the computer's language, and `GOM_DEVTOOLS=1` puts the developer tools in the View menu.
-"Change server" is in the tray menu and the window's menu.
+"Change server" is in the tray menu and the window's menu. Someone who installs the app after being sent an invite can paste the invite's link there: only the server is kept, and the first load goes to that invite's page (`/join/` and a 43-character token, nothing else of a pasted path), after which a reload goes to the server's start page again.
 
 ## What it does
 
