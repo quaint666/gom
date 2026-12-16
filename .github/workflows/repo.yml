@@ -28,7 +28,7 @@ jobs:
     timeout-minutes: 30
     environment:
       name: repo-publish
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.again.outputs.page_url }}
     permissions:
       contents: read
       pages: write
@@ -76,5 +76,15 @@ jobs:
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: site
+      # GitHub's list of a run's artifacts can lag behind the upload, and deploy-pages then says there is none (actions/deploy-pages#451): wait,
+      # and try once more. Both tries are in this job, so the owner approves once and nothing is uploaded twice.
+      - name: Wait for the upload to be listed
+        run: sleep 30
       - id: deploy
+        continue-on-error: true
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+      - if: steps.deploy.outcome == 'failure'
+        run: sleep 90
+      - id: again
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

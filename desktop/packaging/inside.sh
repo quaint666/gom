@@ -6,9 +6,10 @@ want="$1"
 
 if command -v apt-get >/dev/null 2>&1; then
   export DEBIAN_FRONTEND=noninteractive
-  apt-get update -qq
-  apt-get install -y -qq desktop-file-utils xvfb xauth >/dev/null
-  apt-get install -y -qq /pkg/gom-desktop_*.deb >/dev/null
+  # A mirror in the middle of a sync lists packages it then answers 404 for: the index is fetched again, after a while. The last try's
+  # failure is the script's.
+  packages() { apt-get update -qq && apt-get install -y -qq desktop-file-utils xvfb xauth >/dev/null && apt-get install -y -qq /pkg/gom-desktop_*.deb >/dev/null; }
+  packages || { sleep 30; packages; } || { sleep 120; packages; } || { echo "the package could not be installed"; exit 1; }
   have=$(dpkg-query -W -f='${Version}' gom-desktop)
   remove() { apt-get remove -y -qq gom-desktop >/dev/null; }
 elif command -v pacman >/dev/null 2>&1; then
