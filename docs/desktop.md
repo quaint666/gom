@@ -6,7 +6,7 @@ itself changes when Electron's security updates, or what only an app can do, cha
 
 ## Getting it
 
-- **From the package source (Debian, Ubuntu, Fedora; with updates).** The install page, `https://<owner>.github.io/<repository>/` (for this project <https://quaint666.github.io/gom/>), gives the few commands: the key into `/etc/apt/keyrings/` and `gom.sources` into `/etc/apt/sources.list.d/`, or `gom.repo` into `/etc/yum.repos.d/`, then `apt install gom-desktop` or `dnf install gom-desktop`. Updates then come with the system's: `apt update && apt full-upgrade`, `dnf upgrade --refresh`. How it is made and checked: "Updates through apt and dnf".
+- **From the package source (Debian, Ubuntu, Fedora, Arch; with updates).** The install page, `https://<owner>.github.io/<repository>/` (for this project <https://quaint666.github.io/gom/>), gives one line that does it (`install.sh`) and the few commands it stands for: the key into `/etc/apt/keyrings/` and `gom.sources` into `/etc/apt/sources.list.d/`, or `gom.repo` into `/etc/yum.repos.d/`, then `apt install gom-desktop` or `dnf install gom-desktop`; on Arch the key into `pacman-key` and a `[gom]` section into `/etc/pacman.conf`, then `pacman -Syu gom-desktop-bin`. Updates then come with the system's: `apt update && apt full-upgrade`, `dnf upgrade --refresh`, `pacman -Syu`. How it is made and checked: "Updates through the system (apt, dnf, pacman)".
 - **From a release (Debian, Ubuntu, Fedora; no updates).** Each release on GitHub carries the deb, the rpm and `SHA256SUMS` (the release job attaches them
   once the packages have installed in clean systems). Download the file and install it: `sudo apt install ./gom-desktop_*.deb`, or
   `sudo dnf install ./gom-desktop-*.rpm`. Nothing updates a file installed this way: a newer release is downloaded and installed over the old one the same way, or the package source above is added once. Settings tells the person when the server's release is newer than the app (see "A newer app").
@@ -139,15 +139,23 @@ only where the kernel has no user namespaces, and on Ubuntu 24 and later an AppA
 Debian 13, Ubuntu 24.04, Ubuntu 26.04, Fedora 44 and Fedora 45 container (`packaging/check.sh`, which runs `packaging/inside.sh`: the version is
 `VERSION`'s, no library is missing, the launcher is valid, the real program stays running for 12 seconds on a virtual display, and removing the package leaves nothing; the sandbox is left off there, as a container cannot make its namespaces, so it is tried on a real desktop). A pull request
 keeps the packages as run files for a week and publishes nothing. When a release is published (its tag must be `v` plus `VERSION`), the
-same packages are built, checked, and attached to it with `SHA256SUMS`: that job alone may write to the repository. `repo.yml` also builds the apt and dnf repository from the newest three releases' packages ("Updates through apt and dnf").
+same packages are built, checked, and attached to it with `SHA256SUMS`: that job alone may write to the repository. `repo.yml` also builds the apt, dnf and pacman repository from the newest three releases' packages ("Updates through the system (apt, dnf, pacman)").
 
-## Updates through apt and dnf
+## Updates through the system (apt, dnf, pacman)
 
-`repo/` makes a signed apt and dnf repository from release packages, served by GitHub Pages at `https://<owner>.github.io/<repository>/`
+`repo/` makes a signed apt, dnf and pacman repository from release packages, served by GitHub Pages at `https://<owner>.github.io/<repository>/`
 (`<owner>` and `<repository>` are this repository's; no address is written in the files). A person adds it with the steps on its front page:
 for Debian and Ubuntu, save `gom.asc` in `/etc/apt/keyrings/` and `gom.sources` in `/etc/apt/sources.list.d/`, then `apt install gom-desktop`; for
 Fedora, save `gom.repo` in `/etc/yum.repos.d/`, then `dnf install gom-desktop`. After that `apt upgrade` and `dnf upgrade` bring each release
-(`apt full-upgrade` when a release adds a library; `dnf upgrade --refresh` to look at once, as dnf checks every 6 hours).
+(`apt full-upgrade` when a release adds a library; `dnf upgrade --refresh` to look at once, as dnf checks every 6 hours). For Arch, add the key
+with `pacman-key`, add a `[gom]` section to `/etc/pacman.conf`, then `pacman -Syu gom-desktop-bin`; `pacman -Syu` brings each release.
+
+- **One line** (`repo/install.sh`, served as `install.sh`): finds `apt`, `dnf` or `pacman` and does those same steps. It asks at the terminal
+  before installing (`-y` asks nothing), stops on a system with none of the three, and on Arch updates the whole system too, as Arch does not
+  support updating part of one.
+- **Arch's package** is not on a release: `repo/arch.sh` builds it from the newest release's deb with `aur/PKGBUILD` (given that release's
+  number and checksum) where there is no key, and `repo/arch-sign.sh` signs it and the database. Arch has the newest version only. The
+  database files are real files, not the links `repo-add` leaves, which Pages does not serve.
 
 - **What is made** (`repo/make.sh`, in a clean Debian container, the same one locally and in CI): `deb/` with the pool, `dists/stable/main/binary-amd64/Packages`
   and a `Release` signed as `InRelease` and `Release.gpg`; `rpm/x86_64/` with the rpms signed one by one and `repodata/` with `repomd.xml.asc`;
@@ -177,14 +185,14 @@ account and an ssh key are needed). Until then `makepkg -si` in `aur/` builds it
 
 ## What it does not do yet
 
-Sound in a screen share is from one chosen app and needs PipeWire's tools; a stream that starts and stops many times is followed once a second, so its first moments can be missed. No `apt` or `dnf` source yet (planned for the near future, `docs/decisions.md`), no arm64 or AppImage, and the AUR package is written and checked in CI but not uploaded (AUR registration was closed when this was written). No notification while the app is quit, and none for what came while the connection was down (the unread count in the tray and the title shows it). A link that
+Sound in a screen share is from one chosen app and needs PipeWire's tools; a stream that starts and stops many times is followed once a second, so its first moments can be missed. No arm64 or AppImage, and the AUR package is written and checked in CI but not uploaded (AUR registration was closed when this was written). No notification while the app is quit, and none for what came while the connection was down (the unread count in the tray and the title shows it). A link that
 opens a new window on an allowed origin is refused. The app has no language setting of its own: its tray, dialogs and "cannot connect" page follow the computer's language (Vietnamese for a Vietnamese one, else English), while the pages follow Gom's own choice.
 
 Seen on a real desktop (Ubuntu 24.04, GNOME 46, Wayland, in a virtual machine): the sandbox with the installed deb, native Wayland, the portal's screen share and the sound picker, the tray through AppIndicator, a notification with Vietnamese words and a click that reaches the page, the first-close question, the call alert and the tray's Mute and Hang up. Not tried: Plasma, Ubuntu 26.04's desktop, Fedora and Arch as real desktops (CI installs their packages in containers), typing Vietnamese, the keyring.
 
 ## Files
 
-`repo/` and `.github/workflows/repo.yml` make the apt and dnf repository ("Updates through apt and dnf").
+`repo/` and `.github/workflows/repo.yml` make the apt, dnf and pacman repository ("Updates through the system").
 `src/shell.ts` ties it together (config, window, tray, close, bridge, server screen, recovery); `window.ts`, `permissions.ts`, `tray.ts`,
 `menu.ts`, `notify.ts`, `setup.ts`, `picker.ts` and `sources.ts` are Electron's parts; `package.mjs`, `electron-builder.yml`, `packaging/` and `aur/` make and check the packages; `address.ts`, `autostart.ts`, `command.ts`, `config.ts`, `guard.ts`, `log.ts`, `offline.ts`, `protocol.ts`, `bridge.ts`,
 `callalert.ts`, `notes.ts`, `notifytext.ts`, `recovery.ts`, `report.ts`, `screen.ts`, `store.ts` and `strings.ts` need no window and are tested alone (`npm test`). `tests/launch.test.ts` starts the

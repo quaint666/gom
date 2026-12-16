@@ -1,4 +1,4 @@
-# The apt and dnf repository of Gom's Linux app (desktop/repo/, docs/desktop.md), served by GitHub Pages.
+# The apt, dnf and pacman repository of Gom's Linux app (desktop/repo/, docs/desktop.md), served by GitHub Pages.
 #
 # After the `desktop` workflow has attached a published release's packages to it, this builds the repository from the newest three
 # releases that carry them (so it holds no state of its own: the releases are the store), signs it with the project's key, and deploys it.
@@ -71,6 +71,8 @@ jobs:
           gpg --batch --verify site/deb/dists/stable/InRelease
           gpg --batch --verify site/deb/dists/stable/Release.gpg site/deb/dists/stable/Release
           gpg --batch --verify site/rpm/x86_64/repodata/repomd.xml.asc site/rpm/x86_64/repodata/repomd.xml
+          gpg --batch --verify site/arch/x86_64/gom.db.sig site/arch/x86_64/gom.db
+          for f in site/arch/x86_64/*.pkg.tar.zst; do gpg --batch --verify "$f.sig" "$f"; done
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: site

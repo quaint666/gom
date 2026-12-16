@@ -1,5 +1,6 @@
 #!/bin/sh
-# Runs in make.sh's container: the signed apt and dnf repositories, and the files a person needs to use them, from /in into /out.
+# Runs in make.sh's Debian container: the signed apt and dnf repositories, and the files a person needs to use them (for pacman too, whose
+# repository arch.sh and arch-sign.sh add), from /in into /out.
 set -eu
 base=$1
 owner=$2
@@ -70,3 +71,4 @@ metadata_expire=6h
 gpgkey=$base/gom.asc
 REPO
 sed -e "s|@BASE@|$base|g" -e "s|@FPR@|$fpr|g" /index.html > index.html
+sed -e "s|@BASE@|$base|g" -e "s|@FPR@|$fpr|g" /install.sh > install.sh
