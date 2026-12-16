@@ -73,9 +73,13 @@
     <string name="ready_sleep_text">The phone may put Gom to sleep to save battery, and then calls won\'t ring. On Gom\'s page, choose Battery, then Unrestricted. On a Samsung phone, also go to Settings › Device care › Battery › Background usage limits, and add Gom to Never sleeping apps.</string>
     <string name="ready_open_settings">Open settings</string>
     <string name="ready_later">Later</string>
-    <string name="offline_title">Can\'t reach Gom</string>
-    <string name="offline_text">Check your network and try again.</string>
+    <string name="offline_network_title">No connection</string>
+    <string name="offline_network_text">Gom needs a network to open your messages. Check your connection and try again.</string>
+    <string name="offline_server_title">Gom is taking a short rest</string>
+    <string name="offline_server_text">The server is not answering. It may be down for maintenance.</string>
     <string name="offline_retry">Try again</string>
+    <string name="offline_retry_in">Trying again in %1$d s</string>
+    <string name="offline_trying">Trying again…</string>
     <string name="share_nothing">What was shared could not be read.</string>
     <string name="reply">Reply</string>
     <string name="mark_read">Mark as read</string>

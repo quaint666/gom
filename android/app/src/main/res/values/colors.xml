@@ -11,6 +11,7 @@
     <color name="call_muted">#5E574D</color>
     <color name="call_border">#E4D8C2</color>
     <color name="call_tint">#D8E0D8</color>
+    <color name="call_tint_text">#23534C</color>
     <color name="call_link">#2F6F66</color>
     <color name="call_warn_bg">#FFF1CC</color>
     <color name="call_warn_text">#7A4F00</color>

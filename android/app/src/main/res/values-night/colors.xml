@@ -6,6 +6,7 @@
     <color name="call_muted">#B3C2BE</color>
     <color name="call_border">#314140</color>
     <color name="call_tint">#304643</color>
+    <color name="call_tint_text">#A0D1C8</color>
     <color name="call_link">#80C2B5</color>
     <color name="call_warn_bg">#3A3118</color>
     <color name="call_warn_text">#EBD3A6</color>

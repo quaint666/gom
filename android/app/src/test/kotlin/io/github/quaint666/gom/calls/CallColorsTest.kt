@@ -27,7 +27,7 @@ class CallColorsTest {
         val light = colours("values")
         val dark = colours("values-night")
         val names = light.keys.filter { it.startsWith("call_") }
-        assertEquals(10, names.size)
+        assertEquals(11, names.size)
         for (name in names) {
             val (day, night) = token(name.removePrefix("call_").replace('_', '-'))
             assertEquals(name, day, light[name])

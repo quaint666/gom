@@ -8,11 +8,11 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Network
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
-import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
@@ -27,9 +27,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.Button
 import android.widget.FrameLayout
-import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
@@ -43,7 +41,6 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import io.github.quaint666.gom.calls.CallService
@@ -68,7 +65,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var top: View
     private lateinit var web: GomWebView
     private lateinit var bridge: Bridge
-    private lateinit var offline: View
+    private lateinit var offline: OfflineScreen
     private var picking: ValueCallback<Array<Uri>>? = null
     private var fullScreen: View? = null
 
@@ -132,8 +129,8 @@ class MainActivity : ComponentActivity() {
         web = GomWebView(this).apply { onImage = { content -> keyboardImage(content) } }
         root.addView(web, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         root.addView(top, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0))
-        offline = offlineView()
-        root.addView(offline, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        offline = OfflineScreen(this, tryAgain = { reloadPage() }, hasNetwork = { hasNetwork() })
+        root.addView(offline.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         setContentView(root)
         paint(getColor(R.color.gom), getColor(R.color.page))
 
@@ -181,42 +178,32 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (!origins.configured) return
+        offline.resume()   // a screen that was showing tries again, from the first step
         // What could stop calls ringing here, said once each (calls/Readiness.kt).
-        if (origins.configured) Readiness.next(this)?.let { Readiness.show(this, it) }
+        Readiness.next(this)?.let { Readiness.show(this, it) }
     }
 
-    /** "Can't reach Gom", over the page, with a button that loads it again. */
-    private fun offlineView(): View = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        gravity = Gravity.CENTER
-        setPadding(64, 64, 64, 64)
-        setBackgroundColor(getColor(R.color.page))
-        visibility = View.GONE
-        isClickable = true   // nothing under it is touched
-        addView(TextView(context).apply {
-            setText(R.string.offline_title); textSize = 20f; setTextColor(getColor(R.color.call_text)); gravity = Gravity.CENTER
-        })
-        addView(TextView(context).apply {
-            setText(R.string.offline_text); textSize = 15f; setTextColor(getColor(R.color.call_muted)); gravity = Gravity.CENTER
-            setPadding(0, 16, 0, 32)
-        })
-        addView(Button(context).apply {
-            setText(R.string.offline_retry)
-            isAllCaps = false
-            setOnClickListener { offline.visibility = View.GONE; web.reload() }
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+    /** Loads the page again: the one that failed, or the start page when nothing had loaded. */
+    private fun reloadPage() { if (web.url == null) web.loadUrl(origins.page(null)) else web.reload() }
+
+    /** Whether the phone has a network that is meant to reach the internet (one without internet still has it: that is "the server is away"). */
+    private fun hasNetwork(): Boolean {
+        val connectivity = getSystemService(ConnectivityManager::class.java) ?: return true
+        return connectivity.getNetworkCapabilities(connectivity.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
     }
 
     override fun onPause() {
         super.onPause()
+        if (origins.configured) offline.pause()   // nothing counts down in the background
         Notices.viewing = null   // the window is not being looked at: every message is announced (the page says so again when it is back)
         CookieManager.getInstance().flush()   // the session is kept even if Android stops the app now
     }
 
-    /** The network came back: the "can't reach Gom" screen goes and the page loads again, as the browser's offline page does (`offline.js`). */
+    /** The network came back: a showing "can't reach Gom" screen tries at once, as the browser's offline page does (`offline.js`). */
     private val network = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
-            runOnUiThread { if (offline.isVisible) { offline.visibility = View.GONE; web.reload() } }
+            runOnUiThread { offline.networkBack() }
         }
     }
 
@@ -322,8 +309,18 @@ class MainActivity : ComponentActivity() {
 
             // Gom could not be reached (no network, the server away): the app's own words and a retry, not the web view's error page.
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-                if (request.isForMainFrame) offline.visibility = View.VISIBLE
+                if (request.isForMainFrame) offline.failed()
             }
+
+            // A proxy answered for the server: Cloudflare says 530 with its tunnel down, 502 with the app down. That is a page that came in,
+            // not an error to the web view, so it is told apart here by the status (any other status is the page's own to show).
+            override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, errorResponse: WebResourceResponse) {
+                if (request.isForMainFrame && OfflineRules.isAway(errorResponse.statusCode)) offline.failed()
+            }
+
+            // A load that ends without having failed takes the screen away (the web view says "finished" for a page that failed too).
+            override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) { offline.loadStarted() }
+            override fun onPageFinished(view: WebView, url: String?) { offline.loadFinished() }
 
             // The page's renderer died (Android reclaimed it): start again rather than let the app close.
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {

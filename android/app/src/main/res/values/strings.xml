@@ -74,9 +74,13 @@
     <string name="ready_sleep_text">Điện thoại có thể cho Gom “ngủ” để tiết kiệm pin, và khi đó cuộc gọi sẽ không đổ chuông. Trong trang của Gom, chọn Pin rồi chọn Không hạn chế. Trên điện thoại Samsung, vào thêm Cài đặt › Chăm sóc thiết bị › Pin › Giới hạn sử dụng nền, và thêm Gom vào Ứng dụng không bao giờ ngủ.</string>
     <string name="ready_open_settings">Mở cài đặt</string>
     <string name="ready_later">Để sau</string>
-    <string name="offline_title">Không kết nối được với Gom</string>
-    <string name="offline_text">Kiểm tra mạng rồi thử lại.</string>
+    <string name="offline_network_title">Chưa có mạng</string>
+    <string name="offline_network_text">Gom cần mạng để mở tin nhắn. Kiểm tra kết nối rồi thử lại.</string>
+    <string name="offline_server_title">Gom đang nghỉ một chút</string>
+    <string name="offline_server_text">Máy chủ chưa trả lời, có thể đang bảo trì.</string>
     <string name="offline_retry">Thử lại</string>
+    <string name="offline_retry_in">Tự thử lại sau %1$d giây</string>
+    <string name="offline_trying">Đang thử lại…</string>
     <string name="share_nothing">Không đọc được nội dung được chia sẻ.</string>
     <string name="reply">Trả lời</string>
     <string name="mark_read">Đánh dấu đã đọc</string>
