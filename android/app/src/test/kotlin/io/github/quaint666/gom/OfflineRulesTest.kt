@@ -18,6 +18,17 @@ class OfflineRulesTest {
         for (status in listOf(200, 301, 401, 403, 404, 429, 500, 501, 521, 522)) assertFalse("$status", OfflineRules.isAway(status))
     }
 
+    @Test fun a_prefetch_is_told_apart_by_its_header_in_any_case_and_a_page_the_person_opened_is_not() {
+        assertTrue(OfflineRules.isPrefetch(mapOf("Sec-Purpose" to "prefetch")))
+        assertTrue(OfflineRules.isPrefetch(mapOf("sec-purpose" to "prefetch;anonymous-client-ip")))
+        assertTrue(OfflineRules.isPrefetch(mapOf("Purpose" to "Prefetch", "Accept" to "text/html")))
+        assertFalse(OfflineRules.isPrefetch(mapOf("Accept" to "text/html", "Upgrade-Insecure-Requests" to "1")))
+        assertFalse(OfflineRules.isPrefetch(mapOf("Sec-Purpose" to "prerender")))
+        assertFalse(OfflineRules.isPrefetch(mapOf("Referer" to "https://gom.test/prefetch")))   // the word in another header is nothing
+        assertFalse(OfflineRules.isPrefetch(emptyMap()))
+        assertFalse(OfflineRules.isPrefetch(null))
+    }
+
     @Test fun no_network_is_one_case_and_a_network_with_no_answer_the_other() {
         assertEquals(OfflineRules.Cause.NETWORK, OfflineRules.causeOf(false))
         assertEquals(OfflineRules.Cause.SERVER, OfflineRules.causeOf(true))

@@ -21,6 +21,15 @@ object OfflineRules {
     fun isAway(status: Int): Boolean = status in AWAY
 
     fun causeOf(hasNetwork: Boolean): Cause = if (hasNetwork) Cause.SERVER else Cause.NETWORK
+
+    /**
+     * Whether a request is the browser guessing the next page ahead of the person (Chromium's prefetch, which Cloudflare's Speed Brain asks
+     * for, header `Sec-Purpose: prefetch` or the older `Purpose: prefetch`). Cloudflare refuses a page it will not prefetch with a 503, and
+     * the web view reports that as an error of the main frame; it says nothing about whether Gom is there, so it must not show the
+     * "can't reach Gom" screen (seen on an emulator against the real server, 2026-12-17: every tap on a tab showed it).
+     */
+    fun isPrefetch(headers: Map<String, String>?): Boolean =
+        headers?.any { (name, value) -> (name.equals("Sec-Purpose", true) || name.equals("Purpose", true)) && value.contains("prefetch", true) } == true
 }
 
 /**

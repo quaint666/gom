@@ -309,13 +309,13 @@ class MainActivity : ComponentActivity() {
 
             // Gom could not be reached (no network, the server away): the app's own words and a retry, not the web view's error page.
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-                if (request.isForMainFrame) offline.failed()
+                if (request.isForMainFrame && !OfflineRules.isPrefetch(request.requestHeaders)) offline.failed()
             }
 
             // A proxy answered for the server: Cloudflare says 530 with its tunnel down, 502 with the app down. That is a page that came in,
             // not an error to the web view, so it is told apart here by the status (any other status is the page's own to show).
             override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, errorResponse: WebResourceResponse) {
-                if (request.isForMainFrame && OfflineRules.isAway(errorResponse.statusCode)) offline.failed()
+                if (request.isForMainFrame && !OfflineRules.isPrefetch(request.requestHeaders) && OfflineRules.isAway(errorResponse.statusCode)) offline.failed()
             }
 
             // A load that ends without having failed takes the screen away (the web view says "finished" for a page that failed too).
