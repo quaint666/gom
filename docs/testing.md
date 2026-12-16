@@ -1,7 +1,26 @@
-# What to try on 3.3.2
+# What to try on 3.4.0
 
 Things the tests cannot show. Write down what fails, with the time, the device and the browser; each bug goes into the next patch release.
-The Android parts (the call fixes, the screen staying on, the phone's shared sound) need the app updated from Google Play first.
+The Android parts need the app updated from Google Play first, and the invite link needs the production server's two `AppLinks__` settings
+(`docs/configuration.md`).
+
+## New in 3.4.0
+
+1. **Server away.** Stop the app (or the tunnel) for a minute with a page open: one bar says so with "Thử lại", and a page loaded fresh shows the
+   "no connection" screen, which tries again by itself and returns to Gom within about a minute of it coming back. Do it in a browser, the
+   Android app and the Linux app. A first visit in a browser that has never loaded Gom shows Cloudflare's page: expected.
+2. **Device offline.** Turn the network off: the screen says it is your network, and in the web a message you send waits and goes once (also
+   after you close the tab and open it again).
+3. **Invite link in the Android app.** Tap `https://<your server>/join/<token>` in a chat app: it should open Gom, not a chooser. If it opens the
+   browser, check Settings › Apps › Gom › Open by default, and the server's `/.well-known/assetlinks.json`.
+4. **The Linux app.** Install the deb or rpm from the release; paste an invite on the first screen (it should land on the join page); a call to a
+   hidden window shows an alert with Answer and Decline; the tray has Mute and Hang up; a key bound to `gom-desktop --toggle-mute` mutes.
+   Try it on Plasma and on Ubuntu 26.04's desktop, which nobody has yet.
+5. **Language at the foot** of sign-in, sign-up and an invite: the choice sticks, and the page loads again in it.
+6. **A shared screen on a computer** fills the call window and its name and buttons fade; on a phone nothing moved.
+7. **Safari and Firefox:** sign in, send, call, and the "no connection" screen (stop the server).
+
+## Still open from 3.3.2
 
 ## With a friend
 

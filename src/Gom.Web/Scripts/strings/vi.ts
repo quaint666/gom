@@ -943,6 +943,16 @@ export const vi = {
     version: (version: string): string => `Bản ${version}`,
     latest: (version: string): string => `Mới nhất: v${version}`,
     releases: [
+      { version: '3.4.0', items: [
+        'Ứng dụng Linux cho Debian, Ubuntu và Fedora: tải ở trang phát hành của Gom trên GitHub. Phần Cài đặt báo khi có bản mới.',
+        'Khi không vào được Gom, một màn hình rõ ràng cho biết do mạng của bạn hay do Gom, và tự thử lại. Ứng dụng Android và Linux cũng có.',
+        'Khi mất kết nối, một thanh duy nhất trên cả cửa sổ báo cho bạn, kèm nút "Thử lại".',
+        'Màn hình đăng nhập, đăng ký và lời mời có chọn ngôn ngữ ở cuối.',
+        'Trên máy tính, màn hình được chia sẻ chiếm cả khung cuộc gọi; tên và các nút mờ đi cho đến khi bạn động vào chuột.',
+        'Ghi chú trong cuộc gọi báo điều gì đó không làm được sẽ tự biến mất.',
+        'Tên và dung lượng tệp trên tin nhắn của bạn dễ đọc hơn.',
+        'Liên kết lời mời mở thẳng trong ứng dụng Android khi máy chủ Gom đã được cài cho việc này. Để nhận các thay đổi trong ứng dụng Android, hãy cập nhật Gom từ Google Play.',
+      ] },
       { version: '3.3.2', items: [
         'Sửa lỗi cuộc gọi: sau khi đổi mạng (Wi-Fi sang 4G), cuộc gọi không còn kẹt ở "Đang kết nối lại" rồi tắt.',
         'Âm thanh chia sẻ từ máy tính rõ và đầy hơn. Nếu tiếng từ máy tính bị ngắt, người chia sẻ được báo.',
