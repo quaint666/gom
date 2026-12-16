@@ -1,9 +1,10 @@
 # Next session: where things stand and what comes next
 
-Last checked 2026-12-15. `VERSION` says 3.3.2 (the release pull request that wrote this); the newest published on GitHub is 3.3.1
-**[verified: `gh release list`]** until 3.3.2 is tagged. What each release brought is in `docs/releases.md`, and the reasons are in `docs/decisions.md`. This
-file is only the present: where things stand, what is next, what is limited and what nobody has seen yet. Claims are marked
-**[verified]** (seen in the code or real output), **[stated]** (someone said so; who is given), or **[inferred]** (reasoned, not tried).
+Last checked 2026-12-17. `VERSION` says 3.3.2, which is also the newest published on GitHub **[verified: `gh release list`]**; what is on `main`
+since then (the Linux app, offline screens on all three clients, invite links in the Android app) goes out as 3.4.0 when H says so. What each
+release brought is in `docs/releases.md`, and the reasons are in `docs/decisions.md`. This file is only the present: where things stand, what is
+next, what is limited and what nobody has seen yet. Claims are marked **[verified]** (seen in the code or real output), **[stated]** (someone said
+so; who is given), or **[inferred]** (reasoned, not tried).
 
 ## 1. Where things stand
 
@@ -40,15 +41,22 @@ file is only the present: where things stand, what is next, what is limited and 
   timeout that test found are in `docs/operations.md`.
 - **Vulnerability reporting** on GitHub is on, so `SECURITY.md`'s link works **[verified: `gh api`, 2026-12-01]**.
 - **Tests:** CI's `tests` and `android` checks are the count; no number is kept here, since it is wrong the day after.
-- **The Linux desktop app** (`desktop/`, `docs/desktop.md`; H, 2026-12-15: deb, rpm and an AUR `-bin` package; Windows dropped) is built in
-  parts, each its own pull request. On `main`: the page's side (#473, a thread at the bottom keeps its newest 300 rows; #474, the
-  `gomDesktop` bridge, notifications and the Settings card) and the shell's rules (#475, no window). Next in review: the window, tray,
-  notifications and server screen. Electron 45.7.0 (Chromium 156, Node 24) **[verified]**; Tauri was set aside because WebKitGTK 2.54 has no
-  WebRTC (`RTCPeerConnection` is undefined here **[verified]**), and its return is planned for 2.56, about March 2027 **[stated: Igalia's plan]**.
-  Measured on one machine with software rendering (2026-12-15), PSS over all processes: an Electron window idles near 310 MB against
-  450 MB for a Chrome tab; 2,000 loaded messages cost 150 to 350 MB in the page until trimmed (about 80 elements each, so the cost is
-  drawing, not data); V8's lite mode cut the page's memory at 2,000 messages from 345 to 531 MB to about 207 MB, and `--disable-gpu`
-  saved about 20 MB, but their cost in speed was not measured, so no flag is used **[verified; synthetic]**.
+- **The Linux desktop app** (`desktop/`, `docs/desktop.md`; H, 2026-12-15: deb and rpm from the GitHub release, an AUR `-bin` package written,
+  Windows dropped) is built and on `main` (#473 to #499): the window, tray, notifications and server screen, screen sharing with sound from
+  one app, the packages and their install checks in clean Debian, Ubuntu, Fedora and Arch containers, start at sign-in, the log and "Report a
+  problem", recovery and the "cannot connect" page, the call alert with Mute and Hang up (`gom-desktop --toggle-mute` too), a pasted invite
+  that lands on the join page, and an update row in Settings. Electron 45.7.0 (Chromium 156, Node 24) **[verified]**; Tauri was set aside because
+  WebKitGTK 2.54 has no WebRTC, and its return is planned for 2.56, about March 2027 **[stated: Igalia's plan]**. Seen on Ubuntu 24.04 GNOME
+  Wayland in a VM: the sandbox with the deb, native Wayland, portal screen share and the sound picker, the tray, notifications, the call alert **[verified]**.
+  Not tried: Plasma, Ubuntu 26.04's desktop, typing Vietnamese, the keyring. Measured on one machine (2026-12-15): an Electron window idles near
+  310 MB against 450 MB for a Chrome tab; 2,000 loaded messages cost 150 to 350 MB in the page until trimmed **[verified; synthetic]**.
+- **Offline, on all three clients** (2026-12-16): one bar across the web window; a "no connection" page with two cases and its own retries on the
+  web, in the Linux app and in the Android app; the server closes its sockets with 1012 on a stop. The one thing left as it was: a first visit
+  with nothing cached during an outage shows the proxy's page (`docs/architecture.md` 7.23). An unsent message waits in the browser's storage
+  and is sent once, also after the tab is closed **[verified: real Chrome, 2026-12-17]**; a typed draft survives a reload and not a closed tab, on purpose.
+- **Invite links in the Android app** (#496): the server vouches for the app at `/.well-known/assetlinks.json` from settings (`docs/configuration.md`);
+  it works only once the production server has `AppLinks__AndroidPackage` and its fingerprint set and the app is installed from Play **[not yet
+  seen: the real check needs a live deploy]**.
 
 ## 2. Work queue (agreed order)
 
@@ -96,34 +104,17 @@ shortcut per chat, `BubbleMetadata` on the message notification (`Notices.kt` al
    window are not yet tried. (c) **Packaging and CI:** done (`desktop/electron-builder.yml`, `desktop/package.mjs`,
    `.github/workflows/desktop.yml`): a deb and an rpm for x64 with the version from `VERSION`, installed and checked in clean Debian,
    Ubuntu and Fedora containers, and attached to a release with `SHA256SUMS` when the owner publishes it. Not built: AppImage, arm64. (d) **The AUR package** `gom-desktop-bin`: done in `desktop/aur/` (built from the release's deb, checked in a clean Arch in CI); its
-   `pkgver` is set by `aur/update.sh` after the first desktop release (3.4.0), and publishing it to the AUR is H's. (e) **Updates through `apt` and `dnf`:** signed repositories (`reprepro`, `createrepo_c`, one GPG key kept off CI and
-   used by a script the owner runs after each release), served as static files by the Gom server itself from a folder set in
-   configuration (H, 2026-12-15; if Cloudflare's terms or a tunnel get in the way, a bucket or a DNS-only name instead); not started. (f) **Real-desktop checks:** Wayland screen share
+   `pkgver` is set by `aur/update.sh` after the first desktop release (3.4.0), and publishing it to the AUR is H's. (e) **Updates through `apt` and `dnf`:** **planned for the near future, not now** (H, 2026-12-17, with the AUR upload once its registration reopens): until then the packages are downloaded from the release and updated by hand, and Settings says when a newer one is out. The design is ready: signed repositories on R2 (a dedicated key kept off CI, a publish script the owner runs after each release, packages uploaded first and the index last, the newest 3 versions kept), checked first against clean Debian, Ubuntu and Fedora containers with a real upgrade. The R2 bucket and its cache rules exist and are unused. (f) **Real-desktop checks:** Wayland screen share
    through the portal, the tray on GNOME (AppIndicator), Vietnamese typing (ibus, fcitx), Ubuntu's limit on user namespaces for
    Chromium's sandbox (the package needs the setuid `chrome-sandbox`), the keyring, and a click on a real notification.
 
-   (g) **Extras** (H, 2026-12-15 and 2026-12-16). **A is done** (#488: start at sign-in as an XDG autostart entry, `gom.log` and
-   Chromium's log with "Report a problem", and the page's wake lock, which the app's permission list used to refuse; seen on GNOME
-   Wayland on Ubuntu 24.04, `docs/desktop.md`). **B, agreed on paper, built after the 26.04 VM run:**
-   1. *Incoming-call alert.* The page tells the app a call is coming in; the app shows a persistent notification (`urgency: 'critical'`,
-      `timeoutType: 'never'`, both documented for Linux) with Answer and Decline buttons (Electron's `button` actions work on Linux when the
-      notification server advertises the `actions` capability, otherwise there are none) and raises the window as a best effort. Wayland
-      gives an app no right to focus its own window without user input (GNOME shows a notice, KDE flashes the icon), so answering from the
-      notification is the guaranteed path. Today only messages make desktop notifications, so a call to a hidden window rings with nothing to see.
-   2. *Tray call controls:* Mute and Hang up in the tray menu, driven by the page's call state; lower value, since they matter only while
-      the window is hidden or minimised.
-   3. *Reconnect after resume:* the simple version, in the page only: `chat/live.ts` notices its watchdog timer firing far later than it
-      should (a wake from sleep) and reconnects at once, with no bridge message; the page already recovers on its own within about 15 s
-      **[inferred]**. Electron's `powerMonitor` `resume` event is documented for all platforms if this proves too little.
-   4. *Away is dropped:* Gom has no presence at all **[verified: grep]**, so nothing would use it; it is its own feature across the server and
-      the pages if wanted. For that talk: the web `IdleDetector` (Electron lists an `idle-detection` permission) and `powerMonitor` idle
-      time are untested on Wayland; KWin 6.7 has `ext-idle-notify-v1` and GNOME's Mutter does not (it has its own D-Bus idle monitor).
-   *To test on the VMs* (Ubuntu 24.04 and 26.04 on GNOME, 26.04 on Plasma 6.6): whether a critical notification stays up and shows buttons;
-   whether a click on it raises the window; whether the ring plays in a hidden window; `IdleDetector` and `getSystemIdleTime`; the page-only
-   resume check on a paused VM. **C, optional, after B:** `gom://` invite links (a server change too), a global mute shortcut (X11 works;
-   Wayland needs a portal that Electron's docs only call "more restricted"), and an "update available" hint. The test machines are the
-   homelab's VMs: `hpdesktop` (24.04) and `hpdesktop26` (26.04, GNOME and Plasma 6.6); Fedora and Arch VMs are not built (CI installs the rpm
-   and the AUR package in clean containers).
+   (g) **Extras** (H, 2026-12-15 to 2026-12-17): **done.** A: start at sign-in, the log and "Report a problem", the page's wake lock (#488). B: the
+   incoming-call alert and the tray's Mute and Hang up (#492); reconnect after resume needed nothing new, and "away" was dropped (Gom has no
+   presence). C: a pasted invite keeps `/join/<token>` (#493), `gom-desktop --toggle-mute` (#497), the update row in Settings (#498), and https App Links
+   in the Android app (#496). Not built, on purpose: a global shortcut (Wayland has no portable way to grab one), `gom://` on the desktop, and
+   the crash report Ubuntu shows when a session ends (documented, `docs/desktop.md`). **What is left:** the 3.4.0 release (H's word), then
+   the checks on Plasma and Ubuntu 26.04's desktop, and a Safari and Firefox sweep of the pages. The test machines are virtual machines
+   (Ubuntu 24.04 and 26.04 on GNOME, and 26.04 on Plasma 6.6).
 
 Dropped for now (H, 2026-12-02): a webhook that posts into a group, link cards, and any Peekbox or Bloomy integration (Gom stays its own
 project; they keep calling `navigator.share`). Their designs are in the git history of this file.

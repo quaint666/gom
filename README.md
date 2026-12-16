@@ -1,8 +1,14 @@
 # Gom
 
-A small web chat for family and friends, joined by invite or by asking and being approved by the owner, with message history kept on the server so it is there on every device. On the web, and as an Android app (`android/`). The UI is in Vietnamese, with English as each person's choice; code and docs are in English.
+A small web chat for family and friends, joined by invite or by asking and being approved by the owner, with message history kept on the server so it is there on every device. On the web, as an Android app (`android/`) and as a Linux desktop app (`desktop/`). The UI is in Vietnamese, with English as each person's choice; code and docs are in English.
 
-Status: in use by the family, in production and on a staging host; the Android app is on Google Play's internal testing for the family and friends. What each release brought is in `docs/releases.md`; what is not built yet and what comes next is in `docs/next-session.md`.
+Status: in use by the family, in production and on a staging host; the Android app is on Google Play's internal testing for the family and friends, and the Linux app (deb and rpm) is attached to each release from 3.4.0 on (`docs/desktop.md`). What each release brought is in `docs/releases.md`; what is not built yet and what comes next is in `docs/next-session.md`.
+
+## The apps
+
+- **The web** works in any recent browser and can be added to a phone's or computer's home screen.
+- **Android:** from Google Play's internal testing, or built with `docs/android.md`.
+- **Linux:** download the deb or the rpm from the latest release on GitHub and install it (`sudo apt install ./gom-desktop_*.deb`, or `sudo dnf install ./gom-desktop-*.rpm`), or build it yourself: `git clone` this repository, then `cd desktop && npm ci && npm run package` writes both into `desktop/release/`. Updates are by hand; the details are in `docs/desktop.md`.
 
 ## Run it locally
 
@@ -29,6 +35,9 @@ Then open http://127.0.0.1:5080 and sign in. Uploads, notifications, calls and e
 | Every setting, by area | `docs/configuration.md` |
 | Running it on a server (proxies, limits, backups) | `docs/operations.md` |
 | Building the Android app | `docs/android.md` |
+| Getting, building and understanding the Linux app | `docs/desktop.md` |
+| How end-to-end encryption is planned (not built yet) | `docs/encryption.md` |
+| What a tester should try on the current release | `docs/testing.md` |
 | How voice calls work, and why | `docs/voice-calls.md` |
 | The version number, how a release is made, what each brought | `docs/releases.md` |
 | What was decided, and why | `docs/decisions.md` |

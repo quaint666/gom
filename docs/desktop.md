@@ -139,8 +139,7 @@ only where the kernel has no user namespaces, and on Ubuntu 24 and later an AppA
 Debian 13, Ubuntu 24.04, Ubuntu 26.04, Fedora 44 and Fedora 45 container (`packaging/check.sh`, which runs `packaging/inside.sh`: the version is
 `VERSION`'s, no library is missing, the launcher is valid, the real program stays running for 12 seconds on a virtual display, and removing the package leaves nothing; the sandbox is left off there, as a container cannot make its namespaces, so it is tried on a real desktop). A pull request
 keeps the packages as run files for a week and publishes nothing. When a release is published (its tag must be `v` plus `VERSION`), the
-same packages are built, checked, and attached to it with `SHA256SUMS`: that job alone may write to the repository. Packages for an
-`apt` or `dnf` source comes later.
+same packages are built, checked, and attached to it with `SHA256SUMS`: that job alone may write to the repository. There is no `apt` or `dnf` source: the packages are downloaded from the release ("Getting it").
 
 ## The AUR package
 
@@ -150,18 +149,20 @@ where Arch keeps them. Its `pkgver` and the deb's checksum are set after a relea
 from the release's `SHA256SUMS`; `aur/srcinfo.sh` writes `.SRCINFO` with Arch's own makepkg, in a container). `aur/check.sh` builds the
 package from a deb in a clean Arch container, runs `namcap` (its one complaint, that a program lives in `/opt`, is expected), and installs,
 starts and removes it like the other distributions; CI runs it on every change. `.SRCINFO` must match `PKGBUILD`, and the check fails when
-it does not. Publishing is the owner's: copy `PKGBUILD` and `.SRCINFO` to the AUR's git repository of `gom-desktop-bin` and push (an AUR
-account and an ssh key are needed). Its `pkgver` is the release the files were last set to, and stays that until `update.sh` is run.
+it does not. Publishing is the owner's, and waits for the AUR to take new accounts again: copy `PKGBUILD` and `.SRCINFO` to the AUR's git repository of `gom-desktop-bin` and push (an AUR
+account and an ssh key are needed). Until then `makepkg -si` in `aur/` builds it from a release. Its `pkgver` is the release the files were last set to, and stays that until `update.sh` is run.
 
 ## What it does not do yet
 
-Sound in a screen share is from one chosen app and needs PipeWire's tools; a stream that starts and stops many times is followed once a second, so its first moments can be missed. No `apt` or `dnf` source, no arm64 or AppImage, and the AUR package is not yet published. No notification while the app is quit, and none for what came while the connection was down. A link that
-opens a new window on an allowed origin is refused. Not tried: Wayland (so the portal path of screen share is written from the docs, not seen), the tray on GNOME, typing Vietnamese, the keyring.
+Sound in a screen share is from one chosen app and needs PipeWire's tools; a stream that starts and stops many times is followed once a second, so its first moments can be missed. No `apt` or `dnf` source yet (planned for the near future, `docs/decisions.md`), no arm64 or AppImage, and the AUR package is written and checked in CI but not uploaded (AUR registration was closed when this was written). No notification while the app is quit, and none for what came while the connection was down (the unread count in the tray and the title shows it). A link that
+opens a new window on an allowed origin is refused. The app has no language setting of its own: its tray, dialogs and "cannot connect" page follow the computer's language (Vietnamese for a Vietnamese one, else English), while the pages follow Gom's own choice.
+
+Seen on a real desktop (Ubuntu 24.04, GNOME 46, Wayland, in a virtual machine): the sandbox with the installed deb, native Wayland, the portal's screen share and the sound picker, the tray through AppIndicator, a notification with Vietnamese words and a click that reaches the page, the first-close question, the call alert and the tray's Mute and Hang up. Not tried: Plasma, Ubuntu 26.04's desktop, Fedora and Arch as real desktops (CI installs their packages in containers), typing Vietnamese, the keyring.
 
 ## Files
 
-`src/shell.ts` ties it together (config, window, tray, close, bridge, server screen); `window.ts`, `permissions.ts`, `tray.ts`,
-`menu.ts`, `notify.ts`, `setup.ts`, `picker.ts` and `sources.ts` are Electron's parts; `package.mjs`, `electron-builder.yml`, `packaging/` and `aur/` make and check the packages; `address.ts`, `config.ts`, `guard.ts`, `protocol.ts`, `bridge.ts`,
-`callalert.ts`, `notes.ts`, `notifytext.ts`, `screen.ts` `store.ts` and `strings.ts` need no window and are tested alone (`npm test`). `tests/launch.test.ts` starts the
+`src/shell.ts` ties it together (config, window, tray, close, bridge, server screen, recovery); `window.ts`, `permissions.ts`, `tray.ts`,
+`menu.ts`, `notify.ts`, `setup.ts`, `picker.ts` and `sources.ts` are Electron's parts; `package.mjs`, `electron-builder.yml`, `packaging/` and `aur/` make and check the packages; `address.ts`, `autostart.ts`, `command.ts`, `config.ts`, `guard.ts`, `log.ts`, `offline.ts`, `protocol.ts`, `bridge.ts`,
+`callalert.ts`, `notes.ts`, `notifytext.ts`, `recovery.ts`, `report.ts`, `screen.ts`, `store.ts` and `strings.ts` need no window and are tested alone (`npm test`). `tests/launch.test.ts` starts the
 real app under a virtual display (`xvfb-run`) against a stand-in server, with a stand-in `xdg-open`, and needs a network the first time (Electron
 fetches its program then). The launch test also clicks the real picker, through Chromium's debugging port. `build.mjs` bundles the main process and the three preloads.
