@@ -233,9 +233,9 @@ function worker(windows: Array<{ url: string; focus: () => Promise<unknown>; nav
     await done;
   };
   /** A fetch event: what the worker answers with, or undefined when it leaves the request to the browser. */
-  const answer = (request: { url: string; mode: string; method?: string }) => {
+  const answer = (request: { url: string; mode: string; method?: string; headers?: Headers }) => {
     let given: Promise<unknown> | undefined;
-    listeners['fetch']!({ request: { method: 'GET', ...request }, respondWith: (p: Promise<unknown>) => { given = p; } });
+    listeners['fetch']!({ request: { method: 'GET', headers: new Headers(), ...request }, respondWith: (p: Promise<unknown>) => { given = p; } });
     return given;
   };
   return { fire, shown, openWindow, answer, registration: self.registration };
@@ -340,6 +340,18 @@ describe('service worker: no connection', () => {
     calls = 0;
     expect(await worker([], async () => { calls++; return new Response('Cloudflare', { status: 502 }); }).answer(PAGE)).toBe('kept /offline.html');
     expect(calls).toBe(2);
+  });
+
+  it('leaves a prefetch to the browser: Cloudflare refuses one with a 503, and that answer must not become the "no connection" page', async () => {
+    let calls = 0;
+    const w = worker([], async () => { calls++; return new Response('', { status: 503 }); });
+    const request = (headers: Record<string, string>) => ({ ...PAGE, headers: new Headers(headers) });
+    expect(w.answer(request({ 'Sec-Purpose': 'prefetch' }))).toBeUndefined();
+    expect(w.answer(request({ 'Sec-Purpose': 'prefetch;anonymous-client-ip' }))).toBeUndefined();
+    expect(w.answer(request({ Purpose: 'prefetch' }))).toBeUndefined();
+    expect(calls).toBe(0);   // not fetched by the worker at all
+    // a page opened by the person, with the same answer, is still the "no connection" page
+    expect(await w.answer(request({}))).toBe('kept /offline.html');
   });
 
   it('does not ask again for a page that hung: it had its 8 seconds', async () => {

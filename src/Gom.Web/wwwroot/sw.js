@@ -56,6 +56,11 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || url.pathname.startsWith('/api/') || url.pathname === '/ws') return;
 
+  // A browser that guesses the next page (Chrome's prefetch, which Cloudflare's Speed Brain asks for) fetches it ahead with `Sec-Purpose:
+  // prefetch`, and Cloudflare answers a page it will not prefetch with 503 and `cf-speculation-refused`. That answer must stay what it is:
+  // the browser drops a refused prefetch and loads the page itself on the click. Turned into the "no connection" page, it was kept and
+  // shown on the click for a second, on any link, until the page tried again.
+  if (/prefetch/i.test(request.headers.get('Sec-Purpose') ?? request.headers.get('Purpose') ?? '')) return;
   if (request.mode === 'navigate') {
     // A server that is away may still be answered for: Cloudflare says 530 with the tunnel down and 502 with the app down. That is a
     // page that came in, not a failure, so it is told apart here and gets the same "no connection" page.
