@@ -77,11 +77,15 @@ describe.skipIf(!haveXvfb)('the shell, launched', () => {
   let proceed = false;   // the test's word to the page that the quiet start has ended
   let quietStatus: number | null = -1;   // how a start with --toggle-mute and no running program ended
   let secondStatus: number | null = -1;   // how the second start ended
+  let said = '';   // the end of what the shell and Electron printed, shown when a wait gives up
+
+  // What is known when a wait gives up: every report that did arrive (the page stops at its first step that never answers), and Electron's last words.
+  const seen = (): string => `the reports so far: ${JSON.stringify([...reports])}\nElectron's last output:\n${said}`;
 
   const waitFor = async (key: string, ms: number): Promise<void> => {
     const until = Date.now() + ms;
     while (!reports.has(key)) {
-      if (Date.now() > until) throw new Error(`the shell never reported "${key}"; got ${JSON.stringify([...reports.keys()])}`);
+      if (Date.now() > until) throw new Error(`the shell never reported "${key}"; ${seen()}`);
       await new Promise((r) => setTimeout(r, 200));
     }
   };
@@ -89,7 +93,7 @@ describe.skipIf(!haveXvfb)('the shell, launched', () => {
   const waitForCount = async (key: string, count: number, ms: number): Promise<void> => {
     const until = Date.now() + ms;
     while (got(key).length < count) {
-      if (Date.now() > until) throw new Error(`the shell reported "${key}" ${got(key).length} times, not ${count}`);
+      if (Date.now() > until) throw new Error(`the shell reported "${key}" ${got(key).length} times, not ${count}; ${seen()}`);
       await new Promise((r) => setTimeout(r, 200));
     }
   };
@@ -117,7 +121,7 @@ describe.skipIf(!haveXvfb)('the shell, launched', () => {
       }
       await new Promise((r) => setTimeout(r, 300));
     }
-    throw new Error(`the picker never showed what the script needed; the page reported ${JSON.stringify([...reports])}`);
+    throw new Error(`the picker never showed what the script needed; ${seen()}`);
   };
 
   beforeAll(async () => {
@@ -150,10 +154,12 @@ describe.skipIf(!haveXvfb)('the shell, launched', () => {
       const probe = createSocketServer().listen(0, '127.0.0.1', () => { const free = (probe.address() as { port: number }).port; probe.close(() => resolve(free)); });
     });
     child = spawn('xvfb-run', ['-a', '-s', '-screen 0 1280x800x24', './node_modules/.bin/electron', '.', `--user-data-dir=${userData}`, `--remote-debugging-port=${debugPort}`], {
-      cwd: new URL('..', import.meta.url).pathname, detached: true, stdio: 'ignore',
+      cwd: new URL('..', import.meta.url).pathname, detached: true, stdio: ['ignore', 'pipe', 'pipe'],
       // The server is one origin (127.0.0.1), the other page the same server by another name (localhost), allowed beside it.
-      env: { ...process.env, PATH: `${join(opened, '..')}:${process.env['PATH'] ?? ''}`, GOM_OPENED: opened, GOM_SERVER: `http://127.0.0.1:${port}`, GOM_ALSO_ALLOW: `http://localhost:${port}`, GOM_LANGUAGE: 'en', XDG_SESSION_TYPE: 'x11', WAYLAND_DISPLAY: '' },
+      env: { ...process.env, ELECTRON_ENABLE_LOGGING: '1', PATH: `${join(opened, '..')}:${process.env['PATH'] ?? ''}`, GOM_OPENED: opened, GOM_SERVER: `http://127.0.0.1:${port}`, GOM_ALSO_ALLOW: `http://localhost:${port}`, GOM_LANGUAGE: 'en', XDG_SESSION_TYPE: 'x11', WAYLAND_DISPLAY: '' },
     });
+    // Read as it comes, or a full pipe would stop the shell; only the end is kept.
+    for (const out of [child.stdout, child.stderr]) out?.on('data', (chunk) => { said = (said + String(chunk)).slice(-4000); });
     // The person's part: click the first source the picker shows, then cancel the next time it is shown.
     const press = (selector: string): string => `(() => { const b = document.querySelector('${selector}'); if (b === null) return false; setTimeout(() => b.click(), 50); return true; })()`;
     const clicks = (async () => {
@@ -182,6 +188,8 @@ describe.skipIf(!haveXvfb)('the shell, launched', () => {
 
   afterAll(() => {
     if (child?.pid !== undefined) { try { process.kill(-child.pid, 'SIGTERM'); } catch { /* already gone */ } }
+    child?.stdout?.destroy();
+    child?.stderr?.destroy();
     server?.close();
     if (userData !== '') rmSync(userData, { recursive: true, force: true });
     if (opened !== '') rmSync(join(opened, '..'), { recursive: true, force: true });

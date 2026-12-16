@@ -51,8 +51,11 @@ if command -v apt-get >/dev/null 2>&1; then
   ln -sfn /site-new /www
   apt-get update -qq
   step "updated to see $new"
-  # full-upgrade: the stand-in has none of the real package's libraries, and a plain upgrade never installs new ones (a release that adds one is held back for it)
-  apt-get full-upgrade -y -qq >/dev/null
+  # What the system's update would do is asked first (-s only says), then only Gom and what it needs are fetched: the image's other pending
+  # updates are not ours to test, and a mirror that cannot serve one of them would fail the check. full-upgrade, because the stand-in has
+  # none of the real package's libraries and a plain upgrade never installs new ones (a release that adds one is held back for it).
+  apt-get -s full-upgrade | grep -q '^Inst gom-desktop ' || { echo "FAIL: the system's update would not bring $new"; exit 1; }
+  apt-get install -y -qq --only-upgrade gom-desktop >/dev/null
   step "upgraded"
   [ "$(dpkg-query -W -f='${Version}' gom-desktop)" = "$new" ] || { echo "FAIL: not $new after the upgrade"; exit 1; }
   apt-get remove -y -qq gom-desktop >/dev/null
