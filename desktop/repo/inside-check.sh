@@ -27,9 +27,13 @@ if command -v apt-get >/dev/null 2>&1; then
   curl -fsSL "$base/gom.asc" -o /etc/apt/keyrings/gom.asc
   curl -fsSL "$base/gom.sources" -o /etc/apt/sources.list.d/gom.sources
   if [ "$mode" = refuse ]; then
-    # apt refuses a source it cannot verify: the update says so and the package is not found.
+    # apt refuses a source it cannot verify: the update says so and the package is not found. A package changed after signing is caught when
+    # the file is fetched; `download` fetches that one file and checks it the same way, where `install` would first fetch all its libraries
+    # (over 100 MB, and in CI the slowest part of the whole check) only to find the file wrong.
     apt-get update 2>&1 | tee /tmp/update.log || true
-    if apt-get install -y gom-desktop >/tmp/install.log 2>&1; then echo "FAIL: apt installed from a repository it should have refused"; exit 1; fi
+    if (cd /tmp && apt-get download gom-desktop >/tmp/install.log 2>&1); then echo "FAIL: apt fetched a package from a repository it should have refused"; exit 1; fi
+    tail -3 /tmp/install.log
+    ls /tmp/gom-desktop_*.deb >/dev/null 2>&1 && { echo "FAIL: a package file was kept"; exit 1; }
     dpkg -s gom-desktop >/dev/null 2>&1 && { echo "FAIL: the package is installed"; exit 1; }
     echo "ok: apt refused"; exit 0
   fi
