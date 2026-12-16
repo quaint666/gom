@@ -39,7 +39,7 @@ describe('decideNavigation', () => {
 
 describe('permissionAllowed', () => {
   it('writes out what Gom may ask for', () => {
-    expect(ALLOWED_PERMISSIONS).toEqual(['media', 'display-capture', 'notifications', 'clipboard-sanitized-write', 'fullscreen']);
+    expect(ALLOWED_PERMISSIONS).toEqual(['media', 'display-capture', 'notifications', 'clipboard-sanitized-write', 'fullscreen', 'screen-wake-lock']);
   });
 
   it('says yes only to the server\'s own pages, and only for those', () => {

@@ -21,8 +21,8 @@ export function decideNavigation(address: string, allowed: readonly string[]): N
   return protocol === 'https:' || protocol === 'http:' || protocol === 'mailto:' ? 'external' : 'deny';
 }
 
-/** What a Gom page may ask the computer for: the camera and microphone, the screen, notifications, copying, full screen. */
-export const ALLOWED_PERMISSIONS: readonly string[] = ['media', 'display-capture', 'notifications', 'clipboard-sanitized-write', 'fullscreen'];
+/** What a Gom page may ask the computer for: the camera and microphone, the screen, notifications, copying, full screen, and keeping the screen awake in a call. */
+export const ALLOWED_PERMISSIONS: readonly string[] = ['media', 'display-capture', 'notifications', 'clipboard-sanitized-write', 'fullscreen', 'screen-wake-lock'];
 
 /** A request is answered yes only when it is from the server's own pages and for something Gom uses. */
 export const permissionAllowed = (permission: string, requestOrigin: string | null, server: string | null): boolean =>

@@ -54,6 +54,10 @@ user's config folder (`~/.config/Gom/`). Nothing is built in. For a run that mus
   one old copy (`src/log.ts`). **Report a problem…** (tray and Gom menu) says that, and offers the log folder and the project's issue
   page; the app sends nothing by itself.
 
+- **Screen awake in a call.** The page asks for a wake lock while a call has something to look at (`calls/awake.ts`). The app used to
+  refuse it, so the screen could sleep in a call; `screen-wake-lock` is now one of the few permissions given to the server's own page
+  (`src/guard.ts`), and GNOME's session manager lists an inhibitor ("Blink Wake Lock") from Gom while it is held **[verified]**.
+
 ## When something fails
 
 Tried on the Wayland test VM (Ubuntu 24.04) by killing, starving and breaking parts on purpose (2026-12-16) **[verified]**; the fixes are
