@@ -130,7 +130,7 @@ export function picker(o: { id: string; label: string; value: string; options: r
     <div class="field" data-picker=${o.id}>
       <label for=${o.id}>${o.label}</label>
       <button class="pick-row" type="button" id=${o.id} data-picker-open @click=${open}><span>${shown}</span>${icons.chevron()}</button>
-      <dialog class="pcard picker" aria-label=${o.label} data-modal @click=${(e: MouseEvent) => outside(() => close(e.currentTarget as HTMLDialogElement))(e)}>
+      <dialog class="pcard picker" aria-label=${o.label} data-modal data-picker-sheet @click=${(e: MouseEvent) => outside(() => close(e.currentTarget as HTMLDialogElement))(e)}>
         <div class="pcard-head"><button class="ib" type="button" aria-label=${say.common.close} @click=${(e: Event) => close((e.currentTarget as Element).closest('dialog') as HTMLDialogElement)}>${icons.close()}</button></div>
         <h2>${o.label}</h2>
         ${o.options.length < SEARCH_FROM ? nothing : html`<div class="input"><input type="search" data-picker-search placeholder=${say.common.search} aria-label=${say.common.search} autocomplete="off" @input=${filter}></div>`}

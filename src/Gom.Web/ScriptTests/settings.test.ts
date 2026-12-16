@@ -238,6 +238,27 @@ describe('settings: the parts and their addresses', () => {
     expect(line('requests')).toContain('Đang mở, không ai chờ');
   });
 
+  it("does not open the group chooser of the invites by itself when something on the page changes (after a revoke, say)", async () => {
+    const a = api({
+      me: vi.fn(async () => ok({ ...me, isOwner: true })),
+      invites: vi.fn(async () => ok([{ id: 'i1', createdAt: '2026-12-01T09:00:00Z', expiresAt: '2026-12-08T09:00:00Z', uses: 0, maxUses: 10, status: 'active', members: [] }])),
+      members: vi.fn(async () => ok([{ gomId: 'boss', displayName: 'Boss', isOwner: true, disabled: false, createdAt: '2026-11-01T00:00:00Z' }])),
+      conversations: vi.fn(async () => ok([{ id: 'g1', kind: 'group', title: 'Nhà', role: 'leader' }])),
+      signUpRequests: vi.fn(async () => ok({ open: false, requests: [] })), allStickerPacks: vi.fn(async () => ok([])), contactMessages: vi.fn(async () => ok({ messages: [] })),
+    });
+    mountSettings(root, a, vi.fn(), undefined, undefined, fakeNav('/settings/invites'));
+    await flush(); await flush();
+    expect(root.querySelector('[data-picker="invite-group"]')).not.toBeNull();   // there is a group to choose, so the chooser is drawn (closed)
+    root.querySelector<HTMLButtonElement>('[data-invite="i1"] button[data-row-more]')!.click();
+    await flush();
+    root.querySelector<HTMLButtonElement>('button[data-revoke]')!.click();
+    await flush();
+    root.querySelector<HTMLButtonElement>('[data-question-yes]')!.click();
+    await flush(); await flush(); await flush();
+    expect(a.revokeInvite).toHaveBeenCalledWith('i1');
+    expect(root.querySelector('dialog.picker[open]')).toBeNull();
+  });
+
   it('sends someone signed out to sign in, and back to the same part afterwards', async () => {
     const go = vi.fn();
     mountSettings(root, api({ me: vi.fn(async () => fail('unauthorized', 401)) }), go, undefined, undefined, fakeNav('/settings/account'));
