@@ -2,6 +2,9 @@
 # Runs in check.sh's container. The sites were made for http://127.0.0.1:8099; a small web server in here serves one at a time.
 set -eu
 mode=$1
+start=$(date +%s)
+# Says how many seconds in each part took, so a slow run shows where (a distribution's mirror, not our scripts, is the usual cause).
+step() { echo "[$(( $(date +%s) - start )) s] $*"; }
 base=http://127.0.0.1:8099
 if command -v apt-get >/dev/null 2>&1; then
   export DEBIAN_FRONTEND=noninteractive
@@ -9,6 +12,7 @@ if command -v apt-get >/dev/null 2>&1; then
 else
   dnf install -y python3 curl >/dev/null 2>&1   # Fedora's image has no Python, and the test server is one
 fi
+step "tools installed"
 ln -sfn /site-old /www
 python3 -m http.server 8099 --bind 127.0.0.1 --directory /www >/tmp/www.log 2>&1 &
 i=0; until curl -fsS "$base/index.html" >/dev/null 2>&1; do i=$((i+1)); [ $i -lt 50 ] || { echo "the test server did not start"; exit 1; }; sleep 0.2; done
@@ -30,14 +34,19 @@ if command -v apt-get >/dev/null 2>&1; then
     echo "ok: apt refused"; exit 0
   fi
   apt-get update -qq
+  step "updated"
   apt-get install -y -qq "gom-desktop=$old" >/dev/null
+  step "installed $old"
   [ "$(dpkg-query -W -f='${Version}' gom-desktop)" = "$old" ] || { echo "FAIL: not $old after the install"; exit 1; }
   ln -sfn /site-new /www
   apt-get update -qq
+  step "updated to see $new"
   # full-upgrade: the stand-in has none of the real package's libraries, and a plain upgrade never installs new ones (a release that adds one is held back for it)
   apt-get full-upgrade -y -qq >/dev/null
+  step "upgraded"
   [ "$(dpkg-query -W -f='${Version}' gom-desktop)" = "$new" ] || { echo "FAIL: not $new after the upgrade"; exit 1; }
   apt-get remove -y -qq gom-desktop >/dev/null
+  step "removed"
   echo "ok: apt installed $old, upgraded to $new, removed"
 else
   # The page's own steps for Fedora.
@@ -49,10 +58,13 @@ else
     echo "ok: dnf refused"; exit 0
   fi
   dnf install -y "gom-desktop-$old" >/tmp/install.log 2>&1 || { cat /tmp/install.log; exit 1; }
+  step "installed $old"
   [ "$(rpm -q --queryformat '%{VERSION}' gom-desktop)" = "$old" ] || { echo "FAIL: not $old after the install"; exit 1; }
   ln -sfn /site-new /www
   dnf upgrade --refresh -y >/tmp/upgrade.log 2>&1 || { cat /tmp/upgrade.log; exit 1; }
+  step "upgraded"
   [ "$(rpm -q --queryformat '%{VERSION}' gom-desktop)" = "$new" ] || { echo "FAIL: not $new after the upgrade"; exit 1; }
   dnf remove -y gom-desktop >/dev/null 2>&1
+  step "removed"
   echo "ok: dnf installed $old, upgraded to $new, removed"
 fi
