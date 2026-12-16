@@ -102,6 +102,29 @@ shortcut per chat, `BubbleMetadata` on the message notification (`Notices.kt` al
    through the portal, the tray on GNOME (AppIndicator), Vietnamese typing (ibus, fcitx), Ubuntu's limit on user namespaces for
    Chromium's sandbox (the package needs the setuid `chrome-sandbox`), the keyring, and a click on a real notification.
 
+   (g) **Extras** (H, 2026-12-15 and 2026-12-16). **A is done** (#488: start at sign-in as an XDG autostart entry, `gom.log` and
+   Chromium's log with "Report a problem", and the page's wake lock, which the app's permission list used to refuse; seen on GNOME
+   Wayland on Ubuntu 24.04, `docs/desktop.md`). **B, agreed on paper, built after the 26.04 VM run:**
+   1. *Incoming-call alert.* The page tells the app a call is coming in; the app shows a persistent notification (`urgency: 'critical'`,
+      `timeoutType: 'never'`, both documented for Linux) with Answer and Decline buttons (Electron's `button` actions work on Linux when the
+      notification server advertises the `actions` capability, otherwise there are none) and raises the window as a best effort. Wayland
+      gives an app no right to focus its own window without user input (GNOME shows a notice, KDE flashes the icon), so answering from the
+      notification is the guaranteed path. Today only messages make desktop notifications, so a call to a hidden window rings with nothing to see.
+   2. *Tray call controls:* Mute and Hang up in the tray menu, driven by the page's call state; lower value, since they matter only while
+      the window is hidden or minimised.
+   3. *Reconnect after resume:* the simple version, in the page only: `chat/live.ts` notices its watchdog timer firing far later than it
+      should (a wake from sleep) and reconnects at once, with no bridge message; the page already recovers on its own within about 15 s
+      **[inferred]**. Electron's `powerMonitor` `resume` event is documented for all platforms if this proves too little.
+   4. *Away is dropped:* Gom has no presence at all **[verified: grep]**, so nothing would use it; it is its own feature across the server and
+      the pages if wanted. For that talk: the web `IdleDetector` (Electron lists an `idle-detection` permission) and `powerMonitor` idle
+      time are untested on Wayland; KWin 6.7 has `ext-idle-notify-v1` and GNOME's Mutter does not (it has its own D-Bus idle monitor).
+   *To test on the VMs* (Ubuntu 24.04 and 26.04 on GNOME, 26.04 on Plasma 6.6): whether a critical notification stays up and shows buttons;
+   whether a click on it raises the window; whether the ring plays in a hidden window; `IdleDetector` and `getSystemIdleTime`; the page-only
+   resume check on a paused VM. **C, optional, after B:** `gom://` invite links (a server change too), a global mute shortcut (X11 works;
+   Wayland needs a portal that Electron's docs only call "more restricted"), and an "update available" hint. The test machines are the
+   homelab's VMs: `hpdesktop` (24.04) and `hpdesktop26` (26.04, GNOME and Plasma 6.6); Fedora and Arch VMs are not built (CI installs the rpm
+   and the AUR package in clean containers).
+
 Dropped for now (H, 2026-12-02): a webhook that posts into a group, link cards, and any Peekbox or Bloomy integration (Gom stays its own
 project; they keep calling `navigator.share`). Their designs are in the git history of this file.
 
