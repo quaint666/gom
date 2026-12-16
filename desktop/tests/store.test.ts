@@ -1,9 +1,9 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG } from '../src/config.js';
-import { readConfig, writeConfig } from '../src/store.js';
+import { readConfig, tryWriteConfig, writeConfig } from '../src/store.js';
 
 let dir: string;
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'gom-store-')); });
@@ -31,5 +31,19 @@ describe('the config file', () => {
     expect(statSync(file).mode & 0o777).toBe(0o600);
     expect(existsSync(`${file}.tmp`)).toBe(false);
     expect(JSON.parse(readFileSync(file, 'utf8')).closeToTray).toBe(false);
+  });
+});
+
+describe('tryWriteConfig', () => {
+  it('writes the file and says so', () => {
+    const file = join(dir, 'config.json');
+    expect(tryWriteConfig(file, DEFAULT_CONFIG)).toBe(true);
+    expect(readConfig(file)).toEqual(DEFAULT_CONFIG);
+  });
+  it('says false, and throws nothing, when the file cannot be written (a full or read-only disk)', () => {
+    const file = join(dir, 'config.json');
+    mkdirSync(`${file}.tmp`);   // a folder where the temporary file goes: writing it fails, as a full or read-only disk does
+    expect(() => writeConfig(file, DEFAULT_CONFIG)).toThrow();
+    expect(tryWriteConfig(file, DEFAULT_CONFIG)).toBe(false);
   });
 });

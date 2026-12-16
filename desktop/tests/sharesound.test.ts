@@ -9,6 +9,7 @@ function setup(over: { available?: boolean; apps?: { name: string; streams: numb
     apps: () => { calls.push('apps'); return Promise.resolve(over.apps ?? [{ name: 'mpv', streams: [1] }]); },
     start: (app) => { calls.push(`start ${app}`); return over.startFails ? Promise.reject(new Error('x')) : Promise.resolve(); },
     stop: () => { calls.push('stop'); return Promise.resolve(); },
+    clean: () => { calls.push('clean'); return Promise.resolve(); },
   };
   const send = vi.fn();
   const choose = vi.fn((apps: { id: string }[]) => Promise.resolve(over.pick === undefined ? apps[0]!.id : over.pick));
@@ -56,6 +57,11 @@ describe('createShareSound', () => {
     const t = setup({ startFails: true });
     await expect(t.sound.offer()).rejects.toThrow();
     expect(t.send).not.toHaveBeenCalled();
+  });
+  it('cleans up what an earlier run left, once asked', async () => {
+    const t = setup();
+    await t.sound.clean();
+    expect(t.calls).toEqual(['clean']);
   });
   it('stops the rig on stop', async () => {
     const t = setup();

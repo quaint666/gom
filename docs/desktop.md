@@ -39,6 +39,30 @@ user's config folder (`~/.config/Gom/`). Nothing is built in. For a run that mus
   them, or when no app is playing, or for a page that speaks protocol 1, nothing is asked and the share has no sound, as before. The
   packages do not depend on those tools.
 
+## When something fails
+
+Tried on the Wayland test VM (Ubuntu 24.04) by killing, starving and breaking parts on purpose (2026-12-16) **[verified]**; the fixes are
+in `src/recovery.ts`, `src/offline.ts`, `src/store.ts` and `src/soundrig.ts`.
+
+- **The page's process dies** (the system's memory killer, a crash): the window used to stay blank for good, and a page that holds the
+  live connection while hidden in the tray would have stopped announcing messages without a sign. The window now loads the page again
+  after 1 s, then 5, 15 and 60 s if it keeps dying; a page that stays up for a minute starts the waits over.
+- **The server cannot be reached** (down when the app starts, a wrong address, a TLS error): the window used to stay blank and never
+  came back. It now shows the app's own "Cannot reach the server" page with the address and where to change it, and asks again on the
+  same waits. It does not tell a down server from a wrong address.
+- **The settings file cannot be written** (a full or read-only disk): the person used to get a raw stack trace ("A JavaScript error
+  occurred in the main process"). The choice now holds until the app is closed and is not saved.
+- **The app is killed while sharing sound:** the two PipeWire devices it made used to stay, visible in the system's sound settings, until
+  the next share with sound. They are removed when the app starts. A hung `pactl` or `pw-dump` holds a share up for 3 s at most (it was 10).
+- **Survived without a change:** a damaged settings file (the defaults are used), a second copy started (it shows the first), no session
+  bus, a flood of 3,000 notifications from the page (the app stays up at about 250 MB; the desktop shows what it is given), and the GPU,
+  network and audio helper processes being killed one by one.
+- **Not fixed:** a page stuck in a loop stays stuck (View, Reload works). On Ubuntu a SIGTERM to every process of the app at once,
+  which is what ending a session does, can leave a crash report: Chromium's main process stops with "GPU process isn't usable. Goodbye."
+  when its helpers die before it can quit. It is Chromium's own, not Ubuntu's (it was reproduced on Fedora too, and other Electron apps
+  report it), and Quit from the tray is clean. A SIGTERM handler in the app did not help (the abort came in 5 of 6 runs with it, 6 of 6 without), nor does the sandbox matter (`--no-sandbox` crashed as often). `--disable-gpu-process-crash-limit` and `--in-process-gpu` each stopped it in 6 of 6 runs,
+  and each costs something (see `docs/decisions.md`), so neither is used.
+
 ## How it is kept safe
 
 The window is sandboxed, has no Node, and shows only the server's origin (and what `GOM_ALSO_ALLOW` names); other web and mail links go

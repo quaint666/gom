@@ -15,7 +15,9 @@ import { createShareSound } from './sharesound.js';
 import { createRig } from './soundrig.js';
 import { openSetupWindow } from './setup.js';
 import { listSources } from './sources.js';
-import { readConfig, writeConfig } from './store.js';
+import { createRecovery, type Recovery } from './recovery.js';
+import { offlinePage } from './offline.js';
+import { readConfig, tryWriteConfig } from './store.js';
 import { STRINGS, pickLanguage } from './strings.js';
 import { createTray, type AppTray } from './tray.js';
 import { createMainWindow } from './window.js';
@@ -44,6 +46,7 @@ export function startShell(): void {
   let stored = readConfig(configFile);
   let effective = withEnvironment(stored, process.env);
   let win: BrowserWindow | null = null;
+  let recovery: Recovery | null = null;
   let setup: BrowserWindow | null = null;
   let tray: AppTray | null = null;
   let quitting = false;
@@ -55,7 +58,8 @@ export function startShell(): void {
   const keep = (patch: Partial<Config>): void => {
     stored = { ...stored, ...patch };
     effective = withEnvironment(stored, process.env);
-    writeConfig(configFile, stored);
+    // A disk that is full or read-only must not throw a stack trace at the person: the choice holds until the app is closed.
+    if (!tryWriteConfig(configFile, stored)) console.error('Gom: could not save its settings to', configFile);
   };
 
   /** Speaks to the page, and only to the server's own page. */
@@ -147,13 +151,28 @@ export function startShell(): void {
       const created = createMainWindow({ preload: join(here, 'preload.cjs'), icon, allowed: () => allowedOrigins(effective) });
       win = created;
       created.once('ready-to-show', () => created.show());
+      // The window fills again by itself when its page's process dies or the server cannot be reached (`recovery.ts`).
+      const web = created.webContents;
+      const mine = createRecovery({
+        load: () => { if (effective.server !== null && !created.isDestroyed()) void created.loadURL(effective.server).catch(() => undefined); },
+        showOffline: () => {
+          if (effective.server !== null && !created.isDestroyed()) {
+            void created.loadURL(offlinePage({ title: strings.offlineTitle, lead: strings.offlineLead, hint: strings.offlineHint }, effective.server)).catch(() => undefined);
+          }
+        },
+      });
+      recovery = mine;
+      web.on('render-process-gone', (_event, details) => mine.renderGone(details.reason));
+      web.on('did-fail-load', (_event, code, _description, _url, isMainFrame) => mine.loadFailed(code, isMainFrame));
+      // Only the server's own page counts as loaded: the app's "cannot connect" page loads fine, and must not reset the waits.
+      web.on('did-finish-load', () => { if (effective.server !== null && web.getURL().startsWith(effective.server)) mine.loaded(); });
       created.on('close', (event) => { if (!quitting) { event.preventDefault(); void leave(); } });
-      created.on('closed', () => { win = null; void shareSound.stop(); });
+      created.on('closed', () => { win = null; recovery?.stop(); recovery = null; void shareSound.stop(); });
       // A page that loads again (a reload, another address) has ended its share, and with it the sound made for it.
       created.webContents.on('did-start-navigation', (_event, _url, inPlace, isMainFrame) => { if (isMainFrame && !inPlace) void shareSound.stop(); });
       created.on('page-title-updated', (event, title) => { event.preventDefault(); pageTitle = title; retitle(); });
     }
-    void win.loadURL(effective.server);
+    void win.loadURL(effective.server).catch(() => undefined);
     showMain();
   }
 
@@ -190,6 +209,7 @@ export function startShell(): void {
   app.on('window-all-closed', () => undefined);
 
   void app.whenReady().then(() => {
+    void shareSound.clean();
     lockPermissions(session.defaultSession, () => effective.server, share);
     Menu.setApplicationMenu(menu());
     tray = createTray({
