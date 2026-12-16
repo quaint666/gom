@@ -484,7 +484,8 @@ export function mountSettings(root: HTMLElement, api: Api, go: (path: string) =>
   let shownError: Failure | null = null;
   const update = () => {
     render(view(), root);
-    for (const d of root.querySelectorAll<HTMLDialogElement>('dialog[data-modal]')) if (!d.open) { if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', ''); }
+    // A dialog drawn is opened, except a chooser's sheet: that opens when its button is pressed, and not at the next change of the page.
+    for (const d of root.querySelectorAll<HTMLDialogElement>('dialog[data-modal]:not([data-picker-sheet])')) if (!d.open) { if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', ''); }
     if (error === shownError) return;
     shownError = error;
     if (error !== null) root.querySelector('.settings > * > .page > [role="alert"]')?.scrollIntoView?.({ block: 'center' });
