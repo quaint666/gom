@@ -1,1 +1,1 @@
-Invite links open in the app. When Gom cannot be reached, a clear screen says why and tries again by itself. Also: a Linux app, a larger shared screen on computers, a language choice on the sign-in screens, and small fixes.
+Fixes the screen that said Gom is taking a short rest after almost every tap. Also fixes a short flash of that screen after pressing a link in the browser or the Linux app, and the group chooser opening when an invite link is taken back.

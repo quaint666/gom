@@ -56,6 +56,22 @@ Between releases, staging may run newer code than its number says: the number mo
 
 ## What's new
 
+### 3.4.1 (17 December 2026)
+
+Fixes (#506, #507, #509). **Android:** every tap showed the app's "Gom is taking a short rest" screen. Cloudflare's Speed Brain makes Chromium, the web view too,
+fetch the next page ahead (`Sec-Purpose: prefetch`) and refuses the ones it will not prefetch with 503; the web view reported that as an error of the main
+frame. It began when the web fix below stopped hiding those refusals from the app. The app now ignores the errors of a prefetch (`OfflineRules.isPrefetch`); this
+reaches phones with the app update (version code 30401). **Web and Linux app:** the "no connection" page flashed for a second after pressing a link, for the
+same reason (the service worker answered the refused prefetch with it); the service worker now leaves a prefetch to the browser, asks once more after 0.4 s for
+a page that failed or was answered away, and the page says in the console why it was shown. **Settings:** taking back an invite link no longer opens the group
+chooser (Settings opened every dialog it had drawn after each update, the chooser's sheet included). No migration, no new setting, no new permission. The Linux
+packages and the apt and dnf repository carry 3.4.1 (no change to the app's own code).
+
+Checked: the page's tests (1613), the app's (126, one new, and two deliberate breaks of it); the Android fix on an emulator against the real server (before: a tap
+on Contacts showed the rest screen; after: 8 taps over three tabs, three refused prefetches logged and ignored, no screen, empty crash buffer); the service
+worker's retry and the prefetch rule in unit tests, and the flash on the real server with a real Chrome (12 of 12 clicks before). Not seen: the web fix in a
+real browser after deploy beyond H's word that it is gone; Chrome did not prefetch in a test with a pretend Cloudflare.
+
 ### 3.4.0 (17 December 2026)
 
 The Linux desktop app, offline screens on every client, and invite links in the Android app (#473 to #500). **The Linux app** (`desktop/`,

@@ -943,6 +943,11 @@ export const vi = {
     version: (version: string): string => `Bản ${version}`,
     latest: (version: string): string => `Mới nhất: v${version}`,
     releases: [
+      { version: '3.4.1', items: [
+        'Sửa lỗi trong ứng dụng Android: màn hình "Gom đang nghỉ một chút" hiện ra gần như sau mỗi lần chạm. Hãy cập nhật Gom từ Google Play.',
+        'Sửa lỗi: màn hình đó nháy lên một giây sau khi bấm một liên kết trong trình duyệt hoặc ứng dụng Linux.',
+        'Sửa lỗi: thu hồi liên kết mời không còn tự mở bảng chọn nhóm.',
+      ] },
       { version: '3.4.0', items: [
         'Ứng dụng Linux cho Debian, Ubuntu và Fedora: tải ở trang phát hành của Gom trên GitHub. Phần Cài đặt báo khi có bản mới.',
         'Khi không vào được Gom, một màn hình rõ ràng cho biết do mạng của bạn hay do Gom, và tự thử lại. Ứng dụng Android và Linux cũng có.',
