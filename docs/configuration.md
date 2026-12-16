@@ -38,6 +38,10 @@ A person can be called (`docs/voice-calls.md`) while one of their pages that tak
 
 A call's relay is Cloudflare Realtime TURN: set `Turn__KeyId` and `Turn__ApiToken` to a TURN key's ID and secret (both or neither; with only one the app refuses to start). Without them a phone gets a direct connection only, which fails between some networks. `Turn__LoginHours` (3) is how long a relay login lasts before a long call asks for a fresh one.
 
+## Opening invite links in the Android app
+
+Set `AppLinks__AndroidPackage` to the application id of the Android build that goes with this server (`io.github.quaint666.gom`, with `.staging` for the staging build) and `AppLinks__AndroidFingerprints__0` (and `__1`, …) to the SHA-256 fingerprint(s) of the key that signs it, as Play Console shows them: for installs from Google Play, the *app signing key* (Protected with Play, Play app signing); add the upload key's fingerprint for a build installed from outside Play, and the debug key's for a test build. Each is 32 pairs of hex digits with colons; an unusable value stops the app at start, and the server then answers `/.well-known/assetlinks.json` (public, plain JSON, no redirect). Without them that address is a 404 and an invite link opens in the browser. The fingerprints are public, but they are settings like every other per-server value, never in the repository.
+
 ## Waking the Android app
 
 The Android app is woken through Firebase Cloud Messaging: set `Fcm__ServiceAccount` to a Firebase service account's JSON key file, base64-encoded (`base64 -w0 key.json`); an unreadable value stops the app at start. Without it no app is woken, and nobody can be called (a call needs the person called to have the app signed in).

@@ -19,6 +19,8 @@ gom.prod.firebase.senderId=…
 
 and the same with `gom.staging.`. Then `cd android && ./gradlew assembleStagingDebug` builds `app/build/outputs/apk/staging/debug/app-staging-debug.apk`. `./gradlew lintProdDebug testProdDebugUnitTest` is what CI runs (with a placeholder address and no Firebase values).
 
+An invite link (`https://<the build's server>/join/…`) opens the app, not a browser, once Android has checked that the server vouches for the app: the manifest's filter on the main screen has `autoVerify`, the host of the build's own server (`manifestPlaceholders["gomHost"]`, from `gom.<flavour>.baseUrl`; a build with none set gets `gom.invalid`, which matches nothing) and the path `/join/`. The server answers the check with `/.well-known/assetlinks.json`, built from its settings `AppLinks__AndroidPackage` and `AppLinks__AndroidFingerprints__0…` (docs/configuration.md): the SHA-256 fingerprint of the key that signs the build. For installs from Google Play that is the *app signing key* shown in Play Console (Protected with Play, Play app signing), not the upload key. There is no `gom://` scheme for Android: it can be taken over by another app, and is a dead link where the app is not installed. To try a link without a public server, `adb shell pm set-app-links --package <id> 2 <host>` marks the host verified on a test device.
+
 A release for Google Play is signed with Play's upload key (Google keeps the app's own signing key), from four more Gradle properties on the machine that builds it:
 
 ```
