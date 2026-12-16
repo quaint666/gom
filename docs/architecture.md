@@ -682,8 +682,8 @@ outage, with nothing of Gom's loaded yet, still shows Cloudflare's own page (sec
 Chosen (H, 2026-12-15): Electron, not Tauri (WebKitGTK has no `RTCPeerConnection`, so no calls), as a deb and an rpm attached to each GitHub
 release, the AUR package built from the deb, and a build from source for anything else. Why: the complaint was a browser's memory on weak
 computers, and the app is the same pages in one window. No `apt` or `dnf` source and no AUR upload yet (H, 2026-12-17: planned for the near
-future, not now; AUR registration is closed at the moment): updates are by hand, and Settings tells the person when one is out. Costs: about 100 MB a
-package and 275 MB installed (`docs/desktop.md`).
+future, not now; AUR registration is closed at the moment): updates are by hand, and Settings tells the person when one is out. Costs: about 89 MB a
+package and 268 MB installed (`docs/desktop.md`).
 
 ## 8. What this design does not give
 

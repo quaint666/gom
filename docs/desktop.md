@@ -132,8 +132,8 @@ service as it is, and a service shows bold text and links from it, so a message 
 (`electron-builder.yml`; pinned in `package.json`, as Electron is). Both carry the release number from the repository's `VERSION` file
 (`package.mjs` refuses anything but one number), install the program in `/opt/Gom`, put `gom-desktop` on the PATH, and add a launcher
 (category Network, InstantMessaging, Chat) and an icon. The installer chooses the sandbox for the system: a setuid `chrome-sandbox`
-only where the kernel has no user namespaces, and on Ubuntu 24 and later an AppArmor profile that allows them. The deb is about 100 MB
-(275 MB installed), the rpm about the same. The package names the libraries it needs (electron-builder's lists, with the sound library added: a clean install test showed the deb could not start without it).
+only where the kernel has no user namespaces, and on Ubuntu 24 and later an AppArmor profile that allows them. The deb is about 89 MB
+(268 MB installed), the rpm about the same: the deb is compressed at xz level 9 as the rpm is, and only the English and Vietnamese locales of Chromium are kept (`electron-builder.yml`); the program itself, 235 MB before compressing, is Electron's and does not shrink further. The package names the libraries it needs (electron-builder's lists, with the sound library added: a clean install test showed the deb could not start without it).
 
 `.github/workflows/desktop.yml` type-checks and tests the app under a virtual display, builds both packages, and installs each in a clean
 Debian 13, Ubuntu 24.04, Ubuntu 26.04, Fedora 44 and Fedora 45 container (`packaging/check.sh`, which runs `packaging/inside.sh`: the version is
