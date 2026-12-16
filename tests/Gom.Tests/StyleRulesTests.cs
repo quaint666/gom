@@ -41,6 +41,26 @@ public partial class StyleRulesTests
         Assert.Matches(@"@media \(max-width: 899px\) \{\s*\.call-box\[data-screen\] \.call-self \{ inset-block: auto 150px; inset-inline: 50% auto; margin-inline-start: 6px; \}", css);
     }
 
+    [Fact]
+    public void On_a_computer_with_a_pointer_their_screen_takes_the_whole_box_and_the_name_and_buttons_lie_over_it_and_fade_and_a_touch_screen_keeps_its_room()
+    {
+        var css = File.ReadAllText(Path.Combine(StylesDir(), "80-calls.css"));
+        var start = css.IndexOf("@media (min-width: 900px) and (hover: hover) {", StringComparison.Ordinal);
+        Assert.True(start >= 0, "the rules for a computer with a pointer are in their own media query");
+        var block = css[start..css.IndexOf("\n}\n", start, StringComparison.Ordinal)];
+        // The stage has no room kept above and below (the controls lie over it), also with a note and a turn button.
+        Assert.Contains(".call-box[data-screen] .call-stage, .call-box[data-screen]:has(.call-note) .call-stage, .call-box[data-screen]:has(.call-turn):has(.call-note) .call-stage { inset-block: 0; }", block);
+        // The name at the top and the buttons at the bottom, over the picture, on a shade, centred (the 128 px cap of a picture's name would push it aside).
+        Assert.Matches(@"\.call-box\[data-screen\] \.call-who \{ position: absolute; inset-block-start: 0; inset-inline: 0;[^}]*max-inline-size: none;[^}]*linear-gradient", block);
+        Assert.Matches(@"\.call-box\[data-screen\] \.call-ctl \{ position: absolute; inset-block-end: 0; inset-inline: 0;[^}]*linear-gradient", block);
+        // They fade (and stop taking presses) when the page marks the box idle; a focused button does not keep them (the app focuses one itself).
+        Assert.Contains(".call-box[data-screen][data-idle] :is(.call-who, .call-ctl, .call-min, .call-tools) { opacity: 0; pointer-events: none; }", block);
+        Assert.DoesNotContain("focus-visible", block);
+        // Nothing of this is outside that media query: a phone, a tablet and a touch screen keep the stage's room above and below.
+        Assert.DoesNotContain("[data-idle]", css[..start] + css[(start + block.Length)..]);
+        Assert.Matches(@"\.call-box\[data-screen\] \.call-stage \{ position: absolute; inset: 76px 0 144px; overflow: hidden; \}", css);
+    }
+
     private static string StylesDir()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

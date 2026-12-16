@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { CHAT, ID, info, servers, setup } from './call-setup.js';
+import { CONTROLS_MS } from '../Scripts/calls/call.js';
 import { fail, flush, ok } from './helpers.js';
 
 const SCREEN_OFFER = 'v=0 their offer with video and screen';
@@ -605,5 +606,74 @@ describe('screen sharing: the picture stays put', () => {
     await press(t, 'mute');
     await press(t, 'mute');
     expect(again).toBe(0);
+  });
+});
+
+describe('screen sharing: the name and buttons over their screen', () => {
+  const theirScreen = async (over: Over = {}) => {
+    const t = desk(over);
+    await answered(t);
+    t.calls.frame({ kind: 'screen', id: ID, c: CHAT, on: true });
+    await settle();
+    return t;
+  };
+  const box = (t: T) => t.host.querySelector<HTMLElement>('.call-box[data-screen]')!;
+  const idle = (t: T) => box(t).hasAttribute('data-idle');
+
+  it('shows them at first, fades them after a few seconds of nothing, and shows them again at the pointer, a key or the focus', async () => {
+    expect(CONTROLS_MS).toBe(3000);
+    const t = await theirScreen();
+    expect(idle(t)).toBe(false);
+    await t.pass(CONTROLS_MS - 100);
+    expect(idle(t)).toBe(false);
+    await t.pass(200);
+    expect(idle(t)).toBe(true);
+    for (const type of ['pointermove', 'pointerdown', 'keydown', 'focusin']) {
+      t.host.dispatchEvent(new Event(type, { bubbles: true }));
+      expect(idle(t), type).toBe(false);
+      await t.pass(CONTROLS_MS + 100);
+      expect(idle(t), `after ${type}`).toBe(true);
+    }
+  });
+
+  it('starts the wait again at each move, so they stay while the pointer is moving (the wait of an earlier move does not fade them)', async () => {
+    const t = await theirScreen();
+    const move = () => t.host.dispatchEvent(new Event('pointermove', { bubbles: true }));
+    move();
+    await t.pass(CONTROLS_MS - 500);
+    move();
+    await t.pass(1000);   // past the first move's wait, inside the second's
+    expect(idle(t)).toBe(false);
+    await t.pass(CONTROLS_MS);
+    expect(idle(t)).toBe(true);
+  });
+
+  it('shows them for a new note, which lies over the picture, and fades them again after it', async () => {
+    const t = await theirScreen();
+    await t.pass(CONTROLS_MS + 100);
+    expect(idle(t)).toBe(true);
+    t.calls.frame({ kind: 'screen', id: ID, c: CHAT, on: false });
+    await settle();
+    t.calls.frame({ kind: 'screen', id: ID, c: CHAT, on: true });
+    await settle();
+    // Someone pressed "Chia sẻ" while they are sharing: that is a note, and it must be read.
+    await t.pass(CONTROLS_MS + 100);
+    expect(idle(t)).toBe(true);
+    await press(t, 'share');
+    expect(t.host.querySelector('.call-note')).not.toBeNull();
+    expect(idle(t)).toBe(false);
+    await t.pass(CONTROLS_MS + 100);
+    expect(idle(t)).toBe(true);
+  });
+
+  it('keeps no timer going once their screen is gone or the call is over, and fades nothing on a phone', async () => {
+    const t = await theirScreen();
+    t.calls.frame({ kind: 'screen', id: ID, c: CHAT, on: false });
+    await settle();
+    await t.pass(CONTROLS_MS * 2);
+    expect(t.host.querySelector('.call-box[data-screen]')).toBeNull();
+    const phone = await theirScreen({ phone: true });
+    await phone.pass(CONTROLS_MS * 3);
+    expect(idle(phone)).toBe(false);
   });
 });

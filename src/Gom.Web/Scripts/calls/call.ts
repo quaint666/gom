@@ -135,6 +135,11 @@ export const ENDED_MS = 2500;
  * "Ended" is 2.5 s and a toast 2 s, but those are one word; these are a sentence or two to read (about 5 s) with a little time over.
  */
 export const NOTE_MS = 8000;
+/**
+ * On a computer's window their shared screen takes the whole call box and the name and the buttons lie over it (`80-calls.css`); they
+ * fade after this long without the pointer or a key, and come back at the next one (agreed with H: the picture is the point).
+ */
+export const CONTROLS_MS = 3000;
 /** A connection down this long after a network change is restarted by the caller (agreed with H: about 2 s), then again this often. */
 export const RECONNECT_AFTER_MS = 2000;
 export const RECONNECT_EVERY_MS = 5000;
@@ -274,12 +279,37 @@ export function createCalls(deps: CallDeps): Calls {
     for (const f of stateListeners) f(state);
   }
 
+  /** The call box that shows their screen, whose name and buttons fade when nobody moves (`CONTROLS_MS`; only a wide window with a pointer styles it). */
+  const sharedBox = (): HTMLElement | null => deps.host.querySelector<HTMLElement>('.call-box[data-screen]');
+  let idleTimer: number | null = null;
+  let hadNote = false;
+  /** The name and buttons are shown, and fade after `CONTROLS_MS` of nothing. */
+  function showControls(): void {
+    if (idleTimer !== null) { deps.timer.clear(idleTimer); idleTimer = null; }
+    const box = sharedBox();
+    if (box === null) return;
+    box.removeAttribute('data-idle');
+    if (deps.phone()) return;
+    idleTimer = deps.timer.set(() => { idleTimer = null; sharedBox()?.setAttribute('data-idle', ''); }, CONTROLS_MS);
+  }
+  /** After each drawing: start the wait for a new picture, show them again with a new note (it lies over the picture, so it must be read), stop when it is gone. */
+  function syncControls(): void {
+    const box = sharedBox();
+    if (box === null) { if (idleTimer !== null) { deps.timer.clear(idleTimer); idleTimer = null; } hadNote = false; return; }
+    const note = box.querySelector('.call-note') !== null;
+    if (note && !hadNote) showControls();
+    else if (idleTimer === null && !box.hasAttribute('data-idle')) showControls();
+    hadNote = note;
+  }
+  for (const type of ['pointermove', 'pointerdown', 'keydown', 'focusin']) deps.host.addEventListener(type, showControls);
+
   function draw(): void {
     letTurnGo();
     deps.awake?.(cur !== null && going(cur) && pictured(cur));
     render(cur === null ? nothing : cur.minimised ? bar(cur) : screen(cur), deps.host);
     screenView.settle();
     shapePictures(deps.host);
+    syncControls();
     if (cur !== null && float.open) float.draw(floating(cur));
     announce();
   }

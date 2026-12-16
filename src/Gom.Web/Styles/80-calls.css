@@ -132,6 +132,16 @@ body:has(.call-bar) .chat { inset-block-start: calc(48px + env(safe-area-inset-t
 .call-turn:focus-visible { outline: 3px solid var(--ring); outline-offset: 3px; }
 .call-box[data-screen]:has(.call-turn) .call-stage { inset-block-end: 208px; }
 @media (min-width: 900px) { .call-box[data-screen]:has(.call-turn):has(.call-note) .call-stage { inset-block-end: 268px; } }
+/* With a pointer, on a wide window, their shared screen takes the whole call box (their picture is the point of the call), and the name and
+   the buttons lie over it on a shade: they fade after a few seconds without the pointer or a key (`CONTROLS_MS`, `data-idle`) and come back
+   at the next one (a key too, so Tab brings them back). A touch screen keeps the room reserved above and below, as before. */
+@media (min-width: 900px) and (hover: hover) {
+  .call-box[data-screen] .call-stage, .call-box[data-screen]:has(.call-note) .call-stage, .call-box[data-screen]:has(.call-turn):has(.call-note) .call-stage { inset-block: 0; }
+  .call-box[data-screen] .call-who { position: absolute; inset-block-start: 0; inset-inline: 0; z-index: 2; margin: 0; max-inline-size: none; padding: 16px 64px 44px; background: linear-gradient(color-mix(in srgb, var(--black) 72%, transparent), transparent); pointer-events: none; }
+  .call-box[data-screen] .call-ctl { position: absolute; inset-block-end: 0; inset-inline: 0; z-index: 2; inline-size: auto; padding-block: 44px 14px; background: linear-gradient(transparent, color-mix(in srgb, var(--black) 72%, transparent)); }
+  .call-box[data-screen] .call-note { position: absolute; inset-inline: 0; inset-block-end: 160px; z-index: 2; margin-inline: auto; }
+  .call-box[data-screen][data-idle] :is(.call-who, .call-ctl, .call-min, .call-tools) { opacity: 0; pointer-events: none; }
+}
 @media (max-width: 899px) {
   .call-box[data-screen]:has(.call-turn) .call-self { inset-block-end: 214px; }
   .call-box[data-screen]:has(.call-turn):has(.call-note) .call-self { inset-block-end: 260px; }
