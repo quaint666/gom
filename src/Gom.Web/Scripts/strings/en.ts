@@ -929,6 +929,11 @@ export const en: Strings = {
     version: (version: string): string => `Version ${version}`,
     latest: (version: string): string => `Latest: v${version}`,
     releases: [
+      { version: '3.4.1', items: [
+        'Fixed in the Android app: a screen saying "Gom is taking a short rest" came up on almost every tap. Update Gom from Google Play.',
+        'Fixed: the same screen flashed for a second after pressing a link in a browser or in the Linux app.',
+        'Fixed: taking back an invite link no longer opens the group chooser.',
+      ] },
       { version: '3.4.0', items: [
         'A Linux app for Debian, Ubuntu and Fedora: download it from Gom\u2019s releases page on GitHub. Settings tells you when a newer one is out.',
         'When Gom cannot be reached, a clear screen says whether it is your network or Gom, and tries again by itself. The Android and Linux apps have it too.',
