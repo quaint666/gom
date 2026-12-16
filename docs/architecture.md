@@ -681,7 +681,7 @@ outage, with nothing of Gom's loaded yet, still shows Cloudflare's own page (sec
 ### 7.24 The Linux app is Electron, got from the release or built
 Chosen (H, 2026-12-15): Electron, not Tauri (WebKitGTK has no `RTCPeerConnection`, so no calls), as a deb and an rpm attached to each GitHub
 release, the AUR package built from the deb, and a build from source for anything else. Why: the complaint was a browser's memory on weak
-computers, and the app is the same pages in one window. An `apt` and `dnf` repository on GitHub Pages, signed with a key kept as an Actions secret (H, 2026-12-17), brings updates through the system's own
+computers, and the app is the same pages in one window. An `apt` and `dnf` repository on GitHub Pages, signed with a key kept as a secret of an Actions environment that asks the owner (H, 2026-12-17), brings updates through the system's own
 update (`docs/desktop.md`); the AUR upload waits for AUR registration to reopen. Costs: about 89 MB a
 package and 268 MB installed (`docs/desktop.md`).
 

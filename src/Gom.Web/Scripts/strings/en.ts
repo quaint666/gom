@@ -1130,12 +1130,13 @@ export const en: Strings = {
       'Add Gom to your home screen to open it like an app: in Gom, Settings › Add Gom to your home screen, or from the browser\'s menu.',
     ] },
     linux: { heading: 'The Gom app for Linux', items: [
-      'Debian and Ubuntu: download the .deb file from the download page, then in a terminal run: sudo apt install ./gom-desktop_*.deb',
-      'Fedora: download the .rpm file, then run: sudo dnf install ./gom-desktop-*.rpm',
+      'Easiest, with updates: open the install page below and copy its commands for Debian, Ubuntu or Fedora. Gom then updates with the rest of your system.',
+      'Or download the .deb file (Debian, Ubuntu), then in a terminal run: sudo apt install ./gom-desktop_*.deb',
+      'Or download the .rpm file (Fedora), then run: sudo dnf install ./gom-desktop-*.rpm',
       'Another system: build the app yourself from the source code; the steps are in docs/desktop.md in the project.',
       'The first time, the app asks for the address of your Gom; it is the one you open in the browser.',
-      'The app does not update by itself. Settings shows when a newer one is out: download it the same way and install it over the old one.',
-    ], download: 'Open the download page' },
+      'A file you downloaded does not update by itself. Settings shows when a newer one is out: download it the same way and install it over the old one.',
+    ], download: 'Open the install page' },
     iphone: { heading: 'On iPhone and iPad', items: [
       'You need iOS or iPadOS 16.4 or later.',
       'Open Gom in Safari, tap the Share button and choose "Add to Home Screen".',

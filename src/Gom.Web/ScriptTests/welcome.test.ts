@@ -54,7 +54,7 @@ describe('welcome page', () => {
     };
     await mount(src, true);
     const link = root.querySelector<HTMLAnchorElement>('[data-welcome-linux]')!;
-    expect(link.getAttribute('href')).toBe(`${src}/releases/latest`);
+    expect(link.getAttribute('href')).toBe('https://quaint666.github.io/gom/');
     expect(link.getAttribute('rel')).toBe('noopener');
     for (const [source, linux] of [[src, false], ['', true]] as const) {
       await mount(source, linux);

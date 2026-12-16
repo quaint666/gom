@@ -12,6 +12,7 @@ import { mountWelcome } from './pages/welcome.js';
 import { mountReset } from './pages/reset.js';
 import { mountPrivacy } from './pages/privacy.js';
 import { helpDevice, mountHelp } from './pages/help.js';
+import { linuxAppPage } from './pkgsite.js';
 import { mountWhatsNew } from './pages/whatsnew.js';
 import { mountSettings } from './pages/settings.js';
 import { takesCallsHere } from './calls/here.js';
@@ -278,7 +279,7 @@ const mountHome = (el: HTMLElement): void => {
   });
 };
 const mountSettingsHere = (el: HTMLElement): void => {
-  mountSettings(el, api, go, installer, pusher, { path: () => location.pathname, push: (path) => history.pushState(null, '', path), replace: (path) => history.replaceState(null, '', path), onPop: (callback) => addEventListener('popstate', callback) }, { version: document.body.dataset['version'] || null, appVersion: () => appPusher?.appVersion() ?? desktop?.appVersion() ?? null, source: document.body.dataset['source'] ?? '', ...(desktop !== undefined && document.body.dataset['source'] ? { releases: `${document.body.dataset['source']}/releases/latest` } : {}), reload: () => { void reloadFresh(); } }, browserCanCall, desktop);
+  mountSettings(el, api, go, installer, pusher, { path: () => location.pathname, push: (path) => history.pushState(null, '', path), replace: (path) => history.replaceState(null, '', path), onPop: (callback) => addEventListener('popstate', callback) }, { version: document.body.dataset['version'] || null, appVersion: () => appPusher?.appVersion() ?? desktop?.appVersion() ?? null, source: document.body.dataset['source'] ?? '', ...(desktop !== undefined && document.body.dataset['source'] ? { releases: linuxAppPage(document.body.dataset['source']) } : {}), reload: () => { void reloadFresh(); } }, browserCanCall, desktop);
 };
 
 if (root && SHELL_PAGES.includes(document.body.dataset['page'] ?? '')) {

@@ -8,7 +8,7 @@ Status: in use by the family, in production and on a staging host; the Android a
 
 - **The web** works in any recent browser and can be added to a phone's or computer's home screen.
 - **Android:** from Google Play's internal testing, or built with `docs/android.md`.
-- **Linux:** download the deb or the rpm from the latest release on GitHub and install it (`sudo apt install ./gom-desktop_*.deb`, or `sudo dnf install ./gom-desktop-*.rpm`), or build it yourself: `git clone` this repository, then `cd desktop && npm ci && npm run package` writes both into `desktop/release/`. Updates are by hand; the details are in `docs/desktop.md`.
+- **Linux:** the install page at <https://quaint666.github.io/gom/> adds Gom's package source to Debian, Ubuntu or Fedora with a few commands, and then `apt upgrade` or `dnf upgrade` keeps it current. Or download the deb or rpm from the latest release on GitHub and install the file (`sudo apt install ./gom-desktop_*.deb`, `sudo dnf install ./gom-desktop-*.rpm`; a file does not update by itself), or build it yourself: `git clone` this repository, then `cd desktop && npm ci && npm run package` writes both into `desktop/release/`. Details: `docs/desktop.md`.
 
 ## Run it locally
 

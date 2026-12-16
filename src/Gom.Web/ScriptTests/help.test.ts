@@ -91,7 +91,7 @@ describe('the Linux part of the setup guide', () => {
     expect(text).toContain('sudo apt install ./gom-desktop_*.deb');
     expect(text).toContain('sudo dnf install ./gom-desktop-*.rpm');
     const link = root.querySelector<HTMLAnchorElement>('[data-linux-download]')!;
-    expect(link.getAttribute('href')).toBe('https://github.com/quaint666/gom/releases/latest');
+    expect(link.getAttribute('href')).toBe('https://quaint666.github.io/gom/');
     expect(link.getAttribute('rel')).toBe('noopener');
   });
   it('offers no link when no source is configured, and is closed on other devices', () => {

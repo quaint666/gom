@@ -6,12 +6,12 @@ itself changes when Electron's security updates, or what only an app can do, cha
 
 ## Getting it
 
-- **From a release (Debian, Ubuntu, Fedora).** Each release on GitHub carries the deb, the rpm and `SHA256SUMS` (the release job attaches them
+- **From the package source (Debian, Ubuntu, Fedora; with updates).** The install page, `https://<owner>.github.io/<repository>/` (for this project <https://quaint666.github.io/gom/>), gives the few commands: the key into `/etc/apt/keyrings/` and `gom.sources` into `/etc/apt/sources.list.d/`, or `gom.repo` into `/etc/yum.repos.d/`, then `apt install gom-desktop` or `dnf install gom-desktop`. Updates then come with the system's: `apt update && apt full-upgrade`, `dnf upgrade --refresh`. How it is made and checked: "Updates through apt and dnf".
+- **From a release (Debian, Ubuntu, Fedora; no updates).** Each release on GitHub carries the deb, the rpm and `SHA256SUMS` (the release job attaches them
   once the packages have installed in clean systems). Download the file and install it: `sudo apt install ./gom-desktop_*.deb`, or
-  `sudo dnf install ./gom-desktop-*.rpm`. Nothing updates it afterwards, for now: an `apt` and a `dnf` source (and the AUR) are planned for the near future, and until then a newer release is downloaded and
-  installed over the old one the same way. Settings tells the person when the server's release is newer than the app (see "A newer app").
-  Gom's setup guide has these steps, with a button to the latest release, first on a Linux computer, and the welcome page offers the same link
-  there; both build the address from `Site:SourceUrl` (`/releases/latest`), so no address is written in the repository.
+  `sudo dnf install ./gom-desktop-*.rpm`. Nothing updates a file installed this way: a newer release is downloaded and installed over the old one the same way, or the package source above is added once. Settings tells the person when the server's release is newer than the app (see "A newer app").
+  Gom's setup guide has these steps, with a button to the install page, first on a Linux computer, and the welcome page offers the same link
+  there; both build the address from `Site:SourceUrl` (`Scripts/pkgsite.ts`; a source that is not on GitHub gets its `/releases/latest` page instead).
 - **Build it yourself.** `git clone` the repository, then in `desktop/`: `npm ci` and `npm run package` write the deb and the rpm into
   `release/` (the rpm tools are needed: `rpm` on Debian and Ubuntu); install them as above. `npm ci && npm run build && npx electron .` runs it
   from the source without installing. On Arch, `aur/` holds the package definition: `makepkg -si` there builds it from a release's deb.
@@ -61,7 +61,7 @@ user's config folder (`~/.config/Gom/`). Nothing is built in. For a run that mus
 
 ## Starting at sign-in, and the log
 
-- **A newer app.** Settings (the row under "Reload Gom") tells the person when the server's release is newer than the app's (`hello`'s `app`, compared as plain `MAJOR.MINOR.PATCH`; anything else says nothing) and links to the repository's latest release page (`Site:SourceUrl` + `/releases/latest`). The app updates itself nowhere and shows no tray item or dialog for it; there is no "not now" (the row is a quiet line the person can ignore). The server's release stands for the newest one, which holds while a release is deployed with its tag.
+- **A newer app.** Settings (the row under "Reload Gom") tells the person when the server's release is newer than the app's (`hello`'s `app`, compared as plain `MAJOR.MINOR.PATCH`; anything else says nothing) and links to the install page (`Scripts/pkgsite.ts`), which says how to update. The app updates itself nowhere and shows no tray item or dialog for it; there is no "not now" (the row is a quiet line the person can ignore). The server's release stands for the newest one, which holds while a release is deployed with its tag.
 - **Start at login** is a choice (off by default) in Gom's Settings, the tray menu and the Gom menu. On: the app writes the standard
   autostart entry (`~/.config/autostart/gom-desktop.desktop`, or under `XDG_CONFIG_HOME`; GNOME, KDE, Xfce and the like read it) that
   starts the installed program, and with `--hidden` when closing the window goes to the tray, so it opens to the tray with no window;
@@ -139,7 +139,7 @@ only where the kernel has no user namespaces, and on Ubuntu 24 and later an AppA
 Debian 13, Ubuntu 24.04, Ubuntu 26.04, Fedora 44 and Fedora 45 container (`packaging/check.sh`, which runs `packaging/inside.sh`: the version is
 `VERSION`'s, no library is missing, the launcher is valid, the real program stays running for 12 seconds on a virtual display, and removing the package leaves nothing; the sandbox is left off there, as a container cannot make its namespaces, so it is tried on a real desktop). A pull request
 keeps the packages as run files for a week and publishes nothing. When a release is published (its tag must be `v` plus `VERSION`), the
-same packages are built, checked, and attached to it with `SHA256SUMS`: that job alone may write to the repository. Once the project's key and GitHub Pages are set up, `repo.yml` also builds the apt and dnf repository from the newest three releases' packages ("Updates through apt and dnf").
+same packages are built, checked, and attached to it with `SHA256SUMS`: that job alone may write to the repository. `repo.yml` also builds the apt and dnf repository from the newest three releases' packages ("Updates through apt and dnf").
 
 ## Updates through apt and dnf
 

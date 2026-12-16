@@ -1146,12 +1146,13 @@ export const vi = {
       'Cài Gom lên màn hình chính để mở như một ứng dụng: trong Gom, Cài đặt › Cài Gom lên màn hình chính, hoặc từ menu của trình duyệt.',
     ] },
     linux: { heading: 'Ứng dụng Gom cho Linux', items: [
-      'Debian và Ubuntu: tải tệp .deb ở trang tải về, rồi trong cửa sổ dòng lệnh chạy: sudo apt install ./gom-desktop_*.deb',
-      'Fedora: tải tệp .rpm, rồi chạy: sudo dnf install ./gom-desktop-*.rpm',
+      'Dễ nhất, có cập nhật: mở trang cài đặt bên dưới và chép các lệnh cho Debian, Ubuntu hoặc Fedora. Gom sẽ cập nhật cùng với phần còn lại của máy.',
+      'Hoặc tải tệp .deb (Debian, Ubuntu), rồi trong cửa sổ dòng lệnh chạy: sudo apt install ./gom-desktop_*.deb',
+      'Hoặc tải tệp .rpm (Fedora), rồi chạy: sudo dnf install ./gom-desktop-*.rpm',
       'Hệ khác: tự dựng ứng dụng từ mã nguồn; các bước có trong docs/desktop.md của dự án.',
       'Lần đầu, ứng dụng hỏi địa chỉ Gom của bạn; đó là địa chỉ bạn mở trong trình duyệt.',
-      'Ứng dụng không tự cập nhật. Phần Cài đặt báo khi có bản mới: tải về như trước và cài đè lên bản cũ.',
-    ], download: 'Mở trang tải về' },
+      'Tệp đã tải về không tự cập nhật. Phần Cài đặt báo khi có bản mới: tải về như trước và cài đè lên bản cũ.',
+    ], download: 'Mở trang cài đặt' },
     iphone: { heading: 'Trên iPhone và iPad', items: [
       'Cần iOS hoặc iPadOS 16.4 trở lên.',
       'Mở Gom bằng Safari, bấm nút Chia sẻ, chọn "Thêm vào MH chính".',
