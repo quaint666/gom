@@ -42,7 +42,7 @@ describe('offlinePage', () => {
     const csp = /Content-Security-Policy" content="([^"]+)"/.exec(page)![1]!;
     expect(csp).toMatch(/^default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-[A-Za-z0-9+/=]+'$/);
     expect(csp).not.toContain("script-src 'unsafe-inline'");
-    expect(page.match(/<script>/g)).toHaveLength(1);
+    expect(page.toLowerCase().split('<script')).toHaveLength(2);   // exactly one script, in any letter case
     expect(page).not.toContain(' onclick=');
   });
   it('is told apart from every other address by its start', () => {
