@@ -89,3 +89,31 @@ describe('settings: notifications in the desktop app', () => {
     expect(root.querySelector('[data-push-unsupported]')).not.toBeNull();
   });
 });
+
+describe('settings: starting Gom at sign-in in the desktop app', () => {
+  const login = () => root.querySelector<HTMLInputElement>('[data-desktop-login-switch]');
+  it('shows nothing about it for an app that does not offer it', async () => {
+    await mount();
+    expect(login()).toBeNull();
+  });
+  it('shows the choice once the app says it has one, and asks the app when it is changed', async () => {
+    const { app } = await mount();
+    app.say({ t: 'settings', notifications: true, level: 'words', closeToTray: true, startAtLogin: false });
+    await flush();
+    const box = login()!;
+    expect(box.checked).toBe(false);
+    expect(text(root)).toContain('Mở Gom khi tôi đăng nhập');
+    expect(text(root)).toContain('khay hệ thống, không mở cửa sổ');
+    box.checked = true;
+    box.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(app.sent).toContainEqual({ t: 'set', startAtLogin: true });
+  });
+  it('says the window opens when closing the window quits', async () => {
+    const { app } = await mount();
+    app.say({ t: 'settings', notifications: true, level: 'words', closeToTray: false, startAtLogin: true });
+    await flush();
+    expect(login()!.checked).toBe(true);
+    expect(text(root)).toContain('mở cửa sổ');
+    expect(text(root)).not.toContain('không mở cửa sổ');
+  });
+});

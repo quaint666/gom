@@ -1,10 +1,14 @@
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { BrowserWindow, Menu, app, dialog, ipcMain, session, type IpcMainInvokeEvent } from 'electron';
+import { BrowserWindow, Menu, app, dialog, ipcMain, session, shell, type IpcMainInvokeEvent } from 'electron';
 import { parseAddress } from './address.js';
+import { HIDDEN_FLAG, autostartPath, setAutostart } from './autostart.js';
 import { handleFromPage, type Bridge } from './bridge.js';
 import { allowedOrigins, withEnvironment, type Config } from './config.js';
 import { mayUseBridge } from './guard.js';
+import { createLog, rotateLog } from './log.js';
+import { REPORT_URL } from './report.js';
 import { buildAppMenu } from './menu.js';
 import { createNotifier } from './notify.js';
 import { lockPermissions } from './permissions.js';
@@ -43,6 +47,15 @@ export function startShell(): void {
   const pickerFile = join(here, 'picker.html');
   const configFile = join(app.getPath('userData'), 'config.json');
 
+  // The app's own log, and Chromium's beside it, in one folder that "Report a problem" opens (`log.ts`).
+  const logsDir = app.getPath('logs');
+  const chromiumLog = join(logsDir, 'chromium.log');
+  rotateLog(chromiumLog);
+  app.commandLine.appendSwitch('enable-logging', 'file');
+  app.commandLine.appendSwitch('log-file', chromiumLog);
+  const log = createLog(join(logsDir, 'gom.log'));
+  log.write(`start version=${app.getVersion()} electron=${process.versions.electron} session=${process.env['XDG_SESSION_TYPE'] ?? 'unknown'} packaged=${String(app.isPackaged)}`);
+
   let stored = readConfig(configFile);
   let effective = withEnvironment(stored, process.env);
   let win: BrowserWindow | null = null;
@@ -54,12 +67,12 @@ export function startShell(): void {
   let unread = 0;
   let pageTitle = 'Gom';
 
-  const settings = (): Settings => ({ notifications: effective.notifications, level: effective.level, closeToTray: effective.closeToTray });
+  const settings = (): Settings => ({ notifications: effective.notifications, level: effective.level, closeToTray: effective.closeToTray, startAtLogin: effective.startAtLogin });
   const keep = (patch: Partial<Config>): void => {
     stored = { ...stored, ...patch };
     effective = withEnvironment(stored, process.env);
     // A disk that is full or read-only must not throw a stack trace at the person: the choice holds until the app is closed.
-    if (!tryWriteConfig(configFile, stored)) console.error('Gom: could not save its settings to', configFile);
+    if (!tryWriteConfig(configFile, stored)) log.write('could not save the settings file');
   };
 
   /** Speaks to the page, and only to the server's own page. */
@@ -100,9 +113,20 @@ export function startShell(): void {
 
   const notifier = createNotifier(icon, (conversation) => { showMain(); send(openMessage(conversation)); });
 
+  /**
+   * The sign-in entry follows the choice, and opens to the tray only when that is where closing the window goes (else the window would
+   * be hidden with no icon to find it by). Only the installed program is started this way: a run from source would start Electron bare.
+   */
+  const applyAutostart = (): void => {
+    if (!app.isPackaged) return;
+    const done = setAutostart(effective.startAtLogin, { file: autostartPath(process.env, homedir()), exec: process.execPath, hidden: effective.closeToTray });
+    if (!done) log.write('could not change the start-at-sign-in entry');
+  };
+
   /** A choice changed (in Settings, the tray or the menu): kept, shown everywhere, and told to the page. */
   const change = (patch: Partial<Settings>): Settings => {
     keep(patch);
+    if (patch.startAtLogin !== undefined || patch.closeToTray !== undefined) applyAutostart();
     if (patch.notifications === false) notifier.clearAll();
     tray?.refresh(settings(), unread);
     Menu.setApplicationMenu(menu());
@@ -122,9 +146,20 @@ export function startShell(): void {
     send,
   };
 
+  /** "Report a problem": says what the log holds, and offers its folder and the issues page; nothing is sent by the app. */
+  const report = (): void => {
+    const options = { type: 'info' as const, title: 'Gom', message: strings.reportTitle, detail: strings.reportDetail,
+      buttons: [strings.reportLogs, strings.reportIssues, strings.reportCancel], defaultId: 0, cancelId: 2, noLink: true };
+    void (win === null ? dialog.showMessageBox(options) : dialog.showMessageBox(win, options)).then(({ response }) => {
+      if (response === 0) void shell.openPath(logsDir);
+      else if (response === 1) void shell.openExternal(REPORT_URL);
+    });
+  };
+
   const menu = (): Menu => buildAppMenu({
     strings, settings: settings(), devtools: process.env['GOM_DEVTOOLS'] === '1',
-    setKeepRunning: (on) => changeAndTell({ closeToTray: on }), changeServer: () => openSetup(), quit,
+    setKeepRunning: (on) => changeAndTell({ closeToTray: on }), setStartAtLogin: (on) => changeAndTell({ startAtLogin: on }),
+    changeServer: () => openSetup(), report, quit,
   });
 
   /** The window's close button, Alt+F4 and the like: hides it to the tray, or quits, as the person chose (asked once, the first time). */
@@ -145,12 +180,18 @@ export function startShell(): void {
     } finally { leaving = false; }
   }
 
+  /** Started at sign-in (`--hidden`): the first window opens to the tray, but only where closing it goes to the tray too. */
+  let firstOpen = true;
+  let hideNow = false;
+
   function openMain(): void {
     if (effective.server === null) return;
+    hideNow = firstOpen && process.argv.includes(HIDDEN_FLAG) && effective.closeToTray;
+    firstOpen = false;
     if (win === null) {
       const created = createMainWindow({ preload: join(here, 'preload.cjs'), icon, allowed: () => allowedOrigins(effective) });
       win = created;
-      created.once('ready-to-show', () => created.show());
+      created.once('ready-to-show', () => { if (!hideNow) created.show(); });
       // The window fills again by itself when its page's process dies or the server cannot be reached (`recovery.ts`).
       const web = created.webContents;
       const mine = createRecovery({
@@ -162,8 +203,8 @@ export function startShell(): void {
         },
       });
       recovery = mine;
-      web.on('render-process-gone', (_event, details) => mine.renderGone(details.reason));
-      web.on('did-fail-load', (_event, code, _description, _url, isMainFrame) => mine.loadFailed(code, isMainFrame));
+      web.on('render-process-gone', (_event, details) => { log.write(`page process ended: ${details.reason}`); mine.renderGone(details.reason); });
+      web.on('did-fail-load', (_event, code, _description, _url, isMainFrame) => { if (isMainFrame && code !== -3) log.write(`page did not load: error ${String(code)}`); mine.loadFailed(code, isMainFrame); });
       // Only the server's own page counts as loaded: the app's "cannot connect" page loads fine, and must not reset the waits.
       web.on('did-finish-load', () => { if (effective.server !== null && web.getURL().startsWith(effective.server)) mine.loaded(); });
       created.on('close', (event) => { if (!quitting) { event.preventDefault(); void leave(); } });
@@ -173,7 +214,7 @@ export function startShell(): void {
       created.on('page-title-updated', (event, title) => { event.preventDefault(); pageTitle = title; retitle(); });
     }
     void win.loadURL(effective.server).catch(() => undefined);
-    showMain();
+    if (!hideNow) showMain();
   }
 
   function openSetup(): void {
@@ -210,11 +251,13 @@ export function startShell(): void {
 
   void app.whenReady().then(() => {
     void shareSound.clean();
+    if (effective.startAtLogin) applyAutostart();   // follows the program if it was moved or updated
     lockPermissions(session.defaultSession, () => effective.server, share);
     Menu.setApplicationMenu(menu());
     tray = createTray({
-      icon, strings, open: showMain, changeServer: openSetup, quit,
+      icon, strings, open: showMain, changeServer: openSetup, report, quit,
       setNotifications: (on) => changeAndTell({ notifications: on }), setKeepRunning: (on) => changeAndTell({ closeToTray: on }),
+      setStartAtLogin: (on) => changeAndTell({ startAtLogin: on }),
     }, settings());
     if (effective.server === null) openSetup(); else openMain();
   });

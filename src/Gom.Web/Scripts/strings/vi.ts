@@ -673,6 +673,9 @@ export const vi = {
     closeQuit: 'Thoát hẳn',
     closeTrayNote: 'Gom vẫn chạy ở khay hệ thống để thông báo tin mới. Muốn thoát hẳn: bấm chuột phải vào biểu tượng ở khay và chọn Thoát. Trên GNOME, khay cần tiện ích AppIndicator.',
     closeQuitNote: 'Đóng cửa sổ là thoát: khi đó Gom không thông báo tin mới.',
+    startAtLogin: 'Mở Gom khi tôi đăng nhập vào máy tính này',
+    startAtLoginTrayNote: 'Gom khởi động ở khay hệ thống, không mở cửa sổ, để báo tin nhắn mới.',
+    startAtLoginWindowNote: 'Gom khởi động và mở cửa sổ.',
   },
   app: {
     newVersion: 'Có bản mới của Gom.',

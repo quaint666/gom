@@ -32,6 +32,17 @@ describe('desktop: the conversation with the app', () => {
     expect(app.sent).toEqual([{ t: 'hello', v: 2 }]);
   });
 
+  it('knows the sign-in choice only when the app says it, and keeps it separate from the others', () => {
+    const app = fakeApp();
+    const desktop = createDesktop(app.port);
+    app.say(hello);
+    expect(desktop.settings().startAtLogin).toBeUndefined();
+    app.say({ t: 'settings', notifications: true, level: 'words', closeToTray: true, startAtLogin: true });
+    expect(desktop.settings()).toEqual({ notifications: true, level: 'words', closeToTray: true, startAtLogin: true });
+    app.say({ t: 'settings', notifications: true, level: 'words', closeToTray: true, startAtLogin: 'yes' });
+    expect(desktop.settings().startAtLogin).toBeUndefined();
+  });
+
   it('assumes the defaults until the app answers, and then takes its choices and version', () => {
     const app = fakeApp();
     const desktop = createDesktop(app.port);

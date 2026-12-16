@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { handleFromPage, type Bridge } from '../src/bridge.js';
 import type { Settings } from '../src/protocol.js';
 
-function fakeBridge(initial: Settings = { notifications: true, level: 'words', closeToTray: true }) {
+function fakeBridge(initial: Settings = { notifications: true, level: 'words', closeToTray: true, startAtLogin: false }) {
   let settings = { ...initial };
   const bridge: Bridge = {
     version: '3.4.0',
@@ -19,7 +19,7 @@ describe('what the page says', () => {
     const b = fakeBridge();
     say(b, { t: 'hello', v: 1 });
     expect(b.hello).toHaveBeenCalledWith(1);
-    expect(JSON.parse((b.send as ReturnType<typeof vi.fn>).mock.calls[0]![0] as string)).toEqual({ t: 'hello', v: 2, app: '3.4.0', notifications: true, level: 'words', closeToTray: true });
+    expect(JSON.parse((b.send as ReturnType<typeof vi.fn>).mock.calls[0]![0] as string)).toEqual({ t: 'hello', v: 2, app: '3.4.0', notifications: true, level: 'words', closeToTray: true, startAtLogin: false });
   });
 
   it('shows a notification, made safe, while they are on', () => {
@@ -29,7 +29,7 @@ describe('what the page says', () => {
   });
 
   it('shows nothing once they are off, whatever the page says', () => {
-    const b = fakeBridge({ notifications: false, level: 'words', closeToTray: true });
+    const b = fakeBridge({ notifications: false, level: 'words', closeToTray: true, startAtLogin: false });
     say(b, { t: 'notify', c: 'c-1', title: 'Minh', body: 'x' });
     expect(b.show).not.toHaveBeenCalled();
   });
@@ -52,7 +52,7 @@ describe('what the page says', () => {
     const b = fakeBridge();
     say(b, { t: 'set', level: 'nothing', closeToTray: false });
     expect(b.change).toHaveBeenCalledWith({ level: 'nothing', closeToTray: false });
-    expect(JSON.parse((b.send as ReturnType<typeof vi.fn>).mock.calls[0]![0] as string)).toEqual({ t: 'settings', notifications: true, level: 'nothing', closeToTray: false });
+    expect(JSON.parse((b.send as ReturnType<typeof vi.fn>).mock.calls[0]![0] as string)).toEqual({ t: 'settings', notifications: true, level: 'nothing', closeToTray: false, startAtLogin: false });
   });
 
   it('is ignored when it is not a message the app takes, and does nothing', () => {

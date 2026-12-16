@@ -10,6 +10,13 @@ export interface Strings {
   trayNotifications: string;
   trayKeepRunning: string;
   trayChangeServer: string;
+  trayStartAtLogin: string;
+  menuReport: string;
+  reportTitle: string;
+  reportDetail: string;
+  reportLogs: string;
+  reportIssues: string;
+  reportCancel: string;
   trayQuit: string;
   setupTitle: string;
   setupLead: string;
@@ -39,6 +46,13 @@ export const STRINGS: Record<Language, Strings> = {
     trayNotifications: 'Thông báo tin nhắn mới',
     trayKeepRunning: 'Giữ Gom chạy nền khi đóng cửa sổ',
     trayChangeServer: 'Đổi máy chủ…',
+    trayStartAtLogin: 'Mở Gom khi đăng nhập',
+    menuReport: 'Báo lỗi…',
+    reportTitle: 'Báo lỗi cho Gom',
+    reportDetail: 'Gom ghi lại các sự kiện của chính nó (phiên bản, lỗi, tiến trình bị dừng), không ghi nội dung tin nhắn, tên hay địa chỉ. Mở thư mục nhật ký để đính kèm tệp, và mở trang báo lỗi để mô tả điều đã xảy ra. Không có gì được gửi đi tự động.',
+    reportLogs: 'Mở thư mục nhật ký',
+    reportIssues: 'Mở trang báo lỗi',
+    reportCancel: 'Hủy',
     trayQuit: 'Thoát',
     setupTitle: 'Gom · máy chủ',
     setupLead: 'Nhập địa chỉ máy chủ Gom của gia đình bạn.',
@@ -66,6 +80,13 @@ export const STRINGS: Record<Language, Strings> = {
     trayNotifications: 'Notify about new messages',
     trayKeepRunning: 'Keep Gom running when the window is closed',
     trayChangeServer: 'Change server…',
+    trayStartAtLogin: 'Start Gom when I sign in',
+    menuReport: 'Report a problem…',
+    reportTitle: 'Report a problem with Gom',
+    reportDetail: 'Gom keeps a log of its own events (the version, errors, a process that ended), never message words, names or addresses. Open the log folder to attach the file, and the issues page to say what happened. Nothing is sent by itself.',
+    reportLogs: 'Open the log folder',
+    reportIssues: 'Open the issues page',
+    reportCancel: 'Cancel',
     trayQuit: 'Quit',
     setupTitle: 'Gom · server',
     setupLead: 'Enter the address of your family\'s Gom server.',
