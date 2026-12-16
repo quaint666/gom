@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The "server not answering" icon of the offline screen: Scripts/icons.ts's clock, drawn as the page draws it (stroke 1.8, round ends). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="34dp"
+    android:height="34dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path android:pathData="M12 3 a9 9 0 1 0 0 18 a9 9 0 0 0 0 -18 z" android:strokeColor="@color/call_tint_text" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M12 7 v5 l3 2" android:strokeColor="@color/call_tint_text" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round" />
+</vector>
