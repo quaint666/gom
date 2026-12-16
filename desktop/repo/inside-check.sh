@@ -8,7 +8,10 @@ step() { echo "[$(( $(date +%s) - start )) s] $*"; }
 base=http://127.0.0.1:8099
 if command -v apt-get >/dev/null 2>&1; then
   export DEBIAN_FRONTEND=noninteractive
-  apt-get update -qq && apt-get install -y -qq --no-install-recommends curl ca-certificates python3 >/dev/null
+  # A mirror in the middle of a sync serves an index that does not match, and `update` fails for a while: tried again, and said so if it
+  # never works (`set -e` does not stop at the failed half of an `&&`, and the test went on without Python).
+  tools() { apt-get update -qq && apt-get install -y -qq --no-install-recommends curl ca-certificates python3 >/dev/null; }
+  tools || { sleep 30; tools; } || { sleep 60; tools; } || { echo "the tools could not be installed"; exit 1; }
 elif command -v pacman >/dev/null 2>&1; then
   pacman -Syu --noconfirm --needed python curl >/tmp/tools.log 2>&1 || { cat /tmp/tools.log; exit 1; }
   pacman-key --init >/dev/null 2>&1   # the image ships without pacman's own signing key
