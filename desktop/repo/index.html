@@ -13,7 +13,12 @@ sudo apt install gom-desktop</pre>
 <h2>Fedora</h2>
 <pre>sudo curl -fsSL @BASE@/gom.repo -o /etc/yum.repos.d/gom.repo
 sudo dnf install gom-desktop</pre>
-<p>Updates arrive with <code>apt upgrade</code> or <code>dnf upgrade</code>. Packages and the repository's index are signed with the key
-whose fingerprint is <code>@FPR@</code>.</p>
+<h2>Updating</h2>
+<p>A new Gom comes with your system's own updates. To look at once:</p>
+<pre>sudo apt update &amp;&amp; sudo apt full-upgrade     # Debian, Ubuntu
+sudo dnf upgrade --refresh                   # Fedora</pre>
+<p>To go back to an earlier one that is still here (the newest three are kept): <code>sudo apt install gom-desktop=3.4.0</code> or
+<code>sudo dnf install gom-desktop-3.4.0</code>.</p>
+<p>The repository's index and the Fedora packages are signed with the key whose fingerprint is <code>@FPR@</code>; <code>gom.asc</code> is its public half.</p>
 <p>The source code, the other ways to install and the bug tracker are on the project's page.</p>
 </body></html>

@@ -2,6 +2,7 @@ import { html, nothing, render } from 'lit-html';
 import type { Api, Failure } from '../api.js';
 import * as icons from '../icons.js';
 import { brand, gate, errorBox } from '../ui.js';
+import { linuxAppPage } from '../pkgsite.js';
 import { say } from '../say.js';
 
 /**
@@ -31,7 +32,7 @@ export function mountWelcome(root: HTMLElement, api: Api, go: (path: string) => 
         ? html`<a class="btn" href="/" data-welcome-start @click=${(e: MouseEvent) => { e.preventDefault(); go('/'); }}>${say.welcome.start}</a>`
         : html`<a class="btn" href=${`/c/${into.id}`} data-welcome-group @click=${(e: MouseEvent) => { e.preventDefault(); go(`/c/${into!.id}`); }}>${say.welcome.openGroup(into.title)}</a>`}
       <a class="btn secondary" href="/settings/profile" data-welcome-picture @click=${(e: MouseEvent) => { e.preventDefault(); go('/settings/profile'); }}>${say.welcome.picture}</a>
-      ${linuxApp && source !== '' ? html`<a class="btn secondary" href=${`${source}/releases/latest`} target="_blank" rel="noopener" data-welcome-linux>${say.welcome.linuxApp}</a>` : nothing}
+      ${linuxApp && source !== '' ? html`<a class="btn secondary" href=${linuxAppPage(source)} target="_blank" rel="noopener" data-welcome-linux>${say.welcome.linuxApp}</a>` : nothing}
       <a class="btn secondary" href="/help" data-help-link>${say.help.link}</a>
       ${source === '' ? nothing : html`<p class="foot">${say.welcome.source} <a href=${source} target="_blank" rel="noopener" data-source-link>GitHub</a></p>`}
     </div>`;
