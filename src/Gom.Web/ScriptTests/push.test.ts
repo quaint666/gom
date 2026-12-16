@@ -5,6 +5,8 @@ import { createPusher, SUBSCRIBE_WAIT_MS, type Pusher, type PushSupport } from '
 import { fail, fakeApi, flush, ok, text } from './helpers.js';
 import swSource from '../wwwroot/sw.js?raw';
 import offlineSource from '../wwwroot/offline.js?raw';
+import offlineHtml from '../wwwroot/offline.html?raw';
+import { chosenLanguage } from '../Scripts/say.js';
 
 let root: HTMLElement;
 beforeEach(() => { root = document.createElement('div'); document.body.replaceChildren(root); });
@@ -371,13 +373,20 @@ describe('service worker: no connection', () => {
 });
 
 describe('the "no connection" page', () => {
-  function run(opts: { onLine?: boolean; fetchFn?: (url: string, init: unknown) => Promise<{ status: number; body?: { cancel(): Promise<void> } }> } = {}) {
-    document.body.innerHTML = `<div data-case="network" hidden></div><div data-case="server"></div><a href="/" data-retry>Thử lại</a><p data-status></p>`;
+  type Run = { onLine?: boolean; browser?: string; stored?: string | null; fetchFn?: (url: string, init: unknown) => Promise<{ status: number; body?: { cancel(): Promise<void> } }> };
+  function run(opts: Run = {}) {
+    document.body.innerHTML = `<div data-case="network" hidden></div><div data-case="server"></div><a href="/" data-retry data-k="retry">Try again</a><p data-status></p><button data-language data-k="other">Tiếng Việt</button>`;
+    return start(opts);
+  }
+  function start(opts: Run) {
     const listeners: Record<string, () => void> = {};
     const location = { reload: vi.fn(), href: 'https://gom.test/c/abc' };
     const fetchFn = vi.fn(opts.fetchFn ?? (async () => { throw new TypeError('offline'); }));
-    new Function('document', 'location', 'addEventListener', 'navigator', 'fetch', offlineSource)(document, location, (type: string, fn: () => void) => { listeners[type] = fn; }, { onLine: opts.onLine ?? true }, fetchFn);
-    return { location, listeners, fetchFn };
+    const store: Record<string, string> = opts.stored == null ? {} : { 'gom-language': opts.stored };
+    const localStorage = { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => { store[k] = v; } };
+    new Function('document', 'location', 'addEventListener', 'navigator', 'fetch', 'localStorage', offlineSource)(
+      document, location, (type: string, fn: () => void) => { listeners[type] = fn; }, { onLine: opts.onLine ?? true, language: opts.browser ?? 'en-US' }, fetchFn, localStorage);
+    return { location, listeners, fetchFn, store };
   }
   const status = () => document.querySelector('[data-status]')!.textContent;
   const shown = () => [...document.querySelectorAll('[data-case]')].filter((e) => !(e as HTMLElement).hidden).map((e) => (e as HTMLElement).dataset['case']);
@@ -385,7 +394,7 @@ describe('the "no connection" page', () => {
   beforeEach(() => { vi.useFakeTimers(); });
   afterEach(() => { vi.useRealTimers(); });
 
-  it('tries the same address again, not the home page, when "Thử lại" is tapped', () => {
+  it('tries the same address again, not the home page, when "Try again" is tapped', () => {
     const { location } = run();
     const click = new MouseEvent('click', { bubbles: true, cancelable: true });
     document.querySelector('[data-retry]')!.dispatchEvent(click);
@@ -408,17 +417,14 @@ describe('the "no connection" page', () => {
 
   it('counts down to a try, and tries after 1, 5, 15 and then every 60 seconds, without reloading while the server stays away', async () => {
     const { location, fetchFn } = run();
-    expect(status()).toBe('Tự thử lại sau 1 giây');
-    const waits: number[] = [];
+    expect(status()).toBe('Trying again in 1 s');
     for (const wait of [1, 5, 15, 60, 60]) {
       const before = fetchFn.mock.calls.length;
       await vi.advanceTimersByTimeAsync((wait - 1) * 1000 + 500);
       expect(fetchFn.mock.calls.length).toBe(before);   // still waiting
       await vi.advanceTimersByTimeAsync(600);
       expect(fetchFn.mock.calls.length).toBe(before + 1);
-      waits.push(wait);
     }
-    expect(waits).toEqual([1, 5, 15, 60, 60]);
     expect(location.reload).not.toHaveBeenCalled();
   });
 
@@ -434,6 +440,46 @@ describe('the "no connection" page', () => {
       expect(location.reload).toHaveBeenCalledOnce();
       expect(fetchFn).toHaveBeenCalledWith('https://gom.test/c/abc', { cache: 'no-store' });
     }
+  });
+
+  it('picks its language as the pages do: the remembered choice, else English for an English browser and Vietnamese for any other', () => {
+    for (const [stored, browser] of [[null, 'en-US'], [null, 'en'], [null, 'vi-VN'], [null, 'fr-FR'], ['vi', 'en-US'], ['en', 'vi-VN'], ['xx', 'en-US'], ['xx', 'vi']] as const) {
+      run({ stored, browser });
+      expect(document.documentElement.lang, `${stored} ${browser}`).toBe(chosenLanguage(() => stored, browser));
+    }
+  });
+
+  it('says its words in Vietnamese for a Vietnamese choice, in the status line, the button and the title too', () => {
+    run({ stored: 'vi' });
+    expect(status()).toBe('Tự thử lại sau 1 giây');
+    expect(document.querySelector('[data-retry]')!.textContent).toBe('Thử lại');
+    expect(document.querySelector('[data-language]')!.textContent).toBe('English');
+    expect(document.title).toBe('Gom: mất kết nối');
+  });
+
+  it('has a button for the other language that changes the page at once, keeps counting, and is remembered for the pages (the same key)', () => {
+    const { store } = run({ browser: 'en-US' });
+    expect(document.querySelector('[data-language]')!.textContent).toBe('Tiếng Việt');
+    (document.querySelector('[data-language]') as HTMLElement).click();
+    expect(store['gom-language']).toBe('vi');
+    expect(document.documentElement.lang).toBe('vi');
+    expect(document.querySelector('[data-retry]')!.textContent).toBe('Thử lại');
+
+    expect(status()).toMatch(/^Tự thử lại sau \d+ giây$/);
+    (document.querySelector('[data-language]') as HTMLElement).click();
+    expect(store['gom-language']).toBe('en');
+    expect(status()).toMatch(/^Trying again in \d+ s$/);
+  });
+
+  it('is English in offline.html itself (a browser without the script), the same words as the script\'s English', () => {
+    const body = offlineHtml.slice(offlineHtml.indexOf('<body>') + 6, offlineHtml.indexOf('</body>')).replace(/<script[^>]*><\/script>/, '');
+    document.body.innerHTML = body;
+    const before = [...document.querySelectorAll('[data-k]')].map((e) => e.textContent);
+    expect(before.length).toBeGreaterThan(4);
+    expect(offlineHtml).toContain('<html lang="en">');
+    start({ browser: 'en-US' });
+    expect([...document.querySelectorAll('[data-k]')].map((e) => e.textContent)).toEqual(before);
+    expect(document.title).toBe('Gom: no connection');
   });
 });
 

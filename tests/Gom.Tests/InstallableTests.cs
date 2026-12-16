@@ -75,13 +75,15 @@ public class InstallableTests(WebApplicationFactory<Program> factory) : IClassFi
         using var offline = await client.GetAsync("/offline.html", cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, offline.StatusCode);
         var page = await offline.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
-        Assert.Contains("Chưa có mạng", page);
-        Assert.Contains("Gom đang nghỉ một chút", page);
+        Assert.Contains("No connection", page);
+        Assert.Contains("Gom is taking a short rest", page);
         // "Thử lại" loads the same address again through this script; the page policy allows only scripts of our own.
         Assert.Contains("<script src=\"/offline.js\"></script>", page);
         using var script = await client.GetAsync("/offline.js", cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, script.StatusCode);
-        Assert.Contains("location.reload()", await script.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        var js = await script.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        Assert.Contains("location.reload()", js);
+        Assert.Contains("Gom đang nghỉ một chút", js);   // the Vietnamese words are in the script
     }
 
     [Fact]
