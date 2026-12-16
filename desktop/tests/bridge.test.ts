@@ -8,7 +8,7 @@ function fakeBridge(initial: Settings = { notifications: true, level: 'words', c
     version: '3.4.0',
     settings: () => ({ ...settings }),
     change: vi.fn((patch: Partial<Settings>) => { settings = { ...settings, ...patch }; return { ...settings }; }),
-    show: vi.fn(), clear: vi.fn(), unread: vi.fn(), send: vi.fn(), hello: vi.fn(), soundOff: vi.fn(),
+    show: vi.fn(), clear: vi.fn(), unread: vi.fn(), send: vi.fn(), hello: vi.fn(), soundOff: vi.fn(), call: vi.fn(),
   };
   return bridge;
 }
@@ -55,9 +55,18 @@ describe('what the page says', () => {
     expect(JSON.parse((b.send as ReturnType<typeof vi.fn>).mock.calls[0]![0] as string)).toEqual({ t: 'settings', notifications: true, level: 'nothing', closeToTray: false, startAtLogin: false });
   });
 
+  it('hands on how a call stands, as the page told it, and not a call that is malformed', () => {
+    const b = fakeBridge();
+    say(b, { t: 'call', s: 'incoming', name: 'Mẹ', video: true, muted: false });
+    expect(b.call).toHaveBeenCalledWith({ s: 'incoming', name: 'Mẹ', video: true, muted: false });
+    say(b, { t: 'call', s: 'ringing', name: 'Mẹ', video: true, muted: false });
+    say(b, { t: 'call', s: 'active' });
+    expect(b.call).toHaveBeenCalledTimes(1);
+  });
+
   it('is ignored when it is not a message the app takes, and does nothing', () => {
     const b = fakeBridge();
     for (const m of ['', 'not json', '[]', '{"t":"set"}', '{"t":"notify","c":"c"}', '{"t":"unread","n":-3}', { t: 'who' }]) say(b, m);
-    for (const fn of [b.change, b.show, b.clear, b.unread, b.send]) expect(fn).not.toHaveBeenCalled();
+    for (const fn of [b.change, b.show, b.clear, b.unread, b.send, b.call]) expect(fn).not.toHaveBeenCalled();
   });
 });

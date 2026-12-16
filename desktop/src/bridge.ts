@@ -1,5 +1,5 @@
 import { notificationText } from './notifytext.js';
-import { helloMessage, parseFromPage, settingsMessage, type Settings } from './protocol.js';
+import { helloMessage, parseFromPage, settingsMessage, type CallState, type Settings } from './protocol.js';
 
 /** What the page's messages are answered with: the app's choices, its notifications and badge, and a way to speak to the page. */
 export interface Bridge {
@@ -14,6 +14,8 @@ export interface Bridge {
   hello(version: number): void;
   /** The page's share has ended: the sound made for it is taken away. */
   soundOff(): void;
+  /** How the call stands now (told each time it changes). */
+  call(state: CallState): void;
   send(message: string): void;
 }
 
@@ -27,6 +29,7 @@ export function handleFromPage(bridge: Bridge, data: unknown): void {
     case 'unread': bridge.unread(m.n); return;
     case 'clear': bridge.clear(m.c); return;
     case 'soundoff': bridge.soundOff(); return;
+    case 'call': bridge.call({ s: m.s, name: m.name, video: m.video, muted: m.muted }); return;
     case 'set': bridge.send(settingsMessage(bridge.change(m.patch))); return;
   }
 }

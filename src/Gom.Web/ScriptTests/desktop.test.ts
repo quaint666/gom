@@ -197,3 +197,49 @@ describe('desktop: the push interface it stands in for', () => {
     expect(desktop.pusher.permission()).toBe('denied');
   });
 });
+
+describe('desktop: a call', () => {
+  const ringing = { s: 'incoming' as const, name: 'Mẹ', video: false, muted: false };
+
+  it('tells the app how the call stands, with only what the app shows', () => {
+    const app = fakeApp();
+    const desktop = createDesktop(app.port);
+    desktop.call(ringing);
+    desktop.call({ s: 'active', name: 'Mẹ', video: true, muted: true });
+    expect(app.sent.slice(1)).toEqual([
+      { t: 'call', s: 'incoming', name: 'Mẹ', video: false, muted: false },
+      { t: 'call', s: 'active', name: 'Mẹ', video: true, muted: true },
+    ]);
+  });
+
+  it('does not tell the app the same thing twice, and tells it again when something changed', () => {
+    const app = fakeApp();
+    const desktop = createDesktop(app.port);
+    desktop.call(ringing);
+    desktop.call({ ...ringing });
+    expect(app.sent.filter((m) => m['t'] === 'call')).toHaveLength(1);
+    desktop.call({ ...ringing, muted: true });
+    desktop.call({ s: 'none', name: '', video: false, muted: false });
+    expect(app.sent.filter((m) => m['t'] === 'call')).toHaveLength(3);
+  });
+
+  it('cuts a very long name before it goes to the app', () => {
+    const app = fakeApp();
+    createDesktop(app.port).call({ ...ringing, name: 'x'.repeat(500) });
+    expect((app.sent.at(-1)!['name'] as string).length).toBe(100);
+  });
+
+  it('hears what the person chose in the app (the alert\'s buttons, the tray\'s items), and nothing it does not know', () => {
+    const app = fakeApp();
+    const desktop = createDesktop(app.port);
+    const got = vi.fn();
+    desktop.onCallAction(got);
+    for (const action of ['answer', 'decline', 'mute', 'hangup']) app.say({ t: 'call', do: action });
+    expect(got.mock.calls.map((c) => c[0])).toEqual(['answer', 'decline', 'mute', 'hangup']);
+    app.say({ t: 'call', do: 'format-disk' });
+    app.say({ t: 'call' });
+    app.say({ t: 'call', do: 7 });
+    app.say({ t: 'something-else', do: 'answer' });
+    expect(got).toHaveBeenCalledTimes(4);
+  });
+});

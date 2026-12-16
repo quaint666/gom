@@ -89,6 +89,12 @@ export interface CallDeps {
   newId(): string;
 }
 
+/**
+ * What a window around the page (the desktop app) is told of the call: ringing for you, on (you are calling, connecting or talking),
+ * or none. Only what the app shows: whose call, whether it is video, whether your microphone is off.
+ */
+export interface CallState { s: 'incoming' | 'active' | 'none'; name: string; video: boolean; muted: boolean }
+
 export interface Calls {
   /** Whether a call can be made from here now (always on a page; in the Android app, once the app has said it takes calls). */
   ready(): boolean;
@@ -108,6 +114,16 @@ export interface Calls {
   busy(): boolean;
   /** The page is closing: a call it is in is hung up on the way out, so the other side is not left waiting. */
   leaving(): void;
+  /** Called each time the call's summary changes (`CallState`); the desktop app's alert and tray items follow it. Absent where nothing listens. */
+  onState?(callback: (state: CallState) => void): void;
+  /**
+   * What the desktop app's alert and tray do for the call that is on now: answer or decline the one that rings, mute or hang up the
+   * one that is on. Each does nothing when there is no such call, so a late click is harmless.
+   */
+  answer?(): void;
+  decline?(): void;
+  mute?(): void;
+  hangUp?(): void;
 }
 
 /** How long an offer or answer waits for its addresses before it goes with what it has (agreed with H: 3 s). */
@@ -229,6 +245,19 @@ export function createCalls(deps: CallDeps): Calls {
   /** Something to look at: a camera's picture or a shared screen, either way. A voice call lets the screen sleep. */
   const pictured = (c: Current): boolean => c.screen.sharing || c.screen.theirs !== null || c.video.mine !== null || c.video.theirs !== null;
 
+  const NO_CALL: CallState = { s: 'none', name: '', video: false, muted: false };
+  const stateListeners: Array<(state: CallState) => void> = [];
+  let told = JSON.stringify(NO_CALL);
+  /** Tells the listeners of the call's summary, when it is not what they were last told. */
+  function announce(): void {
+    const state: CallState = cur === null || cur.phase === 'ended' ? NO_CALL
+      : { s: cur.phase === 'incoming' ? 'incoming' : 'active', name: cur.peer.name, video: cur.videoCall, muted: cur.muted };
+    const key = JSON.stringify(state);
+    if (key === told) return;
+    told = key;
+    for (const f of stateListeners) f(state);
+  }
+
   function draw(): void {
     letTurnGo();
     deps.awake?.(cur !== null && going(cur) && pictured(cur));
@@ -236,6 +265,7 @@ export function createCalls(deps: CallDeps): Calls {
     screenView.settle();
     shapePictures(deps.host);
     if (cur !== null && float.open) float.draw(floating(cur));
+    announce();
   }
   /** A picture arrived or changed size: wherever it is drawn (the page, or the floating window) is shaped again. */
   const reshape = (e: Event) => { const drawn = (e.target as Element).closest('.call-screen, .call-float')?.parentElement; if (drawn) shapePictures(drawn); };
@@ -816,5 +846,10 @@ export function createCalls(deps: CallDeps): Calls {
       if (c === null || c.id === null || c.phase === 'incoming' || c.phase === 'ended') return;
       void deps.api.hangUp(c.id, true);
     },
+    onState(callback) { stateListeners.push(callback); },
+    answer() { if (cur !== null && cur.phase === 'incoming') void answer(cur); },
+    decline() { if (cur !== null && cur.phase === 'incoming') hangUp(cur); },
+    mute() { if (cur !== null && going(cur)) toggleMute(cur); },
+    hangUp() { if (cur !== null && going(cur)) hangUp(cur); },
   };
 }

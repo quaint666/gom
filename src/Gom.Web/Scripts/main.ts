@@ -217,6 +217,12 @@ const webCalls: Calls | undefined = browserCanCall && SHELL_PAGES.includes(docum
     return made;
   })() : undefined;
 const calls: Calls | undefined = webCalls ?? appPusher?.calls;
+// Inside the desktop app: it alerts for a call that rings and has Mute and Hang up in its tray, so it is told how the call stands and
+// can ask for the page's own actions (`desktop.ts`).
+if (desktop !== undefined && webCalls !== undefined) {
+  webCalls.onState?.((state) => desktop.call(state));
+  desktop.onCallAction((action) => { ({ answer: webCalls.answer, decline: webCalls.decline, mute: webCalls.mute, hangup: webCalls.hangUp })[action]?.(); });
+}
 
 const chatDeps = (): ChatDeps => ({
   clearNotifications: (conversation) => pusher.clear(conversation),

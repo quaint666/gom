@@ -25,6 +25,15 @@ user's config folder (`~/.config/Gom/`). Nothing is built in. For a run that mus
   read, in a conversation that is not muted. What it says (words, name, nothing), and whether there are any, is the person's choice on
   that computer. One notification per conversation; the unread count is in the tray's tooltip and the window's title. Once the app is
   quit there is nothing to announce, and a message that came while the connection was down is not announced when it returns.
+- **A call that rings, and Mute and Hang up.** The page tells the app how the call stands (`{t:'call', s, name, video, muted}`, each time
+  it changes: ringing for you, on, over). While one rings and the window is not in front, the app shows a notification that stays until
+  the call is answered, declined or over (critical, never timing out, silent because the page rings by itself) with Answer and Decline;
+  the buttons ask the page to do what its own do (`{t:'call', do}`), Answer brings the window forward, and so does a click on the alert.
+  It follows the notifications choice and the level (at "nothing" it says "Incoming call" with no name), and there is none when the
+  window is already in front. While a call is on, the tray menu has Mute (a checkbox that follows the page) and Hang up. Seen working on
+  GNOME 46 (Wayland): the alert stays on screen, its buttons deliver, a click brings a hidden or hidden-behind window forward, and the
+  ring plays from a window closed to the tray. A desktop whose notification area does not advertise `actions` shows the alert without
+  buttons (a click still raises the window), and Wayland may only flash an icon instead of raising (`src/callalert.ts`).
 - **Calls and sharing.** Calls are the page's own, over WebRTC in the window. Electron has no picker for sharing the screen, so the app
   has its own. On X11 a small window lists the screens and windows with a picture of each, and the one clicked is shared; Cancel, Escape
   or closing it shares nothing, which the page takes as "not sharing". On Wayland there is no list to show: the system's own dialog
@@ -127,6 +136,6 @@ opens a new window on an allowed origin is refused. Not tried: Wayland (so the p
 
 `src/shell.ts` ties it together (config, window, tray, close, bridge, server screen); `window.ts`, `permissions.ts`, `tray.ts`,
 `menu.ts`, `notify.ts`, `setup.ts`, `picker.ts` and `sources.ts` are Electron's parts; `package.mjs`, `electron-builder.yml`, `packaging/` and `aur/` make and check the packages; `address.ts`, `config.ts`, `guard.ts`, `protocol.ts`, `bridge.ts`,
-`notes.ts`, `notifytext.ts`, `screen.ts`, `store.ts` and `strings.ts` need no window and are tested alone (`npm test`). `tests/launch.test.ts` starts the
+`callalert.ts`, `notes.ts`, `notifytext.ts`, `screen.ts` `store.ts` and `strings.ts` need no window and are tested alone (`npm test`). `tests/launch.test.ts` starts the
 real app under a virtual display (`xvfb-run`) against a stand-in server, with a stand-in `xdg-open`, and needs a network the first time (Electron
 fetches its program then). The launch test also clicks the real picker, through Chromium's debugging port. `build.mjs` bundles the main process and the three preloads.

@@ -12,12 +12,19 @@ export const LEVELS: readonly NoteLevel[] = ['words', 'name', 'nothing'];
 /** The choices a computer keeps, and the page shows in Settings. */
 export interface Settings { notifications: boolean; level: NoteLevel; closeToTray: boolean; startAtLogin: boolean }
 
+/** How the call stands, as the page tells it: ringing for you (`incoming`), on from your calling until it ends (`active`), or not (`none`). */
+export interface CallState { s: 'incoming' | 'active' | 'none'; name: string; video: boolean; muted: boolean }
+export const CALL_STATES: readonly CallState['s'][] = ['incoming', 'active', 'none'];
+/** What the app can ask the page to do for the call: its own buttons (`answer`, `decline` from the alert, `mute`, `hangup` from the tray). */
+export type CallAction = 'answer' | 'decline' | 'mute' | 'hangup';
+
 export type FromPage =
   | { t: 'hello'; v: number }
   | { t: 'notify'; c: string; title: string; body: string }
   | { t: 'unread'; n: number }
   | { t: 'clear'; c: string }
   | { t: 'soundoff' }
+  | ({ t: 'call' } & CallState)
   | { t: 'set'; patch: Partial<Settings> };
 
 /** A conversation's id is a UUID; anything much longer is not one. */
@@ -25,6 +32,8 @@ export const MAX_ID = 64;
 /** Far above what the page sends (it cuts a message's words to the list's preview), so only a page gone wrong is cut. */
 export const MAX_TEXT = 2000;
 export const MAX_BADGE = 99_999;
+/** A name is a person's display name; far more than that is a page gone wrong. */
+export const MAX_NAME = 100;
 
 const isId = (v: unknown): v is string => typeof v === 'string' && v !== '' && v.length <= MAX_ID;
 
@@ -46,6 +55,11 @@ export function parseFromPage(data: unknown): FromPage | null {
       return typeof m['n'] === 'number' && Number.isInteger(m['n']) && m['n'] >= 0 ? { t: 'unread', n: Math.min(m['n'], MAX_BADGE) } : null;
     case 'clear': return isId(m['c']) ? { t: 'clear', c: m['c'] } : null;
     case 'soundoff': return { t: 'soundoff' };
+    case 'call': {
+      const s = CALL_STATES.find((c) => c === m['s']);
+      return s !== undefined && typeof m['name'] === 'string' && typeof m['video'] === 'boolean' && typeof m['muted'] === 'boolean'
+        ? { t: 'call', s, name: m['name'].slice(0, MAX_NAME), video: m['video'], muted: m['muted'] } : null;
+    }
     case 'set': {
       const patch: Partial<Settings> = {};
       if (typeof m['notifications'] === 'boolean') patch.notifications = m['notifications'];
@@ -72,3 +86,6 @@ export const openMessage = (conversation: string): string => JSON.stringify({ t:
  * the share. Sent before the share is answered, so the page has it when its share starts.
  */
 export const soundMessage = (label: string): string => JSON.stringify({ t: 'sound', label });
+
+/** The person chose something for the call in the app (the alert's buttons, the tray's items): the page does what its own buttons do. */
+export const callMessage = (action: CallAction): string => JSON.stringify({ t: 'call', do: action });

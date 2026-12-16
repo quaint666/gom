@@ -5,6 +5,7 @@ import { BrowserWindow, Menu, app, dialog, ipcMain, session, shell, type IpcMain
 import { parseAddress } from './address.js';
 import { HIDDEN_FLAG, autostartPath, setAutostart } from './autostart.js';
 import { handleFromPage, type Bridge } from './bridge.js';
+import { createCallAlert } from './callalert.js';
 import { allowedOrigins, withEnvironment, type Config } from './config.js';
 import { mayUseBridge } from './guard.js';
 import { createLog, rotateLog } from './log.js';
@@ -13,7 +14,7 @@ import { buildAppMenu } from './menu.js';
 import { createNotifier } from './notify.js';
 import { lockPermissions } from './permissions.js';
 import { createPicker } from './picker.js';
-import { openMessage, settingsMessage, type Settings } from './protocol.js';
+import { callMessage, openMessage, settingsMessage, type Settings } from './protocol.js';
 import { createShare, onWayland } from './screen.js';
 import { createShareSound } from './sharesound.js';
 import { createRig } from './soundrig.js';
@@ -112,6 +113,11 @@ export function startShell(): void {
   });
 
   const notifier = createNotifier(icon, (conversation) => { showMain(); send(openMessage(conversation)); });
+  // A call that rings while the window is not in front: an alert that stays until it is answered, declined or over (`callalert.ts`).
+  const callAlert = createCallAlert({
+    icon, strings, settings, act: (action) => send(callMessage(action)), raise: showMain,
+    focused: () => win !== null && !win.isDestroyed() && win.isVisible() && win.isFocused(),
+  });
 
   /**
    * The sign-in entry follows the choice, and opens to the tray only when that is where closing the window goes (else the window would
@@ -143,6 +149,7 @@ export function startShell(): void {
     unread(count) { unread = count; tray?.refresh(settings(), count); retitle(); },
     hello: (version) => shareSound.pageSays(version),
     soundOff: () => { void shareSound.stop(); },
+    call(state) { callAlert.update(state); tray?.setCall({ active: state.s === 'active', muted: state.muted }); },
     send,
   };
 
@@ -208,9 +215,9 @@ export function startShell(): void {
       // Only the server's own page counts as loaded: the app's "cannot connect" page loads fine, and must not reset the waits.
       web.on('did-finish-load', () => { if (effective.server !== null && web.getURL().startsWith(effective.server)) mine.loaded(); });
       created.on('close', (event) => { if (!quitting) { event.preventDefault(); void leave(); } });
-      created.on('closed', () => { win = null; recovery?.stop(); recovery = null; void shareSound.stop(); });
+      created.on('closed', () => { win = null; recovery?.stop(); recovery = null; void shareSound.stop(); bridge.call({ s: 'none', name: '', video: false, muted: false }); });
       // A page that loads again (a reload, another address) has ended its share, and with it the sound made for it.
-      created.webContents.on('did-start-navigation', (_event, _url, inPlace, isMainFrame) => { if (isMainFrame && !inPlace) void shareSound.stop(); });
+      created.webContents.on('did-start-navigation', (_event, _url, inPlace, isMainFrame) => { if (isMainFrame && !inPlace) { void shareSound.stop(); bridge.call({ s: 'none', name: '', video: false, muted: false }); } });
       created.on('page-title-updated', (event, title) => { event.preventDefault(); pageTitle = title; retitle(); });
     }
     void win.loadURL(effective.server).catch(() => undefined);
@@ -245,7 +252,7 @@ export function startShell(): void {
   });
 
   app.on('second-instance', () => showMain());
-  app.on('before-quit', () => { quitting = true; notifier.clearAll(); void shareSound.stop(); });
+  app.on('before-quit', () => { quitting = true; notifier.clearAll(); callAlert.clear(); void shareSound.stop(); });
   // Closing the window hides it or quits through `leave`; the app is not ended by the last window closing.
   app.on('window-all-closed', () => undefined);
 
@@ -255,7 +262,7 @@ export function startShell(): void {
     lockPermissions(session.defaultSession, () => effective.server, share);
     Menu.setApplicationMenu(menu());
     tray = createTray({
-      icon, strings, open: showMain, changeServer: openSetup, report, quit,
+      icon, strings, open: showMain, changeServer: openSetup, report, quit, callAction: (action) => send(callMessage(action)),
       setNotifications: (on) => changeAndTell({ notifications: on }), setKeepRunning: (on) => changeAndTell({ closeToTray: on }),
       setStartAtLogin: (on) => changeAndTell({ startAtLogin: on }),
     }, settings());

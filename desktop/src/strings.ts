@@ -11,6 +11,12 @@ export interface Strings {
   trayKeepRunning: string;
   trayChangeServer: string;
   trayStartAtLogin: string;
+  trayMute: string;
+  trayHangUp: string;
+  callIncoming: string;
+  callIncomingVideo: string;
+  callAnswer: string;
+  callDecline: string;
   menuReport: string;
   reportTitle: string;
   reportDetail: string;
@@ -47,6 +53,12 @@ export const STRINGS: Record<Language, Strings> = {
     trayKeepRunning: 'Giữ Gom chạy nền khi đóng cửa sổ',
     trayChangeServer: 'Đổi máy chủ…',
     trayStartAtLogin: 'Mở Gom khi đăng nhập',
+    trayMute: 'Tắt mic',
+    trayHangUp: 'Kết thúc cuộc gọi',
+    callIncoming: 'Cuộc gọi đến',
+    callIncomingVideo: 'Cuộc gọi video đến',
+    callAnswer: 'Trả lời',
+    callDecline: 'Từ chối',
     menuReport: 'Báo lỗi…',
     reportTitle: 'Báo lỗi cho Gom',
     reportDetail: 'Gom ghi lại các sự kiện của chính nó (phiên bản, lỗi, tiến trình bị dừng), không ghi nội dung tin nhắn, tên hay địa chỉ. Mở thư mục nhật ký để đính kèm tệp, và mở trang báo lỗi để mô tả điều đã xảy ra. Không có gì được gửi đi tự động.',
@@ -81,6 +93,12 @@ export const STRINGS: Record<Language, Strings> = {
     trayKeepRunning: 'Keep Gom running when the window is closed',
     trayChangeServer: 'Change server…',
     trayStartAtLogin: 'Start Gom when I sign in',
+    trayMute: 'Mute microphone',
+    trayHangUp: 'Hang up',
+    callIncoming: 'Incoming call',
+    callIncomingVideo: 'Incoming video call',
+    callAnswer: 'Answer',
+    callDecline: 'Decline',
     menuReport: 'Report a problem…',
     reportTitle: 'Report a problem with Gom',
     reportDetail: 'Gom keeps a log of its own events (the version, errors, a process that ended), never message words, names or addresses. Open the log folder to attach the file, and the issues page to say what happened. Nothing is sent by itself.',

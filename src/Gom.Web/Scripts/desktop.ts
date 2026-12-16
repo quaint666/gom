@@ -1,4 +1,5 @@
 import { addToShare, sharedSoundTrack, type Devices } from './desktopsound.js';
+import type { CallState } from './calls/call.js';
 import type { DeviceSubscription, Pusher } from './push.js';
 
 /**
@@ -18,6 +19,11 @@ import type { DeviceSubscription, Pusher } from './push.js';
  * - app → page: `{t: 'hello', v, app, notifications, level, closeToTray, startAtLogin}`, `{t: 'settings', notifications, level, closeToTray, startAtLogin}` (the
  *   choices as the app keeps them: after a `set`, or when the tray menu changed one) and `{t: 'open', c}` (a notification was
  *   clicked: show that conversation).
+ *
+ * A call, added to protocol 2 (nothing changes for an app or a page that does not know it; both sides ignore a message they do not know):
+ * page → app `{t: 'call', s, name, video, muted}` each time the call's summary changes (`s` is `incoming` while it rings for you, `active`
+ * from your calling until it ends, `none` after; `Scripts/calls/call.ts`), and app → page `{t: 'call', do}` with `do` one of `answer` and
+ * `decline` (the alert's buttons), `mute` and `hangup` (the tray's items): the page does what its own buttons do.
  *
  * Protocol 2 adds sound with a shared screen: app → page `{t: 'sound', label}` (the label of a microphone the app made, which carries one
  * app's sound; sent before the share starts) and page → app `{t: 'soundoff'}` (that share has ended). An app offers sound only to a
@@ -70,6 +76,10 @@ export interface Desktop {
   clear(conversation: string): void;
   /** Called with the conversation of a notification the person clicked. */
   onOpen(callback: (conversation: string) => void): void;
+  /** Tells the app how the call stands (a summary not told twice), so it can alert and fill the tray. */
+  call(state: CallState): void;
+  /** Called with what the person chose in the app for the call that is on: the alert's buttons or the tray's items. */
+  onCallAction(callback: (action: CallAction) => void): void;
   /**
    * Wraps the page's way of sharing the screen: when the app has made a microphone with one app's sound for this share, its track is
    * added to the share, and the app is told when the share ends.
@@ -86,6 +96,12 @@ export const desktopPort = (w: Window = window): DesktopPort | undefined => {
 };
 
 const LEVELS: readonly NoteLevel[] = ['words', 'name', 'nothing'];
+
+/** What the app can ask of the call that is on. */
+export type CallAction = 'answer' | 'decline' | 'mute' | 'hangup';
+const CALL_ACTIONS: readonly CallAction[] = ['answer', 'decline', 'mute', 'hangup'];
+/** A name is cut to this before it goes to the app (the app cuts it again: it takes nothing on trust). */
+const MAX_CALL_NAME = 100;
 
 /** The choices in a message from the app, or null when it does not carry all three. */
 const settingsOf = (m: Record<string, unknown>): DesktopSettings | null =>
@@ -106,6 +122,8 @@ export function createDesktop(port: DesktopPort): Desktop {
   let soundLabel: string | null = null;
   const changed: Array<() => void> = [];
   const opened: Array<(conversation: string) => void> = [];
+  const calling: Array<(action: CallAction) => void> = [];
+  let callTold = '';
   const send = (m: object): void => { try { port.postMessage(JSON.stringify(m)); } catch { /* the app is going away */ } };
 
   const hear = (data: unknown): void => {
@@ -122,6 +140,9 @@ export function createDesktop(port: DesktopPort): Desktop {
       if (typeof m['label'] === 'string' && m['label'] !== '') soundLabel = m['label'];
     } else if (m['t'] === 'open') {
       if (typeof m['c'] === 'string' && m['c'] !== '') for (const f of opened) f(m['c']);
+    } else if (m['t'] === 'call') {
+      const action = CALL_ACTIONS.find((a) => a === m['do']);
+      if (action !== undefined) for (const f of calling) f(action);
     }
   };
   if (typeof port.listen === 'function') port.listen(hear);
@@ -154,6 +175,14 @@ export function createDesktop(port: DesktopPort): Desktop {
     },
     clear: (conversation) => send({ t: 'clear', c: conversation }),
     onOpen(callback) { opened.push(callback); },
+    call(state) {
+      const message = { t: 'call', s: state.s, name: state.name.slice(0, MAX_CALL_NAME), video: state.video, muted: state.muted };
+      const key = JSON.stringify(message);
+      if (key === callTold) return;
+      callTold = key;
+      send(message);
+    },
+    onCallAction(callback) { calling.push(callback); },
     display: (show, devices) => async (options) => {
       soundLabel = null;
       const share = await show(options);
