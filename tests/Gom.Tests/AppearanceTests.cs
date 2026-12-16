@@ -197,6 +197,48 @@ public partial class AppearanceTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Contains(".out .call-t small { color: var(--glass); }", css);
     }
 
+    /// <summary>
+    /// A file card, and a file or picture that was taken away, on your own message: the link rule of your bubble had made the card's name
+    /// and icon white on a light card (1.6 to 1 in light), and the taken-away ones were grey on the bubble's colour (1 to 3 to 1). They
+    /// are now the bubble's own white and glass on the same dark shade as a quote there, in every pair, light, dark and pure black: the
+    /// name and size 4.5 to 1 at least, the icons 3 to 1. A reply's words on someone else's bubble are checked in the same way.
+    /// </summary>
+    [Fact]
+    public void A_file_card_and_a_removed_file_on_your_own_message_and_a_reply_on_someone_elses_are_readable_in_every_colour()
+    {
+        var css = Source("wwwroot", "css", "gom.css");
+        Assert.Matches(@"\.out \.filecard \{ background: var\(--shade-soft\); color: var\(--on-btn\); \}", css);
+        Assert.Contains(".out .filecard small { color: var(--glass); }", css);
+        Assert.Matches(@"\.out \.filecard\.removed, \.out \.pic\.removed \{[^}]*background: transparent; color: var\(--glass\); \}", css);
+        double Alpha(string token) => double.Parse(Regex.Match(css, $@"{token}: rgb\(\d+ \d+ \d+ / (\.\d+)\);").Groups[1].Value, CultureInfo.InvariantCulture);
+        var (shade, glass) = (Alpha("--shade-soft"), Alpha("--glass"));
+        var replyShare = int.Parse(Regex.Match(css, @"\.quote span \{ color: color-mix\(in srgb, var\(--muted\) (\d+)%, var\(--text\)\);").Groups[1].Value, CultureInfo.InvariantCulture) / 100.0;
+        var common = Tokens(css[css.IndexOf(":root {", StringComparison.Ordinal)..css.IndexOf("\n}\n", StringComparison.Ordinal)]);
+
+        var low = new List<string>();
+        foreach (var (code, t, black) in Pairs())
+            foreach (var mode in new[] { "light", "dark", "black" })
+            {
+                string V(string name) => mode == "light" ? Pick(name).Light : mode == "black" && black.TryGetValue(name, out var b) ? b : Pick(name).Dark;
+                (string Light, string Dark) Pick(string name) => t.TryGetValue(name, out var v) ? v : common[name];
+                var card = Mix(V("--out"), "#000000", shade);
+                var size = Mix(card, "#FFFFFF", glass);
+                var removed = Mix(V("--out"), "#FFFFFF", glass);
+                var reply = Mix(V("--muted"), V("--text"), 1 - replyShare);   // the grey's share is replyShare, so the text's is the rest
+                var replyBack = Mix(V("--surface"), "#000000", shade);
+                foreach (var (what, ratio, need) in new[]
+                {
+                    ("file name and icons on your card", Contrast("#FFFFFF", card), 4.5),
+                    ("file icons on your card", Contrast("#FFFFFF", card), 3.0),
+                    ("file size on your card", Contrast(size, card), 4.5),
+                    ("taken-away file or picture on your bubble", Contrast(removed, V("--out")), 4.5),
+                    ("a reply's words on their bubble", Contrast(reply, replyBack), 4.5),
+                })
+                    if (ratio < need) low.Add($"{code} {mode}: {what} {ratio:0.00}");
+            }
+        Assert.Empty(low);
+    }
+
     /// <summary>The Settings icons are a white picture on a colour for each kind, the same in every mode: white must be readable on each.</summary>
     [Fact]
     public void White_is_readable_on_every_Settings_icon_colour()

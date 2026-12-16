@@ -57,6 +57,12 @@
 .filecard .fi { flex: 1; min-inline-size: 0; display: flex; flex-direction: column; }
 .filecard b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .filecard small { color: var(--muted); }
+/* On your own message the card is on the bubble's colour, so it takes the bubble's own words (white, and the glass white for the size), on the same dark shade as a quote there. The link rule of your bubble made its name white on a light card (1.6 to 1) and its size 4.2 to 1. */
+.out .filecard { background: var(--shade-soft); color: var(--on-btn); }
+.out .filecard:hover { background: var(--shade); }
+.out .filecard small { color: var(--glass); }
+.out .filecard.removed, .out .pic.removed { border-color: var(--glass-faint); background: transparent; color: var(--glass); }
+.out .filecard.removed:hover { background: transparent; }
 .appwarn { display: flex; gap: 6px; align-items: flex-start; max-inline-size: 320px; margin-block: 4px 2px; padding: 6px 8px; border: 1px solid var(--warn-border); border-radius: 8px;
   background: var(--warn-bg); color: var(--warn-text); font-size: 13px; line-height: 1.35; }
 .appwarn svg { inline-size: 16px; block-size: 16px; flex: none; margin-block-start: 1px; }

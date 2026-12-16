@@ -143,7 +143,7 @@ button.mention { padding: 0; border: 0; background: none; color: var(--link); fo
 .quote { display: flex; flex-direction: column; gap: 1px; inline-size: 100%; margin-block-end: 4px; padding: 4px 8px; border: 0; border-inline-start: 3px solid var(--btn); border-radius: 8px; background: var(--shade-soft); color: inherit; font: inherit; font-size: 13px; text-align: start; }
 button.quote { cursor: pointer; }
 .quote b { font-weight: 600; }
-.quote span { color: var(--muted); overflow-wrap: anywhere; }
+.quote span { color: color-mix(in srgb, var(--muted) 75%, var(--text)); overflow-wrap: anywhere; }   /* a little darker than grey: on a card's shade the plain grey was 4.45 to 1 */
 .quote .gone { font-style: italic; }
 .quote .q-stk { display: inline-flex; align-items: center; gap: 6px; }
 .quote .q-stk img { inline-size: 24px; block-size: 24px; }
