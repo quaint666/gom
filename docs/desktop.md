@@ -8,7 +8,7 @@ itself changes when Electron's security updates, or what only an app can do, cha
 
 - **From a release (Debian, Ubuntu, Fedora).** Each release on GitHub carries the deb, the rpm and `SHA256SUMS` (the release job attaches them
   once the packages have installed in clean systems). Download the file and install it: `sudo apt install ./gom-desktop_*.deb`, or
-  `sudo dnf install ./gom-desktop-*.rpm`. Nothing updates it afterwards: there is no `apt` or `dnf` source, so a newer release is downloaded and
+  `sudo dnf install ./gom-desktop-*.rpm`. Nothing updates it afterwards, for now: an `apt` and a `dnf` source (and the AUR) are planned for the near future, and until then a newer release is downloaded and
   installed over the old one the same way. Settings tells the person when the server's release is newer than the app (see "A newer app").
   Gom's setup guide has these steps, with a button to the latest release, first on a Linux computer, and the welcome page offers the same link
   there; both build the address from `Site:SourceUrl` (`/releases/latest`), so no address is written in the repository.
