@@ -8,7 +8,9 @@ export interface MenuDeps {
   /** The developer tools are in the View menu only when `GOM_DEVTOOLS` is set. */
   devtools: boolean;
   setKeepRunning(on: boolean): void;
+  setStartAtLogin(on: boolean): void;
   changeServer(): void;
+  report(): void;
   quit(): void;
 }
 
@@ -22,6 +24,8 @@ export function buildAppMenu(deps: MenuDeps): Menu {
     { label: 'Gom', submenu: [
       { label: deps.strings.trayChangeServer, click: () => deps.changeServer() },
       { label: deps.strings.trayKeepRunning, type: 'checkbox', checked: deps.settings.closeToTray, click: (item) => deps.setKeepRunning(item.checked) },
+      { label: deps.strings.trayStartAtLogin, type: 'checkbox', checked: deps.settings.startAtLogin, click: (item) => deps.setStartAtLogin(item.checked) },
+      { label: deps.strings.menuReport, click: () => deps.report() },
       { type: 'separator' },
       { label: deps.strings.trayQuit, accelerator: 'CmdOrCtrl+Q', click: () => deps.quit() },
     ] },

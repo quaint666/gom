@@ -8,7 +8,9 @@ export interface TrayDeps {
   open(): void;
   setNotifications(on: boolean): void;
   setKeepRunning(on: boolean): void;
+  setStartAtLogin(on: boolean): void;
   changeServer(): void;
+  report(): void;
   quit(): void;
 }
 
@@ -28,7 +30,9 @@ export function createTray(deps: TrayDeps, settings: Settings): AppTray {
       { type: 'separator' },
       { label: deps.strings.trayNotifications, type: 'checkbox', checked: s.notifications, click: (item) => deps.setNotifications(item.checked) },
       { label: deps.strings.trayKeepRunning, type: 'checkbox', checked: s.closeToTray, click: (item) => deps.setKeepRunning(item.checked) },
+      { label: deps.strings.trayStartAtLogin, type: 'checkbox', checked: s.startAtLogin, click: (item) => deps.setStartAtLogin(item.checked) },
       { label: deps.strings.trayChangeServer, click: () => deps.changeServer() },
+      { label: deps.strings.menuReport, click: () => deps.report() },
       { type: 'separator' },
       { label: deps.strings.trayQuit, click: () => deps.quit() },
     ]));

@@ -39,6 +39,25 @@ user's config folder (`~/.config/Gom/`). Nothing is built in. For a run that mus
   them, or when no app is playing, or for a page that speaks protocol 1, nothing is asked and the share has no sound, as before. The
   packages do not depend on those tools.
 
+## Starting at sign-in, and the log
+
+- **Start at login** is a choice (off by default) in Gom's Settings, the tray menu and the Gom menu. On: the app writes the standard
+  autostart entry (`~/.config/autostart/gom-desktop.desktop`, or under `XDG_CONFIG_HOME`; GNOME, KDE, Xfce and the like read it) that
+  starts the installed program, and with `--hidden` when closing the window goes to the tray, so it opens to the tray with no window;
+  when closing quits, the window opens as usual (a hidden window with no tray icon would be lost). Off: the entry is removed. A file
+  with the same name that Gom did not write (it has no `X-Gom-Autostart` line) is never replaced or removed. The entry follows the
+  program if it is moved or updated, each time the app starts. A run from source (`npm start`) does nothing here, since it would
+  start Electron bare. (`src/autostart.ts`; an older app does not report the choice, and Settings then does not show it.)
+- **The log.** The app writes `gom.log` (its version, Electron's, the session type, a page process that ended and why, a page that
+  did not load and its error code, a settings file that could not be saved) and Chromium's own `chromium.log`, in the app's logs
+  folder (`~/.config/Gom/logs`). No message words, names, conversation ids or addresses go in; each file is moved aside at 1 MB, keeping
+  one old copy (`src/log.ts`). **Report a problem…** (tray and Gom menu) says that, and offers the log folder and the project's issue
+  page; the app sends nothing by itself.
+
+- **Screen awake in a call.** The page asks for a wake lock while a call has something to look at (`calls/awake.ts`). The app used to
+  refuse it, so the screen could sleep in a call; `screen-wake-lock` is now one of the few permissions given to the server's own page
+  (`src/guard.ts`), and GNOME's session manager lists an inhibitor ("Blink Wake Lock") from Gom while it is held **[verified]**.
+
 ## When something fails
 
 Tried on the Wayland test VM (Ubuntu 24.04) by killing, starving and breaking parts on purpose (2026-12-16) **[verified]**; the fixes are

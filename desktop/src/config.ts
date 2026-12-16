@@ -11,7 +11,7 @@ export interface Config extends Settings {
 }
 
 /** Every environment-specific value comes from configuration, so the server starts as null and the first run asks for it. */
-export const DEFAULT_CONFIG: Config = { server: null, alsoAllow: [], notifications: true, level: 'words', closeToTray: true, closeAsked: false };
+export const DEFAULT_CONFIG: Config = { server: null, alsoAllow: [], notifications: true, level: 'words', closeToTray: true, startAtLogin: false, closeAsked: false };
 
 const origin = (v: unknown): string | null => {
   if (typeof v !== 'string') return null;
@@ -35,6 +35,7 @@ export function parseConfig(text: string | null): Config {
     notifications: flag('notifications', DEFAULT_CONFIG.notifications),
     level: LEVELS.includes(o['level'] as NoteLevel) ? o['level'] as NoteLevel : DEFAULT_CONFIG.level,
     closeToTray: flag('closeToTray', DEFAULT_CONFIG.closeToTray),
+    startAtLogin: flag('startAtLogin', DEFAULT_CONFIG.startAtLogin),
     closeAsked: flag('closeAsked', DEFAULT_CONFIG.closeAsked),
   };
 }

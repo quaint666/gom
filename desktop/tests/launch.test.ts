@@ -160,13 +160,13 @@ describe.skipIf(!haveXvfb)('the shell, launched', () => {
   it('gives the server\'s own page the bridge, and answers its hello with the app\'s version and choices', () => {
     expect(got('bridge')).toEqual([{ postMessage: 'function', listen: 'function' }]);
     const heard = got('heard').map((m) => JSON.parse(m as string) as Record<string, unknown>);
-    expect(heard[0]).toEqual({ t: 'hello', v: 2, app: '0.0.0', notifications: true, level: 'words', closeToTray: true });
+    expect(heard[0]).toEqual({ t: 'hello', v: 2, app: '0.0.0', notifications: true, level: 'words', closeToTray: true, startAtLogin: false });
   });
 
   it('keeps a choice the page changes, answers it, and ignores a message it cannot read', () => {
     const heard = got('heard').map((m) => JSON.parse(m as string) as Record<string, unknown>);
     expect(heard).toHaveLength(2);   // the hello and the change: not json, and the notification, are not answered
-    expect(heard[1]).toEqual({ t: 'settings', notifications: true, level: 'name', closeToTray: true });
+    expect(heard[1]).toEqual({ t: 'settings', notifications: true, level: 'name', closeToTray: true, startAtLogin: false });
     const file = JSON.parse(readFileSync(join(userData, 'config.json'), 'utf8')) as Record<string, unknown>;
     expect(file['level']).toBe('name');
     expect(file['server']).toBeNull();   // GOM_SERVER is for this run only: it is never written

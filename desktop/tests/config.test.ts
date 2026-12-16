@@ -3,7 +3,7 @@ import { DEFAULT_CONFIG, allowedOrigins, parseConfig, serializeConfig, withEnvir
 
 describe('the config\'s defaults', () => {
   it('write out their values: no server until asked, notifications on at the words, closing keeps it in the tray, not yet asked', () => {
-    expect(DEFAULT_CONFIG).toEqual({ server: null, alsoAllow: [], notifications: true, level: 'words', closeToTray: true, closeAsked: false });
+    expect(DEFAULT_CONFIG).toEqual({ server: null, alsoAllow: [], notifications: true, level: 'words', closeToTray: true, startAtLogin: false, closeAsked: false });
   });
 });
 
@@ -13,12 +13,12 @@ describe('parseConfig', () => {
   });
 
   it('keeps what a file holds, once it is valid', () => {
-    const text = JSON.stringify({ server: 'https://gom.example.org', alsoAllow: ['https://login.example.net'], notifications: false, level: 'name', closeToTray: false, closeAsked: true });
-    expect(parseConfig(text)).toEqual({ server: 'https://gom.example.org', alsoAllow: ['https://login.example.net'], notifications: false, level: 'name', closeToTray: false, closeAsked: true });
+    const text = JSON.stringify({ server: 'https://gom.example.org', alsoAllow: ['https://login.example.net'], notifications: false, level: 'name', closeToTray: false, startAtLogin: true, closeAsked: true });
+    expect(parseConfig(text)).toEqual({ server: 'https://gom.example.org', alsoAllow: ['https://login.example.net'], notifications: false, level: 'name', closeToTray: false, startAtLogin: true, closeAsked: true });
   });
 
   it('takes the default for each part that is not usable, and keeps the rest', () => {
-    const text = JSON.stringify({ server: 'ftp://nope', alsoAllow: 'x', notifications: 'yes', level: 'loud', closeToTray: 1, closeAsked: true });
+    const text = JSON.stringify({ server: 'ftp://nope', alsoAllow: 'x', notifications: 'yes', level: 'loud', closeToTray: 1, startAtLogin: 'yes', closeAsked: true });
     expect(parseConfig(text)).toEqual({ ...DEFAULT_CONFIG, closeAsked: true });
   });
 

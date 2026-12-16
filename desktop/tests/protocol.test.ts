@@ -19,6 +19,7 @@ describe('parseFromPage: what the page says', () => {
     expect(send({ t: 'unread', n: 3 })).toEqual({ t: 'unread', n: 3 });
     expect(send({ t: 'clear', c: 'c-1' })).toEqual({ t: 'clear', c: 'c-1' });
     expect(send({ t: 'set', closeToTray: false })).toEqual({ t: 'set', patch: { closeToTray: false } });
+    expect(send({ t: 'set', startAtLogin: true })).toEqual({ t: 'set', patch: { startAtLogin: true } });
     expect(send({ t: 'set', notifications: false, level: 'name' })).toEqual({ t: 'set', patch: { notifications: false, level: 'name' } });
   });
 
@@ -39,7 +40,7 @@ describe('parseFromPage: what the page says', () => {
   });
 
   it('keeps only the known choices of a set, and the right kind of each', () => {
-    expect(send({ t: 'set', notifications: true, level: 'loud', closeToTray: 'no', other: 1 })).toEqual({ t: 'set', patch: { notifications: true } });
+    expect(send({ t: 'set', notifications: true, level: 'loud', closeToTray: 'no', startAtLogin: 'yes', other: 1 })).toEqual({ t: 'set', patch: { notifications: true } });
   });
 
   it('bounds what it carries', () => {
@@ -57,12 +58,12 @@ describe('parseFromPage: what the page says', () => {
 
 describe('what the app says', () => {
   it('answers hello with its version and the choices, as the page reads them', () => {
-    expect(JSON.parse(helloMessage('3.4.0', { notifications: false, level: 'name', closeToTray: false })))
-      .toEqual({ t: 'hello', v: 2, app: '3.4.0', notifications: false, level: 'name', closeToTray: false });
+    expect(JSON.parse(helloMessage('3.4.0', { notifications: false, level: 'name', closeToTray: false, startAtLogin: true })))
+      .toEqual({ t: 'hello', v: 2, app: '3.4.0', notifications: false, level: 'name', closeToTray: false, startAtLogin: true });
   });
 
   it('says the choices, and a clicked notification', () => {
-    expect(JSON.parse(settingsMessage({ notifications: true, level: 'nothing', closeToTray: true }))).toEqual({ t: 'settings', notifications: true, level: 'nothing', closeToTray: true });
+    expect(JSON.parse(settingsMessage({ notifications: true, level: 'nothing', closeToTray: true, startAtLogin: false }))).toEqual({ t: 'settings', notifications: true, level: 'nothing', closeToTray: true, startAtLogin: false });
     expect(JSON.parse(openMessage('c-1'))).toEqual({ t: 'open', c: 'c-1' });
   });
 

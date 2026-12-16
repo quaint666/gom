@@ -30,5 +30,10 @@ export function desktopCard(desktop: Desktop): TemplateResult {
           options: [['tray', say.desktop.closeTray], ['quit', say.desktop.closeQuit]], onChange: (v) => desktop.change({ closeToTray: v === 'tray' }) })}
         <p class="hint">${s.closeToTray ? say.desktop.closeTrayNote : say.desktop.closeQuitNote}</p>
       </div>
+      ${s.startAtLogin === undefined ? nothing : html`
+        <div class="pick" data-desktop-login><input type="checkbox" id="desktop-login" data-desktop-login-switch .checked=${live(s.startAtLogin)}
+          @change=${(e: Event) => desktop.change({ startAtLogin: (e.target as HTMLInputElement).checked })}>
+          <label for="desktop-login">${say.desktop.startAtLogin}</label></div>
+        <p class="hint">${s.closeToTray ? say.desktop.startAtLoginTrayNote : say.desktop.startAtLoginWindowNote}</p>`}
     </div>`;
 }

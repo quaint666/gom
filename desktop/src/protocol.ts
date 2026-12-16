@@ -10,7 +10,7 @@ export type NoteLevel = 'words' | 'name' | 'nothing';
 export const LEVELS: readonly NoteLevel[] = ['words', 'name', 'nothing'];
 
 /** The choices a computer keeps, and the page shows in Settings. */
-export interface Settings { notifications: boolean; level: NoteLevel; closeToTray: boolean }
+export interface Settings { notifications: boolean; level: NoteLevel; closeToTray: boolean; startAtLogin: boolean }
 
 export type FromPage =
   | { t: 'hello'; v: number }
@@ -50,6 +50,7 @@ export function parseFromPage(data: unknown): FromPage | null {
       const patch: Partial<Settings> = {};
       if (typeof m['notifications'] === 'boolean') patch.notifications = m['notifications'];
       if (typeof m['closeToTray'] === 'boolean') patch.closeToTray = m['closeToTray'];
+      if (typeof m['startAtLogin'] === 'boolean') patch.startAtLogin = m['startAtLogin'];
       if (LEVELS.includes(m['level'] as NoteLevel)) patch.level = m['level'] as NoteLevel;
       return Object.keys(patch).length === 0 ? null : { t: 'set', patch };
     }

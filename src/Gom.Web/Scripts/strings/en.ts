@@ -669,6 +669,9 @@ export const en: Strings = {
     closeQuit: 'Quit',
     closeTrayNote: 'Gom stays in the system tray to announce new messages. To quit it for good, right-click its tray icon and choose Quit. On GNOME the tray needs the AppIndicator extension.',
     closeQuitNote: 'Closing the window quits Gom, so it does not announce new messages.',
+    startAtLogin: 'Start Gom when I sign in to this computer',
+    startAtLoginTrayNote: 'Gom starts in the system tray, without a window, so it can announce new messages.',
+    startAtLoginWindowNote: 'Gom starts with its window open.',
   },
   app: {
     newVersion: 'A new version of Gom is ready.',

@@ -14,8 +14,8 @@ import type { DeviceSubscription, Pusher } from './push.js';
  * Protocol 1:
  * - page → app: `{t: 'hello', v}`, `{t: 'notify', c, title, body}` (a message to announce, for conversation `c`), `{t: 'unread', n}`
  *   (what the badge counts), `{t: 'clear', c}` (that conversation is on screen: close its notifications), and
- *   `{t: 'set', notifications?, level?, closeToTray?}` (the person changed a choice in Settings).
- * - app → page: `{t: 'hello', v, app, notifications, level, closeToTray}`, `{t: 'settings', notifications, level, closeToTray}` (the
+ *   `{t: 'set', notifications?, level?, closeToTray?, startAtLogin?}` (the person changed a choice in Settings).
+ * - app → page: `{t: 'hello', v, app, notifications, level, closeToTray, startAtLogin}`, `{t: 'settings', notifications, level, closeToTray, startAtLogin}` (the
  *   choices as the app keeps them: after a `set`, or when the tray menu changed one) and `{t: 'open', c}` (a notification was
  *   clicked: show that conversation).
  *
@@ -45,6 +45,11 @@ export interface DesktopSettings {
   level: NoteLevel;
   /** Closing the window keeps Gom running in the tray (so notifications go on); off, closing it quits. */
   closeToTray: boolean;
+  /**
+   * Start Gom when the person signs in to the computer (to the tray, when closing goes there). Absent when the app does not offer it
+   * (an older app), and then Settings does not show the choice.
+   */
+  startAtLogin?: boolean;
 }
 
 /** What is assumed until the app has said hello. */
@@ -85,7 +90,7 @@ const LEVELS: readonly NoteLevel[] = ['words', 'name', 'nothing'];
 /** The choices in a message from the app, or null when it does not carry all three. */
 const settingsOf = (m: Record<string, unknown>): DesktopSettings | null =>
   typeof m['notifications'] === 'boolean' && typeof m['closeToTray'] === 'boolean' && LEVELS.includes(m['level'] as NoteLevel)
-    ? { notifications: m['notifications'], level: m['level'] as NoteLevel, closeToTray: m['closeToTray'] } : null;
+    ? { notifications: m['notifications'], level: m['level'] as NoteLevel, closeToTray: m['closeToTray'], ...(typeof m['startAtLogin'] === 'boolean' ? { startAtLogin: m['startAtLogin'] } : {}) } : null;
 
 const parse = (data: unknown): Record<string, unknown> | null => {
   try {
