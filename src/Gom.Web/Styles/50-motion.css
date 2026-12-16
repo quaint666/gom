@@ -72,4 +72,7 @@
 /* ticks on your own messages */
 .tick { display: inline-block; margin-inline-start: 2px; color: var(--muted); }
 .tick .i { inline-size: 14px; block-size: 14px; vertical-align: -3px; }
-
+/* Their shared screen's name and buttons fade out and in (80-calls.css: a computer's window with a pointer). */
+@media (prefers-reduced-motion: no-preference) and (min-width: 900px) and (hover: hover) {
+  .call-box[data-screen] :is(.call-who, .call-ctl, .call-min, .call-tools) { transition: opacity var(--dur) var(--ease); }
+}

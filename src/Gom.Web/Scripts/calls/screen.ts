@@ -52,6 +52,8 @@ export interface CallScreenShare {
   /** Call from the click itself: a browser opens its picker only then. */
   start(): void;
   stop(): void;
+  /** Lets go of "nothing was shared": that line is for a moment after the picker closed, not for the rest of the call. */
+  forgetNothing(): void;
   peerScreen(on: boolean): void;
   /** The server may have forgotten who is sharing (it restarted): says so again. */
   claimAgain(): void;
@@ -221,6 +223,11 @@ export function createCallScreenShare(deps: ScreenDeps): CallScreenShare {
       });
     },
     stop,
+    forgetNothing() {
+      if (!nothingShared) return;
+      nothingShared = false;
+      deps.changed();
+    },
     peerScreen(on) {
       peerOn = on;
       if (on) nothingShared = false;
