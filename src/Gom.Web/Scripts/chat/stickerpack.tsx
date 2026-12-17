@@ -1,10 +1,12 @@
-import { html, nothing } from 'lit-html';
+import { nothing } from 'lit-html';
 import type { FoundPack } from '../api.js';
-import * as icons from '../icons.js';
+import * as icons from '../view/icons.js';
+import { inLit } from '../view/inlit.js';
+import { ErrorBox } from '../view/ui.js';
 import { dismissDialog } from '../motion.js';
 import { say } from '../say.js';
 import { stickerUrl } from '../stickers.js';
-import { errorBox, outside } from '../ui.js';
+import { outside } from '../ui.js';
 import type { Failure } from '../api.js';
 import type { Page } from './page.js';
 
@@ -48,27 +50,33 @@ export function createStickerPack(page: Page, chat: StickerPackContext) {
     update();
   }
 
-  const view = () => {
-    if (sheet === null) return nothing;
+  const sheetView = () => {
+    if (sheet === null) return null;
     const s = sheet; const p = s.pack;
     const known = p !== null;
-    const tile = (code: string) => html`<button class="stk-pick" type="button" data-send-sticker=${code} ?disabled=${!known || !(p.mine || p.saved || p.standard)}
-      aria-label=${say.chat.sendSticker('')} @click=${() => { chat.send(s.conversation, code); close(); }}><img src=${stickerUrl(code)} alt="" loading="lazy" width="56" height="56" draggable="false"></button>`;
-    return html`
-      <dialog class="pcard pack-sheet" aria-labelledby="pack-sheet-name" data-pack-sheet data-modal @close=${close} @click=${outside(close)}>
-        <div class="pcard-head"><button class="ib" type="button" data-pack-close aria-label=${say.common.close} @click=${close}>${icons.close()}</button></div>
-        ${s.error === 'gone' ? html`<p class="hint" data-pack-gone>${say.stickers.gone}</p>` : html`
-          <div class="pcard-top"><h2 id="pack-sheet-name">${p?.name ?? '…'}</h2>
-            <small data-pack-by>${p === null ? '' : p.mine ? say.stickers.byYou(p.stickers.length) : say.stickers.byMaker(p.maker ?? '…', p.stickers.length)}</small></div>
-          ${typeof s.error === 'object' && s.error !== null ? errorBox(s.error) : nothing}
-          ${p === null ? nothing : html`
-            <div class="stk-grid" data-pack-stickers>${p.stickers.map((x) => tile(x.code))}</div>
-            ${p.saved && !p.mine ? html`<p class="hint" data-pack-saved-note>${say.stickers.savedNote}</p>` : nothing}
-            <div class="pcard-actions">${p.mine
-              ? html`<button class="btn secondary" type="button" data-pack-edit @click=${() => { const id = p.id; close(); chat.edit(id); }}>${say.stickers.edit}</button>`
-              : html`<button class="btn ${p.saved ? 'secondary' : ''}" type="button" data-pack-save ?disabled=${s.busy} @click=${() => void toggleSaved()}>${p.saved ? say.stickers.unsave : say.stickers.save}</button>`}</div>`}`}
-      </dialog>`;
+    const tile = (code: string) => <button key={code} class="stk-pick" type="button" data-send-sticker={code} disabled={!known || !(p.mine || p.saved || p.standard)}
+      aria-label={say.chat.sendSticker('')} onClick={() => { chat.send(s.conversation, code); close(); }}><img src={stickerUrl(code)} alt="" loading="lazy" width="56" height="56" draggable={false} /></button>;
+    return (
+      <dialog class="pcard pack-sheet" aria-labelledby="pack-sheet-name" data-pack-sheet="" data-modal="" onClose={close} onClick={outside(close)}>
+        <div class="pcard-head"><button class="ib" type="button" data-pack-close="" aria-label={say.common.close} onClick={close}>{icons.close()}</button></div>
+        {s.error === 'gone' ? <p class="hint" data-pack-gone="">{say.stickers.gone}</p> : (
+          <>
+            <div class="pcard-top"><h2 id="pack-sheet-name">{p?.name ?? '…'}</h2>
+              <small data-pack-by="">{p === null ? '' : p.mine ? say.stickers.byYou(p.stickers.length) : say.stickers.byMaker(p.maker ?? '…', p.stickers.length)}</small></div>
+            {typeof s.error === 'object' && s.error !== null ? <ErrorBox failure={s.error} /> : null}
+            {p === null ? null : (
+              <>
+                <div class="stk-grid" data-pack-stickers="">{p.stickers.map((x) => tile(x.code))}</div>
+                {p.saved && !p.mine ? <p class="hint" data-pack-saved-note="">{say.stickers.savedNote}</p> : null}
+                <div class="pcard-actions">{p.mine
+                  ? <button class="btn secondary" type="button" data-pack-edit="" onClick={() => { const id = p.id; close(); chat.edit(id); }}>{say.stickers.edit}</button>
+                  : <button class={`btn ${p.saved ? 'secondary' : ''}`} type="button" data-pack-save="" disabled={s.busy} onClick={() => void toggleSaved()}>{p.saved ? say.stickers.unsave : say.stickers.save}</button>}</div>
+              </>)}
+          </>)}
+      </dialog>
+    );
   };
+  const view = () => sheet === null ? nothing : inLit(sheetView);
 
   return {
     open: (code: string, message: string, conversation: string) => void open(code, message, conversation),

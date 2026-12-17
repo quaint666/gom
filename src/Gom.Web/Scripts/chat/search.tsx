@@ -1,7 +1,7 @@
-import { html, nothing } from 'lit-html';
-import { live as liveValue } from 'lit-html/directives/live.js';
+import { nothing } from 'lit-html';
 import type { ChatMessage } from '../api.js';
-import * as icons from '../icons.js';
+import * as icons from '../view/icons.js';
+import { inLit } from '../view/inlit.js';
 import { limits } from '../limits.js';
 import { say } from '../say.js';
 import { markedExcerpt, type Run } from '../search.js';
@@ -34,26 +34,27 @@ export function createSearch(page: Page, chat: SearchContext) {
   let threadSearchTimer: number | null = null;
 
   /** Looking for words in this conversation: a field, and the messages that contain them, newest first. */
-  const searchPanel = (s: NonNullable<typeof searching>) => html`
+  const searchPanel = (s: NonNullable<typeof searching>) => (
     <div class="searchbar" role="search">
-      <form data-search-form @submit=${(e: Event) => { e.preventDefault(); searchNow(); }}>
-        <div class="searchfield input">${icons.search()}
-          <input type="search" name="q" aria-label=${say.chat.searchWords} placeholder=${say.chat.searchMessages} autocomplete="off" maxlength=${limits().searchChars} enterkeyhint="search"
-            .value=${liveValue(s.q)} @input=${(e: Event) => { s.q = (e.target as HTMLInputElement).value; searchSoon(s); }}
-            @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') { searching = null; update(); } }}>
-          <button class="clear" type="button" data-close-search aria-label=${say.chat.closeSearch} @click=${() => { searching = null; update(); }}>${icons.close()}</button>
+      <form data-search-form="" onSubmit={(e) => { e.preventDefault(); searchNow(); }}>
+        <div class="searchfield input">{icons.search()}
+          <input type="search" name="q" aria-label={say.chat.searchWords} placeholder={say.chat.searchMessages} autocomplete="off" maxlength={limits().searchChars} enterkeyhint="search"
+            value={s.q} onInput={(e) => { s.q = e.currentTarget.value; searchSoon(s); }}
+            onKeyDown={(e) => { if (e.key === 'Escape') { searching = null; update(); } }} />
+          <button class="clear" type="button" data-close-search="" aria-label={say.chat.closeSearch} onClick={() => { searching = null; update(); }}>{icons.close()}</button>
         </div>
       </form>
-      ${s.results === null ? nothing : s.results.length === 0
-        ? html`<p class="hint" data-no-results>${say.chat.noMessagesFound}</p>`
-        : html`<ul class="results">${s.results.map((r) => html`
-          <li><button type="button" class="result" data-result=${r.id} @click=${() => void reveal(r)}>
-            <b>${r.sender.id === chat.myId() ? say.common.you : r.sender.displayName}</b><small>${listTime(r.createdAt, deps.now())}</small>
-            <span>${marked(markedExcerpt(r.body, s.asked, CLIP.result))}</span></button></li>`)}</ul>`}
-    </div>`;
+      {s.results === null ? null : s.results.length === 0
+        ? <p class="hint" data-no-results="">{say.chat.noMessagesFound}</p>
+        : <ul class="results">{s.results.map((r) => (
+          <li key={r.id}><button type="button" class="result" data-result={r.id} onClick={() => void reveal(r)}>
+            <b>{r.sender.id === chat.myId() ? say.common.you : r.sender.displayName}</b><small>{listTime(r.createdAt, deps.now())}</small>
+            <span>{marked(markedExcerpt(r.body, s.asked, CLIP.result))}</span></button></li>))}</ul>}
+    </div>
+  );
 
   /** The words a search found, in bold. */
-  const marked = (runs: Run[]) => runs.map((r) => r.hit ? html`<mark>${r.text}</mark>` : r.text);
+  const marked = (runs: Run[]) => runs.map((r) => r.hit ? <mark>{r.text}</mark> : r.text);
 
   /** Searches the open conversation once typing pauses; emptied, the results go. A character or two waits for Enter. */
   function searchSoon(s: NonNullable<typeof searching>): void {
@@ -116,7 +117,7 @@ export function createSearch(page: Page, chat: SearchContext) {
     toggle(): void { if (searching === null) start(); else { searching = null; update(); } },
     /** Opens the field (keeping what is already asked) and puts the cursor in it. */
     start,
-    view: () => searching === null ? nothing : searchPanel(searching),
+    view: () => searching === null ? nothing : inLit(() => searching === null ? null : searchPanel(searching)),
     reveal,
     /** The message just gone to, marked for a moment. */
     marks: (message: string): boolean => found === message,

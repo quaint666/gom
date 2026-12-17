@@ -164,8 +164,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     setDraft: (id, text) => setDraft(id, text), avatar: (conversation, userId, name) => avatar(name, memberPicture(conversation, userId), 'sm'),
   });
   const typing = createTyping(page, { me: () => me, openId: () => openId, kind: (id) => chatOf(id)?.kind, tell: (id) => live?.typing(id) });
-  const personCard = createPersonCard(page, {
-    avatar: (name, picture, size, large) => avatar(name, picture, size, large), open: (id) => open(id),
+  const personCard = createPersonCard(page, { open: (id) => open(id),
     openNew: async (id) => { if (chatOf(id) === undefined) await refreshList(); open(id); }, closeMenu: () => { menu = null; },
     peopleChanged: () => { people.clear(); if (openId !== null) void loadPeople(openId); void refreshList(); }, signIn: () => go('/sign-in'),
   });

@@ -1,6 +1,7 @@
-import { html, nothing } from 'lit-html';
+import { nothing } from 'lit-html';
 import type { PushLevel } from '../api.js';
-import * as icons from '../icons.js';
+import * as icons from '../view/icons.js';
+import { inLit } from '../view/inlit.js';
 import { NO_PUSH_SERVICE } from '../push.js';
 import { say } from '../say.js';
 import type { Page } from './page.js';
@@ -14,13 +15,14 @@ export function createPushOffer(page: Page) {
   /** The banner that offers notifications: the server's key and the level to register with, while it is offered. */
   let pushOffer: { key: string; level: PushLevel; busy: boolean; failed: boolean; noService?: boolean } | null = null;
   /** Once per device: turn notifications on from here (the browser asks in the tap itself), or not now. */
-  const pushBanner = () => pushOffer === null ? nothing : html`
-    <div class="pushbar" data-push-banner>
-      ${icons.bell()}
-      <span>${pushOffer.noService ? NO_PUSH_SERVICE : pushOffer.failed ? say.chat.pushFailed : say.chat.pushOffer}</span>
-      ${pushOffer.failed ? nothing : html`<button class="btn small" type="button" data-push-yes ?disabled=${pushOffer.busy} @click=${() => void acceptPush()}>${say.chat.turnOn}</button>`}
-      <button class="btn secondary small" type="button" data-push-later ?disabled=${pushOffer.busy} @click=${laterPush}>${pushOffer.failed ? say.common.close : say.chat.later}</button>
-    </div>`;
+  const pushBanner = () => pushOffer === null ? nothing : inLit(() => pushOffer === null ? null : (
+    <div class="pushbar" data-push-banner="">
+      {icons.bell()}
+      <span>{pushOffer.noService ? NO_PUSH_SERVICE : pushOffer.failed ? say.chat.pushFailed : say.chat.pushOffer}</span>
+      {pushOffer.failed ? null : <button class="btn small" type="button" data-push-yes="" disabled={pushOffer.busy} onClick={() => void acceptPush()}>{say.chat.turnOn}</button>}
+      <button class="btn secondary small" type="button" data-push-later="" disabled={pushOffer.busy} onClick={laterPush}>{pushOffer.failed ? say.common.close : say.chat.later}</button>
+    </div>
+  ));
 
   /** Offered only where it can work: push on at the server, this device not registered, the browser able and not blocking Gom. */
   async function offerPush(): Promise<void> {
