@@ -41,6 +41,7 @@ public class ReplyTests(AppFixture app) : IClassFixture<AppFixture>
     private static async Task<string?> ErrorOf(HttpResponseMessage r) => (await AppFixture.Json(r)).GetProperty("error").GetString();
 
     [Fact]
+    [Trait("Requirement", "MSG-12")]
     public async Task An_answer_carries_a_quote_of_the_message_it_answers_who_wrote_it_and_the_start_of_it()
     {
         var t = await NewTeam();
@@ -58,6 +59,7 @@ public class ReplyTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-12")]
     public async Task A_quote_of_a_message_with_only_a_picture_or_a_file_says_what_its_first_one_is()
     {
         var t = await NewTeam();
@@ -83,6 +85,7 @@ public class ReplyTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-12")]
     public async Task A_message_that_answers_nothing_has_no_quote()
     {
         var t = await NewTeam();
@@ -91,6 +94,7 @@ public class ReplyTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-12")]
     public async Task A_long_message_is_quoted_by_its_first_hundred_characters_only()
     {
         var t = await NewTeam();
@@ -101,6 +105,7 @@ public class ReplyTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-12")]
     public async Task A_quote_never_cuts_an_emoji_in_half()
     {
         var t = await NewTeam();
@@ -112,6 +117,7 @@ public class ReplyTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- what may be answered
 
     [Fact]
+    [Trait("Requirement", "MSG-12")]
     public async Task Only_a_message_of_this_conversation_can_be_answered()
     {
         var t = await NewTeam();
@@ -126,6 +132,7 @@ public class ReplyTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-12")]
     public async Task A_message_taken_back_cannot_be_answered()
     {
         var t = await NewTeam();
@@ -139,6 +146,7 @@ public class ReplyTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-12")]
     public async Task What_was_said_before_you_joined_cannot_be_answered()
     {
         var t = await NewTeam();
@@ -152,6 +160,7 @@ public class ReplyTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-12")]
     public async Task Sending_the_same_answer_twice_stores_one_and_gives_the_quote_both_times()
     {
         var t = await NewTeam();
@@ -168,6 +177,7 @@ public class ReplyTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- what a reader is shown
 
     [Fact]
+    [Trait("Requirement", "MSG-12")]
     public async Task A_quote_whose_message_is_later_taken_back_shows_nothing_of_it()
     {
         var t = await NewTeam();
@@ -184,6 +194,7 @@ public class ReplyTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-12")]
     public async Task A_member_who_joined_after_the_quoted_message_sees_the_answer_but_not_the_quote()
     {
         var t = await NewTeam();
@@ -203,6 +214,7 @@ public class ReplyTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-12")]
     public async Task Taking_back_an_answer_takes_its_quote_with_it()
     {
         var t = await NewTeam();

@@ -28,6 +28,7 @@ public sealed class SocketFloodTests : IClassFixture<AppFixture>, IDisposable
     public void Dispose() => _real.Dispose();
 
     [Theory]
+    [Trait("Requirement", "DLV-7")]
     [InlineData(1)] [InlineData(2)] [InlineData(3)] [InlineData(4)] [InlineData(5)] [InlineData(6)]   // the old failure came and went, so several runs
     public async Task A_socket_that_floods_asks_is_closed_with_1013_on_a_real_connection_not_dropped(int run)
     {

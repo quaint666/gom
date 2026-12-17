@@ -46,6 +46,8 @@ public class ConnectionTests
     }
 
     [Fact]
+    [Trait("Requirement", "DLV-2")]
+    [Trait("Requirement", "DLV-3")]
     public async Task A_client_that_stops_reading_is_closed_when_the_queue_is_full_and_nobody_waits_for_it()
     {
         var sink = new FakeSink { Blocked = true };
@@ -64,6 +66,7 @@ public class ConnectionTests
     }
 
     [Fact]
+    [Trait("Requirement", "DLV-3")]
     public async Task A_send_that_takes_too_long_closes_the_connection()
     {
         var sink = new FakeSink { Blocked = true };

@@ -116,6 +116,7 @@ public class MessageTrimTests(AppFixture app) : IClassFixture<AppFixture>
 
     /// <summary>Choosing today sends the end of today, which is ahead: the server cuts it back to now and says where it cut.</summary>
     [Fact]
+    [Trait("Requirement", "MSG-35")]
     public async Task A_cutoff_later_today_means_up_to_now_and_what_is_said_after_the_preview_stays()
     {
         var s = await NewSetup();
@@ -138,6 +139,7 @@ public class MessageTrimTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-35")]
     public async Task The_preview_counts_what_the_trim_then_removes_and_changes_nothing()
     {
         var s = await NewSetup();
@@ -160,6 +162,7 @@ public class MessageTrimTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-35")]
     public async Task Old_messages_go_with_all_they_carry_newer_ones_and_answers_stay_and_a_notice_says_so()
     {
         var s = await NewSetup();

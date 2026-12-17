@@ -25,6 +25,7 @@ public class SocketShutdownTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "DLV-8")]
     public async Task Every_open_socket_is_closed_with_1012_when_the_server_stops()
     {
         var (_, cookie) = await app.Member();

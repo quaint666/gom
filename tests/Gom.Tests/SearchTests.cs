@@ -34,6 +34,8 @@ public class SearchTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-17")]
+    [Trait("Requirement", "MSG-27")]
     public async Task Finds_a_word_whatever_its_capitals()
     {
         var t = await NewTeam();
@@ -44,6 +46,7 @@ public class SearchTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-27")]
     public async Task Finds_every_word_in_any_order_and_not_a_message_with_only_some_of_them()
     {
         var t = await NewTeam();
@@ -55,6 +58,8 @@ public class SearchTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-17")]
+    [Trait("Requirement", "MSG-27")]
     public async Task Ignores_accents_both_ways()
     {
         var t = await NewTeam();
@@ -67,6 +72,7 @@ public class SearchTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-17")]
     public async Task Newest_first_and_at_most_thirty()
     {
         var t = await NewTeam();
@@ -93,6 +99,7 @@ public class SearchTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-17")]
     public async Task Does_not_find_what_was_taken_back()
     {
         var t = await NewTeam();
@@ -102,6 +109,7 @@ public class SearchTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-17")]
     public async Task Does_not_find_what_you_deleted_for_yourself_but_others_still_do()
     {
         var t = await NewTeam();
@@ -112,6 +120,7 @@ public class SearchTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-17")]
     public async Task Does_not_find_what_was_said_before_you_joined()
     {
         var t = await NewTeam();
@@ -123,6 +132,7 @@ public class SearchTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-17")]
     public async Task Only_looks_in_the_conversation_asked_about()
     {
         var t = await NewTeam();
@@ -133,6 +143,7 @@ public class SearchTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-17")]
     public async Task Someone_outside_gets_a_404_and_learns_nothing()
     {
         var t = await NewTeam();
@@ -143,6 +154,7 @@ public class SearchTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Theory]
+    [Trait("Requirement", "MSG-17")]
     [InlineData("")]
     [InlineData("   ")]
     public async Task An_empty_search_is_a_400(string q)
@@ -155,6 +167,7 @@ public class SearchTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-17")]
     public async Task A_search_longer_than_a_hundred_characters_is_a_400_and_exactly_a_hundred_is_fine()
     {
         var t = await NewTeam();
@@ -165,6 +178,7 @@ public class SearchTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-21")]
     public async Task A_result_names_who_wrote_it_by_name_and_opaque_id_and_never_a_Gom_ID()
     {
         var t = await NewTeam();
@@ -182,6 +196,7 @@ public class SearchTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- no search across every conversation
 
     [Fact]
+    [Trait("Requirement", "MSG-28")]
     public async Task There_is_no_search_across_every_conversation_the_list_finds_names_only()
     {
         var t = await NewTeam();

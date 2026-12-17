@@ -9,6 +9,7 @@ namespace Gom.Tests;
 public class PageVersionTests(AppFixture app) : IClassFixture<AppFixture>
 {
     [Theory]
+    [Trait("Requirement", "DLV-8")]
     [InlineData(null, false)]
     [InlineData("", false)]
     [InlineData("abc", false)]
@@ -30,6 +31,7 @@ public class PageVersionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "DLV-8")]
     public async Task An_older_page_is_told_to_reload_and_a_current_one_or_one_that_says_nothing_is_answered()
     {
         var (_, cookie) = await app.Member();
@@ -43,6 +45,7 @@ public class PageVersionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "DLV-8")]
     public async Task An_older_page_on_the_socket_is_closed_with_4426_and_a_current_one_is_ready()
     {
         var (_, cookie) = await app.Member();

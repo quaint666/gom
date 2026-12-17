@@ -54,6 +54,7 @@ public class SocketSessionTests(QuickSessionCheckFixture app) : IClassFixture<Qu
     }
 
     [Fact]
+    [Trait("Requirement", "DLV-8")]
     public async Task A_socket_whose_session_ran_out_is_closed_with_4401()
     {
         var (_, cookie) = await app.Member();
@@ -64,6 +65,7 @@ public class SocketSessionTests(QuickSessionCheckFixture app) : IClassFixture<Qu
     }
 
     [Fact]
+    [Trait("Requirement", "DLV-8")]
     public async Task A_socket_whose_session_was_ended_without_telling_it_is_closed_with_4401()
     {
         var (user, cookie) = await app.Member();

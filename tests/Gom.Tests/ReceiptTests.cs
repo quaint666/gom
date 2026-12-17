@@ -46,6 +46,7 @@ public class ReceiptTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- the switch
 
     [Fact]
+    [Trait("Requirement", "MSG-20")]
     public async Task Receipts_are_on_by_default_and_the_switch_is_remembered()
     {
         var (u, cookie) = await app.Member();
@@ -77,6 +78,7 @@ public class ReceiptTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- who sees what
 
     [Fact]
+    [Trait("Requirement", "MSG-20")]
     public async Task Two_people_who_share_see_how_far_each_has_read()
     {
         var p = await NewPair();
@@ -93,6 +95,7 @@ public class ReceiptTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-20")]
     public async Task Hiding_yours_hides_theirs_from_you_and_yours_from_them()
     {
         var p = await NewPair();
@@ -110,6 +113,7 @@ public class ReceiptTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-20")]
     public async Task Switching_back_on_shows_the_position_as_it_is_now()
     {
         var p = await NewPair();
@@ -122,6 +126,7 @@ public class ReceiptTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-20")]
     public async Task Only_members_can_ask()
     {
         var p = await NewPair();
@@ -133,6 +138,7 @@ public class ReceiptTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-20")]
     public async Task In_a_group_you_see_every_other_member_who_shares_and_nobody_who_does_not()
     {
         var (a, ca) = await app.Member(); var (b, cb) = await app.Member(); var (c, cc) = await app.Member(); var (d, cd) = await app.Member();
@@ -169,6 +175,8 @@ public class ReceiptTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-36")]
+    [Trait("Requirement", "DLV-10")]
     public async Task What_reached_a_device_moves_forward_only_and_never_past_the_newest()
     {
         var p = await NewPair();
@@ -184,6 +192,8 @@ public class ReceiptTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-36")]
+    [Trait("Requirement", "DLV-10")]
     public async Task Delivered_shows_whatever_the_read_receipts_switch_says_and_says_nothing_of_reading()
     {
         var p = await NewPair();
@@ -198,6 +208,8 @@ public class ReceiptTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-36")]
+    [Trait("Requirement", "DLV-10")]
     public async Task Reading_alone_does_not_move_delivered_which_would_show_what_the_switch_hides()
     {
         var p = await NewPair();
@@ -209,6 +221,8 @@ public class ReceiptTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-36")]
+    [Trait("Requirement", "DLV-10")]
     public async Task Only_a_member_says_what_reached_them_with_a_number_and_from_our_own_pages()
     {
         var p = await NewPair();
@@ -223,6 +237,7 @@ public class ReceiptTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-20")]
     public async Task Someone_who_left_a_group_is_not_listed()
     {
         var (a, ca) = await app.Member(); var (b, cb) = await app.Member();

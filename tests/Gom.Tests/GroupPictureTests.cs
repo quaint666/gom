@@ -33,6 +33,7 @@ public class GroupPictureTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-12")]
     public async Task The_leader_sets_it_its_members_see_it_and_a_line_says_who()
     {
         var (group, leader, lc, mc, oc) = await Group();
@@ -55,6 +56,7 @@ public class GroupPictureTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-12")]
     public async Task A_plain_member_may_not_and_someone_outside_finds_no_group()
     {
         var (group, _, _, mc, oc) = await Group();
@@ -67,6 +69,7 @@ public class GroupPictureTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-12")]
     public async Task Taken_away_the_group_shows_its_initials_and_the_old_picture_is_gone()
     {
         var (group, _, lc, mc, _) = await Group();
@@ -79,6 +82,7 @@ public class GroupPictureTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-12")]
     public async Task A_new_picture_replaces_the_old_one()
     {
         var (group, _, lc, mc, _) = await Group();

@@ -40,6 +40,7 @@ public class HideEverywhereTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-15")]
     public async Task A_hidden_message_is_not_found_by_search_for_the_one_who_hid_it_and_still_is_for_others()
     {
         var s = await Hidden();
@@ -49,6 +50,7 @@ public class HideEverywhereTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-15")]
     public async Task A_hidden_message_leaves_the_pins_of_the_one_who_hid_it_and_cannot_be_pinned_again_by_them()
     {
         var s = await Hidden();
@@ -60,6 +62,7 @@ public class HideEverywhereTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-15")]
     public async Task A_hidden_message_and_its_file_are_out_of_the_media_list_and_cannot_be_fetched_by_the_one_who_hid_it()
     {
         var s = await Hidden();
@@ -73,6 +76,7 @@ public class HideEverywhereTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-15")]
     public async Task A_hidden_message_cannot_be_reacted_to_by_the_one_who_hid_it()
     {
         var s = await Hidden();

@@ -42,6 +42,7 @@ public class MessageSchemaTests(TestDatabase database) : IClassFixture<TestDatab
     /// found nothing took 6.6 s without the index and 0.3 ms with it (decisions, 2026-11-28).
     /// </summary>
     [Fact]
+    [Trait("Requirement", "MSG-17")]
     public async Task Words_in_messages_are_found_through_an_index_that_ignores_accents()
     {
         await using var db = database.NewContext();
@@ -83,6 +84,7 @@ public class MessageSchemaTests(TestDatabase database) : IClassFixture<TestDatab
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-3")]
     public async Task One_sequence_number_is_one_message_in_a_conversation_but_other_conversations_may_reuse_it()
     {
         var (user, chat) = await Setup();
@@ -94,6 +96,7 @@ public class MessageSchemaTests(TestDatabase database) : IClassFixture<TestDatab
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-2")]
     public async Task One_device_send_is_one_message_whatever_the_conversation()
     {
         var (user, chat) = await Setup();
@@ -106,6 +109,7 @@ public class MessageSchemaTests(TestDatabase database) : IClassFixture<TestDatab
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-3")]
     public async Task The_sequence_starts_at_one_and_an_empty_body_is_allowed_for_a_message_that_is_only_pictures()
     {
         var (user, chat) = await Setup();

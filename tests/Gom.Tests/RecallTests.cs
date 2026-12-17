@@ -38,6 +38,7 @@ public class RecallTests(AppFixture app) : IClassFixture<AppFixture>
     private static async Task<string?> ErrorOf(HttpResponseMessage r) => (await AppFixture.Json(r)).GetProperty("error").GetString();
 
     [Fact]
+    [Trait("Requirement", "MSG-10")]
     public async Task The_sender_recalls_a_message_and_its_words_are_gone_from_the_database()
     {
         var p = await NewPair();
@@ -56,6 +57,7 @@ public class RecallTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-10")]
     public async Task Recalling_twice_is_fine_and_makes_no_second_event()
     {
         var p = await NewPair();
@@ -71,6 +73,7 @@ public class RecallTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-10")]
     public async Task Ten_recalls_of_one_message_at_once_make_one_event()
     {
         var p = await NewPair();
@@ -85,6 +88,7 @@ public class RecallTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-10")]
     public async Task Nobody_recalls_someone_elses_message()
     {
         var p = await NewPair();
@@ -100,6 +104,7 @@ public class RecallTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-10")]
     public async Task Strangers_unknown_messages_and_messages_from_other_conversations_are_a_404()
     {
         var p = await NewPair();
@@ -131,6 +136,7 @@ public class RecallTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-10")]
     public async Task You_can_still_take_back_your_own_words_after_an_unfriend_but_not_after_leaving_a_group()
     {
         var p = await NewPair();
@@ -150,6 +156,7 @@ public class RecallTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-10")]
     public async Task A_message_from_before_you_rejoined_a_group_is_out_of_sight_and_so_out_of_reach()
     {
         var p = await NewPair();
@@ -167,6 +174,7 @@ public class RecallTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-10")]
     public async Task History_shows_a_recalled_message_as_a_placeholder_without_its_words()
     {
         var p = await NewPair();
@@ -188,6 +196,7 @@ public class RecallTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-10")]
     public async Task The_list_marks_a_recalled_last_message_and_does_not_count_it_as_unread()
     {
         var p = await NewPair();
@@ -204,6 +213,7 @@ public class RecallTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-3")]
     public async Task Sending_goes_on_after_a_recall_with_the_next_number()
     {
         var p = await NewPair();
@@ -216,6 +226,7 @@ public class RecallTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-3")]
     public async Task Recalls_and_sends_at_once_still_get_consecutive_numbers()
     {
         var p = await NewPair();

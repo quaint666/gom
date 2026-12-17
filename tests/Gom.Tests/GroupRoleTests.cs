@@ -47,6 +47,7 @@ public class GroupRoleTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- who leads
 
     [Fact]
+    [Trait("Requirement", "GRP-4")]
     public async Task The_creator_is_the_leader_and_the_others_are_plain_members()
     {
         var t = await NewTeam();
@@ -56,6 +57,7 @@ public class GroupRoleTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-4")]
     public async Task The_member_list_says_who_leads_and_who_is_a_deputy()
     {
         var t = await NewTeam();
@@ -70,6 +72,7 @@ public class GroupRoleTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- naming deputies
 
     [Fact]
+    [Trait("Requirement", "GRP-4")]
     public async Task Only_the_leader_names_deputies_and_takes_the_title_back()
     {
         var t = await NewTeam();
@@ -86,6 +89,7 @@ public class GroupRoleTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-4")]
     public async Task A_role_must_be_deputy_or_member_and_not_for_the_leader_or_for_yourself()
     {
         var t = await NewTeam();
@@ -102,6 +106,8 @@ public class GroupRoleTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- removing
 
     [Fact]
+    [Trait("Requirement", "GRP-4")]
+    [Trait("Requirement", "GRP-6")]
     [Trait("Requirement", "SEC-4")]
     public async Task The_leader_removes_a_member_who_then_sees_nothing_and_cannot_send_and_the_others_carry_on()
     {
@@ -123,6 +129,7 @@ public class GroupRoleTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-4")]
     public async Task A_plain_member_cannot_remove_anyone()
     {
         var t = await NewTeam();
@@ -133,6 +140,7 @@ public class GroupRoleTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-4")]
     public async Task A_deputy_removes_plain_members_but_not_the_leader_or_another_deputy()
     {
         var t = await NewTeam();
@@ -149,6 +157,7 @@ public class GroupRoleTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-4")]
     public async Task The_leader_removes_a_deputy_too()
     {
         var t = await NewTeam();
@@ -170,6 +179,7 @@ public class GroupRoleTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-6")]
     public async Task A_removed_member_can_be_added_again_and_sees_only_what_comes_after()
     {
         var t = await NewTeam();
@@ -202,6 +212,7 @@ public class GroupRoleTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- handing over
 
     [Fact]
+    [Trait("Requirement", "GRP-4")]
     public async Task The_leader_hands_over_and_becomes_a_plain_member_and_there_is_one_leader()
     {
         var t = await NewTeam();
@@ -214,6 +225,7 @@ public class GroupRoleTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-4")]
     public async Task Only_the_leader_hands_over_and_only_to_a_member_of_the_group_who_is_someone_else()
     {
         var t = await NewTeam();
@@ -228,6 +240,7 @@ public class GroupRoleTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-4")]
     public async Task Two_hand_overs_at_the_same_moment_leave_exactly_one_leader()
     {
         var t = await NewTeam();
@@ -241,6 +254,7 @@ public class GroupRoleTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- leaving
 
     [Fact]
+    [Trait("Requirement", "GRP-4")]
     public async Task The_leader_cannot_leave_without_handing_over()
     {
         var t = await NewTeam();
@@ -251,6 +265,7 @@ public class GroupRoleTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-4")]
     public async Task After_handing_over_the_old_leader_can_leave()
     {
         var t = await NewTeam();
@@ -260,6 +275,8 @@ public class GroupRoleTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-11")]
+    [Trait("Requirement", "GRP-13")]
     public async Task A_leader_alone_in_the_group_who_leaves_ends_it()
     {
         var t = await NewTeam();
@@ -274,6 +291,8 @@ public class GroupRoleTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- disbanding
 
     [Fact]
+    [Trait("Requirement", "GRP-4")]
+    [Trait("Requirement", "GRP-11")]
     public async Task Only_the_leader_disbands()
     {
         var t = await NewTeam();
@@ -287,6 +306,7 @@ public class GroupRoleTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-11")]
     public async Task Disbanding_takes_the_group_and_all_its_messages_from_everyone()
     {
         var t = await NewTeam();
@@ -315,6 +335,8 @@ public class GroupRoleTests(AppFixture app) : IClassFixture<AppFixture>
     /// restart in the middle resumes from, so a second sweep finds nothing left.
     /// </summary>
     [Fact]
+    [Trait("Requirement", "GRP-13")]
+    [Trait("Requirement", "GRP-15")]
     public async Task Disbanding_answers_when_the_group_is_closed_and_the_purge_takes_the_rest_later()
     {
         var t = await NewTeam();
@@ -350,6 +372,8 @@ public class GroupRoleTests(AppFixture app) : IClassFixture<AppFixture>
     /// locked long enough to stop the whole site (2026-11-28). Whatever the batches, nothing of it is left.
     /// </summary>
     [Fact]
+    [Trait("Requirement", "GRP-13")]
+    [Trait("Requirement", "GRP-15")]
     public async Task Disbanding_a_group_bigger_than_one_batch_leaves_nothing_of_it()
     {
         var t = await NewTeam();

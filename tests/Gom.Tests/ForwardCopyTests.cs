@@ -51,6 +51,7 @@ public class ForwardCopyTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-16")]
     public async Task A_picture_is_copied_whole_with_its_small_version_and_goes_out_in_a_message_to_the_other_conversation()
     {
         var s = await NewSet();
@@ -75,6 +76,7 @@ public class ForwardCopyTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-16")]
     public async Task A_file_is_copied_under_its_name_and_the_copy_outlives_the_original()
     {
         var s = await NewSet();
@@ -94,6 +96,7 @@ public class ForwardCopyTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-16")]
     public async Task Only_what_you_may_fetch_can_be_copied()
     {
         var s = await NewSet();
@@ -124,6 +127,7 @@ public class ForwardCopyTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-16")]
     public async Task Something_said_before_you_joined_cannot_be_copied()
     {
         var (a, ca) = await app.Member(); var (b, cb) = await app.Member(); var (e, ce) = await app.Member();
@@ -143,6 +147,7 @@ public class ForwardCopyTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-16")]
     public async Task The_target_must_be_one_you_may_write_in()
     {
         var s = await NewSet();

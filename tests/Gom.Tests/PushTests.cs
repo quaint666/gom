@@ -445,6 +445,7 @@ public class PushTests(PushFixture app) : IClassFixture<PushFixture>
             new PushJob(chat, seq, from.Id, from.DisplayName, 0, 0, Text: "họp tối nay", Mentioned: named, MentionsAll: all, OnlyMentioned: only), CancellationToken.None);
 
     [Fact]
+    [Trait("Requirement", "MSG-24")]
     public async Task A_member_named_in_a_message_is_told_even_if_they_muted_the_chat_and_others_who_muted_are_not()
     {
         var g = await Group();
@@ -465,6 +466,7 @@ public class PushTests(PushFixture app) : IClassFixture<PushFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-24")]
     public async Task At_all_is_worded_for_everyone_but_never_rings_through_a_mute()
     {
         var g = await Group();
@@ -483,6 +485,7 @@ public class PushTests(PushFixture app) : IClassFixture<PushFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-24")]
     public async Task A_mention_from_someone_you_blocked_does_not_ring_through_your_mute()
     {
         var g = await Group();
@@ -500,6 +503,7 @@ public class PushTests(PushFixture app) : IClassFixture<PushFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-24")]
     public async Task Taking_back_a_mention_replaces_the_notification_of_a_member_who_muted_the_chat_too()
     {
         var g = await Group();
@@ -536,6 +540,7 @@ public class PushTests(PushFixture app) : IClassFixture<PushFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-24")]
     public async Task A_mention_added_by_an_edit_tells_only_the_person_newly_named()
     {
         var g = await Group();

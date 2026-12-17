@@ -54,6 +54,7 @@ public class MessageAttachmentTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-1")]
     public async Task A_message_may_be_only_pictures_but_not_nothing()
     {
         var p = await NewPair();
@@ -117,6 +118,7 @@ public class MessageAttachmentTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-2")]
     public async Task Sending_again_with_the_same_client_id_gives_the_same_message_with_its_attachments()
     {
         var p = await NewPair();
@@ -131,6 +133,7 @@ public class MessageAttachmentTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-10")]
     public async Task Taking_a_message_back_removes_its_pictures_and_files_from_the_database_and_the_disk()
     {
         var p = await NewPair();
@@ -155,6 +158,7 @@ public class MessageAttachmentTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-11")]
     public async Task Disbanding_a_group_removes_everything_uploaded_to_it_including_what_no_message_took()
     {
         var (a, ca) = await app.Member(); var (b, _) = await app.Member();

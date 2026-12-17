@@ -44,6 +44,7 @@ public class EditTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-11")]
     public async Task The_sender_changes_the_words_and_everyone_sees_them_with_a_mark_that_it_was_edited()
     {
         var t = await NewTeam();
@@ -60,6 +61,7 @@ public class EditTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-11")]
     public async Task A_message_never_edited_has_no_mark()
     {
         var t = await NewTeam();
@@ -69,6 +71,7 @@ public class EditTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-11")]
     public async Task An_edit_keeps_the_place_of_the_message_and_is_not_new_to_anyone()
     {
         var t = await NewTeam();
@@ -83,6 +86,7 @@ public class EditTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-11")]
     public async Task Writing_the_same_words_changes_nothing_and_takes_no_number()
     {
         var t = await NewTeam();
@@ -95,6 +99,7 @@ public class EditTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-11")]
     public async Task Only_the_sender_may_edit_even_the_leader()
     {
         var t = await NewTeam();
@@ -106,6 +111,7 @@ public class EditTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-11")]
     public async Task What_was_taken_back_cannot_be_edited_and_what_was_edited_can_still_be_taken_back()
     {
         var t = await NewTeam();
@@ -121,6 +127,7 @@ public class EditTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-11")]
     public async Task What_you_cannot_see_cannot_be_edited_and_an_outsider_learns_nothing()
     {
         var t = await NewTeam();
@@ -134,6 +141,7 @@ public class EditTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-11")]
     public async Task A_message_of_another_conversation_cannot_be_edited_through_this_one_even_by_its_writer()
     {
         var t = await NewTeam();
@@ -149,6 +157,7 @@ public class EditTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Theory]
+    [Trait("Requirement", "MSG-11")]
     [InlineData(null, "empty_message")]
     [InlineData("", "empty_message")]
     [InlineData("   ", "empty_message")]
@@ -164,6 +173,7 @@ public class EditTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-11")]
     public async Task The_new_words_may_not_be_longer_than_a_message_may_be()
     {
         var t = await NewTeam();
@@ -173,6 +183,7 @@ public class EditTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-11")]
     public async Task Editing_over_and_over_runs_into_the_same_limit_as_writing()
     {
         var t = await NewTeam();
@@ -183,6 +194,7 @@ public class EditTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-11")]
     public async Task A_one_to_one_chat_ended_by_unfriending_takes_no_edits()
     {
         var (a, ca) = await app.Member(); var (b, _) = await app.Member();
@@ -196,6 +208,7 @@ public class EditTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-11")]
     public async Task Two_edits_at_the_same_moment_leave_one_of_them_and_no_error()
     {
         var t = await NewTeam();
@@ -207,6 +220,7 @@ public class EditTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-11")]
     public async Task Everyone_is_told_live_and_a_device_catching_up_gets_the_new_words()
     {
         var t = await NewTeam();
@@ -224,6 +238,7 @@ public class EditTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-11")]
     public async Task A_quote_of_an_edited_message_shows_the_new_words_and_search_and_pins_follow()
     {
         var t = await NewTeam();

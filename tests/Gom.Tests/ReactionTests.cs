@@ -43,6 +43,7 @@ public class ReactionTests(AppFixture app) : IClassFixture<AppFixture>
         ? [] : r.EnumerateArray().Select(x => $"{x.GetProperty("emoji").GetString()}:{x.GetProperty("users").GetArrayLength()}").ToArray();
 
     [Fact]
+    [Trait("Requirement", "MSG-13")]
     public async Task A_reaction_shows_to_everyone_with_who_chose_it()
     {
         var t = await NewTeam();
@@ -61,6 +62,7 @@ public class ReactionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-13")]
     public async Task Several_people_may_choose_the_same_emoji_and_each_has_one()
     {
         var t = await NewTeam();
@@ -75,6 +77,7 @@ public class ReactionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-13")]
     public async Task Choosing_the_same_one_again_changes_nothing_and_takes_no_number()
     {
         var t = await NewTeam();
@@ -89,6 +92,7 @@ public class ReactionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-13")]
     public async Task Taking_a_reaction_back_removes_it_and_doing_it_twice_is_fine()
     {
         var t = await NewTeam();
@@ -102,6 +106,7 @@ public class ReactionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-13")]
     public async Task Taking_back_a_reaction_that_was_never_there_takes_no_number()
     {
         var t = await NewTeam();
@@ -115,6 +120,7 @@ public class ReactionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-13")]
     public async Task A_message_of_another_conversation_cannot_be_reacted_to_here()
     {
         var t = await NewTeam();
@@ -126,6 +132,7 @@ public class ReactionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-13")]
     public async Task A_message_taken_back_shows_no_reactions()
     {
         var t = await NewTeam();
@@ -138,6 +145,8 @@ public class ReactionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-13")]
+    [Trait("Requirement", "DLV-1")]
     public async Task A_device_catching_up_is_given_the_reactions_too()
     {
         var t = await NewTeam();
@@ -150,6 +159,7 @@ public class ReactionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Theory]
+    [Trait("Requirement", "MSG-13")]
     [InlineData("")]
     [InlineData("hi")]
     [InlineData("🦄")]
@@ -164,6 +174,7 @@ public class ReactionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "DLV-1")]
     public async Task Each_change_takes_a_number_in_the_stream_so_a_device_that_was_away_learns_of_it()
     {
         var t = await NewTeam();
@@ -203,6 +214,7 @@ public class ReactionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-13")]
     public async Task What_you_cannot_see_cannot_be_reacted_to()
     {
         var t = await NewTeam();
@@ -219,6 +231,7 @@ public class ReactionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-13")]
     public async Task A_one_to_one_chat_ended_by_unfriending_takes_no_new_reactions()
     {
         var (a, ca) = await app.Member(); var (b, cb) = await app.Member();
@@ -232,6 +245,7 @@ public class ReactionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-13")]
     public async Task Someone_who_left_the_group_takes_their_reaction_with_them()
     {
         var t = await NewTeam();
@@ -242,6 +256,7 @@ public class ReactionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-13")]
     public async Task Two_reactions_at_the_same_moment_by_one_person_leave_exactly_one()
     {
         var t = await NewTeam();

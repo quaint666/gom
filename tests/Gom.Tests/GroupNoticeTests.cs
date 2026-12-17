@@ -45,6 +45,7 @@ public class GroupNoticeTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-10")]
     public async Task Adding_someone_leaves_a_line_that_says_who_added_whom_and_everyone_sees_it_including_the_one_added()
     {
         var t = await NewTeam();
@@ -63,6 +64,7 @@ public class GroupNoticeTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-10")]
     public async Task A_person_added_later_does_not_see_the_lines_from_before_they_came()
     {
         var t = await NewTeam();
@@ -76,6 +78,7 @@ public class GroupNoticeTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-10")]
     public async Task Approving_a_request_says_who_approved_and_whom()
     {
         var t = await NewTeam(approval: true);
@@ -91,6 +94,7 @@ public class GroupNoticeTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-10")]
     public async Task Taking_someone_out_says_so_to_those_who_stay_and_the_one_taken_out_can_no_longer_read_anything()
     {
         var t = await NewTeam();
@@ -105,6 +109,7 @@ public class GroupNoticeTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-10")]
     public async Task Leaving_says_who_left()
     {
         var t = await NewTeam();
@@ -117,6 +122,7 @@ public class GroupNoticeTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-10")]
     public async Task Renaming_says_the_new_name_and_naming_it_what_it_is_already_says_nothing()
     {
         var t = await NewTeam();
@@ -130,6 +136,7 @@ public class GroupNoticeTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-10")]
     public async Task A_notice_is_not_a_message_it_is_not_searched_answered_taken_back_edited_reacted_to_pinned_or_hidden()
     {
         var t = await NewTeam();
@@ -152,6 +159,7 @@ public class GroupNoticeTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-10")]
     public async Task A_notice_is_not_unread_and_is_not_the_last_message_in_the_list()
     {
         var t = await NewTeam();
@@ -170,6 +178,7 @@ public class GroupNoticeTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-10")]
     public async Task Notices_come_in_the_order_things_happened_among_the_messages()
     {
         var t = await NewTeam();

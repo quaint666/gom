@@ -55,6 +55,7 @@ public class JoinApprovalTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- the setting
 
     [Fact]
+    [Trait("Requirement", "GRP-8")]
     public async Task The_setting_starts_off_and_only_the_leader_changes_it()
     {
         var t = await NewTeam(approval: false);
@@ -72,6 +73,7 @@ public class JoinApprovalTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-8")]
     public async Task With_approval_off_a_member_adds_a_friend_at_once()
     {
         var t = await NewTeam(approval: false);
@@ -83,6 +85,7 @@ public class JoinApprovalTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- asking
 
     [Fact]
+    [Trait("Requirement", "GRP-8")]
     public async Task With_approval_on_a_plain_member_only_asks_and_the_leader_and_deputies_add_at_once()
     {
         var t = await NewTeam();
@@ -99,6 +102,7 @@ public class JoinApprovalTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-8")]
     public async Task Asking_twice_for_the_same_person_is_a_409_and_asking_for_a_member_is_too()
     {
         var t = await NewTeam();
@@ -111,6 +115,7 @@ public class JoinApprovalTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-8")]
     public async Task Two_people_asking_for_the_same_person_at_the_same_moment_make_one_request_and_no_error()
     {
         var t = await NewTeam();
@@ -127,6 +132,7 @@ public class JoinApprovalTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- answering
 
     [Fact]
+    [Trait("Requirement", "GRP-8")]
     public async Task The_leader_and_deputies_see_who_is_waiting_and_who_asked_by_name_and_a_plain_member_does_not()
     {
         var t = await NewTeam();
@@ -150,6 +156,7 @@ public class JoinApprovalTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-8")]
     public async Task Approving_adds_the_person_who_then_sees_only_what_comes_after_and_the_request_is_gone()
     {
         var t = await NewTeam();
@@ -167,6 +174,7 @@ public class JoinApprovalTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-8")]
     public async Task A_plain_member_cannot_approve_and_there_must_be_a_request_to_approve()
     {
         var t = await NewTeam();
@@ -179,6 +187,7 @@ public class JoinApprovalTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-8")]
     public async Task Approving_into_a_full_group_is_a_409_and_the_request_stays()
     {
         var t = await NewTeam();    // the test server's limit is 5 people
@@ -195,6 +204,7 @@ public class JoinApprovalTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-8")]
     public async Task The_leader_declines_and_the_member_who_asked_may_take_their_request_back_but_not_someone_elses()
     {
         var t = await NewTeam();
@@ -214,6 +224,7 @@ public class JoinApprovalTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-8")]
     public async Task Turning_approval_off_drops_what_was_waiting()
     {
         var t = await NewTeam();
@@ -224,6 +235,7 @@ public class JoinApprovalTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-8")]
     public async Task The_leader_and_deputies_are_told_to_reload_when_a_request_arrives_and_a_plain_member_is_not()
     {
         var t = await NewTeam();
@@ -241,6 +253,7 @@ public class JoinApprovalTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- bans
 
     [Fact]
+    [Trait("Requirement", "GRP-8")]
     public async Task Removing_with_a_ban_keeps_the_person_out_whoever_tries_to_add_them_and_without_a_ban_they_can_return()
     {
         var t = await NewTeam(approval: false);
@@ -257,6 +270,7 @@ public class JoinApprovalTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-8")]
     public async Task A_banned_person_cannot_be_approved_either()
     {
         var t = await NewTeam();
@@ -275,6 +289,7 @@ public class JoinApprovalTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-8")]
     public async Task Leaving_is_not_a_ban()
     {
         var t = await NewTeam(approval: false);
@@ -285,6 +300,7 @@ public class JoinApprovalTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-8")]
     public async Task The_leader_and_deputies_see_the_bans_and_only_the_leader_lifts_one()
     {
         var t = await NewTeam(approval: false);
@@ -307,6 +323,7 @@ public class JoinApprovalTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-8")]
     public async Task Someone_outside_the_group_learns_nothing_from_any_of_these()
     {
         var t = await NewTeam();
