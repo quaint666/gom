@@ -173,12 +173,12 @@ export function createForward(page: Page, chat: ForwardContext) {
       if (copy.error === 'unauthorized') { chat.signIn(); return { kind: 'signed-out' }; }
       return { kind: 'failed', why: copy.error === 'network' ? say.chat.forwardNeedsNetwork(name) : errorText(copy) };
     }
-    const queue = (body: string, files: Attachment[], sticker: string | null = null): string => {
+    const queue = (body: string, files: Attachment[], sticker: string | null = null, noMentions = false): string => {
       const clientId = deps.newId();
       const waiting = t.pending.some((x) => x.state === 'queued');
       addPending(t, {
         id: clientId, clientId, seq: 0, conversationId: target, sender: { id: chat.me()!.id, displayName: chat.me()!.displayName }, body,
-        createdAt: deps.now().toISOString(), state: waiting ? 'queued' : 'sending', ...(files.length > 0 ? { attachments: files } : {}), ...(sticker ? { sticker } : {}),
+        createdAt: deps.now().toISOString(), state: waiting ? 'queued' : 'sending', ...(files.length > 0 ? { attachments: files } : {}), ...(sticker ? { sticker } : {}), ...(noMentions ? { noMentions } : {}),
       });
       chat.persist();
       update();
@@ -194,7 +194,8 @@ export function createForward(page: Page, chat: ForwardContext) {
       chat.persist();
       return { kind: 'failed', why: p.error ? errorText(p.error) : say.chat.forwardFailed(name) };
     };
-    const passed = await outcome(queue(f.body, copies, f.sticker));
+    // Passed-on words mention nobody (MSG-25), "@all" included; the note after them is your own.
+    const passed = await outcome(queue(f.body, copies, f.sticker, f.body.includes('@')));
     // The note goes after what it is about: not at all if that was refused, and behind it in the queue if that is waiting for the network.
     const note = f.note.trim();
     if (note === '' || passed.kind === 'failed') return passed;

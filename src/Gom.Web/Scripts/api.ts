@@ -299,7 +299,7 @@ export interface Api {
   setPalette(palette: string): Promise<Result<void>>;
   /** The background behind the person's messages, for every device. */
   setPattern(pattern: string): Promise<Result<void>>;
-  send(conversation: string, clientId: string, body: string, replyTo?: string, attachments?: string[], mentions?: string[]): Promise<Result<ChatMessage>>;
+  send(conversation: string, clientId: string, body: string, replyTo?: string, attachments?: string[], mentions?: string[], noMentions?: boolean): Promise<Result<ChatMessage>>;
   /** Sends one sticker, the whole message (no words, no files). */
   sendSticker(conversation: string, clientId: string, sticker: string, replyTo?: string): Promise<Result<ChatMessage>>;
   /** The pictures ("image") or files ("file") of a conversation, newest first; `before` is the seq of the last item of the page you have. */
@@ -532,7 +532,7 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     conversations: () => call('GET', '/api/conversations'),
     openDirect: (gomId) => call('POST', '/api/conversations/direct', { gomId }),
     history: (conversation, before, to) => call('GET', `/api/conversations/${enc(conversation)}/messages${before === undefined ? '' : `?before=${before}`}${before === undefined || to === undefined ? '' : `&to=${enc(to)}`}`),
-    send: (conversation, clientId, body, replyTo, attachments, mentions) => call('POST', `/api/conversations/${enc(conversation)}/messages`, { clientId, body, replyTo, ...(attachments && attachments.length > 0 ? { attachments } : {}), ...(mentions && mentions.length > 0 ? { mentions } : {}) }),
+    send: (conversation, clientId, body, replyTo, attachments, mentions, noMentions) => call('POST', `/api/conversations/${enc(conversation)}/messages`, { clientId, body, replyTo, ...(attachments && attachments.length > 0 ? { attachments } : {}), ...(mentions && mentions.length > 0 ? { mentions } : {}), ...(noMentions ? { noMentions } : {}) }),
     sendSticker: (conversation, clientId, sticker, replyTo) => call('POST', `/api/conversations/${enc(conversation)}/messages`, { clientId, sticker, replyTo }),
     createGroup: (title, members) => call('POST', '/api/conversations/group', { title, members }),
     groupMembers: (conversation) => call('GET', `/api/conversations/${enc(conversation)}/members`),

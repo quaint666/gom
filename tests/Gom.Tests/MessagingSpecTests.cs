@@ -91,6 +91,21 @@ public class MessagingSpecTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-25")]
+    public async Task A_forwarded_message_that_says_at_all_mentions_nobody()
+    {
+        var g = await Group();
+        using var r = await app.Call(HttpMethod.Post, $"/api/conversations/{g.Group}/messages", new { clientId = Guid.NewGuid(), body = "@all họp tối nay", noMentions = true }, g.CA);
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        var message = await AppFixture.Json(r);
+        Assert.False(message.TryGetProperty("mentionsAll", out var all) && all.GetBoolean());
+        using var list = await app.Call(HttpMethod.Get, "/api/conversations", cookie: g.CB);
+        var row = (await AppFixture.Json(list)).EnumerateArray().Single(c => c.GetProperty("id").GetGuid() == g.Group);
+        Assert.False(row.GetProperty("mentioned").GetBoolean());
+        Assert.Equal("@all họp tối nay", message.GetProperty("body").GetString());   // the words are not touched
+    }
+
+    [Fact]
     [Trait("Requirement", "DLV-3")]
     [Trait("Requirement", "DLV-4")]
     [Trait("Requirement", "DLV-6")]

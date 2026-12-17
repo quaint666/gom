@@ -2292,6 +2292,22 @@ describe('chat: passing a message on', () => {
     expect(send).toHaveBeenCalledWith(C2, expect.any(String), 'đáp', undefined);
   });
 
+  it('MSG-25: a message with an "@" is passed on as words that mention nobody', async () => {
+    const send = echo.mockClear();
+    open({ send }, [msg(1, 'minh', '@all họp tối nay')]);
+    await flush();
+    await pick('id1');
+    await sendTo(C2);
+    expect(send).toHaveBeenCalledWith(C2, expect.any(String), '@all họp tối nay', undefined, undefined, undefined, true);
+  });
+
+  it('MSG-25: one still waiting when the page is loaded again is sent mentioning nobody', async () => {
+    const send = echo.mockClear();
+    start({ path: `/c/${C1}`, chats, history: { [C1]: [] }, api: { send }, outbox: [{ conversation: C2, clientId: 'w1', body: '@all họp', createdAt: at(10), noMentions: true }] });
+    await flush(); await flush();
+    expect(send).toHaveBeenCalledWith(C2, 'w1', '@all họp', undefined, undefined, undefined, true);
+  });
+
   it('cancels without sending anything', async () => {
     const send = echo.mockClear();
     open({ send });
