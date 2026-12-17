@@ -1,7 +1,9 @@
-import { html, nothing, type TemplateResult } from 'lit-html';
+import type { ComponentChildren } from 'preact';
+import { nothing } from 'lit-html';
 import type { CustomPack } from '../api.js';
 import { EMOJI_GROUPS, emojiOf, recentEmoji, rememberEmoji } from '../emoji.js';
-import * as icons from '../icons.js';
+import * as icons from '../view/icons.js';
+import { inLit } from '../view/inlit.js';
 import { say } from '../say.js';
 import { STICKER_PACKS, recentStickers, stickerName, stickerUrl } from '../stickers.js';
 import type { Page } from './page.js';
@@ -55,30 +57,33 @@ export function createPicker(page: Page, chat: PickerContext) {
   let emojiGroup = recentEmoji().length > 0 ? -1 : 0;
 
   /** The panel under the composer, where the keyboard would be: a tab of emoji and a tab of stickers. */
-  const pickerPanel = (id: string, tab: 'emoji' | 'stickers') => html`
-    <div class="picker" data-picker
-      @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') { picker = null; update(); root.querySelector<HTMLButtonElement>('[data-picker-toggle]')?.focus(); } }}>
-      <div class="picker-tabs" role="tablist" aria-label=${say.chat.picker}>
-        <button class="ptab" type="button" role="tab" data-tab="emoji" aria-selected=${tab === 'emoji' ? 'true' : 'false'} @click=${() => showTab('emoji')}>Emoji</button>
-        <button class="ptab" type="button" role="tab" data-tab="stickers" aria-selected=${tab === 'stickers' ? 'true' : 'false'} @click=${() => showTab('stickers')}>${say.common.sticker}</button>
+  const pickerPanel = (id: string, tab: 'emoji' | 'stickers') => (
+    <div class="picker" data-picker=""
+      onKeyDown={(e) => { if (e.key === 'Escape') { picker = null; update(); root.querySelector<HTMLButtonElement>('[data-picker-toggle]')?.focus(); } }}>
+      <div class="picker-tabs" role="tablist" aria-label={say.chat.picker}>
+        <button class="ptab" type="button" role="tab" data-tab="emoji" aria-selected={tab === 'emoji' ? 'true' : 'false'} onClick={() => showTab('emoji')}>Emoji</button>
+        <button class="ptab" type="button" role="tab" data-tab="stickers" aria-selected={tab === 'stickers' ? 'true' : 'false'} onClick={() => showTab('stickers')}>{say.common.sticker}</button>
       </div>
-      ${tab === 'emoji' ? emojiPanel(id) : stickerPanel(id)}
-    </div>`;
+      {tab === 'emoji' ? emojiPanel(id) : stickerPanel(id)}
+    </div>
+  );
 
   /** The emoji, a group at a time (the ones used lately first, when there are some). A tap puts one where the cursor was. */
   const emojiPanel = (id: string) => {
     const recent = recentEmoji();
     const group = emojiGroup === -1 && recent.length === 0 ? 0 : emojiGroup;
     const shown = group === -1 ? recent : emojiOf(group);
-    const chooser = (index: number, face: string, name: string) => html`
-      <button class="egroup" type="button" data-emoji-group=${index} aria-label=${name} aria-pressed=${group === index ? 'true' : 'false'}
-        @click=${() => { emojiGroup = index; update(); }}>${face}</button>`;
-    return html`
-      <section class="emojis" role="tabpanel" aria-label="Emoji" data-emoji-panel>
-        <div class="egroups">${recent.length > 0 ? chooser(-1, '🕘', say.common.recent) : nothing}${EMOJI_GROUPS.map((g, i) => chooser(i, emojiOf(i)[0] ?? '', say.emojiGroups[g.key]))}</div>
-        <h3>${group === -1 ? say.common.recent : say.emojiGroups[EMOJI_GROUPS[group]!.key]}</h3>
-        <div class="e-grid">${shown.map((e) => html`<button class="e-pick" type="button" data-emoji=${e} aria-label=${e} @click=${() => insertEmoji(id, e)}>${e}</button>`)}</div>
-      </section>`;
+    const chooser = (index: number, face: string, name: string) => (
+      <button key={index} class="egroup" type="button" data-emoji-group={index} aria-label={name} aria-pressed={group === index ? 'true' : 'false'}
+        onClick={() => { emojiGroup = index; update(); }}>{face}</button>
+    );
+    return (
+      <section key="emoji" class="emojis" role="tabpanel" aria-label="Emoji" data-emoji-panel="">
+        <div class="egroups">{recent.length > 0 ? chooser(-1, '🕘', say.common.recent) : null}{EMOJI_GROUPS.map((g, i) => chooser(i, emojiOf(i)[0] ?? '', say.emojiGroups[g.key]))}</div>
+        <h3>{group === -1 ? say.common.recent : say.emojiGroups[EMOJI_GROUPS[group]!.key]}</h3>
+        <div class="e-grid">{shown.map((e) => <button key={e} class="e-pick" type="button" data-emoji={e} aria-label={e} onClick={() => insertEmoji(id, e)}>{e}</button>)}</div>
+      </section>
+    );
   };
 
   /**
@@ -95,26 +100,28 @@ export function createPicker(page: Page, chat: PickerContext) {
     const pack = stickerPack === -1 && recent.length === 0 ? 0 : Math.min(stickerPack, packs.length - 1);
     const shown = pack === -1 ? recent : packs[pack]?.codes ?? [];
     const here = pack === -1 ? undefined : packs[pack]?.custom;
-    const tile = (code: string) => html`<button class="stk-pick" type="button" data-send-sticker=${code} aria-label=${say.chat.sendSticker(stickerName(code))}
-      @click=${() => chat.sendSticker(id, code)}><img src=${stickerUrl(code)} alt="" loading="lazy" width="56" height="56" draggable="false"></button>`;
-    const chooser = (index: number, face: TemplateResult | string, name: string) => html`
-      <button class="egroup" type="button" data-sticker-pack=${index} aria-label=${name} aria-pressed=${pack === index ? 'true' : 'false'}
-        @click=${() => { stickerPack = index; update(); }}>${face}</button>`;
-    return html`
-      <section class="stickers" role="tabpanel" aria-label=${say.common.sticker} data-sticker-panel>
-        <div class="egroups">${recent.length > 0 ? chooser(-1, '🕘', say.common.recent) : nothing}${packs.map((p, i) =>
-          chooser(i, html`<img src=${stickerUrl(p.codes[0]!)} alt="" width="26" height="26" draggable="false">`, p.name))}
-          <button class="egroup" type="button" data-manage-stickers aria-label=${say.stickers.manage} @click=${() => chat.manage()}>${icons.gear()}</button></div>
-        <div class="pack-title"><h3>${pack === -1 ? say.common.recent : packs[pack]?.name ?? ''}</h3>
-          ${here === undefined ? nothing
-            : here.mine ? html`<button class="btn secondary small" type="button" data-pack-edit aria-label=${say.stickers.edit} @click=${() => chat.edit(here.id)}>${say.stickers.editShort}</button>`
-            : here.saved ? html`<button class="btn secondary small" type="button" data-pack-unsave @click=${() => take(here, 'unsave')}>${say.stickers.unsave}</button>`
-            : here.standard ? html`<button class="btn secondary small" type="button" data-pack-hide @click=${() => take(here, 'hide')}>${say.stickers.hide}</button>` : nothing}</div>
-        ${taken === null ? nothing : html`<p class="hint undo-line" role="status" data-pack-taken>${taken.how === 'unsave' ? say.stickers.unsaved(taken.pack.name) : say.stickers.hidden(taken.pack.name)}
-          <button class="btn secondary small" type="button" data-pack-undo @click=${undo}>${say.stickers.undo}</button></p>`}
-        <div class="stk-grid" data-shown-stickers>${shown.map(tile)}</div>
-        <p class="credit">${say.chat.stickerCredit}</p>
-      </section>`;
+    const tile = (code: string) => <button key={code} class="stk-pick" type="button" data-send-sticker={code} aria-label={say.chat.sendSticker(stickerName(code))}
+      onClick={() => chat.sendSticker(id, code)}><img src={stickerUrl(code)} alt="" loading="lazy" width="56" height="56" draggable={false} /></button>;
+    const chooser = (index: number, face: ComponentChildren, name: string) => (
+      <button key={index} class="egroup" type="button" data-sticker-pack={index} aria-label={name} aria-pressed={pack === index ? 'true' : 'false'}
+        onClick={() => { stickerPack = index; update(); }}>{face}</button>
+    );
+    return (
+      <section key="stickers" class="stickers" role="tabpanel" aria-label={say.common.sticker} data-sticker-panel="">
+        <div class="egroups">{recent.length > 0 ? chooser(-1, '🕘', say.common.recent) : null}{packs.map((p, i) =>
+          chooser(i, <img src={stickerUrl(p.codes[0]!)} alt="" width="26" height="26" draggable={false} />, p.name))}
+          <button key="manage" class="egroup" type="button" data-manage-stickers="" aria-label={say.stickers.manage} onClick={() => chat.manage()}>{icons.gear()}</button></div>
+        <div class="pack-title"><h3>{pack === -1 ? say.common.recent : packs[pack]?.name ?? ''}</h3>
+          {here === undefined ? null
+            : here.mine ? <button class="btn secondary small" type="button" data-pack-edit="" aria-label={say.stickers.edit} onClick={() => chat.edit(here.id)}>{say.stickers.editShort}</button>
+            : here.saved ? <button class="btn secondary small" type="button" data-pack-unsave="" onClick={() => take(here, 'unsave')}>{say.stickers.unsave}</button>
+            : here.standard ? <button class="btn secondary small" type="button" data-pack-hide="" onClick={() => take(here, 'hide')}>{say.stickers.hide}</button> : null}</div>
+        {taken === null ? null : <p class="hint undo-line" role="status" data-pack-taken="">{taken.how === 'unsave' ? say.stickers.unsaved(taken.pack.name) : say.stickers.hidden(taken.pack.name)}
+          <button class="btn secondary small" type="button" data-pack-undo="" onClick={undo}>{say.stickers.undo}</button></p>}
+        <div class="stk-grid" data-shown-stickers="">{shown.map(tile)}</div>
+        <p class="credit">{say.chat.stickerCredit}</p>
+      </section>
+    );
   };
 
   const PICKER_TAB = 'gom-picker-tab';
@@ -161,8 +168,9 @@ export function createPicker(page: Page, chat: PickerContext) {
     isOpen: (): boolean => picker !== null,
     /** Puts the panel away; the caller draws. */
     close(): void { picker = null; settle(); },
-    button: () => html`<button class="ib picker-btn" type="button" data-picker-toggle aria-label=${say.chat.picker} aria-expanded=${picker !== null ? 'true' : 'false'}
-              @click=${togglePicker}>${icons.smile()}</button>`,
-    panel: (conversation: string) => picker === null ? nothing : pickerPanel(conversation, picker),
+    button: () => inLit(() => (
+      <button class="ib picker-btn" type="button" data-picker-toggle="" aria-label={say.chat.picker} aria-expanded={picker !== null ? 'true' : 'false'} onClick={togglePicker}>{icons.smile()}</button>
+    )),
+    panel: (conversation: string) => picker === null ? nothing : inLit(() => picker === null ? null : pickerPanel(conversation, picker)),
   };
 }

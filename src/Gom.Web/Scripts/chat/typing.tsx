@@ -1,6 +1,7 @@
-import { html, nothing, type TemplateResult } from 'lit-html';
+import { nothing, type TemplateResult } from 'lit-html';
 import type { Conversation, User } from '../api.js';
 import { say } from '../say.js';
+import { inLit } from '../view/inlit.js';
 import type { Page } from './page.js';
 
 /** "Is typing" stays on screen this long after the last sign of it (the page repeats the sign while its person types). */
@@ -64,7 +65,7 @@ export function createTyping(page: Page, chat: TypingContext) {
     const who = [...(typers.get(id)?.values() ?? [])];
     const text = who.length === 0 ? '' : kind === 'direct' ? say.chat.typingDirect
       : say.chat.typing(who.slice(0, TYPING_NAMES).map((w) => w.name).join(', '), Math.min(who.length, TYPING_NAMES), Math.max(0, who.length - TYPING_NAMES));
-    return html`<div class="typing" data-typing role="status">${who.length === 0 ? nothing : html`<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>${text}</span>`}</div>`;
+    return inLit(() => <div class="typing" data-typing="" role="status">{who.length === 0 ? null : <><span class="dots" aria-hidden="true"><i /><i /><i /></span><span>{text}</span></>}</div>);
   };
 
   return { say: sayTyping, show: showTyping, stop: stopTyping, line: typingLine };

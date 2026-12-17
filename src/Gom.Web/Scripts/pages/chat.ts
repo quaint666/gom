@@ -161,7 +161,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   });
   const mentions = createMentions(page, {
     openId: () => openId, chat: (id) => chatOf(id), members: (id) => people.get(id), loadMembers: (id) => void loadPeople(id),
-    setDraft: (id, text) => setDraft(id, text), avatar: (conversation, userId, name) => avatar(name, memberPicture(conversation, userId), 'sm'),
+    setDraft: (id, text) => setDraft(id, text), picture: (conversation, userId) => memberPicture(conversation, userId),
   });
   const typing = createTyping(page, { me: () => me, openId: () => openId, kind: (id) => chatOf(id)?.kind, tell: (id) => live?.typing(id) });
   const personCard = createPersonCard(page, { open: (id) => open(id),
