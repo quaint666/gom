@@ -29,6 +29,8 @@ public class SelfServiceTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- nickname
 
     [Fact]
+    [Trait("Requirement", "ACC-3")]
+    [Trait("Requirement", "ACC-4")]
     public async Task A_member_changes_their_nickname_and_the_Gom_ID_stays()
     {
         var user = await app.AddUser();
@@ -44,6 +46,7 @@ public class SelfServiceTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-4")]
     public async Task An_empty_nickname_goes_back_to_the_Gom_ID()
     {
         var user = await app.AddUser();
@@ -101,6 +104,7 @@ public class SelfServiceTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- own password
 
     [Fact]
+    [Trait("Requirement", "ACC-10")]
     public async Task Changing_your_password_keeps_this_device_and_signs_out_the_others()
     {
         var user = await app.AddUser();
@@ -135,6 +139,7 @@ public class SelfServiceTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-5")]
     public async Task A_new_password_that_breaks_the_rules_is_refused()
     {
         var user = await app.AddUser();
@@ -180,6 +185,7 @@ public class SelfServiceTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- disabling a member
 
     [Fact]
+    [Trait("Requirement", "ACC-12")]
     public async Task The_owner_disables_a_member_who_is_signed_out_everywhere_and_cannot_sign_in()
     {
         var member = await app.AddUser();
@@ -198,6 +204,7 @@ public class SelfServiceTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-12")]
     public async Task The_owner_enables_a_member_again()
     {
         var member = await app.AddUser(disabled: true);
@@ -210,6 +217,8 @@ public class SelfServiceTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-12")]
+    [Trait("Requirement", "OWN-6")]
     public async Task The_owner_cannot_be_disabled()
     {
         var (owner, ownerCookie) = await app.Owner();
@@ -223,6 +232,7 @@ public class SelfServiceTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-12")]
     public async Task Disabling_an_unknown_member_is_a_404_and_a_member_cannot_disable_anyone()
     {
         var member = await app.AddUser();

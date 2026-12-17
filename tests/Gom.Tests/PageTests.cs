@@ -16,6 +16,7 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
     };
 
     [Theory]
+    [Trait("Requirement", "ACC-17")]
     [MemberData(nameof(Pages))]
     public async Task Each_page_is_served_as_html_for_its_script(string path, string page)
     {
@@ -37,6 +38,7 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
 
     /// <summary>Only the parts Settings has get a page; any other address under it takes the person home, so nothing guesses at one.</summary>
     [Theory]
+    [Trait("Requirement", "ACC-17")]
     [InlineData("/settings/nope")]
     [InlineData("/settings/profile/more")]
     [InlineData("/no/such/page")]

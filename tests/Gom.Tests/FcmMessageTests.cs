@@ -74,6 +74,7 @@ public class FcmMessageTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "INV-9")]
     public async Task The_owners_app_hears_of_a_request_to_join_without_a_name()
     {
         var (_, owner) = await app.Owner();

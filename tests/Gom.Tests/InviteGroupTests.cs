@@ -42,6 +42,8 @@ public class InviteGroupTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "INV-5")]
+    [Trait("Requirement", "INV-10")]
     public async Task Whoever_joins_through_the_link_lands_in_its_group_added_by_the_owner()
     {
         var group = await OwnersGroup();
@@ -78,6 +80,7 @@ public class InviteGroupTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "INV-5")]
     public async Task A_link_without_a_group_adds_to_none_and_says_so()
     {
         using var joined = await Join(await app.NewInviteToken(), NewId());
@@ -86,6 +89,7 @@ public class InviteGroupTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "INV-10")]
     public async Task A_link_is_refused_for_a_group_the_owner_does_not_lead()
     {
         var (owner, cookie) = await app.Owner();
@@ -102,6 +106,7 @@ public class InviteGroupTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "INV-10")]
     public async Task When_the_owner_no_longer_leads_the_group_the_account_is_still_made_without_it()
     {
         var group = await OwnersGroup();
@@ -116,6 +121,7 @@ public class InviteGroupTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "INV-10")]
     public async Task A_disbanded_group_leaves_its_link_working_without_it()
     {
         var group = await OwnersGroup();
@@ -141,6 +147,7 @@ public class InviteGroupTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "INV-10")]
     public async Task Approving_with_a_group_makes_a_member_of_it_too()
     {
         var group = await OwnersGroup();
@@ -152,6 +159,7 @@ public class InviteGroupTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "INV-10")]
     public async Task Approving_with_a_group_the_owner_may_not_add_to_approves_nothing()
     {
         var id = await Ask();

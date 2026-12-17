@@ -27,6 +27,7 @@ public class ResetTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-9")]
     public async Task The_owner_makes_a_reset_link_for_a_member_that_lasts_24_hours()
     {
         var member = await app.AddUser();
@@ -54,6 +55,7 @@ public class ResetTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-9")]
     public async Task A_member_cannot_make_a_reset_link()
     {
         var member = await app.AddUser();
@@ -64,6 +66,7 @@ public class ResetTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-9")]
     public async Task A_new_reset_link_cancels_the_earlier_one()
     {
         var member = await app.AddUser();
@@ -90,6 +93,7 @@ public class ResetTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-9")]
     public async Task Resetting_sets_the_new_password_ends_every_old_session_and_signs_in_the_new_one()
     {
         var member = await app.AddUser();
@@ -117,6 +121,7 @@ public class ResetTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-9")]
     public async Task A_reset_link_works_once()
     {
         var member = await app.AddUser();
@@ -128,6 +133,7 @@ public class ResetTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-5")]
     public async Task A_weak_new_password_is_a_400_and_the_link_stays_usable()
     {
         var member = await app.AddUser();
@@ -142,6 +148,7 @@ public class ResetTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-9")]
     public async Task A_reset_link_is_dead_after_24_hours()
     {
         var member = await app.AddUser();
@@ -152,6 +159,7 @@ public class ResetTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-12")]
     public async Task A_reset_link_for_a_user_disabled_since_is_dead()
     {
         var member = await app.AddUser();

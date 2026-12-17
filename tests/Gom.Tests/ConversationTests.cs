@@ -22,6 +22,7 @@ public class ConversationTests(AppFixture app) : IClassFixture<AppFixture>
     private static Guid IdOf(JsonElement j) => j.GetProperty("id").GetGuid();
 
     [Fact]
+    [Trait("Requirement", "FRD-8")]
     public async Task Friends_open_a_one_to_one_conversation_and_both_are_members()
     {
         var (a, ca) = await app.Member();
@@ -58,6 +59,7 @@ public class ConversationTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "FRD-8")]
     public async Task Two_friends_opening_it_at_the_same_moment_get_one_conversation()
     {
         var (a, ca) = await app.Member();
@@ -75,6 +77,7 @@ public class ConversationTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "FRD-8")]
     public async Task Strangers_and_pending_requests_cannot_start_a_conversation()
     {
         var (_, ca) = await app.Member();
@@ -107,6 +110,7 @@ public class ConversationTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "FRD-8")]
     public async Task After_a_block_no_new_conversation_can_be_started_in_either_direction()
     {
         var (a, ca) = await app.Member();
@@ -122,6 +126,7 @@ public class ConversationTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "FRD-8")]
     public async Task An_old_conversation_stays_in_the_list_after_unfriending_but_cannot_be_reopened_as_new()
     {
         var (a, ca) = await app.Member();

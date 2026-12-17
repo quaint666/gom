@@ -668,6 +668,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- when the session ends, the socket ends
 
     [Fact]
+    [Trait("Requirement", "ACC-8")]
     public async Task Signing_out_closes_that_devices_socket_and_only_that_one()
     {
         var user = await app.AddUser();
@@ -684,6 +685,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-8")]
     public async Task Ending_another_session_from_settings_closes_its_socket()
     {
         var user = await app.AddUser();
@@ -698,6 +700,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-10")]
     public async Task Changing_your_password_closes_the_other_devices_sockets_and_keeps_this_one()
     {
         var user = await app.AddUser();
@@ -729,6 +732,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-9")]
     public async Task A_password_reset_closes_every_socket_of_that_person()
     {
         var member = await app.AddUser();

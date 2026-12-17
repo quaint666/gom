@@ -32,6 +32,8 @@ public class FriendTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- asking
 
     [Fact]
+    [Trait("Requirement", "FRD-1")]
+    [Trait("Requirement", "FRD-2")]
     public async Task A_member_asks_by_exact_ID_and_both_sides_see_the_request()
     {
         var (a, ca) = await app.Member();
@@ -63,6 +65,7 @@ public class FriendTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "FRD-7")]
     public async Task A_locked_member_drops_out_of_every_list()
     {
         var (a, ca) = await app.Member();
@@ -89,6 +92,7 @@ public class FriendTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "FRD-1")]
     public async Task The_ID_is_matched_ignoring_case_and_spaces()
     {
         var (_, ca) = await app.Member();
@@ -123,6 +127,7 @@ public class FriendTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "FRD-2")]
     public async Task Asking_twice_is_still_one_request()
     {
         var (a, ca) = await app.Member();
@@ -137,6 +142,8 @@ public class FriendTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "FRD-3")]
+    [Trait("Requirement", "FRD-11")]
     public async Task Asking_someone_who_already_asked_you_makes_you_friends_at_once()
     {
         var (a, ca) = await app.Member();
@@ -164,6 +171,7 @@ public class FriendTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "FRD-3")]
     public async Task Two_people_asking_each_other_at_the_same_moment_end_up_friends_without_an_error()
     {
         var (a, ca) = await app.Member();
@@ -179,6 +187,7 @@ public class FriendTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- answering
 
     [Fact]
+    [Trait("Requirement", "FRD-2")]
     public async Task Only_the_one_asked_can_accept()
     {
         var (a, ca) = await app.Member();
@@ -205,6 +214,7 @@ public class FriendTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "FRD-3")]
     public async Task The_asked_can_decline_and_the_asker_can_cancel_and_both_leave_no_trace()
     {
         var (a, ca) = await app.Member();
@@ -265,6 +275,8 @@ public class FriendTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- invite
 
     [Fact]
+    [Trait("Requirement", "INV-6")]
+    [Trait("Requirement", "FRD-11")]
     public async Task Signing_up_through_an_invite_makes_you_friends_with_whoever_invited()
     {
         var (owner, ownerCookie) = await app.Owner();
@@ -281,6 +293,7 @@ public class FriendTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- blocking
 
     [Fact]
+    [Trait("Requirement", "FRD-5")]
     public async Task Blocking_ends_the_friendship_and_any_request_between_you()
     {
         var (a, ca) = await app.Member();
@@ -301,6 +314,7 @@ public class FriendTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "FRD-5")]
     public async Task A_blocked_person_asking_sees_a_request_that_waits_and_the_one_who_blocked_never_sees_it()
     {
         var (a, ca) = await app.Member();
@@ -325,6 +339,7 @@ public class FriendTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "FRD-5")]
     public async Task A_request_from_someone_you_blocked_shows_nowhere_for_you_not_in_a_group_list_nor_on_their_card()
     {
         var (a, ca) = await app.Member();
@@ -348,6 +363,7 @@ public class FriendTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "FRD-6")]
     public async Task You_cannot_ask_someone_you_blocked_until_you_unblock()
     {
         var (_, ca) = await app.Member();

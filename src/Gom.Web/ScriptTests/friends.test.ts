@@ -710,7 +710,7 @@ describe('friends page', () => {
     expect(root.querySelector('[data-now-friends]')).toBeNull();
   });
 
-  it('asks before blocking from the card, and does nothing until yes', async () => {
+  it('FRD-9: asks before blocking from the card, and does nothing until yes', async () => {
     const a = mount();
     await flush();
     await openLan();

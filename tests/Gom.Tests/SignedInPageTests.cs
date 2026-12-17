@@ -1,10 +1,12 @@
 using System.Net;
+using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace Gom.Tests;
 
 public class SignedInPageTests(AppFixture app) : IClassFixture<AppFixture>
 {
     [Theory]
+    [Trait("Requirement", "ACC-17")]
     [InlineData("/", "home")]
     [InlineData("/friends", "friends")]
     [InlineData("/settings", "settings")]
@@ -18,6 +20,8 @@ public class SignedInPageTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Theory]
+    [Trait("Requirement", "ACC-16")]
+    [Trait("Requirement", "ACC-17")]
     [InlineData("/sign-in", "/")]
     [InlineData("/sign-in?next=%2Fc%2Fabc", "/c/abc")]
     [InlineData("/sign-in?next=%2F%2Fevil.example", "/")]   // not another site
@@ -25,12 +29,15 @@ public class SignedInPageTests(AppFixture app) : IClassFixture<AppFixture>
     public async Task Someone_signed_in_is_taken_on_from_the_sign_in_page_to_a_place_on_this_site(string path, string to)
     {
         var (_, cookie) = await app.Member();
-        using var response = await app.Call(HttpMethod.Get, path, cookie: cookie);
-        // The client follows the redirect: the address it ended at is the place, never the sign-in page.
-        Assert.Equal(to, response.RequestMessage!.RequestUri!.PathAndQuery);
+        using var client = app.Factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = false, BaseAddress = new Uri(AppFixture.Origin) });
+        using var response = await AppFixture.Send(client, HttpMethod.Get, path, cookie: cookie);
+        // Where the server sends them, as written: a path, never an address of another site and never the sign-in page.
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal(to, response.Headers.Location?.OriginalString);
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-17")]
     public async Task Someone_not_signed_in_still_gets_the_sign_in_page()
     {
         using var response = await app.Call(HttpMethod.Get, "/sign-in");

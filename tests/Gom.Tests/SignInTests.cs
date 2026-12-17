@@ -12,6 +12,7 @@ public class SignInTests(AppFixture app) : IClassFixture<AppFixture>
         AppFixture.Send(c, HttpMethod.Post, "/api/session", body, origin: origin);
 
     [Fact]
+    [Trait("Requirement", "ACC-1")]
     [Trait("Requirement", "SEC-1")]
     public async Task A_correct_sign_in_sets_a_locked_down_cookie_and_returns_the_user()
     {
@@ -35,6 +36,7 @@ public class SignInTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-8")]
     public async Task The_database_stores_the_hash_of_the_token_never_the_token()
     {
         var user = await app.AddUser();
@@ -48,6 +50,7 @@ public class SignInTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-7")]
     public async Task A_wrong_password_and_an_unknown_ID_get_the_identical_answer()
     {
         var user = await app.AddUser();
@@ -64,6 +67,7 @@ public class SignInTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-2")]
     public async Task The_Gom_ID_is_matched_ignoring_case_and_spaces_around_it()
     {
         var user = await app.AddUser();
@@ -75,6 +79,7 @@ public class SignInTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-12")]
     public async Task A_disabled_user_cannot_sign_in()
     {
         var user = await app.AddUser(disabled: true);
@@ -126,6 +131,7 @@ public class SignInTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-6")]
     public async Task Repeated_failures_get_a_429_with_a_wait_and_it_clears_with_time()
     {
         var user = await app.AddUser();
