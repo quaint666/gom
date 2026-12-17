@@ -1,13 +1,15 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi as spy } from 'vitest';
+import type { User } from '../Scripts/api.js';
+import { fakeApi, flush, ok } from './helpers.js';
+import { mountJoin } from '../Scripts/pages/join.js';
+import { mountSignIn } from '../Scripts/pages/signin.js';
+import { mountSignUp } from '../Scripts/pages/signup.js';
+import { mountWaiting } from '../Scripts/pages/waiting.js';
+import { mountWelcome } from '../Scripts/pages/welcome.js';
 import { helpDevice, mountHelp } from '../Scripts/pages/help.js';
 import { en } from '../Scripts/strings/en.js';
 import { vi } from '../Scripts/strings/vi.js';
-import joinSource from '../Scripts/pages/join.ts?raw';
 import settingsSource from '../Scripts/pages/settings.ts?raw';
-import signinSource from '../Scripts/pages/signin.ts?raw';
-import signupSource from '../Scripts/pages/signup.ts?raw';
-import waitingSource from '../Scripts/pages/waiting.ts?raw';
-import welcomeSource from '../Scripts/pages/welcome.ts?raw';
 
 let root: HTMLElement;
 
@@ -61,8 +63,21 @@ describe('the setup guide', () => {
     for (const d of ['android', 'web', 'linux', 'iphone'] as const) expect(en.help[d].items).toHaveLength(vi.help[d].items.length);
   });
 
-  it('is linked from every page before signing in, the welcome page and Settings', () => {
-    for (const source of [signinSource, signupSource, joinSource, waitingSource, welcomeSource]) expect(source).toContain('href="/help" data-help-link');
+  it('is linked from every page before signing in, the waiting page and the welcome page, and from Settings', async () => {
+    const pages: [string, (host: HTMLElement) => void][] = [
+      ['sign-in', (host) => mountSignIn(host, fakeApi(), spy.fn())],
+      ['sign-up', (host) => mountSignUp(host, fakeApi({ signUpOpen: spy.fn(async () => ok({ open: true })) }), spy.fn())],
+      ['join', (host) => mountJoin(host, fakeApi({ peekInvite: spy.fn(async () => ok({ invitedBy: 'An' })) }), spy.fn(), 'token')],
+      ['waiting', (host) => mountWaiting(host, fakeApi(), spy.fn(), { standing: 'pending' } as User, spy.fn())],
+      ['welcome', (host) => mountWelcome(host, fakeApi(), spy.fn(), null)],
+    ];
+    for (const [name, mount] of pages) {
+      const host = document.createElement('main');
+      document.body.append(host);
+      mount(host);
+      await flush();
+      expect(host.querySelector('a[data-help-link]')?.getAttribute('href'), name).toBe('/help');
+    }
     expect(settingsSource).toContain('href="/help?${FROM_SETTINGS}" data-help-link');   // from Settings it leads back to Settings
     expect(settingsSource).toContain('href="/privacy?${FROM_SETTINGS}" data-policy-link');
   });

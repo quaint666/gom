@@ -5,6 +5,7 @@ import { avatarTone } from '../Scripts/chat/model.js';
 import { mountFriends } from '../Scripts/pages/friends.js';
 import { mountSignIn } from '../Scripts/pages/signin.js';
 import { safeNext } from '../Scripts/pages/signin.js';
+import { say } from '../Scripts/say.js';
 import { errorText } from '../Scripts/text.js';
 import { fail, fakeApi, fill, flush, ok, submit, text } from './helpers.js';
 
@@ -874,6 +875,15 @@ describe('add-by-link page', () => {
     expect(text(root)).toContain('Đã gửi lời mời');
     expect(root.querySelector('button[data-send]')).toBeNull();
     expect(root.querySelector('a[href="/friends"]')).not.toBeNull();
+  });
+
+  it('says so when the two are friends already, instead of that a request was sent', async () => {
+    mountAdd(root, api({ askFriend: vi.fn(async () => ok({ status: 'friends' })) }), vi.fn(), 'minh');
+    await flush();
+    root.querySelector<HTMLButtonElement>('button[data-send]')!.click();
+    await flush();
+    expect(text(root)).toContain(say.friends.alreadyFriends('minh'));
+    expect(text(root)).not.toContain(say.friends.requestSentTo('minh'));
   });
 
   it('says in words when the ID is unknown or is your own', async () => {
