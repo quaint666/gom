@@ -16,6 +16,7 @@ public class DataCleanTests(AppFixture app) : IClassFixture<AppFixture>
     };
 
     [Fact]
+    [Trait("Requirement", "ACC-8")]
     public async Task Sessions_and_links_that_ended_long_ago_are_deleted_and_the_rest_are_kept()
     {
         var (person, _) = await app.Member();

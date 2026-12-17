@@ -5,6 +5,7 @@ namespace Gom.Tests;
 public class DisplayNameTests
 {
     [Theory]
+    [Trait("Requirement", "ACC-4")]
     [InlineData(null, "fallback_id")]
     [InlineData("", "fallback_id")]
     [InlineData("   ", "fallback_id")]
@@ -13,14 +14,17 @@ public class DisplayNameTests
         Assert.Equal(expected, DisplayName.Normalize(input, "fallback_id"));
 
     [Fact]
+    [Trait("Requirement", "ACC-4")]
     public void Accepts_exactly_60_characters() =>
         Assert.NotNull(DisplayName.Normalize(new string('x', 60), "f"));
 
     [Fact]
+    [Trait("Requirement", "ACC-4")]
     public void Counts_what_a_person_sees_not_bytes() =>
         Assert.NotNull(DisplayName.Normalize(string.Concat(Enumerable.Repeat("ặ", 60)), "f"));
 
     [Fact]
+    [Trait("Requirement", "ACC-4")]
     public void Rejects_more_than_60_characters() =>
         Assert.Null(DisplayName.Normalize(new string('x', 61), "f"));
 
@@ -57,6 +61,7 @@ public class DisplayNameTests
     }
 
     [Fact]
+    [Trait("Requirement", "INV-7")]
     public void The_join_note_takes_joined_emoji_too_and_no_more_than_its_column()
     {
         const string family = "\U0001F468‍\U0001F469‍\U0001F467";

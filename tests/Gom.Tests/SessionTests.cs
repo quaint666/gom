@@ -37,6 +37,7 @@ public class SessionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-8")]
     public async Task Signing_out_ends_that_session_and_clears_the_cookie()
     {
         var user = await app.AddUser();
@@ -52,6 +53,7 @@ public class SessionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-8")]
     public async Task A_session_unused_for_30_days_is_over()
     {
         var user = await app.AddUser();
@@ -64,6 +66,7 @@ public class SessionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-8")]
     public async Task Use_slides_the_expiry_and_reissues_the_cookie_with_no_end_for_a_device_in_use()
     {
         var user = await app.AddUser();
@@ -80,6 +83,7 @@ public class SessionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-8")]
     public async Task A_server_that_sets_a_longest_session_still_ends_it_then()
     {
         using var capped = app.Factory.WithWebHostBuilder(b => b.UseSetting("Auth:SessionMaxDays", "40"));
@@ -118,6 +122,7 @@ public class SessionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-12")]
     public async Task Disabling_a_user_ends_their_sessions_at_once()
     {
         var user = await app.AddUser();
@@ -145,6 +150,7 @@ public class SessionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-8")]
     public async Task The_list_shows_only_my_sessions_and_marks_the_current_one()
     {
         var me = await app.AddUser();
@@ -164,6 +170,7 @@ public class SessionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-8")]
     public async Task I_can_end_another_of_my_sessions()
     {
         var me = await app.AddUser();
@@ -181,6 +188,7 @@ public class SessionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-8")]
     public async Task I_cannot_end_someone_elses_session_and_cannot_tell_it_exists()
     {
         var me = await app.AddUser();

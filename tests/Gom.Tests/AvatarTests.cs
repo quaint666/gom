@@ -184,6 +184,7 @@ public class AvatarTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "FRD-12")]
     public async Task Someone_whose_friend_request_waits_for_my_answer_is_seen_by_me_and_not_the_other_way_round()
     {
         var (a, ca) = await app.Member(); var (b, cb) = await app.Member(); var (_, cs) = await app.Member();
@@ -203,6 +204,7 @@ public class AvatarTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "FRD-12")]
     public async Task A_request_from_someone_I_blocked_shows_me_nothing_of_them()
     {
         var (a, ca) = await app.Member(); var (b, cb) = await app.Member();

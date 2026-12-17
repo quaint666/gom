@@ -5804,7 +5804,7 @@ describe("chat: someone's card", () => {
     expect(card()).toBeNull();
   });
 
-  it('asks before unfriending, and does nothing on "Không"', async () => {
+  it('FRD-9: asks before unfriending, and does nothing on "Không"', async () => {
     const h = inGroup({ person: vi.fn(async () => ok(cardOf({ gomId: 'minh', friend: 'friends' }))) });
     await flush();
     await click('[data-sender="u-minh"]');
@@ -5817,7 +5817,7 @@ describe("chat: someone's card", () => {
     expect(h.api.unfriend).toHaveBeenCalledWith('minh');
   });
 
-  it('asks before blocking', async () => {
+  it('FRD-9: asks before blocking', async () => {
     const h = inGroup({ person: vi.fn(async () => ok(cardOf({ gomId: 'minh', friend: 'friends' }))) });
     await flush();
     await click('[data-sender="u-minh"]');

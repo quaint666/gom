@@ -394,6 +394,7 @@ public class GroupTests(AppFixture app) : IClassFixture<AppFixture>
     private static JsonElement Find(JsonElement[] list, User u) => list.Single(m => m.GetProperty("id").GetGuid() == u.Id);
 
     [Fact]
+    [Trait("Requirement", "ACC-4")]
     public async Task The_member_list_shows_a_Gom_ID_only_for_yourself_and_your_friends()
     {
         var k = await NewCrowd();

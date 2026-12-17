@@ -3,6 +3,7 @@ using System.Net;
 namespace Gom.Tests;
 
 /// <summary>Each person's language: Vietnamese unless they choose English, kept with their account for every device.</summary>
+[Trait("Requirement", "ACC-14")]
 public class LanguageTests(AppFixture app) : IClassFixture<AppFixture>
 {
     private async Task<string?> LanguageOf(string cookie)

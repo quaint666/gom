@@ -42,7 +42,7 @@ public sealed class AuthOptions
 }
 
 /// <summary>Hashes and checks passwords with ASP.NET's PBKDF2 hasher, using the iteration count from configuration.</summary>
-public sealed class PasswordService
+public class PasswordService
 {
     // The hasher needs a user object but never reads it.
     private static readonly object NoUser = new();
@@ -69,5 +69,5 @@ public sealed class PasswordService
         };
 
     /// <summary>Does the same work as a real check, for a Gom ID that does not exist, so timing does not reveal it.</summary>
-    public void BurnTime(string password) => _hasher.VerifyHashedPassword(NoUser, _dummy.Value, password);
+    public virtual void BurnTime(string password) => _hasher.VerifyHashedPassword(NoUser, _dummy.Value, password);
 }

@@ -709,6 +709,7 @@ public class PushTests(PushFixture app) : IClassFixture<PushFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "INV-9")]
     public async Task The_owner_hears_of_a_request_to_join_and_the_tap_opens_the_owner_s_page()
     {
         var (_, owner) = await app.Owner();

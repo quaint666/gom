@@ -33,6 +33,7 @@ public class ReusableInviteTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "INV-2")]
     public async Task Without_a_choice_an_invite_lasts_seven_days_and_lets_in_ten_people()
     {
         var (_, id) = await Make();
@@ -43,6 +44,7 @@ public class ReusableInviteTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Theory]
+    [Trait("Requirement", "INV-2")]
     [InlineData(1, 1)]
     [InlineData(30, 100)]
     [InlineData(7, 0)]
@@ -55,6 +57,7 @@ public class ReusableInviteTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Theory]
+    [Trait("Requirement", "INV-2")]
     [InlineData(0, 5)]
     [InlineData(31, 5)]
     [InlineData(7, -1)]
@@ -68,6 +71,8 @@ public class ReusableInviteTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "INV-2")]
+    [Trait("Requirement", "INV-6")]
     public async Task One_link_lets_in_as_many_people_as_chosen_and_then_looks_like_any_dead_link()
     {
         var (token, id) = await Make(new { days = 7, uses = 3 });
@@ -101,6 +106,7 @@ public class ReusableInviteTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "INV-4")]
     public async Task Of_many_people_racing_for_the_last_uses_exactly_as_many_get_in_as_there_are_left()
     {
         var (token, id) = await Make(new { days = 7, uses = 3 });
@@ -115,6 +121,7 @@ public class ReusableInviteTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "INV-4")]
     public async Task A_join_that_fails_for_a_taken_ID_does_not_use_up_a_place()
     {
         var (token, id) = await Make(new { days = 7, uses = 2 });
@@ -128,6 +135,7 @@ public class ReusableInviteTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "INV-2")]
     public async Task An_invite_for_any_number_keeps_working_until_it_expires()
     {
         var (token, _) = await Make(new { days = 1, uses = 0 });
@@ -144,6 +152,7 @@ public class ReusableInviteTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "INV-3")]
     public async Task Revoking_stops_further_joins_and_keeps_the_people_who_already_came()
     {
         var (token, id) = await Make(new { days = 7, uses = 5 });
@@ -161,6 +170,8 @@ public class ReusableInviteTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "INV-3")]
+    [Trait("Requirement", "OWN-1")]
     public async Task The_owner_sees_for_each_link_how_many_came_and_who_and_its_state()
     {
         var (token, id) = await Make(new { days = 7, uses = 2 });
@@ -190,6 +201,8 @@ public class ReusableInviteTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "INV-3")]
+    [Trait("Requirement", "OWN-1")]
     public async Task A_used_up_or_revoked_invite_cannot_be_revoked_again_and_an_expired_one_shows_as_expired()
     {
         var (token, id) = await Make(new { days = 1, uses = 1 });
@@ -210,6 +223,7 @@ public class ReusableInviteTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "INV-4")]
     public async Task The_database_itself_refuses_more_uses_than_places()
     {
         var (_, id) = await Make(new { days = 7, uses = 2 });
@@ -219,6 +233,7 @@ public class ReusableInviteTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "INV-1")]
     public async Task A_member_cannot_make_a_link_with_choices_either()
     {
         var cookie = await app.SignIn((await app.AddUser()).GomId);

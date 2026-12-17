@@ -58,6 +58,8 @@ public class FriendNoticeTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "FRD-2")]
+    [Trait("Requirement", "FRD-10")]
     public async Task The_person_asked_is_told_by_name_on_a_browser_and_by_ids_only_on_the_app()
     {
         var (a, ca) = await app.Member(); var (b, cb) = await app.Member();
@@ -91,6 +93,8 @@ public class FriendNoticeTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "FRD-2")]
+    [Trait("Requirement", "FRD-10")]
     public async Task Accepting_tells_the_one_who_asked_and_only_them()
     {
         var (a, ca) = await app.Member(); var (b, cb) = await app.Member();
@@ -106,6 +110,7 @@ public class FriendNoticeTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "FRD-10")]
     public async Task New_friends_find_each_other_in_their_lists_without_either_writing()
     {
         var (a, ca) = await app.Member(); var (b, cb) = await app.Member();
@@ -125,6 +130,7 @@ public class FriendNoticeTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "FRD-3")]
     public async Task Asking_someone_who_asked_you_makes_you_friends_and_tells_them_so()
     {
         var (a, ca) = await app.Member(); var (b, cb) = await app.Member();
@@ -138,6 +144,8 @@ public class FriendNoticeTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "FRD-5")]
+    [Trait("Requirement", "FRD-10")]
     public async Task Someone_who_blocked_you_is_not_told_and_you_are_not_told_why()
     {
         var (a, ca) = await app.Member(); var (b, cb) = await app.Member();
@@ -156,6 +164,8 @@ public class FriendNoticeTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "FRD-2")]
+    [Trait("Requirement", "FRD-10")]
     public async Task Open_pages_are_told_when_a_request_comes_is_answered_or_declined_but_a_decline_sends_no_push()
     {
         var (a, ca) = await app.Member(); var (b, cb) = await app.Member(); var (c, cc) = await app.Member();
@@ -216,6 +226,7 @@ public class FriendNoticeTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "FRD-10")]
     public async Task A_request_can_be_looked_at_before_answering_but_a_stranger_or_a_blocked_asker_cannot()
     {
         var (a, ca) = await app.Member(); var (b, cb) = await app.Member(); var (stranger, _) = await app.Member();

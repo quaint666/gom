@@ -8,6 +8,7 @@ using SkiaSharp;
 namespace Gom.Tests;
 
 /// <summary>Deleting your own account: the person goes, what they said stays.</summary>
+[Trait("Requirement", "ACC-13")]
 public class AccountDeletionTests(AppFixture app) : IClassFixture<AppFixture>
 {
     private static readonly HttpMethod Get = HttpMethod.Get, Post = HttpMethod.Post, Put = HttpMethod.Put, Delete = HttpMethod.Delete;

@@ -22,6 +22,7 @@ public class UsablePeopleTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "INV-8")]
     public async Task The_owner_cannot_make_a_reset_link_for_a_waiting_or_locked_person()
     {
         var (_, owner) = await app.Owner();
@@ -33,6 +34,7 @@ public class UsablePeopleTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "INV-8")]
     public async Task A_friend_request_to_a_waiting_or_locked_person_finds_nobody()
     {
         var (_, cookie) = await app.Member();

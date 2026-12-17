@@ -5,6 +5,7 @@ namespace Gom.Tests;
 public class GomIdTests
 {
     [Theory]
+    [Trait("Requirement", "ACC-2")]
     [InlineData("abc")]
     [InlineData("me_2")]
     [InlineData("a1234567890123456789")] // 20 characters
@@ -12,6 +13,7 @@ public class GomIdTests
         Assert.True(GomId.IsValid(id));
 
     [Theory]
+    [Trait("Requirement", "ACC-2")]
     [InlineData("ab")]                      // too short
     [InlineData("a12345678901234567890")]   // 21 characters
     [InlineData("Abc")]                     // uppercase
@@ -23,6 +25,7 @@ public class GomIdTests
         Assert.False(GomId.IsValid(id));
 
     [Theory]
+    [Trait("Requirement", "ACC-2")]
     [InlineData("admin")]
     [InlineData("ops")]
     [InlineData("gom")]
@@ -33,27 +36,33 @@ public class GomIdTests
 public class PasswordPolicyTests
 {
     [Fact]
+    [Trait("Requirement", "ACC-5")]
     public void Accepts_a_long_enough_password_with_spaces() =>
         Assert.Equal(PasswordProblem.None, PasswordPolicy.Check("bánh mì trứng 2026"));
 
     [Fact]
+    [Trait("Requirement", "ACC-5")]
     public void Rejects_fewer_than_10_characters() =>
         Assert.Equal(PasswordProblem.TooShort, PasswordPolicy.Check("abcdefghi"));
 
     [Fact]
+    [Trait("Requirement", "ACC-5")]
     public void Counts_characters_not_bytes() =>
         // 9 Vietnamese letters are 9 characters even though they take more than 9 bytes.
         Assert.Equal(PasswordProblem.TooShort, PasswordPolicy.Check("ặặặặặặặặặ"));
 
     [Fact]
+    [Trait("Requirement", "ACC-5")]
     public void Rejects_more_than_128_characters() =>
         Assert.Equal(PasswordProblem.TooLong, PasswordPolicy.Check(new string('x', 129)));
 
     [Fact]
+    [Trait("Requirement", "ACC-5")]
     public void Accepts_exactly_128_characters() =>
         Assert.Equal(PasswordProblem.None, PasswordPolicy.Check(new string('x', 128)));
 
     [Theory]
+    [Trait("Requirement", "ACC-5")]
     [InlineData("password123")]
     [InlineData("PASSWORD123")]
     [InlineData("1234567890")]
@@ -93,6 +102,7 @@ public class PasswordServiceTests
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-6")]
     public void Burning_time_for_a_missing_user_takes_a_real_checks_work()
     {
         // Used when the Gom ID does not exist, so timing does not reveal it.
@@ -115,6 +125,7 @@ public class PasswordServiceTests
 public class TokenTests
 {
     [Fact]
+    [Trait("Requirement", "ACC-8")]
     public void A_token_is_43_url_safe_characters_and_never_repeats()
     {
         var a = Tokens.New();
@@ -124,6 +135,7 @@ public class TokenTests
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-8")]
     public void The_stored_hash_is_32_bytes_and_matches_the_token()
     {
         var t = Tokens.New();

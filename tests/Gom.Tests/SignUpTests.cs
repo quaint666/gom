@@ -65,6 +65,7 @@ public class SignUpTests(SignUpFixture app) : IClassFixture<SignUpFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "INV-7")]
     public async Task Closed_until_the_owner_opens_it_and_only_the_owner_can()
     {
         await SetOpen(false);
@@ -82,6 +83,7 @@ public class SignUpTests(SignUpFixture app) : IClassFixture<SignUpFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "INV-7")]
     public async Task A_request_needs_a_note_and_the_rules_of_any_account()
     {
         await SetOpen(true);
@@ -100,6 +102,8 @@ public class SignUpTests(SignUpFixture app) : IClassFixture<SignUpFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-18")]
+    [Trait("Requirement", "INV-8")]
     public async Task A_waiting_account_is_signed_in_but_can_do_nothing_and_cannot_be_found()
     {
         await SetOpen(true);
@@ -129,6 +133,8 @@ public class SignUpTests(SignUpFixture app) : IClassFixture<SignUpFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "INV-6")]
+    [Trait("Requirement", "INV-9")]
     public async Task Approved_it_is_a_member_and_the_owner_s_friend()
     {
         await SetOpen(true);
@@ -145,6 +151,7 @@ public class SignUpTests(SignUpFixture app) : IClassFixture<SignUpFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "INV-9")]
     public async Task Refused_the_person_is_told_and_the_owner_can_still_approve_or_delete_it_which_frees_the_id()
     {
         await SetOpen(true);
@@ -161,6 +168,7 @@ public class SignUpTests(SignUpFixture app) : IClassFixture<SignUpFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-18")]
     public async Task The_person_can_withdraw_their_own_request_and_a_member_cannot_use_that()
     {
         await SetOpen(true);
@@ -174,6 +182,7 @@ public class SignUpTests(SignUpFixture app) : IClassFixture<SignUpFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "INV-7")]
     public async Task The_waiting_list_has_a_limit_and_refused_requests_do_not_count()
     {
         await SetOpen(true);
@@ -189,6 +198,7 @@ public class SignUpTests(SignUpFixture app) : IClassFixture<SignUpFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "INV-7")]
     public async Task One_address_signing_up_again_and_again_is_slowed()
     {
         await SetOpen(true);

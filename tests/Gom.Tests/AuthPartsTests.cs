@@ -34,6 +34,7 @@ public class SignInThrottleTests
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-6")]
     public void Attempts_sent_together_meet_the_wait_too_because_each_is_counted_before_it_is_checked()
     {
         var t = New();
@@ -42,6 +43,7 @@ public class SignInThrottleTests
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-6")]
     public void An_attempt_that_was_never_checked_does_not_count()
     {
         var t = New();
@@ -50,6 +52,7 @@ public class SignInThrottleTests
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-6")]
     public void Right_passwords_from_one_address_never_slow_it()
     {
         // A family behind one address, each signing in.
@@ -59,6 +62,7 @@ public class SignInThrottleTests
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-6")]
     public void The_first_failures_are_free()
     {
         var t = New();
@@ -67,6 +71,7 @@ public class SignInThrottleTests
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-6")]
     public void After_three_failures_the_wait_doubles_each_time()
     {
         var t = New();
@@ -79,6 +84,7 @@ public class SignInThrottleTests
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-6")]
     public void The_wait_counts_down_and_is_never_longer_than_a_minute()
     {
         var t = New();
@@ -91,6 +97,7 @@ public class SignInThrottleTests
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-6")]
     public void One_address_trying_many_IDs_is_slowed_whatever_the_ID()
     {
         var t = New();
@@ -100,6 +107,7 @@ public class SignInThrottleTests
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-6")]
     public void Many_addresses_trying_one_ID_are_slowed_for_that_ID_whatever_the_address()
     {
         var t = New();
@@ -109,6 +117,7 @@ public class SignInThrottleTests
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-6")]
     public void A_success_clears_that_ID_but_not_the_address()
     {
         // Otherwise an attacker could reset their own address by signing in to an account of their own.
@@ -120,6 +129,7 @@ public class SignInThrottleTests
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-6")]
     public void Failures_are_forgotten_after_15_quiet_minutes()
     {
         var t = New();

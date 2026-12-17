@@ -25,6 +25,8 @@ public class InviteTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- creating invites
 
     [Fact]
+    [Trait("Requirement", "INV-2")]
+    [Trait("Requirement", "INV-3")]
     public async Task The_owner_creates_an_invite_that_lasts_7_days_and_only_its_hash_is_stored()
     {
         var (owner, cookie) = await app.Owner();
@@ -44,6 +46,7 @@ public class InviteTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "INV-1")]
     public async Task A_member_who_is_not_the_owner_cannot_create_an_invite()
     {
         var member = await app.AddUser();
@@ -55,6 +58,7 @@ public class InviteTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "INV-1")]
     public async Task Nobody_signed_out_can_create_an_invite()
     {
         using var response = await app.Call(HttpMethod.Post, "/api/invites");
@@ -109,6 +113,7 @@ public class InviteTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- signing up
 
     [Fact]
+    [Trait("Requirement", "INV-2")]
     public async Task Signing_up_creates_the_member_uses_up_the_invite_and_signs_them_in()
     {
         var token = await app.NewInviteToken();
@@ -133,6 +138,8 @@ public class InviteTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-2")]
+    [Trait("Requirement", "ACC-4")]
     public async Task The_ID_is_lowercased_and_the_nickname_trimmed()
     {
         var token = await app.NewInviteToken();
@@ -158,6 +165,7 @@ public class InviteTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "INV-4")]
     public async Task Two_people_racing_for_one_invite_get_one_account()
     {
         var token = await app.NewInviteToken();
@@ -172,6 +180,7 @@ public class InviteTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-2")]
     public async Task An_ID_that_is_taken_is_a_409_and_the_invite_stays_usable()
     {
         var token = await app.NewInviteToken();
@@ -186,6 +195,8 @@ public class InviteTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Theory]
+    [Trait("Requirement", "ACC-2")]
+    [Trait("Requirement", "ACC-5")]
     [InlineData("ab", StrongPassword, "invalid_gom_id")]
     [InlineData("admin", StrongPassword, "invalid_gom_id")]
     [InlineData("has space", StrongPassword, "invalid_gom_id")]
@@ -223,6 +234,8 @@ public class InviteTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- the owner's list and revoking
 
     [Fact]
+    [Trait("Requirement", "INV-3")]
+    [Trait("Requirement", "OWN-1")]
     public async Task The_owner_sees_invites_with_a_status_and_never_their_tokens()
     {
         var (_, cookie) = await app.Owner();
@@ -242,6 +255,7 @@ public class InviteTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "INV-1")]
     public async Task A_member_cannot_list_invites()
     {
         var cookie = await app.SignIn((await app.AddUser()).GomId);
@@ -250,6 +264,7 @@ public class InviteTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "INV-3")]
     public async Task Revoking_a_pending_invite_kills_it_and_a_used_one_cannot_be_revoked()
     {
         var (_, cookie) = await app.Owner();
@@ -267,6 +282,7 @@ public class InviteTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "INV-1")]
     public async Task A_member_cannot_revoke_an_invite()
     {
         var token = await app.NewInviteToken();

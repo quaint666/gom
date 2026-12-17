@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Gom.Tests;
 
+[Trait("Requirement", "ACC-11")]
 public class TwoStepTests(AppFixture app) : IClassFixture<AppFixture>
 {
     /// <summary>RFC 6238's own test key (appendix B, SHA-1) and the codes it gives, cut to 6 digits.</summary>

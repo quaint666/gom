@@ -42,6 +42,7 @@ public class SchemaTests(TestDatabase database) : IClassFixture<TestDatabase>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-2")]
     public async Task A_Gom_ID_must_be_unique()
     {
         await using var db = database.NewContext();
@@ -54,6 +55,7 @@ public class SchemaTests(TestDatabase database) : IClassFixture<TestDatabase>
     }
 
     [Theory]
+    [Trait("Requirement", "ACC-2")]
     [InlineData("Upper")]
     [InlineData("ab")]
     [InlineData("has space")]

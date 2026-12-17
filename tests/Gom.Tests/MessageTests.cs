@@ -143,6 +143,7 @@ public class MessageTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "FRD-8")]
     public async Task After_an_unfriend_or_a_block_nobody_can_send_in_the_old_conversation_but_it_stays_readable()
     {
         var p = await NewPair();

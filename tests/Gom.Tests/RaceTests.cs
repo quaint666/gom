@@ -42,6 +42,7 @@ public class RaceTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-6")]
     public async Task Guesses_sent_together_meet_the_slowdown_like_guesses_sent_one_by_one()
     {
         var user = await app.AddUser();
