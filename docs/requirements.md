@@ -319,6 +319,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - OPS-5  A migration baseline MUST be run once by hand before the squashed release is deployed. (D 2026-12-10)
 - OPS-6  CodeQL MUST run; Dependabot MUST open one pull request a week per package system and nothing MUST merge by itself. (D 2026-11-24, D 2026-11-30)
 - OPS-7  The privacy page MUST say what depends on the server only from its configuration (the proxy, how long backups keep deleted data). (D 2026-12-03)
+- OPS-8  Upgrading MUST keep every person, conversation and message. (H 2026-12-17)
 
 ## THR — Planned, not built
 
