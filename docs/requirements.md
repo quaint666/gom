@@ -229,7 +229,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - SET-3  A member MUST NOT be able to open an owner's part; they MUST get the menu. (D 2026-11-26)
 - SET-4  Each person MUST be able to choose one of five colour pairs (Ngọc, Lá, Trời, Mận, Nghệ; each a whole set of light, dark and pure-black colours) and one of twelve backgrounds, kept with their account for every device; only they see it. A stored choice that no longer exists MUST become Ngọc, or plain for a background. The device MUST set it before the first paint. (D 2026-12-09, replaces D 2026-11-25 to 27)
 - SET-5  Light, dark or the system's, the pure-black switch and the depth of dark MUST be kept per device, not per account. (D 2026-11-26)
-- SET-6  Every text colour on every colour, gradient and background, in light, dark and pure black, MUST reach a contrast of 4.5 to 1. (D 2026-11-26, D 2026-11-27)
+- SET-6  Every text colour on every colour pair and background, in light, dark and pure black, MUST reach a contrast of 4.5 to 1. (D 2026-11-26, D 2026-12-09)
 - SET-7  Anyone in a conversation MAY change its colour and background (each may be "each person's own"); a one-to-one chat MUST need the two to still be friends; a change MUST write a notice and MUST NOT send a push. (D 2026-11-26)
 - SET-8  The read-receipts switch, the people blocked (each with "unblock"), two-step sign-in, the sign-in devices and the delete-account card MUST be in Settings. (R4, R12, R19, D 2026-11-26)
 - SET-9  A browser that can take calls MUST let its person choose whether it rings; unchosen, a phone's browser MUST NOT ring when the person has the Android app taking calls. (D 2026-11-27)
