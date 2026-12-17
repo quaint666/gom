@@ -21,6 +21,7 @@ See `README.md`. `dotnet test` needs `ConnectionStrings__Default` pointing at a 
 - One clear behaviour per test, checked as a person or a client sees it (words on screen, requests sent, where they end up), not class names or internal state.
 - The title starts with the requirement's ID (`it('ACC-6: …')`; on the server `[Trait("Requirement", "ACC-6")]`), only when that line says what the test checks; otherwise no ID.
 - See a new test fail: break the behaviour on purpose.
+- A bug fix starts with a test that fails because of that bug.
 - Cover the refusal too: a failure, a signed-out visitor, a second tap.
 - Same result every run: no real clock or network, no dependence on test order.
 - A mutation score is for finding gaps, never a target.
