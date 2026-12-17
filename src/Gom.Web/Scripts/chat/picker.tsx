@@ -1,9 +1,7 @@
 import type { ComponentChildren } from 'preact';
-import { nothing } from 'lit-html';
 import type { CustomPack } from '../api.js';
 import { EMOJI_GROUPS, emojiOf, recentEmoji, rememberEmoji } from '../emoji.js';
 import * as icons from '../view/icons.js';
-import { inLit } from '../view/inlit.js';
 import { say } from '../say.js';
 import { STICKER_PACKS, recentStickers, stickerName, stickerUrl } from '../stickers.js';
 import type { Page } from './page.js';
@@ -168,9 +166,9 @@ export function createPicker(page: Page, chat: PickerContext) {
     isOpen: (): boolean => picker !== null,
     /** Puts the panel away; the caller draws. */
     close(): void { picker = null; settle(); },
-    button: () => inLit(() => (
+    button: () => (
       <button class="ib picker-btn" type="button" data-picker-toggle="" aria-label={say.chat.picker} aria-expanded={picker !== null ? 'true' : 'false'} onClick={togglePicker}>{icons.smile()}</button>
-    )),
-    panel: (conversation: string) => picker === null ? nothing : inLit(() => picker === null ? null : pickerPanel(conversation, picker)),
+    ),
+    panel: (conversation: string) => picker === null ? null : picker === null ? null : pickerPanel(conversation, picker),
   };
 }

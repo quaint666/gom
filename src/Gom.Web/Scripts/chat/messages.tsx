@@ -1,4 +1,4 @@
-import { Fragment, render, type ComponentChildren, type VNode } from 'preact';
+import { Fragment, type ComponentChildren, type VNode } from 'preact';
 import type { Attachment, CallLine, ChatMessage, Conversation, GroupMember, Reply, User } from '../api.js';
 import { isAppFile } from '../appfiles.js';
 import { onlyEmoji } from '../emoji.js';
@@ -304,15 +304,14 @@ export function createMessages(page: Page, chat: MessagesContext) {
     return bubble(item, group, seenText(item.msg), tick(item.msg));
   };
 
-  /** Draws the thread into its scroller, which the page (still lit-html) leaves empty. */
-  const draw = (box: HTMLElement, items: ThreadItem[], head: ThreadHead, group: boolean, seenText: (msg: Shown) => SeenMark | null, tick: (msg: Shown) => Tick): void => {
-    render(
-      <>
-        {head.toMention === null ? null : <button key="to-mention" class="tomention" type="button" data-to-mention="" aria-label={say.chat.toMention} onClick={head.toMention}>@</button>}
-        {head.older === null ? null : <button key="older" class="btn secondary small more" type="button" data-older="" disabled={head.older.loading} onClick={head.older.load}>{say.chat.older}</button>}
-        {items.map((i) => threadItem(i, group, seenText, tick))}
-      </>, box);
-  };
+  /** What the thread's scroller holds: what stands above the messages, then each of them. */
+  const content = (items: ThreadItem[], head: ThreadHead, group: boolean, seenText: (msg: Shown) => SeenMark | null, tick: (msg: Shown) => Tick) => (
+    <>
+      {head.toMention === null ? null : <button key="to-mention" class="tomention" type="button" data-to-mention="" aria-label={say.chat.toMention} onClick={head.toMention}>@</button>}
+      {head.older === null ? null : <button key="older" class="btn secondary small more" type="button" data-older="" disabled={head.older.loading} onClick={head.older.load}>{say.chat.older}</button>}
+      {items.map((i) => threadItem(i, group, seenText, tick))}
+    </>
+  );
 
   /**
    * The mark on your own message: one check once the server has it, two once it has reached a device of everyone else, and then, once
@@ -348,5 +347,5 @@ export function createMessages(page: Page, chat: MessagesContext) {
     return (msg) => msg.id === last.id ? mark : null;
   }
 
-  return { draw, words, quoted, tickOf, seenText, callable, callIn };
+  return { content, words, quoted, tickOf, seenText, callable, callIn };
 }

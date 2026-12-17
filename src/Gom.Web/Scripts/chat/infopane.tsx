@@ -1,10 +1,8 @@
 import type { ComponentChildren, VNode } from 'preact';
-import { nothing } from 'lit-html';
 import type { Api, BanRow, Conversation, Failure, GroupMember, JoinRequestRow, Person } from '../api.js';
 import * as icons from '../view/icons.js';
 import { limits } from '../limits.js';
 import { menuPoint } from '../menu.js';
-import { inLit } from '../view/inlit.js';
 import { MenuItem, RowMenu } from '../view/menu.js';
 import { Avatar, ErrorBox, Viewable } from '../view/ui.js';
 import { matches } from '../search.js';
@@ -510,6 +508,6 @@ export function createInfoPane(ctx: InfoPaneContext) {
       );
     },
     /** The menus and dialogs, drawn beside the page (not inside the scrolling panel). */
-    overlays: (c: Conversation) => c.id !== current ? nothing : inLit(() => overlayViews(c)),
+    overlays: (c: Conversation) => c.id !== current ? null : overlayViews(c),
   };
 }

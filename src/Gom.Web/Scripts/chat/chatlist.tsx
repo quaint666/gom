@@ -1,4 +1,4 @@
-import { render, type ComponentChildren } from 'preact';
+import type { ComponentChildren } from 'preact';
 import type { Conversation, Person } from '../api.js';
 import { menuPoint } from '../menu.js';
 import { say } from '../say.js';
@@ -128,7 +128,7 @@ const FriendRow = ({ f, list }: { f: Person; list: ListContext }) => (
 
 const rows = (chats: Conversation[], list: ListContext) => chats.map((c) => <Row key={c.id} c={c} list={list} />);
 
-function ChatList({ shown, list }: { shown: ListShown; list: ListContext }) {
+export function ChatList({ shown, list }: { shown: ListShown; list: ListContext }) {
   if (shown.kind === 'unread') return <ul class="rows">{rows(shown.chats, list)}</ul>;
   if (shown.kind === 'home') {
     const { drag } = list;
@@ -156,9 +156,3 @@ function ChatList({ shown, list }: { shown: ListShown; list: ListContext }) {
     </>
   );
 }
-
-/** Draws the list into its scroller, which the page (still lit-html) leaves empty. */
-export function drawChatList(box: Element, shown: ListShown, list: ListContext): void {
-  render(<ChatList shown={shown} list={list} />, box as HTMLElement);
-}
-

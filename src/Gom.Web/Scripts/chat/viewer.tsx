@@ -1,6 +1,4 @@
 import type { ComponentChildren } from 'preact';
-import { inLit } from '../view/inlit.js';
-import { nothing } from 'lit-html';
 import type { Attachment, MediaItem } from '../api.js';
 import * as icons from '../view/icons.js';
 import { say } from '../say.js';
@@ -149,16 +147,16 @@ export function createViewer(page: Page, chat: ViewerContext) {
    * the arrows and the arrow keys step too.
    */
   const viewerView = () => {
-    if (viewer === null || chat.openId() === null || viewer.conversation !== chat.openId()) return nothing;
+    if (viewer === null || chat.openId() === null || viewer.conversation !== chat.openId()) return null;
     const v = viewer;
     const slides = slidesOf(v);
     const i = slides.findIndex((s) => s.attachment.id === v.attachmentId);
     const current = slides[i];
-    if (current === undefined) return nothing;   // its message was taken back or deleted for you
+    if (current === undefined) return null;   // its message was taken back or deleted for you
     const list = chat.media(v.conversation).image;
     const older = v.local === null && list.hasMore && slides.length === list.items.length;
     const who = current.sender.id === chat.myId() ? say.common.you : current.sender.displayName;
-    return inLit(() => (
+    return (
       <dialog class="viewer" aria-label={say.chat.viewer} data-viewer="" data-modal=""
         onClose={closeViewer}
         onKeyDown={(e) => {
@@ -206,7 +204,7 @@ export function createViewer(page: Page, chat: ViewerContext) {
                 {s.attachment.kind === 'video' ? <span class="tray-play" aria-hidden="true">{icons.play()}</span> : null}</button>))}
           </div>)}
       </dialog>
-    ));
+    );
   };
 
   /** After a draw: moves the strip to the current picture, if it was asked for. */

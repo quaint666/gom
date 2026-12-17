@@ -1,7 +1,5 @@
-import { nothing } from 'lit-html';
 import type { Attachment, Conversation, Failure } from '../api.js';
 import * as icons from '../view/icons.js';
-import { inLit } from '../view/inlit.js';
 import { LookPicker, type LookTab } from '../view/lookpicker.js';
 import { ErrorBox, Question, Segmented } from '../view/ui.js';
 import { dismissDialog } from '../motion.js';
@@ -47,16 +45,16 @@ export function createChoices(page: Page, chat: ChoicesContext) {
 
   const muteView = () => {
     const c = muting === null ? undefined : chat.chats()?.find((x) => x.id === muting);
-    if (c === undefined) return nothing;
+    if (c === undefined) return null;
     const close = () => dismissDialog(root.querySelector('[data-mute-panel]'), () => { muting = null; update(); });
-    return inLit(() => (
+    return (
       <dialog class="pcard mutes" aria-labelledby="mute-title" data-mute-panel="" data-modal="" onClose={close} onClick={outside(close)}
         onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); close(); } }}>
         <div class="pcard-head"><h2 id="mute-title">{say.common.mute}</h2><button class="ib" type="button" aria-label={say.common.close} onClick={close}>{icons.close()}</button></div>
         <ul class="info-list">{MUTE_CHOICES.map(([key, label, end]) => (
           <li key={key}><button class="info-person" type="button" data-mute-for={key} onClick={() => { muting = null; void setMuted(c, true, end(deps.now())); }}>{label}</button></li>))}</ul>
       </dialog>
-    ));
+    );
   };
 
   /**
@@ -65,7 +63,7 @@ export function createChoices(page: Page, chat: ChoicesContext) {
    */
   const lookView = () => {
     const l = looking;
-    if (l === null) return nothing;
+    if (l === null) return null;
     const close = () => dismissDialog(root.querySelector('[data-look-panel]'), () => { looking = null; update(); });
     const save = async () => {
       l.busy = true; l.error = null; update();
@@ -75,7 +73,7 @@ export function createChoices(page: Page, chat: ChoicesContext) {
       if (c !== undefined) { if (l.scope === 'me') { c.myPalette = l.palette; c.myPattern = l.pattern; } else { c.palette = l.palette; c.pattern = l.pattern; } }
       close();
     };
-    return inLit(() => (
+    return (
       <dialog class="pcard look" aria-labelledby="look-title" aria-describedby="look-note" data-look-panel="" data-modal="" onClose={close} onClick={outside(close)}
         onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); close(); } }}>
         <div class="pcard-head look-head"><h2 id="look-title">{say.chat.look}</h2><button class="ib" type="button" aria-label={say.common.close} onClick={close}>{icons.close()}</button></div>
@@ -87,13 +85,13 @@ export function createChoices(page: Page, chat: ChoicesContext) {
         <ErrorBox failure={l.error} />
         <button class="btn" type="button" data-look-save="" disabled={l.busy} onClick={() => void save()}>{say.chat.lookSave}</button>
       </dialog>
-    ));
+    );
   };
 
   /** The question before an app file is saved, in the one shape of Gom's questions. "Không" is the easy answer; "Vẫn tải" saves it as the card's link would have. */
   const appFileView = () => {
     const a = appFile;
-    if (a === null) return nothing;
+    if (a === null) return null;
     const close = () => dismissDialog(root.querySelector('[data-question]'), () => { appFile = null; update(); });
     const save = () => {
       const link = document.createElement('a');
@@ -102,7 +100,7 @@ export function createChoices(page: Page, chat: ChoicesContext) {
       link.click();
       close();
     };
-    return inLit(() => <Question title={say.chat.appFileQ} thing={<b>{a.name}</b>} effect={say.chat.appFileNote} act={say.chat.appFileYes} onYes={save} onNo={close} />);
+    return <Question title={say.chat.appFileQ} thing={<b>{a.name}</b>} effect={say.chat.appFileNote} act={say.chat.appFileYes} onYes={save} onNo={close} />;
   };
 
   /** Shows the new state at once, and puts it back with the reason if the server says no. */

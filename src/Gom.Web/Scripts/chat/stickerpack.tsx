@@ -1,7 +1,5 @@
-import { nothing } from 'lit-html';
 import type { FoundPack } from '../api.js';
 import * as icons from '../view/icons.js';
-import { inLit } from '../view/inlit.js';
 import { ErrorBox } from '../view/ui.js';
 import { dismissDialog } from '../motion.js';
 import { say } from '../say.js';
@@ -76,7 +74,7 @@ export function createStickerPack(page: Page, chat: StickerPackContext) {
       </dialog>
     );
   };
-  const view = () => sheet === null ? nothing : inLit(sheetView);
+  const view = () => sheet === null ? null : sheetView();
 
   return {
     open: (code: string, message: string, conversation: string) => void open(code, message, conversation),

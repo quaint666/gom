@@ -1,8 +1,7 @@
-import { nothing, type TemplateResult } from 'lit-html';
+import type { ComponentChildren } from 'preact';
 import type { Conversation, GroupMember } from '../api.js';
 import { say } from '../say.js';
 import { matches } from '../search.js';
-import { inLit } from '../view/inlit.js';
 import { Avatar } from '../view/ui.js';
 import type { Page } from './page.js';
 
@@ -78,18 +77,18 @@ export function createMentions(page: Page, chat: MentionsContext) {
     return [...chosen].filter(([, name]) => low.includes(`@${name.toLowerCase()}`)).map(([who]) => who);
   }
 
-  const mentionView = (): TemplateResult | typeof nothing => {
+  const mentionView = (): ComponentChildren => {
     const choices = mentionChoices();
-    if (mention === null || mention.conversation !== chat.openId() || choices.length === 0) return nothing;
+    if (mention === null || mention.conversation !== chat.openId() || choices.length === 0) return null;
     const lit = Math.min(mention.sel, choices.length - 1);
-    return inLit(() => (
+    return (
       <ul class="mention-pop" role="listbox" aria-label={say.chat.mentionList} data-mention-list="">{choices.map((ch, i) => (
         <li key={ch.kind === 'all' ? 'all' : ch.id} role="option" aria-selected={i === lit ? 'true' : 'false'}>
           <button type="button" class={`mi-pick ${i === lit ? 'sel' : ''}`} data-mention-pick={ch.kind === 'all' ? 'all' : ch.id}
             onPointerDown={(e) => e.preventDefault()} onClick={() => pickMention(ch)}>{ch.kind === 'all'
               ? <><span class="av sm all" aria-hidden="true">@</span><span>{say.chat.mentionAll} <small>· @all</small></span></>
               : <><Avatar name={ch.name} picture={chat.picture(ch.conversation, ch.id)} small /><span>{ch.name}</span></>}</button></li>))}</ul>
-    ));
+    );
   };
 
   /** The list's keys (arrows, Enter, Tab, Escape): true when the key was its own. */
