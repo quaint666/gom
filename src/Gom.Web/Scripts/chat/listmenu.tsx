@@ -1,8 +1,10 @@
-import { html, nothing } from 'lit-html';
+import { nothing } from 'lit-html';
 import type { Conversation, Result } from '../api.js';
 import { leaveAsk } from '../groupleave.js';
-import * as icons from '../icons.js';
-import { PRESS_SLOP_PX, endsHold, focusMenu, menuItem, openedByHold, pressOnShade } from '../menu.js';
+import * as icons from '../view/icons.js';
+import { PRESS_SLOP_PX, endsHold, focusMenu, openedByHold, pressOnShade } from '../menu.js';
+import { inLit } from '../view/inlit.js';
+import { MenuItem } from '../view/menu.js';
 import { dismissMenu } from '../motion.js';
 import { say } from '../say.js';
 import type { Page } from './page.js';
@@ -87,12 +89,18 @@ export function createListMenu(page: Page, chat: ListMenuContext) {
   /** Leaving a group, asked inside the list's menu: a leader with others is told to hand over first, with nothing to confirm. */
   const leaveAsking = (c: Conversation) => {
     const ask = leaveAsk(c.role, (c.memberCount ?? 0) > 1);
-    return ask.handOver ? html`
-        <p data-leave-note>${ask.note}</p>
-        <div class="ask"><button class="btn small" type="button" data-cancel-leave @click=${closeRowMenu}>${say.common.close}</button></div>` : html`
-        <p>${say.chat.leaveQ}</p><p class="hint">${ask.note}</p>
-        <div class="ask"><button class="btn small danger" type="button" data-confirm-leave @click=${() => { rowMenu = null; void chat.leaveGroup(c.id); }}>${say.common.leaveGroup}</button>
-        <button class="btn secondary small" type="button" data-cancel-leave @click=${closeRowMenu}>${say.chat.stay}</button></div>`;
+    return ask.handOver ? (
+      <>
+        <p data-leave-note="">{ask.note}</p>
+        <div class="ask"><button class="btn small" type="button" data-cancel-leave="" onClick={closeRowMenu}>{say.common.close}</button></div>
+      </>
+    ) : (
+      <>
+        <p>{say.chat.leaveQ}</p><p class="hint">{ask.note}</p>
+        <div class="ask"><button class="btn small danger" type="button" data-confirm-leave="" onClick={() => { rowMenu = null; void chat.leaveGroup(c.id); }}>{say.common.leaveGroup}</button>
+          <button class="btn secondary small" type="button" data-cancel-leave="" onClick={closeRowMenu}>{say.chat.stay}</button></div>
+      </>
+    );
   };
 
   /** The menu's items in groups that belong together, a line between each; a group with nothing for this chat is left out. */
@@ -100,28 +108,30 @@ export function createListMenu(page: Page, chat: ListMenuContext) {
     const announce = c.kind === 'announce';
     return [
       [
-        chat.callable(c) ? menuItem('call-chat', icons.call(), say.calls.callShort, () => { rowMenu = null; chat.call(c); }) : nothing,
-        friend === null ? nothing : html`<a class="mi" role="menuitem" href=${`/groups/new?with=${encodeURIComponent(friend)}`} data-group-with>${icons.users()}<span>${say.chat.groupWith(c.title)}</span></a>`,
+        chat.callable(c) ? <MenuItem attr="call-chat" icon={icons.call()} label={say.calls.callShort} run={() => { rowMenu = null; chat.call(c); }} /> : null,
+        friend === null ? null : <a class="mi" role="menuitem" href={`/groups/new?with=${encodeURIComponent(friend)}`} data-group-with="">{icons.users()}<span>{say.chat.groupWith(c.title)}</span></a>,
       ],
       [
-        announce ? nothing : c.pinned ? menuItem('unpin-chat', icons.pin(), say.chat.unpinChat, () => void setPinned(c, false)) : menuItem('pin-chat', icons.pin(), say.chat.pinChat, () => void setPinned(c, true)),
-        moves(c),
-        unread ? menuItem('mark-read', icons.checks(), say.chat.markRead, () => void markAllRead(c)) : menuItem('mark-unread', icons.unread(), say.chat.markUnread, () => void setMarkedUnread(c)),
-        chat.isMuted(c) ? menuItem('unmute-chat', icons.bell(), say.common.unmute, () => { rowMenu = null; chat.bell(c); })
-          : menuItem('mute-chat', icons.bellOff(), say.common.mute, () => { rowMenu = null; chat.bell(c); }),
+        announce ? null : c.pinned ? <MenuItem attr="unpin-chat" icon={icons.pin()} label={say.chat.unpinChat} run={() => void setPinned(c, false)} />
+          : <MenuItem attr="pin-chat" icon={icons.pin()} label={say.chat.pinChat} run={() => void setPinned(c, true)} />,
+        ...moves(c),
+        unread ? <MenuItem attr="mark-read" icon={icons.checks()} label={say.chat.markRead} run={() => void markAllRead(c)} />
+          : <MenuItem attr="mark-unread" icon={icons.unread()} label={say.chat.markUnread} run={() => void setMarkedUnread(c)} />,
+        chat.isMuted(c) ? <MenuItem attr="unmute-chat" icon={icons.bell()} label={say.common.unmute} run={() => { rowMenu = null; chat.bell(c); }} />
+          : <MenuItem attr="mute-chat" icon={icons.bellOff()} label={say.common.mute} run={() => { rowMenu = null; chat.bell(c); }} />,
       ],
       announce ? [] : [
-        menuItem('look-chat', icons.palette(), say.chat.lookMenu, () => { rowMenu = null; chat.look(c); }),
-        menuItem('words-chat', c.wordsHidden ? icons.unlock() : icons.lock(), c.wordsHidden ? say.chat.showWords : say.chat.hideWords, () => void rowAction(api.setWordsHidden(c.id, c.wordsHidden !== true))),
-        c.hidden ? menuItem('unhide-chat', icons.eye(), say.chat.unhide, () => void rowAction(api.setHidden(c.id, false)))
-          : menuItem('hide-chat', icons.eyeOff(), say.chat.hide, () => void hideConversation(c)),
+        <MenuItem attr="look-chat" icon={icons.palette()} label={say.chat.lookMenu} run={() => { rowMenu = null; chat.look(c); }} />,
+        <MenuItem attr="words-chat" icon={c.wordsHidden ? icons.unlock() : icons.lock()} label={c.wordsHidden ? say.chat.showWords : say.chat.hideWords} run={() => void rowAction(api.setWordsHidden(c.id, c.wordsHidden !== true))} />,
+        c.hidden ? <MenuItem attr="unhide-chat" icon={icons.eye()} label={say.chat.unhide} run={() => void rowAction(api.setHidden(c.id, false))} />
+          : <MenuItem attr="hide-chat" icon={icons.eyeOff()} label={say.chat.hide} run={() => void hideConversation(c)} />,
       ],
       announce ? [] : [
-        c.kind === 'direct' && c.peer !== null && !c.peer.deleted ? menuItem('block-chat', icons.block(), say.common.block, () => { rowMenu = null; chat.askBlock(c.peer!.id); }, true) : nothing,
-        c.kind === 'group' ? menuItem('leave-chat', icons.signOut(), say.common.leaveGroup, () => { rowMenu = { ...rowMenu!, confirming: 'leave' }; update(); root.querySelector<HTMLElement>('[data-confirm-leave], [data-cancel-leave]')?.focus(); }, true) : nothing,
-        menuItem('clear-chat', icons.trash(), say.chat.clear, () => { rowMenu = { ...rowMenu!, confirming: 'clear' }; update(); root.querySelector<HTMLElement>('[data-confirm-clear]')?.focus(); }, true),
+        c.kind === 'direct' && c.peer !== null && !c.peer.deleted ? <MenuItem attr="block-chat" icon={icons.block()} label={say.common.block} run={() => { rowMenu = null; chat.askBlock(c.peer!.id); }} danger /> : null,
+        c.kind === 'group' ? <MenuItem attr="leave-chat" icon={icons.signOut()} label={say.common.leaveGroup} run={() => { rowMenu = { ...rowMenu!, confirming: 'leave' }; update(); root.querySelector<HTMLElement>('[data-confirm-leave], [data-cancel-leave]')?.focus(); }} danger /> : null,
+        <MenuItem attr="clear-chat" icon={icons.trash()} label={say.chat.clear} run={() => { rowMenu = { ...rowMenu!, confirming: 'clear' }; update(); root.querySelector<HTMLElement>('[data-confirm-clear]')?.focus(); }} danger />,
       ],
-    ].filter((items) => items.some((item) => item !== nothing)).map((items) => html`<div class="mi-group">${items}</div>`);
+    ].filter((items) => items.some((item) => item !== null)).map((items, i) => <div key={i} class="mi-group">{items}</div>);
   };
 
   const rowMenuView = () => {
@@ -129,26 +139,37 @@ export function createListMenu(page: Page, chat: ListMenuContext) {
     if (c === undefined) return nothing;
     const unread = c.unread > 0 || c.markedUnread === true;
     const friend = c.kind === 'direct' && c.peer !== null && !c.peer.deleted && c.peer.gomId ? c.peer.gomId : null;
-    return html`
-      <div class="scrim" data-scrim @pointerdown=${pressOnShade} @click=${() => { if (!endsHold()) dismissMenu(root, closeRowMenu); }}></div>
-      <div class="menu" role="menu" tabindex="-1" aria-label=${say.chat.optionsFor(c.title)} data-conversation-menu
-        @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') dismissMenu(root, closeRowMenu); }}>
-      ${rowMenu!.confirming === 'clear' ? html`
-        <p>${say.chat.clearQ}</p>
-        <div class="ask"><button class="btn small" type="button" data-confirm-clear @click=${() => void clearConversation(c)}>${say.chat.deleteForMe}</button>
-        <button class="btn secondary small" type="button" data-cancel-clear @click=${closeRowMenu}>${say.common.cancel}</button></div>` : rowMenu!.confirming === 'leave' ? leaveAsking(c) : html`
-        <div class="items-grid">${groups(c, friend, unread)}</div>
-        <button class="btn secondary small close-menu" type="button" data-close-row-menu @click=${() => dismissMenu(root, closeRowMenu)}>${say.common.close}</button>`}
-      </div>`;
+    return inLit(() => (
+      <>
+        <div class="scrim" data-scrim="" onPointerDown={pressOnShade} onClick={() => { if (!endsHold()) dismissMenu(root, closeRowMenu); }} />
+        <div class="menu" role="menu" tabIndex={-1} aria-label={say.chat.optionsFor(c.title)} data-conversation-menu=""
+          onKeyDown={(e) => { if (e.key === 'Escape') dismissMenu(root, closeRowMenu); }}>
+          {rowMenu!.confirming === 'clear' ? (
+            <>
+              <p>{say.chat.clearQ}</p>
+              <div class="ask"><button class="btn small" type="button" data-confirm-clear="" onClick={() => void clearConversation(c)}>{say.chat.deleteForMe}</button>
+                <button class="btn secondary small" type="button" data-cancel-clear="" onClick={closeRowMenu}>{say.common.cancel}</button></div>
+            </>
+          ) : rowMenu!.confirming === 'leave' ? leaveAsking(c) : (
+            <>
+              <div class="items-grid">{groups(c, friend, unread)}</div>
+              <button class="btn secondary small close-menu" type="button" data-close-row-menu="" onClick={() => dismissMenu(root, closeRowMenu)}>{say.common.close}</button>
+            </>)}
+        </div>
+      </>
+    ));
   };
 
   /** A pinned conversation can move one place earlier or later (the menu's way of dragging a card). */
   const moves = (c: Conversation) => {
-    if (!c.pinned || c.kind === 'announce') return nothing;
+    if (!c.pinned || c.kind === 'announce') return [];
     const ids = chat.pinned().map((p) => p.id);
     const at = ids.indexOf(c.id);
     const moved = (to: number) => () => { const next = ids.filter((id) => id !== c.id); next.splice(to, 0, c.id); void rowAction(api.orderPins(next)); };
-    return html`${at > 0 ? menuItem('move-earlier', icons.back(), say.chat.moveEarlier, moved(at - 1)) : nothing}${at >= 0 && at < ids.length - 1 ? menuItem('move-later', icons.chevron(), say.chat.moveLater, moved(at + 1)) : nothing}`;
+    return [
+      at > 0 ? <MenuItem attr="move-earlier" icon={icons.back()} label={say.chat.moveEarlier} run={moved(at - 1)} /> : null,
+      at >= 0 && at < ids.length - 1 ? <MenuItem attr="move-later" icon={icons.chevron()} label={say.chat.moveLater} run={moved(at + 1)} /> : null,
+    ];
   };
 
   /** Each action: the server first, then the list as it now is (the other devices are told by the server). */
@@ -195,9 +216,10 @@ export function createListMenu(page: Page, chat: ListMenuContext) {
     void rowAction(api.setHidden(id, false));
   }
 
-  const undoView = () => undoHide === null ? nothing : html`
-    <div class="toast" role="status" data-undo-hide><span>${say.chat.hiddenToast}</span>
-      <button class="btn secondary small" type="button" data-undo @click=${undoHiding}>${say.common.undo}</button></div>`;
+  const undoView = () => undoHide === null ? nothing : inLit(() => (
+    <div class="toast" role="status" data-undo-hide=""><span>{say.chat.hiddenToast}</span>
+      <button class="btn secondary small" type="button" data-undo="" onClick={undoHiding}>{say.common.undo}</button></div>
+  ));
 
   const clearConversation = (c: Conversation) => rowAction(api.clearConversation(c.id), () => chat.forget(c.id, true));
 

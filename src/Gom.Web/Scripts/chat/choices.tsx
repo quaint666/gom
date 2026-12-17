@@ -1,11 +1,13 @@
-import { html, nothing } from 'lit-html';
+import { nothing } from 'lit-html';
 import type { Attachment, Conversation, Failure } from '../api.js';
-import * as icons from '../icons.js';
-import { lookPicker, type LookTab } from '../lookpicker.js';
+import * as icons from '../view/icons.js';
+import { inLit } from '../view/inlit.js';
+import { LookPicker, type LookTab } from '../view/lookpicker.js';
+import { ErrorBox, Question, Segmented } from '../view/ui.js';
 import { dismissDialog } from '../motion.js';
 import { say } from '../say.js';
 import type { Palette, Pattern } from '../theme.js';
-import { errorBox, outside, question, segmented } from '../ui.js';
+import { outside } from '../ui.js';
 import type { Page } from './page.js';
 
 /** Zalo's choices, which the family knows. The phone works out the end, so "8 in the morning" is its own morning. */
@@ -47,13 +49,14 @@ export function createChoices(page: Page, chat: ChoicesContext) {
     const c = muting === null ? undefined : chat.chats()?.find((x) => x.id === muting);
     if (c === undefined) return nothing;
     const close = () => dismissDialog(root.querySelector('[data-mute-panel]'), () => { muting = null; update(); });
-    return html`
-      <dialog class="pcard mutes" aria-labelledby="mute-title" data-mute-panel data-modal @close=${close} @click=${outside(close)}
-        @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); close(); } }}>
-        <div class="pcard-head"><h2 id="mute-title">${say.common.mute}</h2><button class="ib" type="button" aria-label=${say.common.close} @click=${close}>${icons.close()}</button></div>
-        <ul class="info-list">${MUTE_CHOICES.map(([key, label, end]) => html`
-          <li><button class="info-person" type="button" data-mute-for=${key} @click=${() => { muting = null; void setMuted(c, true, end(deps.now())); }}>${label}</button></li>`)}</ul>
-      </dialog>`;
+    return inLit(() => (
+      <dialog class="pcard mutes" aria-labelledby="mute-title" data-mute-panel="" data-modal="" onClose={close} onClick={outside(close)}
+        onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); close(); } }}>
+        <div class="pcard-head"><h2 id="mute-title">{say.common.mute}</h2><button class="ib" type="button" aria-label={say.common.close} onClick={close}>{icons.close()}</button></div>
+        <ul class="info-list">{MUTE_CHOICES.map(([key, label, end]) => (
+          <li key={key}><button class="info-person" type="button" data-mute-for={key} onClick={() => { muting = null; void setMuted(c, true, end(deps.now())); }}>{label}</button></li>))}</ul>
+      </dialog>
+    ));
   };
 
   /**
@@ -72,18 +75,19 @@ export function createChoices(page: Page, chat: ChoicesContext) {
       if (c !== undefined) { if (l.scope === 'me') { c.myPalette = l.palette; c.myPattern = l.pattern; } else { c.palette = l.palette; c.pattern = l.pattern; } }
       close();
     };
-    return html`
-      <dialog class="pcard look" aria-labelledby="look-title" aria-describedby="look-note" data-look-panel data-modal @close=${close} @click=${outside(close)}
-        @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); close(); } }}>
-        <div class="pcard-head look-head"><h2 id="look-title">${say.chat.look}</h2><button class="ib" type="button" aria-label=${say.common.close} @click=${close}>${icons.close()}</button></div>
-        ${segmented({ name: 'look-scope', label: say.chat.lookScope, value: l.scope, options: [['me', say.chat.lookOnlyMe], ['all', say.chat.lookEveryone]],
-          onChange: (scope) => { Object.assign(l, { scope }, lookOf(chat.chats()?.find((x) => x.id === l.id), scope)); update(); } })}
-        <p class="hint" id="look-note">${l.scope === 'me' ? say.chat.lookNoteMe : say.chat.lookNote}</p>
-        ${lookPicker({ tab: l.tab, onTab: (tab) => { l.tab = tab; update(); }, palette: l.palette as Palette | null, pattern: l.pattern as Pattern | null, each: true, eachLabel: l.scope === 'me' ? say.chat.lookFollow : undefined,
-          onPalette: (chosen) => { l.palette = chosen; update(); }, onPattern: (chosen) => { l.pattern = chosen; update(); } })}
-        ${errorBox(l.error)}
-        <button class="btn" type="button" data-look-save ?disabled=${l.busy} @click=${() => void save()}>${say.chat.lookSave}</button>
-      </dialog>`;
+    return inLit(() => (
+      <dialog class="pcard look" aria-labelledby="look-title" aria-describedby="look-note" data-look-panel="" data-modal="" onClose={close} onClick={outside(close)}
+        onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); close(); } }}>
+        <div class="pcard-head look-head"><h2 id="look-title">{say.chat.look}</h2><button class="ib" type="button" aria-label={say.common.close} onClick={close}>{icons.close()}</button></div>
+        <Segmented<'me' | 'all'> name="look-scope" label={say.chat.lookScope} value={l.scope} options={[['me', say.chat.lookOnlyMe], ['all', say.chat.lookEveryone]]}
+          onChange={(scope) => { Object.assign(l, { scope }, lookOf(chat.chats()?.find((x) => x.id === l.id), scope)); update(); }} />
+        <p class="hint" id="look-note">{l.scope === 'me' ? say.chat.lookNoteMe : say.chat.lookNote}</p>
+        <LookPicker tab={l.tab} onTab={(tab) => { l.tab = tab; update(); }} palette={l.palette as Palette | null} pattern={l.pattern as Pattern | null} each={true}
+          {...(l.scope === 'me' ? { eachLabel: say.chat.lookFollow } : {})} onPalette={(chosen) => { l.palette = chosen; update(); }} onPattern={(chosen) => { l.pattern = chosen; update(); }} />
+        <ErrorBox failure={l.error} />
+        <button class="btn" type="button" data-look-save="" disabled={l.busy} onClick={() => void save()}>{say.chat.lookSave}</button>
+      </dialog>
+    ));
   };
 
   /** The question before an app file is saved, in the one shape of Gom's questions. "Không" is the easy answer; "Vẫn tải" saves it as the card's link would have. */
@@ -98,7 +102,7 @@ export function createChoices(page: Page, chat: ChoicesContext) {
       link.click();
       close();
     };
-    return question({ title: say.chat.appFileQ, thing: html`<b>${a.name}</b>`, effect: say.chat.appFileNote, act: say.chat.appFileYes, onYes: save, onNo: close });
+    return inLit(() => <Question title={say.chat.appFileQ} thing={<b>{a.name}</b>} effect={say.chat.appFileNote} act={say.chat.appFileYes} onYes={save} onNo={close} />);
   };
 
   /** Shows the new state at once, and puts it back with the reason if the server says no. */
