@@ -7,10 +7,10 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - **MUST**, **MUST NOT**, **SHOULD**, **MAY** as in RFC 2119. A MUST or MUST NOT is checked by a test; a SHOULD may be left out for a stated reason.
 - Each line has an **ID** (`AREA-n`, never reused, never renumbered), the requirement, and its **source**: a dated line of `docs/decisions.md` (`D 2026-11-25`), a rule of `design/design-notes.md` (`R13`), or `CLAUDE.md`. A line with no written source is marked **[assumed]** and is a question for the owner until it is confirmed or struck.
 - A later decision replaces an earlier one; this file states what is true now. A requirement that is dropped stays as a struck line with the reason, so a test that names it fails loudly.
-- Tests carry the ID: a browser test is named `it('ACC-6: …')`, a server test has `[Trait("Requirement", "ACC-6")]`. A check (to be added) fails when a requirement has no test, a test names an ID that is not here, or an ID is used twice.
+- Tests carry the ID: a browser test is named `it('ACC-6: …')`, a server test has `[Trait("Requirement", "ACC-6")]`. `node tools/check-requirements.mjs` (run by CI) fails when a test names an ID that is not here or an ID is used twice, and lists the requirements that have no test; `--strict` fails on those too, and is switched on for CI when the rehaul has reached every area. A `[planned]` line needs no test.
 - What is *not* here: how it looks (`design/design-notes.md`), why it was chosen (`docs/decisions.md`), how it is built (`docs/architecture.md`). Here only what the system does, observed from outside.
 
-**Areas:** ACC, INV, FRD, GRP, MSG, DLV, SEC, UX, NOT, MED, SET, OWN, CAL, PLT, OPS, THR (planned). Sources read in full: the decision log, the product rules, `CLAUDE.md`; the other documents are listed in the last section. A line marked **[to check]** has two sources that disagree and a person must say; **[planned]** is decided and not built.
+**Areas:** ACC, INV, FRD, GRP, MSG, DLV, SEC, UX, NOT, CON, MED, SET, OWN, CAL, PLT, OPS, THR and E2E (planned). Sources read in full: the decision log, the product rules, `CLAUDE.md`; the other documents are listed in the last section. A line marked **[to check]** has two sources that disagree and a person must say; **[planned]** is decided and not built.
 
 ## ACC — Accounts and signing in
 
