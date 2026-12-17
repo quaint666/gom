@@ -1,3 +1,32 @@
+// The same time zone wherever the tests run (a date drawn on the page depends on it).
+(globalThis as unknown as { process: { env: Record<string, string> } }).process.env['TZ'] = 'UTC';
+
+import 'preact/debug';
+import { options } from 'preact';
+import { afterEach } from 'vitest';
+
+// Preact batches its drawing and runs effects after the next frame; the tests read the page the moment after a click, as they did
+// with lit-html (which drew at once). So in the tests a change is drawn, and its effects run, before the next line.
+options.debounceRendering = (callback) => { callback(); };
+options.requestAnimationFrame = (callback) => { callback(); };
+
+// Preact's own checks (`preact/debug`, imported above; the browser's bundle has none) throw for a plain mistake and only *log* for
+// the quieter ones: a key used twice, a button inside a button, a hook given NaN, an update to a part that is gone. A log is easy to
+// miss in a long run, so here each one fails the test that caused it.
+const PREACT_LOGS = /^(Improper nesting|Following component has two or more children|Invalid argument passed to hook|Calling "this\.|Can't call "this\.|Expected a DOM node of type|getting vnode\.|setting vnode\.)/;
+const preactLogged: string[] = [];
+for (const level of ['warn', 'error'] as const) {
+  const original = console[level].bind(console);
+  console[level] = (...args: unknown[]): void => {
+    if (typeof args[0] === 'string' && PREACT_LOGS.test(args[0])) preactLogged.push(args[0].split('\n')[0]!);
+    original(...args);
+  };
+}
+afterEach(() => {
+  const found = preactLogged.splice(0);
+  if (found.length > 0) throw new Error(`Preact's checks logged: ${found.join(' | ')}`);
+});
+
 // The pages' words: these tests read the Vietnamese ones (jsdom's browser says English).
 localStorage.setItem('gom-language', 'vi');
 
