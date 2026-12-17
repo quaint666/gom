@@ -1,5 +1,5 @@
-import { html, nothing, render } from 'lit-html';
-import { reload as reloadIcon } from './icons.js';
+import { render } from 'preact';
+import { reload as reloadIcon } from './view/icons.js';
 import { say } from './say.js';
 
 /** How far the circle has to come down, in CSS pixels, before letting go reloads. */
@@ -50,12 +50,14 @@ export function attachPull(deps: PullDeps): void {
 
   const draw = (state: 'idle' | 'pulling' | 'reloading' | 'refused'): void => {
     const ready = distance >= PULL_READY || state === 'reloading';
-    render(state === 'idle' ? nothing : state === 'refused'
-      ? html`<div class="toast" role="status" data-pull-refused><span>${say.chat.pullBusy}</span></div>`
-      : html`<div class="pull" data-pull data-ready=${ready ? 'true' : 'false'} aria-hidden="true">
-          <span class="pull-dot">${reloadIcon()}</span>
-          ${ready ? html`<span class="pull-label">${state === 'reloading' ? say.chat.pullReloading : say.chat.pullRelease}</span>` : nothing}
-        </div>`, deps.host);
+    render(state === 'idle' ? null : state === 'refused'
+      ? <div class="toast" role="status" data-pull-refused=""><span>{say.chat.pullBusy}</span></div>
+      : (
+        <div class="pull" data-pull="" data-ready={ready ? 'true' : 'false'} aria-hidden="true">
+          <span class="pull-dot">{reloadIcon()}</span>
+          {ready ? <span class="pull-label">{state === 'reloading' ? say.chat.pullReloading : say.chat.pullRelease}</span> : null}
+        </div>
+      ), deps.host);
     // The page's policy allows no style attribute: where the circle is goes through custom properties set from script, as the
     // row menu's position does.
     const pull = deps.host.querySelector<HTMLElement>('.pull');
