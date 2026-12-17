@@ -77,6 +77,7 @@ public class CallVideoTests(CallFixture app) : IClassFixture<CallFixture>
     // ---- who can take a picture
 
     [Theory]
+    [Trait("Requirement", "CAL-11")]
     [InlineData(true, true)]
     [InlineData(false, false)]
     [InlineData(null, false)]
@@ -84,6 +85,7 @@ public class CallVideoTests(CallFixture app) : IClassFixture<CallFixture>
         Assert.Equal(expected, await MayCarryVideo(await Friends(appTakes)));
 
     [Theory]
+    [Trait("Requirement", "CAL-11")]
     [InlineData("2", true)]
     [InlineData("1", false)]
     public async Task Every_page_that_would_ring_must_take_video_too(string calls, bool expected)
@@ -94,6 +96,7 @@ public class CallVideoTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "CAL-11")]
     public async Task One_app_from_before_video_keeps_the_call_to_sound()
     {
         var p = await Friends();
@@ -106,6 +109,7 @@ public class CallVideoTests(CallFixture app) : IClassFixture<CallFixture>
     // ---- offers and answers
 
     [Theory]
+    [Trait("Requirement", "CAL-11")]
     [InlineData("m=video 9 UDP/TLS/RTP/SAVPF 96\r\n", "")]                                  // a picture alone
     [InlineData(Sound, "m=audio 9 UDP/TLS/RTP/SAVPF 111\r\n")]                             // sound twice
     [InlineData(Picture, "m=video 9 UDP/TLS/RTP/SAVPF 96\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\n")]   // three pictures (two: a camera and a screen)
@@ -118,6 +122,7 @@ public class CallVideoTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Theory]
+    [Trait("Requirement", "CAL-11")]
     [InlineData(Picture, Sound)]
     [InlineData(Sound, Picture)]
     public async Task The_answer_and_any_later_offer_carry_what_the_first_offer_did(string first, string other)
@@ -146,6 +151,7 @@ public class CallVideoTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "CAL-11")]
     public async Task A_camera_going_on_or_off_is_told_to_the_other_device_only_and_waits_for_one_that_missed_it()
     {
         var p = await Friends();
@@ -169,6 +175,7 @@ public class CallVideoTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "CAL-11")]
     public async Task Only_a_device_in_an_answered_video_call_speaks_of_its_camera()
     {
         var p = await Friends();

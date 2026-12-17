@@ -81,6 +81,7 @@ public class CallScreenTests(CallFixture app) : IClassFixture<CallFixture>
     // ---- who can show a screen
 
     [Theory]
+    [Trait("Requirement", "CAL-12")]
     [InlineData(true, true)]
     [InlineData(false, false)]
     [InlineData(null, false)]
@@ -88,6 +89,7 @@ public class CallScreenTests(CallFixture app) : IClassFixture<CallFixture>
         Assert.Equal(expected, await MayShare(await Friends(appShows)));
 
     [Theory]
+    [Trait("Requirement", "CAL-12")]
     [InlineData("3", true)]
     [InlineData("2", false)]
     public async Task Every_page_that_would_ring_must_show_a_screen(string calls, bool expected)
@@ -126,6 +128,7 @@ public class CallScreenTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Theory]
+    [Trait("Requirement", "CAL-12")]
     [InlineData(Screen, true)]
     [InlineData(Picture, false)]
     public async Task Before_answering_a_device_hears_whether_this_call_carries_a_screen(string sdp, bool expected)
@@ -182,6 +185,7 @@ public class CallScreenTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "CAL-12")]
     public async Task A_screen_is_not_offered_to_a_device_that_cannot_show_it()
     {
         var p = await Friends(screen: false);
@@ -191,6 +195,7 @@ public class CallScreenTests(CallFixture app) : IClassFixture<CallFixture>
 
     /// <summary>Two picture streams make a long offer, and a computer with many addresses writes each of them once a stream.</summary>
     [Fact]
+    [Trait("Requirement", "CAL-12")]
     public async Task A_screen_offer_from_a_computer_with_many_addresses_is_taken()
     {
         var p = await Friends();
@@ -204,6 +209,8 @@ public class CallScreenTests(CallFixture app) : IClassFixture<CallFixture>
     // ---- who is sharing
 
     [Fact]
+    [Trait("Requirement", "CAL-12")]
+    [Trait("Requirement", "CAL-22")]
     public async Task One_person_shares_at_a_time_and_the_other_device_is_told()
     {
         var p = await Friends();
@@ -234,6 +241,7 @@ public class CallScreenTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "CAL-12")]
     public async Task Only_the_other_sides_device_in_the_call_is_told_and_only_of_a_change()
     {
         var p = await Friends();
@@ -252,6 +260,7 @@ public class CallScreenTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "CAL-12")]
     public async Task Only_a_device_in_an_answered_call_with_a_screen_stream_shares()
     {
         var p = await Friends();
@@ -274,6 +283,7 @@ public class CallScreenTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "CAL-12")]
     public async Task The_end_of_the_call_ends_the_sharing()
     {
         var p = await Friends();

@@ -66,6 +66,7 @@ public class FileTrimTests(AppFixture app) : IClassFixture<AppFixture>
     private static long Long(JsonElement e, params string[] path) => path.Aggregate(e, (x, p) => x.GetProperty(p)).GetInt64();
 
     [Fact]
+    [Trait("Requirement", "OWN-4")]
     public async Task Only_the_owner_may_preview_or_trim()
     {
         var (_, ca) = await app.Member();
@@ -77,6 +78,7 @@ public class FileTrimTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "OWN-4")]
     public async Task A_rule_that_makes_no_sense_is_refused()
     {
         var s = await NewSetup();
@@ -99,6 +101,7 @@ public class FileTrimTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "OWN-4")]
     public async Task Without_Delete_typed_exactly_nothing_is_trimmed()
     {
         var s = await NewSetup();
@@ -116,6 +119,7 @@ public class FileTrimTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "OWN-4")]
     public async Task The_preview_counts_what_the_trim_then_removes_and_changes_nothing()
     {
         var s = await NewSetup();
@@ -140,6 +144,7 @@ public class FileTrimTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "OWN-4")]
     public async Task Trimmed_files_are_gone_for_good_with_a_placeholder_and_a_notice_and_newer_ones_stay()
     {
         var s = await NewSetup();
@@ -210,6 +215,7 @@ public class FileTrimTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "OWN-4")]
     public async Task Kind_place_and_size_narrow_the_trim_and_an_untouched_conversation_gets_no_notice()
     {
         var s = await NewSetup();
@@ -244,6 +250,7 @@ public class FileTrimTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "OWN-4")]
     public async Task A_second_trim_of_the_same_rule_finds_nothing_and_writes_no_notice()
     {
         var s = await NewSetup();

@@ -6,6 +6,7 @@ namespace Gom.Tests;
 
 public class FramesTests
 {
+    // no requirement: the encoding of a frame
     [Fact]
     public void Vietnamese_text_goes_out_as_itself_not_as_escapes()
     {

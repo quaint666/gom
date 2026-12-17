@@ -96,6 +96,7 @@ public class InstallableTests(WebApplicationFactory<Program> factory) : IClassFi
     }
 
     [Fact]
+    [Trait("Requirement", "PLT-4")]
     public async Task The_service_worker_is_always_checked_with_the_server_and_leaves_the_api_and_the_socket_alone()
     {
         using var response = await factory.CreateClient().GetAsync("/sw.js", cancellationToken: TestContext.Current.CancellationToken);
@@ -108,6 +109,7 @@ public class InstallableTests(WebApplicationFactory<Program> factory) : IClassFi
     }
 
     [Fact]
+    [Trait("Requirement", "PLT-4")]
     public async Task Everything_the_service_worker_keeps_in_advance_exists()
     {
         var client = factory.CreateClient();

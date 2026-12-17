@@ -105,6 +105,7 @@ public class PushCryptoTests
     private static byte[] B(string s) => Base64Url.DecodeFromChars(s.Replace(" ", ""));
 
     [Fact]
+    [Trait("Requirement", "NOT-8")]
     public void Encryption_gives_RFC_8291s_example_byte_for_byte()
     {
         var sender = ECDiffieHellman.Create(new ECParameters
@@ -129,6 +130,7 @@ public class PushCryptoTests
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-8")]
     public void A_browser_key_must_be_a_point_on_P256()
     {
         using var real = new FakeBrowser();
@@ -141,6 +143,7 @@ public class PushCryptoTests
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-8")]
     public void The_signature_names_the_push_service_and_is_made_with_the_servers_key()
     {
         var (pub, priv) = WebPushCrypto.NewVapidKeys();
@@ -163,6 +166,7 @@ public class PushCryptoTests
     }
 
     [Theory]
+    [Trait("Requirement", "NOT-2")]
     [InlineData(0, 0, "Tin nhắn mới")]
     [InlineData(2, 0, "Đã gửi 2 ảnh")]
     [InlineData(0, 1, "Đã gửi 1 file")]
@@ -175,6 +179,7 @@ public class PushCryptoTests
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-2")]
     public void A_device_that_chose_the_words_sees_them_and_the_kind_of_message_when_there_are_none()
     {
         var text = new PushJob(Guid.NewGuid(), 5, Guid.NewGuid(), "Minh", 2, 0, Text: "ảnh hôm qua");
@@ -186,6 +191,7 @@ public class PushCryptoTests
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-2")]
     public void Someone_who_reads_English_gets_the_kind_of_message_in_English()
     {
         var en = Gom.Web.ServerText.En;
@@ -195,6 +201,7 @@ public class PushCryptoTests
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-2")]
     public void A_sticker_is_named_as_one()
     {
         var job = new PushJob(Guid.NewGuid(), 5, Guid.NewGuid(), "Minh", 0, 0, Sticker: true);
@@ -203,6 +210,7 @@ public class PushCryptoTests
     }
 
     [Theory]
+    [Trait("Requirement", "NOT-7")]
     [InlineData("https://fcm.googleapis.com/fcm/send/x", true)]
     [InlineData("https://jmt17.google.com/fcm/send/x", true)]
     [InlineData("https://evil-jmt17.google.com/fcm/send/x", false)]
@@ -227,6 +235,7 @@ public class PushCryptoTests
 public class PushOffTests(AppFixture app) : IClassFixture<AppFixture>
 {
     [Fact]
+    [Trait("Requirement", "NOT-8")]
     public async Task Without_keys_the_endpoints_say_there_is_nothing_here()
     {
         var (_, cookie) = await app.Member();
@@ -293,6 +302,7 @@ public class PushTests(PushFixture app) : IClassFixture<PushFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-1")]
     public async Task The_key_is_given_and_a_device_is_off_until_it_registers()
     {
         var (_, cookie) = await app.Member();
@@ -312,6 +322,7 @@ public class PushTests(PushFixture app) : IClassFixture<PushFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-7")]
     public async Task A_registration_with_a_foreign_address_bad_keys_or_an_unknown_level_is_refused()
     {
         var (_, cookie) = await app.Member();
@@ -339,6 +350,7 @@ public class PushTests(PushFixture app) : IClassFixture<PushFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-7")]
     public async Task The_same_browser_signed_in_again_moves_its_registration_to_the_new_session()
     {
         var (user, first) = await app.Member();
@@ -351,6 +363,7 @@ public class PushTests(PushFixture app) : IClassFixture<PushFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-2")]
     public async Task A_sticker_sent_is_notified_as_a_sticker()
     {
         var p = await Pair();
@@ -363,6 +376,7 @@ public class PushTests(PushFixture app) : IClassFixture<PushFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-2")]
     public async Task A_message_notifies_the_others_devices_with_who_and_where_and_not_its_words()
     {
         var p = await Pair();
@@ -392,6 +406,7 @@ public class PushTests(PushFixture app) : IClassFixture<PushFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-2")]
     public async Task At_the_nothing_level_a_notification_names_neither_person_nor_conversation()
     {
         var p = await Pair();
@@ -404,6 +419,8 @@ public class PushTests(PushFixture app) : IClassFixture<PushFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-6")]
+    [Trait("Requirement", "NOT-3")]
     public async Task Someone_who_muted_hears_nothing_until_a_mute_for_a_while_ends()
     {
         var p = await Pair();
@@ -561,6 +578,7 @@ public class PushTests(PushFixture app) : IClassFixture<PushFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-3")]
     public async Task Nobody_hears_of_a_message_from_before_they_joined()
     {
         var p = await Pair();
@@ -574,6 +592,7 @@ public class PushTests(PushFixture app) : IClassFixture<PushFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-3")]
     public async Task A_signed_out_or_run_out_session_and_a_disabled_account_hear_nothing()
     {
         var p = await Pair();
@@ -599,6 +618,7 @@ public class PushTests(PushFixture app) : IClassFixture<PushFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-14")]
     public async Task A_device_its_push_service_says_is_gone_is_forgotten_and_other_failures_keep_it()
     {
         var (a, ca) = await app.Member(); var (b, cb) = await app.Member();
@@ -642,6 +662,7 @@ public class PushTests(PushFixture app) : IClassFixture<PushFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-14")]
     public async Task A_push_service_that_hangs_does_not_slow_the_send()
     {
         var p = await Pair();
@@ -668,6 +689,7 @@ public class PushTests(PushFixture app) : IClassFixture<PushFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-2")]
     public async Task A_new_device_shows_the_words_unless_it_chooses_less_and_a_long_message_is_cut()
     {
         var p = await Pair();
@@ -688,6 +710,7 @@ public class PushTests(PushFixture app) : IClassFixture<PushFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-5")]
     public async Task A_message_taken_back_replaces_its_notification_on_the_devices_that_showed_its_words_only()
     {
         var p = await Pair();
@@ -714,6 +737,7 @@ public class PushTests(PushFixture app) : IClassFixture<PushFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-13")]
     [Trait("Requirement", "INV-9")]
     public async Task The_owner_hears_of_a_request_to_join_and_the_tap_opens_the_owner_s_page()
     {
@@ -730,6 +754,8 @@ public class PushTests(PushFixture app) : IClassFixture<PushFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-13")]
+    [Trait("Requirement", "OWN-5")]
     public async Task The_owner_hears_of_a_contact_message_without_its_words_and_the_tap_opens_the_owner_s_page()
     {
         var (_, owner) = await app.Owner();
@@ -748,6 +774,7 @@ public class PushTests(PushFixture app) : IClassFixture<PushFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-14")]
     public async Task Each_device_hears_in_its_person_s_language()
     {
         var p = await Pair();

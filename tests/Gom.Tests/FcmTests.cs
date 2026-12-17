@@ -22,6 +22,7 @@ public class FcmTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-7")]
     public async Task An_app_registers_on_its_session_at_its_level_and_registering_again_replaces_it()
     {
         var (user, cookie) = await app.Member();
@@ -33,6 +34,7 @@ public class FcmTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-7")]
     public async Task The_same_app_signed_in_again_moves_to_its_new_session()
     {
         var (user, first) = await app.Member();
@@ -44,6 +46,7 @@ public class FcmTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "CAL-21")]
     public async Task The_app_takes_the_place_of_the_browsers_notifications_on_its_session()
     {
         var (user, cookie) = await app.Member();
@@ -79,6 +82,7 @@ public class FcmTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-13")]
     public async Task Deleting_an_account_forgets_its_apps()
     {
         var (user, cookie) = await app.Member();
@@ -178,6 +182,7 @@ public class FcmTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-11")]
     public async Task A_message_goes_to_the_projects_address_high_priority_data_only_with_its_ttl_and_a_login_kept_for_the_hour()
     {
         var google = new FakeGoogle();

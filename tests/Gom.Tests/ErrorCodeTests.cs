@@ -32,6 +32,7 @@ public class ErrorCodeTests
         return codes;
     }
 
+    // no requirement: the server and the page agree on error codes
     [Fact]
     public void Every_code_the_server_sends_is_known_to_the_page_and_has_its_own_sentence()
     {

@@ -30,6 +30,8 @@ public class FcmMessageTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-11")]
+    [Trait("Requirement", "CAL-21")]
     public async Task A_message_wakes_the_other_persons_app_with_only_its_ids_and_never_the_writers()
     {
         var p = await Pair();
@@ -45,6 +47,8 @@ public class FcmMessageTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-6")]
+    [Trait("Requirement", "NOT-3")]
     public async Task A_muted_chat_wakes_no_app()
     {
         var p = await Pair();
@@ -57,6 +61,7 @@ public class FcmMessageTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-5")]
     public async Task A_message_taken_back_reaches_only_the_apps_that_show_words_at_normal_priority()
     {
         var p = await Pair();
@@ -74,6 +79,7 @@ public class FcmMessageTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-13")]
     [Trait("Requirement", "INV-9")]
     public async Task The_owners_app_hears_of_a_request_to_join_without_a_name()
     {
@@ -88,6 +94,7 @@ public class FcmMessageTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-12")]
     public async Task A_missed_call_reaches_the_app_once_as_its_stop_ringing_push()
     {
         var p = await Pair();
@@ -104,6 +111,7 @@ public class FcmMessageTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-14")]
     public async Task An_app_fcm_says_is_gone_is_forgotten_when_a_message_finds_it()
     {
         var p = await Pair();

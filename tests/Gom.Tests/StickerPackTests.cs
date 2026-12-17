@@ -61,6 +61,7 @@ public class StickerPackTests(AppFixture app) : IClassFixture<AppFixture>
     private static string Error(JsonElement json) => json.GetProperty("error").GetString()!;
 
     [Fact]
+    [Trait("Requirement", "MED-16")]
     public async Task Anyone_makes_a_pack_a_still_picture_becomes_a_small_WebP_with_its_transparency_and_only_the_maker_has_it_at_first()
     {
         var (a, ca) = await app.Member(); var (b, cb) = await app.Member();
@@ -109,6 +110,7 @@ public class StickerPackTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-16")]
     public async Task Taken_out_of_the_pack_it_cannot_be_sent_any_more_but_one_already_sent_still_draws()
     {
         var (a, ca) = await app.Member(); var (b, _) = await app.Member();
@@ -199,6 +201,7 @@ public class StickerPackTests(AppFixture app) : IClassFixture<AppFixture>
 
     /// <summary>A pack is found by being sent one of its stickers: shown, and saved, only to someone who can see that message.</summary>
     [Fact]
+    [Trait("Requirement", "MED-16")]
     public async Task A_pack_is_shown_and_saved_from_a_message_the_person_can_see_and_then_it_is_in_their_picker()
     {
         var (a, ca) = await app.Member(); var (b, cb) = await app.Member(); var (_, stranger) = await app.Member();
@@ -240,6 +243,7 @@ public class StickerPackTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-16")]
     public async Task A_pack_is_not_shown_from_a_deleted_message_or_after_the_maker_deletes_it()
     {
         var (a, ca) = await app.Member(); var (b, cb) = await app.Member();
@@ -257,6 +261,7 @@ public class StickerPackTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-16")]
     public async Task The_owner_sees_every_pack_and_its_maker_makes_one_standard_for_everyone_and_removes_one_entirely()
     {
         var (_, owner) = await app.Owner();

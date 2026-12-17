@@ -29,6 +29,7 @@ public class OwnLookTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SET-7")]
     public async Task Your_own_look_is_seen_by_you_alone_and_stays_when_the_shared_one_changes()
     {
         var (ca, cb, chat) = await Pair();
@@ -41,6 +42,7 @@ public class OwnLookTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SET-7")]
     public async Task Both_empty_follows_the_shared_one_again()
     {
         var (ca, _, chat) = await Pair();
@@ -52,6 +54,7 @@ public class OwnLookTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SET-7")]
     public async Task Your_own_look_writes_no_line_in_the_conversation()
     {
         var (ca, _, chat) = await Pair();

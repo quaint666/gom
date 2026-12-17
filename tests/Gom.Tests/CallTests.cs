@@ -233,6 +233,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
     // ---- who may call
 
     [Fact]
+    [Trait("Requirement", "CAL-1")]
     public async Task Only_friends_one_to_one()
     {
         var (a, ca) = await app.Member();
@@ -256,6 +257,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Theory]
+    [Trait("Requirement", "CAL-18")]
     [InlineData(0, Offer, "unsupported_version")]
     [InlineData(2, Offer, "unsupported_version")]
     [InlineData(1, "", "invalid_sdp")]
@@ -311,6 +313,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "CAL-18")]
     public async Task Starting_calls_fast_is_slowed()
     {
         var p = await Friends();
@@ -333,6 +336,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
     // ---- ringing and answering
 
     [Fact]
+    [Trait("Requirement", "CAL-2")]
     public async Task Every_device_of_the_person_called_rings_and_any_may_read_the_offer()
     {
         var p = await Friends();
@@ -356,6 +360,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "CAL-2")]
     public async Task The_first_device_to_answer_wins_and_the_others_stop_ringing()
     {
         var p = await Friends();
@@ -393,6 +398,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
     // ---- how calls end, and the line each leaves
 
     [Fact]
+    [Trait("Requirement", "CAL-7")]
     public async Task Declined_both_hear_it_and_the_line_is_not_unread()
     {
         var p = await Friends();
@@ -409,6 +415,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "CAL-7")]
     public async Task The_caller_giving_up_is_a_missed_call_unread_for_the_person_called_only()
     {
         var p = await Friends();
@@ -422,6 +429,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "CAL-2")]
     public async Task A_call_nobody_answers_in_time_is_missed()
     {
         var p = await Friends();
@@ -436,6 +444,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "CAL-2")]
     public async Task The_sweep_ends_a_call_that_rang_out()
     {
         var p = await Friends();
@@ -446,6 +455,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "CAL-7")]
     public async Task A_finished_call_says_how_long_it_lasted()
     {
         var p = await Friends();
@@ -468,6 +478,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "CAL-4")]
     public async Task A_side_gone_silent_ends_the_call_at_when_it_was_last_heard()
     {
         var p = await Friends();
@@ -486,6 +497,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "CAL-3")]
     public async Task Someone_in_a_call_is_busy_and_it_is_a_missed_call_for_them()
     {
         var p = await Friends();
@@ -509,6 +521,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "CAL-3")]
     public async Task Someone_in_a_call_cannot_start_another()
     {
         var p = await Friends();
@@ -522,6 +535,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "CAL-3")]
     public async Task Calling_someone_who_is_calling_you_shows_their_call()
     {
         var p = await Friends();
@@ -534,6 +548,8 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "CAL-4")]
+    [Trait("Requirement", "CAL-20")]
     public async Task Unfriending_or_signing_out_ends_the_call()
     {
         var p = await Friends();
@@ -579,6 +595,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
     // ---- records
 
     [Fact]
+    [Trait("Requirement", "CAL-20")]
     public async Task Deleting_an_account_takes_its_calls_and_their_lines()
     {
         var p = await Friends();
@@ -597,6 +614,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "CAL-20")]
     public async Task A_trim_of_old_messages_takes_the_call_records_with_their_lines()
     {
         var p = await Friends();
@@ -619,6 +637,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "CAL-7")]
     public async Task A_call_is_what_last_happened_in_the_list_and_the_chat_rises()
     {
         var p = await Friends();
@@ -642,6 +661,8 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-12")]
+    [Trait("Requirement", "CAL-16")]
     public async Task A_missed_call_is_told_to_the_person_called_even_in_a_muted_chat_and_names_nobody_at_the_quietest_level()
     {
         var p = await Friends();
@@ -667,6 +688,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-12")]
     public async Task Declined_and_answered_calls_notify_nobody()
     {
         var p = await Friends();
@@ -693,6 +715,8 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
         login.GetProperty("iceServers").EnumerateArray().Single(s => s.TryGetProperty("username", out _)).GetProperty("username").GetString()!;
 
     [Fact]
+    [Trait("Requirement", "CAL-8")]
+    [Trait("Requirement", "CAL-19")]
     public async Task Before_calling_a_device_gets_a_relay_login_for_three_hours_without_port_53_and_tagged_with_nothing_about_who()
     {
         var p = await Friends();
@@ -711,6 +735,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "CAL-8")]
     public async Task Both_sides_logins_are_taken_back_when_the_call_ends()
     {
         var p = await Friends();
@@ -727,6 +752,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "CAL-8")]
     public async Task A_login_no_call_claims_is_taken_back_a_minute_later_and_not_before()
     {
         var p = await Friends();
@@ -740,6 +766,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "CAL-8")]
     public async Task A_login_for_a_device_that_lost_the_race_to_answer_is_taken_back_and_the_winners_is_kept()
     {
         var p = await Friends();
@@ -758,6 +785,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "CAL-8")]
     public async Task A_login_is_only_for_a_call_I_may_make_one_ringing_for_me_or_one_I_am_in()
     {
         var p = await Friends();
@@ -788,6 +816,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "CAL-18")]
     public async Task Logins_are_counted_as_calls_are()
     {
         var p = await Friends();
@@ -799,6 +828,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "CAL-8")]
     public async Task When_the_relay_does_not_answer_the_device_gets_a_direct_connection_only_and_is_told()
     {
         var p = await Friends();
@@ -815,6 +845,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "CAL-8")]
     public async Task Logins_of_a_call_that_ended_without_this_server_hearing_are_taken_back_by_the_sweep()
     {
         var p = await Friends();
@@ -836,6 +867,8 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
     // ---- Waking the app (FCM; docs/voice-calls.md, decisions 25 to 27) ----
 
     [Fact]
+    [Trait("Requirement", "CAL-21")]
+    [Trait("Requirement", "CAL-15")]
     public async Task A_call_wakes_every_app_of_the_person_called_with_only_its_id_for_as_long_as_it_rings()
     {
         var p = await Friends();
@@ -853,6 +886,8 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "CAL-2")]
+    [Trait("Requirement", "CAL-21")]
     public async Task Answering_stops_the_other_apps_ringing_and_not_the_one_that_answered()
     {
         var p = await Friends();
@@ -869,6 +904,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Theory]
+    [Trait("Requirement", "CAL-21")]
     [InlineData("caller", "missed")]
     [InlineData("callee", "declined")]
     public async Task A_call_that_ends_while_ringing_stops_the_apps_ringing_and_says_how(string who, string outcome)
@@ -883,6 +919,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "CAL-3")]
     public async Task Someone_busy_is_not_rung_but_their_app_hears_of_the_missed_call()
     {
         var p = await Friends();
@@ -898,6 +935,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-14")]
     public async Task An_app_fcm_says_is_gone_is_forgotten()
     {
         var p = await Friends();
@@ -944,6 +982,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SET-9")]
     public async Task Me_says_whether_my_app_takes_calls_so_a_phones_browser_can_leave_the_ringing_to_it()
     {
         var (me, cookie) = await app.Member();
@@ -957,6 +996,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "CAL-15")]
     public async Task Someone_with_no_app_signed_in_cannot_be_called()
     {
         var (a, ca) = await app.Member();

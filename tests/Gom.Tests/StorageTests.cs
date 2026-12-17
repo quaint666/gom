@@ -43,6 +43,7 @@ public class StorageTests(AppFixture app) : IClassFixture<AppFixture>
     private static long Long(JsonElement e, params string[] path) => path.Aggregate(e, (x, p) => x.GetProperty(p)).GetInt64();
 
     [Fact]
+    [Trait("Requirement", "SEC-21")]
     public async Task Only_the_owner_sees_it_or_deletes_a_group()
     {
         var (_, ca) = await app.Member();
@@ -53,6 +54,7 @@ public class StorageTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "OWN-2")]
     public async Task Counts_what_was_sent_by_group_one_to_one_together_and_by_person()
     {
         var (a, ca) = await app.Member(); var (b, _) = await app.Member();
@@ -93,6 +95,7 @@ public class StorageTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "OWN-2")]
     public async Task A_one_to_one_chat_is_never_named_or_listed_on_its_own()
     {
         var (a, ca) = await app.Member(); var (b, _) = await app.Member();
@@ -109,6 +112,7 @@ public class StorageTests(AppFixture app) : IClassFixture<AppFixture>
     private static IEnumerable<Guid> GroupRowIds(JsonElement storage) => storage.GetProperty("groups").EnumerateArray().Select(g => g.GetProperty("id").GetGuid());
 
     [Fact]
+    [Trait("Requirement", "OWN-3")]
     public async Task A_group_nobody_is_in_shows_with_no_members_and_the_owner_can_delete_it_with_its_files()
     {
         var (a, ca) = await app.Member(); var (b, cb) = await app.Member();
@@ -134,6 +138,7 @@ public class StorageTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "OWN-3")]
     public async Task A_group_someone_is_in_or_a_one_to_one_chat_is_not_the_owners_to_delete()
     {
         var (a, ca) = await app.Member(); var (b, _) = await app.Member();

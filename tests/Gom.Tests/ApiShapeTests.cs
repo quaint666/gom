@@ -79,6 +79,7 @@ public class ApiShapeTests
     private static SortedSet<string> ServerFields(Type record) =>
         new(record.GetProperties().Select(p => JsonNamingPolicy.CamelCase.ConvertName(p.Name)), StringComparer.Ordinal);
 
+    // no requirement: the server and the page agree on field names
     [Fact]
     public void The_page_reads_each_record_the_server_sends_by_the_same_field_names()
     {

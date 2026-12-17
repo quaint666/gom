@@ -34,6 +34,7 @@ public class CoverTests(AppFixture app) : IClassFixture<AppFixture>
     private static async Task<string?> ErrorOf(HttpResponseMessage r) => (await AppFixture.Json(r)).GetProperty("error").GetString();
 
     [Theory]
+    [Trait("Requirement", "MED-13")]
     [InlineData(2400, 1800, 1600, 600)]   // taller than a cover: the middle strip, made smaller
     [InlineData(4000, 600, 1600, 600)]    // wider: the middle of the width
     [InlineData(800, 600, 800, 300)]      // small: never made bigger
@@ -51,10 +52,12 @@ public class CoverTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-13")]
     public void A_strip_zoomed_in_on_keeps_the_pixels_the_photo_has() =>
         Assert.Equal((1600, 600), Cut(Photo(4000, 3000), new CropArea(0, 0, 0.4)));
 
     [Fact]
+    [Trait("Requirement", "MED-13")]
     public async Task A_cover_set_is_kept_and_served_as_a_webp_that_can_be_kept_for_good()
     {
         var (_, ca) = await app.Member();
@@ -71,6 +74,7 @@ public class CoverTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Theory]
+    [Trait("Requirement", "MED-13")]
     [InlineData("?x=0&y=0&size=1", 800, 300, true)]
     [InlineData("?x=0&y=0.625&size=1", 800, 300, false)]
     [InlineData("?x=0&y=0.75&size=0.5", 400, 150, false)]
@@ -84,6 +88,7 @@ public class CoverTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-13")]
     public async Task A_strip_that_is_not_one_is_refused()
     {
         var (_, ca) = await app.Member();
@@ -92,6 +97,7 @@ public class CoverTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-13")]
     public async Task A_moving_picture_is_not_a_cover_and_a_still_gif_is()
     {
         var (_, ca) = await app.Member();
@@ -105,6 +111,7 @@ public class CoverTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-13")]
     public async Task Something_that_is_no_picture_is_refused()
     {
         var (_, ca) = await app.Member();
@@ -113,6 +120,7 @@ public class CoverTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "FRD-12")]
     public async Task The_cover_of_someone_whose_request_waits_for_my_answer_is_seen_on_their_card()
     {
         var (a, ca) = await app.Member(); var (b, cb) = await app.Member();
@@ -124,6 +132,7 @@ public class CoverTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-13")]
     public async Task Me_and_the_card_say_which_and_only_those_who_may_see_the_person_may_fetch_it()
     {
         var (a, ca) = await app.Member(); var (b, cb) = await app.Member(); var (_, stranger) = await app.Member();
@@ -141,6 +150,7 @@ public class CoverTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-13")]
     public async Task A_new_cover_replaces_the_old_ones_file_and_removing_it_leaves_none()
     {
         var (_, ca) = await app.Member();
@@ -158,6 +168,7 @@ public class CoverTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-2")]
     public async Task Another_sites_page_cannot_change_it()
     {
         var (_, ca) = await app.Member();

@@ -215,6 +215,7 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
 
     /// <summary>Who carries the traffic and how long backups keep deleted data are facts of one server: configuration only.</summary>
     [Fact]
+    [Trait("Requirement", "OPS-7")]
     public async Task The_proxy_and_the_backup_days_reach_the_privacy_page_only_when_set()
     {
         async Task<string> Page(string? proxy, string? days)

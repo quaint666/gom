@@ -39,6 +39,7 @@ public class NoticeTests(CallFixture app) : IClassFixture<CallFixture>
         (n.GetProperty("sender").GetString(), n.GetProperty("text").GetString(), n.GetProperty("seq").ValueKind == JsonValueKind.Null ? null : n.GetProperty("seq").GetInt64());
 
     [Fact]
+    [Trait("Requirement", "NOT-11")]
     public async Task It_gives_the_writer_the_words_and_the_number_for_a_stacked_notification_as_far_as_the_level_allows()
     {
         var p = await Pair();
@@ -58,6 +59,7 @@ public class NoticeTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-11")]
     public async Task In_a_group_the_words_come_without_the_name_in_front_and_a_message_taken_back_says_so()
     {
         var (a, ca) = await app.Member(); var (b, cb) = await app.Member();
@@ -76,6 +78,8 @@ public class NoticeTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-11")]
+    [Trait("Requirement", "NOT-2")]
     public async Task At_the_words_level_it_says_who_wrote_and_what()
     {
         var p = await Pair();
@@ -87,6 +91,8 @@ public class NoticeTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-11")]
+    [Trait("Requirement", "NOT-2")]
     public async Task At_the_name_level_it_names_the_writer_but_not_the_words()
     {
         var p = await Pair();
@@ -97,6 +103,8 @@ public class NoticeTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-11")]
+    [Trait("Requirement", "NOT-2")]
     public async Task At_the_nothing_level_or_with_no_app_it_names_nobody()
     {
         var p = await Pair();
@@ -136,6 +144,7 @@ public class NoticeTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-11")]
     public async Task In_a_group_the_title_is_the_group_and_the_writer_leads_the_words()
     {
         var (a, ca) = await app.Member();
@@ -153,6 +162,7 @@ public class NoticeTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-5")]
     public async Task A_message_taken_back_says_so_and_never_its_words()
     {
         var p = await Pair();
@@ -177,6 +187,7 @@ public class NoticeTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-11")]
     public async Task Someone_outside_the_chat_or_a_hidden_message_gets_nothing()
     {
         var p = await Pair();
@@ -208,6 +219,7 @@ public class NoticeTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-13")]
     public async Task The_owner_hears_who_asked_to_join_and_of_a_contact_message_and_nobody_else_does()
     {
         var (_, owner) = await app.Owner();
@@ -250,6 +262,7 @@ public class NoticeTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "CAL-16")]
     public async Task A_call_ringing_names_the_caller_and_opens_the_chat_and_nothing_names_nobody()
     {
         var (p, call) = await Ringing("words");

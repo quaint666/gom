@@ -36,6 +36,7 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
     private static async Task<string> ErrorOf(HttpResponseMessage r) => (await AppFixture.Json(r)).GetProperty("error").GetString()!;
 
     [Fact]
+    [Trait("Requirement", "MED-2")]
     public async Task A_member_uploads_a_photo_and_gets_a_smaller_webp_and_a_small_version_back()
     {
         var p = await NewPair();
@@ -80,6 +81,7 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-3")]
     [Trait("Requirement", "SEC-5")]
     public async Task A_file_is_kept_exactly_and_is_only_ever_a_download_whatever_it_is_called()
     {
@@ -120,6 +122,7 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-3")]
     public async Task A_file_with_an_odd_name_is_saved_under_a_clean_one()
     {
         var p = await NewPair();
@@ -137,6 +140,7 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-6")]
     public async Task A_stranger_can_neither_upload_to_a_conversation_nor_fetch_from_it_and_is_told_nothing()
     {
         var p = await NewPair();
@@ -151,6 +155,7 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-6")]
     public async Task Until_it_is_in_a_message_only_the_uploader_sees_it()
     {
         var p = await NewPair();
@@ -164,6 +169,7 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
     /// <summary>What putting it in a message will do (that step is built next): marks the upload as part of the message.</summary>
     /// <summary>A file whose first bytes say what sound it is, whatever its name.</summary>
     [Theory]
+    [Trait("Requirement", "MED-10")]
     [Trait("Requirement", "SEC-5")]
     [InlineData("4944330300000000000000000000", "audio/mpeg")]   // ID3 tags, then an MP3
     [InlineData("FFFB904400000000000000000000", "audio/mpeg")]   // an MPEG audio frame, no tags
@@ -194,6 +200,7 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-10")]
     public async Task A_file_named_like_sound_but_not_sound_never_plays()
     {
         var p = await NewPair();
@@ -217,6 +224,7 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-6")]
     public async Task Once_it_is_in_a_message_every_member_sees_it_and_a_stranger_still_does_not()
     {
         var p = await NewPair();
@@ -264,6 +272,8 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-2")]
+    [Trait("Requirement", "MED-3")]
     public async Task Too_big_is_refused_by_kind_a_file_over_its_limit_and_a_picture_over_its_own()
     {
         var p = await NewPair();
@@ -277,6 +287,7 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-4")]
     public async Task A_size_announced_up_front_is_refused_without_reading_it()
     {
         var p = await NewPair();
@@ -285,6 +296,7 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-4")]
     public async Task Reading_a_body_stops_at_the_limit_whatever_the_client_said_about_its_size()
     {
         Assert.Equal(new byte[10], await AttachmentFiles.ReadLimited(new MemoryStream(new byte[10]), 10, TestContext.Current.CancellationToken));   // exactly the limit is fine
@@ -327,6 +339,7 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "FRD-8")]
     public async Task Two_who_stopped_being_friends_cannot_upload_in_their_old_one_to_one_chat()
     {
         var p = await NewPair();
@@ -338,6 +351,7 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-5")]
     public async Task A_flood_of_uploads_is_slowed_with_a_wait_time()
     {
         var p = await NewPair();
@@ -357,6 +371,7 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-4")]
     public async Task A_picture_needing_more_memory_than_there_is_for_pictures_is_turned_away_in_words_not_allowed_to_bring_the_site_down()
     {
         var p = await NewPair();
@@ -370,6 +385,7 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-4")]
     public async Task When_the_picture_memory_is_all_in_use_an_upload_waits_its_time_and_then_says_it_is_busy()
     {
         var p = await NewPair();
@@ -388,6 +404,7 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-4")]
     public async Task When_the_memory_for_bytes_being_received_is_all_in_use_even_a_small_file_waits_its_time_and_then_says_it_is_busy()
     {
         var p = await NewPair();
@@ -403,6 +420,7 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-18")]
     public async Task As_set_up_by_default_pictures_are_made_one_at_a_time()
     {
         using var asSetUp = app.Factory.WithWebHostBuilder(b => b.UseSetting("Uploads:ImageWaitSeconds", "0"));
@@ -416,6 +434,7 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-4")]
     public async Task Memory_is_given_back_after_every_kind_of_upload_including_failed_ones()
     {
         var p = await NewPair();
@@ -440,6 +459,7 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-5")]
     public async Task A_person_may_upload_only_so_much_in_a_day_copies_included_and_the_oldest_day_falls_away()
     {
         var p = await NewPair();

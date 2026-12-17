@@ -248,6 +248,7 @@ public class AnnouncementTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "OWN-9")]
     public async Task The_owners_clearing_everywhere_keeps_the_channel_unless_asked_to_take_it()
     {
         var channel = await Channel();
