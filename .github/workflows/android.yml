@@ -1,6 +1,6 @@
 # Gom's Android app (android/).
 #
-# Every pull request and push to main that touches the app (or VERSION, its version name) lints it, runs its unit tests
+# Every pull request and push to main that touches the app (or VERSION, its version name, or a page script its tests read) lints it, runs its unit tests
 # and builds both flavours' debug APKs. It holds no secrets: the server's address is a placeholder and the Firebase
 # values are left out, so these builds have notifications off and are for checking only, never for a phone. The builds
 # people install are made outside CI (docs/android.md).
@@ -14,12 +14,22 @@ on:
       - "android/**"
       - "VERSION"
       - ".github/workflows/android.yml"
+      # The app's tests read these, to keep its timings and limits the same as the pages' (ProtocolTest.kt).
+      - "src/Gom.Web/Scripts/api.ts"
+      - "src/Gom.Web/Scripts/main.ts"
+      - "src/Gom.Web/Scripts/calls/**"
+      - "src/Gom.Web/Scripts/zoom.tsx"
   push:
     branches: [main]
     paths:
       - "android/**"
       - "VERSION"
       - ".github/workflows/android.yml"
+      # The app's tests read these, to keep its timings and limits the same as the pages' (ProtocolTest.kt).
+      - "src/Gom.Web/Scripts/api.ts"
+      - "src/Gom.Web/Scripts/main.ts"
+      - "src/Gom.Web/Scripts/calls/**"
+      - "src/Gom.Web/Scripts/zoom.tsx"
 
 permissions:
   contents: read

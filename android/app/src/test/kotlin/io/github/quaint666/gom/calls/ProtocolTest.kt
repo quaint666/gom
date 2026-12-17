@@ -36,7 +36,7 @@ class ProtocolTest {
 
     @Test
     fun the_version_and_timings_are_the_pages() {
-        val call = page("calls/call.ts")
+        val call = page("calls/call.tsx")
         assertEquals(constant(page("api.ts"), "CALL_PROTOCOL"), CallProtocol.VERSION.toLong())
         assertEquals(constant(call, "GATHER_MS"), CallProtocol.GATHER_MS)
         assertEquals(constant(call, "ENDED_MS"), CallProtocol.ENDED_MS)
@@ -79,7 +79,7 @@ class ProtocolTest {
 
     @Test
     fun a_shared_screen_is_zoomed_as_far_as_the_page_zooms_a_picture() {
-        assertEquals(constant(page("zoom.ts"), "ZOOM_MAX"), CallProtocol.SCREEN_ZOOM_MAX.toLong())
+        assertEquals(constant(page("zoom.tsx"), "ZOOM_MAX"), CallProtocol.SCREEN_ZOOM_MAX.toLong())
     }
 
     @Test
