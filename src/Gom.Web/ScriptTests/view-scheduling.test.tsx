@@ -6,6 +6,7 @@ import { mountNewGroup } from '../Scripts/pages/newgroup.js';
 import { mountReset } from '../Scripts/pages/reset.js';
 import { mountSignIn } from '../Scripts/pages/signin.js';
 import { mountSignUp } from '../Scripts/pages/signup.js';
+import { mountStorage } from '../Scripts/pages/storage.js';
 import { fakeApi, fill, flush, ok } from './helpers.js';
 
 /**
@@ -62,6 +63,38 @@ describe('with the browser\'s timing', () => {
     submitTwice(root.querySelector('form')!);
     await tick();
     expect(reset).toHaveBeenCalledTimes(1);
+  });
+
+  it('UX-2: the storage page deletes a group, previews and trims once when tapped twice in the same instant', async () => {
+    const none = { count: 0, bytes: 0 };
+    const found = { pictures: { count: 1, bytes: 1 }, videos: none, files: none, messages: 1, conversations: 1, before: '2026-01-02T00:00:00+00:00' };
+    const never = () => new Promise<never>(() => {});
+    const deleteEmptyGroup = vi.fn(never), trimFiles = vi.fn(never), trimMessages = vi.fn(never);
+    const trimPreview = vi.fn(async () => ok(found)), trimMessagesPreview = vi.fn(async () => ok(found));
+    mountStorage(root, fakeApi({
+      me: vi.fn(async () => ok({ isOwner: true })),
+      storage: vi.fn(async () => ok({ disk: null, database: 1, uploadsFolder: null, pictures: none, videos: none, files: none,
+        direct: { conversations: 0, messages: 0, files: 0, bytes: 0 }, groups: [{ id: 'g', title: 't', members: 0, messages: 0, files: 0, bytes: 0 }], people: [] })),
+      deleteEmptyGroup, trimFiles, trimMessages, trimPreview, trimMessagesPreview,
+    }), vi.fn());
+    await tick();
+    const el = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
+    const twice = async (s: string) => { el(s).click(); el(s).click(); await tick(); };
+    el('[data-delete-group]').click(); await tick();
+    await twice('[data-confirm-delete]');
+    expect(deleteEmptyGroup).toHaveBeenCalledTimes(1);
+
+    for (const [form, opener, preview, run] of [['trim', 'data-open-trim-files', trimPreview, trimFiles], ['mtrim', 'data-open-trim-messages', trimMessagesPreview, trimMessages]] as const) {
+      el(`[${opener}]`).click(); await tick();
+      const day = el<HTMLInputElement>(`#${form}-day`);
+      day.value = '2026-01-01'; day.dispatchEvent(new Event('change', { bubbles: true })); await tick();
+      await twice(`[data-${form}-preview]`);
+      expect(preview).toHaveBeenCalledTimes(1);
+      fill(root, `#${form}-confirm`, 'Delete'); await tick();
+      await twice(`[data-${form}-confirm]`);
+      expect(run).toHaveBeenCalledTimes(1);
+      el('[data-storage-back]').click(); await tick();
+    }
   });
 
   it('the friend request button sends once when tapped twice in the same instant', async () => {
