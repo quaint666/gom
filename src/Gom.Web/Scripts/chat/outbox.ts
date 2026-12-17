@@ -27,7 +27,7 @@ export function createOutbox(page: Page, chat: OutboxContext) {
   function persist(): void {
     if (store === null) return;
     store.save([...chat.threads].flatMap(([id, t]) => t.pending
-      .map((p) => ({ ...(p.state === 'failed' && p.error ? { failed: p.error } : {}), conversation: id, clientId: p.clientId, body: p.body, createdAt: p.createdAt, ...(p.reply ? { replyTo: p.reply } : {}), ...(p.attachments && p.attachments.length > 0 ? { attachments: p.attachments } : {}), ...(p.sticker ? { sticker: p.sticker } : {}), ...(p.mentions && p.mentions.length > 0 ? { mentions: p.mentions } : {}) }))));
+      .map((p) => ({ ...(p.state === 'failed' && p.error ? { failed: p.error } : {}), conversation: id, clientId: p.clientId, body: p.body, createdAt: p.createdAt, ...(p.reply ? { replyTo: p.reply } : {}), ...(p.attachments && p.attachments.length > 0 ? { attachments: p.attachments } : {}), ...(p.sticker ? { sticker: p.sticker } : {}), ...(p.mentions && p.mentions.length > 0 ? { mentions: p.mentions } : {}), ...(p.noMentions ? { noMentions: true } : {}) }))));
   }
 
   /** Puts a message of yours in the conversation, as the answer if one is being written, and sends it. */
@@ -61,6 +61,7 @@ export function createOutbox(page: Page, chat: OutboxContext) {
         update();
         const files = p.attachments?.map((a) => a.id) ?? [];
         const result = p.sticker ? await api.sendSticker(id, p.clientId, p.sticker, p.reply?.id)
+          : p.noMentions ? await api.send(id, p.clientId, p.body, p.reply?.id, files.length > 0 ? files : undefined, undefined, true)
           : p.mentions && p.mentions.length > 0 ? await api.send(id, p.clientId, p.body, p.reply?.id, files.length > 0 ? files : undefined, p.mentions)
           : files.length > 0 ? await api.send(id, p.clientId, p.body, p.reply?.id, files) : await api.send(id, p.clientId, p.body, p.reply?.id);
         if (result.ok) {
@@ -137,7 +138,7 @@ export function createOutbox(page: Page, chat: OutboxContext) {
       if (!chat.has(item.conversation)) continue;   // no longer in that conversation: let it go
       addPending(chat.thread(item.conversation), {
         id: item.clientId, clientId: item.clientId, seq: 0, conversationId: item.conversation,
-        sender: { id: me.id, displayName: me.displayName }, body: item.body, createdAt: item.createdAt, ...(item.failed ? { state: 'failed' as const, error: item.failed } : { state: 'queued' as const }), ...(item.replyTo ? { reply: item.replyTo } : {}), ...(item.attachments && item.attachments.length > 0 ? { attachments: item.attachments } : {}), ...(item.sticker ? { sticker: item.sticker } : {}), ...(item.mentions && item.mentions.length > 0 ? { mentions: item.mentions } : {}),
+        sender: { id: me.id, displayName: me.displayName }, body: item.body, createdAt: item.createdAt, ...(item.failed ? { state: 'failed' as const, error: item.failed } : { state: 'queued' as const }), ...(item.replyTo ? { reply: item.replyTo } : {}), ...(item.attachments && item.attachments.length > 0 ? { attachments: item.attachments } : {}), ...(item.sticker ? { sticker: item.sticker } : {}), ...(item.mentions && item.mentions.length > 0 ? { mentions: item.mentions } : {}), ...(item.noMentions ? { noMentions: true } : {}),
       });
     }
     persist();

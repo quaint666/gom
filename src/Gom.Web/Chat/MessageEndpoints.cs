@@ -14,7 +14,7 @@ namespace Gom.Web.Chat;
 /// <summary>Sending a message, and what a message may contain. The database is the truth; nothing here depends on a live connection.</summary>
 public static class MessageEndpoints
 {
-    public sealed record SendRequest(string? ClientId, string? Body, Guid? ReplyTo = null, List<Guid>? Attachments = null, string? Sticker = null, List<Guid>? Mentions = null);
+    public sealed record SendRequest(string? ClientId, string? Body, Guid? ReplyTo = null, List<Guid>? Attachments = null, string? Sticker = null, List<Guid>? Mentions = null, bool NoMentions = false);
     /// <summary>The hard stop in UTF-16 units (the column size). A single "character" can be an endless run of combining marks, so counting characters alone is not enough.</summary>
     /// <summary>The longest message in UTF-16 units: the check before the real count, and the column's length.</summary>
     public const int MaxUnits = 16000;
@@ -92,7 +92,8 @@ public static class MessageEndpoints
             return Error(StatusCodes.Status429TooManyRequests, "too_many_messages");
         }
 
-        var (mentioned, mentionsAll) = await Mentions.Resolve(db, id, kind, me, body, request.Mentions, ct);
+        // A message passed on says so with NoMentions: its words are someone else's, "@all" included. Nothing is kept of it (no trace of where it came from).
+        var (mentioned, mentionsAll) = request.NoMentions ? ([], false) : await Mentions.Resolve(db, id, kind, me, body, request.Mentions, ct);
         var now = clock.GetUtcNow();
         Message message;
         // One transaction: take the next number, store the message and its event, move the sender's read position. Then commit.
