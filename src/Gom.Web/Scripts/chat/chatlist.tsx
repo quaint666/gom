@@ -40,9 +40,9 @@ export type ListShown =
   | { kind: 'found'; directs: Conversation[]; others: Person[]; groups: Conversation[]; hidden: Conversation[] };
 
 /** A conversation's picture: a megaphone for the announcements, else its picture or initials. */
-export const ChatAvatar = ({ c }: { c: Conversation }) => c.kind === 'announce'
-  ? <div class="av a1" aria-hidden="true">{icons.megaphone()}</div>
-  : <Avatar name={c.title ?? '?'} picture={c.kind === 'group' ? c.avatar : c.peer?.avatar} />;
+export const ChatAvatar = ({ c, big = false }: { c: Conversation; big?: boolean }) => c.kind === 'announce'
+  ? <div class={`av a1 ${big ? 'xl' : ''}`} aria-hidden="true">{icons.megaphone()}</div>
+  : <Avatar name={c.title ?? '?'} picture={c.kind === 'group' ? c.avatar : c.peer?.avatar} big={big} />;
 
 function preview(c: Conversation, list: ListContext): ComponentChildren {
   if (c.wordsHidden === true && c.kind !== 'announce') return say.chat.wordsHidden;
