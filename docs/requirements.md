@@ -123,6 +123,11 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - MSG-38  Your own message MUST offer one "Gỡ", which then asks which of recalling it for everyone and deleting it for yourself, each saying what others will see. (D 2026-12-14)
 - MSG-39  A conversation open at the bottom MUST keep its newest 300 messages: once it holds more than 400 the oldest MUST be dropped and "Tải tin cũ hơn" MUST bring them back, but never while the person reads further up. (D 2026-12-15)
 - MSG-40  When the keyboard shortens the window, a chat whose newest messages were in view MUST keep them in view. (D 2026-12-09)
+- MSG-41  Opening a conversation with unread messages MUST show the first unread one at the top, under a divider; with none, or when it is further back than what is loaded, the conversation MUST open at the newest. (H 2026-12-17)
+- MSG-42  While the newest message is in view, a new one MUST be brought into view. (H 2026-12-17)
+- MSG-43  While a person is reading further up, a new message MUST NOT move what they see; a button MUST say how many are new and go to them. (H 2026-12-17)
+- MSG-44  Sending a message MUST take the conversation to the newest. (H 2026-12-17)
+- MSG-45  Loading older messages MUST keep the message being read where it is. (H 2026-12-17)
 
 ## DLV — Live delivery
 
