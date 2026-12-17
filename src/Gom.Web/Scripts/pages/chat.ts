@@ -169,8 +169,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     peopleChanged: () => { people.clear(); if (openId !== null) void loadPeople(openId); void refreshList(); }, signIn: () => go('/sign-in'),
   });
   const forward = createForward(page, {
-    me: () => me, shownChats: () => shownChats(), chats: () => chats ?? [], hiddenMatches: (words) => hiddenMatches(words), hiddenLabel: () => hiddenLabel(),
-    avatar: (c) => chatAvatar(c), title: (id) => chatOf(id)?.title ?? '', thread: (id) => threadOf(id), persist: () => outbox.persist(), flush: (id) => outbox.flush(id),
+    me: () => me, shownChats: () => shownChats(), chats: () => chats ?? [], hiddenMatches: (words) => hiddenMatches(words),
+    title: (id) => chatOf(id)?.title ?? '', thread: (id) => threadOf(id), persist: () => outbox.persist(), flush: (id) => outbox.flush(id),
     open: (id) => open(id), setDraft: (id, text) => setDraft(id, text), addFiles: (id, files) => tray.add(id, files),
     closeMenu: () => { menu = null; }, note: (words) => { notice = words; }, signIn: () => go('/sign-in'),
   });
@@ -294,7 +294,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   const visibleChats = (): Conversation[] => shownChats().filter((c) => matches(c.title ?? '', filter));
   /** Hidden conversations whose name matches what is typed: found by a search only, never listed with nothing typed. */
   const hiddenMatches = (q: string): Conversation[] => q.trim() === '' ? [] : (chats ?? []).filter((c) => c.hidden === true && matches(c.title ?? '', q));
-  const hiddenLabel = () => html`<h3 class="hidden-label" data-hidden-label>${say.chat.hiddenLabel}</h3>`;
 
   /** The browser can say it is offline long before the socket notices (up to a minute and a half): either one shows the bar. */
   const isOffline = (): boolean => offline || !navigator.onLine;

@@ -1,14 +1,14 @@
-import { render } from 'lit-html';
+import { render } from 'preact';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { lookPicker, type LookPicker, type LookTab } from '../Scripts/lookpicker.js';
+import { LookPicker, type LookPickerProps, type LookTab } from '../Scripts/view/lookpicker.js';
 import { PALETTES, PATTERNS } from '../Scripts/theme.js';
 
 const box = document.createElement('div');
 afterEach(() => { render(null, box); localStorage.clear(); });
 
-function draw(over: Partial<LookPicker> = {}) {
-  const o: LookPicker = { tab: 'colour', onTab: vi.fn(), palette: 'ngoc', pattern: 'plain', each: false, onPalette: vi.fn(), onPattern: vi.fn(), ...over };
-  render(lookPicker(o), box);
+function draw(over: Partial<LookPickerProps> = {}) {
+  const o: LookPickerProps = { tab: 'colour', onTab: vi.fn(), palette: 'ngoc', pattern: 'plain', each: false, onPalette: vi.fn(), onPattern: vi.fn(), ...over };
+  render(<LookPicker {...o} />, box);
   return o;
 }
 const values = (selector: string) => [...box.querySelectorAll<HTMLInputElement>(`${selector} input`)].map((i) => i.value);

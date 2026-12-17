@@ -1,14 +1,28 @@
 import { say } from '../say.js';
 import { PALETTES, PATTERNS, storedPalette, storedPattern, type Palette, type Pattern } from '../theme.js';
-import type { LookPicker as LookPickerProps, LookTab } from '../lookpicker.js';
 
-export type { LookTab };
+/** The two groups of choices: the colour pair, and the background behind the messages. */
+export type LookTab = 'colour' | 'pattern';
+
+export interface LookPickerProps {
+  tab: LookTab;
+  onTab: (tab: LookTab) => void;
+  /** What is chosen; null is "each person's own", which only a conversation's look has. */
+  palette: Palette | null;
+  pattern: Pattern | null;
+  /** Whether "each person's own" is offered first in each group (a conversation's look, not Settings). */
+  each: boolean;
+  /** What the "each" choice is called: "each person's own" for the shared look, "the same as everyone's" for your own. */
+  eachLabel?: string;
+  disabled?: boolean;
+  onPalette: (palette: Palette | null) => void;
+  onPattern: (pattern: Pattern | null) => void;
+}
 
 /**
  * Colour and background, chosen by sight: a small preview of a conversation in the choice, two tabs, and the open tab's dots or
  * tiles in a box that scrolls (the tabs, the preview and the caption stay where they are). Names are for screen readers and the
- * caption; the dots and tiles carry none. Settings and a conversation's own look both draw it. (`lookpicker.ts` is the same for the
- * conversation's look, until that part moves.)
+ * caption; the dots and tiles carry none. Settings and a conversation's own look both draw it.
  */
 export function LookPicker(o: LookPickerProps) {
   const shownPalette = o.palette ?? storedPalette();

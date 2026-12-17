@@ -1,9 +1,9 @@
-import { html, nothing, type TemplateResult } from 'lit-html';
-import { live as liveValue } from 'lit-html/directives/live.js';
-import { repeat } from 'lit-html/directives/repeat.js';
+import { nothing } from 'lit-html';
 import type { Attachment, Conversation, User } from '../api.js';
 import { takeShareFiles, type AppShare } from '../app.js';
-import * as icons from '../icons.js';
+import * as icons from '../view/icons.js';
+import { inLit } from '../view/inlit.js';
+import { ChatAvatar } from './chatlist.js';
 import { limits } from '../limits.js';
 import { dismissDialog } from '../motion.js';
 import { say } from '../say.js';
@@ -24,8 +24,6 @@ export interface ForwardContext {
   shownChats(): Conversation[];
   chats(): Conversation[];
   hiddenMatches(words: string): Conversation[];
-  hiddenLabel(): TemplateResult;
-  avatar(c: Conversation): TemplateResult;
   title(conversation: string): string;
   thread(conversation: string): Thread;
   persist(): void;
@@ -63,37 +61,39 @@ export function createForward(page: Page, chat: ForwardContext) {
     const cancel = () => { if (!f.busy) dismissDialog(root.querySelector('[data-forward-panel]'), () => { forwarding = null; update(); }); };
     const pickRow = (c: Conversation) => {
       const on = f.picked.includes(c.id);
-      return html`<li><label class="fwd-row">
-        <input type="checkbox" data-forward-pick=${c.id} .checked=${on} ?disabled=${f.busy || (!on && full)}
-          @change=${(e: Event) => { const yes = (e.target as HTMLInputElement).checked; f.picked = yes ? [...f.picked.filter((x) => x !== c.id), c.id] : f.picked.filter((x) => x !== c.id); update(); }}>
-        ${chat.avatar(c)}<span>${c.title ?? '…'}</span></label></li>`;
+      return <li key={c.id}><label class="fwd-row">
+        <input type="checkbox" data-forward-pick={c.id} checked={on} disabled={f.busy || (!on && full)}
+          onChange={(e) => { const yes = e.currentTarget.checked; f.picked = yes ? [...f.picked.filter((x) => x !== c.id), c.id] : f.picked.filter((x) => x !== c.id); update(); }} />
+        <ChatAvatar c={c} /><span>{c.title ?? '…'}</span></label></li>;
     };
-    return html`
-      <dialog class="fwd" aria-labelledby="fwd-title" data-forward-panel data-modal @close=${cancel}
-        @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); cancel(); } }}>
-        <header class="fwd-head"><h2 id="fwd-title">${say.chat.forward}</h2>
-          <button class="ib" type="button" data-close-forward aria-label=${say.common.close} @click=${cancel}>${icons.close()}</button></header>
+    return (
+      <dialog class="fwd" aria-labelledby="fwd-title" data-forward-panel="" data-modal="" onClose={cancel}
+        onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); cancel(); } }}>
+        <header class="fwd-head"><h2 id="fwd-title">{say.chat.forward}</h2>
+          <button class="ib" type="button" data-close-forward="" aria-label={say.common.close} onClick={cancel}>{icons.close()}</button></header>
         <div class="fwd-what">
-          ${f.sticker === null ? nothing : html`<img class="fw-stk" src=${stickerUrl(f.sticker)} alt=${say.common.stickerNamed(stickerName(f.sticker))} width="64" height="64">`}
-          ${f.body === '' ? nothing : html`<p class="fw-text">${clip(f.body, CLIP.forward)}</p>`}
-          ${what === '' ? nothing : html`<p class="hint">${what}</p>`}
+          {f.sticker === null ? null : <img class="fw-stk" src={stickerUrl(f.sticker)} alt={say.common.stickerNamed(stickerName(f.sticker))} width="64" height="64" />}
+          {f.body === '' ? null : <p class="fw-text">{clip(f.body, CLIP.forward)}</p>}
+          {what === '' ? null : <p class="hint">{what}</p>}
         </div>
-        <div class="searchfield input">${icons.search()}
-          <input type="search" aria-label=${say.common.searchChats} placeholder=${say.common.search} autocomplete="off" maxlength=${limits().nameChars} data-forward-search
-            .value=${liveValue(f.q)} @input=${(e: Event) => { f.q = (e.target as HTMLInputElement).value; update(); }}></div>
-        ${shown.length === 0 && found.length === 0 ? html`<p class="hint" data-forward-none>${say.chat.noChatsFound}</p>` : html`
+        <div class="searchfield input">{icons.search()}
+          <input type="search" aria-label={say.common.searchChats} placeholder={say.common.search} autocomplete="off" maxlength={limits().nameChars} data-forward-search=""
+            value={f.q} onInput={(e) => { f.q = e.currentTarget.value; update(); }} /></div>
+        {shown.length === 0 && found.length === 0 ? <p class="hint" data-forward-none="">{say.chat.noChatsFound}</p> : (
           <div class="fwd-list">
-          ${shown.length === 0 ? nothing : html`<ul class="rows">${repeat(shown, (c) => c.id, pickRow)}</ul>`}
-          ${found.length === 0 ? nothing : html`${chat.hiddenLabel()}<ul class="rows" data-hidden-list>${repeat(found, (c) => c.id, pickRow)}</ul>`}</div>`}
-        ${full ? html`<p class="hint" data-forward-full>${say.chat.forwardMax(FORWARD_MAX)}</p>` : nothing}
-        <textarea class="fwd-note" rows="2" aria-label=${say.chat.forwardNote} placeholder=${say.chat.forwardNotePlaceholder} maxlength=${limits().messageChars} data-forward-note
-          .value=${liveValue(f.note)} @input=${(e: Event) => { f.note = (e.target as HTMLTextAreaElement).value; }}></textarea>
+            {shown.length === 0 ? null : <ul key="shown" class="rows">{shown.map(pickRow)}</ul>}
+            {found.length === 0 ? null : <><h3 class="hidden-label" data-hidden-label="">{say.chat.hiddenLabel}</h3><ul class="rows" data-hidden-list="">{found.map(pickRow)}</ul></>}
+          </div>)}
+        {full ? <p class="hint" data-forward-full="">{say.chat.forwardMax(FORWARD_MAX)}</p> : null}
+        <textarea class="fwd-note" rows={2} aria-label={say.chat.forwardNote} placeholder={say.chat.forwardNotePlaceholder} maxlength={limits().messageChars} data-forward-note=""
+          value={f.note} onInput={(e) => { f.note = e.currentTarget.value; }} />
         <footer class="fwd-foot">
-          <button class="btn secondary" type="button" data-cancel-forward ?disabled=${f.busy} @click=${cancel}>${say.common.cancel}</button>
-          <button class="btn" type="button" data-forward-send ?disabled=${f.busy || f.picked.length === 0} @click=${() => void sendForward()}>
-            ${say.chat.forward}${f.picked.length > 0 ? ` (${f.picked.length})` : ''}</button>
+          <button class="btn secondary" type="button" data-cancel-forward="" disabled={f.busy} onClick={cancel}>{say.common.cancel}</button>
+          <button class="btn" type="button" data-forward-send="" disabled={f.busy || f.picked.length === 0} onClick={() => void sendForward()}>
+            {say.chat.forward}{f.picked.length > 0 ? ` (${f.picked.length})` : ''}</button>
         </footer>
-      </dialog>`;
+      </dialog>
+    );
   };
 
   /**
@@ -106,25 +106,26 @@ export function createForward(page: Page, chat: ForwardContext) {
     const files = s.share.files.length - pictures;
     const what = [pictures > 0 ? say.chat.pictureCount(pictures) : '', files > 0 ? say.chat.fileCount(files) : ''].filter((x) => x !== '').join(', ');
     const cancel = () => { if (!s.busy) dismissDialog(root.querySelector('[data-share-panel]'), () => { sharing = null; deps.shares?.done(); update(); }); };
-    return html`
-      <dialog class="fwd" aria-labelledby="share-title" data-share-panel data-modal @close=${cancel}
-        @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); cancel(); } }}>
-        <header class="fwd-head"><h2 id="share-title">${say.chat.shareTitle}</h2>
-          <button class="ib" type="button" data-close-share aria-label=${say.common.close} @click=${cancel}>${icons.close()}</button></header>
+    return (
+      <dialog class="fwd" aria-labelledby="share-title" data-share-panel="" data-modal="" onClose={cancel}
+        onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); cancel(); } }}>
+        <header class="fwd-head"><h2 id="share-title">{say.chat.shareTitle}</h2>
+          <button class="ib" type="button" data-close-share="" aria-label={say.common.close} onClick={cancel}>{icons.close()}</button></header>
         <div class="fwd-what">
-          ${s.share.text.trim() === '' ? nothing : html`<p class="fw-text">${clip(s.share.text, CLIP.forward)}</p>`}
-          ${what === '' ? nothing : html`<p class="hint">${what}</p>`}
+          {s.share.text.trim() === '' ? null : <p class="fw-text">{clip(s.share.text, CLIP.forward)}</p>}
+          {what === '' ? null : <p class="hint">{what}</p>}
         </div>
-        <div class="searchfield input">${icons.search()}
-          <input type="search" aria-label=${say.common.searchChats} placeholder=${say.common.search} autocomplete="off" maxlength=${limits().nameChars} data-share-search
-            .value=${liveValue(s.q)} @input=${(e: Event) => { s.q = (e.target as HTMLInputElement).value; update(); }}></div>
-        ${shown.length === 0 ? html`<p class="hint" data-share-none>${say.chat.noChatsFound}</p>` : html`
-          <div class="fwd-list"><ul class="rows">${repeat(shown, (c) => c.id, (c) => html`<li>
-            <button class="fwd-row" type="button" data-share-pick=${c.id} ?disabled=${s.busy} @click=${() => void shareInto(c.id)}>${chat.avatar(c)}<span>${c.title ?? '…'}</span></button></li>`)}</ul></div>`}
+        <div class="searchfield input">{icons.search()}
+          <input type="search" aria-label={say.common.searchChats} placeholder={say.common.search} autocomplete="off" maxlength={limits().nameChars} data-share-search=""
+            value={s.q} onInput={(e) => { s.q = e.currentTarget.value; update(); }} /></div>
+        {shown.length === 0 ? <p class="hint" data-share-none="">{say.chat.noChatsFound}</p> : (
+          <div class="fwd-list"><ul class="rows">{shown.map((c) => <li key={c.id}>
+            <button class="fwd-row" type="button" data-share-pick={c.id} disabled={s.busy} onClick={() => void shareInto(c.id)}><ChatAvatar c={c} /><span>{c.title ?? '…'}</span></button></li>)}</ul></div>)}
         <footer class="fwd-foot">
-          <button class="btn secondary" type="button" data-cancel-share ?disabled=${s.busy} @click=${cancel}>${say.common.cancel}</button>
+          <button class="btn secondary" type="button" data-cancel-share="" disabled={s.busy} onClick={cancel}>{say.common.cancel}</button>
         </footer>
-      </dialog>`;
+      </dialog>
+    );
   };
 
   /** Opens the dialog for passing on these words, pictures and files, or a sticker (a whole message, or one picture from the viewer). */
@@ -230,7 +231,7 @@ export function createForward(page: Page, chat: ForwardContext) {
     start: startForward,
     /** Something another app shared: the person picks where it goes. */
     share(share: AppShare): void { sharing = { share, q: '', busy: false }; update(); },
-    view: () => forwarding === null ? nothing : forwardPanel(forwarding),
-    shareView: () => sharing === null ? nothing : sharePanel(sharing),
+    view: () => forwarding === null ? nothing : inLit(() => forwarding === null ? null : forwardPanel(forwarding)),
+    shareView: () => sharing === null ? nothing : inLit(() => sharing === null ? null : sharePanel(sharing)),
   };
 }
