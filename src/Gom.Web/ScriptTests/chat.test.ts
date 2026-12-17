@@ -5112,7 +5112,7 @@ describe('chat: pictures and files', () => {
       open({ media }, [{ ...msg(1, 'minh', 'hôm qua'), attachments: [att('p1')] }, { ...msg(2, 'minh', 'cả nhà'), attachments: [att('p3'), att('p2')] }]);
       await flush();
       await click('[data-pic="p3"]');
-      expect(media).toHaveBeenCalledWith(C1, 'image', undefined, undefined);
+      expect(media).toHaveBeenCalledWith(C1, 'image', undefined, 'p3');   // the list is asked back to the picture opened
       expect([...viewer()!.querySelectorAll('[data-viewer-slide]')].map((e) => e.getAttribute('data-viewer-slide'))).toEqual(['p1', 'p3', 'p2']);
       expect(count()).toBe('2 / 3');
       expect(text(viewer()!.querySelector('[data-viewer-foot]')!)).toContain('Minh');
