@@ -1,26 +1,17 @@
 # Next session: where things stand and what comes next
 
-Last checked 2026-12-17. `VERSION` says 3.4.2; the newest published on GitHub is 3.4.1 **[verified: `gh release list`]**, and 3.4.2 is tagged
-when H says so. Designed and not built: threads and audio rooms (`docs/threads-and-rooms.md`); threads come first, starting with how they work with
-encryption. What each release brought is in `docs/releases.md`, and the reasons are in `docs/decisions.md`. This file is only the present: where things
-stand, what is next, what is limited and what nobody has seen yet. Claims are marked **[verified]** (seen in the code or real output), **[stated]** (someone said
-so; who is given), or **[inferred]** (reasoned, not tried).
+Last checked 2026-12-17. `VERSION` says 3.5.0; 3.4.2 is the newest published on GitHub until 3.5.0 is tagged, when H says so. Designed and not built: threads
+and audio rooms (`docs/threads-and-rooms.md`); threads come first, starting with how they work with encryption. What each release brought is in
+`docs/releases.md`, and the reasons are in `docs/decisions.md`. This file is only the present: where things stand, what is next, what is limited and what nobody
+has seen yet. Claims are marked **[verified]** (seen in the code or real output), **[stated]** (someone said so; who is given), or **[inferred]** (reasoned, not tried).
 
 ## 1. Where things stand
 
-- **3.0.0 is built and on `main`**, and H has had it on staging **[stated: H, 2026-12-10]**: Gom's own look (`docs/redesign.md`), stickers for
-  everyone, the Android notifications that answer, message delivery that holds, and a database that keeps more of its own rules. The
-  tag, the GitHub release and the Play upload wait for H's word (`docs/releases.md`, step 4).
-- **The 61 migrations are one, `Initial`** (#419). A deployed database needs the one-time baseline in `docs/releases.md` (3.0.0) *before* its
-  first deploy of this code. Staging was baselined **[verified: H's output, 2026-12-10]**. Production's first deploy of it failed on the
-  missing baseline (the migrate job exited 1: the tables exist) **[stated: H's paste, 2026-12-10]**; the fix is the baseline script in
-  `docs/releases.md` (3.0.0), then the play run again. Check that production is up and its history is one row before anything else.
-- **Checked before the release** (2026-12-10): a browser sweep of phone, small phone, tablet and two desktop widths in light, dark, pure
-  black, reduced motion and text at 150 % found no overflow and no page error and led to two CSS fixes (#420); the pages ran in Firefox
-  and in Playwright's WebKit (over https, as its cookies need) with the main flows; the production build ran on an Android 16 emulator
-  with WebView 158, signed in as a test account that is friends only with H's own account: the notification, Reply, Mark as read, the
-  offline screen, Back with menus, and the keyboard pushing the chat up all worked, and the emoji panel not taking Back was found and
-  fixed (#421) **[verified]**. See section 4 for what was not seen.
+- **The pages are all Preact** (2026-12-17); lit-html is gone. H had it on staging and then production, and tried on real devices the typing,
+  reading, touch, media, call and group checks of the move; all held **[stated: H, 2026-12-17]**.
+- **`docs/requirements.md`** says what Gom must and must not do; a test that checks a line carries its ID. Many built lines have no test yet
+  (`node tools/check-requirements.mjs` lists them). ACC-15 and CON-3 are marked `[assumed]` and wait for H.
+- **The 61 migrations are one, `Initial`** (#419). A database from before 3.0.0 needs the one-time baseline in `docs/releases.md` (3.0.0) first.
 - **Speed and the database** were measured on a synthetic server of 200 people, 10,000 chats and 2 million messages (2026-12-10):
   the conversation list read the whole server for each person (142 ms, now 17 ms), a send takes about 8 ms in the middle, 98 % of the
   updates of read positions are in place, and the search index is about three quarters of an insert's cost and 218 MB at that size
@@ -32,9 +23,6 @@ so; who is given), or **[inferred]** (reasoned, not tried).
   **[stated: H]**. The build machine uploads a tag itself and promotes it to the closed track (`docs/android.md`); its service account may
   release to testing tracks of this app only **[verified: screenshots, 2026-12-02]**. A phone takes an update from Play by itself
   **[stated: H, 2026-12-02]**; a phone with an APK from before uninstalls it once, then installs from Play.
-- **The Android app's code changed** since 2.1.0 (#408, notifications), so the app on Play moves to 3.0.0 (version code 30000).
-- **Seen by a person on a phone** earlier: a held finger in the app's WebView, focus returning in dialogs, and the rest that waited for a
-  phone **[stated: H, 2026-12-01]**.
 - **Size and speed with text only** were measured with 10 million messages and 21 people sending 30 a second (2026-11-28, #208 to
   #211): sends 17 to 50 ms in the middle; a far search 7 to 25 ms; a trim of a million messages and a disband of 800,000 with no failed
   send. Still slow and left so: the owner's storage page (2.9 s) and trim previews (1 to 1.5 s). The database memory and the migration
@@ -62,6 +50,8 @@ so; who is given), or **[inferred]** (reasoned, not tried).
 
 Each is discussed first (design, decisions, what cannot be verified), then built.
 
+**Next: threads** (`docs/threads-and-rooms.md`), the server first, starting with how they work with encryption.
+
 **Done, in 3.1.0: 1:1 video calls** (2026-12-12), deployed to production and tried once there, the production app against H's phone, both
 ways, voice then video **[stated: H]**. What is left, with what was found and never tried, is in `docs/voice-calls.md` section 2d.
 **Done, in 3.2.0: screen sharing in 1:1 calls** (2026-12-13), on staging and production **[stated: H]**. Left to try on real devices:
@@ -76,14 +66,11 @@ phone, 3.3.1's "Stop sharing" notification; whether muting silences a real micro
 stopped after about 30 minutes while the Meet still played for the sharer (seen once on 3.3.1 **[stated: H]**). The old code captured
 it with echo cancelling, noise suppression and automatic volume on **[verified]**, which 3.3.2 turns off; the silence itself was not
 reproduced.
-**Next: chat bubbles for messages** (H, 2026-12-12: yes for messages, no floating bubble for voice calls). Discuss first: a
+**Agreed, not started: chat bubbles for messages** (H, 2026-12-12: yes for messages, no floating bubble for voice calls). Discuss first: a
 shortcut per chat, `BubbleMetadata` on the message notification (`Notices.kt` already uses MessagingStyle), and a resizable activity that shows the chat.
 
-0. **Finish the 3.0.0 release** (H, 2026-12-10), in this order, each on H's word: production up with the baseline done; the release
-   pull request merged; the commit production runs tagged `v3.0.0` and published on GitHub with the versions line; `gom-build v3.0.0
-   publish` to Play's internal testing and the promotion to `alpha`; then the Play listing images (phone, tablet, Chromebook; English on
-   some, Vietnamese on others), made from a seeded Vietnamese demo with no real people (the seed script and the plan are in my
-   notes, not in the repository).
+0. **Play listing images**, if not made yet (nothing here says they were): phone, tablet and Chromebook, English on some and Vietnamese on others, from
+   a seeded Vietnamese demo with no real people (the seed script and the plan are in my notes, not in the repository).
 1. **Read `pg_stat_statements`** on staging after a few days of real use, then on production (H asked to be reminded): the calls and
    mean time of the busiest statements. It decides whether anything else needs a look; the list query was the one found so far.
 2. **Left from message delivery:** a notification already read on another device is not cleared in the Android app (it needs a push

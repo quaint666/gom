@@ -943,6 +943,11 @@ export const vi = {
     version: (version: string): string => `Bản ${version}`,
     latest: (version: string): string => `Mới nhất: v${version}`,
     releases: [
+      { version: '3.5.0', items: [
+        'Khi có người đang nhập, tin nhắn không còn bị đẩy lên nữa.',
+        'Nhãn dán của tôi: chạm "Xong" hai lần liền không còn tạo ra hai bộ giống nhau.',
+        'Các trang của Gom được viết lại ở bên trong, cách dùng vẫn như cũ. Thấy chỗ nào khác lạ thì báo cho chủ Gom nhé.',
+      ] },
       { version: '3.4.2', items: [
         'Biểu tượng Danh bạ không còn trông bị cắt: hai người đều hiện đủ.',
         'Trong Danh bạ, "Thêm bạn" có biểu tượng riêng.',
