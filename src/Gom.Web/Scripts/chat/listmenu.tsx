@@ -1,9 +1,7 @@
-import { nothing } from 'lit-html';
 import type { Conversation, Result } from '../api.js';
 import { leaveAsk } from '../groupleave.js';
 import * as icons from '../view/icons.js';
 import { PRESS_SLOP_PX, endsHold, focusMenu, openedByHold, pressOnShade } from '../menu.js';
-import { inLit } from '../view/inlit.js';
 import { MenuItem } from '../view/menu.js';
 import { dismissMenu } from '../motion.js';
 import { say } from '../say.js';
@@ -136,10 +134,10 @@ export function createListMenu(page: Page, chat: ListMenuContext) {
 
   const rowMenuView = () => {
     const c = rowMenu === null ? undefined : chat.chat(rowMenu.id);
-    if (c === undefined) return nothing;
+    if (c === undefined) return null;
     const unread = c.unread > 0 || c.markedUnread === true;
     const friend = c.kind === 'direct' && c.peer !== null && !c.peer.deleted && c.peer.gomId ? c.peer.gomId : null;
-    return inLit(() => (
+    return (
       <>
         <div class="scrim" data-scrim="" onPointerDown={pressOnShade} onClick={() => { if (!endsHold()) dismissMenu(root, closeRowMenu); }} />
         <div class="menu" role="menu" tabIndex={-1} aria-label={say.chat.optionsFor(c.title)} data-conversation-menu=""
@@ -157,7 +155,7 @@ export function createListMenu(page: Page, chat: ListMenuContext) {
             </>)}
         </div>
       </>
-    ));
+    );
   };
 
   /** A pinned conversation can move one place earlier or later (the menu's way of dragging a card). */
@@ -216,10 +214,10 @@ export function createListMenu(page: Page, chat: ListMenuContext) {
     void rowAction(api.setHidden(id, false));
   }
 
-  const undoView = () => undoHide === null ? nothing : inLit(() => (
+  const undoView = () => undoHide === null ? null : (
     <div class="toast" role="status" data-undo-hide=""><span>{say.chat.hiddenToast}</span>
       <button class="btn secondary small" type="button" data-undo="" onClick={undoHiding}>{say.common.undo}</button></div>
-  ));
+  );
 
   const clearConversation = (c: Conversation) => rowAction(api.clearConversation(c.id), () => chat.forget(c.id, true));
 

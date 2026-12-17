@@ -1,7 +1,5 @@
-import { nothing } from 'lit-html';
 import type { Attachment } from '../api.js';
 import * as icons from '../view/icons.js';
-import { inLit } from '../view/inlit.js';
 import { limits } from '../limits.js';
 import { say } from '../say.js';
 import { errorText, tooManyAttachments } from '../text.js';
@@ -45,7 +43,7 @@ export function createTray(page: Page, chat: TrayContext) {
   let trayKey = 0;
 
   /** What is chosen for the next message, above the box where it is written. */
-  const trayView = (t: Thread) => t.tray.length === 0 ? nothing : inLit(() => (
+  const trayView = (t: Thread) => t.tray.length === 0 ? null : (
     <div class="atray" role="group" aria-label={say.chat.tray} data-tray="">
       {t.tray.map((i) => (
         <div key={i.key} class={`tray-item ${i.state}`} data-tray-item={i.key}>
@@ -59,7 +57,7 @@ export function createTray(page: Page, chat: TrayContext) {
           <button class="ib tray-x" type="button" data-tray-remove="" aria-label={say.chat.removeFile(i.name)} onClick={() => { t.tray = t.tray.filter((x) => x !== i); update(); }}>{icons.close()}</button>
         </div>))}
     </div>
-  ));
+  );
 
   /** Puts what was chosen, pasted or dropped in the tray and starts sending it up. */
   function addFiles(id: string, files: File[]): void {

@@ -1,8 +1,6 @@
-import { nothing } from 'lit-html';
 import type { Attachment, Conversation, User } from '../api.js';
 import { takeShareFiles, type AppShare } from '../app.js';
 import * as icons from '../view/icons.js';
-import { inLit } from '../view/inlit.js';
 import { ChatAvatar } from './chatlist.js';
 import { limits } from '../limits.js';
 import { dismissDialog } from '../motion.js';
@@ -231,7 +229,7 @@ export function createForward(page: Page, chat: ForwardContext) {
     start: startForward,
     /** Something another app shared: the person picks where it goes. */
     share(share: AppShare): void { sharing = { share, q: '', busy: false }; update(); },
-    view: () => forwarding === null ? nothing : inLit(() => forwarding === null ? null : forwardPanel(forwarding)),
-    shareView: () => sharing === null ? nothing : inLit(() => sharing === null ? null : sharePanel(sharing)),
+    view: () => forwarding === null ? null : forwarding === null ? null : forwardPanel(forwarding),
+    shareView: () => sharing === null ? null : sharing === null ? null : sharePanel(sharing),
   };
 }

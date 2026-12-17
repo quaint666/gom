@@ -1,7 +1,5 @@
-import { nothing } from 'lit-html';
 import type { Failure, PersonCard } from '../api.js';
 import * as icons from '../view/icons.js';
-import { inLit } from '../view/inlit.js';
 import { Avatar, CoverStrip, ErrorBox, Viewable } from '../view/ui.js';
 import { dismissDialog } from '../motion.js';
 import { say } from '../say.js';
@@ -84,7 +82,7 @@ export function createPersonCard(page: Page, chat: PersonCardContext) {
       </dialog>
     );
   };
-  const cardView = () => card === null ? nothing : inLit(cardBody);
+  const cardView = () => card === null ? null : cardBody();
 
   /** Opens the card of this person, showing what was fetched before while it asks again. */
   function openCard(userId: string): void {

@@ -1,7 +1,5 @@
-import { nothing } from 'lit-html';
 import type { ChatMessage } from '../api.js';
 import * as icons from '../view/icons.js';
-import { inLit } from '../view/inlit.js';
 import { limits } from '../limits.js';
 import { say } from '../say.js';
 import { markedExcerpt, type Run } from '../search.js';
@@ -117,7 +115,7 @@ export function createSearch(page: Page, chat: SearchContext) {
     toggle(): void { if (searching === null) start(); else { searching = null; update(); } },
     /** Opens the field (keeping what is already asked) and puts the cursor in it. */
     start,
-    view: () => searching === null ? nothing : inLit(() => searching === null ? null : searchPanel(searching)),
+    view: () => searching === null ? null : searching === null ? null : searchPanel(searching),
     reveal,
     /** The message just gone to, marked for a moment. */
     marks: (message: string): boolean => found === message,

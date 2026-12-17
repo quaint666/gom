@@ -1,7 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import type { Attachment, ChatEvent, ChatMessage, Conversation, GroupMember, MediaItem } from '../api.js';
 import * as icons from '../view/icons.js';
-import { inLit } from '../view/inlit.js';
 import { limits } from '../limits.js';
 import { say } from '../say.js';
 import { clip, errorText, formatSize } from '../text.js';
@@ -97,7 +96,7 @@ export function createDetails(page: Page, chat: DetailsContext) {
     paneNow = { t, page };
     return <aside class="info" aria-label={say.chat.info} data-info-panel="">{chat.pane(c)}</aside>;
   };
-  const infoPanel = (c: Conversation, t: Thread) => inLit(() => panelBody(c, t, false));
+  const infoPanel = (c: Conversation, t: Thread) => panelBody(c, t, false);
 
   /** What the panel is drawing now (the group pane asks for the thread's pins and whether this is a phone's page). */
   let paneNow: { t: Thread; page: boolean } | null = null;
@@ -160,13 +159,13 @@ export function createDetails(page: Page, chat: DetailsContext) {
   }
 
   /** A phone: the information as a page over the thread, with a way back. */
-  const infoSheet = (c: Conversation, t: Thread) => inLit(() => (
+  const infoSheet = (c: Conversation, t: Thread) => (
     <div class="info-sheet" data-info-page="">
       <header class="th-head"><button class="ib back" type="button" aria-label={say.common.back} data-info-page-close="" onClick={chat.back}>{icons.back()}</button>
         <b>{say.chat.infoTitle}</b></header>
       {panelBody(c, t, true)}
     </div>
-  ));
+  );
 
   /** Under a 1:1 conversation's name: their Gom ID only (H: the groups you share are in the info panel, so the line never wraps on a phone). */
   function peerLine(c: Conversation): string {
