@@ -83,7 +83,7 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
         Assert.Equal(to, response.Headers.Location?.OriginalString);
     }
 
-    /// <summary>The server and the page know the same parts of Settings, in the same order (the owner's parts listed in pages/owner.ts).</summary>
+    /// <summary>The server and the page know the same parts of Settings, in the same order (the owner's parts listed in owner/store.ts).</summary>
     [Fact]
     public void The_server_and_the_settings_page_know_the_same_parts()
     {
@@ -96,7 +96,7 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
             Assert.True(list.Success, $"{name} not found");
             return list.Groups[1].Value;
         }
-        var owner = ListIn(File.ReadAllText(Path.Combine(scripts, "pages", "owner.ts")), "OWNER_PARTS");
+        var owner = ListIn(File.ReadAllText(Path.Combine(scripts, "owner", "store.ts")), "OWNER_PARTS");
         var sections = ListIn(File.ReadAllText(Path.Combine(scripts, "settings", "sections.ts")), "SECTIONS").Replace("...OWNER_PARTS", owner, StringComparison.Ordinal);
         Assert.Equal(Gom.Web.Pages.SettingsSections, Regex.Matches(sections, "'([a-z]+)'").Select(m => m.Groups[1].Value));
     }
