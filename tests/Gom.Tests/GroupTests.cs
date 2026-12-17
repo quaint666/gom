@@ -150,6 +150,7 @@ public class GroupTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-2")]
     public async Task Creating_needs_a_session_and_a_good_Origin()
     {
         var k = await NewCrowd();
@@ -195,6 +196,7 @@ public class GroupTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-4")]
     public async Task Sending_in_a_group_needs_membership_not_friendship()
     {
         var k = await NewCrowd();
@@ -350,6 +352,7 @@ public class GroupTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- leaving
 
     [Fact]
+    [Trait("Requirement", "SEC-4")]
     public async Task A_member_can_leave_and_then_neither_reads_nor_writes_there()
     {
         var k = await NewCrowd();

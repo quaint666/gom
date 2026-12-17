@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace Gom.Tests;
 
 /// <summary>Two-step keys are kept sealed under TwoStep__EncryptionKey (H, 2026-12-02).</summary>
+[Trait("Requirement", "SEC-11")]
 public class TwoStepKeyTests(AppFixture app) : IClassFixture<AppFixture>
 {
     private static readonly byte[] Key = "12345678901234567890"u8.ToArray();

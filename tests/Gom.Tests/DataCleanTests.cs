@@ -51,6 +51,7 @@ public class DataCleanTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Theory]
+    [Trait("Requirement", "SEC-17")]
     [InlineData("UPDATE users SET display_name = '  ' WHERE gom_id = '{0}'")]
     [InlineData("UPDATE conversations SET title = ' ' WHERE created_by = (SELECT id FROM users WHERE gom_id = '{0}')")]
     [InlineData("UPDATE sessions SET token_hash = '\\x0102'::bytea WHERE user_id = (SELECT id FROM users WHERE gom_id = '{0}')")]
@@ -79,6 +80,7 @@ public class DataCleanTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Theory]
+    [Trait("Requirement", "SEC-17")]
     [InlineData("UPDATE messages SET edited_at = created_at - interval '1 second' WHERE sender_id = {0}", "violates check constraint")]
     [InlineData("UPDATE messages SET deleted_at = created_at - interval '1 second' WHERE sender_id = {0}", "violates check constraint")]
     [InlineData("UPDATE messages SET expires_at = created_at WHERE sender_id = {0}", "violates check constraint")]
@@ -96,6 +98,7 @@ public class DataCleanTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-17")]
     public async Task A_pin_or_an_upload_points_at_a_message_of_its_own_conversation()
     {
         var (a, _) = await app.Member();

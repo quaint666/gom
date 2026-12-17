@@ -12,6 +12,7 @@ public class SignInTests(AppFixture app) : IClassFixture<AppFixture>
         AppFixture.Send(c, HttpMethod.Post, "/api/session", body, origin: origin);
 
     [Fact]
+    [Trait("Requirement", "SEC-1")]
     public async Task A_correct_sign_in_sets_a_locked_down_cookie_and_returns_the_user()
     {
         var user = await app.AddUser();
@@ -95,6 +96,7 @@ public class SignInTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-10")]
     public async Task A_hash_made_with_an_older_work_factor_is_replaced_on_sign_in()
     {
         var user = await app.AddUser();
@@ -109,6 +111,7 @@ public class SignInTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-2")]
     public async Task Sign_in_is_refused_without_a_matching_Origin()
     {
         var user = await app.AddUser();

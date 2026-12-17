@@ -279,6 +279,7 @@ public class PushTests(PushFixture app) : IClassFixture<PushFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-19")]
     public void The_push_service_addresses_never_reach_the_log()
     {
         // The address of a push is the device's token: the HTTP client's own request lines must stay out of an ordinary log.

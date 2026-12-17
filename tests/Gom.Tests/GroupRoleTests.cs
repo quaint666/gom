@@ -102,6 +102,7 @@ public class GroupRoleTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- removing
 
     [Fact]
+    [Trait("Requirement", "SEC-4")]
     public async Task The_leader_removes_a_member_who_then_sees_nothing_and_cannot_send_and_the_others_carry_on()
     {
         var t = await NewTeam();

@@ -200,6 +200,7 @@ public class ConversationTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-2")]
     public async Task Both_calls_need_a_session_and_the_post_needs_a_good_Origin()
     {
         var (_, ca) = await app.Member();

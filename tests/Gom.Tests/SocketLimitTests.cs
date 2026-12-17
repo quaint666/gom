@@ -37,6 +37,7 @@ public sealed class SocketLimitTests : IClassFixture<AppFixture>, IDisposable
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-16")]
     public async Task A_socket_past_the_servers_limit_is_refused_with_503_and_one_that_is_closed_frees_its_place()
     {
         var (_, cookie) = await _app.Member();
@@ -45,6 +46,7 @@ public sealed class SocketLimitTests : IClassFixture<AppFixture>, IDisposable
 
         var (third, refused) = await Open(cookie);
         Assert.Equal(HttpStatusCode.ServiceUnavailable, refused);
+        Assert.Equal("30", third.HttpResponseHeaders!["Retry-After"].Single());
         third.Dispose();
 
         // The two that are open still work, and closing one makes room.
@@ -68,6 +70,7 @@ public sealed class SocketLimitTests : IClassFixture<AppFixture>, IDisposable
 public class ServerLimitsTests
 {
     [Fact]
+    [Trait("Requirement", "SEC-16")]
     public void The_defaults_leave_room_under_an_open_files_limit_of_65536_and_warn_under_1024()
     {
         var limits = new Gom.Web.ServerLimits();

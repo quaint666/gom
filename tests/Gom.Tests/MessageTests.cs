@@ -129,6 +129,7 @@ public class MessageTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-2")]
     public async Task Sending_needs_a_session_and_a_good_Origin()
     {
         var p = await NewPair();
@@ -626,6 +627,8 @@ public class MessageTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-2")]
+    [Trait("Requirement", "SEC-4")]
     public async Task Marking_read_is_for_members_only_and_needs_a_good_Origin()
     {
         var p = await NewPair();

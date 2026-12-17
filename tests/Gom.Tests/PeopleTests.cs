@@ -67,6 +67,7 @@ public class PeopleTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-9")]
     public async Task Nobody_else_is_found_not_a_stranger_not_an_unknown_id_and_not_yourself()
     {
         var (a, ca) = await app.Member(); var (stranger, _) = await app.Member(); var (b, _) = await app.Member();
