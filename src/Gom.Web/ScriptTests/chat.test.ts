@@ -456,7 +456,7 @@ describe('chat: opening a conversation', () => {
     expect(rows()[1]!.getAttribute('aria-current')).toBeNull();
   });
 
-  it('puts the "new messages" divider before what you had not read', async () => {
+  it('MSG-41: puts the "new messages" divider before what you had not read', async () => {
     start({ path: `/c/${C1}`, chats, history });
     await flush();
     const divider = root.querySelector('.newdiv')!;
@@ -1071,7 +1071,7 @@ describe('chat: scrolling', () => {
     box.scrollTop = o.top;
   }
 
-  it('keeps the newest messages in view when the keyboard shortens the window, and leaves someone reading further up alone', async () => {
+  it('MSG-40: keeps the newest messages in view when the keyboard shortens the window, and leaves someone reading further up alone', async () => {
     start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh', { lastReadSeq: 1 })], history: { [C1]: [msg(1, 'minh')] } });
     await flush();
     const box = root.querySelector<HTMLElement>('.msgs')!;
@@ -1087,7 +1087,7 @@ describe('chat: scrolling', () => {
     expect(box.scrollTop).toBe(0);
   });
 
-  it('stays at the bottom for a new message when you were at the bottom', async () => {
+  it('MSG-42: stays at the bottom for a new message when you were at the bottom', async () => {
     const h = start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh', { lastReadSeq: 1 })], history: { [C1]: [msg(1, 'minh')] } });
     await flush();
     const box = root.querySelector<HTMLElement>('.msgs')!;
@@ -1100,7 +1100,7 @@ describe('chat: scrolling', () => {
     expect(box.scrollTop).toBe(1000);
   });
 
-  it('does not pull you down when you have scrolled up to read', async () => {
+  it('MSG-43: does not pull you down when you have scrolled up to read', async () => {
     const h = start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh', { lastReadSeq: 1 })], history: { [C1]: [msg(1, 'minh')] } });
     await flush();
     const box = root.querySelector<HTMLElement>('.msgs')!;
@@ -1111,6 +1111,38 @@ describe('chat: scrolling', () => {
     await flush();
 
     expect(box.scrollTop).toBe(200);
+  });
+
+  it('MSG-44: sending takes you to the newest, also from further up', async () => {
+    start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh', { lastReadSeq: 1 })], history: { [C1]: [msg(1, 'minh')] }, api: { send: vi.fn(() => new Promise<never>(() => {})) } });
+    await flush();
+    const box = root.querySelector<HTMLElement>('.msgs')!;
+    stubScroll(box, { height: 1000, top: 200, client: 100 });
+    box.dispatchEvent(new Event('scroll'));
+
+    compose('đây');
+    submitForm();
+    await flush();
+
+    expect(box.scrollTop).toBe(1000);
+  });
+
+  it('MSG-45: loading older messages keeps the one you were reading where it was', async () => {
+    const api = { history: vi.fn(async (_id: string, before?: number) => before === undefined
+      ? ok({ messages: [msg(51, 'minh')], hasMore: true }) : ok({ messages: [msg(50, 'minh')], hasMore: false })) };
+    start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh', { lastSeq: 51 })], api });
+    await flush();
+    const box = root.querySelector<HTMLElement>('.msgs')!;
+    // The thread is 500 px taller once the older message is drawn.
+    Object.defineProperty(box, 'scrollHeight', { get: () => root.querySelector('[data-msg="id50"]') === null ? 1000 : 1500, configurable: true });
+    Object.defineProperty(box, 'clientHeight', { value: 100, configurable: true });
+    box.scrollTop = 30;
+    box.dispatchEvent(new Event('scroll'));
+
+    root.querySelector<HTMLButtonElement>('button[data-older]')!.click();
+    await flush();
+
+    expect(box.scrollTop).toBe(530);
   });
 });
 
@@ -2874,7 +2906,7 @@ describe('chat: where reading starts', () => {
   const history = { [C1]: [msg(1, 'mom'), msg(2, 'minh'), msg(3, 'minh')] };
   const unreadChats = [withLast(msg(3, 'minh'), { lastReadSeq: 1, unread: 2 }), chat(C2, 'Lan')];
 
-  it('scrolls to the first unread message when a conversation with unread messages is opened', async () => {
+  it('MSG-41: scrolls to the first unread message when a conversation with unread messages is opened', async () => {
     start({ path: `/c/${C1}`, chats: unreadChats, history });
     await flush();
     expect(layout.landed()?.classList.contains('newdiv')).toBe(true);
@@ -2907,7 +2939,7 @@ describe('chat: where reading starts', () => {
     expect(h.nav.push).toHaveBeenCalledWith(`/c/${C1}`);
   });
 
-  it('says how many new messages arrived while you read further up, and the button takes you down', async () => {
+  it('MSG-43: says how many new messages arrived while you read further up, and the button takes you down', async () => {
     const h = start({ path: `/c/${C1}`, chats: unreadChats, history });
     await flush();
     expect(root.querySelector('[data-jump-bottom]')).toBeNull();
