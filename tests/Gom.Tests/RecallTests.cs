@@ -118,6 +118,7 @@ public class RecallTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-2")]
     public async Task Recalling_needs_a_session_and_a_good_Origin()
     {
         var p = await NewPair();

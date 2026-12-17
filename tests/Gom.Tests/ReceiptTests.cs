@@ -62,6 +62,7 @@ public class ReceiptTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-2")]
     public async Task The_switch_needs_a_session_a_good_Origin_and_a_value()
     {
         var (_, cookie) = await app.Member();

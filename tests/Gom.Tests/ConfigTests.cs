@@ -10,6 +10,7 @@ namespace Gom.Tests;
 public class ConfigTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
 {
     [Fact]
+    [Trait("Requirement", "SEC-10")]
     public void The_shipped_password_work_factor_is_at_least_600000()
     {
         var configured = factory.Services.GetRequiredService<IConfiguration>().GetValue<int>("Auth:PasswordIterations");
@@ -27,6 +28,7 @@ public class ConfigTests(WebApplicationFactory<Program> factory) : IClassFixture
 
     /// <summary>Npgsql's default pool (100) is also PostgreSQL's default most connections: a pile-up behind a lock took them all (decisions, 2026-11-28).</summary>
     [Fact]
+    [Trait("Requirement", "SEC-16")]
     public void The_database_pool_is_capped_at_30_unless_the_connection_string_names_a_size()
     {
         using var scope = factory.Services.CreateScope();

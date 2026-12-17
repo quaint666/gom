@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Gom.Tests;
 
 /// <summary>Limits that count what is there: requests sent at the same moment may not pass one together.</summary>
+[Trait("Requirement", "SEC-15")]
 public class CountedLimitTests(AppFixture app) : IClassFixture<AppFixture>
 {
     private const int At = 12;

@@ -10,6 +10,7 @@ namespace Gom.Tests;
 /// A role that changes while a request waits. Each test holds the group's lock as a change of roles does, sends the request, changes
 /// the role while it waits, and lets it go on: what counts is who the person is by then, not who they were when they asked.
 /// </summary>
+[Trait("Requirement", "SEC-15")]
 public class RoleRaceTests(AppFixture app) : IClassFixture<AppFixture>
 {
     private static readonly HttpMethod Put = HttpMethod.Put, Post = HttpMethod.Post, Delete = HttpMethod.Delete;

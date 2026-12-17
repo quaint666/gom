@@ -18,6 +18,7 @@ public class HandMadeRequestTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-7")]
     public async Task A_nul_in_a_gom_id_is_nobody_wherever_a_person_is_named()
     {
         var (a, ca) = await app.Member();
@@ -34,6 +35,7 @@ public class HandMadeRequestTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-7")]
     public async Task A_nul_in_the_sign_in_id_is_a_wrong_sign_in()
     {
         using var r = await AppFixture.Send(app.Client(), Post, "/api/session", new { gomId = Nul, password = "anything at all" });
@@ -42,6 +44,7 @@ public class HandMadeRequestTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-7")]
     public async Task A_nul_in_a_search_is_a_space()
     {
         var (a, ca) = await app.Member();

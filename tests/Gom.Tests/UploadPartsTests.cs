@@ -159,6 +159,7 @@ public class ImageProcessorTests
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-5")]
     public void No_metadata_survives_not_the_location_and_not_the_exif_block()
     {
         var source = TestImages.WithExif(TestImages.Jpeg(200, 120), 1);
@@ -251,6 +252,7 @@ public class ImageProcessorTests
     }
 
     [Theory]
+    [Trait("Requirement", "SEC-12")]
     [InlineData(new byte[] { 0xFF, 0xD8, 0xFF, 0xE0 }, true)]
     [InlineData(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }, true)]
     [InlineData(new byte[] { 0x47, 0x49, 0x46, 0x38, 0x39, 0x61 }, true)]    // GIF89a
@@ -261,6 +263,7 @@ public class ImageProcessorTests
     public void Recognises_the_four_formats_by_their_first_bytes(byte[] head, bool image) => Assert.Equal(image, ImageProcessor.LooksLikeImage(head));
 
     [Fact]
+    [Trait("Requirement", "SEC-12")]
     public void Recognises_webp_by_its_riff_header()
     {
         using var b = TestImages.Busy(40, 40);
@@ -452,6 +455,7 @@ public class ImagePlanTests
     }
 
     [Theory]
+    [Trait("Requirement", "SEC-12")]
     [InlineData(new byte[] { (byte)'B', (byte)'M', 58, 0, 0, 0, 0, 0, 0, 0, 54, 0, 0, 0, 40, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 24, 0 })]   // BMP
     [InlineData(new byte[] { 0, 0, 8, 1, 0xFF })]                                                                                              // WBMP
     public void Formats_the_picture_library_opens_but_gom_does_not_take_are_no_pictures(byte[] bytes) =>

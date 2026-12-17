@@ -8,6 +8,7 @@ namespace Gom.Tests;
 /// A browser that speaks HTTP/2 to the server opens its socket with CONNECT, not GET (RFC 8441). Behind a proxy that talks HTTP/1.1
 /// this never happens; Gom serving TLS itself (a laptop, or no proxy) does. On real Kestrel, speaking only HTTP/2.
 /// </summary>
+[Trait("Requirement", "SEC-13")]
 public sealed class SocketHttp2Tests : IClassFixture<AppFixture>, IDisposable
 {
     private readonly AppFixture _app;

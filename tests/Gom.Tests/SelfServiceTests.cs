@@ -70,6 +70,7 @@ public class SelfServiceTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-2")]
     public async Task Changing_a_nickname_needs_a_session_and_a_good_Origin()
     {
         var user = await app.AddUser();

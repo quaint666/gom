@@ -10,6 +10,7 @@ public class ConsistencyTests(AppFixture app) : IClassFixture<AppFixture>
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
+    [Trait("Requirement", "SEC-18")]
     public async Task Ordinary_use_leaves_nothing_to_report_and_each_drift_is_named()
     {
         var (a, ca) = await app.Member();

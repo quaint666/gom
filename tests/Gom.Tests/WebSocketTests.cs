@@ -156,6 +156,8 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Theory]
+    [Trait("Requirement", "SEC-2")]
+    [Trait("Requirement", "SEC-13")]
     [InlineData("https://evil.test")]
     [InlineData(null)]
     public async Task The_upgrade_needs_one_of_our_own_origins(string? origin)
@@ -177,6 +179,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- live delivery
 
     [Fact]
+    [Trait("Requirement", "SEC-4")]
     public async Task A_message_reaches_every_device_of_both_people_and_nobody_else()
     {
         var p = await NewPair();
@@ -443,6 +446,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-4")]
     public async Task Someone_who_leaves_is_told_on_every_device_and_hears_nothing_more_from_the_group()
     {
         var t = await Trio();

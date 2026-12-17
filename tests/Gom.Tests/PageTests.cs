@@ -269,6 +269,7 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
     }
 
     [Theory]
+    [Trait("Requirement", "SEC-8")]
     [MemberData(nameof(Pages))]
     public async Task No_page_has_inline_script_or_style_so_the_policy_can_forbid_them(string path, string page)
     {

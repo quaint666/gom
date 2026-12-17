@@ -385,6 +385,7 @@ public class FriendTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- everyone
 
     [Fact]
+    [Trait("Requirement", "SEC-2")]
     public async Task Everything_needs_a_session_and_a_good_Origin()
     {
         var (_, ca) = await app.Member();

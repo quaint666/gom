@@ -278,6 +278,7 @@ public class ConversationMenuTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-4")]
     public async Task Someone_outside_the_conversation_gets_a_404_from_every_switch()
     {
         var t = await NewTeam();

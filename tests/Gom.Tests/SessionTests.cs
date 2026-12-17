@@ -131,6 +131,7 @@ public class SessionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-2")]
     public async Task Signing_out_with_the_wrong_Origin_is_refused_and_changes_nothing()
     {
         var user = await app.AddUser();

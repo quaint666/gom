@@ -26,6 +26,7 @@ public class DeploymentTests(AppFixture app) : IClassFixture<AppFixture>
     /// Styles that depend on a value go through the style object after drawing (see placeMenu in chat.ts).
     /// </summary>
     [Fact]
+    [Trait("Requirement", "SEC-8")]
     public void No_script_writes_an_inline_style_attribute()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
@@ -33,7 +34,7 @@ public class DeploymentTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.NotNull(dir);
         var scripts = Path.Combine(dir.FullName, "src", "Gom.Web", "Scripts");
         Assert.True(Directory.Exists(scripts));
-        var offenders = Directory.EnumerateFiles(scripts, "*.ts", SearchOption.AllDirectories)
+        var offenders = Directory.EnumerateFiles(scripts, "*.ts*", SearchOption.AllDirectories)
             .Where(f => System.Text.RegularExpressions.Regex.IsMatch(File.ReadAllText(f), @"\sstyle="))
             .Select(f => Path.GetRelativePath(dir.FullName, f)).ToList();
         Assert.Empty(offenders);
@@ -211,6 +212,7 @@ public class DeploymentTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-19")]
     public void The_database_commands_are_not_written_to_the_log_in_production()
     {
         // At Information, EF prints every statement; the level is set in appsettings.json for every environment.
@@ -313,6 +315,7 @@ public class StartLineTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Theory]
+    [Trait("Requirement", "SEC-19")]
     [InlineData("0123456789ab", "(0123456789ab)")]
     [InlineData("", "(commit not given)")]
     public async Task The_start_is_logged_with_the_release_and_the_commit_the_image_was_built_from(string setting, string written)

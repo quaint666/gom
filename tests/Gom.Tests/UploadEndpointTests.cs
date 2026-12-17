@@ -62,6 +62,7 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-5")]
     public async Task What_is_served_has_no_location_in_it_and_is_marked_private_and_not_to_be_sniffed()
     {
         var p = await NewPair();
@@ -79,6 +80,7 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-5")]
     public async Task A_file_is_kept_exactly_and_is_only_ever_a_download_whatever_it_is_called()
     {
         var p = await NewPair();
@@ -248,6 +250,7 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-2")]
     public async Task An_upload_without_the_site_origin_is_refused_like_any_change()
     {
         var p = await NewPair();
@@ -427,6 +430,7 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-16")]
     public void The_server_does_not_start_without_a_folder_for_uploads()
     {
         using var without = app.Factory.WithWebHostBuilder(b => b.UseSetting("Uploads:Path", ""));

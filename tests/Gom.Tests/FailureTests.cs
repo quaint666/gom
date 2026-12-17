@@ -52,6 +52,7 @@ public class FailureTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-14")]
     public async Task A_request_the_server_cannot_answer_says_so_with_a_number_that_its_one_fail_line_carries()
     {
         var (_, cookie, chat) = await Talking();
@@ -80,6 +81,7 @@ public class FailureTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-14")]
     public async Task A_socket_the_server_cannot_answer_is_told_to_come_back_later()
     {
         var (_, cookie, chat) = await Talking();

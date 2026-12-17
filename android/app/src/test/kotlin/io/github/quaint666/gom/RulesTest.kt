@@ -29,6 +29,7 @@ class OriginsTest {
         assertFalse(Origins("https://gom.example").loadsInside("https://team.login.example/"))
     }
 
+    // Requirement: SEC-12
     @Test fun a_share_is_read_only_through_another_app_s_provider() {
         val app = "io.example.gom"
         assertTrue(mayShare("content", "com.android.providers.media.documents", app))

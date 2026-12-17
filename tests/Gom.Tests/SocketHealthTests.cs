@@ -90,6 +90,7 @@ public class SocketHealthTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-19")]
     public async Task A_close_by_the_client_is_logged_with_its_code_and_age_and_never_with_what_the_client_wrote()
     {
         var (_, cookie) = await app.Member();

@@ -79,6 +79,7 @@ public class AboutTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-9")]
     public async Task A_friends_card_shows_it_and_a_stranger_gets_no_card()
     {
         var (a, ca) = await app.Member(); var (b, cb) = await app.Member(); var (_, stranger) = await app.Member();
