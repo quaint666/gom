@@ -10,7 +10,7 @@ import { say } from '../say.js';
 import { matches } from '../search.js';
 import { stickerName, stickerUrl } from '../stickers.js';
 import { clip, errorText } from '../text.js';
-import { CLIP, type Shown } from './model.js';
+import { CLIP } from './model.js';
 import type { Page } from './page.js';
 import { addPending, type Thread } from './store.js';
 
