@@ -460,3 +460,4 @@ One line each: the decision, then the reason.
 - 2026-12-16 (H): threads run beside a group's main chat, and a group has any number of audio rooms (replaces one room per group, 2026-12-13); designed in `docs/threads-and-rooms.md`, nothing built.
 - 2026-12-17 (H): an audio room holds at most 6 people, not 8 (to be on the safe side: in a mesh every device connects to every other, and whoever shares a screen sends a copy to each); faces in a room fill the screen (`docs/threads-and-rooms.md`).
 - 2026-12-17 (H): big rooms (up to 12) later, through a self-hosted media server over IPv6 only, so there is no server to rent; small rooms stay peer-to-peer. A big room's end-to-end encryption waits for the later encryption work.
+- 2026-12-17: The build fails when the page script passes 190,000 bytes compressed (`build.mjs`): it is about 180,000 while lit-html and Preact are both loaded, and a limit makes growth a choice.
