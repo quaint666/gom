@@ -170,6 +170,15 @@ public partial class StyleRulesTests
         Assert.Matches(@"\.list-pane::before \{[^}]*block-size: 3px;", css);
     }
 
+    [Fact]
+    [Trait("Requirement", "MSG-22")]
+    public void The_typing_line_takes_no_height_of_its_own_so_the_thread_does_not_jump()
+    {
+        var thread = File.ReadAllText(Path.Combine(StylesDir(), "30-thread.css"));
+        Assert.Matches(@"(?m)^\.typing \{ position: absolute;", thread);
+        Assert.Matches(@"(?m)^\.msgs \{[^}]*padding: 12px 12px 26px;", thread);
+    }
+
     /// <summary>H's screenshots: an empty "typing" strip left a gap above the composer; the round actions' words were hidden on a wide screen; a scrolling column widened when its scrollbar came and went; the look dialog's title sat against the close button.</summary>
     [Fact]
     public void The_things_that_looked_wrong_stay_fixed()

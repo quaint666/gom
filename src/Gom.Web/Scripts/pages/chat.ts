@@ -531,6 +531,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
           ${repeat(items, (i) => i.key, (i) => messages.item(i, group, seen, tick))}
         </div>
         ${copyNote === null ? nothing : html`<div class="copy-note" role="status" data-copy-note>${copyNote.text}</div>`}
+        ${c === undefined ? nothing : typing.line(c.id, c.kind)}
         </div>
         ${menuOverlay(t)}
         ${viewer.view()}
@@ -539,7 +540,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
         ${forward.view()}
         ${personCard.view()}
         ${stickerPack.view()}
-        ${c === undefined ? nothing : typing.line(c.id, c.kind)}
         ${mentions.view()}
         ${c?.peer?.deleted ? html`
           <p class="closed-note" role="status" data-peer-deleted>${say.chat.peerDeletedNote}</p>` : c?.kind === 'announce' && me?.isOwner !== true ? html`
