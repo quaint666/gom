@@ -190,6 +190,16 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - NOT-13  The owner's devices MUST be told of a request to join and of a contact message, and MUST NOT be sent their words. (D 2026-11-25, D 2026-11-26)
 - NOT-14  A notification job MUST be queued only after the commit, MUST go to members except the writer who are not muted, joined before the message and have a live session, and MUST NOT be retried; a full queue MUST drop the notification, never the send; a device whose push service says it is gone (404, 410) MUST be forgotten. (architecture §5.3, §7.15)
 
+## CON — Contacts
+
+- CON-1  Contacts MUST be one page with two tabs (Bạn bè, Nhóm), a search above the list that matches a friend by name or Gom ID and a group by name, ignoring accents and capitals, and one "+" with two ways in: add a friend, make a group. A signed-out visitor MUST be sent to sign-in and back. (D 2026-11-24, D 2026-11-27)
+- CON-2  Each tab MUST open with "Gần đây" (the five talked with last, newest first, by their conversation's last message; a friend never written to is not in it) and then "Tất cả" (everyone A to Z, "Đ" under D, anything else under "#" last). With five or fewer there MUST be no "Gần đây", and a search MUST show only what matches, A to Z. (D 2026-11-24, D 2026-11-27)
+- CON-3  A friend MUST open on the right on a computer and as a page of its own on a phone (one entry of the history, so Back returns to the list), showing wallpaper, picture, name, ID and "Giới thiệu", with "Nhắn tin" and "Gọi", and apart from them "Xóa bạn" and "Chặn", each asking first. It MUST close when the person stops being a friend. (D 2026-11-25, D 2026-12-09) [assumed: shape taken from the page's tests, H to confirm]
+- CON-4  A row's menu MUST open from its "⋯", from a right-click, or from a finger held 500 ms (by a timer or the browser's own long press, whichever comes first, and only one menu). A friend's menu MUST offer "Nhắn tin", "Tạo nhóm với", "Xóa bạn" and "Chặn"; a group's "Nhắn tin", "Thông tin nhóm", mute or unmute (until turned back on) and "Rời nhóm". (D 2026-11-27, D 2026-11-29)
+- CON-5  A finger that moves more than 10 px MUST be taken as scrolling, not holding. The click that ends a hold MUST NOT close the menu it opened. A menu MUST sit beside its button on a computer (moved up to stay on the screen) and be a sheet on a phone; focus MUST go to the menu itself for a finger and to its first item for a mouse, and back to the "⋯" when it closes. (D 2026-11-27, D 2026-11-29)
+- CON-6  Leaving a group from Contacts MUST ask first, under its row; a leader with others MUST be told to hand over instead, with nothing to confirm. (D 2026-11-29)
+- CON-7  Adding a friend by ID MUST say what happened (a request was sent, or they are friends already) in the ID's lower case, clear the field, send nothing for an empty one, and show the person's own link with a way to copy it. Requests sent and people blocked MUST be listed folded, each with a way to withdraw or unblock. (D 2026-11-24, R1)
+
 ## MED — Pictures, files, stickers, emoji, video and sound
 
 - MED-1  A message MAY carry up to 50 pictures and files. Each MUST be an upload of the sender's own, in this conversation, used by no other message; of two sends naming one upload, exactly one MUST win. (D 2026-11-24, D 2026-12-09)
