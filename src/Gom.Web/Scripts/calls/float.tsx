@@ -1,4 +1,4 @@
-import { nothing, render, type TemplateResult } from 'lit-html';
+import { render, type ComponentChild } from 'preact';
 import { shapePictures } from './shape.js';
 
 /**
@@ -16,7 +16,7 @@ export interface Float {
   readonly open: boolean;
   /** Opens the window; nothing happens when the browser refuses. */
   show(): Promise<void>;
-  draw(content: TemplateResult): void;
+  draw(content: ComponentChild): void;
   close(): void;
 }
 
@@ -60,7 +60,7 @@ export function createFloat(windows: FloatingWindows | undefined, left: () => vo
       const w = window_;
       if (w === null) return;
       window_ = null;
-      render(nothing, w.document.body);
+      render(null, w.document.body);
       w.close();
     },
   };

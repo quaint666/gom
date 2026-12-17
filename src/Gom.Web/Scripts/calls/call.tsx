@@ -1,16 +1,15 @@
-import { html, nothing, render, type TemplateResult } from 'lit-html';
-import { live as liveValue } from 'lit-html/directives/live.js';
+import { render, type VNode } from 'preact';
 import type { Api, ErrorCode, Failure } from '../api.js';
 import type { CallFrame } from '../chat/live.js';
 import { callLength } from '../chat/model.js';
-import * as icons from '../icons.js';
+import * as icons from '../view/icons.js';
 import { say } from '../say.js';
 import { errorText } from '../text.js';
-import { avatar } from '../ui.js';
+import { Avatar } from '../view/ui.js';
 import { createFloat, type FloatingWindows } from './float.js';
 import type { Mix } from './mix.js';
 import { createCallScreenShare, type AudioSender, type CallScreenShare } from './screen.js';
-import { createScreenView } from './screenview.js';
+import { createScreenView, playing } from './screenview.js';
 import { sidePanel } from './sidepanel.js';
 import { shapePictures } from './shape.js';
 import type { Turner } from './turn.js';
@@ -306,7 +305,7 @@ export function createCalls(deps: CallDeps): Calls {
   function draw(): void {
     letTurnGo();
     deps.awake?.(cur !== null && going(cur) && pictured(cur));
-    render(cur === null ? nothing : cur.minimised ? bar(cur) : screen(cur), deps.host);
+    render(cur === null ? null : cur.minimised ? bar(cur) : screen(cur), deps.host);
     screenView.settle();
     shapePictures(deps.host);
     syncControls();
@@ -680,28 +679,33 @@ export function createCalls(deps: CallDeps): Calls {
     draw();
   }
 
-  const button = (cls: string, icon: TemplateResult, label: string, onClick: () => void, extra: { first?: boolean; pressed?: boolean; off?: boolean } = {}) => html`
-    <button class="rb ${cls}" type="button" data-call=${cls} ?data-call-first=${extra.first === true}
-      aria-pressed=${extra.pressed === undefined ? nothing : extra.pressed ? 'true' : 'false'} aria-disabled=${extra.off === true ? 'true' : nothing} @click=${onClick}>
-      <span class="rb-i">${icon}</span><span>${label}</span></button>`;
+  const button = (cls: string, icon: VNode, label: string, onClick: () => void, extra: { first?: boolean; pressed?: boolean; off?: boolean } = {}) => (
+    <button key={cls} class={`rb ${cls}`} type="button" data-call={cls} data-call-first={extra.first === true ? '' : undefined}
+      aria-pressed={extra.pressed === undefined ? undefined : extra.pressed ? 'true' : 'false'} aria-disabled={extra.off === true ? 'true' : undefined} onClick={onClick}>
+      <span class="rb-i">{icon}</span><span>{label}</span></button>
+  );
 
-  function controls(c: Current): TemplateResult {
-    if (c.phase === 'incoming') return html`<div class="call-ctl wide">
-      ${button('hang', icons.call(), say.calls.decline, () => hangUp(c))}
-      ${button('answer', c.videoCall ? icons.videoCam() : icons.call(), say.calls.answer, () => void answer(c), { first: true })}</div>`;
+  function controls(c: Current): VNode | null {
+    if (c.phase === 'incoming') return (
+      <div key="ringing" class="call-ctl wide">
+        {button('hang', icons.call(), say.calls.decline, () => hangUp(c))}
+        {button('answer', c.videoCall ? icons.videoCam() : icons.call(), say.calls.answer, () => void answer(c), { first: true })}</div>
+    );
     if (c.phase === 'ended') return c.problem
-      ? html`<div class="call-ctl">${button('close', icons.close(), say.calls.close, () => close(c), { first: true })}</div>`
-      : html``;
+      ? <div key="ended" class="call-ctl">{button('close', icons.close(), say.calls.close, () => close(c), { first: true })}</div>
+      : null;
     // The web cannot choose the speaker: its place holds the screen's button, or stays empty so the end button keeps the middle (mockups 31, 32).
-    return html`<div class="call-ctl">
-      ${shareButton(c)}
-      ${button('hang', icons.call(), say.calls.end, () => hangUp(c), { first: true })}
-      ${button('mute', c.muted ? icons.micOff() : icons.mic(), say.calls.mute, () => toggleMute(c), { pressed: c.muted })}</div>`;
+    return (
+      <div key="controls" class="call-ctl">
+        {shareButton(c)}
+        {button('hang', icons.call(), say.calls.end, () => hangUp(c), { first: true })}
+        {button('mute', c.muted ? icons.micOff() : icons.mic(), say.calls.mute, () => toggleMute(c), { pressed: c.muted })}</div>
+    );
   }
 
   /** A computer shares its screen; a phone only watches. */
-  function shareButton(c: Current): TemplateResult {
-    if (deps.display === undefined || deps.phone() || c.phase !== 'active') return html`<span class="rb blank" aria-hidden="true"></span>`;
+  function shareButton(c: Current): VNode {
+    if (deps.display === undefined || deps.phone() || c.phase !== 'active') return <span key="blank" class="rb blank" aria-hidden="true" />;
     const on = c.screen.sharing;
     const taken = !on && c.screen.theirs !== null;
     const off = c.screen.possible !== true || taken;
@@ -719,9 +723,9 @@ export function createCalls(deps: CallDeps): Calls {
     void deps.turn!.lock(deps.sideways() ? 'portrait' : 'landscape');
   }
 
-  function turnButton(): TemplateResult {
-    return html`<div class="call-turn-row"><button class="call-turn" type="button" data-call="turn" @click=${turn}>
-      ${icons.turn()}<span>${say.calls.turnSide}</span></button></div>`;
+  function turnButton(): VNode {
+    return <div class="call-turn-row"><button class="call-turn" type="button" data-call="turn" onClick={turn}>
+      {icons.turn()}<span>{say.calls.turnSide}</span></button></div>;
   }
 
   /** The line under the name: the time while connected, "reconnecting" while the connection is down, else what is happening. */
@@ -730,21 +734,24 @@ export function createCalls(deps: CallDeps): Calls {
 
   const going = (c: Current): boolean => c.phase === 'active' || c.phase === 'connecting' || c.phase === 'outgoing';
 
-  const tool = (name: string, icon: TemplateResult, label: string, onClick: () => void, extra: { pressed?: boolean; off?: boolean } = {}) => html`
-    <button class="call-tool" type="button" data-call=${name} aria-label=${label} title=${label}
-      aria-pressed=${extra.pressed === undefined ? nothing : extra.pressed ? 'true' : 'false'} aria-disabled=${extra.off === true ? 'true' : nothing} @click=${onClick}>${icon}</button>`;
+  const tool = (name: string, icon: VNode, label: string, onClick: () => void, extra: { pressed?: boolean; off?: boolean } = {}) => (
+    <button key={name} class="call-tool" type="button" data-call={name} aria-label={label} title={label}
+      aria-pressed={extra.pressed === undefined ? undefined : extra.pressed ? 'true' : 'false'} aria-disabled={extra.off === true ? 'true' : undefined} onClick={onClick}>{icon}</button>
+  );
 
   /** The buttons at the top right: your camera, and front or back on a phone while it is on. */
-  function tools(c: Current): TemplateResult | typeof nothing {
+  function tools(c: Current): VNode | null {
     const ringingVideo = c.phase === 'incoming' && c.videoCall;
     const camera = ringingVideo || (going(c) && c.video.possible !== null);
     const floats = going(c) && canFloat() !== undefined;
-    if (!camera && !floats) return nothing;
+    if (!camera && !floats) return null;
     const flip = camera ? flipper(c) : null;
-    return html`<div class="call-tools">
-      ${floats ? tool('float', icons.floatWindow(), say.calls.float, () => void floatOut(c)) : nothing}
-      ${flip !== null ? tool('flip', icons.flipCamera(), say.calls.flipCamera, flip) : nothing}
-      ${camera ? cameraTool(c) : nothing}</div>`;
+    return (
+      <div class="call-tools">
+        {floats ? tool('float', icons.floatWindow(), say.calls.float, () => void floatOut(c)) : null}
+        {flip !== null ? tool('flip', icons.flipCamera(), say.calls.flipCamera, flip) : null}
+        {camera ? cameraTool(c) : null}</div>
+    );
   }
 
   /** The camera's button, wherever it is drawn: how it stands, and what a press does. */
@@ -757,7 +764,7 @@ export function createCalls(deps: CallDeps): Calls {
     } };
   }
 
-  function cameraTool(c: Current): TemplateResult {
+  function cameraTool(c: Current): VNode {
     const { on, off, press } = cameraButton(c);
     return tool('camera', on ? icons.videoCam() : icons.videoCamOff(), say.calls.camera, press, off ? { off } : { pressed: on });
   }
@@ -780,18 +787,18 @@ export function createCalls(deps: CallDeps): Calls {
     : c.cannot === 'taken' && c.screen.theirs !== null ? say.calls.screenTaken(c.peer.name) : null;
 
   /** The one line that needs saying now, if any. */
-  function note(c: Current): TemplateResult | null {
-    if (c.downSince !== null) return html`<p class="call-note">${say.calls.reconnectNote}</p>`;
+  function note(c: Current): VNode | null {
+    if (c.downSince !== null) return <p class="call-note">{say.calls.reconnectNote}</p>;
     if (!going(c)) return null;
     const alert = cameraTrouble(c) ?? (c.screen.problem !== null ? screenTrouble(c, c.screen.problem) : cannotNote(c));
-    if (alert !== null) return html`<p class="call-note" role="alert">${alert}</p>`;
+    if (alert !== null) return <p class="call-note" role="alert">{alert}</p>;
     const status = c.screen.nothingShared ? say.calls.nothingShared : c.screen.soundLost ? say.calls.soundLost
       : c.screen.sharing ? say.calls.sharing(c.peer.name) : null;
-    return status === null ? null : html`<p class="call-note" role="status">${status}</p>`;
+    return status === null ? null : <p class="call-note" role="status">{status}</p>;
   }
 
   /** Their screen on a phone held sideways: the whole of the height, and the buttons beside it. */
-  function sideways(c: Current, shared: MediaStream): TemplateResult {
+  function sideways(c: Current, shared: MediaStream): VNode {
     const theirs = c.video.theirs;
     const mine = c.video.mine;
     return sidePanel({
@@ -799,8 +806,8 @@ export function createCalls(deps: CallDeps): Calls {
       status: statusOf(c),
       down: c.downSince !== null,
       screen: screenView.picture(shared),
-      face: theirs !== null ? film('', theirs) : avatar(c.peer.name, false, true, c.peer.avatar),
-      me: mine === null ? null : html`<div class="call-self side-me">${film(c.video.front ? 'front' : '', mine)}</div>`,
+      face: theirs !== null ? film('', theirs) : <Avatar name={c.peer.name} big picture={c.peer.avatar} />,
+      me: mine === null ? null : <div class="call-self side-me">{film(c.video.front ? 'front' : '', mine)}</div>,
       flip: flipper(c),
       camera: c.video.possible === null ? null : cameraButton(c),
       muted: c.muted,
@@ -813,27 +820,28 @@ export function createCalls(deps: CallDeps): Calls {
   }
 
   /** What the floating window shows: their screen or picture (or who it is), yours small, and mute, camera and end. */
-  function floating(c: Current): TemplateResult {
+  function floating(c: Current): VNode {
     const theirs = c.screen.theirs ?? c.video.theirs;
     const mine = c.video.mine;
-    return html`<div class="call-float with-picture" data-phase=${c.phase}>
-      ${theirs !== null ? film(c.screen.theirs !== null ? 'call-picture screen' : 'call-picture', theirs) : nothing}
-      ${mine !== null ? html`<div class="call-self">${film(c.video.front ? 'front' : '', mine)}</div>` : nothing}
-      <div class="call-who">${theirs !== null ? nothing : avatar(c.peer.name, false, true, c.peer.avatar)}
-        <h2>${c.peer.name}</h2><p class="call-state" role="status">${statusOf(c)}</p></div>
-      <div class="call-grow"></div>
-      ${cameraTrouble(c) !== null ? html`<p class="call-note" role="alert">${cameraTrouble(c)}</p>` : nothing}
-      <div class="call-float-ctl">
-        ${tool('mute', c.muted ? icons.micOff() : icons.mic(), say.calls.mute, () => toggleMute(c), { pressed: c.muted })}
-        ${c.video.possible === null ? nothing : cameraTool(c)}
-        <button class="call-tool hang" type="button" data-call="hang" aria-label=${say.calls.end} title=${say.calls.end} @click=${() => hangUp(c)}>${icons.call()}</button>
-      </div></div>`;
+    return (
+      <div class="call-float with-picture" data-phase={c.phase}>
+        {theirs !== null ? film(c.screen.theirs !== null ? 'call-picture screen' : 'call-picture', theirs) : null}
+        {mine !== null ? <div class="call-self">{film(c.video.front ? 'front' : '', mine)}</div> : null}
+        <div class="call-who">{theirs !== null ? null : <Avatar name={c.peer.name} big picture={c.peer.avatar} />}
+          <h2>{c.peer.name}</h2><p class="call-state" role="status">{statusOf(c)}</p></div>
+        <div class="call-grow" />
+        {cameraTrouble(c) !== null ? <p class="call-note" role="alert">{cameraTrouble(c)}</p> : null}
+        <div class="call-float-ctl">
+          {tool('mute', c.muted ? icons.micOff() : icons.mic(), say.calls.mute, () => toggleMute(c), { pressed: c.muted })}
+          {c.video.possible === null ? null : cameraTool(c)}
+          <button key="hang" class="call-tool hang" type="button" data-call="hang" aria-label={say.calls.end} title={say.calls.end} onClick={() => hangUp(c)}>{icons.call()}</button>
+        </div></div>
+    );
   }
 
-  // `liveValue`: lit would set an object again on every draw, and a player given its stream again starts over, which flickers.
-  const film = (cls: string, stream: MediaStream) => html`<video class=${cls} autoplay playsinline .muted=${true} .srcObject=${liveValue(stream)} @loadedmetadata=${reshape} @resize=${reshape}></video>`;
+  const film = (cls: string, stream: MediaStream) => <video class={cls} autoplay playsinline ref={playing(stream)} onLoadedMetadata={reshape} onResize={reshape} />;
 
-  function screen(c: Current): TemplateResult {
+  function screen(c: Current): VNode {
     const down = c.downSince !== null;
     // Their screen takes the card, and their camera goes to a small tile beside yours.
     const shared = going(c) ? c.screen.theirs : null;
@@ -841,35 +849,38 @@ export function createCalls(deps: CallDeps): Calls {
     const theirs = shared ?? camera;
     const mine = going(c) ? c.video.mine : null;
     const ringing = c.videoCall ? say.calls.incomingVideo : say.calls.incoming;
-    const dialog = (box: TemplateResult) => html`<div class="call-screen" role="dialog" aria-modal="true" aria-label=${c.phase === 'incoming' ? ringing : c.videoCall ? say.calls.videoCall : say.calls.voiceCall} data-phase=${c.phase}>${box}</div>`;
+    const dialog = (box: VNode) => <div class="call-screen" role="dialog" aria-modal="true" aria-label={c.phase === 'incoming' ? ringing : c.videoCall ? say.calls.videoCall : say.calls.voiceCall} data-phase={c.phase}>{box}</div>;
     if (shared !== null && deps.sideways()) return dialog(sideways(c, shared));
-    return dialog(html`<div class="call-box ${theirs !== null ? 'with-picture' : ''}" ?data-screen=${shared !== null}>
-        ${shared !== null ? screenView.picture(shared) : camera !== null ? film('call-picture', camera) : nothing}
-        ${going(c) ? html`<button class="call-min" type="button" data-call="minimise" aria-label=${say.calls.minimise} @click=${() => minimise(c, true)}>${icons.chevronDown()}</button>` : nothing}
-        ${tools(c)}
-        ${shared !== null && camera !== null ? html`<div class="call-self peer">${film('', camera)}</div>` : nothing}
-        ${mine !== null ? html`<div class="call-self">${film(c.video.front ? 'front' : '', mine)}</div>` : nothing}
-        <div class="call-who">${theirs !== null ? nothing : avatar(c.peer.name, false, true, c.peer.avatar)}
-          <h2>${c.peer.name}</h2>
-          <p class="call-state ${c.problem ? 'problem' : ''} ${down ? 'warn' : ''}" role=${c.problem ? 'alert' : 'status'} data-call-state>${down ? icons.wifiOff() : nothing}${statusOf(c)}</p></div>
-        <div class="call-grow"></div>
-        ${note(c) ?? (deps.phone() && going(c) ? html`<p class="call-note">${say.calls.keepOpen}</p>` : nothing)}
-        ${shared !== null && deps.phone() && deps.turn !== undefined ? turnButton() : nothing}
-        ${controls(c)}
-      </div>`);
+    return dialog(
+      <div key="box" class={`call-box ${theirs !== null ? 'with-picture' : ''}`} data-screen={shared !== null ? '' : undefined}>
+        {shared !== null ? screenView.picture(shared) : camera !== null ? film('call-picture', camera) : null}
+        {going(c) ? <button class="call-min" type="button" data-call="minimise" aria-label={say.calls.minimise} onClick={() => minimise(c, true)}>{icons.chevronDown()}</button> : null}
+        {tools(c)}
+        {shared !== null && camera !== null ? <div key="peer" class="call-self peer">{film('', camera)}</div> : null}
+        {mine !== null ? <div key="mine" class="call-self">{film(c.video.front ? 'front' : '', mine)}</div> : null}
+        <div key="who" class="call-who">{theirs !== null ? null : <Avatar name={c.peer.name} big picture={c.peer.avatar} />}
+          <h2>{c.peer.name}</h2>
+          <p class={`call-state ${c.problem ? 'problem' : ''} ${down ? 'warn' : ''}`} role={c.problem ? 'alert' : 'status'} data-call-state="">{down ? icons.wifiOff() : null}{statusOf(c)}</p></div>
+        <div key="grow" class="call-grow" />
+        {note(c) ?? (deps.phone() && going(c) ? <p class="call-note">{say.calls.keepOpen}</p> : null)}
+        {shared !== null && deps.phone() && deps.turn !== undefined ? turnButton() : null}
+        {controls(c)}
+      </div>);
   }
 
   /** The call minimised: a bar across the top of the chat page; a tap anywhere on it brings the call back. It has no buttons of its own: the call is ended from the full screen. */
-  function bar(c: Current): TemplateResult {
+  function bar(c: Current): VNode {
     // Their screen is not to be missed: it takes the place of the name and time, with the word that a tap shows it.
     const shared = going(c) && c.downSince === null && c.screen.theirs !== null ? say.calls.theyShare(c.peer.name) : null;
-    return html`<div class="call-bar" data-call-bar>
-      <button class="cb-open" type="button" data-call="open" aria-label=${shared !== null ? `${shared}. ${say.calls.watch}` : say.calls.backTo(c.peer.name)} @click=${() => minimise(c, false)}>
-        ${shared !== null ? html`${icons.screenShare()}<b>${shared}</b>` : html`${icons.call()}<b>${c.peer.name}</b><span>· ${statusOf(c)}</span>`}${c.muted ? icons.micOff() : nothing}
-        ${c.video.mine !== null ? html`<span class="cb-cam" role="img" aria-label=${say.calls.cameraOn} title=${say.calls.cameraOn}>${icons.videoCam()}</span>` : nothing}
-        ${c.screen.sharing ? html`<span class="cb-cam" role="img" aria-label=${say.calls.screenOn} title=${say.calls.screenOn}>${icons.screenShare()}</span>` : nothing}
-        ${shared !== null ? html`<span class="cb-see">${say.calls.watch}</span>` : nothing}</button>
-    </div>`;
+    return (
+      <div class="call-bar" data-call-bar="">
+        <button class="cb-open" type="button" data-call="open" aria-label={shared !== null ? `${shared}. ${say.calls.watch}` : say.calls.backTo(c.peer.name)} onClick={() => minimise(c, false)}>
+          {shared !== null ? <>{icons.screenShare()}<b>{shared}</b></> : <>{icons.call()}<b>{c.peer.name}</b><span>· {statusOf(c)}</span></>}{c.muted ? icons.micOff() : null}
+          {c.video.mine !== null ? <span class="cb-cam" role="img" aria-label={say.calls.cameraOn} title={say.calls.cameraOn}>{icons.videoCam()}</span> : null}
+          {c.screen.sharing ? <span class="cb-cam" role="img" aria-label={say.calls.screenOn} title={say.calls.screenOn}>{icons.screenShare()}</span> : null}
+          {shared !== null ? <span class="cb-see">{say.calls.watch}</span> : null}</button>
+      </div>
+    );
   }
 
   return {
