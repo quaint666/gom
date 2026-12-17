@@ -150,6 +150,7 @@ public class CallScreenTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-12")]
     public async Task A_call_without_a_screen_does_not_gain_one_later()
     {
         var p = await Friends();
@@ -158,6 +159,7 @@ public class CallScreenTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Theory]
+    [Trait("Requirement", "SEC-12")]
     [InlineData("m=video 9 UDP/TLS/RTP/SAVPF 96\r\n")]
     [InlineData("m=audio 9 UDP/TLS/RTP/SAVPF 111\r\n")]
     [InlineData("m=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n")]
@@ -169,6 +171,7 @@ public class CallScreenTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Theory]
+    [Trait("Requirement", "SEC-12")]
     [InlineData("m=audio 9 UDP/TLS/RTP/SAVPF 111\r\n")]
     [InlineData("m=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n")]
     public async Task Only_a_picture_stream_is_a_screen(string third)

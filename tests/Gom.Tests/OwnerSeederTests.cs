@@ -76,6 +76,20 @@ public class OwnerSeederTests : IAsyncLifetime
         Assert.Empty(_log.Lines);
     }
 
+    [Fact]
+    [Trait("Requirement", "SEC-19")]
+    public async Task The_log_does_not_name_the_owner_it_made()
+    {
+        await using var fresh = new TestDatabase();
+        await fresh.InitializeAsync();
+        await using var db = fresh.NewContext();
+
+        Assert.Equal(SeedResult.Created, await Seeder("quiet_boss", AppFixture.Password).SeedAsync(db, TestContext.Current.CancellationToken));
+
+        Assert.NotEmpty(_log.Lines);
+        Assert.DoesNotContain(_log.Lines, l => l.Message.Contains("quiet_boss", StringComparison.OrdinalIgnoreCase));
+    }
+
     [Theory]
     [InlineData("ab", "a long enough password")]
     [InlineData("admin", "a long enough password")]

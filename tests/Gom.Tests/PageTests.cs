@@ -281,6 +281,7 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-22")]
     public async Task Pages_carry_a_strict_policy_and_are_never_cached_or_leaked_through_the_referrer()
     {
         using var response = await factory.CreateClient().GetAsync("/join/secret-looking-token", cancellationToken: TestContext.Current.CancellationToken);
@@ -298,6 +299,7 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-22")]
     public async Task API_answers_are_never_cached_either()
     {
         using var response = await factory.CreateClient().GetAsync("/api/me", cancellationToken: TestContext.Current.CancellationToken);

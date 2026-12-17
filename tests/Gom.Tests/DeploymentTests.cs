@@ -222,6 +222,7 @@ public class DeploymentTests(AppFixture app) : IClassFixture<AppFixture>
 }
 
 /// <summary>What the app believes about the visitor behind a proxy chain.</summary>
+[Trait("Requirement", "SEC-23")]
 public class ProxyTests(AppFixture app) : IClassFixture<AppFixture>
 {
     /// <summary>Shows the address the app ends up with, after the forwarded-headers step, in a response header.</summary>

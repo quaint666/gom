@@ -164,6 +164,7 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
     /// <summary>What putting it in a message will do (that step is built next): marks the upload as part of the message.</summary>
     /// <summary>A file whose first bytes say what sound it is, whatever its name.</summary>
     [Theory]
+    [Trait("Requirement", "SEC-5")]
     [InlineData("4944330300000000000000000000", "audio/mpeg")]   // ID3 tags, then an MP3
     [InlineData("FFFB904400000000000000000000", "audio/mpeg")]   // an MPEG audio frame, no tags
     [InlineData("FFF1508000000000000000000000", "audio/aac")]

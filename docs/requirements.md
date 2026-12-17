@@ -7,7 +7,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - **MUST**, **MUST NOT**, **SHOULD**, **MAY** as in RFC 2119. A MUST or MUST NOT is checked by a test; a SHOULD may be left out for a stated reason.
 - Each line has an **ID** (`AREA-n`, never reused, never renumbered), the requirement, and its **source**: a dated line of `docs/decisions.md` (`D 2026-11-25`), a rule of `design/design-notes.md` (`R13`), or `CLAUDE.md`. A line with no written source is marked **[assumed]** and is a question for the owner until it is confirmed or struck.
 - A later decision replaces an earlier one; this file states what is true now. A requirement that is dropped stays as a struck line with the reason, so a test that names it fails loudly.
-- Tests carry the ID: a browser or desktop test is named `it('ACC-6: …')`, a server test has `[Trait("Requirement", "ACC-6")]`, an Android test or a shell check has a `Requirement: ACC-6` comment. A test no line describes says why it has none (`no requirement: …`). `node tools/check-requirements.mjs` (run by CI) fails when a test names an ID that is not here, when an ID is used twice, and when a requirement has no test or a test names no requirement and is not already listed in `tools/requirements-baseline.json`; that list only shrinks. `--strict` fails on everything still listed, and is switched on for CI when the rehaul has reached every area. A `[planned]` line needs no test.
+- Tests carry the ID: a browser or desktop test is named `it('ACC-6: …')`, a server test has `[Trait("Requirement", "ACC-6")]`, an Android test or a shell check has a `Requirement: ACC-6` comment. A test no line describes says why it has none (`no requirement: …`). `node tools/check-requirements.mjs` (run by CI) fails when a test names an ID that is not here, when an ID is used twice, and when a requirement has no test or a test names no requirement and is not already listed in `tools/requirements-baseline.json`; that list only shrinks. `--strict` fails on everything still listed, and is switched on for CI when the rehaul has reached every area. A `[planned]` line needs no test, nor does a line marked `[no test: why]`, one that no test run can show.
 - What is *not* here: how it looks (`design/design-notes.md`), why it was chosen (`docs/decisions.md`), how it is built (`docs/architecture.md`). Here only what the system does, observed from outside.
 
 **Areas:** ACC, INV, FRD, GRP, MSG, DLV, SEC, UX, NOT, CON, MED, SET, OWN, CAL, PLT, OPS, THR and E2E (planned). Sources read in full: the decision log, the product rules, `CLAUDE.md`; the other documents are listed in the last section. A line marked **[to check]** has two sources that disagree and a person must say; **[planned]** is decided and not built.
@@ -146,16 +146,16 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 
 - SEC-1  The session cookie MUST be `__Host-` prefixed, `HttpOnly`, `Secure`, `SameSite=Lax`. (CLAUDE.md, D 2026-11-24)
 - SEC-2  Every state-changing request and the WebSocket upgrade MUST be checked for an allowed Origin. (CLAUDE.md)
-- SEC-3  A GET MUST NOT change anything. (CLAUDE.md)
+- SEC-3  A GET MUST NOT change anything, except keeping the caller's own session alive. (CLAUDE.md, H 2026-12-17)
 - SEC-4  Membership MUST be checked on every send and again at every delivery. (CLAUDE.md, D 2026-11-24)
-- SEC-5  Pictures MUST be re-encoded on the server so that no location, camera or time data survives; anything that is not a picture MUST be served only as a download (`attachment`, `nosniff`). (D 2026-11-24)
-- SEC-6  The repository MUST contain no secret, hostname, address or home-lab detail, and every environment-specific value MUST come from configuration. (CLAUDE.md)
+- SEC-5  Pictures MUST be re-encoded on the server so that no location, camera or time data survives; anything that is not a picture, a video or sound being played MUST be served only as a download (`attachment`, `nosniff`). (D 2026-11-24, H 2026-12-17)
+- SEC-6  [no test: no test run can show that nothing secret is written in the repository; review does] The repository MUST contain no secret, hostname, address or home-lab detail, and every environment-specific value MUST come from configuration. (CLAUDE.md)
 - SEC-7  A message MUST NOT be built into a query as text; no NUL character MAY reach the database. (CLAUDE.md, D 2026-11-25)
 - SEC-8  The page MUST NOT use an inline `style` attribute (its content security policy refuses it). (D 2026-11-24)
 - SEC-9  A stranger's id alone MUST find nobody: asking for a person who is neither a friend nor shares a conversation MUST answer "not found", and so MUST asking for oneself. (D 2026-11-25)
 - SEC-10  Passwords MUST be stored with PBKDF2-HMAC-SHA512 at 600,000 rounds. (D 2026-12-05)
 - SEC-11  Two-step keys MUST be stored sealed (AES-256-GCM, bound to the person's id) under a key from configuration; the app MUST NOT start without that key, nor with one that does not open the keys already stored; an unsealed key MUST NOT be taken. (D 2026-12-02, D 2026-12-05)
-- SEC-12  A call's offer or answer MUST describe one sound stream and nothing else. A shared file MUST be read only through another app's content provider. A picture MUST be judged by its first bytes before the picture library sees it. (D 2026-12-05)
+- SEC-12  A call's offer or answer MUST describe only sound, a camera and a screen, as the call allows. A shared file MUST be read only through another app's content provider. A picture MUST be judged by its first bytes before the picture library sees it. (D 2026-12-05, H 2026-12-17)
 - SEC-13  `/ws` MUST take CONNECT as well as GET (a browser speaking HTTP/2 asks that way), with the Origin check on both. (D 2026-12-04)
 - SEC-14  A request the server cannot answer MUST get `{ error: "server", requestId }` and one "fail:" line carrying that number and the route; a socket sync it cannot answer MUST close with 1013. (D 2026-12-05)
 - SEC-15  Limits that count what is there (pinned chats, the day's uploads, messages to the owner, the waiting list) MUST be counted under a lock, so that requests sent at once cannot pass them. A group role MUST be read again under the group's lock wherever it decides a change. (D 2026-12-05)
@@ -163,6 +163,10 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - SEC-17  The database MUST hold the rules the code keeps (token sizes, names not blank, a message not edited or deleted before it was sent, a pin or upload pointing only at a message of its own conversation, limits on palette, pattern and sizes). (D 2026-12-09, D 2026-12-10)
 - SEC-18  A daily data check MUST count conversations that break a rule no constraint can state (a number past the conversation's counter, a direct chat without exactly two people, an open group without exactly one leader) and MUST only log a warning, never repair. (D 2026-12-10)
 - SEC-19  Logs MUST NOT hold message words, names or addresses; EF statements MUST NOT be logged; the start MUST be logged as `Gom <release> (<commit>) starting`. (D 2026-11-24, D 2026-12-05, D 2026-12-15)
+- SEC-20  Every API address and the live socket MUST need a signed-in person, except signing in, an invite, asking to join, a password reset and writing to the owner. (H 2026-12-17)
+- SEC-21  Every address of the owner's MUST refuse a member. (H 2026-12-17)
+- SEC-22  Every answer MUST carry the content policy and `nosniff` and send no referrer; a page or an API answer MUST NOT be cached, except a picture or a video, which MAY be kept by that browser alone. (H 2026-12-17)
+- SEC-23  Forwarded address headers MUST be believed only from the configured number of proxies, none unless configured. (H 2026-12-17)
 
 ## UX — How every page behaves
 

@@ -22,7 +22,8 @@ public class SecuritySpecTests(AppFixture app) : IClassFixture<AppFixture>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    /// <summary>Everything the database holds, one mark per table: equal marks mean nothing was written, added or taken away.</summary>
+    /// <summary>Everything the database holds, one mark per table: equal marks mean nothing was written, added or taken away. What keeps a
+    /// session alive (when it was last seen, when it ends) is left out, the one thing a read may move.</summary>
     private async Task<Dictionary<string, string>> Everything()
     {
         await using var db = app.Db.NewContext();
@@ -30,8 +31,9 @@ public class SecuritySpecTests(AppFixture app) : IClassFixture<AppFixture>
         var marks = new Dictionary<string, string>();
         foreach (var table in tables)
         {
+            var row = table == "sessions" ? "(to_jsonb(t) - 'last_seen_at' - 'expires_at')::text" : "t::text";
 #pragma warning disable EF1002 // a table name read from the database itself
-            marks[table] = (await db.Database.SqlQueryRaw<string>($"SELECT coalesce(md5(string_agg(t::text, '|' ORDER BY t::text)), '') AS \"Value\" FROM \"{table}\" t").ToListAsync(Ct)).Single();
+            marks[table] = (await db.Database.SqlQueryRaw<string>($"SELECT coalesce(md5(string_agg({row}, '|' ORDER BY {row})), '') AS \"Value\" FROM \"{table}\" t").ToListAsync(Ct)).Single();
 #pragma warning restore EF1002
         }
         return marks;
@@ -93,6 +95,7 @@ public class SecuritySpecTests(AppFixture app) : IClassFixture<AppFixture>
     {
         var h = await Lived();
         var (_, owner) = await app.Owner();
+        app.Clock.Advance(TimeSpan.FromDays(2));   // far enough that a read slides the session, as it may
         var invite = await app.NewInviteToken();
         // Something of each kind to read: a picture in the chat, a profile picture, a cover, a reset link.
         var jpeg = TestImages.Jpeg(300, 200);
