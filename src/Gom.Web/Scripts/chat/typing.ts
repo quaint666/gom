@@ -58,7 +58,7 @@ export function createTyping(page: Page, chat: TypingContext) {
     if (conversation === chat.openId()) update();
   }
 
-  /** The line above the message field. Its height is always there (nothing moves when it fills); a one-to-one chat leaves out the name. */
+  /** The line above the message field, drawn in the room kept under the newest message (nothing moves when it fills); a one-to-one chat leaves out the name. */
   const typingLine = (id: string, kind: Conversation['kind']): TemplateResult | typeof nothing => {
     if (chat.me()?.readReceipts === false) return nothing;
     const who = [...(typers.get(id)?.values() ?? [])];

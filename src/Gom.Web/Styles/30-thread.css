@@ -20,10 +20,12 @@
 :root[data-black] .backdrop::before { opacity: .5; }
 :root[data-black] .backdrop:is([data-pattern="men"], [data-pattern="tiles"], [data-pattern="chanh"])::before { opacity: .35; }
 @media (forced-colors: active) { .backdrop::before { display: none; } }
-.msgs { position: relative; flex: 1; min-block-size: 0; overflow-y: auto; overflow-x: clip; padding: 12px 12px 6px; display: flex; flex-direction: column; gap: 2px; overflow-anchor: none; }
-.typing { display: flex; align-items: center; gap: 8px; min-block-size: 24px; margin-block: 4px 6px; padding-inline: 16px; color: var(--muted); font-size: 13px; }
+.msgs { position: relative; flex: 1; min-block-size: 0; overflow-y: auto; overflow-x: clip; padding: 12px 12px 26px; display: flex; flex-direction: column; gap: 2px; overflow-anchor: none; }
+.typing { position: absolute; inset-block-end: 2px; inset-inline-start: 8px; max-inline-size: calc(100% - 80px); display: flex; align-items: center; gap: 8px; block-size: 22px; padding-inline: 8px; border-radius: 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; background: var(--bg); color: var(--muted); font-size: 13px; pointer-events: none; }
+/* it lies over the room .msgs keeps under its newest message, so showing it moves nothing (MSG-22) */
 /* three dots that rise in turn; they sit still for a device that asks for less motion (see 50-motion.css) */
-.typing:empty { display: none; }   /* nobody is typing: no empty strip between the messages and the composer */
+.typing:empty { display: none; }   /* nobody is typing: no empty pill */
+.typing > span:last-child { overflow: hidden; text-overflow: ellipsis; }
 .typing .dots { display: inline-flex; align-items: center; gap: 4px; }
 .typing .dots i { inline-size: 6px; block-size: 6px; border-radius: 50%; background: currentColor; opacity: .6; }
 /* mentions: a name written for someone, the list that offers them, the mark on a message that names you, and the arrow to the first one */
