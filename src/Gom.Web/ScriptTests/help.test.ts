@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi as spy } from 'vitest';
 import type { User } from '../Scripts/api.js';
 import { fakeApi, flush, ok } from './helpers.js';
 import { mountJoin } from '../Scripts/pages/join.js';
+import { mountSettings } from '../Scripts/pages/settings.js';
 import { mountSignIn } from '../Scripts/pages/signin.js';
 import { mountSignUp } from '../Scripts/pages/signup.js';
 import { mountWaiting } from '../Scripts/pages/waiting.js';
@@ -9,7 +10,6 @@ import { mountWelcome } from '../Scripts/pages/welcome.js';
 import { helpDevice, mountHelp } from '../Scripts/pages/help.js';
 import { en } from '../Scripts/strings/en.js';
 import { vi } from '../Scripts/strings/vi.js';
-import settingsSource from '../Scripts/pages/settings.ts?raw';
 
 let root: HTMLElement;
 
@@ -78,8 +78,13 @@ describe('the setup guide', () => {
       await flush();
       expect(host.querySelector('a[data-help-link]')?.getAttribute('href'), name).toBe('/help');
     }
-    expect(settingsSource).toContain('href="/help?${FROM_SETTINGS}" data-help-link');   // from Settings it leads back to Settings
-    expect(settingsSource).toContain('href="/privacy?${FROM_SETTINGS}" data-policy-link');
+    // from Settings it leads back to Settings
+    const settings = document.createElement('main');
+    document.body.append(settings);
+    mountSettings(settings, fakeApi({ me: spy.fn(async () => ok({ id: 'u1', gomId: 'mom', displayName: 'Mẹ', isOwner: false })), sessions: spy.fn(async () => ok([])), blocks: spy.fn(async () => ok([])) }), spy.fn());
+    await flush();
+    expect(settings.querySelector('a[data-help-link]')?.getAttribute('href')).toBe('/help?from=settings');
+    expect(settings.querySelector('a[data-policy-link]')?.getAttribute('href')).toBe('/privacy?from=settings');
   });
 
   it('leads back to Settings when it was opened from there, else to the start of Gom', () => {
