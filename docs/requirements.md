@@ -252,6 +252,17 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - CAL-13  The screen MUST stay on in a call while there is a picture to look at or a screen being shared; a voice call MAY let it sleep. (D 2026-12-14)
 - CAL-14  A call's restart MUST be offered again when its offer could not be sent or has no answer after 15 seconds. A note about something that did not work MUST go by itself after 8 seconds. (D 2026-12-14, D 2026-12-16)
 - CAL-15  Calls MUST always be on; a signed-in app MUST count as reachable and be woken. (D 2026-12-05)
+- CAL-16  A muted chat MUST still ring for a call. On a lock screen, at the notification level "nothing", the ringing screen MUST say "Cuộc gọi đến" without the name. (voice-calls §2 rules 7, 8)
+- CAL-17  A call MUST have no time limit; a relay login MUST be renewed in the call, with an ICE restart and without hanging up, at 2 hours 50 minutes. (voice-calls §2 rules 3, 22; §2b rule 9)
+- CAL-18  Call steps MUST be rate-limited; the protocol MUST carry a version and the server MUST accept the current and the previous one. (voice-calls §2 rules 18, 19)
+- CAL-19  A relay login MUST be tagged with an opaque keyed hash of the person's id, never a name or a Gom ID. (voice-calls §2 rule 23)
+- CAL-20  A block, an unfriending, an account deletion, a sign-out or a revoked session MUST end a call in progress; account deletion and the owner's trim MUST remove call records. Stored about a call: who, when, how long, how it ended; never sound or quality figures. (voice-calls §2 rules 13, 16)
+- CAL-21  A call's wake-up push MUST carry only a call id, MUST expire with the ringing (about 45 seconds), and a cancel push MUST stop a ringing phone. A message push to the app MUST carry only ids; the app MUST fetch the words itself; a device that registers for push through the app MUST stop its web push so nothing arrives twice. (voice-calls §2 rules 26, 43, 44)
+- CAL-22  The screen MUST be sent at up to 2.5 Mbit/s and the sharer's camera MUST drop to 0.5 Mbit/s meanwhile; sharp text comes first; the sound is sent at up to 96 kbit/s and muting the microphone MUST leave it playing. A second sharer MUST be refused and told who is sharing. (voice-calls §2e rules 2, 6, 8)
+- CAL-23  The Android app's screen share MUST: ask first before Android 15 ("Thông báo hiện trên màn hình cũng được chia sẻ"); stay on the call screen; show no floating window while sharing; have a notification of its own with "Dừng chia sẻ"; stop from the button, that notification, Android's status chip, a locked screen or the end of the call, each telling the server; send only what Android lets another app capture and never a call's voice. (voice-calls §2f)
+- CAL-24  While the other side shares and the call is minimised, the bar (browser) or the call's notification (app) MUST say so and let the person open the call. A phone held sideways MUST show a shared screen at full height with a panel of buttons on the right. (voice-calls §2f)
+- CAL-25  A call's microphone refused MUST show "Gom cần micro để gọi" with how to allow it, and the call MUST NOT start (a ringing one is declined). (voice-calls §2b rule 10)
+- CAL-26  On a computer, a shared screen MUST take the call box, 16:9 kept, with the name and buttons fading after 3 seconds without the pointer or a key. (voice-calls §2g)
 
 ## PLT — Web, app and desktop
 
@@ -271,6 +282,13 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - PLT-14  The Linux app MUST be got from the GitHub release (deb, rpm) or from the signed apt, dnf and pacman repository, and Settings MUST say when the app is older than the server's release. (D 2026-12-17, D 2026-12-16)
 - PLT-15  Release numbers MUST be semantic and one for the whole repository; a major MUST be for what people or operations must act on (a complete redesign of the look is one); every release MUST go to Google Play. (D 2026-11-26, D 2026-12-07, H 2026-12-17)
 - PLT-16  Gom MUST be licensed under the AGPL, version 3 or later. (D 2026-12-02)
+- PLT-17  The Android app MUST show its own screen when Gom cannot be reached, with two cases (no network, or a network with no answer), try again by itself after 1, 5, 15 and then every 60 seconds, at once when a network returns, never in the background. Back MUST go to the page before inside the web view, and the page's own overlays take it first. (android.md; D 2026-12-10)
+- PLT-18  An Android release MUST be signed with the upload key from the build machine's properties, never in the repository; uploads MUST go only to Play's testing tracks, never production; and after the shrink rules or WebRTC change, a call on a shrunk build MUST be tried. (android.md; D 2026-12-10)
+- PLT-19  The Linux app MUST hide to the tray or quit on closing as the person chose (asking once), start at login only when chosen (off by default), and never replace or remove an autostart file Gom did not write. Its window MUST be sandboxed, with no Node. (desktop.md; D 2026-12-15)
+- PLT-20  The Linux app MUST load the page again after 1, 5, 15 and then 60 seconds when the page's process dies, and show its own page when the server cannot be reached or answers 502, 503, 504 or 530, with a Try again button and "Change server…". (desktop.md; D 2026-12-16)
+- PLT-21  A window of the Linux app closed to the tray MUST keep the page's timers at full speed, so messages still arrive and a reconnect after waking is not delayed. (desktop.md; D 2026-12-16)
+- PLT-22  The Linux app MUST ring a call that arrives while the window is not in front, with a notification that stays until answered, declined or over, with Answer and Decline; its tray MUST offer Mute and Hang up in a call, and a key bound to `gom-desktop --toggle-mute` MUST mute. Screen sharing MUST be chosen in its own picker on X11 and the system's dialog on Wayland. (desktop.md)
+- PLT-23  Every Linux package MUST install and start in a clean Debian 13, Ubuntu 24.04 and 26.04, Fedora 44 and 45, and removing it MUST leave nothing; the package source MUST be signed, hold the newest three releases, and turn down a tampered, an unsigned or a wrongly keyed copy. (desktop.md; D 2026-12-16)
 
 ## OPS — Running Gom
 
@@ -291,7 +309,18 @@ These are decided but not built; no test is expected until they are, and the che
 - THR-3  [planned] An audio room MUST hold at most 6 people while it is peer to peer. (D 2026-12-17)
 - THR-4  [planned] Big rooms (up to 12) MUST go through a self-hosted media server over IPv6 only; small rooms MUST stay peer to peer. (D 2026-12-17)
 - E2E-1  [planned] Encryption MUST be opt-in per chat and never turned off; history on a new device MUST come through a recovery key the server never sees. (D 2026-12-05, docs/encryption.md)
+- E2E-2  [planned] An encrypted chat MUST be encrypted on the device with keys the server never holds; the server MUST NOT be able to add a person or a device to an encrypted chat by itself. (encryption.md §3, §4)
+- E2E-3  [planned] One-to-one: one asks and the other accepts; a group: the leader turns it on and everyone is told; it MUST NOT be turned off. Earlier messages MUST stay as they were with a line marking the start. (encryption.md §7)
+- E2E-4  [planned] A notification for an encrypted message MUST say "New message" with no words; search, previews and push words MUST skip encrypted messages. (encryption.md §7, §8)
+- E2E-5  [planned] A decrypted file MUST be shown only as a picture, video or sound of a fixed list, and anything else MUST be saved as a plain download, never opened as a page. A decrypted message MUST be read by a strict reader that drops what it does not know. (encryption.md §7)
+- E2E-6  [planned] Every message MUST be signed over its chat, sender, client id, kind, key number, revision and ciphertext. A removed device MUST end its session, and the next message MUST use a new key without it. (encryption.md §3, §6)
+- E2E-7  [planned] The suite MUST be recorded with each encrypted chat, the library MUST be pinned to one exact version, and an update MUST run the tests first, including one that loads group state saved by the previous version. (encryption.md §10)
+- THR-5  [planned] One-to-one chats and the announcement channel MUST have no threads. Every group member MUST be able to read and write in every thread; a thread follows its group's settings. (threads-and-rooms Threads 1, 5)
+- THR-6  [planned] A thread's notifications MUST go only to people who wrote in it or are mentioned; a group's mute MUST cover its threads. A thread ends when its starter, the leader or a deputy closes it: read-only, can be reopened, never by itself. (threads-and-rooms Settled)
+- THR-7  [planned] Any member MAY make an audio room; its maker, the leader or a deputy MAY rename or delete it, only while it is empty. A person MUST be in one room at a time, and a second device takes over. (threads-and-rooms Rooms 1, 2, 6)
+- THR-8  [planned] A person alone in a room for 10 minutes MUST be taken out; a person removed from the group MUST be dropped at once; a leader MUST NOT be able to mute or remove others. (threads-and-rooms Rooms 6)
+- THR-9  [planned] A one-to-one call to someone in a room MUST get "busy" and a missed call. A blocked pair in a room MUST hear each other only through the relay, and the person who blocked MUST be warned. (threads-and-rooms Settled, Rooms 8)
 
 ## Still to cross-check
 
-The decision log, the product rules and `CLAUDE.md` are read in full. These documents are not yet read line by line against this file and may hold requirements that are missing here: `docs/voice-calls.md`, `docs/encryption.md`, `docs/threads-and-rooms.md`, `docs/android.md`, `docs/desktop.md`, `docs/operations.md`, `docs/architecture.md` (journeys), and the tests' own names (about 2,600), which hold behaviour that nobody wrote down.
+The decision log, the product rules, `CLAUDE.md`, `docs/voice-calls.md`, `docs/encryption.md`, `docs/threads-and-rooms.md`, `docs/android.md`, `docs/desktop.md` and `docs/operations.md` are read against this file. Not yet: `docs/architecture.md` (journeys) and the tests' own names (about 2,600), which hold behaviour nobody wrote down.
