@@ -12,6 +12,9 @@ public sealed class TestDatabase : IAsyncLifetime
 
     public string ConnectionString { get; private set; } = "";
 
+    /// <summary>The migration to stop at, for a test of an upgrade; null for the newest.</summary>
+    public string? MigrateTo { get; init; }
+
     public async ValueTask InitializeAsync()
     {
         _admin = Environment.GetEnvironmentVariable("ConnectionStrings__Default")
@@ -24,7 +27,7 @@ public sealed class TestDatabase : IAsyncLifetime
         }
         ConnectionString = new NpgsqlConnectionStringBuilder(_admin) { Database = _name, Pooling = false }.ConnectionString;
         await using var db = NewContext();
-        await db.Database.MigrateAsync();
+        await db.Database.MigrateAsync(MigrateTo);
     }
 
     public async ValueTask DisposeAsync()
