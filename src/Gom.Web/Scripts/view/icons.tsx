@@ -1,6 +1,6 @@
 import type { VNode } from 'preact';
 
-/** The drawings, as in `icons.ts` (the same paths: ScriptTests/view.test.tsx keeps them the same while both exist). */
+/** The drawings: line pictures on a 24 px grid, a few filled ones, and Gom's mark. */
 const icon = (...paths: string[]) => (): VNode =>
   <svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{paths.map((d) => <path d={d} />)}</svg>;
 /** The filled pictures of the bottom bar. */
@@ -46,7 +46,9 @@ export const info = icon('M12 3a9 9 0 100 18 9 9 0 000-18z', 'M12 11v5.5', 'M12 
 /** A key: a link to choose a new password. */
 export const key = icon('M8 15.5a3.5 3.5 0 100-7 3.5 3.5 0 000 7z', 'M11.5 12H21', 'M18 12v3', 'M21 12v2');
 export const lock = icon('M6 11h12v9H6z', 'M8.5 11V8a3.5 3.5 0 017 0v3');
-export const logo = () => <svg class="i logo-mark" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><path d={'M24 18h52a12 12 0 0 1 12 12v32a12 12 0 0 1-12 12H46L30 86V74h-6a12 12 0 0 1-12-12V30a12 12 0 0 1 12-12zM24 47a9 9 0 1 0 18 0a9 9 0 1 0-18 0zM46.5 48a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0-15 0zM65 49a6 6 0 1 0 12 0a6 6 0 1 0-12 0z'} /></svg>;
+/** Gom's mark, filled (design/icons.py draws it everywhere else; a server test keeps this path the same as wwwroot/icon.svg's). */
+const LOGO_PATH = 'M24 18h52a12 12 0 0 1 12 12v32a12 12 0 0 1-12 12H46L30 86V74h-6a12 12 0 0 1-12-12V30a12 12 0 0 1 12-12zM24 47a9 9 0 1 0 18 0a9 9 0 1 0-18 0zM46.5 48a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0-15 0zM65 49a6 6 0 1 0 12 0a6 6 0 1 0-12 0z';
+export const logo = () => <svg class="i logo-mark" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><path d={LOGO_PATH} /></svg>;
 /** A megaphone: the announcement channel. */
 export const megaphone = icon('M4 10v4h3l7 4V6L7 10z', 'M17.5 9a4 4 0 010 6');
 export const mic = icon('M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3z', 'M5 11a7 7 0 0014 0', 'M12 18v3');

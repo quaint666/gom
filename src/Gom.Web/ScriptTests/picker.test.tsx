@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { render } from 'lit-html';
-import { picker } from '../Scripts/ui.js';
+import { render } from 'preact';
+import { Picker } from '../Scripts/view/ui.js';
 import { text } from './helpers.js';
 
 const many: [string, string][] = [['', 'Không'], ['a', 'Nhà mình'], ['b', 'Đội bóng'], ['c', 'Tổ dân phố'], ['d', 'Lớp cũ'], ['e', 'Bạn thân'], ['f', 'Công ty']];
@@ -8,7 +8,7 @@ const many: [string, string][] = [['', 'Không'], ['a', 'Nhà mình'], ['b', 'Đ
 describe('picker (a choice among many)', () => {
   let root: HTMLElement;
   beforeEach(() => { root = document.createElement('div'); document.body.replaceChildren(root); });
-  const draw = (value: string, onChange: (v: string) => void, options = many) => render(picker({ id: 'where', label: 'Ở đâu', value, options, onChange }), root);
+  const draw = (value: string, onChange: (v: string) => void, options = many) => { render(null, root); render(<Picker id="where" label="Ở đâu" value={value} options={options} onChange={onChange} />, root); };
 
   it('shows the chosen option on the row and fills it in the sheet', () => {
     draw('b', vi.fn());

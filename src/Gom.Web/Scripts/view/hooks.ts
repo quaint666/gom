@@ -11,7 +11,7 @@ export function useOnce(start: () => void): void {
 /**
  * "An act is under way" for a button or a form: `busy` is what is drawn (the button off), and `start()` is the guard. The guard is a
  * plain flag, not the drawn `busy`: Preact draws a moment after a change, so a second tap in the same instant would still see the old
- * `busy` and send twice. (lit-html drew at once, and a variable was enough.)
+ * `busy` and send twice.
  */
 export function useBusy(): { busy: boolean; start: () => boolean; stop: () => void } {
   const underWay = useRef(false);

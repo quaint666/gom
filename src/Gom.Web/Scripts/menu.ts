@@ -1,11 +1,6 @@
-import { html, type TemplateResult } from 'lit-html';
-import { html as staticHtml, unsafeStatic } from 'lit-html/static.js';
-import { dismissMenu } from './motion.js';
-import { say } from './say.js';
-
 /**
- * A row's menu of actions, the one a conversation's "..." opens (`.menu` in Styles/30-thread.css): beside the button on a computer, a sheet from
- * the bottom on a phone. The chat list, the owner's page and Contacts all use it, so every "..." in Gom behaves alike.
+ * What every "..." menu in Gom shares (`.menu` in Styles/30-thread.css): where it opens, where the focus goes, and telling the click that
+ * ends a long press from a real tap. The menu itself is drawn by `view/menu.tsx` and by the chat page.
  */
 
 /**
@@ -63,22 +58,6 @@ export function placeMenu(pop: HTMLElement | null, at: { x: number; y: number } 
   pop.style.setProperty('--x', `${Math.round(at.x)}px`);
   pop.style.setProperty('--y', `${Math.round(Math.max(8, Math.min(at.y, room)))}px`);
 }
-
-/** One line of a menu: an icon and a word, marked with `data-<attr>` for tests and styles. */
-export const menuItem = (attr: string, icon: TemplateResult, label: string, run: () => void, danger = false): TemplateResult =>
-  staticHtml`<button class="mi ${danger ? 'danger' : ''}" type="button" role="menuitem" data-${unsafeStatic(attr)} @click=${run}>${icon}<span>${label}</span></button>`;
-
-/** A whole menu with its shade: a tap outside, Escape or "Đóng" (shown on a phone) closes it. */
-export const menuView = (label: string, items: TemplateResult[], close: () => void): TemplateResult => {
-  /** Dismissed, it moves out first (motion.ts); a choice closes it at once. */
-  const dismiss = (e: Event) => dismissMenu((e.currentTarget as Element).parentElement, close);
-  return html`
-  <div class="scrim" data-scrim @pointerdown=${pressOnShade} @click=${(e: Event) => { if (!endsHold()) dismiss(e); }}></div>
-  <div class="menu" role="menu" tabindex="-1" aria-label=${label} data-row-actions @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') dismiss(e); }}>
-    <div class="items-grid">${items}</div>
-    <button class="btn secondary small close-menu" type="button" data-close-menu @click=${(e: Event) => dismissMenu((e.currentTarget as Element).closest('.menu')?.parentElement ?? null, close)}>${say.common.close}</button>
-  </div>`;
-};
 
 /** The finger may drift this far (in pixels) and still count as holding still; further is a scroll. */
 export const PRESS_SLOP_PX = 10;

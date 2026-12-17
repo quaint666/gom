@@ -5,8 +5,7 @@ import 'preact/debug';
 import { options } from 'preact';
 import { afterEach, vi } from 'vitest';
 
-// Preact batches its drawing and runs effects after the next frame; the tests read the page the moment after a click, as they did
-// with lit-html (which drew at once). So in the tests a change is drawn, and its effects run, before the next line.
+// Preact batches its drawing and runs effects after the next frame; the tests read the page the moment after a click. So in the tests a change is drawn, and its effects run, before the next line.
 options.debounceRendering = (callback) => { callback(); };
 options.requestAnimationFrame = (callback) => { callback(); };
 

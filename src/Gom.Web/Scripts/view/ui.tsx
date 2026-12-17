@@ -10,7 +10,7 @@ import { showPicture } from '../zoom.js';
 import { noCorrection } from './attrs.js';
 import * as icons from './icons.js';
 
-/** The pieces every page is made of, drawn with Preact. (`ui.ts` has the same for the parts still drawn with lit-html.) */
+/** The pieces every page is made of. */
 
 /** The iron folding gate across the top of the pages before sign-in: decoration only, drawn by the stylesheet. */
 export const Gate = () => <div class="gate" aria-hidden="true" />;

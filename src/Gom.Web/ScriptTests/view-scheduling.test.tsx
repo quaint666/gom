@@ -11,7 +11,7 @@ import { mountStorage } from '../Scripts/pages/storage.js';
 import { fakeApi, fill, flush, ok } from './helpers.js';
 
 /**
- * The other tests draw at once (setup.ts), as lit-html did. In a browser Preact draws a moment later and runs effects after the next
+ * The other tests draw at once (setup.ts). In a browser Preact draws a moment later and runs effects after the next
  * frame. These run with the browser's timing, to catch what only that timing breaks: a second tap in the same instant, an answer that
  * arrives after the page was replaced, what is drawn only after an `await`.
  */

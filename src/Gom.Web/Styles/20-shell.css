@@ -90,5 +90,3 @@ button.th-title:hover b { text-decoration: underline; }
 /* The header's picture as a button: it looks as the picture does. */
 .av-btn { display: inline-grid; flex: none; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
 
-/* A part still drawn with lit-html inside a Preact page (view/island.tsx): its box takes no room of its own. */
-.lit-island { display: contents; }
