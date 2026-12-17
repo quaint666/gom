@@ -11,7 +11,8 @@ import { createInfoPane } from '../chat/infopane.js';
 import { createFriendNotices } from '../chat/friendnotices.js';
 import { createMentions } from '../chat/mentions.js';
 import { createTyping } from '../chat/typing.js';
-import { drawChatList, type ListContext, type ListShown } from '../chat/chatlist.js';
+import { h } from 'preact';
+import { ChatAvatar, drawChatList, type ListContext, type ListShown } from '../chat/chatlist.js';
 import { createViewer } from '../chat/viewer.js';
 import { createReceipts } from '../chat/receipts.js';
 import { createDetails } from '../chat/details.js';
@@ -440,8 +441,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     root, api, update, openCard: (id) => personCard.open(id),
     members: (id) => people.get(id), setMembers: (id, m) => { people.set(id, m); },
     refreshList: () => refreshList(), showInfo, block: (c) => personCard.askBlock(c.peer!.id), leave: (id) => leaveGroup(id), outside: (close) => outside(close),
-    picture: (c) => chatAvatar(c, 'xl'), subline: (c) => c.kind === 'announce' ? say.chat.announcementsSub : details.peerLine(c),
-    actions: (c) => details.actions(c), pins: () => details.pins(), media: (c) => html`${details.media(c.id)}`, disappear: (c) => details.disappear(c),
+    picture: (c) => h(ChatAvatar, { c, big: true }), subline: (c) => c.kind === 'announce' ? say.chat.announcementsSub : details.peerLine(c),
+    actions: (c) => details.actions(c), pins: () => details.pins(), media: (c) => details.media(c.id), disappear: (c) => details.disappear(c),
     disband: (id) => disbandGroup(id),
   });
 

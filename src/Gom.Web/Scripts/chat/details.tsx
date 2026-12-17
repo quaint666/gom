@@ -1,7 +1,7 @@
-import { html, nothing, type TemplateResult } from 'lit-html';
-import { live as liveValue } from 'lit-html/directives/live.js';
+import type { ComponentChildren } from 'preact';
 import type { Attachment, ChatEvent, ChatMessage, Conversation, GroupMember, MediaItem } from '../api.js';
-import * as icons from '../icons.js';
+import * as icons from '../view/icons.js';
+import { inLit } from '../view/inlit.js';
 import { limits } from '../limits.js';
 import { say } from '../say.js';
 import { clip, errorText, formatSize } from '../text.js';
@@ -25,7 +25,7 @@ export interface DetailsContext {
   /** The viewer's pictures changed under it. */
   picturesChanged(conversation: string): void;
   /** What is inside the panel (`infopane.ts`). */
-  pane(c: Conversation): TemplateResult;
+  pane(c: Conversation): ComponentChildren;
   closeInfoPage(): void;
   back(): void;
   note(words: string): void;
@@ -67,47 +67,61 @@ export function createDetails(page: Page, chat: DetailsContext) {
   /** The pictures and files of the open conversation, in the side panel. A new page comes with "Xem thêm". */
   const media = (id: string) => {
     const { image, file } = mediaOf(id);
-    const more = (kind: 'image' | 'file', list: MediaList) => !list.hasMore ? nothing
-      : html`<button class="btn secondary small" type="button" data-info-more=${kind} ?disabled=${list.loading} @click=${() => void loadMedia(id, kind, true)}>${say.common.seeMore}</button>`;
-    return html`
-      ${image.items.length === 0 ? nothing : html`<h3>${say.chat.picturesHeading}</h3>
-        <div class="info-media" data-info-media>${image.items.map(({ attachment: a }) => html`
-          <button class=${`pic ${a.kind === 'video' ? 'vtile' : ''}`} type="button" data-info-pic=${a.id} aria-label=${a.kind === 'video' ? say.chat.videoLabel(a.name, playLength(a.durationMs)) : a.name} @click=${() => chat.view(id, a.id)}><img src=${`/api/attachments/${a.id}/thumb`} alt="" loading="lazy">${a.kind === 'video' ? html`<span class="tray-play" aria-hidden="true">${icons.play()}</span>` : nothing}</button>`)}</div>
-        ${more('image', image)}`}
-      ${file.items.length === 0 ? nothing : html`<h3>${say.chat.filesHeading}</h3>
-        <ul class="info-list" data-info-files>${file.items.map(({ attachment: a }) => html`<li><a class="filecard" href=${`/api/attachments/${a.id}`} download=${a.name}>${icons.file()}<span class="fi"><b>${a.name}</b><small>${formatSize(a.size)}</small></span></a></li>`)}</ul>
-        ${more('file', file)}`}`;
+    const more = (kind: 'image' | 'file', list: MediaList) => !list.hasMore ? null
+      : <button class="btn secondary small" type="button" data-info-more={kind} disabled={list.loading} onClick={() => void loadMedia(id, kind, true)}>{say.common.seeMore}</button>;
+    return (
+      <>
+        {image.items.length === 0 ? null : (
+          <>
+            <h3>{say.chat.picturesHeading}</h3>
+            <div class="info-media" data-info-media="">{image.items.map(({ attachment: a }) => (
+              <button key={a.id} class={`pic ${a.kind === 'video' ? 'vtile' : ''}`} type="button" data-info-pic={a.id} aria-label={a.kind === 'video' ? say.chat.videoLabel(a.name, playLength(a.durationMs)) : a.name} onClick={() => chat.view(id, a.id)}>
+                <img src={`/api/attachments/${a.id}/thumb`} alt="" loading="lazy" />{a.kind === 'video' ? <span class="tray-play" aria-hidden="true">{icons.play()}</span> : null}</button>))}</div>
+            {more('image', image)}
+          </>)}
+        {file.items.length === 0 ? null : (
+          <>
+            <h3>{say.chat.filesHeading}</h3>
+            <ul class="info-list" data-info-files="">{file.items.map(({ attachment: a }) => <li key={a.id}><a class="filecard" href={`/api/attachments/${a.id}`} download={a.name}>{icons.file()}<span class="fi"><b>{a.name}</b><small>{formatSize(a.size)}</small></span></a></li>)}</ul>
+            {more('file', file)}
+          </>)}
+      </>
+    );
   };
 
   /**
    * The panel beside a thread: who it is, ways to find things in it, what is pinned, and who is in a group. As a phone's page
    * (`page`) it also ends with what the list's menu offers for the conversation.
    */
-  const infoPanel = (c: Conversation, t: Thread, page = false) => {
+  const panelBody = (c: Conversation, t: Thread, page: boolean) => {
     paneNow = { t, page };
-    return html`
-    <aside class="info" aria-label=${say.chat.info} data-info-panel>
-      ${chat.pane(c)}
-    </aside>`;
+    return <aside class="info" aria-label={say.chat.info} data-info-panel="">{chat.pane(c)}</aside>;
   };
+  const infoPanel = (c: Conversation, t: Thread) => inLit(() => panelBody(c, t, false));
 
   /** What the panel is drawing now (the group pane asks for the thread's pins and whether this is a phone's page). */
   let paneNow: { t: Thread; page: boolean } | null = null;
 
   /** Search in the conversation, mute and its colours, with how long a mute lasts. */
-  const infoActions = (c: Conversation) => html`
+  const infoActions = (c: Conversation) => (
+    <>
       <div class="info-actions">
-        <button class="btn secondary small" type="button" data-info-search aria-label=${say.chat.searchMessages} title=${say.chat.searchMessages} @click=${() => { if (paneNow?.page) chat.closeInfoPage(); chat.search(); }}>${icons.search()}<span class="lbl">${say.chat.searchMessages}</span></button>
-        <button class="btn secondary small" type="button" data-info-mute aria-label=${chat.isMuted(c) ? say.common.unmute : say.common.mute} title=${chat.isMuted(c) ? say.common.unmute : say.common.mute} @click=${() => chat.bell(c)}>${chat.isMuted(c) ? icons.bellOff() : icons.bell()}<span class="lbl">${chat.isMuted(c) ? say.common.unmute : say.common.mute}</span></button>
-        ${c.kind === 'announce' ? nothing : html`<button class="btn secondary small" type="button" data-info-look aria-label=${say.chat.look} title=${say.chat.look} @click=${() => chat.look(c)}>${icons.palette()}<span class="lbl">${say.chat.look}</span></button>`}
+        <button class="btn secondary small" type="button" data-info-search="" aria-label={say.chat.searchMessages} title={say.chat.searchMessages} onClick={() => { if (paneNow?.page) chat.closeInfoPage(); chat.search(); }}>{icons.search()}<span class="lbl">{say.chat.searchMessages}</span></button>
+        <button class="btn secondary small" type="button" data-info-mute="" aria-label={chat.isMuted(c) ? say.common.unmute : say.common.mute} title={chat.isMuted(c) ? say.common.unmute : say.common.mute} onClick={() => chat.bell(c)}>{chat.isMuted(c) ? icons.bellOff() : icons.bell()}<span class="lbl">{chat.isMuted(c) ? say.common.unmute : say.common.mute}</span></button>
+        {c.kind === 'announce' ? null : <button class="btn secondary small" type="button" data-info-look="" aria-label={say.chat.look} title={say.chat.look} onClick={() => chat.look(c)}>{icons.palette()}<span class="lbl">{say.chat.look}</span></button>}
       </div>
-      ${chat.isMuted(c) && c.mutedUntil ? html`<p class="hint" data-muted-until>${say.chat.mutedUntil(clock(c.mutedUntil))}</p>` : nothing}`;
+      {chat.isMuted(c) && c.mutedUntil ? <p class="hint" data-muted-until="">{say.chat.mutedUntil(clock(c.mutedUntil))}</p> : null}
+    </>
+  );
 
-  const infoPins = () => (paneNow?.t.pins.length ?? 0) === 0 ? nothing : html`
-        <h3>${say.chat.pinned}</h3>
-        <ul class="info-list">${paneNow!.t.pins.map((p) => html`<li><button type="button" class="result" data-info-pin=${p.id} @click=${() => chat.reveal(p)}>
-          <b>${p.sender.id === chat.myId() ? say.common.you : p.sender.displayName}</b><small>${listTime(p.createdAt, deps.now())}</small>
-          <span>${clip(p.body, CLIP.pin)}</span></button></li>`)}</ul>`;
+  const infoPins = () => (paneNow?.t.pins.length ?? 0) === 0 ? null : (
+    <>
+      <h3>{say.chat.pinned}</h3>
+      <ul class="info-list">{paneNow!.t.pins.map((p) => <li key={p.id}><button type="button" class="result" data-info-pin={p.id} onClick={() => chat.reveal(p)}>
+        <b>{p.sender.id === chat.myId() ? say.common.you : p.sender.displayName}</b><small>{listTime(p.createdAt, deps.now())}</small>
+        <span>{clip(p.body, CLIP.pin)}</span></button></li>)}</ul>
+    </>
+  );
 
   /** In a one-to-one chat either person may set it (the server checks they are still friends); in a group, the leader and the deputies. */
   const maySetDisappear = (c: Conversation): boolean => c.kind === 'direct'
@@ -121,18 +135,19 @@ export function createDetails(page: Page, chat: DetailsContext) {
   const disappearRow = (c: Conversation) => {
     const now = c.disappearSeconds ?? null;
     const name = (s: number | null) => s === null ? say.chat.disappearOffChoice : say.chat.lasts(s);
-    return html`
-      <div class="info-setting disappear-page" data-info-disappear>
-        <p class="warn-note" data-disappear-note role="note">${icons.info()}<span>${say.chat.disappearNote}</span></p>
-        ${maySetDisappear(c) ? html`
-          <fieldset class="choices" data-disappear-choices>
-            <legend class="sr-only">${say.chat.disappear}</legend>
-            ${[null, ...limits().disappearChoices].map((s) => html`
-              <div class="choice"><input type="radio" name="disappear" id=${`disappear-${s ?? 'off'}`} value=${s ?? ''} .checked=${liveValue(s === now)}
-                @change=${() => void setDisappear(c, s === null ? '' : String(s))}><label for=${`disappear-${s ?? 'off'}`}>${name(s)}</label></div>`)}
-          </fieldset>`
-          : html`<p class="hint">${say.chat.disappearNow}</p><b data-disappear-now>${name(now)}</b>`}
-      </div>`;
+    return (
+      <div class="info-setting disappear-page" data-info-disappear="">
+        <p class="warn-note" data-disappear-note="" role="note">{icons.info()}<span>{say.chat.disappearNote}</span></p>
+        {maySetDisappear(c) ? (
+          <fieldset class="choices" data-disappear-choices="">
+            <legend class="sr-only">{say.chat.disappear}</legend>
+            {[null, ...limits().disappearChoices].map((s) => (
+              <div key={s ?? 'off'} class="choice"><input type="radio" name="disappear" id={`disappear-${s ?? 'off'}`} value={s ?? ''} checked={s === now}
+                onChange={() => void setDisappear(c, s === null ? '' : String(s))} /><label for={`disappear-${s ?? 'off'}`}>{name(s)}</label></div>))}
+          </fieldset>
+        ) : <><p class="hint">{say.chat.disappearNow}</p><b data-disappear-now="">{name(now)}</b></>}
+      </div>
+    );
   };
 
   async function setDisappear(c: Conversation, value: string): Promise<void> {
@@ -145,12 +160,13 @@ export function createDetails(page: Page, chat: DetailsContext) {
   }
 
   /** A phone: the information as a page over the thread, with a way back. */
-  const infoSheet = (c: Conversation, t: Thread) => html`
-    <div class="info-sheet" data-info-page>
-      <header class="th-head"><button class="ib back" type="button" aria-label=${say.common.back} data-info-page-close @click=${chat.back}>${icons.back()}</button>
-        <b>${say.chat.infoTitle}</b></header>
-      ${infoPanel(c, t, true)}
-    </div>`;
+  const infoSheet = (c: Conversation, t: Thread) => inLit(() => (
+    <div class="info-sheet" data-info-page="">
+      <header class="th-head"><button class="ib back" type="button" aria-label={say.common.back} data-info-page-close="" onClick={chat.back}>{icons.back()}</button>
+        <b>{say.chat.infoTitle}</b></header>
+      {panelBody(c, t, true)}
+    </div>
+  ));
 
   /** Under a 1:1 conversation's name: their Gom ID only (H: the groups you share are in the info panel, so the line never wraps on a phone). */
   function peerLine(c: Conversation): string {
