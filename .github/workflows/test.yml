@@ -41,6 +41,8 @@ jobs:
       - name: Script tests
         working-directory: src/Gom.Web
         run: npm test
+      - name: Tests and requirements agree
+        run: node tools/check-requirements.mjs
       - name: Bundle builds
         working-directory: src/Gom.Web
         run: npm run build

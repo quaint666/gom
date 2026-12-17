@@ -16,6 +16,16 @@ See `README.md`. `dotnet test` needs `ConnectionStrings__Default` pointing at a 
 - Queries: LINQ by default; interpolated `FromSql` / `ExecuteSql` only for atomic steps; never string-built SQL.
 - No direct edits to `main`: one branch and one pull request per change, about 1,500 changed lines or fewer, not counting images and fonts (say why if more). Decisions are one line in `docs/decisions.md`.
 
+## Tests
+- A test checks `docs/requirements.md`, never what the code happens to do. A behaviour no line covers gets its line first, and H approves it.
+- One clear behaviour per test, checked as a person or a client sees it (words on screen, requests sent, where they end up), not class names or internal state.
+- The title starts with the requirement's ID (`it('ACC-6: …')`; on the server `[Trait("Requirement", "ACC-6")]`), only when that line says what the test checks; otherwise no ID.
+- See a new test fail: break the behaviour on purpose.
+- A bug fix starts with a test that fails because of that bug.
+- Cover the refusal too: a failure, a signed-out visitor, a second tap.
+- Same result every run: no real clock or network, no dependence on test order.
+- A mutation score is for finding gaps, never a target.
+
 ## Docs
 - `docs/architecture.md`: how it fits together (C4 diagrams, the main journeys) and why each choice; change it in the same PR as the code it describes.
 - `docs/decisions.md`: what was decided, and why.
