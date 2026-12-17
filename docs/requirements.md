@@ -131,6 +131,10 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - DLV-4  A person MAY hold 5 sockets; the oldest MUST be closed to make room. A device told its session ended (4401) MUST go to sign-in; one displaced by another window (1008) MUST stop and say so. (D 2026-11-24)
 - DLV-5  A socket MUST close at once when its session ends: sign-out, ending it in Settings, a password change, a reset or a lock. (D 2026-11-24, D 2026-11-25)
 - DLV-6  A socket MUST be sent a heartbeat every 25 seconds, and the page MUST treat 60 seconds of silence as a lost connection, reconnect after 1, 2, 4 … up to 30 seconds, reload the list and catch up the open thread. (D 2026-11-24)
+- DLV-7  A socket MUST allow a sync in a burst of 10 and then 2 a second; one that keeps ignoring `slow_down` MUST be closed (1013); a sync the server cannot answer MUST close with 1013. A socket MUST take only `sync` and `typing`, and a `typing` hint over the pace MUST be dropped, never queued. (architecture §5.2)
+- DLV-8  A page too old MUST be closed with 4426 and reload; the server MUST re-check every five minutes that a socket's session is live; on a stop it MUST close sockets with 1012 before waiting for requests. (architecture §5.2)
+- DLV-9  A message MUST be kept in the browser's outbox until the server answers and MUST be sent again with the same client id, so that a discarded tab loses nothing and a retry cannot duplicate. (architecture §5.1, D 2026-11-24)
+- DLV-10  A message MUST count as read only when its conversation is open, the window in front and the newest message on screen; the server MUST then tell the reader's other devices so they drop the badge and the notification. A device MUST report what it has received, and others MUST see it as delivered, whatever the read-receipts switch says. (architecture §5.2)
 
 ## SEC — Security and privacy
 
@@ -184,6 +188,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - NOT-11  The Android app's notifications MUST come as data only through FCM: the app MUST fetch the words from the server at the person's level, so that Google never sees a name or words. (D 2026-11-26)
 - NOT-12  A missed call MUST notify the person called on every device even when the conversation is muted. A declined or answered call MUST notify nobody. (D 2026-11-25, D 2026-11-26)
 - NOT-13  The owner's devices MUST be told of a request to join and of a contact message, and MUST NOT be sent their words. (D 2026-11-25, D 2026-11-26)
+- NOT-14  A notification job MUST be queued only after the commit, MUST go to members except the writer who are not muted, joined before the message and have a live session, and MUST NOT be retried; a full queue MUST drop the notification, never the send; a device whose push service says it is gone (404, 410) MUST be forgotten. (architecture §5.3, §7.15)
 
 ## MED — Pictures, files, stickers, emoji, video and sound
 
@@ -323,4 +328,4 @@ These are decided but not built; no test is expected until they are, and the che
 
 ## Still to cross-check
 
-The decision log, the product rules, `CLAUDE.md`, `docs/voice-calls.md`, `docs/encryption.md`, `docs/threads-and-rooms.md`, `docs/android.md`, `docs/desktop.md` and `docs/operations.md` are read against this file. Not yet: `docs/architecture.md` (journeys) and the tests' own names (about 2,600), which hold behaviour nobody wrote down.
+The decision log, the product rules, `CLAUDE.md` and these documents are read against this file: `docs/voice-calls.md`, `docs/encryption.md`, `docs/threads-and-rooms.md`, `docs/android.md`, `docs/desktop.md`, `docs/operations.md` and `docs/architecture.md`. Not yet: the tests' own names (about 2,600), which hold behaviour nobody wrote down. Tagging each test with an ID (the next step) is how that gets done: a test that fits no line shows a missing requirement.
