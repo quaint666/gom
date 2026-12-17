@@ -1,16 +1,18 @@
 import { html, nothing, render, type TemplateResult } from 'lit-html';
 import { live as liveValue } from 'lit-html/directives/live.js';
+import { ref } from 'lit-html/directives/ref.js';
 import { repeat } from 'lit-html/directives/repeat.js';
 import type { Pusher } from '../push.js';
 import type { Api, Attachment, ChatEvent, ChatMessage, Conversation, Failure, GroupMember, Person, Reply, User } from '../api.js';
 import { CLIP, avatarTone, buildThread, callPreview, initials, listTime, mergeMessages, missedByMe, playLength, type Shown } from '../chat/model.js';
 import type { LiveControl, LiveHandlers } from '../chat/live.js';
 import * as icons from '../icons.js';
-import { endsHold, forgetHold, menuItem, menuPoint, placeMenu as placeMenuAt, pressOnShade } from '../menu.js';
+import { endsHold, forgetHold, menuItem, placeMenu as placeMenuAt, pressOnShade } from '../menu.js';
 import { createInfoPane } from '../chat/infopane.js';
 import { createFriendNotices } from '../chat/friendnotices.js';
 import { createMentions } from '../chat/mentions.js';
 import { createTyping } from '../chat/typing.js';
+import { drawChatList, type ListContext, type ListShown } from '../chat/chatlist.js';
 import { createViewer } from '../chat/viewer.js';
 import { createReceipts } from '../chat/receipts.js';
 import { createDetails } from '../chat/details.js';
@@ -257,17 +259,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     return (t === undefined ? drafts?.load(c.id) ?? '' : t.editing === null ? t.draft : '').trim();
   }
 
-  function preview(c: Conversation): string | TemplateResult {
-    if (c.wordsHidden === true && c.kind !== 'announce') return say.chat.wordsHidden;
-    const draft = unsent(c);
-    if (draft !== '') return html`<b class="draft">${say.chat.draft}</b> ${draft}`;
-    const last = c.lastMessage;
-    if (last === null) return say.chat.noMessagesYet;
-    if (last.deleted) return recalledText(last.sender.id === me?.id, c.kind === 'group' ? last.sender.displayName : null);
-    if (last.call) return callPreview(last.call, me?.id ?? '');
-    return lastLine(c, last);
-  }
-
   /** A message as a line of text: who said it (in a group, and "You:"), then its words, or what it carried. */
   function lastLine(c: Conversation, last: NonNullable<Conversation['lastMessage']>): string {
     const who = c.kind === 'announce' ? '' : last.sender.id === me?.id ? `${say.common.you}: ` : c.kind === 'group' ? `${last.sender.displayName}: ` : '';
@@ -297,36 +288,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     cancelPress: () => listMenu.pressEnd(),
     timer: deps.timer,
   });
-
-  const card = (c: Conversation) => html`
-    <li class="row hcard-cell"><a class="hcard ${c.unread > 0 || c.markedUnread ? 'unread' : ''} ${c.id === openId ? 'active' : ''}" href="/c/${c.id}" data-chat=${c.id} data-card data-palette=${lookOf(c)}
-      aria-current=${c.id === openId ? 'page' : nothing} @click=${(e: MouseEvent) => onRowClick(e, c.id)}
-      @contextmenu=${(e: MouseEvent) => listMenu.context(e, c.id)}
-      @pointerdown=${(e: PointerEvent) => listMenu.pressStart(e, c.id)} @pointermove=${listMenu.pressMove} @pointerup=${listMenu.pressEnd} @pointercancel=${listMenu.pressEnd} @pointerleave=${listMenu.pressEnd}>
-      <span class="hcard-face ${c.kind === 'group' ? 'sq' : ''}">${chatAvatar(c)}</span>
-      <span class="nm">${c.title ?? '…'}</span>
-      <span class="pv">${preview(c)}</span>
-      ${c.unread > 0 ? html`<span class="badge ${isMuted(c) ? 'muted' : ''}" aria-label=${say.chat.unreadCount(c.unread)}>${c.unread > 99 ? '99+' : c.unread}</span>`
-        : c.markedUnread ? html`<span class="badge dot ${isMuted(c) ? 'muted' : ''}" data-marked-unread role="img" aria-label=${say.chat.markUnread}></span>` : nothing}</a>
-      <button class="ib row-more" type="button" data-row-menu=${c.id} aria-label=${say.chat.optionsFor(c.title)} aria-haspopup="menu"
-        aria-expanded=${listMenu.isOpenFor(c.id) ? 'true' : 'false'} @click=${(e: MouseEvent) => listMenu.open(c.id, menuPoint(e))}>${icons.more()}</button></li>`;
-
-  const row = (c: Conversation) => html`
-    <li class="row ${c.kind === 'announce' ? 'board-row' : ''}"><a class="item ${c.kind === 'announce' ? 'board' : ''} ${c.unread > 0 || c.markedUnread ? 'unread' : ''} ${c.id === openId ? 'active' : ''}" href="/c/${c.id}" data-chat=${c.id}
-      aria-current=${c.id === openId ? 'page' : nothing} @click=${(e: MouseEvent) => onRowClick(e, c.id)}
-      @contextmenu=${(e: MouseEvent) => listMenu.context(e, c.id)}
-      @pointerdown=${(e: PointerEvent) => listMenu.pressStart(e, c.id)} @pointermove=${listMenu.pressMove} @pointerup=${listMenu.pressEnd} @pointercancel=${listMenu.pressEnd} @pointerleave=${listMenu.pressEnd}>
-      ${chatAvatar(c)}
-      <div class="im">
-        <div class="l1">${c.pinned ? html`<span class="pin-mark" role="img" aria-label=${say.chat.pinnedMark}>${icons.pin()}</span>` : nothing}<span class="nm">${c.title ?? '…'}</span>${c.myPalette ?? c.palette ? html`<span class="look-dot" data-palette=${c.myPalette ?? c.palette} role="img" aria-label=${say.chat.ownLook}></span>` : nothing}${c.lastMessage ? html`<span class="tm">${listTime(c.lastMessage.createdAt, deps.now())}</span>` : nothing}</div>
-        <div class="l2"><span class="pv ${c.lastMessage?.call && unsent(c) === '' && missedByMe(c.lastMessage.call, me?.id ?? '') ? 'missed-call' : ''}">${c.lastMessage?.call && unsent(c) === '' ? (c.lastMessage.call.callerId === me?.id ? icons.callOut() : icons.callIn()) : nothing}${preview(c)}</span>
-          ${isMuted(c) ? html`<span class="mute-mark" role="img" aria-label=${say.chat.mutedMark}>${icons.bellOff()}</span>` : nothing}
-          ${c.mentioned ? html`<span class="badge at" data-mentioned role="img" aria-label=${say.chat.mentionedYou}>@</span>` : nothing}
-          ${c.unread > 0 ? html`<span class="badge ${isMuted(c) ? 'muted' : ''}" aria-label=${say.chat.unreadCount(c.unread)}>${c.unread > 99 ? '99+' : c.unread}</span>`
-            : c.markedUnread ? html`<span class="badge dot ${isMuted(c) ? 'muted' : ''}" data-marked-unread role="img" aria-label=${say.chat.markUnread}></span>` : nothing}</div>
-      </div></a>
-      <button class="ib row-more" type="button" data-row-menu=${c.id} aria-label=${say.chat.optionsFor(c.title)} aria-haspopup="menu"
-        aria-expanded=${listMenu.isOpenFor(c.id) ? 'true' : 'false'} @click=${(e: MouseEvent) => listMenu.open(c.id, menuPoint(e))}>${icons.more()}</button></li>`;
 
   /** The conversations in view: hidden ones are listed by the server (for a search) and left out here. */
   const shownChats = (): Conversation[] => (chats ?? []).filter((c) => c.hidden !== true);
@@ -583,44 +544,38 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       </section>`;
   }
 
-  /**
-   * The list, or with something typed above it, what it finds by name: friends (their conversations, then friends not written to
-   * yet), then groups, then hidden conversations under their own heading. Messages are searched inside a conversation only.
-   */
-  const listView = () => {
+  /** What the list shows: with something typed above it, what it finds by name: friends (their conversations, then friends not written to
+   * yet), then groups, then hidden conversations. Messages are searched inside a conversation only. Null when nothing matches. */
+  const listShown = (): ListShown | null => {
     if (filter.trim() === '') {
       const unread = listFilter.unread();
-      if (unread !== null) {
-        return unread.length === 0 ? html`<p class="hint nomatch" data-no-unread>${say.chat.noUnread}</p>`
-          : html`<div class="items"><ul class="rows">${repeat(unread, (c) => c.id, row)}</ul></div>`;
-      }
-      const pinned = pinnedChats();
-      const board = shownChats().filter((c) => c.kind === 'announce');
-      const rest = shownChats().filter((c) => c.kind !== 'announce' && c.pinned !== true);
-      return html`<div class="items">
-        ${board.length === 0 ? nothing : html`<ul class="rows">${repeat(board, (c) => c.id, row)}</ul>`}
-        ${pinned.length === 0 ? nothing : html`<ul class="cards" data-cards @pointerdown=${drag.down} @pointermove=${drag.move} @pointerup=${drag.up} @pointercancel=${drag.cancel} @click=${{ handleEvent: drag.click, capture: true }}>${repeat(pinned, (c) => c.id, card)}</ul>`}
-        <ul class="rows">${repeat(rest, (c) => c.id, row)}</ul></div>`;
+      if (unread !== null) return { kind: 'unread', chats: unread };
+      return {
+        kind: 'home', pinned: pinnedChats(),
+        board: shownChats().filter((c) => c.kind === 'announce'),
+        rest: shownChats().filter((c) => c.kind !== 'announce' && c.pinned !== true),
+      };
     }
     const shown = visibleChats();
     const directs = shown.filter((c) => c.kind === 'direct');
     const groups = shown.filter((c) => c.kind === 'group' || c.kind === 'announce');
     const talkedTo = new Set((chats ?? []).map((c) => c.peer?.gomId).filter((g) => g !== undefined));
     const others = (friends ?? []).filter((f) => !talkedTo.has(f.gomId) && matches(`${f.displayName} ${f.gomId}`, filter));
-    const found = hiddenMatches(filter);
-    if (directs.length === 0 && others.length === 0 && groups.length === 0 && found.length === 0) return html`<p class="hint nomatch" data-no-match>${say.chat.noChatsFound}</p>`;
-    // One scroller for all, so each part follows the one before instead of splitting the pane.
-    return html`<div class="items">
-      ${directs.length === 0 && others.length === 0 ? nothing : html`<h3 class="hidden-label" data-found-friends>${say.chat.foundFriends}</h3>
-        <ul class="rows">${repeat(directs, (c) => c.id, row)}${repeat(others, (f) => f.gomId, friendRow)}</ul>`}
-      ${groups.length === 0 ? nothing : html`<h3 class="hidden-label" data-found-groups>${say.chat.foundGroups}</h3><ul class="rows">${repeat(groups, (c) => c.id, row)}</ul>`}
-      ${found.length === 0 ? nothing : html`${hiddenLabel()}<ul class="rows" data-hidden-list>${repeat(found, (c) => c.id, row)}</ul>`}</div>`;
+    const hidden = hiddenMatches(filter);
+    return directs.length === 0 && others.length === 0 && groups.length === 0 && hidden.length === 0 ? null : { kind: 'found', directs, others, groups, hidden };
   };
 
-  /** A friend the search found who has no conversation with you yet: a tap makes it and opens it. */
-  const friendRow = (f: Person) => html`<li class="row"><button type="button" class="item" data-start-chat=${f.gomId} @click=${() => void chatWith(f.gomId)}>
-      ${avatar(f.displayName, f.avatar)}
-      <div class="im"><div class="l1"><span class="nm">${f.displayName}</span></div><div class="l2"><span class="pv">@${f.gomId}</span></div></div></button></li>`;
+  const listContext = (): ListContext => ({
+    me: () => me?.id, now: () => deps.now(), openId, isMuted, unsent, lastLine, recalled: recalledText,
+    onRow: onRowClick, menu: listMenu, drag, chatWith: (gomId) => void chatWith(gomId),
+  });
+
+  const listView = () => {
+    const shown = listShown();
+    if (shown === null) return html`<p class="hint nomatch" data-no-match>${say.chat.noChatsFound}</p>`;
+    if (shown.kind === 'unread' && shown.chats.length === 0) return html`<p class="hint nomatch" data-no-unread>${say.chat.noUnread}</p>`;
+    return html`<div class="items" ${ref((box) => { if (box) drawChatList(box, shown, listContext()); })}></div>`;
+  };
 
   const view = () => html`
     <div class="chat" data-pane=${openId === null ? 'list' : 'thread'} data-infostate=${infoOpen && openId !== null ? 'open' : 'closed'}>
