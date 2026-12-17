@@ -83,21 +83,21 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
         Assert.Equal(to, response.Headers.Location?.OriginalString);
     }
 
-    /// <summary>The server and the page know the same parts of Settings, in the same order (the owner's parts listed in owner.ts).</summary>
+    /// <summary>The server and the page know the same parts of Settings, in the same order (the owner's parts listed in pages/owner.ts).</summary>
     [Fact]
     public void The_server_and_the_settings_page_know_the_same_parts()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Gom.slnx"))) dir = dir.Parent;
-        var pages = Path.Combine(dir!.FullName, "src", "Gom.Web", "Scripts", "pages");
+        var scripts = Path.Combine(dir!.FullName, "src", "Gom.Web", "Scripts");
         static string ListIn(string source, string name)
         {
             var list = Regex.Match(source, $@"export const {name} = \[([^\]]*)\]");
             Assert.True(list.Success, $"{name} not found");
             return list.Groups[1].Value;
         }
-        var owner = ListIn(File.ReadAllText(Path.Combine(pages, "owner.ts")), "OWNER_PARTS");
-        var sections = ListIn(File.ReadAllText(Path.Combine(pages, "settings.ts")), "SECTIONS").Replace("...OWNER_PARTS", owner, StringComparison.Ordinal);
+        var owner = ListIn(File.ReadAllText(Path.Combine(scripts, "pages", "owner.ts")), "OWNER_PARTS");
+        var sections = ListIn(File.ReadAllText(Path.Combine(scripts, "settings", "sections.ts")), "SECTIONS").Replace("...OWNER_PARTS", owner, StringComparison.Ordinal);
         Assert.Equal(Gom.Web.Pages.SettingsSections, Regex.Matches(sections, "'([a-z]+)'").Select(m => m.Groups[1].Value));
     }
 
