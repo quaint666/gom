@@ -1,7 +1,10 @@
 import type { Attachment, ChatMessage, Failure, Reply } from '../api.js';
 import type { Shown } from './model.js';
 
-/** The shapes the parts of the conversation page share. */
+/**
+ * The shapes the parts of the conversation page share. A message is replaced, never edited: a part that draws one tells a change by
+ * the object being another one, so the types refuse the edit.
+ */
 
 /**
  * Something chosen for the next message. A video is made smaller on this device first ('converting', with its progress), once:
@@ -15,8 +18,8 @@ export interface TrayItem {
 }
 
 export interface Thread {
-  messages: ChatMessage[];
-  pending: Shown[];
+  messages: readonly Readonly<ChatMessage>[];
+  pending: readonly Readonly<Shown>[];
   hasMore: boolean;
   loading: boolean;
   loaded: boolean;
@@ -34,7 +37,7 @@ export interface Thread {
   /** Messages from others that arrived while you were reading further up. */
   below: number;
   /** The messages pinned to the top, newest pin first. */
-  pins: ChatMessage[];
+  pins: readonly Readonly<ChatMessage>[];
   /** Whether the list of pins (more than the newest) is open. */
   pinsOpen: boolean;
   /** The message of yours whose words are being changed in the composer. */
@@ -52,4 +55,18 @@ export interface Thread {
   failures: number;
   /** Attempts per message that the server (not the network) turned away. */
   attempts: Map<string, number>;
+}
+
+/** Adds a message of yours that is on its way, after the others. */
+export function addPending(t: Thread, message: Shown): void {
+  t.pending = [...t.pending, message];
+}
+
+/** Replaces a message on its way with one in another state, its last error gone unless a new one is given. One no longer there stays gone. */
+export function setPending(t: Thread, clientId: string, state: NonNullable<Shown['state']>, error?: Failure): void {
+  t.pending = t.pending.map((p) => {
+    if (p.clientId !== clientId) return p;
+    const { error: _last, ...rest } = p;
+    return { ...rest, state, ...(error ? { error } : {}) };
+  });
 }

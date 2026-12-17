@@ -16,7 +16,7 @@ const SEARCH_AS_YOU_TYPE_CHARS = 2;
 export interface SearchContext {
   openId(): string | null;
   myId(): string | undefined;
-  thread(conversation: string): { messages: ChatMessage[]; loaded: boolean; hasMore: boolean; pinsOpen: boolean; stick: boolean; jump: boolean };
+  thread(conversation: string): { messages: readonly Readonly<ChatMessage>[]; loaded: boolean; hasMore: boolean; pinsOpen: boolean; stick: boolean; jump: boolean };
   loadHistory(conversation: string): Promise<void>;
   loadOlder(conversation: string, to: string): Promise<void>;
   closeInfoPage(): void;

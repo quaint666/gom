@@ -12,6 +12,7 @@ import { stickerName, stickerUrl } from '../stickers.js';
 import { clip, errorText } from '../text.js';
 import { CLIP, type Shown } from './model.js';
 import type { Page } from './page.js';
+import { addPending, type Thread } from './store.js';
 
 /** How many conversations one message may be passed on to at once: with a note that is twice as many sends, inside the server's burst of 20. */
 const FORWARD_MAX = 5;
@@ -26,7 +27,7 @@ export interface ForwardContext {
   hiddenLabel(): TemplateResult;
   avatar(c: Conversation): TemplateResult;
   title(conversation: string): string;
-  thread(conversation: string): { pending: Shown[]; draft: string };
+  thread(conversation: string): Thread;
   persist(): void;
   flush(conversation: string): Promise<void>;
   open(conversation: string): void;
@@ -176,7 +177,7 @@ export function createForward(page: Page, chat: ForwardContext) {
     const queue = (body: string, files: Attachment[], sticker: string | null = null): string => {
       const clientId = deps.newId();
       const waiting = t.pending.some((x) => x.state === 'queued');
-      t.pending.push({
+      addPending(t, {
         id: clientId, clientId, seq: 0, conversationId: target, sender: { id: chat.me()!.id, displayName: chat.me()!.displayName }, body,
         createdAt: deps.now().toISOString(), state: waiting ? 'queued' : 'sending', ...(files.length > 0 ? { attachments: files } : {}), ...(sticker ? { sticker } : {}),
       });

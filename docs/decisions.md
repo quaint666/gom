@@ -462,3 +462,4 @@ One line each: the decision, then the reason.
 - 2026-12-17 (H): big rooms (up to 12) later, through a self-hosted media server over IPv6 only, so there is no server to rent; small rooms stay peer-to-peer. A big room's end-to-end encryption waits for the later encryption work.
 - 2026-12-17: The build fails when the page script passes 190,000 bytes compressed (`build.mjs`): it is about 180,000 while lit-html and Preact are both loaded, and a limit makes growth a choice.
 - 2026-12-17: The typing line is drawn over room kept under the thread's newest message (26 px), not in a row of its own (H, option A): the row collapsed when empty (2026-12-09), so the messages moved up each time someone typed.
+- 2026-12-17: In the chat page a message is replaced, never edited in place (read-only types on a thread's lists): a part that draws one row tells a change by the object being another, which the Preact parts will rely on.

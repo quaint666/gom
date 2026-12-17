@@ -17,7 +17,7 @@ export interface Slide { attachment: Attachment; messageId: string; sender: { id
 export interface ViewerContext {
   openId(): string | null;
   myId(): string | undefined;
-  thread(conversation: string): { messages: Shown[]; pending: Shown[] };
+  thread(conversation: string): { messages: readonly Readonly<Shown>[]; pending: readonly Readonly<Shown>[] };
   /** The conversation's pictures as the information panel lists them, newest message first. */
   media(conversation: string): { image: { items: MediaItem[]; hasMore: boolean; loaded: boolean } };
   loadMedia(conversation: string, kind: 'image', older?: boolean, to?: string): Promise<void>;
