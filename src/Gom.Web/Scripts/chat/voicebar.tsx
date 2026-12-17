@@ -1,5 +1,5 @@
-import { html } from 'lit-html';
-import * as icons from '../icons.js';
+import * as icons from '../view/icons.js';
+import { inLit } from '../view/inlit.js';
 import { say } from '../say.js';
 import { VOICE_SECONDS, voiceStamp, type Recording } from '../voice.js';
 import { clockOf } from './audio.js';
@@ -29,13 +29,14 @@ export function createVoiceBar(page: Page, chat: VoiceContext) {
   const voiceOffered = (t: ReturnType<VoiceContext['thread']>): boolean => deps.recordVoice !== undefined && t.editing === null && t.draft.trim() === '' && t.tray.length === 0;
 
   /** Where the composer was: throw it away, how long so far out of the most, and send. */
-  const recordingBar = (r: VoiceRecording) => html`
-    <div class="composer recbar" data-recording role="group" aria-label=${say.chat.recordingVoice}>
-      <button class="ib" type="button" data-voice-cancel aria-label=${say.chat.discardVoice} @click=${cancelVoice}>${icons.trash()}</button>
-      <span class="rec-dot" aria-hidden="true"></span>
-      <span class="rec-time" data-voice-time role="timer">${clockOf(r.seconds)} / ${clockOf(VOICE_SECONDS)}</span>
-      <button class="send" type="button" data-voice-send aria-label=${say.chat.sendVoice} ?disabled=${r.recorder === null} @click=${() => void finishVoice()}>${icons.send()}</button>
-    </div>`;
+  const recordingBar = (r: VoiceRecording) => inLit(() => (
+    <div class="composer recbar" data-recording="" role="group" aria-label={say.chat.recordingVoice}>
+      <button class="ib" type="button" data-voice-cancel="" aria-label={say.chat.discardVoice} onClick={cancelVoice}>{icons.trash()}</button>
+      <span class="rec-dot" aria-hidden="true" />
+      <span class="rec-time" data-voice-time="" role="timer">{clockOf(r.seconds)} / {clockOf(VOICE_SECONDS)}</span>
+      <button class="send" type="button" data-voice-send="" aria-label={say.chat.sendVoice} disabled={r.recorder === null} onClick={() => void finishVoice()}>{icons.send()}</button>
+    </div>
+  ));
 
   /** Asks for the microphone and starts recording in this conversation; a "no" says why, in words. */
   async function startVoice(id: string): Promise<void> {

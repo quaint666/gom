@@ -1,7 +1,9 @@
-import { html, nothing, type TemplateResult } from 'lit-html';
+import { nothing, type TemplateResult } from 'lit-html';
 import type { Conversation, GroupMember } from '../api.js';
 import { say } from '../say.js';
 import { matches } from '../search.js';
+import { inLit } from '../view/inlit.js';
+import { Avatar } from '../view/ui.js';
 import type { Page } from './page.js';
 
 /** What the "@" list needs from the composer around it. */
@@ -11,7 +13,7 @@ export interface MentionsContext {
   members(conversation: string): GroupMember[] | undefined;
   loadMembers(conversation: string): void;
   setDraft(conversation: string, text: string): void;
-  avatar(conversation: string, userId: string, name: string): TemplateResult;
+  picture(conversation: string, userId: string): string | null | undefined;
 }
 
 /** The "@" list in the message field of a group, and who was chosen from it for the message being written. */
@@ -80,11 +82,14 @@ export function createMentions(page: Page, chat: MentionsContext) {
     const choices = mentionChoices();
     if (mention === null || mention.conversation !== chat.openId() || choices.length === 0) return nothing;
     const lit = Math.min(mention.sel, choices.length - 1);
-    return html`<ul class="mention-pop" role="listbox" aria-label=${say.chat.mentionList} data-mention-list>${choices.map((ch, i) => html`
-      <li role="option" aria-selected=${i === lit ? 'true' : 'false'}><button type="button" class="mi-pick ${i === lit ? 'sel' : ''}" data-mention-pick=${ch.kind === 'all' ? 'all' : ch.id}
-        @pointerdown=${(e: Event) => e.preventDefault()} @click=${() => pickMention(ch)}>${ch.kind === 'all'
-          ? html`<span class="av sm all" aria-hidden="true">@</span><span>${say.chat.mentionAll} <small>· @all</small></span>`
-          : html`${chat.avatar(ch.conversation, ch.id, ch.name)}<span>${ch.name}</span>`}</button></li>`)}</ul>`;
+    return inLit(() => (
+      <ul class="mention-pop" role="listbox" aria-label={say.chat.mentionList} data-mention-list="">{choices.map((ch, i) => (
+        <li key={ch.kind === 'all' ? 'all' : ch.id} role="option" aria-selected={i === lit ? 'true' : 'false'}>
+          <button type="button" class={`mi-pick ${i === lit ? 'sel' : ''}`} data-mention-pick={ch.kind === 'all' ? 'all' : ch.id}
+            onPointerDown={(e) => e.preventDefault()} onClick={() => pickMention(ch)}>{ch.kind === 'all'
+              ? <><span class="av sm all" aria-hidden="true">@</span><span>{say.chat.mentionAll} <small>· @all</small></span></>
+              : <><Avatar name={ch.name} picture={chat.picture(ch.conversation, ch.id)} small /><span>{ch.name}</span></>}</button></li>))}</ul>
+    ));
   };
 
   /** The list's keys (arrows, Enter, Tab, Escape): true when the key was its own. */

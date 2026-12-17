@@ -1,7 +1,7 @@
-import { html, nothing } from 'lit-html';
-import { repeat } from 'lit-html/directives/repeat.js';
+import { nothing } from 'lit-html';
 import type { Attachment } from '../api.js';
-import * as icons from '../icons.js';
+import * as icons from '../view/icons.js';
+import { inLit } from '../view/inlit.js';
 import { limits } from '../limits.js';
 import { say } from '../say.js';
 import { errorText, tooManyAttachments } from '../text.js';
@@ -45,20 +45,21 @@ export function createTray(page: Page, chat: TrayContext) {
   let trayKey = 0;
 
   /** What is chosen for the next message, above the box where it is written. */
-  const trayView = (t: Thread) => t.tray.length === 0 ? nothing : html`
-    <div class="atray" role="group" aria-label=${say.chat.tray} data-tray>
-      ${repeat(t.tray, (i) => i.key, (i) => html`
-        <div class=${`tray-item ${i.state}`} data-tray-item=${i.key}>
-          ${i.state === 'done' && i.attachment?.kind === 'image' ? html`<img src=${`/api/attachments/${i.attachment.id}/thumb`} alt=${i.name}>`
-            : i.preview !== undefined ? html`<img src=${i.preview} alt=${i.name}><span class="tray-play" aria-hidden="true">${icons.play()}</span>`
-            : html`<div class="tray-file">${icons.file()}<span>${i.name}</span></div>`}
-          ${i.state === 'converting' ? html`<progress max="1" value=${i.progress} aria-label=${say.chat.preparingVideo(i.name)} data-tray-converting></progress>` : nothing}
-          ${i.state === 'uploading' || i.state === 'waiting' ? html`<progress max="1" value=${i.state === 'waiting' ? 0 : i.progress} aria-label=${say.chat.uploading(i.name)}></progress>` : nothing}
-          ${i.state === 'failed' ? html`<div class="tray-err" role="alert">${i.error ? errorText(i.error) : say.chat.uploadFailed}
-            <button class="btn secondary small" type="button" data-tray-retry @click=${() => retryTray(i)}>${say.common.retry}</button></div>` : nothing}
-          <button class="ib tray-x" type="button" data-tray-remove aria-label=${say.chat.removeFile(i.name)} @click=${() => { t.tray = t.tray.filter((x) => x !== i); update(); }}>${icons.close()}</button>
-        </div>`)}
-    </div>`;
+  const trayView = (t: Thread) => t.tray.length === 0 ? nothing : inLit(() => (
+    <div class="atray" role="group" aria-label={say.chat.tray} data-tray="">
+      {t.tray.map((i) => (
+        <div key={i.key} class={`tray-item ${i.state}`} data-tray-item={i.key}>
+          {i.state === 'done' && i.attachment?.kind === 'image' ? <img src={`/api/attachments/${i.attachment.id}/thumb`} alt={i.name} />
+            : i.preview !== undefined ? <><img src={i.preview} alt={i.name} /><span class="tray-play" aria-hidden="true">{icons.play()}</span></>
+            : <div class="tray-file">{icons.file()}<span>{i.name}</span></div>}
+          {i.state === 'converting' ? <progress max={1} value={i.progress} aria-label={say.chat.preparingVideo(i.name)} data-tray-converting="" /> : null}
+          {i.state === 'uploading' || i.state === 'waiting' ? <progress max={1} value={i.state === 'waiting' ? 0 : i.progress} aria-label={say.chat.uploading(i.name)} /> : null}
+          {i.state === 'failed' ? <div class="tray-err" role="alert">{i.error ? errorText(i.error) : say.chat.uploadFailed}
+            <button class="btn secondary small" type="button" data-tray-retry="" onClick={() => retryTray(i)}>{say.common.retry}</button></div> : null}
+          <button class="ib tray-x" type="button" data-tray-remove="" aria-label={say.chat.removeFile(i.name)} onClick={() => { t.tray = t.tray.filter((x) => x !== i); update(); }}>{icons.close()}</button>
+        </div>))}
+    </div>
+  ));
 
   /** Puts what was chosen, pasted or dropped in the tray and starts sending it up. */
   function addFiles(id: string, files: File[]): void {
