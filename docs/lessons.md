@@ -47,7 +47,10 @@ test, a code comment or a decision in this repository records it; **[judgement]*
     a button inside a button, an update to a part that is gone). It is in the tests (`setup.ts` makes each log fail its test) and in
     `npm run watch` (`Scripts/dev.ts`), never in the production bundle (`build.mjs` fails if it finds it there) **[verified: a repeated
     key failed 7 tests; production has none of its text]**.
-
+    (e) With `@preact/signals`, a part is drawn again only when a signal it reads changes, not whenever its parent is. A box the person
+    flips by hand (a switch) is therefore not put back by an error shown elsewhere on the page: the part must change the value it reads
+    and change it back (`owner/store.ts`, `setOpen`) **[verified: owner-parts.test.ts failed first; lit-html left the same box turned,
+    so this was already wrong before the move]**.
 20. **For a port, spot checks are not enough: compare the old page with the new one.** The old tests and a few mutations passed 1,631
     tests while 13 of 14 ported pages differed from the lit-html ones. Recording what the old code did in a scenario (the page after
     each step, each call, the focus) and replaying it on the new code found two real differences: buttons that came on again while the
