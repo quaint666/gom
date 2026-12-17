@@ -2,6 +2,7 @@ import { options } from 'preact';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountAdd } from '../Scripts/pages/add.js';
 import { mountJoin } from '../Scripts/pages/join.js';
+import { mountMyStickers } from '../Scripts/pages/mystickers.js';
 import { mountNewGroup } from '../Scripts/pages/newgroup.js';
 import { mountReset } from '../Scripts/pages/reset.js';
 import { mountSignIn } from '../Scripts/pages/signin.js';
@@ -95,6 +96,28 @@ describe('with the browser\'s timing', () => {
       expect(run).toHaveBeenCalledTimes(1);
       el('[data-storage-back]').click(); await tick();
     }
+  });
+
+  it('UX-2: my stickers makes one pack when Done is tapped twice in the same instant, and unsaves once', async () => {
+    const never = () => new Promise<never>(() => {});
+    const createStickerPack = vi.fn(never), unsaveStickerPack = vi.fn(never);
+    mountMyStickers(root, fakeApi({
+      stickerPacks: vi.fn(async () => ok([{ id: 'p', name: 'n', standard: false, mine: false, saved: true, hidden: false, maker: 'm', stickers: [] }])),
+      createStickerPack, unsaveStickerPack,
+    }), { pack: null, changed: vi.fn() });
+    await tick();
+    const unsave = root.querySelector<HTMLButtonElement>('[data-unsave]')!;
+    unsave.click(); unsave.click();
+    await tick();
+    expect(unsaveStickerPack).toHaveBeenCalledTimes(1);
+    root.querySelector<HTMLButtonElement>('[data-new-pack]')!.click();
+    await tick();
+    fill(root, '#pack-name', 'Mèo');
+    await tick();
+    const done = root.querySelector<HTMLButtonElement>('[data-pack-done]')!;
+    done.click(); done.click();
+    await tick();
+    expect(createStickerPack).toHaveBeenCalledTimes(1);
   });
 
   it('the friend request button sends once when tapped twice in the same instant', async () => {
