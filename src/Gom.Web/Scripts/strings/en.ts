@@ -929,6 +929,11 @@ export const en: Strings = {
     version: (version: string): string => `Version ${version}`,
     latest: (version: string): string => `Latest: v${version}`,
     releases: [
+      { version: '3.4.2', items: [
+        'The Contacts icon no longer looks cut off: both people are whole.',
+        'In Contacts, Add friend has its own icon.',
+        'Linux app: now also for Arch-based systems, and one command installs it on Debian, Ubuntu, Fedora or Arch. The system\u2019s own updates bring new versions.',
+      ] },
       { version: '3.4.1', items: [
         'Fixed in the Android app: a screen saying "Gom is taking a short rest" came up on almost every tap. Update Gom from Google Play.',
         'Fixed: the same screen flashed for a second after pressing a link in a browser or in the Linux app.',

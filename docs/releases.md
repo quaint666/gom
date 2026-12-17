@@ -39,10 +39,10 @@ app takes it as its version name.
 ## Which versions are current
 
 The web (the server and its pages) is always the newest release: production runs it, and every open page moves to it. The
-Android app is a frame around those pages plus what only an app can do (notifications, calls, the share sheet), so it is
-built and sent to Google Play less often and may be a release or two behind. That is expected: most of what a release
-brings reaches the app through the pages at once. Each release's notes on GitHub start with one line saying both, so
-nobody has to guess:
+Android app carries the same number: every release is built and sent to Google Play too, even when the app's own code has
+not changed, so the two stay consistent. Until Play has updated a phone it shows the older number; most of what a release
+brings reaches it through the pages at once. Each release's notes on GitHub start with one line saying both, so nobody has
+to guess:
 
     **Versions:** web 1.8.0 (live now) · Android app 1.8.0 (Google Play, internal testing)
 
@@ -55,6 +55,17 @@ another key. Staging APKs stay on the build machine.
 Between releases, staging may run newer code than its number says: the number moves only with step 2.
 
 ## What's new
+
+### 3.4.2 (17 December 2026)
+
+Small fixes to two icons, and new ways to install the Linux app (#511-#520). **Contacts:** the person behind in the tab's icon had only a thin crescent for a
+head and looked cut off; both people are whole now. "Add friend" in the + menu gets an icon of its own (it had the same one as "New group"). **Linux app:** a
+`pacman` source for Arch-based systems beside the `apt` and `dnf` ones, on the same site and key, and a one-line `install.sh` for all three; a shorter
+description in the launcher. No migration, no new setting, no new permission. The Android app's own code is unchanged (version code 30402).
+
+Checked: the page's and the server's tests; the package sources in clean Debian, Ubuntu, Fedora and Arch containers, tampered, unsigned and wrongly keyed ones
+refused. Not seen: the new icons on a real phone (rendered pictures only); the Arch source and `install.sh` from the real site (published by the `repo` run
+after the release).
 
 ### 3.4.1 (17 December 2026)
 

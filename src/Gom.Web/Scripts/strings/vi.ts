@@ -943,6 +943,11 @@ export const vi = {
     version: (version: string): string => `Bản ${version}`,
     latest: (version: string): string => `Mới nhất: v${version}`,
     releases: [
+      { version: '3.4.2', items: [
+        'Biểu tượng Danh bạ không còn trông bị cắt: hai người đều hiện đủ.',
+        'Trong Danh bạ, "Thêm bạn" có biểu tượng riêng.',
+        'Ứng dụng Linux: nay có cho cả hệ Arch, và một dòng lệnh để cài trên Debian, Ubuntu, Fedora hay Arch. Bản mới đến cùng cập nhật của hệ thống.',
+      ] },
       { version: '3.4.1', items: [
         'Sửa lỗi trong ứng dụng Android: màn hình "Gom đang nghỉ một chút" hiện ra gần như sau mỗi lần chạm. Hãy cập nhật Gom từ Google Play.',
         'Sửa lỗi: màn hình đó nháy lên một giây sau khi bấm một liên kết trong trình duyệt hoặc ứng dụng Linux.',
