@@ -1,14 +1,21 @@
 #!/usr/bin/env node
 // Checks that tests and docs/requirements.md agree (docs/requirements.md, "How to read this").
 //
-//   node tools/check-requirements.mjs          report; fail only on a broken rule
-//   node tools/check-requirements.mjs --strict also fail when a requirement has no test
+//   node tools/check-requirements.mjs           report; fail on a broken rule or on anything worse than the baseline
+//   node tools/check-requirements.mjs --update  write today's gaps to tools/requirements-baseline.json
+//   node tools/check-requirements.mjs --strict  also fail while any requirement is untested or any test untagged
 //
 // A requirement is a line "- AREA-n  text" in docs/requirements.md; a line starting "[planned]" is not built and needs no test.
-// A browser test carries its requirement at the start of its title: it('ACC-6: ...'), or it('ACC-6, ACC-7: ...').
-// A server test carries it as [Trait("Requirement", "ACC-6")] (one trait per requirement) on the test or its class.
-// Fails when: an ID is written twice in the file, or a test names an ID that is not in it.
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+// How a test carries its requirement:
+//   browser, desktop   it('ACC-6: ...'), or it('ACC-6, ACC-7: ...')
+//   server             [Trait("Requirement", "ACC-6")] (one per requirement) on the test or its class
+//   Android            // Requirement: ACC-6   above the test or its class
+//   shell check        # Requirement: ACC-6    anywhere in the script
+// A test no requirement describes says so: "// no requirement: why" above it or its class, or, at the left margin,
+// "// no requirements in this file: why" ("#" in a shell script).
+// Fails when: an ID is written twice or unknown; a requirement or a test is untested or untagged and not in the
+// baseline; or the baseline lists a gap that is closed (so the list only shrinks).
+import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -42,24 +49,86 @@ const note = (id, file, line) => {
   tested.get(id).add(file);
 };
 
-// Browser tests: a title that starts with one or more IDs and a colon.
-const title = new RegExp(`\\b(?:it|test)(?:\\.\\w+)*(?:\\([^)]*\\))?\\(\\s*(['"\`])((?:${ID})(?:,\\s*${ID})*):\\s`, 'g');
-for (const path of walk(join(root, 'src/Gom.Web/ScriptTests'), (n) => /\.test\.tsx?$/.test(n))) {
-  const file = relative(root, path);
-  const source = readFileSync(path, 'utf8');
-  for (const m of source.matchAll(title)) {
-    const line = source.slice(0, m.index).split('\n').length;
-    for (const id of m[2].split(/,\s*/)) note(id, file, line);
-  }
+/** file -> how many of its tests name no requirement and give no reason. */
+const untagged = new Map();
+const counts = {};   // set -> { tests, tagged, excepted }
+const count = (set, file, ids, excepted) => {
+  const c = counts[set] ??= { tests: 0, tagged: 0, excepted: 0 };
+  c.tests++;
+  if (ids) c.tagged++;
+  else if (excepted) c.excepted++;
+  else untagged.set(file, (untagged.get(file) ?? 0) + 1);
+};
+// A reason is required. In a comment above one test or its class, or once at the left margin for a whole file.
+const oneReason = /(?:\/\/|#) no requirement: \S/;
+const fileReason = /^(?:\/\/|#) no requirements in this file: \S/m;
+const lineOf = (source, index) => source.slice(0, index).split('\n').length;
+const each = (dir, keep, visit) => {
+  for (const path of walk(join(root, dir), keep)) visit(relative(root, path).replaceAll('\\', '/'), readFileSync(path, 'utf8'));
+};
+
+// Browser and desktop tests: a title that starts with one or more IDs and a colon.
+const declaration = /^[ \t]*(?:it|test)(?:\.\w+)*(?=[(`])/gm;
+const ownTitle = /^[ \t]*(?:it|test)(?:\.(?!each\b|for\b)\w+)*\(\s*(['"`])/;
+const tableTitle = /\)\(\s*(['"`])/;
+const idsFirst = new RegExp(`^((?:${ID})(?:,\\s*${ID})*):\\s`);
+for (const [set, dir] of [['browser', 'src/Gom.Web/ScriptTests'], ['desktop', 'desktop/tests']]) {
+  each(dir, (n) => /\.test\.tsx?$/.test(n), (file, source) => {
+    const whole = fileReason.test(source);
+    const found = [...source.matchAll(declaration)];
+    found.forEach((d, i) => {
+      const body = source.slice(d.index, found[i + 1]?.index);
+      const title = ownTitle.exec(body) ?? tableTitle.exec(body);
+      const ids = title === null ? null : idsFirst.exec(body.slice(title.index + title[0].length));
+      if (ids !== null) for (const id of ids[1].split(/,\s*/)) note(id, file, lineOf(source, d.index));
+      const before = source.slice(0, d.index).split('\n').slice(0, -1);
+      const above = before.slice(before.findLastIndex((l) => !l.trim().startsWith('//')) + 1).join('\n');
+      count(set, file, ids !== null, whole || oneReason.test(above));
+    });
+  });
 }
 
-// Server tests: [Trait("Requirement", "ID")].
-const trait = new RegExp(`Trait\\(\\s*"Requirement"\\s*,\\s*"(${ID})"\\s*\\)`, 'g');
-for (const path of walk(join(root, 'tests'), (n) => n.endsWith('.cs'))) {
-  const file = relative(root, path);
-  const source = readFileSync(path, 'utf8');
-  for (const m of source.matchAll(trait)) note(m[1], file, source.slice(0, m.index).split('\n').length);
+// Server and Android tests: the attributes, annotations and comments above a test, or above its class.
+function marked(set, file, source, { isTest, namedIn }) {
+  const whole = fileReason.test(source);
+  let above = [], depth = 0, type = { ids: false, excepted: false };
+  for (const text of source.split('\n')) {
+    const line = text.trim();
+    const bare = line.replace(/"(?:\\.|[^"\\])*"/g, '""');
+    const isComment = line.startsWith('//') || line.startsWith('/*') || line.startsWith('*');
+    const opens = /^[[@]/.test(line);
+    const code = bare.replace(/^(?:\[.*?\]\s*|@[\w.]+(?:\([^)]*\))?\s*)+/, '');
+    const declares = !isComment && depth === 0 && /^(?:[a-z]+\s+)*(?:class|record|struct|fun|async|void|Task|ValueTask)\b/.test(code);
+    if (declares) {
+      const block = [...above, line].join('\n');
+      const here = { ids: namedIn(block), excepted: oneReason.test(block) };
+      if (/\b(?:class|record|struct)\b/.test(code)) { if (!/^\s/.test(text)) type = here; }
+      else if (isTest.test(block)) count(set, file, here.ids || type.ids, whole || here.excepted || type.excepted);
+      above = [];
+    } else if (isComment || opens || depth > 0) {
+      above.push(line);
+      if (!isComment) depth += (bare.match(/[[(]/g)?.length ?? 0) - (bare.match(/[\])]/g)?.length ?? 0);
+    } else above = [];
+  }
 }
+const trait = new RegExp(`Trait\\(\\s*"Requirement"\\s*,\\s*"(${ID})"\\s*\\)`, 'g');
+each('tests', (n) => n.endsWith('.cs'), (file, source) => {
+  for (const m of source.matchAll(trait)) note(m[1], file, lineOf(source, m.index));
+  marked('server', file, source, { isTest: /\[(?:Fact|Theory)\b/, namedIn: (block) => block.search(trait) >= 0 });
+});
+const kotlinIds = new RegExp(`// Requirement: ((?:${ID})(?:,\\s*${ID})*)`, 'g');
+each('android/app/src/test', (n) => n.endsWith('.kt'), (file, source) => {
+  for (const m of source.matchAll(kotlinIds)) for (const id of m[1].split(/,\s*/)) note(id, file, lineOf(source, m.index));
+  marked('android', file, source, { isTest: /@Test\b/, namedIn: (block) => block.search(kotlinIds) >= 0 });
+});
+
+// Shell checks: one script is one test.
+const shellIds = new RegExp(`^# Requirement: ((?:${ID})(?:,\\s*${ID})*)`, 'gm');
+each('desktop', (n) => n.endsWith('check.sh'), (file, source) => {
+  const found = [...source.matchAll(shellIds)];
+  for (const m of found) for (const id of m[1].split(/,\s*/)) note(id, file, lineOf(source, m.index));
+  count('shell', file, found.length > 0, fileReason.test(source));
+});
 
 // What is untested, by area.
 const areas = new Map();
@@ -80,6 +149,28 @@ for (const [area, a] of areas) {
   console.log(`${area.padEnd(5)} ${String(built).padStart(5)} ${String(a.tested).padStart(7)} ${String(a.missing.length).padStart(9)} ${String(a.planned).padStart(8)}`);
 }
 console.log(`\n${requirements.size} requirements, ${missing} built ones without a test.`);
-if (process.env.GITHUB_ACTIONS === undefined && missing > 0) console.log('Untested: ' + [...areas.values()].flatMap((a) => a.missing).join(' '));
+console.log('\ntests    total  tagged  excused  untagged');
+for (const [set, c] of Object.entries(counts)) {
+  console.log(`${set.padEnd(7)} ${String(c.tests).padStart(6)} ${String(c.tagged).padStart(7)} ${String(c.excepted).padStart(8)} ${String(c.tests - c.tagged - c.excepted).padStart(9)}`);
+}
+
+// The ratchet: what is untested or untagged today is written down, and may only get shorter.
+const baselinePath = join(root, 'tools/requirements-baseline.json');
+const now = {
+  untested: [...areas.values()].flatMap((a) => a.missing),
+  untagged: Object.fromEntries([...untagged].sort(([a], [b]) => (a < b ? -1 : 1))),
+};
+if (process.argv.includes('--update')) writeFileSync(baselinePath, JSON.stringify(now, null, 1) + '\n');
+const before = JSON.parse(readFileSync(baselinePath, 'utf8'));
+const stale = 'run node tools/check-requirements.mjs --update and commit the result';
+for (const id of now.untested) if (!before.untested.includes(id)) problems.push(`${id} has no test`);
+for (const id of before.untested) if (!now.untested.includes(id)) problems.push(`${id} is in the baseline but no longer untested: ${stale}`);
+for (const file of new Set([...Object.keys(now.untagged), ...Object.keys(before.untagged)])) {
+  const is = now.untagged[file] ?? 0, was = before.untagged[file] ?? 0;
+  if (is > was) problems.push(`${file}: ${is - was} more test(s) name no requirement (start the title or add the trait with its ID, or say "no requirement: why")`);
+  if (is < was) problems.push(`${file}: the baseline says ${was} untagged, there are ${is}: ${stale}`);
+}
+
 for (const p of problems) console.error(`ERROR ${p}`);
-if (problems.length > 0 || (strict && missing > 0)) process.exit(1);
+const left = missing + Object.keys(now.untagged).length;
+if (problems.length > 0 || (strict && left > 0)) process.exit(1);
