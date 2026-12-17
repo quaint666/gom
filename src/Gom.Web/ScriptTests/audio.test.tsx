@@ -1,6 +1,6 @@
-import { render } from 'lit-html';
+import { render } from 'preact';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { audioCard, clockOf } from '../Scripts/chat/audio.js';
+import { AudioCard, clockOf } from '../Scripts/chat/audio.js';
 import { flush } from './helpers.js';
 
 const song = { id: 'a1', kind: 'file' as const, name: 'Bai-hat-ru-con.mp3', size: 4_300_000, width: null, height: null, audio: true };
@@ -21,7 +21,7 @@ const set = (el: HTMLMediaElement, props: Partial<Record<'paused' | 'duration' |
 
 describe('a sound file in a message', () => {
   it('shows its name and size, and fetches nothing until played, then plays it from ?play=true', async () => {
-    render(audioCard(song), host);
+    render(<AudioCard a={song} />, host);
     const sound = host.querySelector('audio')!;
     expect(host.querySelector('b')!.textContent).toBe('Bai-hat-ru-con.mp3');
     expect(host.querySelector('[data-audio-time]')!.textContent).toBe('4,1 MB');
@@ -35,7 +35,7 @@ describe('a sound file in a message', () => {
   });
 
   it('stops any other sound first, so two never play over each other, and pauses on a second press', async () => {
-    render([audioCard(song), audioCard({ ...song, id: 'a2' })] as never, host);
+    render(<><AudioCard a={song} /><AudioCard a={{ ...song, id: 'a2' }} /></>, host);
     const [first, second] = [...host.querySelectorAll('audio')];
     set(first!, { paused: false }); set(second!, { paused: true });
     host.querySelectorAll<HTMLButtonElement>('[data-audio-play]')[1]!.click();
@@ -48,7 +48,7 @@ describe('a sound file in a message', () => {
   });
 
   it('shows how far it has played, moves when the bar is dragged, and shows a pause button while it plays', () => {
-    render(audioCard(song), host);
+    render(<AudioCard a={song} />, host);
     const sound = host.querySelector('audio')!;
     set(sound, { duration: 204, currentTime: 72 });
     sound.dispatchEvent(new Event('timeupdate'));
@@ -64,6 +64,18 @@ describe('a sound file in a message', () => {
     expect(card.hasAttribute('data-playing')).toBe(false);
   });
 
+  it('keeps where it has got to and its speed when the page is drawn again', () => {
+    render(<AudioCard a={song} />, host);
+    const sound = host.querySelector('audio')!;
+    set(sound, { duration: 204, currentTime: 72 });
+    sound.dispatchEvent(new Event('timeupdate'));
+    host.querySelector<HTMLButtonElement>('[data-audio-speed]')!.click();
+    render(<AudioCard a={{ ...song }} />, host);
+    expect(host.querySelector('[data-audio-time]')!.textContent).toBe('1:12 / 3:24');
+    expect(host.querySelector<HTMLInputElement>('[data-audio-seek]')!.value).toBe('353');
+    expect(host.querySelector('[data-audio-speed]')!.textContent).toBe('1.5×');
+  });
+
   it('writes times as a player does', () => {
     expect([clockOf(0), clockOf(7.9), clockOf(204), clockOf(3723), clockOf(Number.NaN)]).toEqual(['0:00', '0:07', '3:24', '1:02:03', '0:00']);
   });
@@ -72,7 +84,7 @@ describe('a sound file in a message', () => {
 describe('a sound card\'s speed', () => {
   it('goes round 1, 1.5 and 2, and is kept for when the sound loads', () => {
     const host = document.createElement('div');
-    render(audioCard({ id: 's1', kind: 'file', name: 'Ghi âm.wav', size: 4, width: null, height: null, audio: true }), host);
+    render(<AudioCard a={{ id: 's1', kind: 'file', name: 'Ghi âm.wav', size: 4, width: null, height: null, audio: true }} />, host);
     const button = host.querySelector<HTMLButtonElement>('[data-audio-speed]')!;
     const sound = host.querySelector('audio')!;
     const seen = [1, 2, 3].map(() => { button.click(); return [button.textContent, sound.playbackRate, sound.defaultPlaybackRate]; });

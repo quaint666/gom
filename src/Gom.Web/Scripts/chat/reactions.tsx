@@ -1,7 +1,7 @@
-import { html, nothing, type TemplateResult } from 'lit-html';
 import type { Conversation, Failure, User } from '../api.js';
 import { leave } from '../motion.js';
 import { say } from '../say.js';
+import { Avatar } from '../view/ui.js';
 import type { Shown } from './model.js';
 import type { Page } from './page.js';
 
@@ -15,7 +15,6 @@ export interface ReactionsContext {
   me(): User | null;
   chat(conversation: string): Conversation | undefined;
   memberPicture(conversation: string, userId: string): string | null | undefined;
-  avatar(name: string, picture: string | null | undefined, size: 'sm'): TemplateResult;
   closeMenu(): void;
   /** Shows why a reaction did not take, or clears what was shown. */
   error(failure: Failure | null): void;
@@ -36,22 +35,22 @@ export function createReactions(page: Page, chat: ReactionsContext) {
    * shown while a mouse hovers or the keyboard focuses the chip (CSS), or opened by a finger's tap. A click with a mouse chooses the
    * emoji or takes yours back; a finger does that from the message's menu or a double tap, since its tap opens the card.
    */
-  const chips = (m: Shown) => m.deleted || !m.reactions || m.reactions.length === 0 ? nothing : html`
-    <div class="reacts">${m.reactions.map((r) => {
+  const chips = (m: Shown) => m.deleted || !m.reactions || m.reactions.length === 0 ? null : (
+    <div class="reacts">{m.reactions.map((r) => {
       const mine = r.users.some((u) => u.id === chat.me()?.id);
       const open = whoOpen?.id === m.id && whoOpen.emoji === r.emoji;
-      return html`<span class="chipbox" @pointerenter=${placeWho} @focusin=${placeWho} @pointerleave=${unhush} @focusout=${unhush}>
-        <button class="chip ${mine ? 'mine' : ''}" type="button" data-chip=${r.emoji} aria-pressed=${mine ? 'true' : 'false'}
-          aria-label=${`${r.emoji}: ${r.users.map((u) => u.id === chat.me()?.id ? say.common.you : u.displayName).join(', ')}`}
-          @keydown=${(e: KeyboardEvent) => { if (e.key !== 'Escape') return; if (open) { e.stopPropagation(); closeWho(); } else (e.currentTarget as HTMLElement).closest('.chipbox')?.toggleAttribute('data-hush', true); }}
-          @click=${(e: MouseEvent) => tapChip(e, m, r.emoji, mine)}>${r.emoji}<span>${r.users.length}</span></button>
-        <div class="who-pop" aria-hidden="true" ?data-open=${open}><div class="who-head"><span>${r.emoji}</span><span>${r.users.length}</span></div><ul>${r.users.map((u) => {
-          const you = u.id === chat.me()?.id;
-          return you
-            ? html`<li class="own" data-remove @click=${() => removeMine(m)}>${chat.avatar(chat.me()!.displayName, reactorPicture(m.conversationId, u.id), 'sm')}<span class="two"><span>${say.common.you}</span><span class="rm">${deps.coarsePointer() ? say.chat.tapToRemove : say.chat.clickToRemove}</span></span></li>`
-            : html`<li>${chat.avatar(u.displayName, reactorPicture(m.conversationId, u.id), 'sm')}<span>${u.displayName}</span></li>`;
-        })}</ul></div></span>`;
-    })}</div>`;
+      return (
+        <span key={r.emoji} class="chipbox" onPointerEnter={placeWho} onFocusIn={placeWho} onPointerLeave={unhush} onFocusOut={unhush}>
+          <button class={`chip ${mine ? 'mine' : ''}`} type="button" data-chip={r.emoji} aria-pressed={mine ? 'true' : 'false'}
+            aria-label={`${r.emoji}: ${r.users.map((u) => u.id === chat.me()?.id ? say.common.you : u.displayName).join(', ')}`}
+            onKeyDown={(e) => { if (e.key !== 'Escape') return; if (open) { e.stopPropagation(); closeWho(); } else e.currentTarget.closest('.chipbox')?.toggleAttribute('data-hush', true); }}
+            onClick={(e) => tapChip(e, m, r.emoji, mine)}>{r.emoji}<span>{r.users.length}</span></button>
+          <div class="who-pop" aria-hidden="true" data-open={open ? '' : undefined}><div class="who-head"><span>{r.emoji}</span><span>{r.users.length}</span></div><ul>{r.users.map((u) => u.id === chat.me()?.id
+            ? <li key={u.id} class="own" data-remove="" onClick={() => removeMine(m)}><Avatar name={chat.me()!.displayName} picture={reactorPicture(m.conversationId, u.id)} small /><span class="two"><span>{say.common.you}</span><span class="rm">{deps.coarsePointer() ? say.chat.tapToRemove : say.chat.clickToRemove}</span></span></li>
+            : <li key={u.id}><Avatar name={u.displayName} picture={reactorPicture(m.conversationId, u.id)} small /><span>{u.displayName}</span></li>)}</ul></div></span>
+      );
+    })}</div>
+  );
 
   /** Chooses an emoji for a message, or (null) takes yours back. The change comes back through the stream and is drawn then. */
   async function setReaction(m: Shown, emoji: string | null): Promise<void> {

@@ -1,6 +1,5 @@
-import { html, type TemplateResult } from 'lit-html';
 import type { Attachment } from '../api.js';
-import * as icons from '../icons.js';
+import * as icons from '../view/icons.js';
 import { formatSize } from '../text.js';
 import { say } from '../say.js';
 
@@ -59,17 +58,20 @@ function faster(e: Event): void {
 
 const playing = (on: boolean) => (e: Event) => { parts(e).card.toggleAttribute('data-playing', on); };
 
-export const audioCard = (a: Attachment): TemplateResult => html`
-  <div class="audiocard" data-audio=${a.id}>
-    <button class="pb" type="button" data-audio-play aria-label=${say.chat.playSound(a.name)} @click=${toggle}>
-      <span class="when-paused">${icons.play()}</span><span class="when-playing">${icons.pause()}</span></button>
+// Where it has got to and its speed are written on the elements by the handlers above, so the markup gives only what they start at
+// (`defaultValue`, not `value`): a page drawn again leaves them.
+export const AudioCard = ({ a }: { a: Attachment }) => (
+  <div class="audiocard" data-audio={a.id}>
+    <button class="pb" type="button" data-audio-play="" aria-label={say.chat.playSound(a.name)} onClick={toggle}>
+      <span class="when-paused">{icons.play()}</span><span class="when-playing">{icons.pause()}</span></button>
     <div class="mid">
-      <b>${a.name}</b>
-      <input class="seek" type="range" min="0" max="1000" value="0" data-audio-seek aria-label=${say.chat.soundPosition} @input=${seekTo}>
-      <small data-audio-time>${formatSize(a.size)}</small>
+      <b>{a.name}</b>
+      <input class="seek" type="range" min="0" max="1000" defaultValue="0" data-audio-seek="" aria-label={say.chat.soundPosition} onInput={seekTo} />
+      <small data-audio-time="">{formatSize(a.size)}</small>
     </div>
-    <button class="speed" type="button" data-audio-speed title=${say.chat.soundSpeed} @click=${faster}>1×</button>
-    <a class="ib small" href=${`/api/attachments/${a.id}`} download=${a.name} aria-label=${say.chat.save} data-file=${a.id}>${icons.download()}</a>
-    <audio preload="none" src=${`/api/attachments/${a.id}?play=true`}
-      @loadedmetadata=${show} @timeupdate=${show} @play=${playing(true)} @pause=${playing(false)} @ended=${playing(false)}></audio>
-  </div>`;
+    <button class="speed" type="button" data-audio-speed="" title={say.chat.soundSpeed} onClick={faster}>1×</button>
+    <a class="ib small" href={`/api/attachments/${a.id}`} download={a.name} aria-label={say.chat.save} data-file={a.id}>{icons.download()}</a>
+    <audio preload="none" src={`/api/attachments/${a.id}?play=true`}
+      onLoadedMetadata={show} onTimeUpdate={show} onPlay={playing(true)} onPause={playing(false)} onEnded={playing(false)} />
+  </div>
+);
