@@ -10,6 +10,7 @@ import { createHash } from 'node:crypto';
 import { watch } from 'node:fs';
 import { copyFile, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { build, context } from 'esbuild';
 
 // video.js (the video converter) is its own file: a page loads it only when a video is picked.
@@ -20,6 +21,8 @@ const STYLES = 'Styles';
 const LIST = 'wwwroot/assets.json';
 /** The same length as the server checks for (Assets.cs). */
 const HASH_LENGTH = 10;
+/** The most the page script may weigh compressed. Over it the build fails: see what grew, and raise it only on purpose. */
+const MAX_MAIN_GZIP_BYTES = 190_000;
 
 /** Writes the stylesheet: the parts one after the other, with nothing added between them. */
 async function sheet() {
@@ -44,6 +47,8 @@ if (process.argv.includes('--watch')) {
   await build(bundle(false));
   // Preact's checks are for the watch build and the tests only: they are large, and slow every draw.
   if ((await readFile('wwwroot/js/main.js', 'utf8')).includes('Improper nesting of table')) throw new Error("wwwroot/js/main.js has preact/debug in it: only Scripts/dev.ts may import it.");
+  const weight = gzipSync(await readFile('wwwroot/js/main.js')).length;
+  if (weight > MAX_MAIN_GZIP_BYTES) throw new Error(`wwwroot/js/main.js is ${weight} bytes compressed, over the limit of ${MAX_MAIN_GZIP_BYTES} (build.mjs).`);
   const list = {};
   for (const file of FILES) {
     const hash = createHash('sha256').update(await readFile(file)).digest('hex').slice(0, HASH_LENGTH);
