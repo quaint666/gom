@@ -5,7 +5,7 @@
 A white speech bubble with three dots in it, big, middle and small, like a family; the dots are holes, so the same shape works on
 the jade tile, in Android's themed (one-colour) icons and in the status bar. It writes the browser's icon (wwwroot/icon.svg), the
 installed web app's PNGs (ImageMagick with librsvg), and the Android app's launcher and notification icons. The page's own logo
-(Scripts/icons.ts) carries the same path; a server test keeps the copies together.
+(Scripts/view/icons.tsx) carries the same path; a server test keeps the copies together.
 """
 import pathlib
 import subprocess

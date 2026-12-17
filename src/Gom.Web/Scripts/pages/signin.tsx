@@ -44,7 +44,7 @@ function SignIn({ api, go, next }: { api: Api; go: (path: string) => void; next:
     setError(result);
   }
 
-  // Each step has its own key: Preact then draws the other step's page new (lit-html did, as its two pages were two templates), so nothing typed or focused on one step stays on the other.
+  // Each step has its own key: Preact then draws the other step's page new, so nothing typed or focused on one step stays on the other.
   if (asking) return (
     <div key="code" class="page door">
       <Gate /><Brand />

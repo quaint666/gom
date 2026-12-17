@@ -22,7 +22,7 @@ const LIST = 'wwwroot/assets.json';
 /** The same length as the server checks for (Assets.cs). */
 const HASH_LENGTH = 10;
 /** The most the page script may weigh compressed. Over it the build fails: see what grew, and raise it only on purpose. */
-const MAX_MAIN_GZIP_BYTES = 190_000;
+const MAX_MAIN_GZIP_BYTES = 175_000;
 
 /** Writes the stylesheet: the parts one after the other, with nothing added between them. */
 async function sheet() {

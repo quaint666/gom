@@ -576,9 +576,10 @@ reconnect and sync) and fails a ringing call; the single database and uploads fo
 backups matter (`docs/operations.md`).
 
 ### 7.11 The browser: Preact, one bundle, several pages
-Since 2026-12-17 the pages move from lit-html to Preact 11, page by page, biggest first (`docs/decisions.md`; what the move found is in
-`docs/lessons.md`). A part not yet moved is drawn by lit-html inside a Preact page (`Scripts/view/island.tsx`); when the last has moved,
-lit-html and the island go. The text below is the first choice (2026-11-24), kept for its reasons.
+Since 2026-12-17 every page is Preact 11 (`docs/decisions.md`; what the move found is in `docs/lessons.md`). Small pieces shared by the
+pages are in `Scripts/view/`. The chat page keeps each part's state in a `createX(page)` under `Scripts/chat/` whose views are drawn
+again by the page's one `update()`; Contacts, the owner's pages and My stickers keep shared state in signals. A message is replaced,
+never edited. The text below is the first choice (2026-11-24, then with lit-html), kept for its reasons.
 
 Chosen first: TypeScript with lit-html, esbuild into one `main.js`, one shell HTML per route, tested with vitest and jsdom. Why
 (decisions of 2026-11-24): the same stack as Bloomy and Peekbox; plain `tsc` output cannot resolve `import 'lit-html'` in a

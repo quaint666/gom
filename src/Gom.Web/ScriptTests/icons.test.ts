@@ -1,11 +1,11 @@
-import { render } from 'lit-html';
+import { render } from 'preact';
 import { describe, expect, it } from 'vitest';
-import * as icons from '../Scripts/icons.js';
+import * as icons from '../Scripts/view/icons.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 
 describe('icons', () => {
-  // A path made by a nested html`` template lands in the HTML namespace and is silently never drawn.
+  // A path made outside its svg lands in the HTML namespace and is silently never drawn.
   it.each(Object.entries(icons))('%s draws real SVG paths', (_name, make) => {
     const host = document.createElement('div');
     render(make(), host);

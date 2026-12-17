@@ -33,7 +33,7 @@ public class InstallableTests(WebApplicationFactory<Program> factory) : IClassFi
         string Read(params string[] parts) => File.ReadAllText(Path.Combine([dir!.FullName, .. parts]));
         var svg = System.Text.RegularExpressions.Regex.Match(Read("src", "Gom.Web", "wwwroot", "icon.svg"), "<path[^>]* d=\"([^\"]+)\"").Groups[1].Value;
         Assert.NotEmpty(svg);
-        Assert.Contains($"LOGO_PATH = '{svg}'", Read("src", "Gom.Web", "Scripts", "icons.ts"));
+        Assert.Contains($"LOGO_PATH = '{svg}'", Read("src", "Gom.Web", "Scripts", "view", "icons.tsx"));
         foreach (var drawable in new[] { "ic_launcher_foreground.xml", "ic_notification.xml" })
             Assert.Contains($"android:pathData=\"{svg}\"", Read("android", "app", "src", "main", "res", "drawable", drawable));
     }
