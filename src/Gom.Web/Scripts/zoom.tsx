@@ -1,5 +1,5 @@
-import { html, nothing, render, type TemplateResult } from 'lit-html';
-import * as icons from './icons.js';
+import { render } from 'preact';
+import * as icons from './view/icons.js';
 import { say } from './say.js';
 
 /**
@@ -173,19 +173,13 @@ export function createZoomer(stage: () => HTMLElement | null, changed: () => voi
 }
 
 /** Smaller, how big in percent, bigger. */
-export const zoomControls = (zoomer: Zoomer): TemplateResult => html`
-  <div class="vzoom" role="group" aria-label=${say.crop.zoom}>
-    <button class="ib" type="button" data-zoom-out aria-label=${say.chat.zoomOut} ?disabled=${!zoomer.zoomed()} @click=${() => zoomer.by(-STEP)}>${icons.minus()}</button>
-    <span data-zoom-level aria-live="polite">${zoomer.percent()}%</span>
-    <button class="ib" type="button" data-zoom-in aria-label=${say.chat.zoomIn} ?disabled=${zoomer.percent() >= ZOOM_MAX * 100} @click=${() => zoomer.by(STEP)}>${icons.plus()}</button>
-  </div>`;
-
-/** Touch listeners that may keep the browser from scrolling must say so when they are added. */
-export const touchListeners = (zoomer: Zoomer) => ({
-  start: { passive: true, handleEvent: (e: TouchEvent) => zoomer.touchStart(e) },
-  move: { passive: false, handleEvent: (e: TouchEvent) => zoomer.touchMove(e) },
-  end: { passive: true, handleEvent: (e: TouchEvent) => zoomer.touchEnd(e) },
-});
+export const ZoomControls = ({ zoomer }: { zoomer: Zoomer }) => (
+  <div class="vzoom" role="group" aria-label={say.crop.zoom}>
+    <button class="ib" type="button" data-zoom-out="" aria-label={say.chat.zoomOut} disabled={!zoomer.zoomed()} onClick={() => zoomer.by(-STEP)}>{icons.minus()}</button>
+    <span data-zoom-level="" aria-live="polite">{zoomer.percent()}%</span>
+    <button class="ib" type="button" data-zoom-in="" aria-label={say.chat.zoomIn} disabled={zoomer.percent() >= ZOOM_MAX * 100} onClick={() => zoomer.by(STEP)}>{icons.plus()}</button>
+  </div>
+);
 
 let open = false;
 
@@ -197,8 +191,6 @@ export function showPicture(shown: { src: string; name: string }): void {
   document.body.append(host);
   const stage = () => host.querySelector<HTMLElement>('[data-viewer-stage]');
   const zoomer = createZoomer(stage, () => draw());
-  const touch = touchListeners(zoomer);
-  const wheel = { passive: false, handleEvent: (e: WheelEvent) => zoomer.wheel(e) };
   const resized = () => { zoomer.reset(); draw(); };
   const close = () => {
     if (!open) return;
@@ -206,30 +198,30 @@ export function showPicture(shown: { src: string; name: string }): void {
     window.removeEventListener('popstate', close);
     window.removeEventListener('resize', resized);
     host.querySelector('dialog')?.close?.();
-    render(nothing, host);
+    render(null, host);
     host.remove();
   };
   window.addEventListener('popstate', close);
   window.addEventListener('resize', resized);
   const draw = () => {
     if (!open) return;
-    render(html`
-      <dialog class="viewer" aria-label=${say.chat.viewer} data-picture-viewer data-own-pop
-        @cancel=${(e: Event) => { e.preventDefault(); close(); }} @close=${close}
-        @keydown=${(e: KeyboardEvent) => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); close(); } else zoomer.key(e); }}>
+    render(
+      <dialog class="viewer" aria-label={say.chat.viewer} data-picture-viewer="" data-own-pop=""
+        onCancel={(e) => { e.preventDefault(); close(); }} onClose={close}
+        onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); close(); } else zoomer.key(e); }}>
         <div class="viewer-bar">
-          <span class="vname">${shown.name}</span>
-          <a class="ib" href=${shown.src} download=${shown.name} aria-label=${say.chat.save} data-viewer-download>${icons.download()}</a>
-          <button class="ib" type="button" data-viewer-close aria-label=${say.common.close} @click=${close}>${icons.close()}</button>
+          <span class="vname">{shown.name}</span>
+          <a class="ib" href={shown.src} download={shown.name} aria-label={say.chat.save} data-viewer-download="">{icons.download()}</a>
+          <button class="ib" type="button" data-viewer-close="" aria-label={say.common.close} onClick={close}>{icons.close()}</button>
         </div>
-        <div class="vstage ${zoomer.zoomed() ? 'zoomed' : ''}" data-viewer-stage
-          @wheel=${wheel} @pointerdown=${zoomer.down} @pointermove=${zoomer.move} @pointerup=${zoomer.up} @pointercancel=${zoomer.up}
-          @touchstart=${touch.start} @touchmove=${touch.move} @touchend=${touch.end} @touchcancel=${touch.end}
-          @click=${(e: MouseEvent) => { if (e.target === e.currentTarget && !zoomer.zoomed() && !zoomer.dragged()) close(); }}>
-          <img class="vimg" src=${shown.src} alt=${shown.name} draggable="false" decoding="async">
+        <div class={`vstage ${zoomer.zoomed() ? 'zoomed' : ''}`} data-viewer-stage=""
+          onWheel={zoomer.wheel} onPointerDown={zoomer.down} onPointerMove={zoomer.move} onPointerUp={zoomer.up} onPointerCancel={zoomer.up}
+          onTouchStart={zoomer.touchStart} onTouchMove={zoomer.touchMove} onTouchEnd={zoomer.touchEnd} onTouchCancel={zoomer.touchEnd}
+          onClick={(e) => { if (e.target === e.currentTarget && !zoomer.zoomed() && !zoomer.dragged()) close(); }}>
+          <img class="vimg" src={shown.src} alt={shown.name} draggable={false} decoding="async" />
         </div>
-        ${zoomControls(zoomer)}
-      </dialog>`, host);
+        <ZoomControls zoomer={zoomer} />
+      </dialog>, host);
   };
   draw();
   const dialog = host.querySelector('dialog')!;

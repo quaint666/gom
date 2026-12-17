@@ -1,11 +1,10 @@
 import type { ComponentChildren } from 'preact';
 import { inLit } from '../view/inlit.js';
-import { html, nothing } from 'lit-html';
-import { repeat } from 'lit-html/directives/repeat.js';
+import { nothing } from 'lit-html';
 import type { Attachment, MediaItem } from '../api.js';
-import * as icons from '../icons.js';
+import * as icons from '../view/icons.js';
 import { say } from '../say.js';
-import { createZoomer, touchListeners, zoomControls } from '../zoom.js';
+import { createZoomer, ZoomControls } from '../zoom.js';
 import { clock, listTime, playLength, type Shown } from './model.js';
 import type { Page } from './page.js';
 
@@ -40,10 +39,6 @@ export function createViewer(page: Page, chat: ViewerContext) {
 
   /** The zoom of the picture the viewer shows (not of a video). */
   const zoomer = createZoomer(() => viewer === null ? null : root.querySelector<HTMLElement>(`[data-viewer-slide="${viewer.attachmentId}"]`), () => update());
-
-  const zoomTouch = touchListeners(zoomer);
-
-  const zoomWheel = { passive: false, handleEvent: (e: WheelEvent) => zoomer.wheel(e) };
 
   /** After the next draw, move the viewer's strip to the current picture, at once: on opening, on a step, or when pictures came in front. */
   let viewerSync = false;
@@ -163,52 +158,55 @@ export function createViewer(page: Page, chat: ViewerContext) {
     const list = chat.media(v.conversation).image;
     const older = v.local === null && list.hasMore && slides.length === list.items.length;
     const who = current.sender.id === chat.myId() ? say.common.you : current.sender.displayName;
-    return html`
-      <dialog class="viewer" aria-label=${say.chat.viewer} data-viewer data-modal
-        @close=${closeViewer}
-        @keydown=${(e: KeyboardEvent) => {
+    return inLit(() => (
+      <dialog class="viewer" aria-label={say.chat.viewer} data-viewer="" data-modal=""
+        onClose={closeViewer}
+        onKeyDown={(e) => {
           if (e.key === 'Escape') { e.preventDefault(); closeViewer(); }
           else if (e.key === 'ArrowLeft') { e.preventDefault(); void stepViewer(-1); }
           else if (e.key === 'ArrowRight') { e.preventDefault(); void stepViewer(1); }
           else if (current.attachment.kind !== 'video') zoomer.key(e);
         }}>
         <div class="viewer-bar">
-          <span data-viewer-count aria-live="polite">${i + 1} / ${slides.length}${older ? '+' : ''}</span>
-          <a class="ib" href=${`/api/attachments/${current.attachment.id}`} download=${current.attachment.name} aria-label=${say.chat.save} data-viewer-download>${icons.download()}</a>
-          ${current.sent ? html`
-            <button class="ib" type="button" data-viewer-forward aria-label=${say.chat.forwardPicture} @click=${() => { closeViewer(); chat.forward(current.attachment); }}>${icons.forward()}</button>
-            <button class="ib" type="button" data-viewer-goto aria-label=${say.chat.goToMessage} @click=${() => { closeViewer(); chat.reveal(current.messageId, v.conversation); }}>${icons.reply()}</button>` : nothing}
-          <button class="ib" type="button" data-viewer-close aria-label=${say.common.close} @click=${closeViewer}>${icons.close()}</button>
+          <span data-viewer-count="" aria-live="polite">{i + 1} / {slides.length}{older ? '+' : ''}</span>
+          <a class="ib" href={`/api/attachments/${current.attachment.id}`} download={current.attachment.name} aria-label={say.chat.save} data-viewer-download="">{icons.download()}</a>
+          {current.sent ? (
+            <>
+              <button class="ib" type="button" data-viewer-forward="" aria-label={say.chat.forwardPicture} onClick={() => { closeViewer(); chat.forward(current.attachment); }}>{icons.forward()}</button>
+              <button class="ib" type="button" data-viewer-goto="" aria-label={say.chat.goToMessage} onClick={() => { closeViewer(); chat.reveal(current.messageId, v.conversation); }}>{icons.reply()}</button>
+            </>) : null}
+          <button class="ib" type="button" data-viewer-close="" aria-label={say.common.close} onClick={closeViewer}>{icons.close()}</button>
         </div>
-        ${i > 0 || older ? html`<button class="ib vprev" type="button" data-viewer-prev aria-label=${say.chat.previousPicture} @click=${() => void stepViewer(-1)}>${icons.back()}</button>` : nothing}
-        ${i < slides.length - 1 ? html`<button class="ib vnext" type="button" data-viewer-next aria-label=${say.chat.nextPicture} @click=${() => void stepViewer(1)}>${icons.next()}</button>` : nothing}
-        <div class="vtrack ${zoomer.zoomed() ? 'zoomed' : ''}" data-viewer-track tabindex="0" aria-label=${say.chat.pictures}
-          @scrollend=${SCROLL_END ? (e: Event) => onViewerSettle(e.currentTarget as HTMLElement) : nothing}
-          @scroll=${SCROLL_END ? nothing : (e: Event) => onViewerScroll(e.currentTarget as HTMLElement)}
-          @wheel=${zoomWheel} @pointerdown=${zoomer.down} @pointermove=${zoomer.move} @pointerup=${zoomer.up} @pointercancel=${zoomer.up}
-          @touchstart=${zoomTouch.start} @touchmove=${zoomTouch.move} @touchend=${zoomTouch.end} @touchcancel=${zoomTouch.end}
-          @click=${(e: MouseEvent) => { if ((e.target as Element).classList.contains('vslide') && !zoomer.zoomed() && !zoomer.dragged()) closeViewer(); }}>
-          ${repeat(slides, (s) => s.attachment.id, (s, k) => html`
-            <div class="vslide" role="group" aria-roledescription=${say.chat.pictureRole} aria-label=${`${k + 1} / ${slides.length}`} data-viewer-slide=${s.attachment.id}>
-              ${s.attachment.kind === 'video'
-                ? html`<video class="vimg" controls playsinline preload="none" src=${`/api/attachments/${s.attachment.id}`} poster=${`/api/attachments/${s.attachment.id}/thumb`}
-                    width=${s.attachment.width ?? nothing} height=${s.attachment.height ?? nothing} aria-label=${say.chat.videoLabel(s.attachment.name, playLength(s.attachment.durationMs))}></video>`
-                : html`<img class="vimg" src=${`/api/attachments/${s.attachment.id}`} alt=${s.attachment.name} loading="lazy" decoding="async"
-                width=${s.attachment.width ?? nothing} height=${s.attachment.height ?? nothing} draggable="false">`}</div>`)}
+        {i > 0 || older ? <button key="prev" class="ib vprev" type="button" data-viewer-prev="" aria-label={say.chat.previousPicture} onClick={() => void stepViewer(-1)}>{icons.back()}</button> : null}
+        {i < slides.length - 1 ? <button key="next" class="ib vnext" type="button" data-viewer-next="" aria-label={say.chat.nextPicture} onClick={() => void stepViewer(1)}>{icons.next()}</button> : null}
+        <div key="track" class={`vtrack ${zoomer.zoomed() ? 'zoomed' : ''}`} data-viewer-track="" tabIndex={0} aria-label={say.chat.pictures}
+          onScrollEnd={SCROLL_END ? (e) => onViewerSettle(e.currentTarget) : undefined}
+          onScroll={SCROLL_END ? undefined : (e) => onViewerScroll(e.currentTarget)}
+          onWheel={zoomer.wheel} onPointerDown={zoomer.down} onPointerMove={zoomer.move} onPointerUp={zoomer.up} onPointerCancel={zoomer.up}
+          onTouchStart={zoomer.touchStart} onTouchMove={zoomer.touchMove} onTouchEnd={zoomer.touchEnd} onTouchCancel={zoomer.touchEnd}
+          onClick={(e) => { if ((e.target as Element).classList.contains('vslide') && !zoomer.zoomed() && !zoomer.dragged()) closeViewer(); }}>
+          {slides.map((s, k) => (
+            <div key={s.attachment.id} class="vslide" role="group" aria-roledescription={say.chat.pictureRole} aria-label={`${k + 1} / ${slides.length}`} data-viewer-slide={s.attachment.id}>
+              {s.attachment.kind === 'video'
+                ? <video class="vimg" controls playsinline preload="none" src={`/api/attachments/${s.attachment.id}`} poster={`/api/attachments/${s.attachment.id}/thumb`}
+                    width={s.attachment.width ?? undefined} height={s.attachment.height ?? undefined} aria-label={say.chat.videoLabel(s.attachment.name, playLength(s.attachment.durationMs))} />
+                : <img class="vimg" src={`/api/attachments/${s.attachment.id}`} alt={s.attachment.name} loading="lazy" decoding="async"
+                    width={s.attachment.width ?? undefined} height={s.attachment.height ?? undefined} draggable={false} />}</div>))}
         </div>
-        ${current.attachment.kind === 'video' ? nothing : zoomControls(zoomer)}
-        <div class="viewer-foot" data-viewer-foot>
-          <div class="vwho"><b>${who}</b><small>${sentAt(current.createdAt)}</small></div>
-          ${current.body === '' ? nothing : html`<p class="vcap" data-viewer-caption>${inLit(() => chat.words(current.body))}</p>`}
+        {current.attachment.kind === 'video' ? null : <ZoomControls key="zoom" zoomer={zoomer} />}
+        <div key="foot" class="viewer-foot" data-viewer-foot="">
+          <div class="vwho"><b>{who}</b><small>{sentAt(current.createdAt)}</small></div>
+          {current.body === '' ? null : <p class="vcap" data-viewer-caption="">{chat.words(current.body)}</p>}
         </div>
-        ${slides.length < 2 ? nothing : html`
-          <div class="vthumbs" data-viewer-thumbs role="group" aria-label=${say.chat.pictures}>
-            ${repeat(slides, (s) => s.attachment.id, (s, k) => html`
-              <button class="vthumb" type="button" data-viewer-thumb=${s.attachment.id} aria-label=${`${k + 1} / ${slides.length}`} aria-current=${k === i ? 'true' : nothing}
-                @click=${() => jumpViewer(s.attachment.id)}><img src=${`/api/attachments/${s.attachment.id}/thumb`} alt="" loading="lazy" decoding="async">
-                ${s.attachment.kind === 'video' ? html`<span class="tray-play" aria-hidden="true">${icons.play()}</span>` : nothing}</button>`)}
-          </div>`}
-      </dialog>`;
+        {slides.length < 2 ? null : (
+          <div key="thumbs" class="vthumbs" data-viewer-thumbs="" role="group" aria-label={say.chat.pictures}>
+            {slides.map((s, k) => (
+              <button key={s.attachment.id} class="vthumb" type="button" data-viewer-thumb={s.attachment.id} aria-label={`${k + 1} / ${slides.length}`} aria-current={k === i ? 'true' : undefined}
+                onClick={() => jumpViewer(s.attachment.id)}><img src={`/api/attachments/${s.attachment.id}/thumb`} alt="" loading="lazy" decoding="async" />
+                {s.attachment.kind === 'video' ? <span class="tray-play" aria-hidden="true">{icons.play()}</span> : null}</button>))}
+          </div>)}
+      </dialog>
+    ));
   };
 
   /** After a draw: moves the strip to the current picture, if it was asked for. */

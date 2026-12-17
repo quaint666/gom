@@ -1,6 +1,13 @@
 import { html, type TemplateResult } from 'lit-html';
 import { live } from 'lit-html/directives/live.js';
-import { createZoomer, touchListeners } from '../zoom.js';
+import { createZoomer, type Zoomer } from '../zoom.js';
+
+/** Touch listeners that may keep the browser from scrolling must say so when they are added. */
+const touchListeners = (zoomer: Zoomer) => ({
+  start: { passive: true, handleEvent: (e: TouchEvent) => zoomer.touchStart(e) },
+  move: { passive: false, handleEvent: (e: TouchEvent) => zoomer.touchMove(e) },
+  end: { passive: true, handleEvent: (e: TouchEvent) => zoomer.touchEnd(e) },
+});
 
 /**
  * Their shared screen on the call's card (docs/voice-calls.md, 2e): the whole of it, unmirrored, looked at closer with two fingers
