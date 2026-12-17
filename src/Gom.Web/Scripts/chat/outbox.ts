@@ -1,7 +1,7 @@
 import type { Attachment, ChatEvent, Failure, User } from '../api.js';
 import type { ChatDeps } from '../pages/chat.js';
 import type { Page } from './page.js';
-import type { Thread } from './store.js';
+import { addPending, setPending, type Thread } from './store.js';
 
 /** A busy or failing server is tried this many times before the message is called failed. A bad network is waited out for ever. */
 const MAX_SERVER_TRIES = 5;
@@ -38,7 +38,7 @@ export function createOutbox(page: Page, chat: OutboxContext) {
     const clientId = deps.newId();
     // If an earlier message is still waiting, this one waits behind it: they must reach the server in the order written.
     const waiting = t.pending.some((x) => x.state === 'queued');
-    t.pending.push({
+    addPending(t, {
       id: clientId, clientId, seq: 0, conversationId: id, sender: { id: chat.me()!.id, displayName: chat.me()!.displayName }, ...what,
       createdAt: deps.now().toISOString(), state: waiting ? 'queued' : 'sending', ...(reply ? { reply } : {}),
     });
@@ -57,8 +57,7 @@ export function createOutbox(page: Page, chat: OutboxContext) {
       for (;;) {
         const p = t.pending.find((x) => x.state !== 'failed');
         if (p === undefined) return;
-        p.state = 'sending';
-        delete p.error;
+        setPending(t, p.clientId, 'sending');
         update();
         const files = p.attachments?.map((a) => a.id) ?? [];
         const result = p.sticker ? await api.sendSticker(id, p.clientId, p.sticker, p.reply?.id)
@@ -71,24 +70,22 @@ export function createOutbox(page: Page, chat: OutboxContext) {
           persist();
           continue;
         }
-        if (result.error === 'unauthorized') { p.state = 'queued'; update(); chat.signIn(); return; }
+        if (result.error === 'unauthorized') { setPending(t, p.clientId, 'queued'); update(); chat.signIn(); return; }
         // The server wants a newer page: it waits, kept in the outbox, and goes once the page has reloaded.
-        if (result.error === 'update_required') { p.state = 'queued'; p.error = result; persist(); update(); return; }
+        if (result.error === 'update_required') { setPending(t, p.clientId, 'queued', result); persist(); update(); return; }
 
         const transient = result.error === 'network' || result.error === 'server' || result.error === 'too_many_messages';
         const tries = (t.attempts.get(p.clientId) ?? 0) + (result.error === 'network' ? 0 : 1);
         t.attempts.set(p.clientId, tries);
         if (transient && tries < MAX_SERVER_TRIES) {
-          p.state = 'queued';
-          p.error = result;
+          setPending(t, p.clientId, 'queued', result);
           persist();
           update();
           scheduleRetry(id, result);
           return;
         }
         // Turned away for good: it stays, with the reason, and the ones behind it go on.
-        p.state = 'failed';
-        p.error = result;
+        setPending(t, p.clientId, 'failed', result);
         t.attempts.delete(p.clientId);
         persist();
         update();
@@ -119,10 +116,8 @@ export function createOutbox(page: Page, chat: OutboxContext) {
 
   function retry(id: string, clientId: string): void {
     const t = chat.thread(id);
-    const p = t.pending.find((x) => x.clientId === clientId);
-    if (p === undefined) return;
-    p.state = 'queued';
-    delete p.error;
+    if (!t.pending.some((x) => x.clientId === clientId)) return;
+    setPending(t, clientId, 'queued');
     persist();
     void flush(id);
   }
@@ -140,7 +135,7 @@ export function createOutbox(page: Page, chat: OutboxContext) {
     if (store === null || me === null) return;
     for (const item of store.load()) {
       if (!chat.has(item.conversation)) continue;   // no longer in that conversation: let it go
-      chat.thread(item.conversation).pending.push({
+      addPending(chat.thread(item.conversation), {
         id: item.clientId, clientId: item.clientId, seq: 0, conversationId: item.conversation,
         sender: { id: me.id, displayName: me.displayName }, body: item.body, createdAt: item.createdAt, ...(item.failed ? { state: 'failed' as const, error: item.failed } : { state: 'queued' as const }), ...(item.replyTo ? { reply: item.replyTo } : {}), ...(item.attachments && item.attachments.length > 0 ? { attachments: item.attachments } : {}), ...(item.sticker ? { sticker: item.sticker } : {}), ...(item.mentions && item.mentions.length > 0 ? { mentions: item.mentions } : {}),
       });
