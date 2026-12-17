@@ -1,1 +1,1 @@
-Fixes the screen that said Gom is taking a short rest after almost every tap. Also fixes a short flash of that screen after pressing a link in the browser or the Linux app, and the group chooser opening when an invite link is taken back.
+The Contacts icon no longer looks cut off, and Add friend has its own icon.

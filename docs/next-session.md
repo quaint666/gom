@@ -1,9 +1,9 @@
 # Next session: where things stand and what comes next
 
-Last checked 2026-12-17. `VERSION` says 3.3.2, which is also the newest published on GitHub **[verified: `gh release list`]**; what is on `main`
-since then (the Linux app, offline screens on all three clients, invite links in the Android app) goes out as 3.4.0 when H says so. What each
-release brought is in `docs/releases.md`, and the reasons are in `docs/decisions.md`. This file is only the present: where things stand, what is
-next, what is limited and what nobody has seen yet. Claims are marked **[verified]** (seen in the code or real output), **[stated]** (someone said
+Last checked 2026-12-17. `VERSION` says 3.4.2; the newest published on GitHub is 3.4.1 **[verified: `gh release list`]**, and 3.4.2 is tagged
+when H says so. Designed and not built: threads and audio rooms (`docs/threads-and-rooms.md`); threads come first, starting with how they work with
+encryption. What each release brought is in `docs/releases.md`, and the reasons are in `docs/decisions.md`. This file is only the present: where things
+stand, what is next, what is limited and what nobody has seen yet. Claims are marked **[verified]** (seen in the code or real output), **[stated]** (someone said
 so; who is given), or **[inferred]** (reasoned, not tried).
 
 ## 1. Where things stand
