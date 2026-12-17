@@ -25,6 +25,7 @@ public sealed class UpgradeTests
         """;
 
     [Fact]
+    [Trait("Requirement", "OPS-8")]
     public async Task A_database_from_the_first_3_0_0_keeps_its_people_and_messages_through_every_migration_since()
     {
         await using var database = new TestDatabase { MigrateTo = FirstSchema };
