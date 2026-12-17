@@ -46,6 +46,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - INV-9  The owner MUST be able to approve (the person becomes a member and the owner's friend), refuse (the person can still sign in and is told) or delete a request (the Gom ID is free again). The owner's devices MUST be told of a request, and MUST NOT be sent its note. (D 2026-11-25)
 - INV-10  An invite, or an approval, MAY add the new person to one of the owner's groups (one they lead or are a deputy of), as an addition by the owner; the account MUST still be made when the group step cannot be (full, banned, no longer theirs). (D 2026-11-28)
 - INV-11  A new account MUST see the welcome page once, after joining by invite or when the waiting page finds the request approved; it MUST say invite only, history on its own server, the group it was put in, and the way in. (D 2026-11-28)
+- INV-12  An invite or reset link that no longer works MUST show a page saying so, with a way to sign in. (H 2026-12-17)
 
 ## FRD — Friends and blocking
 
@@ -172,6 +173,9 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - UX-10  A dangerous act MUST ask first in the one shape: what it is, the thing, what happens, a button named for the act, the way out. The act's own button MUST be solid red; a control that only leads to it MUST be outlined red; a dangerous row in a list MUST be red in words and icon. (D 2026-12-09)
 - UX-11  After a dialog closes, the focus MUST return to what opened it. (D 2026-11-30)
 - UX-12  A sender's name above a group message MUST be at least 24 px to tap; no page MAY overflow sideways at 320 px wide with text at 150%. (D 2026-12-10)
+- UX-13  When the server refuses an act, the page MUST keep what was typed, and the control MUST be usable again. (H 2026-12-17)
+- UX-14  A switch the person turned MUST go back when the server refuses the change. (H 2026-12-17)
+- UX-15  Closing a menu, card or question by Escape or a tap outside MUST send nothing. (H 2026-12-17)
 
 ## NOT — Notifications
 
@@ -189,6 +193,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - NOT-12  A missed call MUST notify the person called on every device even when the conversation is muted. A declined or answered call MUST notify nobody. (D 2026-11-25, D 2026-11-26)
 - NOT-13  The owner's devices MUST be told of a request to join and of a contact message, and MUST NOT be sent their words. (D 2026-11-25, D 2026-11-26)
 - NOT-14  A notification job MUST be queued only after the commit, MUST go to members except the writer who are not muted, joined before the message and have a live session, and MUST NOT be retried; a full queue MUST drop the notification, never the send; a device whose push service says it is gone (404, 410) MUST be forgotten. (architecture §5.3, §7.15)
+- NOT-15  A device that cannot get notifications (blocked, unsupported, or not yet on the Home Screen) MUST say which, and show no switch. (H 2026-12-17)
 
 ## CON — Contacts
 
