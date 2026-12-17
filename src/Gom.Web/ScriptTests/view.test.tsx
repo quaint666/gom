@@ -8,7 +8,14 @@ import { LitIsland } from '../Scripts/view/island.js';
 import { mountView } from '../Scripts/view/mount.js';
 
 /** The markup without lit-html's comment markers, so the two drawings can be compared. */
-const markup = (el: Element): string => el.innerHTML.replace(/<!--.*?-->/g, '').replace(/="" /g, ' ');
+const markup = (el: Element): string => {
+  const copy = el.cloneNode(true) as Element;
+  const comments = document.createTreeWalker(copy, NodeFilter.SHOW_COMMENT);
+  const found: Node[] = [];
+  while (comments.nextNode()) found.push(comments.currentNode);
+  for (const c of found) c.parentNode!.removeChild(c);
+  return copy.innerHTML.replace(/="" /g, ' ');
+};
 
 let root: HTMLElement;
 beforeEach(() => { root = document.createElement('div'); document.body.replaceChildren(root); });
