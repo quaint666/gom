@@ -267,6 +267,27 @@ describe('storage page', () => {
     expect(root.querySelector('[data-total="disk"]')).not.toBeNull();
   });
 
+  it.each([
+    ['trim', 'trimPreview', 'data-open-trim-files'], ['mtrim', 'trimMessagesPreview', 'data-open-trim-messages'],
+  ])('OWN-4: a preview that answers after a choice changed is not shown, so the old counts never stand beside new choices (%s)', async (form, method, opener) => {
+    const nothing = { count: 0, bytes: 0 };
+    let answer!: (v: unknown) => void;
+    const spy = vi.fn(() => new Promise((resolve) => { answer = resolve; }));
+    mountStorage(root, api({ [method]: spy }), vi.fn());
+    await flush();
+    const click = async (selector: string) => { root.querySelector<HTMLButtonElement>(selector)!.click(); await flush(); };
+    const day = async (value: string) => { const el = root.querySelector<HTMLInputElement>(`#${form}-day`)!; el.value = value; el.dispatchEvent(new Event('change', { bubbles: true })); await flush(); };
+    await click(`[${opener}]`);
+    await day('2026-01-01');
+    await click(`[data-${form}-preview]`);
+    await day('2026-03-01');   // changed while the first preview is still on its way
+    answer(ok({ messages: 5, pictures: { count: 1, bytes: MB }, videos: nothing, files: nothing, conversations: 1, before: '2026-01-02T00:00:00+00:00' }));
+    await flush();
+    expect(root.querySelector(`[data-${form}-summary]`)).toBeNull();
+    expect(root.querySelector(`[data-${form}-confirm]`)).toBeNull();
+    expect(root.querySelector<HTMLButtonElement>(`[data-${form}-preview]`)!.disabled).toBe(false);
+  });
+
   it('writes sizes up to gigabytes', () => {
     expect(formatSize(512)).toBe('512 B');
     expect(formatSize(3 * MB)).toBe('3 MB');

@@ -101,7 +101,7 @@ export function mountStorage(root: HTMLElement, api: Api, go: (path: string) => 
     before: dayEnd(trim.day), kind: trim.kind, where: trim.where, announcements: trim.announcements,
     minBytes: trim.minMb.trim() === '' ? null : Math.round(Number(trim.minMb) * 1024 * 1024),
   });
-  const choose = (change: Partial<typeof trim>) => { trim = { ...trim, ...change, preview: null, typed: '', done: '' }; update(); };
+  const choose = (change: Partial<typeof trim>) => { trim = { ...trim, ...change, preview: null, typed: '', busy: false, done: '' }; update(); };
   const total = (r: TrimResult) => r.pictures.count + r.videos.count + r.files.count;
 
   /** Where a trim may reach: everywhere, every one-to-one chat together (never one alone), or one group. */
@@ -115,7 +115,7 @@ export function mountStorage(root: HTMLElement, api: Api, go: (path: string) => 
       <label for=${id}>${say.storage.includeAnnouncements}</label></div>`;
 
   const mrule = () => ({ before: dayEnd(mtrim.day), where: mtrim.where, announcements: mtrim.announcements });
-  const mchoose = (change: Partial<typeof mtrim>) => { mtrim = { ...mtrim, ...change, preview: null, typed: '', done: '' }; update(); };
+  const mchoose = (change: Partial<typeof mtrim>) => { mtrim = { ...mtrim, ...change, preview: null, typed: '', busy: false, done: '' }; update(); };
   /** "347 tin nhắn, kèm 120 ảnh (400 MB) và 3 tệp (10 MB)" */
   const mcounted = (r: MessageTrimResult) => say.storage.messagesWith(r.messages, counted(r));
 
@@ -179,7 +179,10 @@ export function mountStorage(root: HTMLElement, api: Api, go: (path: string) => 
 
   async function preview(): Promise<void> {
     trim.busy = true; update();
+    const asked = trim;
     const result = await api.trimPreview(rule());
+    // A choice changed meanwhile: this preview is of the old one, and what is confirmed must be what is shown.
+    if (trim !== asked) return;
     trim.busy = false;
     if (result.ok) { trim.preview = result.data; error = null; } else error = result;
     update();
@@ -197,7 +200,10 @@ export function mountStorage(root: HTMLElement, api: Api, go: (path: string) => 
 
   async function mpreview(): Promise<void> {
     mtrim.busy = true; update();
+    const asked = mtrim;
     const result = await api.trimMessagesPreview(mrule());
+    // A choice changed meanwhile: this preview is of the old one, and what is confirmed must be what is shown.
+    if (mtrim !== asked) return;
     mtrim.busy = false;
     if (result.ok) { mtrim.preview = result.data; error = null; } else error = result;
     update();
