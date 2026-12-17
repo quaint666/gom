@@ -1,3 +1,5 @@
+import type { ComponentChildren } from 'preact';
+import { inLit } from '../view/inlit.js';
 import { html, nothing } from 'lit-html';
 import { repeat } from 'lit-html/directives/repeat.js';
 import type { Attachment, MediaItem } from '../api.js';
@@ -24,7 +26,7 @@ export interface ViewerContext {
   forward(attachment: Attachment): void;
   reveal(message: string, conversation: string): void;
   /** A caption's words, with its links. */
-  words(body: string): unknown;
+  words(body: string): ComponentChildren;
 }
 
 /** The pictures shown large over everything, and stepped through. */
@@ -197,7 +199,7 @@ export function createViewer(page: Page, chat: ViewerContext) {
         ${current.attachment.kind === 'video' ? nothing : zoomControls(zoomer)}
         <div class="viewer-foot" data-viewer-foot>
           <div class="vwho"><b>${who}</b><small>${sentAt(current.createdAt)}</small></div>
-          ${current.body === '' ? nothing : html`<p class="vcap" data-viewer-caption>${chat.words(current.body)}</p>`}
+          ${current.body === '' ? nothing : html`<p class="vcap" data-viewer-caption>${inLit(() => chat.words(current.body))}</p>`}
         </div>
         ${slides.length < 2 ? nothing : html`
           <div class="vthumbs" data-viewer-thumbs role="group" aria-label=${say.chat.pictures}>

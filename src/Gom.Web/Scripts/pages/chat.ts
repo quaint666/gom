@@ -1,7 +1,6 @@
 import { html, nothing, render, type TemplateResult } from 'lit-html';
 import { live as liveValue } from 'lit-html/directives/live.js';
 import { ref } from 'lit-html/directives/ref.js';
-import { repeat } from 'lit-html/directives/repeat.js';
 import type { Pusher } from '../push.js';
 import type { Api, Attachment, ChatEvent, ChatMessage, Conversation, Failure, GroupMember, Person, Reply, User } from '../api.js';
 import { CLIP, avatarTone, buildThread, callPreview, initials, listTime, mergeMessages, missedByMe, playLength, type Shown } from '../chat/model.js';
@@ -189,7 +188,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   const choices = createChoices(page, { chats: () => chats, isMuted: (c) => isMuted(c) });
   const reactions = createReactions(page, {
     me: () => me, chat: (id) => chatOf(id), memberPicture: (conversation, userId) => memberPicture(conversation, userId),
-    avatar: (name, picture, size) => avatar(name, picture, size), closeMenu: () => { menu = null; }, error: (failure) => { error = failure; },
+    closeMenu: () => { menu = null; }, error: (failure) => { error = failure; },
   });
   const gestures = createGestures(page, {
     myId: () => me?.id, openMenu: (m, at) => { menu = { id: m.id, confirming: false, ...(at ? { at } : {}) }; update(); },
@@ -197,7 +196,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   });
   const stickerPack = createStickerPack(page, { send: (conversation, code) => void sendSticker(conversation, code), edit: (pack) => go(`/settings/mystickers?pack=${encodeURIComponent(pack)}`) });
   const messages = createMessages(page, {
-    me: () => me, chat: (id) => chatOf(id), members: (id) => people.get(id), avatar: (conversation, userId, name) => avatar(name, memberPicture(conversation, userId), 'sm'),
+    me: () => me, chat: (id) => chatOf(id), members: (id) => people.get(id), picture: (conversation, userId) => memberPicture(conversation, userId),
     recalled: (mine, name) => recalledText(mine, name), marked: (id) => search.marks(id), fresh: (id) => fresh.has(id), mentionsMe: (m) => mentionsMe(m),
     menuIsFor: (id) => menu?.id === id, toggleMenu: (id, at) => { menu = menu?.id === id ? null : { id, confirming: false, at }; update(); },
     reply: (m) => startReply(m), reveal: (message, conversationId) => void search.reveal({ id: message, conversationId }), person: (id) => personCard.open(id),
@@ -483,12 +482,10 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
         ${search.view()}
         ${pinBar(t)}
         <div class="backdrop" data-pattern=${c?.myPattern ?? c?.pattern ?? storedPattern()}>
-        <div class="msgs" @scroll=${(e: Event) => onScroll(openId!, e.target as HTMLElement)}>
-          ${mentionAt.has(c?.id ?? '') ? html`<button class="tomention" type="button" data-to-mention aria-label=${say.chat.toMention}
-            @click=${() => { const at = mentionAt.get(openId!); mentionAt.delete(openId!); if (at !== undefined) void search.reveal({ id: at.id, conversationId: openId! }); }}>@</button>` : nothing}
-          ${t.hasMore ? html`<button class="btn secondary small more" type="button" data-older ?disabled=${t.loading} @click=${() => void loadOlder(openId!)}>${say.chat.older}</button>` : nothing}
-          ${repeat(items, (i) => i.key, (i) => messages.item(i, group, seen, tick))}
-        </div>
+        <div class="msgs" @scroll=${(e: Event) => onScroll(openId!, e.target as HTMLElement)} ${ref((box) => { if (box) messages.draw(box as HTMLElement, items, {
+          toMention: mentionAt.has(c?.id ?? '') ? () => { const at = mentionAt.get(openId!); mentionAt.delete(openId!); if (at !== undefined) void search.reveal({ id: at.id, conversationId: openId! }); } : null,
+          older: t.hasMore ? { loading: t.loading, load: () => void loadOlder(openId!) } : null,
+        }, group, seen, tick); })}></div>
         ${copyNote === null ? nothing : html`<div class="copy-note" role="status" data-copy-note>${copyNote.text}</div>`}
         ${c === undefined ? nothing : typing.line(c.id, c.kind)}
         </div>
