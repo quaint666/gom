@@ -1,0 +1,124 @@
+import { options } from 'preact';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { mountAdd } from '../Scripts/pages/add.js';
+import { mountJoin } from '../Scripts/pages/join.js';
+import { mountNewGroup } from '../Scripts/pages/newgroup.js';
+import { mountReset } from '../Scripts/pages/reset.js';
+import { mountSignIn } from '../Scripts/pages/signin.js';
+import { mountSignUp } from '../Scripts/pages/signup.js';
+import { fakeApi, fill, flush, ok } from './helpers.js';
+
+/**
+ * The other tests draw at once (setup.ts), as lit-html did. In a browser Preact draws a moment later and runs effects after the next
+ * frame. These run with the browser's timing, to catch what only that timing breaks: a second tap in the same instant, an answer that
+ * arrives after the page was replaced, what is drawn only after an `await`.
+ */
+const tick = (): Promise<void> => new Promise((resolve) => { setTimeout(resolve, 60); });
+
+let drawAtOnce: typeof options.debounceRendering;
+let effectsAtOnce: typeof options.requestAnimationFrame;
+beforeAll(() => { drawAtOnce = options.debounceRendering; effectsAtOnce = options.requestAnimationFrame; options.debounceRendering = undefined; options.requestAnimationFrame = undefined; });
+afterAll(() => { options.debounceRendering = drawAtOnce; options.requestAnimationFrame = effectsAtOnce; });
+
+let root: HTMLElement;
+beforeEach(() => { root = document.createElement('div'); document.body.replaceChildren(root); });
+
+const submitTwice = (form: HTMLFormElement): void => {
+  form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));   // the same instant: nothing has been drawn between them
+};
+
+describe('with the browser\'s timing', () => {
+  it('sign-in sends once when submitted twice in the same instant', async () => {
+    const signIn = vi.fn(async () => ok({}));
+    mountSignIn(root, fakeApi({ signIn }), vi.fn());
+    fill(root, 'input[name="gomId"]', 'me');
+    fill(root, 'input[type="password"]', 'matkhau-dai-123');
+    await tick();
+    submitTwice(root.querySelector('form')!);
+    await tick();
+    expect(signIn).toHaveBeenCalledTimes(1);
+  });
+
+  it('sign-up, join and reset send once as well', async () => {
+    const signUp = vi.fn(async () => ok({}));
+    mountSignUp(root, fakeApi({ signUpOpen: vi.fn(async () => ok({ open: true })), signUp }), vi.fn());
+    await tick();
+    fill(root, 'input[name="gomId"]', 'me'); fill(root, 'input[type="password"]', 'matkhau-dai-123'); fill(root, 'textarea', 'cousin');
+    submitTwice(root.querySelector('form')!);
+    await tick();
+    expect(signUp).toHaveBeenCalledTimes(1);
+
+    const join = vi.fn(async () => ok({ group: null }));
+    mountJoin(root, fakeApi({ peekInvite: vi.fn(async () => ok({ invitedBy: 'An' })), join }), vi.fn(), 't');
+    await tick();
+    submitTwice(root.querySelector('form')!);
+    await tick();
+    expect(join).toHaveBeenCalledTimes(1);
+
+    const reset = vi.fn(async () => ok(undefined));
+    mountReset(root, fakeApi({ peekReset: vi.fn(async () => ok({ gomId: 'me' })), reset }), vi.fn(), 't');
+    await tick();
+    submitTwice(root.querySelector('form')!);
+    await tick();
+    expect(reset).toHaveBeenCalledTimes(1);
+  });
+
+  it('the friend request button sends once when tapped twice in the same instant', async () => {
+    const askFriend = vi.fn(async () => ok({ status: 'requested' }));
+    mountAdd(root, fakeApi({ me: vi.fn(async () => ok({})), askFriend }), vi.fn(), 'an');
+    await tick();
+    const send = root.querySelector<HTMLButtonElement>('[data-send]')!;
+    send.click(); send.click();
+    await tick();
+    expect(askFriend).toHaveBeenCalledTimes(1);
+  });
+
+  it('a new group is made once when the form is submitted twice in the same instant', async () => {
+    const createGroup = vi.fn(async () => ok({ id: 'g1' }));
+    const friends = vi.fn(async () => ok({ friends: [{ gomId: 'an', displayName: 'An' }] }));
+    mountNewGroup(root, fakeApi({ me: vi.fn(async () => ok({})), friends, createGroup }), vi.fn(), 'an');
+    await tick();
+    fill(root, 'input[name="title"]', 'Family');
+    await tick();
+    submitTwice(root.querySelector('form')!);
+    await tick();
+    expect(createGroup).toHaveBeenCalledTimes(1);
+  });
+
+  it('an answer for a page that was replaced does not draw over the new one', async () => {
+    let answer: (v: unknown) => void = () => undefined;
+    const slow = vi.fn(() => new Promise((resolve) => { answer = resolve; }));
+    mountSignUp(root, fakeApi({ signUpOpen: slow as never }), vi.fn());
+    mountSignIn(root, fakeApi(), vi.fn());
+    await tick();
+    answer(ok({ open: true }));
+    await tick();
+    expect(root.querySelector('[data-sign-up]')).toBeNull();
+    expect(root.querySelector('input[name="gomId"]')).not.toBeNull();
+  });
+
+  it('draws the answer to a first question once it arrives, without a test having to ask for a drawing', async () => {
+    mountSignIn(root, fakeApi({ signUpOpen: vi.fn(async () => ok({ open: true })) }), vi.fn());
+    expect(root.querySelector('[data-ask-to-join]')).toBeNull();
+    await flush();
+    await tick();
+    expect(root.querySelector('[data-ask-to-join]')).not.toBeNull();
+  });
+
+  it('the code step takes the focus, and takes it again when a code is refused', async () => {
+    const signIn = vi.fn()
+      .mockResolvedValueOnce({ ok: false, status: 401, error: 'code_required' })
+      .mockResolvedValueOnce({ ok: false, status: 401, error: 'invalid_code' });
+    mountSignIn(root, fakeApi({ signIn }), vi.fn());
+    fill(root, 'input[name="gomId"]', 'me'); fill(root, 'input[type="password"]', 'matkhau-dai-123');
+    root.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await tick();
+    expect(document.activeElement?.id).toBe('code');
+    (document.activeElement as HTMLElement).blur();
+    fill(root, '#code', '000000');
+    root.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await tick();
+    expect(document.activeElement?.id).toBe('code');
+  });
+});

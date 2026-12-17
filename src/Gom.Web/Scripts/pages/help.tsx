@@ -1,6 +1,6 @@
-import { html, nothing, render } from 'lit-html';
-import * as icons from '../icons.js';
-import { brand, gate } from '../ui.js';
+import * as icons from '../view/icons.js';
+import { mountView } from '../view/mount.js';
+import { Brand, Gate } from '../view/ui.js';
 import { returnTo } from '../returnto.js';
 import { linuxAppPage } from '../pkgsite.js';
 import { say } from '../say.js';
@@ -24,22 +24,24 @@ export function mountHelp(root: HTMLElement, device: HelpDevice, source = ''): v
   const order: HelpDevice[] = [device, ...(['web', 'linux', 'android', 'iphone'] as const).filter((d) => d !== device)];
   const part = (d: HelpDevice) => {
     const s = say.help[d];
-    return html`
-      <section data-help-part=${d}><details class="fold" ?open=${d === device}>
-        <summary>${icons.chevron()}<h2>${s.heading}${d === device ? html` <small class="hint" data-this-device>· ${say.help.thisDevice}</small>` : ''}</h2></summary>
-        <ol>${s.items.map((item) => html`<li>${item}</li>`)}</ol>
-        ${d === 'linux' && source !== '' ? html`<a class="btn secondary" href=${linuxAppPage(source)} target="_blank" rel="noopener" data-linux-download>${say.help.linux.download}</a>` : nothing}
-      </details></section>`;
+    return (
+      <section data-help-part={d}><details class="fold" open={d === device}>
+        <summary>{icons.chevron()}<h2>{s.heading}{d === device ? <> <small class="hint" data-this-device="">· {say.help.thisDevice}</small></> : ''}</h2></summary>
+        <ol>{s.items.map((item) => <li>{item}</li>)}</ol>
+        {d === 'linux' && source !== '' ? <a class="btn secondary" href={linuxAppPage(source)} target="_blank" rel="noopener" data-linux-download="">{say.help.linux.download}</a> : null}
+      </details></section>
+    );
   };
   const back = returnTo();
-  render(html`
-    <article class="page policy" data-help>
-      ${gate()}
-      <a class="btn secondary small home-btn" href=${back.href} data-home-top>${icons.back()}${back.label(say.help.home)}</a>
-      <a class="policy-home" href=${back.href}>${brand()}</a>
-      <h1>${say.help.title}</h1>
-      <p>${say.help.lead}</p>
-      ${order.map(part)}
-      <a class="btn secondary home-btn" href=${back.href} data-home>${icons.back()}${back.label(say.help.home)}</a>
-    </article>`, root);
+  mountView(root, (
+    <article class="page policy" data-help="">
+      <Gate />
+      <a class="btn secondary small home-btn" href={back.href} data-home-top="">{icons.back()}{back.label(say.help.home)}</a>
+      <a class="policy-home" href={back.href}><Brand /></a>
+      <h1>{say.help.title}</h1>
+      <p>{say.help.lead}</p>
+      {order.map(part)}
+      <a class="btn secondary home-btn" href={back.href} data-home="">{icons.back()}{back.label(say.help.home)}</a>
+    </article>
+  ));
 }
