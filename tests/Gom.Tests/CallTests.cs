@@ -270,6 +270,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Theory]
+    [Trait("Requirement", "SEC-12")]
     [InlineData("v=0\r\ns=-\r\n")]                                                                    // nothing to carry
     [InlineData("v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\n")]                                           // not sound
     [InlineData("v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n")]       // two

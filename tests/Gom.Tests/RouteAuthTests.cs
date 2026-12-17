@@ -21,6 +21,7 @@ public class RouteAuthTests(AppFixture app) : IClassFixture<AppFixture>
     ];
 
     [Fact]
+    [Trait("Requirement", "SEC-20")]
     public void Every_api_address_needs_a_signed_in_person_except_the_few_a_visitor_needs()
     {
         var endpoints = app.Factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
@@ -53,6 +54,7 @@ public class RouteAuthTests(AppFixture app) : IClassFixture<AppFixture>
     /// guard: each is behind the Owner policy, and answers a signed-in member 403 before it reads anything.
     /// </summary>
     [Fact]
+    [Trait("Requirement", "SEC-21")]
     public async Task Every_owner_address_refuses_a_member()
     {
         var owner = app.Factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()

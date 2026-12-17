@@ -39,7 +39,7 @@ public sealed class OwnerSeeder(OwnerOptions options, PasswordService passwords,
             IsOwner = true, CreatedAt = clock.GetUtcNow(),
         });
         await db.SaveChangesAsync(ct);
-        log.LogInformation("Created the owner account {GomId}. Remove Owner__Password from the configuration now.", gomId);
+        log.LogInformation("Created the owner account. Remove Owner__Password from the configuration now.");
         return SeedResult.Created;
     }
 }

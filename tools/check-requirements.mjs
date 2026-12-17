@@ -5,7 +5,8 @@
 //   node tools/check-requirements.mjs --update  write today's gaps to tools/requirements-baseline.json
 //   node tools/check-requirements.mjs --strict  also fail while any requirement is untested or any test untagged
 //
-// A requirement is a line "- AREA-n  text" in docs/requirements.md; a line starting "[planned]" is not built and needs no test.
+// A requirement is a line "- AREA-n  text" in docs/requirements.md; a line starting "[planned]" is not built and needs no test,
+// and one starting "[no test: why]" cannot be shown by a test run.
 // How a test carries its requirement:
 //   browser, desktop   it('ACC-6: ...'), or it('ACC-6, ACC-7: ...')
 //   server             [Trait("Requirement", "ACC-6")] (one per requirement) on the test or its class
@@ -38,7 +39,7 @@ readFileSync(join(root, 'docs/requirements.md'), 'utf8').split('\n').forEach((te
   const m = new RegExp(`^- (${ID})\\s+(.*)$`).exec(text);
   if (m === null) return;
   if (requirements.has(m[1])) problems.push(`docs/requirements.md:${i + 1}: ${m[1]} is written twice (first at line ${requirements.get(m[1]).line})`);
-  else requirements.set(m[1], { planned: m[2].startsWith('[planned]'), line: i + 1 });
+  else requirements.set(m[1], { planned: m[2].startsWith('[planned]'), noTest: /^\[no test: [^\]\s][^\]]*\]/.test(m[2]), line: i + 1 });
 });
 
 /** id -> files that test it. */
@@ -134,19 +135,20 @@ each('desktop', (n) => n.endsWith('check.sh'), (file, source) => {
 const areas = new Map();
 for (const [id, r] of requirements) {
   const area = id.split('-')[0];
-  const a = areas.get(area) ?? { total: 0, planned: 0, tested: 0, missing: [] };
+  const a = areas.get(area) ?? { total: 0, planned: 0, noTest: 0, tested: 0, missing: [] };
   a.total++;
   if (r.planned) a.planned++;
+  else if (r.noTest) a.noTest++;
   else if (tested.has(id)) a.tested++;
   else a.missing.push(id);
   areas.set(area, a);
 }
 let missing = 0;
-console.log('area  built  tested  untested  planned');
+console.log('area  built  tested  untested  no test  planned');
 for (const [area, a] of areas) {
   const built = a.total - a.planned;
   missing += a.missing.length;
-  console.log(`${area.padEnd(5)} ${String(built).padStart(5)} ${String(a.tested).padStart(7)} ${String(a.missing.length).padStart(9)} ${String(a.planned).padStart(8)}`);
+  console.log(`${area.padEnd(5)} ${String(built).padStart(5)} ${String(a.tested).padStart(7)} ${String(a.missing.length).padStart(9)} ${String(a.noTest).padStart(8)} ${String(a.planned).padStart(8)}`);
 }
 console.log(`\n${requirements.size} requirements, ${missing} built ones without a test.`);
 console.log('\ntests    total  tagged  excused  untagged');
