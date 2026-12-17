@@ -3,7 +3,7 @@
 
 import 'preact/debug';
 import { options } from 'preact';
-import { afterEach } from 'vitest';
+import { afterEach, vi } from 'vitest';
 
 // Preact batches its drawing and runs effects after the next frame; the tests read the page the moment after a click, as they did
 // with lit-html (which drew at once). So in the tests a change is drawn, and its effects run, before the next line.
@@ -25,6 +25,14 @@ for (const level of ['warn', 'error'] as const) {
 afterEach(() => {
   const found = preactLogged.splice(0);
   if (found.length > 0) throw new Error(`Preact's checks logged: ${found.join(' | ')}`);
+});
+
+// Nothing one test leaves behind may reach the next, so that the tests pass in any order.
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  localStorage.clear(); localStorage.setItem('gom-language', 'vi');
+  sessionStorage.clear();
 });
 
 // The pages' words: these tests read the Vietnamese ones (jsdom's browser says English).

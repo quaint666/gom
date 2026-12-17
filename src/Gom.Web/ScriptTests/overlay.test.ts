@@ -11,7 +11,7 @@ describe('Back closes what is on top', () => {
 
   beforeEach(async () => {
     document.body.innerHTML = '<div id="app"></div>';
-    history.replaceState(null, '', '/c/1');
+    history.pushState(null, '', '/c/1');   // a fresh entry: it drops the forward ones an earlier test left, so the length counts from here
     stop = watchOverlays();
     dialog = document.createElement('dialog');
     dialog.addEventListener('close', () => dialog.removeAttribute('open'));
