@@ -58,6 +58,7 @@ public class MessageTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- sending
 
     [Fact]
+    [Trait("Requirement", "MSG-3")]
     public async Task A_member_sends_and_everything_is_written_together()
     {
         var p = await NewPair();
@@ -85,6 +86,7 @@ public class MessageTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-3")]
     public async Task Sequence_numbers_count_up_in_one_conversation_and_each_conversation_has_its_own()
     {
         var p = await NewPair();
@@ -103,6 +105,7 @@ public class MessageTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-6")]
     public async Task Sending_moves_your_own_read_position_so_your_own_message_is_never_unread()
     {
         var p = await NewPair();
@@ -164,6 +167,7 @@ public class MessageTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- what a message may contain
 
     [Fact]
+    [Trait("Requirement", "MSG-1")]
     public async Task An_empty_or_blank_message_is_refused()
     {
         var p = await NewPair();
@@ -179,6 +183,7 @@ public class MessageTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-1")]
     public async Task Four_thousand_characters_are_fine_and_one_more_is_not()
     {
         var p = await NewPair();
@@ -191,6 +196,7 @@ public class MessageTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-1")]
     public async Task A_character_is_what_a_person_sees_as_one_so_an_accented_letter_counts_once()
     {
         var p = await NewPair();
@@ -204,6 +210,7 @@ public class MessageTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-1")]
     public async Task One_character_with_a_endless_run_of_combining_marks_is_still_too_long()
     {
         var p = await NewPair();
@@ -214,6 +221,7 @@ public class MessageTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-1")]
     public async Task A_huge_body_is_refused_without_being_measured_character_by_character()
     {
         var p = await NewPair();
@@ -223,6 +231,7 @@ public class MessageTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-1")]
     public async Task Line_breaks_and_emoji_are_kept_and_control_characters_are_refused()
     {
         var p = await NewPair();
@@ -242,6 +251,7 @@ public class MessageTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-2")]
     public async Task A_client_id_must_be_a_real_ID()
     {
         var p = await NewPair();
@@ -257,6 +267,7 @@ public class MessageTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- retries
 
     [Fact]
+    [Trait("Requirement", "MSG-2")]
     public async Task Sending_the_same_thing_twice_stores_it_once_and_answers_the_same()
     {
         var p = await NewPair();
@@ -272,6 +283,7 @@ public class MessageTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-2")]
     public async Task A_retry_gets_the_first_message_back_even_if_the_text_differs()
     {
         var p = await NewPair();
@@ -285,6 +297,7 @@ public class MessageTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-2")]
     public async Task A_retry_after_an_unfriend_still_returns_the_stored_message()
     {
         var p = await NewPair();
@@ -298,6 +311,7 @@ public class MessageTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-2")]
     public async Task A_client_id_used_in_another_conversation_is_a_409_and_stores_nothing_new()
     {
         var p = await NewPair();
@@ -316,6 +330,7 @@ public class MessageTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-2")]
     public async Task Two_people_may_use_the_same_client_id()
     {
         var p = await NewPair();
@@ -331,6 +346,7 @@ public class MessageTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- the engine under load
 
     [Fact]
+    [Trait("Requirement", "MSG-3")]
     public async Task Thirty_sends_at_once_get_thirty_consecutive_numbers_with_no_gap_and_no_repeat()
     {
         var p = await NewPair();
@@ -350,6 +366,8 @@ public class MessageTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-3")]
+    [Trait("Requirement", "MSG-2")]
     public async Task Ten_copies_of_one_send_at_once_leave_one_message_and_one_number()
     {
         var p = await NewPair();
@@ -369,6 +387,7 @@ public class MessageTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- slowing a sender down
 
     [Fact]
+    [Trait("Requirement", "MSG-4")]
     public async Task A_burst_of_twenty_is_allowed_then_a_wait_is_asked_for()
     {
         var p = await NewPair();
@@ -389,6 +408,8 @@ public class MessageTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-2")]
+    [Trait("Requirement", "MSG-4")]
     public async Task Waiting_brings_sending_back_two_a_second_and_a_retry_costs_nothing()
     {
         var p = await NewPair();
@@ -413,6 +434,7 @@ public class MessageTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- history
 
     [Fact]
+    [Trait("Requirement", "MSG-5")]
     public async Task History_gives_the_newest_page_newest_first_and_says_whether_there_is_more()
     {
         var p = await NewPair();
@@ -427,6 +449,7 @@ public class MessageTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-5")]
     public async Task Asking_for_older_messages_continues_exactly_where_the_page_ended()
     {
         var p = await NewPair();
@@ -444,6 +467,7 @@ public class MessageTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-5")]
     public async Task The_page_size_can_be_chosen_but_never_above_a_hundred_or_below_one()
     {
         var p = await NewPair();
@@ -463,6 +487,7 @@ public class MessageTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-29")]
     public async Task A_jump_back_brings_everything_from_that_message_on_in_one_page_up_to_two_thousand_back()
     {
         var p = await NewPair();
@@ -524,6 +549,7 @@ public class MessageTests(AppFixture app) : IClassFixture<AppFixture>
 
     /// <summary>The page shows "99+" past 99, so the count stops at 100: someone far behind in a big group is not kept waiting for it.</summary>
     [Fact]
+    [Trait("Requirement", "MSG-30")]
     public async Task The_unread_count_goes_no_further_than_a_hundred()
     {
         var p = await NewPair();
@@ -534,6 +560,7 @@ public class MessageTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-6")]
     public async Task The_list_shows_the_last_message_and_how_many_are_unread_by_you()
     {
         var p = await NewPair();
@@ -553,6 +580,7 @@ public class MessageTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-6")]
     public async Task Messages_I_did_not_send_count_as_unread_and_my_own_never_do()
     {
         var p = await NewPair();
@@ -563,6 +591,7 @@ public class MessageTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-6")]
     public async Task A_conversation_with_no_messages_has_no_last_message_and_nothing_unread()
     {
         var p = await NewPair();
@@ -572,6 +601,7 @@ public class MessageTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-6")]
     public async Task A_long_last_message_is_cut_in_the_list_but_not_in_history()
     {
         var p = await NewPair();
@@ -585,6 +615,7 @@ public class MessageTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-6")]
     public async Task The_list_puts_the_conversation_with_the_newest_message_first()
     {
         var (a, ca) = await app.Member();
@@ -605,6 +636,8 @@ public class MessageTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-20")]
+    [Trait("Requirement", "DLV-10")]
     public async Task Marking_read_moves_your_position_forward_never_back_and_never_past_the_end()
     {
         var p = await NewPair();

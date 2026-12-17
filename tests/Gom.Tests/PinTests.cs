@@ -40,6 +40,7 @@ public class PinTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-14")]
     public async Task Any_member_pins_and_everyone_sees_it_newest_pin_first()
     {
         var t = await NewTeam();
@@ -52,6 +53,7 @@ public class PinTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-14")]
     public async Task Pinning_twice_changes_nothing_and_unpinning_takes_it_away()
     {
         var t = await NewTeam();
@@ -69,6 +71,7 @@ public class PinTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-14")]
     public async Task At_most_three_can_be_pinned_and_a_fourth_is_a_409()
     {
         var t = await NewTeam();
@@ -84,6 +87,7 @@ public class PinTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-14")]
     public async Task Pinning_at_the_same_moment_cannot_go_over_the_limit()
     {
         var t = await NewTeam();
@@ -97,6 +101,7 @@ public class PinTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-14")]
     public async Task A_message_taken_back_is_unpinned()
     {
         var t = await NewTeam();
@@ -109,6 +114,7 @@ public class PinTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-14")]
     public async Task A_message_taken_back_cannot_be_pinned()
     {
         var t = await NewTeam();
@@ -119,6 +125,7 @@ public class PinTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-14")]
     public async Task What_you_deleted_for_yourself_is_not_shown_to_you_among_the_pins_but_still_is_to_others()
     {
         var t = await NewTeam();
@@ -132,6 +139,7 @@ public class PinTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-14")]
     public async Task A_member_who_joined_later_is_not_shown_a_pin_of_what_was_said_before()
     {
         var t = await NewTeam();
@@ -144,6 +152,7 @@ public class PinTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-14")]
     public async Task Someone_outside_the_conversation_cannot_pin_unpin_or_read_the_pins()
     {
         var t = await NewTeam();
@@ -158,6 +167,7 @@ public class PinTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-14")]
     public async Task A_message_of_another_conversation_cannot_be_pinned_here()
     {
         var t = await NewTeam();
@@ -182,6 +192,7 @@ public class PinTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-14")]
     public async Task Everyone_in_the_conversation_is_told_when_the_pins_change_and_nobody_else()
     {
         var t = await NewTeam();

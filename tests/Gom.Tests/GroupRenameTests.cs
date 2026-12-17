@@ -32,6 +32,7 @@ public class GroupRenameTests(AppFixture app) : IClassFixture<AppFixture>
     private static async Task<string?> ErrorOf(HttpResponseMessage r) => (await AppFixture.Json(r)).GetProperty("error").GetString();
 
     [Fact]
+    [Trait("Requirement", "GRP-9")]
     public async Task The_leader_renames_and_every_member_sees_the_new_name()
     {
         var t = await NewTeam();
@@ -41,6 +42,7 @@ public class GroupRenameTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-9")]
     public async Task A_deputy_renames_but_a_plain_member_does_not()
     {
         var t = await NewTeam();
@@ -57,6 +59,7 @@ public class GroupRenameTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-9")]
     public async Task Someone_outside_cannot_rename_and_cannot_tell_the_group_exists()
     {
         var t = await NewTeam();
@@ -66,6 +69,7 @@ public class GroupRenameTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-9")]
     public async Task A_one_to_one_chat_has_no_name_to_change()
     {
         var t = await NewTeam();
@@ -75,6 +79,7 @@ public class GroupRenameTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Theory]
+    [Trait("Requirement", "GRP-9")]
     [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
@@ -89,6 +94,7 @@ public class GroupRenameTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-9")]
     public async Task A_name_over_sixty_characters_is_refused_and_exactly_sixty_is_fine()
     {
         var t = await NewTeam();
@@ -99,6 +105,7 @@ public class GroupRenameTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-9")]
     public async Task Everyone_in_the_group_is_told_to_reload_their_list_and_nobody_else()
     {
         var t = await NewTeam();

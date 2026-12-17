@@ -73,6 +73,7 @@ public sealed class SyncLimitTests : IClassFixture<AppFixture>, IDisposable
     }
 
     [Fact]
+    [Trait("Requirement", "DLV-7")]
     public async Task A_burst_is_answered_and_then_the_socket_is_told_to_slow_down_and_stays_open()
     {
         var (cookie, chat) = await Pair();
@@ -88,6 +89,7 @@ public sealed class SyncLimitTests : IClassFixture<AppFixture>, IDisposable
     }
 
     [Fact]
+    [Trait("Requirement", "DLV-7")]
     public async Task Time_gives_tokens_back_and_a_request_let_through_starts_the_count_of_turned_away_ones_again()
     {
         var (cookie, chat) = await Pair();
@@ -104,6 +106,7 @@ public sealed class SyncLimitTests : IClassFixture<AppFixture>, IDisposable
     }
 
     [Fact]
+    [Trait("Requirement", "DLV-7")]
     public async Task A_socket_that_keeps_asking_after_being_told_to_slow_down_is_closed_for_trying_again_later()
     {
         var (cookie, chat) = await Pair();
@@ -116,6 +119,7 @@ public sealed class SyncLimitTests : IClassFixture<AppFixture>, IDisposable
     }
 
     [Fact]
+    [Trait("Requirement", "DLV-7")]
     public async Task Frames_that_cannot_be_read_use_no_tokens_and_each_socket_has_its_own_burst()
     {
         var (cookie, chat) = await Pair();

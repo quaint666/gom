@@ -9,6 +9,7 @@ namespace Gom.Tests;
 public class MentionWordsTests
 {
     [Theory]
+    [Trait("Requirement", "MSG-23")]
     [InlineData("@Mai", "Mai", true)]
     [InlineData("hi @Mai, ok", "Mai", true)]
     [InlineData("(@Mai)", "Mai", true)]
@@ -33,6 +34,7 @@ public class MentionWordsTests
         Assert.Equal(expected, Mentions.Has(body, name));
 
     [Theory]
+    [Trait("Requirement", "MSG-23")]
     [InlineData("all")]
     [InlineData("ALL")]
     public void All_cannot_be_taken_as_a_Gom_ID(string id) => Assert.False(Gom.Web.Auth.GomId.IsValid(id.ToLowerInvariant()));
@@ -74,6 +76,7 @@ public class MentionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-23")]
     public async Task A_mention_is_kept_for_a_member_named_in_the_words_and_shown_the_same_in_history()
     {
         var g = await Group();
@@ -86,6 +89,7 @@ public class MentionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-23")]
     public async Task Nobody_is_mentioned_without_the_words_a_stranger_or_the_sender()
     {
         var g = await Group();
@@ -96,6 +100,7 @@ public class MentionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-23")]
     public async Task At_all_mentions_everyone_when_anyone_in_the_group_writes_it()
     {
         var g = await Group();
@@ -106,6 +111,7 @@ public class MentionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-23")]
     public async Task A_one_to_one_chat_mentions_nobody()
     {
         var (a, ca) = await app.Member(); var (b, _) = await app.Member();
@@ -117,6 +123,7 @@ public class MentionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-26")]
     public async Task The_list_marks_an_unread_mention_with_the_first_one_until_it_is_read()
     {
         var g = await Group();
@@ -145,6 +152,7 @@ public class MentionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-26")]
     public async Task At_all_marks_the_list_of_everyone_but_the_writer()
     {
         var g = await Group();
@@ -155,6 +163,7 @@ public class MentionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-26")]
     public async Task A_mention_taken_back_or_deleted_for_you_no_longer_marks_the_list()
     {
         var g = await Group();
@@ -171,6 +180,7 @@ public class MentionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-23")]
     public async Task Editing_changes_who_is_mentioned()
     {
         var g = await Group();

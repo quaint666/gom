@@ -60,12 +60,14 @@ public class SocketHealthTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "DLV-6")]
     public void The_heartbeat_is_every_25_seconds_unless_set_otherwise()
     {
         Assert.Equal(25, app.Factory.Services.GetRequiredService<IOptions<ChatOptions>>().Value.HeartbeatSeconds);
     }
 
     [Fact]
+    [Trait("Requirement", "DLV-6")]
     public async Task A_connected_socket_is_sent_a_heartbeat_again_and_again()
     {
         var (_, cookie) = await app.Member();

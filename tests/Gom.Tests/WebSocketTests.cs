@@ -87,6 +87,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- answers
 
     [Fact]
+    [Trait("Requirement", "MSG-12")]
     public async Task A_live_answer_shows_the_quote_to_those_who_may_see_it_and_an_empty_one_to_those_who_may_not()
     {
         var (a, ca) = await app.Member(); var (b, cb) = await app.Member(); var (c, cc) = await app.Member(); var (d, cd) = await app.Member();
@@ -121,6 +122,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "DLV-8")]
     public async Task Ready_names_the_version_of_the_pages_this_server_hands_out()
     {
         var (_, cookie) = await app.Member();
@@ -209,6 +211,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-3")]
     public async Task Messages_arrive_in_the_order_they_were_numbered()
     {
         var p = await NewPair();
@@ -222,6 +225,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "DLV-10")]
     public async Task Reading_is_told_to_your_own_devices_even_with_receipts_off()
     {
         var p = await NewPair();
@@ -237,6 +241,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "DLV-2")]
     public async Task By_the_time_a_device_hears_of_a_message_it_is_already_in_the_database()
     {
         var p = await NewPair();
@@ -250,6 +255,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "DLV-2")]
     public async Task A_refused_or_repeated_send_is_announced_at_most_once()
     {
         var p = await NewPair();
@@ -265,6 +271,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "DLV-1")]
     public async Task A_device_that_connected_late_asks_for_what_it_missed_and_gets_it_in_order()
     {
         var p = await NewPair();
@@ -283,6 +290,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "DLV-1")]
     public async Task A_long_gap_comes_back_in_pages_of_two_hundred_with_a_flag()
     {
         var p = await NewPair();
@@ -330,6 +338,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "DLV-7")]
     public async Task Rubbish_from_the_client_gets_an_error_and_the_connection_stays()
     {
         var (_, cookie) = await app.Member();
@@ -347,6 +356,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "DLV-7")]
     public async Task Five_frames_that_cannot_be_read_close_the_connection()
     {
         var (_, cookie) = await app.Member();
@@ -374,6 +384,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "DLV-7")]
     public async Task A_frame_over_four_kilobytes_closes_the_connection()
     {
         var (_, cookie) = await app.Member();
@@ -385,6 +396,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "DLV-7")]
     public async Task A_binary_frame_closes_the_connection()
     {
         var (_, cookie) = await app.Member();
@@ -446,6 +458,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-6")]
     [Trait("Requirement", "SEC-4")]
     public async Task Someone_who_leaves_is_told_on_every_device_and_hears_nothing_more_from_the_group()
     {
@@ -467,6 +480,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-5")]
     public async Task A_new_member_cannot_sync_what_was_said_before_they_joined()
     {
         var t = await Trio();
@@ -490,6 +504,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- recall
 
     [Fact]
+    [Trait("Requirement", "MSG-10")]
     public async Task A_recall_reaches_every_device_of_both_people_as_a_deleted_event_with_its_own_number()
     {
         var p = await NewPair();
@@ -515,6 +530,8 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "DLV-1")]
+    [Trait("Requirement", "MSG-10")]
     public async Task A_device_that_was_away_learns_of_a_recall_from_the_stream_and_never_sees_the_words()
     {
         var p = await NewPair();
@@ -534,6 +551,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-5")]
     public async Task Someone_who_joined_a_group_later_hears_nothing_of_a_recall_of_a_message_from_before()
     {
         var t = await Trio();
@@ -568,6 +586,8 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "DLV-10")]
+    [Trait("Requirement", "MSG-36")]
     public async Task What_reached_a_device_is_told_to_the_other_members_even_with_receipts_off_and_to_nobody_else()
     {
         var p = await NewPair();
@@ -585,6 +605,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-20")]
     public async Task Reading_tells_the_other_members_who_share_and_nobody_else()
     {
         var p = await NewPair();
@@ -604,6 +625,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-20")]
     public async Task Nothing_is_sent_when_the_reader_hides_theirs_or_the_watcher_hides_theirs()
     {
         var p = await NewPair();
@@ -624,6 +646,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-20")]
     public async Task Reading_the_same_place_twice_tells_nobody_the_second_time()
     {
         var p = await NewPair();
@@ -638,6 +661,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-20")]
     public async Task Sending_tells_the_others_you_have_read_up_to_your_own_message()
     {
         var p = await NewPair();
@@ -652,6 +676,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-20")]
     public async Task Switching_the_setting_tells_the_people_you_talk_to_to_look_again()
     {
         var p = await NewPair();
@@ -668,6 +693,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- when the session ends, the socket ends
 
     [Fact]
+    [Trait("Requirement", "DLV-5")]
     [Trait("Requirement", "ACC-8")]
     public async Task Signing_out_closes_that_devices_socket_and_only_that_one()
     {
@@ -685,6 +711,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "DLV-5")]
     [Trait("Requirement", "ACC-8")]
     public async Task Ending_another_session_from_settings_closes_its_socket()
     {
@@ -700,6 +727,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "DLV-5")]
     [Trait("Requirement", "ACC-10")]
     public async Task Changing_your_password_closes_the_other_devices_sockets_and_keeps_this_one()
     {
@@ -717,6 +745,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "DLV-5")]
     public async Task Locking_a_member_closes_all_their_sockets()
     {
         var member = await app.AddUser();
@@ -732,6 +761,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "DLV-5")]
     [Trait("Requirement", "ACC-9")]
     public async Task A_password_reset_closes_every_socket_of_that_person()
     {
@@ -765,6 +795,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- limits
 
     [Fact]
+    [Trait("Requirement", "DLV-4")]
     public async Task A_sixth_connection_pushes_out_the_oldest()
     {
         var (_, cookie) = await app.Member();
@@ -790,6 +821,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     private static Task Typing(WebSocket ws, Guid chat) => SendText(ws, $"{{\"t\":\"typing\",\"c\":\"{chat}\"}}");
 
     [Fact]
+    [Trait("Requirement", "MSG-22")]
     public async Task Typing_is_told_to_the_other_members_with_the_typers_name_and_to_nobody_else()
     {
         var p = await NewPair();
@@ -825,6 +857,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-22")]
     public async Task Typing_in_a_conversation_you_are_not_in_is_told_to_nobody_and_costs_the_socket_nothing()
     {
         var p = await NewPair();
@@ -840,6 +873,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-22")]
     public async Task Typing_is_shown_only_between_people_who_both_share_their_reading()
     {
         var p = await NewPair();
@@ -859,6 +893,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-22")]
     public async Task Typing_in_a_one_to_one_chat_stops_with_the_friendship()
     {
         var p = await NewPair();
@@ -873,6 +908,8 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "DLV-7")]
+    [Trait("Requirement", "MSG-22")]
     public async Task Typing_over_the_pace_is_dropped_without_a_word_and_the_socket_stays_open()
     {
         var p = await NewPair();
@@ -889,6 +926,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "DLV-7")]
     public async Task A_typing_frame_with_no_conversation_is_a_bad_frame_like_any_other()
     {
         var p = await NewPair();

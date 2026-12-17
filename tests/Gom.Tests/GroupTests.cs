@@ -57,6 +57,7 @@ public class GroupTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- creating
 
     [Fact]
+    [Trait("Requirement", "GRP-1")]
     public async Task A_member_makes_a_group_of_their_own_friends_and_is_in_it_themself()
     {
         var k = await NewCrowd();
@@ -72,6 +73,7 @@ public class GroupTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Theory]
+    [Trait("Requirement", "GRP-1")]
     [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
@@ -86,6 +88,7 @@ public class GroupTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-1")]
     public async Task A_name_of_sixty_characters_is_fine_and_sixty_one_is_not()
     {
         var k = await NewCrowd();
@@ -96,6 +99,7 @@ public class GroupTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-1")]
     public async Task A_group_needs_somebody_besides_the_creator()
     {
         var k = await NewCrowd();
@@ -107,6 +111,7 @@ public class GroupTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-1")]
     public async Task Only_your_own_friends_can_be_put_in_a_group_and_a_refusal_creates_nothing()
     {
         var k = await NewCrowd();
@@ -126,6 +131,7 @@ public class GroupTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-1")]
     public async Task The_same_person_listed_twice_and_a_different_case_count_once()
     {
         var k = await NewCrowd();
@@ -135,6 +141,7 @@ public class GroupTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-1")]
     public async Task A_group_cannot_be_bigger_than_the_limit()
     {
         var k = await NewCrowd();
@@ -179,6 +186,8 @@ public class GroupTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- talking in a group
 
     [Fact]
+    [Trait("Requirement", "GRP-2")]
+    [Trait("Requirement", "MSG-21")]
     public async Task Members_who_are_not_friends_can_talk_to_each_other_in_the_group_and_see_names_only()
     {
         var k = await NewCrowd();
@@ -216,6 +225,7 @@ public class GroupTests(AppFixture app) : IClassFixture<AppFixture>
         app.Call(Post, $"/api/conversations/{chat}/members", new { gomId }, cookie);
 
     [Fact]
+    [Trait("Requirement", "GRP-3")]
     public async Task Any_member_adds_one_of_their_own_friends()
     {
         var k = await NewCrowd();
@@ -230,6 +240,7 @@ public class GroupTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-3")]
     public async Task You_cannot_add_someone_who_is_not_your_friend_even_if_a_friend_of_yours_knows_them()
     {
         var k = await NewCrowd();
@@ -266,6 +277,7 @@ public class GroupTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-5")]
     public async Task A_new_member_of_a_quiet_group_sees_no_last_message_and_nothing_unread()
     {
         var k = await NewCrowd();
@@ -325,6 +337,7 @@ public class GroupTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-5")]
     public async Task A_new_member_sees_only_what_is_said_after_they_join()
     {
         var k = await NewCrowd();
@@ -352,6 +365,7 @@ public class GroupTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- leaving
 
     [Fact]
+    [Trait("Requirement", "GRP-6")]
     [Trait("Requirement", "SEC-4")]
     public async Task A_member_can_leave_and_then_neither_reads_nor_writes_there()
     {
@@ -372,6 +386,7 @@ public class GroupTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-7")]
     public async Task One_to_one_conversations_cannot_be_left()
     {
         var k = await NewCrowd();
@@ -394,6 +409,7 @@ public class GroupTests(AppFixture app) : IClassFixture<AppFixture>
     private static JsonElement Find(JsonElement[] list, User u) => list.Single(m => m.GetProperty("id").GetGuid() == u.Id);
 
     [Fact]
+    [Trait("Requirement", "MSG-21")]
     [Trait("Requirement", "ACC-4")]
     public async Task The_member_list_shows_a_Gom_ID_only_for_yourself_and_your_friends()
     {
@@ -430,6 +446,7 @@ public class GroupTests(AppFixture app) : IClassFixture<AppFixture>
         app.Call(Post, $"/api/conversations/{chat}/members/{other.Id}/friend-request", cookie: cookie);
 
     [Fact]
+    [Trait("Requirement", "GRP-2")]
     public async Task A_member_asks_another_member_to_be_friends_without_ever_seeing_their_ID()
     {
         var k = await NewCrowd();
@@ -451,6 +468,7 @@ public class GroupTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-2")]
     public async Task Asking_from_a_group_follows_the_usual_friend_rules()
     {
         var k = await NewCrowd();
@@ -473,6 +491,7 @@ public class GroupTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-2")]
     public async Task Someone_who_blocked_you_cannot_be_told_so_by_asking_from_a_group()
     {
         var k = await NewCrowd();

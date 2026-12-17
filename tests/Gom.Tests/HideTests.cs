@@ -46,6 +46,7 @@ public class HideTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-15")]
     public async Task A_hidden_message_is_gone_from_my_history_and_still_there_for_everyone_else()
     {
         var t = await NewTeam();
@@ -62,6 +63,7 @@ public class HideTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-15")]
     public async Task You_can_hide_your_own_message_and_a_message_taken_back()
     {
         var t = await NewTeam();
@@ -78,6 +80,7 @@ public class HideTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-15")]
     public async Task Hiding_twice_is_fine()
     {
         var t = await NewTeam();
@@ -90,6 +93,7 @@ public class HideTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-15")]
     public async Task Only_what_you_can_see_can_be_hidden()
     {
         var t = await NewTeam();
@@ -112,6 +116,7 @@ public class HideTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-15")]
     public async Task The_list_shows_the_last_message_you_have_not_hidden_and_does_not_count_a_hidden_one_as_unread()
     {
         var t = await NewTeam();
@@ -128,6 +133,7 @@ public class HideTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-15")]
     public async Task A_quote_of_a_message_you_hid_shows_nothing_of_it_but_others_still_see_it()
     {
         var t = await NewTeam();
@@ -143,6 +149,7 @@ public class HideTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-15")]
     public async Task A_device_catching_up_is_not_given_what_you_hid()
     {
         var t = await NewTeam();
@@ -158,6 +165,7 @@ public class HideTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-15")]
     public async Task Your_own_devices_are_told_to_drop_it_and_nobody_else_is()
     {
         var t = await NewTeam();

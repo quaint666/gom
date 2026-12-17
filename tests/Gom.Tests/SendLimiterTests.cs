@@ -8,6 +8,7 @@ public class SendLimiterTests
     private SendLimiter Make(int burst = 3, double perSecond = 1, int maxEntries = 10_000) => new(_clock, burst, perSecond, maxEntries);
 
     [Fact]
+    [Trait("Requirement", "MSG-4")]
     public void A_burst_is_allowed_then_the_wait_is_for_the_next_token()
     {
         var limiter = Make();
@@ -19,6 +20,7 @@ public class SendLimiterTests
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-4")]
     public void Tokens_come_back_with_time_but_never_above_the_burst()
     {
         var limiter = Make();
@@ -36,6 +38,7 @@ public class SendLimiterTests
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-4")]
     public void A_partial_wait_asks_for_only_what_is_left()
     {
         var limiter = Make();
@@ -48,6 +51,7 @@ public class SendLimiterTests
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-4")]
     public void People_are_counted_separately()
     {
         var limiter = Make(burst: 1);
