@@ -1,5 +1,5 @@
 # Gom
-A small web chat for family and friends, joined by invite or with the owner's approval, replacing Zalo, with message history on the server. ASP.NET Core 10 (Kestrel) with raw WebSockets (no SignalR), PostgreSQL 19, EF Core 10 + Npgsql; in the browser, framework-free TypeScript plus lit-html, multi-page (from M1). UI text is Vietnamese, with English as each person's choice (`Scripts/strings/`); code, docs and chat are English.
+A small web chat for family and friends, joined by invite or with the owner's approval, replacing Zalo, with message history on the server. ASP.NET Core 10 (Kestrel) with raw WebSockets (no SignalR), PostgreSQL 19, EF Core 10 + Npgsql; in the browser, TypeScript with Preact (hooks, signals for state shared across a page), multi-page; lit-html stays only in the parts not yet moved (`docs/decisions.md`, 2026-12-17). UI text is Vietnamese, with English as each person's choice (`Scripts/strings/`); code, docs and chat are English.
 
 ## Local setup
 See `README.md`. `dotnet test` needs `ConnectionStrings__Default` pointing at a PostgreSQL 19 server.

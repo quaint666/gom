@@ -29,7 +29,7 @@ async function sheet() {
 }
 
 const bundle = (watching) => ({
-  entryPoints: { main: 'Scripts/main.ts', video: 'Scripts/video.ts' }, bundle: true, format: 'esm', target: 'es2022', sourcemap: true, minify: !watching,
+  entryPoints: { main: watching ? 'Scripts/dev.ts' : 'Scripts/main.ts', video: 'Scripts/video.ts' }, bundle: true, format: 'esm', target: 'es2022', jsx: 'automatic', jsxImportSource: 'preact', sourcemap: true, minify: !watching,
   outdir: 'wwwroot/js',
 });
 
@@ -42,6 +42,8 @@ if (process.argv.includes('--watch')) {
 } else {
   await sheet();
   await build(bundle(false));
+  // Preact's checks are for the watch build and the tests only: they are large, and slow every draw.
+  if ((await readFile('wwwroot/js/main.js', 'utf8')).includes('Improper nesting of table')) throw new Error("wwwroot/js/main.js has preact/debug in it: only Scripts/dev.ts may import it.");
   const list = {};
   for (const file of FILES) {
     const hash = createHash('sha256').update(await readFile(file)).digest('hex').slice(0, HASH_LENGTH);

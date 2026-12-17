@@ -62,7 +62,7 @@ flowchart TB
     member["<b>Member</b><br/>[Person]"]:::person
     subgraph gom ["Gom [Software system]"]
         direction TB
-        pages["<b>Pages</b><br/>[Container: TypeScript, lit-html,<br/>one bundle and a service worker]<br/>Chat, settings, sign-in,<br/>runs in any browser"]:::container
+        pages["<b>Pages</b><br/>[Container: TypeScript, Preact,<br/>one bundle and a service worker]<br/>Chat, settings, sign-in,<br/>runs in any browser"]:::container
         app["<b>Android app</b><br/>[Container: Kotlin, WebView,<br/>Compose, WebRTC]<br/>Shows the pages, adds notifications<br/>and native voice calls"]:::container
         desktop["<b>Desktop app</b><br/>[Container: Electron, TypeScript]<br/>Shows the pages in a window, adds<br/>a tray icon and notifications"]:::container
         server["<b>Server</b><br/>[Container: ASP.NET Core 10, Kestrel]<br/>REST API, the /ws socket,<br/>the pages, background jobs"]:::container
@@ -575,8 +575,12 @@ people; 1,000 to 5,000 concurrent connections on one node is the learning challe
 reconnect and sync) and fails a ringing call; the single database and uploads folder are the single point of failure, so
 backups matter (`docs/operations.md`).
 
-### 7.11 The browser: no framework, lit-html, one bundle, several pages
-Chosen: TypeScript with lit-html, esbuild into one `main.js`, one shell HTML per route, tested with vitest and jsdom. Why
+### 7.11 The browser: Preact, one bundle, several pages
+Since 2026-12-17 the pages move from lit-html to Preact 11, page by page, biggest first (`docs/decisions.md`; what the move found is in
+`docs/lessons.md`). A part not yet moved is drawn by lit-html inside a Preact page (`Scripts/view/island.tsx`); when the last has moved,
+lit-html and the island go. The text below is the first choice (2026-11-24), kept for its reasons.
+
+Chosen first: TypeScript with lit-html, esbuild into one `main.js`, one shell HTML per route, tested with vitest and jsdom. Why
 (decisions of 2026-11-24): the same stack as Bloomy and Peekbox; plain `tsc` output cannot resolve `import 'lit-html'` in a
 browser without an import map, and one bundle is the smallest fix. Costs: the page code is large (`Scripts/pages/chat.ts` was about 3,300 lines; since the split of 2026-12-08 it is about 1,400 and
 the rest is in 27 modules under `Scripts/chat/`, each a `createX(page)` with private state), and there is no framework to lean on.

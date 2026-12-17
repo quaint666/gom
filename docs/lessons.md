@@ -37,6 +37,23 @@ test, a code comment or a decision in this repository records it; **[judgement]*
     page drew its row again at the moment of confirmation, and a tap on play went to a card that was thrown away (#289)
     **[verified]**.
 
+19. **Preact is not lit-html under a different name; three places differ.** (a) It draws a moment after a change, so a flag read from
+    state is stale in the same instant: two quick submits sent twice until the guard became a plain flag (`useBusy`). Tests that draw
+    at once (`setup.ts`) cannot see this, so `view-scheduling.test.tsx` runs with the browser's timing **[verified: it failed four ways
+    before the fix]**. (b) It writes a name the element has as a property, so `spellcheck="false"` and `autocorrect="off"` become true
+    words-as-booleans; set them as attributes with a ref (`view/attrs.ts`) **[verified: from Preact's source, not seen in a browser]**.
+    (c) Two pages in one place are one tree: a `key` per step makes it draw the other one new, as lit-html's two templates did
+    **[verified]**. (d) Preact has a dev mode, `preact/debug`: it throws for a plain mistake and logs the quiet ones (a key used twice,
+    a button inside a button, an update to a part that is gone). It is in the tests (`setup.ts` makes each log fail its test) and in
+    `npm run watch` (`Scripts/dev.ts`), never in the production bundle (`build.mjs` fails if it finds it there) **[verified: a repeated
+    key failed 7 tests; production has none of its text]**.
+
+20. **For a port, spot checks are not enough: compare the old page with the new one.** The old tests and a few mutations passed 1,631
+    tests while 13 of 14 ported pages differed from the lit-html ones. Recording what the old code did in a scenario (the page after
+    each step, each call, the focus) and replaying it on the new code found two real differences: buttons that came on again while the
+    page was leaving, where a second tap does the thing twice **[verified]**. Such records are a net for the port only, and were not
+    kept: what a test checks from then on is `docs/requirements.md`.
+
 ## Architecture and decisions
 
 12. **The database is the truth; live delivery is a convenience.** Sockets drop; a client resyncs from its cursor. This held up
