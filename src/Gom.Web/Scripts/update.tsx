@@ -1,4 +1,4 @@
-import { html, nothing, render } from 'lit-html';
+import { render } from 'preact';
 import { say } from './say.js';
 
 /** What a HEAD request for the page's own script answered: the status and its ETag (null when there is none). */
@@ -115,17 +115,17 @@ export function versionOf(scriptPath: string): string | null {
  * itself). `must`: this page can no longer work with the server, so reloading is the only choice.
  */
 export function showUpdateBar(host: HTMLElement, reload: () => void, must = false): void {
-  const close = (): void => { render(nothing, host); };
-  render(must
-    ? html`
-      <div class="updatebar" role="alert" data-update data-update-must>
-        <span><b>${say.app.updated}</b><small>${say.app.reloadToGoOn}</small></span>
-        <button class="btn small" type="button" data-update-reload @click=${reload}>${say.app.reload}</button>
-      </div>`
-    : html`
-      <div class="updatebar" role="status" data-update>
-        <span><b>${say.app.newVersion}</b><small>${say.app.reloadsItself}</small></span>
-        <button class="btn small" type="button" data-update-reload @click=${reload}>${say.app.reload}</button>
-        <button class="btn secondary small" type="button" data-update-later @click=${close}>${say.chat.later}</button>
-      </div>`, host);
+  const close = (): void => { render(null, host); };
+  render(must ? (
+    <div class="updatebar" role="alert" data-update="" data-update-must="">
+      <span><b>{say.app.updated}</b><small>{say.app.reloadToGoOn}</small></span>
+      <button class="btn small" type="button" data-update-reload="" onClick={reload}>{say.app.reload}</button>
+    </div>
+  ) : (
+    <div class="updatebar" role="status" data-update="">
+      <span><b>{say.app.newVersion}</b><small>{say.app.reloadsItself}</small></span>
+      <button class="btn small" type="button" data-update-reload="" onClick={reload}>{say.app.reload}</button>
+      <button class="btn secondary small" type="button" data-update-later="" onClick={close}>{say.chat.later}</button>
+    </div>
+  ), host);
 }
