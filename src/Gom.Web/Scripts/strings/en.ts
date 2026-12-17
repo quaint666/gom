@@ -929,6 +929,11 @@ export const en: Strings = {
     version: (version: string): string => `Version ${version}`,
     latest: (version: string): string => `Latest: v${version}`,
     releases: [
+      { version: '3.5.0', items: [
+        'When someone is typing, the messages no longer move up.',
+        'My stickers: two quick taps on Done no longer make two packs.',
+        'Gom\u2019s pages were rebuilt inside, and are used as before. If something behaves differently, tell the owner.',
+      ] },
       { version: '3.4.2', items: [
         'The Contacts icon no longer looks cut off: both people are whole.',
         'In Contacts, Add friend has its own icon.',

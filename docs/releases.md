@@ -56,6 +56,21 @@ Between releases, staging may run newer code than its number says: the number mo
 
 ## What's new
 
+### 3.5.0 (17 December 2026)
+
+The pages moved from lit-html to Preact 11, and lit-html is gone (#525-#534, #536, #539, #540, #542, #544-#552). Nothing is meant to look or work differently;
+the page script is 169 kB compressed and the build now fails above 175 kB. **Fixed:** the messages no longer move up when someone starts typing (#537); two
+quick taps on "Xong" in "Nhãn dán của tôi" made two packs, and other acts on the moved pages are done once (UX-2); on the owner's storage page, a trim preview that
+answered after a choice had changed showed the old counts beside the new choices, and typing "Delete" then trimmed by the new ones (#535). **For the repository:**
+the system's requirements are written down in `docs/requirements.md` and tests name the line they check (#522, #523, #543), an upgrade test keeps every person,
+conversation and message (#524), and the browser tests pass in any order (#538). No migration, no new setting, no new permission. The Android and Linux apps' own
+code is unchanged (version code 30500).
+
+Checked: the page's and the server's tests; the owner on staging and then production. On real devices, since the browser tests play no sound or video and have
+no real scrolling or touch: Vietnamese typing with the phone's keyboard open, unread and older messages, a message arriving while reading higher up, swipe to
+reply, double tap, a held message, pinch zoom and swiping pictures, video and voice playing as messages arrive, calls both ways with the phone turned during a
+shared screen and the floating window, and renaming a group, adding, making a deputy and removing **[stated: H]**.
+
 ### 3.4.2 (17 December 2026)
 
 Small fixes to two icons, and new ways to install the Linux app (#511-#520). **Contacts:** the person behind in the tab's icon had only a thin crescent for a

@@ -1,1 +1,1 @@
-The Contacts icon no longer looks cut off, and Add friend has its own icon.
+Gom’s pages were rebuilt inside and are used as before. The “typing…” line no longer pushes messages up, and two quick taps no longer make two sticker packs.
