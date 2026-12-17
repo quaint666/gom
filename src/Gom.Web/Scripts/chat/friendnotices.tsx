@@ -1,5 +1,6 @@
 import { html, nothing } from 'lit-html';
 import { say } from '../say.js';
+import { inLit } from '../view/inlit.js';
 import type { Page } from './page.js';
 
 /** What the notices need from the page around them. */
@@ -52,9 +53,10 @@ export function createFriendNotices(page: Page, chat: FriendNoticesContext) {
   const requestBadge = () => waiting === null || waiting.size === 0 ? nothing
     : html`<span class="badge" data-requests role="img" aria-label=${say.friends.requestCount(waiting.size)}>${waiting.size > 99 ? '99+' : waiting.size}</span>`;
 
-  const friendNoticeView = () => friendNotice === null ? nothing : html`
-    <div class="toast" role="status" data-friend-notice><span>${friendNotice.text}</span>
-      <button class="btn small" type="button" data-friend-notice-do @click=${() => { const n = friendNotice!; deps.timer.clear(n.timer); friendNotice = null; update(); n.run(); }}>${friendNotice.action}</button></div>`;
+  const friendNoticeView = () => friendNotice === null ? nothing : inLit(() => friendNotice === null ? null : (
+    <div class="toast" role="status" data-friend-notice=""><span>{friendNotice.text}</span>
+      <button class="btn small" type="button" data-friend-notice-do="" onClick={() => { const n = friendNotice!; deps.timer.clear(n.timer); friendNotice = null; update(); n.run(); }}>{friendNotice.action}</button></div>
+  ));
 
   return { refresh: refreshFriends, badge: requestBadge, view: friendNoticeView };
 }
