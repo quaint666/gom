@@ -3,7 +3,7 @@
 **Why:** Gom becomes a place where family, friends and a few small communities hang out. One Gom, not many servers. Discord is something to
 learn from, never to copy. Communities have several conversations at once, and today a group has one.
 
-**Not in this:** polls (agreed earlier, a design of their own), video in rooms, rooms outside a group, per-room or per-thread permissions.
+**Not in this:** polls (agreed earlier, a design of their own), video in small rooms, rooms outside a group, per-room or per-thread permissions.
 
 ## Threads
 1. A group's main chat stays as it is. Threads run beside it. One-to-one chats and the announcement channel have none.
@@ -34,6 +34,9 @@ learn from, never to copy. Communities have several conversations at once, and t
 10. Later, not in the first build: a big room (up to 12, a server setting) goes through a self-hosted media server, reachable over IPv6 only; the
     choice is made when the room is created, and only shown where such a server is set up. Small rooms stay peer-to-peer and work on any
     network. Its end-to-end encryption comes with the later encryption work. Open: its call screen.
+    A big room has camera video: each person sees at most 4 videos at a time, paged. To spare the home upload, only video someone is
+    watching is sent, the four are small (180p) unless one is enlarged, and a shared screen gets a lower frame rate and bit rate when
+    several watch.
 
 ## Approaches: how a thread is stored
 - **A. A conversation with a parent group (picked).** Its own `last_seq`, so sending, history, unread, mute, search and delivery
