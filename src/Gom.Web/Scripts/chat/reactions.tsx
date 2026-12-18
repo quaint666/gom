@@ -22,9 +22,9 @@ export interface ReactionsContext {
 
 /** The reactions under a message, and the card of who chose each. */
 export function createReactions(page: Page, chat: ReactionsContext) {
-  const { root, api, deps, update } = page;
+  const { root, api, deps } = page;
   /** The card of who reacted that a finger opened (a mouse or the keyboard shows it by hovering or focusing the chip instead). */
-  let whoOpen: { id: string; emoji: string } | null = null;
+  const whoOpen$ = page.held<{ id: string; emoji: string } | null>(null);
 
   /** Someone who reacted, as their badge shows them: you by your own picture, others by their group's or the 1:1 chat's. */
   const reactorPicture = (conversation: string, id: string): string | null | undefined => id === chat.me()?.id ? chat.me()?.avatar
@@ -38,7 +38,7 @@ export function createReactions(page: Page, chat: ReactionsContext) {
   const chips = (m: Shown) => m.deleted || !m.reactions || m.reactions.length === 0 ? null : (
     <div class="reacts">{m.reactions.map((r) => {
       const mine = r.users.some((u) => u.id === chat.me()?.id);
-      const open = whoOpen?.id === m.id && whoOpen.emoji === r.emoji;
+      const open = whoOpen$.value?.id === m.id && whoOpen$.value.emoji === r.emoji;
       return (
         <span key={r.emoji} class="chipbox" onPointerEnter={placeWho} onFocusIn={placeWho} onPointerLeave={unhush} onFocusOut={unhush}>
           <button class={`chip ${mine ? 'mine' : ''}`} type="button" data-chip={r.emoji} aria-pressed={mine ? 'true' : 'false'}
@@ -56,9 +56,8 @@ export function createReactions(page: Page, chat: ReactionsContext) {
   async function setReaction(m: Shown, emoji: string | null): Promise<void> {
     chat.closeMenu();
     const result = emoji === null ? await api.unreact(m.conversationId, m.id) : await api.react(m.conversationId, m.id, emoji);
-    if (!result.ok) { chat.error(result); update(); return; }
+    if (!result.ok) { chat.error(result); return; }
     chat.error(null);
-    update();
   }
 
   /**
@@ -66,16 +65,16 @@ export function createReactions(page: Page, chat: ReactionsContext) {
    * finger opened closes as it goes, as Messenger's does; a mouse's card goes with the chip.
    */
   function removeMine(m: Shown): void {
-    if (whoOpen !== null) closeWho();
+    if (whoOpen$.value !== null) closeWho();
     void setReaction(m, null);
   }
 
   /** A chip pressed: with a finger it opens (or, pressed again, closes) the card of who chose that emoji; with a mouse or a key it chooses. */
   function tapChip(e: MouseEvent, m: Shown, emoji: string, mine: boolean): void {
     if (!deps.coarsePointer()) { void setReaction(m, mine ? null : emoji); return; }
-    if (whoOpen?.id === m.id && whoOpen.emoji === emoji) { closeWho(); return; }
-    whoOpen = { id: m.id, emoji };
-    update();
+    if (whoOpen$.value?.id === m.id && whoOpen$.value.emoji === emoji) { closeWho(); return; }
+    whoOpen$.value = { id: m.id, emoji };
+    page.flush();
     placeWho({ currentTarget: (e.currentTarget as HTMLElement).closest('.chipbox') });
     document.addEventListener('pointerdown', pressOutsideWho, true);
   }
@@ -92,7 +91,7 @@ export function createReactions(page: Page, chat: ReactionsContext) {
   /** The finger's card closed (a press elsewhere, the chip again, Escape): it shrinks a little and fades, as a menu does on a computer. */
   function closeWho(): void {
     document.removeEventListener('pointerdown', pressOutsideWho, true);
-    leave(root.querySelector('.who-pop[data-open]'), [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.96)' }], 100, () => { whoOpen = null; update(); });
+    leave(root.querySelector('.who-pop[data-open]'), [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.96)' }], 100, () => { whoOpen$.value = null; });
   }
 
   /**
@@ -117,7 +116,7 @@ export function createReactions(page: Page, chat: ReactionsContext) {
   const unhush = (e: Event): void => { (e.currentTarget as HTMLElement).removeAttribute('data-hush'); };
 
   /** The emoji whose card a finger opened on this message, if one is. */
-  const openOn = (message: string): string | null => whoOpen?.id === message ? whoOpen.emoji : null;
+  const openOn = (message: string): string | null => whoOpen$.value?.id === message ? whoOpen$.value.emoji : null;
 
   return { chips, openOn, set: setReaction };
 }

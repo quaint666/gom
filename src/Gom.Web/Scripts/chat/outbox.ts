@@ -20,7 +20,7 @@ export interface OutboxContext {
 
 /** Messages on their way: one at a time for each conversation, kept across a reload, tried again until sent or refused. */
 export function createOutbox(page: Page, chat: OutboxContext) {
-  const { api, deps, update } = page;
+  const { api, deps } = page;
   let store: ReturnType<ChatDeps['outbox']> | null = null;
 
   /** The whole outbox, written down so a reload or a discarded tab does not lose what has not gone yet. */
@@ -44,7 +44,6 @@ export function createOutbox(page: Page, chat: OutboxContext) {
     });
     t.stick = true;
     persist();
-    update();
     if (!waiting) await flush(id);
   }
 
@@ -58,7 +57,6 @@ export function createOutbox(page: Page, chat: OutboxContext) {
         const p = t.pending.find((x) => x.state !== 'failed');
         if (p === undefined) return;
         setPending(t, p.clientId, 'sending');
-        update();
         const files = p.attachments?.map((a) => a.id) ?? [];
         const result = p.sticker ? await api.sendSticker(id, p.clientId, p.sticker, p.reply?.id)
           : p.noMentions ? await api.send(id, p.clientId, p.body, p.reply?.id, files.length > 0 ? files : undefined, undefined, true)
@@ -71,9 +69,9 @@ export function createOutbox(page: Page, chat: OutboxContext) {
           persist();
           continue;
         }
-        if (result.error === 'unauthorized') { setPending(t, p.clientId, 'queued'); update(); chat.signIn(); return; }
+        if (result.error === 'unauthorized') { setPending(t, p.clientId, 'queued'); chat.signIn(); return; }
         // The server wants a newer page: it waits, kept in the outbox, and goes once the page has reloaded.
-        if (result.error === 'update_required') { setPending(t, p.clientId, 'queued', result); persist(); update(); return; }
+        if (result.error === 'update_required') { setPending(t, p.clientId, 'queued', result); persist(); return; }
 
         const transient = result.error === 'network' || result.error === 'server' || result.error === 'too_many_messages';
         const tries = (t.attempts.get(p.clientId) ?? 0) + (result.error === 'network' ? 0 : 1);
@@ -81,7 +79,6 @@ export function createOutbox(page: Page, chat: OutboxContext) {
         if (transient && tries < MAX_SERVER_TRIES) {
           setPending(t, p.clientId, 'queued', result);
           persist();
-          update();
           scheduleRetry(id, result);
           return;
         }
@@ -89,7 +86,6 @@ export function createOutbox(page: Page, chat: OutboxContext) {
         setPending(t, p.clientId, 'failed', result);
         t.attempts.delete(p.clientId);
         persist();
-        update();
       }
     } finally {
       t.flushing = false;
@@ -127,7 +123,6 @@ export function createOutbox(page: Page, chat: OutboxContext) {
     const t = chat.thread(id);
     t.pending = t.pending.filter((x) => x.clientId !== clientId);
     persist();
-    update();
   }
 
   /** Puts back what was left in the outbox when the page last closed, and sends it. The same ids make a second send harmless. */
@@ -142,7 +137,6 @@ export function createOutbox(page: Page, chat: OutboxContext) {
       });
     }
     persist();
-    update();
     for (const [id, t] of chat.threads) if (t.pending.length > 0) void flush(id);
   }
 

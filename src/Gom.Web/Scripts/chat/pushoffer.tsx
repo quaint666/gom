@@ -9,16 +9,16 @@ const PUSH_LATER = 'gom-push-later';
 
 /** The one-time banner that offers notifications on this device. */
 export function createPushOffer(page: Page) {
-  const { api, deps, update } = page;
+  const { api, deps } = page;
   /** The banner that offers notifications: the server's key and the level to register with, while it is offered. */
-  let pushOffer: { key: string; level: PushLevel; busy: boolean; failed: boolean; noService?: boolean } | null = null;
+  const pushOffer$ = page.held<{ key: string; level: PushLevel; busy: boolean; failed: boolean; noService?: boolean } | null>(null);
   /** Once per device: turn notifications on from here (the browser asks in the tap itself), or not now. */
-  const pushBanner = () => pushOffer === null ? null : pushOffer === null ? null : (
+  const pushBanner = () => pushOffer$.value === null ? null : pushOffer$.value === null ? null : (
     <div class="pushbar" data-push-banner="">
       {icons.bell()}
-      <span>{pushOffer.noService ? NO_PUSH_SERVICE : pushOffer.failed ? say.chat.pushFailed : say.chat.pushOffer}</span>
-      {pushOffer.failed ? null : <button class="btn small" type="button" data-push-yes="" disabled={pushOffer.busy} onClick={() => void acceptPush()}>{say.chat.turnOn}</button>}
-      <button class="btn secondary small" type="button" data-push-later="" disabled={pushOffer.busy} onClick={laterPush}>{pushOffer.failed ? say.common.close : say.chat.later}</button>
+      <span>{pushOffer$.value.noService ? NO_PUSH_SERVICE : pushOffer$.value.failed ? say.chat.pushFailed : say.chat.pushOffer}</span>
+      {pushOffer$.value.failed ? null : <button class="btn small" type="button" data-push-yes="" disabled={pushOffer$.value.busy} onClick={() => void acceptPush()}>{say.chat.turnOn}</button>}
+      <button class="btn secondary small" type="button" data-push-later="" disabled={pushOffer$.value.busy} onClick={laterPush}>{pushOffer$.value.failed ? say.common.close : say.chat.later}</button>
     </div>
   );
 
@@ -29,29 +29,26 @@ export function createPushOffer(page: Page) {
     try { if (localStorage.getItem(PUSH_LATER) === '1') return; } catch { /* no storage: offer it */ }
     const state = await api.pushState();
     if (!state.ok || state.data.subscribed) return;
-    pushOffer = { key: state.data.key, level: state.data.level, busy: false, failed: false };
-    update();
+    pushOffer$.value = { key: state.data.key, level: state.data.level, busy: false, failed: false };
   }
 
   async function acceptPush(): Promise<void> {
     const p = deps.pusher;
-    if (pushOffer === null || p === undefined || pushOffer.busy) return;
-    pushOffer.busy = true; update();
-    const sub = await p.subscribe(pushOffer.key);
-    const result = sub === 'denied' || sub === 'failed' || sub === 'no-service' ? null : await api.setPush(sub, pushOffer.level);
-    if (sub === 'denied' || result?.ok) pushOffer = null;   // refused: the browser will not ask again, and Settings explains
+    if (pushOffer$.value === null || p === undefined || pushOffer$.value.busy) return;
+    pushOffer$.value.busy = true;
+    const sub = await p.subscribe(pushOffer$.value.key);
+    const result = sub === 'denied' || sub === 'failed' || sub === 'no-service' ? null : await api.setPush(sub, pushOffer$.value.level);
+    if (sub === 'denied' || result?.ok) pushOffer$.value = null;   // refused: the browser will not ask again, and Settings explains
     else if (sub === 'no-service') {
       // It never can on this browser: said once, and not offered again here.
-      pushOffer = { ...pushOffer, busy: false, failed: true, noService: true };
+      pushOffer$.value = { ...pushOffer$.value, busy: false, failed: true, noService: true };
       try { localStorage.setItem(PUSH_LATER, '1'); } catch { /* it is just not remembered */ }
-    } else pushOffer = { ...pushOffer, busy: false, failed: true };
-    update();
+    } else pushOffer$.value = { ...pushOffer$.value, busy: false, failed: true };
   }
 
   function laterPush(): void {
-    pushOffer = null;
+    pushOffer$.value = null;
     try { localStorage.setItem(PUSH_LATER, '1'); } catch { /* it is just not remembered */ }
-    update();
   }
 
   return { offer: offerPush, view: pushBanner };

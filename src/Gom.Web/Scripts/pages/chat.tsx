@@ -30,6 +30,7 @@ import { createForward } from '../chat/forward.js';
 import { createPersonCard } from '../chat/personcard.js';
 import { createScroller } from '../chat/scroller.js';
 import { createPageState, createThread } from '../chat/store.js';
+import { createHeld } from '../view/held.js';
 import { createComposer } from '../chat/composer.js';
 import { createStickerPack } from '../chat/stickerpack.js';
 import { createSearch } from '../chat/search.js';
@@ -103,10 +104,15 @@ const CONVERSATION_PATH = /^\/c\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4
 /** The signed-in start page: the list of conversations and, beside it (or instead of it on a phone), the open thread. */
 export function mountChat(root: HTMLElement, api: Api, go: (path: string) => void, deps: ChatDeps): void {
   forgetHold();
+  /** Writing to anything the page draws from has it drawn again, once, after the code that wrote is done. */
+  const held = createHeld(() => update());
   const state = createPageState({
     openId: idFromPath(),
     infoOpen: ((): boolean => { try { return localStorage.getItem('gom-info') === '1'; } catch { return false; } })(),
-  });
+  }, () => update());
+  /** A conversation as the server lists it, telling of writes to it; some of its names come and go. */
+  const followed = (c: Conversation): Conversation => held.object(c, ['deliveredSeq', 'lastSeq', 'lastReadSeq', 'unread', 'lastMessage', 'memberCount', 'joinApproval', 'mentioned',
+    'firstMentionSeq', 'firstMentionId', 'role', 'avatar', 'palette', 'pattern', 'myPalette', 'myPattern', 'wordsHidden', 'muted', 'mutedUntil', 'pinned', 'markedUnread', 'hidden', 'disappearSeconds', 'title', 'peer']);
   const threads = new Map<string, Thread>();
   let drafts: ReturnType<NonNullable<ChatDeps['drafts']>> | null = null;
   let live: LiveControl | null = null;
@@ -125,7 +131,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   const askedFrom = new Map<string, number>();
   /** Loaded threads that were not on screen when the line came back: they catch up when next opened. */
   const behind = new Set<string>();
-  const page: Page = { root, api, deps, update: () => update(), fail: (failure) => handleFailure(failure) };
+  const page: Page = { root, api, deps, held, update: () => update(), flush: () => draw(), fail: (failure) => handleFailure(failure) };
   const picker = createPicker(page, { openId: () => state.openId, setDraft: (id, text) => composer.setDraft(id, text), sendSticker: (id, code) => void composer.sendSticker(id, code), manage: () => go('/settings/mystickers'), edit: (pack) => go(`/settings/mystickers?pack=${encodeURIComponent(pack)}`) });
   const pushOffer = createPushOffer(page);
   const voice = createVoiceBar(page, {
@@ -165,14 +171,14 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     closeMenu: () => { state.menu = null; }, error: (failure) => { state.error = failure; },
   });
   const gestures = createGestures(page, {
-    myId: () => state.me?.id, openMenu: (m, at) => { state.menu = { id: m.id, confirming: false, ...(at ? { at } : {}) }; update(); },
+    myId: () => state.me?.id, openMenu: (m, at) => { state.menu = { id: m.id, confirming: false, ...(at ? { at } : {}) }; },
     reply: (m) => composer.startReply(m), heart: (m) => void reactions.set(m, HEART),
   });
   const stickerPack = createStickerPack(page, { send: (conversation, code) => void composer.sendSticker(conversation, code), edit: (pack) => go(`/settings/mystickers?pack=${encodeURIComponent(pack)}`) });
   const messages = createMessages(page, {
     me: () => state.me, chat: (id) => chatOf(id), members: (id) => state.people.get(id), picture: (conversation, userId) => memberPicture(conversation, userId),
     recalled: (mine, name) => recalledText(mine, name), marked: (id) => search.marks(id), fresh: (id) => state.fresh.has(id), mentionsMe: (m) => mentionsMe(m),
-    menuIsFor: (id) => state.menu?.id === id, toggleMenu: (id, at) => { state.menu = state.menu?.id === id ? null : { id, confirming: false, at }; update(); },
+    menuIsFor: (id) => state.menu?.id === id, toggleMenu: (id, at) => { state.menu = state.menu?.id === id ? null : { id, confirming: false, at }; },
     reply: (m) => composer.startReply(m), reveal: (message, conversationId) => void search.reveal({ id: message, conversationId }), person: (id) => personCard.open(id),
     pack: (code, message, conversation) => stickerPack.open(code, message, conversation), stickerGone: (code) => stickerPack.gone(code), markStickerGone: (code) => stickerPack.markGone(code),
     view: (conversation, attachment, local) => viewer.open(conversation, attachment, local), appFile: (a) => choices.askAppFile(a),
@@ -207,7 +213,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   function threadOf(id: string): Thread {
     let t = threads.get(id);
     if (t === undefined) {
-      t = createThread(drafts?.load(id) ?? '');
+      t = createThread(drafts?.load(id) ?? '', () => update());
       threads.set(id, t);
     }
     return t;
@@ -299,7 +305,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     const m = [...t.messages, ...t.pending].find((x) => x.id === state.menu!.id);
     if (m === undefined) return null;
     const mine = m.sender.id === state.me?.id;
-    const close = () => { state.menu = null; update(); };
+    const close = () => { state.menu = null; };
     /** Escape, the shade or "Đóng": the menu moves out first (motion.ts). A choice closes it at once. */
     const dismiss = () => dismissMenu(root, close);
     const pinned = t.pins.some((p) => p.id === m.id);
@@ -335,8 +341,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
                 {m.body === '' && !m.sticker && kept.length === 0 ? null : <MenuItem attr="forward" icon={icons.forward()} label={say.chat.forward} run={() => { state.menu = null; forward.start(m.body, kept, m.sticker ?? null); }} />}
                 {m.attachments?.length === 1 && kept.length === 1 ? saveItem(kept[0]!) : null}
                 {mine && !m.sticker ? <MenuItem attr="edit" icon={icons.pencil()} label={say.chat.edit} run={() => composer.startEdit(m)} /> : null}
-                {mine ? <MenuItem attr="recall" icon={icons.undo()} label={say.chat.removeMessage} run={() => { state.menu = { id: m.id, confirming: true }; update(); }} danger />
-                  : <MenuItem attr="hide" icon={icons.trash()} label={say.chat.deleteForMe} run={() => { state.menu = { id: m.id, confirming: false, hide: true }; update(); }} />}
+                {mine ? <MenuItem attr="recall" icon={icons.undo()} label={say.chat.removeMessage} run={() => { state.menu = { id: m.id, confirming: true }; }} danger />
+                  : <MenuItem attr="hide" icon={icons.trash()} label={say.chat.deleteForMe} run={() => { state.menu = { id: m.id, confirming: false, hide: true }; }} />}
               </div>
               <button class="btn secondary small close-menu" type="button" data-cancel-recall="" onClick={dismiss}>{say.common.close}</button>
             </>)}
@@ -352,7 +358,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
    */
   const saveItem = (a: Attachment) => (
     <a class="mi" role="menuitem" href={`/api/attachments/${a.id}`} download={a.name} data-save=""
-      onClick={() => { window.setTimeout(() => { state.menu = null; update(); }, 0); }}>{icons.download()}<span>{say.chat.save}</span></a>
+      onClick={() => { window.setTimeout(() => { state.menu = null; }, 0); }}>{icons.download()}<span>{say.chat.save}</span></a>
   );
 
   /** Whether a message from someone else names you, or says "@all". */
@@ -365,7 +371,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
         <button class="pin-top" type="button" data-pin-top="" onClick={() => void search.reveal(t.pins[0]!)}>
           {icons.pin()}<span class="pin-text"><b>{say.chat.pinned}</b><span>{t.pins[0]!.sticker ? say.common.sticker : clip(t.pins[0]!.body, CLIP.pin)}</span></span></button>
         {t.pins.length > 1 ? <button class="btn secondary small" type="button" data-pin-all="" aria-expanded={t.pinsOpen ? 'true' : 'false'}
-          onClick={() => { t.pinsOpen = !t.pinsOpen; update(); }}>{t.pins.length} tin</button> : null}
+          onClick={() => { t.pinsOpen = !t.pinsOpen; }}>{t.pins.length} tin</button> : null}
       </div>
       {t.pinsOpen ? <ul class="pinlist" data-pinlist="">{t.pins.map((p) => (
         <li key={p.id}><button type="button" class="result" data-pin-item={p.id} onClick={() => void search.reveal(p)}>
@@ -381,7 +387,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     state.infoPage = true;
     deps.nav.push(`/c/${state.openId}#info`);
     void loadPeople(state.openId); void details.load(state.openId, 'image'); void details.load(state.openId, 'file');
-    update();
   }
 
   /** Brings the information into view: beside the thread on a wide screen the panel opens (and stays), below that the page does. */
@@ -398,7 +403,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     if (!state.infoPage) return;
     state.infoPage = false;
     if (state.openId !== null) deps.nav.replace(`/c/${state.openId}`);
-    update();
   }
 
   let infoLeaving = false;
@@ -417,7 +421,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     state.infoOpen = open;
     try { localStorage.setItem('gom-info', state.infoOpen ? '1' : '0'); } catch { /* it is just not remembered */ }
     if (state.infoOpen && state.openId !== null) { void loadPeople(state.openId); void details.load(state.openId, 'image'); void details.load(state.openId, 'file'); }
-    update();
   }
 
   async function loadPeople(id: string): Promise<void> {
@@ -425,12 +428,11 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     const result = await api.groupMembers(id);
     if (!result.ok) return;
     state.people = new Map(state.people).set(id, result.data);
-    update();
   }
 
   /** A group's information: its own pane (members, changes in place), with the shared pieces handed in. */
   const infoPane = createInfoPane({
-    root, api, update, openCard: (id) => personCard.open(id),
+    root, api, held, update, openCard: (id) => personCard.open(id),
     members: (id) => state.people.get(id), setMembers: (id, m) => { state.people = new Map(state.people).set(id, m); },
     refreshList: () => refreshList(), showInfo, block: (c) => personCard.askBlock(c.peer!.id), leave: (id) => leaveGroup(id), outside: (close) => outside(close),
     picture: (c) => <ChatAvatar c={c} big />, subline: (c) => c.kind === 'announce' ? say.chat.announcementsSub : details.peerLine(c),
@@ -547,8 +549,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
           {state.chats === null || state.chats.length === 0 ? null : (
             <div key="search" class="searchfield input list-search">{icons.search()}
               <input type="search" name="filter" aria-label={say.common.searchChats} placeholder={say.common.search} autocomplete="off" maxlength={limits().nameChars}
-                value={state.filter} onInput={(e) => { state.filter = e.currentTarget.value; update(); loadFriends(); }}
-                onKeyDown={(e) => { if (e.key === 'Escape') { state.filter = ''; update(); } }} /></div>)}
+                value={state.filter} onInput={(e) => { state.filter = e.currentTarget.value; loadFriends(); }}
+                onKeyDown={(e) => { if (e.key === 'Escape') { state.filter = ''; } }} /></div>)}
           {state.chats === null || state.chats.length === 0 || state.filter.trim() !== '' ? null : <div key="filter" class="list-filter">{listFilter.control()}</div>}
           {pushOffer.view()}
           <ErrorBox failure={state.error} />
@@ -581,7 +583,18 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     deps.viewing?.(now);
   }
 
+  /** A drawing that has been asked for and not yet made. */
+  let waiting = false;
+  /** Draws the page once the code that changed something is done, however much it changed. */
   function update(): void {
+    if (waiting) return;
+    waiting = true;
+    queueMicrotask(() => { if (waiting) draw(); });
+  }
+
+  /** Draws the page now. */
+  function draw(): void {
+    waiting = false;
     dropExpired();
     render(view(), root);
     tellViewing();
@@ -661,7 +674,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   function toList(): void {
     voice.cancel();
     const leaving = state.openId;
-    const close = () => { if (state.openId === leaving) { state.openId = null; update(); } };
+    // Drawn at once: a phone's slide takes its picture of the page as this returns.
+    const close = () => { if (state.openId === leaving) { state.openId = null; draw(); } };
     if (leaving === null) close(); else slideThread('out', close);
   }
 
@@ -692,25 +706,20 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     t.stick = true;
     trimAtBottom(t);
     scroller.toEnd();
-    update();
   }
 
   function onScroll(id: string, box: HTMLElement): void {
     const t = threadOf(id);
-    const wasStuck = t.stick;
-    const hadNew = t.below;
     // The old rows go only once the reader rests at the end: taking them during a fling moves the list under it.
-    scroller.scrolled(t, box, () => { const before = t.messages; trimAtBottom(t); if (t.messages !== before) update(); });
+    scroller.scrolled(t, box, () => trimAtBottom(t));
     if (t.stick) t.below = 0;
     // The arrow to a mention goes once that message has come into view.
     const at = state.mentionAt.get(id);
     const target = at === undefined ? null : box.querySelector<HTMLElement>(`[data-msg="${at.id}"]`);
     if (target !== null) {
       const [row, view] = [target.getBoundingClientRect(), box.getBoundingClientRect()];
-      if (row.bottom > view.top && row.top < view.bottom) { state.mentionAt = without(state.mentionAt, id); update(); }
+      if (row.bottom > view.top && row.top < view.bottom) state.mentionAt = without(state.mentionAt, id);
     }
-    // The arrow to the end shows while you are away from it: the page is drawn again when that changes, not on every scroll.
-    if (wasStuck !== t.stick || hadNew !== t.below) update();
     if (t.stick) markRead(id);
   }
 
@@ -732,7 +741,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     t.jump = t.unreadAtOpen > 0;
     t.below = 0;
     picker.close();
-    update();
+    draw();   // at once: a phone's slide takes its picture of the page as this returns
     deps.clearNotifications?.(id);
     if (!t.loaded) void loadHistory(id);
     else if (behind.delete(id)) catchUp(id);
@@ -769,7 +778,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     t.hasMore = result.data.hasMore;
     t.cursor = Math.max(t.cursor, result.data.lastSeq);
     t.loaded = true;
-    update();
     markRead(id);
     void receipts.fetch(id);
     void refreshPins(id);
@@ -780,7 +788,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     const t = threadOf(id);
     const oldest = t.messages[0]?.seq;
     if (t.loading || oldest === undefined) return;
-    t.loading = true; update();
+    t.loading = true;
     const result = await api.history(id, oldest, to);
     t.loading = false;
     if (!result.ok) { handleFailure(result); return; }
@@ -788,7 +796,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     t.hasMore = result.data.hasMore;
     t.stick = false;
     scroller.keepPlace();
-    update();
   }
 
   /** Their one-to-one conversation (new friends have one already), opened. */
@@ -803,19 +810,17 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     const result = await api.conversations();
     if (!result.ok) { handleFailure(result); return; }
     const first = state.chats === null;
-    state.chats = result.data.map(named);
+    state.chats = result.data.map((c) => followed(named(c)));
     receipts.listed(state.chats);
     state.error = null;
     // An address that opens the page on a conversation that is not here (a typo, an old link, one left long ago) is no place to stay: the list, and the address says so.
     // (One that goes while it is open says so instead, as a group that ended.)
     if (first && state.openId !== null && chatOf(state.openId) === undefined) { state.openId = null; deps.nav.replace('/'); }
-    update();
   }
 
   function handleFailure(failure: Failure): void {
     if (failure.error === 'unauthorized') { go('/sign-in'); return; }
     state.error = failure;
-    update();
   }
 
   // ---- reading and the list
@@ -849,7 +854,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     c.mentioned = false;
     c.firstMentionSeq = null;
     c.firstMentionId = null;
-    update();
     void api.markRead(id, newest);
   }
 
@@ -917,10 +921,9 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
           if (conversation === state.openId && deps.visible() && !threadOf(conversation).stick && !state.mentionAt.has(conversation)) state.mentionAt = new Map(state.mentionAt).set(conversation, { id: message.id });
         }
         c.hidden = false;   // something new was said: a hidden conversation is back, as the server has it
-        state.chats = [c, ...(state.chats ?? []).filter((x) => x !== c)];
+        state.chats = [followed(c), ...(state.chats ?? []).filter((x) => x !== c)];
       }
     }
-    update();
     if (conversation === state.openId) markRead(conversation);
     if (event.kind === 'created' && (message.notice?.type === 'filesTrimmed' || message.notice?.type === 'messagesTrimmed')) afterTrim(conversation);
   }
@@ -938,7 +941,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       if (id === state.openId) void loadHistory(id);
     }
     if (id === state.openId && state.infoOpen) { void details.load(id, 'image'); void details.load(id, 'file'); }
-    update();
   }
 
   // ---- muting
@@ -955,7 +957,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     state.chats = (state.chats ?? []).filter((x) => x.id !== id);
     if (thread) { const t = threads.get(id); if (t !== undefined) { t.messages = []; t.pins = []; t.hasMore = false; t.loaded = false; } details.forget(id); }
     if (state.openId === id) { deps.nav.push('/'); state.openId = null; }
-    update();
   }
 
   /** Puts the open menu where it was asked for, after drawing (`menu.ts`). */
@@ -971,13 +972,12 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     const t = threadOf(id);
     t.pins = result.data.pins;
     if (t.pins.length <= 1) t.pinsOpen = false;
-    update();
   }
 
   async function setPin(m: Shown, on: boolean): Promise<void> {
     state.menu = null;
     const result = on ? await api.pin(m.conversationId, m.id) : await api.unpin(m.conversationId, m.id);
-    if (!result.ok) { state.error = result; update(); return; }
+    if (!result.ok) { state.error = result; return; }
     state.error = null;
     await refreshPins(m.conversationId);
   }
@@ -989,8 +989,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     let text: string;
     try { await navigator.clipboard.writeText(m.body); text = say.chat.copied; } catch { text = say.chat.copyFailed; }
     if (state.copyNote !== null) deps.timer.clear(state.copyNote.timer);
-    state.copyNote = { text, timer: deps.timer.set(() => { state.copyNote = null; update(); }, COPY_NOTE_MS) };
-    update();
+    state.copyNote = { text, timer: deps.timer.set(() => { state.copyNote = null; }, COPY_NOTE_MS) };
   }
 
 
@@ -999,7 +998,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     state.chats = (state.chats ?? []).filter((c) => c.id !== id);
     deps.nav.push('/');
     state.openId = null;
-    update();
     void refreshList();
   }
 
@@ -1023,7 +1021,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     void api.friends().then((result) => {
       if (!result.ok || state.filter.trim() === '') return;
       state.friends = result.data.friends;
-      update();
     });
   }
 
@@ -1051,14 +1048,13 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     }
     if (state.menu?.id === messageId) state.menu = null;
     search.forget(messageId);
-    update();
     void refreshList();
   }
 
   async function hide(m: Shown): Promise<void> {
     const result = await api.hideMessage(m.conversationId, m.id);
     state.menu = null;
-    if (!result.ok) { state.error = result; update(); return; }
+    if (!result.ok) { state.error = result; return; }
     state.error = null;
     drop(m.conversationId, m.id);
   }
@@ -1068,14 +1064,13 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   async function recall(m: Shown): Promise<void> {
     const result = await api.recall(m.conversationId, m.id);
     state.menu = null;
-    if (!result.ok) { state.error = result; update(); return; }
+    if (!result.ok) { state.error = result; return; }
     state.error = null;
     // Show it at once. The server's own "deleted" event follows and changes nothing more.
     const t = threads.get(m.conversationId);
     if (t !== undefined) t.messages = mergeMessages(t.messages, [{ ...m, body: '', deleted: true }]);
     const c = chatOf(m.conversationId);
     if (c?.lastMessage?.seq === m.seq) c.lastMessage = { ...c.lastMessage, body: '', deleted: true };
-    update();
   }
 
   deps.shares?.onShare((share) => forward.share(share));
@@ -1171,7 +1166,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       c.firstMentionSeq = null;
       c.firstMentionId = null;
       deps.clearNotifications?.(conversation);
-      update();
     },
     slow(conversation) {
       // Too many catch-up requests too fast: wait a moment and ask again from where this device really is (one wait per conversation).
@@ -1184,9 +1178,9 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       }, SLOW_RETRY_MS);
     },
     ended: () => go('/sign-in'),
-    replaced() { state.notice = say.chat.replaced; update(); },
+    replaced() { state.notice = say.chat.replaced; },
     // Not reconnecting on purpose: the page must reload, and the update bar says so; "reconnecting" would not be true.
-    tooOld() { state.offline = false; update(); },
+    tooOld() { state.offline = false; },
   };
 
   // Back from the information page (its own step in the history) only closes it.

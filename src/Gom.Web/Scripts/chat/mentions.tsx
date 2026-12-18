@@ -17,40 +17,39 @@ export interface MentionsContext {
 
 /** The "@" list in the message field of a group, and who was chosen from it for the message being written. */
 export function createMentions(page: Page, chat: MentionsContext) {
-  const { root, update } = page;
+  const { root } = page;
   /** The members chosen from the "@" list for the message being written, per conversation: who, and the name written for them. */
   const picked = new Map<string, Map<string, string>>();
 
   /** The "@" being typed in the message field: where it starts, what follows it, and which choice is lit. */
-  let mention: { conversation: string; at: number; query: string; sel: number } | null = null;
+  const mention$ = page.held<{ conversation: string; at: number; query: string; sel: number } | null>(null);
 
   // ---- mentions: the "@" list in the message field
 
   /** What the list offers: "@all" first (anyone in the group may use it), then the other members, narrowed by what is typed (no accents needed). */
   function mentionChoices(): Array<{ kind: 'all' } | { kind: 'member'; id: string; name: string; conversation: string }> {
-    if (mention === null) return [];
-    const q = mention.query;
-    const members = (chat.members(mention.conversation) ?? []).filter((p) => !p.isMe && matches(p.displayName, q));
+    if (mention$.value === null) return [];
+    const q = mention$.value.query;
+    const members = (chat.members(mention$.value.conversation) ?? []).filter((p) => !p.isMe && matches(p.displayName, q));
     return [...(matches(`all ${say.chat.mentionAll}`, q) ? [{ kind: 'all' as const }] : []),
-      ...members.slice(0, 8).map((p) => ({ kind: 'member' as const, id: p.id, name: p.displayName, conversation: mention!.conversation }))];
+      ...members.slice(0, 8).map((p) => ({ kind: 'member' as const, id: p.id, name: p.displayName, conversation: mention$.value!.conversation }))];
   }
 
   /** Opens the list when the caret is just after an "@" that begins a word (at the start, or after a space or punctuation), in a group; closes it otherwise. */
   function watchMention(field: HTMLTextAreaElement): void {
     const id = chat.openId();
-    if (id === null || chat.chat(id)?.kind !== 'group') { if (mention !== null) { mention = null; update(); } return; }
+    if (id === null || chat.chat(id)?.kind !== 'group') { if (mention$.value !== null) { mention$.value = null; } return; }
     const found = /(?:^|[\s(\[{"'.,;:!?])@([^\s@]{0,30})$/u.exec(field.value.slice(0, field.selectionStart));
-    if (found === null) { if (mention !== null) { mention = null; update(); } return; }
+    if (found === null) { if (mention$.value !== null) { mention$.value = null; } return; }
     const at = field.selectionStart - found[1]!.length - 1;
     chat.loadMembers(id);
-    mention = { conversation: id, at, query: found[1]!, sel: mention?.at === at ? mention.sel : 0 };
-    update();
+    mention$.value = { conversation: id, at, query: found[1]!, sel: mention$.value?.at === at ? mention$.value.sel : 0 };
   }
 
   /** Puts the choice in the words where the "@" was: "@" and the name (the server keeps it as a mention only while it is written so). */
   function pickMention(choice: { kind: 'all' } | { kind: 'member'; id: string; name: string }): void {
-    if (mention === null) return;
-    const { conversation, at } = mention;
+    if (mention$.value === null) return;
+    const { conversation, at } = mention$.value;
     const field = root.querySelector<HTMLTextAreaElement>('.composer textarea');
     if (field === null) return;
     const written = choice.kind === 'all' ? '@all' : `@${choice.name}`;
@@ -61,8 +60,8 @@ export function createMentions(page: Page, chat: MentionsContext) {
       chosen.set(choice.id, choice.name);
     }
     chat.setDraft(conversation, value);
-    mention = null;
-    update();
+    mention$.value = null;
+    page.flush();
     const caret = at + written.length + 1;
     field.focus();
     field.setSelectionRange(caret, caret);
@@ -79,8 +78,8 @@ export function createMentions(page: Page, chat: MentionsContext) {
 
   const mentionView = (): ComponentChildren => {
     const choices = mentionChoices();
-    if (mention === null || mention.conversation !== chat.openId() || choices.length === 0) return null;
-    const lit = Math.min(mention.sel, choices.length - 1);
+    if (mention$.value === null || mention$.value.conversation !== chat.openId() || choices.length === 0) return null;
+    const lit = Math.min(mention$.value.sel, choices.length - 1);
     return (
       <ul class="mention-pop" role="listbox" aria-label={say.chat.mentionList} data-mention-list="">{choices.map((ch, i) => (
         <li key={ch.kind === 'all' ? 'all' : ch.id} role="option" aria-selected={i === lit ? 'true' : 'false'}>
@@ -93,16 +92,15 @@ export function createMentions(page: Page, chat: MentionsContext) {
 
   /** The list's keys (arrows, Enter, Tab, Escape): true when the key was its own. */
   function onKey(e: KeyboardEvent): boolean {
-    if (mention !== null && !e.isComposing) {
+    if (mention$.value !== null && !e.isComposing) {
       const choices = mentionChoices();
       if (choices.length > 0 && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
         e.preventDefault();
-        mention.sel = (Math.min(mention.sel, choices.length - 1) + (e.key === 'ArrowDown' ? 1 : choices.length - 1)) % choices.length;
-        update();
+        mention$.value.sel = (Math.min(mention$.value.sel, choices.length - 1) + (e.key === 'ArrowDown' ? 1 : choices.length - 1)) % choices.length;
         return true;
       }
-      if (choices.length > 0 && (e.key === 'Enter' || e.key === 'Tab')) { e.preventDefault(); pickMention(choices[Math.min(mention.sel, choices.length - 1)]!); return true; }
-      if (e.key === 'Escape') { mention = null; update(); return true; }
+      if (choices.length > 0 && (e.key === 'Enter' || e.key === 'Tab')) { e.preventDefault(); pickMention(choices[Math.min(mention$.value.sel, choices.length - 1)]!); return true; }
+      if (e.key === 'Escape') { mention$.value = null; return true; }
     }
     return false;
   }

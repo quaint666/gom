@@ -1,4 +1,3 @@
-import { signal } from '@preact/signals';
 import type { User } from '../api.js';
 import { limits } from '../limits.js';
 import { say } from '../say.js';
@@ -46,8 +45,8 @@ export function createComposer(page: Page, chat: ComposerContext) {
   const { mentions, picker, tray, typing, voice } = chat;
 
   /** The "+" beside the message field: its two choices, pictures and videos or a file, in a small menu. */
-  const attachOpen = signal(false);
-  const closeAttach = (): void => { attachOpen.value = false; update(); };
+  const attachOpen = page.held(false);
+  const closeAttach = (): void => { attachOpen.value = false; };
 
   const field = (): HTMLTextAreaElement | null => root.querySelector<HTMLTextAreaElement>('.composer textarea');
 
@@ -123,7 +122,7 @@ export function createComposer(page: Page, chat: ComposerContext) {
       if (name !== undefined) known.set(who, name);
     }
     mentions.remember(m.conversationId, known);
-    update();
+    page.flush();
     field()?.focus();
   }
 
@@ -134,7 +133,7 @@ export function createComposer(page: Page, chat: ComposerContext) {
     const target = t.editing.id;
     const mentioned = mentions.ids(id, body);
     const result = mentioned.length > 0 ? await api.edit(id, target, body, mentioned) : await api.edit(id, target, body);
-    if (!result.ok) { chat.error(result); update(); return; }   // what was typed stays, so it can be tried again
+    if (!result.ok) { chat.error(result); return; }   // what was typed stays, so it can be tried again
     chat.error(null);
     t.editing = null;
     t.draft = '';
@@ -149,7 +148,7 @@ export function createComposer(page: Page, chat: ComposerContext) {
     const most = limits().quoteChars;
     t.replying = { id: m.id, sender: m.sender, snippet: body.length > most ? body.slice(0, most).join('') : m.body, ...(m.sticker ? { sticker: m.sticker } : {}),
       ...(m.attachments?.length ? { attachment: m.attachments[0]!.kind } : {}) };
-    update();
+    page.flush();
     field()?.focus();
   }
 
@@ -195,7 +194,7 @@ export function createComposer(page: Page, chat: ComposerContext) {
             {t.editing === null ? (
               <>
                 <button class="ib attach" type="button" data-plus="" aria-label={say.chat.plus} aria-haspopup="menu" aria-expanded={attachOpen.value ? 'true' : 'false'}
-                  onClick={() => { attachOpen.value = !attachOpen.value; update(); }}>{icons.plus()}</button>
+                  onClick={() => { attachOpen.value = !attachOpen.value; }}>{icons.plus()}</button>
                 {attachOpen.value ? (
                   <>
                     <div class="scrim" data-attach-scrim="" onClick={closeAttach} />
@@ -213,7 +212,7 @@ export function createComposer(page: Page, chat: ComposerContext) {
               <textarea name="message" rows={1} data-kept="" aria-label={say.chat.typeMessage} placeholder={say.chat.typeMessage} autocomplete="off" enterkeyhint="enter"
                 value={t.draft} onInput={onDraft} onKeyDown={onKey} onClick={(e) => mentions.watch(e.currentTarget)}
                 onKeyUp={(e) => { if (e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End') mentions.watch(e.currentTarget); }} onPaste={(e) => tray.paste(e)}
-                onFocus={() => { if (picker.isOpen()) { picker.close(); update(); } }} />
+                onFocus={() => { if (picker.isOpen()) { picker.close(); } }} />
               {t.editing === null ? picker.button() : null}
             </div>
             {voice.offered(t) ? <button key="voice" class="send" type="button" data-voice="" aria-label={say.chat.recordVoice} onClick={() => { if (micHeld === null) void voice.start(id); }}>{icons.mic()}</button>

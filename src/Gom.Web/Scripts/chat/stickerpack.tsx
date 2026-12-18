@@ -22,35 +22,32 @@ export interface StickerPackContext {
  * gone (the owner removed its pack) says so where the picture was.
  */
 export function createStickerPack(page: Page, chat: StickerPackContext) {
-  const { root, api, update } = page;
-  let sheet: { sticker: string; message: string; conversation: string; pack: FoundPack | null; error: Failure | 'gone' | null; busy: boolean } | null = null;
+  const { root, api } = page;
+  const sheet$ = page.held<{ sticker: string; message: string; conversation: string; pack: FoundPack | null; error: Failure | 'gone' | null; busy: boolean } | null>(null);
   /** The codes whose picture was not there to draw (the owner removed its pack). */
-  const removed = new Set<string>();
+  const removed = page.held.set<string>();
 
-  const close = () => dismissDialog(root.querySelector('[data-pack-sheet]'), () => { sheet = null; update(); });
+  const close = () => dismissDialog(root.querySelector('[data-pack-sheet]'), () => { sheet$.value = null; });
 
   async function open(code: string, message: string, conversation: string): Promise<void> {
-    sheet = { sticker: code.slice(2), message, conversation, pack: null, error: null, busy: false };
-    update();
+    sheet$.value = { sticker: code.slice(2), message, conversation, pack: null, error: null, busy: false };
     const result = await api.packOfSticker(code.slice(2), message);
-    if (sheet === null || sheet.message !== message) return;
-    if (result.ok) sheet.pack = result.data; else sheet.error = result.status === 404 ? 'gone' : result;
-    update();
+    if (sheet$.value === null || sheet$.value.message !== message) return;
+    if (result.ok) sheet$.value.pack = result.data; else sheet$.value.error = result.status === 404 ? 'gone' : result;
   }
 
   async function toggleSaved(): Promise<void> {
-    if (sheet === null || sheet.pack === null || sheet.busy) return;
-    const s = sheet; const pack = s.pack!;
-    s.busy = true; update();
+    if (sheet$.value === null || sheet$.value.pack === null || sheet$.value.busy) return;
+    const s = sheet$.value; const pack = s.pack!;
+    s.busy = true;
     const result = pack.saved ? await api.unsaveStickerPack(pack.id) : await api.saveStickerPack(pack.id, s.sticker, s.message);
     s.busy = false;
     if (result.ok) pack.saved = !pack.saved; else s.error = result;
-    update();
   }
 
   const sheetView = () => {
-    if (sheet === null) return null;
-    const s = sheet; const p = s.pack;
+    if (sheet$.value === null) return null;
+    const s = sheet$.value; const p = s.pack;
     const known = p !== null;
     const tile = (code: string) => <button key={code} class="stk-pick" type="button" data-send-sticker={code} disabled={!known || !(p.mine || p.saved || p.standard)}
       aria-label={say.chat.sendSticker('')} onClick={() => { chat.send(s.conversation, code); close(); }}><img src={stickerUrl(code)} alt="" loading="lazy" width="56" height="56" draggable={false} /></button>;
@@ -74,13 +71,13 @@ export function createStickerPack(page: Page, chat: StickerPackContext) {
       </dialog>
     );
   };
-  const view = () => sheet === null ? null : sheetView();
+  const view = () => sheet$.value === null ? null : sheetView();
 
   return {
     open: (code: string, message: string, conversation: string) => void open(code, message, conversation),
     view,
     /** A sticker's picture was not there: say so where it was. */
     gone: (code: string): boolean => removed.has(code),
-    markGone: (code: string): void => { if (!removed.has(code)) { removed.add(code); update(); } },
+    markGone: (code: string): void => { if (!removed.has(code)) { removed.add(code); } },
   };
 }

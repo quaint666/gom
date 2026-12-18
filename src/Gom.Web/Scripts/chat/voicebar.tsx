@@ -19,8 +19,8 @@ export interface VoiceContext {
 
 /** Recording a voice message: the microphone button's rule, the bar that takes the composer's place, and the recorder. */
 export function createVoiceBar(page: Page, chat: VoiceContext) {
-  const { deps, update } = page;
-  let recording: VoiceRecording | null = null;
+  const { deps } = page;
+  const recording$ = page.held<VoiceRecording | null>(null);
 
   // ---- voice messages
 
@@ -39,49 +39,43 @@ export function createVoiceBar(page: Page, chat: VoiceContext) {
 
   /** Asks for the microphone and starts recording in this conversation; a "no" says why, in words. */
   async function startVoice(id: string): Promise<void> {
-    if (recording !== null || deps.recordVoice === undefined || chat.thread(id).editing !== null) return;
+    if (recording$.value !== null || deps.recordVoice === undefined || chat.thread(id).editing !== null) return;
     const r: VoiceRecording = { conversation: id, recorder: null, seconds: 0, timer: null };
-    recording = r;
+    recording$.value = r;
     chat.closePanels();
-    update();
     const started = await deps.recordVoice();
-    if (recording !== r) { if (typeof started !== 'string') started.cancel(); return; }   // thrown away while the browser was asking
+    if (recording$.value !== r) { if (typeof started !== 'string') started.cancel(); return; }   // thrown away while the browser was asking
     if (typeof started === 'string') {
-      recording = null;
+      recording$.value = null;
       chat.note(started === 'denied' ? say.chat.micDenied : say.chat.voiceUnsupported);
-      update();
       return;
     }
     r.recorder = started;
     r.timer = deps.timer.set(tick, 1000);
-    update();
     function tick(): void {
-      if (recording !== r) return;
+      if (recording$.value !== r) return;
       r.seconds++;
       if (r.seconds >= VOICE_SECONDS) { void finishVoice(); return; }
       r.timer = deps.timer.set(tick, 1000);
-      update();
     }
   }
 
   function cancelVoice(): void {
-    const r = recording;
+    const r = recording$.value;
     if (r === null) return;
-    recording = null;
+    recording$.value = null;
     if (r.timer !== null) deps.timer.clear(r.timer);
     r.recorder?.cancel();
-    update();
   }
 
   /** Stops recording and sends it: it goes up through the tray, so a failure there can be tried again, and is sent once it is up. */
   async function finishVoice(): Promise<void> {
-    const r = recording;
+    const r = recording$.value;
     if (r === null || r.recorder === null) return;
-    recording = null;
+    recording$.value = null;
     if (r.timer !== null) deps.timer.clear(r.timer);
-    update();
     const sound = await r.recorder.stop();
-    if (sound === null) { chat.note(say.chat.voiceFailed); update(); return; }
+    if (sound === null) { chat.note(say.chat.voiceFailed); return; }
     const name = say.chat.voiceFileName(voiceStamp(deps.now()));
     chat.send(r.conversation, name, new File([sound], name, { type: 'audio/wav' }));
   }
@@ -89,7 +83,7 @@ export function createVoiceBar(page: Page, chat: VoiceContext) {
   return {
     offered: voiceOffered,
     /** The recording going on, if any. */
-    current: (): VoiceRecording | null => recording,
+    current: (): VoiceRecording | null => recording$.value,
     bar: recordingBar,
     start: startVoice,
     cancel: cancelVoice,

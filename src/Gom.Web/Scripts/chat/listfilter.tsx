@@ -12,15 +12,15 @@ export interface ListFilterContext {
 
 /** "All | Unread" above the chat list. */
 export function createListFilter(page: Page, chat: ListFilterContext) {
-  let shown: 'all' | 'unread' = 'all';
+  const shown$ = page.held<'all' | 'unread'>('all');
 
   return {
     control: () => (
-      <Segmented<'all' | 'unread'> name="chats-shown" label={say.chat.chatsShown} value={shown}
-        options={[['all', say.chat.allChats], ['unread', say.chat.unreadChats]]} onChange={(value) => { shown = value; page.update(); }} />
+      <Segmented<'all' | 'unread'> name="chats-shown" label={say.chat.chatsShown} value={shown$.value}
+        options={[['all', say.chat.allChats], ['unread', say.chat.unreadChats]]} onChange={(value) => { shown$.value = value; }} />
     ),
     /** The unread ones while only they are asked for, else null. The open one stays: opening it must not take it from the list. */
-    unread: (): Conversation[] | null => shown === 'all' ? null
+    unread: (): Conversation[] | null => shown$.value === 'all' ? null
       : chat.chats().filter((c) => c.unread > 0 || c.markedUnread === true || c.id === chat.openId()),
   };
 }

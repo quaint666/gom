@@ -1,3 +1,4 @@
+import type { Held } from '../view/held.js';
 import type { ComponentChildren, VNode } from 'preact';
 import type { Api, BanRow, Conversation, Failure, GroupMember, JoinRequestRow, Person } from '../api.js';
 import * as icons from '../view/icons.js';
@@ -16,6 +17,7 @@ import { chooseCrop } from '../crop.js';
 export interface InfoPaneContext {
   root: HTMLElement;
   api: Api;
+  held: Held;
   update(): void;
   /** A person's card, from a tap on a member. */
   openCard(userId: string): void;
@@ -59,27 +61,27 @@ type Dialog =
  * disappearing messages (not the channel). Nothing here leaves the conversation.
  */
 export function createInfoPane(ctx: InfoPaneContext) {
-  let current = '';
-  let sub: Sub | null = null;
-  let dialog: Dialog | null = null;
-  let menuFor: { id: string; at: { x: number; y: number } } | null = null;
-  let pictureMenu: { at: { x: number; y: number } } | null = null;
-  let friends: Person[] | null = null;
-  let busy = false;
-  let error: Failure | null = null;
-  let status = '';
+  const current$ = ctx.held('');
+  const sub$ = ctx.held<Sub | null>(null);
+  const dialog$ = ctx.held<Dialog | null>(null);
+  const menuFor$ = ctx.held<{ id: string; at: { x: number; y: number } } | null>(null);
+  const pictureMenu$ = ctx.held<{ at: { x: number; y: number } } | null>(null);
+  const friends$ = ctx.held<Person[] | null>(null);
+  const busy$ = ctx.held(false);
+  const error$ = ctx.held<Failure | null>(null);
+  const status$ = ctx.held('');
   /** What waits for the leader or a deputy: who asked to be added, and who may not come back. */
-  let requests: JoinRequestRow[] = [];
-  let bans: BanRow[] = [];
+  const requests$ = ctx.held<JoinRequestRow[]>([]);
+  const bans$ = ctx.held<BanRow[]>([]);
   let loadedFor = '';
   /** The group's card (a dialog over the thread, opened from the header's picture or name) is open. */
-  let cardOpen = false;
+  const cardOpen$ = ctx.held(false);
 
-  const reset = (id: string) => { current = id; cardOpen = false; sub = null; dialog = null; menuFor = null; pictureMenu = null; friends = null; busy = false; error = null; status = ''; requests = []; bans = []; loadedFor = ''; };
+  const reset = (id: string) => { current$.value = id; cardOpen$.value = false; sub$.value = null; dialog$.value = null; menuFor$.value = null; pictureMenu$.value = null; friends$.value = null; busy$.value = false; error$.value = null; status$.value = ''; requests$.value = []; bans$.value = []; loadedFor = ''; };
   const mine = (id: string) => ctx.members(id)?.find((m) => m.isMe);
   /** The panel and the card show one conversation at a time: this one now (and what waits for a leader or deputy loads once the members are known). */
   const prepare = (c: Conversation) => {
-    if (c.id !== current) reset(c.id);
+    if (c.id !== current$.value) reset(c.id);
     if (c.kind === 'group' && loadedFor !== c.id && mayEdit(c.id)) void loadManage(c.id);
   };
   const leads = (id: string) => mine(id)?.role === 'leader';
@@ -94,29 +96,27 @@ export function createInfoPane(ctx: InfoPaneContext) {
   async function loadManage(id: string): Promise<void> {
     loadedFor = id;
     const [rq, bn] = await Promise.all([ctx.api.joinRequests(id), ctx.api.bans(id)]);
-    if (current !== id) return;
-    requests = rq.ok ? rq.data.requests : [];
-    bans = bn.ok ? bn.data.bans : [];
-    ctx.update();
+    if (current$.value !== id) return;
+    requests$.value = rq.ok ? rq.data.requests : [];
+    bans$.value = bn.ok ? bn.data.bans : [];
   }
 
   /** Runs a change on the server, then shows the group as it now is; a failure stays in view (in the dialog if one is open). */
   async function run(id: string, call: () => Promise<{ ok: true } | Failure>): Promise<boolean> {
-    busy = true; error = null; ctx.update();
+    busy$.value = true; error$.value = null;
     const result = await call();
-    busy = false;
-    if (!result.ok) { error = result; ctx.update(); return false; }
+    busy$.value = false;
+    if (!result.ok) { error$.value = result; return false; }
     const fresh = await ctx.api.groupMembers(id);
     if (fresh.ok) ctx.setMembers(id, fresh.data);
     await ctx.refreshList();
     if (mayEdit(id)) await loadManage(id);
-    ctx.update();
     return true;
   }
 
-  const close = () => dismissDialog(ctx.root.querySelector('[data-group-dialog]'), () => { dialog = null; error = null; ctx.update(); });
+  const close = () => dismissDialog(ctx.root.querySelector('[data-group-dialog]'), () => { dialog$.value = null; error$.value = null; });
   /** A menu opened where it was asked for: it places itself there and takes the keyboard (view/menu.tsx). */
-  const closeMenus = () => { menuFor = null; pictureMenu = null; ctx.update(); };
+  const closeMenus = () => { menuFor$.value = null; pictureMenu$.value = null; };
 
   const roleTag = (m: GroupMember) => m.role === 'leader' ? <span class="tag" data-role="leader">{say.common.leader}</span>
     : m.role === 'deputy' ? <span class="tag" data-role="deputy">{say.common.deputy}</span> : null;
@@ -132,12 +132,12 @@ export function createInfoPane(ctx: InfoPaneContext) {
   }
 
   const pictureMenuView = (c: Conversation) => {
-    if (pictureMenu === null) return null;
+    if (pictureMenu$.value === null) return null;
     return (
-      <RowMenu label={say.settings.changePicture} at={pictureMenu.at} onClose={closeMenus}>
-        <MenuItem attr="group-picture-choose" icon={icons.camera()} label={c.avatar ? say.settings.changePicture : say.settings.choosePicture} run={() => { pictureMenu = null; ctx.update(); picking(); }} />
+      <RowMenu label={say.settings.changePicture} at={pictureMenu$.value.at} onClose={closeMenus}>
+        <MenuItem attr="group-picture-choose" icon={icons.camera()} label={c.avatar ? say.settings.changePicture : say.settings.choosePicture} run={() => { pictureMenu$.value = null; picking(); }} />
         {c.avatar ? <MenuItem attr="group-picture-remove" icon={icons.trash()} label={say.settings.removePicture} danger run={() => {
-          pictureMenu = null;
+          pictureMenu$.value = null;
           void run(c.id, () => ctx.api.removeGroupAvatar(c.id).then((r) => r.ok ? { ok: true as const } : r));
         }} /> : null}
       </RowMenu>
@@ -155,8 +155,8 @@ export function createInfoPane(ctx: InfoPaneContext) {
         {edit ? (
           <>
             <button class="gtop-cam" type="button" data-group-picture="" aria-haspopup="menu" aria-label={c.avatar ? say.settings.changePicture : say.settings.choosePicture}
-              onClick={(e) => { pictureMenu = { at: menuPoint(e) }; ctx.update(); }}>{icons.camera()}</button>
-            <input class="file-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif" data-group-picture-file="" disabled={busy} tabIndex={-1} aria-hidden="true"
+              onClick={(e) => { pictureMenu$.value = { at: menuPoint(e) }; }}>{icons.camera()}</button>
+            <input class="file-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif" data-group-picture-file="" disabled={busy$.value} tabIndex={-1} aria-hidden="true"
               onChange={(e) => { const input = e.currentTarget; const file = input.files?.[0]; input.value = ''; if (file) void setPicture(c, file); }} />
           </>) : null}
       </div>
@@ -166,7 +166,7 @@ export function createInfoPane(ctx: InfoPaneContext) {
   const top = (c: Conversation) => (
     <div class="info-top gtop" data-group-top="">
       {mayEdit(c.id) ? <button class="ib gtop-edit" type="button" data-group-rename="" aria-label={say.chat.renameGroup}
-        onClick={() => { dialog = { kind: 'rename', draft: c.title ?? '' }; error = null; ctx.update(); }}>{icons.pencil()}</button> : null}
+        onClick={() => { dialog$.value = { kind: 'rename', draft: c.title ?? '' }; error$.value = null; }}>{icons.pencil()}</button> : null}
       {pictureBlock(c)}
       <h2 data-group-name="">{c.title ?? '…'}</h2>
       <small>{say.common.members(c.memberCount ?? 0)}</small>
@@ -193,8 +193,8 @@ export function createInfoPane(ctx: InfoPaneContext) {
       {ctx.actions(c)}
       {ctx.pins(c)}
       <ul class="nav gnav" data-group-rows="">
-        {row('media', icons.image(), say.chat.mediaRow, null, () => { sub = 'media'; ctx.update(); })}
-        {c.kind === 'announce' ? null : row('disappear', icons.clock(), say.chat.disappear, c.disappearSeconds == null ? say.chat.disappearOffChoice : say.chat.lasts(c.disappearSeconds), () => { sub = 'disappear'; ctx.update(); })}
+        {row('media', icons.image(), say.chat.mediaRow, null, () => { sub$.value = 'media'; })}
+        {c.kind === 'announce' ? null : row('disappear', icons.clock(), say.chat.disappear, c.disappearSeconds == null ? say.chat.disappearOffChoice : say.chat.lasts(c.disappearSeconds), () => { sub$.value = 'disappear'; })}
         {c.kind === 'direct' && c.peer !== null && !c.peer.deleted ? <li><button class="danger" type="button" data-info-block="" onClick={() => ctx.block(c)}>
           <span class="lead-i">{icons.block()}</span><span class="t"><b>{say.common.block}</b></span><span class="chev">{icons.chevron()}</span></button></li> : null}
       </ul>
@@ -210,11 +210,11 @@ export function createInfoPane(ctx: InfoPaneContext) {
         {ctx.actions(c)}
         {ctx.pins(c)}
         <ul class="nav gnav" data-group-rows="">
-          {row('members', icons.users(), say.chat.membersHeading, String(members?.length ?? c.memberCount ?? 0), () => { sub = 'members'; ctx.update(); })}
-          {row('media', icons.image(), say.chat.mediaRow, null, () => { sub = 'media'; ctx.update(); })}
-          {row('disappear', icons.clock(), say.chat.disappear, off ? say.chat.disappearOffChoice : say.chat.lasts(c.disappearSeconds!), () => { sub = 'disappear'; ctx.update(); })}
-          {mayEdit(c.id) ? row('manage', icons.shield(), say.chat.manageGroup, null, () => { sub = 'manage'; ctx.update(); }, false, requests.length) : null}
-          {row('leave', icons.signOut(), say.common.leaveGroup, null, () => { dialog = { kind: 'leave' }; error = null; ctx.update(); }, true)}
+          {row('members', icons.users(), say.chat.membersHeading, String(members?.length ?? c.memberCount ?? 0), () => { sub$.value = 'members'; })}
+          {row('media', icons.image(), say.chat.mediaRow, null, () => { sub$.value = 'media'; })}
+          {row('disappear', icons.clock(), say.chat.disappear, off ? say.chat.disappearOffChoice : say.chat.lasts(c.disappearSeconds!), () => { sub$.value = 'disappear'; })}
+          {mayEdit(c.id) ? row('manage', icons.shield(), say.chat.manageGroup, null, () => { sub$.value = 'manage'; }, false, requests$.value.length) : null}
+          {row('leave', icons.signOut(), say.common.leaveGroup, null, () => { dialog$.value = { kind: 'leave' }; error$.value = null; }, true)}
         </ul>
       </>
     );
@@ -234,8 +234,8 @@ export function createInfoPane(ctx: InfoPaneContext) {
         {m.isMe ? <div class="gm-main">{inside}</div>
           : <button class="gm-main" type="button" data-open-card={m.id} onClick={() => ctx.openCard(m.id)}>{inside}</button>}
         <span class="gm-slot">{manages(c.id, m) ? <button class="ib" type="button" data-manage={m.id} aria-haspopup="menu" aria-label={say.group.manage(m.displayName)}
-          aria-expanded={menuFor?.id === m.id ? 'true' : 'false'}
-          onClick={(e) => { menuFor = { id: m.id, at: menuPoint(e) }; ctx.update(); }}>{icons.more()}</button> : null}</span>
+          aria-expanded={menuFor$.value?.id === m.id ? 'true' : 'false'}
+          onClick={(e) => { menuFor$.value = { id: m.id, at: menuPoint(e) }; }}>{icons.more()}</button> : null}</span>
       </li>
     );
   };
@@ -244,20 +244,20 @@ export function createInfoPane(ctx: InfoPaneContext) {
     <>
       <button class="gadd" type="button" data-group-add="" onClick={() => void openAdd()}>
         <span class="lead-i">{icons.users()}</span><b>{say.chat.addPeople}</b></button>
-      {status === '' ? null : <p class="hint" role="status" data-add-status="">{status}</p>}
+      {status$.value === '' ? null : <p class="hint" role="status" data-add-status="">{status$.value}</p>}
       <ul class="info-list gmembers">{(ctx.members(c.id) ?? []).map((m) => memberRow(c, m))}</ul>
     </>
   );
 
   const memberMenu = (c: Conversation) => {
-    const m = menuFor === null ? undefined : ctx.members(c.id)?.find((x) => x.id === menuFor!.id);
+    const m = menuFor$.value === null ? undefined : ctx.members(c.id)?.find((x) => x.id === menuFor$.value!.id);
     if (m === undefined || !manages(c.id, m)) return null;
     return (
-      <RowMenu key={m.id} label={say.group.manage(m.displayName)} at={menuFor!.at} onClose={closeMenus}>
-        {leads(c.id) && m.role === 'member' ? <MenuItem attr="make-deputy" icon={icons.shield()} label={say.group.makeDeputy} run={() => { menuFor = null; void run(c.id, () => ctx.api.setRole(c.id, m.id, 'deputy')); }} /> : null}
-        {leads(c.id) && m.role === 'deputy' ? <MenuItem attr="drop-deputy" icon={icons.userMinus()} label={say.group.dropDeputy} run={() => { menuFor = null; void run(c.id, () => ctx.api.setRole(c.id, m.id, 'member')); }} /> : null}
-        {leads(c.id) ? <MenuItem attr="hand-over" icon={icons.key()} label={say.group.handOver} run={() => { menuFor = null; dialog = { kind: 'ask', ask: 'handover', member: m, ban: false }; error = null; ctx.update(); }} /> : null}
-        <MenuItem attr="remove" icon={icons.close()} label={say.group.remove} danger run={() => { menuFor = null; dialog = { kind: 'ask', ask: 'remove', member: m, ban: false }; error = null; ctx.update(); }} />
+      <RowMenu key={m.id} label={say.group.manage(m.displayName)} at={menuFor$.value!.at} onClose={closeMenus}>
+        {leads(c.id) && m.role === 'member' ? <MenuItem attr="make-deputy" icon={icons.shield()} label={say.group.makeDeputy} run={() => { menuFor$.value = null; void run(c.id, () => ctx.api.setRole(c.id, m.id, 'deputy')); }} /> : null}
+        {leads(c.id) && m.role === 'deputy' ? <MenuItem attr="drop-deputy" icon={icons.userMinus()} label={say.group.dropDeputy} run={() => { menuFor$.value = null; void run(c.id, () => ctx.api.setRole(c.id, m.id, 'member')); }} /> : null}
+        {leads(c.id) ? <MenuItem attr="hand-over" icon={icons.key()} label={say.group.handOver} run={() => { menuFor$.value = null; dialog$.value = { kind: 'ask', ask: 'handover', member: m, ban: false }; error$.value = null; }} /> : null}
+        <MenuItem attr="remove" icon={icons.close()} label={say.group.remove} danger run={() => { menuFor$.value = null; dialog$.value = { kind: 'ask', ask: 'remove', member: m, ban: false }; error$.value = null; }} />
       </RowMenu>
     );
   };
@@ -269,27 +269,27 @@ export function createInfoPane(ctx: InfoPaneContext) {
       {leads(c.id) ? <label class="gswitch" data-approval-switch=""><input type="checkbox" data-join-approval="" checked={c.joinApproval === true}
         onChange={(e) => { const on = e.currentTarget.checked; void run(c.id, () => ctx.api.setJoinApproval(c.id, on)); }} />
         <span>{say.group.approvalSwitch}</span></label> : null}
-      {requests.length === 0 && bans.length === 0 ? <p class="hint" data-manage-empty="">{say.chat.manageEmpty}</p> : null}
-      {requests.length === 0 ? null : (
+      {requests$.value.length === 0 && bans$.value.length === 0 ? <p class="hint" data-manage-empty="">{say.chat.manageEmpty}</p> : null}
+      {requests$.value.length === 0 ? null : (
         <>
           <h3>{say.group.waiting}</h3>
-          <ul class="info-list gmembers" data-requests="">{requests.map((r) => (
+          <ul class="info-list gmembers" data-requests="">{requests$.value.map((r) => (
             <li key={r.id} class="gm gm-ask" data-request={r.id}>
               <span class="gm-text"><b class="gm-name">{r.displayName}</b><small>{say.group.wantsToAdd(r.by.displayName)}</small>
-                <span class="gm-btns"><button class="btn small" type="button" data-approve="" disabled={busy} onClick={() => void run(c.id, () => ctx.api.approveRequest(c.id, r.id))}>{say.group.approve}</button>
-                  <button class="btn secondary small" type="button" data-decline="" disabled={busy} onClick={() => void run(c.id, () => ctx.api.declineRequest(c.id, r.id))}>{say.group.decline}</button></span></span>
+                <span class="gm-btns"><button class="btn small" type="button" data-approve="" disabled={busy$.value} onClick={() => void run(c.id, () => ctx.api.approveRequest(c.id, r.id))}>{say.group.approve}</button>
+                  <button class="btn secondary small" type="button" data-decline="" disabled={busy$.value} onClick={() => void run(c.id, () => ctx.api.declineRequest(c.id, r.id))}>{say.group.decline}</button></span></span>
             </li>))}</ul>
         </>)}
-      {bans.length === 0 ? null : (
+      {bans$.value.length === 0 ? null : (
         <>
           <h3>{say.group.banned}</h3>
-          <ul class="info-list gmembers" data-bans="">{bans.map((b) => (
+          <ul class="info-list gmembers" data-bans="">{bans$.value.map((b) => (
             <li key={b.id} class="gm" data-ban-row={b.id}>
               <span class="gm-main"><span class="gm-text"><b class="gm-name">{b.displayName}</b></span></span>
-              {leads(c.id) ? <button class="btn secondary small" type="button" data-unban="" disabled={busy} onClick={() => void run(c.id, () => ctx.api.unban(c.id, b.id))}>{say.group.unban}</button> : null}
+              {leads(c.id) ? <button class="btn secondary small" type="button" data-unban="" disabled={busy$.value} onClick={() => void run(c.id, () => ctx.api.unban(c.id, b.id))}>{say.group.unban}</button> : null}
             </li>))}</ul>
         </>)}
-      {leads(c.id) ? <ul class="nav gnav"><li><button class="danger" type="button" data-disband="" onClick={() => { dialog = { kind: 'disband' }; error = null; ctx.update(); }}>
+      {leads(c.id) ? <ul class="nav gnav"><li><button class="danger" type="button" data-disband="" onClick={() => { dialog$.value = { kind: 'disband' }; error$.value = null; }}>
         <span class="lead-i">{icons.trash()}</span><span class="t"><b>{say.group.disband}</b></span><span class="chev">{icons.chevron()}</span></button></li></ul> : null}
     </>
   );
@@ -298,7 +298,7 @@ export function createInfoPane(ctx: InfoPaneContext) {
     <>
       <p class="hint">{say.group.disbandNote}</p>
       <div class="gd-foot"><button class="btn secondary" type="button" data-cancel-sure="" onClick={close}>{say.common.cancel}</button>
-        <button class="btn danger" type="button" data-confirm-sure="" onClick={() => { dialog = null; ctx.update(); void ctx.disband(c.id); }}>{say.group.disband}</button></div>
+        <button class="btn danger" type="button" data-confirm-sure="" onClick={() => { dialog$.value = null; void ctx.disband(c.id); }}>{say.group.disband}</button></div>
     </>
   ));
 
@@ -306,26 +306,24 @@ export function createInfoPane(ctx: InfoPaneContext) {
 
   /** Each kind of dialog is its own element (the key), so one that replaces another opens afresh. */
   const dlg = (label: string, body: ComponentChildren) => (
-    <dialog key={dialog?.kind} class="pcard gdlg" aria-labelledby="gd-title" data-group-dialog="" data-modal="" onClose={close} onClick={ctx.outside(close)}>
+    <dialog key={dialog$.value?.kind} class="pcard gdlg" aria-labelledby="gd-title" data-group-dialog="" data-modal="" onClose={close} onClick={ctx.outside(close)}>
       <div class="pcard-head gd-head"><h2 id="gd-title">{label}</h2>
         <button class="ib" type="button" data-gd-close="" aria-label={say.common.close} onClick={close}>{icons.close()}</button></div>
-      <ErrorBox failure={error} />{body}
+      <ErrorBox failure={error$.value} />{body}
     </dialog>
   );
 
   async function openAdd(): Promise<void> {
-    dialog = { kind: 'add', picked: new Set(), query: '' }; error = null;
-    ctx.update();
-    if (friends !== null) return;
+    dialog$.value = { kind: 'add', picked: new Set(), query: '' }; error$.value = null;
+    if (friends$.value !== null) return;
     const result = await ctx.api.friends();
-    if (result.ok) friends = result.data.friends; else error = result;
-    ctx.update();
+    if (result.ok) friends$.value = result.data.friends; else error$.value = result;
   }
 
   /** Your friends who are not in the group yet (a member shows with a Gom ID, so the Gom ID is how we tell). */
   const addable = (id: string): Person[] => {
     const inside = new Set((ctx.members(id) ?? []).map((m) => m.gomId).filter((g): g is string => g !== null));
-    return (friends ?? []).filter((f) => !inside.has(f.gomId));
+    return (friends$.value ?? []).filter((f) => !inside.has(f.gomId));
   };
 
   async function addPicked(c: Conversation, d: Extract<Dialog, { kind: 'add' }>): Promise<void> {
@@ -339,9 +337,8 @@ export function createInfoPane(ctx: InfoPaneContext) {
       return { ok: true as const };
     });
     if (!ok) return;
-    status = pending ? say.group.askedApproval : '';
-    dialog = null;
-    ctx.update();
+    status$.value = pending ? say.group.askedApproval : '';
+    dialog$.value = null;
   }
 
   const addDialog = (c: Conversation, d: Extract<Dialog, { kind: 'add' }>) => {
@@ -349,10 +346,10 @@ export function createInfoPane(ctx: InfoPaneContext) {
     const shown = all.filter((f) => d.query.trim() === '' || matches(`${f.displayName} ${f.gomId}`, d.query));
     return dlg(say.chat.addPeople, (
       <>
-        {friends === null && error === null ? <p class="hint" role="status">{say.common.loading}</p> : all.length === 0 && friends !== null ? <p class="hint" data-add-none="">{say.chat.addNone}</p> : (
+        {friends$.value === null && error$.value === null ? <p class="hint" role="status">{say.common.loading}</p> : all.length === 0 && friends$.value !== null ? <p class="hint" data-add-none="">{say.chat.addNone}</p> : (
           <>
             <div class="gsearch">{icons.search()}<input type="search" data-add-search="" autocomplete="off" placeholder={say.chat.addSearch} aria-label={say.chat.addSearch}
-              value={d.query} onInput={(e) => { d.query = e.currentTarget.value; ctx.update(); }} /></div>
+              value={d.query} onInput={(e) => { d.query = e.currentTarget.value; }} /></div>
             <ul class="info-list gpick">{shown.map((f) => (
               <li key={f.gomId}><label class="gpick-row" data-addable={f.gomId}>
                 <Avatar name={f.displayName} small picture={f.avatar} />
@@ -362,7 +359,7 @@ export function createInfoPane(ctx: InfoPaneContext) {
           </>)}
         {c.joinApproval ? <p class="hint">{say.chat.addNeedsApproval}</p> : null}
         <div class="gd-foot"><button class="btn secondary" type="button" data-gd-cancel="" onClick={close}>{say.common.cancel}</button>
-          <button class="btn" type="button" data-add-confirm="" disabled={busy || d.picked.size === 0} onClick={() => void addPicked(c, d)}>{d.picked.size === 0 ? say.group.add : say.chat.addConfirm(d.picked.size)}</button></div>
+          <button class="btn" type="button" data-add-confirm="" disabled={busy$.value || d.picked.size === 0} onClick={() => void addPicked(c, d)}>{d.picked.size === 0 ? say.group.add : say.chat.addConfirm(d.picked.size)}</button></div>
       </>
     ));
   };
@@ -371,16 +368,16 @@ export function createInfoPane(ctx: InfoPaneContext) {
     const wanted = d.draft.trim();
     const save = async (e: Event) => {
       e.preventDefault();
-      if (busy || wanted === '' || wanted === c.title) return;
-      if (await run(c.id, () => ctx.api.renameGroup(c.id, wanted))) { dialog = null; ctx.update(); }
+      if (busy$.value || wanted === '' || wanted === c.title) return;
+      if (await run(c.id, () => ctx.api.renameGroup(c.id, wanted))) { dialog$.value = null; }
     };
     return dlg(say.chat.renameGroup, (
       <form data-rename="" onSubmit={save}>
         <label class="sr-only" for="group-name">{say.group.name}</label>
         <div class="input"><input id="group-name" name="title" type="text" maxlength={limits().nameChars} autocomplete="off" value={d.draft}
-          onInput={(e) => { d.draft = e.currentTarget.value; ctx.update(); }} /></div>
+          onInput={(e) => { d.draft = e.currentTarget.value; }} /></div>
         <div class="gd-foot"><button class="btn secondary" type="button" data-gd-cancel="" onClick={close}>{say.common.cancel}</button>
-          <button class="btn" type="submit" disabled={busy || wanted === '' || wanted === c.title}>{say.settings.saveName}</button></div>
+          <button class="btn" type="submit" disabled={busy$.value || wanted === '' || wanted === c.title}>{say.settings.saveName}</button></div>
       </form>
     ));
   };
@@ -391,14 +388,14 @@ export function createInfoPane(ctx: InfoPaneContext) {
       : { q: say.group.handOverQ(who), hint: say.group.handOverNote, yes: say.group.handOverYes };
     const go = async () => {
       const call = d.ask === 'remove' ? () => ctx.api.removeMember(c.id, d.member.id, d.ban) : () => ctx.api.handOver(c.id, d.member.id);
-      if (await run(c.id, call)) { dialog = null; ctx.update(); }
+      if (await run(c.id, call)) { dialog$.value = null; }
     };
     return dlg(text.q, (
       <>
         <p class="hint">{text.hint}</p>
         {d.ask === 'remove' ? <label class="check"><input type="checkbox" data-ban="" checked={d.ban} onChange={(e) => { d.ban = e.currentTarget.checked; }} /> {say.group.ban}</label> : null}
         <div class="gd-foot"><button class="btn secondary" type="button" data-cancel-sure="" onClick={close}>{say.common.cancel}</button>
-          <button class={`btn ${d.ask === 'remove' ? 'danger' : ''}`} type="button" data-confirm-sure="" disabled={busy} onClick={() => void go()}>{text.yes}</button></div>
+          <button class={`btn ${d.ask === 'remove' ? 'danger' : ''}`} type="button" data-confirm-sure="" disabled={busy$.value} onClick={() => void go()}>{text.yes}</button></div>
       </>
     ));
   };
@@ -415,7 +412,7 @@ export function createInfoPane(ctx: InfoPaneContext) {
       <>
         <p class="hint">{ask.note}</p>
         <div class="gd-foot"><button class="btn secondary" type="button" data-info-leave-no="" onClick={close}>{say.chat.stay}</button>
-          <button class="btn danger" type="button" data-info-leave-yes="" onClick={() => { dialog = null; cardOpen = false; ctx.update(); void ctx.leave(c.id); }}>{say.common.leaveGroup}</button></div>
+          <button class="btn danger" type="button" data-info-leave-yes="" onClick={() => { dialog$.value = null; cardOpen$.value = false; void ctx.leave(c.id); }}>{say.common.leaveGroup}</button></div>
       </>
     ));
   };
@@ -433,14 +430,14 @@ export function createInfoPane(ctx: InfoPaneContext) {
 
   const cardView = (c: Conversation) => {
     const edit = mayEdit(c.id);
-    const close = () => dismissDialog(ctx.root.querySelector('[data-group-card]'), () => { cardOpen = false; pictureMenu = null; ctx.update(); });
+    const close = () => dismissDialog(ctx.root.querySelector('[data-group-card]'), () => { cardOpen$.value = false; pictureMenu$.value = null; });
     // With the camera's menu open, Escape closes only that (the dialog's own Escape is held back).
     return (
       <dialog key="card" class="pcard gcard" aria-labelledby="gcard-name" data-group-card="" data-modal="" onClose={close} onClick={ctx.outside(close)}
         onKeyDown={(e) => { if (e.key !== 'Escape') return; e.preventDefault(); if (!(e.target as Element).closest('[role="menu"]')) close(); }}>
         <div class="pcard-head gcard-head">
           {edit ? <button class="ib" type="button" data-group-rename="" aria-label={say.chat.renameGroup}
-            onClick={() => { dialog = { kind: 'rename', draft: c.title ?? '' }; error = null; ctx.update(); }}>{icons.pencil()}</button> : <span />}
+            onClick={() => { dialog$.value = { kind: 'rename', draft: c.title ?? '' }; error$.value = null; }}>{icons.pencil()}</button> : <span />}
           <button class="ib" type="button" data-close-card="" aria-label={say.common.close} onClick={close}>{icons.close()}</button>
         </div>
         <div class="pcard-top gcard-top">
@@ -454,9 +451,9 @@ export function createInfoPane(ctx: InfoPaneContext) {
         <ul class="nav gnav">
           {edit ? <li><button type="button" data-card-manage="" onClick={() => show(c, 'manage')}>
             <span class="lead-i">{icons.shield()}</span><span class="t"><b>{say.chat.manageGroup}</b></span>{' '}
-            {requests.length === 0 ? null : <span class="badge" aria-label={say.chat.waitingCount(requests.length)}>{requests.length}</span>}
+            {requests$.value.length === 0 ? null : <span class="badge" aria-label={say.chat.waitingCount(requests$.value.length)}>{requests$.value.length}</span>}
             <span class="chev">{icons.chevron()}</span></button></li> : null}
-          <li><button class="danger" type="button" data-card-leave="" onClick={() => { dialog = { kind: 'leave' }; error = null; ctx.update(); }}>
+          <li><button class="danger" type="button" data-card-leave="" onClick={() => { dialog$.value = { kind: 'leave' }; error$.value = null; }}>
             <span class="lead-i">{icons.signOut()}</span><span class="t"><b>{say.common.leaveGroup}</b></span><span class="chev">{icons.chevron()}</span></button></li>
         </ul>
         {pictureMenuView(c)}
@@ -467,47 +464,46 @@ export function createInfoPane(ctx: InfoPaneContext) {
   /** Brings a part of the panel into view (members, management) from the card, and closes the card. */
   function show(c: Conversation, which: 'members' | 'manage'): void {
     prepare(c);
-    cardOpen = false; pictureMenu = null;
-    sub = which;
+    cardOpen$.value = false; pictureMenu$.value = null;
+    sub$.value = which;
     ctx.showInfo();
-    ctx.update();
   }
 
   // ---- the pane
 
   const subHead = (label: string) => (
-    <div class="gsub"><button class="ib" type="button" data-group-sub-back="" aria-label={say.common.back} onClick={() => { sub = null; menuFor = null; ctx.update(); }}>{icons.back()}</button><b>{label}</b></div>
+    <div class="gsub"><button class="ib" type="button" data-group-sub-back="" aria-label={say.common.back} onClick={() => { sub$.value = null; menuFor$.value = null; }}>{icons.back()}</button><b>{label}</b></div>
   );
   const SUB_TITLES = { members: say.chat.membersHeading, media: say.chat.mediaRow, manage: say.chat.manageGroup, disappear: say.chat.disappear };
   const subView = (c: Conversation, part: Sub) => part === 'members' ? membersView(c) : part === 'media' ? ctx.media(c) : part === 'manage' ? manageView(c) : ctx.disappear(c);
 
   const overlayViews = (c: Conversation) => (
     <>
-      {cardOpen ? cardView(c) : pictureMenuView(c)}
+      {cardOpen$.value ? cardView(c) : pictureMenuView(c)}
       {memberMenu(c)}
-      {dialog === null ? null : dialog.kind === 'rename' ? renameDialog(c, dialog) : dialog.kind === 'add' ? addDialog(c, dialog)
-        : dialog.kind === 'ask' ? askDialog(c, dialog) : dialog.kind === 'disband' ? disbandDialog(c) : leaveDialog(c)}
+      {dialog$.value === null ? null : dialog$.value.kind === 'rename' ? renameDialog(c, dialog$.value) : dialog$.value.kind === 'add' ? addDialog(c, dialog$.value)
+        : dialog$.value.kind === 'ask' ? askDialog(c, dialog$.value) : dialog$.value.kind === 'disband' ? disbandDialog(c) : leaveDialog(c)}
     </>
   );
 
   return {
     /** Whether a part of the panel (members, pictures, disappearing messages) is open instead of the rows. */
-    inSub: (): boolean => sub !== null,
+    inSub: (): boolean => sub$.value !== null,
     /** Opens the pictures and files part of the panel (Contacts' "Ảnh, video và tệp"). */
-    openMedia(c: Conversation): void { prepare(c); sub = 'media'; ctx.update(); },
+    openMedia(c: Conversation): void { prepare(c); sub$.value = 'media'; },
     /** Opens the group's card (the header's picture or name). */
-    openCard(c: Conversation): void { prepare(c); cardOpen = true; ctx.update(); },
+    openCard(c: Conversation): void { prepare(c); cardOpen$.value = true; },
     /** What goes inside the information panel for this group. */
     view(c: Conversation): ComponentChildren {
       prepare(c);
       return (
         <>
-          <div key={sub ?? 'rest'} class="info-view">{sub === null ? (c.kind === 'group' ? rest(c) : plainRest(c)) : <>{subHead(SUB_TITLES[sub])}{subView(c, sub)}</>}</div>
-          {dialog === null && error !== null ? <ErrorBox failure={error} /> : null}
+          <div key={sub$.value ?? 'rest'} class="info-view">{sub$.value === null ? (c.kind === 'group' ? rest(c) : plainRest(c)) : <>{subHead(SUB_TITLES[sub$.value])}{subView(c, sub$.value)}</>}</div>
+          {dialog$.value === null && error$.value !== null ? <ErrorBox failure={error$.value} /> : null}
         </>
       );
     },
     /** The menus and dialogs, drawn beside the page (not inside the scrolling panel). */
-    overlays: (c: Conversation) => c.id !== current ? null : overlayViews(c),
+    overlays: (c: Conversation) => c.id !== current$.value ? null : overlayViews(c),
   };
 }

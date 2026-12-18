@@ -11,7 +11,7 @@ export interface ReceiptsContext {
 
 /** What has reached whom and who has read: asked for, kept as news arrives, and this device saying what it has. */
 export function createReceipts(page: Page, chat: ReceiptsContext) {
-  const { api, update } = page;
+  const { api } = page;
   /** What this device has and has not said yet, per conversation: a burst of messages is said once. */
   const owed = new Map<string, number>();
 
@@ -21,21 +21,18 @@ export function createReceipts(page: Page, chat: ReceiptsContext) {
     const t = chat.thread(conversation);
     t.reads = { enabled: result.data.enabled, seqs: new Map(result.data.reads.map((r) => [r.userId, r.seq])) };
     t.delivered = new Map((result.data.delivered ?? []).map((d) => [d.userId, d.seq]));
-    update();
   }
 
   function read(conversation: string, userId: string, seq: number): void {
     const t = chat.held(conversation);
     if (t === undefined || !t.reads.enabled || seq <= (t.reads.seqs.get(userId) ?? -1)) return;
     t.reads = { ...t.reads, seqs: new Map(t.reads.seqs).set(userId, seq) };
-    update();
   }
 
   function delivered(conversation: string, userId: string, seq: number): void {
     const t = chat.held(conversation);
     if (t === undefined || seq <= (t.delivered.get(userId) ?? -1)) return;
     t.delivered = new Map(t.delivered).set(userId, seq);
-    update();
   }
 
   /** This device has the conversation up to `seq`. Said after the current turn, once, with the highest number. */

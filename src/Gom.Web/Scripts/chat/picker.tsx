@@ -20,44 +20,42 @@ export interface PickerContext {
 export function createPicker(page: Page, chat: PickerContext) {
   const { root, api, deps, update } = page;
   /** The panel under the composer, open on its emoji or its sticker tab; the tab last used is remembered on this device. */
-  let picker: 'emoji' | 'stickers' | null = null;
+  const picker$ = page.held<'emoji' | 'stickers' | null>(null);
   /** The pack of stickers shown: -1 is "Gần đây" (the ones this device sent lately). */
-  let stickerPack = -1;
+  const stickerPack$ = page.held(-1);
   /** The packs in your picker (made, saved, the owner's standard), asked for each time the sticker tab opens; null until then. */
-  let customPacks: CustomPack[] | null = null;
+  const customPacks$ = page.held<CustomPack[] | null>(null);
   function loadCustomPacks(): void {
     void api.stickerPacks().then((r) => {
-      if (r.ok) { customPacks = r.data.filter((p) => p.stickers.length > 0 && !p.hidden); update(); } else customPacks = null;
+      if (r.ok) { customPacks$.value = r.data.filter((p) => p.stickers.length > 0 && !p.hidden); } else customPacks$.value = null;
     });
   }
   /** A pack taken out of the panel a moment ago (unsaved or hidden), with its undo; the server is told when the moment passes. */
-  let taken: { pack: CustomPack; how: 'unsave' | 'hide'; timer: number } | null = null;
+  const taken$ = page.held<{ pack: CustomPack; how: 'unsave' | 'hide'; timer: number } | null>(null);
   const UNDO_MS = 5000;
   function settle(): void {
-    if (taken === null) return;
-    const t = taken; taken = null;
-    customPacks = customPacks?.filter((p) => p.id !== t.pack.id) ?? null;
+    if (taken$.value === null) return;
+    const t = taken$.value; taken$.value = null;
+    customPacks$.value = customPacks$.value?.filter((p) => p.id !== t.pack.id) ?? null;
     deps.timer.clear(t.timer);
     void (t.how === 'unsave' ? api.unsaveStickerPack(t.pack.id) : api.hideStickerPack(t.pack.id));
   }
   function take(pack: CustomPack, how: 'unsave' | 'hide'): void {
     settle();
-    taken = { pack, how, timer: deps.timer.set(() => settle(), UNDO_MS) };
-    update();
+    taken$.value = { pack, how, timer: deps.timer.set(() => settle(), UNDO_MS) };
   }
   function undo(): void {
-    if (taken === null) return;
-    deps.timer.clear(taken.timer);
-    taken = null;
-    update();
+    if (taken$.value === null) return;
+    deps.timer.clear(taken$.value.timer);
+    taken$.value = null;
   }
   /** The group of emoji shown: -1 is "Gần đây". */
-  let emojiGroup = recentEmoji().length > 0 ? -1 : 0;
+  const emojiGroup$ = page.held(recentEmoji().length > 0 ? -1 : 0);
 
   /** The panel under the composer, where the keyboard would be: a tab of emoji and a tab of stickers. */
   const pickerPanel = (id: string, tab: 'emoji' | 'stickers') => (
     <div class="picker" data-picker=""
-      onKeyDown={(e) => { if (e.key === 'Escape') { picker = null; update(); root.querySelector<HTMLButtonElement>('[data-picker-toggle]')?.focus(); } }}>
+      onKeyDown={(e) => { if (e.key === 'Escape') { picker$.value = null; page.flush(); root.querySelector<HTMLButtonElement>('[data-picker-toggle]')?.focus(); } }}>
       <div class="picker-tabs" role="tablist" aria-label={say.chat.picker}>
         <button class="ptab" type="button" role="tab" data-tab="emoji" aria-selected={tab === 'emoji' ? 'true' : 'false'} onClick={() => showTab('emoji')}>Emoji</button>
         <button class="ptab" type="button" role="tab" data-tab="stickers" aria-selected={tab === 'stickers' ? 'true' : 'false'} onClick={() => showTab('stickers')}>{say.common.sticker}</button>
@@ -75,11 +73,11 @@ export function createPicker(page: Page, chat: PickerContext) {
   /** The emoji, a group at a time (the ones used lately first, when there are some). A tap puts one where the cursor was. */
   const emojiPanel = (id: string) => {
     const recent = recentEmoji();
-    const group = emojiGroup === -1 && recent.length === 0 ? 0 : emojiGroup;
+    const group = emojiGroup$.value === -1 && recent.length === 0 ? 0 : emojiGroup$.value;
     const shown = group === -1 ? recent : emojiOf(group);
     const chooser = (index: number, face: string, name: string) => (
       <button key={index} class="egroup" type="button" data-emoji-group={index} aria-label={name} aria-pressed={group === index ? 'true' : 'false'}
-        onClick={() => { emojiGroup = index; update(); toStart(); }}>{face}</button>
+        onClick={() => { emojiGroup$.value = index; toStart(); }}>{face}</button>
     );
     return (
       <section key="emoji" class="emojis" role="tabpanel" aria-label="Emoji" data-emoji-panel="">
@@ -98,17 +96,17 @@ export function createPicker(page: Page, chat: PickerContext) {
     const recent = recentStickers();
     // What is yours (made, saved: the server sends them newest first) comes first, then Gom's own (the owner's standard packs are with yours).
     const packs: { name: string; codes: readonly string[]; custom?: CustomPack }[] = [
-      ...(customPacks ?? []).filter((p) => p.id !== taken?.pack.id).map((p) => ({ name: p.name, codes: p.stickers.map((s) => s.code), custom: p })),
+      ...(customPacks$.value ?? []).filter((p) => p.id !== taken$.value?.pack.id).map((p) => ({ name: p.name, codes: p.stickers.map((s) => s.code), custom: p })),
       ...STICKER_PACKS.map((p) => ({ name: say.emojiGroups[p.key], codes: p.codes })),
     ];
-    const pack = stickerPack === -1 && recent.length === 0 ? 0 : Math.min(stickerPack, packs.length - 1);
+    const pack = stickerPack$.value === -1 && recent.length === 0 ? 0 : Math.min(stickerPack$.value, packs.length - 1);
     const shown = pack === -1 ? recent : packs[pack]?.codes ?? [];
     const here = pack === -1 ? undefined : packs[pack]?.custom;
     const tile = (code: string) => <button key={code} class="stk-pick" type="button" data-send-sticker={code} aria-label={say.chat.sendSticker(stickerName(code))}
       onClick={() => chat.sendSticker(id, code)}><img src={stickerUrl(code)} alt="" loading="lazy" width="56" height="56" draggable={false} /></button>;
     const chooser = (index: number, face: ComponentChildren, name: string) => (
       <button key={index} class="egroup" type="button" data-sticker-pack={index} aria-label={name} aria-pressed={pack === index ? 'true' : 'false'}
-        onClick={() => { stickerPack = index; update(); toStart(); }}>{face}</button>
+        onClick={() => { stickerPack$.value = index; toStart(); }}>{face}</button>
     );
     return (
       <section key="stickers" class="stickers" role="tabpanel" aria-label={say.common.sticker} data-sticker-panel="">
@@ -120,7 +118,7 @@ export function createPicker(page: Page, chat: PickerContext) {
             : here.mine ? <button class="btn secondary small" type="button" data-pack-edit="" aria-label={say.stickers.edit} onClick={() => chat.edit(here.id)}>{say.stickers.editShort}</button>
             : here.saved ? <button class="btn secondary small" type="button" data-pack-unsave="" onClick={() => take(here, 'unsave')}>{say.stickers.unsave}</button>
             : here.standard ? <button class="btn secondary small" type="button" data-pack-hide="" onClick={() => take(here, 'hide')}>{say.stickers.hide}</button> : null}</div>
-        {taken === null ? null : <p class="hint undo-line" role="status" data-pack-taken="">{taken.how === 'unsave' ? say.stickers.unsaved(taken.pack.name) : say.stickers.hidden(taken.pack.name)}
+        {taken$.value === null ? null : <p class="hint undo-line" role="status" data-pack-taken="">{taken$.value.how === 'unsave' ? say.stickers.unsaved(taken$.value.pack.name) : say.stickers.hidden(taken$.value.pack.name)}
           <button class="btn secondary small" type="button" data-pack-undo="" onClick={undo}>{say.stickers.undo}</button></p>}
         <div class="stk-grid" data-shown-stickers="">{shown.map(tile)}</div>
         <p class="credit">{say.chat.stickerCredit}</p>
@@ -132,20 +130,18 @@ export function createPicker(page: Page, chat: PickerContext) {
 
   /** Opens or closes the panel, on the tab used last. Opening it puts the keyboard away on a phone, so the panel takes its place. */
   function togglePicker(): void {
-    if (picker !== null) { picker = null; settle(); update(); return; }
-    picker = ((): 'emoji' | 'stickers' => { try { return localStorage.getItem(PICKER_TAB) === 'emoji' ? 'emoji' : 'stickers'; } catch { return 'stickers'; } })();
+    if (picker$.value !== null) { picker$.value = null; settle(); return; }
+    picker$.value = ((): 'emoji' | 'stickers' => { try { return localStorage.getItem(PICKER_TAB) === 'emoji' ? 'emoji' : 'stickers'; } catch { return 'stickers'; } })();
     // Opens on "Gần đây" when there are some, else on the first pack; it then stays where the person put it, sending or not.
-    stickerPack = recentStickers().length > 0 ? -1 : 0;
-    if (picker === 'stickers') loadCustomPacks();
+    stickerPack$.value = recentStickers().length > 0 ? -1 : 0;
+    if (picker$.value === 'stickers') loadCustomPacks();
     root.querySelector<HTMLTextAreaElement>('.composer textarea')?.blur();
-    update();
   }
 
   function showTab(tab: 'emoji' | 'stickers'): void {
-    picker = tab;
+    picker$.value = tab;
     if (tab === 'stickers') loadCustomPacks();
     try { localStorage.setItem(PICKER_TAB, tab); } catch { /* just not remembered */ }
-    update();
   }
 
   /** Puts an emoji in the message field where the cursor was (it stays where it is after the field loses focus), without opening the keyboard. */
@@ -160,21 +156,20 @@ export function createPicker(page: Page, chat: PickerContext) {
 
   // A press anywhere outside the emoji and sticker panel (and its button, which toggles it) closes the panel.
   document.addEventListener('pointerdown', (e) => {
-    if (picker === null) return;
+    if (picker$.value === null) return;
     const target = e.target as Element | null;
     if (target?.closest?.('[data-picker], [data-picker-toggle]')) return;
-    picker = null;
+    picker$.value = null;
     settle();
-    update();
   }, true);
 
   return {
-    isOpen: (): boolean => picker !== null,
+    isOpen: (): boolean => picker$.value !== null,
     /** Puts the panel away; the caller draws. */
-    close(): void { picker = null; settle(); },
+    close(): void { picker$.value = null; settle(); },
     button: () => (
-      <button class="ib picker-btn" type="button" data-picker-toggle="" aria-label={say.chat.picker} aria-expanded={picker !== null ? 'true' : 'false'} onClick={togglePicker}>{icons.smile()}</button>
+      <button class="ib picker-btn" type="button" data-picker-toggle="" aria-label={say.chat.picker} aria-expanded={picker$.value !== null ? 'true' : 'false'} onClick={togglePicker}>{icons.smile()}</button>
     ),
-    panel: (conversation: string) => picker === null ? null : picker === null ? null : pickerPanel(conversation, picker),
+    panel: (conversation: string) => picker$.value === null ? null : picker$.value === null ? null : pickerPanel(conversation, picker$.value),
   };
 }

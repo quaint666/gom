@@ -20,25 +20,25 @@ export interface PersonCardContext {
 
 /** Someone's card: who they are to you, what you can do, and the groups you are both in. */
 export function createPersonCard(page: Page, chat: PersonCardContext) {
-  const { root, api, update } = page;
+  const { root, api } = page;
   /**
    * Someone's card, opened from a member of a group, a sender's name or a 1:1 conversation's header. `asking` is the question
    * before unfriending or blocking.
    */
-  let card: { userId: string; data: PersonCard | null; error: Failure | null; asking: 'unfriend' | 'block' | null; busy: boolean } | null = null;
+  const card$ = page.held<{ userId: string; data: PersonCard | null; error: Failure | null; asking: 'unfriend' | 'block' | null; busy: boolean } | null>(null);
 
   /** What each card said last: the "N nhóm chung" under a 1:1 conversation's name comes from here. */
-  const cards = new Map<string, PersonCard>();
+  const cards = page.held.map<string, PersonCard>();
 
   /** Someone's card: who they are to you, what you can do, and the groups you are both in. */
   const cardBody = () => {
-    if (card === null) return null;
-    const k = card;
+    if (card$.value === null) return null;
+    const k = card$.value;
     const p = k.data;
     const name = p?.displayName ?? '';
     // A friend request to someone who is not a friend goes through a group you are both in (an id alone is no way to find people).
     const via = p?.commonGroups[0]?.id ?? null;
-    const close = () => dismissDialog(root.querySelector('[data-person-card]'), () => { card = null; update(); });
+    const close = () => dismissDialog(root.querySelector('[data-person-card]'), () => { card$.value = null; });
     return (
       <dialog class="pcard" aria-labelledby="pcard-name" data-person-card="" data-modal="" onClose={close} onClick={outside(close)}
         onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); close(); } }}>
@@ -56,7 +56,7 @@ export function createPersonCard(page: Page, chat: PersonCardContext) {
                 <p id="card-q"><b>{k.asking === 'unfriend' ? say.common.unfriendQ(name) : say.common.blockQ(name)}</b><br />
                   <span class="hint">{k.asking === 'unfriend' ? say.common.unfriendNote : say.common.blockNote(name)}</span></p>
                 <button class="btn small" type="button" data-card-yes="" disabled={k.busy} onClick={() => void cardAction(k.asking === 'unfriend' ? () => api.unfriend(p.gomId!) : () => api.block(p.gomId!))}>{k.asking === 'unfriend' ? say.common.unfriend : say.common.block}</button>
-                <button class="btn secondary small" type="button" data-card-no="" onClick={() => { k.asking = null; update(); }}>{say.common.no}</button>
+                <button class="btn secondary small" type="button" data-card-no="" onClick={() => { k.asking = null; }}>{say.common.no}</button>
               </div>
             ) : (
               <div class="pcard-actions">
@@ -66,8 +66,8 @@ export function createPersonCard(page: Page, chat: PersonCardContext) {
                   onClick={() => void cardAction(() => api.askMember(via, p.id))}>{p.friend === 'received' ? say.common.acceptFriend : say.common.befriend}</button> : null}
                 {p.friend === 'friends' && p.gomId !== null ? (
                   <>
-                    <button class="btn secondary small" type="button" data-card-unfriend="" onClick={() => { k.asking = 'unfriend'; update(); }}>{say.common.unfriend}</button>
-                    <button class="btn secondary small danger-text" type="button" data-card-block="" onClick={() => { k.asking = 'block'; update(); }}>{say.common.block}</button>
+                    <button class="btn secondary small" type="button" data-card-unfriend="" onClick={() => { k.asking = 'unfriend'; }}>{say.common.unfriend}</button>
+                    <button class="btn secondary small danger-text" type="button" data-card-block="" onClick={() => { k.asking = 'block'; }}>{say.common.block}</button>
                   </>) : null}
               </div>)}
             {p.about ? <><h3>{say.common.about}</h3><p class="pf-about" data-card-about="">{p.about}</p></> : null}
@@ -75,20 +75,19 @@ export function createPersonCard(page: Page, chat: PersonCardContext) {
               <>
                 <h3>{say.chat.commonGroups(p.commonGroups.length)}</h3>
                 <ul class="info-list" data-card-groups="">{p.commonGroups.map((g) => <li key={g.id}>
-                  <button class="info-person" type="button" data-card-group={g.id} onClick={() => { card = null; chat.open(g.id); }}>
+                  <button class="info-person" type="button" data-card-group={g.id} onClick={() => { card$.value = null; chat.open(g.id); }}>
                     <Avatar name={g.title ?? '?'} /><span>{g.title ?? '…'}</span><small>{say.common.members(g.memberCount)}</small></button></li>)}</ul>
               </>)}
           </>)}
       </dialog>
     );
   };
-  const cardView = () => card === null ? null : cardBody();
+  const cardView = () => card$.value === null ? null : cardBody();
 
   /** Opens the card of this person, showing what was fetched before while it asks again. */
   function openCard(userId: string): void {
     chat.closeMenu();
-    card = { userId, data: cards.get(userId) ?? null, error: null, asking: null, busy: false };
-    update();
+    card$.value = { userId, data: cards.get(userId) ?? null, error: null, asking: null, busy: false };
     void loadCard(userId);
   }
 
@@ -97,25 +96,22 @@ export function createPersonCard(page: Page, chat: PersonCardContext) {
     const result = await api.person(userId);
     if (result.ok) {
       cards.set(userId, result.data);
-      if (card?.userId === userId) { card.data = result.data; card.error = null; }
+      if (card$.value?.userId === userId) { card$.value.data = result.data; card$.value.error = null; }
     } else if (result.error === 'unauthorized') { chat.signIn(); return; }
-    else if (card?.userId === userId) card.error = result;
-    update();
+    else if (card$.value?.userId === userId) card$.value.error = result;
   }
 
   /** A friend request, unfriending or blocking from the card: then the card, the group's members and the list are asked again. */
   async function cardAction(call: () => Promise<{ ok: true } | Failure>): Promise<void> {
-    const k = card;
+    const k = card$.value;
     if (k === null || k.busy) return;
     k.busy = true;
-    update();
     const result = await call();
     k.busy = false;
     k.asking = null;
     if (!result.ok) {
       if (result.error === 'unauthorized') { chat.signIn(); return; }
       k.error = result;
-      update();
       return;
     }
     k.error = null;
@@ -125,26 +121,24 @@ export function createPersonCard(page: Page, chat: PersonCardContext) {
 
   /** "Nhắn tin" on a friend's card: their 1:1 conversation, made if it is not there yet. */
   async function messageFrom(gomId: string): Promise<void> {
-    const k = card;
+    const k = card$.value;
     if (k === null) return;
     k.busy = true;
-    update();
     const result = await api.openDirect(gomId);
     k.busy = false;
     if (!result.ok) {
       if (result.error === 'unauthorized') { chat.signIn(); return; }
       k.error = result;
-      update();
       return;
     }
-    card = null;
+    card$.value = null;
     await chat.openNew(result.data.id);
   }
 
   return {
     open: openCard,
     /** Opens the card on the question before blocking. */
-    askBlock(userId: string): void { openCard(userId); card!.asking = 'block'; update(); },
+    askBlock(userId: string): void { openCard(userId); card$.value!.asking = 'block'; },
     view: cardView,
     load: loadCard,
     /** Whether this person's card has been fetched. */

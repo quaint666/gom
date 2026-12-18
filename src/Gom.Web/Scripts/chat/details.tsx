@@ -32,11 +32,11 @@ export interface DetailsContext {
 
 /** A conversation's information beside the thread or as a phone's page: its pictures and files, pins, mute and disappearing messages. */
 export function createDetails(page: Page, chat: DetailsContext) {
-  const { api, deps, update } = page;
+  const { api, deps } = page;
   /** What the side panel lists for a conversation, asked of the server a page at a time (not only what the thread has loaded). */
   interface MediaList { items: MediaItem[]; hasMore: boolean; loading: boolean; loaded: boolean }
 
-  const mediaLists = new Map<string, Record<'image' | 'file', MediaList>>();
+  const mediaLists = page.held.map<string, Record<'image' | 'file', MediaList>>();
 
   function mediaOf(id: string): Record<'image' | 'file', MediaList> {
     let m = mediaLists.get(id);
@@ -50,7 +50,6 @@ export function createDetails(page: Page, chat: DetailsContext) {
     const list = mediaOf(id)[kind];
     if (list.loading || (more ? !list.hasMore : list.loaded)) return;
     list.loading = true;
-    update();
     const result = await api.media(id, kind, more ? list.items[list.items.length - 1]?.seq : undefined, to);
     list.loading = false;
     if (result.ok) {
@@ -60,7 +59,6 @@ export function createDetails(page: Page, chat: DetailsContext) {
       // Older pictures come in front of the one the viewer shows: the strip is moved so the same picture stays in view.
       if (kind === 'image') chat.picturesChanged(id);
     }
-    update();
   }
 
   /** The pictures and files of the open conversation, in the side panel. A new page comes with "Xem thêm". */
@@ -153,9 +151,8 @@ export function createDetails(page: Page, chat: DetailsContext) {
     const seconds = value === '' ? null : Number(value);
     const before = c.disappearSeconds ?? null;
     c.disappearSeconds = seconds;   // the line in the conversation and the list follow from the server
-    update();
     const result = await api.setDisappear(c.id, seconds);
-    if (!result.ok) { c.disappearSeconds = before; chat.note(errorText(result)); update(); }
+    if (!result.ok) { c.disappearSeconds = before; chat.note(errorText(result)); }
   }
 
   /** A phone: the information as a page over the thread, with a way back. */

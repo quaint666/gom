@@ -577,8 +577,10 @@ backups matter (`docs/operations.md`).
 
 ### 7.11 The browser: Preact, one bundle, several pages
 Since 2026-12-17 every page is Preact 11 (`docs/decisions.md`; what the move found is in `docs/lessons.md`). Small pieces shared by the
-pages are in `Scripts/view/`. The chat page keeps each part's state in a `createX(page)` under `Scripts/chat/` whose views are drawn
-again by the page's one `update()` (what is drawn is kept in signals, `Scripts/chat/store.ts`, so the parts can come to follow it instead); Contacts, the owner's pages and My stickers keep shared state in signals. A message is replaced,
+pages are in `Scripts/view/`. The chat page keeps each part's state in a `createX(page)` under `Scripts/chat/` whose views the page draws
+as one. Writing to anything it draws from (`Scripts/chat/store.ts` for the page's and each conversation's, `Scripts/view/held.ts` for a part's own)
+has it drawn again, once, when the writing code is done; a part asks for a drawing only for what the page does not hold (the clock, the connection,
+the words being typed), and draws at once only where it goes on to look at the page; Contacts, the owner's pages and My stickers keep shared state in signals. A message is replaced,
 never edited. The text below is the first choice (2026-11-24, then with lit-html), kept for its reasons. Each message's row is a part of its own (`Scripts/view/kept.ts`), drawn again only when something it shows has changed. Where the conversation is scrolled to has one owner, `Scripts/chat/scroller.ts`: it moves the list only when the conversation, its newest message or a size changes, or when asked, so a drawing for any other reason does not interrupt a finger's fling.
 
 Chosen first: TypeScript with lit-html, esbuild into one `main.js`, one shell HTML per route, tested with vitest and jsdom. Why

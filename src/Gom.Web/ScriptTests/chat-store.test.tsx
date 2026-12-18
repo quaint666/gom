@@ -13,16 +13,15 @@ function follow(read: () => string): HTMLElement {
 describe('chat: what the page keeps', () => {
   // no requirement: how the page keeps its state (a part that reads a value is drawn again when it changes)
   it('draws again a part that read a value of a conversation, and leaves the other values alone', () => {
-    const t = createThread('nháp');
+    const t = createThread('');
     let drawn = 0;
-    const root = follow(() => { drawn++; return t.draft; });
-    expect(root.textContent).toBe('nháp');
+    const root = follow(() => { drawn++; return t.editing?.id ?? ''; });
 
     t.below = 3;
     expect(drawn).toBe(1);
 
-    t.draft = 'đã gõ thêm';
-    expect(root.textContent).toBe('đã gõ thêm');
+    t.editing = { id: 'm1' };
+    expect(root.textContent).toBe('m1');
     expect(drawn).toBe(2);
   });
 
