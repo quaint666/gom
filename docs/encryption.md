@@ -97,7 +97,11 @@ the two devices are in one room. Scanning only inside Gom, the warning, the shor
 - Every one-to-one chat and group, with no switch. The announcement channel is not encrypted.
 - Earlier messages stay as they were, with a line marking the start; the server can still read them.
 - A person who joins a group by invite or approval reads once a member's device has let them in (section 4).
-- **[open]** A member who has not signed in since the change has no keys yet: what others send them meanwhile, and how they get it.
+- A member who has not signed in since the change has no keys yet. The chat is encrypted anyway (H, 2026-12-18): when they set up,
+  another member's device adds them and passes them the content keys of what was said since they became a member, never from before.
+  Until one of those devices is online they wait. The others see a notice. This rests on the first account key seen (section 4): a
+  tampered server could set one up in that member's name and be handed those keys, and only the safety number would show it
+  **[inferred]**.
 
 | Feature | In an encrypted chat |
 |---|---|
