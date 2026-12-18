@@ -198,7 +198,7 @@ public static class AttachmentEndpoints
         var moving = ImageProcessor.PlanAnimated(received, o);
         if (moving.Animated)
         {
-            // Kept as it was sent (nothing here can write a moving picture again): every frame is decoded once to prove it is whole and
+            // Kept as it was sent but for its metadata (nothing here can write a moving picture again): every frame is decoded once to prove it is whole and
             // within its limits, and the first frame, still, is its small version.
             if (received.Length > o.MaxAnimatedBytes) return Error(StatusCodes.Status413PayloadTooLarge, "animated_too_large");
             if (moving.Problem is { } early) return Error(StatusCodes.Status422UnprocessableEntity, early == ImageProblem.TooManyPixels ? "image_dimensions" : "invalid_image");
@@ -209,7 +209,8 @@ public static class AttachmentEndpoints
             var result = await images.RunAsync(() => ImageProcessor.CheckAnimated(received, plan, o));
             if (result is null) return Error(StatusCodes.Status503ServiceUnavailable, "busy");
             if (result.Still is not { } still) return Error(StatusCodes.Status422UnprocessableEntity, "invalid_image");
-            main = received; thumb = still;
+            if (MovingMetadata.Strip(received) is not { } clear) return Error(StatusCodes.Status422UnprocessableEntity, "invalid_image");
+            main = clear; thumb = still;
             attachment.Kind = AttachmentKind.Image;
             attachment.Animated = true;
             attachment.Name = clean;
