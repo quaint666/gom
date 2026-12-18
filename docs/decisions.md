@@ -482,5 +482,6 @@ One line each: the decision, then the reason.
 - 2026-12-18 (H): the browser tests are sorted page area by page area; the signed-out pages, account and new group get ACC-21 to 24, SET-13, GRP-18, PLT-29 and clauses on eight older lines.
 - 2026-12-18 (H): the browser tests of Contacts, friends and groups get CON-8, CON-9, UX-16 and clauses on six older lines.
 - 2026-12-18 (H): every test names a requirement line or says why it has none; the last browser tests added 22 lines and clauses on 68 older ones.
+- 2026-12-18 (H, a try): the chat's list has no overscroll stretch (`overscroll-behavior-y: none`), in case it is what leaves a gap under the last message in the Android app; to be judged on H's phone.
 - 2026-12-18 (H): where the chat is scrolled to is tested in real browsers (Vitest browser mode, Chromium, Firefox and WebKit) against the same made-up server as the other page tests; touch is still tried by hand on a phone.
 - 2026-12-18 (H): the chat's scrolling has one owner (`chat/scroller.ts`); it moves the list only for a new message, a size change or a request, and old rows are trimmed once the reader rests at the end, not during a fling.
