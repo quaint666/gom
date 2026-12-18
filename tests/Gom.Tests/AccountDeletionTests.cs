@@ -39,6 +39,7 @@ public class AccountDeletionTests(AppFixture app) : IClassFixture<AppFixture>
     private string BlobPath(Guid id) { var name = id.ToString(); return Path.Combine(app.UploadsDir, name[..2], name); }
 
     [Fact]
+    [Trait("Requirement", "ACC-13")]
     public async Task Without_typing_your_own_Gom_ID_nothing_happens()
     {
         var (a, ca) = await app.Member();
@@ -54,6 +55,7 @@ public class AccountDeletionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-13")]
     public async Task The_owner_cannot_delete_their_own_account()
     {
         var (owner, co) = await app.Owner();
@@ -63,6 +65,7 @@ public class AccountDeletionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-13")]
     public async Task The_account_is_emptied_and_switched_off_every_sign_in_ends_and_signing_in_again_fails_as_a_wrong_password_does()
     {
         var (a, ca) = await app.Member();
@@ -91,6 +94,7 @@ public class AccountDeletionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-13")]
     public async Task What_they_wrote_stays_with_the_new_name_and_the_one_to_one_conversation_stays_closed_to_writing()
     {
         var (a, ca) = await app.Member(); var (b, cb) = await app.Member();
@@ -121,6 +125,7 @@ public class AccountDeletionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-13")]
     public async Task Requests_either_way_blocks_and_group_requests_bans_and_hides_go()
     {
         var (a, ca) = await app.Member(); var (b, cb) = await app.Member(); var (c, cc) = await app.Member();
@@ -147,6 +152,7 @@ public class AccountDeletionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-13")]
     public async Task A_leader_leaves_each_group_with_a_notice_and_the_role_passes_to_a_deputy_first_else_the_longest_standing_member()
     {
         var (a, ca) = await app.Member(); var (b, cb) = await app.Member(); var (c, cc) = await app.Member(); var (d, cd) = await app.Member();
@@ -172,6 +178,7 @@ public class AccountDeletionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-13")]
     public async Task A_group_with_nobody_else_left_stays_as_it_was()
     {
         var (a, ca) = await app.Member(); var (b, cb) = await app.Member();
@@ -187,6 +194,7 @@ public class AccountDeletionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-13")]
     public async Task The_profile_picture_uploads_not_in_a_message_unused_links_and_devices_go()
     {
         var (a, ca) = await app.Member(); var (b, cb) = await app.Member();
@@ -228,6 +236,7 @@ public class AccountDeletionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-13")]
     public async Task The_owner_sees_the_account_as_deleted_and_cannot_switch_it_back_on()
     {
         var (a, ca) = await app.Member();
@@ -242,6 +251,7 @@ public class AccountDeletionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-13")]
     public async Task The_database_refuses_a_deleted_account_that_is_not_switched_off()
     {
         var (a, ca) = await app.Member();

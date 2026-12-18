@@ -29,6 +29,7 @@ public class ConnectionTests
         new(Guid.NewGuid(), Guid.NewGuid(), sink, capacity, TimeSpan.FromMilliseconds(sendTimeoutMs), NullLogger.Instance);
 
     [Fact]
+    [Trait("Requirement", "MSG-3")]
     public async Task Frames_go_out_in_the_order_they_were_queued()
     {
         var sink = new FakeSink();
@@ -82,6 +83,7 @@ public class ConnectionTests
     }
 
     [Fact]
+    // no requirement: the socket writer's own parts
     public async Task A_send_in_progress_is_let_finish_when_the_server_closes_so_the_close_code_can_go_out()
     {
         var sink = new FakeSink();   // a send takes 30 ms and would throw if its token were cancelled
@@ -97,6 +99,7 @@ public class ConnectionTests
     }
 
     [Fact]
+    // no requirement: the socket writer's own parts
     public async Task A_send_that_outlasts_the_grace_after_a_close_is_given_up_on()
     {
         var sink = new FakeSink { Blocked = true };
@@ -112,6 +115,7 @@ public class ConnectionTests
     }
 
     [Fact]
+    // no requirement: the socket writer's own parts
     public async Task Closing_twice_closes_once_and_with_the_first_reason()
     {
         var sink = new FakeSink();
@@ -126,6 +130,7 @@ public class ConnectionTests
     }
 
     [Fact]
+    [Trait("Requirement", "DLV-7")]
     public async Task A_frame_that_may_be_lost_is_dropped_when_the_queue_is_full_and_never_closes_the_socket()
     {
         var sink = new FakeSink { Blocked = true };
@@ -143,6 +148,7 @@ public class ConnectionTests
     }
 
     [Fact]
+    // no requirement: the socket writer's own parts
     public void A_frame_that_may_be_lost_is_refused_once_the_connection_is_closing()
     {
         var conn = Make(new FakeSink());

@@ -99,6 +99,7 @@ public class AnnouncementTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-16")]
     public async Task A_member_cannot_put_a_picture_in_it_nor_copy_one_into_it_but_the_owner_can()
     {
         var channel = await Channel();
@@ -116,6 +117,7 @@ public class AnnouncementTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-16")]
     public async Task Pins_there_are_the_owners_a_member_neither_pins_nor_unpins()
     {
         var channel = await Channel();
@@ -218,6 +220,7 @@ public class AnnouncementTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-6")]
     public async Task A_member_can_mute_it_and_a_muted_member_is_not_notified()
     {
         var channel = await Channel();
@@ -229,6 +232,7 @@ public class AnnouncementTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-16")]
     public async Task Words_and_mentions_in_it_name_the_channel_and_name_nobody()
     {
         var channel = await Channel();

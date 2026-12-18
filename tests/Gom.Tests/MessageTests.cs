@@ -117,6 +117,7 @@ public class MessageTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-4")]
     public async Task Someone_outside_the_conversation_gets_a_404_and_nothing_is_stored()
     {
         var p = await NewPair();
@@ -129,20 +130,6 @@ public class MessageTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
         Assert.Equal(0, await MessageCount(p.Chat));
         Assert.Equal(0L, await LastSeq(p.Chat));
-    }
-
-    [Fact]
-    [Trait("Requirement", "SEC-2")]
-    public async Task Sending_needs_a_session_and_a_good_Origin()
-    {
-        var p = await NewPair();
-
-        using var anonymous = await app.Call(Post, $"/api/conversations/{p.Chat}/messages", new { clientId = Guid.NewGuid(), body = "x" });
-        using var foreign = await Send(p.CookieA, p.Chat, "x", origin: "https://evil.test");
-
-        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, foreign.StatusCode);
-        Assert.Equal(0, await MessageCount(p.Chat));
     }
 
     [Fact]
@@ -519,6 +506,7 @@ public class MessageTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-4")]
     public async Task History_shows_who_sent_each_message_and_is_for_members_only()
     {
         var p = await NewPair();

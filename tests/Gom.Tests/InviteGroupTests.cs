@@ -66,6 +66,7 @@ public class InviteGroupTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-4")]
     public async Task The_list_says_your_place_in_each_group_and_none_for_a_one_to_one_chat()
     {
         var group = await OwnersGroup("Places");
@@ -168,5 +169,29 @@ public class InviteGroupTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
         await using var db = app.Db.NewContext();
         Assert.NotNull(await db.Users.Where(u => u.GomId == id).Select(u => u.RequestedAt).SingleAsync(TestContext.Current.CancellationToken));   // still waiting
+    }
+
+    [Fact]
+    [Trait("Requirement", "INV-10")]
+    public async Task When_the_group_is_full_the_account_is_still_made_without_it()
+    {
+        var group = await OwnersGroup("Đầy");                                  // the owner and one friend
+        var (owner, cookie) = await app.Owner();
+        for (var i = 0; i < 3; i++)                                             // the fixture's groups hold five
+        {
+            var friend = await app.AddUser();
+            await app.Befriend(owner, friend);
+            using var added = await app.Call(Post, $"/api/conversations/{group}/members", new { gomId = friend.GomId }, cookie);
+            Assert.True(added.IsSuccessStatusCode);
+        }
+        var token = await Invite(group);
+        var id = NewId();
+
+        using var joined = await Join(token, id);
+
+        Assert.Equal(HttpStatusCode.OK, joined.StatusCode);
+        Assert.False(await IsMember(group, id));
+        using var me = await app.Call(Get, "/api/me", cookie: AppFixture.CookieValue(joined));
+        Assert.Equal(HttpStatusCode.OK, me.StatusCode);
     }
 }

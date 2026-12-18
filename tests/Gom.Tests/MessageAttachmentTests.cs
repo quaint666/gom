@@ -33,6 +33,7 @@ public class MessageAttachmentTests(AppFixture app) : IClassFixture<AppFixture>
     private int FilesOnDisk() => Directory.Exists(app.UploadsDir) ? Directory.EnumerateFiles(app.UploadsDir, "*", SearchOption.AllDirectories).Count() : 0;
 
     [Fact]
+    [Trait("Requirement", "MED-1")]
     public async Task A_message_carries_its_pictures_and_files_in_the_order_chosen_and_the_other_person_can_fetch_them()
     {
         var p = await NewPair();
@@ -199,6 +200,7 @@ public class MessageAttachmentTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-6")]
     public async Task The_conversation_list_says_when_the_last_message_is_a_picture_or_a_file()
     {
         var p = await NewPair();
@@ -211,6 +213,7 @@ public class MessageAttachmentTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "DLV-1")]
     public async Task Sync_over_the_socket_path_and_search_carry_attachments_too()
     {
         var p = await NewPair();

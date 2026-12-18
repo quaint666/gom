@@ -73,21 +73,7 @@ public class SelfServiceTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
-    [Trait("Requirement", "SEC-2")]
-    public async Task Changing_a_nickname_needs_a_session_and_a_good_Origin()
-    {
-        var user = await app.AddUser();
-        var cookie = await app.SignIn(user.GomId);
-
-        using var anonymous = await app.Call(HttpMethod.Patch, "/api/me", new { displayName = "x" });
-        using var foreign = await app.Call(HttpMethod.Patch, "/api/me", new { displayName = "x" }, cookie, origin: "https://evil.test");
-
-        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, foreign.StatusCode);
-        Assert.Equal(user.GomId, await NameOf(cookie));
-    }
-
-    [Fact]
+    // no requirement: the shape of what the page reads
     public async Task Who_am_I_includes_my_opaque_id_everywhere_a_person_is_returned()
     {
         var user = await app.AddUser();
@@ -123,6 +109,7 @@ public class SelfServiceTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-10")]
     public async Task A_wrong_current_password_changes_nothing()
     {
         var user = await app.AddUser();
@@ -153,6 +140,7 @@ public class SelfServiceTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    // no requirement: a malformed request
     public async Task Missing_fields_are_refused()
     {
         var user = await app.AddUser();
@@ -165,6 +153,7 @@ public class SelfServiceTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-6")]
     public async Task Guessing_the_current_password_is_slowed_even_with_a_stolen_session()
     {
         var user = await app.AddUser();

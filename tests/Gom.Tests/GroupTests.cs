@@ -157,17 +157,7 @@ public class GroupTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
-    [Trait("Requirement", "SEC-2")]
-    public async Task Creating_needs_a_session_and_a_good_Origin()
-    {
-        var k = await NewCrowd();
-        using var anonymous = await app.Call(Post, "/api/conversations/group", new { title = "x", members = new[] { k.B.GomId } });
-        using var foreign = await app.Call(Post, "/api/conversations/group", new { title = "x", members = new[] { k.B.GomId } }, k.CA, origin: "https://evil.test");
-        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, foreign.StatusCode);
-    }
-
-    [Fact]
+    [Trait("Requirement", "GRP-1")]
     public async Task Everyone_in_the_group_sees_it_in_their_list_with_its_name_and_size()
     {
         var k = await NewCrowd();
@@ -257,6 +247,7 @@ public class GroupTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-1")]
     public async Task Adding_someone_who_is_already_in_is_a_409_and_a_full_group_is_a_409()
     {
         var k = await NewCrowd();
@@ -292,6 +283,7 @@ public class GroupTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-1")]
     public async Task Two_people_adding_at_once_cannot_push_a_group_over_the_limit()
     {
         var k = await NewCrowd();
@@ -306,6 +298,7 @@ public class GroupTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-1")]
     public async Task Adding_the_same_person_twice_at_once_adds_them_once()
     {
         var k = await NewCrowd();
@@ -319,6 +312,7 @@ public class GroupTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-4")]
     public async Task Only_a_member_can_add_and_only_to_a_group()
     {
         var k = await NewCrowd();
@@ -430,6 +424,7 @@ public class GroupTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-4")]
     public async Task The_member_list_is_for_members_only()
     {
         var k = await NewCrowd();

@@ -79,6 +79,7 @@ public class FriendNoticeTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-2")]
     public async Task At_the_level_that_names_nobody_the_notice_names_nobody()
     {
         var (a, ca) = await app.Member(); var (b, cb) = await app.Member();
@@ -191,6 +192,7 @@ public class FriendNoticeTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-11")]
     public async Task The_apps_words_name_the_newest_request_unless_the_level_names_nobody()
     {
         var (a, ca) = await app.Member(); var (b, cb) = await app.Member();
@@ -213,6 +215,7 @@ public class FriendNoticeTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-11")]
     public async Task The_apps_words_for_an_acceptance_name_who_accepted()
     {
         var (a, ca) = await app.Member(); var (b, cb) = await app.Member();
@@ -249,6 +252,7 @@ public class FriendNoticeTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    // no requirement: the shape of the list the page reads
     public async Task Each_request_in_the_list_carries_the_id_the_card_is_opened_by()
     {
         var (a, ca) = await app.Member(); var (b, cb) = await app.Member();

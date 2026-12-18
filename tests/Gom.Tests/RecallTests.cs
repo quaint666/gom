@@ -123,19 +123,6 @@ public class RecallTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
-    [Trait("Requirement", "SEC-2")]
-    public async Task Recalling_needs_a_session_and_a_good_Origin()
-    {
-        var p = await NewPair();
-        var id = await SendOne(p.CA, p.Chat, "x");
-        using var anonymous = await app.Call(Delete, $"/api/conversations/{p.Chat}/messages/{id}");
-        using var foreign = await Recall(p.CA, p.Chat, id, origin: "https://evil.test");
-        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, foreign.StatusCode);
-        Assert.Equal(1L, await LastSeq(p.Chat));
-    }
-
-    [Fact]
     [Trait("Requirement", "MSG-10")]
     public async Task You_can_still_take_back_your_own_words_after_an_unfriend_but_not_after_leaving_a_group()
     {

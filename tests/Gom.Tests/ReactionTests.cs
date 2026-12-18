@@ -190,6 +190,7 @@ public class ReactionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-47")]
     public async Task A_reaction_is_pushed_to_the_conversation_and_not_to_a_person_who_deleted_the_message_for_themself()
     {
         var t = await NewTeam();
@@ -203,6 +204,7 @@ public class ReactionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-47")]
     public async Task A_message_taken_back_after_you_deleted_it_for_yourself_does_not_come_back_to_you()
     {
         var t = await NewTeam();
@@ -269,6 +271,7 @@ public class ReactionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-11")]
     public async Task Ending_a_group_works_when_messages_have_reactions()
     {
         var t = await NewTeam();

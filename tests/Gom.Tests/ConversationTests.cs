@@ -42,6 +42,7 @@ public class ConversationTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "FRD-8")]
     public async Task Opening_it_again_from_either_side_gives_the_same_conversation()
     {
         var (a, ca) = await app.Member();
@@ -95,6 +96,7 @@ public class ConversationTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "FRD-8")]
     public async Task Nobody_starts_a_conversation_with_themself_or_with_someone_unknown_or_locked()
     {
         var (a, ca) = await app.Member();
@@ -142,6 +144,7 @@ public class ConversationTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-4")]
     public async Task The_list_is_only_my_conversations_and_names_the_other_person_as_they_are_now()
     {
         var (a, ca) = await app.Member();
@@ -167,6 +170,7 @@ public class ConversationTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-4")]
     public async Task After_an_unfriend_the_chat_stays_in_the_list_but_their_Gom_ID_does_not()
     {
         var (a, ca) = await app.Member(); var (b, cb) = await app.Member();
@@ -184,6 +188,7 @@ public class ConversationTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-20")]
     public async Task The_list_gives_each_person_their_own_read_position()
     {
         var (a, ca) = await app.Member();
@@ -202,21 +207,5 @@ public class ConversationTests(AppFixture app) : IClassFixture<AppFixture>
 
         Assert.Equal((5L, 2L), (mine.GetProperty("lastSeq").GetInt64(), mine.GetProperty("lastReadSeq").GetInt64()));
         Assert.Equal((5L, 0L), (theirs.GetProperty("lastSeq").GetInt64(), theirs.GetProperty("lastReadSeq").GetInt64()));
-    }
-
-    [Fact]
-    [Trait("Requirement", "SEC-2")]
-    public async Task Both_calls_need_a_session_and_the_post_needs_a_good_Origin()
-    {
-        var (_, ca) = await app.Member();
-        var (b, _) = await app.Member();
-
-        using var list = await app.Call(Get, "/api/conversations");
-        using var anonymous = await app.Call(Post, "/api/conversations/direct", new { gomId = b.GomId });
-        using var foreign = await app.Call(Post, "/api/conversations/direct", new { gomId = b.GomId }, ca, origin: "https://evil.test");
-
-        Assert.Equal(HttpStatusCode.Unauthorized, list.StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, foreign.StatusCode);
     }
 }

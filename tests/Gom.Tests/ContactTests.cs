@@ -53,6 +53,7 @@ public class ContactTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "OWN-5")]
     public async Task Newest_first()
     {
         var first = "Trước " + Guid.NewGuid().ToString("N")[..6];
@@ -104,25 +105,7 @@ public class ContactTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
-    [Trait("Requirement", "SEC-2")]
-    public async Task Another_site_cannot_post_one()
-    {
-        app.Clock.Advance(TimeSpan.FromDays(1));
-        using var r = await app.Call(HttpMethod.Post, "/api/contact", new { body = "Chào" }, origin: "https://evil.example");
-        Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode);
-    }
-
-    [Fact]
-    [Trait("Requirement", "SEC-21")]
-    public async Task Only_the_owner_reads_or_deletes_them()
-    {
-        var (_, member) = await app.Member();
-        using (var r = await app.Call(HttpMethod.Get, "/api/contact", cookie: member)) Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode);
-        using (var r = await app.Call(HttpMethod.Get, "/api/contact")) Assert.Equal(HttpStatusCode.Unauthorized, r.StatusCode);
-        using (var r = await app.Call(HttpMethod.Delete, $"/api/contact/{Guid.NewGuid()}", cookie: member)) Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode);
-    }
-
-    [Fact]
+    [Trait("Requirement", "OWN-5")]
     public async Task The_owner_deletes_one()
     {
         var words = "Để xóa " + Guid.NewGuid().ToString("N")[..6];

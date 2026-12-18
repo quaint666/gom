@@ -167,6 +167,7 @@ public class ForwardCopyTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-5")]
     public async Task Copying_is_paced_like_uploading()
     {
         var s = await NewSet();

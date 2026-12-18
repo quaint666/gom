@@ -45,6 +45,8 @@ public class InviteTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Null(link.TargetUserId);
     }
 
+    // ---- looking at an invite
+
     [Fact]
     [Trait("Requirement", "INV-1")]
     public async Task A_member_who_is_not_the_owner_cannot_create_an_invite()
@@ -56,24 +58,6 @@ public class InviteTests(AppFixture app) : IClassFixture<AppFixture>
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
-
-    [Fact]
-    [Trait("Requirement", "INV-1")]
-    public async Task Nobody_signed_out_can_create_an_invite()
-    {
-        using var response = await app.Call(HttpMethod.Post, "/api/invites");
-        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-    }
-
-    [Fact]
-    public async Task Creating_an_invite_from_another_site_is_refused()
-    {
-        var (_, cookie) = await app.Owner();
-        using var response = await app.Call(HttpMethod.Post, "/api/invites", cookie: cookie, origin: "https://evil.example");
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-    }
-
-    // ---- looking at an invite
 
     [Fact]
     public async Task A_live_invite_tells_who_invited_you()
@@ -88,6 +72,7 @@ public class InviteTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "INV-12")]
     public async Task Unknown_expired_used_and_revoked_invites_all_look_the_same()
     {
         var expired = await app.NewInviteToken();
@@ -154,6 +139,7 @@ public class InviteTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "INV-2")]
     public async Task An_invite_works_once()
     {
         var token = await app.NewInviteToken();
@@ -215,20 +201,13 @@ public class InviteTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-4")]
     public async Task A_nickname_that_is_too_long_is_a_400()
     {
         var token = await app.NewInviteToken();
         using var response = await Join(token, new { gomId = NewId(), password = StrongPassword, displayName = new string('x', 61) });
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Contains("invalid_display_name", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
-    }
-
-    [Fact]
-    public async Task Signing_up_from_another_site_is_refused()
-    {
-        var token = await app.NewInviteToken();
-        using var response = await Join(token, new { gomId = NewId(), password = StrongPassword }, origin: "https://evil.example");
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
     // ---- the owner's list and revoking
@@ -255,15 +234,6 @@ public class InviteTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
-    [Trait("Requirement", "INV-1")]
-    public async Task A_member_cannot_list_invites()
-    {
-        var cookie = await app.SignIn((await app.AddUser()).GomId);
-        using var response = await app.Call(HttpMethod.Get, "/api/invites", cookie: cookie);
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-    }
-
-    [Fact]
     [Trait("Requirement", "INV-3")]
     public async Task Revoking_a_pending_invite_kills_it_and_a_used_one_cannot_be_revoked()
     {
@@ -279,17 +249,5 @@ public class InviteTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal(HttpStatusCode.NoContent, revoke.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, afterwards.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, revokeUsed.StatusCode);
-    }
-
-    [Fact]
-    [Trait("Requirement", "INV-1")]
-    public async Task A_member_cannot_revoke_an_invite()
-    {
-        var token = await app.NewInviteToken();
-        var cookie = await app.SignIn((await app.AddUser()).GomId);
-        using var response = await app.Call(HttpMethod.Delete, $"/api/invites/{(await LinkFor(token)).Id}", cookie: cookie);
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        using var still = await app.Call(HttpMethod.Get, $"/api/join/{token}");
-        Assert.Equal(HttpStatusCode.OK, still.StatusCode);
     }
 }

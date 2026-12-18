@@ -300,6 +300,7 @@ public class ConversationMenuTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    // no requirement: the shape of the switches' requests
     public async Task Every_switch_must_say_on_or_off()
     {
         var t = await NewTeam();

@@ -109,6 +109,7 @@ public class MediaListTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-6")]
     public async Task What_you_may_not_fetch_you_do_not_see_listed()
     {
         var t = await NewTeam();
@@ -142,6 +143,7 @@ public class MediaListTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-4")]
     public async Task Somebody_outside_the_conversation_gets_a_404_and_a_wrong_kind_a_400()
     {
         var t = await NewTeam();

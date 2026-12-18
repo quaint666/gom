@@ -167,6 +167,7 @@ public class GroupRoleTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-4")]
     public async Task Removing_yourself_is_leaving_and_removing_a_stranger_is_not_found()
     {
         var t = await NewTeam();
@@ -200,6 +201,7 @@ public class GroupRoleTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-4")]
     public async Task A_one_to_one_chat_has_no_removing()
     {
         var (a, ca) = await app.Member(); var (b, _) = await app.Member();

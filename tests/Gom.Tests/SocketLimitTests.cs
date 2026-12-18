@@ -85,6 +85,7 @@ public class ServerLimitsTests
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-16")]
     public async Task The_open_files_limit_is_read_from_the_process_limits_file()
     {
         var file = Path.GetTempFileName();

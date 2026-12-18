@@ -230,6 +230,7 @@ public class ReplyTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-11")]
     public async Task Ending_a_group_works_when_it_holds_answers()
     {
         var t = await NewTeam();

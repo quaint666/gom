@@ -33,6 +33,7 @@ public class CountedLimitTests(AppFixture app) : IClassFixture<AppFixture>
         .CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false, BaseAddress = new Uri(AppFixture.Origin) });
 
     [Fact]
+    [Trait("Requirement", "SEC-15")]
     public async Task Pins_sent_together_stop_at_the_limit()
     {
         var (a, ca) = await app.Member(); var (b, _) = await app.Member();
@@ -51,6 +52,7 @@ public class CountedLimitTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-15")]
     public async Task Uploads_sent_together_stop_at_the_days_limit()
     {
         var (a, ca) = await app.Member(); var (b, _) = await app.Member();
@@ -65,6 +67,7 @@ public class CountedLimitTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-15")]
     public async Task Messages_to_the_owner_sent_together_stop_at_the_days_cap()
     {
         using var client = ClientWith("Contact:DailyMax", "3");
@@ -75,6 +78,7 @@ public class CountedLimitTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-15")]
     public async Task Sign_ups_sent_together_stop_at_the_waiting_lists_size()
     {
         var (_, owner) = await app.Owner();

@@ -59,6 +59,7 @@ public class AboutTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-19")]
     public async Task More_than_the_column_holds_is_refused_not_an_error()
     {
         var (_, ca) = await app.Member();

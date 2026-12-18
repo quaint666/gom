@@ -77,6 +77,7 @@ public class PasswordServiceTests
     private static PasswordService Service(int iterations = 1_000) => new(iterations);
 
     [Fact]
+    // no requirement: the password hasher's own parts
     public void A_hashed_password_verifies()
     {
         var hash = Service().Hash("correct horse battery");
@@ -84,6 +85,7 @@ public class PasswordServiceTests
     }
 
     [Fact]
+    // no requirement: the password hasher's own parts
     public void A_wrong_password_fails()
     {
         var hash = Service().Hash("correct horse battery");
@@ -91,10 +93,12 @@ public class PasswordServiceTests
     }
 
     [Fact]
+    // no requirement: the password hasher's own parts
     public void The_same_password_gets_a_different_hash_each_time() =>
         Assert.NotEqual(Service().Hash("correct horse battery"), Service().Hash("correct horse battery"));
 
     [Fact]
+    // no requirement: the password hasher's own parts
     public void A_hash_made_with_fewer_iterations_is_flagged_for_rehash()
     {
         var old = Service(1_000).Hash("correct horse battery");
@@ -144,6 +148,7 @@ public class TokenTests
     }
 
     [Fact]
+    // no requirement: the token maker's own parts
     public void Different_tokens_have_different_hashes() =>
         Assert.NotEqual(Tokens.Hash("a"), Tokens.Hash("b"));
 }

@@ -107,6 +107,7 @@ public class FailureTests(AppFixture app) : IClassFixture<AppFixture>
 
     /// <summary>Two requests that arrive together can both try to store the same thing; the app catches the loser, so that is no failure.</summary>
     [Fact]
+    [Trait("Requirement", "SEC-14")]
     public async Task A_duplicate_the_app_catches_writes_no_fail_line()
     {
         var user = await app.AddUser();

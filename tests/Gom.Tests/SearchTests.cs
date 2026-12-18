@@ -85,6 +85,7 @@ public class SearchTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-7")]
     public async Task Percent_underscore_and_backslash_are_ordinary_characters()
     {
         var t = await NewTeam();

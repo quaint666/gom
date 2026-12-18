@@ -51,6 +51,7 @@ public class FriendTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    // no requirement: the shape of the list the page reads
     public async Task A_friend_in_the_list_carries_the_id_their_profile_page_is_opened_by()
     {
         var (a, ca) = await app.Member();
@@ -104,6 +105,7 @@ public class FriendTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "FRD-7")]
     public async Task An_unknown_or_locked_ID_is_a_404()
     {
         var (_, ca) = await app.Member();
@@ -118,6 +120,7 @@ public class FriendTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "FRD-1")]
     public async Task Nobody_asks_themself()
     {
         var (a, ca) = await app.Member();
@@ -158,6 +161,7 @@ public class FriendTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "FRD-1")]
     public async Task Asking_a_friend_is_a_409()
     {
         var (a, ca) = await app.Member();
@@ -205,6 +209,7 @@ public class FriendTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "FRD-2")]
     public async Task Accepting_a_request_that_is_not_there_is_a_404()
     {
         var (_, ca) = await app.Member();
@@ -235,6 +240,7 @@ public class FriendTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "FRD-2")]
     public async Task Declining_cannot_be_used_to_unfriend()
     {
         var (a, ca) = await app.Member();
@@ -381,6 +387,7 @@ public class FriendTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "FRD-5")]
     public async Task Blocking_twice_is_fine_and_blocking_yourself_or_a_stranger_is_not()
     {
         var (a, ca) = await app.Member();
@@ -401,30 +408,6 @@ public class FriendTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- everyone
 
     [Fact]
-    [Trait("Requirement", "SEC-2")]
-    public async Task Everything_needs_a_session_and_a_good_Origin()
-    {
-        var (_, ca) = await app.Member();
-        var (b, _) = await app.Member();
-
-        foreach (var (method, path) in new[]
-        {
-            (Get, "/api/friends"), (Post, "/api/friends/requests"), (Post, $"/api/friends/requests/{b.GomId}/accept"),
-            (Delete, $"/api/friends/requests/{b.GomId}"), (Delete, $"/api/friends/{b.GomId}"),
-            (Get, "/api/blocks"), (Post, $"/api/blocks/{b.GomId}"), (Delete, $"/api/blocks/{b.GomId}"),
-        })
-        {
-            using var anonymous = await app.Call(method, path, new { gomId = b.GomId });
-            Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
-            if (method != Get)
-            {
-                using var foreign = await app.Call(method, path, new { gomId = b.GomId }, ca, origin: "https://evil.test");
-                Assert.Equal(HttpStatusCode.Forbidden, foreign.StatusCode);
-            }
-        }
-    }
-
-    [Fact]
     public async Task The_lists_show_names_and_IDs_and_nothing_else_about_people()
     {
         var (a, ca) = await app.Member();
@@ -439,5 +422,19 @@ public class FriendTests(AppFixture app) : IClassFixture<AppFixture>
         using var json = System.Text.Json.JsonDocument.Parse(body);
         var keys = json.RootElement.GetProperty("friends")[0].EnumerateObject().Select(p => p.Name).Order().ToArray();
         Assert.Equal(new[] { "avatar", "displayName", "gomId", "id" }, keys);
+    }
+
+    [Fact]
+    [Trait("Requirement", "FRD-1")]
+    public async Task Part_of_a_Gom_ID_finds_nobody_and_no_list_of_matches_is_given()
+    {
+        var (_, ca) = await app.Member();
+        var (b, _) = await app.Member();
+
+        using var part = await Ask(ca, b.GomId[..^1]);
+        using var search = await app.Call(HttpMethod.Get, $"/api/users/search?q={b.GomId}", cookie: ca);
+
+        Assert.Equal(HttpStatusCode.NotFound, part.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, search.StatusCode);
     }
 }

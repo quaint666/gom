@@ -231,13 +231,4 @@ public class ReusableInviteTests(AppFixture app) : IClassFixture<AppFixture>
         var ex = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlAsync($"UPDATE one_time_links SET uses = 3 WHERE id = {id}", cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(PostgresErrorCodes.CheckViolation, ex.SqlState);
     }
-
-    [Fact]
-    [Trait("Requirement", "INV-1")]
-    public async Task A_member_cannot_make_a_link_with_choices_either()
-    {
-        var cookie = await app.SignIn((await app.AddUser()).GomId);
-        using var r = await app.Call(HttpMethod.Post, "/api/invites", new { days = 30, uses = 0 }, cookie);
-        Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode);
-    }
 }

@@ -63,6 +63,7 @@ public class MuteTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-4")]
     public async Task Someone_outside_the_conversation_cannot_mute_it_and_cannot_tell_it_exists()
     {
         var p = await Pair();
@@ -73,6 +74,7 @@ public class MuteTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    // no requirement: the shape of the switches' requests
     public async Task The_switch_must_say_yes_or_no()
     {
         var p = await Pair();

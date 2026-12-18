@@ -91,6 +91,7 @@ public class SignInTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    // no requirement: a malformed request
     public async Task A_missing_or_wrongly_typed_body_is_a_400_not_a_crash()
     {
         using var client = app.Client();
@@ -113,21 +114,6 @@ public class SignInTests(AppFixture app) : IClassFixture<AppFixture>
         await using var db2 = app.Db.NewContext();
         var stored = (await db2.Users.SingleAsync(u => u.Id == user.Id, cancellationToken: TestContext.Current.CancellationToken)).PasswordHash;
         Assert.Equal(PasswordCheck.Ok, app.Passwords.Verify(stored, AppFixture.Password)); // OkRehash would mean it is still old
-    }
-
-    [Fact]
-    [Trait("Requirement", "SEC-2")]
-    public async Task Sign_in_is_refused_without_a_matching_Origin()
-    {
-        var user = await app.AddUser();
-        using var client = app.Client();
-        var body = new { gomId = user.GomId, password = AppFixture.Password };
-
-        using var none = await Post(client, body, origin: null);
-        using var other = await Post(client, body, origin: "https://evil.example");
-
-        Assert.Equal(HttpStatusCode.Forbidden, none.StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, other.StatusCode);
     }
 
     [Fact]

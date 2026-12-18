@@ -16,6 +16,7 @@ public class TwoStepKeyTests(AppFixture app) : IClassFixture<AppFixture>
     private static readonly TwoStepKeys Other = TwoStepKeys.Parse(Convert.ToBase64String(Enumerable.Range(1, 32).Select(i => (byte)(i * 7)).ToArray()));
 
     [Fact]
+    [Trait("Requirement", "SEC-11")]
     public void A_key_is_sealed_to_its_person_and_to_the_servers_key()
     {
         var me = Guid.NewGuid();
@@ -39,6 +40,7 @@ public class TwoStepKeyTests(AppFixture app) : IClassFixture<AppFixture>
     [InlineData("   ")]
     [InlineData("not base64 at all!")]
     [InlineData("AAECAwQFBgcICQoLDA0ODw==")]   // 16 bytes
+    [Trait("Requirement", "SEC-11")]
     public void The_servers_key_must_be_32_bytes_of_base64(string? setting)
     {
         var e = Assert.Throws<InvalidOperationException>(() => TwoStepKeys.Parse(setting));
@@ -46,6 +48,7 @@ public class TwoStepKeyTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-11")]
     public async Task The_app_does_not_start_without_the_key_or_with_a_bad_one()
     {
         foreach (var setting in new[] { "", "short" })
@@ -85,6 +88,7 @@ public class TwoStepKeyTests(AppFixture app) : IClassFixture<AppFixture>
     private TwoStepKeysStartup Startup(TwoStepKeys keys) => new(app.Factory.Services.GetRequiredService<IServiceScopeFactory>(), keys, NullLogger<TwoStepKeysStartup>.Instance);
 
     [Fact]
+    [Trait("Requirement", "SEC-11")]
     public async Task What_the_database_holds_is_sealed_and_signing_in_with_a_code_still_works()
     {
         var (user, _, bytes) = await WithTwoStep();
@@ -97,6 +101,7 @@ public class TwoStepKeyTests(AppFixture app) : IClassFixture<AppFixture>
 
     /// <summary>Gom 1.8 and 1.9 sealed the keys kept raw before them. One still raw (an old backup restored) must be said out loud.</summary>
     [Fact]
+    [Trait("Requirement", "SEC-11")]
     public async Task A_key_still_stored_unsealed_is_not_taken_and_stops_the_start()
     {
         var (user, _, bytes) = await WithTwoStep();
@@ -118,6 +123,7 @@ public class TwoStepKeyTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-11")]
     public async Task A_server_key_that_does_not_open_the_stored_keys_stops_the_start_instead_of_locking_people_out()
     {
         await WithTwoStep();

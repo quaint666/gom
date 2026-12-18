@@ -72,6 +72,7 @@ public class RoleRaceTests(AppFixture app) : IClassFixture<AppFixture>
     private static async Task<string?> ErrorOf(HttpResponseMessage r) => (await AppFixture.Json(r)).GetProperty("error").GetString();
 
     [Fact]
+    [Trait("Requirement", "SEC-15")]
     public async Task Someone_made_leader_while_leaving_stays_and_the_group_keeps_its_leader()
     {
         var t = await NewTeam();
@@ -82,6 +83,7 @@ public class RoleRaceTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-15")]
     public async Task A_leader_who_handed_over_meanwhile_names_no_deputy()
     {
         var t = await NewTeam();
@@ -91,6 +93,7 @@ public class RoleRaceTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-15")]
     public async Task A_deputy_demoted_meanwhile_removes_nobody()
     {
         var t = await NewTeam();
@@ -101,6 +104,7 @@ public class RoleRaceTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-15")]
     public async Task A_deputy_demoted_meanwhile_does_not_change_disappearing_messages()
     {
         var t = await NewTeam();
@@ -112,6 +116,7 @@ public class RoleRaceTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-15")]
     public async Task A_deputy_demoted_meanwhile_does_not_set_the_group_picture_and_no_file_is_left()
     {
         var t = await NewTeam();
@@ -126,6 +131,7 @@ public class RoleRaceTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-15")]
     public async Task A_deputy_demoted_meanwhile_does_not_take_the_group_picture_away()
     {
         var t = await NewTeam();
@@ -139,6 +145,7 @@ public class RoleRaceTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-15")]
     public async Task A_deputy_demoted_meanwhile_declines_nobody_elses_request()
     {
         var t = await NewTeam();
@@ -154,6 +161,7 @@ public class RoleRaceTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-15")]
     public async Task A_leader_who_handed_over_meanwhile_lifts_no_ban()
     {
         var t = await NewTeam();

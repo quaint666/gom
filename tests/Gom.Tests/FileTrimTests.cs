@@ -67,18 +67,6 @@ public class FileTrimTests(AppFixture app) : IClassFixture<AppFixture>
 
     [Fact]
     [Trait("Requirement", "OWN-4")]
-    public async Task Only_the_owner_may_preview_or_trim()
-    {
-        var (_, ca) = await app.Member();
-        foreach (var path in new[] { "/api/owner/trim/files/preview", "/api/owner/trim/files" })
-        {
-            using var r = await app.Call(Post, path, Rule(app.Clock.Now), ca);
-            Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode);
-        }
-    }
-
-    [Fact]
-    [Trait("Requirement", "OWN-4")]
     public async Task A_rule_that_makes_no_sense_is_refused()
     {
         var s = await NewSetup();

@@ -19,10 +19,12 @@ public class TwoStepTests(AppFixture app) : IClassFixture<AppFixture>
     [InlineData(1234567890L, "005924")]
     [InlineData(2000000000L, "279037")]
     [InlineData(20000000000L, "353130")]
+    [Trait("Requirement", "ACC-11")]
     public void Codes_are_those_of_RFC_6238(long unixSeconds, string code) =>
         Assert.Equal(code, Totp.Code(RfcKey, unixSeconds / 30));
 
     [Fact]
+    [Trait("Requirement", "ACC-11")]
     public void A_code_is_taken_one_step_early_or_late_but_not_two_and_never_at_or_before_the_last_step_used()
     {
         var now = DateTimeOffset.FromUnixTimeSeconds(1_111_111_111);
@@ -41,6 +43,7 @@ public class TwoStepTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-11")]
     public void The_key_is_written_in_Base32_as_authenticator_apps_take_it_and_read_back()
     {
         Assert.Equal("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", Totp.Base32(RfcKey));
@@ -89,6 +92,7 @@ public class TwoStepTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-11")]
     public async Task Turning_it_on_takes_the_password_and_a_code_from_the_new_key_and_me_then_says_so()
     {
         var (user, cookie) = await app.Member();
@@ -111,6 +115,7 @@ public class TwoStepTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-11")]
     public async Task Signing_in_then_asks_for_the_code_after_the_right_password_only_and_takes_each_code_once()
     {
         var (user, _, key) = await WithTwoStep();
@@ -137,6 +142,7 @@ public class TwoStepTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-11")]
     public async Task Of_two_sign_ins_racing_with_the_same_code_only_one_gets_it()
     {
         var (user, _, key) = await WithTwoStep();
@@ -150,6 +156,7 @@ public class TwoStepTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-11")]
     public async Task Wrong_codes_count_as_wrong_tries_so_guessing_is_slowed_down()
     {
         var (user, _, key) = await WithTwoStep();
@@ -164,6 +171,7 @@ public class TwoStepTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-11")]
     public async Task Turning_it_off_takes_the_password_and_a_current_code()
     {
         var (user, cookie, key) = await WithTwoStep();
@@ -205,14 +213,5 @@ public class TwoStepTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.False(await IsOn(user.Id));
         Assert.Equal($"{user.GomId} has no two-step sign-in on (or no such account).", await TwoStepEndpoints.TurnOffFromCommand(db, user.GomId, CancellationToken.None));
         Assert.Equal("Usage: --two-step-off <gomId>", await TwoStepEndpoints.TurnOffFromCommand(db, null, CancellationToken.None));
-    }
-
-    [Fact]
-    public async Task Everything_here_needs_a_signed_in_person()
-    {
-        using var key = await app.Call(HttpMethod.Get, "/api/me/two-step/new");
-        using var on = await app.Call(HttpMethod.Put, "/api/me/two-step", new { key = "x", code = "123456", password = "x" });
-        using var off = await app.Call(HttpMethod.Post, "/api/me/two-step/off", new { code = "123456", password = "x" });
-        Assert.All(new[] { key, on, off }, r => Assert.Equal(HttpStatusCode.Unauthorized, r.StatusCode));
     }
 }

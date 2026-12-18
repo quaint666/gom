@@ -186,6 +186,7 @@ public class HideTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-11")]
     public async Task Ending_a_group_works_when_people_have_hidden_messages()
     {
         var t = await NewTeam();

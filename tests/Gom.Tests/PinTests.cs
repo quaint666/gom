@@ -179,6 +179,7 @@ public class PinTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-11")]
     public async Task Ending_a_group_works_when_it_has_pins()
     {
         var t = await NewTeam();

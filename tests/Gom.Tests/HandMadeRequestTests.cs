@@ -60,6 +60,7 @@ public class HandMadeRequestTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    // no requirement: a malformed request
     public async Task A_history_size_that_is_not_a_number_is_a_400()
     {
         var (a, ca) = await app.Member();
