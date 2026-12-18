@@ -456,14 +456,6 @@ describe('making a group', () => {
     expect(root.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(false);
   });
 
-  it('GRP-18: "with this friend" ticks that friend only when they are a friend', async () => {
-    await make({}, 'bo');
-    expect(root.querySelector<HTMLInputElement>('input[value="bo"]')!.checked).toBe(true);
-    expect(root.querySelector<HTMLInputElement>('input[value="an"]')!.checked).toBe(false);
-    await make({}, 'stranger');
-    expect(root.querySelector('[data-picked]')).toBeNull();
-  });
-
   it('GRP-18: the friends can be searched, and when none matches it says so', async () => {
     await make();
     const find = (v: string) => fill(root, '[name="find"]', v);

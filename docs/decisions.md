@@ -480,3 +480,4 @@ One line each: the decision, then the reason.
 - 2026-12-18 (H): behaviour the server tests held with no line gets its lines: CAL-27 to 29, MED-20 and 21, PLT-25 and 26, OPS-9, and clauses on fifteen older ones.
 - 2026-12-18 (H): the Linux and Android apps' tested behaviour with no line gets its lines: PLT-27, PLT-28, CAL-30 to 32, and clauses on nine older ones.
 - 2026-12-18 (H): the browser tests are sorted page area by page area; the signed-out pages, account and new group get ACC-21 to 24, SET-13, GRP-18, PLT-29 and clauses on eight older lines.
+- 2026-12-18 (H): the browser tests of Contacts, friends and groups get CON-8, CON-9, UX-16 and clauses on six older lines.

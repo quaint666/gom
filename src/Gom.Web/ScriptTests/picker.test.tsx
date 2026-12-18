@@ -10,14 +10,14 @@ describe('picker (a choice among many)', () => {
   beforeEach(() => { root = document.createElement('div'); document.body.replaceChildren(root); });
   const draw = (value: string, onChange: (v: string) => void, options = many) => { render(null, root); render(<Picker id="where" label="Ở đâu" value={value} options={options} onChange={onChange} />, root); };
 
-  it('shows the chosen option on the row and fills it in the sheet', () => {
+  it('UX-16: shows the chosen option on the row and fills it in the sheet', () => {
     draw('b', vi.fn());
     expect(text(root.querySelector('[data-picker-open]')!)).toBe('Đội bóng');
     expect(root.querySelector('[data-value="b"]')!.getAttribute('aria-pressed')).toBe('true');
     expect(root.querySelector('[data-value="a"]')!.getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('answers a press with the value, and a press on the chosen one with nothing', () => {
+  it('UX-16: answers a press with the value, and a press on the chosen one with nothing', () => {
     const onChange = vi.fn();
     draw('b', onChange);
     root.querySelector<HTMLButtonElement>('[data-value="b"]')!.click();
@@ -26,7 +26,7 @@ describe('picker (a choice among many)', () => {
     expect(onChange).toHaveBeenCalledWith('c');
   });
 
-  it('searches without caring for accents or capitals', () => {
+  it('UX-16: searches without caring for accents or capitals', () => {
     draw('', vi.fn());
     const box = root.querySelector<HTMLInputElement>('[data-picker-search]')!;
     box.value = 'DOI'; box.dispatchEvent(new Event('input', { bubbles: true }));
@@ -34,7 +34,7 @@ describe('picker (a choice among many)', () => {
     expect(shown).toEqual(['Đội bóng']);
   });
 
-  it('has no search box for a short list', () => {
+  it('UX-16: has no search box for a short list', () => {
     draw('', vi.fn(), many.slice(0, 3));
     expect(root.querySelector('[data-picker-search]')).toBeNull();
   });
