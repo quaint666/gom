@@ -490,3 +490,4 @@ One line each: the decision, then the reason.
 - 2026-12-18 (H): each message's row is drawn again only when something it shows has changed; what that is, is listed beside the row (`chat/messages.tsx`), and a new thing a row reads must be added there.
 - 2026-12-18 (H): the chat's composer has its own file (`chat/composer.tsx`), and a file waiting to upload is replaced as it changes, never edited in place.
 - 2026-12-18 (H): the chat page draws itself again when something it draws from is written, instead of every part asking (`view/held.ts`); that ends the restructure of the page.
+- 2026-12-18 (H): 3.6.0 is released as things stand; threads, audio rooms, big rooms and the other large changes go together with encryption, later.

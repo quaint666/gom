@@ -1,1 +1,1 @@
-Gom’s pages were rebuilt inside and are used as before. The “typing…” line no longer pushes messages up, and two quick taps no longer make two sticker packs.
+Chats with many messages are much smoother, and the emoji and sticker packs stay in reach while you scroll. Fixed: a gap under the last message, and a chat with many unread messages opening part way up. Hidden words stay out of notifications. A call that finds no way to connect now stops and says so.

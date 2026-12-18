@@ -56,6 +56,21 @@ Between releases, staging may run newer code than its number says: the number mo
 
 ## What's new
 
+### 3.6.0 (18 December 2026)
+
+The chat page was restructured (#586, #588-#590): what it draws from says when it changes, so no part asks for a drawing, a message's row is drawn again only when
+what it shows has changed (a redraw at 300 messages went from about 47 ms to 9 ms with the processor slowed four times), the composer has its own file, and one part
+owns the scrolling (#584). The row of emoji groups and sticker packs stays in view (#587). **Fixed:** more unread messages than were loaded opened a chat part way up,
+and typing several lines hid the newest messages (#584); a gap under the last message in the Android app, by turning off the stretch at the chat list's ends (#585; not
+reproduced, gone on the owner's phone so far); a forwarded message with "@all" mentioned everyone (#560); hidden words still showed in browser and Android
+notifications (#568); a moving picture kept its location and camera data, which pictures stored before this still do (#567); the app sent a call's offer or answer with
+no addresses (#574); making the owner account logged their Gom ID (#557). **For the repository:** every test names a requirement line or says why it has none, in all
+five test sets (#555-#565, #570-#573, #577-#582), and where the chat is scrolled to is tested in Chromium, Firefox and WebKit (#583). No migration, no new setting,
+no new permission. Version code 30600.
+
+Checked: the page's, the browser and the server's tests; before the release, a two-person run of the chat page in Chrome, Firefox, WebKit and the Android app on an
+emulator, and the owner on production on their own phone. **Not tried:** a call after the app's change (#574).
+
 ### 3.5.0 (17 December 2026)
 
 The pages moved from lit-html to Preact 11, and lit-html is gone (#525-#534, #536, #539, #540, #542, #544-#552). Nothing is meant to look or work differently;
