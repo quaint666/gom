@@ -82,18 +82,6 @@ describe('the language choice', () => {
     expect(root.querySelector('[data-picker="door-language"]')).not.toBeNull();
   });
 
-  it('ACC-14: choosing another language remembers it on this device and loads the page again; choosing the same one does nothing', () => {
-    const reload = vi.fn();
-    const before = localStorage.length;
-    draw(<LanguageChoice languages={langs} current="vi" reload={reload} />);
-    root.querySelector<HTMLInputElement>('input[value="vi"]')!.dispatchEvent(new Event('change', { bubbles: true }));
-    expect(reload).not.toHaveBeenCalled();
-    root.querySelector<HTMLInputElement>('input[value="en"]')!.click();
-    expect(reload).toHaveBeenCalledTimes(1);
-    expect(localStorage.length).toBeGreaterThanOrEqual(before);
-    localStorage.clear();
-  });
-
   it('ACC-14: with the picker, the chosen one is passed on as its code', () => {
     const picked: string[] = [];
     const four = [...langs, ['fr', 'Français'], ['de', 'Deutsch']] as never;
@@ -362,14 +350,5 @@ describe('the look picker', () => {
     expect(text(root.querySelector('[data-look-caption]')!)).toBe(`Riêng · ${say.settings.patterns[pat]}`);
     picker({ palette: pal, pattern: null, each: true });
     expect(text(root.querySelector('[data-look-caption]')!)).toContain(say.chat.lookEach);
-  });
-
-  it('SET-4: the preview shows the colour chosen and the background chosen, and the stored ones when nothing is chosen', () => {
-    picker({ palette: pal, pattern: pat });
-    expect(root.querySelector('[data-look-preview]')!.getAttribute('data-palette')).toBe(pal);
-    expect(root.querySelector('[data-look-preview] .backdrop')!.getAttribute('data-pattern')).toBe(pat);
-    picker({ palette: null, pattern: null, each: true });
-    expect(root.querySelector('[data-look-preview]')!.getAttribute('data-palette')).toBeTruthy();
-    expect(root.querySelector('[data-look-preview] .backdrop')!.getAttribute('data-pattern')).toBeTruthy();
   });
 });

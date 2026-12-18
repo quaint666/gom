@@ -460,7 +460,7 @@ describe('calls: long calls', () => {
     expect(pc.restarts).toBe(0);
     await t.pass((45 + 15) * 1000);   // after the other side has surely renewed too (it rang at most 45 s)
     expect(pc.restarts).toBe(1);
-  });
+  }, 20_000);   // three hours of one-second ticks: 2 s alone, more than the usual 5 s when every file runs at once
 });
 
 describe('calls: what the desktop app is told, and what it can ask', () => {

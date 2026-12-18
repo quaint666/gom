@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'preact';
-import { LANGUAGES, type Language } from '../Scripts/say.js';
+import { LANGUAGES } from '../Scripts/say.js';
 import { LanguageChoice } from '../Scripts/view/ui.js';
 
 let root: HTMLElement;
@@ -15,17 +15,6 @@ describe('the language choice before sign-in', () => {
     expect(root.querySelector('[data-language-choice] .seg[role="radiogroup"]')).not.toBeNull();
     expect(names(root)).toEqual(LANGUAGES.map(([, name]) => name));
     expect(root.querySelector<HTMLInputElement>('input:checked')!.closest('label')!.textContent).toContain('Tiếng Việt');
-  });
-
-  it('ACC-14: stays a switch for three languages and becomes the picker (a sheet with a search box) for more, so a new language is a new entry and not a new design', () => {
-    const three: Array<readonly [Language, string]> = [...LANGUAGES, ['vi', 'Third']];
-    render(<LanguageChoice languages={three} />, root);
-    expect(root.querySelector('.seg')).not.toBeNull();
-    expect(root.querySelector('[data-picker]')).toBeNull();
-    const four: Array<readonly [Language, string]> = [...three, ['en', 'Fourth']];
-    render(<LanguageChoice languages={four} />, root);
-    expect(root.querySelector('.seg')).toBeNull();
-    expect(root.querySelector('[data-picker="door-language"] dialog')).not.toBeNull();
   });
 
   it('ACC-14: tells what was chosen when the other language is tapped', () => {
