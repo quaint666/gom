@@ -19,6 +19,7 @@ public class ConfigTests(WebApplicationFactory<Program> factory) : IClassFixture
 
     /// <summary>Npgsql's default tries Kerberos encryption first, which crashed the app inside libgssapi_krb5 (decisions, 2026-11-26).</summary>
     [Fact]
+    // no requirement: how the site serves its files
     public void The_database_connection_never_tries_kerberos_encryption()
     {
         using var scope = factory.Services.CreateScope();

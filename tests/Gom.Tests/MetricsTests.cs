@@ -112,6 +112,7 @@ public class MetricsTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal((key, value), Telemetry.Addresses(urls, httpPorts, Port));
 
     [Theory]
+    // no requirement: operator setup
     [InlineData("0")]
     [InlineData("70000")]
     [InlineData("metrics")]
@@ -139,6 +140,7 @@ public class MetricsTests(AppFixture app) : IClassFixture<AppFixture>
     private sealed record Done;
 
     [Fact]
+    // no requirement: numbers and log lines for the operator
     public async Task Work_turned_away_as_busy_is_counted()
     {
         using var heard = new Heard();
@@ -163,6 +165,7 @@ public class MetricsTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    // no requirement: numbers and log lines for the operator
     public void A_socket_the_server_closes_is_counted_with_its_reason()
     {
         using var heard = new Heard();

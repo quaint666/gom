@@ -294,6 +294,7 @@ public class VideoTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Theory]
+    [Trait("Requirement", "NOT-2")]
     [InlineData(0, 0, 1, "Đã gửi 1 video")]
     [InlineData(0, 0, 3, "Đã gửi 3 video")]
     [InlineData(2, 0, 1, "Đã gửi 3 tệp đính kèm")]

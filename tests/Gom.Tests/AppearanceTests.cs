@@ -54,6 +54,7 @@ public partial class AppearanceTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SET-4")]
     public void The_server_the_page_the_stylesheet_and_both_languages_know_the_same_colours_in_the_same_order()
     {
         var page = PageList().Match(Source("Scripts", "theme.ts"));
@@ -95,6 +96,7 @@ public partial class AppearanceTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SET-4")]
     public async Task The_server_the_page_the_stylesheet_the_files_and_both_languages_know_the_same_backgrounds()
     {
         var page = PatternList().Match(Source("Scripts", "theme.ts"));

@@ -40,6 +40,19 @@ public class StickerTests(AppFixture app) : IClassFixture<AppFixture>
 
     [Fact]
     [Trait("Requirement", "MED-11")]
+    public async Task A_sticker_can_be_reacted_to_and_pinned()
+    {
+        var p = await NewPair();
+        var m = (await Sticker(p, p.CA, "1f44d")).GetProperty("id").GetGuid();
+        using (var r = await app.Call(HttpMethod.Put, $"/api/conversations/{p.Chat}/messages/{m}/reaction", new { emoji = "👍" }, p.CB)) Assert.True(r.IsSuccessStatusCode, $"{r.StatusCode}");
+        using (var r = await app.Call(HttpMethod.Put, $"/api/conversations/{p.Chat}/messages/{m}/pin", null, p.CB)) Assert.True(r.IsSuccessStatusCode, $"{r.StatusCode}");
+        using var pins = await app.Call(HttpMethod.Get, $"/api/conversations/{p.Chat}/pins", cookie: p.CA);
+        Assert.Contains(m.ToString(), (await AppFixture.Json(pins)).GetRawText());
+        Assert.Contains("👍", (await Seen(p, p.CA, m)).GetProperty("reactions")[0].GetProperty("emoji").GetString());
+    }
+
+    [Fact]
+    [Trait("Requirement", "MED-11")]
     public async Task A_sticker_is_sent_as_its_code_with_no_words_and_the_other_sees_it_in_the_history_and_the_list()
     {
         var p = await NewPair();

@@ -69,6 +69,7 @@ public class PageVersionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "PLT-6")]
     public void The_page_sends_the_header_the_server_reads()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

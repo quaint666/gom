@@ -27,6 +27,7 @@ public class OwnerSeederTests : IAsyncLifetime
         new(new OwnerOptions { GomId = gomId, Password = password }, _passwords, TimeProvider.System, _log);
 
     [Fact]
+    // no requirement: operator setup
     public async Task Nothing_configured_means_nothing_happens()
     {
         await using var db = _database.NewContext();
@@ -35,6 +36,7 @@ public class OwnerSeederTests : IAsyncLifetime
     }
 
     [Fact]
+    // no requirement: operator setup
     public async Task An_empty_database_gets_the_owner()
     {
         await using var db = _database.NewContext();
@@ -50,6 +52,7 @@ public class OwnerSeederTests : IAsyncLifetime
     }
 
     [Fact]
+    // no requirement: operator setup
     public async Task Running_again_changes_nothing_and_reminds_you_to_remove_the_password()
     {
         await using var db = _database.NewContext();
@@ -65,6 +68,7 @@ public class OwnerSeederTests : IAsyncLifetime
     }
 
     [Fact]
+    // no requirement: operator setup
     public async Task With_no_password_left_in_the_configuration_there_is_no_warning()
     {
         await using var db = _database.NewContext();
@@ -91,6 +95,7 @@ public class OwnerSeederTests : IAsyncLifetime
     }
 
     [Theory]
+    // no requirement: operator setup
     [InlineData("ab", "a long enough password")]
     [InlineData("admin", "a long enough password")]
     [InlineData("the_boss", "short")]
@@ -110,6 +115,7 @@ public class OwnerSeederTests : IAsyncLifetime
 public class OwnerSeedingAtStartTests(TestDatabase database) : IClassFixture<TestDatabase>
 {
     [Fact]
+    // no requirement: operator setup
     public async Task Starting_the_app_with_the_owner_configured_creates_the_owner()
     {
         using var factory = new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program>().WithWebHostBuilder(b =>

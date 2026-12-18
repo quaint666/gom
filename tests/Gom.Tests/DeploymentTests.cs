@@ -11,6 +11,7 @@ namespace Gom.Tests;
 public class DeploymentTests(AppFixture app) : IClassFixture<AppFixture>
 {
     [Theory]
+    // no requirement: how the site serves its files
     [InlineData("/healthz")]
     [InlineData("/")]
     [InlineData("/sign-in")]
@@ -53,6 +54,7 @@ public class DeploymentTests(AppFixture app) : IClassFixture<AppFixture>
     /// off the chat. The scroller must be positioned; this guards the rule in the stylesheet.
     /// </summary>
     [Fact]
+    // no requirement: guards a layout bug that was fixed
     public void The_message_scroller_is_positioned_so_hidden_text_cannot_stretch_the_page()
     {
         var css = File.ReadAllText(Path.Combine(RepoRoot(), "src", "Gom.Web", "wwwroot", "css", "gom.css"));
@@ -67,6 +69,7 @@ public class DeploymentTests(AppFixture app) : IClassFixture<AppFixture>
     /// scroll. Hidden, it has no size of its own; focused from the keyboard it is the button again.
     /// </summary>
     [Fact]
+    // no requirement: guards a layout bug that was fixed
     public void The_hidden_close_button_of_a_menu_has_no_size_of_its_own_so_it_cannot_make_the_menu_scroll()
     {
         var css = File.ReadAllText(Path.Combine(RepoRoot(), "src", "Gom.Web", "wwwroot", "css", "gom.css"));
@@ -79,6 +82,7 @@ public class DeploymentTests(AppFixture app) : IClassFixture<AppFixture>
 
     /// <summary>A bubble is as wide as its picture. A percentage in the picture grid's maximum width is ignored when the bubble works out its own width, so the bubble then stretches to its limit and leaves an uneven strip beside the picture.</summary>
     [Fact]
+    // no requirement: guards a layout bug that was fixed
     public void The_picture_grid_has_a_fixed_maximum_width_so_the_bubble_fits_the_picture()
     {
         var css = File.ReadAllText(Path.Combine(RepoRoot(), "src", "Gom.Web", "wwwroot", "css", "gom.css"));
@@ -91,6 +95,7 @@ public class DeploymentTests(AppFixture app) : IClassFixture<AppFixture>
 
     /// <summary>The chat page must never scroll as a page: on a phone a page that can scroll a little ends up with its header off the top and a blank strip under the composer.</summary>
     [Fact]
+    // no requirement: guards a layout bug that was fixed
     public void The_chat_page_itself_cannot_scroll()
     {
         var css = File.ReadAllText(Path.Combine(RepoRoot(), "src", "Gom.Web", "wwwroot", "css", "gom.css"));
@@ -102,6 +107,7 @@ public class DeploymentTests(AppFixture app) : IClassFixture<AppFixture>
 
     /// <summary>On a phone the keyboard must shrink the page, not cover the composer or leave a gap.</summary>
     [Fact]
+    // no requirement: guards a layout bug that was fixed
     public void Every_page_lets_the_keyboard_resize_the_content()
     {
         var pages = Directory.EnumerateFiles(Path.Combine(RepoRoot(), "src", "Gom.Web", "wwwroot", "pages"), "*.html").ToList();
@@ -145,6 +151,7 @@ public class DeploymentTests(AppFixture app) : IClassFixture<AppFixture>
     /// folder of C# that is not in that list breaks the image build, and nothing else notices until CI builds the image. This does.
     /// </summary>
     [Fact]
+    // no requirement: the image build
     public void Every_folder_of_csharp_is_copied_into_the_migration_bundle_stage_of_the_image()
     {
         var root = RepoRoot();
@@ -160,6 +167,7 @@ public class DeploymentTests(AppFixture app) : IClassFixture<AppFixture>
 
     /// <summary>The same for the C# files beside Program.cs, which that stage names one by one (Pages.cs once broke the image this way).</summary>
     [Fact]
+    // no requirement: the image build
     public void Every_csharp_file_beside_Program_is_copied_into_the_migration_bundle_stage_of_the_image()
     {
         var root = RepoRoot();
@@ -170,6 +178,7 @@ public class DeploymentTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    // no requirement: how the site serves its files
     public async Task A_method_an_address_does_not_take_is_a_405()
     {
         using var response = await app.Call(HttpMethod.Put, "/healthz");
@@ -177,6 +186,7 @@ public class DeploymentTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "CAL-9")]
     public async Task Every_answer_says_which_features_of_the_device_the_page_may_not_use()
     {
         using var response = await app.Call(HttpMethod.Get, "/sign-in");
@@ -194,6 +204,7 @@ public class DeploymentTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    // no requirement: how the site serves its files
     public async Task A_script_answers_a_HEAD_with_an_etag_that_stays_the_same_until_the_file_changes()
     {
         // The page tells a new version is out by asking this about its own script.
@@ -206,6 +217,7 @@ public class DeploymentTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    // no requirement: how the site serves its files
     public async Task A_font_may_be_kept_for_a_week()
     {
         using var font = await app.Call(HttpMethod.Get, "/fonts/BeVietnamPro-Regular.woff2");

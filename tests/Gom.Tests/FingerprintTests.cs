@@ -31,6 +31,7 @@ public sealed class FingerprintTests : IDisposable
     private IReadOnlyDictionary<string, string> Load() => Assets.Load(new PhysicalFileProvider(_root), NullLogger.Instance);
 
     [Fact]
+    // no requirement: how the site serves its files
     public void A_copy_that_is_what_its_name_says_is_used()
     {
         var copy = Made();
@@ -38,12 +39,14 @@ public sealed class FingerprintTests : IDisposable
     }
 
     [Fact]
+    // no requirement: how the site serves its files
     public void With_no_list_nothing_is_renamed()
     {
         Assert.Empty(Load());
     }
 
     [Fact]
+    // no requirement: how the site serves its files
     public void A_list_that_cannot_be_read_renames_nothing()
     {
         File.WriteAllText(Path.Combine(_root, "assets.json"), "not json");
@@ -53,6 +56,7 @@ public sealed class FingerprintTests : IDisposable
     }
 
     [Fact]
+    // no requirement: how the site serves its files
     public void A_list_left_over_from_an_older_build_is_not_believed()
     {
         Made();
@@ -61,6 +65,7 @@ public sealed class FingerprintTests : IDisposable
     }
 
     [Fact]
+    // no requirement: how the site serves its files
     public void A_copy_that_is_missing_or_not_the_same_as_the_plain_file_is_not_used()
     {
         var copy = Made();
@@ -71,6 +76,7 @@ public sealed class FingerprintTests : IDisposable
     }
 
     [Fact]
+    // no requirement: how the site serves its files
     public void A_copy_named_after_some_other_hash_is_not_used()
     {
         Made();
@@ -80,6 +86,7 @@ public sealed class FingerprintTests : IDisposable
     }
 
     [Fact]
+    // no requirement: how the site serves its files
     public void A_page_names_the_copies_and_changes_nothing_else()
     {
         var names = new Dictionary<string, string> { ["/js/main.js"] = "/js/main.abcdef0123.js" };
@@ -89,6 +96,7 @@ public sealed class FingerprintTests : IDisposable
     }
 
     [Fact]
+    // no requirement: how the site serves its files
     public void The_version_is_the_page_scripts_fingerprint_and_none_without_one()
     {
         Assert.Equal("abcdef0123", Assets.Version(new Dictionary<string, string> { ["/js/main.js"] = "/js/main.abcdef0123.js", ["/css/gom.css"] = "/css/gom.9999999999.css" }));
@@ -96,6 +104,7 @@ public sealed class FingerprintTests : IDisposable
     }
 
     [Theory]
+    // no requirement: how the site serves its files
     [InlineData("main.0123456789.js", true)]
     [InlineData("gom.abcdef0123.css", true)]
     [InlineData("main.js", false)]
@@ -113,6 +122,7 @@ public class BuiltSiteTests(AppFixture app) : IClassFixture<AppFixture>
     private static readonly string[] Plain = ["/js/main.js", "/css/gom.css", "/theme-init.js"];
 
     [Fact]
+    // no requirement: how the site serves its files
     public async Task A_page_loads_fingerprinted_copies_that_are_kept_for_a_year_while_the_plain_names_still_work()
     {
         var html = await (await app.Call(HttpMethod.Get, "/sign-in")).Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
@@ -136,6 +146,7 @@ public class BuiltSiteTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-22")]
     public async Task The_page_itself_is_still_never_stored()
     {
         using var page = await app.Call(HttpMethod.Get, "/sign-in");

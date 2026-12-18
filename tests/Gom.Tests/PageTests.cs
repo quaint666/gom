@@ -75,6 +75,7 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
 
     /// <summary>The owner's pages moved into Settings: an old link or bookmark is sent on, not lost.</summary>
     [Theory]
+    [Trait("Requirement", "OWN-8")]
     [InlineData("/owner", "/settings/invites")]
     [InlineData("/owner/storage", "/settings/storage")]
     [InlineData("/settings/owner", "/settings/requests")]
@@ -88,6 +89,7 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
 
     /// <summary>The server and the page know the same parts of Settings, in the same order (the owner's parts listed in owner/store.ts).</summary>
     [Fact]
+    [Trait("Requirement", "SET-1")]
     public void The_server_and_the_settings_page_know_the_same_parts()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
@@ -166,6 +168,7 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
 
     /// <summary>Settings shows the release number, from the repository's VERSION file: the same number the release is tagged with.</summary>
     [Fact]
+    [Trait("Requirement", "SET-11")]
     public async Task Every_page_carries_the_release_number_from_the_version_file()
     {
         var release = await ReleaseInTheVersionFile();
@@ -189,6 +192,7 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
     /// entry showed an older "latest" and failed nothing: the first entry of each language is the release in the VERSION file.
     /// </summary>
     [Theory]
+    [Trait("Requirement", "SET-12")]
     [InlineData("vi.ts")]
     [InlineData("en.ts")]
     public async Task The_whats_new_list_starts_with_the_release_in_the_version_file(string strings)
@@ -258,6 +262,7 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
     }
 
     [Theory]
+    [Trait("Requirement", "SET-5")]
     [MemberData(nameof(Pages))]
     public async Task Each_page_follows_the_system_colour_scheme_and_sets_it_before_the_styles(string path, string page)
     {
@@ -313,6 +318,7 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
     }
 
     [Theory]
+    // no requirement: how the site serves its files
     [InlineData("/css/gom.css", "text/css")]
     [InlineData("/theme-init.js", "text/javascript")]
     [InlineData("/fonts/BeVietnamPro-Regular.woff2", "font/woff2")]
@@ -327,6 +333,7 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
     }
 
     [Fact]
+    [Trait("Requirement", "SET-5")]
     public async Task The_theme_script_only_reads_the_stored_choice_and_cannot_throw()
     {
         var js = await factory.CreateClient().GetStringAsync("/theme-init.js", cancellationToken: TestContext.Current.CancellationToken);
