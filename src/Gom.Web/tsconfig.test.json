@@ -13,6 +13,7 @@
   "include": [
     "Scripts",
     "ScriptTests",
-    "vitest.config.mts"
+    "vitest.config.mts",
+    "vitest.browser.config.mts"
   ]
 }

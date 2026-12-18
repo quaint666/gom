@@ -503,7 +503,7 @@ flowchart LR
   answers 502; both arrive as ordinary responses, not as a network failure, so each client treats 502, 503, 504 and 530 as "away" itself (the
   service worker, the Linux app, the Android app); the service worker asks once more after 0.4 s for a page that failed or was answered "away" before it shows the "no connection" page, so one dropped request is not seen, and that page says in the console why it was shown. A first visit with no page cached yet gets the proxy's own page: nothing of Gom's can show
   before something of Gom's has loaded.
-- **CI** (`.github/workflows/`): `tests` runs the TypeScript check, the page tests, the bundle and `dotnet test` against
+- **CI** (`.github/workflows/`): `tests` runs the TypeScript check, the page tests (again in three real browsers for what needs a layout), the bundle and `dotnet test` against
   PostgreSQL 19; `images` builds the image, runs the bundle twice against a throwaway database, checks that the site refuses to
   start with no connection string, smoke-tests a page, sign-in and a WebSocket, and pushes the image from `main` only; `android`
   lints, unit-tests and builds both flavours' debug builds with no secrets; `desktop` type-checks and tests the Linux app under a virtual
