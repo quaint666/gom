@@ -487,7 +487,7 @@ One line each: the decision, then the reason.
 - 2026-12-18 (H): the chat's scrolling has one owner (`chat/scroller.ts`); it moves the list only for a new message, a size change or a request, and old rows are trimmed once the reader rests at the end, not during a fling.
 - 2026-12-18 (H): the chat page's state is kept in signals behind ordinary names, one for each value that is drawn (`chat/store.ts`); drawing does not change yet.
 - 2026-12-18 (H): the row of emoji groups and sticker packs stays at the top of the panel while scrolled, and another one shows from its start, so changing is one tap.
-- 2026-12-18 (H): each message's row is drawn again only when something it shows has changed; what that is, is listed beside the row (`chat/messages.tsx`), and a new thing a row reads must be added there.
+- 2026-12-18 (H): each message's row is drawn again only when something it shows has changed; what that is, is listed beside the row (`chat/messages.tsx`), and a new thing a row reads must be added there, and the page tests fail where a row left as it was would draw differently (`ScriptTests/stale-rows.ts`).
 - 2026-12-18 (H): the chat's composer has its own file (`chat/composer.tsx`), and a file waiting to upload is replaced as it changes, never edited in place.
 - 2026-12-18 (H): the chat page draws itself again when something it draws from is written, instead of every part asking (`view/held.ts`); that ends the restructure of the page.
 - 2026-12-18 (H): 3.6.0 is released as things stand; threads, audio rooms, big rooms and the other large changes go together with encryption, later.

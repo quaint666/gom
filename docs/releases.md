@@ -65,7 +65,8 @@ and typing several lines hid the newest messages (#584); a gap under the last me
 reproduced, gone on the owner's phone so far); a forwarded message with "@all" mentioned everyone (#560); hidden words still showed in browser and Android
 notifications (#568); a moving picture kept its location and camera data, which pictures stored before this still do (#567); the app sent a call's offer or answer with
 no addresses (#574); making the owner account logged their Gom ID (#557). **For the repository:** every test names a requirement line or says why it has none, in all
-five test sets (#555-#565, #570-#573, #577-#582), and where the chat is scrolled to is tested in Chromium, Firefox and WebKit (#583). No migration, no new setting,
+five test sets (#555-#565, #570-#573, #577-#582), where the chat is scrolled to is tested in Chromium, Firefox and WebKit (#583), and the page tests fail where a message's row, left as it was, would
+now draw differently. No migration, no new setting,
 no new permission. Version code 30600.
 
 Checked: the page's, the browser and the server's tests; before the release, a two-person run of the chat page in Chrome, Firefox, WebKit and the Android app on an
