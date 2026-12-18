@@ -121,6 +121,7 @@ public class FailureTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    // no requirement: numbers and log lines for the operator
     public async Task Listing_conversations_warns_of_nothing()
     {
         var (_, cookie, _) = await Talking();
@@ -140,6 +141,7 @@ public class FailureTests(AppFixture app) : IClassFixture<AppFixture>
 
     /// <summary>Giving up on a send aborts the line, which the reading side then sees too: the server's own reason is the one to write.</summary>
     [Fact]
+    // no requirement: numbers and log lines for the operator
     public void A_socket_the_server_cut_is_logged_with_its_reason_even_when_the_line_then_broke()
     {
         var cut = new Connection(Guid.NewGuid(), Guid.NewGuid(), new Nowhere(), 4, TimeSpan.FromSeconds(1), Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);

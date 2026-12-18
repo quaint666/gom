@@ -99,6 +99,7 @@ public class AnimatedPictureTests(AppFixture app) : IClassFixture<AppFixture>
     public async Task Too_many_frames_or_pixels_or_a_gif_cut_short_are_each_refused_in_words()
     {
         var (cookie, chat) = await Chat();
+        using (var most = await Upload(chat, cookie, Gif(4, 3, 1000))) Assert.Equal(HttpStatusCode.Created, most.StatusCode);
         using (var frames = await Upload(chat, cookie, Gif(4, 3, 1001))) Assert.Equal("image_dimensions", await ErrorOf(frames));
         using (var huge = await Upload(chat, cookie, Gif(10_000, 10_000, 2))) Assert.Equal("image_dimensions", await ErrorOf(huge));
         using (var manyBig = await Upload(chat, cookie, Gif(5_000, 5_000, 7))) Assert.Equal("image_dimensions", await ErrorOf(manyBig));   // 25 MP each, 175 MP in all
@@ -192,6 +193,7 @@ public class AnimatedPictureTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-13")]
     public async Task Asked_for_the_moving_one_a_photo_is_its_small_one()
     {
         var (_, cookie) = await app.Member();

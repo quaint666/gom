@@ -6,6 +6,7 @@ namespace Gom.Tests;
 public class HealthTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
 {
     [Fact]
+    // no requirement: numbers and log lines for the operator
     public async Task Healthz_is_ok_when_the_database_answers()
     {
         var response = await factory.CreateClient().GetAsync("/healthz", cancellationToken: TestContext.Current.CancellationToken);
@@ -14,6 +15,7 @@ public class HealthTests(WebApplicationFactory<Program> factory) : IClassFixture
     }
 
     [Fact]
+    // no requirement: numbers and log lines for the operator
     public async Task Healthz_is_503_when_the_database_is_down()
     {
         // Port 1 refuses the connection at once, so this stays fast.

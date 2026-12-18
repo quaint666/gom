@@ -56,6 +56,7 @@ public class AccountDeletionTests(AppFixture app) : IClassFixture<AppFixture>
 
     [Fact]
     [Trait("Requirement", "ACC-13")]
+    [Trait("Requirement", "OWN-6")]
     public async Task The_owner_cannot_delete_their_own_account()
     {
         var (owner, co) = await app.Owner();
