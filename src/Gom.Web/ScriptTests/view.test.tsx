@@ -14,6 +14,7 @@ describe('Preact in the tests draws the moment after the change', () => {
     return <button type="button" data-seen={seen} onClick={() => setN(n + 1)}>{n}</button>;
   };
 
+  // no requirement: how the tests themselves draw, not what Gom does
   it('draws a click at once, and its layout effect too', () => {
     mountView(root, <Counter />);
     const button = root.querySelector('button')!;
@@ -22,6 +23,7 @@ describe('Preact in the tests draws the moment after the change', () => {
     expect(button.dataset['seen']).toBe('layout 1');
   });
 
+  // no requirement: how the tests themselves draw, not what Gom does
   it('runs a plain effect before the next line too', () => {
     const Effect = () => {
       const [on, setOn] = useState(false);
@@ -34,6 +36,7 @@ describe('Preact in the tests draws the moment after the change', () => {
     expect(document.body.dataset['effect']).toBe('true');
   });
 
+  // no requirement: how the tests themselves draw, not what Gom does
   it('mounting a view again replaces the old one', () => {
     mountView(root, <p>one</p>);
     mountView(root, <p>two</p>);

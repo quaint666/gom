@@ -31,7 +31,7 @@ describe('storage page', () => {
     expect(go).toHaveBeenCalledWith('/');
   });
 
-  it('shows the disk, the folder, the database and the totals', async () => {
+  it('OWN-2: shows the disk, the folder, the database and the totals', async () => {
     mountStorage(root, api(), vi.fn());
     await flush();
     expect(text(root.querySelector('[data-total="disk"]')!)).toContain('Còn trống 15 GB / 25 GB');
@@ -42,7 +42,7 @@ describe('storage page', () => {
     expect(text(root.querySelector('[data-total="videos"]')!)).toContain('2 · 30 MB');
   });
 
-  it('counts one-to-one chats together, with no names', async () => {
+  it('OWN-2: counts one-to-one chats together, with no names', async () => {
     mountStorage(root, api(), vi.fn());
     await flush();
     expect(text(root.querySelector('[data-total="direct"]')!)).toContain('2 cuộc trò chuyện');
@@ -56,7 +56,7 @@ describe('storage page', () => {
     expect(text(root.querySelector('[data-person="x1"]')!)).toContain('Đã xóa');
   });
 
-  it('offers to delete only a group nobody is in, and asks once more first', async () => {
+  it('OWN-3: offers to delete only a group nobody is in, and asks once more first', async () => {
     const a = api();
     mountStorage(root, a, vi.fn());
     await flush();
@@ -110,7 +110,7 @@ describe('storage page', () => {
       expect(a.trimPreview).toHaveBeenCalledWith(expect.objectContaining({ kind: 'video' }));
     });
 
-    it('previews the chosen rule, then trims only after Delete is typed exactly', async () => {
+    it('OWN-4: previews the chosen rule, then trims only after Delete is typed exactly', async () => {
       const a = api({ trimPreview: vi.fn(async () => ok(preview)), trimFiles: vi.fn(async () => ok(preview)) });
       mountStorage(root, a, vi.fn());
       await flush();
@@ -138,7 +138,7 @@ describe('storage page', () => {
       expect(a.storage).toHaveBeenCalledTimes(2);
     });
 
-    it('drops the preview when a choice changes, so what is confirmed is what was previewed', async () => {
+    it('OWN-4: drops the preview when a choice changes, so what is confirmed is what was previewed', async () => {
       mountStorage(root, api({ trimPreview: vi.fn(async () => ok(preview)) }), vi.fn());
       await flush();
       await click('[data-open-trim-files]');
@@ -190,7 +190,7 @@ describe('storage page', () => {
     const click = async (selector: string) => { root.querySelector<HTMLButtonElement>(selector)!.click(); await flush(); };
     const pickPlace = async (id: string, value: string) => { await click(`[data-picker="${id}"] [data-value="${value}"]`); };
 
-    it('previews, then trims only after Delete is typed exactly, and says what went', async () => {
+    it('OWN-4: previews, then trims only after Delete is typed exactly, and says what went', async () => {
       const a = api({ trimMessagesPreview: vi.fn(async () => ok(result)), trimMessages: vi.fn(async () => ok(result)) });
       mountStorage(root, a, vi.fn());
       await flush();
@@ -212,7 +212,7 @@ describe('storage page', () => {
       expect(a.trimFiles).not.toHaveBeenCalled();
     });
 
-    it('drops the preview when a choice changes, and says so when nothing matches', async () => {
+    it('OWN-4: drops the preview when a choice changes, and says so when nothing matches', async () => {
       const none = { messages: 0, pictures: { count: 0, bytes: 0 }, videos: { count: 0, bytes: 0 }, files: { count: 0, bytes: 0 }, conversations: 0, before: '2026-01-01T09:30:00+00:00' };
       mountStorage(root, api({ trimMessagesPreview: vi.fn(async () => ok(none)) }), vi.fn());
       await flush();

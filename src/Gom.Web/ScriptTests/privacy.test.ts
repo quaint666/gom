@@ -55,7 +55,7 @@ describe('the privacy policy', () => {
     expect(root.querySelector('[data-policy-date]')?.textContent).toBe('Cập nhật ngày 4 tháng 12, 2026');
   });
 
-  it('says who carries the traffic and how long backups keep deleted data, in their parts, as the server was configured', () => {
+  it('OPS-7: says who carries the traffic and how long backups keep deleted data, in their parts, as the server was configured', () => {
     mountPrivacy(root, '', { contact: contact as never }, '', { proxy: ' <b>Proxy Co</b> ', backupDays: '120' });
     const part = (heading: string) => [...root.querySelectorAll('section')].find((s) => s.querySelector('h2')?.textContent === heading)!;
     expect(part('Ai thấy được').querySelector('[data-policy-proxy]')?.textContent).toBe('Mọi dữ liệu đi tới và đi từ Gom đều qua <b>Proxy Co</b>, và bên đó có thể đọc được.');
@@ -65,7 +65,7 @@ describe('the privacy policy', () => {
     expect(en.privacy.backups('120')).toBe('Deleted data can stay in backups for up to 120 days.');
   });
 
-  it('says nothing of a proxy or of backup days when neither is configured', () => {
+  it('OPS-7: says nothing of a proxy or of backup days when neither is configured', () => {
     mountPrivacy(root, '', { contact: contact as never }, '', { proxy: ' ', backupDays: '' });
     expect(root.querySelector('[data-policy-proxy], [data-policy-backups]')).toBeNull();
   });
@@ -116,7 +116,7 @@ describe('writing to the operator', () => {
     expect(root.querySelector('[data-contact]')?.textContent).toContain('tự xóa sau 180 ngày');
   });
 
-  it('sends the message, the way to reach the writer and the hidden field, then thanks them', async () => {
+  it('OWN-5: sends the message, the way to reach the writer and the hidden field, then thanks them', async () => {
     mount('');
     fill(root, '#contact-body', 'Xin xóa ảnh cũ của tôi');
     fill(root, '#contact-reply', 'an@example.com');
@@ -135,7 +135,7 @@ describe('writing to the operator', () => {
     expect(root.querySelector<HTMLTextAreaElement>('#contact-body')?.value).toBe('Chào');
   });
 
-  it('hides the bot field from people and from the keyboard', () => {
+  it('OWN-5: hides the bot field from people and from the keyboard', () => {
     mount('');
     const trap = root.querySelector<HTMLInputElement>('#contact-website')!;
     expect(trap.closest('[aria-hidden="true"]')?.classList.contains('sr-only')).toBe(true);

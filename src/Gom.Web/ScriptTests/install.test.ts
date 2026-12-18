@@ -67,13 +67,13 @@ describe('settings: install button', () => {
   beforeEach(() => { root = document.createElement('div'); document.body.replaceChildren(root); });
   const api = () => fakeApi({ me: vi.fn(async () => ok({ gomId: 'mom', displayName: 'Mẹ', isOwner: false })), sessions: vi.fn(async () => ok([])) });
 
-  it('shows no install card when the browser has made no offer', async () => {
+  it('SET-10: shows no install card when the browser has made no offer', async () => {
     mountSettings(root, api(), vi.fn(), createInstaller(new EventTarget()));
     await flush();
     expect(root.querySelector('[data-install]')).toBeNull();
   });
 
-  it('shows the card when an offer comes, even after the page was drawn', async () => {
+  it('SET-10: shows the card when an offer comes, even after the page was drawn', async () => {
     const target = new EventTarget();
     mountSettings(root, api(), vi.fn(), createInstaller(target));
     await flush();

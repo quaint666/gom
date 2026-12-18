@@ -71,7 +71,7 @@ describe('calls: calling a friend', () => {
       expect(t.deps.ring.stop).toHaveBeenCalled();
     });
 
-  it('a friend already in a call is "busy" at once', async () => {
+  it('CAL-3: a friend already in a call is "busy" at once', async () => {
     const t = setup({ api: { startCall: vi.fn(async () => ok(info({ state: 'ended', outcome: 'busy' }))) } });
     await ringingOut(t);
     expect(t.text()).toContain('Máy bận');
@@ -104,7 +104,7 @@ describe('calls: calling a friend', () => {
     expect(t.api.hangUp).toHaveBeenCalledWith(ID);
   });
 
-  it('a refused microphone says how to allow it, calls nobody, and stays until closed', async () => {
+  it('CAL-25: a refused microphone says how to allow it, calls nobody, and stays until closed', async () => {
     const t = setup({ mic: async () => { throw new DOMException('no', 'NotAllowedError'); } });
     await t.calls.start(CHAT, { name: 'Mẹ' });
     expect(t.text()).toContain('Gom cần micro để gọi');
@@ -159,7 +159,7 @@ describe('calls: calling a friend', () => {
     expect(t.text()).toContain('Không kết nối được');
   });
 
-  it('answered but never connected: gives up after 30 s instead of "connecting" for ever', async () => {
+  it('CAL-6: answered but never connected: gives up after 30 s instead of "connecting" for ever', async () => {
     const t = setup();
     await ringingOut(t);
     t.calls.frame({ kind: 'accepted', id: ID, c: CHAT, sdp: 'v=0 a' });
@@ -175,7 +175,7 @@ describe('calls: calling a friend', () => {
     expect(t.calls.busy()).toBe(false);
   });
 
-  it('a call that connects in time is not given up later', async () => {
+  it('CAL-6: a call that connects in time is not given up later', async () => {
     const t = setup();
     await ringingOut(t);
     t.calls.frame({ kind: 'accepted', id: ID, c: CHAT, sdp: 'v=0 a' });
@@ -229,7 +229,7 @@ describe('calls: a call coming in', () => {
     expect(t.deps.title).toHaveBeenLastCalledWith(null);
   });
 
-  it('answered here but never connected: gives up after 30 s', async () => {
+  it('CAL-6: answered here but never connected: gives up after 30 s', async () => {
     const t = setup();
     t.calls.frame(incoming);
     await t.press('answer');
@@ -244,7 +244,7 @@ describe('calls: a call coming in', () => {
     expect(t.text()).toContain('Không kết nối được');
   });
 
-  it('answered first on another device: says so', async () => {
+  it('CAL-2: answered first on another device: says so', async () => {
     const t = setup({ api: { acceptCall: vi.fn(async () => fail('call_answered', 409)) } });
     t.calls.frame(incoming);
     await t.press('answer');
@@ -254,7 +254,7 @@ describe('calls: a call coming in', () => {
     expect(t.text()).toContain('Đã trả lời trên thiết bị khác');
   });
 
-  it('stops ringing when answered elsewhere or when the caller gives up', async () => {
+  it('CAL-2: stops ringing when answered elsewhere or when the caller gives up', async () => {
     for (const f of [{ kind: 'answered_elsewhere' as const, id: ID, c: CHAT }, { kind: 'ended' as const, id: ID, c: CHAT, outcome: 'missed' }]) {
       const t = setup();
       t.calls.frame(incoming);
@@ -265,7 +265,7 @@ describe('calls: a call coming in', () => {
     }
   });
 
-  it('a second call while one is on is left to the server ("busy")', async () => {
+  it('CAL-3: a second call while one is on is left to the server ("busy")', async () => {
     const t = setup();
     await ringingOut(t);
     t.calls.frame({ ...incoming, id: 'call-2' });
@@ -326,7 +326,7 @@ describe('calls: the call bar (mockups 34, 35)', () => {
 });
 
 describe('calls: a browser that does not ring (Settings › Thông báo)', () => {
-  it('neither rings nor shows a call coming in, but still makes its own calls', async () => {
+  it('SET-9: neither rings nor shows a call coming in, but still makes its own calls', async () => {
     const t = setup({ takesCalls: false });
     t.calls.frame({ kind: 'incoming', id: ID, c: CHAT, from: { id: 'u-mom', displayName: 'Mẹ' }, video: false });
     expect(t.deps.ring.incoming).not.toHaveBeenCalled();
@@ -338,7 +338,7 @@ describe('calls: a browser that does not ring (Settings › Thông báo)', () =>
 });
 
 describe('calls: a network change', () => {
-  it('the caller restarts the connection after 2 s down, sends the new offer, takes the answer, and carries on', async () => {
+  it('CAL-6: the caller restarts the connection after 2 s down, sends the new offer, takes the answer, and carries on', async () => {
     const t = setup();
     await talking(t);
     const pc = t.peers[0]!;
@@ -366,7 +366,7 @@ describe('calls: a network change', () => {
   /** One check of the connection while it is down: the restart it may begin, gathered and sent. */
   const check = async (t: ReturnType<typeof setup>, ms: number) => { await t.pass(ms); t.peers[0]!.gatherNow(); await flush(); await flush(); };
 
-  it('makes the offer again at the next check when it could not be sent, as with the network still away', async () => {
+  it('CAL-14: makes the offer again at the next check when it could not be sent, as with the network still away', async () => {
     const t = setup();
     await talking(t);
     t.api.callSdp.mockResolvedValueOnce({ ok: false, status: 0, error: 'network' });
@@ -378,7 +378,7 @@ describe('calls: a network change', () => {
     expect(t.peers[0]!.restarts).toBe(2);
   });
 
-  it('still sends an offer that never left once its own side is connected again: the other side may not be', async () => {
+  it('CAL-14: still sends an offer that never left once its own side is connected again: the other side may not be', async () => {
     const t = setup();
     await talking(t);
     t.api.callSdp.mockResolvedValueOnce({ ok: false, status: 0, error: 'network' });
@@ -389,7 +389,7 @@ describe('calls: a network change', () => {
     expect(offersSent(t)).toBe(2);
   });
 
-  it('waits for the answer to an offer that was sent, and makes another when none comes in 15 s', async () => {
+  it('CAL-14: waits for the answer to an offer that was sent, and makes another when none comes in 15 s', async () => {
     const t = setup();
     await talking(t);
     t.peers[0]!.state('disconnected');
@@ -401,7 +401,7 @@ describe('calls: a network change', () => {
     expect(offersSent(t)).toBe(2);
   });
 
-  it('a connection back on its own within 2 s is not restarted', async () => {
+  it('CAL-6: a connection back on its own within 2 s is not restarted', async () => {
     const t = setup();
     await talking(t);
     t.peers[0]!.state('disconnected');
@@ -410,7 +410,7 @@ describe('calls: a network change', () => {
     expect(t.peers[0]!.restarts).toBe(0);
   });
 
-  it('the person called never restarts, answers the caller\'s new offer, and ignores an older one', async () => {
+  it('CAL-6: the person called never restarts, answers the caller\'s new offer, and ignores an older one', async () => {
     const t = setup();
     t.calls.frame({ kind: 'incoming', id: ID, c: CHAT, from: { id: 'u-mom', displayName: 'Mẹ' }, video: false });
     await t.press('answer');
@@ -434,7 +434,7 @@ describe('calls: a network change', () => {
     expect(pc.remote.at(-1)).toEqual({ type: 'offer', sdp: 'v=0 offer again' });
   });
 
-  it('gives up after a minute down', async () => {
+  it('CAL-6: gives up after a minute down', async () => {
     const t = setup();
     await talking(t);
     t.peers[0]!.state('failed');
@@ -447,7 +447,7 @@ describe('calls: a network change', () => {
 });
 
 describe('calls: long calls', () => {
-  it('renews the relay login 10 minutes before it runs out, and the caller then restarts so both use the new ones', async () => {
+  it('CAL-17: renews the relay login 10 minutes before it runs out, and the caller then restarts so both use the new ones', async () => {
     const t = setup();
     await talking(t);
     const pc = t.peers[0]!;

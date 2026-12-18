@@ -55,7 +55,7 @@ describe('live socket', () => {
     expect(h.state).toHaveBeenLastCalledWith(true);
   });
 
-  it('stops trying when the server says the page is too old (4426), and tells the page', () => {
+  it('DLV-8: stops trying when the server says the page is too old (4426), and tells the page', () => {
     const h = { ...handlers(), tooOld: vi.fn() };
     createLive('ws://x/ws', h, deps()).start();
     last().accept();
@@ -188,7 +188,7 @@ describe('live socket', () => {
     expect(last().sent.map((s) => JSON.parse(s))).toEqual([{ t: 'typing', c: 'c1' }]);
   });
 
-  it('reconnects after a drop, waiting longer each time, and starts again once ready', () => {
+  it('DLV-6: reconnects after a drop, waiting longer each time, and starts again once ready', () => {
     const h = handlers();
     createLive('ws://x/ws', h, deps(1)).start();
     last().accept(); last().say({ t: 'ready' });
@@ -206,7 +206,7 @@ describe('live socket', () => {
     expect(FakeSocket.all).toHaveLength(4);
   });
 
-  it('never waits more than thirty seconds, and spreads the wait so devices do not all return together', () => {
+  it('DLV-6: never waits more than thirty seconds, and spreads the wait so devices do not all return together', () => {
     createLive('ws://x/ws', handlers(), deps(1)).start();
     for (let i = 0; i < 12; i++) { last().drop(); fireTimer(); }
     last().drop();
@@ -218,7 +218,7 @@ describe('live socket', () => {
     expect(timers[0]!.ms).toBe(500);   // half of the first wait at the lowest roll
   });
 
-  it('does not reconnect when the session has ended, and says so', () => {
+  it('DLV-4: does not reconnect when the session has ended, and says so', () => {
     const h = handlers();
     createLive('ws://x/ws', h, deps()).start();
     last().accept(); last().say({ t: 'ready' });
@@ -227,7 +227,7 @@ describe('live socket', () => {
     expect(timers).toEqual([]);
   });
 
-  it('does not reconnect when another window took the place, and says so', () => {
+  it('DLV-4: does not reconnect when another window took the place, and says so', () => {
     const h = handlers();
     createLive('ws://x/ws', h, deps()).start();
     last().accept(); last().say({ t: 'ready' });
@@ -354,7 +354,7 @@ describe('live socket: a connection that has gone silent', () => {
     expect(h.state).not.toHaveBeenCalledWith(false);
   });
 
-  it('lets go of a connection that has been silent for over a minute, and reconnects at once', () => {
+  it('DLV-6: lets go of a connection that has been silent for over a minute, and reconnects at once', () => {
     const { h } = up();
     const old = last();
     tickWatch(61_000);
@@ -364,7 +364,7 @@ describe('live socket: a connection that has gone silent', () => {
     expect(last()).not.toBe(old);
   });
 
-  it('does not let go of one that has been quiet for less than that', () => {
+  it('DLV-6: does not let go of one that has been quiet for less than that', () => {
     up();
     tickWatch(59_000);
     expect(FakeSocket.all).toHaveLength(1);

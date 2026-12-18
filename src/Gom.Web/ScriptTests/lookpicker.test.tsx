@@ -24,7 +24,7 @@ describe('the colour and background picker', () => {
     expect(box.querySelector('[role="tab"][aria-selected="true"]')!.getAttribute('data-look-tab')).toBe('pattern');
   });
 
-  it('offers "each person\'s own" first in a conversation\'s look only', () => {
+  it('SET-7: offers "each person\'s own" first in a conversation\'s look only', () => {
     draw({ tab: 'colour', each: true, palette: null });
     expect(values('[data-look-colours]')[0]).toBe('');
     expect(box.querySelector<HTMLInputElement>('[data-look-colours] input[value=""]')!.checked).toBe(true);

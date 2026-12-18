@@ -31,7 +31,7 @@ const submitTwice = (form: HTMLFormElement): void => {
 };
 
 describe('with the browser\'s timing', () => {
-  it('sign-in sends once when submitted twice in the same instant', async () => {
+  it('UX-2: sign-in sends once when submitted twice in the same instant', async () => {
     const signIn = vi.fn(async () => ok({}));
     mountSignIn(root, fakeApi({ signIn }), vi.fn());
     fill(root, 'input[name="gomId"]', 'me');
@@ -42,7 +42,7 @@ describe('with the browser\'s timing', () => {
     expect(signIn).toHaveBeenCalledTimes(1);
   });
 
-  it('sign-up, join and reset send once as well', async () => {
+  it('UX-2: sign-up, join and reset send once as well', async () => {
     const signUp = vi.fn(async () => ok({}));
     mountSignUp(root, fakeApi({ signUpOpen: vi.fn(async () => ok({ open: true })), signUp }), vi.fn());
     await tick();
@@ -120,7 +120,7 @@ describe('with the browser\'s timing', () => {
     expect(createStickerPack).toHaveBeenCalledTimes(1);
   });
 
-  it('the friend request button sends once when tapped twice in the same instant', async () => {
+  it('UX-2: the friend request button sends once when tapped twice in the same instant', async () => {
     const askFriend = vi.fn(async () => ok({ status: 'requested' }));
     mountAdd(root, fakeApi({ me: vi.fn(async () => ok({})), askFriend }), vi.fn(), 'an');
     await tick();
@@ -130,7 +130,7 @@ describe('with the browser\'s timing', () => {
     expect(askFriend).toHaveBeenCalledTimes(1);
   });
 
-  it('a new group is made once when the form is submitted twice in the same instant', async () => {
+  it('UX-2: a new group is made once when the form is submitted twice in the same instant', async () => {
     const createGroup = vi.fn(async () => ok({ id: 'g1' }));
     const friends = vi.fn(async () => ok({ friends: [{ gomId: 'an', displayName: 'An' }] }));
     mountNewGroup(root, fakeApi({ me: vi.fn(async () => ok({})), friends, createGroup }), vi.fn(), 'an');

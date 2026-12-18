@@ -27,7 +27,7 @@ describe('owner page', () => {
     expect(go).toHaveBeenCalledWith('/');
   });
 
-  it('lists invites with a status in words, and revokes only pending ones', async () => {
+  it('OWN-1, INV-3: lists invites with a status in words, and revokes only pending ones', async () => {
     mountOwner(root, api(), vi.fn(), 'https://gom.test', 'invites');
     await flush();
     const pending = root.querySelector('[data-invite="i1"]')!;
@@ -41,7 +41,7 @@ describe('owner page', () => {
     expect(used.querySelector('button')).toBeNull();
   });
 
-  it('revokes an invite and reloads', async () => {
+  it('INV-3: revokes an invite and reloads', async () => {
     const a = api();
     mountOwner(root, a, vi.fn(), 'https://gom.test', 'invites');
     await flush();
@@ -59,7 +59,7 @@ describe('owner page', () => {
     expect(a.invites).toHaveBeenCalledTimes(2);
   });
 
-  it('asks before revoking an invite, saying what happens to people who joined, and "Không" keeps it', async () => {
+  it('UX-10: asks before revoking an invite, saying what happens to people who joined, and "Không" keeps it', async () => {
     const a = api();
     mountOwner(root, a, vi.fn(), 'https://gom.test', 'invites');
     await flush();
@@ -75,7 +75,7 @@ describe('owner page', () => {
     expect(a.revokeInvite).not.toHaveBeenCalled();
   });
 
-  it('creates an invite and shows the full link once, readable and copyable', async () => {
+  it('INV-3: creates an invite and shows the full link once, readable and copyable', async () => {
     const a = api({ createInvite: vi.fn(async () => ok({ id: 'i3', token: 'TOK', path: '/join/TOK', expiresAt: '2026-12-08T09:00:00Z' })) });
     mountOwner(root, a, vi.fn(), 'https://gom.test', 'invites');
     await flush();
@@ -87,7 +87,7 @@ describe('owner page', () => {
     expect(a.createInvite).toHaveBeenCalledWith({ days: 7, uses: 10 });   // the defaults
   });
 
-  it('creates the invite with the days and the number of people that were chosen, and says so', async () => {
+  it('INV-2: creates the invite with the days and the number of people that were chosen, and says so', async () => {
     const a = api({ createInvite: vi.fn(async () => ok({ id: 'i3', token: 'TOK', path: '/join/TOK', expiresAt: '2026-12-31T09:00:00Z' })) });
     mountOwner(root, a, vi.fn(), 'https://gom.test', 'invites');
     await flush();
@@ -105,7 +105,7 @@ describe('owner page', () => {
     expect(text(root.querySelector('.card .hint')!)).toContain('một người');
   });
 
-  it('offers the days and the number of people as buttons in a sliding choice, not lists: 1, 7 and 30 days; 1, 10 or any number, with 7 days and 10 people chosen', async () => {
+  it('INV-2: offers the days and the number of people as buttons in a sliding choice, not lists: 1, 7 and 30 days; 1, 10 or any number, with 7 days and 10 people chosen', async () => {
     mountOwner(root, api(), vi.fn(), 'https://gom.test', 'invites');
     await flush();
     expect(root.querySelector('select[name="days"], select[name="uses"]')).toBeNull();
@@ -136,7 +136,7 @@ describe('owner page', () => {
     expect(text(root.querySelector('[role="status"]')!)).toContain('Không sao chép được');
   });
 
-  it('makes a reset link for a member, not for the owner themself', async () => {
+  it('OWN-1, ACC-9: makes a reset link for a member, not for the owner themself', async () => {
     const a = api({ resetLink: vi.fn(async () => ok({ token: 'RT', path: '/reset/RT', expiresAt: '2026-12-02T09:00:00Z' })) });
     mountOwner(root, a, vi.fn(), 'https://gom.test', 'members');
     await flush();
@@ -192,7 +192,7 @@ describe('owner page', () => {
     expect(root.querySelector('input[name="member-search"]')).not.toBeNull();
   });
 
-  it('shows the working links, and the past ones folded under their count', async () => {
+  it('OWN-8: shows the working links, and the past ones folded under their count', async () => {
     const many = Array.from({ length: 8 }, (_, n) => ({ id: `x${n}`, createdAt: '2026-12-01T09:00:00Z', expiresAt: '2026-12-08T09:00:00Z', uses: 0, maxUses: 10, status: n < 3 ? 'active' : 'expired', members: [] }));
     mountOwner(root, api({ invites: vi.fn(async () => ok(many)) }), vi.fn(), 'https://gom.test', 'invites');
     await flush();
@@ -203,7 +203,7 @@ describe('owner page', () => {
     expect(past.querySelectorAll('[data-invite]').length).toBe(5);
   });
 
-  it('makes a link that adds people to a group the owner leads, and lists that group on the link', async () => {
+  it('INV-10: makes a link that adds people to a group the owner leads, and lists that group on the link', async () => {
     const groups = [
       { id: 'g1', kind: 'group', title: 'Testers', role: 'leader' }, { id: 'g2', kind: 'group', title: 'Not mine', role: 'member' },
       { id: 'c1', kind: 'direct', title: 'Minh', role: null },
@@ -266,7 +266,7 @@ describe('contact messages', () => {
     expect(list).toHaveBeenCalledTimes(2);
   });
 
-  it('asks before deleting a letter, naming it and saying it cannot be brought back', async () => {
+  it('UX-10: asks before deleting a letter, naming it and saying it cannot be brought back', async () => {
     const a = api({ contactMessages: vi.fn(async () => ok({ messages: [note] })) });
     mountOwner(root, a, vi.fn(), 'https://gom.test', 'contact');
     await flush();
@@ -292,7 +292,7 @@ describe('owner page: sticker packs', () => {
   const pack = (over: Record<string, unknown> = {}) => ({ id: 'p1', name: 'Mèo nhà', standard: false, maker: 'Mẹ', makerGomId: 'me_minh', count: 1, stickers: [{ id: 's1', code }], ...over });
   const me = () => ok({ gomId: 'bi_nha', displayName: 'Bí Nhà', isOwner: true });
 
-  it('lists every pack with its maker, and says nothing of who saved or sent it', async () => {
+  it('MED-16: lists every pack with its maker, and says nothing of who saved or sent it', async () => {
     mountOwner(root, api({ allStickerPacks: vi.fn(async () => ok([pack(), pack({ id: 'p2', name: 'Nhà mình', maker: null, makerGomId: null, standard: true, count: 14 })])), me: vi.fn(async () => me()) }), vi.fn(), 'https://gom.test', 'stickers');
     await flush();
     expect([...root.querySelectorAll('[data-pack-line]')].map((l) => text(l))).toEqual(['Của Mẹ · 1', 'Của Bí Nhà · 14 · Có sẵn cho mọi người']);
@@ -310,7 +310,7 @@ describe('owner page: sticker packs', () => {
     expect(setPackStandard).toHaveBeenCalledWith('p2', true);
   });
 
-  it("removes someone else's pack entirely only after asking, and says what happens", async () => {
+  it("MED-16: removes someone else's pack entirely only after asking, and says what happens", async () => {
     const removeStickerPack = vi.fn(async () => ok(undefined));
     mountOwner(root, api({ allStickerPacks: vi.fn(async () => ok([pack()])), removeStickerPack, me: vi.fn(async () => me()) }), vi.fn(), 'https://gom.test', 'stickers');
     await flush();

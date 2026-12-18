@@ -11,7 +11,7 @@ describe('my stickers', () => {
   const api = (over: Record<string, unknown> = {}) => fakeApi(over as never);
   const mount = (a: ReturnType<typeof api>, packId: string | null = null) => mountMyStickers(root, a, { pack: packId, changed: vi.fn() });
 
-  it('says there is nothing yet, with both ways to get some', async () => {
+  it('MED-16: says there is nothing yet, with both ways to get some', async () => {
     mount(api());
     await flush(); await flush();
     expect(text(root.querySelector('[data-no-packs]')!)).toContain('Chưa có bộ nhãn dán nào');
@@ -38,7 +38,7 @@ describe('my stickers', () => {
     expect(showStickerPack).toHaveBeenCalledWith('p3');
   });
 
-  it('makes a pack: the name first, then the picture goes into it, and Done keeps it', async () => {
+  it('MED-16: makes a pack: the name first, then the picture goes into it, and Done keeps it', async () => {
     const createStickerPack = vi.fn(async () => ok({ id: 'p9', name: 'Mèo', stickers: [] }));
     const addSticker = vi.fn(async () => ok({ id: 's9', code }));
     mount(api({ createStickerPack, addSticker }));

@@ -53,7 +53,7 @@ describe('the lists', () => {
     expect(ids('[data-recent] + ul [data-friend]')).toEqual(['b', 'a']);
   });
 
-  it('a search of spaces is no search: "Gần đây" still shows', async () => {
+  it('CON-2: a search of spaces is no search: "Gần đây" still shows', async () => {
     const friends = ['a', 'b', 'c', 'd', 'e', 'f'].map((g) => person(g, `Bạn ${g}`));
     mount({ friends: vi.fn(async () => ok({ friends, incoming: [], outgoing: [] })), conversations: vi.fn(async () => ok(friends.map((f, i) => direct(f.gomId, f.displayName, `2026-12-0${i + 1}T10:00:00Z`)))) });
     await flush();
@@ -72,7 +72,7 @@ describe('the lists', () => {
     expect(ids('[data-group]')).toEqual(['g1']);
   });
 
-  it('the search says what it looks for, in each tab', async () => {
+  it('CON-1: the search says what it looks for, in each tab', async () => {
     mount();
     await flush();
     const field = () => root.querySelector<HTMLInputElement>('input[name="find"]')!;
@@ -227,7 +227,7 @@ describe('the menus', () => {
     expect(menuOpen()).toBe(false);
   });
 
-  it('a mouse press held down opens nothing', async () => {
+  it('CON-4: a mouse press held down opens nothing', async () => {
     vi.useFakeTimers();
     fresh(); await vi.advanceTimersByTimeAsync(0);
     row().dispatchEvent(Object.assign(new Event('pointerdown', { bubbles: true }), { pointerType: 'mouse', clientX: 5, clientY: 5 }));
@@ -235,7 +235,7 @@ describe('the menus', () => {
     expect(menuOpen()).toBe(false);
   });
 
-  it('a new press ends the old hold, so only the last one opens a menu', async () => {
+  it('CON-4: a new press ends the old hold, so only the last one opens a menu', async () => {
     vi.useFakeTimers();
     fresh(); await vi.advanceTimersByTimeAsync(0);
     touch(row(), 'pointerdown');

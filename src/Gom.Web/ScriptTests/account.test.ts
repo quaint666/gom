@@ -12,7 +12,7 @@ const me = { gomId: 'mom', displayName: 'Mẹ', isOwner: false };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
 describe('api: own account and members', () => {
-  it('changes the nickname with PATCH /api/me', async () => {
+  it('ACC-4: changes the nickname with PATCH /api/me', async () => {
     const fetchFn = vi.fn(async () => json({ ...me, displayName: 'Chị Hai' }));
     const result = await createApi(fetchFn).setNickname('Chị Hai');
     const [url, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
@@ -52,7 +52,7 @@ describe('settings: nickname and password', () => {
   const sessions = [{ id: 's1', deviceLabel: 'Chrome on Android', createdAt: '2026-12-01T09:00:00Z', lastSeenAt: '2026-12-02T09:00:00Z', current: true }];
   const api = (extra = {}) => fakeApi({ me: vi.fn(async () => ok(me)), sessions: vi.fn(async () => ok(sessions)), ...extra });
 
-  it('shows the nickname, saves a new one and says so', async () => {
+  it('ACC-4: shows the nickname, saves a new one and says so', async () => {
     const a = api({ setNickname: vi.fn(async (name: string) => ok({ ...me, displayName: name })) });
     mountSettings(root, a, vi.fn());
     await flush();
@@ -67,7 +67,7 @@ describe('settings: nickname and password', () => {
     expect(text(root)).toContain('Chị Hai');
   });
 
-  it('shows a refused nickname in words and keeps what was typed', async () => {
+  it('UX-13: shows a refused nickname in words and keeps what was typed', async () => {
     const a = api({ setNickname: vi.fn(async () => fail('invalid_display_name')) });
     mountSettings(root, a, vi.fn());
     await flush();
@@ -139,7 +139,7 @@ describe('owner: switching members off and on', () => {
     return root.querySelector<HTMLElement>('[data-row-actions]')!;
   };
 
-  it('offers to lock an active member, to unlock a locked one, and nothing for the owner', async () => {
+  it('ACC-12, OWN-6: offers to lock an active member, to unlock a locked one, and nothing for the owner', async () => {
     mountOwner(root, api(), vi.fn(), 'https://gom.test', 'members');
     await flush();
     expect(root.querySelector('[data-member="boss"] button')).toBeNull();
@@ -184,7 +184,7 @@ describe('owner: switching members off and on', () => {
     expect(a.disableMember).not.toHaveBeenCalled();
   });
 
-  it('disables a member and reloads the list', async () => {
+  it('ACC-12: disables a member and reloads the list', async () => {
     const a = api();
     mountOwner(root, a, vi.fn(), 'https://gom.test', 'members');
     await flush();
@@ -197,7 +197,7 @@ describe('owner: switching members off and on', () => {
     expect(a.members).toHaveBeenCalledTimes(2);
   });
 
-  it('asks before locking an account in one shape: what it is, who, what happens, a button named for the act, the way out', async () => {
+  it('UX-10: asks before locking an account in one shape: what it is, who, what happens, a button named for the act, the way out', async () => {
     const a = api();
     mountOwner(root, a, vi.fn(), 'https://gom.test', 'members');
     await flush();
@@ -216,7 +216,7 @@ describe('owner: switching members off and on', () => {
     expect(a.disableMember).not.toHaveBeenCalled();
   });
 
-  it('leaves the account alone when the question is closed with Escape', async () => {
+  it('UX-15: leaves the account alone when the question is closed with Escape', async () => {
     const a = api();
     mountOwner(root, a, vi.fn(), 'https://gom.test', 'members');
     await flush();
@@ -228,7 +228,7 @@ describe('owner: switching members off and on', () => {
     expect(a.disableMember).not.toHaveBeenCalled();
   });
 
-  it('enables a member and reloads the list', async () => {
+  it('ACC-12: enables a member and reloads the list', async () => {
     const a = api();
     mountOwner(root, a, vi.fn(), 'https://gom.test', 'members');
     await flush();
@@ -273,7 +273,7 @@ describe('settings: profile and appearance', () => {
     expect([...root.querySelectorAll('[data-scheme] .seg-opt')].map((l) => text(l))).toEqual(['Theo hệ thống', 'Sáng', 'Tối']);
   });
 
-  it('applies and remembers a choice at once, and going back to the system forgets it', async () => {
+  it('SET-5: applies and remembers a choice at once, and going back to the system forgets it', async () => {
     mountSettings(root, api(), vi.fn());
     await flush();
     radio('dark').checked = true; radio('dark').dispatchEvent(new Event('change', { bubbles: true })); await flush();
@@ -287,7 +287,7 @@ describe('settings: profile and appearance', () => {
     expect(localStorage.getItem('color-scheme')).toBeNull();
   });
 
-  it('opens with the stored choice selected', async () => {
+  it('SET-5: opens with the stored choice selected', async () => {
     localStorage.setItem('color-scheme', 'dark');
     mountSettings(root, api(), vi.fn());
     await flush();
@@ -307,7 +307,7 @@ describe('settings: the profile picture', () => {
     for (let i = 0; i < 50 && document.querySelector('[data-crop-image]') === null; i++) await new Promise((r) => setTimeout(r, 5));
   };
 
-  it('shows the still picture in Hồ sơ when the device asks for less motion', async () => {
+  it('MED-13: shows the still picture in Hồ sơ when the device asks for less motion', async () => {
     vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduced-motion'), addEventListener: () => {}, removeEventListener: () => {} }));
     mountSettings(root, withPicture('a1'), vi.fn());
     await flush();
@@ -439,7 +439,7 @@ describe('settings: the cover and "Giới thiệu"', () => {
     expect(root.querySelector('[data-avatar] img.pf-cover')).toBeNull();
   });
 
-  it('opens your picture or cover large when it is pressed', async () => {
+  it('MED-19: opens your picture or cover large when it is pressed', async () => {
     await mounted(who({ avatar: 'a1', cover: 'c1' }));
     for (const [press, src] of [['[data-view-picture]', '/api/avatars/a1/large'], ['[data-view-cover]', '/api/covers/c1']] as const) {
       root.querySelector<HTMLButtonElement>(press)!.click();
@@ -448,7 +448,7 @@ describe('settings: the cover and "Giới thiệu"', () => {
     }
   });
 
-  it('shows "Chưa có" until something is said, then saves it', async () => {
+  it('ACC-19: shows "Chưa có" until something is said, then saves it', async () => {
     const setAbout = vi.fn(async (about: string) => ok({ about: about.trim() }));
     await mounted(who({}, { setAbout }));
     expect(text(row())).toContain('Chưa có');
@@ -462,7 +462,7 @@ describe('settings: the cover and "Giới thiệu"', () => {
     expect(root.querySelector<HTMLTextAreaElement>('#about')!.value).toBe('Ở Đà Lạt');
   });
 
-  it('says why it was refused and keeps what was typed', async () => {
+  it('UX-13: says why it was refused and keeps what was typed', async () => {
     await mounted(who({ about: 'cũ' }, { setAbout: vi.fn(async () => fail('invalid_about')) }));
     fill(root, '#about', '1\n2\n3\n4\n5\n6');
     save();
@@ -485,7 +485,7 @@ describe('api: the cover and "Giới thiệu"', () => {
     expect(JSON.parse(calls[2]![1].body as string)).toEqual({ about: 'a' });
   });
 
-  it('says in words that a moving picture is not a cover', () => {
+  it('MED-13: says in words that a moving picture is not a cover', () => {
     expect(errorText(fail('animated_cover'))).toContain('ảnh động');
   });
 });
@@ -494,20 +494,20 @@ describe('settings: deleting the account', () => {
   const api = (extra = {}, who = me) => fakeApi({ me: vi.fn(async () => ok(who)), sessions: vi.fn(async () => ok([])), ...extra });
   const button = () => root.querySelector<HTMLButtonElement>('[data-delete-button]')!;
 
-  it('sends DELETE /api/me with what was typed', async () => {
+  it('ACC-13: sends DELETE /api/me with what was typed', async () => {
     const fetchFn = vi.fn(async () => new Response(null, { status: 204 }));
     await createApi(fetchFn).deleteAccount('mom');
     const [url, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
     expect([url, init.method, JSON.parse(init.body as string)]).toEqual(['/api/me', 'DELETE', { gomId: 'mom' }]);
   });
 
-  it('is not offered to the owner', async () => {
+  it('ACC-13: is not offered to the owner', async () => {
     mountSettings(root, api({}, { ...me, isOwner: true }), vi.fn());
     await flush();
     expect(root.querySelector('[data-delete-account]')).toBeNull();
   });
 
-  it('says what it does, and can be pressed only once the Gom ID is typed (an @ and capitals do not matter)', async () => {
+  it('ACC-13: says what it does, and can be pressed only once the Gom ID is typed (an @ and capitals do not matter)', async () => {
     mountSettings(root, api(), vi.fn());
     await flush();
     const card = root.querySelector('[data-delete-account]')!;
@@ -522,7 +522,7 @@ describe('settings: deleting the account', () => {
     expect(button().disabled).toBe(false);
   });
 
-  it('deletes and goes to sign-in; a refusal is shown and nothing moves', async () => {
+  it('ACC-13: deletes and goes to sign-in; a refusal is shown and nothing moves', async () => {
     const go = vi.fn();
     const deleteAccount = vi.fn(async () => ok(undefined));
     mountSettings(root, api({ deleteAccount }), go);
@@ -545,7 +545,7 @@ describe('settings: deleting the account', () => {
     expect(text(root)).toContain(errorText(fail('confirm_mismatch', 400)));
   });
 
-  it('shows a deleted member to the owner as such, with nothing to press', async () => {
+  it('ACC-13: shows a deleted member to the owner as such, with nothing to press', async () => {
     const owner = { gomId: 'boss', displayName: 'Boss', isOwner: true };
     mountOwner(root, fakeApi({ me: vi.fn(async () => ok(owner)), invites: vi.fn(async () => ok([])),
       members: vi.fn(async () => ok([{ gomId: 'lan', displayName: 'Tài khoản đã xóa', isOwner: false, disabled: true, deleted: true, createdAt: '2026-11-01T00:00:00Z' }])) }), vi.fn(), 'https://gom.test', 'members');

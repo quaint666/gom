@@ -70,7 +70,7 @@ describe('crop: a cover, wider than it is high', () => {
     expect(await chosen).toEqual({ crop: { x: 0, y: 0.3125, size: 1 } });
   });
 
-  it('takes no moving picture, and says so', async () => {
+  it('MED-13: takes no moving picture, and says so', async () => {
     const chosen = chooseCrop(gif(), 'cover');
     await until(() => dialog() !== null);
     expect(dialog()!.querySelector('[role="alert"]')!.textContent).toContain('ảnh động');
@@ -81,7 +81,7 @@ describe('crop: a cover, wider than it is high', () => {
 });
 
 describe('crop: the dialog', () => {
-  it('gives the square chosen when saved, and goes away', async () => {
+  it('MED-13: gives the square chosen when saved, and goes away', async () => {
     const { chosen } = await opened(jpeg());
     expect(document.querySelector('[data-crop-image]')!.getAttribute('src')).toMatch(/^data:image\/jpeg;base64,/);
     load(800, 400);
@@ -113,7 +113,7 @@ describe('crop: the dialog', () => {
     expect(await chosen).toEqual({});
   });
 
-  it('shows a moving picture as it is, with nothing to cut', async () => {
+  it('MED-13: shows a moving picture as it is, with nothing to cut', async () => {
     const { chosen } = await opened(gif());
     load(40, 30);
     expect(document.querySelector('[data-crop-zoom]')).toBeNull();

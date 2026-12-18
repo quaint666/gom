@@ -57,7 +57,7 @@ describe('settings: notifications', () => {
     expect(card()).toBeNull();
   });
 
-  it('turns notifications on: asks the browser with the server key, then registers this device', async () => {
+  it('NOT-1: turns notifications on: asks the browser with the server key, then registers this device', async () => {
     const a = api();
     const p = fakePusher();
     mountSettings(root, a, vi.fn(), undefined, p);
@@ -124,7 +124,7 @@ describe('settings: notifications', () => {
     expect(text(root.querySelector('[data-push-status]')!)).toContain('bật lại');
   });
 
-  it('explains the Home Screen on an iPhone, says when a browser cannot, and when the browser blocks Gom', async () => {
+  it('NOT-15: explains the Home Screen on an iPhone, says when a browser cannot, and when the browser blocks Gom', async () => {
     for (const [p, mark] of [
       [fakePusher({ support: 'needs-home-screen' }), '[data-push-home]'],
       [fakePusher({ support: 'unsupported' }), '[data-push-unsupported]'],
@@ -152,7 +152,7 @@ describe('the device: what it can do', () => {
     Notification: { permission: 'default', requestPermission: async () => 'granted' },
   }) as unknown as Window & typeof globalThis;
 
-  it('gives up on a browser whose push service never answers (Helium, ungoogled-chromium) and says it has none', async () => {
+  it('NOT-10: gives up on a browser whose push service never answers (Helium, ungoogled-chromium) and says it has none', async () => {
     vi.useFakeTimers();
     try {
       const pending = createPusher(granted(() => new Promise(() => undefined))).subscribe('AQID');
@@ -166,7 +166,7 @@ describe('the device: what it can do', () => {
     } finally { vi.useRealTimers(); }
   });
 
-  it('calls Brave\'s "push service error" no service too, and any other refusal a failure', async () => {
+  it('NOT-10: calls Brave\'s "push service error" no service too, and any other refusal a failure', async () => {
     const refused = (message: string) => createPusher(granted(async () => { throw new DOMException(message, 'AbortError'); })).subscribe('AQID');
     expect(await refused('Registration failed - push service error')).toBe('no-service');
     expect(await refused('Registration failed - permission denied')).toBe('failed');
@@ -250,7 +250,7 @@ describe('service worker: notifications', () => {
     expect(w.shown).toEqual([{ title: 'Nhà mình', options: expect.objectContaining({ body: 'Minh: Đã gửi 2 ảnh', tag: C, renotify: true, data: { url: `/c/${C}` } }) }]);
   });
 
-  it('still shows something for a push it cannot read, and never opens an address it was sent', async () => {
+  it('NOT-9: still shows something for a push it cannot read, and never opens an address it was sent', async () => {
     const w = worker();
     await w.fire('push', { data: { json: () => { throw new SyntaxError('bad'); } } });
     await w.fire('push', { data: null });
@@ -259,7 +259,7 @@ describe('service worker: notifications', () => {
       .toEqual([['Gom', 'Tin nhắn mới', '/'], ['Gom', 'Tin nhắn mới', '/'], ['Gom', 'Tin nhắn mới', '/']]);
   });
 
-  it('tells the server the message has reached this device', async () => {
+  it('DLV-10: tells the server the message has reached this device', async () => {
     const asked: Array<[string, RequestInit | undefined]> = [];
     const w = worker([], (async (url: unknown, init?: unknown) => { asked.push([String(url), init as RequestInit]); return new Response(null, { status: 204 }); }) as (r: unknown) => Promise<unknown>);
 
@@ -290,7 +290,7 @@ describe('service worker: notifications', () => {
     }
   });
 
-  it('a tap brings an open Gom window forward on the conversation, or opens one', async () => {
+  it('NOT-9: a tap brings an open Gom window forward on the conversation, or opens one', async () => {
     const navigate = vi.fn(async (u: string) => ({ url: u }));
     const win = { url: 'https://gom.test/', focus: vi.fn(async () => win), navigate };
     const open = worker([win]);
@@ -310,13 +310,13 @@ describe('service worker: notifications', () => {
 describe('service worker: no connection', () => {
   const PAGE = { url: 'https://gom.test/c/abc', mode: 'navigate' };
 
-  it('gives the page when it comes in, and the "no connection" page when the network fails', async () => {
+  it('PLT-4: gives the page when it comes in, and the "no connection" page when the network fails', async () => {
     const page = new Response('the page');
     expect(await worker([], async () => page).answer(PAGE)).toBe(page);
     expect(await worker([], async () => { throw new TypeError('offline'); }).answer(PAGE)).toBe('kept /offline.html');
   });
 
-  it('gives the "no connection" page for what Cloudflare and the server say when Gom is away (502, 503, 504, 530), and the page for any other answer', async () => {
+  it('PLT-4: gives the "no connection" page for what Cloudflare and the server say when Gom is away (502, 503, 504, 530), and the page for any other answer', async () => {
     for (const status of [502, 503, 504, 530]) {
       expect(await worker([], async () => new Response('Cloudflare', { status })).answer(PAGE)).toBe('kept /offline.html');
     }
@@ -342,7 +342,7 @@ describe('service worker: no connection', () => {
     expect(calls).toBe(2);
   });
 
-  it('leaves a prefetch to the browser: Cloudflare refuses one with a 503, and that answer must not become the "no connection" page', async () => {
+  it('PLT-4: leaves a prefetch to the browser: Cloudflare refuses one with a 503, and that answer must not become the "no connection" page', async () => {
     let calls = 0;
     const w = worker([], async () => { calls++; return new Response('', { status: 503 }); });
     const request = (headers: Record<string, string>) => ({ ...PAGE, headers: new Headers(headers) });
@@ -408,14 +408,14 @@ describe('service worker: no connection', () => {
     } finally { vi.useRealTimers(); }
   });
 
-  it('gives the network\'s file when it comes in, and a stored copy when the network fails', async () => {
+  it('PLT-4: gives the network\'s file when it comes in, and a stored copy when the network fails', async () => {
     const CSS = 'https://gom.test/css/gom.css';
     const fresh = new Response('fresh');
     expect(await worker([], async () => fresh, [CSS]).answer({ url: CSS, mode: 'no-cors' })).toBe(fresh);
     expect(await worker([], async () => { throw new TypeError('offline'); }, [CSS]).answer({ url: CSS, mode: 'no-cors' })).toBe(`kept ${CSS}`);
   });
 
-  it('gives a stored copy of a file, not the error page, when the server says it is away (the "no connection" page needs its styles and script)', async () => {
+  it('PLT-4: gives a stored copy of a file, not the error page, when the server says it is away (the "no connection" page needs its styles and script)', async () => {
     const CSS = 'https://gom.test/css/gom.css';
     for (const status of [502, 503, 504, 530]) {
       expect(await worker([], async () => new Response('Cloudflare', { status }), [CSS]).answer({ url: CSS, mode: 'no-cors' })).toBe(`kept ${CSS}`);
@@ -447,7 +447,7 @@ describe('the "no connection" page', () => {
   beforeEach(() => { vi.useFakeTimers(); });
   afterEach(() => { vi.useRealTimers(); });
 
-  it('tries the same address again, not the home page, when "Try again" is tapped', () => {
+  it('PLT-5: tries the same address again, not the home page, when "Try again" is tapped', () => {
     const { location } = run();
     const click = new MouseEvent('click', { bubbles: true, cancelable: true });
     document.querySelector('[data-retry]')!.dispatchEvent(click);
@@ -455,20 +455,20 @@ describe('the "no connection" page', () => {
     expect(location.reload).toHaveBeenCalledOnce();
   });
 
-  it('tries again by itself when the device is back online', () => {
+  it('PLT-5: tries again by itself when the device is back online', () => {
     const { location, listeners } = run();
     listeners['online']!();
     expect(location.reload).toHaveBeenCalledOnce();
   });
 
-  it('says "no network" when the device is offline, and "Gom is resting" when the network is there', () => {
+  it('PLT-5: says "no network" when the device is offline, and "Gom is resting" when the network is there', () => {
     run({ onLine: false });
     expect(shown()).toEqual(['network']);
     run({ onLine: true });
     expect(shown()).toEqual(['server']);
   });
 
-  it('counts down to a try, and tries after 1, 5, 15 and then every 60 seconds, without reloading while the server stays away', async () => {
+  it('PLT-5: counts down to a try, and tries after 1, 5, 15 and then every 60 seconds, without reloading while the server stays away', async () => {
     const { location, fetchFn } = run();
     expect(status()).toBe('Trying again in 1 s');
     for (const wait of [1, 5, 15, 60, 60]) {
@@ -557,7 +557,7 @@ describe('service worker: a message taken back', () => {
     expect(w.shown[0]!.options['data']).toEqual({ url: `/c/${C}`, m: M1 });
   });
 
-  it('replaces the words of its notification, quietly', async () => {
+  it('NOT-5: replaces the words of its notification, quietly', async () => {
     const w = worker();
     await w.fire('push', words(M1, 'mật khẩu wifi là 1234'));
     await w.fire('push', recalled(M1));

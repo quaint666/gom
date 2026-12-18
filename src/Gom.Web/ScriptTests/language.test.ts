@@ -10,7 +10,7 @@ let root: HTMLElement;
 beforeEach(() => { root = document.createElement('div'); document.body.replaceChildren(root); });
 
 describe('choosing the language', () => {
-  it('follows the choice this device remembers, else English for an English browser, else Vietnamese', () => {
+  it('ACC-14: follows the choice this device remembers, else English for an English browser, else Vietnamese', () => {
     expect(chosenLanguage(() => 'en', 'vi-VN')).toBe('en');
     expect(chosenLanguage(() => 'vi', 'en-US')).toBe('vi');
     expect(chosenLanguage(() => null, 'en-GB')).toBe('en');
@@ -58,7 +58,7 @@ describe('the English words', () => {
 describe('settings: language', () => {
   const me = { id: 'u1', gomId: 'mom', displayName: 'Mẹ', isOwner: false, language: 'vi' as const };
 
-  it('saves English with the account, remembers it on this device and opens the page again', async () => {
+  it('ACC-14: saves English with the account, remembers it on this device and opens the page again', async () => {
     const go = vi.fn();
     const a = fakeApi({ me: vi.fn(async () => ok(me)), sessions: vi.fn(async () => ok([])), pushState: vi.fn(async () => fail('unknown', 404)) });
     mountSettings(root, a, go);
@@ -77,7 +77,7 @@ describe('settings: colour', () => {
   const me = { id: 'u1', gomId: 'mom', displayName: 'Mẹ', isOwner: false, language: 'vi' as const };
   const swatch = (code: string) => root.querySelector<HTMLInputElement>(`[data-look-colours] input[value="${code}"]`)!;
 
-  it('shows the five pairs, draws a chosen one at once and saves it; a refusal puts the old one back with the reason', async () => {
+  it('SET-4, UX-14: shows the five pairs, draws a chosen one at once and saves it; a refusal puts the old one back with the reason', async () => {
     localStorage.clear();
     delete document.documentElement.dataset['palette'];
     const setPalette = vi.fn().mockResolvedValueOnce(ok(undefined)).mockResolvedValueOnce(fail('invalid_palette', 400));
@@ -109,7 +109,7 @@ describe('settings: colour', () => {
 });
 
 describe('settings: pure black', () => {
-  it('turns it on for this device without asking the server, and off again', async () => {
+  it('SET-5: turns it on for this device without asking the server, and off again', async () => {
     localStorage.clear();
     delete document.documentElement.dataset['black'];
     const a = fakeApi({ me: vi.fn(async () => ok({ id: 'u1', gomId: 'mom', displayName: 'Mẹ', isOwner: false })), sessions: vi.fn(async () => ok([])), pushState: vi.fn(async () => fail('unknown', 404)) });
@@ -132,7 +132,7 @@ describe('settings: background', () => {
   const me = { id: 'u1', gomId: 'mom', displayName: 'Mẹ', isOwner: false, language: 'vi' as const };
   const tile = (code: string) => root.querySelector<HTMLInputElement>(`[data-look-patterns] input[value="${code}"]`)!;
 
-  it('shows the twelve, each drawn as the conversation would, remembers a chosen one and saves it; a refusal puts the old one back', async () => {
+  it('SET-4, UX-14: shows the twelve, each drawn as the conversation would, remembers a chosen one and saves it; a refusal puts the old one back', async () => {
     localStorage.clear();
     const setPattern = vi.fn().mockResolvedValueOnce(ok(undefined)).mockResolvedValueOnce(fail('invalid_pattern', 400));
     const a = fakeApi({ me: vi.fn(async () => ok(me)), sessions: vi.fn(async () => ok([])), pushState: vi.fn(async () => fail('unknown', 404)), setPattern });
@@ -187,7 +187,7 @@ describe('the API: the person\'s language', () => {
 });
 
 describe('counts of unread messages', () => {
-  it('say "99+" past 99, as the badge does: the server counts no further than 100', () => {
+  it('MSG-30: say "99+" past 99, as the badge does: the server counts no further than 100', () => {
     expect(vietnamese.chat.unreadCount(7)).toBe('7 tin chưa đọc');
     expect(vietnamese.chat.unreadCount(100)).toBe('99+ tin chưa đọc');
     expect(vietnamese.chat.newMessages(100)).toBe('99+ tin nhắn mới');

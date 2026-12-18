@@ -20,7 +20,7 @@ describe('Back closes what is on top', () => {
   });
   afterEach(() => stop());
 
-  it('makes an open dialog an entry of the history, and Back shuts it and stays on the page', async () => {
+  it('UX-9: makes an open dialog an entry of the history, and Back shuts it and stays on the page', async () => {
     const before = history.length;
     const seen: string[] = [];
     addEventListener('popstate', () => seen.push('page'));
@@ -32,7 +32,7 @@ describe('Back closes what is on top', () => {
     expect(location.pathname).toBe('/c/1');
   });
 
-  it('takes the entry away when the dialog is closed any other way', async () => {
+  it('UX-9: takes the entry away when the dialog is closed any other way', async () => {
     await open(dialog);
     const entry = history.length;
     await closeIt(dialog);
@@ -41,7 +41,7 @@ describe('Back closes what is on top', () => {
     expect(history.length).toBe(entry);   // (forward entries stay, the length does not drop)
   });
 
-  it('closes a menu with Escape when Back is pressed, and the top one first', async () => {
+  it('UX-9: closes a menu with Escape when Back is pressed, and the top one first', async () => {
     const menu = document.createElement('div');
     menu.setAttribute('role', 'menu');
     let escaped = 0;
@@ -56,7 +56,7 @@ describe('Back closes what is on top', () => {
     expect(document.body.contains(menu)).toBe(false);
   });
 
-  it('makes the emoji and sticker panel an entry too: Back closes the panel (it hears Escape) and the chat stays', async () => {
+  it('UX-9: makes the emoji and sticker panel an entry too: Back closes the panel (it hears Escape) and the chat stays', async () => {
     const panel = document.createElement('div');
     panel.setAttribute('data-picker', '');
     let escaped = 0;
@@ -74,7 +74,7 @@ describe('Back closes what is on top', () => {
     expect(location.pathname).toBe('/c/1');
   });
 
-  it('takes the panel\'s entry away when it is closed by its own button', async () => {
+  it('UX-9: takes the panel\'s entry away when it is closed by its own button', async () => {
     const panel = document.createElement('div');
     panel.setAttribute('data-picker', '');
     document.body.append(panel); await tick();
@@ -82,7 +82,7 @@ describe('Back closes what is on top', () => {
     expect(history.state).toBeNull();
   });
 
-  it('leaves a dialog that closes itself on a pop to do so, and the page hears it', async () => {
+  it('UX-9: leaves a dialog that closes itself on a pop to do so, and the page hears it', async () => {
     dialog.setAttribute('data-own-pop', '');
     let heard = 0;
     const own = () => { heard++; dialog.removeAttribute('open'); };
@@ -93,7 +93,7 @@ describe('Back closes what is on top', () => {
     expect(heard).toBe(1);
   });
 
-  it('steps over an entry a page left behind', async () => {
+  it('UX-9: steps over an entry a page left behind', async () => {
     await open(dialog);
     history.pushState(null, '', '/');   // the page moved on while the dialog was open
     await closeIt(dialog); await tick();

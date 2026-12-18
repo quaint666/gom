@@ -74,23 +74,23 @@ describe('building a thread', () => {
     expect(items.map((i) => [i.first, i.last])).toEqual([[true, false], [false, true], [true, true]]);
   });
 
-  it('puts the "new messages" divider before the first unread message from someone else and counts them', () => {
+  it('MSG-41: puts the "new messages" divider before the first unread message from someone else and counts them', () => {
     const items = buildThread([msg(1, 'lan', at(10)), msg(2, 'me', at(10)), msg(3, 'lan', at(10)), msg(4, 'lan', at(10))], 'me', 2, 2, NOW);
     expect(kinds(items)).toEqual(['day:Hôm nay', 'm1', 'm2', 'new:2', 'm3', 'm4']);
   });
 
-  it('shows no divider when nothing was unread, or when the unread ones are not loaded', () => {
+  it('MSG-41: shows no divider when nothing was unread, or when the unread ones are not loaded', () => {
     const ms = [msg(1, 'lan', at(10)), msg(2, 'lan', at(10))];
     expect(kinds(buildThread(ms, 'me', null, 0, NOW))).toEqual(['day:Hôm nay', 'm1', 'm2']);
     expect(kinds(buildThread(ms, 'me', 9, 3, NOW))).toEqual(['day:Hôm nay', 'm1', 'm2']);
   });
 
-  it('puts the divider before the first message that is not yours, even if one of yours comes first', () => {
+  it('MSG-41: puts the divider before the first message that is not yours, even if one of yours comes first', () => {
     const items = buildThread([msg(1, 'lan', at(10)), msg(2, 'me', at(10)), msg(3, 'lan', at(10))], 'me', 1, 1, NOW);
     expect(kinds(items)).toEqual(['day:Hôm nay', 'm1', 'm2', 'new:1', 'm3']);
   });
 
-  it('shows no divider when the count of new messages is zero', () => {
+  it('MSG-41: shows no divider when the count of new messages is zero', () => {
     expect(kinds(buildThread([msg(1, 'lan', at(10)), msg(2, 'lan', at(10))], 'me', 1, 0, NOW))).toEqual(['day:Hôm nay', 'm1', 'm2']);
   });
 
@@ -173,7 +173,7 @@ describe('notices in a thread', () => {
 describe('call lines', () => {
   const line = (outcome: CallLine['outcome'], callerId = 'u-a', seconds = 0): CallLine => ({ callerId, outcome, startedAt: '2026-12-10T08:12:00Z', seconds, video: false });
 
-  it('word each ending for whoever reads it', () => {
+  it('CAL-7: word each ending for whoever reads it', () => {
     const table = (['completed', 'missed', 'declined', 'busy', 'failed'] as const).map((o) => [o, callTitle(line(o), 'u-a'), callTitle(line(o), 'u-b')]);
     expect(table).toEqual([
       ['completed', 'Cuộc gọi thoại', 'Cuộc gọi thoại'],
@@ -184,14 +184,14 @@ describe('call lines', () => {
     ]);
   });
 
-  it('count a call as missed only for the person called, when it rang out or found them busy', () => {
+  it('CAL-7: count a call as missed only for the person called, when it rang out or found them busy', () => {
     expect(missedByMe(line('missed'), 'u-b')).toBe(true);
     expect(missedByMe(line('busy'), 'u-b')).toBe(true);
     expect(missedByMe(line('missed'), 'u-a')).toBe(false);
     expect(missedByMe(line('declined'), 'u-b')).toBe(false);
   });
 
-  it('say how long, past an hour too', () => {
+  it('CAL-7: say how long, past an hour too', () => {
     expect(callLength(0)).toBe('0:00');
     expect(callLength(185)).toBe('3:05');
     expect(callLength(3729)).toBe('1:02:09');

@@ -38,7 +38,7 @@ async function pickUp(t: T) {
 const answering = () => setup({ api: { ...api(), getCall: vi.fn(async () => ok(info({ offer: VIDEO_OFFER, video: true }))) } });
 
 describe('video calls: the slot', () => {
-  it('makes a video slot with the offer only when the other side takes video', async () => {
+  it('CAL-11: makes a video slot with the offer only when the other side takes video', async () => {
     const t = setup({ api: api() });
     await ringingOut(t);
     expect(t.peers[0]!.video.map((v) => v.direction)).toEqual(['sendrecv']);
@@ -63,7 +63,7 @@ describe('video calls: the slot', () => {
 });
 
 describe('video calls: your camera', () => {
-  it('turns on and off by the top button, and tells the other side', async () => {
+  it('CAL-11: turns on and off by the top button, and tells the other side', async () => {
     const t = setup({ api: api() });
     await answered(t);
     expect(button(t, 'camera')!.getAttribute('aria-pressed')).toBe('false');
@@ -336,7 +336,7 @@ describe('calls: the keyboard', () => {
 });
 
 describe('video calls: the screen stays on', () => {
-  it('while there is a picture, not in a voice call, and no longer once the call is over', async () => {
+  it('CAL-13: while there is a picture, not in a voice call, and no longer once the call is over', async () => {
     const t = setup({ api: api() });
     await answered(t);
     expect(t.awake).toHaveBeenLastCalledWith(false);

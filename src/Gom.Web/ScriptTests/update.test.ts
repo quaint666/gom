@@ -71,7 +71,7 @@ describe('noticing a new version', () => {
     expect(announce).not.toHaveBeenCalled();
   });
 
-  it('says so when the ETag has changed, and then stops asking', async () => {
+  it('PLT-6: says so when the ETag has changed, and then stops asking', async () => {
     answers = [said('"a"'), said('"b"'), said('"c"')];
     start();
     await flush();
@@ -83,7 +83,7 @@ describe('noticing a new version', () => {
     expect(announce).toHaveBeenCalledTimes(1);
   });
 
-  it('says so when the script is no longer there', async () => {
+  it('PLT-6: says so when the script is no longer there', async () => {
     answers = [said('"a"'), { status: 404, etag: null }];
     start();
     await flush();
@@ -135,7 +135,7 @@ describe('noticing a new version', () => {
 });
 
 describe('hearing the version over the live connection', () => {
-  it('knows at once when the server hands out another version, and says so on a tab in view', async () => {
+  it('PLT-6: knows at once when the server hands out another version, and says so on a tab in view', async () => {
     answers = [said('"a"')];
     const w = start('aaa');
     await flush();
@@ -191,7 +191,7 @@ describe('moving to the new version', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it('never reloads while something would be lost, and brings the bar back each time the tab is shown', async () => {
+  it('UX-7: never reloads while something would be lost, and brings the bar back each time the tab is shown', async () => {
     answers = [said('"a"')];
     const w = start();
     await flush();
@@ -217,7 +217,7 @@ describe('moving to the new version', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it('when the server refuses the page as too old, shows the bar with no "later", also over the gentle one', async () => {
+  it('PLT-6, UX-8: when the server refuses the page as too old, shows the bar with no "later", also over the gentle one', async () => {
     answers = [said('"a"')];
     const w = start();
     await flush();
@@ -230,7 +230,7 @@ describe('moving to the new version', () => {
     expect(announce).toHaveBeenLastCalledWith(true);
   });
 
-  it('reloads a page refused as too old once it is hidden, like any other', async () => {
+  it('UX-8: reloads a page refused as too old once it is hidden, like any other', async () => {
     answers = [said('"a"')];
     const w = start();
     await flush();
@@ -249,7 +249,7 @@ describe('moving to the new version', () => {
 });
 
 describe('the bar', () => {
-  it('offers to reload, and does not reload by itself', () => {
+  it('PLT-6: offers to reload, and does not reload by itself', () => {
     const host = document.createElement('div');
     const reload = vi.fn();
     showUpdateBar(host, reload);
@@ -261,7 +261,7 @@ describe('the bar', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it('offers no "later" when the page must reload, and says so as an alert', () => {
+  it('UX-8: offers no "later" when the page must reload, and says so as an alert', () => {
     const host = document.createElement('div');
     showUpdateBar(host, vi.fn(), true);
     expect(host.querySelector('[data-update]')!.getAttribute('role')).toBe('alert');

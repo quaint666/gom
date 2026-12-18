@@ -69,7 +69,7 @@ describe('settings: the parts and their addresses', () => {
     expect(root.querySelector('.settings-menu header.bar a[href="/"]')).toBeNull();
   });
 
-  it('knows a part by its address, and takes anything else for the menu', () => {
+  it('SET-1: knows a part by its address, and takes anything else for the menu', () => {
     expect(sectionOf('/settings')).toBeNull();
     expect(sectionOf('/settings/appearance')).toBe('appearance');
     expect(sectionOf('/settings/account/')).toBe('account');
@@ -77,7 +77,7 @@ describe('settings: the parts and their addresses', () => {
     expect(sectionOf('/settings/account/more')).toBeNull();
   });
 
-  it('lists each part with what it is set to now', async () => {
+  it('SET-1: lists each part with what it is set to now', async () => {
     mountSettings(root, api(), vi.fn(), undefined, undefined, fakeNav('/settings'));
     await flush();
     const row = (s: string) => text(root.querySelector(`[data-section-link="${s}"]`)!);
@@ -135,7 +135,7 @@ describe('settings: the parts and their addresses', () => {
     back.mockRestore();
   });
 
-  it('opens a part in place with its own address, and Back returns to the menu', async () => {
+  it('SET-1, PLT-3: opens a part in place with its own address, and Back returns to the menu', async () => {
     const nav = fakeNav('/settings');
     mountSettings(root, api(), vi.fn(), undefined, undefined, nav);
     await flush();
@@ -191,7 +191,7 @@ describe('settings: the parts and their addresses', () => {
     expect(nav.pushed).toEqual([]);
   });
 
-  it('starts at the part its address names', async () => {
+  it('SET-1: starts at the part its address names', async () => {
     mountSettings(root, api(), vi.fn(), undefined, undefined, fakeNav('/settings/account'));
     await flush();
     expect(open()).toBe('account');
@@ -199,7 +199,7 @@ describe('settings: the parts and their addresses', () => {
     expect(root.querySelector('[data-part="account"] form[data-password]')).not.toBeNull();
   });
 
-  it('sends a member who reaches an owner part to the menu, and the owner sees every owner part', async () => {
+  it('SET-3: sends a member who reaches an owner part to the menu, and the owner sees every owner part', async () => {
     const nav = fakeNav('/settings/storage');
     mountSettings(root, api(), vi.fn(), undefined, undefined, nav);
     await flush();
@@ -216,7 +216,7 @@ describe('settings: the parts and their addresses', () => {
     expect(ownerRoot.querySelector('[data-delete-zone]')).toBeNull();   // the owner cannot delete the account
   });
 
-  it("says under each owner part what is in it, and says it again after a change there", async () => {
+  it("OWN-8: says under each owner part what is in it, and says it again after a change there", async () => {
     const requests = vi.fn(async () => ok({ open: true, requests: [{ gomId: 'bi', displayName: 'Bi', note: 'chào', requestedAt: '2026-12-01T09:00:00Z', refused: false }] }));
     const a = api({
       me: vi.fn(async () => ok({ ...me, isOwner: true })),
@@ -259,7 +259,7 @@ describe('settings: the parts and their addresses', () => {
     expect(root.querySelector('dialog.picker[open]')).toBeNull();
   });
 
-  it('sends someone signed out to sign in, and back to the same part afterwards', async () => {
+  it('ACC-17: sends someone signed out to sign in, and back to the same part afterwards', async () => {
     const go = vi.fn();
     mountSettings(root, api({ me: vi.fn(async () => fail('unauthorized', 401)) }), go, undefined, undefined, fakeNav('/settings/account'));
     await flush();
@@ -268,7 +268,7 @@ describe('settings: the parts and their addresses', () => {
 });
 
 describe('settings: reloading Gom', () => {
-  it('shows the version and reloads from the menu', async () => {
+  it('SET-11: shows the version and reloads from the menu', async () => {
     const reload = vi.fn();
     mountSettings(root, api(), vi.fn(), undefined, undefined, fakeNav('/settings'), { version: '1.4.2', reload });
     await flush();
@@ -279,7 +279,7 @@ describe('settings: reloading Gom', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it("in the app, shows the app's own version beside the server's, and links to the source code", async () => {
+  it("SET-11: in the app, shows the app's own version beside the server's, and links to the source code", async () => {
     mountSettings(root, api(), vi.fn(), undefined, undefined, fakeNav('/settings'), { version: '1.4.2', appVersion: () => '1.3.0', source: 'https://github.com/quaint666/gom', reload: vi.fn() });
     await flush();
     expect(text(root.querySelector('[data-versions]')!)).toBe('Phiên bản v1.4.2 · lấy bản mới nhất · ứng dụng 1.3.0');
@@ -289,7 +289,7 @@ describe('settings: reloading Gom', () => {
     expect(text(link)).toContain('Mã nguồn và báo lỗi');
   });
 
-  it('in the desktop app, tells an app older than the server\'s release where to get the new one, and says nothing otherwise', async () => {
+  it('PLT-14: in the desktop app, tells an app older than the server\'s release where to get the new one, and says nothing otherwise', async () => {
     const releases = 'https://github.com/quaint666/gom/releases/latest';
     const mount = async (appVersion: string | null, extra: Record<string, unknown>): Promise<void> => {
       mountSettings(root, api(), vi.fn(), undefined, undefined, fakeNav('/settings'), { version: '3.4.0', appVersion: () => appVersion, reload: vi.fn(), ...extra });
@@ -350,7 +350,7 @@ describe('settings: calls in this browser', () => {
   const box = () => root.querySelector<HTMLInputElement>('[data-calls-here] input');
   beforeEach(() => { localStorage.clear(); });
 
-  it('offers the switch only in a browser that can take calls', async () => {
+  it('SET-9: offers the switch only in a browser that can take calls', async () => {
     mountSettings(root, withApp(false), vi.fn(), undefined, undefined, fakeNav('/settings/notifications'));
     await flush();
     expect(box()).toBeNull();   // the app, or a browser without WebRTC
@@ -360,7 +360,7 @@ describe('settings: calls in this browser', () => {
     expect(box()!.checked).toBe(true);   // a computer rings by default
   });
 
-  it('remembers that the app takes calls, and keeps the choice made for this browser', async () => {
+  it('SET-9: remembers that the app takes calls, and keeps the choice made for this browser', async () => {
     mountSettings(root, withApp(true), vi.fn(), undefined, undefined, fakeNav('/settings/notifications'), undefined, true);
     await flush();
     expect(localStorage.getItem('gom-app-calls')).toBe('1');
@@ -373,7 +373,7 @@ describe('settings: calls in this browser', () => {
 });
 
 describe('settings: colours', () => {
-  it('shows one row for the look, and in its sheet the five pairs, and saves the one chosen', async () => {
+  it('SET-4: shows one row for the look, and in its sheet the five pairs, and saves the one chosen', async () => {
     const setPalette = vi.fn(async () => ok(undefined));
     mountSettings(root, api({ setPalette }), vi.fn(), undefined, undefined, fakeNav('/settings/appearance'));
     await flush();
@@ -399,7 +399,7 @@ describe('settings: colours', () => {
 });
 
 describe('settings: inside the parts', () => {
-  it('lists blocked people under Quyền riêng tư, and unblocks one', async () => {
+  it('SET-8: lists blocked people under Quyền riêng tư, and unblocks one', async () => {
     const unblock = vi.fn(async () => ok(undefined));
     mountSettings(root, api({ blocks: vi.fn(async () => ok([{ gomId: 'ba', displayName: 'Chú Ba' }])), unblock }), vi.fn(), undefined, undefined, fakeNav('/settings/privacy'));
     await flush();
@@ -455,7 +455,7 @@ describe('settings: two-step sign-in', () => {
     card().dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
   };
 
-  it('explains it while off, then shows the QR code (open) and the key in fours on a computer, and turns on with a code and the password', async () => {
+  it('ACC-11: explains it while off, then shows the QR code (open) and the key in fours on a computer, and turns on with a code and the password', async () => {
     const twoStepOn = vi.fn(async () => ok(undefined));
     mountSettings(root, api({ me: vi.fn(async () => ok({ ...me })), twoStepNew: vi.fn(async () => ok(key)), twoStepOn }), vi.fn(), undefined, undefined, fakeNav('/settings/account'));
     await flush();
@@ -493,7 +493,7 @@ describe('settings: two-step sign-in', () => {
     } finally { window.matchMedia = real; }
   });
 
-  it('keeps the key on screen with the reason when the code is wrong', async () => {
+  it('ACC-11: keeps the key on screen with the reason when the code is wrong', async () => {
     mountSettings(root, api({ me: vi.fn(async () => ok({ ...me })), twoStepNew: vi.fn(async () => ok(key)), twoStepOn: vi.fn(async () => fail('invalid_code', 400)) }), vi.fn(), undefined, undefined, fakeNav('/settings/account'));
     await flush();
     card().querySelector<HTMLButtonElement>('[data-two-step-start]')!.click();
@@ -504,7 +504,7 @@ describe('settings: two-step sign-in', () => {
     expect(text(card().querySelector('[role="alert"]')!)).toContain('Mã không đúng');
   });
 
-  it('turns off with a code and the password when on', async () => {
+  it('ACC-11: turns off with a code and the password when on', async () => {
     const twoStepOff = vi.fn(async () => ok(undefined));
     mountSettings(root, api({ me: vi.fn(async () => ok({ ...me, twoStep: true })), twoStepOff }), vi.fn(), undefined, undefined, fakeNav('/settings/account'));
     await flush();

@@ -10,7 +10,7 @@ let root: HTMLElement;
 beforeEach(() => { root = document.createElement('div'); document.body.replaceChildren(root); });
 
 describe('sign-in: asking to join', () => {
-  it('offers to ask to join only when the owner has opened it', async () => {
+  it('INV-7: offers to ask to join only when the owner has opened it', async () => {
     mountSignIn(root, fakeApi({ signUpOpen: vi.fn(async () => ok({ open: true })) }), vi.fn());
     await flush();
     expect(root.querySelector<HTMLAnchorElement>('[data-ask-to-join]')!.getAttribute('href')).toBe('/sign-up');
@@ -37,14 +37,14 @@ describe('sign-up page', () => {
     expect(root.querySelector('[data-sign-up-closed] .door-foot [data-language-choice]')).not.toBeNull();
   });
 
-  it('says it is closed when the owner has not opened it', async () => {
+  it('INV-7: says it is closed when the owner has not opened it', async () => {
     mountSignUp(root, fakeApi(), vi.fn());
     await flush();
     expect(root.querySelector('[data-sign-up-closed]')).not.toBeNull();
     expect(root.querySelector('form')).toBeNull();
   });
 
-  it('sends the form with who the person is, then goes home to wait', async () => {
+  it('INV-7: sends the form with who the person is, then goes home to wait', async () => {
     const signUp = vi.fn(async () => ok({ id: 'u1', gomId: 'bi', displayName: 'Bi', isOwner: false, standing: 'pending' }));
     const go = vi.fn();
     mountSignUp(root, open({ signUp }), go);
@@ -60,7 +60,7 @@ describe('sign-up page', () => {
     expect(go).toHaveBeenCalledWith('/');
   });
 
-  it('shows why a request was refused, and turns to "closed" if the owner closed it meanwhile', async () => {
+  it('INV-7: shows why a request was refused, and turns to "closed" if the owner closed it meanwhile', async () => {
     const signUp = vi.fn().mockResolvedValueOnce(fail('invalid_note')).mockResolvedValueOnce(fail('sign_up_closed', 403));
     mountSignUp(root, open({ signUp }), vi.fn());
     await flush();
@@ -98,7 +98,7 @@ describe('the waiting screen', () => {
     expect(root.querySelector('[data-waiting="refused"]')).not.toBeNull();
   });
 
-  it('refused: the request can be taken back after a question, which leaves for sign-in', async () => {
+  it('ACC-18: refused: the request can be taken back after a question, which leaves for sign-in', async () => {
     const go = vi.fn();
     const a = fakeApi();
     mountWaiting(root, a, go, { ...pending, standing: 'refused' }, () => undefined);
@@ -151,7 +151,7 @@ describe('the owner: requests to join', () => {
     expect(root.querySelector('[data-waiting-list] [data-join-request="bi"] [data-refuse]')).not.toBeNull();
   });
 
-  it('approves, refuses and deletes, then asks for everything again', async () => {
+  it('INV-9: approves, refuses and deletes, then asks for everything again', async () => {
     const a = api();
     mountOwner(root, a, vi.fn(), 'https://gom.test', 'requests');
     await flush(); await flush();
@@ -176,7 +176,7 @@ describe('the owner: requests to join', () => {
     expect(a.deleteJoin).toHaveBeenCalledWith('spam');
   });
 
-  it('approves into a chosen group', async () => {
+  it('INV-10: approves into a chosen group', async () => {
     const a = api({ conversations: vi.fn(async () => ok([{ id: 'g1', kind: 'group', title: 'Testers', role: 'deputy' }])) });
     mountOwner(root, a, vi.fn(), 'https://gom.test', 'requests');
     await flush(); await flush();
@@ -189,7 +189,7 @@ describe('the owner: requests to join', () => {
     expect(a.approveJoin).toHaveBeenCalledWith('bi', 'g1');
   });
 
-  it('opens and closes asking to join', async () => {
+  it('INV-7: opens and closes asking to join', async () => {
     const a = api({ signUpRequests: vi.fn(async () => ok({ open: false, requests: [] })) });
     mountOwner(root, a, vi.fn(), 'https://gom.test', 'requests');
     await flush(); await flush();
@@ -204,7 +204,7 @@ describe('the owner: requests to join', () => {
 });
 
 describe('the API: a waiting account', () => {
-  it('calls the page back when the server says the account is still waiting, and only then', async () => {
+  it('ACC-18: calls the page back when the server says the account is still waiting, and only then', async () => {
     const onPending = vi.fn();
     const answers = [
       new Response(JSON.stringify({ error: 'pending_approval' }), { status: 403 }),

@@ -18,7 +18,7 @@ describe('join page', () => {
     expect(root.querySelector('.door-foot [data-language-choice]')).not.toBeNull();
   });
 
-  it('shows the "invite no longer works" screen for a dead link, with a way to sign in', async () => {
+  it('INV-12: shows the "invite no longer works" screen for a dead link, with a way to sign in', async () => {
     const api = fakeApi({ peekInvite: vi.fn(async () => fail('invalid_link', 404)) });
     mountJoin(root, api, vi.fn(), 'dead-token');
     await flush();
@@ -39,7 +39,7 @@ describe('join page', () => {
     expect(root.querySelector('button[type="submit"]')!.textContent).toContain('Tạo tài khoản');
   });
 
-  it('goes to the welcome page with the group the invite put them in', async () => {
+  it('INV-11: goes to the welcome page with the group the invite put them in', async () => {
     const api = fakeApi({
       peekInvite: vi.fn(async () => ok({ invitedBy: 'Mẹ' })),
       join: vi.fn(async () => ok({ gomId: 'minh_tam', displayName: 'Minh Tâm', isOwner: false, group: 'g1' })),
@@ -54,7 +54,7 @@ describe('join page', () => {
     expect(go).toHaveBeenCalledWith('/welcome?group=g1');
   });
 
-  it('creates the account and goes to the welcome page', async () => {
+  it('INV-11: creates the account and goes to the welcome page', async () => {
     const api = fakeApi({
       peekInvite: vi.fn(async () => ok({ invitedBy: 'Mẹ' })),
       join: vi.fn(async () => ok({ gomId: 'minh_tam', displayName: 'Minh Tâm', isOwner: false })),
@@ -71,7 +71,7 @@ describe('join page', () => {
     expect(go).toHaveBeenCalledWith('/welcome');
   });
 
-  it('shows the reason in words and keeps the form when the ID is taken', async () => {
+  it('UX-13: shows the reason in words and keeps the form when the ID is taken', async () => {
     const api = fakeApi({ peekInvite: vi.fn(async () => ok({ invitedBy: 'Mẹ' })), join: vi.fn(async () => fail('id_taken', 409)) });
     mountJoin(root, api, vi.fn(), 'tok');
     await flush();
@@ -83,7 +83,7 @@ describe('join page', () => {
     expect(root.querySelector<HTMLInputElement>('input[name="gomId"]')!.value).toBe('taken_one');
   });
 
-  it('the invite can turn out dead only when you submit: then it shows the dead-link screen', async () => {
+  it('INV-12: the invite can turn out dead only when you submit: then it shows the dead-link screen', async () => {
     const api = fakeApi({ peekInvite: vi.fn(async () => ok({ invitedBy: 'Mẹ' })), join: vi.fn(async () => fail('invalid_link', 404)) });
     mountJoin(root, api, vi.fn(), 'tok');
     await flush();
@@ -117,7 +117,7 @@ describe('reset page', () => {
     expect(go).toHaveBeenCalledWith('/');
   });
 
-  it('shows a dead-link screen when the link is no good', async () => {
+  it('INV-12: shows a dead-link screen when the link is no good', async () => {
     mountReset(root, fakeApi({ peekReset: vi.fn(async () => fail('invalid_link', 404)) }), vi.fn(), 'tok');
     await flush();
     expect(text(root)).toContain('Liên kết không dùng được nữa');

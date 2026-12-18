@@ -33,7 +33,7 @@ describe('settings: notifications in the desktop app', () => {
     expect(text(root)).toContain('Hiện thông báo tin nhắn mới trên máy tính này');
   });
 
-  it('turns the notifications off and on, asking the app', async () => {
+  it('PLT-12: turns the notifications off and on, asking the app', async () => {
     const { app } = await mount();
     const on = root.querySelector<HTMLInputElement>('[data-desktop-switch]')!;
     expect(on.checked).toBe(true);
@@ -45,7 +45,7 @@ describe('settings: notifications in the desktop app', () => {
     expect(root.querySelector('[data-desktop-level]')).toBeNull();   // how much they say has nothing to say while they are off
   });
 
-  it('chooses how much a notification says, and shows what it will look like', async () => {
+  it('PLT-12: chooses how much a notification says, and shows what it will look like', async () => {
     const { app } = await mount();
     expect(root.querySelector('[data-desktop-preview] b')!.textContent).toBe('Minh · Gia đình');
     expect(root.querySelector('[data-desktop-preview] small')!.textContent).toBe('ăn cơm chưa con?');
@@ -55,7 +55,7 @@ describe('settings: notifications in the desktop app', () => {
     expect(root.querySelector('[data-desktop-preview] b')!.textContent).toBe('Gom');
   });
 
-  it('chooses what closing the window does, and says what that means', async () => {
+  it('PLT-12: chooses what closing the window does, and says what that means', async () => {
     const { app } = await mount();
     expect(text(root.querySelector('[data-desktop-close]')!)).toContain('khay hệ thống');
     pick('desktop-close', 'quit');
@@ -96,7 +96,7 @@ describe('settings: starting Gom at sign-in in the desktop app', () => {
     await mount();
     expect(login()).toBeNull();
   });
-  it('shows the choice once the app says it has one, and asks the app when it is changed', async () => {
+  it('PLT-19: shows the choice once the app says it has one, and asks the app when it is changed', async () => {
     const { app } = await mount();
     app.say({ t: 'settings', notifications: true, level: 'words', closeToTray: true, startAtLogin: false });
     await flush();

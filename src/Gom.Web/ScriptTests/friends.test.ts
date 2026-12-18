@@ -57,9 +57,9 @@ describe('sign-in remembers where you were going', () => {
   it.each([
     ['/add/mom', '/add/mom'], ['/friends', '/friends'], [null, '/'], ['', '/'], ['//evil.test', '/'], ['https://evil.test', '/'],
     ['/\\evil.test', '/'], ['/a\\b', '/'], ['javascript:alert(1)', '/'], ['add/mom', '/'], ['/a b', '/'],
-  ])('%s becomes %s', (given, expected) => { expect(safeNext(given)).toBe(expected); });
+  ])('ACC-16: %s becomes %s', (given, expected) => { expect(safeNext(given)).toBe(expected); });
 
-  it('goes there after signing in', async () => {
+  it('ACC-17: goes there after signing in', async () => {
     const api = fakeApi({ signIn: vi.fn(async () => ok(me)) });
     const go = vi.fn();
     mountSignIn(root, api, go, '/add/minh');
@@ -70,7 +70,7 @@ describe('sign-in remembers where you were going', () => {
     expect(go).toHaveBeenCalledWith('/add/minh');
   });
 
-  it('never goes to an address outside the site', async () => {
+  it('ACC-16: never goes to an address outside the site', async () => {
     const api = fakeApi({ signIn: vi.fn(async () => ok(me)) });
     const go = vi.fn();
     mountSignIn(root, api, go, '//evil.test');
@@ -132,7 +132,7 @@ describe('friends page', () => {
     const withId = { ...lists, friends: [{ id: 'u-minh', gomId: 'minh', displayName: 'Minh' }] };
     const mountMinh = async (extra = {}) => { const a = mount(api({ friends: vi.fn(async () => ok(withId)), person: vi.fn(async () => ok(minhCard)), ...extra })); await flush(); await openFriend('minh'); return a; };
 
-    it('opens on a tap, asking for the card by the id the list carries, and shows wallpaper, name, ID and about', async () => {
+    it('CON-3: opens on a tap, asking for the card by the id the list carries, and shows wallpaper, name, ID and about', async () => {
       const a = await mountMinh();
       expect(a.person).toHaveBeenCalledWith('u-minh');
       expect(root.querySelector('.contacts')!.getAttribute('data-open')).toBe('person');
@@ -144,7 +144,7 @@ describe('friends page', () => {
       expect(root.querySelector('[data-friend="minh"] [data-select]')!.getAttribute('aria-current')).toBe('true');
     });
 
-    it('has round actions with their words, and "Nhắn tin" opens the chat', async () => {
+    it('CON-3: has round actions with their words, and "Nhắn tin" opens the chat', async () => {
       const go = vi.fn();
       const a = api({ friends: vi.fn(async () => ok(withId)), person: vi.fn(async () => ok(minhCard)), openDirect: vi.fn(async () => ok({ id: 'd1' })) });
       mountFriends(root, a, go, 'https://gom.test'); await flush(); await openFriend('minh');
@@ -154,7 +154,7 @@ describe('friends page', () => {
       expect(go).toHaveBeenCalledWith('/c/d1');
     });
 
-    it('has "Gọi" beside "Nhắn tin", opening the chat asking for a call', async () => {
+    it('CON-3: has "Gọi" beside "Nhắn tin", opening the chat asking for a call', async () => {
       const go = vi.fn();
       const a = api({ friends: vi.fn(async () => ok(withId)), person: vi.fn(async () => ok(minhCard)), openDirect: vi.fn(async () => ok({ id: 'd1' })) });
       mountFriends(root, a, go, 'https://gom.test'); await flush(); await openFriend('minh');
@@ -186,7 +186,7 @@ describe('friends page', () => {
       beforeEach(() => { real = window.matchMedia; history.replaceState(null, '', '/friends'); });
       afterEach(() => { window.matchMedia = real; vi.restoreAllMocks(); });
 
-      it('opening a friend is an entry of its own in the history; the arrow takes one step back and the pop shows the list', async () => {
+      it('CON-3: opening a friend is an entry of its own in the history; the arrow takes one step back and the pop shows the list', async () => {
         phone(true);
         const push = vi.spyOn(history, 'pushState');
         await mountMinh();
@@ -228,7 +228,7 @@ describe('friends page', () => {
       expect(text(root.querySelector('[data-person]')!)).not.toContain('Nhóm chung');
     });
 
-    it('keeps Xóa bạn and Chặn in a list of their own, apart from the rows, each asking first with the person named', async () => {
+    it('CON-3, FRD-9: keeps Xóa bạn and Chặn in a list of their own, apart from the rows, each asking first with the person named', async () => {
       const a = await mountMinh();
       const apart = root.querySelector('[data-person-danger]')!;
       expect([...apart.querySelectorAll('button')].map((b) => text(b))).toEqual(['Xóa bạn', 'Chặn']);
@@ -242,7 +242,7 @@ describe('friends page', () => {
       expect(a.unfriend).not.toHaveBeenCalled();
     });
 
-    it('closes the page when they are no longer a friend, and a phone\'s back arrow closes it too', async () => {
+    it('CON-3: closes the page when they are no longer a friend, and a phone\'s back arrow closes it too', async () => {
       const gone = { ...withId, friends: [] };
       const friends = vi.fn().mockResolvedValueOnce(ok(withId)).mockResolvedValue(ok(gone));
       const a = await mountMinh({ friends });
@@ -258,14 +258,14 @@ describe('friends page', () => {
     });
   });
 
-  it('sends a signed-out visitor to sign in', async () => {
+  it('CON-1: sends a signed-out visitor to sign in', async () => {
     const go = vi.fn();
     mountFriends(root, fakeApi(), go, 'https://gom.test');
     await flush();
     expect(go).toHaveBeenCalledWith('/sign-in');
   });
 
-  it('lists friends, requests received, requests sent and blocked people, each in its own section', async () => {
+  it('CON-7: lists friends, requests received, requests sent and blocked people, each in its own section', async () => {
     mount();
     await flush();
     expect(text(root.querySelector('[data-friend="minh"]')!)).toContain('Minh');
@@ -288,7 +288,7 @@ describe('friends page', () => {
     expect(text(root)).toContain('Chưa có bạn bè nào');
   });
 
-  it('shows your own add-me link, to copy', async () => {
+  it('CON-7: shows your own add-me link, to copy', async () => {
     mount();
     await flush();
     await openAdd();
@@ -303,7 +303,7 @@ describe('friends page', () => {
     expect(text(root.querySelector('[data-copy-status]')!)).toContain('Đã sao chép');
   });
 
-  it('has an ID field that is not autofilled as a username and not autocorrected', async () => {
+  it('ACC-15: has an ID field that is not autofilled as a username and not autocorrected', async () => {
     mount();
     await flush();
     await openAdd();
@@ -314,7 +314,7 @@ describe('friends page', () => {
     expect(root.querySelector(`label[for="${input.id}"]`)).not.toBeNull();
   });
 
-  it('asks by ID, says what happened, clears the field and reloads', async () => {
+  it('CON-7: asks by ID, says what happened, clears the field and reloads', async () => {
     const a = api({ askFriend: vi.fn(async () => ok({ status: 'pending' })) });
     mount(a);
     await flush();
@@ -328,7 +328,7 @@ describe('friends page', () => {
     expect(a.friends).toHaveBeenCalledTimes(2);
   });
 
-  it('says "you are now friends" when the other had already asked', async () => {
+  it('CON-7, FRD-3: says "you are now friends" when the other had already asked', async () => {
     mount(api({ askFriend: vi.fn(async () => ok({ status: 'friends' })) }));
     await flush();
     await openAdd();
@@ -338,7 +338,7 @@ describe('friends page', () => {
     expect(text(root.querySelector('[data-add-status]')!)).toContain('đã là bạn bè');
   });
 
-  it('shows a refused request in words and keeps what was typed', async () => {
+  it('UX-13: shows a refused request in words and keeps what was typed', async () => {
     mount(api({ askFriend: vi.fn(async () => fail('user_not_found', 404)) }));
     await flush();
     await openAdd();
@@ -349,7 +349,7 @@ describe('friends page', () => {
     expect(root.querySelector<HTMLInputElement>('input[name="friendId"]')!.value).toBe('nobody');
   });
 
-  it('does not send an empty ID', async () => {
+  it('CON-7: does not send an empty ID', async () => {
     const a = mount();
     await flush();
     await openAdd();
@@ -361,7 +361,7 @@ describe('friends page', () => {
   it.each([
     ['cancels', '[data-outgoing="hoa"] button[data-action="cancel"]', 'withdrawFriend', 'hoa'],
     ['unblocks', '[data-blocked="bad"] button[data-action="unblock"]', 'unblock', 'bad'],
-  ] as const)('%s and reloads the lists', async (_name, selector, method, id) => {
+  ] as const)('CON-7: %s and reloads the lists', async (_name, selector, method, id) => {
     const a = mount();
     await flush();
     root.querySelector<HTMLButtonElement>(selector)!.click();
@@ -373,7 +373,7 @@ describe('friends page', () => {
   it.each([
     ['unfriending', 'unfriend', 'Xóa bạn với'],
     ['blocking', 'block', 'Chặn'],
-  ] as const)('asks before %s, names the person, and does nothing until yes', async (_name, method, words) => {
+  ] as const)('FRD-9: asks before %s, names the person, and does nothing until yes', async (_name, method, words) => {
     const a = mount();
     await flush();
     tray('minh'); await flush();
@@ -389,7 +389,7 @@ describe('friends page', () => {
     expect(root.querySelector('[data-question]')).toBeNull();
   });
 
-  it('opens unfriend and block in a menu like the chat list\'s, which closes back to the friend\'s "⋯"', async () => {
+  it('CON-5: opens unfriend and block in a menu like the chat list\'s, which closes back to the friend\'s "⋯"', async () => {
     const a = mount();
     await flush();
     const more = root.querySelector<HTMLButtonElement>('[data-friend="minh"] button[data-more]')!;
@@ -411,7 +411,7 @@ describe('friends page', () => {
       Object.assign(new Event(type, { bubbles: true }), { pointerType: 'touch', clientX: x, clientY: y }));
     const menuOpen = () => root.querySelector('[data-row-actions]') !== null;
 
-    it('opens after a finger is held for half a second, and not before', async () => {
+    it('CON-4: opens after a finger is held for half a second, and not before', async () => {
       vi.useFakeTimers();
       try {
         mount(); await vi.advanceTimersByTimeAsync(0);
@@ -423,7 +423,7 @@ describe('friends page', () => {
       } finally { vi.useRealTimers(); }
     });
 
-    it('the click that ends the hold does not close the menu it opened; a later tap on the shade does', async () => {
+    it('CON-5: the click that ends the hold does not close the menu it opened; a later tap on the shade does', async () => {
       vi.useFakeTimers();
       try {
         mount(); await vi.advanceTimersByTimeAsync(0);
@@ -442,7 +442,7 @@ describe('friends page', () => {
       } finally { vi.useRealTimers(); }
     });
 
-    it('opens from the browser\'s own long-press event too, once when both arrive', async () => {
+    it('CON-4: opens from the browser\'s own long-press event too, once when both arrive', async () => {
       vi.useFakeTimers();
       try {
         mount(); await vi.advanceTimersByTimeAsync(0);
@@ -458,7 +458,7 @@ describe('friends page', () => {
       } finally { vi.useRealTimers(); }
     });
 
-    it.each([['lifted', 'pointerup'], ['scrolling', 'pointermove']])('does not open when the finger is %s first', async (_n, type) => {
+    it.each([['lifted', 'pointerup'], ['scrolling', 'pointermove']])('CON-5: does not open when the finger is %s first', async (_n, type) => {
       vi.useFakeTimers();
       try {
         mount(); await vi.advanceTimersByTimeAsync(0);
@@ -469,7 +469,7 @@ describe('friends page', () => {
       } finally { vi.useRealTimers(); }
     });
 
-    it('puts the keyboard focus on the menu itself for a finger (no item looks chosen), and on its first item for a mouse', async () => {
+    it('CON-5: puts the keyboard focus on the menu itself for a finger (no item looks chosen), and on its first item for a mouse', async () => {
       const real = window.matchMedia;
       try {
         window.matchMedia = ((q: string) => ({ matches: q === '(pointer: coarse)' })) as typeof window.matchMedia;
@@ -483,7 +483,7 @@ describe('friends page', () => {
       } finally { window.matchMedia = real; }
     });
 
-    it('opens on a right-click, with the browser\'s own menu held back', async () => {
+    it('CON-4: opens on a right-click, with the browser\'s own menu held back', async () => {
       mount(); await flush();
       const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 });
       root.querySelector('[data-friend="minh"]')!.dispatchEvent(e);
@@ -492,7 +492,7 @@ describe('friends page', () => {
       expect(menuOpen()).toBe(true);
     });
 
-    it('"Nhắn tin" opens the one-to-one chat and "Tạo nhóm với" starts a group with them', async () => {
+    it('CON-4: "Nhắn tin" opens the one-to-one chat and "Tạo nhóm với" starts a group with them', async () => {
       const go = vi.fn();
       const a = api({ openDirect: vi.fn(async () => ok({ id: 'd1' })) });
       mountFriends(root, a, go, 'https://gom.test'); await flush();
@@ -509,7 +509,7 @@ describe('friends page', () => {
     const gmenu = () => root.querySelector('[data-row-actions]');
     const open = async () => { root.querySelector<HTMLButtonElement>('[data-more-group="g1"]')!.click(); await flush(); };
 
-    it('opens from the group\'s "⋯" and from a long press or right-click on its row, and offers three things', async () => {
+    it('CON-4: opens from the group\'s "⋯" and from a long press or right-click on its row, and offers three things', async () => {
       await groupsTab();
       await open();
       expect([...gmenu()!.querySelectorAll('[role="menuitem"]')].map((b) => text(b))).toEqual(['Nhắn tin', 'Thông tin nhóm', 'Tắt thông báo', 'Rời nhóm']);
@@ -523,7 +523,7 @@ describe('friends page', () => {
       expect(gmenu()).not.toBeNull();
     });
 
-    it('opens after a finger is held for half a second on the group\'s row', async () => {
+    it('CON-4: opens after a finger is held for half a second on the group\'s row', async () => {
       vi.useFakeTimers();
       try {
         mount(); await vi.advanceTimersByTimeAsync(0);
@@ -534,7 +534,7 @@ describe('friends page', () => {
       } finally { vi.useRealTimers(); }
     });
 
-    it('"Nhắn tin" goes to the group\'s chat, and a plain tap on the row still does', async () => {
+    it('CON-4: "Nhắn tin" goes to the group\'s chat, and a plain tap on the row still does', async () => {
       const go = vi.fn();
       mountFriends(root, api(), go, 'https://gom.test'); await flush();
       pick('groups'); await flush();
@@ -544,7 +544,7 @@ describe('friends page', () => {
       expect(root.querySelector('[data-group="g1"]')!.getAttribute('href')).toBe('/c/g1');
     });
 
-    it('"Thông tin nhóm" goes to the group\'s chat asking for its card', async () => {
+    it('CON-4: "Thông tin nhóm" goes to the group\'s chat asking for its card', async () => {
       const go = vi.fn();
       mountFriends(root, api(), go, 'https://gom.test'); await flush();
       pick('groups'); await flush();
@@ -553,7 +553,7 @@ describe('friends page', () => {
       expect(go).toHaveBeenCalledWith('/c/g1?card=1');
     });
 
-    it('mutes until turned back on, and offers to unmute a muted group', async () => {
+    it('CON-4: mutes until turned back on, and offers to unmute a muted group', async () => {
       const a = await groupsTab();
       await open();
       gmenu()!.querySelector<HTMLButtonElement>('[data-mute-group]')!.click(); await flush();
@@ -566,7 +566,7 @@ describe('friends page', () => {
       expect(b.setMute).toHaveBeenCalledWith('g1', false);
     });
 
-    it('asks before leaving, under the group\'s row, and leaves only on the yes', async () => {
+    it('CON-6: asks before leaving, under the group\'s row, and leaves only on the yes', async () => {
       const a = await groupsTab();
       await open();
       gmenu()!.querySelector<HTMLButtonElement>('[data-leave-group]')!.click(); await flush();
@@ -580,7 +580,7 @@ describe('friends page', () => {
       expect(a.leaveGroup).toHaveBeenCalledWith('g1');
     });
 
-    it('tells a leader with others to hand over first, with nothing to confirm', async () => {
+    it('CON-6: tells a leader with others to hand over first, with nothing to confirm', async () => {
       const lead = [{ ...chatsList[0]!, role: 'leader' }, chatsList[1]!];
       const a = await groupsTab(api({ conversations: vi.fn(async () => ok(lead)) }));
       await open();
@@ -591,7 +591,7 @@ describe('friends page', () => {
     });
   });
 
-  it('asks about the friend you tapped, in a dialog of its own, not about the others', async () => {
+  it('FRD-9: asks about the friend you tapped, in a dialog of its own, not about the others', async () => {
     const two = { ...lists, friends: [{ gomId: 'minh', displayName: 'Minh' }, { gomId: 'cuong', displayName: 'Cường' }] };
     mount(api({ friends: vi.fn(async () => ok(two)) }));
     await flush();
@@ -603,7 +603,7 @@ describe('friends page', () => {
     expect(text(root.querySelector('[data-question]')!)).toContain('Cường');
   });
 
-  it.each(['unfriend', 'block'] as const)('drops the question on "Không" and %s is not called', async (method) => {
+  it.each(['unfriend', 'block'] as const)('FRD-9: drops the question on "Không" and %s is not called', async (method) => {
     const a = mount();
     await flush();
     tray('minh'); await flush();
@@ -650,7 +650,7 @@ describe('friends page', () => {
     expect(a.acceptFriend).toHaveBeenCalledWith('lan');
   });
 
-  it('opens the request as a card: who asked, how they found you, their cover and about, and what accepting gives', async () => {
+  it('FRD-10: opens the request as a card: who asked, how they found you, their cover and about, and what accepting gives', async () => {
     const a = mount();
     await flush();
     await openLan();
@@ -681,7 +681,7 @@ describe('friends page', () => {
     expect(inCard('accept')).not.toBeNull();
   });
 
-  it('accepts from the card, reloads the lists and offers to write to them', async () => {
+  it('FRD-2: accepts from the card, reloads the lists and offers to write to them', async () => {
     const go = vi.fn();
     const a = api({ openDirect: vi.fn(async () => ok({ id: 'c9' })) });
     mountFriends(root, a, go, 'https://gom.test');
@@ -699,7 +699,7 @@ describe('friends page', () => {
     expect(go).toHaveBeenCalledWith('/c/c9');
   });
 
-  it('declines from the card quietly: no notice that they are friends', async () => {
+  it('FRD-2: declines from the card quietly: no notice that they are friends', async () => {
     const a = mount();
     await flush();
     await openLan();
@@ -729,7 +729,7 @@ describe('friends page', () => {
     expect(root.querySelector('[data-request-card]')).toBeNull();
   });
 
-  it('closes the card with the X and answers nothing', async () => {
+  it('UX-15: closes the card with the X and answers nothing', async () => {
     const a = mount();
     await flush();
     await openLan();
@@ -762,7 +762,7 @@ describe('contacts: tabs, recent and A to Z, and search', () => {
   const everyone = () => [...root.querySelectorAll('[data-letter] + ul [data-friend]')].map((r) => r.getAttribute('data-friend'));
   const type = (value: string) => { const f = root.querySelector<HTMLInputElement>('input[name="find"]')!; f.value = value; f.dispatchEvent(new Event('input', { bubbles: true })); };
 
-  it('opens with "Gần đây", the five talked with last, newest first, then everyone A to Z, with no "Xem thêm"', async () => {
+  it('CON-2: opens with "Gần đây", the five talked with last, newest first, then everyone A to Z, with no "Xem thêm"', async () => {
     mount();
     await flush();
     expect(text(root.querySelector('[data-recent]')!)).toBe('Gần đây');
@@ -773,7 +773,7 @@ describe('contacts: tabs, recent and A to Z, and search', () => {
     expect(root.querySelector('[data-more-rows]')).toBeNull();
   });
 
-  it('has no "Gần đây" with five friends or fewer, only everyone A to Z', async () => {
+  it('CON-2: has no "Gần đây" with five friends or fewer, only everyone A to Z', async () => {
     mount(many.slice(0, 5));
     await flush();
     expect(root.querySelector('[data-recent]')).toBeNull();
@@ -781,7 +781,7 @@ describe('contacts: tabs, recent and A to Z, and search', () => {
     expect(everyone()).toEqual(['f1', 'f2', 'f3', 'f4', 'f0']);
   });
 
-  it('searches every friend and shows only what matches, A to Z, ignoring accents and capitals', async () => {
+  it('CON-1, CON-2: searches every friend and shows only what matches, A to Z, ignoring accents and capitals', async () => {
     mount();
     await flush();
     type('dao lan'); await flush();
@@ -794,7 +794,7 @@ describe('contacts: tabs, recent and A to Z, and search', () => {
     expect(text(root.querySelector('[data-empty]')!)).toContain('Không tìm thấy');
   });
 
-  it('does the same for groups: the five written in last, then all of them A to Z', async () => {
+  it('CON-2: does the same for groups: the five written in last, then all of them A to Z', async () => {
     const groups = [group('g1', 'Gia đình', 30), group('g2', 'Bạn đại học', 1), group('g3', 'Xóm trọ', 20), group('g4', 'Lớp 12A1', 10), group('g5', 'Họ Nguyễn', 40), group('g6', 'Câu cá', null)];
     mount(many, groups);
     await flush();
@@ -824,7 +824,7 @@ describe('contacts: tabs, recent and A to Z, and search', () => {
     expect(root.querySelector<HTMLInputElement>('input[name="contacts-tab"][value="groups"]')!.checked).toBe(true);
   });
 
-  it('has one "+" over the list, and its menu offers both ways: add a friend and make a group', async () => {
+  it('CON-1: has one "+" over the list, and its menu offers both ways: add a friend and make a group', async () => {
     const go = vi.fn();
     mountFriends(root, fakeApi({ me: vi.fn(async () => ok({ id: 'u1', gomId: 'mom', displayName: 'Mẹ', isOwner: false })), friends: vi.fn(async () => ok({ ...lists })), blocks: vi.fn(async () => ok([])), conversations: vi.fn(async () => ok([])) }), go, 'https://gom.test');
     await flush();
@@ -850,14 +850,14 @@ describe('contacts: tabs, recent and A to Z, and search', () => {
 describe('add-by-link page', () => {
   const api = (extra = {}) => fakeApi({ me: vi.fn(async () => ok(me)), ...extra });
 
-  it('sends a signed-out visitor to sign in and back here afterwards', async () => {
+  it('ACC-17, FRD-4: sends a signed-out visitor to sign in and back here afterwards', async () => {
     const go = vi.fn();
     mountAdd(root, fakeApi(), go, 'minh');
     await flush();
     expect(go).toHaveBeenCalledWith('/sign-in?next=%2Fadd%2Fminh');
   });
 
-  it('does nothing until the button is pressed (a link must not change anything)', async () => {
+  it('FRD-4: does nothing until the button is pressed (a link must not change anything)', async () => {
     const a = api();
     mountAdd(root, a, vi.fn(), 'minh');
     await flush();

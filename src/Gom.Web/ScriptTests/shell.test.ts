@@ -31,7 +31,7 @@ describe('shell: Chats, Contacts and Settings are one page', () => {
       .toEqual(['chats', 'chats', 'contacts', 'settings', 'settings', 'chats']);
   });
 
-  it('shows the place of the address and has Chats ready too (its socket carries calls), the third only when first wanted', () => {
+  it('PLT-3: shows the place of the address and has Chats ready too (its socket carries calls), the third only when first wanted', () => {
     expect(visible()).toEqual(['contacts']);
     expect(mounted.sort()).toEqual(['chats', 'contacts']);
     expect(root.querySelector('[data-view="settings"]')!.textContent).toBe('');
@@ -55,7 +55,7 @@ describe('shell: Chats, Contacts and Settings are one page', () => {
     expect(mounted.filter((v) => v === 'settings')).toHaveLength(1);
   });
 
-  it('a tab changes the place with no page load: the address moves, the title and body follow, nothing is mounted twice', () => {
+  it('PLT-3: a tab changes the place with no page load: the address moves, the title and body follow, nothing is mounted twice', () => {
     const settings = tab('settings');
     const e = click(settings);
     expect(e.defaultPrevented).toBe(true);
@@ -92,7 +92,7 @@ describe('shell: Chats, Contacts and Settings are one page', () => {
     expect(popped).not.toHaveBeenCalled();
   });
 
-  it('follows the Back button, with the places as they were', () => {
+  it('PLT-3: follows the Back button, with the places as they were', () => {
     click(tab('settings'));
     history.replaceState(null, '', '/friends');   // what Back does to the address
     dispatchEvent(new PopStateEvent('popstate'));

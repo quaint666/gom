@@ -26,7 +26,7 @@ describe('swiped: how far a message moves for a finger', () => {
     expect(swiped(-5000, true)).toBeLessThanOrEqual(100);
   });
 
-  it('is ready from the ready distance, not before', () => {
+  it('MSG-31: is ready from the ready distance, not before', () => {
     expect(swipeReady(SWIPE_READY - 1)).toBe(false);
     expect(swipeReady(SWIPE_READY)).toBe(true);
     expect(swipeReady(swiped(SWIPE_READY + 1, false))).toBe(true);
