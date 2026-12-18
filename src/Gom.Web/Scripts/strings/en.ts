@@ -929,6 +929,17 @@ export const en: Strings = {
     version: (version: string): string => `Version ${version}`,
     latest: (version: string): string => `Latest: v${version}`,
     releases: [
+      { version: '3.6.0', items: [
+        'A chat with many messages is now much smoother.',
+        'Emoji and stickers: the row of groups and packs stays at the top while you scroll, so changing takes one tap.',
+        'Fixed: a chat with very many unread messages opened part way up. It now opens at the newest.',
+        'Fixed: typing a message of several lines no longer hides the newest messages.',
+        'Fixed on phones: a gap that sometimes showed under the last message.',
+        'A chat whose words you hid: notifications no longer show the words either.',
+        'Passing on a message with "@all" in it no longer mentions everyone in the group that gets it.',
+        'Moving pictures sent from now on have their location and camera details removed before they are kept.',
+        'Android app: a call that finds no way to connect now stops and says so. Update Gom from Google Play.',
+      ] },
       { version: '3.5.0', items: [
         'When someone is typing, the messages no longer move up.',
         'My stickers: two quick taps on Done no longer make two packs.',

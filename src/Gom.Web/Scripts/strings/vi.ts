@@ -943,6 +943,17 @@ export const vi = {
     version: (version: string): string => `Bản ${version}`,
     latest: (version: string): string => `Mới nhất: v${version}`,
     releases: [
+      { version: '3.6.0', items: [
+        'Cuộc trò chuyện có nhiều tin nhắn nay mượt hơn hẳn.',
+        'Bảng biểu tượng cảm xúc và nhãn dán: hàng chọn nhóm và bộ nay ở yên trên cùng khi cuộn, đổi bộ chỉ cần một chạm.',
+        'Sửa lỗi: cuộc trò chuyện có rất nhiều tin chưa đọc mở ra ở lưng chừng. Nay mở ở tin mới nhất.',
+        'Sửa lỗi: gõ một tin nhiều dòng không còn che mất các tin mới nhất.',
+        'Sửa lỗi trên điện thoại: đôi khi có một khoảng trống dưới tin nhắn cuối.',
+        'Cuộc trò chuyện bạn đã ẩn nội dung: thông báo cũng không còn hiện lời nhắn.',
+        'Chuyển tiếp một tin có "@all" không còn nhắc tên cả nhóm nhận.',
+        'Ảnh động gửi từ nay được xóa vị trí chụp và thông tin máy ảnh trước khi lưu.',
+        'Ứng dụng Android: cuộc gọi không tìm được đường kết nối nay dừng và báo lỗi. Hãy cập nhật Gom từ Google Play.',
+      ] },
       { version: '3.5.0', items: [
         'Khi có người đang nhập, tin nhắn không còn bị đẩy lên nữa.',
         'Nhãn dán của tôi: chạm "Xong" hai lần liền không còn tạo ra hai bộ giống nhau.',

@@ -4,6 +4,7 @@
 import 'preact/debug';
 import { options } from 'preact';
 import { afterEach, vi } from 'vitest';
+import { staleParts } from './stale-rows.js';
 
 // Preact batches its drawing and runs effects after the next frame; the tests read the page the moment after a click. So in the tests a change is drawn, and its effects run, before the next line.
 options.debounceRendering = (callback) => { callback(); };
@@ -24,6 +25,12 @@ for (const level of ['warn', 'error'] as const) {
 afterEach(() => {
   const found = preactLogged.splice(0);
   if (found.length > 0) throw new Error(`Preact's checks logged: ${found.join(' | ')}`);
+});
+
+// No message's row may be left showing something old (stale-rows.ts).
+afterEach(() => {
+  const found = staleParts.splice(0);
+  if (found.length > 0) throw new Error(`A row left as it was shows something old: ${found[0]}`);
 });
 
 // Nothing one test leaves behind may reach the next, so that the tests pass in any order.

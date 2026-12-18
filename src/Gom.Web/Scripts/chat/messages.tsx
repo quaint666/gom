@@ -301,7 +301,8 @@ export function createMessages(page: Page, chat: MessagesContext) {
 
   /**
    * Everything a message's row shows that can change. A row is drawn again only when one of these is another value, so whatever `bubble`
-   * comes to read has to be named here. The words' language is not: it changes by loading the page again.
+   * comes to read has to be named here; the tests fail where a row left as it was would now draw differently (ScriptTests/stale-rows.ts). The
+   * words' language is not: it changes by loading the page again.
    */
   const shownBy = (item: Extract<ThreadItem, { kind: 'msg' }>, group: boolean, seen: SeenMark | null, tick: Tick): readonly unknown[] => {
     const m = item.msg;

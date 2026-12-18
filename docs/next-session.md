@@ -1,7 +1,7 @@
 # Next session: where things stand and what comes next
 
-Last checked 2026-12-17. `VERSION` says 3.5.0; 3.4.2 is the newest published on GitHub until 3.5.0 is tagged, when H says so. Designed and not built: threads
-and audio rooms (`docs/threads-and-rooms.md`); threads come first, starting with how they work with encryption. What each release brought is in
+Last checked 2026-12-18. `VERSION` says 3.6.0; 3.5.0 is the newest published on GitHub until 3.6.0 is tagged, when H says so. Designed and not built: encryption
+(`docs/encryption.md`), threads, audio rooms and big rooms (`docs/threads-and-rooms.md`); they go together in one later round (H, 2026-12-18). What each release brought is in
 `docs/releases.md`, and the reasons are in `docs/decisions.md`. This file is only the present: where things stand, what is next, what is limited and what nobody
 has seen yet. Claims are marked **[verified]** (seen in the code or real output), **[stated]** (someone said so; who is given), or **[inferred]** (reasoned, not tried).
 
@@ -50,7 +50,8 @@ has seen yet. Claims are marked **[verified]** (seen in the code or real output)
 
 Each is discussed first (design, decisions, what cannot be verified), then built.
 
-**Next: threads** (`docs/threads-and-rooms.md`), the server first, starting with how they work with encryption.
+**Stopped here to release 3.6.0** (H, 2026-12-18). **The next big round, together:** encryption, threads, audio rooms, big rooms and the other large changes
+(`docs/encryption.md`, `docs/threads-and-rooms.md`). It starts with a discussion, threads' keys first.
 
 **Done, in 3.1.0: 1:1 video calls** (2026-12-12), deployed to production and tried once there, the production app against H's phone, both
 ways, voice then video **[stated: H]**. What is left, with what was found and never tried, is in `docs/voice-calls.md` section 2d.
@@ -76,7 +77,7 @@ shortcut per chat, `BubbleMetadata` on the message notification (`Notices.kt` al
 2. **Left from message delivery:** a notification already read on another device is not cleared in the Android app (it needs a push
    from the server, `docs/redesign.md` section 14); a browser that is closed keeps its notification after you read elsewhere; not seen
    on a device: the window-focus rule in Firefox and Safari, and the closed-at-once notification in Safari on an iPhone.
-3. **The encryption session** (H, 2026-12-06): `docs/encryption.md` phases 3 to 8 at once, a release of its own (its number chosen then).
+3. **The encryption session** (H, 2026-12-06): `docs/encryption.md` phases 3 to 8 at once, part of the big round above (H, 2026-12-18; its number chosen then).
    Nothing is built. Phase 3 holds the QR scan (or its typed-code alternative), the new-sign-in notice, QR codes for friend and invite
    links, and the device keys, backup and recovery key. Library: ts-mls 2.0.0 pinned (section 10). Unmeasured: a real phone's camera,
    the app's web view, Firefox 125 and Safari 17.5.
