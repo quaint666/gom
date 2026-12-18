@@ -57,6 +57,7 @@ public class MessageTrimTests(AppFixture app) : IClassFixture<AppFixture>
 
     /// <summary>A trim goes a batch of 5,000 at a time, so a conversation is never locked for long: every batch, and one notice.</summary>
     [Fact]
+    [Trait("Requirement", "OWN-7")]
     public async Task A_trim_bigger_than_one_batch_takes_them_all_and_says_so_once()
     {
         var s = await NewSetup();
@@ -84,6 +85,7 @@ public class MessageTrimTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "OWN-4")]
     public async Task Only_the_owner_may_preview_or_trim()
     {
         var (_, ca) = await app.Member();
@@ -95,6 +97,7 @@ public class MessageTrimTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "OWN-4")]
     public async Task A_rule_that_makes_no_sense_or_no_Delete_typed_changes_nothing()
     {
         var s = await NewSetup();
@@ -139,6 +142,7 @@ public class MessageTrimTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "OWN-4")]
     [Trait("Requirement", "MSG-35")]
     public async Task The_preview_counts_what_the_trim_then_removes_and_changes_nothing()
     {
@@ -162,6 +166,7 @@ public class MessageTrimTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "OWN-4")]
     [Trait("Requirement", "MSG-35")]
     public async Task Old_messages_go_with_all_they_carry_newer_ones_and_answers_stay_and_a_notice_says_so()
     {
@@ -220,6 +225,7 @@ public class MessageTrimTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "OWN-4")]
     public async Task One_group_or_one_to_one_chats_only_and_an_untouched_conversation_gets_no_notice()
     {
         var s = await NewSetup();

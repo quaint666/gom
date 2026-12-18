@@ -44,6 +44,7 @@ public class AnimatedPictureTests(AppFixture app) : IClassFixture<AppFixture>
     private static async Task<string> ErrorOf(HttpResponseMessage r) => (await AppFixture.Json(r)).GetProperty("error").GetString()!;
 
     [Fact]
+    [Trait("Requirement", "MED-8")]
     public async Task A_moving_gif_is_kept_exactly_served_as_a_gif_and_its_small_version_is_a_still_webp()
     {
         var (cookie, chat) = await Chat();
@@ -80,6 +81,7 @@ public class AnimatedPictureTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-8")]
     public async Task A_gif_of_one_frame_is_an_ordinary_picture_made_into_webp()
     {
         var (cookie, chat) = await Chat();
@@ -93,6 +95,7 @@ public class AnimatedPictureTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-8")]
     public async Task Too_many_frames_or_pixels_or_a_gif_cut_short_are_each_refused_in_words()
     {
         var (cookie, chat) = await Chat();
@@ -105,6 +108,7 @@ public class AnimatedPictureTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-8")]
     public async Task A_moving_picture_has_its_own_size_limit()
     {
         var (cookie, chat) = await Chat();
@@ -126,6 +130,7 @@ public class AnimatedPictureTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-13")]
     public async Task A_moving_gif_as_a_profile_picture_is_kept_as_sent_for_the_large_one_with_a_still_square_for_the_rest()
     {
         var (_, cookie) = await app.Member();
@@ -142,6 +147,7 @@ public class AnimatedPictureTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-13")]
     public async Task Asked_to_be_still_a_moving_profile_picture_is_its_small_one_and_a_photo_is_still_its_large_one()
     {
         var (_, cookie) = await app.Member();
@@ -161,6 +167,7 @@ public class AnimatedPictureTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-13")]
     public async Task Asked_for_the_moving_one_a_moving_profile_picture_is_sent_on_to_its_large_one_and_that_may_be_kept()
     {
         var (_, cookie) = await app.Member();
@@ -199,6 +206,7 @@ public class AnimatedPictureTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Theory]
+    [Trait("Requirement", "MED-8")]
     [InlineData("GIF89a", 0, true)]
     [InlineData("RIFF....WEBPVP8X....", 0x02, true)]
     [InlineData("RIFF....WEBPVP8X....", 0x10, false)]
@@ -207,6 +215,7 @@ public class AnimatedPictureTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal(moves, Gom.Web.Uploads.ImageProcessor.SaysItMoves([.. System.Text.Encoding.ASCII.GetBytes(head), (byte)flags]));
 
     [Fact]
+    [Trait("Requirement", "MED-13")]
     public async Task A_gif_of_one_frame_is_an_ordinary_profile_picture()
     {
         var (_, cookie) = await app.Member();
@@ -216,6 +225,7 @@ public class AnimatedPictureTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-13")]
     public async Task A_moving_profile_picture_that_is_too_big_or_cut_short_is_refused()
     {
         var (_, cookie) = await app.Member();
@@ -229,6 +239,7 @@ public class AnimatedPictureTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-13")]
     public void A_moving_profile_picture_may_be_one_megabyte_unless_set_otherwise() =>
         Assert.Equal(1_048_576, new Gom.Web.Uploads.UploadOptions().MaxAnimatedAvatarBytes);
 }

@@ -23,6 +23,7 @@ public class AvatarTests(AppFixture app) : IClassFixture<AppFixture>
     private async Task<HttpResponseMessage> Fetch(string cookie, Guid avatar) => await app.Call(Get, $"/api/avatars/{avatar}", cookie: cookie);
 
     [Fact]
+    [Trait("Requirement", "MED-13")]
     public async Task A_photo_becomes_a_256_pixel_square_webp_that_can_be_kept_for_good_and_me_says_which()
     {
         var (_, ca) = await app.Member();
@@ -57,6 +58,7 @@ public class AvatarTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-13")]
     public async Task A_larger_square_is_kept_beside_the_small_one()
     {
         var (_, ca) = await app.Member();
@@ -68,6 +70,7 @@ public class AvatarTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-13")]
     public async Task A_square_cut_from_a_big_photo_keeps_the_pixels_the_photo_has()
     {
         var (_, ca) = await app.Member();
@@ -80,6 +83,7 @@ public class AvatarTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-13")]
     public void The_large_square_is_at_most_1080_pixels()
     {
         var bytes = Photo(2000, 1500);
@@ -89,6 +93,7 @@ public class AvatarTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-13")]
     public async Task The_square_asked_for_is_the_one_kept()
     {
         var (_, ca) = await app.Member();
@@ -102,6 +107,7 @@ public class AvatarTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Theory]
+    [Trait("Requirement", "MED-13")]
     [InlineData("x=0.5&y=0")]                    // one missing
     [InlineData("x=-0.1&y=0&size=1")]
     [InlineData("x=0&y=1.5&size=1")]
@@ -128,6 +134,7 @@ public class AvatarTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-13")]
     public async Task Someone_who_may_not_see_the_picture_does_not_see_the_large_one()
     {
         var (_, ca) = await app.Member(); var (_, cs) = await app.Member();
@@ -137,6 +144,7 @@ public class AvatarTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-13")]
     public async Task A_small_photo_is_not_made_bigger()
     {
         var (_, ca) = await app.Member();
@@ -146,6 +154,7 @@ public class AvatarTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-13")]
     public async Task A_new_picture_replaces_the_old_one_whose_address_and_file_then_go()
     {
         var (_, ca) = await app.Member();
@@ -158,6 +167,7 @@ public class AvatarTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-13")]
     public async Task Removing_it_goes_back_to_the_initials()
     {
         var (_, ca) = await app.Member();
@@ -169,6 +179,7 @@ public class AvatarTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-13")]
     public async Task Friends_and_people_in_a_shared_group_see_it_and_a_stranger_does_not()
     {
         var (a, ca) = await app.Member(); var (b, cb) = await app.Member(); var (c, cc) = await app.Member(); var (_, cs) = await app.Member();
@@ -237,6 +248,7 @@ public class AvatarTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-13")]
     public async Task What_is_not_a_picture_or_is_too_big_is_refused_and_nothing_changes()
     {
         var (_, ca) = await app.Member();
@@ -248,6 +260,7 @@ public class AvatarTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-13")]
     public void The_square_is_taken_from_the_middle()
     {
         // Red sides, a green middle third: the middle square is all green.

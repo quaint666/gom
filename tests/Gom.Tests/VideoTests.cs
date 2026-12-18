@@ -95,6 +95,7 @@ public class VideoTests(AppFixture app) : IClassFixture<AppFixture>
     private static async Task<string> ErrorOf(HttpResponseMessage r) => (await AppFixture.Json(r)).GetProperty("error").GetString()!;
 
     [Fact]
+    [Trait("Requirement", "MED-9")]
     public async Task An_mp4_is_kept_as_sent_with_its_size_and_length_and_plays_a_piece_at_a_time()
     {
         var (cookie, chat, _) = await Chat();
@@ -128,6 +129,7 @@ public class VideoTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-9")]
     public async Task A_phone_held_upright_is_shown_upright_and_an_outline_after_the_pictures_is_found()
     {
         var (cookie, chat, _) = await Chat();
@@ -139,6 +141,7 @@ public class VideoTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Theory]
+    [Trait("Requirement", "MED-9")]
     [InlineData("sound only")]
     [InlineData("no length")]
     [InlineData("cut short")]
@@ -164,6 +167,7 @@ public class VideoTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-9")]
     public async Task A_video_over_its_limit_is_refused_in_words_and_nothing_of_it_is_kept()
     {
         var (cookie, chat, _) = await Chat();
@@ -187,6 +191,7 @@ public class VideoTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-5")]
     public async Task Videos_count_towards_the_day_s_limit()
     {
         var (cookie, chat, _) = await Chat();
@@ -300,6 +305,7 @@ public class VideoTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-4")]
     public void Reading_an_outline_stops_at_a_box_that_lies_about_its_size_or_too_many_boxes()
     {
         var mp4 = Mp4();

@@ -54,6 +54,7 @@ public class MetricsTests(AppFixture app) : IClassFixture<AppFixture>
         factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false, BaseAddress = new Uri(AppFixture.Origin) });
 
     [Fact]
+    [Trait("Requirement", "OPS-4")]
     public async Task The_metrics_port_answers_a_scrape_from_localhost_with_numbers_that_name_nobody()
     {
         var (a, ca) = await app.Member();
@@ -80,6 +81,7 @@ public class MetricsTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "OPS-4")]
     public async Task The_metrics_port_serves_nothing_else_and_the_public_port_never_serves_metrics()
     {
         var (_, cookie) = await app.Member();
@@ -92,6 +94,7 @@ public class MetricsTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "OPS-4")]
     public async Task With_no_port_set_there_are_no_metrics_anywhere()
     {
         using var factory = With(null);
@@ -101,6 +104,7 @@ public class MetricsTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Theory]
+    [Trait("Requirement", "OPS-4")]
     [InlineData(null, "8080", "http_ports", "8080;9464")]                                   // the container image
     [InlineData("http://127.0.0.1:5080", "8080", "urls", "http://127.0.0.1:5080;http://*:9464")]
     [InlineData(null, null, "urls", "http://localhost:5000;http://*:9464")]                 // nothing said: the usual address stays

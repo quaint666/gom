@@ -39,6 +39,7 @@ public class StickerTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-11")]
     public async Task A_sticker_is_sent_as_its_code_with_no_words_and_the_other_sees_it_in_the_history_and_the_list()
     {
         var p = await NewPair();
@@ -75,6 +76,7 @@ public class StickerTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-11")]
     public async Task A_sticker_not_on_the_list_or_with_words_or_files_is_refused_and_nothing_is_stored()
     {
         var p = await NewPair();
@@ -96,6 +98,7 @@ public class StickerTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-17")]
     public async Task Every_listed_sticker_is_accepted()
     {
         var p = await NewPair();
@@ -108,6 +111,7 @@ public class StickerTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-11")]
     public async Task A_sticker_cannot_be_edited_into_words()
     {
         var p = await NewPair();
@@ -119,6 +123,7 @@ public class StickerTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-11")]
     public async Task A_sticker_taken_back_is_gone_for_everyone()
     {
         var p = await NewPair();
@@ -133,6 +138,7 @@ public class StickerTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-11")]
     public async Task An_answer_to_a_sticker_quotes_the_sticker()
     {
         var p = await NewPair();
@@ -145,6 +151,7 @@ public class StickerTests(AppFixture app) : IClassFixture<AppFixture>
 
     /// <summary>The pictures are the list (one for each emoji, ScriptTests/stickers.test.ts checks them against the page's), and each is served.</summary>
     [Fact]
+    [Trait("Requirement", "MED-17")]
     public async Task The_server_takes_the_pictures_as_its_list_and_serves_each()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
@@ -168,6 +175,7 @@ public class StickerTests(AppFixture app) : IClassFixture<AppFixture>
     /// script, no foreign content, no event attribute and no reference to anything outside the file (only "#id" inside it).
     /// </summary>
     [Fact]
+    [Trait("Requirement", "MED-17")]
     public void Every_sticker_file_is_a_plain_drawing_with_no_script_and_no_outside_reference()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
@@ -206,6 +214,7 @@ public class StickerTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-11")]
     public async Task A_flag_no_longer_offered_is_still_accepted_so_one_sent_before_still_draws()
     {
         var p = await NewPair();
@@ -213,6 +222,7 @@ public class StickerTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-11")]
     public async Task The_database_refuses_a_sticker_with_words()
     {
         var p = await NewPair();

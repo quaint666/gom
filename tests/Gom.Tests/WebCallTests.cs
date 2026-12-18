@@ -46,6 +46,7 @@ public class WebCallTests(CallFixture app) : IClassFixture<CallFixture>
     private static async Task<string?> ErrorOf(HttpResponseMessage r) => (await AppFixture.Json(r)).GetProperty("error").GetString();
 
     [Fact]
+    [Trait("Requirement", "CAL-18")]
     public void The_page_speaks_the_servers_call_protocol()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
@@ -55,6 +56,7 @@ public class WebCallTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "CAL-9")]
     public async Task Only_an_open_page_that_takes_calls_makes_its_person_callable()
     {
         var p = await Friends();
@@ -70,6 +72,7 @@ public class WebCallTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "CAL-9")]
     public async Task Once_that_page_closes_its_person_cannot_be_called()
     {
         var p = await Friends();

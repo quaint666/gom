@@ -38,6 +38,7 @@ public class TurnTests
         """;
 
     [Fact]
+    [Trait("Requirement", "CAL-8")]
     public async Task A_login_is_asked_for_with_the_key_its_length_and_its_tag_and_read_from_cloudflares_answer()
     {
         var cloudflare = new FakeCloudflare(HttpStatusCode.Created, Answer);
@@ -58,6 +59,7 @@ public class TurnTests
     }
 
     [Fact]
+    [Trait("Requirement", "CAL-8")]
     public async Task A_login_is_taken_back_by_its_name_in_the_address()
     {
         var cloudflare = new FakeCloudflare(HttpStatusCode.NoContent);
@@ -68,6 +70,7 @@ public class TurnTests
     }
 
     [Fact]
+    [Trait("Requirement", "CAL-8")]
     public async Task A_refusal_from_cloudflare_is_a_direct_connection_only_not_an_error()
     {
         var cloudflare = new FakeCloudflare(HttpStatusCode.Unauthorized, """{"error":"bad token"}""");
@@ -78,6 +81,7 @@ public class TurnTests
     }
 
     [Fact]
+    [Trait("Requirement", "CAL-19")]
     public void A_persons_tag_is_the_same_each_time_differs_between_people_and_changes_with_the_key()
     {
         var a = Guid.NewGuid();

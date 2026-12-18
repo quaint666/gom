@@ -28,6 +28,7 @@ public class MuteTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-6")]
     public async Task A_conversation_starts_unmuted()
     {
         var p = await Pair();
@@ -35,6 +36,7 @@ public class MuteTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-6")]
     public async Task Muting_is_yours_alone_and_unmuting_undoes_it()
     {
         var p = await Pair();
@@ -49,6 +51,7 @@ public class MuteTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-6")]
     public async Task A_muted_conversation_still_counts_what_is_unread()
     {
         var p = await Pair();
@@ -80,6 +83,7 @@ public class MuteTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-6")]
     public async Task A_mute_for_a_while_ends_by_itself()
     {
         var p = await Pair();
@@ -97,6 +101,7 @@ public class MuteTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-6")]
     public async Task Muting_until_turned_back_on_replaces_a_mute_for_a_while_and_has_no_end()
     {
         var p = await Pair();
@@ -109,6 +114,7 @@ public class MuteTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-6")]
     public async Task Unmuting_ends_a_mute_for_a_while_early()
     {
         var p = await Pair();
@@ -120,6 +126,7 @@ public class MuteTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-6")]
     public async Task The_end_of_a_mute_must_be_ahead_within_a_week_and_only_with_muting()
     {
         var p = await Pair();

@@ -34,6 +34,7 @@ public class ConversationLookTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SET-7")]
     public async Task Any_member_sets_it_everyone_sees_it_and_one_line_says_who()
     {
         var g = await Group();
@@ -62,6 +63,7 @@ public class ConversationLookTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SET-7")]
     public async Task Only_codes_Gom_has_and_only_someone_in_it_and_a_one_to_one_chat_only_between_friends()
     {
         var g = await Group();

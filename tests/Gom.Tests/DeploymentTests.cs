@@ -111,6 +111,7 @@ public class DeploymentTests(AppFixture app) : IClassFixture<AppFixture>
 
     /// <summary>Motion is for people who have not asked for less: every animation and transition sits inside the no-preference media query.</summary>
     [Fact]
+    [Trait("Requirement", "UX-5")]
     public void Every_animation_and_transition_is_inside_the_reduced_motion_gate()
     {
         var css = File.ReadAllText(Path.Combine(RepoRoot(), "src", "Gom.Web", "wwwroot", "css", "gom.css"));
@@ -289,6 +290,7 @@ public class StartupCheckTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "OPS-3")]
     public async Task A_service_that_cannot_be_built_stops_the_start_in_production()
     {
         await using var factory = app.Factory.WithWebHostBuilder(b =>

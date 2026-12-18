@@ -34,6 +34,7 @@ public class ContactTests(AppFixture app) : IClassFixture<AppFixture>
     private static async Task<string?> ErrorOf(HttpResponseMessage r) => (await AppFixture.Json(r)).GetProperty("error").GetString();
 
     [Fact]
+    [Trait("Requirement", "OWN-5")]
     public async Task Anyone_may_write_without_signing_in_and_the_owner_reads_it_with_how_to_answer()
     {
         var words = "Xin xóa ảnh của tôi " + Guid.NewGuid().ToString("N")[..6] + "\nCảm ơn";
@@ -43,6 +44,7 @@ public class ContactTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "OWN-5")]
     public async Task A_way_to_answer_is_optional()
     {
         var words = "Không cần trả lời " + Guid.NewGuid().ToString("N")[..6];
@@ -62,6 +64,7 @@ public class ContactTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Theory]
+    [Trait("Requirement", "OWN-5")]
     [InlineData("")]
     [InlineData("   ")]
     [InlineData("a\u0007b")]          // a control character
@@ -74,6 +77,7 @@ public class ContactTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "OWN-5")]
     public async Task At_most_2000_characters_as_a_person_counts_them()
     {
         using (var r = await Write(new { body = new string('a', 2001) })) Assert.Equal("invalid_contact", await ErrorOf(r));
@@ -82,6 +86,7 @@ public class ContactTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "OWN-5")]
     public async Task The_way_to_answer_is_one_line_of_at_most_200_characters()
     {
         using (var r = await Write(new { body = "Chào", replyTo = "an@example.com\nb" })) Assert.Equal("invalid_contact", await ErrorOf(r));
@@ -90,6 +95,7 @@ public class ContactTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "OWN-5")]
     public async Task A_bot_that_fills_the_hidden_field_is_told_it_went_and_nothing_is_kept()
     {
         var words = "Mua thuốc giá rẻ " + Guid.NewGuid().ToString("N")[..6];
@@ -98,6 +104,7 @@ public class ContactTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-2")]
     public async Task Another_site_cannot_post_one()
     {
         app.Clock.Advance(TimeSpan.FromDays(1));
@@ -106,6 +113,7 @@ public class ContactTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-21")]
     public async Task Only_the_owner_reads_or_deletes_them()
     {
         var (_, member) = await app.Member();
@@ -126,6 +134,7 @@ public class ContactTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "OWN-5")]
     public async Task One_address_writing_fast_is_slowed()
     {
         app.Clock.Advance(TimeSpan.FromDays(1));
@@ -148,6 +157,7 @@ public class ContactTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "OWN-5")]
     public async Task Messages_past_their_time_are_deleted_and_never_listed()
     {
         var now = app.Clock.GetUtcNow();
@@ -168,6 +178,7 @@ public class ContactTests(AppFixture app) : IClassFixture<AppFixture>
 public class ContactCapTests(ContactCapFixture app) : IClassFixture<ContactCapFixture>
 {
     [Fact]
+    [Trait("Requirement", "OWN-5")]
     public async Task Past_the_daily_cap_everyone_is_told_to_try_later_until_a_day_has_passed()
     {
         app.Clock.Advance(TimeSpan.FromDays(2));

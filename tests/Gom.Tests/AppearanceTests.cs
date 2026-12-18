@@ -29,6 +29,7 @@ public partial class AppearanceTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SET-4")]
     public async Task Everyone_starts_in_Ngoc_and_a_colour_they_choose_follows_them_to_every_device()
     {
         var (user, cookie) = await app.Member();
@@ -38,6 +39,7 @@ public partial class AppearanceTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Theory]
+    [Trait("Requirement", "SET-4")]
     [InlineData("sage")]
     [InlineData("Troi")]
     [InlineData("")]
@@ -72,6 +74,7 @@ public partial class AppearanceTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SET-4")]
     public async Task Everyone_starts_with_no_background_and_one_they_choose_follows_them_while_an_unknown_one_is_refused()
     {
         var (user, cookie) = await app.Member();
@@ -152,6 +155,7 @@ public partial class AppearanceTests(AppFixture app) : IClassFixture<AppFixture>
     /// AA), worked out from the stylesheet itself.
     /// </summary>
     [Fact]
+    [Trait("Requirement", "SET-6")]
     public void Every_pair_is_readable_in_light_in_dark_and_on_pure_black()
     {
         var css = Source("wwwroot", "css", "gom.css");
@@ -204,6 +208,7 @@ public partial class AppearanceTests(AppFixture app) : IClassFixture<AppFixture>
     /// name and size 4.5 to 1 at least, the icons 3 to 1. A reply's words on someone else's bubble are checked in the same way.
     /// </summary>
     [Fact]
+    [Trait("Requirement", "SET-6")]
     public void A_file_card_and_a_removed_file_on_your_own_message_and_a_reply_on_someone_elses_are_readable_in_every_colour()
     {
         var css = Source("wwwroot", "css", "gom.css");
@@ -338,6 +343,7 @@ public partial class AppearanceTests(AppFixture app) : IClassFixture<AppFixture>
     /// out from the rule that draws it, for every colour.
     /// </summary>
     [Fact]
+    [Trait("Requirement", "SET-6")]
     public void The_open_row_in_settings_is_readable_in_every_colour()
     {
         var css = Source("wwwroot", "css", "gom.css");

@@ -153,6 +153,7 @@ public class DataCleanTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Contains("ck_push_keys", (await Assert.ThrowsAnyAsync<Exception>(() => db.SaveChangesAsync(Ct))).ToString());
     }
 
+    // no requirement: a rule of the code (CLAUDE.md)
     [Fact]
     public void One_limit_has_one_source()
     {
@@ -162,6 +163,7 @@ public class DataCleanTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.True(ContactEndpoints.BodyUnits >= ContactEndpoints.MaxChars);
     }
 
+    // no requirement: how ids are made
     [Fact]
     public async Task A_new_message_and_a_new_call_get_ids_that_sort_by_time()
     {

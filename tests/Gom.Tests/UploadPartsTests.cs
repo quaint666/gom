@@ -11,6 +11,7 @@ public class BlobStoreTests : IDisposable
     private DiskBlobStore Store() => new(_dir);
     public void Dispose() { if (Directory.Exists(_dir)) Directory.Delete(_dir, true); }
 
+    // no requirement: how the store keeps files
     [Fact]
     public async Task What_is_written_is_read_back_and_a_second_write_replaces_it_whole()
     {
@@ -21,6 +22,7 @@ public class BlobStoreTests : IDisposable
         await using (var s = store.OpenRead(name)!) { var m = new MemoryStream(); await s.CopyToAsync(m, cancellationToken: TestContext.Current.CancellationToken); Assert.Equal(new byte[] { 9 }, m.ToArray()); }
     }
 
+    // no requirement: how the store keeps files
     [Fact]
     public async Task Nothing_is_left_beside_a_finished_write_and_a_missing_name_reads_as_nothing_and_deletes_quietly()
     {
@@ -33,6 +35,7 @@ public class BlobStoreTests : IDisposable
         Assert.Null(store.OpenRead(name));
     }
 
+    // no requirement: how the store keeps files
     [Fact]
     public async Task A_temporary_file_an_interrupted_write_left_is_removed_when_old_and_kept_when_fresh()
     {
@@ -48,6 +51,7 @@ public class BlobStoreTests : IDisposable
         Assert.True(File.Exists(Path.Combine(folder, name)));
     }
 
+    // no requirement: how the store keeps files
     [Theory]
     [InlineData("")]
     [InlineData("../secret")]
@@ -67,6 +71,7 @@ public class BlobStoreTests : IDisposable
         Assert.Throws<ArgumentException>(() => store.Delete(name));
     }
 
+    // no requirement: how the store keeps files
     [Fact]
     public async Task A_small_version_has_a_name_of_its_own()
     {
@@ -76,6 +81,7 @@ public class BlobStoreTests : IDisposable
         Assert.Equal(2, Directory.EnumerateFiles(_dir, "*", SearchOption.AllDirectories).Count());
     }
 
+    // no requirement: how the store keeps files
     [Fact]
     public void An_empty_folder_setting_is_refused()
     {
@@ -86,6 +92,7 @@ public class BlobStoreTests : IDisposable
 public class FileNameTests
 {
     [Theory]
+    [Trait("Requirement", "MED-3")]
     [InlineData("báo cáo.pdf", "báo cáo.pdf")]
     [InlineData("C:\\Users\\me\\Desktop\\anh.png", "anh.png")]
     [InlineData("/etc/passwd", "passwd")]
@@ -97,6 +104,7 @@ public class FileNameTests
     public void Keeps_the_last_part_and_drops_the_rest(string? given, string expected) => Assert.Equal(expected, FileNames.Clean(given));
 
     [Fact]
+    [Trait("Requirement", "MED-3")]
     public void Drops_controls_and_the_marks_that_turn_text_around()
     {
         Assert.Equal("photogpj.exe", FileNames.Clean("photo\u202Egpj.exe"));
@@ -105,6 +113,7 @@ public class FileNameTests
     }
 
     [Fact]
+    [Trait("Requirement", "MED-3")]
     public void A_long_name_is_cut_but_keeps_its_type_and_never_splits_a_letter()
     {
         var name = new string('a', 300) + ".pdf";
@@ -138,6 +147,7 @@ public class ImageProcessorTests
     }
 
     [Fact]
+    [Trait("Requirement", "MED-2")]
     public void A_big_picture_is_made_smaller_as_webp_with_a_small_version_and_keeps_its_shape()
     {
         var source = TestImages.Jpeg(900, 600);
@@ -151,6 +161,7 @@ public class ImageProcessorTests
     }
 
     [Fact]
+    [Trait("Requirement", "MED-2")]
     public void A_picture_is_never_made_bigger()
     {
         var result = Run(TestImages.Png(120, 80));
@@ -172,6 +183,7 @@ public class ImageProcessorTests
     }
 
     [Theory]
+    [Trait("Requirement", "MED-2")]
     [InlineData(1, 200, 120)]
     [InlineData(2, 200, 120)]
     [InlineData(3, 200, 120)]
@@ -188,6 +200,7 @@ public class ImageProcessorTests
     }
 
     [Theory]
+    [Trait("Requirement", "MED-2")]
     [InlineData(SKEncodedOrigin.TopRight)]
     [InlineData(SKEncodedOrigin.BottomRight)]
     [InlineData(SKEncodedOrigin.BottomLeft)]
@@ -225,6 +238,7 @@ public class ImageProcessorTests
     }
 
     [Fact]
+    [Trait("Requirement", "MED-2")]
     public void See_through_parts_stay_see_through()
     {
         var image = Run(TestImages.Png(100, 100, transparentCorner: true)).Image!;
@@ -234,6 +248,7 @@ public class ImageProcessorTests
     }
 
     [Fact]
+    [Trait("Requirement", "MED-2")]
     public void Something_that_is_not_a_picture_or_is_broken_is_refused_in_words()
     {
         Assert.Equal(ImageProblem.NotAnImage, Run("hello"u8.ToArray()).Problem);
@@ -244,6 +259,7 @@ public class ImageProcessorTests
     }
 
     [Fact]
+    [Trait("Requirement", "MED-2")]
     public void A_picture_with_too_many_pixels_is_refused_from_its_header_before_it_is_decoded()
     {
         var result = Run(TestImages.Png(1500, 1000));   // 1.5 million pixels, over the 1 million allowed here
@@ -275,6 +291,7 @@ public class ImageProcessorTests
 public class ImageLimiterTests
 {
     [Fact]
+    [Trait("Requirement", "MED-4")]
     public async Task A_second_picture_waits_for_the_slot_and_gives_up_after_its_time()
     {
         var limiter = new ImageLimiter(1, TimeSpan.FromMilliseconds(100));
@@ -291,6 +308,7 @@ public class ImageLimiterTests
 public class AttachmentCleanerTests(AppFixture app) : IClassFixture<AppFixture>
 {
     [Fact]
+    [Trait("Requirement", "MED-6")]
     public async Task Removes_old_unused_uploads_with_their_files_and_leaves_new_ones_and_used_ones()
     {
         var (a, ca) = await app.Member(); var (b, _) = await app.Member();
@@ -331,6 +349,7 @@ public class MemoryGateTests
     private static readonly TimeSpan Short = TimeSpan.FromMilliseconds(80);
 
     [Fact]
+    [Trait("Requirement", "MED-4")]
     public async Task Bytes_that_fit_are_held_at_once_and_given_back_by_disposing_once()
     {
         var gate = new MemoryGate(100);
@@ -345,6 +364,7 @@ public class MemoryGateTests
     }
 
     [Fact]
+    [Trait("Requirement", "MED-4")]
     public async Task More_than_the_whole_budget_is_known_in_advance_and_never_waits()
     {
         var gate = new MemoryGate(100);
@@ -353,6 +373,7 @@ public class MemoryGateTests
     }
 
     [Fact]
+    [Trait("Requirement", "MED-4")]
     public async Task A_request_that_does_not_fit_now_waits_for_room_and_gets_it_when_bytes_are_given_back()
     {
         var gate = new MemoryGate(100);
@@ -367,6 +388,7 @@ public class MemoryGateTests
     }
 
     [Fact]
+    [Trait("Requirement", "MED-4")]
     public async Task Waiting_ends_in_nothing_after_its_time_and_the_place_in_line_is_given_up()
     {
         var gate = new MemoryGate(100);
@@ -378,6 +400,7 @@ public class MemoryGateTests
     }
 
     [Fact]
+    [Trait("Requirement", "MED-4")]
     public async Task A_big_request_is_not_kept_waiting_forever_by_small_ones_that_come_after_it()
     {
         var gate = new MemoryGate(100);
@@ -398,6 +421,7 @@ public class MemoryGateTests
     }
 
     [Fact]
+    [Trait("Requirement", "MED-4")]
     public async Task Many_at_once_never_hold_more_than_the_budget()
     {
         var gate = new MemoryGate(100);
@@ -421,6 +445,7 @@ public class ImagePlanTests
     private const long Overhead = 16L * 1024 * 1024;
 
     [Fact]
+    [Trait("Requirement", "MED-4")]
     public void A_big_jpeg_is_decoded_already_scaled_down_by_the_smallest_step_that_keeps_the_stored_size()
     {
         var plan = ImageProcessor.Plan(TestImages.Jpeg(3200, 2400), O).Plan!;
@@ -431,6 +456,7 @@ public class ImagePlanTests
     }
 
     [Fact]
+    [Trait("Requirement", "MED-4")]
     public void A_picture_not_bigger_than_the_stored_size_is_decoded_whole()
     {
         var plan = ImageProcessor.Plan(TestImages.Jpeg(600, 400), O).Plan!;
@@ -438,6 +464,7 @@ public class ImagePlanTests
     }
 
     [Fact]
+    [Trait("Requirement", "MED-4")]
     public void A_png_cannot_be_decoded_scaled_so_its_cost_is_its_whole_size()
     {
         var plan = ImageProcessor.Plan(TestImages.PlainPng(3200, 2400), O).Plan!;
@@ -446,6 +473,7 @@ public class ImagePlanTests
     }
 
     [Fact]
+    [Trait("Requirement", "MED-4")]
     public void A_picture_that_must_be_turned_costs_for_a_second_copy()
     {
         var upright = ImageProcessor.Plan(TestImages.WithExif(TestImages.Jpeg(600, 400), 1), O).Plan!;
@@ -462,6 +490,7 @@ public class ImagePlanTests
         Assert.Equal(ImageProblem.NotAnImage, ImageProcessor.Plan(bytes, O).Problem);
 
     [Fact]
+    [Trait("Requirement", "MED-4")]
     public void Planning_refuses_what_is_not_a_picture_and_what_has_too_many_pixels_without_decoding_anything()
     {
         Assert.Equal(ImageProblem.NotAnImage, ImageProcessor.Plan("hello"u8.ToArray(), O).Problem);
@@ -482,6 +511,7 @@ public class ImagePlanTests
     }
 
     [Fact]
+    [Trait("Requirement", "MED-2")]
     public void A_cut_off_picture_is_still_refused_when_decoded_scaled()
     {
         var broken = TestImages.Jpeg(3200, 2400); Array.Resize(ref broken, broken.Length / 3);

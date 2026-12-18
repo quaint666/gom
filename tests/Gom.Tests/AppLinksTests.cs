@@ -26,6 +26,7 @@ public sealed class AppLinksFixture : AppFixture
 public class AppLinksTests(AppLinksFixture app) : IClassFixture<AppLinksFixture>
 {
     [Fact]
+    [Trait("Requirement", "PLT-8")]
     public async Task Names_the_package_and_each_fingerprint_once_in_upper_case_as_plain_json_with_no_redirect_and_no_sign_in()
     {
         var client = app.Factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = false });
@@ -45,6 +46,7 @@ public class AppLinksTests(AppLinksFixture app) : IClassFixture<AppLinksFixture>
 public class AppLinksNotSetUpTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
 {
     [Fact]
+    [Trait("Requirement", "PLT-8")]
     public async Task Serves_nothing_when_no_app_is_set_up()
     {
         using var response = await factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false })
@@ -58,6 +60,7 @@ public class AppLinksSettingsTests
     private static readonly string Good = AppLinksFixture.One;
 
     [Fact]
+    [Trait("Requirement", "PLT-8")]
     public void Nothing_set_is_fine_and_a_package_with_a_fingerprint_is_fine()
     {
         Assert.Null(AppLinks.Problem(new AppLinksOptions()));
@@ -67,6 +70,7 @@ public class AppLinksSettingsTests
     }
 
     [Theory]
+    [Trait("Requirement", "PLT-8")]
     [InlineData("", "AB:CD")]                                        // fingerprints without a package
     [InlineData("gom", "FP")]                                        // a package has at least two parts
     [InlineData("io.example gom", "FP")]
@@ -81,6 +85,7 @@ public class AppLinksSettingsTests
     }
 
     [Fact]
+    [Trait("Requirement", "PLT-8")]
     public void Refuses_a_fingerprint_of_the_wrong_length_or_with_other_separators()
     {
         Assert.NotNull(AppLinks.Problem(new AppLinksOptions { AndroidPackage = "io.example.gom", AndroidFingerprints = [Good + ":00"] }));

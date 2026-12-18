@@ -70,6 +70,7 @@ public class MessageAttachmentTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-1")]
     public async Task Only_your_own_unused_uploads_to_this_conversation_can_go_in_a_message()
     {
         var p = await NewPair();
@@ -94,6 +95,7 @@ public class MessageAttachmentTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-1")]
     public async Task Of_two_messages_that_name_the_same_upload_at_once_exactly_one_takes_it()
     {
         var p = await NewPair();
@@ -106,6 +108,7 @@ public class MessageAttachmentTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-1")]
     public async Task There_is_a_limit_on_how_many_go_in_one_message()
     {
         var p = await NewPair();
@@ -180,6 +183,7 @@ public class MessageAttachmentTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-6")]
     public async Task What_someone_hid_or_said_before_you_joined_cannot_be_fetched_by_you()
     {
         var p = await NewPair();

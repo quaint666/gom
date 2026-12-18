@@ -43,6 +43,7 @@ public class OrphanSweepTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "OWN-10")]
     public async Task An_old_file_with_no_row_goes_and_a_young_one_stays()
     {
         var dir = Path.Combine(app.UploadsDir, "..", "gom-sweep-" + Guid.NewGuid().ToString("N"));
@@ -64,6 +65,7 @@ public class OrphanSweepTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "OWN-10")]
     public async Task Every_kind_of_row_keeps_its_file_and_a_trimmed_row_does_not()
     {
         var dir = Path.Combine(app.UploadsDir, "..", "gom-sweep-" + Guid.NewGuid().ToString("N"));
@@ -100,6 +102,7 @@ public class OrphanSweepTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Theory]
+    [Trait("Requirement", "OWN-10")]
     [InlineData(20, 0, 20)]    // few: swept even when they are everything
     [InlineData(21, 0, 0)]     // more than 20 and more than half: nothing, the database may be the wrong one
     [InlineData(21, 20, 0)]
