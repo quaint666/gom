@@ -22,6 +22,7 @@ class CallLogTest {
         assertFalse(CallLog.hasAddresses("v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=ice-ufrag:x\r\n"))
     }
 
+    // Requirement: SEC-19
     @Test
     fun says_which_pair_the_connection_uses() {
         val stats = mapOf(

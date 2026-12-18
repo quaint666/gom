@@ -22,6 +22,7 @@ class CallEngineTest {
     private fun info(state: String = "ringing", offer: String? = "v=0 offer", answer: String? = null, outcome: String? = null, sdp: Description? = null) =
         CallInfo(id, chat, state, outcome, "Minh", null, offer, answer, sdp, 45, 30)
 
+    // Requirement: CAL-30
     @Test
     fun calling_asks_for_servers_offers_every_address_and_rings_until_answered() = runTest {
         val s = Setup(this)
@@ -85,6 +86,7 @@ class CallEngineTest {
         assertEquals(Ending.NeedMic, m.view!!.ending)
     }
 
+    // Requirement: CAL-30
     @Test
     fun giving_up_before_the_server_answers_hangs_up_once_it_does() = runTest {
         val s = Setup(this)
@@ -107,6 +109,7 @@ class CallEngineTest {
         assertEquals(listOf("servers $chat"), early.server.asked)   // given up before it was made: never sent
     }
 
+    // Requirement: CAL-30
     @Test
     fun an_end_heard_before_the_call_had_its_id_is_kept_for_it() = runTest {
         val s = Setup(this)
@@ -117,6 +120,7 @@ class CallEngineTest {
         assertEquals(Ending.DeclinedByThem, s.view!!.ending)
     }
 
+    // Requirement: CAL-30
     @Test
     fun answering_takes_the_offer_and_sends_every_address_back() = runTest {
         val s = Setup(this)
@@ -292,6 +296,7 @@ class CallEngineTest {
         assertTrue("close" in s.connection.did)
     }
 
+    // Requirement: CAL-30
     @Test
     fun the_server_saying_the_call_is_over_ends_it_here() = runTest {
         val s = inCall(mine = true)
@@ -300,6 +305,7 @@ class CallEngineTest {
         assertTrue(s.view!!.ending is Ending.Talked)
     }
 
+    // Requirement: CAL-30
     @Test
     fun back_on_the_socket_it_asks_what_it_missed() = runTest {
         val s = Setup(this)
@@ -318,6 +324,7 @@ class CallEngineTest {
         assertEquals(Phase.ENDED, s.view!!.phase)
     }
 
+    // Requirement: CAL-31
     @Test
     fun muting_mutes_the_microphone() = runTest {
         val s = inCall(mine = true)
@@ -326,6 +333,7 @@ class CallEngineTest {
         assertTrue(s.view!!.muted)
     }
 
+    // Requirement: CAL-31
     @Test
     fun an_ended_call_gives_way_to_calling_back_but_a_call_in_progress_does_not() = runTest {
         val s = inCall(mine = true)

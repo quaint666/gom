@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { STRINGS, pickLanguage } from '../src/strings.js';
 
 describe('pickLanguage', () => {
-  it('is Vietnamese for a Vietnamese computer, and English otherwise', () => {
+  it('PLT-27: is Vietnamese for a Vietnamese computer, and English otherwise', () => {
     for (const locale of ['vi', 'vi-VN', 'VI']) expect(pickLanguage(locale, undefined)).toBe('vi');
     for (const locale of ['en-US', 'de', 'fr-FR', '']) expect(pickLanguage(locale, undefined)).toBe('en');
   });
@@ -17,7 +17,7 @@ describe('pickLanguage', () => {
 });
 
 describe('the app\'s words', () => {
-  it('are all said, in both languages, with what the person needs to know about the tray', () => {
+  it('PLT-27: are all said, in both languages, with what the person needs to know about the tray', () => {
     for (const language of ['vi', 'en'] as const) {
       const s = STRINGS[language];
       for (const [key, value] of Object.entries(s)) {

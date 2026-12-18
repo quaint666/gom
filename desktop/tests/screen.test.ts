@@ -113,13 +113,13 @@ describe('who may ask', () => {
     expect(await broken.request()).toEqual({ video: { id: screen.id, name: screen.name } });
   });
 
-  it('shares only video: a request for sound alone is refused', async () => {
+  it('PLT-22: shares only video: a request for sound alone is refused', async () => {
     const { request, asked } = setup();
     expect(await request({ videoRequested: false })).toBeNull();
     expect(asked.sources).toBe(0);
   });
 
-  it('takes one request at a time: a second while the picker is open is refused, and the next one after is served', async () => {
+  it('PLT-22: takes one request at a time: a second while the picker is open is refused, and the next one after is served', async () => {
     let click: (id: string | null) => void = () => undefined;
     const { request, asked } = setup({ choose: () => new Promise((resolve) => { click = resolve; }) });
     const first = request();

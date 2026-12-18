@@ -39,7 +39,7 @@ describe('parseAddress', () => {
   });
 
   const token = 'a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8s9T0uVw';
-  it('keeps the path of an invite (the link someone was sent), and only that', () => {
+  it('PLT-11: keeps the path of an invite (the link someone was sent), and only that', () => {
     expect(token).toHaveLength(43);
     expect(parseAddress(`https://gom.example.org/join/${token}`)).toEqual({ ok: true, origin: 'https://gom.example.org', invite: `/join/${token}` });
     expect(parseAddress(`http://127.0.0.1:5080/join/${token}?x=1#y`)).toEqual({ ok: true, origin: 'http://127.0.0.1:5080', invite: `/join/${token}` });

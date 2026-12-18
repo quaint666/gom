@@ -12,6 +12,7 @@ class RoutesTest {
     private val speaker = Route("2", RouteKind.SPEAKER, "Speaker")
     private val buds = Route("3", RouteKind.BLUETOOTH, "Galaxy Buds")
 
+    // Requirement: CAL-32
     @Test
     fun the_speaker_button_switches_between_the_phones_own_two() {
         assertEquals(speaker, Routes(listOf(ear, speaker), ear).toggle)
@@ -21,6 +22,7 @@ class RoutesTest {
         assertTrue(Routes(listOf(ear, speaker, buds), buds).choice)   // a headset too: a choice instead
     }
 
+    // Requirement: CAL-32
     @Test
     fun androids_devices_are_read_as_routes() {
         assertEquals(RouteKind.EARPIECE, kindOfDevice(AudioDeviceInfo.TYPE_BUILTIN_EARPIECE))

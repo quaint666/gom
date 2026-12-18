@@ -10,6 +10,7 @@ class PictureSpeakerTest {
     private val headset = Route("h", RouteKind.BLUETOOTH, "")
     private fun on(current: Route) = Routes(listOf(ear, loud, headset), current)
 
+    // Requirement: CAL-32
     @Test
     fun a_picture_takes_the_loudspeaker_from_the_earpiece_and_gives_it_back() {
         val s = PictureSpeaker()
@@ -19,6 +20,7 @@ class PictureSpeakerTest {
         assertNull(s.picture(false, on(ear)))
     }
 
+    // Requirement: CAL-32
     @Test
     fun a_loudspeaker_or_headset_chosen_before_stays() {
         val s = PictureSpeaker()
@@ -28,6 +30,7 @@ class PictureSpeakerTest {
         assertNull(s.picture(false, on(headset)))
     }
 
+    // Requirement: CAL-32
     @Test
     fun a_route_chosen_during_the_picture_stays() {
         val s = PictureSpeaker()
