@@ -39,6 +39,20 @@ public class NoticeTests(CallFixture app) : IClassFixture<CallFixture>
         (n.GetProperty("sender").GetString(), n.GetProperty("text").GetString(), n.GetProperty("seq").ValueKind == JsonValueKind.Null ? null : n.GetProperty("seq").GetInt64());
 
     [Fact]
+    [Trait("Requirement", "MSG-51")]
+    public async Task The_app_is_not_given_the_words_of_a_conversation_whose_words_you_hid()
+    {
+        var p = await Pair();
+        var id = await Say(p.CB, p.Chat, "bí mật");
+        await app.App(p.CA, "words");
+        using (var hid = await app.Call(HttpMethod.Put, $"/api/conversations/{p.Chat}/words-hidden", new { on = true }, p.CA)) Assert.Equal(HttpStatusCode.NoContent, hid.StatusCode);
+
+        var (_, note) = await Notice(p.CA, $"c={p.Chat}&m={id}");
+
+        Assert.Equal((p.B.DisplayName, "Tin nhắn mới", 1L), Line(note));
+    }
+
+    [Fact]
     [Trait("Requirement", "NOT-11")]
     public async Task It_gives_the_writer_the_words_and_the_number_for_a_stacked_notification_as_far_as_the_level_allows()
     {

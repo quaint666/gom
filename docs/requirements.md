@@ -139,7 +139,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - MSG-48  A person MAY record a voice message of up to five minutes. It MUST be sent when they stop or at five minutes, and thrown away unsent if they cancel or open another conversation. (H 2026-12-18)
 - MSG-49  A message MAY be passed on to up to five conversations at once, with a note after it. Any that are refused MUST be named, with why. (H 2026-12-18)
 - MSG-50  The chat list MUST let a person show only unread conversations, and MUST show words typed and not sent in place of the last message. (H 2026-12-18)
-- MSG-51  A person MAY hide a conversation's words in the list. A desktop notification MUST then not carry them. (H 2026-12-18)
+- MSG-51  A person MAY hide a conversation's words in the list. No notification (browser, Android app or desktop) MUST then carry them. (H 2026-12-18)
 - MSG-52  A person MAY put their pinned conversations in any order; an order that is not exactly their pins MUST change nothing. (H 2026-12-18)
 
 ## DLV — Live delivery
