@@ -28,7 +28,7 @@ describe('errorText', () => {
     expect(errorText(fail('unknown', 418))).not.toContain('unknown');
   });
 
-  it('the sign-in error does not say whether the ID exists', () => {
+  it('ACC-7: the sign-in error does not say whether the ID exists', () => {
     expect(errorText(fail('invalid_credentials', 401))).toBe('Gom ID hoặc mật khẩu không đúng. Hãy thử lại.');
   });
 });

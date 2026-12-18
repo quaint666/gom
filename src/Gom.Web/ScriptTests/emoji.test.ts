@@ -14,7 +14,7 @@ describe('emoji', () => {
     expect(emojiOf(0)[0]).toBe('😀');
   });
 
-  it('tell a message of one to three emoji from anything else', () => {
+  it('MED-12: tell a message of one to three emoji from anything else', () => {
     for (const yes of ['😂', ' 😂 ', '❤️', '😂😂😂', '😂 ❤️ 👍', '🇻🇳', '👨‍👩‍👧', '👍🏽']) expect(onlyEmoji(yes), yes).toBe(true);
     for (const no of ['', '   ', 'a', '😂😂😂😂', 'ha 😂', '123', '1️⃣', '😂!', ':)']) expect(onlyEmoji(no), no).toBe(false);
   });

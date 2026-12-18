@@ -20,7 +20,7 @@ const set = (el: HTMLMediaElement, props: Partial<Record<'paused' | 'duration' |
 };
 
 describe('a sound file in a message', () => {
-  it('shows its name and size, and fetches nothing until played, then plays it from ?play=true', async () => {
+  it('MED-10: shows its name and size, and fetches nothing until played, then plays it from ?play=true', async () => {
     render(<AudioCard a={song} />, host);
     const sound = host.querySelector('audio')!;
     expect(host.querySelector('b')!.textContent).toBe('Bai-hat-ru-con.mp3');
@@ -34,7 +34,7 @@ describe('a sound file in a message', () => {
     expect(media.play).toHaveBeenCalledWith(sound);
   });
 
-  it('stops any other sound first, so two never play over each other, and pauses on a second press', async () => {
+  it('MED-10: stops any other sound first, so two never play over each other, and pauses on a second press', async () => {
     render(<><AudioCard a={song} /><AudioCard a={{ ...song, id: 'a2' }} /></>, host);
     const [first, second] = [...host.querySelectorAll('audio')];
     set(first!, { paused: false }); set(second!, { paused: true });
@@ -47,7 +47,7 @@ describe('a sound file in a message', () => {
     expect(media.pause).toHaveBeenCalledWith(second);
   });
 
-  it('shows how far it has played, moves when the bar is dragged, and shows a pause button while it plays', () => {
+  it('MED-10: shows how far it has played, moves when the bar is dragged, and shows a pause button while it plays', () => {
     render(<AudioCard a={song} />, host);
     const sound = host.querySelector('audio')!;
     set(sound, { duration: 204, currentTime: 72 });

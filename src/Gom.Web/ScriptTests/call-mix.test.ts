@@ -4,7 +4,7 @@ import { mixSound } from '../Scripts/calls/mix.js';
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe('the computer’s sound mixed into the voice', () => {
-  it('joins both into one track, and lets everything go on close', () => {
+  it('CAL-12: joins both into one track, and lets everything go on close', () => {
     const joined: unknown[] = [];
     const out = { stop: vi.fn() };
     const destination = { stream: { getAudioTracks: () => [out] } };

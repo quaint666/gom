@@ -20,7 +20,7 @@ describe('api', () => {
     expect(result).toEqual({ ok: true, data: { gomId: 'me', displayName: 'Me', isOwner: false } });
   });
 
-  it('says which page code it runs with every request, and tells the page when the server wants a newer one', async () => {
+  it('PLT-6: says which page code it runs with every request, and tells the page when the server wants a newer one', async () => {
     const fetchFn = vi.fn(async () => json({ error: 'update_required' }, 409));
     const onTooOld = vi.fn();
     const api = createApi(fetchFn, undefined, { onTooOld });
@@ -116,7 +116,7 @@ describe('api', () => {
 });
 
 describe('api: voice calls', () => {
-  it('sends each call step to its address, with the protocol version on a start and an answer', async () => {
+  it('CAL-18: sends each call step to its address, with the protocol version on a start and an answer', async () => {
     const fetchFn = vi.fn(async () => new Response(null, { status: 204 }));
     const api = createApi(fetchFn as unknown as typeof fetch);
     await api.callServers({ conversationId: 'c1' });

@@ -15,7 +15,7 @@ describe('zoom: the view', () => {
     expect(zoomAt(still, 2, { x: 0, y: 400 }, middle)).toEqual({ zoom: 2, x: 200, y: 0 });
   });
 
-  it('goes from the whole picture to four times, no further either way', () => {
+  it('MED-19: goes from the whole picture to four times, no further either way', () => {
     expect(ZOOM_MAX).toBe(4);
     expect(zoomAt(still, 0.3, { x: 0, y: 0 }, middle)).toEqual(still);
     expect(zoomAt(still, 99, { x: 200, y: 400 }, middle).zoom).toBe(4);
@@ -65,7 +65,7 @@ describe('zoom: a picture on its stage', () => {
     expect(slide.querySelector('video')!.style.transform).toBe('');   // a video in the chat's viewer keeps its own gestures
   });
 
-  it('steps up and down by half, says so, and puts the picture back', () => {
+  it('MED-19: steps up and down by half, says so, and puts the picture back', () => {
     const { zoomer, picture, changed } = setup();
     zoomer.by(0.5);
     expect(picture.style.transform).toBe('translate(0px) scale(1.5)');
@@ -87,7 +87,7 @@ describe('zoom: a picture on its stage', () => {
     expect(zoomer.dragged()).toBe(true);
   });
 
-  it('zooms with the wheel, but leaves a sideways swipe of an unzoomed picture to the strip', () => {
+  it('MED-19: zooms with the wheel, but leaves a sideways swipe of an unzoomed picture to the strip', () => {
     const { stage, zoomer } = setup();
     const side = new WheelEvent('wheel', { deltaX: 80, deltaY: 2, cancelable: true, bubbles: true });
     stage.dispatchEvent(side);
@@ -98,7 +98,7 @@ describe('zoom: a picture on its stage', () => {
     expect(zoomer.percent()).toBeGreaterThan(100);
   });
 
-  it('zooms as two fingers move apart', () => {
+  it('MED-19: zooms as two fingers move apart', () => {
     const { zoomer } = setup();
     const fingers = (d: number) => ({ touches: [{ clientX: 200 - d, clientY: 400 }, { clientX: 200 + d, clientY: 400 }], preventDefault: vi.fn(), currentTarget: null });
     zoomer.touchStart(fingers(40) as never);
@@ -126,7 +126,7 @@ describe('zoom: one picture on its own', () => {
   const press = (selector: string) => dialog()!.querySelector<HTMLElement>(selector)!.click();
   afterEach(() => { dialog()?.querySelector<HTMLButtonElement>('[data-viewer-close]')?.click(); document.body.innerHTML = ''; });
 
-  it('shows it large under its name, to zoom and to save', () => {
+  it('MED-19: shows it large under its name, to zoom and to save', () => {
     document.body.innerHTML = '';
     showPicture({ src: '/api/covers/c1', name: 'Minh' });
     expect(dialog()!.querySelector('img')!.getAttribute('src')).toBe('/api/covers/c1');

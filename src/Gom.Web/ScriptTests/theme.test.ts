@@ -36,7 +36,7 @@ describe('the three-way choice', () => {
     localStorage.clear();
   });
 
-  it('says "system" until light or dark is chosen', () => {
+  it('SET-5: says "system" until light or dark is chosen', () => {
     expect(chosenScheme()).toBe('system');
     chooseScheme('dark');
     expect(chosenScheme()).toBe('dark');
@@ -44,7 +44,7 @@ describe('the three-way choice', () => {
     expect(chosenScheme()).toBe('light');
   });
 
-  it('goes back to following the system, forgetting the stored choice', () => {
+  it('SET-5: goes back to following the system, forgetting the stored choice', () => {
     chooseScheme('dark');
     chooseScheme('system');
     expect(chosenScheme()).toBe('system');
@@ -60,7 +60,7 @@ describe('the person\'s colour', () => {
     localStorage.clear();
   });
 
-  it('is Ngọc until one is chosen, marks the page with any other, and remembers it for the next page', () => {
+  it('SET-4: is Ngọc until one is chosen, marks the page with any other, and remembers it for the next page', () => {
     expect(storedPalette()).toBe('ngoc');
     applyPalette('man');
     expect(document.documentElement.dataset['palette']).toBe('man');
@@ -78,7 +78,7 @@ describe('the person\'s colour', () => {
     } finally { document.documentElement.style.removeProperty('--btn'); }
   });
 
-  it('ignores a stored code it does not know', () => {
+  it('SET-4: ignores a stored code it does not know', () => {
     localStorage.setItem('gom-palette', 'neon');
     expect(storedPalette()).toBe('ngoc');
     expect(isPalette('neon')).toBe(false);
@@ -89,7 +89,7 @@ describe('the person\'s colour', () => {
 describe('pure black', () => {
   beforeEach(() => { localStorage.clear(); delete document.documentElement.dataset['black']; });
 
-  it('is off until turned on, marks the page while on, and is remembered on this device only', () => {
+  it('SET-5: is off until turned on, marks the page while on, and is remembered on this device only', () => {
     expect(storedBlack()).toBe(false);
     applyBlack(true);
     expect(document.documentElement.hasAttribute('data-black')).toBe(true);
@@ -103,7 +103,7 @@ describe('pure black', () => {
 describe('dark depth (the slider)', () => {
   beforeEach(() => { localStorage.clear(); document.documentElement.style.removeProperty('--lift'); });
 
-  it('is the default until one is chosen, and the chosen one is kept inside the range', () => {
+  it('SET-5: is the default until one is chosen, and the chosen one is kept inside the range', () => {
     expect(storedLift()).toBe(LIFT_DEFAULT);
     applyLift(55);
     expect(storedLift()).toBe(55);

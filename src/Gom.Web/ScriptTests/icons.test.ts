@@ -1,3 +1,4 @@
+// no requirements in this file: the code's own drawings
 import { render } from 'preact';
 import { describe, expect, it } from 'vitest';
 import * as icons from '../Scripts/view/icons.js';

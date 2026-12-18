@@ -3,7 +3,7 @@ import { fitted, longestVideo, videoPlan } from '../Scripts/videoPlan.js';
 import { isVideoFile, playLength } from '../Scripts/pages/chat.js';
 
 describe('the size a video is sent at', () => {
-  it('fits 720p either way round and keeps a smaller one as it is', () => {
+  it('MED-9: fits 720p either way round and keeps a smaller one as it is', () => {
     expect(fitted(1920, 1080)).toEqual({ width: 1280, height: 720 });
     expect(fitted(1080, 1920)).toEqual({ width: 720, height: 1280 });
     expect(fitted(3840, 2160)).toEqual({ width: 1280, height: 720 });
@@ -25,12 +25,12 @@ describe('the size a video is sent at', () => {
 describe('fitting a video into the limit', () => {
   const limit = 45 * 1024 * 1024;
 
-  it('sends a short video at 720p and 2 Mbit/s, and a smaller one at a bitrate for its size', () => {
+  it('MED-9: sends a short video at 720p and 2 Mbit/s, and a smaller one at a bitrate for its size', () => {
     expect(videoPlan(1920, 1080, 60, limit, true)).toEqual({ width: 1280, height: 720, bitrate: 2_000_000 });
     expect(videoPlan(640, 360, 60, limit, true)).toEqual({ width: 640, height: 360, bitrate: 500_000 });
   });
 
-  it('lowers the bitrate for a longer one, then goes to 480p, and gives up when even that would not fit', () => {
+  it('MED-9: lowers the bitrate for a longer one, then goes to 480p, and gives up when even that would not fit', () => {
     expect(videoPlan(1920, 1080, 240, limit, true)).toEqual({ width: 1280, height: 720, bitrate: 1_159_577 });
     expect(videoPlan(1080, 1920, 400, limit, true)).toEqual({ width: 480, height: 854, bitrate: 593_346 });
     expect(videoPlan(1920, 1080, 600, limit, true)).toBeNull();

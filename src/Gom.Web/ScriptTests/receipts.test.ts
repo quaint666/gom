@@ -23,7 +23,7 @@ describe('settings: read receipts', () => {
   const api = (extra = {}, user = me) => fakeApi({ me: vi.fn(async () => ok(user)), sessions: vi.fn(async () => ok([])), ...extra });
   const box = () => root.querySelector<HTMLInputElement>('input[name="receipts"]')!;
 
-  it('shows the switch as it is, with a label, and says it works both ways', async () => {
+  it('SET-8, MSG-20: shows the switch as it is, with a label, and says it works both ways', async () => {
     mountSettings(root, api(), vi.fn());
     await flush();
     expect(box().checked).toBe(true);
@@ -56,7 +56,7 @@ describe('settings: read receipts', () => {
     expect(box().checked).toBe(false);
   });
 
-  it('puts the switch back and says why when it could not be saved', async () => {
+  it('UX-14: puts the switch back and says why when it could not be saved', async () => {
     const a = api({ setReceipts: vi.fn(async () => ({ ok: false, status: 500, error: 'server' })) });
     mountSettings(root, a, vi.fn());
     await flush();

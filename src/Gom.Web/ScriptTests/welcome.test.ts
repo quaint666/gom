@@ -11,7 +11,7 @@ const family = { id: 'g2', kind: 'group', title: 'Nhà', role: 'member' };
 const chat = { id: 'c1', kind: 'direct', title: 'Chủ Gom', role: null };
 
 describe('welcome page', () => {
-  it('greets by name, says what Gom is, and leads into the group the invite put them in', async () => {
+  it('INV-11: greets by name, says what Gom is, and leads into the group the invite put them in', async () => {
     const go = vi.fn();
     mountWelcome(root, fakeApi({ me: vi.fn(async () => ok(me)), conversations: vi.fn(async () => ok([chat, testers, family])) }), go, 'g1');
     await flush(); await flush();
@@ -23,7 +23,7 @@ describe('welcome page', () => {
     expect(go).toHaveBeenCalledWith('/c/g1');
   });
 
-  it('without a group from the link, uses their only group (an approval into one)', async () => {
+  it('INV-11: without a group from the link, uses their only group (an approval into one)', async () => {
     mountWelcome(root, fakeApi({ me: vi.fn(async () => ok(me)), conversations: vi.fn(async () => ok([chat, family])) }), vi.fn(), null);
     await flush(); await flush();
     expect(text(root.querySelector('[data-welcome-group]')!)).toBe('Vào nhóm Nhà');
@@ -62,7 +62,7 @@ describe('welcome page', () => {
     }
   });
 
-  it('sends someone signed out to sign in', async () => {
+  it('ACC-17: sends someone signed out to sign in', async () => {
     const go = vi.fn();
     mountWelcome(root, fakeApi({ me: vi.fn(async () => fail('unauthorized', 401)) }), go, null);
     await flush();

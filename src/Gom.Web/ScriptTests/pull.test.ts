@@ -101,7 +101,7 @@ describe('pulling the list down', () => {
 });
 
 describe('when a reload would lose something', () => {
-  it('says so instead, then the line goes away', () => {
+  it('UX-7: says so instead, then the line goes away', () => {
     busy = true;
     drag(PULL_READY * 2);
     expect(reload).not.toHaveBeenCalled();

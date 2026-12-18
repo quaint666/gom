@@ -70,7 +70,7 @@ describe('app: notifications through the app', () => {
     expect(await empty).toBe('failed');
   });
 
-  it('turning off tells the app and forgets the id; opening a chat closes its notifications', async () => {
+  it('NOT-9: turning off tells the app and forgets the id; opening a chat closes its notifications', async () => {
     const f = fakePort();
     const pusher = createAppPusher(f.port);
     f.answer(hello({ fid: 'fid-1' }));
@@ -139,7 +139,7 @@ describe('app: pictures from the keyboard', () => {
 describe('app: sharing into Gom', () => {
   const file = (n: string) => ({ url: `/app-share/${n}`, name: `${n}.jpg`, type: 'image/jpeg' });
 
-  it('says it is ready and done, and hands over what the app shared, only after it was told', () => {
+  it('PLT-10: says it is ready and done, and hands over what the app shared, only after it was told', () => {
     const f = fakePort();
     const { shares } = createAppPusher(f.port);
     const got: Array<{ text: string; files: unknown[] }> = [];
@@ -152,7 +152,7 @@ describe('app: sharing into Gom', () => {
     expect(got).toEqual([{ text: 'xem cái này', files: [file('a'), file('b')] }]);
   });
 
-  it('takes words alone or files alone, and nothing from an empty share', () => {
+  it('PLT-10: takes words alone or files alone, and nothing from an empty share', () => {
     expect(shareOf('chào', [])).toEqual({ text: 'chào', files: [] });
     expect(shareOf(undefined, [file('a')])).toEqual({ text: '', files: [file('a')] });
     expect(shareOf('  ', [])).toBeNull();
@@ -167,7 +167,7 @@ describe('app: sharing into Gom', () => {
     expect(share?.files.map((x) => x.url)).toEqual(['/app-share/a']);
   });
 
-  it('reads each file from the app as a file with its name and kind, and counts one that cannot be read', async () => {
+  it('PLT-10: reads each file from the app as a file with its name and kind, and counts one that cannot be read', async () => {
     const get = vi.fn(async (url: string) => url.endsWith('/bad') ? new Response('', { status: 404 }) : url.endsWith('/gone') ? Promise.reject(new Error('net')) : new Response(url.slice(-1)));
     const taken = await takeShareFiles({ text: '', files: [file('a'), file('bad'), file('gone'), { url: '/app-share/c', name: 'c', type: '' }] }, get);
     expect(taken.failed).toBe(2);
@@ -177,7 +177,7 @@ describe('app: sharing into Gom', () => {
 });
 
 describe('app: calls through the app', () => {
-  it('offers calls only once the app says it makes them, and then asks the app to call', async () => {
+  it('CAL-10: offers calls only once the app says it makes them, and then asks the app to call', async () => {
     const f = fakePort();
     const { calls } = createAppPusher(f.port);
     expect(calls.ready()).toBe(false);

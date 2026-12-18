@@ -9,14 +9,14 @@ describe('search words', () => {
     expect(searchWords('   ')).toEqual([]);
   });
 
-  it('matches every word in any order', () => {
+  it('MSG-27: matches every word in any order', () => {
     expect(matches('Phở ở Hà Nội', 'noi pho')).toBe(true);
     expect(matches('Phở ở Hà Nội', 'pho hue')).toBe(false);
   });
 });
 
 describe('marking the words found', () => {
-  it('marks every place each word appears, whatever its accents and capitals, and keeps the text exactly', () => {
+  it('MSG-27: marks every place each word appears, whatever its accents and capitals, and keeps the text exactly', () => {
     const runs = markWords('Phở ở Hà Nội, phở bò', 'pho noi');
     expect(shown(runs)).toBe('[Phở] ở Hà [Nội], [phở] bò');
     expect(runs.map((r) => r.text).join('')).toBe('Phở ở Hà Nội, phở bò');

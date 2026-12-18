@@ -10,7 +10,7 @@ const PICTURES = new Map(Object.entries(import.meta.glob('../wwwroot/stickers/*.
 describe('stickers', () => {
   beforeEach(() => localStorage.clear());
 
-  it('are one for each emoji, in the emoji panel\'s nine groups and order, less the fifteen not offered (the same picture as another)', () => {
+  it('MED-17: are one for each emoji, in the emoji panel\'s nine groups and order, less the fifteen not offered (the same picture as another)', () => {
     expect(STICKERS).toHaveLength(1834);
     expect(new Set(STICKERS).size).toBe(1834);
     expect(STICKER_PACKS.map((p) => vi.emojiGroups[p.key])).toEqual(['Mặt cười', 'Con người', 'Động vật và thiên nhiên', 'Đồ ăn và thức uống',
@@ -18,7 +18,7 @@ describe('stickers', () => {
     EMOJI_GROUPS.forEach((g, i) => expect(STICKER_PACKS[i]!.codes, g.key).toEqual(g.list.split(' ').map(stickerCode).filter((c) => !NOT_OFFERED.includes(c))));
   });
 
-  it('have a picture each, and every picture is a sticker offered or one of the fifteen still accepted (the server takes the pictures as its list)', () => {
+  it('MED-17: have a picture each, and every picture is a sticker offered or one of the fifteen still accepted (the server takes the pictures as its list)', () => {
     const pictures = [...PICTURES.keys()].sort();
     expect(pictures).toHaveLength(1849);
     expect(pictures).toEqual([...STICKERS, ...NOT_OFFERED].sort());
@@ -46,7 +46,7 @@ describe('stickers', () => {
     expect(stickerCode('🏳️‍🌈')).toBe('1f3f3_200d_1f308');
   });
 
-  it('still has every sticker that was ever offered, so a message already sent still draws', () => {
+  it('MED-11: still has every sticker that was ever offered, so a message already sent still draws', () => {
     const first48 = ['1f600', '1f604', '1f606', '1f605', '1f602', '1f923', '1f60a', '1f607', '1f609', '1f60d', '1f970', '1f618',
       '1f60b', '1f61c', '1f92a', '1f917', '1f92d', '1f914', '1f644', '1f60f', '1f634', '1f60e', '1f973', '1f97a',
       '1f622', '1f62d', '1f631', '1f633', '1f621', '1f624', '1f92f', '1f912', '1f44d', '1f44f', '1f64f', '1f44b',

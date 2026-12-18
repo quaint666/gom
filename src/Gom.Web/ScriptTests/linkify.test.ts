@@ -10,7 +10,7 @@ describe('linkify', () => {
     expect(linkify('')).toEqual([]);
   });
 
-  it('finds an address in the middle of a sentence and keeps the words around it', () => {
+  it('MSG-19: finds an address in the middle of a sentence and keeps the words around it', () => {
     expect(linkify('xem https://example.com/a?b=1#c nhé')).toEqual([
       { text: 'xem ' }, { text: 'https://example.com/a?b=1#c', url: 'https://example.com/a?b=1#c' }, { text: ' nhé' },
     ]);
@@ -28,7 +28,7 @@ describe('linkify', () => {
     expect(urls('(https://en.wikipedia.org/wiki/Gom_(chat))')).toEqual(['https://en.wikipedia.org/wiki/Gom_(chat)']);
   });
 
-  it('links www addresses as https, and only when they start a word', () => {
+  it('MSG-19: links www addresses as https, and only when they start a word', () => {
     expect(urls('www.example.com/trang')).toEqual(['https://www.example.com/trang']);
     expect(urls('thuwww.example.com')).toEqual([]);
   });
@@ -37,7 +37,7 @@ describe('linkify', () => {
     expect(urls('https://a.example/1 và http://b.example/2')).toEqual(['https://a.example/1', 'http://b.example/2']);
   });
 
-  it('never links anything but http and https', () => {
+  it('MSG-19: never links anything but http and https', () => {
     expect(urls('javascript:alert(1) và ftp://example.com và data:text/html,x và mailto:a@b.co')).toEqual([]);
     expect(safeUrl('javascript:alert(1)')).toBeNull();
     expect(safeUrl('file:///etc/passwd')).toBeNull();
@@ -52,7 +52,7 @@ describe('linkify', () => {
     expect(urls('http://localhost:5080 và https://intranet và https://')).toEqual([]);
   });
 
-  it('puts the message back exactly, whatever was or was not a link', () => {
+  it('MSG-19: puts the message back exactly, whatever was or was not a link', () => {
     for (const body of ['a https://example.com/x). b', 'dòng 1\nhttps://example.com\ndòng 3', 'https://example.com/ ', '  www.example.com  ']) {
       expect(joined(body)).toBe(body);
     }

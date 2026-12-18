@@ -54,7 +54,7 @@ describe('sign-in page', () => {
     expect(root.querySelectorAll('form').length).toBe(1);
   });
 
-  it('signs in and goes to the home page', async () => {
+  it('ACC-1: signs in and goes to the home page', async () => {
     const api = fakeApi({ signIn: vi.fn(async () => ok(user)) });
     const go = vi.fn();
     mountSignIn(root, api, go);
@@ -66,7 +66,7 @@ describe('sign-in page', () => {
     expect(go).toHaveBeenCalledWith('/');
   });
 
-  it('shows the wrong-password sentence in an alert and keeps what was typed', async () => {
+  it('UX-13: shows the wrong-password sentence in an alert and keeps what was typed', async () => {
     const api = fakeApi({ signIn: vi.fn(async () => fail('invalid_credentials', 401)) });
     const go = vi.fn();
     mountSignIn(root, api, go);
@@ -80,7 +80,7 @@ describe('sign-in page', () => {
     expect(go).not.toHaveBeenCalled();
   });
 
-  it('disables the button while waiting so a double tap sends one request', async () => {
+  it('UX-2: disables the button while waiting so a double tap sends one request', async () => {
     let release!: () => void;
     const api = fakeApi({ signIn: vi.fn(() => new Promise((resolve) => { release = () => resolve(ok(user)); })) });
     mountSignIn(root, api, vi.fn());
@@ -129,7 +129,7 @@ describe('sign-in page: two-step sign-in', () => {
     return { api, go };
   };
 
-  it('asks for the code after the right password, then signs in with the password and the code', async () => {
+  it('ACC-11: asks for the code after the right password, then signs in with the password and the code', async () => {
     const signIn = vi.fn().mockResolvedValueOnce(fail('code_required', 401)).mockResolvedValueOnce(ok(user));
     const { go } = start(signIn);
     await flush();
@@ -146,7 +146,7 @@ describe('sign-in page: two-step sign-in', () => {
     expect(go).toHaveBeenCalledWith('/');
   });
 
-  it('says so when the code is wrong, empties it, and lets the person go back to the password', async () => {
+  it('ACC-11: says so when the code is wrong, empties it, and lets the person go back to the password', async () => {
     const signIn = vi.fn().mockResolvedValueOnce(fail('code_required', 401)).mockResolvedValueOnce(fail('invalid_code', 401));
     const { go } = start(signIn);
     await flush();

@@ -32,7 +32,7 @@ describe('moving out', () => {
     expect(a.runs[0]!.cancel).toHaveBeenCalled();   // a kept element is not left where the animation ended
   });
 
-  it('goes at once when the device asks for less motion, or the browser cannot animate', () => {
+  it('UX-5: goes at once when the device asks for less motion, or the browser cannot animate', () => {
     media('(prefers-reduced-motion: reduce)');
     const a = animated();
     const done = vi.fn();
@@ -129,7 +129,7 @@ describe('a dialog closing', () => {
     expect(done).toHaveBeenCalledTimes(1);
   });
 
-  it('goes at once for less motion, for a dialog the browser already closed, and for none', () => {
+  it('UX-5: goes at once for less motion, for a dialog the browser already closed, and for none', () => {
     media('(prefers-reduced-motion: reduce)');
     const a = dialog();
     const d1 = vi.fn(); dismissDialog(a.el, d1);
@@ -174,7 +174,7 @@ describe('a phone\'s conversation opening and closing', () => {
     expect(document.documentElement.dataset.slide).toBe('out');
   });
 
-  it('just changes the page on a wide screen, for less motion, and where the browser has no view transitions', () => {
+  it('UX-5: just changes the page on a wide screen, for less motion, and where the browser has no view transitions', () => {
     const b = browser();
     const wide = vi.fn();
     media();

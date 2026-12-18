@@ -16,13 +16,13 @@ describe('a row menu\'s place', () => {
     expect(pop.style.getPropertyValue('--y')).toBe('151px');
   });
 
-  it('moves up just enough to stay on the screen when opened low down', () => {
+  it('CON-5: moves up just enough to stay on the screen when opened low down', () => {
     const pop = menuOf(120);
     placeMenu(pop, { x: 10, y: innerHeight - 20 });
     expect(pop.style.getPropertyValue('--y')).toBe(`${innerHeight - 120 - 8}px`);
   });
 
-  it('never goes above the top, even when taller than the screen', () => {
+  it('CON-5: never goes above the top, even when taller than the screen', () => {
     const pop = menuOf(innerHeight + 100);
     placeMenu(pop, { x: 10, y: 40 });
     expect(pop.style.getPropertyValue('--y')).toBe('8px');

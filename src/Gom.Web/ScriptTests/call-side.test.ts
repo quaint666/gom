@@ -95,7 +95,7 @@ const keys = (t: T) => [...t.host.querySelectorAll('[data-call-side] [data-call]
 const panel = (t: T) => t.host.querySelector('[data-call-side]');
 
 describe('the panel beside their screen, sideways', () => {
-  it('has their screen with a panel beside it', async () => {
+  it('CAL-24: has their screen with a panel beside it', async () => {
     const t = await watching({ sideways: true });
     expect(t.host.querySelector('.call-box.side .call-stage video')).not.toBeNull();
     expect(t.host.querySelector('.call-box.side')!.classList.contains('with-picture')).toBe(false);
@@ -206,7 +206,7 @@ describe('their screen while the call is minimised', () => {
     return t;
   }
 
-  it('says on the bar that they share, and offers to watch', async () => {
+  it('CAL-24: says on the bar that they share, and offers to watch', async () => {
     const t = await minimised();
     expect(bar(t)).toBe('Mẹ· 0:00');
     await theirScreen(t, true);
@@ -218,7 +218,7 @@ describe('their screen while the call is minimised', () => {
     expect(t.host.querySelectorAll('.call-bar button')).toHaveLength(1);
   });
 
-  it('opens the call, on their screen, when tapped', async () => {
+  it('CAL-24: opens the call, on their screen, when tapped', async () => {
     const t = await minimised();
     await theirScreen(t, true);
     opener(t).click();
@@ -235,7 +235,7 @@ describe('their screen while the call is minimised', () => {
     expect(opener(t).getAttribute('aria-label')).toBe('Quay lại cuộc gọi với Mẹ');
   });
 
-  it('says so on a computer too, and keeps the muted mark', async () => {
+  it('CAL-24: says so on a computer too, and keeps the muted mark', async () => {
     const t = await watching({ phone: false });
     await press(t, 'mute');
     await press(t, 'minimise');

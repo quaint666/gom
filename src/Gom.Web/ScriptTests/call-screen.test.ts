@@ -39,7 +39,7 @@ async function pickedUp(t: T) {
 }
 
 describe('screen sharing: the slot', () => {
-  it('offers two video slots only when the other side shows a screen', async () => {
+  it('CAL-12: offers two video slots only when the other side shows a screen', async () => {
     const t = desk();
     await answered(t);
     expect(t.peers[0]!.video.map((v) => v.direction)).toEqual(['sendrecv', 'sendrecv']);
@@ -54,7 +54,7 @@ describe('screen sharing: the slot', () => {
     expect(old.screens).toHaveLength(0);
   });
 
-  it('sends on the second video slot when the person called', async () => {
+  it('CAL-12: sends on the second video slot when the person called', async () => {
     const t = desk({ api: { getCall: vi.fn(async () => ok(info({ offer: SCREEN_OFFER }))) } });
     await pickedUp(t);
     expect(t.peers[0]!.video.map((v) => v.direction)).toEqual(['sendrecv', 'sendrecv']);
@@ -65,7 +65,7 @@ describe('screen sharing: the slot', () => {
 });
 
 describe('screen sharing: your screen', () => {
-  it('has no share button on a phone, without a screen picker, or before the call is answered', async () => {
+  it('CAL-12: has no share button on a phone, without a screen picker, or before the call is answered', async () => {
     const phone = desk({ phone: true });
     await answered(phone);
     expect(button(phone, 'share')).toBeNull();
@@ -82,7 +82,7 @@ describe('screen sharing: your screen', () => {
     expect(button(ringing, 'share')).toBeNull();
   });
 
-  it('claims, then sends the screen on the second slot', async () => {
+  it('CAL-12: claims, then sends the screen on the second slot', async () => {
     let claimed: (v: unknown) => void = () => undefined;
     const t = desk({ api: { callScreen: vi.fn(() => new Promise((resolve) => { claimed = resolve; })) } });
     await answered(t);
@@ -133,7 +133,7 @@ describe('screen sharing: your screen', () => {
     expect(button(t, 'share')!.textContent).toContain('Chia sẻ');
   });
 
-  it('says who is sharing when refused', async () => {
+  it('CAL-22: says who is sharing when refused', async () => {
     const t = desk({ api: { callScreen: vi.fn(async () => fail('screen_taken', 409)) } });
     await answered(t);
     await press(t, 'share');
@@ -179,7 +179,7 @@ describe('screen sharing: your screen', () => {
     expect(t.text()).not.toContain('Chưa chia sẻ màn hình nào');
   });
 
-  it('takes the "nothing was shared" line off by itself after 8 seconds, and shows it again for the next closed picker', async () => {
+  it('CAL-14: takes the "nothing was shared" line off by itself after 8 seconds, and shows it again for the next closed picker', async () => {
     const t = desk({ display: async (): Promise<MediaStream> => { throw new Error('no'); } });
     await answered(t);
     await press(t, 'share');
@@ -193,7 +193,7 @@ describe('screen sharing: your screen', () => {
     expect(t.text()).toContain('Chưa chia sẻ màn hình nào');
   });
 
-  it('does not start the time again when something else changes meanwhile, and starts it again when the picker is closed once more', async () => {
+  it('CAL-14: does not start the time again when something else changes meanwhile, and starts it again when the picker is closed once more', async () => {
     const t = desk({ display: async (): Promise<MediaStream> => { throw new Error('no'); } });
     await answered(t);
     await press(t, 'share');
@@ -211,7 +211,7 @@ describe('screen sharing: your screen', () => {
     expect(t.text()).not.toContain('Chưa chia sẻ màn hình nào');
   });
 
-  it('takes the "cannot" notes off by themselves too (a button that does nothing here), and clears them at once on the next press', async () => {
+  it('CAL-14: takes the "cannot" notes off by themselves too (a button that does nothing here), and clears them at once on the next press', async () => {
     const old = setup({ api: api(false) });
     await answered(old);
     await press(old, 'share');
@@ -316,7 +316,7 @@ describe('screen sharing: your screen', () => {
     expect(t.api.callScreen.mock.calls).toEqual([[ID, true], [ID, true]]);
   });
 
-  it('stops when the other side has taken over meanwhile', async () => {
+  it('CAL-12: stops when the other side has taken over meanwhile', async () => {
     const callScreen = vi.fn().mockResolvedValueOnce(ok(undefined)).mockResolvedValueOnce(fail('screen_taken', 409)).mockResolvedValue(ok(undefined));
     const t = desk({ api: { callScreen, getCall: vi.fn(async () => ok(info({ state: 'active', peerScreen: true }))) } });
     await answered(t);
@@ -328,7 +328,7 @@ describe('screen sharing: your screen', () => {
     expect(t.text()).toContain('Mẹ đang chia sẻ màn hình');
   });
 
-  it('lowers the camera while sharing and puts it back', async () => {
+  it('CAL-22: lowers the camera while sharing and puts it back', async () => {
     const t = desk();
     await answered(t, true);
     const limit = (slot: number) => t.peers[0]!.video[slot]!.parameters.encodings[0]!.maxBitrate;
@@ -355,7 +355,7 @@ describe('screen sharing: your screen', () => {
 });
 
 describe('screen sharing: their screen', () => {
-  it('greys the button while they share, and says who is sharing when pressed', async () => {
+  it('CAL-22: greys the button while they share, and says who is sharing when pressed', async () => {
     const t = desk();
     await answered(t);
     t.calls.frame({ kind: 'screen', id: ID, c: CHAT, on: true });
@@ -368,7 +368,7 @@ describe('screen sharing: their screen', () => {
     expect(t.text()).not.toContain('Mẹ đang chia sẻ màn hình');
   });
 
-  it('shows their screen only while the server says so', async () => {
+  it('CAL-12: shows their screen only while the server says so', async () => {
     const t = desk();
     await answered(t);
     const shown = () => (t.host.querySelector<HTMLVideoElement>('.call-picture')?.srcObject as unknown as { of: MediaStreamTrack } | undefined)?.of;
@@ -405,7 +405,7 @@ describe('screen sharing: the computer’s sound', () => {
     return t;
   }
 
-  it('mixes the computer’s sound into the voice while sharing', async () => {
+  it('CAL-12: mixes the computer’s sound into the voice while sharing', async () => {
     const t = await sharing();
     expect(t.mixes).toHaveLength(1);
     expect(t.mixes[0]!.mic).toBe(t.track);
@@ -435,7 +435,7 @@ describe('screen sharing: the computer’s sound', () => {
     expect(t.screens[0]!.sound!.stopped).toBe(true);
   });
 
-  it('keeps the computer’s sound when the microphone is muted', async () => {
+  it('CAL-22: keeps the computer’s sound when the microphone is muted', async () => {
     const t = await sharing();
     await press(t, 'mute');
     expect(t.track.enabled).toBe(false);   // silence into the mix
@@ -620,7 +620,7 @@ describe('screen sharing: the name and buttons over their screen', () => {
   const box = (t: T) => t.host.querySelector<HTMLElement>('.call-box[data-screen]')!;
   const idle = (t: T) => box(t).hasAttribute('data-idle');
 
-  it('shows them at first, fades them after a few seconds of nothing, and shows them again at the pointer, a key or the focus', async () => {
+  it('CAL-26: shows them at first, fades them after a few seconds of nothing, and shows them again at the pointer, a key or the focus', async () => {
     expect(CONTROLS_MS).toBe(3000);
     const t = await theirScreen();
     expect(idle(t)).toBe(false);
@@ -636,7 +636,7 @@ describe('screen sharing: the name and buttons over their screen', () => {
     }
   });
 
-  it('starts the wait again at each move, so they stay while the pointer is moving (the wait of an earlier move does not fade them)', async () => {
+  it('CAL-26: starts the wait again at each move, so they stay while the pointer is moving (the wait of an earlier move does not fade them)', async () => {
     const t = await theirScreen();
     const move = () => t.host.dispatchEvent(new Event('pointermove', { bubbles: true }));
     move();
@@ -648,7 +648,7 @@ describe('screen sharing: the name and buttons over their screen', () => {
     expect(idle(t)).toBe(true);
   });
 
-  it('shows them for a new note, which lies over the picture, and fades them again after it', async () => {
+  it('CAL-26: shows them for a new note, which lies over the picture, and fades them again after it', async () => {
     const t = await theirScreen();
     await t.pass(CONTROLS_MS + 100);
     expect(idle(t)).toBe(true);

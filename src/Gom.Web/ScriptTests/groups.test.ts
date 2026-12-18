@@ -41,7 +41,7 @@ describe('new group page', () => {
   const api = (extra = {}) => fakeApi({ me: vi.fn(async () => ok(me)), friends: vi.fn(async () => ok(friends)), ...extra });
   const check = (gomId: string) => { const box = root.querySelector<HTMLInputElement>(`input[type="checkbox"][value="${gomId}"]`)!; box.checked = true; box.dispatchEvent(new Event('change', { bubbles: true })); };
 
-  it('sends a signed-out visitor to sign in', async () => {
+  it('ACC-17: sends a signed-out visitor to sign in', async () => {
     const go = vi.fn();
     mountNewGroup(root, fakeApi(), go);
     await flush();
@@ -60,7 +60,7 @@ describe('new group page', () => {
     expect(other.querySelector('[data-picked]')).toBeNull();   // nobody counted as picked either
   });
 
-  it('offers your friends as labelled checkboxes and a name field', async () => {
+  it('GRP-1: offers your friends as labelled checkboxes and a name field', async () => {
     mountNewGroup(root, api(), vi.fn());
     await flush();
     const boxes = [...root.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
@@ -91,7 +91,7 @@ describe('new group page', () => {
     expect(a.createGroup).toHaveBeenCalledWith('Nhà', ['minh', 'lan']);
   });
 
-  it('makes the group from the name and the friends picked, then opens it', async () => {
+  it('GRP-1: makes the group from the name and the friends picked, then opens it', async () => {
     const go = vi.fn();
     const a = api({ createGroup: vi.fn(async () => ok({ id: G })) });
     mountNewGroup(root, a, go);
@@ -106,7 +106,7 @@ describe('new group page', () => {
     expect(go).toHaveBeenCalledWith(`/c/${G}`);
   });
 
-  it('sends once even if the button is pressed twice while waiting', async () => {
+  it('UX-2: sends once even if the button is pressed twice while waiting', async () => {
     let finish: (r: unknown) => void = () => undefined;
     const a = api({ createGroup: vi.fn(() => new Promise((resolve) => { finish = resolve; })) });
     mountNewGroup(root, a, vi.fn());
@@ -119,7 +119,7 @@ describe('new group page', () => {
     finish(ok({ id: G }));
   });
 
-  it('does not send without a name or without anybody picked, and says why', async () => {
+  it('GRP-1: does not send without a name or without anybody picked, and says why', async () => {
     const a = api({ createGroup: vi.fn(async () => ok({ id: G })) });
     mountNewGroup(root, a, vi.fn());
     await flush();

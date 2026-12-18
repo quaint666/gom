@@ -16,7 +16,7 @@ describe('settings page', () => {
     return fakeApi({ me: vi.fn(async () => ok(me)), sessions: vi.fn(async () => ok(sessions)), ...extra });
   }
 
-  it('lists the devices and marks this one, with an end button only on the others', async () => {
+  it('ACC-8: lists the devices and marks this one, with an end button only on the others', async () => {
     mountSettings(root, api(), vi.fn());
     await flush();
     const rows = [...root.querySelectorAll('[data-session]')];
@@ -27,7 +27,7 @@ describe('settings page', () => {
     expect(rows[1]!.querySelector('button')).not.toBeNull();
   });
 
-  it('ends another session and reloads the list', async () => {
+  it('ACC-8: ends another session and reloads the list', async () => {
     const a = api();
     mountSettings(root, a, vi.fn());
     await flush();
@@ -59,7 +59,7 @@ describe('settings page', () => {
     expect(ownerRoot.querySelector('a[href="/settings/storage"]')).not.toBeNull();
   });
 
-  it('goes to sign-in when the session is gone', async () => {
+  it('ACC-17: goes to sign-in when the session is gone', async () => {
     const go = vi.fn();
     mountSettings(root, fakeApi({ me: vi.fn(async () => fail('unauthorized', 401)) }), go);
     await flush();

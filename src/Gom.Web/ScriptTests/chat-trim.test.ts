@@ -7,18 +7,18 @@ const many = (n: number): ChatMessage[] => Array.from({ length: n }, (_, i) => (
 }));
 
 describe('trimmedToNewest', () => {
-  it('writes out its limits: 300 kept, trimmed 100 past that', () => {
+  it('MSG-39: writes out its limits: 300 kept, trimmed 100 past that', () => {
     expect(KEEP_NEWEST).toBe(300);
     expect(TRIM_SLACK).toBe(100);
   });
 
-  it('leaves a thread alone until it is 100 past what it keeps', () => {
+  it('MSG-39: leaves a thread alone until it is 100 past what it keeps', () => {
     expect(trimmedToNewest(many(0))).toBeNull();
     expect(trimmedToNewest(many(300))).toBeNull();
     expect(trimmedToNewest(many(400))).toBeNull();
   });
 
-  it('keeps the newest 300 once it is past that, without changing what it was given', () => {
+  it('MSG-39: keeps the newest 300 once it is past that, without changing what it was given', () => {
     const all = many(401);
     const kept = trimmedToNewest(all)!;
     expect(kept).toHaveLength(300);
