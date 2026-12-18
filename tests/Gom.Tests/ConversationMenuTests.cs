@@ -65,6 +65,7 @@ public class ConversationMenuTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- pin to the top
 
     [Fact]
+    [Trait("Requirement", "MSG-47")]
     public async Task A_pinned_conversation_comes_first_for_you_alone_and_unpinning_puts_it_back()
     {
         var t = await NewTeam();
@@ -86,6 +87,7 @@ public class ConversationMenuTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-47")]
     public async Task A_new_pin_goes_after_the_others_and_pinning_again_changes_nothing()
     {
         var (a, ca) = await app.Member();
@@ -137,6 +139,7 @@ public class ConversationMenuTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-47")]
     public async Task At_most_four_are_pinned()
     {
         var (a, ca) = await app.Member();
@@ -151,6 +154,7 @@ public class ConversationMenuTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- mark unread
 
     [Fact]
+    [Trait("Requirement", "MSG-47")]
     public async Task Marking_unread_is_a_mark_of_your_own_that_never_moves_your_read_position_and_reading_clears_it()
     {
         var t = await NewTeam();
@@ -170,6 +174,7 @@ public class ConversationMenuTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-47")]
     public async Task Writing_in_it_clears_your_mark_and_the_switch_can_clear_it_too()
     {
         var t = await NewTeam();
@@ -185,6 +190,7 @@ public class ConversationMenuTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- hide until something new
 
     [Fact]
+    [Trait("Requirement", "MSG-47")]
     public async Task A_hidden_conversation_is_out_of_view_until_someone_says_something_and_a_notice_does_not_bring_it_back()
     {
         var t = await NewTeam();
@@ -202,6 +208,7 @@ public class ConversationMenuTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-47")]
     public async Task Showing_it_again_brings_it_back_at_once()
     {
         var t = await NewTeam();
@@ -213,6 +220,7 @@ public class ConversationMenuTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- delete for me
 
     [Fact]
+    [Trait("Requirement", "MSG-47")]
     public async Task Deleting_a_conversation_for_yourself_empties_it_for_you_alone_and_what_comes_after_is_seen()
     {
         var t = await NewTeam();
@@ -242,6 +250,7 @@ public class ConversationMenuTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-47")]
     public async Task What_was_deleted_for_you_cannot_be_searched_pinned_reacted_to_answered_or_fetched()
     {
         var t = await NewTeam();
@@ -259,6 +268,7 @@ public class ConversationMenuTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-47")]
     public async Task Your_other_devices_are_told_and_later_changes_to_what_you_deleted_reach_you_no_more()
     {
         var t = await NewTeam();

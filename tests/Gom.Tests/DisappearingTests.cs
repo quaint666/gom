@@ -15,6 +15,7 @@ public class DisappearingTests(AppFixture app) : IClassFixture<AppFixture>
     private static readonly HttpMethod Put = HttpMethod.Put, Get = HttpMethod.Get, Post = HttpMethod.Post;
 
     [Fact]
+    [Trait("Requirement", "MSG-46")]
     public void The_lengths_offered_are_H_s_eight_and_the_page_gets_them()
     {
         Assert.Equal([900, 1800, 3600, 10800, 21600, 43200, 86400, 604800], Disappearing.Choices);
@@ -64,6 +65,7 @@ public class DisappearingTests(AppFixture app) : IClassFixture<AppFixture>
     private static string? Error(JsonElement json) => json.GetProperty("error").GetString();
 
     [Fact]
+    [Trait("Requirement", "MSG-46")]
     public async Task Either_friend_sets_it_in_a_one_to_one_chat_and_a_line_says_who_and_how_long()
     {
         var p = await Pair();
@@ -89,6 +91,7 @@ public class DisappearingTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-46")]
     public async Task Only_the_lengths_offered_and_in_a_group_only_the_leader_and_deputies()
     {
         var g = await Group();
@@ -105,6 +108,7 @@ public class DisappearingTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-46")]
     public async Task A_message_gets_its_deadline_when_sent_and_keeps_it_when_the_setting_changes()
     {
         var p = await Pair();
@@ -129,6 +133,7 @@ public class DisappearingTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-46")]
     public async Task The_job_deletes_a_message_for_good_at_its_deadline_with_its_reactions_and_pins_and_never_the_notices()
     {
         var p = await Pair();

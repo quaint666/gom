@@ -32,6 +32,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - ACC-16  After signing in, a page MUST go only to a path on this site (`?next=`), never to another address. (D 2026-11-24)
 - ACC-17  A page that needs a person MUST send a signed-out visitor to sign-in and bring them back to the same place afterwards; the server MUST do it at once for Chats, Contacts and Settings, so no empty page shows first. A signed-in person opening sign-in MUST be sent to where they were headed. An address that is no page MUST go to `/`. (D 2026-11-24, D 2026-12-09)
 - ACC-18  A person who asked to join and is not yet let in MUST see only the waiting screen, whatever page they open, and MUST be able to take the request back. (D 2026-11-25)
+- ACC-19  A person MAY write a "Giới thiệu" of up to 200 characters on up to 5 lines, and MAY take it away. (H 2026-12-18)
 
 ## INV — Invites and joining
 
@@ -80,6 +81,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - GRP-13  Disbanding a group (also the last leader leaving, or the owner deleting an empty one) MUST close it at once in one short step (members, bans, requests, pins and links go; it leaves every list; sends to it are refused with a not-found, not an error) and MUST then delete its messages 5,000 at a time, so no send and no other request is held up. (D 2026-11-28)
 - GRP-14  A group's information MUST be edited in place: rename, add people (only friends not yet inside), remove (with "do not let back"), hand over and leave MUST be dialogs over the panel. A dangerous action (remove, block, leave, delete) MUST ask first and MUST be drawn in red. (D 2026-11-29)
 - GRP-15  A closed group MUST be purged in the background (messages 5,000 at a time, files after each batch's commit, the row last), at the time it is closed, at server start and every five minutes, so that a restart only delays it; a closed group MUST be off the owner's storage page and a trim MUST NOT be able to name it. (D 2026-12-02)
+- GRP-16  One announcement channel MUST have every member in it and come first in each list. Only the owner MUST be able to write in it; members read and react. It MUST NOT show anyone who else is in it. (H 2026-12-18)
 
 ## MSG — Messages
 
@@ -128,6 +130,8 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - MSG-43  While a person is reading further up, a new message MUST NOT move what they see; a button MUST say how many are new and go to them. (H 2026-12-17)
 - MSG-44  Sending a message MUST take the conversation to the newest. (H 2026-12-17)
 - MSG-45  Loading older messages MUST keep the message being read where it is. (H 2026-12-17)
+- MSG-46  Messages MAY disappear: in a one-to-one chat either friend, in a group the leader or a deputy, MAY set one of eight lengths, and a line MUST say who did. A message MUST keep the deadline it was sent with, and is then deleted for good. (H 2026-12-18)
+- MSG-47  A person MAY pin up to four conversations, mark one unread, hide it until something new is said in it, or delete it for themself; each MUST change their own view only. (H 2026-12-18)
 
 ## DLV — Live delivery
 
@@ -201,7 +205,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - NOT-11  The Android app's notifications MUST come as data only through FCM: the app MUST fetch the words from the server at the person's level, so that Google never sees a name or words. (D 2026-11-26)
 - NOT-12  A missed call MUST notify the person called on every device even when the conversation is muted. A declined or answered call MUST notify nobody. (D 2026-11-25, D 2026-11-26)
 - NOT-13  The owner's devices MUST be told of a request to join and of a contact message, and MUST NOT be sent their words. (D 2026-11-25, D 2026-11-26)
-- NOT-14  A notification job MUST be queued only after the commit, MUST go to members except the writer who are not muted, joined before the message and have a live session, and MUST NOT be retried; a full queue MUST drop the notification, never the send; a device whose push service says it is gone (404, 410) MUST be forgotten. (architecture §5.3, §7.15)
+- NOT-14  A message notification job MUST be queued only after the commit, MUST go to members except the writer who are not muted, joined before the message and have a live session, and MUST NOT be retried; a full queue MUST drop the notification, never the send; a device whose push service says it is gone (404, 410) MUST be forgotten. (architecture §5.3, §7.15)
 - NOT-15  A device that cannot get notifications and has none set up (blocked, unsupported, or not yet on the Home Screen) MUST say why, and show no switch. (H 2026-12-17)
 
 ## CON — Contacts
@@ -229,7 +233,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - MED-11  A sticker MUST be a whole message: a code from a fixed list the server knows, no words and no files. It MUST NOT be editable or copyable, and MUST be answerable, forwardable, pinnable, reactable and recallable. A sticker once offered and later withdrawn MUST still be accepted and drawn. (D 2026-11-25)
 - MED-12  A message of one to three emoji and nothing else MUST be drawn large without a bubble. (D 2026-11-25)
 - MED-13  A profile or group picture MUST be a JPEG, PNG or WebP, turned upright, cropped to the square the person chose (a small one of 256 px and a larger one of at most 1080 px), stored without the original's metadata; a moving GIF or WebP of at most 1 MB MUST be accepted, kept as sent, with a still square of its first frame, and MUST move in the small round ones too unless the device asks for less motion. A cover MUST be a still picture (a moving one is refused), cut to 8:3. A picture MUST be shown only to the person, their friends and people they share a conversation with. (D 2026-12-04, replaces D 2026-11-26)
-- MED-14  [superseded by MED-16, D 2026-12-08] The owner alone made sticker packs, and could show a pack to chosen people only. Kept so that a test naming it fails loudly; a sticker already sent MUST still show to all. (D 2026-11-28)
+- MED-14  [no test: superseded by MED-16] [superseded by MED-16, D 2026-12-08] The owner alone made sticker packs, and could show a pack to chosen people only. Kept so that a test naming it fails loudly; a sticker already sent MUST still show to all. (D 2026-11-28)
 - MED-15  A picture, a moving picture and a video MUST keep their place before they load (their shape known from the server's width and height) so that a chat opens at its newest message even when a picture above loads late. (D 2026-11-28)
 - MED-16  Anyone MAY make sticker packs from their own pictures, without approval. Others find a pack by being sent one and choose to save it, hide it or leave it. The owner MUST see every pack and MAY remove one; the owner MUST NOT choose who gets which. A sticker whose pack was removed MUST still draw where it was sent. (D 2026-12-08, supersedes MED-14)
 - MED-17  Every emoji MUST have a sticker, from one list (the emoji list) and exactly the pictures the server holds; the server MUST accept only those and a custom pack's. (D 2026-12-01)
@@ -309,8 +313,8 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - PLT-12  A desktop notification MUST be for a message that is new here, from someone else, not being read and not muted; its body MUST be escaped and stripped of control and text-reordering marks. What it says and what closing the window does MUST be the person's choice on that computer, in Settings. (D 2026-12-15)
 - PLT-13  The Linux app MUST NOT send anything by itself: its log MUST NOT hold message words, names or addresses, and "Report a problem" MUST only open its folder and the issue page. (D 2026-12-16)
 - PLT-14  The Linux app MUST be got from the GitHub release (deb, rpm) or from the signed apt, dnf and pacman repository, and Settings MUST say when the app is older than the server's release. (D 2026-12-17, D 2026-12-16)
-- PLT-15  Release numbers MUST be semantic and one for the whole repository; a major MUST be for what people or operations must act on (a complete redesign of the look is one); every release MUST go to Google Play. (D 2026-11-26, D 2026-12-07, H 2026-12-17)
-- PLT-16  Gom MUST be licensed under the AGPL, version 3 or later. (D 2026-12-02)
+- PLT-15  [no test: how releases are numbered and sent, not what Gom does] Release numbers MUST be semantic and one for the whole repository; a major MUST be for what people or operations must act on (a complete redesign of the look is one); every release MUST go to Google Play. (D 2026-11-26, D 2026-12-07, H 2026-12-17)
+- PLT-16  [no test: the licence file, not behaviour] Gom MUST be licensed under the AGPL, version 3 or later. (D 2026-12-02)
 - PLT-17  The Android app MUST show its own screen when Gom cannot be reached, with two cases (no network, or a network with no answer), try again by itself after 1, 5, 15 and then every 60 seconds, at once when a network returns, never in the background. Back MUST go to the page before inside the web view, and the page's own overlays take it first. (android.md; D 2026-12-10)
 - PLT-18  An Android release MUST be signed with the upload key from the build machine's properties, never in the repository; uploads MUST go only to Play's testing tracks, never production; and after the shrink rules or WebRTC change, a call on a shrunk build MUST be tried. (android.md; D 2026-12-10)
 - PLT-19  The Linux app MUST hide to the tray or quit on closing as the person chose (asking once), start at login only when chosen (off by default), and never replace or remove an autostart file Gom did not write. Its window MUST be sandboxed, with no Node. (desktop.md; D 2026-12-15)
@@ -322,11 +326,11 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 ## OPS — Running Gom
 
 - OPS-1  Gom MUST ship as one image built from the Dockerfile, tagged with the commit and never `latest`, with base images pinned by tag and digest. (D 2026-11-24)
-- OPS-2  Backups MUST cover the database and the uploads together and MUST be restore-tested by a script; backups MUST be encrypted, every copy, where it rests (H, 2026-12-17: D 2026-12-03 records that some copies are not yet; that is a gap against this line, not an exception). Backups run outside this repository, which does not check them. (D 2026-11-24, D 2026-12-03)
+- OPS-2  [no test: backups run outside this repository] Backups MUST cover the database and the uploads together and MUST be restore-tested by a script; backups MUST be encrypted, every copy, where it rests (H, 2026-12-17: D 2026-12-03 records that some copies are not yet; that is a gap against this line, not an exception). Backups run outside this repository, which does not check them. (D 2026-11-24, D 2026-12-03)
 - OPS-3  The app MUST NOT start with a wiring mistake (services are validated at start in every environment), without an uploads path, or without the key that opens the stored two-step keys. (D 2026-12-05)
 - OPS-4  Metrics MUST be off unless a port is set, then served at `/metrics` on that port alone. (D 2026-12-05)
-- OPS-5  A migration baseline MUST be run once by hand before the squashed release is deployed. (D 2026-12-10)
-- OPS-6  CodeQL MUST run; Dependabot MUST open one pull request a week per package system and nothing MUST merge by itself. (D 2026-11-24, D 2026-11-30)
+- OPS-5  [no test: a step run once by hand] A migration baseline MUST be run once by hand before the squashed release is deployed. (D 2026-12-10)
+- OPS-6  [no test: settings of the repository on GitHub] CodeQL MUST run; Dependabot MUST open one pull request a week per package system and nothing MUST merge by itself. (D 2026-11-24, D 2026-11-30)
 - OPS-7  The privacy page MUST say what depends on the server only from its configuration (the proxy, how long backups keep deleted data). (D 2026-12-03)
 - OPS-8  Upgrading MUST keep every person, conversation and message. (H 2026-12-17)
 

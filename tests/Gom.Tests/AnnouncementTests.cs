@@ -37,6 +37,7 @@ public class AnnouncementTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-16")]
     public async Task The_channel_is_made_once_and_has_every_member_in_it_but_not_a_waiting_request_or_a_deleted_account()
     {
         var first = await Channel();
@@ -60,6 +61,7 @@ public class AnnouncementTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-16")]
     public async Task It_comes_first_in_everyones_list_before_a_pinned_chat_and_is_never_hidden()
     {
         var (a, ca) = await app.Member(); var (b, _) = await app.Member();
@@ -80,6 +82,7 @@ public class AnnouncementTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-16")]
     public async Task Only_the_owner_writes_in_it_and_everyone_else_is_told_so()
     {
         var channel = await Channel();
@@ -135,6 +138,7 @@ public class AnnouncementTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-16")]
     public async Task A_member_reads_all_of_it_and_reacts_but_nobody_answers_a_message()
     {
         var channel = await Channel();
@@ -176,6 +180,7 @@ public class AnnouncementTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-16")]
     public async Task A_request_to_join_is_in_it_once_the_owner_approves_and_not_before()
     {
         await Channel();
@@ -238,6 +243,7 @@ public class AnnouncementTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-16")]
     public async Task There_is_never_a_second_announcement_channel()
     {
         await Channel();
@@ -309,6 +315,7 @@ public class AnnouncementTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-16")]
     public async Task The_channel_shows_nobody_who_else_is_in_it()
     {
         var s = await Strangers();
@@ -324,6 +331,7 @@ public class AnnouncementTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-16")]
     public async Task Sharing_only_the_channel_opens_nobodys_card_or_picture_and_asks_nobody_to_be_friends()
     {
         var s = await Strangers();
@@ -346,6 +354,7 @@ public class AnnouncementTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-16")]
     public async Task Reading_the_channel_tells_nobody_live()
     {
         var s = await Strangers();

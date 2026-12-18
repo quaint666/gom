@@ -18,6 +18,7 @@ public class AboutTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Theory]
+    [Trait("Requirement", "ACC-19")]
     [InlineData("  Thích cà phê sáng.  ", "Thích cà phê sáng.")]
     [InlineData("một\r\nhai\nba", "một\nhai\nba")]
     [InlineData("1\n2\n3\n4\n5", "1\n2\n3\n4\n5")]
@@ -32,6 +33,7 @@ public class AboutTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-19")]
     public async Task Two_hundred_characters_are_taken_and_one_more_is_not()
     {
         var (_, ca) = await app.Member();
@@ -43,6 +45,7 @@ public class AboutTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Theory]
+    [Trait("Requirement", "ACC-19")]
     [InlineData("1\n2\n3\n4\n5\n6")]        // six lines
     [InlineData("a\u0007b")]                // a control character
     [InlineData("a\u202Eb")]                // turns the writing around
@@ -64,6 +67,7 @@ public class AboutTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Theory]
+    [Trait("Requirement", "ACC-19")]
     [InlineData(null)]
     [InlineData("")]
     [InlineData("  \n ")]
