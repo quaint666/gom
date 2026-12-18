@@ -53,8 +53,8 @@ export function createTray(page: Page, chat: TrayContext) {
           {i.state === 'converting' ? <progress max={1} value={i.progress} aria-label={say.chat.preparingVideo(i.name)} data-tray-converting="" /> : null}
           {i.state === 'uploading' || i.state === 'waiting' ? <progress max={1} value={i.state === 'waiting' ? 0 : i.progress} aria-label={say.chat.uploading(i.name)} /> : null}
           {i.state === 'failed' ? <div class="tray-err" role="alert">{i.error ? errorText(i.error) : say.chat.uploadFailed}
-            <button class="btn secondary small" type="button" data-tray-retry="" onClick={() => retryTray(i)}>{say.common.retry}</button></div> : null}
-          <button class="ib tray-x" type="button" data-tray-remove="" aria-label={say.chat.removeFile(i.name)} onClick={() => { t.tray = t.tray.filter((x) => x !== i); update(); }}>{icons.close()}</button>
+            <button class="btn secondary small" type="button" data-tray-retry="" onClick={() => retryTray(i.key)}>{say.common.retry}</button></div> : null}
+          <button class="ib tray-x" type="button" data-tray-remove="" aria-label={say.chat.removeFile(i.name)} onClick={() => { t.tray = t.tray.filter((x) => x.key !== i.key); update(); }}>{icons.close()}</button>
         </div>))}
     </div>
   );
@@ -86,43 +86,50 @@ export function createTray(page: Page, chat: TrayContext) {
       if (t.tray.filter((i) => i.state === 'uploading' || i.state === 'converting').length >= UPLOADS_AT_ONCE) return;
       const next = t.tray.find((i) => i.state === 'waiting');
       if (next === undefined) return;
-      void uploadOne(id, t, next);
+      void uploadOne(id, t, next.key);
     }
   }
 
+  /** The item as it is now, or undefined once it was taken out. */
+  const held = (t: Thread, key: number): Readonly<TrayItem> | undefined => t.tray.find((i) => i.key === key);
+
+  /** Puts the changed item in the old one's place. One taken out stays out. */
+  const change = (t: Thread, key: number, changes: Partial<TrayItem>): void => { t.tray = t.tray.map((i) => i.key === key ? { ...i, ...changes } : i); };
+
   /**
-   * Progress for a tray item: the bar moves in steps of a twentieth. Each step draws the whole page again (every message on screen),
-   * and an upload or a video being made smaller reports far more often than that.
+   * Progress for a tray item: the bar moves in steps of a twentieth. Each step draws the whole page again, and an upload or a video being
+   * made smaller reports far more often than that.
    */
-  const progressOf = (item: TrayItem) => (fraction: number): void => {
-    const step = Math.floor(fraction * PROGRESS_STEPS);
-    const was = Math.floor(item.progress * PROGRESS_STEPS);
-    item.progress = fraction;
-    if (step !== was) update();
+  const progressOf = (t: Thread, key: number) => (fraction: number): void => {
+    const was = held(t, key);
+    if (was === undefined) return;
+    change(t, key, { progress: fraction });
+    if (Math.floor(fraction * PROGRESS_STEPS) !== Math.floor(was.progress * PROGRESS_STEPS)) update();
   };
 
-  async function uploadOne(id: string, t: Thread, item: TrayItem): Promise<void> {
-    if (!item.prepared && isVideoFile(item.file!)) {
-      if (!await prepare(item)) { pumpTray(id); return; }
-      if (!t.tray.includes(item)) { pumpTray(id); return; }
+  async function uploadOne(id: string, t: Thread, key: number): Promise<void> {
+    const chosen = held(t, key)!;
+    if (!chosen.prepared && isVideoFile(chosen.file!)) {
+      if (!await prepare(t, key)) { pumpTray(id); return; }
+      if (held(t, key) === undefined) { pumpTray(id); return; }
     }
-    item.state = 'uploading';
-    item.progress = 0;
+    change(t, key, { state: 'uploading', progress: 0 });
     update();
-    const result = await api.upload(id, item.file!, progressOf(item));
-    if (!t.tray.includes(item)) { pumpTray(id); return; }   // taken out while it was going up
+    const result = await api.upload(id, held(t, key)!.file!, progressOf(t, key));
+    const item = held(t, key);
+    if (item === undefined) { pumpTray(id); return; }   // taken out while it was going up
     // A video's still picture follows it; without one it still plays (it shows nothing until then).
     if (result.ok && result.data.kind === 'video' && item.poster) await api.setPoster(result.data.id, item.poster);
     if (result.ok && item.voice) {
-      t.tray = t.tray.filter((x) => x !== item);
+      t.tray = t.tray.filter((x) => x.key !== key);
       update();
       pumpTray(id);
       await chat.post(id, { body: '', attachments: [result.data] });
       return;
     }
-    if (result.ok) { item.state = 'done'; item.attachment = result.data; item.file = null; delete item.error; }
+    if (result.ok) change(t, key, { state: 'done', attachment: result.data, file: null, error: undefined });
     else if (result.error === 'unauthorized') { chat.signIn(); return; }
-    else { item.state = 'failed'; item.error = result; }
+    else change(t, key, { state: 'failed', error: result });
     update();
     pumpTray(id);
   }
@@ -133,36 +140,31 @@ export function createTray(page: Page, chat: TrayContext) {
    * fails here, before any upload.
    * False when it failed.
    */
-  async function prepare(item: TrayItem): Promise<boolean> {
-    const original = item.file!;
-    item.state = 'converting';
-    item.progress = 0;
+  async function prepare(t: Thread, key: number): Promise<boolean> {
+    const original = held(t, key)!.file!;
+    change(t, key, { state: 'converting', progress: 0 });
     update();
     let ready: PreparedVideo | null = null;
-    try { ready = await deps.prepareVideo?.(original, progressOf(item), limits().videoBytes) ?? null; } catch { ready = null; }
-    item.prepared = true;
-    if (ready !== null) {
-      item.file = new File([ready.video], mp4Name(original.name), { type: 'video/mp4' });
-      item.poster = ready.poster;
-      if (ready.poster !== null) item.preview = await asDataUrl(ready.poster);
-    }
-    if (item.file!.size > limits().videoBytes) {
-      item.state = 'failed';
-      item.error = { ok: false, status: 413, error: 'video_too_large' };
-      item.file = original;
-      item.prepared = false;   // a retry tries the device again
+    try { ready = await deps.prepareVideo?.(original, progressOf(t, key), limits().videoBytes) ?? null; } catch { ready = null; }
+    const file = ready === null ? original : new File([ready.video], mp4Name(original.name), { type: 'video/mp4' });
+    const preview = ready?.poster ? await asDataUrl(ready.poster) : undefined;
+    if (file.size > limits().videoBytes) {
+      // A retry tries the device again.
+      change(t, key, { state: 'failed', error: { ok: false, status: 413, error: 'video_too_large' }, file: original, prepared: false, ...(preview === undefined ? {} : { preview }) });
       update();
       return false;
     }
+    change(t, key, { prepared: true, file, poster: ready?.poster ?? null, ...(preview === undefined ? {} : { preview }) });
     return true;
   }
 
-  function retryTray(item: TrayItem): void {
-    if (item.file === null) return;
-    item.state = 'waiting'; delete item.error;
+  function retryTray(key: number): void {
+    const t = chat.openId();
+    const item = t === null ? undefined : held(chat.thread(t), key);
+    if (t === null || item === undefined || item.file === null) return;
+    change(chat.thread(t), key, { state: 'waiting', error: undefined });
     update();
-    const open = chat.openId();
-    if (open !== null) pumpTray(open);
+    pumpTray(t);
   }
 
   return {

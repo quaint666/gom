@@ -30,6 +30,7 @@ import { createForward } from '../chat/forward.js';
 import { createPersonCard } from '../chat/personcard.js';
 import { createScroller } from '../chat/scroller.js';
 import { createPageState, createThread } from '../chat/store.js';
+import { createComposer } from '../chat/composer.js';
 import { createStickerPack } from '../chat/stickerpack.js';
 import { createSearch } from '../chat/search.js';
 import { createVoiceBar } from '../chat/voicebar.js';
@@ -46,7 +47,6 @@ import { storedPattern } from '../theme.js';
 import { limits } from '../limits.js';
 import { say } from '../say.js';
 import { mountWaiting } from './waiting.js';
-import { rememberSticker } from '../stickers.js';
 import type { Calls } from '../calls/call.js';
 import type { AppShare } from '../app.js';
 import { rememberAppCalls } from '../calls/here.js';
@@ -99,8 +99,6 @@ const COPY_NOTE_MS = 2000;
 export { isVideoFile, playLength, type PreparedVideo };
 
 const CONVERSATION_PATH = /^\/c\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
-/** How long the microphone ignores a tap after the send button was in its place. */
-const MIC_AFTER_SEND_MS = 500;
 
 /** The signed-in start page: the list of conversations and, beside it (or instead of it on a phone), the open thread. */
 export function mountChat(root: HTMLElement, api: Api, go: (path: string) => void, deps: ChatDeps): void {
@@ -113,7 +111,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   let drafts: ReturnType<NonNullable<ChatDeps['drafts']>> | null = null;
   let live: LiveControl | null = null;
   const scroller = createScroller(root, deps.timer);
-  const closeAttach = (): void => { state.attachOpen = false; update(); };
   /** Contacts' "Thông tin nhóm" arrives as `/c/<id>?card=1`: the group's card opens once the list says it is a group. */
   let wantCard = typeof location !== 'undefined' && new URLSearchParams(location.search).has('card');
   /** Contacts opens a chat straight into a call (`?call=1`) or its information (`?info=1`, `?info=media` for the pictures and files). Done once the chat is known. */
@@ -129,7 +126,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   /** Loaded threads that were not on screen when the line came back: they catch up when next opened. */
   const behind = new Set<string>();
   const page: Page = { root, api, deps, update: () => update(), fail: (failure) => handleFailure(failure) };
-  const picker = createPicker(page, { openId: () => state.openId, setDraft: (id, text) => setDraft(id, text), sendSticker: (id, code) => void sendSticker(id, code), manage: () => go('/settings/mystickers'), edit: (pack) => go(`/settings/mystickers?pack=${encodeURIComponent(pack)}`) });
+  const picker = createPicker(page, { openId: () => state.openId, setDraft: (id, text) => composer.setDraft(id, text), sendSticker: (id, code) => void composer.sendSticker(id, code), manage: () => go('/settings/mystickers'), edit: (pack) => go(`/settings/mystickers?pack=${encodeURIComponent(pack)}`) });
   const pushOffer = createPushOffer(page);
   const voice = createVoiceBar(page, {
     thread: (id) => threadOf(id), closePanels: () => picker.close(), note: (words) => { state.notice = words; },
@@ -137,7 +134,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   });
   const mentions = createMentions(page, {
     openId: () => state.openId, chat: (id) => chatOf(id), members: (id) => state.people.get(id), loadMembers: (id) => void loadPeople(id),
-    setDraft: (id, text) => setDraft(id, text), picture: (conversation, userId) => memberPicture(conversation, userId),
+    setDraft: (id, text) => composer.setDraft(id, text), picture: (conversation, userId) => memberPicture(conversation, userId),
   });
   const typing = createTyping(page, { me: () => state.me, openId: () => state.openId, kind: (id) => chatOf(id)?.kind, tell: (id) => live?.typing(id) });
   const personCard = createPersonCard(page, { open: (id) => open(id),
@@ -147,7 +144,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   const forward = createForward(page, {
     me: () => state.me, shownChats: () => shownChats(), chats: () => state.chats ?? [], hiddenMatches: (words) => hiddenMatches(words),
     title: (id) => chatOf(id)?.title ?? '', thread: (id) => threadOf(id), persist: () => outbox.persist(), flush: (id) => outbox.flush(id),
-    open: (id) => open(id), setDraft: (id, text) => setDraft(id, text), addFiles: (id, files) => tray.add(id, files),
+    open: (id) => open(id), setDraft: (id, text) => composer.setDraft(id, text), addFiles: (id, files) => tray.add(id, files),
     closeMenu: () => { state.menu = null; }, note: (words) => { state.notice = words; }, signIn: () => go('/sign-in'),
   });
   const search = createSearch(page, {
@@ -169,14 +166,14 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   });
   const gestures = createGestures(page, {
     myId: () => state.me?.id, openMenu: (m, at) => { state.menu = { id: m.id, confirming: false, ...(at ? { at } : {}) }; update(); },
-    reply: (m) => startReply(m), heart: (m) => void reactions.set(m, HEART),
+    reply: (m) => composer.startReply(m), heart: (m) => void reactions.set(m, HEART),
   });
-  const stickerPack = createStickerPack(page, { send: (conversation, code) => void sendSticker(conversation, code), edit: (pack) => go(`/settings/mystickers?pack=${encodeURIComponent(pack)}`) });
+  const stickerPack = createStickerPack(page, { send: (conversation, code) => void composer.sendSticker(conversation, code), edit: (pack) => go(`/settings/mystickers?pack=${encodeURIComponent(pack)}`) });
   const messages = createMessages(page, {
     me: () => state.me, chat: (id) => chatOf(id), members: (id) => state.people.get(id), picture: (conversation, userId) => memberPicture(conversation, userId),
     recalled: (mine, name) => recalledText(mine, name), marked: (id) => search.marks(id), fresh: (id) => state.fresh.has(id), mentionsMe: (m) => mentionsMe(m),
     menuIsFor: (id) => state.menu?.id === id, toggleMenu: (id, at) => { state.menu = state.menu?.id === id ? null : { id, confirming: false, at }; update(); },
-    reply: (m) => startReply(m), reveal: (message, conversationId) => void search.reveal({ id: message, conversationId }), person: (id) => personCard.open(id),
+    reply: (m) => composer.startReply(m), reveal: (message, conversationId) => void search.reveal({ id: message, conversationId }), person: (id) => personCard.open(id),
     pack: (code, message, conversation) => stickerPack.open(code, message, conversation), stickerGone: (code) => stickerPack.gone(code), markStickerGone: (code) => stickerPack.markGone(code),
     view: (conversation, attachment, local) => viewer.open(conversation, attachment, local), appFile: (a) => choices.askAppFile(a),
     retry: (conversation, clientId) => outbox.retry(conversation, clientId), discard: (conversation, clientId) => outbox.discard(conversation, clientId),
@@ -192,6 +189,11 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     openId: () => state.openId, myId: () => state.me?.id, thread: (id) => threadOf(id), media: (id) => details.lists(id),
     loadMedia: (id, kind, older, to) => details.load(id, kind, older, to), forward: (a) => forward.start('', [a]),
     reveal: (message, conversation) => void search.reveal({ id: message, conversationId: conversation }), words: (body) => messages.words(body),
+  });
+  const composer = createComposer(page, {
+    me: () => state.me, openId: () => state.openId, thread: (id) => threadOf(id), memberName: (conversation, userId) => state.people.get(conversation)?.find((p) => p.id === userId)?.displayName,
+    closeMenu: () => { state.menu = null; }, error: (failure) => { state.error = failure; }, keep: (id, words) => drafts?.save(id, words),
+    post: (id, what) => outbox.post(id, what), quoted: (reply) => messages.quoted(reply), mentions, picker, tray, typing, voice,
   });
   const notices = createFriendNotices(page, { writeTo: (gomId) => writeTo(gomId), openFriends: () => go('/friends') });
 
@@ -325,14 +327,14 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
               <div class="emoji-row" role="group" aria-label={say.chat.react}>{EMOJI.map((e) => (
                 <button key={e} class="emoji" type="button" data-react={e} aria-label={say.chat.reactWith(e)} onClick={() => void reactions.set(m, e)}>{e}</button>))}</div>
               <div class="items-grid">
-                {chatOf(m.conversationId)?.kind === 'announce' ? null : <MenuItem attr="reply" icon={icons.reply()} label={say.chat.reply} run={() => startReply(m)} />}
+                {chatOf(m.conversationId)?.kind === 'announce' ? null : <MenuItem attr="reply" icon={icons.reply()} label={say.chat.reply} run={() => composer.startReply(m)} />}
                 {m.sticker ? null : <MenuItem attr="copy" icon={icons.copy()} label={say.chat.copy} run={() => void copyText(m)} />}
                 {chatOf(m.conversationId)?.kind === 'announce' && state.me?.isOwner !== true ? null : pinned
                   ? <MenuItem attr="unpin" icon={icons.pin()} label={say.chat.unpin} run={() => void setPin(m, false)} />
                   : <MenuItem attr="pin" icon={icons.pin()} label={say.chat.pin} run={() => void setPin(m, true)} />}
                 {m.body === '' && !m.sticker && kept.length === 0 ? null : <MenuItem attr="forward" icon={icons.forward()} label={say.chat.forward} run={() => { state.menu = null; forward.start(m.body, kept, m.sticker ?? null); }} />}
                 {m.attachments?.length === 1 && kept.length === 1 ? saveItem(kept[0]!) : null}
-                {mine && !m.sticker ? <MenuItem attr="edit" icon={icons.pencil()} label={say.chat.edit} run={() => startEdit(m)} /> : null}
+                {mine && !m.sticker ? <MenuItem attr="edit" icon={icons.pencil()} label={say.chat.edit} run={() => composer.startEdit(m)} /> : null}
                 {mine ? <MenuItem attr="recall" icon={icons.undo()} label={say.chat.removeMessage} run={() => { state.menu = { id: m.id, confirming: true }; update(); }} danger />
                   : <MenuItem attr="hide" icon={icons.trash()} label={say.chat.deleteForMe} run={() => { state.menu = { id: m.id, confirming: false, hide: true }; update(); }} />}
               </div>
@@ -495,58 +497,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
         {stickerPack.view()}
         {mentions.view()}
         {c?.peer?.deleted ? <p class="closed-note" role="status" data-peer-deleted="">{say.chat.peerDeletedNote}</p>
-          : c?.kind === 'announce' && state.me?.isOwner !== true ? <p class="closed-note" role="status" data-owner-only="">{say.chat.ownerOnlyPost}</p> : composer(t)}
+          : c?.kind === 'announce' && state.me?.isOwner !== true ? <p class="closed-note" role="status" data-owner-only="">{say.chat.ownerOnlyPost}</p> : composer.view(state.openId)}
       </section>
-    );
-  }
-
-  /** Below the thread: what is being changed or answered, the files chosen, and the field with its buttons (or the recording's bar). */
-  function composer(t: Thread) {
-    const recording = voice.current();
-    return (
-      <>
-        {t.editing === null ? null : (
-          <div key="editbar" class="replybar" data-editbar="">
-            <div class="rb-text"><b>{say.chat.editing}</b></div>
-            <button class="ib" type="button" data-cancel-edit="" aria-label={say.chat.cancelEdit} onClick={() => cancelAnswering(t)}>{icons.close()}</button>
-          </div>)}
-        {t.replying === null ? null : (
-          <div key="replybar" class="replybar" data-replybar="">
-            <div class="rb-text"><b>{say.chat.replyingTo(t.replying.sender?.id === state.me?.id ? say.chat.yourself : t.replying.sender?.displayName ?? '')}</b><span>{t.replying.sticker ? say.common.sticker : messages.quoted(t.replying)}</span></div>
-            <button class="ib" type="button" data-cancel-reply="" aria-label={say.chat.cancelReply} onClick={() => cancelAnswering(t)}>{icons.close()}</button>
-          </div>)}
-        {tray.view(t)}
-        {recording !== null && recording.conversation === state.openId ? voice.bar(recording) : (
-          <form key="composer" class="composer" onSubmit={(e) => { e.preventDefault(); holdMic(); void send(state.openId!); }}>
-            {t.editing === null ? (
-              <>
-                <button class="ib attach" type="button" data-plus="" aria-label={say.chat.plus} aria-haspopup="menu" aria-expanded={state.attachOpen ? 'true' : 'false'}
-                  onClick={() => { state.attachOpen = !state.attachOpen; update(); }}>{icons.plus()}</button>
-                {state.attachOpen ? (
-                  <>
-                    <div class="scrim" data-attach-scrim="" onClick={closeAttach} />
-                    <div class="attach-menu" role="menu" aria-label={say.chat.plus} onKeyDown={(e) => { if (e.key === 'Escape') closeAttach(); }}>
-                      <button class="mi" type="button" role="menuitem" data-gallery="" onClick={() => { closeAttach(); root.querySelector<HTMLInputElement>('input[name="gallery"]')?.click(); }}>{icons.image()}<span>{say.chat.picturesAndVideos}</span></button>
-                      <button class="mi" type="button" role="menuitem" data-attach="" onClick={() => { closeAttach(); root.querySelector<HTMLInputElement>('input[name="files"]')?.click(); }}>{icons.attach()}<span>{say.chat.attach}</span></button>
-                    </div>
-                  </>) : null}
-                <input class="file-input" type="file" name="gallery" accept="image/*,video/*" multiple tabIndex={-1} aria-hidden="true"
-                  onChange={(e) => { const input = e.currentTarget; tray.add(state.openId!, [...(input.files ?? [])]); input.value = ''; }} />
-                <input class="file-input" type="file" name="files" multiple tabIndex={-1} aria-hidden="true"
-                  onChange={(e) => { const input = e.currentTarget; tray.add(state.openId!, [...(input.files ?? [])]); input.value = ''; }} />
-              </>) : null}
-            <div key="field" class="field">
-              <textarea name="message" rows={1} data-kept="" aria-label={say.chat.typeMessage} placeholder={say.chat.typeMessage} autocomplete="off" enterkeyhint="enter"
-                value={t.draft} onInput={onDraft} onKeyDown={onKey} onClick={(e) => mentions.watch(e.currentTarget)}
-                onKeyUp={(e) => { if (e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End') mentions.watch(e.currentTarget); }} onPaste={(e) => tray.paste(e)}
-                onFocus={() => { if (picker.isOpen()) { picker.close(); update(); } }} />
-              {t.editing === null ? picker.button() : null}
-            </div>
-            {voice.offered(t) ? <button key="voice" class="send" type="button" data-voice="" aria-label={say.chat.recordVoice} onClick={() => { if (micHeld === null) void voice.start(state.openId!); }}>{icons.mic()}</button>
-              : <button key="send" class="send" type="submit" aria-label={say.chat.send} onMouseDown={keepFocus} disabled={t.tray.some((i) => i.state !== 'done')}>{icons.send()}</button>}
-          </form>)}
-        {t.editing === null ? picker.panel(state.openId!) : null}
-      </>
     );
   }
 
@@ -760,61 +712,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     // The arrow to the end shows while you are away from it: the page is drawn again when that changes, not on every scroll.
     if (wasStuck !== t.stick || hadNew !== t.below) update();
     if (t.stick) markRead(id);
-  }
-
-  function onDraft(e: Event): void {
-    const field = e.target as HTMLTextAreaElement;
-    if (state.openId === null) return;
-    const wasEmpty = threadOf(state.openId).draft.trim() === '';
-    setDraft(state.openId, field.value);
-    if (field.value.trim() !== '' && threadOf(state.openId).editing === null) typing.say(state.openId);
-    mentions.watch(field);
-    if (wasEmpty !== (field.value.trim() === '') && deps.recordVoice !== undefined) update();   // the send button and the microphone trade places
-  }
-
-  /** The words in the message field, kept for a reload too; not while they are a sent message's being changed. */
-  function setDraft(id: string, text: string): void {
-    const t = threadOf(id);
-    t.draft = text;
-    if (t.editing === null) drafts?.save(id, text);
-  }
-
-  /** The send button takes no focus: a phone would close its keyboard. */
-  const keepFocus = (e: Event) => e.preventDefault();
-
-  /** The microphone takes the send button's place as the words go; for a moment a tap there is the send's second tap, not a recording. */
-  let micHeld: number | null = null;
-  function holdMic(): void {
-    if (deps.recordVoice === undefined) return;
-    if (micHeld !== null) deps.timer.clear(micHeld);
-    micHeld = deps.timer.set(() => { micHeld = null; }, MIC_AFTER_SEND_MS);
-  }
-
-  /** Lets go of the change or the answer being written (its ✕, or Escape). A change's words go with it; an answer's stay. */
-  function cancelAnswering(t: Thread): void {
-    if (t.editing !== null) { t.editing = null; t.draft = ''; }
-    else t.replying = null;
-    update();
-  }
-
-  function onKey(e: KeyboardEvent): void {
-    if (mentions.onKey(e)) return;
-    if (e.key === 'Escape' && !e.isComposing && state.openId !== null) {
-      const t = threadOf(state.openId);
-      if (t.editing !== null || t.replying !== null) { e.preventDefault(); cancelAnswering(t); }
-      return;
-    }
-    // Up in an empty field, on a keyboard: change the last thing you wrote.
-    if (e.key === 'ArrowUp' && !e.shiftKey && !deps.coarsePointer() && state.openId !== null) {
-      const t = threadOf(state.openId);
-      const last = t.draft === '' && t.editing === null ? [...t.messages].reverse().find((m) => !m.notice && m.sender.id === state.me?.id) : undefined;
-      if (last !== undefined && last.deleted !== true && !last.sticker && last.body !== '') { e.preventDefault(); startEdit(last); }
-      return;
-    }
-    // Enter sends on a keyboard; Shift+Enter is a new line; a word still being composed (Telex, VNI) must not be cut off.
-    if (e.key !== 'Enter' || e.shiftKey || e.isComposing || deps.coarsePointer() || state.openId === null) return;
-    e.preventDefault();
-    void send(state.openId);
   }
 
   function open(id: string): void {
@@ -1066,37 +963,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     placeMenuAt(root.querySelector<HTMLElement>(listMenu.isOpen() ? '.menu[data-conversation-menu]' : '.menu'), listMenu.isOpen() ? listMenu.at() : state.menu?.at);
   }
 
-  // ---- editing
-
-  /** Puts the words of one of your messages in the composer; sending then changes that message instead of making a new one. */
-  function startEdit(m: Shown): void {
-    state.menu = null;
-    const t = threadOf(m.conversationId);
-    t.editing = { id: m.id };
-    t.replying = null;
-    t.draft = m.body;
-    const known = new Map<string, string>();
-    for (const who of m.mentions ?? []) { const name = who === state.me?.id ? state.me.displayName : state.people.get(m.conversationId)?.find((p) => p.id === who)?.displayName; if (name !== undefined) known.set(who, name); }
-    mentions.remember(m.conversationId, known);
-    update();
-    const field = root.querySelector<HTMLTextAreaElement>('.composer textarea');
-    field?.focus();
-  }
-
-  async function saveEdit(id: string): Promise<void> {
-    const t = threadOf(id);
-    const body = t.draft.trim();
-    if (t.editing === null || body === '') return;
-    const target = t.editing.id;
-    const mentioned = mentions.ids(id, body);
-    const result = mentioned.length > 0 ? await api.edit(id, target, body, mentioned) : await api.edit(id, target, body);
-    if (!result.ok) { state.error = result; update(); return; }   // what was typed stays, so it can be tried again
-    state.error = null;
-    t.editing = null;
-    t.draft = '';
-    update();
-  }
-
   // ---- pinned messages
 
   async function refreshPins(id: string): Promise<void> {
@@ -1117,18 +983,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   }
 
   // ---- answering and copying
-
-  /** The next message will answer this one: shown above the composer until sent or cancelled. */
-  function startReply(m: Shown): void {
-    state.menu = null;
-    const t = threadOf(m.conversationId);
-    const body = [...m.body];
-    const most = limits().quoteChars;
-    t.replying = { id: m.id, sender: m.sender, snippet: body.length > most ? body.slice(0, most).join('') : m.body, ...(m.sticker ? { sticker: m.sticker } : {}),
-      ...(m.attachments?.length ? { attachment: m.attachments[0]!.kind } : {}) };
-    update();
-    root.querySelector<HTMLTextAreaElement>('.composer textarea')?.focus();
-  }
 
   async function copyText(m: Shown): Promise<void> {
     state.menu = null;
@@ -1263,26 +1117,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     expiryTimer = null;
     expiryAt = soonest;
     if (soonest !== Infinity) expiryTimer = deps.timer.set(() => { expiryTimer = null; expiryAt = Infinity; update(); }, Math.min(soonest - now, 2 ** 31 - 1));
-  }
-
-  async function send(id: string): Promise<void> {
-    const t = threadOf(id);
-    if (t.editing !== null) { await saveEdit(id); return; }
-    const body = t.draft.trim();
-    const ready = t.tray.filter((i) => i.state === 'done' && i.attachment !== undefined).map((i) => i.attachment!);
-    if ((body === '' && ready.length === 0) || state.me === null) return;
-    if (t.tray.some((i) => i.state !== 'done')) return;   // still going up, or failed: remove or retry it first
-    const mentioned = mentions.ids(id, body);
-    setDraft(id, '');
-    t.tray = [];
-    await outbox.post(id, { body, ...(ready.length > 0 ? { attachments: ready } : {}), ...(mentioned.length > 0 ? { mentions: mentioned } : {}) });
-  }
-
-  /** Sends a sticker at once (as the answer, if one is being written). Like words, it waits behind anything still on its way. */
-  async function sendSticker(id: string, code: string): Promise<void> {
-    if (state.me === null || threadOf(id).editing !== null) return;
-    rememberSticker(code);
-    await outbox.post(id, { body: '', sticker: code });
   }
 
   // ---- start

@@ -488,3 +488,4 @@ One line each: the decision, then the reason.
 - 2026-12-18 (H): the chat page's state is kept in signals behind ordinary names, one for each value that is drawn (`chat/store.ts`); drawing does not change yet.
 - 2026-12-18 (H): the row of emoji groups and sticker packs stays at the top of the panel while scrolled, and another one shows from its start, so changing is one tap.
 - 2026-12-18 (H): each message's row is drawn again only when something it shows has changed; what that is, is listed beside the row (`chat/messages.tsx`), and a new thing a row reads must be added there.
+- 2026-12-18 (H): the chat's composer has its own file (`chat/composer.tsx`), and a file waiting to upload is replaced as it changes, never edited in place.

@@ -46,7 +46,7 @@ export interface Thread {
   editing: { id: string } | null;
   draft: string;
   /** The pictures and files chosen for the next message. */
-  tray: readonly TrayItem[];
+  tray: readonly Readonly<TrayItem>[];
   /** The message the next one will answer, shown above the composer. */
   replying: Reply | null;
   stick: boolean;
@@ -88,8 +88,6 @@ export interface PageState {
   offline: boolean;
   /** The menu of a message. `at` is where it was asked for (the pointer or the button), so a mouse gets it there; a finger always gets the sheet at the bottom. */
   menu: { id: string; confirming: boolean; hide?: boolean; at?: { x: number; y: number } } | null;
-  /** The "+" beside the message field: its two choices, pictures and videos or a file, in a small menu. */
-  attachOpen: boolean;
   /** The info panel beside a thread (its open or closed state is remembered on this device). */
   infoOpen: boolean;
   /** A phone: the conversation's information shown as its own page (never remembered). */
@@ -110,7 +108,7 @@ export interface PageState {
 
 export function createPageState(from: { openId: string | null; infoOpen: boolean }): PageState {
   return signalled<PageState>({
-    me: null, chats: null, error: null, notice: '', offline: false, menu: null, attachOpen: false, infoPage: false, filter: '', friends: null,
+    me: null, chats: null, error: null, notice: '', offline: false, menu: null, infoPage: false, filter: '', friends: null,
     copyNote: null, people: new Map(), mentionAt: new Map(), fresh: new Set(), ...from,
   });
 }
