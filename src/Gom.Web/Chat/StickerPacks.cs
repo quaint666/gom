@@ -294,7 +294,8 @@ public static class StickerPacks
             var checkedFrames = await images.RunAsync(() => ImageProcessor.CheckAnimated(received, moving.Plan, o));
             if (checkedFrames is null) return Error(StatusCodes.Status503ServiceUnavailable, "busy");
             if (checkedFrames.Still is null) return Error(StatusCodes.Status422UnprocessableEntity, "invalid_image");
-            (bytes, type) = (received, moving.Plan.Gif ? "image/gif" : "image/webp");
+            if (MovingMetadata.Strip(received) is not { } clear) return Error(StatusCodes.Status422UnprocessableEntity, "invalid_image");
+            (bytes, type) = (clear, moving.Plan.Gif ? "image/gif" : "image/webp");
         }
         else
         {

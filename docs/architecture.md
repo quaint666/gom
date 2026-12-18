@@ -183,9 +183,9 @@ What each part is for, and the file that shows it:
   membership at that moment. Section 5.2 follows a socket.
 - **Uploads** (`Uploads/`). A picture is decoded within memory and pixel limits, turned upright, scaled down and stored as WebP,
   so none of the original metadata survives (`ImageProcessor.cs`). Pictures are made one at a time (`ImageLimiter.cs`,
-  `Uploads__ImageSlots`), the others waiting their turn; a moving picture is kept as sent after every frame is
-  checked; an MP4 video is streamed to disk as it arrives; anything else is stored as it is and only ever served as a download.
-  A profile or group picture is cut to the square the page sends and kept small and large (a moving one as sent, with a still
+  `Uploads__ImageSlots`), the others waiting their turn; a moving picture is kept with its frames as sent after every one is
+  checked, and everything beside them (location, camera, comments) cut out (`MovingMetadata.cs`); an MP4 video is streamed to disk as it arrives; anything else is stored as it is and only ever served as a download.
+  A profile or group picture is cut to the square the page sends and kept small and large (a moving one's frames as sent, with a still
   square), and a cover to a strip of 8:3 (`AvatarEndpoints.cs`, `CoverEndpoints.cs`); a photo is decoded large enough for the part
   cut. Whoever may see who a person is may fetch their picture and cover (`PeopleEndpoints.MayKnow`; sharing only
   the announcement channel is not enough).

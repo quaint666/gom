@@ -129,7 +129,9 @@ public static class AvatarEndpoints
             return frames.Still is null ? new AvatarResult(null, frames.Problem) : ImageProcessor.Avatar(received, plan, Edge, Quality);
         });
         if (made is null) return (null, Error(StatusCodes.Status503ServiceUnavailable, "busy"));
-        return made.Bytes is { } small ? (new Made(small, moving.Animated ? received : made.Large!), null) : (null, Refused(made.Problem));
+        if (made.Bytes is not { } small) return (null, Refused(made.Problem));
+        var large = moving.Animated ? MovingMetadata.Strip(received) : made.Large!;
+        return large is null ? (null, Refused(ImageProblem.Unreadable)) : (new Made(small, large), null);
     }
 
     /// <summary>
