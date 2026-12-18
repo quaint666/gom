@@ -41,21 +41,21 @@ describe('the alert for a call that rings', () => {
     });
   });
 
-  it('says a video call is one, and speaks Vietnamese to a Vietnamese computer', () => {
+  it('PLT-22: says a video call is one, and speaks Vietnamese to a Vietnamese computer', () => {
     const t = fake({ strings: 'vi' });
     t.alert.update({ ...ringing, video: true });
     expect(t.made[0]!.options.body).toBe('Cuộc gọi video đến');
     expect(t.made[0]!.options.actions.map((a) => a.text)).toEqual(['Trả lời', 'Từ chối']);
   });
 
-  it('makes the name safe to show (markup, line breaks, hidden marks)', () => {
+  it('PLT-12: makes the name safe to show (markup, line breaks, hidden marks)', () => {
     const t = fake();
     t.alert.update({ ...ringing, name: '<a href="x">Mẹ</a>\n‮evil' });
     expect(t.made[0]!.options.title).not.toContain('\n');
     expect(t.made[0]!.options.title).not.toContain('‮');
   });
 
-  it('is shown once for one call, however often the page says it still rings', () => {
+  it('PLT-22: is shown once for one call, however often the page says it still rings', () => {
     const t = fake();
     t.alert.update(ringing);
     t.alert.update({ ...ringing });
@@ -70,7 +70,7 @@ describe('the alert for a call that rings', () => {
     }
   });
 
-  it('keeps the name to itself at the quietest level', () => {
+  it('PLT-12: keeps the name to itself at the quietest level', () => {
     const t = fake({ settings: { level: 'nothing' } });
     t.alert.update(ringing);
     expect(t.made[0]!.options.title).toBe('Gom');
@@ -94,7 +94,7 @@ describe('the alert for a call that rings', () => {
     expect(t.made[1]!.closed).toBe(1);
   });
 
-  it('is cleared when the page goes away', () => {
+  it('PLT-22: is cleared when the page goes away', () => {
     const t = fake();
     t.alert.update(ringing);
     t.alert.clear();
@@ -122,7 +122,7 @@ describe('what the person does with the alert', () => {
     expect(t.raise).not.toHaveBeenCalled();
   });
 
-  it('only brings the window forward for a click on the alert itself, and leaves the call ringing in the page', () => {
+  it('PLT-22: only brings the window forward for a click on the alert itself, and leaves the call ringing in the page', () => {
     const t = fake();
     t.alert.update(ringing);
     t.made[0]!.fire('click');
@@ -131,7 +131,7 @@ describe('what the person does with the alert', () => {
     expect(t.alert.shown()).toBe(false);
   });
 
-  it('ignores a button it does not know, and an alert that was let go of', () => {
+  it('PLT-22: ignores a button it does not know, and an alert that was let go of', () => {
     const t = fake();
     t.alert.update(ringing);
     t.made[0]!.fire('action', {}, 7);
@@ -145,7 +145,7 @@ describe('what the person does with the alert', () => {
     expect(u.raise).not.toHaveBeenCalled();
   });
 
-  it('forgets an alert the desktop closed by itself, so the next call is shown', () => {
+  it('PLT-22: forgets an alert the desktop closed by itself, so the next call is shown', () => {
     const t = fake();
     t.alert.update(ringing);
     t.made[0]!.fire('close');

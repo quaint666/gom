@@ -195,19 +195,26 @@ describe.skipIf(!haveXvfb)('the shell, launched', () => {
     if (opened !== '') rmSync(join(opened, '..'), { recursive: true, force: true });
   });
 
-  it('gives the server\'s own page the bridge, and answers its hello with the app\'s version and choices', () => {
+  it('PLT-12: gives the server\'s own page the bridge, and answers its hello with the app\'s version and choices', () => {
     expect(got('bridge')).toEqual([{ postMessage: 'function', listen: 'function' }]);
     const heard = got('heard').map((m) => JSON.parse(m as string) as Record<string, unknown>);
     expect(heard[0]).toEqual({ t: 'hello', v: 2, app: '0.0.0', notifications: true, level: 'words', closeToTray: true, startAtLogin: false });
   });
 
-  it('keeps a choice the page changes, answers it, and ignores a message it cannot read', () => {
+  it('PLT-12: keeps a choice the page changes, answers it, and ignores a message it cannot read', () => {
     const heard = got('heard').map((m) => JSON.parse(m as string) as Record<string, unknown>).filter((m) => m['t'] !== 'call');
     expect(heard).toHaveLength(2);   // the hello and the change: not json, and the notification, are not answered
     expect(heard[1]).toEqual({ t: 'settings', notifications: true, level: 'name', closeToTray: true, startAtLogin: false });
     const file = JSON.parse(readFileSync(join(userData, 'config.json'), 'utf8')) as Record<string, unknown>;
     expect(file['level']).toBe('name');
     expect(file['server']).toBeNull();   // GOM_SERVER is for this run only: it is never written
+  });
+
+  it('PLT-13: writes a log that holds none of a message notification\'s words or names', () => {
+    const log = readFileSync(join(userData, 'logs', 'gom.log'), 'utf8');
+    expect(log).toContain(' start version=');   // it is the log, and it was written
+    expect(log).not.toContain('<b>x</b>');
+    expect(log).not.toContain('y</a>');
   });
 
   it('PLT-11: answers permissions only for what Gom uses: no location, and notifications yes', () => {
@@ -231,7 +238,7 @@ describe.skipIf(!haveXvfb)('the shell, launched', () => {
     expect(secondStatus).toBe(0);
   });
 
-  it('presses nothing when no call is on, and a start with --toggle-mute that finds no running program ends at once', () => {
+  it('PLT-22: presses nothing when no call is on, and a start with --toggle-mute that finds no running program ends at once', () => {
     expect(got('idleMutes')).toEqual([0]);
     expect(quietStatus).toBe(0);
   });

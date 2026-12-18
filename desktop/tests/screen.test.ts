@@ -20,7 +20,7 @@ function setup(options: { wayland?: boolean; sources?: () => Promise<Source[]>; 
 }
 
 describe('onWayland', () => {
-  it('is true only when the session says Wayland and a Wayland display is set', () => {
+  it('PLT-22: is true only when the session says Wayland and a Wayland display is set', () => {
     expect(onWayland({ XDG_SESSION_TYPE: 'wayland', WAYLAND_DISPLAY: 'wayland-0' })).toBe(true);
     expect(onWayland({ XDG_SESSION_TYPE: 'x11', WAYLAND_DISPLAY: 'wayland-0' })).toBe(false);
     expect(onWayland({ XDG_SESSION_TYPE: 'wayland', WAYLAND_DISPLAY: '' })).toBe(false);
@@ -42,17 +42,17 @@ describe('sharing the screen on X11', () => {
     expect(await setup({ choose: () => Promise.resolve(null) }).request()).toBeNull();
   });
 
-  it('shares nothing for an id the picker was never offered', async () => {
+  it('PLT-22: shares nothing for an id the picker was never offered', async () => {
     expect(await setup({ choose: () => Promise.resolve('screen:99:0') }).request()).toBeNull();
   });
 
-  it('shares nothing, and shows no picker, when there is nothing to share', async () => {
+  it('PLT-22: shares nothing, and shows no picker, when there is nothing to share', async () => {
     const { request, asked } = setup({ sources: () => Promise.resolve([]) });
     expect(await request()).toBeNull();
     expect(asked.choose).toBe(0);
   });
 
-  it('can be asked again after a failure', async () => {
+  it('PLT-22: can be asked again after a failure', async () => {
     let fail = true;
     const { request } = setup({ sources: () => (fail ? Promise.reject(new Error('no capture')) : Promise.resolve([screen])) });
     expect(await request()).toBeNull();
@@ -60,7 +60,7 @@ describe('sharing the screen on X11', () => {
     expect(await request()).toEqual({ video: { id: screen.id, name: screen.name } });
   });
 
-  it('shares nothing when listing the sources fails, or the picker does', async () => {
+  it('PLT-22: shares nothing when listing the sources fails, or the picker does', async () => {
     expect(await setup({ sources: () => Promise.reject(new Error('no capture')) }).request()).toBeNull();
     expect(await setup({ choose: () => Promise.reject(new Error('window failed')) }).request()).toBeNull();
   });
@@ -73,7 +73,7 @@ describe('sharing the screen on Wayland', () => {
     expect(asked.choose).toBe(0);
   });
 
-  it('shares nothing when the system dialog is cancelled (the capture fails) or returns nothing', async () => {
+  it('PLT-22: shares nothing when the system dialog is cancelled (the capture fails) or returns nothing', async () => {
     expect(await setup({ wayland: true, sources: () => Promise.reject(new Error('cancelled')) }).request()).toBeNull();
     expect(await setup({ wayland: true, sources: () => Promise.resolve([]) }).request()).toBeNull();
   });
@@ -88,12 +88,12 @@ describe('who may ask', () => {
     }
   });
 
-  it('answers nothing before a server is known', async () => {
+  it('PLT-11: answers nothing before a server is known', async () => {
     const share = createShare({ server: () => null, wayland: false, sources: () => Promise.resolve([screen]), choose: () => Promise.resolve(screen.id), sound: () => Promise.resolve() });
     expect(await new Promise((resolve) => share({ securityOrigin: SERVER, videoRequested: true }, resolve))).toBeNull();
   });
 
-  it('offers sound once a source is picked, before the answer, on X11 and on Wayland', async () => {
+  it('CAL-12: offers sound once a source is picked, before the answer, on X11 and on Wayland', async () => {
     for (const wayland of [false, true]) {
       const order: string[] = [];
       const t = setup({ wayland, sound: () => { order.push('sound'); return Promise.resolve(); } });
@@ -102,13 +102,13 @@ describe('who may ask', () => {
     }
   });
 
-  it('does not offer sound when nothing was picked', async () => {
+  it('CAL-12: does not offer sound when nothing was picked', async () => {
     const cancelled = setup({ choose: () => Promise.resolve(null) });
     expect(await cancelled.request()).toBeNull();
     expect(cancelled.asked.sound).toBe(0);
   });
 
-  it('still shares the screen when the sound step fails', async () => {
+  it('CAL-12: still shares the screen when the sound step fails', async () => {
     const broken = setup({ sound: () => Promise.reject(new Error('no pipewire')) });
     expect(await broken.request()).toEqual({ video: { id: screen.id, name: screen.name } });
   });

@@ -5,6 +5,7 @@ const SERVER = 'https://gom.example.org';
 const allowed = [SERVER, 'https://login.example.net'];
 
 describe('originOf', () => {
+  // no requirement: a helper the checks above rest on
   it('gives the origin as parsed, and nothing for what has none', () => {
     expect(originOf('https://gom.example.org/c/1?x#y')).toBe(SERVER);
     expect(originOf('https://gom.example.org:8443/')).toBe('https://gom.example.org:8443');
@@ -52,7 +53,7 @@ describe('permissionAllowed', () => {
 });
 
 describe('mayUseBridge', () => {
-  it('is for the server\'s own pages alone', () => {
+  it('PLT-11: is for the server\'s own pages alone', () => {
     expect(mayUseBridge(SERVER, SERVER)).toBe(true);
     expect(mayUseBridge('https://login.example.net', SERVER)).toBe(false);
     expect(mayUseBridge(null, SERVER)).toBe(false);
