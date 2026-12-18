@@ -66,6 +66,7 @@ public class OwnLookTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-51")]
     public async Task Hiding_the_words_is_yours_alone_and_can_be_undone()
     {
         var (ca, cb, chat) = await Pair();
@@ -79,6 +80,7 @@ public class OwnLookTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SET-7")]
     public async Task Only_a_member_sets_them_and_only_to_known_values()
     {
         var (ca, _, chat) = await Pair();

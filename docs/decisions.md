@@ -477,3 +477,4 @@ One line each: the decision, then the reason.
 - 2026-12-18 (H): every one-to-one chat and group will be encrypted with no switch; search and notification words move to the device; the recovery key is saved at first sign-in, offered to the password manager; a new device is linked by QR; a passkey may come later; no PIN (`docs/encryption.md`).
 - 2026-12-18 (H): the recovery key is 64 characters. Signal's practices are followed, not its code or protocol; MLS stays (`docs/encryption.md` §11).
 - 2026-12-18 (H): CAL-4, CAL-18, MED-5 and SET-1 now say what was decided and built: friendship is checked when a call starts and is answered and a sweep ends the rest within seconds; calling attempts are what is rate-limited; the upload burst is 50; an unknown settings address is no page.
+- 2026-12-18 (H): behaviour the server tests held with no line gets its lines: CAL-27 to 29, MED-20 and 21, PLT-25 and 26, OPS-9, and clauses on fifteen older ones.

@@ -131,6 +131,7 @@ public class NoticeTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-24")]
     public async Task A_message_that_names_the_person_is_worded_so_at_each_level_and_one_that_says_at_all_is_worded_for_everyone()
     {
         var (a, ca) = await app.Member(); var (b, cb) = await app.Member(); var (c, cc) = await app.Member();
@@ -305,6 +306,7 @@ public class NoticeTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "CAL-16")]
     public async Task A_call_is_worded_only_for_the_person_called_while_it_rings_or_once_missed()
     {
         var (p, call) = await Ringing("words");

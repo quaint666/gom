@@ -61,6 +61,7 @@ public class FcmTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Theory]
+    [Trait("Requirement", "NOT-7")]
     [InlineData("", null, "invalid_token")]
     [InlineData("has space", null, "invalid_token")]
     [InlineData("tab\there", null, "invalid_token")]
@@ -74,6 +75,7 @@ public class FcmTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-7")]
     public async Task A_token_over_1024_characters_is_refused()
     {
         var (_, cookie) = await app.Member();

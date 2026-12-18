@@ -295,6 +295,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "CAL-28")]
     public async Task An_offer_too_long_is_refused()
     {
         var p = await Friends();
@@ -303,6 +304,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "CAL-28")]
     public async Task Starting_again_with_the_same_id_is_the_same_call()
     {
         var p = await Friends();
@@ -387,6 +389,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "CAL-28")]
     public async Task Only_the_person_called_answers_or_declines()
     {
         var p = await Friends();
@@ -625,6 +628,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
     // ---- the phones' offers mid-call
 
     [Fact]
+    [Trait("Requirement", "CAL-29")]
     public async Task A_new_offer_mid_call_goes_to_the_other_device_only_and_waits_for_one_that_missed_it()
     {
         var p = await Friends();
@@ -1006,6 +1010,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "CAL-21")]
     public async Task A_ring_fcm_is_too_busy_for_is_tried_once_more_after_the_wait_it_asks()
     {
         var p = await Friends();
@@ -1017,6 +1022,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "CAL-21")]
     public async Task A_call_names_its_callers_picture_for_the_ringing_screen_or_none()
     {
         var p = await Friends();

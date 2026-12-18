@@ -298,6 +298,7 @@ public class CallScreenTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "CAL-27")]
     public async Task A_shared_screen_does_not_make_the_line_say_video()
     {
         var p = await Friends();

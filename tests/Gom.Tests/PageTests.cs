@@ -108,6 +108,7 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
 
     /// <summary>The title is the page's to set, in its language (the script's string tables); until then every page is "Gom".</summary>
     [Theory]
+    // no requirement: the title before the page's script sets it
     [MemberData(nameof(Pages))]
     public async Task Every_page_starts_titled_Gom(string path, string page)
     {
@@ -126,6 +127,7 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
 
     /// <summary>The numbers are written out here, not read from the code, so a changed limit fails a test (see the page tests' setup too).</summary>
     [Theory]
+    [Trait("Requirement", "PLT-26")]
     [MemberData(nameof(Pages))]
     public async Task Each_page_carries_the_server_s_limits_before_anyone_signs_in(string path, string page)
     {
@@ -159,6 +161,7 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
 
     /// <summary>The privacy policy names who runs this Gom: from the configuration only (the repository is public), escaped.</summary>
     [Fact]
+    [Trait("Requirement", "OPS-7")]
     public async Task The_operator_named_in_the_configuration_reaches_the_privacy_page_escaped()
     {
         using var named = factory.WithWebHostBuilder(b => b.UseSetting("Site:Operator", " An & \"Bình\" <x> "));
@@ -205,6 +208,7 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
 
     /// <summary>Where the code and bug reports are: from the configuration (the upstream repository by default), https only, escaped.</summary>
     [Fact]
+    [Trait("Requirement", "OPS-9")]
     public async Task The_source_address_reaches_every_page_and_only_an_https_one()
     {
         var html = await (await factory.CreateClient().GetAsync("/sign-in", cancellationToken: TestContext.Current.CancellationToken)).Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
@@ -240,6 +244,7 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
     }
 
     [Fact]
+    [Trait("Requirement", "OPS-7")]
     public async Task With_no_operator_set_the_privacy_page_gets_none()
     {
         var html = await (await factory.CreateClient().GetAsync("/privacy", cancellationToken: TestContext.Current.CancellationToken)).Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
@@ -247,6 +252,7 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
     }
 
     [Fact]
+    [Trait("Requirement", "PLT-26")]
     public async Task A_limit_changed_in_the_configuration_reaches_the_pages()
     {
         using var changed = factory.WithWebHostBuilder(b =>

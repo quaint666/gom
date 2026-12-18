@@ -138,6 +138,7 @@ public class CallVideoTests(CallFixture app) : IClassFixture<CallFixture>
     // ---- cameras
 
     [Theory]
+    [Trait("Requirement", "CAL-27")]
     [InlineData(Picture, true, true)]
     [InlineData(Picture, null, false)]
     [InlineData(Sound, true, false)]
@@ -196,6 +197,7 @@ public class CallVideoTests(CallFixture app) : IClassFixture<CallFixture>
     // ---- what is kept and told
 
     [Theory]
+    [Trait("Requirement", "CAL-27")]
     [InlineData(true, false, true)]    // started with the camera
     [InlineData(false, true, true)]    // turned on during the call
     [InlineData(false, false, false)]  // never on
@@ -213,6 +215,7 @@ public class CallVideoTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "CAL-27")]
     public async Task A_video_call_is_named_as_one_while_it_rings_and_when_it_is_missed()
     {
         var p = await Friends();

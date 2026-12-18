@@ -44,6 +44,7 @@ public class MediaListTests(AppFixture app) : IClassFixture<AppFixture>
     private static Guid[] Ids(JsonElement page) => page.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("attachment").GetProperty("id").GetGuid()).ToArray();
 
     [Fact]
+    [Trait("Requirement", "MED-20")]
     public async Task Pictures_and_files_are_listed_apart_newest_message_first_with_the_message_they_belong_to()
     {
         var t = await NewTeam();
@@ -72,6 +73,7 @@ public class MediaListTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-20")]
     public async Task A_long_list_comes_in_pages_and_the_next_page_starts_where_the_last_ended()
     {
         var t = await NewTeam();

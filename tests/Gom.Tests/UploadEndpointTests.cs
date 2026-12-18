@@ -104,6 +104,7 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    // no requirement: answering the browser's cache check on a picture
     public async Task A_picture_can_be_asked_for_again_cheaply_with_its_tag()
     {
         var p = await NewPair();
@@ -229,6 +230,7 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    // no requirement: a guard on a name in the uploads folder
     public async Task A_file_has_no_small_version_even_if_something_were_stored_under_that_name()
     {
         var p = await NewPair();
@@ -273,6 +275,7 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-21")]
     public async Task An_empty_upload_is_refused()
     {
         var p = await NewPair();
@@ -296,6 +299,7 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-21")]
     public async Task A_failed_picture_leaves_nothing_on_disk_or_in_the_table()
     {
         var p = await NewPair();
@@ -467,6 +471,7 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    // no requirement: the columns of an upload's database row
     public async Task The_table_records_who_uploaded_what_where_and_how_big()
     {
         var p = await NewPair();

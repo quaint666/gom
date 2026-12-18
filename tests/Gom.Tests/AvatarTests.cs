@@ -228,6 +228,7 @@ public class AvatarTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-13")]
     public async Task The_lists_that_show_people_say_which_picture()
     {
         var (a, ca) = await app.Member(); var (b, cb) = await app.Member();
