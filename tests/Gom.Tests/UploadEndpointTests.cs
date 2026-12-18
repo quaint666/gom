@@ -131,15 +131,6 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
-    public async Task A_file_has_no_small_version()
-    {
-        var p = await NewPair();
-        var id = await Uploaded(p.Chat, p.CA, new byte[] { 1, 2, 3 });
-        using var r = await app.Call(Get, $"/api/attachments/{id}/thumb", cookie: p.CA);
-        Assert.Equal(HttpStatusCode.NotFound, r.StatusCode);
-    }
-
-    [Fact]
     [Trait("Requirement", "MED-6")]
     public async Task A_stranger_can_neither_upload_to_a_conversation_nor_fetch_from_it_and_is_told_nothing()
     {
@@ -245,30 +236,6 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
         await new Gom.Web.Uploads.DiskBlobStore(app.UploadsDir).WriteAsync(id + ".t", new byte[] { 9 }, TestContext.Current.CancellationToken);
         using var r = await app.Call(Get, $"/api/attachments/{id}/thumb", cookie: p.CA);
         Assert.Equal(HttpStatusCode.NotFound, r.StatusCode);
-    }
-
-    [Fact]
-    public async Task Someone_signed_out_gets_nothing()
-    {
-        var p = await NewPair();
-        var id = await Uploaded(p.Chat, p.CA, TestImages.Png(50, 50));
-        using var up = await app.CallBytes(Post, $"/api/conversations/{p.Chat}/attachments", new byte[] { 1 });
-        using var get = await app.Call(Get, $"/api/attachments/{id}");
-        Assert.Equal(HttpStatusCode.Unauthorized, up.StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, get.StatusCode);
-    }
-
-    [Fact]
-    [Trait("Requirement", "SEC-2")]
-    public async Task An_upload_without_the_site_origin_is_refused_like_any_change()
-    {
-        var p = await NewPair();
-        using var client = app.Client();
-        var request = new HttpRequestMessage(Post, $"/api/conversations/{p.Chat}/attachments") { Content = new ByteArrayContent(new byte[] { 1 }) };
-        request.Headers.Add("Cookie", $"{Gom.Web.Auth.SessionCookie.Name}={p.CA}");
-        request.Headers.Add("Origin", "https://evil.example");
-        using var r = await client.SendAsync(request, cancellationToken: TestContext.Current.CancellationToken);
-        Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode);
     }
 
     [Fact]

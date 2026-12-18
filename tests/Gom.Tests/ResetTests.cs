@@ -47,22 +47,12 @@ public class ResetTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-9")]
     public async Task A_reset_link_for_someone_who_does_not_exist_is_a_404()
     {
         var (_, cookie) = await app.Owner();
         using var response = await app.Call(HttpMethod.Post, "/api/users/nobody_at_all/reset-link", cookie: cookie);
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-    }
-
-    [Fact]
-    [Trait("Requirement", "ACC-9")]
-    public async Task A_member_cannot_make_a_reset_link()
-    {
-        var member = await app.AddUser();
-        var other = await app.AddUser();
-        var cookie = await app.SignIn(member.GomId);
-        using var response = await app.Call(HttpMethod.Post, $"/api/users/{other.GomId}/reset-link", cookie: cookie);
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
     [Fact]
@@ -81,6 +71,7 @@ public class ResetTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-9")]
     public async Task A_live_reset_link_says_whose_password_it_changes()
     {
         var member = await app.AddUser();
@@ -171,6 +162,7 @@ public class ResetTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-9")]
     public async Task An_invite_token_does_not_work_as_a_reset_token_and_the_other_way_round()
     {
         var member = await app.AddUser();
@@ -185,15 +177,7 @@ public class ResetTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
-    public async Task Resetting_from_another_site_is_refused()
-    {
-        var member = await app.AddUser();
-        var token = await ResetToken(member.GomId);
-        using var response = await app.Call(HttpMethod.Post, $"/api/reset/{token}", new { password = NewPassword }, origin: "https://evil.example");
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-    }
-
-    [Fact]
+    [Trait("Requirement", "SEC-21")]
     public async Task The_owner_can_list_members_and_a_member_cannot()
     {
         var member = await app.AddUser();

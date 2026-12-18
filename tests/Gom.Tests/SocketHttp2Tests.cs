@@ -43,6 +43,7 @@ public sealed class SocketHttp2Tests : IClassFixture<AppFixture>, IDisposable
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-13")]
     public async Task A_socket_opens_over_http2_and_says_it_is_ready()
     {
         var (_, cookie) = await _app.Member();
@@ -55,6 +56,7 @@ public sealed class SocketHttp2Tests : IClassFixture<AppFixture>, IDisposable
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-13")]
     public async Task Over_http2_too_another_sites_page_is_refused()
     {
         var (_, cookie) = await _app.Member();

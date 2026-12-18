@@ -43,17 +43,6 @@ public class StorageTests(AppFixture app) : IClassFixture<AppFixture>
     private static long Long(JsonElement e, params string[] path) => path.Aggregate(e, (x, p) => x.GetProperty(p)).GetInt64();
 
     [Fact]
-    [Trait("Requirement", "SEC-21")]
-    public async Task Only_the_owner_sees_it_or_deletes_a_group()
-    {
-        var (_, ca) = await app.Member();
-        using var get = await app.Call(Get, "/api/owner/storage", cookie: ca);
-        Assert.Equal(HttpStatusCode.Forbidden, get.StatusCode);
-        using var del = await app.Call(Delete, $"/api/owner/groups/{Guid.NewGuid()}", cookie: ca);
-        Assert.Equal(HttpStatusCode.Forbidden, del.StatusCode);
-    }
-
-    [Fact]
     [Trait("Requirement", "OWN-2")]
     public async Task Counts_what_was_sent_by_group_one_to_one_together_and_by_person()
     {

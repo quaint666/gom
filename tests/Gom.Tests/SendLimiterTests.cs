@@ -60,6 +60,7 @@ public class SendLimiterTests
     }
 
     [Fact]
+    // no requirement: the send limiter's own memory
     public void Memory_stays_bounded_however_many_people_send()
     {
         var limiter = Make(burst: 2, maxEntries: 50);

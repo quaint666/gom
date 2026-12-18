@@ -86,18 +86,6 @@ public class MessageTrimTests(AppFixture app) : IClassFixture<AppFixture>
 
     [Fact]
     [Trait("Requirement", "OWN-4")]
-    public async Task Only_the_owner_may_preview_or_trim()
-    {
-        var (_, ca) = await app.Member();
-        foreach (var path in new[] { "/api/owner/trim/messages/preview", "/api/owner/trim/messages" })
-        {
-            using var r = await app.Call(Post, path, Rule(app.Clock.Now), ca);
-            Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode);
-        }
-    }
-
-    [Fact]
-    [Trait("Requirement", "OWN-4")]
     public async Task A_rule_that_makes_no_sense_or_no_Delete_typed_changes_nothing()
     {
         var s = await NewSetup();
@@ -248,6 +236,7 @@ public class MessageTrimTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-11")]
     public async Task A_group_whose_answers_point_at_trimmed_messages_can_still_be_ended()
     {
         var s = await NewSetup();

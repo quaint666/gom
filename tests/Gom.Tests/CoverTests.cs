@@ -166,13 +166,4 @@ public class CoverTests(AppFixture app) : IClassFixture<AppFixture>
         using var me = await app.Call(Get, "/api/me", cookie: ca);
         Assert.Equal(System.Text.Json.JsonValueKind.Null, (await AppFixture.Json(me)).GetProperty("cover").ValueKind);
     }
-
-    [Fact]
-    [Trait("Requirement", "SEC-2")]
-    public async Task Another_sites_page_cannot_change_it()
-    {
-        var (_, ca) = await app.Member();
-        using var r = await app.Call(Delete, "/api/me/cover", cookie: ca, origin: "https://evil.example");
-        Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode);
-    }
 }

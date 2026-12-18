@@ -118,4 +118,63 @@ public class MessagingSpecTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal(25, options.HeartbeatSeconds);
         Assert.Equal(300, options.SessionCheckSeconds);
     }
+
+    [Fact]
+    [Trait("Requirement", "MSG-1")]
+    public async Task The_blank_space_at_the_ends_of_a_message_is_trimmed_off()
+    {
+        var g = await Group();
+        using var r = await Say(g.Group, g.CA, " \n\t xin  chào \n cả nhà \t\n ");
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        Assert.Equal("xin  chào \n cả nhà", (await AppFixture.Json(r)).GetProperty("body").GetString());
+    }
+
+    [Fact]
+    [Trait("Requirement", "MSG-10")]
+    [Trait("Requirement", "MSG-11")]
+    public async Task A_message_can_still_be_changed_and_taken_back_a_year_after_it_was_sent()
+    {
+        var g = await Group();
+        using var said = await Say(g.Group, g.CA, "năm ngoái");
+        var id = (await AppFixture.Json(said)).GetProperty("id").GetGuid();
+        app.Clock.Advance(TimeSpan.FromDays(365));
+        var later = await app.SignIn(g.A.GomId);   // the old sign-in ran out unused
+
+        using var edited = await app.Call(HttpMethod.Patch, $"/api/conversations/{g.Group}/messages/{id}", new { body = "năm nay" }, later);
+        Assert.Equal(HttpStatusCode.NoContent, edited.StatusCode);
+        using var recalled = await app.Call(HttpMethod.Delete, $"/api/conversations/{g.Group}/messages/{id}", cookie: later);
+        Assert.Equal(HttpStatusCode.NoContent, recalled.StatusCode);
+    }
+
+    [Fact]
+    [Trait("Requirement", "GRP-2")]
+    public async Task Members_can_ask_each_other_to_be_friends_only_while_they_still_share_the_group()
+    {
+        var g = await Group();
+        var (c, cc) = await app.Member();
+        await app.Befriend(g.A, c);
+        using (var added = await app.Call(HttpMethod.Post, $"/api/conversations/{g.Group}/members", new { gomId = c.GomId }, g.CA)) Assert.True(added.IsSuccessStatusCode);
+        using (var left = await app.Call(HttpMethod.Delete, $"/api/conversations/{g.Group}/members/me", cookie: cc)) Assert.Equal(HttpStatusCode.NoContent, left.StatusCode);
+
+        using var fromLeaver = await app.Call(HttpMethod.Post, $"/api/conversations/{g.Group}/members/{g.B.Id}/friend-request", cookie: cc);
+        using var toLeaver = await app.Call(HttpMethod.Post, $"/api/conversations/{g.Group}/members/{c.Id}/friend-request", cookie: g.CB);
+
+        Assert.Equal(HttpStatusCode.NotFound, fromLeaver.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, toLeaver.StatusCode);
+    }
+
+    [Fact]
+    [Trait("Requirement", "GRP-15")]
+    public async Task A_trim_cannot_name_a_group_that_is_closed_and_waiting_to_be_purged()
+    {
+        var g = await Group();
+        using (var said = await Say(g.Group, g.CA, "tin cũ")) Assert.Equal(HttpStatusCode.OK, said.StatusCode);
+        using (var gone = await app.Call(HttpMethod.Delete, $"/api/conversations/{g.Group}", cookie: g.CA)) Assert.Equal(HttpStatusCode.NoContent, gone.StatusCode);
+        var (_, owner) = await app.Owner();
+        foreach (var path in new[] { "/api/owner/trim/messages/preview", "/api/owner/trim/messages", "/api/owner/trim/files/preview", "/api/owner/trim/files" })
+        {
+            using var r = await app.Call(HttpMethod.Post, path, new { before = app.Clock.Now, where = g.Group.ToString(), confirm = "Delete" }, owner);
+            Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+        }
+    }
 }

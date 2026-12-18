@@ -57,6 +57,7 @@ public class StickerTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    // no requirement: the storage mapping
     public async Task The_longest_flag_code_is_stored_and_read_back_whole()
     {
         var p = await NewPair();
@@ -67,6 +68,7 @@ public class StickerTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-11")]
     public async Task A_message_of_words_has_no_sticker()
     {
         var p = await NewPair();

@@ -540,6 +540,7 @@ public class PushTests(PushFixture app) : IClassFixture<PushFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-24")]
     public async Task A_mention_at_the_level_that_names_nobody_says_only_that_someone_mentioned_you()
     {
         var g = await Group();
@@ -645,6 +646,7 @@ public class PushTests(PushFixture app) : IClassFixture<PushFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-14")]
     public async Task One_failing_device_does_not_stop_the_others()
     {
         var (a, ca) = await app.Member(); var (b, cb) = await app.Member();

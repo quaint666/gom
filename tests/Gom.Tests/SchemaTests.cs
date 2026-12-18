@@ -18,6 +18,7 @@ public class SchemaTests(TestDatabase database) : IClassFixture<TestDatabase>
     };
 
     [Fact]
+    // no requirement: the storage mapping
     public async Task A_user_round_trips()
     {
         await using var db = database.NewContext();
@@ -33,6 +34,7 @@ public class SchemaTests(TestDatabase database) : IClassFixture<TestDatabase>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-20")]
     public async Task Read_receipts_are_on_for_a_member_row_that_does_not_mention_them()
     {
         await using var db = database.NewContext();
@@ -67,6 +69,7 @@ public class SchemaTests(TestDatabase database) : IClassFixture<TestDatabase>
     }
 
     [Fact]
+    [Trait("Requirement", "OWN-6")]
     public async Task Only_one_owner_can_exist()
     {
         await using var db = database.NewContext();
@@ -81,6 +84,7 @@ public class SchemaTests(TestDatabase database) : IClassFixture<TestDatabase>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-17")]
     public async Task A_session_token_hash_must_be_unique()
     {
         await using var db = database.NewContext();
@@ -96,6 +100,7 @@ public class SchemaTests(TestDatabase database) : IClassFixture<TestDatabase>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-17")]
     public async Task A_session_needs_a_real_user()
     {
         await using var db = database.NewContext();
@@ -104,6 +109,7 @@ public class SchemaTests(TestDatabase database) : IClassFixture<TestDatabase>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-17")]
     public async Task An_invite_has_no_target_and_a_reset_must_have_one()
     {
         await using var db = database.NewContext();
@@ -126,6 +132,7 @@ public class SchemaTests(TestDatabase database) : IClassFixture<TestDatabase>
     }
 
     [Fact]
+    // no requirement: the storage mapping
     public async Task A_link_kind_is_stored_as_readable_text()
     {
         await using var db = database.NewContext();

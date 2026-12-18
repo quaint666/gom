@@ -77,6 +77,7 @@ public class SocketSessionTests(QuickSessionCheckFixture app) : IClassFixture<Qu
     }
 
     [Fact]
+    [Trait("Requirement", "DLV-8")]
     public async Task A_socket_with_a_live_session_stays_open()
     {
         var (_, cookie) = await app.Member();

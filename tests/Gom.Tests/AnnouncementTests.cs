@@ -99,6 +99,7 @@ public class AnnouncementTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-16")]
     public async Task A_member_cannot_put_a_picture_in_it_nor_copy_one_into_it_but_the_owner_can()
     {
         var channel = await Channel();
@@ -116,6 +117,7 @@ public class AnnouncementTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-16")]
     public async Task Pins_there_are_the_owners_a_member_neither_pins_nor_unpins()
     {
         var channel = await Channel();
@@ -159,6 +161,7 @@ public class AnnouncementTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-17")]
     public async Task Someone_who_joins_later_reads_what_was_said_and_none_of_it_is_unread()
     {
         var channel = await Channel();
@@ -203,6 +206,7 @@ public class AnnouncementTests(AppFixture app) : IClassFixture<AppFixture>
     [InlineData("POST", "clear", "{}")]
     [InlineData("PUT", "look", "{\"palette\":\"la\"}")]
     [InlineData("PUT", "disappear", "{\"seconds\":900}")]
+    [Trait("Requirement", "GRP-17")]
     public async Task It_is_the_same_for_everyone_so_nobody_hides_clears_restyles_or_sets_it_to_disappear(string method, string what, string json)
     {
         var channel = await Channel();
@@ -218,6 +222,7 @@ public class AnnouncementTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-6")]
     public async Task A_member_can_mute_it_and_a_muted_member_is_not_notified()
     {
         var channel = await Channel();
@@ -229,6 +234,7 @@ public class AnnouncementTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-16")]
     public async Task Words_and_mentions_in_it_name_the_channel_and_name_nobody()
     {
         var channel = await Channel();

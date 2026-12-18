@@ -114,6 +114,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- getting in
 
     [Fact]
+    // no requirement: the socket's own first frame
     public async Task A_signed_in_member_connects_and_is_told_it_is_ready()
     {
         var (_, cookie) = await app.Member();
@@ -139,6 +140,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-20")]
     public async Task Without_a_session_the_upgrade_is_refused()
     {
         var client = app.Factory.Server.CreateWebSocketClient();
@@ -148,6 +150,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-20")]
     public async Task A_plain_request_to_the_socket_address_is_a_400_for_members_and_a_401_for_everyone_else()
     {
         var (_, cookie) = await app.Member();
@@ -170,6 +173,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "DLV-5")]
     public async Task A_signed_out_session_cannot_connect()
     {
         var (_, cookie) = await app.Member();
@@ -319,6 +323,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-4")]
     public async Task Asking_to_sync_a_conversation_you_are_not_in_leaks_nothing()
     {
         var p = await NewPair();
@@ -369,6 +374,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact(Timeout = 20_000)]
+    // no requirement: how the server counts what it receives
     public async Task Asking_about_a_conversation_that_is_not_yours_is_not_counted_as_a_bad_frame()
     {
         var (_, cookie) = await app.Member();
@@ -426,6 +432,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     private static async Task ExpectListChanged(WebSocket ws) => Assert.Equal("conversations", (await Next(ws)).GetProperty("t").GetString());
 
     [Fact]
+    [Trait("Requirement", "DLV-11")]
     public async Task Making_a_group_tells_every_member_s_devices_to_reload_their_list_and_nobody_else()
     {
         var t = await Trio();
@@ -442,6 +449,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "DLV-11")]
     public async Task Adding_someone_tells_the_new_member_and_the_old_ones()
     {
         var t = await Trio();
@@ -778,6 +786,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    // no requirement: the registry's own parts
     public async Task A_closed_socket_is_forgotten()
     {
         var registry = app.Factory.Services.GetRequiredService<Gom.Web.Chat.Live.ConnectionRegistry>();
@@ -840,6 +849,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-16")]
     public async Task Typing_in_the_announcements_is_told_to_nobody()
     {
         var (_, oc) = await app.Owner();

@@ -271,4 +271,31 @@ public class SecuritySpecTests(AppFixture app) : IClassFixture<AppFixture>
         foreach (var secret in new[] { words, Uri.EscapeDataString(words), wrong, AppFixture.Password, a.GomId, b.GomId, a.DisplayName, address, cookie })
             Assert.DoesNotContain(said, line => line.Contains(secret, StringComparison.OrdinalIgnoreCase));
     }
+
+    [Fact]
+    [Trait("Requirement", "SEC-1")]
+    public async Task Every_way_of_getting_signed_in_sets_the_same_locked_down_cookie()
+    {
+        var (_, owner) = await app.Owner();
+        var (member, _) = await app.Member();
+        using (var open = await app.Call(HttpMethod.Put, "/api/sign-up-open", new { open = true }, owner)) Assert.True(open.IsSuccessStatusCode);
+        using var link = await app.Call(HttpMethod.Post, $"/api/users/{member.GomId}/reset-link", cookie: owner);
+        var reset = (await AppFixture.Json(link)).GetProperty("token").GetString();
+        var invite = await app.NewInviteToken();
+
+        foreach (var (path, body) in new (string, object)[]
+        {
+            ($"/api/join/{invite}", new { gomId = "u" + Guid.NewGuid().ToString("N")[..10], password = AppFixture.Password }),
+            ("/api/sign-up", new { gomId = "u" + Guid.NewGuid().ToString("N")[..10], password = AppFixture.Password, displayName = "Bạn mới", note = "Con của cô Lan" }),
+            ($"/api/reset/{reset}", new { password = "another long password" }),
+        })
+        {
+            using var r = await app.Call(HttpMethod.Post, path, body);
+            Assert.True(r.IsSuccessStatusCode, $"{path}: {(int)r.StatusCode}");
+            var cookie = AppFixture.SetCookieHeader(r)!;
+            Assert.StartsWith("__Host-gom=", cookie);
+            foreach (var part in new[] { "; secure", "; httponly", "; samesite=lax", "; path=/" }) Assert.Contains(part, cookie, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("domain=", cookie, StringComparison.OrdinalIgnoreCase);
+        }
+    }
 }

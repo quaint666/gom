@@ -34,6 +34,7 @@ public class SocialSchemaTests(TestDatabase database) : IClassFixture<TestDataba
     }
 
     [Fact]
+    // no requirement: the storage mapping
     public async Task The_pair_order_in_code_is_the_order_Postgres_gives_uuids()
     {
         await using var db = database.NewContext();
@@ -51,6 +52,7 @@ public class SocialSchemaTests(TestDatabase database) : IClassFixture<TestDataba
     }
 
     [Fact]
+    // no requirement: the storage mapping
     public async Task A_friendship_round_trips_and_a_pair_is_one_row()
     {
         var (a, b) = (await NewUser(), await NewUser());
@@ -60,6 +62,7 @@ public class SocialSchemaTests(TestDatabase database) : IClassFixture<TestDataba
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-17")]
     public async Task A_friendship_stored_in_the_wrong_order_is_refused()
     {
         var (a, b) = (await NewUser(), await NewUser());
@@ -69,6 +72,7 @@ public class SocialSchemaTests(TestDatabase database) : IClassFixture<TestDataba
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-17")]
     public async Task A_request_must_come_from_one_of_the_two()
     {
         var (a, b, c) = (await NewUser(), await NewUser(), await NewUser());
@@ -76,6 +80,7 @@ public class SocialSchemaTests(TestDatabase database) : IClassFixture<TestDataba
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-17")]
     public async Task Accepted_and_the_accepted_time_go_together()
     {
         var (a, b) = (await NewUser(), await NewUser());
@@ -89,6 +94,7 @@ public class SocialSchemaTests(TestDatabase database) : IClassFixture<TestDataba
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-17")]
     public async Task Nobody_blocks_themself_or_blocks_the_same_person_twice()
     {
         var (a, b) = (await NewUser(), await NewUser());
@@ -101,6 +107,7 @@ public class SocialSchemaTests(TestDatabase database) : IClassFixture<TestDataba
         new() { Id = Guid.NewGuid(), Kind = kind, DirectKey = key, CreatedBy = by.Id, CreatedAt = DateTimeOffset.UtcNow };
 
     [Fact]
+    [Trait("Requirement", "SEC-17")]
     public async Task A_direct_conversation_needs_a_key_and_a_group_must_not_have_one()
     {
         var a = await NewUser();
@@ -109,6 +116,7 @@ public class SocialSchemaTests(TestDatabase database) : IClassFixture<TestDataba
     }
 
     [Fact]
+    [Trait("Requirement", "FRD-8")]
     public async Task A_pair_has_one_direct_conversation()
     {
         var a = await NewUser();
@@ -118,6 +126,7 @@ public class SocialSchemaTests(TestDatabase database) : IClassFixture<TestDataba
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-17")]
     public async Task The_counter_never_goes_below_zero_and_a_member_is_listed_once()
     {
         var a = await NewUser();

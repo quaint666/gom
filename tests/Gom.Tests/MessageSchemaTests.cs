@@ -71,6 +71,7 @@ public class MessageSchemaTests(TestDatabase database) : IClassFixture<TestDatab
     }
 
     [Fact]
+    // no requirement: the storage mapping
     public async Task A_message_round_trips()
     {
         var (user, chat) = await Setup();
@@ -124,6 +125,7 @@ public class MessageSchemaTests(TestDatabase database) : IClassFixture<TestDatab
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-17")]
     public async Task An_event_is_one_step_of_one_conversation_and_needs_its_message()
     {
         var (user, chat) = await Setup();
@@ -137,6 +139,7 @@ public class MessageSchemaTests(TestDatabase database) : IClassFixture<TestDatab
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-17")]
     public async Task Only_known_event_kinds_are_accepted()
     {
         var (user, chat) = await Setup();

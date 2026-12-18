@@ -130,6 +130,7 @@ public class DataCleanTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-17")]
     public async Task Sticker_places_in_a_pack_are_unique()
     {
         var (person, _) = await app.Member();
@@ -143,6 +144,7 @@ public class DataCleanTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-17")]
     public async Task A_push_registration_needs_a_real_sized_key_and_secret()
     {
         var (person, _) = await app.Member();

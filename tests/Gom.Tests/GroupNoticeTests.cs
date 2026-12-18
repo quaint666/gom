@@ -194,6 +194,7 @@ public class GroupNoticeTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-11")]
     public async Task Disbanding_a_group_with_notices_works()
     {
         var t = await NewTeam();
@@ -207,6 +208,7 @@ public class GroupNoticeTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-17")]
     public async Task The_database_refuses_a_notice_that_says_who_it_is_about_wrongly()
     {
         var t = await NewTeam();

@@ -13,6 +13,7 @@ public class LanguageTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-14")]
     public async Task Everyone_starts_in_Vietnamese_and_can_choose_English_for_every_device()
     {
         var (user, cookie) = await app.Member();
@@ -27,6 +28,7 @@ public class LanguageTests(AppFixture app) : IClassFixture<AppFixture>
     [InlineData("EN")]
     [InlineData("")]
     [InlineData(null)]
+    [Trait("Requirement", "ACC-14")]
     public async Task Only_a_language_Gom_has_is_accepted(string? language)
     {
         var (_, cookie) = await app.Member();

@@ -14,6 +14,7 @@ public class SessionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-20")]
     public async Task Me_is_401_without_a_cookie_and_with_a_made_up_one()
     {
         using var none = await Call(HttpMethod.Get, "/api/me", null);
@@ -23,6 +24,7 @@ public class SessionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-1")]
     public async Task Me_returns_the_signed_in_user()
     {
         var user = await app.AddUser();
@@ -107,6 +109,7 @@ public class SessionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    // no requirement: how often the database is written
     public async Task Last_seen_is_not_written_on_every_request()
     {
         var user = await app.AddUser();
@@ -133,20 +136,6 @@ public class SessionTests(AppFixture app) : IClassFixture<AppFixture>
         using var response = await Call(HttpMethod.Get, "/api/me", cookie);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-    }
-
-    [Fact]
-    [Trait("Requirement", "SEC-2")]
-    public async Task Signing_out_with_the_wrong_Origin_is_refused_and_changes_nothing()
-    {
-        var user = await app.AddUser();
-        var cookie = await app.SignIn(user.GomId);
-
-        using var response = await Call(HttpMethod.Delete, "/api/session", cookie, origin: "https://evil.example");
-        using var still = await Call(HttpMethod.Get, "/api/me", cookie);
-
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        Assert.Equal(HttpStatusCode.OK, still.StatusCode);
     }
 
     [Fact]

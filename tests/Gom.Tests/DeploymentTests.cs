@@ -184,6 +184,7 @@ public class DeploymentTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-22")]
     public async Task A_script_is_checked_with_the_server_each_time_and_a_page_is_never_stored()
     {
         using var script = await app.Call(HttpMethod.Get, "/js/main.js");
@@ -261,18 +262,22 @@ public class ProxyTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-23")]
     public async Task With_no_proxy_the_forwarded_headers_are_not_believed() =>
         Assert.Equal("10.9.9.9|http", await Seen(null));
 
     [Fact]
+    [Trait("Requirement", "SEC-23")]
     public async Task With_two_proxies_the_visitor_is_the_second_address_from_the_right() =>
         Assert.Equal("1.2.3.4|https", await Seen("2"));
 
     [Fact]
+    [Trait("Requirement", "SEC-23")]
     public async Task With_one_proxy_the_visitor_is_the_last_address() =>
         Assert.Equal("5.6.7.8|https", await Seen("1"));
 
     [Fact]
+    [Trait("Requirement", "SEC-23")]
     public void A_negative_number_of_proxies_stops_the_app_at_start()
     {
         var factory = app.Factory.WithWebHostBuilder(b => b.UseSetting("ForwardedHeaders:Hops", "-1"));

@@ -91,4 +91,17 @@ public class AccountSpecTests(AppFixture app) : IClassFixture<AppFixture>
         await Try("nobody_here");
         Assert.Equal(1, passwords.Dummies);
     }
+
+    [Fact]
+    [Trait("Requirement", "ACC-13")]
+    public async Task The_Gom_ID_of_a_deleted_account_is_not_given_to_anyone_again()
+    {
+        var (gone, cookie) = await app.Member();
+        using (var deleted = await app.Call(HttpMethod.Delete, "/api/me", new { gomId = gone.GomId }, cookie)) Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+        var token = await app.NewInviteToken();
+
+        using var again = await app.Call(HttpMethod.Post, $"/api/join/{token}", new { gomId = gone.GomId.ToUpperInvariant(), password = AppFixture.Password });
+
+        Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
+    }
 }

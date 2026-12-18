@@ -103,6 +103,7 @@ public class ConversationMenuTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-52")]
     public async Task The_pins_can_be_put_in_another_order()
     {
         var (a, ca) = await app.Member();
@@ -117,6 +118,7 @@ public class ConversationMenuTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-52")]
     public async Task An_order_that_is_not_exactly_your_pins_changes_nothing()
     {
         var (a, ca) = await app.Member();
@@ -300,6 +302,7 @@ public class ConversationMenuTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    // no requirement: the shape of the switches' requests
     public async Task Every_switch_must_say_on_or_off()
     {
         var t = await NewTeam();

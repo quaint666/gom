@@ -54,6 +54,7 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
 
     /// <summary>Only a browser asking for a page is taken home: the API, a file that is not there, a scrape (it does not ask for HTML) and anything that changes state are not.</summary>
     [Fact]
+    [Trait("Requirement", "ACC-17")]
     public async Task Only_a_browser_asking_for_a_page_is_taken_home()
     {
         var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });

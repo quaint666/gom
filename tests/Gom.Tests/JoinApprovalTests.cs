@@ -336,6 +336,7 @@ public class JoinApprovalTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-11")]
     public async Task Ending_a_group_works_when_it_has_requests_and_bans()
     {
         var t = await NewTeam();

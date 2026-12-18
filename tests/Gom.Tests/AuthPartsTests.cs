@@ -14,10 +14,12 @@ public class DeviceLabelTests
     [InlineData("Mozilla/5.0 (iPad; CPU OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/126.0.0.0 Mobile/15E148 Safari/604.1", "Chrome on iPad")]
     [InlineData("curl/8.5.0", "Unknown device")]
     [InlineData("", "Unknown device")]
+    // no requirement: how a device is named in the list
     public void Gives_a_short_label_and_nothing_else(string userAgent, string expected) =>
         Assert.Equal(expected, DeviceLabel.From(userAgent));
 
     [Fact]
+    // no requirement: how a device is named in the list
     public void A_missing_header_is_unknown() => Assert.Equal("Unknown device", DeviceLabel.From(null));
 }
 
@@ -141,6 +143,7 @@ public class SignInThrottleTests
     }
 
     [Fact]
+    // no requirement: the slowdown's own memory
     public void Memory_stays_bounded_when_an_attacker_invents_IDs()
     {
         var t = New(maxEntries: 100);
@@ -152,6 +155,7 @@ public class SignInThrottleTests
 public class HashLimiterTests
 {
     [Fact]
+    // no requirement: the hashing gate's own parts
     public async Task Runs_the_work_and_returns_its_result()
     {
         var limiter = new HashLimiter(2, TimeSpan.FromSeconds(1));
@@ -159,6 +163,7 @@ public class HashLimiterTests
     }
 
     [Fact]
+    // no requirement: the hashing gate's own parts
     public async Task When_every_slot_is_busy_a_new_caller_gives_up_after_the_timeout()
     {
         var limiter = new HashLimiter(1, TimeSpan.FromMilliseconds(50));
@@ -174,6 +179,7 @@ public class HashLimiterTests
     }
 
     [Fact]
+    // no requirement: the hashing gate's own parts
     public async Task A_slot_is_given_back_even_when_the_work_throws()
     {
         var limiter = new HashLimiter(1, TimeSpan.FromMilliseconds(200));

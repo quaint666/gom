@@ -78,6 +78,7 @@ public class SocketHealthTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    // no requirement: how the server counts what it receives
     public async Task A_heartbeat_is_not_counted_against_what_the_client_sends()
     {
         var (_, cookie) = await app.Member();
@@ -110,6 +111,7 @@ public class SocketHealthTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    // no requirement: what the server's log says of a socket
     public async Task A_close_by_the_server_is_logged_with_its_code_and_its_own_reason()
     {
         var (_, cookie) = await app.Member();
@@ -125,6 +127,7 @@ public class SocketHealthTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    // no requirement: what the server's log says of a socket
     public async Task A_line_that_drops_without_a_close_frame_is_logged_as_lost_not_as_a_client_close()
     {
         var (_, cookie) = await app.Member();

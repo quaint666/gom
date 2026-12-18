@@ -23,6 +23,7 @@ public class PeopleTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-4")]
     public async Task A_friend_has_their_Gom_ID_and_the_groups_you_share_most_recent_first()
     {
         var (a, ca) = await app.Member(); var (b, _) = await app.Member(); var (c, _) = await app.Member();
@@ -48,6 +49,7 @@ public class PeopleTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-2")]
     public async Task Someone_you_share_a_group_with_but_are_not_friends_with_has_no_Gom_ID_and_the_request_state_shows_from_each_side()
     {
         var (a, ca) = await app.Member(); var (b, cb) = await app.Member(); var (c, cc) = await app.Member();
@@ -79,6 +81,7 @@ public class PeopleTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-9")]
     public async Task Leaving_the_only_group_you_shared_makes_them_a_stranger_again()
     {
         var (a, ca) = await app.Member(); var (b, cb) = await app.Member(); var (c, _) = await app.Member();
@@ -91,6 +94,7 @@ public class PeopleTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-9")]
     public async Task Someone_you_still_share_a_conversation_with_after_unfriending_is_still_found_without_a_Gom_ID()
     {
         var (a, ca) = await app.Member(); var (b, _) = await app.Member();
@@ -103,12 +107,5 @@ public class PeopleTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal(JsonValueKind.Null, card.GetProperty("gomId").ValueKind);
         Assert.Equal("none", card.GetProperty("friend").GetString());
         Assert.Empty(card.GetProperty("commonGroups").EnumerateArray());
-    }
-
-    [Fact]
-    public async Task Signed_out_it_is_401()
-    {
-        using var r = await app.Call(Get, $"/api/people/{Guid.NewGuid()}");
-        Assert.Equal(HttpStatusCode.Unauthorized, r.StatusCode);
     }
 }

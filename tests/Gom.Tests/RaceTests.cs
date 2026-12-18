@@ -13,6 +13,7 @@ namespace Gom.Tests;
 public class RaceTests(AppFixture app) : IClassFixture<AppFixture>
 {
     [Fact]
+    [Trait("Requirement", "MSG-10")]
     public async Task Editing_and_taking_back_one_message_at_the_same_moment_never_deadlocks()
     {
         var (a, ca) = await app.Member(); var (b, _) = await app.Member();
@@ -64,6 +65,7 @@ public class RaceTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-6")]
     public async Task The_cleaner_leaves_an_old_upload_that_a_send_is_taking_at_that_very_moment()
     {
         var (a, ca) = await app.Member(); var (b, _) = await app.Member();
