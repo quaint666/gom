@@ -254,6 +254,7 @@ public class FriendTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "FRD-13")]
     public async Task Unfriending_removes_the_friendship_for_both()
     {
         var (a, ca) = await app.Member();
@@ -269,6 +270,7 @@ public class FriendTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "FRD-13")]
     public async Task Unfriending_a_pending_request_is_a_404()
     {
         var (_, ca) = await app.Member();
@@ -408,6 +410,7 @@ public class FriendTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- everyone
 
     [Fact]
+    [Trait("Requirement", "ACC-4")]
     public async Task The_lists_show_names_and_IDs_and_nothing_else_about_people()
     {
         var (a, ca) = await app.Member();

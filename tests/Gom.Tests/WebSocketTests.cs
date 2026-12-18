@@ -114,6 +114,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     // ---- getting in
 
     [Fact]
+    // no requirement: the socket's own first frame
     public async Task A_signed_in_member_connects_and_is_told_it_is_ready()
     {
         var (_, cookie) = await app.Member();
@@ -431,6 +432,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     private static async Task ExpectListChanged(WebSocket ws) => Assert.Equal("conversations", (await Next(ws)).GetProperty("t").GetString());
 
     [Fact]
+    [Trait("Requirement", "DLV-11")]
     public async Task Making_a_group_tells_every_member_s_devices_to_reload_their_list_and_nobody_else()
     {
         var t = await Trio();
@@ -447,6 +449,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "DLV-11")]
     public async Task Adding_someone_tells_the_new_member_and_the_old_ones()
     {
         var t = await Trio();

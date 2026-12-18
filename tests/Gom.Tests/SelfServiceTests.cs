@@ -60,6 +60,7 @@ public class SelfServiceTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-20")]
     public async Task A_nickname_with_a_control_character_is_refused_and_the_old_one_stays()
     {
         var user = await app.AddUser();

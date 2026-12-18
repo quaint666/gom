@@ -34,6 +34,7 @@ public class DisplayNameTests
     [InlineData("bell\a")]
     [InlineData("zero​width")]
     [InlineData("right‮to-left")]
+    [Trait("Requirement", "ACC-20")]
     public void Rejects_control_and_invisible_formatting_characters(string input) =>
         Assert.Null(DisplayName.Normalize(input, "f"));
 
@@ -42,6 +43,7 @@ public class DisplayNameTests
     [InlineData("❤️‍\U0001F525")]                        // a heart on fire
     [InlineData("\U0001F468\U0001F3FD‍\U0001F4BB")]                // someone at a computer, with a skin tone
     [InlineData("\U0001F3F3️‍\U0001F308")]                    // the rainbow flag
+    [Trait("Requirement", "ACC-20")]
     public void Takes_emoji_joined_into_one(string input) => Assert.Equal(input, DisplayName.Normalize(input, "f"));
 
     [Theory]
@@ -51,9 +53,11 @@ public class DisplayNameTests
     [InlineData("‍")]
     [InlineData("\U0001F468‍")]
     [InlineData("\U0001F468‍a")]
+    [Trait("Requirement", "ACC-20")]
     public void The_joiner_is_taken_between_emoji_only(string input) => Assert.Null(DisplayName.Normalize(input, "f"));
 
     [Fact]
+    [Trait("Requirement", "ACC-4")]
     public void More_than_the_column_holds_is_refused()   // 31 flags: 31 characters to a reader, 62 to the database
     {
         Assert.NotNull(DisplayName.Normalize(string.Concat(Enumerable.Repeat("\U0001F1FB\U0001F1F3", 30)), "f"));

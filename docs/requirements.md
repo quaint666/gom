@@ -24,7 +24,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - ACC-8  A session MUST be held on the server: the cookie carries a random token and the database only its hash. A person MUST be able to see and end their own other sessions. There MUST be no longest session by default: a device used at least every 30 days stays signed in. Sessions and links that ended MUST be deleted 30 days after. (D 2026-11-24, R11, D 2026-12-09)
 - ACC-9  Only the owner resets a password, with a one-use link valid for 24 hours. (D 2026-11-24, R11)
 - ACC-10  Changing a password MUST end the person's other sessions and close their other open connections. (D 2026-11-24)
-- ACC-11  A person MAY turn on two-step sign-in in Settings. With it on, a right password MUST lead to a second step that asks for the 6-digit code, and the password MUST be sent again with the code. A wrong code MUST be refused without signing in. Turning it on or off MUST need the code and the password. (R19)
+- ACC-11  A person MAY turn on two-step sign-in in Settings. With it on, a right password MUST lead to a second step that asks for the 6-digit code, and the password MUST be sent again with the code. A wrong code MUST be refused without signing in. Turning it on or off MUST need the code and the password. The owner's reset link, or a server command, MUST turn it off. (R19, H 2026-12-18)
 - ACC-12  The owner MAY lock and unlock a member. Locking MUST end all their sessions and block signing in, MUST delete nothing, and MUST NOT be possible for the owner. (D 2026-11-24)
 - ACC-13  Anyone except the owner MAY delete their own account by typing their own Gom ID ("@" and capitals are forgiven). What they said MUST stay, under the name "Tài khoản đã xóa". Their friendships, group places, sign-ins and devices MUST go; a leader's role MUST pass on; one-to-one chats with them MUST stay readable and closed to writing; the Gom ID MUST NOT be given to anyone again; signing in with it MUST fail exactly as a wrong password does. (R12, D 2026-11-25)
 - ACC-14  Each person MUST have a language (Vietnamese by default, or English), chosen in Settings and kept for all their devices. Before anyone signs in, an English browser MUST get English and every other Vietnamese. (D 2026-11-25)
@@ -33,6 +33,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - ACC-17  A page that needs a person MUST send a signed-out visitor to sign-in and bring them back to the same place afterwards; the server MUST do it at once for Chats, Contacts and Settings, so no empty page shows first. A signed-in person opening sign-in MUST be sent to where they were headed. An address that is no page MUST go to `/`. (D 2026-11-24, D 2026-12-09)
 - ACC-18  A person who asked to join and is not yet let in MUST see only the waiting screen, whatever page they open, and MUST be able to take the request back. (D 2026-11-25)
 - ACC-19  A person MAY write a "Giới thiệu" of up to 200 characters on up to 5 lines, and MAY take it away. (H 2026-12-18)
+- ACC-20  A display name MUST NOT hold control or invisible formatting characters; emoji joined into one MUST be accepted. (H 2026-12-18)
 
 ## INV — Invites and joining
 
@@ -48,6 +49,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - INV-10  An invite, or an approval, MAY add the new person to one of the owner's groups (one they lead or are a deputy of), as an addition by the owner; the account MUST still be made when the group step cannot be (full, banned, no longer theirs). (D 2026-11-28)
 - INV-11  A new account MUST see the welcome page once, after joining by invite or when the waiting page finds the request approved; it MUST say invite only, history on its own server, the group it was put in, and the way in. (D 2026-11-28)
 - INV-12  An invite or reset link that no longer works MUST show a page saying so, with a way to sign in. (H 2026-12-17)
+- INV-13  A live invite link MUST say who invited. (H 2026-12-18)
 
 ## FRD — Friends and blocking
 
@@ -63,6 +65,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - FRD-10  A friend request MUST never be left unseen: the person asked MUST get a number on the contacts icon, a notice with "Xem" on an open page and a push on every device (not when they blocked the asker). It MUST open as Gom's own person card (cover, picture, how they found you, "Giới thiệu") with Chấp nhận, Từ chối and Chặn (asking first). Accepting MUST tell the asker and make the pair's one-to-one conversation so each is in the other's list. (D 2026-12-06, R1)
 - FRD-11  Joining by an invite link, and asking someone who already asked you, MUST still make friends without an answer. (D 2026-12-06)
 - FRD-12  A person whose friend request waits for my answer MUST be seen by me (their picture and cover) unless I blocked them; the one who asked MUST see nothing of the other until they accept. (D 2026-12-15)
+- FRD-13  Unfriending MUST remove the friendship for both; a request still waiting cannot be unfriended. (H 2026-12-18)
 
 ## GRP — Groups
 
@@ -82,6 +85,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - GRP-14  A group's information MUST be edited in place: rename, add people (only friends not yet inside), remove (with "do not let back"), hand over and leave MUST be dialogs over the panel. A dangerous action (remove, block, leave, delete) MUST ask first and MUST be drawn in red. (D 2026-11-29)
 - GRP-15  A closed group MUST be purged in the background (messages 5,000 at a time, files after each batch's commit, the row last), at the time it is closed, at server start and every five minutes, so that a restart only delays it; a closed group MUST be off the owner's storage page and a trim MUST NOT be able to name it. (D 2026-12-02)
 - GRP-16  One announcement channel MUST have every member in it and come first in each list. Only the owner MUST be able to write in it; members read and react. It MUST NOT show anyone who else is in it. (H 2026-12-18)
+- GRP-17  A person who joins later MUST be able to read what was announced before, none of it unread (an exception to GRP-5). Nobody MUST be able to hide, clear or restyle the announcement channel, or set it to disappear. (H 2026-12-18)
 
 ## MSG — Messages
 
@@ -136,6 +140,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - MSG-49  A message MAY be passed on to up to five conversations at once, with a note after it. Any that are refused MUST be named, with why. (H 2026-12-18)
 - MSG-50  The chat list MUST let a person show only unread conversations, and MUST show words typed and not sent in place of the last message. (H 2026-12-18)
 - MSG-51  A person MAY hide a conversation's words in the list. A desktop notification MUST then not carry them. (H 2026-12-18)
+- MSG-52  A person MAY put their pinned conversations in any order; an order that is not exactly their pins MUST change nothing. (H 2026-12-18)
 
 ## DLV — Live delivery
 
@@ -149,6 +154,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - DLV-8  A page too old MUST be closed with 4426 and reload; the server MUST re-check every five minutes that a socket's session is live; on a stop it MUST close sockets with 1012 before waiting for requests. (architecture §5.2)
 - DLV-9  A message MUST be kept in the browser's outbox until the server answers and MUST be sent again with the same client id, so that a discarded tab loses nothing and a retry cannot duplicate. (architecture §5.1, D 2026-11-24)
 - DLV-10  A message MUST count as read only when its conversation is open, the window in front and the newest message on screen; the server MUST then tell the reader's other devices so they drop the badge and the notification. A device MUST report what it has received, and others MUST see it as delivered, whatever the read-receipts switch says. (architecture §5.2)
+- DLV-11  Making a group, or adding someone to one, MUST tell each affected person's open pages to reload their list, and nobody else's. (H 2026-12-18)
 
 ## SEC — Security and privacy
 

@@ -188,6 +188,7 @@ public class TwoStepTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-11")]
     public async Task The_owners_reset_link_turns_it_off()
     {
         var (user, _, _) = await WithTwoStep();
@@ -204,6 +205,7 @@ public class TwoStepTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-11")]
     public async Task The_server_command_turns_it_off_for_one_account_and_says_what_it_did()
     {
         var (user, _, _) = await WithTwoStep();

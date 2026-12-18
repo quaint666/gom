@@ -60,6 +60,7 @@ public class InviteTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "INV-13")]
     public async Task A_live_invite_tells_who_invited_you()
     {
         var token = await app.NewInviteToken();

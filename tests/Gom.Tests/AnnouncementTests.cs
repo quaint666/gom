@@ -161,6 +161,7 @@ public class AnnouncementTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-17")]
     public async Task Someone_who_joins_later_reads_what_was_said_and_none_of_it_is_unread()
     {
         var channel = await Channel();
@@ -205,6 +206,7 @@ public class AnnouncementTests(AppFixture app) : IClassFixture<AppFixture>
     [InlineData("POST", "clear", "{}")]
     [InlineData("PUT", "look", "{\"palette\":\"la\"}")]
     [InlineData("PUT", "disappear", "{\"seconds\":900}")]
+    [Trait("Requirement", "GRP-17")]
     public async Task It_is_the_same_for_everyone_so_nobody_hides_clears_restyles_or_sets_it_to_disappear(string method, string what, string json)
     {
         var channel = await Channel();
