@@ -493,7 +493,7 @@ describe('chat: a long thread at the bottom', () => {
   }, SLOW);
 
   /** A thread of 451 rows with the reader up in it (they paged back), ready to come back down. */
-  async function readingBack(): Promise<void> {
+  async function readingBack(): Promise<Harness> {
     const history = vi.fn(async (_id: string, before?: number) => before === undefined
       ? ok({ messages: run(101, 450), hasMore: true, lastSeq: 450 })
       : ok({ messages: run(1, 100), hasMore: false, lastSeq: 450 }));
@@ -504,11 +504,13 @@ describe('chat: a long thread at the bottom', () => {
     h.handlers().event(C1, created(msg(451, 'minh')));
     await flush();
     expect(bubbles()).toHaveLength(451);
+    return h;
   }
 
   it('MSG-39: cuts it when the reader scrolls back down to the bottom', async () => {
-    await readingBack();
+    const h = await readingBack();
     root.querySelector('.msgs')!.dispatchEvent(new Event('scroll'));   // jsdom has no layout: every box is "at the bottom"
+    h.timers.find((t) => t.ms === 150 && t.live)!.fn();   // the scrolling has come to rest
     await flush();
     expect(bubbles()).toHaveLength(300);
     expect(bubbles()[0]!.getAttribute('data-msg')).toBe('id152');

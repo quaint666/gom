@@ -579,7 +579,7 @@ backups matter (`docs/operations.md`).
 Since 2026-12-17 every page is Preact 11 (`docs/decisions.md`; what the move found is in `docs/lessons.md`). Small pieces shared by the
 pages are in `Scripts/view/`. The chat page keeps each part's state in a `createX(page)` under `Scripts/chat/` whose views are drawn
 again by the page's one `update()`; Contacts, the owner's pages and My stickers keep shared state in signals. A message is replaced,
-never edited. The text below is the first choice (2026-11-24, then with lit-html), kept for its reasons.
+never edited. The text below is the first choice (2026-11-24, then with lit-html), kept for its reasons. Where the conversation is scrolled to has one owner, `Scripts/chat/scroller.ts`: it moves the list only when the conversation, its newest message or a size changes, or when asked, so a drawing for any other reason does not interrupt a finger's fling.
 
 Chosen first: TypeScript with lit-html, esbuild into one `main.js`, one shell HTML per route, tested with vitest and jsdom. Why
 (decisions of 2026-11-24): the same stack as Bloomy and Peekbox; plain `tsc` output cannot resolve `import 'lit-html'` in a
