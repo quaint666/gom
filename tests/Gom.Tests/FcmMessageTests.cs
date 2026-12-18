@@ -125,6 +125,7 @@ public class FcmMessageTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-8")]
     public async Task With_only_an_fcm_account_set_the_apps_are_still_told_and_no_browser_is_tried()
     {
         var p = await Pair();

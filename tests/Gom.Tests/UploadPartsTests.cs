@@ -330,17 +330,51 @@ public class AttachmentCleanerTests(AppFixture app) : IClassFixture<AppFixture>
         var oldUnused = await Add(null, TimeSpan.FromHours(3));
         var newUnused = await Add(null, TimeSpan.FromMinutes(5));
         var oldUsed = await Add(messageId, TimeSpan.FromHours(3));
+        var justOver = await Add(null, TimeSpan.FromMinutes(61));
+        var justUnder = await Add(null, TimeSpan.FromMinutes(59));
 
         await using var run = app.Db.NewContext();
         var removed = await AttachmentCleaner.RunOnce(run, store, app.Clock.Now, TimeSpan.FromHours(1), TestContext.Current.CancellationToken);
 
-        Assert.Equal(1, removed);
+        Assert.Equal(2, removed);
         await using var check = app.Db.NewContext();
         Assert.False(await check.Attachments.AnyAsync(x => x.Id == oldUnused, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.False(await check.Attachments.AnyAsync(x => x.Id == justOver, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.True(await check.Attachments.AnyAsync(x => x.Id == justUnder, cancellationToken: TestContext.Current.CancellationToken));
         Assert.True(await check.Attachments.AnyAsync(x => x.Id == newUnused, cancellationToken: TestContext.Current.CancellationToken));
         Assert.True(await check.Attachments.AnyAsync(x => x.Id == oldUsed, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Null(store.OpenRead(oldUnused.ToString())); Assert.Null(store.OpenRead(oldUnused + ".t"));
         Assert.NotNull(store.OpenRead(newUnused.ToString())); Assert.NotNull(store.OpenRead(oldUsed.ToString()));
+    }
+}
+
+/// <summary>The limits the page is not told, as Gom is set up: written out, so a changed one fails here.</summary>
+public class UploadDefaultTests
+{
+    private static readonly Gom.Web.Uploads.UploadOptions AsSetUp = new();
+
+    [Fact]
+    [Trait("Requirement", "MED-2")]
+    public void A_picture_is_kept_at_most_1600_pixels_long_and_taken_up_to_60_million()
+    {
+        Assert.Equal(1600, AsSetUp.ImageMaxEdge);
+        Assert.Equal(60_000_000, AsSetUp.MaxPixels);
+    }
+
+    [Fact]
+    [Trait("Requirement", "MED-5")]
+    public void A_person_uploads_at_most_500_MB_in_a_day() => Assert.Equal(500L * 1024 * 1024, AsSetUp.DailyBytes);
+
+    [Fact]
+    [Trait("Requirement", "MED-6")]
+    public void An_upload_no_message_uses_is_kept_one_hour() => Assert.Equal(1, AsSetUp.PendingHours);
+
+    [Fact]
+    [Trait("Requirement", "MED-8")]
+    public void A_moving_picture_is_at_most_8_MB_and_1000_frames()
+    {
+        Assert.Equal(8 * 1024 * 1024, AsSetUp.MaxAnimatedBytes);
+        Assert.Equal(1000, AsSetUp.MaxFrames);
     }
 }
 
@@ -498,6 +532,7 @@ public class ImagePlanTests
     }
 
     [Fact]
+    [Trait("Requirement", "MED-2")]
     public void Decoding_scaled_gives_the_same_stored_size_as_decoding_whole()
     {
         var jpeg = TestImages.Jpeg(3200, 2400);

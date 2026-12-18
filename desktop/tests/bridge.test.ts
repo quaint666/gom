@@ -15,7 +15,7 @@ function fakeBridge(initial: Settings = { notifications: true, level: 'words', c
 const say = (bridge: Bridge, m: unknown) => handleFromPage(bridge, typeof m === 'string' ? m : JSON.stringify(m));
 
 describe('what the page says', () => {
-  it('is answered with the app\'s version and choices when it says hello', () => {
+  it('PLT-12: is answered with the app\'s version and choices when it says hello', () => {
     const b = fakeBridge();
     say(b, { t: 'hello', v: 1 });
     expect(b.hello).toHaveBeenCalledWith(1);
@@ -34,13 +34,13 @@ describe('what the page says', () => {
     expect(b.show).not.toHaveBeenCalled();
   });
 
-  it('takes the sound away when the page says its share ended', () => {
+  it('CAL-12: takes the sound away when the page says its share ended', () => {
     const b = fakeBridge();
     say(b, { t: 'soundoff' });
     expect(b.soundOff).toHaveBeenCalledOnce();
   });
 
-  it('counts the badge and closes a conversation\'s notification', () => {
+  it('NOT-9: counts the badge and closes a conversation\'s notification', () => {
     const b = fakeBridge();
     say(b, { t: 'unread', n: 4 });
     say(b, { t: 'clear', c: 'c-1' });
@@ -55,7 +55,7 @@ describe('what the page says', () => {
     expect(JSON.parse((b.send as ReturnType<typeof vi.fn>).mock.calls[0]![0] as string)).toEqual({ t: 'settings', notifications: true, level: 'nothing', closeToTray: false, startAtLogin: false });
   });
 
-  it('hands on how a call stands, as the page told it, and not a call that is malformed', () => {
+  it('PLT-22: hands on how a call stands, as the page told it, and not a call that is malformed', () => {
     const b = fakeBridge();
     say(b, { t: 'call', s: 'incoming', name: 'Mẹ', video: true, muted: false });
     expect(b.call).toHaveBeenCalledWith({ s: 'incoming', name: 'Mẹ', video: true, muted: false });
@@ -64,6 +64,7 @@ describe('what the page says', () => {
     expect(b.call).toHaveBeenCalledTimes(1);
   });
 
+  // no requirement: a malformed message from the page
   it('is ignored when it is not a message the app takes, and does nothing', () => {
     const b = fakeBridge();
     for (const m of ['', 'not json', '[]', '{"t":"set"}', '{"t":"notify","c":"c"}', '{"t":"unread","n":-3}', { t: 'who' }]) say(b, m);

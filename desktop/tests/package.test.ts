@@ -21,11 +21,13 @@ function releaseFrom(versionFile: string | null): { status: number | null; out: 
 }
 
 describe('the release number of a package', () => {
+  // no requirement: the release build
   it('is the number in VERSION, newline and all', () => {
     expect(releaseFrom('3.4.0\n')).toMatchObject({ status: 0, out: '3.4.0' });
     expect(releaseFrom('10.20.30')).toMatchObject({ status: 0, out: '10.20.30' });
   });
 
+  // no requirement: the release build
   it('refuses anything that is not exactly one release number', () => {
     for (const text of ['', '3.4', '3.4.0.1', 'v3.4.0', '3.4.0-beta', '3.4.0\n3.5.0', 'three']) {
       const result = releaseFrom(text);
@@ -34,6 +36,7 @@ describe('the release number of a package', () => {
     }
   });
 
+  // no requirement: the release build
   it('is not guessed when VERSION is missing', () => {
     expect(releaseFrom(null).status).not.toBe(0);
   });

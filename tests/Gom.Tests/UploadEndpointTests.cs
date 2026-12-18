@@ -282,6 +282,7 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-2")]
     public async Task A_broken_picture_and_a_picture_with_too_many_pixels_each_get_their_own_answer()
     {
         var p = await NewPair();

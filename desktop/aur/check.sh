@@ -2,6 +2,7 @@
 # Builds the AUR package from a built deb in a clean Arch container, as makepkg and namcap would for a user, and then installs, starts and
 # removes it in another clean one (packaging/inside.sh). Also checks that .SRCINFO is what makepkg says PKGBUILD is.
 # Usage: aur/check.sh path/to/gom-desktop_VERSION_amd64.deb   (needs Docker). Not a release: the checksum and version used here are the deb's.
+# no requirement: the Arch package, which PLT-23 does not list
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 deb=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")

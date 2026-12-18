@@ -30,6 +30,7 @@ describe('offlinePage', () => {
     expect(html('https://x.example', 0.4)).toContain('data-wait="0"');
     expect(html('https://x.example', -3)).toContain('data-wait="0"');
   });
+  // no requirement: the safety and look of the app's own page
   it('shows an address and words written as markup as text', () => {
     const page = html('https://x.example/"><img src=x onerror=alert(1)>');
     expect(page).not.toContain('<img');
@@ -37,6 +38,7 @@ describe('offlinePage', () => {
     const escaped = decodeURIComponent(offlinePage({ ...words, retry: '"><b>x</b>' }, 'https://x.example', 1).slice(OFFLINE_PREFIX.length));
     expect(escaped).not.toContain('<b>x');
   });
+  // no requirement: the safety and look of the app's own page
   it('lets only its own script run, named by its hash, and nothing else load or connect', () => {
     const page = html('https://gom.example.org');
     const csp = /Content-Security-Policy" content="([^"]+)"/.exec(page)![1]!;
@@ -45,12 +47,14 @@ describe('offlinePage', () => {
     expect(page.toLowerCase().split('<script')).toHaveLength(2);   // exactly one script, in any letter case
     expect(page).not.toContain(' onclick=');
   });
+  // no requirement: the safety and look of the app's own page
   it('is told apart from every other address by its start', () => {
     expect(isOfflineAddress(offlinePage(words, 'https://gom.example.org', 1))).toBe(true);
     expect(isOfflineAddress('https://gom.example.org/')).toBe(false);
     expect(isOfflineAddress('data:text/html,<script>')).toBe(false);
     expect(isOfflineAddress('')).toBe(false);
   });
+  // no requirement: the safety and look of the app's own page
   it('is dark by the system, with the web look (jade button, tinted icon circle) in its default colours', () => {
     const page = html('https://gom.example.org');
     expect(page).toContain('color-scheme:light dark');
@@ -66,7 +70,7 @@ describe('offlinePage', () => {
     expect(page).toContain('--btn:#2F6F66');
     expect(ngoc).toContain('--btn: #2F6F66');
   });
-  it('has its words in both languages, the same ones as the web page\'s', () => {
+  it('PLT-5: has its words in both languages, the same ones as the web page\'s', () => {
     for (const language of ['vi', 'en'] as const) {
       const s = STRINGS[language];
       for (const value of [s.offlineTitle, s.offlineNetworkTitle, s.offlineNetworkLead, s.offlineServerTitle, s.offlineServerLead, s.offlineRetry, s.offlineWaiting, s.offlineTrying]) expect(value).not.toBe('');

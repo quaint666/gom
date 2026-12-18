@@ -91,6 +91,7 @@ public class TurnTests
     }
 
     [Theory]
+    // no requirement: operator setup
     [InlineData("k", "", 3)]
     [InlineData("", "t", 3)]
     [InlineData("k", "t", 0)]

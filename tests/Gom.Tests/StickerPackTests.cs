@@ -161,6 +161,7 @@ public class StickerPackTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-15")]
     public async Task Uploads_and_new_packs_arriving_together_cannot_pass_the_limits()
     {
         var (person, ca) = await app.Member();

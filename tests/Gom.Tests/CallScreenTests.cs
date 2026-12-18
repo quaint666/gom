@@ -100,6 +100,7 @@ public class CallScreenTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "CAL-12")]
     public async Task A_page_that_shows_a_screen_still_takes_calls_and_video()
     {
         var p = await Friends();
@@ -109,6 +110,7 @@ public class CallScreenTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "CAL-12")]
     public async Task A_page_alone_that_shows_a_screen_can_be_called()
     {
         var (a, ca) = await app.Member();
@@ -121,6 +123,7 @@ public class CallScreenTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "CAL-12")]
     public async Task No_screen_is_offered_where_no_picture_is()
     {
         var p = await Friends(screen: true, video: false);
@@ -142,6 +145,7 @@ public class CallScreenTests(CallFixture app) : IClassFixture<CallFixture>
     // ---- offers and answers
 
     [Fact]
+    [Trait("Requirement", "CAL-12")]
     public async Task An_offer_may_hold_sound_a_camera_and_a_screen_and_every_later_one_the_same()
     {
         var p = await Friends();
