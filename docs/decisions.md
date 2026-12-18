@@ -486,3 +486,4 @@ One line each: the decision, then the reason.
 - 2026-12-18 (H): where the chat is scrolled to is tested in real browsers (Vitest browser mode, Chromium, Firefox and WebKit) against the same made-up server as the other page tests; touch is still tried by hand on a phone.
 - 2026-12-18 (H): the chat's scrolling has one owner (`chat/scroller.ts`); it moves the list only for a new message, a size change or a request, and old rows are trimmed once the reader rests at the end, not during a fling.
 - 2026-12-18 (H): the chat page's state is kept in signals behind ordinary names, one for each value that is drawn (`chat/store.ts`); drawing does not change yet.
+- 2026-12-18 (H): the row of emoji groups and sticker packs stays at the top of the panel while scrolled, and another one shows from its start, so changing is one tap.

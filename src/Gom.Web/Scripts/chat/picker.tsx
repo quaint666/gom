@@ -66,6 +66,12 @@ export function createPicker(page: Page, chat: PickerContext) {
     </div>
   );
 
+  /** Another pack or group is shown from its start, however far the last one was scrolled. */
+  const toStart = (): void => {
+    const panel = root.querySelector<HTMLElement>('[data-emoji-panel], [data-sticker-panel]');
+    if (panel !== null) panel.scrollTop = 0;
+  };
+
   /** The emoji, a group at a time (the ones used lately first, when there are some). A tap puts one where the cursor was. */
   const emojiPanel = (id: string) => {
     const recent = recentEmoji();
@@ -73,7 +79,7 @@ export function createPicker(page: Page, chat: PickerContext) {
     const shown = group === -1 ? recent : emojiOf(group);
     const chooser = (index: number, face: string, name: string) => (
       <button key={index} class="egroup" type="button" data-emoji-group={index} aria-label={name} aria-pressed={group === index ? 'true' : 'false'}
-        onClick={() => { emojiGroup = index; update(); }}>{face}</button>
+        onClick={() => { emojiGroup = index; update(); toStart(); }}>{face}</button>
     );
     return (
       <section key="emoji" class="emojis" role="tabpanel" aria-label="Emoji" data-emoji-panel="">
@@ -102,7 +108,7 @@ export function createPicker(page: Page, chat: PickerContext) {
       onClick={() => chat.sendSticker(id, code)}><img src={stickerUrl(code)} alt="" loading="lazy" width="56" height="56" draggable={false} /></button>;
     const chooser = (index: number, face: ComponentChildren, name: string) => (
       <button key={index} class="egroup" type="button" data-sticker-pack={index} aria-label={name} aria-pressed={pack === index ? 'true' : 'false'}
-        onClick={() => { stickerPack = index; update(); }}>{face}</button>
+        onClick={() => { stickerPack = index; update(); toStart(); }}>{face}</button>
     );
     return (
       <section key="stickers" class="stickers" role="tabpanel" aria-label={say.common.sticker} data-sticker-panel="">
