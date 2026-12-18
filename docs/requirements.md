@@ -234,7 +234,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - MED-2  A picture (JPEG, PNG or WebP, known by its first bytes, not its name) MUST be turned upright, scaled to at most 1600 px on its longer side and stored as WebP with a small version; the original MUST NOT be kept. It MUST be at most 10 MB and 60 million pixels. (D 2026-11-24)
 - MED-3  Anything else MUST be a file of at most 25 MB, stored as sent, served only as a download under a cleaned name (no path, no control or direction-changing characters, 120 letters). (D 2026-11-24)
 - MED-4  An upload MUST NOT be able to bring the server down: the memory a picture needs MUST be worked out from its header and reserved, and a picture too big for the whole budget MUST be refused at once. (D 2026-11-24)
-- MED-5  A person MUST be slowed to a burst of 12 uploads then 1 a second, and MUST be able to upload at most 500 MB in any 24 hours as stored. (D 2026-11-24, D 2026-11-26)
+- MED-5  A person MUST be slowed to a burst of 50 uploads then 1 a second, and MUST be able to upload at most 500 MB in any 24 hours as stored. (D 2026-11-24, D 2026-11-26, D 2026-12-09)
 - MED-6  An upload not used by a message MUST be deleted after an hour. A picture or file in a message MUST be fetchable only for what was said after the person joined and not hidden by them. (D 2026-11-24)
 - MED-7  A file whose name ends in an app type (`.apk`, `.exe`, `.msi`, `.bat`, `.cmd`, `.scr`, `.lnk`, `.ps1`, `.js`, `.vbs`, `.hta`, `.docm`, `.xlsm`, `.pptm`, `.xapk`, `.apks`) MUST carry a warning for everyone in the conversation and MUST ask before saving; it MUST NOT be blocked. (D 2026-11-26)
 - MED-8  A GIF or a multi-frame WebP MUST keep its frames exactly as sent, without its metadata, at most 8 MB and 1,000 frames. It MUST play in its message with a button that pauses it (anything that moves by itself for more than five seconds needs one), and MUST start paused where the device asks for less motion. (D 2026-11-26)
@@ -252,7 +252,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 
 ## SET — Settings and look
 
-- SET-1  Settings MUST be a menu of parts, each at its own address (`/settings/{part}`; any other address 404); each row MUST say how that part is set now. A phone MUST show the menu or one part with a way back; from 900 px wide the menu MUST sit beside the open part. (D 2026-11-26)
+- SET-1  Settings MUST be a menu of parts, each at its own address (`/settings/{part}`; any other address is no page, ACC-17); each row MUST say how that part is set now. A phone MUST show the menu or one part with a way back; from 900 px wide the menu MUST sit beside the open part. (D 2026-11-26)
 - SET-2  Every part MUST stay in the page, so nothing typed in one is lost when another is opened. (D 2026-11-26)
 - SET-3  A member MUST NOT be able to open an owner's part; they MUST get the menu. (D 2026-11-26)
 - SET-4  Each person MUST be able to choose one of five colour pairs (Ngọc, Lá, Trời, Mận, Nghệ; each a whole set of light, dark and pure-black colours) and one of twelve backgrounds, kept with their account for every device; only they see it. A stored choice that no longer exists MUST become Ngọc, or plain for a background. The device MUST set it before the first paint. (D 2026-12-09, replaces D 2026-11-25 to 27)
@@ -283,7 +283,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - CAL-1  A call MUST be one to one, between friends, started from the phone button in a friend's chat header. (R16, D 2026-11-26)
 - CAL-2  A call MUST ring for 45 seconds. The first device to accept MUST win and the others MUST hear "answered elsewhere". (D 2026-11-26)
 - CAL-3  A person in a call MUST NOT be able to start or be put into a second one: calling someone in a call MUST end as a missed call for them; two people calling each other at once MUST leave the second with the first call's id. (D 2026-11-26)
-- CAL-4  Every step of a call MUST check the two are still friends and not blocked or locked, and a call MUST end if they stop being. A call that is silent on one side for 90 seconds MUST end. (D 2026-11-26)
+- CAL-4  Starting a call, asking for the relay login to start one, and answering MUST check the two are still friends (a block ends that). A call ringing or in progress MUST end within seconds if they stop being friends, one is blocked or locked, or a device in it is signed out. A call that is silent on one side for 90 seconds MUST end. (D 2026-11-26)
 - CAL-5  Call offers and answers MUST stay in memory and MUST NOT be stored in the database (they hold the phones' addresses). (D 2026-11-26)
 - CAL-6  A call answered but not connected after 30 seconds MUST end as "could not connect". A connection down for 2 seconds MUST be restarted by the caller only, and either side MUST give up after 60 seconds. (D 2026-11-26)
 - CAL-7  A call MUST leave a line in the conversation, on the side of whoever called and worded for the reader, with the length when answered; only a missed call MUST offer "Gọi lại" and count as unread, and only for the one who missed it. (D 2026-11-26)
@@ -297,7 +297,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - CAL-15  Calls MUST always be on; a signed-in app MUST count as reachable and be woken. (D 2026-12-05)
 - CAL-16  A muted chat MUST still ring for a call. On a lock screen, at the notification level "nothing", the ringing screen MUST say "Cuộc gọi đến" without the name. (voice-calls §2 rules 7, 8)
 - CAL-17  A call MUST have no time limit; a relay login MUST be renewed in the call, with an ICE restart and without hanging up, at 2 hours 50 minutes. (voice-calls §2 rules 3, 22; §2b rule 9)
-- CAL-18  Call steps MUST be rate-limited; the protocol MUST carry a version and the server MUST accept the current and the previous one. (voice-calls §2 rules 18, 19)
+- CAL-18  Calling attempts (starting a call, asking for a relay login) MUST be rate-limited; the protocol MUST carry a version and the server MUST accept the current and the previous one. (voice-calls §2 rules 18, 19)
 - CAL-19  A relay login MUST be tagged with an opaque keyed hash of the person's id, never a name or a Gom ID. (voice-calls §2 rule 23)
 - CAL-20  A block, an unfriending, an account deletion, a sign-out or a revoked session MUST end a call in progress; account deletion and the owner's trim MUST remove call records. Stored about a call: who, when, how long, how it ended; never sound or quality figures. (voice-calls §2 rules 13, 16)
 - CAL-21  A call's wake-up push MUST carry only a call id, MUST expire with the ringing (about 45 seconds), and a cancel push MUST stop a ringing phone. A message push to the app MUST carry only ids; the app MUST fetch the words itself; a device that registers for push through the app MUST stop its web push so nothing arrives twice. (voice-calls §2 rules 26, 43, 44)
