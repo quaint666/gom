@@ -48,6 +48,7 @@ class CallScreenEngineTest {
         return s
     }
 
+    // Requirement: CAL-12
     @Test
     fun sharing_claims_first_then_sends() = runTest {
         val s = connected()
@@ -124,6 +125,7 @@ class CallScreenEngineTest {
         for (s in listOf(before, without, theirs)) assertEquals(emptyList<String>(), s.claimed)
     }
 
+    // Requirement: CAL-12
     @Test
     fun the_one_called_can_share_once_the_call_is_answered() = runTest {
         val s = Setup(this)
@@ -140,6 +142,7 @@ class CallScreenEngineTest {
         assertEquals(listOf("share"), s.sent)
     }
 
+    // Requirement: CAL-23
     @Test
     fun stopping_takes_the_track_off_and_tells_the_server() = runTest {
         val s = sharing()
@@ -166,6 +169,7 @@ class CallScreenEngineTest {
     }
 
     /** The screen locked, or the status bar's chip. */
+    // Requirement: CAL-23
     @Test
     fun android_ending_it_does_the_same() = runTest {
         val s = sharing()
@@ -186,6 +190,7 @@ class CallScreenEngineTest {
         assertFalse(s.view!!.sharing)
     }
 
+    // Requirement: CAL-23
     @Test
     fun the_end_of_the_call_ends_the_share() = runTest {
         val s = sharing()
@@ -195,6 +200,7 @@ class CallScreenEngineTest {
     }
 
     /** The server may have forgotten who shares (it restarted): the claim is made again, and lost to the other side if taken. */
+    // Requirement: CAL-12
     @Test
     fun a_resync_claims_again_and_stops_if_taken() = runTest {
         val s = sharing()

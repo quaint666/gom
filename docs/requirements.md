@@ -132,6 +132,10 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - MSG-45  Loading older messages MUST keep the message being read where it is. (H 2026-12-17)
 - MSG-46  Messages MAY disappear: in a one-to-one chat either friend, in a group the leader or a deputy, MAY set one of eight lengths, and a line MUST say who did. A message MUST keep the deadline it was sent with, and is then deleted for good. (H 2026-12-18)
 - MSG-47  A person MAY pin up to four conversations, mark one unread, hide it until something new is said in it, or delete it for themself; each MUST change their own view only. (H 2026-12-18)
+- MSG-48  A person MAY record a voice message of up to five minutes. It MUST be sent when they stop or at five minutes, and thrown away unsent if they cancel or open another conversation. (H 2026-12-18)
+- MSG-49  A message MAY be passed on to up to five conversations at once, with a note after it. Any that are refused MUST be named, with why. (H 2026-12-18)
+- MSG-50  The chat list MUST let a person show only unread conversations, and MUST show words typed and not sent in place of the last message. (H 2026-12-18)
+- MSG-51  A person MAY hide a conversation's words in the list. A desktop notification MUST then not carry them. (H 2026-12-18)
 
 ## DLV — Live delivery
 
@@ -322,6 +326,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - PLT-21  A window of the Linux app closed to the tray MUST keep the page's timers at full speed, so messages still arrive and a reconnect after waking is not delayed. (desktop.md; D 2026-12-16)
 - PLT-22  The Linux app MUST ring a call that arrives while the window is not in front, with a notification that stays until answered, declined or over, with Answer and Decline; its tray MUST offer Mute and Hang up in a call, and a key bound to `gom-desktop --toggle-mute` MUST mute. Screen sharing MUST be chosen in its own picker on X11 and the system's dialog on Wayland. (desktop.md)
 - PLT-23  Every Linux package MUST install and start in a clean Debian 13, Ubuntu 24.04 and 26.04, Fedora 44 and 45, and removing it MUST leave nothing; the package source MUST be signed, hold the newest three releases, and turn down a tampered, an unsigned or a wrongly keyed copy. (desktop.md; D 2026-12-16)
+- PLT-24  Pulling the list down on a phone MUST reload Gom, unless that would lose something. (H 2026-12-18)
 
 ## OPS — Running Gom
 

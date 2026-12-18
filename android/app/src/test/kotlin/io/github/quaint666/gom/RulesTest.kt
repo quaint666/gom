@@ -10,6 +10,7 @@ import org.junit.Test
 class OriginsTest {
     private val gom = Origins("https://gom.example", alsoAllow = "team.login.example")
 
+    // Requirement: PLT-7
     @Test fun only_gom_over_https_is_gom() {
         assertTrue(gom.isGom("https://gom.example/c/abc"))
         assertTrue(gom.isGom("https://GOM.example/"))
@@ -21,6 +22,7 @@ class OriginsTest {
         assertFalse(gom.isGom("not a url"))
     }
 
+    // Requirement: PLT-7
     @Test fun the_extra_host_loads_inside_but_is_not_gom() {
         assertTrue(gom.loadsInside("https://team.login.example/cdn-cgi/access/login"))
         assertFalse(gom.isGom("https://team.login.example/"))
@@ -44,6 +46,7 @@ class OriginsTest {
         assertFalse(mayShare("content", "10@$app.androidx-startup", app))    // the same, named with a user
     }
 
+    // Requirement: CAL-9
     @Test fun only_gom_s_own_pages_get_the_microphone_and_nothing_else() {
         val mic = listOf("android.webkit.resource.AUDIO_CAPTURE")
         assertTrue(gom.mayUseMicrophone("https://gom.example", mic))
@@ -151,12 +154,14 @@ class PushTest {
     private val c = "0b5c3a52-1111-4a2b-9c3d-123456789abc"
     private val m = "9f1e2d3c-2222-4b5a-8c7d-abcdef012345"
 
+    // Requirement: NOT-11
     @Test fun messages_recalls_and_owner_notices_are_read_with_their_word_address() {
         assertEquals("/api/push/notice?c=$c&m=$m", Push.parse(mapOf("t" to "message", "c" to c, "m" to m))!!.noticePath)
         assertEquals(Push.Recall(c, m), Push.parse(mapOf("t" to "recall", "c" to c, "m" to m)))
         assertEquals("/api/push/notice?owner=join", Push.parse(mapOf("t" to "owner", "kind" to "join"))!!.noticePath)
     }
 
+    // Requirement: NOT-11
     @Test fun friend_requests_and_their_acceptance_are_read_with_their_word_address() {
         assertEquals(Push.Friend("request"), Push.parse(mapOf("t" to "friend", "kind" to "request")))
         assertEquals("/api/push/notice?friend=request", Push.parse(mapOf("t" to "friend", "kind" to "request"))!!.noticePath)

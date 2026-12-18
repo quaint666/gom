@@ -11,7 +11,7 @@ beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
 
 describe('createRecovery: a page whose process is gone', () => {
-  it('is loaded again after the first wait, for a crash, an out-of-memory kill or a kill', async () => {
+  it('PLT-20: is loaded again after the first wait, for a crash, an out-of-memory kill or a kill', async () => {
     for (const reason of ['crashed', 'oom', 'killed', 'abnormal-exit', 'launch-failed']) {
       const { recovery, calls } = setup();
       recovery.renderGone(reason);
@@ -27,7 +27,7 @@ describe('createRecovery: a page whose process is gone', () => {
     await vi.advanceTimersByTimeAsync(RETRY_STEPS.at(-1)! * 2);
     expect(calls).toEqual([]);
   });
-  it('waits longer each time it keeps dying, and never more than the last step', async () => {
+  it('PLT-20: waits longer each time it keeps dying, and never more than the last step', async () => {
     const { recovery, calls } = setup();
     const waits: number[] = [];
     for (let i = 0; i < RETRY_STEPS.length + 2; i++) {
@@ -52,7 +52,7 @@ describe('createRecovery: a page whose process is gone', () => {
 });
 
 describe('createRecovery: a server that cannot be reached', () => {
-  it('shows the app\'s own page at once and tries the server again', async () => {
+  it('PLT-20: shows the app\'s own page at once and tries the server again', async () => {
     const { recovery, calls } = setup();
     recovery.loadFailed(-102, true);   // connection refused
     expect(calls).toEqual(['offline']);
@@ -66,7 +66,7 @@ describe('createRecovery: a server that cannot be reached', () => {
     await vi.advanceTimersByTimeAsync(RETRY_STEPS.at(-1)! * 2);
     expect(calls).toEqual([]);
   });
-  it('keeps asking about once a minute while the server stays down', async () => {
+  it('PLT-20: keeps asking about once a minute while the server stays down', async () => {
     const { recovery, calls } = setup();
     for (let i = 0; i < 8; i++) {
       recovery.loadFailed(-105, true);
@@ -113,7 +113,7 @@ describe('createRecovery: when it counts as recovered', () => {
 });
 
 describe('createRecovery: a server that answers that it is away', () => {
-  it('counts 502, 503, 504 and 530 as a failure: the app\'s page is shown, with the wait, and the page is loaded again after it', async () => {
+  it('PLT-20: counts 502, 503, 504 and 530 as a failure: the app\'s page is shown, with the wait, and the page is loaded again after it', async () => {
     expect(AWAY_STATUSES).toEqual([502, 503, 504, 530]);
     for (const status of AWAY_STATUSES) {
       const { recovery, calls, waits } = setup();
@@ -124,13 +124,13 @@ describe('createRecovery: a server that answers that it is away', () => {
       expect(calls, String(status)).toEqual(['offline', 'load']);
     }
   });
-  it('leaves every other answer alone', async () => {
+  it('PLT-20: leaves every other answer alone', async () => {
     const { recovery, calls } = setup();
     for (const status of [200, 204, 301, 302, 401, 403, 404, 500]) recovery.answered(status);
     await vi.advanceTimersByTimeAsync(RETRY_STEPS.at(-1)! * 2);
     expect(calls).toEqual([]);
   });
-  it('does not count the proxy\'s error page as loaded, so the waits keep growing while the server stays away', async () => {
+  it('PLT-20: does not count the proxy\'s error page as loaded, so the waits keep growing while the server stays away', async () => {
     const { recovery, calls, waits } = setup();
     for (let i = 0; i < RETRY_STEPS.length; i++) {
       recovery.answered(530);

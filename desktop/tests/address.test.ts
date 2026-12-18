@@ -3,12 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { parseAddress } from '../src/address.js';
 
 describe('parseAddress', () => {
-  it('takes a bare name as https, and gives the origin', () => {
+  it('PLT-11: takes a bare name as https, and gives the origin', () => {
     expect(parseAddress('gom.example.org')).toEqual({ ok: true, origin: 'https://gom.example.org' });
     expect(parseAddress('  https://Gom.Example.org/  ')).toEqual({ ok: true, origin: 'https://gom.example.org' });
   });
 
-  it('keeps a port, and drops a path, a query and a fragment (a pasted link to a chat still finds the server)', () => {
+  it('PLT-11: keeps a port, and drops a path, a query and a fragment (a pasted link to a chat still finds the server)', () => {
     expect(parseAddress('https://gom.example.org:8443/c/123?x=1#top')).toEqual({ ok: true, origin: 'https://gom.example.org:8443' });
   });
 
@@ -33,7 +33,7 @@ describe('parseAddress', () => {
       expect(parseAddress(a)).toEqual({ ok: false, reason: 'invalid' });
   });
 
-  it('refuses an address with a user name or a password in it', () => {
+  it('PLT-11: refuses an address with a user name or a password in it', () => {
     expect(parseAddress('https://me:secret@gom.example.org')).toEqual({ ok: false, reason: 'invalid' });
     expect(parseAddress('https://me@gom.example.org')).toEqual({ ok: false, reason: 'invalid' });
   });

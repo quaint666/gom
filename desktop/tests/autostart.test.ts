@@ -33,7 +33,7 @@ describe('autostartEntry', () => {
 
 describe('setAutostart', () => {
   const entry = (hidden = true) => ({ file: join(dir, 'config', 'autostart', AUTOSTART_FILE), exec: '/opt/Gom/gom-desktop', hidden });
-  it('writes the entry when on, in a folder it makes, and removes it when off', () => {
+  it('PLT-19: writes the entry when on, in a folder it makes, and removes it when off', () => {
     const d = entry();
     expect(setAutostart(true, d)).toBe(true);
     expect(readFileSync(d.file, 'utf8')).toBe(autostartEntry(d.exec, true));
@@ -50,7 +50,7 @@ describe('setAutostart', () => {
   it('turning it off when there is none is fine', () => {
     expect(setAutostart(false, entry())).toBe(true);
   });
-  it('leaves a file it did not write alone, and says it could not turn that off', () => {
+  it('PLT-19: leaves a file it did not write alone, and says it could not turn that off', () => {
     const d = entry();
     mkdirSync(join(dir, 'config', 'autostart'), { recursive: true });
     writeFileSync(d.file, '[Desktop Entry]\nExec=something-else\n');

@@ -2444,7 +2444,7 @@ describe('chat: passing a message on', () => {
     const openMany = (extra: Record<string, unknown> = {}) =>
       start({ path: `/c/${C1}`, chats: many, history: { [C1]: [msg(1, 'minh', 'Tối nay ăn gì?')] }, api: extra });
 
-    it('sends to each ticked conversation, then the note after it, and names them all', async () => {
+    it('MSG-49: sends to each ticked conversation, then the note after it, and names them all', async () => {
       const send = echo.mockClear();
       openMany({ send });
       await flush();
@@ -2483,7 +2483,7 @@ describe('chat: passing a message on', () => {
       expect(root.querySelector<HTMLInputElement>(`[data-forward-pick="${C3}"]`)!.checked).toBe(true);
     });
 
-    it('lets at most five be ticked: the others wait, and it says why', async () => {
+    it('MSG-49: lets at most five be ticked: the others wait, and it says why', async () => {
       openMany();
       await flush();
       await pick('id1');
@@ -2499,7 +2499,7 @@ describe('chat: passing a message on', () => {
       expect(root.querySelector<HTMLInputElement>(`[data-forward-pick="${ids[5]}"]`)!.disabled).toBe(false);
     });
 
-    it('says which ones were refused and why, and which went', async () => {
+    it('MSG-49: says which ones were refused and why, and which went', async () => {
       const send = vi.fn(async (conversation: string, clientId: string, body: string) =>
         conversation === C3 ? fail('not_friends', 403) : ok({ ...msg(1, 'mom', body, at(11), conversation), id: `fw-${clientId}`, clientId }));
       openMany({ send });
@@ -6813,7 +6813,7 @@ describe('the menu of a conversation in the list', () => {
     });
   });
 
-  it('says "Nội dung đã ẩn" on a card and a row whose words you hid, and turns that on and off from the menu', async () => {
+  it('MSG-51: says "Nội dung đã ẩn" on a card and a row whose words you hid, and turns that on and off from the menu', async () => {
     const h = start({ chats: [chat(C1, 'Minh', { pinned: true, wordsHidden: true }), chat(C2, 'Lan')] });
     await flush();
     expect(text(root.querySelector('[data-card] .pv')!)).toBe('Nội dung đã ẩn');
@@ -7758,7 +7758,7 @@ describe('chat: voice messages', () => {
     expect(root.querySelector('.composer button[type="submit"]')).not.toBeNull();
   });
 
-  it('records with a running time out of five minutes, then sends it as a WAV file on its own once it is up', async () => {
+  it('MSG-48: records with a running time out of five minutes, then sends it as a WAV file on its own once it is up', async () => {
     const r = recorder();
     const upload = vi.fn(async () => ok(voiceAtt('v1')));
     const send = vi.fn(async (c: string, clientId: string, body: string) => ok({ ...msg(1, 'mom', body, at(10), c), clientId }));
@@ -7802,7 +7802,7 @@ describe('chat: voice messages', () => {
     expect(root.querySelector('[data-audio="v1"] audio')).toBe(before);   // the same card, not a new one drawn in its place
   });
 
-  it('stops and sends by itself at five minutes', async () => {
+  it('MSG-48: stops and sends by itself at five minutes', async () => {
     const r = recorder();
     const send = vi.fn(async (c: string, clientId: string, body: string) => ok({ ...msg(1, 'mom', body, at(10), c), clientId }));
     const h = open(vi.fn(async () => r), { upload: vi.fn(async () => ok(voiceAtt('v1'))), send });
@@ -7818,7 +7818,7 @@ describe('chat: voice messages', () => {
     expect(send).toHaveBeenCalledWith(C1, 'new-1', '', undefined, ['v1']);
   });
 
-  it('throws a recording away without sending anything', async () => {
+  it('MSG-48: throws a recording away without sending anything', async () => {
     const r = recorder();
     const upload = vi.fn();
     const h = open(vi.fn(async () => r), { upload });
@@ -7834,7 +7834,7 @@ describe('chat: voice messages', () => {
     expect(h.timers.filter((t) => t.live && t.ms === 1000)).toHaveLength(0);
   });
 
-  it('throws the recording away when another conversation is opened', async () => {
+  it('MSG-48: throws the recording away when another conversation is opened', async () => {
     const r = recorder();
     const h = open(vi.fn(async () => r));
     await flush();
@@ -8559,14 +8559,14 @@ describe('chat: the list shows what is typed, and can show the unread ones alone
     await flush();
   };
 
-  it('shows words typed and not sent in place of the last message, in a chat that is not open', async () => {
+  it('MSG-50: shows words typed and not sent in place of the last message, in a chat that is not open', async () => {
     start({ chats: [chat(C1, 'Minh'), chat(C2, 'Lan')], drafts: new Map([[`mom:${C1}`, 'về trễ nha']]) });
     await flush();
     expect(rowText(C1)).toContain('Nháp: về trễ nha');
     expect(rowText(C2)).not.toContain('Nháp');
   });
 
-  it('"Chưa đọc" leaves the unread ones; "Tất cả" brings the rest back', async () => {
+  it('MSG-50: "Chưa đọc" leaves the unread ones; "Tất cả" brings the rest back', async () => {
     start({ chats: [{ ...chat(C1, 'Minh'), unread: 2 }, chat(C2, 'Lan')] });
     await flush();
     await pick('unread');
@@ -8575,7 +8575,7 @@ describe('chat: the list shows what is typed, and can show the unread ones alone
     expect(rows()).toHaveLength(2);
   });
 
-  it('says so when there is nothing unread', async () => {
+  it('MSG-50: says so when there is nothing unread', async () => {
     start({ chats: [chat(C1, 'Minh')] });
     await flush();
     await pick('unread');
@@ -8650,7 +8650,7 @@ describe('chat: the desktop app announces new messages', () => {
     expect(d.notes.map((n) => n.body)).toEqual(['hết tắt rồi']);
   });
 
-  it('PLT-12: says less at the person\'s level, and never the words of a conversation whose words are hidden', async () => {
+  it('PLT-12, MSG-51: says less at the person\'s level, and never the words of a conversation whose words are hidden', async () => {
     const name = fakeDesktop('name');
     let h = start({ path: '/', chats: [chat(C1, 'Minh')], desktop: name.desktop });
     await flush();

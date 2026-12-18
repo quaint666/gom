@@ -11,17 +11,17 @@ describe('notificationText', () => {
     expect(notificationText('Minh · Gia đình', 'ăn cơm chưa con?')).toEqual({ title: 'Minh · Gia đình', body: 'ăn cơm chưa con?' });
   });
 
-  it('escapes the body\'s markup, so a message cannot make bold text or a link in a notification', () => {
+  it('PLT-12: escapes the body\'s markup, so a message cannot make bold text or a link in a notification', () => {
     const { body } = notificationText('Minh', 'xem <i>này</i> <a href="http://evil.example/">link</a> & 5 < 6 > 3 &amp; hết');
     expect(body).toBe('xem &lt;i&gt;này&lt;/i&gt; &lt;a href="http://evil.example/"&gt;link&lt;/a&gt; &amp; 5 &lt; 6 &gt; 3 &amp;amp; hết');
     expect(body).not.toMatch(/<|>/);
   });
 
-  it('keeps the title plain text on one line', () => {
+  it('PLT-12: keeps the title plain text on one line', () => {
     expect(notificationText('Minh <b>đậm</b>\n& Gia đình', 'x').title).toBe('Minh <b>đậm</b> & Gia đình');
   });
 
-  it('takes out control characters and the marks that reorder text', () => {
+  it('PLT-12: takes out control characters and the marks that reorder text', () => {
     const { title, body } = notificationText('Mi\u0000nh‮', 'a\u0007b‮c⁦d\r\ne');
     expect(title).toBe('Minh');
     expect(body).toBe('abcd\ne');

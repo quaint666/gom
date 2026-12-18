@@ -31,6 +31,7 @@ class RetryCycleTest {
     private val said = mutableListOf<RetryStatus>()
     private val cycle = RetryCycle(ticker, attempt = { tries++ }, say = { said += it })
 
+    // Requirement: PLT-17
     @Test fun the_first_failure_counts_down_from_1_and_then_tries() {
         cycle.failed()
         assertEquals(listOf<RetryStatus>(RetryStatus.Waiting(1)), said)
@@ -39,6 +40,7 @@ class RetryCycleTest {
         assertEquals(RetryStatus.Trying, said.last())
     }
 
+    // Requirement: PLT-17
     @Test fun each_failed_try_waits_the_next_step_1_5_15_60_60_counting_down_each_second() {
         val waits = mutableListOf<Int>()
         repeat(5) {
@@ -72,6 +74,7 @@ class RetryCycleTest {
         assertEquals(listOf<RetryStatus>(RetryStatus.Waiting(1)), said)   // the first step again
     }
 
+    // Requirement: PLT-17
     @Test fun the_network_coming_back_tries_at_once_but_the_steps_go_on_and_a_try_on_its_way_is_not_doubled() {
         cycle.failed(); ticker.advance(1); cycle.failed()   // waiting 5
         said.clear()
@@ -93,6 +96,7 @@ class RetryCycleTest {
         assertEquals(listOf<RetryStatus>(RetryStatus.Waiting(1)), said)
     }
 
+    // Requirement: PLT-17
     @Test fun nothing_counts_in_the_background_and_coming_back_tries_soon_from_the_first_step() {
         cycle.failed(); ticker.advance(1); cycle.failed()   // waiting 5
         cycle.pause()
@@ -106,6 +110,7 @@ class RetryCycleTest {
         assertEquals(2, tries)
     }
 
+    // Requirement: PLT-17
     @Test fun a_try_that_ends_in_the_background_waits_for_the_app_to_come_back() {
         cycle.failed(); ticker.advance(1)   // trying
         cycle.pause()

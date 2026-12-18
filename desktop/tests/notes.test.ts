@@ -27,7 +27,7 @@ describe('the notifications on screen', () => {
     expect(book.count()).toBe(0);
   });
 
-  it('closes a conversation\'s notification when it is looked at, and all of them when asked', () => {
+  it('NOT-9: closes a conversation\'s notification when it is looked at, and all of them when asked', () => {
     const book = createNoteBook<ReturnType<typeof note>>();
     const [a, b, c] = [note(), note(), note()];
     book.put('a', a); book.put('b', b); book.put('c', c);

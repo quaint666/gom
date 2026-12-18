@@ -9,12 +9,14 @@ class CallShareRulesTest {
     private fun view(phase: Phase = Phase.ACTIVE) = CallView("k", "c", Peer("Minh"), mine = true, phase = phase)
 
     /** From Android 15 the system hides notifications and passwords from the viewer by itself. */
+    // Requirement: CAL-23
     @Test
     fun gom_asks_first_before_android_15() {
         assertTrue(warnsBeforeSharing(34))
         assertFalse(warnsBeforeSharing(35))
     }
 
+    // Requirement: CAL-23
     @Test
     fun a_call_with_a_picture_floats_but_never_while_you_share() {
         assertFalse(view().floats)
@@ -38,6 +40,7 @@ class CallShareRulesTest {
     }
 
     /** "Stop sharing" has a notification of its own (Samsung draws a second button on a call's notification white on white). */
+    // Requirement: CAL-23
     @Test
     fun a_notification_with_stop_stands_only_while_you_share() {
         assertTrue(showsShareNotice(view().copy(sharing = true)))
@@ -47,6 +50,7 @@ class CallShareRulesTest {
         assertFalse(showsShareNotice(null))
     }
 
+    // Requirement: CAL-13
     @Test
     fun the_screen_stays_on_for_a_picture_or_a_share_and_not_for_a_voice_call() {
         assertFalse(view().keepsScreenOn)

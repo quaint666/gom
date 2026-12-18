@@ -8,6 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CallLogTest {
+    // Requirement: SEC-19
     @Test
     fun counts_the_addresses_of_an_offer_by_kind_and_never_shows_them() {
         val sdp = "v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n" +
