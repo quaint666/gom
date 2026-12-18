@@ -7,7 +7,7 @@ let root: HTMLElement;
 beforeEach(() => { root = document.createElement('div'); document.body.replaceChildren(root); });
 
 describe('join page', () => {
-  it('has the language choice at the foot of the sign-up form, and a reset link\'s form too', async () => {
+  it('ACC-24: has the language choice at the foot of the sign-up form, and a reset link\'s form too', async () => {
     mountJoin(root, fakeApi({ peekInvite: vi.fn(async () => ok({ invitedBy: 'Mẹ' })) }), vi.fn(), 'tok');
     await flush();
     expect(root.querySelectorAll('[data-language-choice]')).toHaveLength(1);
@@ -28,7 +28,7 @@ describe('join page', () => {
     expect(root.querySelector('form')).toBeNull();
   });
 
-  it('says who invited you and has a sign-up form with the right autofill hints', async () => {
+  it('INV-13, ACC-22: says who invited you and has a sign-up form with the right autofill hints', async () => {
     const api = fakeApi({ peekInvite: vi.fn(async () => ok({ invitedBy: 'Mẹ' })) });
     mountJoin(root, api, vi.fn(), 'tok');
     await flush();
@@ -96,7 +96,7 @@ describe('join page', () => {
 });
 
 describe('reset page', () => {
-  it('names whose password is being reset, then saves and goes home', async () => {
+  it('ACC-23: names whose password is being reset, then saves and goes home', async () => {
     const api = fakeApi({
       peekReset: vi.fn(async () => ok({ gomId: 'me_yeu', displayName: 'Mẹ' })),
       reset: vi.fn(async () => ok({ gomId: 'me_yeu', displayName: 'Mẹ', isOwner: false })),
@@ -123,7 +123,7 @@ describe('reset page', () => {
     expect(text(root)).toContain('Liên kết không dùng được nữa');
   });
 
-  it('shows why a weak password was refused', async () => {
+  it('ACC-5: shows why a weak password was refused', async () => {
     const api = fakeApi({ peekReset: vi.fn(async () => ok({ gomId: 'a', displayName: 'A' })), reset: vi.fn(async () => fail('password_too_short')) });
     mountReset(root, api, vi.fn(), 'tok');
     await flush();

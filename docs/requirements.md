@@ -19,21 +19,25 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - ACC-3  A Gom ID MUST NOT change. (D 2026-11-24, R11)
 - ACC-4  A person MUST have a display name (a nickname) that defaults to the Gom ID and that they can change; others see the name, never the ID unless friends. (R11, D 2026-11-24)
 - ACC-5  A password MUST be at least 10 characters, at most about 128, with no composition rules and spaces allowed; the most common passwords MUST be refused. (D 2026-11-24)
-- ACC-6  Sign-in attempts MUST be slowed per Gom ID and per address and MUST NOT lock anyone out for good. An ID that does not exist MUST cost the same time as one that does. (D 2026-11-24, D 2026-11-25)
+- ACC-6  Sign-in attempts MUST be slowed per Gom ID and per address and MUST NOT lock anyone out for good. An ID that does not exist MUST cost the same time as one that does. The page MUST say how long to wait. (D 2026-11-24, D 2026-11-25, H 2026-12-18)
 - ACC-7  The sign-in error MUST NOT say whether the Gom ID exists. (R10)
 - ACC-8  A session MUST be held on the server: the cookie carries a random token and the database only its hash. A person MUST be able to see and end their own other sessions. There MUST be no longest session by default: a device used at least every 30 days stays signed in. Sessions and links that ended MUST be deleted 30 days after. (D 2026-11-24, R11, D 2026-12-09)
-- ACC-9  Only the owner resets a password, with a one-use link valid for 24 hours. (D 2026-11-24, R11)
+- ACC-9  Only the owner resets a password, with a one-use link valid for 24 hours. The sign-in page MUST say that a reset link comes from the owner. (D 2026-11-24, R11, H 2026-12-18)
 - ACC-10  Changing a password MUST end the person's other sessions and close their other open connections. (D 2026-11-24)
-- ACC-11  A person MAY turn on two-step sign-in in Settings. With it on, a right password MUST lead to a second step that asks for the 6-digit code, and the password MUST be sent again with the code. A wrong code MUST be refused without signing in. Turning it on or off MUST need the code and the password. The owner's reset link, or a server command, MUST turn it off. (R19, H 2026-12-18)
+- ACC-11  A person MAY turn on two-step sign-in in Settings. With it on, a right password MUST lead to a second step that asks for the 6-digit code, and the password MUST be sent again with the code. A wrong code MUST be refused without signing in. Turning it on or off MUST need the code and the password. The owner's reset link, or a server command, MUST turn it off. Going back from the code step MUST forget the password and the code. (R19, H 2026-12-18)
 - ACC-12  The owner MAY lock and unlock a member. Locking MUST end all their sessions and block signing in, MUST delete nothing, and MUST NOT be possible for the owner. (D 2026-11-24)
 - ACC-13  Anyone except the owner MAY delete their own account by typing their own Gom ID ("@" and capitals are forgiven). What they said MUST stay, under the name "Tài khoản đã xóa". Their friendships, group places, sign-ins and devices MUST go; a leader's role MUST pass on; one-to-one chats with them MUST stay readable and closed to writing; the Gom ID MUST NOT be given to anyone again; signing in with it MUST fail exactly as a wrong password does. (R12, D 2026-11-25)
 - ACC-14  Each person MUST have a language (Vietnamese by default, or English), chosen in Settings and kept for all their devices. Before anyone signs in, an English browser MUST get English and every other Vietnamese. (D 2026-11-25)
 - ACC-15  The Gom ID field MUST be made without capital letters, autocorrect or spellcheck. (`ui.ts`) [assumed: written only as a code comment]
 - ACC-16  After signing in, a page MUST go only to a path on this site (`?next=`), never to another address. (D 2026-11-24)
 - ACC-17  A page that needs a person MUST send a signed-out visitor to sign-in and bring them back to the same place afterwards; the server MUST do it at once for Chats, Contacts and Settings, so no empty page shows first. A signed-in person opening sign-in MUST be sent to where they were headed. An address that is no page MUST go to `/`. (D 2026-11-24, D 2026-12-09)
-- ACC-18  A person who asked to join and is not yet let in MUST see only the waiting screen, whatever page they open, and MUST be able to take the request back. (D 2026-11-25)
+- ACC-18  A person who asked to join and is not yet let in MUST see only the waiting screen, whatever page they open, and MUST be able to take the request back. The waiting screen MUST check again on a tap and on returning to it, and MUST let the person sign out. (D 2026-11-25, H 2026-12-18)
 - ACC-19  A person MAY write a "Giới thiệu" of up to 200 characters on up to 5 lines, and MAY take it away. (H 2026-12-18)
 - ACC-20  A display name MUST NOT hold control or invisible formatting characters; emoji joined into one MUST be accepted. (H 2026-12-18)
+- ACC-21  A person MUST be able to change their password in Settings by giving the current one; a wrong one MUST be said, and on success the fields MUST clear and the device list reload. (H 2026-12-18)
+- ACC-22  Sign-in, sign-up, reset and password forms MUST tell the password manager which field is the username, the current password and a new one, and a password MUST be able to be shown and hidden. (H 2026-12-18)
+- ACC-23  A reset link's page MUST name whose password it is, and once saved MUST take them in. (H 2026-12-18)
+- ACC-24  The pages before signing in MUST offer the other language at their foot. (H 2026-12-18)
 
 ## INV — Invites and joining
 
@@ -45,9 +49,9 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - INV-6  Everyone who joins by a link or an approval MUST be a friend of the owner. (D 2026-11-24, D 2026-11-25)
 - INV-7  A person MAY ask to join only while the owner has opened requests (closed by default). The request MUST carry a note of 1 to 200 characters. At most 20 requests MUST wait at once, and requests MUST be slowed per address. (D 2026-11-25)
 - INV-8  A waiting request MUST NOT be found by Gom ID, appear on the member list or receive a reset link. (D 2026-11-25)
-- INV-9  The owner MUST be able to approve (the person becomes a member and the owner's friend), refuse (the person can still sign in and is told) or delete a request (the Gom ID is free again). The owner's devices MUST be told of a request, and MUST NOT be sent its note. (D 2026-11-25)
+- INV-9  The owner MUST be able to approve (the person becomes a member and the owner's friend), refuse (the person can still sign in and is told) or delete a request (the Gom ID is free again). The owner's devices MUST be told of a request, and MUST NOT be sent its note. The owner MUST see who waits, with their note, and the refused apart. (D 2026-11-25, H 2026-12-18)
 - INV-10  An invite, or an approval, MAY add the new person to one of the owner's groups (one they lead or are a deputy of), as an addition by the owner; the account MUST still be made when the group step cannot be (full, banned, no longer theirs). (D 2026-11-28)
-- INV-11  A new account MUST see the welcome page once, after joining by invite or when the waiting page finds the request approved; it MUST say invite only, history on its own server, the group it was put in, and the way in. (D 2026-11-28)
+- INV-11  A new account MUST see the welcome page once, after joining by invite or when the waiting page finds the request approved; it MUST say invite only, history on its own server, the group it was put in, and the way in. The welcome page MUST lead to the chats and to their picture; with no group named, it shows the only one they are in. (D 2026-11-28, H 2026-12-18)
 - INV-12  An invite or reset link that no longer works MUST show a page saying so, with a way to sign in. (H 2026-12-17)
 - INV-13  A live invite link MUST say who invited. (H 2026-12-18)
 
@@ -86,6 +90,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - GRP-15  A closed group MUST be purged in the background (messages 5,000 at a time, files after each batch's commit, the row last), at the time it is closed, at server start and every five minutes, so that a restart only delays it; a closed group MUST be off the owner's storage page and a trim MUST NOT be able to name it. (D 2026-12-02)
 - GRP-16  One announcement channel MUST have every member in it and come first in each list. Only the owner MUST be able to write in it; members read and react. It MUST NOT show anyone who else is in it. (H 2026-12-18)
 - GRP-17  A person who joins later MUST be able to read what was announced before, none of it unread (an exception to GRP-5). Nobody MUST be able to hide, clear or restyle the announcement channel, or set it to disappear. (H 2026-12-18)
+- GRP-18  Making a group MUST let you search your friends, tick the friend you came from, say when none match or you have none, and send a signed-out visitor to sign in. (H 2026-12-18)
 
 ## MSG — Messages
 
@@ -186,7 +191,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 
 - UX-1  After an act that takes the person to another page has succeeded (sign-in, sign-out, withdrawing a request, making a group, changing the language), the control that did it MUST NOT be usable again before the page changes. (H 2026-12-17)
 - UX-2  An act MUST NOT be done twice by two taps in the same instant (a second tap on a button or a second submit of a form while the first is under way). (H 2026-12-17)
-- UX-3  While a list loads, the page MUST show nothing in its place; where a panel waits, a short "Đang tải…". There MUST be no skeleton rows and no spinner. (R9)
+- UX-3  While a list loads, the page MUST show nothing in its place; where a panel waits, a short "Đang tải…". There MUST be no skeleton rows and no spinner. A page waiting to learn what to show MUST show neither the form nor the refusal. (R9, H 2026-12-18)
 - UX-4  An error MUST say what is wrong in words, with an icon, never by colour alone. (R10)
 - UX-5  Motion MUST answer an action or keep the person oriented, take 150 to 200 ms, play once, and run only when the device has not asked for less motion. On a phone, opening or leaving a conversation MUST only fade, never slide. (D 2026-11-24, D 2026-11-27, H 2026-12-18)
 - UX-6  Words typed and not sent MUST be kept per person and conversation across a reload and MUST go with the tab, not stay on a shared device. (D 2026-11-26)
@@ -266,10 +271,11 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - SET-10  The install row MUST be shown only when the browser has offered to install Gom. (D 2026-11-24)
 - SET-11  "Tải lại Gom" MUST fetch every kept file again and then reload; Settings MUST show the release number. (D 2026-11-26)
 - SET-12  "Có gì mới" MUST list the releases from 1.0.0, newest first, the newest open. (R25)
+- SET-13  The profile MUST show your name, Gom ID, picture (or initials) and cover (or a plain band), and picture and cover MUST each be able to be added and removed. (H 2026-12-18)
 
 ## OWN — The owner
 
-- OWN-1  The owner MUST be able to see each invite with its state (active, full, revoked, expired), how many came and who; to give a member a password-reset link; and to lock or unlock a member. (D 2026-11-24, D 2026-11-25)
+- OWN-1  The owner MUST be able to see each invite with its state (active, full, revoked, expired), how many came and who; to give a member a password-reset link; and to lock or unlock a member. A member's acts MUST sit in a menu named for that member, which closes once one is chosen. (D 2026-11-24, D 2026-11-25, H 2026-12-18)
 - OWN-2  The storage page MUST show the free disk, the uploads folder, the database, and sizes by group and by sender; one-to-one chats MUST appear only as one combined line, so the owner never sees who talks to whom. (R15, D 2026-11-25)
 - OWN-3  The owner MAY delete a group that nobody is in, after a second tap; the owner MUST NOT be able to delete a group with anyone in it or a one-to-one chat. (D 2026-11-25)
 - OWN-4  Trimming pictures and files, or messages, sent before a chosen day MUST show a preview and need the word "Delete" typed exactly. It MUST be gone for good, one conversation at a time under the conversation's lock, MUST leave a placeholder or a notice naming nobody, and MUST never be fetched, forwarded or counted again. (R15, D 2026-11-25)
@@ -345,6 +351,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - PLT-26  Every page MUST carry the server's limits as configured, before anyone signs in. (H 2026-12-18)
 - PLT-27  The Linux app MUST speak Vietnamese on a Vietnamese computer and English on any other, with all its words in both, and its close question MUST say what a tray needs. (H 2026-12-18)
 - PLT-28  A picture from the phone's keyboard MUST be taken as a paste, unless it is larger than the server takes. (H 2026-12-18)
+- PLT-29  The welcome page MUST offer the Linux app only to a Linux computer that is not already the app, and only where there is a source address. (H 2026-12-18)
 
 ## OPS — Running Gom
 

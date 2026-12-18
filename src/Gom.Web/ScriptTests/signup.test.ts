@@ -26,7 +26,7 @@ describe('sign-in: asking to join', () => {
 describe('sign-up page', () => {
   const open = (extra = {}) => fakeApi({ signUpOpen: vi.fn(async () => ok({ open: true })), ...extra });
 
-  it('has the language choice at the foot of the form and under the "closed" note', async () => {
+  it('ACC-24: has the language choice at the foot of the form and under the "closed" note', async () => {
     mountSignUp(root, open(), vi.fn());
     await flush();
     expect(root.querySelector('form')).not.toBeNull();
@@ -76,7 +76,7 @@ describe('sign-up page', () => {
 describe('the waiting screen', () => {
   const pending = { id: 'u1', gomId: 'bi', displayName: 'Bi', isOwner: false, standing: 'pending' as const };
 
-  it('checks again on a tap: still waiting says so, approved goes into Gom', async () => {
+  it('ACC-18: checks again on a tap: still waiting says so, approved goes into Gom', async () => {
     const me = vi.fn().mockResolvedValueOnce(ok(pending)).mockResolvedValueOnce(ok({ ...pending, standing: 'member' }));
     const go = vi.fn();
     mountWaiting(root, fakeApi({ me }), go, pending, () => undefined);
@@ -89,7 +89,7 @@ describe('the waiting screen', () => {
     expect(go).toHaveBeenCalledWith('/welcome');
   });
 
-  it('checks again by itself when the person comes back to the page', async () => {
+  it('ACC-18: checks again by itself when the person comes back to the page', async () => {
     let comeBack = (): void => undefined;
     const me = vi.fn(async () => ok({ ...pending, standing: 'refused' }));
     mountWaiting(root, fakeApi({ me }), vi.fn(), pending, (check) => { comeBack = check; });
@@ -116,7 +116,7 @@ describe('the waiting screen', () => {
     expect(go).toHaveBeenCalledWith('/sign-in');
   });
 
-  it('signs out from either state', async () => {
+  it('ACC-18: signs out from either state', async () => {
     const go = vi.fn();
     const a = fakeApi({ signOut: vi.fn(async () => ok(undefined)) });
     mountWaiting(root, a, go, pending, () => undefined);
@@ -138,7 +138,7 @@ describe('the owner: requests to join', () => {
     signUpRequests: vi.fn(async () => ok({ open: true, requests })), ...extra,
   });
 
-  it('lists who is waiting with what they said, and the refused ones apart', async () => {
+  it('INV-9: lists who is waiting with what they said, and the refused ones apart', async () => {
     mountOwner(root, api(), vi.fn(), 'https://gom.test', 'requests');
     await flush(); await flush();
     expect(root.querySelector<HTMLInputElement>('[data-sign-up-open]')!.checked).toBe(true);

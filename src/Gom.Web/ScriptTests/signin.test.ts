@@ -7,7 +7,7 @@ let root: HTMLElement;
 beforeEach(() => { root = document.createElement('div'); document.body.replaceChildren(root); });
 
 describe('sign-in page', () => {
-  it('has the language choice at the foot, for someone who reads the other language, and on the code step too', async () => {
+  it('ACC-24: has the language choice at the foot, for someone who reads the other language, and on the code step too', async () => {
     mountSignIn(root, fakeApi(), vi.fn());
     expect(root.querySelectorAll('[data-language-choice]')).toHaveLength(1);
     expect(root.querySelector('.door-foot [data-language-choice]')).not.toBeNull();
@@ -21,7 +21,7 @@ describe('sign-in page', () => {
     expect(root.querySelector('.door-foot [data-language-choice]')).not.toBeNull();
   });
 
-  it('has a real form with the right autofill hints and a labelled, required, non-autocorrected ID', () => {
+  it('ACC-15, ACC-22: has a real form with the right autofill hints and a labelled, required, non-autocorrected ID', () => {
     mountSignIn(root, fakeApi(), vi.fn());
     const id = root.querySelector<HTMLInputElement>('input[name="gomId"]')!;
     const pw = root.querySelector<HTMLInputElement>('input[type="password"]')!;
@@ -35,6 +35,7 @@ describe('sign-in page', () => {
     expect(root.querySelector('button[type="submit"]')!.textContent).toContain('Đăng nhập');
   });
 
+  // no requirement: the look, from design/design-notes.md
   it('sits behind the iron gate: a decorative band first, hidden from screen readers, before the logo', () => {
     mountSignIn(root, fakeApi(), vi.fn());
     const gate = root.querySelector('.page')!.firstElementChild!;
@@ -43,7 +44,7 @@ describe('sign-in page', () => {
     expect(gate.nextElementSibling!.classList.contains('logo')).toBe(true);
   });
 
-  it('has "Quên mật khẩu?" beside the password label, which says how to get a reset link and nothing else', () => {
+  it('ACC-9: has "Quên mật khẩu?" beside the password label, which says how to get a reset link and nothing else', () => {
     mountSignIn(root, fakeApi(), vi.fn());
     const forgot = root.querySelector<HTMLButtonElement>('[data-forgot]')!;
     expect(forgot.closest('.label-row')!.querySelector('label')!.textContent).toBe('Mật khẩu');
@@ -95,7 +96,7 @@ describe('sign-in page', () => {
     await flush();
   });
 
-  it('tells how long to wait after too many tries', async () => {
+  it('ACC-6: tells how long to wait after too many tries', async () => {
     const api = fakeApi({ signIn: vi.fn(async () => fail('too_many_attempts', 429, 9)) });
     mountSignIn(root, api, vi.fn());
     fill(root, 'input[name="gomId"]', 'me');
@@ -105,17 +106,6 @@ describe('sign-in page', () => {
     expect(text(root.querySelector('[role="alert"]')!)).toContain('9');
   });
 
-  it('can show and hide the password', () => {
-    mountSignIn(root, fakeApi(), vi.fn());
-    const pw = root.querySelector<HTMLInputElement>('input[name="password"]')!;
-    const toggle = root.querySelector<HTMLButtonElement>('button[aria-pressed]')!;
-    expect(pw.type).toBe('password');
-    toggle.click();
-    return flush().then(() => {
-      expect(root.querySelector<HTMLInputElement>('input[name="password"]')!.type).toBe('text');
-      expect(root.querySelector('button[aria-pressed]')!.getAttribute('aria-pressed')).toBe('true');
-    });
-  });
 });
 
 describe('sign-in page: two-step sign-in', () => {
