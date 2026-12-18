@@ -119,6 +119,7 @@ class CallVideoEngineTest {
         assertTrue(s.view!!.camera)
     }
 
+    // Requirement: CAL-11
     @Test
     fun their_camera_is_heard_of_and_flipping_is_the_connections() = runTest {
         val s = calling(video = true)
@@ -144,6 +145,7 @@ class CallVideoEngineTest {
         }
     }
 
+    // Requirement: CAL-12
     @Test
     fun their_shared_screen_is_heard_of() = runTest {
         val s = calling(video = false)
@@ -156,6 +158,7 @@ class CallVideoEngineTest {
     }
 
     /** A frame missed while the socket was away: the call as read says who is sharing. */
+    // Requirement: CAL-12
     @Test
     fun a_resync_takes_their_shared_screen() = runTest {
         val s = calling(video = false)
@@ -168,6 +171,7 @@ class CallVideoEngineTest {
         }
     }
 
+    // Requirement: CAL-12
     @Test
     fun answering_takes_a_screen_already_shared() = runTest {
         val s = Setup(this)
@@ -180,6 +184,7 @@ class CallVideoEngineTest {
         assertTrue(s.view!!.peerScreen)
     }
 
+    // Requirement: CAL-11
     @Test
     fun a_camera_taken_away_turns_off_and_can_be_asked_for_again() = runTest {
         val s = calling(video = true)

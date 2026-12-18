@@ -57,6 +57,7 @@ class OriginsTest {
         assertFalse(gom.mayUseMicrophone("https://gom.example", mic + "android.webkit.resource.VIDEO_CAPTURE"))
     }
 
+    // Requirement: PLT-7
     @Test fun the_origin_and_pages_come_from_the_setting() {
         assertEquals("https://gom.example", gom.origin)
         assertEquals("https://gom.example:8443", Origins("https://Gom.Example:8443/x").origin)
@@ -66,6 +67,7 @@ class OriginsTest {
         assertEquals("https://gom.example/", gom.page(null))
     }
 
+    // Requirement: PLT-10
     @Test fun only_the_apps_own_share_address_on_gom_has_a_token() {
         val t = "6f1e2d3c-4b5a-4968-8776-655443322110"
         assertEquals(t, gom.shareToken("https://gom.example/app-share/$t"))
@@ -79,6 +81,7 @@ class OriginsTest {
         assertNull(gom.shareToken("https://gom.example/api/attachments/$t"))
     }
 
+    // Requirement: PLT-7
     @Test fun no_address_or_plain_http_is_not_a_server() {
         assertFalse(Origins("").configured)
         assertFalse(Origins("http://gom.example").configured)
@@ -88,6 +91,7 @@ class OriginsTest {
 }
 
 class ProtocolTest {
+    // no requirement: the messages between the page, the server and the app
     @Test fun the_pages_messages_are_read_and_nothing_else() {
         assertEquals(FromPage.Hello(1), FromPage.parse("""{"t":"hello","v":1}"""))
         assertEquals(FromPage.Hello(1, 5_000_000), FromPage.parse("""{"t":"hello","v":1,"images":5000000}"""))
@@ -109,11 +113,13 @@ class ProtocolTest {
         assertNull(FromPage.parse("[]"))
     }
 
+    // no requirement: the look of the system bars
     @Test fun the_theme_carries_two_colours_and_a_bad_one_is_none() {
         assertEquals(FromPage.Theme(0xFF3F6B57.toInt(), 0xFF121513.toInt()), FromPage.parse("""{"t":"theme","bar":"#3F6B57","page":"rgb(18, 21, 19)"}"""))
         assertEquals(FromPage.Theme(null, null), FromPage.parse("""{"t":"theme","bar":"red","page":""}"""))
     }
 
+    // no requirement: the messages between the page, the server and the app
     @Test fun the_apps_answers_are_as_the_page_expects() {
         val hello = JSONObject(ToPage.hello("1.0.0", push = true, permission = "granted", fid = "fid-1"))
         assertEquals("hello", hello.getString("t"))
@@ -135,6 +141,7 @@ class ProtocolTest {
 }
 
 class ColorsTest {
+    // no requirement: the look of the system bars
     @Test fun css_colours_are_read() {
         assertEquals(0xFF3F6B57.toInt(), Colors.parse("#3f6b57"))
         assertEquals(0xFFF7F5EF.toInt(), Colors.parse("rgba(247, 245, 239, 1)"))
@@ -143,6 +150,7 @@ class ColorsTest {
         assertNull(Colors.parse("light-dark(#fff, #000)"))
     }
 
+    // no requirement: the look of the system bars
     @Test fun icons_go_dark_on_light_colours() {
         assertTrue(Colors.isLight(0xFFF7F5EF.toInt()))
         assertFalse(Colors.isLight(0xFF3F6B57.toInt()))
@@ -168,6 +176,7 @@ class PushTest {
         assertEquals("/api/push/notice?friend=accepted", Push.parse(mapOf("t" to "friend", "kind" to "accepted"))!!.noticePath)
     }
 
+    // no requirement: the messages between the page, the server and the app
     @Test fun calls_unknown_kinds_and_ids_that_are_not_ids_are_ignored() {
         assertNull(Push.parse(mapOf("t" to "call", "id" to c)))
         assertNull(Push.parse(mapOf("t" to "owner", "kind" to "other")))
@@ -178,6 +187,7 @@ class PushTest {
         assertNull(Push.parse(emptyMap()))
     }
 
+    // Requirement: PLT-7
     @Test fun a_notice_needs_every_part_and_a_path_on_gom() {
         assertEquals(Notice("Mẹ", "chào", "/c/$c", c), Notice.parse("""{"title":"Mẹ","body":"chào","url":"/c/$c","tag":"$c"}"""))
         assertNull(Notice.parse("""{"title":"Mẹ","body":"chào","url":"https://evil.example/","tag":"$c"}"""))
@@ -190,6 +200,7 @@ class PushTest {
             Notice.parse("""{"title":"Gom","body":"Tin nhắn mới","url":"/c/$c","tag":"$c","sender":null,"text":null,"seq":7}"""))
     }
 
+    // Requirement: NOT-9
     @Test fun ids_are_checked_before_they_go_into_an_address() {
         assertTrue(Push.isId("0f8fad5b-d9cb-469f-a165-70867728950e"))
         assertFalse(Push.isId("../../api"))
@@ -205,6 +216,7 @@ class PushTest {
 }
 
 class KeyboardImageTest {
+    // Requirement: PLT-10
     @Test fun only_the_kinds_a_message_takes_go_to_the_page() {
         val gif = JSONObject(ToPage.image("image/gif", "GIF89a".toByteArray())!!)
         assertEquals("image", gif.getString("t"))

@@ -22,6 +22,7 @@ class CallColorsTest {
         return one.groupValues[1].uppercase() to one.groupValues[1].uppercase()
     }
 
+    // no requirement: the look, from the design tokens
     @Test
     fun each_call_colour_is_the_pages_token() {
         val light = colours("values")

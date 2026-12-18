@@ -64,6 +64,7 @@ class CallScreenEngineTest {
         assertEquals(listOf("share"), s.sent)
     }
 
+    // Requirement: CAL-12
     @Test
     fun a_refused_claim_shares_nothing() = runTest {
         val s = connected()
@@ -81,6 +82,7 @@ class CallScreenEngineTest {
     }
 
     /** No answer: the server may have heard, so the turn is given back. */
+    // Requirement: CAL-12
     @Test
     fun a_claim_with_no_answer_is_taken_back() = runTest {
         val s = connected()
@@ -92,6 +94,7 @@ class CallScreenEngineTest {
         assertFalse(s.view!!.sharing)
     }
 
+    // Requirement: CAL-12
     @Test
     fun a_capture_that_fails_gives_the_turn_back() = runTest {
         val s = connected()
@@ -103,6 +106,7 @@ class CallScreenEngineTest {
         assertEquals("capture_failed", s.view!!.screenProblem)
     }
 
+    // Requirement: CAL-12
     @Test
     fun no_share_while_they_share_without_a_slot_or_before_the_answer() = runTest {
         val before = calling()
@@ -154,6 +158,7 @@ class CallScreenEngineTest {
     }
 
     /** A stop before the server has answered the claim: nothing is captured, and the turn goes back. */
+    // Requirement: CAL-12
     @Test
     fun a_stop_never_overtakes_the_start_before_it() = runTest {
         val s = connected()
@@ -180,6 +185,7 @@ class CallScreenEngineTest {
         assertEquals(listOf("screen true", "screen false"), s.claimed)
     }
 
+    // Requirement: CAL-12
     @Test
     fun a_grant_after_the_call_ended_is_ignored() = runTest {
         val s = connected()
