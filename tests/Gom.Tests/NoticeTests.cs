@@ -189,6 +189,7 @@ public class NoticeTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-14")]
     public async Task It_is_worded_in_the_persons_own_language()
     {
         var p = await Pair();
@@ -215,6 +216,7 @@ public class NoticeTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    // no requirement: a malformed request
     public async Task A_message_asked_for_by_another_chats_id_is_not_found()
     {
         var p = await Pair();
@@ -224,6 +226,7 @@ public class NoticeTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    // no requirement: a malformed request
     public async Task Without_both_ids_or_an_owner_kind_it_is_a_bad_request()
     {
         var p = await Pair();
@@ -253,6 +256,7 @@ public class NoticeTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-1")]
     public async Task The_settings_switch_sees_the_apps_registration_and_its_level()
     {
         var p = await Pair();
@@ -290,6 +294,7 @@ public class NoticeTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-12")]
     public async Task A_call_the_caller_gave_up_on_is_a_missed_call()
     {
         var (p, call) = await Ringing("name");

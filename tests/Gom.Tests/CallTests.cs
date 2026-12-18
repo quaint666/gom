@@ -571,6 +571,57 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
         Assert.False(await check.CallParties.AnyAsync(x => x.CallId == ringing, cancellationToken: TestContext.Current.CancellationToken));
     }
 
+    [Theory]
+    [Trait("Requirement", "CAL-20")]
+    [Trait("Requirement", "CAL-4")]
+    [InlineData("blocked")]
+    [InlineData("locked")]
+    [InlineData("device removed")]
+    [InlineData("account deleted")]
+    public async Task A_call_in_progress_ends_for_the_other_side_when_the_two_may_no_longer_call(string how)
+    {
+        var p = await Friends();
+        await Answered(p);
+        using var page = await Connect(p.CB);
+        using var done = how switch
+        {
+            "blocked" => await app.Call(Post, $"/api/blocks/{p.A.GomId}", cookie: p.CB),
+            "locked" => await app.Call(Post, $"/api/users/{p.A.GomId}/disable", cookie: (await app.Owner()).Cookie),
+            "device removed" => await app.Call(Delete, $"/api/sessions/{(await app.SessionsOf(p.A.Id)).Single().Id}", cookie: await app.SignIn(p.A.GomId, userAgent: "Tablet")),
+            _ => await app.Call(Delete, "/api/me", new { gomId = p.A.GomId }, p.CA),
+        };
+        Assert.True(done.IsSuccessStatusCode, $"{how}: {done.StatusCode}");
+        await Sweep();
+        Assert.Equal("ended", (await CallFixture.NextCall(page)).GetProperty("kind").GetString());
+    }
+
+    [Fact]
+    [Trait("Requirement", "CAL-4")]
+    public async Task A_side_silent_for_90_seconds_ends_the_call_and_not_a_second_sooner()
+    {
+        var p = await Friends();
+        var id = await Answered(p);
+        app.Clock.Advance(TimeSpan.FromSeconds(89));
+        using (await app.Call(Post, $"/api/calls/{id}/alive", cookie: p.CA)) { }
+        await Sweep();
+        Assert.Equal("active", (await Read(id, p.CA)).GetProperty("state").GetString());
+        app.Clock.Advance(TimeSpan.FromSeconds(1));
+        await Sweep();
+        Assert.Equal("ended", (await Read(id, p.CA)).GetProperty("state").GetString());
+    }
+
+    [Fact]
+    [Trait("Requirement", "CAL-16")]
+    public async Task A_muted_chat_still_rings_for_a_call()
+    {
+        var p = await Friends();
+        using (var r = await app.Call(HttpMethod.Put, $"/api/conversations/{p.Chat}/mute", new { muted = true }, p.CB)) Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
+        using var page = await Connect(p.CB);
+        await Ringing(p);
+        Assert.Equal("incoming", (await CallFixture.NextCall(page)).GetProperty("kind").GetString());
+        Assert.Equal("call", (await app.Fcm.Next(p.AppB)).Data["t"]);
+    }
+
     // ---- the phones' offers mid-call
 
     [Fact]
@@ -858,6 +909,7 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    // no requirement: operator setup
     public void Half_a_relay_key_stops_the_app_at_start()
     {
         var factory = app.Factory.WithWebHostBuilder(b => b.UseSetting("Turn:ApiToken", ""));

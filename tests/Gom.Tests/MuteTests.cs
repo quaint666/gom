@@ -63,6 +63,22 @@ public class MuteTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-6")]
+    public async Task A_muted_conversation_keeps_its_place_in_the_list()
+    {
+        var p = await Pair();
+        var (c, _) = await app.Member();
+        await app.Befriend(p.A, c);
+        var other = await app.OpenChat(p.CA, c.GomId);
+        (await app.Call(Post, $"/api/conversations/{other}/messages", new { clientId = Guid.NewGuid(), body = "trước" }, p.CA)).Dispose();
+        (await Mute(p.CA, p.Chat, new { muted = true })).Dispose();
+        app.Clock.Advance(TimeSpan.FromMinutes(1));
+        (await app.Call(Post, $"/api/conversations/{p.Chat}/messages", new { clientId = Guid.NewGuid(), body = "sau" }, p.CB)).Dispose();
+        using var r = await app.Call(Get, "/api/conversations", cookie: p.CA);
+        Assert.Equal([p.Chat, other], (await AppFixture.Json(r)).EnumerateArray().Select(x => x.GetProperty("id").GetGuid()).Where(id => id == p.Chat || id == other));
+    }
+
+    [Fact]
     [Trait("Requirement", "SEC-4")]
     public async Task Someone_outside_the_conversation_cannot_mute_it_and_cannot_tell_it_exists()
     {
