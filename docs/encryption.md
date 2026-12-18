@@ -34,7 +34,7 @@ Not goals: hiding who talks to whom; protecting an unlocked or infected device; 
 | Device key (signing) | one device | signs that device's messages; carries the account key's certificate |
 | Content key, one per chat per step | members' devices; in each member's backup | encrypts content (AES-256-GCM) |
 | Backup key (random) | linked devices; on the server only wrapped | encrypts the account key and every content key |
-| Recovery key (32 characters, 160 bits) | the person | unwraps the backup key; never sent to the server |
+| Recovery key (64 characters, 320 bits) | the person | unwraps the backup key; never sent to the server |
 
 - A content key is derived from the MLS step (its exporter). Any change of members or devices makes a new step, so a new key.
 - A new person gets keys only from the step that added them. A person's own new device gets all of their keys.
@@ -55,7 +55,7 @@ Not goals: hiding who talks to whom; protecting an unlocked or infected device; 
 code with about as many of tests, a second Android change (the camera permission in the app's web view) and a new dependency (`qr`),
 for a convenience that only matters once a new device must receive keys **[inferred]**. The alternative, a typed pairing code (the new
 device shows 8 characters; a signed-in device types them and the password), is about 350 lines with no camera and no Android change, and
-is the lean when this is taken up again. Without either, a new device with encrypted chats would need the typed 32-character recovery key.
+is the lean when this is taken up again. Without either, a new device with encrypted chats would need the typed 64-character recovery key.
 The new-sign-in notice (step 6) and QR codes for the friend link and invite link (section 8) were also left out of 2.0.0 and wait with it.
 What follows is the design as agreed on 2026-12-05.
 
@@ -83,6 +83,8 @@ the two devices are in one room. Scanning only inside Gom, the warning, the shor
   key does not protect against someone who already holds the old key **and** an old copy of the database.
 - All devices and the key lost: the account still works; encrypted history is gone; friends see that keys changed.
 - No short PIN: it could be guessed offline from a stolen database.
+- Gom never asks for the recovery key in a chat or a message, and the screen that shows the key says so: people are talked out of
+  such keys by someone posing as support (section 11).
 - Removing a device ends its session, and the next message uses a new key without it. **Lost or stolen** also makes a new account key
   and recovery key, because that device held the old ones.
 
@@ -151,8 +153,9 @@ post-quantum suites; saved state 8 KB (30 KB with the hybrid key). OpenMLS has n
 - **Suite:** `MLS_256_XWING_AES256GCM_SHA512_Ed25519` (X-Wing: ML-KEM-768 with X25519). It needs no Web Crypto X25519 or Ed25519, so
   Chrome 123 works. The Ed25519 signature is a short shim of ours over `@noble/curves`.
 - **Not final:** the standard numbers for the post-quantum suites are in an IETF draft still on its way to an RFC (draft-ietf-mls-pq-ciphersuites,
-  version 08: the IESG's meeting is 2026-12-17, IANA has not agreed, no RFC number). ts-mls uses temporary private numbers (0xf007 to 0xf018)
-  and nothing there follows the draft's. The signatures are Ed25519, which a quantum computer would break; only recorded traffic is
+  version 08, read 2026-12-18: moved from the IESG's meeting of 2026-12-17 to 2027-01-07 with two objections open, IANA has not agreed,
+  no RFC number). ts-mls uses temporary private numbers (0xf007 to 0xf018) and nothing there follows the draft's. The draft's hybrid is
+  MLKEM768X25519, which ts-mls 2.0.0 does not have, so moving off X-Wing is a real move (point 2) **[inferred]**. The signatures are Ed25519, which a quantum computer would break; only recorded traffic is
   protected. ts-mls also has ML-DSA suites for later.
 - **Young:** one main maintainer, no audit, nine advisories in 2026 (two high: a removed member could read on, and old keys were kept),
   all but possibly one low-severity item fixed in 2.0.0 **[stated by its advisories; code not re-read]**. Phase 8 is the answer to this.
@@ -169,3 +172,24 @@ What this changes in the design:
    group's saved state, a new group is made and old messages still open; only agreeing keys for new messages restarts.
 5. **Unmeasured:** a real phone's camera and speed, the app's own web view (the emulator's is version 133), Firefox 125, Safari 17.5, and
    OpenMLS beyond two members.
+
+## 11. What is taken from Signal (2026-12-18)
+
+Read from Signal's published pages, not its code. Its practices are taken, not its code or protocol: `libsignal` has no browser
+build and says use outside Signal is unsupported, and writing its protocol ourselves would be our own cryptography with nobody to
+review it. MLS stays.
+
+| Signal | Here |
+|---|---|
+| Post-quantum key agreement beside the classical one; signatures stay classical | the same stance as our suite; never claim more |
+| Each device has its own keys; a new one is linked by QR code | sections 3 and 5. History is already on the server, so step 4's keys are all a new device needs |
+| Backups under a long recovery key the server never sees | sections 3 and 6, 64 characters |
+| Fingerprints can be compared, and a changed key is flagged | section 4 |
+| Group calls: each person makes a key, sends it in encrypted messages, and replaces it when anyone joins or leaves; frames are encrypted | the plan for big rooms through the forwarding server: SFrame (RFC 9605), keys sent in the group's encrypted messages |
+
+It does not cover history kept on the server (we keep old content keys), protecting a browser from a changed page, or hiding who is
+in a group (not a goal, section 1).
+
+**Calls [open]:** one-to-one and small rooms are peer to peer, encrypted in transit, and the server cannot hear them but carries
+their set-up. Signing each call's fingerprint with the device key would stop it standing in the middle. Android's WebRTC library
+says it turns post-quantum key exchange on by default **[stated in its release notes]**; no call has been measured.
