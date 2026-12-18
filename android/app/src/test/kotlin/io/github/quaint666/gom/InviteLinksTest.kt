@@ -11,6 +11,7 @@ class InviteLinksTest {
     private val manifest = File("src/main/AndroidManifest.xml").readText()
     private val filter = Regex("""<intent-filter android:autoVerify="true">.*?</intent-filter>""", RegexOption.DOT_MATCHES_ALL).find(manifest)?.value
 
+    // Requirement: PLT-8
     @Test
     fun the_main_screen_takes_a_verified_https_join_link_for_this_builds_server() {
         assertTrue("an intent filter with autoVerify", filter != null)
@@ -20,6 +21,7 @@ class InviteLinksTest {
         assertEquals(listOf("""android:scheme="https" android:host="${'$'}{gomHost}" android:pathPrefix="/join/""""), data)
     }
 
+    // Requirement: PLT-8
     @Test
     fun the_host_comes_from_each_flavours_own_server_setting_and_is_never_a_custom_scheme() {
         val gradle = File("build.gradle.kts").readText()

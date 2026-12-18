@@ -8,6 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ProtocolTest {
+    // Requirement: SEC-12
     @Test
     fun a_call_description_is_sound_then_at_most_a_camera_and_a_screen_and_nothing_else() {
         val sound = "m=audio 9 UDP/TLS/RTP/SAVPF 111"
@@ -82,6 +83,7 @@ class ProtocolTest {
         assertEquals(constant(page("zoom.tsx"), "ZOOM_MAX"), CallProtocol.SCREEN_ZOOM_MAX.toLong())
     }
 
+    // Requirement: CAL-17
     @Test
     fun a_login_is_renewed_ten_minutes_before_it_runs_out_or_at_half_its_life() {
         assertEquals((3 * 3600 - 600) * 1000L, CallProtocol.renewAfterMs(3 * 3600))

@@ -1,5 +1,6 @@
 #!/bin/sh
 # Runs in check.sh's container: first the page's steps by hand, then its one line (install.sh). The sites were made for http://127.0.0.1:8099; a small web server in here serves one at a time.
+# Requirement: PLT-14, PLT-23
 set -eu
 mode=$1
 start=$(date +%s)

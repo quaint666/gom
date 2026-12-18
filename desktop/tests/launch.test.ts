@@ -210,23 +210,23 @@ describe.skipIf(!haveXvfb)('the shell, launched', () => {
     expect(file['server']).toBeNull();   // GOM_SERVER is for this run only: it is never written
   });
 
-  it('answers permissions only for what Gom uses: no location, and notifications yes', () => {
+  it('PLT-11: answers permissions only for what Gom uses: no location, and notifications yes', () => {
     expect(got('geolocation')).toEqual(['denied:1']);
     expect(got('notifications')).toEqual(['granted']);
   });
 
-  it('shares the screen the person clicks in its picker, and nothing when they cancel it', () => {
+  it('PLT-22: shares the screen the person clicks in its picker, and nothing when they cancel it', () => {
     expect(got('display')).toEqual(['video:live', 'AbortError']);   // the page takes any rejection as "nothing shared"
   });
 
-  it('neither hears nor speaks to another origin that is allowed to load: the window shows it, but it has no say', () => {
+  it('PLT-11: neither hears nor speaks to another origin that is allowed to load: the window shows it, but it has no say', () => {
     expect(got('otherOriginHeard')).toEqual([0]);
     const file = JSON.parse(readFileSync(join(userData, 'config.json'), 'utf8')) as Record<string, unknown>;
     expect(file['level']).toBe('name');            // what the server's page chose; the other origin's "nothing" was not taken
     expect(file['closeToTray']).toBe(true);
   });
 
-  it('turns a second start with --toggle-mute into the Mute button on the page, and the second start ends by itself', () => {
+  it('PLT-22: turns a second start with --toggle-mute into the Mute button on the page, and the second start ends by itself', () => {
     expect(got('muteAsked')).toEqual(['mute']);
     expect(secondStatus).toBe(0);
   });
@@ -236,7 +236,7 @@ describe.skipIf(!haveXvfb)('the shell, launched', () => {
     expect(quietStatus).toBe(0);
   });
 
-  it('keeps the window on the server\'s pages: a web address that is not allowed goes to the system, and the window stays', () => {
+  it('PLT-11: keeps the window on the server\'s pages: a web address that is not allowed goes to the system, and the window stays', () => {
     expect(got('stayed')).toEqual([true]);
     expect(got('thirdLoaded')).toEqual([]);
     expect(existsSync(opened) ? readFileSync(opened, 'utf8').trim().split('\n') : []).toEqual([`http://127.0.0.2:${port}/third`]);

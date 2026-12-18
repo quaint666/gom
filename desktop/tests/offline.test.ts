@@ -10,7 +10,7 @@ const words: OfflineWords = {
 const html = (server: string, wait = 15): string => decodeURIComponent(offlinePage(words, server, wait).slice(OFFLINE_PREFIX.length));
 
 describe('offlinePage', () => {
-  it('is an address of its own the window can load, with the words, both cases, the buttons and the server', () => {
+  it('PLT-20: is an address of its own the window can load, with the words, both cases, the buttons and the server', () => {
     expect(offlinePage(words, 'https://gom.example.org', 5)).toMatch(/^data:text\/html;charset=utf-8,/);
     const page = html('https://gom.example.org');
     for (const text of ['No connection', 'Gom is taking a short rest', 'Check your connection.', 'The server is not answering.', 'Try again', 'Change server…', 'https://gom.example.org']) {
@@ -25,7 +25,7 @@ describe('offlinePage', () => {
     expect(page.match(/data-case="server"[^>]*hidden/g)).toBeNull();
     expect(page).toContain('data-waiting="Trying again in {n} s"');
   });
-  it('carries the seconds until the next try, never a negative or a fraction', () => {
+  it('PLT-20: carries the seconds until the next try, never a negative or a fraction', () => {
     expect(html('https://x.example', 15)).toContain('data-wait="15"');
     expect(html('https://x.example', 0.4)).toContain('data-wait="0"');
     expect(html('https://x.example', -3)).toContain('data-wait="0"');

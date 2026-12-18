@@ -29,6 +29,7 @@ class SharesTest {
     private fun source(name: String, content: String, type: String = "image/jpeg") = ShareSource(name, type) { ByteArrayInputStream(content.toByteArray()) }
     private fun tokenOf(json: String, i: Int = 0) = JSONObject(json).getJSONArray("files").getJSONObject(i).getString("url").removePrefix(Origins.SHARE_PATH)
 
+    // Requirement: PLT-10
     @Test fun a_share_is_copied_and_told_to_the_page_with_an_address_for_each_file() {
         assertTrue(shares.receive("xem cái này", listOf(source("anh.jpg", "JPEG"), source("b.txt", "hi", "text/plain"))))
         val told = JSONObject(shares.pending()!!)
@@ -68,6 +69,7 @@ class SharesTest {
         assertNull(shares.open(""))
     }
 
+    // Requirement: PLT-10
     @Test fun a_new_share_replaces_the_old_and_its_copies_go() {
         shares.receive("", listOf(source("a.jpg", "A")))
         val first = tokenOf(shares.pending()!!)
@@ -78,6 +80,7 @@ class SharesTest {
         assertNotEquals(first, tokenOf(shares.pending()!!))
     }
 
+    // Requirement: PLT-10
     @Test fun done_deletes_the_copies_and_the_share() {
         shares.receive("chào", listOf(source("a.jpg", "A")))
         val file = shares.open(tokenOf(shares.pending()!!))!!.file
@@ -87,6 +90,7 @@ class SharesTest {
         assertEquals(0, dir.walkTopDown().count { it.isFile })
     }
 
+    // Requirement: PLT-10
     @Test fun a_share_nobody_chose_a_conversation_for_goes_after_its_time() {
         shares.receive("chào", listOf(source("a.jpg", "A")))
         val token = tokenOf(shares.pending()!!)

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { VOICE_RATE, VOICE_SECONDS, voiceStamp, wav } from '../Scripts/voice.js';
 
 describe('voice messages', () => {
-  it('lasts at most five minutes, at 16,000 samples a second', () => {
+  it('MSG-48: lasts at most five minutes, at 16,000 samples a second', () => {
     expect(VOICE_SECONDS).toBe(300);
     expect(VOICE_RATE).toBe(16_000);
   });

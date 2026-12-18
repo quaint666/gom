@@ -22,7 +22,7 @@ describe('parseConfig', () => {
     expect(parseConfig(text)).toEqual({ ...DEFAULT_CONFIG, closeAsked: true });
   });
 
-  it('accepts only the addresses a person could have typed, reduced to their origin, once each', () => {
+  it('PLT-11: accepts only the addresses a person could have typed, reduced to their origin, once each', () => {
     const text = JSON.stringify({ server: 'gom.example.org/c/1', alsoAllow: ['https://a.example.org/x', 'https://a.example.org', 'http://insecure.example.org', 7, 'javascript://x'] });
     const c = parseConfig(text);
     expect(c.server).toBe('https://gom.example.org');

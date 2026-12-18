@@ -22,13 +22,13 @@ describe('what the page says', () => {
     expect(JSON.parse((b.send as ReturnType<typeof vi.fn>).mock.calls[0]![0] as string)).toEqual({ t: 'hello', v: 2, app: '3.4.0', notifications: true, level: 'words', closeToTray: true, startAtLogin: false });
   });
 
-  it('shows a notification, made safe, while they are on', () => {
+  it('PLT-12: shows a notification, made safe, while they are on', () => {
     const b = fakeBridge();
     say(b, { t: 'notify', c: 'c-1', title: 'Minh', body: 'xem <a href="http://evil.example/">link</a> & <b>đậm</b>' });
     expect(b.show).toHaveBeenCalledWith('c-1', { title: 'Minh', body: 'xem &lt;a href="http://evil.example/"&gt;link&lt;/a&gt; &amp; &lt;b&gt;đậm&lt;/b&gt;' });
   });
 
-  it('shows nothing once they are off, whatever the page says', () => {
+  it('PLT-12: shows nothing once they are off, whatever the page says', () => {
     const b = fakeBridge({ notifications: false, level: 'words', closeToTray: true, startAtLogin: false });
     say(b, { t: 'notify', c: 'c-1', title: 'Minh', body: 'x' });
     expect(b.show).not.toHaveBeenCalled();
@@ -48,7 +48,7 @@ describe('what the page says', () => {
     expect(b.clear).toHaveBeenCalledWith('c-1');
   });
 
-  it('keeps a changed choice and says the choices as they are now', () => {
+  it('PLT-12: keeps a changed choice and says the choices as they are now', () => {
     const b = fakeBridge();
     say(b, { t: 'set', level: 'nothing', closeToTray: false });
     expect(b.change).toHaveBeenCalledWith({ level: 'nothing', closeToTray: false });

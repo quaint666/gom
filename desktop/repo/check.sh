@@ -3,6 +3,7 @@
 # installs the old version, serves the new site, and upgrades with the system's own update. With `refuse` as the last word it expects the
 # system to turn the repository down (a tampered or wrongly signed one) and installs nothing.
 # Usage: repo/check.sh IMAGE OLDSITE NEWSITE [refuse]   (the sites are what make.sh wrote; the old one holds the older packages)
+# Requirement: PLT-14, PLT-23
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 old=$(cd "$2" && pwd)

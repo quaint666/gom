@@ -47,6 +47,7 @@ class CallEngineTest {
         assertTrue("still here every 30 s", "alive" in s.server.asked)
     }
 
+    // Requirement: CAL-25
     @Test
     fun a_refused_call_or_no_microphone_stays_until_closed() = runTest {
         val s = Setup(this)
@@ -112,6 +113,7 @@ class CallEngineTest {
         assertEquals(Phase.CONNECTING, s.view!!.phase)
     }
 
+    // Requirement: CAL-2
     @Test
     fun answered_on_another_device_first_or_declined_here() = runTest {
         val s = Setup(this)
@@ -130,6 +132,7 @@ class CallEngineTest {
         assertEquals(listOf("decline"), d.server.asked)
     }
 
+    // Requirement: CAL-6
     @Test
     fun answered_but_never_connected_is_given_up_after_30_s_by_either_side() = runTest {
         for (mine in listOf(true, false)) {
@@ -156,6 +159,7 @@ class CallEngineTest {
         }
     }
 
+    // Requirement: CAL-6
     @Test
     fun a_call_that_connects_in_time_is_not_given_up_later() = runTest {
         val s = inCall(mine = true)
@@ -187,6 +191,7 @@ class CallEngineTest {
         return s
     }
 
+    // Requirement: CAL-6
     @Test
     fun a_lost_connection_is_restarted_by_the_caller_and_given_up_after_a_minute() = runTest {
         val s = inCall(mine = true)
@@ -206,6 +211,7 @@ class CallEngineTest {
         assertTrue("hangup $id" in s.server.asked)
     }
 
+    // Requirement: CAL-14
     @Test
     fun an_offer_that_could_not_be_sent_is_made_again_at_the_next_check() = runTest {
         val s = inCall(mine = true)
@@ -216,6 +222,7 @@ class CallEngineTest {
         assertEquals(2, s.connection.did.count { it == "offer restart" })
     }
 
+    // Requirement: CAL-14
     @Test
     fun an_offer_that_never_left_is_still_sent_once_this_side_is_connected_again() = runTest {
         val s = inCall(mine = true)
@@ -227,6 +234,7 @@ class CallEngineTest {
         assertEquals(2, s.connection.did.count { it == "offer restart" })
     }
 
+    // Requirement: CAL-6
     @Test
     fun the_person_called_never_restarts_but_answers_the_callers_newest_offer() = runTest {
         val s = inCall(mine = false)
@@ -243,6 +251,7 @@ class CallEngineTest {
         assertNull(s.view!!.downSince)
     }
 
+    // Requirement: CAL-17
     @Test
     fun logins_are_renewed_before_they_run_out_and_the_caller_then_restarts() = runTest {
         val s = inCall(mine = true)

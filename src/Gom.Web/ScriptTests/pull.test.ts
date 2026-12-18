@@ -44,13 +44,13 @@ describe('how far a pull goes', () => {
 });
 
 describe('pulling the list down', () => {
-  it('reloads when let go far enough down (the finger moves twice the distance)', () => {
+  it('PLT-24: reloads when let go far enough down (the finger moves twice the distance)', () => {
     drag(PULL_READY * 2);
     expect(reload).toHaveBeenCalledTimes(1);
     expect(host.querySelector('[data-pull]')?.textContent).toContain('Đang tải lại');
   });
 
-  it('does nothing when let go short of it, and the circle goes away', () => {
+  it('PLT-24: does nothing when let go short of it, and the circle goes away', () => {
     drag(PULL_READY * 2 - 2, false);
     expect(host.querySelector('[data-pull]')?.getAttribute('data-ready')).toBe('false');
     touch('touchend', 0);
@@ -101,7 +101,7 @@ describe('pulling the list down', () => {
 });
 
 describe('when a reload would lose something', () => {
-  it('UX-7: says so instead, then the line goes away', () => {
+  it('UX-7, PLT-24: says so instead, then the line goes away', () => {
     busy = true;
     drag(PULL_READY * 2);
     expect(reload).not.toHaveBeenCalled();
@@ -120,7 +120,7 @@ describe('where a pull may start', () => {
     return { root, row: root.querySelector('.item')!, shown: (el) => !el.classList.contains('thread-pane') || threadShown };
   };
 
-  it('starts in the list at its top on a phone', () => {
+  it('PLT-24: starts in the list at its top on a phone', () => {
     const { root, row, shown } = page(0, false);
     expect(canPullList(row, root, shown)).toBe(true);
   });

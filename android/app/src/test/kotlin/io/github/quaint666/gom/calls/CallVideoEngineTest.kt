@@ -37,6 +37,7 @@ class CallVideoEngineTest {
     private val Setup.told get() = server.asked.filter { it.startsWith("camera") }
     private val Setup.filmed get() = connection.did.filter { it.startsWith("camera") }
 
+    // Requirement: CAL-11
     @Test
     fun a_video_call_films_from_the_start_and_the_server_hears_once_they_answer() = runTest {
         val s = calling(video = true)
@@ -48,6 +49,7 @@ class CallVideoEngineTest {
         assertEquals(listOf("camera true"), s.told)
     }
 
+    // Requirement: CAL-11
     @Test
     fun a_camera_goes_on_and_off_in_a_voice_call() = runTest {
         val s = calling(video = false)
@@ -61,6 +63,7 @@ class CallVideoEngineTest {
         assertEquals(listOf("camera true", "camera false"), s.told)
     }
 
+    // Requirement: CAL-11
     @Test
     fun without_a_video_slot_there_is_no_camera() = runTest {
         val s = calling(video = true, possible = false)
@@ -128,6 +131,7 @@ class CallVideoEngineTest {
         assertEquals("flip", s.connection.did.last())
     }
 
+    // Requirement: CAL-12
     @Test
     fun the_caller_opens_with_a_stream_for_a_screen_only_when_the_server_says_so() = runTest {
         for (screen in listOf(true, false)) {

@@ -30,7 +30,7 @@ describe('onWayland', () => {
 });
 
 describe('sharing the screen on X11', () => {
-  it('shows the picker with what can be shared, and shares the one that is clicked', async () => {
+  it('PLT-22: shows the picker with what can be shared, and shares the one that is clicked', async () => {
     let shown: Source[] = [];
     const { request, asked } = setup({ choose: (sources) => { shown = sources; return Promise.resolve(window1.id); } });
     expect(await request()).toEqual({ video: { id: 'window:9:0', name: 'Editor' } });
@@ -38,7 +38,7 @@ describe('sharing the screen on X11', () => {
     expect(asked.choose).toBe(1);
   });
 
-  it('shares nothing when the picker is cancelled or closed', async () => {
+  it('PLT-22: shares nothing when the picker is cancelled or closed', async () => {
     expect(await setup({ choose: () => Promise.resolve(null) }).request()).toBeNull();
   });
 
@@ -67,7 +67,7 @@ describe('sharing the screen on X11', () => {
 });
 
 describe('sharing the screen on Wayland', () => {
-  it('uses the one source the system dialog returned, and shows no picker of ours', async () => {
+  it('PLT-22: uses the one source the system dialog returned, and shows no picker of ours', async () => {
     const { request, asked } = setup({ wayland: true, sources: () => Promise.resolve([window1]) });
     expect(await request()).toEqual({ video: { id: 'window:9:0', name: 'Editor' } });
     expect(asked.choose).toBe(0);
@@ -80,7 +80,7 @@ describe('sharing the screen on Wayland', () => {
 });
 
 describe('who may ask', () => {
-  it('answers only the server\'s own page, and looks at nothing for any other', async () => {
+  it('PLT-11: answers only the server\'s own page, and looks at nothing for any other', async () => {
     for (const securityOrigin of ['https://evil.example.org', 'http://gom.example.org', 'https://gom.example.org.evil.example.org', '', 'null']) {
       const { request, asked } = setup();
       expect(await request({ securityOrigin }), securityOrigin).toBeNull();
