@@ -10,6 +10,7 @@ beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'gom-store-')); });
 afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 
 describe('the config file', () => {
+  // no requirement: the settings file on disk
   it('is the defaults when there is none yet, or it is damaged', () => {
     const file = join(dir, 'config.json');
     expect(readConfig(file)).toEqual(DEFAULT_CONFIG);
@@ -17,6 +18,7 @@ describe('the config file', () => {
     expect(readConfig(file)).toEqual(DEFAULT_CONFIG);
   });
 
+  // no requirement: the settings file on disk
   it('is written, in a folder that is made when it is missing, and read back', () => {
     const file = join(dir, 'a', 'b', 'config.json');
     const config = { ...DEFAULT_CONFIG, server: 'https://gom.example.org', level: 'name' as const, closeAsked: true };
@@ -35,11 +37,13 @@ describe('the config file', () => {
 });
 
 describe('tryWriteConfig', () => {
+  // no requirement: the settings file on disk
   it('writes the file and says so', () => {
     const file = join(dir, 'config.json');
     expect(tryWriteConfig(file, DEFAULT_CONFIG)).toBe(true);
     expect(readConfig(file)).toEqual(DEFAULT_CONFIG);
   });
+  // no requirement: the settings file on disk
   it('says false, and throws nothing, when the file cannot be written (a full or read-only disk)', () => {
     const file = join(dir, 'config.json');
     mkdirSync(`${file}.tmp`);   // a folder where the temporary file goes: writing it fails, as a full or read-only disk does

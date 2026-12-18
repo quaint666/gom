@@ -7,6 +7,7 @@ describe('pickLanguage', () => {
     for (const locale of ['en-US', 'de', 'fr-FR', '']) expect(pickLanguage(locale, undefined)).toBe('en');
   });
 
+  // no requirement: a run for testing, from the environment
   it('lets GOM_LANGUAGE decide, when it is vi or en', () => {
     expect(pickLanguage('en-US', 'vi')).toBe('vi');
     expect(pickLanguage('vi-VN', 'en')).toBe('en');

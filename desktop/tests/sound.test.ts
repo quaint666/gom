@@ -17,37 +17,46 @@ const dump = [
 ];
 
 describe('appsPlaying', () => {
+  // no requirement: reading the sound system's listing
   it('lists each app once with all its streams, by name, and leaves Gom itself out', () => {
     expect(appsPlaying(dump, new Set([200]))).toEqual([{ name: 'Firefox', streams: [70, 71] }, { name: 'mpv', streams: [73] }]);
   });
+  // no requirement: reading the sound system's listing
   it('lists Gom like any other app when its process is not known', () => {
     expect(appsPlaying(dump, new Set()).map((a) => a.name)).toEqual(['Firefox', 'Gom', 'mpv']);
   });
+  // no requirement: reading the sound system's listing
   it('sorts by name whatever order the dump has', () => {
     const jumbled = [stream(1, 'zoom', 1), stream(2, 'Audacity', 2), stream(3, 'mpv', 3)];
     expect(appsPlaying(jumbled, new Set()).map((a) => a.name)).toEqual(['Audacity', 'mpv', 'zoom']);
   });
+  // no requirement: reading the sound system's listing
   it('falls back to the node name, and skips a stream with no name at all', () => {
     const odd = [node(1, { 'media.class': 'Stream/Output/Audio', 'node.name': 'player' }), node(2, { 'media.class': 'Stream/Output/Audio' })];
     expect(appsPlaying(odd, new Set())).toEqual([{ name: 'player', streams: [1] }]);
   });
+  // no requirement: reading the sound system's listing
   it('is empty for anything that is not a dump', () => {
     for (const bad of [null, 'x', {}, [1, 'a', null, { id: 'x' }]]) expect(appsPlaying(bad, new Set())).toEqual([]);
   });
 });
 
 describe('linksToMake', () => {
+  // no requirement: reading the sound system's listing
   it('links left to left and right to right, and not what is already linked', () => {
     expect(linksToMake(dump, [70], 'gom_share')).toEqual([[701, 901], [702, 902]]);
   });
+  // no requirement: reading the sound system's listing
   it('makes no link twice', () => {
     const done = [...dump, link(6, 701, 901)];
     expect(linksToMake(done, [70], 'gom_share')).toEqual([[702, 902]]);
   });
+  // no requirement: reading the sound system's listing
   it('sends a port with no channel to the first input', () => {
     const mono = [...dump, port(731, 73, 'out', '')];
     expect(linksToMake(mono, [73], 'gom_share')).toEqual([[731, 901]]);
   });
+  // no requirement: reading the sound system's listing
   it('makes nothing when the sink or the stream is not there yet', () => {
     expect(linksToMake(dump, [70], 'missing')).toEqual([]);
     expect(linksToMake(dump, [999], 'gom_share')).toEqual([]);
@@ -63,9 +72,11 @@ describe('leftoverModules', () => {
     '6\tmodule-loopback\tsource=gom_share_soundtrack',
     'junk', '',
   ].join('\n');
+  // no requirement: reading the sound system's listing
   it('takes only modules that carry one of the names exactly', () => {
     expect(leftoverModules(listing, ['sink_name=gom_share', 'source_name=gom_share_sound'])).toEqual([3, 4]);
   });
+  // no requirement: reading the sound system's listing
   it('takes none from an empty or odd listing', () => {
     expect(leftoverModules('', ['sink_name=gom_share'])).toEqual([]);
     expect(leftoverModules('x\ty\tsink_name=gom_share', ['sink_name=gom_share'])).toEqual([]);

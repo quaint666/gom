@@ -29,7 +29,7 @@ function tools(over: { leftover?: string; fail?: string } = {}) {
 afterEach(() => { vi.useRealTimers(); });
 
 describe('createRig', () => {
-  it('makes the sink and its microphone, links the app, and takes it all away on stop', async () => {
+  it('CAL-12: makes the sink and its microphone, links the app, and takes it all away on stop', async () => {
     const t = tools();
     const rig = createRig({ run: t.run, own: () => new Set() });
     await rig.start('mpv');
@@ -39,12 +39,13 @@ describe('createRig', () => {
     await rig.stop();
     expect(t.calls.filter((c) => c.startsWith('pactl unload-module'))).toEqual(['pactl unload-module 41', 'pactl unload-module 40']);
   });
+  // no requirement: taking the sound devices away again
   it('removes a leftover of an earlier run first, and only that', async () => {
     const t = tools({ leftover: `7\tmodule-null-sink\tsink_name=${SINK}\n8\tmodule-null-sink\tsink_name=other\n9\tmodule-remap-source\tsource_name=${SOURCE}` });
     await createRig({ run: t.run, own: () => new Set() }).start('mpv');
     expect(t.calls.filter((c) => c.startsWith('pactl unload-module'))).toEqual(['pactl unload-module 9', 'pactl unload-module 7']);
   });
-  it('follows the app: a stream that appears later is linked at the next look', async () => {
+  it('CAL-12: follows the app: a stream that appears later is linked at the next look', async () => {
     vi.useFakeTimers();
     const t = tools();
     const rig = createRig({ run: t.run, own: () => new Set() });
@@ -57,6 +58,7 @@ describe('createRig', () => {
     await vi.advanceTimersByTimeAsync(WATCH_MS * 3);
     expect(t.calls.length).toBe(after);
   });
+  // no requirement: asking the sound system
   it('does not look again while a look is still going on', async () => {
     vi.useFakeTimers();
     const t = tools();
@@ -73,20 +75,24 @@ describe('createRig', () => {
     await vi.advanceTimersByTimeAsync(1);
     await rig.stop();
   });
+  // no requirement: taking the sound devices away again
   it('leaves nothing loaded when the second module fails, and says so', async () => {
     const t = tools({ fail: 'pactl load-module module-remap-source' });
     await expect(createRig({ run: t.run, own: () => new Set() }).start('mpv')).rejects.toThrow();
     expect(t.calls).toContain('pactl unload-module 40');
   });
+  // no requirement: taking the sound devices away again
   it('removes what an earlier run left, and only that, when asked to clean', async () => {
     const t = tools({ leftover: `7\tmodule-null-sink\tsink_name=${SINK}\n8\tmodule-null-sink\tsink_name=other\n9\tmodule-remap-source\tsource_name=${SOURCE}` });
     await createRig({ run: t.run, own: () => new Set() }).clean();
     expect(t.calls).toEqual(['pactl list short modules', 'pactl unload-module 9', 'pactl unload-module 7']);
   });
+  // no requirement: taking the sound devices away again
   it('cleans nothing, and says nothing, when the sound system cannot be asked', async () => {
     const t = tools({ fail: 'pactl list' });
     await expect(createRig({ run: t.run, own: () => new Set() }).clean()).resolves.toBeUndefined();
   });
+  // no requirement: asking the sound system
   it('asks the quick questions with a short wait, so a stuck sound system does not hold a share up', async () => {
     const waits: Array<number | undefined> = [];
     const run: Run = (file, args, timeoutMs) => { waits.push(timeoutMs); return tools().run(file, args, timeoutMs); };
@@ -96,13 +102,14 @@ describe('createRig', () => {
     expect(waits).toHaveLength(4);
     expect(waits.every((w) => w === PROBE_MS)).toBe(true);
   });
+  // no requirement: asking the sound system
   it('is not available, and lists no apps, when the tools fail', async () => {
     const t = tools({ fail: 'pw-' });
     const rig = createRig({ run: t.run, own: () => new Set() });
     expect(await rig.available()).toBe(false);
     expect(await rig.apps()).toEqual([]);
   });
-  it('lists the apps playing, leaving Gom itself out', async () => {
+  it('CAL-12: lists the apps playing, leaving Gom itself out', async () => {
     const t = tools();
     expect(await createRig({ run: t.run, own: () => new Set() }).apps()).toEqual([{ name: 'mpv', streams: [70] }]);
     expect(await createRig({ run: t.run, own: () => new Set([300]) }).apps()).toEqual([]);
