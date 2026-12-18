@@ -7924,7 +7924,7 @@ describe('chat: disappearing messages', () => {
     expect(root.querySelector('[data-disappear-on]')!.getAttribute('aria-label')).toBe('Tin nhắn tự xóa sau 1 giờ');
   });
 
-  it('says what it cannot reach in the open, as a note at the top of its page, with nothing hidden behind an icon', async () => {
+  it('MSG-46: says what it cannot reach in the open, as a note at the top of its page, with nothing hidden behind an icon', async () => {
     start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [msg(1, 'minh')] } });
     await flush();
     await openInfo();

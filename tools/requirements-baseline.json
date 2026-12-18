@@ -7,7 +7,5 @@
   "PLT-18",
   "OPS-1"
  ],
- "untagged": {
-  "src/Gom.Web/ScriptTests/chat.test.ts": 1
- }
+ "untagged": {}
 }
