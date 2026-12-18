@@ -12,6 +12,7 @@ public class StickerPackTests(AppFixture app) : IClassFixture<AppFixture>
     private static readonly HttpMethod Get = HttpMethod.Get, Post = HttpMethod.Post, Put = HttpMethod.Put, Delete = HttpMethod.Delete;
 
     [Fact]
+    // no requirement: how a custom sticker's code is written
     public void A_code_is_c_and_the_id_and_nothing_else_reads_as_one()
     {
         var id = Guid.Parse("0f8fad5b-d9cb-469f-a165-70867728950e");
@@ -91,6 +92,7 @@ public class StickerPackTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-16")]
     public async Task A_moving_GIF_is_kept_as_sent_and_a_broken_one_or_something_else_is_turned_away()
     {
         var (_, ca) = await app.Member();
@@ -135,6 +137,7 @@ public class StickerPackTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-16")]
     public async Task A_pack_needs_a_name_holds_at_most_100_and_a_person_makes_at_most_10()
     {
         var (_, ca) = await app.Member();
@@ -186,6 +189,7 @@ public class StickerPackTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-16")]
     public async Task Only_the_maker_changes_a_pack_and_only_a_person_signed_in_sees_any()
     {
         var (_, ca) = await app.Member(); var (_, cb) = await app.Member();

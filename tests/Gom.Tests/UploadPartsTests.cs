@@ -127,6 +127,7 @@ public class FileNameTests
     }
 
     [Theory]
+    [Trait("Requirement", "MED-2")]
     [InlineData("anh.jpg", "anh.webp")]
     [InlineData("anh", "anh.webp")]
     [InlineData("a.b.png", "a.b.webp")]

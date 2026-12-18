@@ -89,22 +89,6 @@
   "src/Gom.Web/ScriptTests/voice.test.ts": 2,
   "src/Gom.Web/ScriptTests/welcome.test.ts": 3,
   "src/Gom.Web/ScriptTests/whatsnew.test.ts": 2,
-  "src/Gom.Web/ScriptTests/zoom.test.ts": 10,
-  "tests/Gom.Tests/AppearanceTests.cs": 5,
-  "tests/Gom.Tests/AvatarTests.cs": 1,
-  "tests/Gom.Tests/CallScreenTests.cs": 1,
-  "tests/Gom.Tests/CallTests.cs": 6,
-  "tests/Gom.Tests/CallVideoTests.cs": 3,
-  "tests/Gom.Tests/FcmTests.cs": 2,
-  "tests/Gom.Tests/InstallableTests.cs": 4,
-  "tests/Gom.Tests/MediaListTests.cs": 2,
-  "tests/Gom.Tests/MuteTests.cs": 1,
-  "tests/Gom.Tests/NoticeTests.cs": 2,
-  "tests/Gom.Tests/OwnLookTests.cs": 2,
-  "tests/Gom.Tests/PageTests.cs": 6,
-  "tests/Gom.Tests/StickerPackTests.cs": 4,
-  "tests/Gom.Tests/UploadEndpointTests.cs": 5,
-  "tests/Gom.Tests/UploadPartsTests.cs": 1,
-  "tests/Gom.Tests/VideoTests.cs": 3
+  "src/Gom.Web/ScriptTests/zoom.test.ts": 10
  }
 }

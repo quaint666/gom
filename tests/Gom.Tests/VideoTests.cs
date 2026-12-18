@@ -211,6 +211,7 @@ public class VideoTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-9")]
     public async Task Its_still_picture_comes_from_its_sender_before_it_is_sent_and_is_made_a_small_webp()
     {
         var (cookie, chat, other) = await Chat();
@@ -245,6 +246,7 @@ public class VideoTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-20")]
     public async Task Passed_on_it_is_still_a_video_with_its_length_and_still_picture_and_it_is_listed_with_the_pictures()
     {
         var (cookie, chat, _) = await Chat();
@@ -267,6 +269,7 @@ public class VideoTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MED-9")]
     public async Task The_list_says_a_video_was_sent_and_the_owner_counts_and_trims_videos_on_their_own()
     {
         var (cookie, chat, _) = await Chat();

@@ -9,6 +9,7 @@ namespace Gom.Tests;
 public class InstallableTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
 {
     [Theory]
+    [Trait("Requirement", "PLT-25")]
     [InlineData("/")]
     [InlineData("/sign-in")]
     [InlineData("/settings")]
@@ -26,6 +27,7 @@ public class InstallableTests(WebApplicationFactory<Program> factory) : IClassFi
 
     /// <summary>Gom's mark is one drawing (design/icons.py): the browser's icon, the page's logo and the Android icons carry the same path.</summary>
     [Fact]
+    [Trait("Requirement", "PLT-25")]
     public void The_mark_is_the_same_drawing_everywhere()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
@@ -39,6 +41,7 @@ public class InstallableTests(WebApplicationFactory<Program> factory) : IClassFi
     }
 
     [Fact]
+    [Trait("Requirement", "PLT-25")]
     public async Task The_manifest_makes_a_standalone_app_with_icons_that_exist_and_are_the_size_they_say()
     {
         var client = factory.CreateClient();
@@ -66,6 +69,7 @@ public class InstallableTests(WebApplicationFactory<Program> factory) : IClassFi
     }
 
     [Fact]
+    [Trait("Requirement", "PLT-4")]
     public async Task The_icon_and_the_offline_page_are_served()
     {
         var client = factory.CreateClient();

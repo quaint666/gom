@@ -196,6 +196,7 @@ public partial class AppearanceTests(AppFixture app) : IClassFixture<AppFixture>
     /// cannot be read there.
     /// </summary>
     [Fact]
+    [Trait("Requirement", "SET-6")]
     public void Your_own_call_card_is_written_in_your_bubbles_colours()
     {
         var css = Source("wwwroot", "css", "gom.css");
@@ -248,6 +249,7 @@ public partial class AppearanceTests(AppFixture app) : IClassFixture<AppFixture>
 
     /// <summary>The Settings icons are a white picture on a colour for each kind, the same in every mode: white must be readable on each.</summary>
     [Fact]
+    [Trait("Requirement", "SET-6")]
     public void White_is_readable_on_every_Settings_icon_colour()
     {
         var css = Source("wwwroot", "css", "gom.css");
@@ -258,6 +260,7 @@ public partial class AppearanceTests(AppFixture app) : IClassFixture<AppFixture>
 
     /// <summary>The light paper is the same for every pair: only the dark half and the accent change with the pair.</summary>
     [Fact]
+    [Trait("Requirement", "SET-4")]
     public void The_light_paper_is_the_same_in_every_pair()
     {
         var pairs = Pairs();
@@ -272,6 +275,7 @@ public partial class AppearanceTests(AppFixture app) : IClassFixture<AppFixture>
     /// together leave too narrow a band.
     /// </summary>
     [Fact]
+    [Trait("Requirement", "SET-4")]
     public void No_pair_vanishes_against_the_dark_page()
     {
         var low = new List<string>();
@@ -374,6 +378,7 @@ public partial class AppearanceTests(AppFixture app) : IClassFixture<AppFixture>
     /// A phone's conversation is never animated itself: the browser fades a picture of the page (a view transition) in and out.
     /// </summary>
     [Fact]
+    [Trait("Requirement", "UX-5")]
     public void A_phones_conversation_fades_as_a_picture_and_is_never_animated_itself()
     {
         var css = Source("wwwroot", "css", "gom.css");

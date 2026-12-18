@@ -165,6 +165,7 @@ public class MuteTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-6")]
     public async Task Muting_tells_your_own_devices_to_reload_the_list_and_nobody_else()
     {
         var p = await Pair();
