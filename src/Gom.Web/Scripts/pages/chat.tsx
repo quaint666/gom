@@ -28,6 +28,7 @@ import { trimmedToNewest } from '../chat/trim.js';
 import { createTray, isVideoFile, type PreparedVideo } from '../chat/tray.js';
 import { createForward } from '../chat/forward.js';
 import { createPersonCard } from '../chat/personcard.js';
+import { createScroller } from '../chat/scroller.js';
 import { createStickerPack } from '../chat/stickerpack.js';
 import { createSearch } from '../chat/search.js';
 import { createVoiceBar } from '../chat/voicebar.js';
@@ -99,7 +100,6 @@ export { isVideoFile, playLength, type PreparedVideo };
 const CONVERSATION_PATH = /^\/c\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
 /** How long the microphone ignores a tap after the send button was in its place. */
 const MIC_AFTER_SEND_MS = 500;
-const GAP_NEAR_BOTTOM_PX = 80;
 
 /** The signed-in start page: the list of conversations and, beside it (or instead of it on a phone), the open thread. */
 export function mountChat(root: HTMLElement, api: Api, go: (path: string) => void, deps: ChatDeps): void {
@@ -107,15 +107,13 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   let me: User | null = null;
   let chats: Conversation[] | null = null;
   let openId: string | null = idFromPath();
-  /** How tall the message list was when last drawn (the keyboard shortening the window is told from it). */
-  let msgsHeight = 0;
   const threads = new Map<string, Thread>();
   let error: Failure | null = null;
   let notice = '';
   let offline = false;
   let drafts: ReturnType<NonNullable<ChatDeps['drafts']>> | null = null;
   let live: LiveControl | null = null;
-  let scrollAnchor: number | null = null;
+  const scroller = createScroller(root, deps.timer);
   /** `at` is where it was asked for (the pointer or the button), so a mouse gets it there; a finger always gets the sheet at the bottom. */
   let menu: { id: string; confirming: boolean; hide?: boolean; at?: { x: number; y: number } } | null = null;
   /** The search bar of the open conversation: what was asked, and what came back (null while waiting for the first answer). */
@@ -175,7 +173,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   });
   const search = createSearch(page, {
     openId: () => openId, myId: () => me?.id, thread: (id) => threadOf(id), loadHistory: (id) => loadHistory(id), loadOlder: (id, to) => loadOlder(id, to),
-    closeInfoPage: () => closeInfoPage(), scrollWithin: (box, el, where) => scrollWithin(box, el, where), clearError: () => { error = null; },
+    closeInfoPage: () => closeInfoPage(), scrollWithin: (box, el, where) => scroller.within(box, el, where), clearError: () => { error = null; },
   });
   const tray = createTray(page, { openId: () => openId, thread: (id) => threadOf(id), note: (words) => { notice = words; }, post: (id, what) => outbox.post(id, what), signIn: () => go('/sign-in') });
   const outbox = createOutbox(page, { me: () => me, threads, thread: (id) => threadOf(id), has: (id) => chatOf(id) !== undefined, apply: (id, event) => apply(id, event), signIn: () => go('/sign-in') });
@@ -466,7 +464,9 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       </section>
     );
     const t = threadOf(openId);
-    const items = buildThread(t.messages, c?.kind === 'announce' ? '' : me?.id ?? '', t.lastReadAtOpen, t.unreadAtOpen, deps.now(), t.pending);
+    // A first unread message further back than what is loaded has no divider: it would stand above the oldest row, and be jumped to.
+    const unreadLoaded = !t.hasMore || (t.messages[0]?.seq ?? 0) <= t.lastReadAtOpen + 1;
+    const items = buildThread(t.messages, c?.kind === 'announce' ? '' : me?.id ?? '', t.lastReadAtOpen, unreadLoaded ? t.unreadAtOpen : 0, deps.now(), t.pending);
     // Worked out once a drawing, not once a message: seenText looks through the whole thread.
     const group = c?.kind === 'group', seen = messages.seenText(t, group), tick = messages.tickOf(t, c);
     const head = {
@@ -638,16 +638,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     );
   };
 
-  /**
-   * Scrolls the message list, and only it, so that `el` is at its top or in its middle (as far as the list can go). Not
-   * scrollIntoView: when the list cannot scroll that far (the first unread message near the end), that also scrolls the page
-   * around it, and the header goes off the top of the screen.
-   */
-  function scrollWithin(box: HTMLElement, el: HTMLElement, where: 'start' | 'center'): void {
-    const offset = el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
-    box.scrollTop = Math.max(0, where === 'start' ? offset : offset - (box.clientHeight - el.offsetHeight) / 2);
-  }
-
   /** What the app was last told is being looked at. */
   let told: string | null | undefined;
   function tellViewing(): void {
@@ -662,7 +652,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     render(view(), root);
     tellViewing();
     deps.desktop?.unread(unreadTotal());
-    msgsHeight = root.querySelector<HTMLElement>('.msgs')?.clientHeight ?? 0;
     const asked = wantCard && openId !== null ? chatOf(openId) : undefined;
     if (asked?.kind === 'group') { wantCard = false; deps.nav.replace(`/c/${asked.id}`); infoPane.openCard(asked); return; }
     const wanted = wantAction !== null && openId !== null ? chatOf(openId) : undefined;
@@ -676,17 +665,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     scheduleExpiry();
     placeMenu();
     showDialogs();
-    const after = root.querySelector<HTMLElement>('.msgs');
-    if (after === null || openId === null) return;
-    const t = threadOf(openId);
-    if (scrollAnchor !== null) { after.scrollTop += after.scrollHeight - scrollAnchor; scrollAnchor = null; return; }
-    if (t.jump) {
-      // The first unread message is where reading starts. It can be drawn only once the history is here.
-      const divider = after.querySelector<HTMLElement>('.newdiv');
-      if (divider !== null) { t.jump = false; t.stick = false; scrollWithin(after, divider, 'start'); return; }
-      if (t.loaded) t.jump = false;   // the first unread one is further back than what was loaded: read from the end
-    }
-    if (t.stick) after.scrollTop = after.scrollHeight;
+    if (openId !== null) scroller.drawn(openId, threadOf(openId));
   }
 
   /**
@@ -778,6 +757,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     t.below = 0;
     t.stick = true;
     trimAtBottom(t);
+    scroller.toEnd();
     update();
   }
 
@@ -785,9 +765,9 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     const t = threadOf(id);
     const wasStuck = t.stick;
     const hadNew = t.below;
-    t.stick = box.scrollHeight - box.scrollTop - box.clientHeight < GAP_NEAR_BOTTOM_PX;
+    // The old rows go only once the reader rests at the end: taking them during a fling moves the list under it.
+    scroller.scrolled(t, box, () => { const before = t.messages; trimAtBottom(t); if (t.messages !== before) update(); });
     if (t.stick) t.below = 0;
-    if (t.stick && !wasStuck) trimAtBottom(t);
     // The arrow to a mention goes once that message has come into view.
     const at = mentionAt.get(id);
     const target = at === undefined ? null : box.querySelector<HTMLElement>(`[data-msg="${at.id}"]`);
@@ -928,7 +908,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     t.messages = mergeMessages(result.data.messages, t.messages);
     t.hasMore = result.data.hasMore;
     t.stick = false;
-    scrollAnchor = root.querySelector<HTMLElement>('.msgs')?.scrollHeight ?? null;
+    scroller.keepPlace();
     update();
   }
 
@@ -961,14 +941,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
 
   // ---- reading and the list
 
-  /** Whether the newest message is on screen. */
-  function atEnd(): boolean {
-    const box = root.querySelector<HTMLElement>('.msgs');
-    return box !== null && box.scrollHeight - box.scrollTop - box.clientHeight < GAP_NEAR_BOTTOM_PX;
-  }
-
   /** Read means: this conversation is open, the window is in front, and its newest message is on screen. */
-  const reading = (id: string): boolean => id === openId && deps.visible() && (threadOf(id).stick || atEnd());
+  const reading = (id: string): boolean => id === openId && deps.visible() && (threadOf(id).stick || scroller.nearEnd());
 
   /** Asks for what a thread already loaded has missed. */
   function catchUp(id: string): void {
@@ -1417,16 +1391,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
 
   addEventListener('online', () => { update(); live?.retryNow(); outbox.retryAll(); });
   addEventListener('offline', () => update());
-  // The keyboard opening shortens the window: someone reading the newest messages keeps them in view (they would sit behind the keyboard), as in Zalo.
-  const keepEnd = (): void => {
-    const box = root.querySelector<HTMLElement>('.msgs');
-    if (box === null) return;
-    const shrunk = msgsHeight - box.clientHeight;
-    if (msgsHeight > 0 && shrunk > 0 && box.scrollHeight - box.scrollTop - box.clientHeight < GAP_NEAR_BOTTOM_PX + shrunk) box.scrollTop = box.scrollHeight;
-    msgsHeight = box.clientHeight;
-  };
-  addEventListener('resize', keepEnd);
-  window.visualViewport?.addEventListener('resize', keepEnd);
 
   
   update();

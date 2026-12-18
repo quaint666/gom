@@ -54,8 +54,7 @@ describe('chat: where the conversation is scrolled to', () => {
     expect(inView(row(60))).toBe(false);
   });
 
-  // A known fault, to be fixed with the scroller: the divider goes above the oldest loaded message and the page opens there.
-  it.fails('MSG-41: opens at the newest when the first unread message is further back than what was loaded', async () => {
+  it('MSG-41: opens at the newest when the first unread message is further back than what was loaded', async () => {
     await open({ chats: [chat(C1, 'Minh', { lastReadSeq: 5, lastSeq: 160, unread: 100 })], history: { [C1]: many(101) }, hasMore: true }, 160);
     expect(inView(row(160))).toBe(true);
   });
@@ -68,8 +67,7 @@ describe('chat: where the conversation is scrolled to', () => {
     expect(inView(row(61))).toBe(true);
   });
 
-  // A known fault, to be fixed with the scroller: the field grows, the list shrinks and nothing scrolls.
-  it.fails('MSG-42: the newest stays in view while a long message is typed', async () => {
+  it('MSG-42: the newest stays in view while a long message is typed', async () => {
     await open();
     const field = root.querySelector<HTMLTextAreaElement>('textarea[name="message"]')!;
     const short = field.clientHeight;
