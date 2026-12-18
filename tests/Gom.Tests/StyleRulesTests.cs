@@ -15,6 +15,7 @@ public partial class StyleRulesTests
     private static readonly string[] NotYet = [];
 
     [Fact]
+    // no requirement: the look, from design/design-notes.md
     public void The_requests_row_lines_up_a_card_with_a_cover_has_no_gutter_and_an_open_row_menu_hides_the_time()
     {
         var dir = StylesDir();
@@ -27,6 +28,7 @@ public partial class StyleRulesTests
 
 
     [Fact]
+    // no requirement: the look, from design/design-notes.md
     public void A_shared_screen_fills_a_computers_window_with_room_for_two_lines_of_note_and_a_phones_is_as_it_was()
     {
         var css = File.ReadAllText(Path.Combine(StylesDir(), "80-calls.css"));
@@ -42,6 +44,7 @@ public partial class StyleRulesTests
     }
 
     [Fact]
+    // no requirement: the look, from design/design-notes.md
     public void On_a_computer_with_a_pointer_their_screen_takes_the_whole_box_and_the_name_and_buttons_lie_over_it_and_fade_and_a_touch_screen_keeps_its_room()
     {
         var css = File.ReadAllText(Path.Combine(StylesDir(), "80-calls.css"));
@@ -78,6 +81,7 @@ public partial class StyleRulesTests
         Parts().SelectMany(p => Declaration().Matches(p.Css).Select(m => (p.Name, m.Groups[1].Value.Trim().ToLowerInvariant(), m.Groups[2].Value.Trim())));
 
     [Fact]
+    // no requirement: the look, from design/design-notes.md
     public void The_list_of_parts_not_yet_restyled_names_parts_that_exist()
     {
         var all = Directory.GetFiles(StylesDir(), "*.css").Select(f => Path.GetFileName(f)).ToHashSet();
@@ -85,6 +89,7 @@ public partial class StyleRulesTests
     }
 
     [Fact]
+    // no requirement: the look, from design/design-notes.md
     public void A_colour_is_written_only_in_the_tokens_file()
     {
         var found = Parts().Where(p => p.Name != "00-tokens.css")
@@ -93,6 +98,7 @@ public partial class StyleRulesTests
     }
 
     [Fact]
+    // no requirement: the look, from design/design-notes.md
     public void A_corner_is_8_16_24_or_round()
     {
         var bad = new List<string>();
@@ -103,6 +109,7 @@ public partial class StyleRulesTests
     }
 
     [Fact]
+    // no requirement: the look, from design/design-notes.md
     public void No_text_is_under_13_px()
     {
         var bad = Declarations().Where(d => d.Property == "font-size" && FontPx().Match(d.Value) is { Success: true } m
@@ -111,12 +118,14 @@ public partial class StyleRulesTests
     }
 
     [Fact]
+    // no requirement: the look, from design/design-notes.md
     public void Nothing_is_important()
     {
         Assert.Empty(Declarations().Where(d => d.Value.Contains("!important", StringComparison.Ordinal)).Select(d => $"{d.Name}: {d.Property}"));
     }
 
     [Fact]
+    [Trait("Requirement", "UX-5")]
     public void No_movement_lasts_over_200_ms_unless_it_waits_and_repeats()
     {
         var bad = new List<string>();
@@ -134,6 +143,7 @@ public partial class StyleRulesTests
 
     /// <summary>The page's base rules (the body's font and colours, the icons' stroke, the hidden-for-the-eye class) come after the tokens.</summary>
     [Fact]
+    // no requirement: the look, from design/design-notes.md
     public void The_base_rules_are_there()
     {
         var tokens = File.ReadAllText(Path.Combine(StylesDir(), "00-tokens.css"));
@@ -144,6 +154,7 @@ public partial class StyleRulesTests
 
     /// <summary>The foot bar rests at the bottom of its column while the list is still coming (it once sat at the top of an empty one).</summary>
     [Fact]
+    // no requirement: the look, from design/design-notes.md
     public void The_foot_bar_rests_at_the_bottom_whatever_is_loaded()
     {
         var css = File.ReadAllText(Path.Combine(StylesDir(), "25-tabbar.css"));
@@ -153,6 +164,7 @@ public partial class StyleRulesTests
 
     /// <summary>The cards of one row are as tall as the tallest (a card with a short preview once came out shorter than its neighbour).</summary>
     [Fact]
+    // no requirement: the look, from design/design-notes.md
     public void The_cards_of_a_row_are_equally_tall()
     {
         var css = File.ReadAllText(Path.Combine(StylesDir(), "27-cards.css"));
@@ -162,6 +174,7 @@ public partial class StyleRulesTests
 
     /// <summary>The 3 px accent line runs across the top of the list column too, so an installed app's title bar and the page meet in one straight line (it was lost once, with the side rail).</summary>
     [Fact]
+    // no requirement: the look, from design/design-notes.md
     public void The_accent_line_runs_across_the_top_of_every_desktop_column()
     {
         var css = File.ReadAllText(Path.Combine(StylesDir(), "60-desktop.css"));
@@ -181,6 +194,7 @@ public partial class StyleRulesTests
 
     /// <summary>H's screenshots: an empty "typing" strip left a gap above the composer; the round actions' words were hidden on a wide screen; a scrolling column widened when its scrollbar came and went; the look dialog's title sat against the close button.</summary>
     [Fact]
+    // no requirement: the look, from design/design-notes.md
     public void The_things_that_looked_wrong_stay_fixed()
     {
         var dir = StylesDir();
@@ -221,6 +235,7 @@ public partial class StyleRulesTests
 
     /// <summary>Yes-or-no settings are switches (the knob slides, the track fills, a tick shows), not tick boxes; a list to pick several from keeps its boxes (H: some parts still used the old design).</summary>
     [Fact]
+    // no requirement: the look, from design/design-notes.md
     public void A_yes_or_no_setting_is_a_switch_and_a_list_of_people_keeps_its_boxes()
     {
         var css = File.ReadAllText(Path.Combine(StylesDir(), "26-switch.css"));
@@ -232,6 +247,7 @@ public partial class StyleRulesTests
 
     /// <summary>The button that does a dangerous thing is solid red with white words and its own hover and press colours; one that only leads to it (opens a question, waits for the typed confirmation, or the quieter capsule) is outlined red (H).</summary>
     [Fact]
+    [Trait("Requirement", "UX-10")]
     public void A_dangerous_button_is_solid_red_and_one_that_leads_to_it_is_outlined()
     {
         var dialogs = File.ReadAllText(Path.Combine(StylesDir(), "90-dialogs.css"));
@@ -246,6 +262,7 @@ public partial class StyleRulesTests
 
     /// <summary>On a wide screen the bar of Settings and Contacts stays put and only the page under it scrolls, so the scrollbar starts below the bar (H: stray pixels at the window's top edge in the installed app).</summary>
     [Fact]
+    // no requirement: the look, from design/design-notes.md
     public void The_pane_beside_the_menu_scrolls_under_its_bar_not_as_a_whole()
     {
         var dialogs = File.ReadAllText(Path.Combine(StylesDir(), "90-dialogs.css"));
@@ -256,6 +273,7 @@ public partial class StyleRulesTests
 
     /// <summary>Dark is a little deeper than each pair's own dark half, by a slider (H): five blocks mix the dark surfaces with black by --lift, only when pure black is off; the default is the same in the stylesheet, the script and the first-paint file.</summary>
     [Fact]
+    // no requirement: the look, from design/design-notes.md
     public void Dark_is_mixed_with_black_by_a_depth_the_slider_sets()
     {
         var tokens = File.ReadAllText(Path.Combine(StylesDir(), "00-tokens.css"));
@@ -273,6 +291,7 @@ public partial class StyleRulesTests
 
     /// <summary>A dangerous row in a list (remove a friend, block, leave, disband) is a calm row with red icon and words and a faint red wash under the pointer and the finger, not a solid red one (H); and a choice among many is a row that opens a sheet with its chosen option filled.</summary>
     [Fact]
+    // no requirement: the look, from design/design-notes.md
     public void A_dangerous_row_is_calm_and_a_picker_fills_its_chosen_option()
     {
         var desktop = File.ReadAllText(Path.Combine(StylesDir(), "60-desktop.css"));
@@ -286,6 +305,7 @@ public partial class StyleRulesTests
 
     /// <summary>The chosen option is filled (segmented, and the rows of a choice list: no radio dot), the switch's knob is white in every mode, and no page swipes sideways (H).</summary>
     [Fact]
+    // no requirement: the look, from design/design-notes.md
     public void A_chosen_option_is_filled_the_knob_is_white_and_nothing_swipes_sideways()
     {
         var seg = File.ReadAllText(Path.Combine(StylesDir(), "26-segmented.css"));
@@ -302,6 +322,7 @@ public partial class StyleRulesTests
 
     /// <summary>On a phone the menu of Settings and of Contacts is fixed to the window and its list scrolls inside, so the page behind never moves (H: a slight swipe up was felt).</summary>
     [Fact]
+    // no requirement: the look, from design/design-notes.md
     public void The_phone_menus_of_settings_and_contacts_scroll_inside_and_the_page_does_not()
     {
         var css = File.ReadAllText(Path.Combine(StylesDir(), "90-dialogs.css"));
@@ -311,6 +332,7 @@ public partial class StyleRulesTests
 
     /// <summary>A menu item and a list row are lit by :hover only on a pointer that can hover, so after a held finger lifts the item under it does not stay lit as if chosen (H).</summary>
     [Fact]
+    // no requirement: the look, from design/design-notes.md
     public void A_touch_does_not_leave_a_menu_item_or_a_row_lit()
     {
         var thread = File.ReadAllText(Path.Combine(StylesDir(), "30-thread.css"));
@@ -323,12 +345,14 @@ public partial class StyleRulesTests
 
     /// <summary>A sticker sent as an answer sat at the left edge of the quote above it, away from the side your messages are on (H).</summary>
     [Fact]
+    // no requirement: the look, from design/design-notes.md
     public void Your_sticker_under_a_quote_stays_on_your_side()
     {
         Assert.Contains(".mrow.out.sticker .bub { display: flex; flex-direction: column; align-items: flex-end; }", File.ReadAllText(Path.Combine(StylesDir(), "30-thread.css")));
     }
 
     [Fact]
+    // no requirement: the look, from design/design-notes.md
     public void The_day_of_what_is_on_the_screen_stays_at_the_top_of_the_thread()
     {
         Assert.Matches(@"\.day \{ position: sticky; inset-block-start: 4px;", File.ReadAllText(Path.Combine(StylesDir(), "30-thread.css")));

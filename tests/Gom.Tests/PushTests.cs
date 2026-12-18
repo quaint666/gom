@@ -700,6 +700,19 @@ public class PushTests(PushFixture app) : IClassFixture<PushFixture>
         finally { stuck.SetResult(201); }
     }
 
+    [Fact]
+    [Trait("Requirement", "NOT-14")]
+    public async Task A_notification_that_fails_is_not_tried_again()
+    {
+        var p = await Pair();
+        using var phone = new FakeBrowser();
+        await Subscribe(p.CA, phone);
+        app.Push.Answers[phone.Endpoint] = () => Task.FromResult(503);
+        await Deliver(p.Chat, 1, p.B);
+        await Task.Delay(1500, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Single(app.Push.To(phone.Endpoint));
+    }
+
     private async Task<(Guid Id, long Seq)> Said(string cookie, Guid chat, string body)
     {
         using var r = await app.Call(HttpMethod.Post, $"/api/conversations/{chat}/messages", new { clientId = Guid.NewGuid(), body }, cookie);
@@ -803,5 +816,47 @@ public class PushTests(PushFixture app) : IClassFixture<PushFixture>
         using (var r = await app.Call(HttpMethod.Put, "/api/me/language", new { language = "en" }, p.CA)) Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
         await Deliver(p.Chat, await Say(p.CB, p.Chat), p.B);
         Assert.Equal("New message", phone.Read(app.Push.To(phone.Endpoint)[0].Body).GetProperty("body").GetString());
+    }
+}
+
+/// <summary>Notifications with room for one job to wait.</summary>
+public sealed class FullQueueFixture : AppFixture
+{
+    protected override void Settings(IWebHostBuilder b)
+    {
+        b.UseSetting("Push:PublicKey", PushFixture.Keys.Public);
+        b.UseSetting("Push:PrivateKey", PushFixture.Keys.Private);
+        b.UseSetting("Push:Subject", PushFixture.Subject);
+        b.UseSetting("Push:QueueSize", "1");
+    }
+}
+
+public class FullPushQueueTests(FullQueueFixture app) : IClassFixture<FullQueueFixture>
+{
+    [Fact]
+    [Trait("Requirement", "NOT-14")]
+    public async Task A_full_queue_drops_the_notification_and_never_the_send()
+    {
+        var (a, ca) = await app.Member(); var (b, cb) = await app.Member();
+        await app.Befriend(a, b);
+        var chat = await app.OpenChat(ca, b.GomId);
+        using var phone = new FakeBrowser();
+        using (var r = await app.Call(HttpMethod.Put, "/api/push", phone.Subscription(), cb)) Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
+        var stuck = new TaskCompletionSource<int>();
+        app.Push.Answers[phone.Endpoint] = () => stuck.Task;
+        async Task Send()
+        {
+            using var r = await app.Call(HttpMethod.Post, $"/api/conversations/{chat}/messages", new { clientId = Guid.NewGuid(), body = "xin chào" }, ca);
+            Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        }
+        await Send();
+        await app.Push.Next(phone.Endpoint);   // the sender is busy with the first
+        for (var i = 0; i < 4; i++) await Send();   // one waits, three find no room
+        stuck.SetResult(201);
+        await app.Push.Next(phone.Endpoint, 1);
+        await Task.Delay(500, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal(2, app.Push.To(phone.Endpoint).Count);
+        using var history = await app.Call(HttpMethod.Get, $"/api/conversations/{chat}/messages", cookie: cb);
+        Assert.Equal(5, (await AppFixture.Json(history)).GetProperty("messages").GetArrayLength());
     }
 }

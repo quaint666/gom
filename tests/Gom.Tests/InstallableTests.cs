@@ -87,6 +87,7 @@ public class InstallableTests(WebApplicationFactory<Program> factory) : IClassFi
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-22")]
     public async Task The_page_policy_lets_the_page_use_its_own_manifest_and_worker_and_nothing_else()
     {
         using var response = await factory.CreateClient().GetAsync("/", cancellationToken: TestContext.Current.CancellationToken);

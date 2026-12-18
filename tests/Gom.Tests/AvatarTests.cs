@@ -124,6 +124,7 @@ public class AvatarTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    // no requirement: a picture stored by an earlier release
     public async Task A_picture_from_before_the_large_ones_serves_its_small_one_for_both()
     {
         var (_, ca) = await app.Member();

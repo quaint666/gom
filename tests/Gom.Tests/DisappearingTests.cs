@@ -166,4 +166,24 @@ public class DisappearingTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal(0, listed.GetProperty("unread").GetInt32());
         Assert.Equal("gone at minute 25", listed.GetProperty("lastMessage").GetProperty("body").GetString());
     }
+
+    [Fact]
+    [Trait("Requirement", "OWN-7")]
+    public async Task One_run_of_the_sweep_takes_5000_messages_of_a_chat_oldest_first_and_the_next_the_rest()
+    {
+        var p = await Pair();
+        await using (var db = app.Db.NewContext())
+        {
+            var start = await db.Conversations.Where(c => c.Id == p.Chat).Select(c => c.LastSeq).SingleAsync(TestContext.Current.CancellationToken);
+            for (var i = 1; i <= 5001; i++)
+                db.Messages.Add(new Message { Id = Guid.NewGuid(), ConversationId = p.Chat, Seq = start + i, SenderId = p.A.Id, ClientId = Guid.NewGuid(), Body = $"tin {i}", CreatedAt = app.Clock.Now.AddHours(-1), ExpiresAt = app.Clock.Now });
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+            await db.Conversations.Where(c => c.Id == p.Chat).ExecuteUpdateAsync(x => x.SetProperty(c => c.LastSeq, start + 5001), TestContext.Current.CancellationToken);
+        }
+        Assert.Equal(5000, await RunJob());
+        await using (var db = app.Db.NewContext())
+            Assert.Equal("tin 5001", await db.Messages.Where(m => m.ConversationId == p.Chat && m.ExpiresAt != null).Select(m => m.Body).SingleAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(1, await RunJob());
+    }
+
 }
