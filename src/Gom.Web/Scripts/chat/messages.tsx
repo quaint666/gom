@@ -4,6 +4,7 @@ import { isAppFile } from '../appfiles.js';
 import { onlyEmoji } from '../emoji.js';
 import * as icons from '../view/icons.js';
 import { Avatar } from '../view/ui.js';
+import { Kept } from '../view/kept.js';
 import { linkify } from '../linkify.js';
 import { menuPoint } from '../menu.js';
 import { say } from '../say.js';
@@ -57,6 +58,8 @@ export interface MessagesContext {
   retry(conversation: string, clientId: string): void;
   discard(conversation: string, clientId: string): void;
   chips(m: Shown): ComponentChildren;
+  /** What of the reactions' own is drawn on this message (the open card). */
+  openOn(message: string): string | null;
   gestures: ReturnType<typeof createGestures>;
 }
 
@@ -236,7 +239,7 @@ export function createMessages(page: Page, chat: MessagesContext) {
     const showTime = item.last || sending || m.editedAt !== undefined && m.editedAt !== null && !m.deleted;
     const { gestures } = chat;
     return (
-      <Fragment key={item.key}>
+      <>
         <div class={classes} data-msg={m.id} data-state={m.state ?? 'sent'}>
           {swipeIcon}
           {item.mine ? tools : null}
@@ -267,7 +270,7 @@ export function createMessages(page: Page, chat: MessagesContext) {
           <div class="failed" role="alert">{icons.alert()}<span>{m.error ? errorText(m.error) : say.chat.notSent}</span>
             <button class="btn secondary small" type="button" data-retry="" onClick={() => chat.retry(m.conversationId, m.clientId)}>{say.chat.resend}</button>
             <button class="btn secondary small" type="button" data-discard="" onClick={() => chat.discard(m.conversationId, m.clientId)}>{say.chat.discard}</button></div>) : null}
-      </Fragment>
+      </>
     );
   };
 
@@ -296,12 +299,32 @@ export function createMessages(page: Page, chat: MessagesContext) {
     );
   };
 
+  /**
+   * Everything a message's row shows that can change. A row is drawn again only when one of these is another value, so whatever `bubble`
+   * comes to read has to be named here. The words' language is not: it changes by loading the page again.
+   */
+  const shownBy = (item: Extract<ThreadItem, { kind: 'msg' }>, group: boolean, seen: SeenMark | null, tick: Tick): readonly unknown[] => {
+    const m = item.msg;
+    const c = chat.chat(m.conversationId);
+    const me = chat.me();
+    return [
+      m, item.mine, item.first, item.last, group, tick,
+      seen === null ? '' : JSON.stringify(seen),
+      me, c?.kind, c?.peer?.avatar, chat.members(m.conversationId),
+      chat.marked(m.id), chat.fresh(m.id), chat.menuIsFor(m.id), chat.openOn(m.id), deps.coarsePointer(),
+      m.sticker ? chat.stickerGone(m.sticker) : false,
+      // Which of its pictures move, and which of its videos would not play.
+      (m.attachments ?? []).map((a) => a.animated ? String(isMoving(a.id)) : String(unplayable.has(a.id))).join(),
+    ];
+  };
+
   const threadItem = (item: ThreadItem, group: boolean, seenText: (msg: Shown) => SeenMark | null, tick: (msg: Shown) => Tick) => {
     if (item.kind === 'day') return <div key={item.key} class="day">{item.label}</div>;
     if (item.kind === 'new') return <div key={item.key} class="newdiv"><span>{say.chat.newMessages(item.count)}</span></div>;
     if (item.kind === 'notice' && item.msg.notice?.call) return callCard(item.msg, item.msg.notice.call, item.key);
     if (item.kind === 'notice') return <div key={item.key} class="notice-row" data-notice={item.msg.id} role="status"><span>{noticeText(item.msg, chat.me()?.id ?? '')}</span></div>;
-    return bubble(item, group, seenText(item.msg), tick(item.msg));
+    const seen = seenText(item.msg), mark = tick(item.msg);
+    return <Kept key={item.key} inputs={shownBy(item, group, seen, mark)} draw={() => bubble(item, group, seen, mark)} />;
   };
 
   /** What the thread's scroller holds: what stands above the messages, then each of them. */
