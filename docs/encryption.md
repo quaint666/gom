@@ -2,17 +2,18 @@
 
 Written 2026-12-05, before any code; section 10 added 2026-12-06 after the prototype. **Nothing here is built yet.** On 2026-12-06 H held
 phases 3 to 8 for one encryption session and one release after it; 2.0.0 is what was already on `main` (it has no encryption and no QR; H chose that number the same day). The
-QR scan and its typed-code alternative are deferred to that session (section 5). Claims are **[verified]** (seen in real output that day), **[inferred]**
+QR scan was deferred to that session (section 5). On 2026-12-18 H changed the design: every chat is encrypted, with no switch. Claims are **[verified]** (seen in real output that day), **[inferred]**
 (reasoned, not tried) or **[open]** (waits for the prototype or a later design). H agreed the design on 2026-12-05.
 
 ## 1. Why
 
-Family and friends should be safe if the server is stolen or copied, or Cloudflare is compromised. Encryption is each chat's
-choice, never forced, and must not make a new phone a chore.
+Family and friends should be safe if the server is stolen or copied, or Cloudflare is compromised. Every one-to-one chat and group
+is encrypted, with no switch (H, 2026-12-18), as in Signal: nobody is left unprotected for not having turned it on. It must not make
+a new phone a chore.
 
 | Threat | Protected | Not protected |
 |---|---|---|
-| Server stolen, database copied | contents of encrypted chats | who, when, where, sizes, names, anything not encrypted |
+| Server stolen, database copied | what is said in chats from the change on | who, when, where, sizes, names, earlier messages, the announcement channel |
 | Cloudflare compromised, Android app | the same, once the app carries its own pages (phase 7) | passwords and sessions pass through Cloudflare |
 | Cloudflare compromised, browser | nothing reliable: it could change the page's code | said plainly in the app |
 
@@ -49,15 +50,12 @@ Not goals: hiding who talks to whom; protecting an unlocked or infected device; 
 - The server alone can add neither. The first account key seen for a person is trusted; a later change puts a notice in every
   shared chat. The safety number (digits and a QR code, compared in person) checks the first one.
 
-## 5. QR sign-in (also for accounts without encryption)
+## 5. QR sign-in
 
-**Deferred (H, 2026-12-06), together with its alternative, to the encryption session.** Estimated at about 600 lines of server and page
-code with about as many of tests, a second Android change (the camera permission in the app's web view) and a new dependency (`qr`),
-for a convenience that only matters once a new device must receive keys **[inferred]**. The alternative, a typed pairing code (the new
-device shows 8 characters; a signed-in device types them and the password), is about 350 lines with no camera and no Android change, and
-is the lean when this is taken up again. Without either, a new device with encrypted chats would need the typed 64-character recovery key.
-The new-sign-in notice (step 6) and QR codes for the friend link and invite link (section 8) were also left out of 2.0.0 and wait with it.
-What follows is the design as agreed on 2026-12-05.
+In the first encryption release (H, 2026-12-18): it is how a new device gets its keys with nothing to type. A typed 8-character code,
+once preferred to save work, is dropped: a QR code carries the new device's whole key, while a short code does not, so a tampered
+server could slip in its own **[inferred]**. Estimated at about 600 lines of server and page code with about as many of tests, a second
+Android change (the camera permission in the app's web view) and a new dependency (`qr`).
 
 1. The signed-out page makes a one-time key pair and asks the server for a request: single use, 2 minutes, claimable only by that page.
 2. It shows a QR code holding the request's id and the public key. The key is **only** in the code, never sent to the server, so the
@@ -76,13 +74,19 @@ the two devices are in one room. Scanning only inside Gom, the warning, the shor
 
 ## 6. Setting up and recovery
 
-- Nothing to do until a person turns encryption on. Then one screen: save the recovery key (password manager, copy, download) and
-  type its last group.
-- Adding a device: QR code first; the password and the recovery key when no signed-in device can scan.
+- At their first sign-in after the change, a person sees one screen: save the recovery key and type its last group. Without it, keys
+  would be made silently and someone whose phone breaks might never have seen theirs.
+- The screen offers the key to the browser's or phone's password manager, so a new device fills it in by itself; copy and download too.
+- Ways back in, easiest first: a signed-in device scans the new one's QR code (section 5); the password manager fills in the key;
+  the person types it. A passkey (fingerprint or face) may be added later as another way, once tried inside the Android app; it is
+  not available in the Linux app, and the key stays, since a deleted passkey would take its data with it.
+- No PIN (H, 2026-12-18). Signal and Meta make a short PIN safe by limiting guesses in sealed hardware, which Gom does not have; from
+  a copy of the data a PIN could be guessed offline **[inferred]**.
 - Settings shows when recovery was set up, checks a typed key without changing anything, and makes a new one from any device. A new
   key does not protect against someone who already holds the old key **and** an old copy of the database.
 - All devices and the key lost: the account still works; encrypted history is gone; friends see that keys changed.
-- No short PIN: it could be guessed offline from a stolen database.
+- Keys can leave a browser: clearing site data, a private window, and Safari's removal of a site's storage after 7 days of use
+  without visiting it. The recovery key brings them back. Signing out wipes them, for shared computers.
 - Gom never asks for the recovery key in a chat or a message, and the screen that shows the key says so: people are talked out of
   such keys by someone posing as support (section 11).
 - Removing a device ends its session, and the next message uses a new key without it. **Lost or stolen** also makes a new account key
@@ -90,22 +94,36 @@ the two devices are in one room. Scanning only inside Gom, the warning, the shor
 
 ## 7. Encrypted chats
 
-- One-to-one: one asks, the other accepts. A group: the leader turns it on; everyone is told. It cannot be turned off.
-- A group can be turned on before everyone has set up. The others read from the day a leader or deputy lets them in.
-- Earlier messages stay as they were, with a line marking the start.
+- Every one-to-one chat and group, with no switch. The announcement channel is not encrypted.
+- Earlier messages stay as they were, with a line marking the start; the server can still read them.
+- A person who joins a group by invite or approval reads once a member's device has let them in (section 4).
+- **[open]** A member who has not signed in since the change has no keys yet: what others send them meanwhile, and how they get it.
 
 | Feature | In an encrypted chat |
 |---|---|
 | Text, edits, reactions, stickers, quotes | encrypted; the server keeps its rules (one reaction each, who may edit or take back) |
+| List preview, reply quotes | made on the device; the server can no longer cut them from the words |
 | Pictures, video, voice, files | prepared and encrypted on the sender's device, in chunks, each file with its own key; name and size on screen travel inside the message; small versions made and encrypted there too |
+| Picture and video data | removed by the sender's device: a still picture redrawn (JPEG where the browser cannot write WebP, as Safari), a moving one cut as the server does now, a video stripped even when it cannot be converted. The server cannot check |
 | Limits, storage page, trims | by size, kind and age: the server is told the kind (picture, video, voice, file) but cannot check it |
 | Mentions | the ids stay readable so a mention can ring |
-| Notifications | "New message", with no words |
-| Search | none at first |
+| Notifications | the words, opened on the device (below) |
+| Search | in the open chat, as now, but on the device: it fetches the history newest first, opens it and shows matches as they come. No stored index |
 | Forwarding out | allowed, with a warning; into an encrypted chat the file is encrypted again |
-| Group name, picture, notices ("A added B") | readable by the server |
+| Group name, picture, notices ("A added B"), profile pictures, sticker packs | readable by the server, which still processes the pictures |
 | Password reset, owner's lock | sign-in only; neither gives or recovers keys |
 | Account deletion | removes backups and device keys |
+
+**Notifications.** Opening a message needs only its step's content key and AES-GCM, not MLS. A push carries no words.
+
+- An open page, and the Linux app: the page opens the message and notifies, as now.
+- A browser with Gom closed: the service worker reads the key from browser storage.
+- The Android app: the push still carries ids only; the app fetches the message and opens it with a key the page handed it earlier,
+  kept under the Android Keystore **[open: not tried]**. Without the newest key it says "Tin nhắn mới".
+- Reply from a notification waits: the app would have to encrypt and sign too.
+
+**Cost of search, measured on the laptop in Node 26 [verified 2026-12-18]:** 100,000 messages of 234 bytes opened and matched in
+1.4 s. A phone, and the download of that much, are not measured.
 
 **Content from others is untrusted.** A decrypted file is shown only as one of a fixed list of picture, video and sound types;
 anything else is saved as a plain download, never opened as a page (a `blob:` address runs with Gom's own origin). A decrypted
@@ -117,11 +135,12 @@ message is read by a strict reader that drops what it does not know.
 
 - **Server:** tables for account keys, devices, key packages, MLS steps and group information, and wrapped backups; messages gain
   ciphertext, key number, device and signature, with an empty body; link requests are held in memory. Search, previews and push words
-  skip encrypted messages.
+  are left to earlier messages only.
 - **Page:** the MLS library; keys in IndexedDB, as non-extractable Web Crypto keys where the library allows **[open]**; scanning and
   drawing QR codes (`qr` library lean **[open: not tried]**); `Permissions-Policy: camera=(self)`; `'wasm-unsafe-eval'` in the content
   policy if the library is WebAssembly **[inferred]**; `/privacy` rewritten.
-- **Android:** the camera permission (not required to install), granted to Gom's own pages only; generic notifications.
+- **Android:** the camera permission (not required to install), granted to Gom's own pages only; content keys from the page, and
+  opening a message for its notification.
 - **Also:** a QR code for the friend link and for invites.
 - **Browser floor:** Gom supports Chrome and WebView 123, but Web Crypto's X25519 arrives in 133 and Ed25519 in 137
   **[verified: browser-compat-data]**. The library brings its own: see section 10.
@@ -132,8 +151,8 @@ message is read by a strict reader that drops what it does not know.
 |---|---|---|
 | 1 | this document | agreed |
 | 2 | throwaway prototype: OpenMLS and ts-mls; QR scanning | **done 2026-12-06**: ts-mls chosen (section 10). Not yet measured on a real phone or in the app's own web view |
-| 3 | QR sign-in (or the typed code), new-sign-in notice, friend and invite QR; then device keys, backup, recovery | a new device gets back its keys by both ways; the server's database holds no usable key. Held: built in the encryption session |
-| 4 | encrypted one-to-one text, safety number | two browsers talk; the database shows no words; a server-added device is refused |
+| 3 | QR sign-in, new-sign-in notice, friend and invite QR; then device keys, backup, the recovery-key screen | a new device gets back its keys by both ways; the server's database holds no usable key. Held: built in the encryption session |
+| 4 | encrypted one-to-one text, safety number, search on the device, notifications | two browsers talk; the database shows no words; a server-added device is refused |
 | 5 | files, voice, video, reactions, edits | the untrusted-content rules have tests |
 | 6 | groups | adds, removals and removed devices change the key |
 | 7 | the app carries its own pages; calls tied to chat keys | the app runs without page code from the server |
@@ -182,7 +201,7 @@ review it. MLS stays.
 | Signal | Here |
 |---|---|
 | Post-quantum key agreement beside the classical one; signatures stay classical | the same stance as our suite; never claim more |
-| Each device has its own keys; a new one is linked by QR code | sections 3 and 5. History is already on the server, so step 4's keys are all a new device needs |
+| Each device has its own keys; a new one is linked by QR code; encryption has no switch | sections 1, 3 and 5. History is already on the server, so step 4's keys are all a new device needs |
 | Backups under a long recovery key the server never sees | sections 3 and 6, 64 characters |
 | Fingerprints can be compared, and a changed key is flagged | section 4 |
 | Group calls: each person makes a key, sends it in encrypted messages, and replaces it when anyone joins or leaves; frames are encrypted | the plan for big rooms through the forwarding server: SFrame (RFC 9605), keys sent in the group's encrypted messages |
