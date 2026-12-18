@@ -363,7 +363,12 @@ public class UploadDefaultTests
 
     [Fact]
     [Trait("Requirement", "MED-5")]
-    public void A_person_uploads_at_most_500_MB_in_a_day() => Assert.Equal(500L * 1024 * 1024, AsSetUp.DailyBytes);
+    public void A_person_uploads_50_in_a_burst_then_1_a_second_and_at_most_500_MB_in_a_day()
+    {
+        Assert.Equal(50, AsSetUp.UploadBurst);
+        Assert.Equal(1, AsSetUp.UploadPerSecond);
+        Assert.Equal(500L * 1024 * 1024, AsSetUp.DailyBytes);
+    }
 
     [Fact]
     [Trait("Requirement", "MED-6")]
