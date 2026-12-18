@@ -175,7 +175,7 @@ the app's way.
    anyway hangs up on its way out so the other side is not left waiting.
 6. A ring made in the page (Web Audio, no sound file) and the tab's title; if the browser blocks the sound until the person has
    touched the page, the ringing screen is still there.
-7. Each offer and answer waits up to 3 s for its addresses, then goes with what it has (no trickle ICE, as agreed in 2a).
+7. Each offer and answer waits up to 3 s for its addresses, then goes with what it has (no trickle ICE, as agreed in 2a). The app never sends a first one with none at all (CAL-10): it makes it up to three times on a new connection, then the call fails on that phone; an answer that fails leaves the call ringing on the others.
 8. After a network change only the caller restarts the connection (`restartIce()` and a new offer through `/sdp`), when it
    stays down about 2 s or fails, so the two never offer at once. An offer that cannot be sent is made again at the next check
    (every 5 s); one that was sent and has no answer after 15 s is taken as lost, and another is made. This goes on until the answer
