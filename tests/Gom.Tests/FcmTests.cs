@@ -92,6 +92,7 @@ public class FcmTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    // no requirement: operator setup
     public async Task Without_a_service_account_there_is_nothing_to_register_with()
     {
         var factory = app.Factory.WithWebHostBuilder(b => b.UseSetting("Fcm:ServiceAccount", ""));
@@ -111,6 +112,7 @@ public class FcmTests(CallFixture app) : IClassFixture<CallFixture>
     private static string KeyFile(object o) => Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(o));
 
     [Fact]
+    // no requirement: operator setup
     public void A_key_file_gives_the_project_the_sender_and_the_key()
     {
         var account = FcmAccount.Parse(CallFixture.FcmAccount);
@@ -130,11 +132,13 @@ public class FcmTests(CallFixture app) : IClassFixture<CallFixture>
     };
 
     [Theory]
+    // no requirement: operator setup
     [MemberData(nameof(BadKeyFiles))]
     public void A_key_file_that_cannot_be_used_is_refused(string value) =>
         Assert.Throws<InvalidOperationException>(() => FcmAccount.Parse(value));
 
     [Fact]
+    // no requirement: operator setup
     public void A_key_file_that_cannot_be_used_stops_the_app_at_start()
     {
         var factory = app.Factory.WithWebHostBuilder(b => b.UseSetting("Fcm:ServiceAccount", KeyFile(new { project_id = "p" })));
@@ -144,6 +148,7 @@ public class FcmTests(CallFixture app) : IClassFixture<CallFixture>
     // ---- Google's login and the message (no network) ----
 
     [Fact]
+    // no requirement: how Google's API is spoken
     public void The_login_request_is_signed_by_the_service_account_for_sending_only_and_lasts_an_hour()
     {
         var now = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
@@ -218,6 +223,7 @@ public class FcmTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-5")]
     public async Task A_message_that_shows_nothing_new_goes_at_normal_priority()
     {
         var google = new FakeGoogle();
@@ -228,6 +234,7 @@ public class FcmTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    // no requirement: how Google's API is spoken
     public async Task A_login_fcm_refuses_is_replaced_on_the_next_message()
     {
         var google = new FakeGoogle();
