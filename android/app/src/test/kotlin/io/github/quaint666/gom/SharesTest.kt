@@ -44,6 +44,7 @@ class SharesTest {
         assertEquals("hi", shares.open(tokenOf(told.toString(), 1))!!.file.readText())
     }
 
+    // Requirement: PLT-10
     @Test fun words_alone_are_a_share_and_nothing_at_all_is_not() {
         assertTrue(shares.receive("chào", emptyList()))
         assertEquals(0, JSONObject(shares.pending()!!).getJSONArray("files").length())
@@ -101,6 +102,11 @@ class SharesTest {
         assertNull(shares.open(token))
         assertNull(shares.pending())
         assertFalse(file.exists())
+    }
+
+    // Requirement: PLT-10
+    @Test fun a_share_is_kept_for_15_minutes() {
+        assertEquals(15 * 60 * 1000L, Shares.KEEP_MS)
     }
 
     @Test fun at_most_the_bound_is_copied_and_a_new_process_empties_the_folder() {

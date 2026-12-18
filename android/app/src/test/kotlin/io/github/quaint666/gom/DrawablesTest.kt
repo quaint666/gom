@@ -9,6 +9,7 @@ class DrawablesTest {
      * An arc's two flags must stand apart ("0 0 -3", not "00-3"): Android's drawable reader takes "00" for one number and draws
      * nothing, while Compose and browsers read the short form.
      */
+    // no requirement: a drawing Android cannot read
     @Test
     fun every_arc_in_a_drawable_has_its_flags_apart() {
         val number = Regex("""-?(\d+\.\d+|\.\d+|\d+)""")

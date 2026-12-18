@@ -55,6 +55,7 @@ class RetryCycleTest {
         assertEquals(listOf(1, 5, 15, 60, 60), waits)
     }
 
+    // Requirement: PLT-17
     @Test fun a_failure_while_already_counting_does_not_start_another_countdown() {
         cycle.failed()
         cycle.failed()
@@ -63,6 +64,7 @@ class RetryCycleTest {
         assertEquals(1, tries)
     }
 
+    // Requirement: PLT-17
     @Test fun try_again_goes_at_once_and_starts_the_steps_over() {
         cycle.failed(); ticker.advance(1); cycle.failed(); ticker.advance(5); cycle.failed()   // now waiting 15
         assertEquals(2, tries)
@@ -86,6 +88,7 @@ class RetryCycleTest {
         assertEquals(RetryStatus.Waiting(15), said.last())   // the next step, not the first
     }
 
+    // Requirement: PLT-17
     @Test fun a_page_that_loaded_stops_everything_and_the_next_outage_starts_from_the_first_step() {
         cycle.failed(); ticker.advance(1); cycle.failed()
         cycle.stop()
@@ -121,6 +124,7 @@ class RetryCycleTest {
         assertTrue(ticker.waiting)
     }
 
+    // Requirement: PLT-17
     @Test fun coming_back_while_a_try_is_still_on_its_way_does_not_start_another_countdown() {
         cycle.failed(); ticker.advance(1)   // trying
         cycle.pause()
@@ -131,6 +135,7 @@ class RetryCycleTest {
         assertTrue(ticker.waiting)
     }
 
+    // Requirement: PLT-17
     @Test fun coming_back_twice_counts_down_once() {
         cycle.failed(); cycle.pause()
         said.clear()
@@ -141,6 +146,7 @@ class RetryCycleTest {
         assertEquals(1, tries)
     }
 
+    // Requirement: PLT-17
     @Test fun coming_back_to_a_page_that_is_not_showing_the_screen_does_nothing() {
         cycle.pause()
         cycle.resume(showing = false)

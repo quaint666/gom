@@ -262,6 +262,7 @@ class CallEngineTest {
         assertTrue("offer restart" in s.connection.did)
     }
 
+    // Requirement: CAL-7
     @Test
     fun the_call_ends_for_both_with_how_long_it_lasted() = runTest {
         val s = inCall(mine = false)
@@ -317,6 +318,7 @@ class CallEngineTest {
     }
 
     /** The turn button is there only for their shared screen (section 2f). */
+    // Requirement: CAL-24
     @Test
     fun turnable_only_while_their_screen_is_shared() {
         fun view(phase: Phase, peerScreen: Boolean) = CallView(id, chat, Peer("Minh"), mine = true, phase = phase, peerScreen = peerScreen)

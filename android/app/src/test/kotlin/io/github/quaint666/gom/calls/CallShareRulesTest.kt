@@ -28,6 +28,7 @@ class CallShareRulesTest {
     }
 
     /** A call screen out of sight hears of their share by its notification, once for each share (a banner over the screen would take its taps). */
+    // Requirement: CAL-24
     @Test
     fun their_share_alerts_once_and_only_with_the_call_screen_away() {
         val shared = view().copy(peerScreen = true)

@@ -12,6 +12,7 @@ class PhoneSoundTest {
 
     private fun ByteBuffer.values(): List<Int> = (0 until capacity() / 2).map { duplicate().order(ByteOrder.LITTLE_ENDIAN).getShort(it * 2).toInt() }
 
+    // no requirement: how captured sound is mixed
     @Test
     fun the_two_are_added_and_held_at_the_loudest() {
         val mic = samples(100, 30_000, -30_000)
@@ -19,6 +20,7 @@ class PhoneSoundTest {
         assertEquals(listOf(50, 32_767, -32_768), mic.values())
     }
 
+    // no requirement: how captured sound is mixed
     @Test
     fun only_what_was_captured_is_added() {
         val mic = samples(1, 2, 3)
@@ -32,6 +34,7 @@ class PhoneSoundTest {
         override fun close() { closed = true }
     }
 
+    // no requirement: how captured sound is mixed
     @Test
     fun a_capture_that_dies_is_made_again_a_second_later() {
         var now = 0L
@@ -53,6 +56,7 @@ class PhoneSoundTest {
         assertEquals(2, made.size)
     }
 
+    // Requirement: CAL-23
     @Test
     fun nothing_is_captured_once_the_share_stops() {
         var made = 0

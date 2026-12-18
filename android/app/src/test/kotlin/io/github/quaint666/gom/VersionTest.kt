@@ -5,6 +5,7 @@ import org.junit.Test
 
 class VersionTest {
     /** Google Play's versionCode is the release number as one number (1.2.3 is 10203), so each release is higher than the last. */
+    // no requirement: release numbering
     @Test
     fun versionCodeIsTheReleaseNumber() {
         val (major, minor, patch) = BuildConfig.VERSION_NAME.split('.').map(String::toInt)

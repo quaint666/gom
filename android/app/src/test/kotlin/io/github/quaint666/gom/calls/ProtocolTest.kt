@@ -35,6 +35,7 @@ class ProtocolTest {
         return m.groupValues[1].replace("_", "").toLong()
     }
 
+    // no requirement: the app keeping the page's timings and limits
     @Test
     fun the_version_and_timings_are_the_pages() {
         val call = page("calls/call.tsx")
@@ -49,12 +50,14 @@ class ProtocolTest {
         assertEquals(constant(call, "RENEW_BEFORE_S"), CallProtocol.RENEW_BEFORE_S)
     }
 
+    // no requirement: the app keeping the page's timings and limits
     @Test
     fun the_camera_is_asked_for_and_limited_as_the_page_does() {
         assertEquals(constant(page("calls/video.ts"), "VIDEO_MAX_BITRATE"), CallProtocol.VIDEO_MAX_BITRATE.toLong())
         assertTrue("width: { ideal: ${CallProtocol.VIDEO_WIDTH} }, height: { ideal: ${CallProtocol.VIDEO_HEIGHT} }" in page("main.ts"))
     }
 
+    // Requirement: CAL-22
     @Test
     fun a_shared_screen_is_sent_as_the_page_sends_one() {
         assertEquals(2_500_000, CallProtocol.SCREEN_MAX_BITRATE)
@@ -62,6 +65,7 @@ class ProtocolTest {
         assertEquals(constant(page("calls/screen.ts"), "SCREEN_MAX_BITRATE"), CallProtocol.SCREEN_MAX_BITRATE.toLong())
     }
 
+    // Requirement: CAL-22
     @Test
     fun the_voice_carrying_the_phones_sound_has_the_pages_limit() {
         assertEquals(96_000, CallProtocol.SOUND_SHARING_BITRATE)
@@ -93,6 +97,7 @@ class ProtocolTest {
     private val id = "0b6c7f6e-3c1a-4b8e-9d55-1f2a3b4c5d6e"
     private val chat = "6f1e2d3c-4b5a-4968-8776-655443322110"
 
+    // no requirement: reading what the server sends
     @Test
     fun reads_the_servers_with_one_address_or_several() {
         val s = Servers.parse("""{"iceServers":[{"urls":"stun:stun.example:3478"},{"urls":["turn:t.example:3478?transport=udp","turns:t.example:443"],"username":"u","credential":"p"}],"relay":true,"seconds":10800}""")!!
@@ -106,6 +111,7 @@ class ProtocolTest {
         assertNull(Servers.parse("{}"))
     }
 
+    // no requirement: reading what the server sends
     @Test
     fun reads_a_call_as_the_server_describes_it() {
         val c = CallInfo.parse("""{"id":"$id","conversationId":"$chat","state":"ringing","outcome":null,"caller":{"id":"x","displayName":"Minh"},"offer":"v=0","answer":null,"sdp":null,"ringSeconds":45,"aliveSeconds":30}""")!!
@@ -124,6 +130,7 @@ class ProtocolTest {
         assertNull(CallInfo.parse("""{"id":"$id","conversationId":"$chat","state":"ringing"}"""))   // the server's times are needed
     }
 
+    // no requirement: reading what the server sends
     @Test
     fun reads_the_call_frames_and_nothing_else() {
         assertEquals(Frame.Incoming(id, chat, "Minh"), Frame.parse("""{"t":"call","id":"$id","c":"$chat","kind":"incoming","from":{"id":"x","displayName":"Minh"}}"""))
@@ -143,6 +150,7 @@ class ProtocolTest {
         assertNull(Frame.parse("""{"t":"call","id":"$id","c":"$chat","kind":"screen"}"""))
     }
 
+    // no requirement: reading what the server sends
     @Test
     fun reads_the_call_pushes() {
         assertEquals(CallPush.Ring(id), CallPush.parse(mapOf("t" to "call", "id" to id)))
@@ -151,6 +159,7 @@ class ProtocolTest {
         assertNull(CallPush.parse(mapOf("t" to "message", "id" to id)))
     }
 
+    // Requirement: CAL-7
     @Test
     fun a_calls_length_is_written_as_the_page_writes_it() {
         assertEquals("0:07", callLength(7))
