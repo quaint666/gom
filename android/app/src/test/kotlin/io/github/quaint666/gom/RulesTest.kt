@@ -207,6 +207,7 @@ class PushTest {
         assertFalse(Push.isId(""))
     }
 
+    // Requirement: PLT-9
     @Test fun the_page_says_which_conversation_is_looked_at() {
         assertEquals(FromPage.Viewing(c), FromPage.parse("""{"t":"viewing","c":"$c"}"""))
         assertEquals(FromPage.Viewing(null), FromPage.parse("""{"t":"viewing","c":""}"""))
@@ -226,6 +227,7 @@ class KeyboardImageTest {
         assertNull(ToPage.image("image/svg+xml", "<svg/>".toByteArray()))
     }
 
+    // Requirement: PLT-28
     @Test fun a_picture_over_the_servers_limit_is_not_read_whole() {
         assertEquals(4, readAtMost(java.io.ByteArrayInputStream(ByteArray(4)), 4)!!.size)
         assertNull(readAtMost(java.io.ByteArrayInputStream(ByteArray(5)), 4))

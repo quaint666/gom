@@ -75,6 +75,7 @@ class CallVideoEngineTest {
         assertFalse(s.view!!.camera)
     }
 
+    // Requirement: CAL-11
     @Test
     fun a_camera_that_cannot_be_had_leaves_the_call_as_voice() = runTest {
         val s = calling(video = false)
@@ -88,6 +89,7 @@ class CallVideoEngineTest {
         assertTrue(s.view!!.phase != Phase.ENDED)
     }
 
+    // Requirement: CAL-11
     @Test
     fun answering_a_video_call_films_unless_turned_off_while_it_rang() = runTest {
         for (off in listOf(false, true)) {
@@ -106,6 +108,7 @@ class CallVideoEngineTest {
         }
     }
 
+    // Requirement: CAL-11
     @Test
     fun the_camera_pauses_with_the_screen_gone_and_comes_back() = runTest {
         val s = calling(video = true)

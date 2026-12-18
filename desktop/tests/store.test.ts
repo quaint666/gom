@@ -26,7 +26,7 @@ describe('the config file', () => {
     expect(readConfig(file)).toEqual(config);
   });
 
-  it('is readable by this person only, and leaves nothing half-written beside it', () => {
+  it('PLT-13: is readable by this person only, and leaves nothing half-written beside it', () => {
     const file = join(dir, 'config.json');
     writeConfig(file, DEFAULT_CONFIG);
     writeConfig(file, { ...DEFAULT_CONFIG, closeToTray: false });

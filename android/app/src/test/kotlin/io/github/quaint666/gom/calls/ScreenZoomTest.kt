@@ -14,17 +14,20 @@ class ScreenZoomTest {
         assertEquals(y, got.y, 0.001f)
     }
 
+    // Requirement: CAL-24
     @Test
     fun it_goes_from_whole_to_four_times() {
         expect(1f, 0f, 0f, ScreenZoom().pinch(0.5f))
         expect(4f, 0f, 0f, ScreenZoom().pinch(9f))
     }
 
+    // Requirement: CAL-24
     @Test
     fun what_is_under_the_fingers_stays_there() {
         expect(2f, -200f, 0f, ScreenZoom().pinch(2f, atX = 200f))
     }
 
+    // Requirement: CAL-24
     @Test
     fun it_is_dragged_only_as_far_as_its_edges_and_not_while_it_fits() {
         expect(1f, 0f, 0f, ScreenZoom().pinch(1f, dx = 300f, dy = 300f))
@@ -33,6 +36,7 @@ class ScreenZoomTest {
         expect(4f, -1500f, 250f, ScreenZoom(4f).pinch(1f, dx = -9000f, dy = 9000f))
     }
 
+    // Requirement: CAL-24
     @Test
     fun zoomed_back_out_it_returns_to_the_middle() {
         expect(1f, 0f, 0f, ScreenZoom(3f, 700f, 0f).pinch(0.1f))

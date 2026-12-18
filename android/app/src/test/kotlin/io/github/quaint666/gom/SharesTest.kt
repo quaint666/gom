@@ -52,6 +52,7 @@ class SharesTest {
         assertNull(shares.pending())   // the empty one replaced the earlier
     }
 
+    // Requirement: PLT-10
     @Test fun a_file_that_cannot_be_read_is_left_out_and_the_rest_kept() {
         val unreadable = ShareSource("x.jpg", "image/jpeg") { throw SecurityException("grant ended") }
         val missing = ShareSource("y.jpg", "image/jpeg") { null }
@@ -63,6 +64,7 @@ class SharesTest {
         assertFalse(shares.receive("", listOf(unreadable)))
     }
 
+    // Requirement: PLT-10
     @Test fun only_a_token_that_was_given_opens_a_file() {
         shares.receive("", listOf(source("a.jpg", "A")))
         assertNull(shares.open("6f1e2d3c-4b5a-4968-8776-655443322110"))
@@ -109,6 +111,7 @@ class SharesTest {
         assertEquals(15 * 60 * 1000L, Shares.KEEP_MS)
     }
 
+    // Requirement: PLT-10
     @Test fun at_most_the_bound_is_copied_and_a_new_process_empties_the_folder() {
         shares.receive("", List(Shares.MAX_FILES + 5) { source("f$it.jpg", "x") })
         assertEquals(Shares.MAX_FILES, JSONObject(shares.pending()!!).getJSONArray("files").length())

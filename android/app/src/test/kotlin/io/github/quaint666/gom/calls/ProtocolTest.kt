@@ -72,6 +72,7 @@ class ProtocolTest {
         assertEquals(constant(page("calls/screen.ts"), "SOUND_SHARING_BITRATE"), CallProtocol.SOUND_SHARING_BITRATE.toLong())
     }
 
+    // Requirement: CAL-23
     @Test
     fun the_capture_is_at_most_1920_on_its_longer_side() {
         assertEquals(1920, CallProtocol.SCREEN_LONG_SIDE)
@@ -82,6 +83,7 @@ class ProtocolTest {
         assertTrue(w % 2 == 0 && h % 2 == 0 && w <= 1920 && h <= 1920)
     }
 
+    // Requirement: CAL-24
     @Test
     fun a_shared_screen_is_zoomed_as_far_as_the_page_zooms_a_picture() {
         assertEquals(constant(page("zoom.tsx"), "ZOOM_MAX"), CallProtocol.SCREEN_ZOOM_MAX.toLong())

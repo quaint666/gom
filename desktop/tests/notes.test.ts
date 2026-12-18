@@ -4,7 +4,7 @@ import { createNoteBook } from '../src/notes.js';
 const note = () => ({ close: vi.fn() });
 
 describe('the notifications on screen', () => {
-  it('keeps one per conversation: a new one closes the one before', () => {
+  it('PLT-12: keeps one per conversation: a new one closes the one before', () => {
     const book = createNoteBook<ReturnType<typeof note>>();
     const [first, second, other] = [note(), note(), note()];
     book.put('a', first);
@@ -16,7 +16,7 @@ describe('the notifications on screen', () => {
     expect(book.count()).toBe(2);
   });
 
-  it('forgets a notification that was clicked or went away, but never a newer one in its place', () => {
+  it('PLT-12: forgets a notification that was clicked or went away, but never a newer one in its place', () => {
     const book = createNoteBook<ReturnType<typeof note>>();
     const [old, current] = [note(), note()];
     book.put('a', old);
