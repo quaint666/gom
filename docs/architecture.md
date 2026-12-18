@@ -578,7 +578,7 @@ backups matter (`docs/operations.md`).
 ### 7.11 The browser: Preact, one bundle, several pages
 Since 2026-12-17 every page is Preact 11 (`docs/decisions.md`; what the move found is in `docs/lessons.md`). Small pieces shared by the
 pages are in `Scripts/view/`. The chat page keeps each part's state in a `createX(page)` under `Scripts/chat/` whose views are drawn
-again by the page's one `update()`; Contacts, the owner's pages and My stickers keep shared state in signals. A message is replaced,
+again by the page's one `update()` (what is drawn is kept in signals, `Scripts/chat/store.ts`, so the parts can come to follow it instead); Contacts, the owner's pages and My stickers keep shared state in signals. A message is replaced,
 never edited. The text below is the first choice (2026-11-24, then with lit-html), kept for its reasons. Where the conversation is scrolled to has one owner, `Scripts/chat/scroller.ts`: it moves the list only when the conversation, its newest message or a size changes, or when asked, so a drawing for any other reason does not interrupt a finger's fling.
 
 Chosen first: TypeScript with lit-html, esbuild into one `main.js`, one shell HTML per route, tested with vitest and jsdom. Why

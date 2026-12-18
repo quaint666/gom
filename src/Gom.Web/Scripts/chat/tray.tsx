@@ -65,7 +65,7 @@ export function createTray(page: Page, chat: TrayContext) {
     if (t.editing !== null || files.length === 0) return;
     const most = limits().attachments;
     const room = most - t.tray.length;
-    for (const file of files.slice(0, Math.max(0, room))) t.tray.push({ key: ++trayKey, name: file.name || say.chat.fileFallbackName, file, state: 'waiting', progress: 0 });
+    t.tray = [...t.tray, ...files.slice(0, Math.max(0, room)).map((file): TrayItem => ({ key: ++trayKey, name: file.name || say.chat.fileFallbackName, file, state: 'waiting', progress: 0 }))];
     if (files.length > room) { chat.note(tooManyAttachments(most)); }
     update();
     pumpTray(id);
@@ -171,7 +171,8 @@ export function createTray(page: Page, chat: TrayContext) {
     paste: onPaste,
     /** A voice message goes up like any file and is sent once it is up. */
     voice(conversation: string, name: string, file: File): void {
-      chat.thread(conversation).tray.push({ key: ++trayKey, name, file, state: 'waiting', progress: 0, voice: true });
+      const t = chat.thread(conversation);
+      t.tray = [...t.tray, { key: ++trayKey, name, file, state: 'waiting', progress: 0, voice: true }];
       update();
       pumpTray(conversation);
     },

@@ -27,14 +27,14 @@ export function createReceipts(page: Page, chat: ReceiptsContext) {
   function read(conversation: string, userId: string, seq: number): void {
     const t = chat.held(conversation);
     if (t === undefined || !t.reads.enabled || seq <= (t.reads.seqs.get(userId) ?? -1)) return;
-    t.reads.seqs.set(userId, seq);
+    t.reads = { ...t.reads, seqs: new Map(t.reads.seqs).set(userId, seq) };
     update();
   }
 
   function delivered(conversation: string, userId: string, seq: number): void {
     const t = chat.held(conversation);
     if (t === undefined || seq <= (t.delivered.get(userId) ?? -1)) return;
-    t.delivered.set(userId, seq);
+    t.delivered = new Map(t.delivered).set(userId, seq);
     update();
   }
 

@@ -8,7 +8,7 @@ import type { Page } from './page.js';
 interface VoiceRecording { conversation: string; recorder: Recording | null; seconds: number; timer: number | null }
 /** What recording needs from the composer around it. */
 export interface VoiceContext {
-  thread(conversation: string): { editing: unknown; draft: string; tray: unknown[] };
+  thread(conversation: string): { editing: unknown; draft: string; tray: readonly unknown[] };
   /** A panel open under the composer goes away. */
   closePanels(): void;
   /** Says why it could not record. */
