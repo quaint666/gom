@@ -1,7 +1,6 @@
 {
  "untested": [
   "MSG-32",
-  "UX-3",
   "UX-12",
   "SET-2",
   "PLT-1",
@@ -11,7 +10,6 @@
  ],
  "untagged": {
   "desktop/aur/check.sh": 1,
-  "src/Gom.Web/ScriptTests/account.test.ts": 23,
   "src/Gom.Web/ScriptTests/api.test.ts": 19,
   "src/Gom.Web/ScriptTests/app.test.ts": 15,
   "src/Gom.Web/ScriptTests/audio.test.tsx": 3,
@@ -27,14 +25,12 @@
   "src/Gom.Web/ScriptTests/crop.test.ts": 11,
   "src/Gom.Web/ScriptTests/desktop.test.ts": 22,
   "src/Gom.Web/ScriptTests/desktopsound.test.ts": 9,
-  "src/Gom.Web/ScriptTests/doors-spec.test.tsx": 10,
   "src/Gom.Web/ScriptTests/emoji.test.ts": 2,
   "src/Gom.Web/ScriptTests/friends.test.ts": 22,
   "src/Gom.Web/ScriptTests/groups.test.ts": 6,
   "src/Gom.Web/ScriptTests/help.test.ts": 9,
   "src/Gom.Web/ScriptTests/home.test.ts": 2,
   "src/Gom.Web/ScriptTests/install.test.ts": 8,
-  "src/Gom.Web/ScriptTests/join.test.ts": 4,
   "src/Gom.Web/ScriptTests/language-choice.test.tsx": 4,
   "src/Gom.Web/ScriptTests/language.test.ts": 7,
   "src/Gom.Web/ScriptTests/linkify.test.ts": 7,
@@ -57,8 +53,6 @@
   "src/Gom.Web/ScriptTests/settings-spec.test.tsx": 7,
   "src/Gom.Web/ScriptTests/settings.test.ts": 18,
   "src/Gom.Web/ScriptTests/shell.test.ts": 7,
-  "src/Gom.Web/ScriptTests/signin.test.ts": 6,
-  "src/Gom.Web/ScriptTests/signup.test.ts": 5,
   "src/Gom.Web/ScriptTests/stickers.test.ts": 7,
   "src/Gom.Web/ScriptTests/storage.test.ts": 10,
   "src/Gom.Web/ScriptTests/swipe.test.ts": 4,
@@ -72,7 +66,6 @@
   "src/Gom.Web/ScriptTests/view-ui.test.tsx": 16,
   "src/Gom.Web/ScriptTests/view.test.tsx": 3,
   "src/Gom.Web/ScriptTests/voice.test.ts": 2,
-  "src/Gom.Web/ScriptTests/welcome.test.ts": 3,
   "src/Gom.Web/ScriptTests/whatsnew.test.ts": 2,
   "src/Gom.Web/ScriptTests/zoom.test.ts": 10
  }

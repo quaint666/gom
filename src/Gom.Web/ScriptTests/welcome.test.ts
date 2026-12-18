@@ -29,7 +29,7 @@ describe('welcome page', () => {
     expect(text(root.querySelector('[data-welcome-group]')!)).toBe('Vào nhóm Nhà');
   });
 
-  it('with no group, starts at the chat list; the picture button goes to the profile', async () => {
+  it('INV-11: with no group, starts at the chat list; the picture button goes to the profile', async () => {
     const go = vi.fn();
     mountWelcome(root, fakeApi({ me: vi.fn(async () => ok(me)), conversations: vi.fn(async () => ok([chat, testers, family])) }), go, null);
     await flush(); await flush();
@@ -40,13 +40,7 @@ describe('welcome page', () => {
     expect(go).toHaveBeenCalledWith('/settings/profile');
   });
 
-  it('links to the source code when there is one', async () => {
-    mountWelcome(root, fakeApi({ me: vi.fn(async () => ok(me)), conversations: vi.fn(async () => ok([])) }), vi.fn(), null, 'https://github.com/quaint666/gom');
-    await flush();
-    expect(root.querySelector('[data-source-link]')!.getAttribute('href')).toBe('https://github.com/quaint666/gom');
-  });
-
-  it('offers the Linux app only to a Linux computer that is not already the app, and only with a source', async () => {
+  it('PLT-29: offers the Linux app only to a Linux computer that is not already the app, and only with a source', async () => {
     const src = 'https://github.com/quaint666/gom';
     const mount = async (source: string, linux: boolean): Promise<void> => {
       mountWelcome(root, fakeApi({ me: vi.fn(async () => ok(me)), conversations: vi.fn(async () => ok([])) }), vi.fn(), null, source, linux);

@@ -20,7 +20,7 @@ describe('api: own account and members', () => {
     expect(result.ok).toBe(true);
   });
 
-  it('changes the password with PUT /api/me/password and reads a 204', async () => {
+  it('ACC-21: changes the password with PUT /api/me/password and reads a 204', async () => {
     const fetchFn = vi.fn(async () => new Response(null, { status: 204 }));
     const result = await createApi(fetchFn).changePassword('old one', 'new one');
     const [url, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
@@ -28,12 +28,13 @@ describe('api: own account and members', () => {
     expect(result).toEqual({ ok: true, data: undefined });
   });
 
+  // no requirement: the reading of the server's error codes
   it('knows the new error codes', async () => {
     expect(await createApi(async () => json({ error: 'wrong_password' }, 400)).changePassword('a', 'b')).toMatchObject({ error: 'wrong_password' });
     expect(await createApi(async () => json({ error: 'cannot_disable_owner' }, 400)).disableMember('boss')).toMatchObject({ error: 'cannot_disable_owner' });
   });
 
-  it('disables and enables a member with POST', async () => {
+  it('ACC-12: disables and enables a member with POST', async () => {
     const fetchFn = vi.fn(async () => new Response(null, { status: 204 }));
     const api = createApi(fetchFn);
     await api.disableMember('minh');
@@ -42,7 +43,7 @@ describe('api: own account and members', () => {
       .toEqual([['/api/users/minh/disable', 'POST'], ['/api/users/minh/enable', 'POST']]);
   });
 
-  it('says in words what a wrong password and a protected owner mean', () => {
+  it('UX-4: says in words what a wrong password and a protected owner mean', () => {
     expect(errorText(fail('wrong_password'))).toContain('Mật khẩu hiện tại');
     expect(errorText(fail('cannot_disable_owner'))).toContain('chủ');
   });
@@ -78,7 +79,7 @@ describe('settings: nickname and password', () => {
     expect(root.querySelector<HTMLInputElement>('input[name="displayName"]')!.value).toBe('x');
   });
 
-  it('changes the password, clears the fields, and reloads the device list', async () => {
+  it('ACC-21: changes the password, clears the fields, and reloads the device list', async () => {
     const a = api();
     mountSettings(root, a, vi.fn());
     await flush();
@@ -94,7 +95,7 @@ describe('settings: nickname and password', () => {
     expect(a.sessions).toHaveBeenCalledTimes(2);
   });
 
-  it('says the current password is wrong, and does not reload devices', async () => {
+  it('ACC-21: says the current password is wrong, and does not reload devices', async () => {
     const a = api({ changePassword: vi.fn(async () => fail('wrong_password')) });
     mountSettings(root, a, vi.fn());
     await flush();
@@ -106,7 +107,7 @@ describe('settings: nickname and password', () => {
     expect(a.sessions).toHaveBeenCalledTimes(1);
   });
 
-  it('gives the password manager a username and the right autocomplete hints', async () => {
+  it('ACC-22: gives the password manager a username and the right autocomplete hints', async () => {
     mountSettings(root, api(), vi.fn());
     await flush();
     const form = root.querySelector('form[data-password]')!;
@@ -152,7 +153,7 @@ describe('owner: switching members off and on', () => {
     expect(text(root.querySelector('[data-member="lan"]')!)).toContain('Đã khóa');
   });
 
-  it('opens the actions in a menu like the chat list\'s, named for the member, that closes once one is chosen', async () => {
+  it('OWN-1: opens the actions in a menu like the chat list\'s, named for the member, that closes once one is chosen', async () => {
     mountOwner(root, api(), vi.fn(), 'https://gom.test', 'members');
     await flush();
     const more = root.querySelector<HTMLButtonElement>('[data-member="minh"] button[data-row-more]')!;
@@ -173,7 +174,7 @@ describe('owner: switching members off and on', () => {
     ['Escape', (m: HTMLElement) => m.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))],
     ['a tap outside', () => root.querySelector<HTMLElement>('[data-scrim]')!.click()],
     ['"Đóng"', (m: HTMLElement) => m.querySelector<HTMLElement>('[data-close-menu]')!.click()],
-  ] as const)('closes the menu on %s, back to its "⋯", doing nothing', async (_how, close) => {
+  ] as const)('UX-15: closes the menu on %s, back to its "⋯", doing nothing', async (_how, close) => {
     const a = api();
     mountOwner(root, a, vi.fn(), 'https://gom.test', 'members');
     await flush();
@@ -238,7 +239,7 @@ describe('owner: switching members off and on', () => {
     expect(a.members).toHaveBeenCalledTimes(2);
   });
 
-  it('shows a failure in words', async () => {
+  it('UX-4: shows a failure in words', async () => {
     const a = api({ disableMember: vi.fn(async () => fail('cannot_disable_owner')) });
     mountOwner(root, a, vi.fn(), 'https://gom.test', 'members');
     await flush();
@@ -256,7 +257,7 @@ describe('settings: profile and appearance', () => {
   const radio = (value: string) => root.querySelector<HTMLInputElement>(`input[name="scheme"][value="${value}"]`)!;
   beforeEach(() => { document.head.innerHTML = '<meta name="color-scheme" content="light dark">'; localStorage.clear(); });
 
-  it('shows who you are in a profile card, with an avatar of your initials', async () => {
+  it('SET-13: shows who you are in a profile card, with an avatar of your initials', async () => {
     mountSettings(root, api(), vi.fn());
     await flush();
     const card = root.querySelector('[data-profile]')!;
@@ -265,7 +266,7 @@ describe('settings: profile and appearance', () => {
     expect(card.querySelector('.av')!.textContent).toBe('M');
   });
 
-  it('offers system, light and dark, with the one in use chosen', async () => {
+  it('SET-5: offers system, light and dark, with the one in use chosen', async () => {
     mountSettings(root, api(), vi.fn());
     await flush();
     expect(['system', 'light', 'dark'].map((v) => radio(v).checked)).toEqual([true, false, false]);
@@ -315,13 +316,13 @@ describe('settings: the profile picture', () => {
     vi.unstubAllGlobals();
   });
 
-  it('shows your picture in the profile card instead of the initials', async () => {
+  it('SET-13: shows your picture in the profile card instead of the initials', async () => {
     mountSettings(root, withPicture('a1'), vi.fn());
     await flush();
     expect(root.querySelector('[data-profile] .av img')!.getAttribute('src')).toBe('/api/avatars/a1?moving=1');
   });
 
-  it('shows a chosen photo in the crop dialog, and saves it only when asked', async () => {
+  it('MED-13: shows a chosen photo in the crop dialog, and saves it only when asked', async () => {
     const setAvatar = vi.fn(async () => ok({ avatar: 'a2' }));
     mountSettings(root, withPicture(null, { setAvatar }), vi.fn());
     await flush();
@@ -337,7 +338,7 @@ describe('settings: the profile picture', () => {
     expect(text(root.querySelector('[data-avatar-status]')!)).toBe('Đã lưu ảnh.');
   });
 
-  it('forgets a chosen photo on "Hủy"', async () => {
+  it('MED-13: forgets a chosen photo on "Hủy"', async () => {
     const setAvatar = vi.fn(async () => ok({ avatar: 'a2' }));
     mountSettings(root, withPicture(null, { setAvatar }), vi.fn());
     await flush();
@@ -348,7 +349,7 @@ describe('settings: the profile picture', () => {
     expect(setAvatar).not.toHaveBeenCalled();
   });
 
-  it('says why a photo was refused', async () => {
+  it('UX-4: says why a photo was refused', async () => {
     mountSettings(root, withPicture(null, { setAvatar: vi.fn(async () => fail('invalid_image', 422)) }), vi.fn());
     await flush();
     await choose();
@@ -357,7 +358,7 @@ describe('settings: the profile picture', () => {
     expect(text(root.querySelector('[data-avatar-status]')!)).toBe(errorText(fail('invalid_image', 422)));
   });
 
-  it('goes back to the initials', async () => {
+  it('SET-13: goes back to the initials', async () => {
     const a = withPicture('a1');
     mountSettings(root, a, vi.fn());
     await flush();
@@ -369,7 +370,7 @@ describe('settings: the profile picture', () => {
     expect(root.querySelector('[data-avatar-remove]')).toBeNull();
   });
 
-  it('keeps the picture when the name is changed', async () => {
+  it('SET-13: keeps the picture when the name is changed', async () => {
     mountSettings(root, withPicture('a1', { setNickname: vi.fn(async () => ok({ ...me, displayName: 'Chị Hai' })) }), vi.fn());
     await flush();
     fill(root, '#display-name', 'Chị Hai');
@@ -380,6 +381,7 @@ describe('settings: the profile picture', () => {
 });
 
 describe('api: the profile picture', () => {
+  // no requirement: the shape of the request the page sends
   it('sends the photo itself with PUT /api/me/avatar, and removes it with DELETE', async () => {
     const fetchFn = vi.fn(async (_u: string, init?: RequestInit) => init?.method === 'DELETE' ? new Response(null, { status: 204 }) : json({ avatar: 'a9' }));
     const api = createApi(fetchFn as unknown as typeof fetch);
@@ -409,7 +411,7 @@ describe('settings: the cover and "Giới thiệu"', () => {
   const row = () => root.querySelector<HTMLElement>('[data-about-row]')!;
   const save = () => root.querySelector<HTMLFormElement>('form[data-about]')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
 
-  it('shows a plain band and offers to add a cover when there is none', async () => {
+  it('SET-13: shows a plain band and offers to add a cover when there is none', async () => {
     await mounted(who());
     expect(root.querySelector('[data-avatar] img.pf-cover')).toBeNull();
     expect(root.querySelector('[data-avatar] svg.pf-cover')!.getAttribute('viewBox')).toBe('0 0 1600 600');
@@ -418,7 +420,7 @@ describe('settings: the cover and "Giới thiệu"', () => {
     expect(root.querySelector('[data-cover-file]')!.getAttribute('accept')).toBe('image/jpeg,image/png,image/webp');
   });
 
-  it('shows the cover, and saves a new one with the strip chosen', async () => {
+  it('SET-13: shows the cover, and saves a new one with the strip chosen', async () => {
     const setCover = vi.fn(async () => ok({ cover: 'c2' }));
     await mounted(who({ cover: 'c1' }, { setCover }));
     expect(root.querySelector('[data-avatar] img.pf-cover')!.getAttribute('src')).toBe('/api/covers/c1');
@@ -430,7 +432,7 @@ describe('settings: the cover and "Giới thiệu"', () => {
     expect(root.querySelector('[data-avatar] img.pf-cover')!.getAttribute('src')).toBe('/api/covers/c2');
   });
 
-  it('removes the cover', async () => {
+  it('SET-13: removes the cover', async () => {
     const removeCover = vi.fn(async () => ok(undefined));
     await mounted(who({ cover: 'c1' }, { removeCover }));
     root.querySelector<HTMLButtonElement>('[data-cover-remove]')!.click();
@@ -473,6 +475,7 @@ describe('settings: the cover and "Giới thiệu"', () => {
 });
 
 describe('api: the cover and "Giới thiệu"', () => {
+  // no requirement: the shape of the request the page sends
   it('sends the photo with the strip chosen, removes it, and saves the words', async () => {
     const fetchFn = vi.fn(async (_u: string, init?: RequestInit) => init?.method === 'DELETE' ? new Response(null, { status: 204 }) : json({ cover: 'c9', about: 'a' }));
     const api = createApi(fetchFn as unknown as typeof fetch);

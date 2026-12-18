@@ -66,7 +66,7 @@ describe('sign-in', () => {
     expect(go).toHaveBeenCalledWith('/');
   });
 
-  it('going back from the code step forgets the password and the code', async () => {
+  it('ACC-11: going back from the code step forgets the password and the code', async () => {
     mountSignIn(root, api({ signIn: vi.fn(async () => fail('code_required', 401)) }), vi.fn());
     fill(root, '[name="gomId"]', 'mom'); fill(root, '[name="password"]', 'a long password'); submit(root); await flush();
     await tap('[data-code-back]');
@@ -83,7 +83,7 @@ describe('sign-in', () => {
     expect(root.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(true);
   });
 
-  it('the password shows and hides on the button, and "forgotten" opens its note and closes it again', async () => {
+  it('ACC-22: the password shows and hides on the button, and "forgotten" opens its note and closes it again', async () => {
     mountSignIn(root, api(), vi.fn());
     const field = () => root.querySelector<HTMLInputElement>('[name="password"]')!;
     expect(field().type).toBe('password');
@@ -124,7 +124,7 @@ describe('asking to join', () => {
     expect(root.querySelector('[data-sign-up-closed]')).not.toBeNull();
   });
 
-  it('the page shows nothing but the gate until the server says whether it is open', async () => {
+  it('UX-3: the page shows nothing but the gate until the server says whether it is open', async () => {
     mountSignUp(root, fakeApi({ signUpOpen: vi.fn(never) }), vi.fn());
     await flush();
     expect(root.querySelector('form')).toBeNull();
@@ -226,7 +226,7 @@ describe('an invite link and a reset link', () => {
     expect(text(root)).toContain(say.account.deadReset);
   });
 
-  it('the page shows only the gate while the link is looked up', async () => {
+  it('UX-3: the page shows only the gate while the link is looked up', async () => {
     mountReset(root, fakeApi({ peekReset: vi.fn(never) }), vi.fn(), 'tok'); await flush();
     expect(root.querySelector('form')).toBeNull();
     expect(root.querySelector('.gate')).not.toBeNull();
@@ -312,7 +312,7 @@ describe('the waiting page', () => {
     expect(root.querySelector<HTMLButtonElement>('[data-check]')!.disabled).toBe(false);
   });
 
-  it('the page checks again when it is shown, by the function it handed over', async () => {
+  it('ACC-18: the page checks again when it is shown, by the function it handed over', async () => {
     const meFn = vi.fn(async () => ok({ ...me, standing: 'member' }));
     const { check, go } = waiting({ me: meFn });
     check(); await flush();
@@ -373,7 +373,7 @@ describe('the welcome page', () => {
     expect(go).toHaveBeenCalledWith('/c/g2');
   });
 
-  it('with no group named, the one group they are in is the one; with several, none; one that is gone shows none; an untitled one still shows', async () => {
+  it('INV-11: with no group named, the one group they are in is the one; with several, none; one that is gone shows none; an untitled one still shows', async () => {
     await welcome([group('g1', 'Nhà')]);
     expect(root.querySelector('[data-welcome="group"]')).not.toBeNull();
     await welcome([group('g1'), group('g2')]);
@@ -392,7 +392,7 @@ describe('the welcome page', () => {
     expect(text(root.querySelector('h1')!)).toBe(say.welcome.titleNoName);
   });
 
-  it('the link to the source and the Linux app show only when there is a source, the app one only on Linux', async () => {
+  it('PLT-29: the link to the source and the Linux app show only when there is a source, the app one only on Linux', async () => {
     await welcome([], { source: '' , linux: true });
     expect(root.querySelector('[data-source-link]')).toBeNull();
     expect(root.querySelector('[data-welcome-linux]')).toBeNull();
@@ -456,7 +456,7 @@ describe('making a group', () => {
     expect(root.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(false);
   });
 
-  it('"with this friend" ticks that friend only when they are a friend', async () => {
+  it('GRP-18: "with this friend" ticks that friend only when they are a friend', async () => {
     await make({}, 'bo');
     expect(root.querySelector<HTMLInputElement>('input[value="bo"]')!.checked).toBe(true);
     expect(root.querySelector<HTMLInputElement>('input[value="an"]')!.checked).toBe(false);
@@ -464,7 +464,7 @@ describe('making a group', () => {
     expect(root.querySelector('[data-picked]')).toBeNull();
   });
 
-  it('the friends can be searched, and when none matches it says so', async () => {
+  it('GRP-18: the friends can be searched, and when none matches it says so', async () => {
     await make();
     const find = (v: string) => fill(root, '[name="find"]', v);
     find('bo'); await flush();
@@ -475,7 +475,7 @@ describe('making a group', () => {
     expect(root.querySelector('[data-no-match]')).not.toBeNull();
   });
 
-  it('with no friends it says so and offers to add some; a signed-out visitor is sent to sign in; a failure is said', async () => {
+  it('GRP-18: with no friends it says so and offers to add some; a signed-out visitor is sent to sign in; a failure is said', async () => {
     await make({ friends: vi.fn(async () => ok({ friends: [], incoming: [], outgoing: [] })) });
     expect(root.querySelector('form')).toBeNull();
     expect(root.querySelector('a[href="/friends"]')).not.toBeNull();
