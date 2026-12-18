@@ -180,7 +180,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     pack: (code, message, conversation) => stickerPack.open(code, message, conversation), stickerGone: (code) => stickerPack.gone(code), markStickerGone: (code) => stickerPack.markGone(code),
     view: (conversation, attachment, local) => viewer.open(conversation, attachment, local), appFile: (a) => choices.askAppFile(a),
     retry: (conversation, clientId) => outbox.retry(conversation, clientId), discard: (conversation, clientId) => outbox.discard(conversation, clientId),
-    chips: (m) => reactions.chips(m), gestures,
+    chips: (m) => reactions.chips(m), openOn: (id) => reactions.openOn(id), gestures,
   });
   const details = createDetails(page, {
     myId: () => state.me?.id, members: (id) => state.people.get(id), isMuted: (c) => isMuted(c), bell: (c) => choices.bell(c), look: (c) => choices.look(c),

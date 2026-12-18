@@ -116,5 +116,8 @@ export function createReactions(page: Page, chat: ReactionsContext) {
   /** Escape hid a hover card; it may show again once the pointer or the focus has left its chip. */
   const unhush = (e: Event): void => { (e.currentTarget as HTMLElement).removeAttribute('data-hush'); };
 
-  return { chips, set: setReaction };
+  /** The emoji whose card a finger opened on this message, if one is. */
+  const openOn = (message: string): string | null => whoOpen?.id === message ? whoOpen.emoji : null;
+
+  return { chips, openOn, set: setReaction };
 }
