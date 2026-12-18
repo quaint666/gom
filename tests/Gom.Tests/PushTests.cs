@@ -376,6 +376,24 @@ public class PushTests(PushFixture app) : IClassFixture<PushFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "MSG-51")]
+    public async Task A_conversation_whose_words_you_hid_is_notified_without_them()
+    {
+        var p = await Pair();
+        using var phone = new FakeBrowser();
+        await Subscribe(p.CA, phone, "words");
+        using (var hid = await app.Call(HttpMethod.Put, $"/api/conversations/{p.Chat}/words-hidden", new { on = true }, p.CA)) Assert.Equal(HttpStatusCode.NoContent, hid.StatusCode);
+
+        await Say(p.CB, p.Chat, "bí mật");
+        var sent = await app.Push.Next(phone.Endpoint);
+
+        var note = phone.Read(sent.Body);
+        Assert.Equal(p.B.DisplayName, note.GetProperty("title").GetString());
+        Assert.Equal("Tin nhắn mới", note.GetProperty("body").GetString());
+        Assert.DoesNotContain("bí mật", note.GetRawText());
+    }
+
+    [Fact]
     [Trait("Requirement", "NOT-2")]
     public async Task A_message_notifies_the_others_devices_with_who_and_where_and_not_its_words()
     {

@@ -76,7 +76,7 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
             join u in db.Users.Unlocked() on m.UserId equals u.Id
             join s in db.Sessions on m.UserId equals s.UserId
             where s.RevokedAt == null && s.ExpiresAt > now
-            select new { Session = s.Id, u.Language, Person = m.UserId };
+            select new { Session = s.Id, u.Language, Person = m.UserId, m.WordsHidden };
         // Only a device that showed the words has anything to take back.
         await TellAppsAsync(db, told.Select(t => t.Session), onlyWords: job.Recalled,
             new() { ["t"] = job.Recalled ? "recall" : "message", ["c"] = job.ConversationId.ToString(), ["m"] = job.MessageId.ToString() }, high: !job.Recalled, ct);
@@ -85,7 +85,7 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
             from t in told
             join p in db.PushSubscriptions on t.Session equals p.SessionId
             where !job.Recalled || p.Level == PushLevel.Words
-            select new { p.Id, p.Endpoint, p.P256dh, p.Auth, p.Level, t.Language, t.Person }).AsNoTracking().ToListAsync(ct);
+            select new { p.Id, p.Endpoint, p.P256dh, p.Auth, p.Level, t.Language, t.Person, t.WordsHidden }).AsNoTracking().ToListAsync(ct);
         if (devices.Count == 0) return;
 
         var topic = Base64Url.EncodeToString(job.ConversationId.ToByteArray());   // 22 characters: RFC 8030 allows up to 32
@@ -94,7 +94,8 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
             // In the language of the person the device belongs to.
             var say = ServerText.For(d.Language);
             var mention = job.MentionOf(d.Person);
-            var (title, body) = Words(job, chat.Kind, chat.Title, say, words: d.Level == PushLevel.Words, mention);
+            // Words the person hid are not given away, whatever their device's level (MSG-51).
+            var (title, body) = Words(job, chat.Kind, chat.Title, say, words: d.Level == PushLevel.Words && !d.WordsHidden, mention);
             object payload = job.Recalled ? new { c = job.ConversationId, m = job.MessageId, title, body = say.Recalled, recalled = true }
                 // `s` is the message's number: the browser tells the server it has it ("delivered").
                 : d.Level == PushLevel.Nothing ? new { c = job.ConversationId, m = job.MessageId, s = job.Seq, title = "Gom", body = NamelessWords(say, mention), recalled = false }

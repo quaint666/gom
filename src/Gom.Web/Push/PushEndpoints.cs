@@ -176,7 +176,7 @@ public static class PushEndpoints
         var job = PushJob.From(found.Message, found.DisplayName, files);
         var mention = job.MentionOf(me);
         if (level == PushLevel.Nothing) return Results.Ok(new NoticeDto("Gom", PushSender.NamelessWords(say, mention), url, tag, Seq: found.Message.Seq));
-        var spoken = level == PushLevel.Words;
+        var spoken = level == PushLevel.Words && !await db.Members.AnyAsync(x => x.ConversationId == chat && x.UserId == me && x.WordsHidden, ct);
         var (title, body) = PushSender.Words(job, access.Kind, found.Title, say, words: spoken, mention);
         var recalled = found.Message.DeletedAt is not null;
         return Results.Ok(new NoticeDto(title, recalled ? say.Recalled : body, url, tag,
