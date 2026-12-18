@@ -107,7 +107,7 @@ describe('the pane on the right', () => {
   const open = (api = {}) => mount({ friends: vi.fn(async () => ok(lists)), person: vi.fn(async () => ok(card)), ...api });
   const title = () => text(root.querySelector('.contacts-pane h1')!);
 
-  it('the open row is marked, and only that one', async () => {
+  it('CON-3: the open row is marked, and only that one', async () => {
     const two = { ...lists, friends: [person('minh', 'Minh'), person('an', 'An')] };
     open({ friends: vi.fn(async () => ok(two)) });
     await flush();
@@ -116,7 +116,7 @@ describe('the pane on the right', () => {
     expect(root.querySelector('[data-friend="an"] [data-select]')!.hasAttribute('aria-current')).toBe(false);
   });
 
-  it('the pane is titled for what it holds: the friend, the form, the requests', async () => {
+  it('CON-3: the pane is titled for what it holds: the friend, the form, the requests', async () => {
     open();
     await flush();
     expect(title()).toBe(say.friends.title);
@@ -131,6 +131,7 @@ describe('the pane on the right', () => {
     expect(root.querySelector('[data-action="open-requests"]')!.hasAttribute('aria-current')).toBe(false);
   });
 
+  // no requirement: how often the page asks the server
   it('a friend\'s card is asked for once, however often the page is opened', async () => {
     const { api } = open();
     await flush();
@@ -139,7 +140,7 @@ describe('the pane on the right', () => {
     expect(api.person).toHaveBeenCalledWith('u-minh');
   });
 
-  it('a card that could not be had leaves the page as it was, with the actions', async () => {
+  it('CON-3: a card that could not be had leaves the page as it was, with the actions', async () => {
     open({ person: vi.fn(async () => fail('user_not_found', 404)) });
     await flush();
     root.querySelector<HTMLButtonElement>('[data-friend="minh"] [data-select]')!.click(); await flush();
@@ -246,7 +247,7 @@ describe('the menus', () => {
     expect(menuOpen()).toBe(false);
   });
 
-  it('a menu is told to a screen reader, as open and as closed', async () => {
+  it('CON-5: a menu is told to a screen reader, as open and as closed', async () => {
     fresh(); await flush();
     const more = root.querySelector<HTMLButtonElement>('[data-more="minh"]')!;
     expect(more.getAttribute('aria-expanded')).toBe('false');
@@ -285,7 +286,7 @@ describe('the menus', () => {
     for (const act of [api.unfriend, api.block, api.openDirect, go]) expect(act).not.toHaveBeenCalled();
   });
 
-  it('another key leaves a menu open', async () => {
+  it('UX-15: another key leaves a menu open', async () => {
     fresh(); await flush();
     root.querySelector<HTMLButtonElement>('[data-more="minh"]')!.click(); await flush();
     root.querySelector('[data-row-actions]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
@@ -293,7 +294,7 @@ describe('the menus', () => {
     expect(menuOpen()).toBe(true);
   });
 
-  it('opening a second row\'s menu closes the first, and asking for the same one again changes nothing', async () => {
+  it('CON-4: opening a second row\'s menu closes the first, and asking for the same one again changes nothing', async () => {
     mount({ friends: vi.fn(async () => ok({ ...friends, friends: [person('minh', 'Minh'), person('an', 'An')] })) });
     await flush();
     root.querySelector<HTMLButtonElement>('[data-more="minh"]')!.click(); await flush();
@@ -305,7 +306,7 @@ describe('the menus', () => {
     expect(root.querySelector('[data-row-actions]')!.getAttribute('aria-label')).toBe(say.friends.optionsFor('An'));
   });
 
-  it('a group\'s menu is not the friend\'s, and opening one shuts the other', async () => {
+  it('CON-4: a group\'s menu is not the friend\'s, and opening one shuts the other', async () => {
     fresh(); await flush();
     root.querySelector<HTMLButtonElement>('[data-more="minh"]')!.click(); await flush();
     pick('groups'); await flush();
@@ -353,7 +354,7 @@ describe('the menus', () => {
     expect(root.querySelector('[data-confirm-leave]')).toBeNull();
   });
 
-  it('choosing another tab drops a leave question that was open', async () => {
+  it('CON-6: choosing another tab drops a leave question that was open', async () => {
     fresh(); await flush();
     pick('groups'); await flush();
     root.querySelector<HTMLButtonElement>('[data-more-group="g1"]')!.click(); await flush();
@@ -382,13 +383,14 @@ describe('a request, and what comes of an answer', () => {
     expect(api.withdrawFriend).not.toHaveBeenCalled();
   });
 
-  it('another key leaves the card open', async () => {
+  it('UX-15: another key leaves the card open', async () => {
     await openRequests({ person: vi.fn(async () => ok(cardOf(lan))) });
     await tap('lan');
     root.querySelector('[data-request-card]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true })); await flush();
     expect(root.querySelector('[data-request-card]')).not.toBeNull();
   });
 
+  // no requirement: how the browser's dialog is opened
   it('the card is a modal one, opened once, however often the page is drawn again', async () => {
     const show = vi.fn(function (this: HTMLDialogElement) { this.setAttribute('open', ''); });
     Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { value: show, configurable: true });
@@ -402,7 +404,7 @@ describe('a request, and what comes of an answer', () => {
     expect(root.querySelector<HTMLDialogElement>('[data-request-card]')!.open).toBe(true);
   });
 
-  it('a card that arrives after another request was opened is not shown on it', async () => {
+  it('FRD-10: a card that arrives after another request was opened is not shown on it', async () => {
     const slow: Record<string, (v: unknown) => void> = {};
     const person = vi.fn((id: string) => new Promise((r) => { slow[id] = r; }));
     await openRequests({ person });
@@ -424,7 +426,7 @@ describe('a request, and what comes of an answer', () => {
     expect(root.querySelector('[data-now-friends]')).toBeNull();
   });
 
-  it('the notice that they are friends goes after six seconds, and not before', async () => {
+  it('FRD-10: the notice that they are friends goes after six seconds, and not before', async () => {
     vi.useFakeTimers();
     mount({ friends: vi.fn(async () => ok(lists)), person: vi.fn(async () => ok(cardOf(lan))) });
     await vi.advanceTimersByTimeAsync(0);
@@ -437,7 +439,7 @@ describe('a request, and what comes of an answer', () => {
     expect(root.querySelector('[data-now-friends]')).toBeNull();
   });
 
-  it('a later answer\'s notice is not taken away by the first one\'s timer', async () => {
+  it('FRD-10: a later answer\'s notice is not taken away by the first one\'s timer', async () => {
     vi.useFakeTimers();
     mount({ friends: vi.fn(async () => ok(lists)) });
     await vi.advanceTimersByTimeAsync(0);

@@ -20,6 +20,7 @@ const calls = (fetchFn: ReturnType<typeof vi.fn>) =>
   fetchFn.mock.calls.map((c) => [(c as unknown as [string, RequestInit])[0], (c as unknown as [string, RequestInit])[1].method]);
 
 describe('api: friends, blocks and conversations', () => {
+  // no requirement: the shape of the request the page sends
   it('uses the right method and path for each call', async () => {
     const fetchFn = vi.fn(async () => new Response(null, { status: 204 }));
     const api = createApi(fetchFn);
@@ -32,6 +33,7 @@ describe('api: friends, blocks and conversations', () => {
     ]);
   });
 
+  // no requirement: the shape of the request the page sends
   it('sends the ID in the body for a request and for opening a conversation, and encodes it in a path', async () => {
     const fetchFn = vi.fn(async () => json({ status: 'pending' }));
     const api = createApi(fetchFn);
@@ -43,7 +45,7 @@ describe('api: friends, blocks and conversations', () => {
     expect(calls(fetchFn)[2]![0]).toBe('/api/friends/a%2Fb');
   });
 
-  it('knows the new error codes and says each in words', async () => {
+  it('UX-4: knows the new error codes and says each in words', async () => {
     for (const code of ['user_not_found', 'cannot_add_self', 'already_friends', 'you_blocked_them', 'not_friends', 'cannot_chat_self'] as const) {
       const result = await createApi(async () => json({ error: code }, 400)).askFriend('x');
       expect(result).toMatchObject({ ok: false, error: code });
@@ -83,12 +85,13 @@ describe('sign-in remembers where you were going', () => {
 });
 
 describe('friends page', () => {
+  // no requirement: the look, from design/design-notes.md
   it('fills the window, so the foot bar rests at the bottom before the lists have come', () => {
     mountFriends(root, fakeApi(), vi.fn(), 'https://gom.test');
     expect(root.classList.contains('has-foot')).toBe(true);
   });
 
-  it('has the three places at the foot with Contacts lit, and no way back arrow in the top row', async () => {
+  it('CON-8: has the three places at the foot with Contacts lit, and no way back arrow in the top row', async () => {
     mountFriends(root, fakeApi(), vi.fn(), 'https://gom.test');
     await flush();
     expect(root.querySelector('.tabbar [aria-current="page"]')!.getAttribute('href')).toBe('/friends');
@@ -163,7 +166,7 @@ describe('friends page', () => {
       expect(go).toHaveBeenCalledWith('/c/d1?call=1');
     });
 
-    it('has no pictures-and-files row (that is in the chat), and the wallpaper and the picture open large to look at', async () => {
+    it('MED-19: has no pictures-and-files row (that is in the chat), and the wallpaper and the picture open large to look at', async () => {
       const a = api({ friends: vi.fn(async () => ok(withId)), person: vi.fn(async () => ok({ ...minhCard, avatar: 'av3' })) });
       mount(a); await flush(); await openFriend('minh');
       expect(root.querySelector('[data-row="media"]')).toBeNull();
@@ -174,7 +177,7 @@ describe('friends page', () => {
       document.querySelector<HTMLButtonElement>('[data-picture-viewer] [data-viewer-close]')!.click();
     });
 
-    it('shows no zoom button where there is nothing to zoom (no wallpaper, no picture)', async () => {
+    it('MED-19: shows no zoom button where there is nothing to zoom (no wallpaper, no picture)', async () => {
       const a = api({ friends: vi.fn(async () => ok(withId)), person: vi.fn(async () => ok({ ...minhCard, cover: null })) });
       mount(a); await flush(); await openFriend('minh');
       expect(root.querySelector('[data-person] button[data-contact-cover], [data-person] button[data-contact-picture]')).toBeNull();
@@ -200,7 +203,7 @@ describe('friends page', () => {
         expect(root.querySelector('.contacts')!.getAttribute('data-open')).toBe('');
       });
 
-      it('a pop to the list entry closes the page, but leaving for another place does not touch it', async () => {
+      it('CON-3: a pop to the list entry closes the page, but leaving for another place does not touch it', async () => {
         phone(true);
         await mountMinh();
         history.pushState(null, '', '/');   // another tab
@@ -212,7 +215,7 @@ describe('friends page', () => {
         expect(root.querySelector('[data-person]')).not.toBeNull();
       });
 
-      it('a wide screen shows the list beside the page, so nothing is added to the history', async () => {
+      it('CON-3: a wide screen shows the list beside the page, so nothing is added to the history', async () => {
         phone(false);
         const push = vi.spyOn(history, 'pushState');
         await mountMinh();
@@ -222,7 +225,7 @@ describe('friends page', () => {
       });
     });
 
-    it('does not list the groups in common on a friend page (the chat has them)', async () => {
+    it('CON-3: does not list the groups in common on a friend page (the chat has them)', async () => {
       await mountMinh();
       expect(root.querySelector('[data-row="shared"], [data-shared], [data-person-rows]')).toBeNull();
       expect(text(root.querySelector('[data-person]')!)).not.toContain('Nhóm chung');
@@ -277,7 +280,7 @@ describe('friends page', () => {
     expect(text(root.querySelector('[data-blocked="bad"]')!)).toContain('Bad');
   });
 
-  it('hides a section with nothing in it, and says so when there are no friends yet', async () => {
+  it('CON-9: hides a section with nothing in it, and says so when there are no friends yet', async () => {
     mount(api({
       friends: vi.fn(async () => ok({ friends: [], incoming: [], outgoing: [] })),
       blocks: vi.fn(async () => ok([])),
@@ -615,7 +618,7 @@ describe('friends page', () => {
     expect(root.querySelector('[data-question]')).toBeNull();
   });
 
-  it('opens a conversation with a friend and goes to it', async () => {
+  it('CON-3: opens a conversation with a friend and goes to it', async () => {
     const go = vi.fn();
     const a = api({ openDirect: vi.fn(async () => ok({ id: 'c1' })) });
     mountFriends(root, a, go, 'https://gom.test');
@@ -627,7 +630,7 @@ describe('friends page', () => {
     expect(go).toHaveBeenCalledWith('/c/c1');
   });
 
-  it('shows a failed action in words', async () => {
+  it('UX-4: shows a failed action in words', async () => {
     mount(api({ acceptFriend: vi.fn(async () => fail('server', 500)) }));
     await flush();
     await openLan();
@@ -637,7 +640,7 @@ describe('friends page', () => {
     expect(root.querySelector('[data-request-card]')).not.toBeNull();   // still open: nothing was answered
   });
 
-  it('shows a request as a row to open, with its answers as two worded buttons under the name', async () => {
+  it('FRD-2: shows a request as a row to open, with its answers as two worded buttons under the name', async () => {
     const a = mount();
     await flush();
     root.querySelector<HTMLButtonElement>('[data-action="open-requests"]')!.click(); await flush();
@@ -666,14 +669,14 @@ describe('friends page', () => {
     expect(a.acceptFriend).not.toHaveBeenCalled();   // nothing is sent by looking
   });
 
-  it('says they are in a group with you when they are', async () => {
+  it('FRD-10: says they are in a group with you when they are', async () => {
     mount(api({ person: vi.fn(async () => ok({ ...lanCard, commonGroups: [{ id: 'g1', title: 'Gia đình', memberCount: 4 }] })) }));
     await flush();
     await openLan();
     expect(text(root.querySelector('[data-request-how]')!)).toContain('chung nhóm');
   });
 
-  it('still lets you answer when the card could not be loaded, and says why', async () => {
+  it('FRD-10: still lets you answer when the card could not be loaded, and says why', async () => {
     mount(api({ person: vi.fn(async () => fail('server', 500)) }));
     await flush();
     await openLan();
@@ -804,6 +807,7 @@ describe('contacts: tabs, recent and A to Z, and search', () => {
     expect(after('[data-all]')).toEqual(['g2', 'g6', 'g1', 'g5', 'g4', 'g3']);
   });
 
+  // no requirement: the look, from design/design-notes.md
   it('gives each friend the avatar colour of their name', async () => {
     mount();
     await flush();
@@ -812,7 +816,7 @@ describe('contacts: tabs, recent and A to Z, and search', () => {
     expect(row.textContent).toBe('B1');
   });
 
-  it('has a Groups choice with only the groups', async () => {
+  it('CON-1: has a Groups choice with only the groups', async () => {
     mount();
     await flush();
     pick('groups');
@@ -836,7 +840,7 @@ describe('contacts: tabs, recent and A to Z, and search', () => {
     expect(go).toHaveBeenCalledWith('/groups/new');
   });
 
-  it('puts the add-friend form on the right when "Thêm bạn" is chosen, with the send icon inside the field', async () => {
+  it('CON-1: puts the add-friend form on the right when "Thêm bạn" is chosen, with the send icon inside the field', async () => {
     mount();
     await flush();
     root.querySelector<HTMLButtonElement>('button[data-plus]')!.click(); await flush();
@@ -865,7 +869,7 @@ describe('add-by-link page', () => {
     expect(text(root)).toContain('@minh');
   });
 
-  it('sends the request when asked and says so', async () => {
+  it('FRD-4: sends the request when asked and says so', async () => {
     const a = api({ askFriend: vi.fn(async () => ok({ status: 'pending' })) });
     mountAdd(root, a, vi.fn(), 'minh');
     await flush();
@@ -877,7 +881,7 @@ describe('add-by-link page', () => {
     expect(root.querySelector('a[href="/friends"]')).not.toBeNull();
   });
 
-  it('says so when the two are friends already, instead of that a request was sent', async () => {
+  it('CON-7: says so when the two are friends already, instead of that a request was sent', async () => {
     mountAdd(root, api({ askFriend: vi.fn(async () => ok({ status: 'friends' })) }), vi.fn(), 'minh');
     await flush();
     root.querySelector<HTMLButtonElement>('button[data-send]')!.click();
@@ -886,7 +890,7 @@ describe('add-by-link page', () => {
     expect(text(root)).not.toContain(say.friends.requestSentTo('minh'));
   });
 
-  it('says in words when the ID is unknown or is your own', async () => {
+  it('UX-4: says in words when the ID is unknown or is your own', async () => {
     mountAdd(root, api({ askFriend: vi.fn(async () => fail('user_not_found', 404)) }), vi.fn(), 'ghost');
     await flush();
     root.querySelector<HTMLButtonElement>('button[data-send]')!.click();

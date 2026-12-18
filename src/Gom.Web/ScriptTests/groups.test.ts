@@ -12,6 +12,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 const G = '33333333-3333-4333-8333-333333333333';
 
 describe('api: groups', () => {
+  // no requirement: the shape of the request the page sends
   it('uses the right method and path for each call', async () => {
     const fetchFn = vi.fn(async () => new Response(null, { status: 204 }));
     const api = createApi(fetchFn);
@@ -27,7 +28,7 @@ describe('api: groups', () => {
     expect(JSON.parse((fetchFn.mock.calls[0] as unknown as [string, RequestInit])[1].body as string)).toEqual({ title: 'Nhà', members: ['a', 'b'] });
   });
 
-  it('knows the new error codes and says each in words', async () => {
+  it('UX-4: knows the new error codes and says each in words', async () => {
     for (const code of ['invalid_title', 'no_members', 'group_too_big', 'already_member', 'group_full', 'not_a_group', 'not_allowed', 'leader_must_hand_over', 'invalid_role', 'invalid_member', 'use_leave'] as const) {
       expect(await createApi(async () => json({ error: code }, 400)).createGroup('x', ['y'])).toMatchObject({ ok: false, error: code });
       expect(errorText(fail(code)).length).toBeGreaterThan(10);
@@ -48,7 +49,7 @@ describe('new group page', () => {
     expect(go).toHaveBeenCalledWith('/sign-in');
   });
 
-  it('starts with a friend ticked when it comes from "make a group with", and ignores someone who is not a friend', async () => {
+  it('GRP-18: starts with a friend ticked when it comes from "make a group with", and ignores someone who is not a friend', async () => {
     mountNewGroup(root, api(), vi.fn(), 'lan');
     await flush();
     const ticked = (host: HTMLElement) => [...host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].filter((b) => b.checked).map((b) => b.value);
@@ -71,7 +72,7 @@ describe('new group page', () => {
     expect(name.getAttribute('maxlength')).toBe('60');
   });
 
-  it('searches the friends to pick from, and keeps a pick that the search hides', async () => {
+  it('GRP-18: searches the friends to pick from, and keeps a pick that the search hides', async () => {
     const go = vi.fn();
     const a = api({ createGroup: vi.fn(async () => ok({ id: G })) });
     mountNewGroup(root, a, go);
@@ -137,7 +138,7 @@ describe('new group page', () => {
     expect(a.createGroup).not.toHaveBeenCalled();
   });
 
-  it('shows a refusal in words and keeps the choices', async () => {
+  it('UX-13: shows a refusal in words and keeps the choices', async () => {
     mountNewGroup(root, api({ createGroup: vi.fn(async () => fail('not_friends', 403)) }), vi.fn());
     await flush();
     fill(root, 'input[name="title"]', 'Nhóm'); check('lan');
@@ -148,7 +149,7 @@ describe('new group page', () => {
     expect(root.querySelector<HTMLInputElement>('input[name="title"]')!.value).toBe('Nhóm');
   });
 
-  it('says so, with a way forward, when there are no friends yet', async () => {
+  it('GRP-18: says so, with a way forward, when there are no friends yet', async () => {
     mountNewGroup(root, api({ friends: vi.fn(async () => ok({ friends: [], incoming: [], outgoing: [] })) }), vi.fn());
     await flush();
     expect(text(root)).toContain('Bạn chưa có bạn bè');

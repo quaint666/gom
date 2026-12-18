@@ -66,7 +66,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - FRD-7  A locked member MUST drop out of every friend list. (D 2026-11-24)
 - FRD-8  A one-to-one conversation MUST be startable only between friends, and a pair MUST have only one. After an unfriend or a block it MUST stay in both lists with its history, and sending MUST stop. (D 2026-11-24)
 - FRD-9  Unfriending and blocking MUST ask first. (D 2026-11-24)
-- FRD-10  A friend request MUST never be left unseen: the person asked MUST get a number on the contacts icon, a notice with "Xem" on an open page and a push on every device (not when they blocked the asker). It MUST open as Gom's own person card (cover, picture, how they found you, "Giới thiệu") with Chấp nhận, Từ chối and Chặn (asking first). Accepting MUST tell the asker and make the pair's one-to-one conversation so each is in the other's list. (D 2026-12-06, R1)
+- FRD-10  A friend request MUST never be left unseen: the person asked MUST get a number on the contacts icon, a notice with "Xem" on an open page and a push on every device (not when they blocked the asker). It MUST open as Gom's own person card (cover, picture, how they found you, "Giới thiệu") with Chấp nhận, Từ chối and Chặn (asking first). Accepting MUST tell the asker and make the pair's one-to-one conversation so each is in the other's list. A request MUST be answerable when its card cannot be loaded, and MUST NOT show another person's card. After accepting, a line MUST say you are friends for six seconds. (D 2026-12-06, R1, H 2026-12-18)
 - FRD-11  Joining by an invite link, and asking someone who already asked you, MUST still make friends without an answer. (D 2026-12-06)
 - FRD-12  A person whose friend request waits for my answer MUST be seen by me (their picture and cover) unless I blocked them; the one who asked MUST see nothing of the other until they accept. (D 2026-12-15)
 - FRD-13  Unfriending MUST remove the friendship for both; a request still waiting cannot be unfriended. (H 2026-12-18)
@@ -90,7 +90,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - GRP-15  A closed group MUST be purged in the background (messages 5,000 at a time, files after each batch's commit, the row last), at the time it is closed, at server start and every five minutes, so that a restart only delays it; a closed group MUST be off the owner's storage page and a trim MUST NOT be able to name it. (D 2026-12-02)
 - GRP-16  One announcement channel MUST have every member in it and come first in each list. Only the owner MUST be able to write in it; members read and react. It MUST NOT show anyone who else is in it. (H 2026-12-18)
 - GRP-17  A person who joins later MUST be able to read what was announced before, none of it unread (an exception to GRP-5). Nobody MUST be able to hide, clear or restyle the announcement channel, or set it to disappear. (H 2026-12-18)
-- GRP-18  Making a group MUST let you search your friends, tick the friend you came from, say when none match or you have none, and send a signed-out visitor to sign in. (H 2026-12-18)
+- GRP-18  Making a group MUST let you search your friends, tick the friend you came from, say when none match or you have none, and send a signed-out visitor to sign in. A friend already picked MUST stay picked when the search hides them. (H 2026-12-18)
 
 ## MSG — Messages
 
@@ -203,7 +203,8 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - UX-12  A sender's name above a group message MUST be at least 24 px to tap; no page MAY overflow sideways at 320 px wide with text at 150%. (D 2026-12-10)
 - UX-13  When the server refuses an act, the page MUST keep what was typed, and the control MUST be usable again. (H 2026-12-17)
 - UX-14  A switch the person turned MUST go back when the server refuses the change. (H 2026-12-17)
-- UX-15  Closing a menu, card or question by Escape or a tap outside MUST send nothing. (H 2026-12-17)
+- UX-15  Closing a menu, card or question by Escape or a tap outside MUST send nothing. Another key MUST leave it open. (H 2026-12-17, H 2026-12-18)
+- UX-16  A list to pick one from MUST show the chosen one, change nothing when it is pressed again, and when long be searchable ignoring accents and capitals. (H 2026-12-18)
 
 ## NOT — Notifications
 
@@ -227,11 +228,13 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 
 - CON-1  Contacts MUST be one page with two tabs (Bạn bè, Nhóm), a search above the list that matches a friend by name or Gom ID and a group by name, ignoring accents and capitals, and one "+" with two ways in: add a friend, make a group. A signed-out visitor MUST be sent to sign-in and back. (D 2026-11-24, D 2026-11-27)
 - CON-2  Each tab MUST open with "Gần đây" (the five talked with last, newest first, by their conversation's last message; a friend never written to is not in it) and then "Tất cả" (everyone A to Z, "Đ" under D, anything else under "#" last). With five or fewer there MUST be no "Gần đây", and a search MUST show only what matches, A to Z. (D 2026-11-24, D 2026-11-27)
-- CON-3  A friend MUST open on the right on a computer and as a page of its own on a phone (one entry of the history, so Back returns to the list), showing wallpaper, picture, name, ID and "Giới thiệu", with "Nhắn tin" and "Gọi", and apart from them "Xóa bạn" and "Chặn", each asking first. It MUST close when the person stops being a friend. (D 2026-11-25, D 2026-12-09) [assumed: shape taken from the page's tests, H to confirm]
+- CON-3  A friend MUST open on the right on a computer and as a page of its own on a phone (one entry of the history, so Back returns to the list), showing wallpaper, picture, name, ID and "Giới thiệu", with "Nhắn tin" and "Gọi", and apart from them "Xóa bạn" and "Chặn", each asking first. It MUST close when the person stops being a friend. The open friend MUST be marked in the list, the pane titled for what it holds, and the actions there even when the card cannot be loaded. It MUST NOT list groups in common. (D 2026-11-25, D 2026-12-09, H 2026-12-18) [assumed: shape taken from the page's tests, H to confirm]
 - CON-4  A row's menu MUST open from its "⋯", from a right-click, or from a finger held 500 ms (by a timer or the browser's own long press, whichever comes first, and only one menu). A friend's menu MUST offer "Nhắn tin", "Tạo nhóm với", "Xóa bạn" and "Chặn"; a group's "Nhắn tin", "Thông tin nhóm", mute or unmute (until turned back on) and "Rời nhóm". (D 2026-11-27, D 2026-11-29)
-- CON-5  A finger that moves more than 10 px MUST be taken as scrolling, not holding. The click that ends a hold MUST NOT close the menu it opened. A menu MUST sit beside its button on a computer (moved up to stay on the screen) and be a sheet on a phone; focus MUST go to the menu itself for a finger and to its first item for a mouse, and back to the "⋯" when it closes. (D 2026-11-27, D 2026-11-29)
-- CON-6  Leaving a group from Contacts MUST ask first, under its row; a leader with others MUST be told to hand over instead, with nothing to confirm. (D 2026-11-29)
+- CON-5  A finger that moves more than 10 px MUST be taken as scrolling, not holding. The click that ends a hold MUST NOT close the menu it opened. A menu MUST sit beside its button on a computer (moved up to stay on the screen) and be a sheet on a phone; focus MUST go to the menu itself for a finger and to its first item for a mouse, and back to the "⋯" when it closes. A screen reader MUST be told whether a menu is open. (D 2026-11-27, D 2026-11-29, H 2026-12-18)
+- CON-6  Leaving a group from Contacts MUST ask first, under its row; a leader with others MUST be told to hand over instead, with nothing to confirm. Choosing another tab MUST drop the question. (D 2026-11-29, H 2026-12-18)
 - CON-7  Adding a friend by ID MUST say what happened (a request was sent, or they are friends already) in the ID's lower case, clear the field, send nothing for an empty one, and show the person's own link with a way to copy it. Requests sent and people blocked MUST be listed folded, each with a way to withdraw or unblock. (D 2026-11-24, R1)
+- CON-8  Chats, Contacts and Settings MUST be the three places at the foot, with the one you are in lit. (H 2026-12-18)
+- CON-9  A section with nothing in it MUST be hidden, and with no friends yet the page MUST say so. (H 2026-12-18)
 
 ## MED — Pictures, files, stickers, emoji, video and sound
 
