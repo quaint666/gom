@@ -24,35 +24,35 @@ export interface ChoicesContext {
 
 /** The small questions about a conversation: how long to mute it, its colour and background, and whether to save an app file. */
 export function createChoices(page: Page, chat: ChoicesContext) {
-  const { root, api, deps, update, fail } = page;
+  const { root, api, deps, fail } = page;
   /** The conversation whose "for how long" choices are open, when its bell was tapped to mute it. */
-  let muting: string | null = null;
+  const muting$ = page.held<string | null>(null);
 
   /** The colour and background being chosen for a conversation (null: each person's own), from its info panel. */
-  let looking: { id: string; scope: 'me' | 'all'; tab: LookTab; palette: string | null; pattern: string | null; busy: boolean; error: Failure | null } | null = null;
+  const looking$ = page.held<{ id: string; scope: 'me' | 'all'; tab: LookTab; palette: string | null; pattern: string | null; busy: boolean; error: Failure | null } | null>(null);
   /** What a scope starts from: your own choice for you alone, or the shared one (null: follow the other: shared for you, each person's own for all). */
   const lookOf = (c: Conversation | undefined, scope: 'me' | 'all'): { palette: string | null; pattern: string | null } =>
     scope === 'me' ? { palette: c?.myPalette ?? null, pattern: c?.myPattern ?? null } : { palette: c?.palette ?? null, pattern: c?.pattern ?? null };
 
   /** An app file whose card was tapped: asked about before it is saved. */
-  let appFile: Attachment | null = null;
+  const appFile$ = page.held<Attachment | null>(null);
 
   /** The bell: one tap turns a muted conversation back on; otherwise it asks for how long. */
   function onBell(c: Conversation): void {
     if (chat.isMuted(c)) void setMuted(c, false, null);
-    else { muting = c.id; update(); }
+    else { muting$.value = c.id; }
   }
 
   const muteView = () => {
-    const c = muting === null ? undefined : chat.chats()?.find((x) => x.id === muting);
+    const c = muting$.value === null ? undefined : chat.chats()?.find((x) => x.id === muting$.value);
     if (c === undefined) return null;
-    const close = () => dismissDialog(root.querySelector('[data-mute-panel]'), () => { muting = null; update(); });
+    const close = () => dismissDialog(root.querySelector('[data-mute-panel]'), () => { muting$.value = null; });
     return (
       <dialog class="pcard mutes" aria-labelledby="mute-title" data-mute-panel="" data-modal="" onClose={close} onClick={outside(close)}
         onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); close(); } }}>
         <div class="pcard-head"><h2 id="mute-title">{say.common.mute}</h2><button class="ib" type="button" aria-label={say.common.close} onClick={close}>{icons.close()}</button></div>
         <ul class="info-list">{MUTE_CHOICES.map(([key, label, end]) => (
-          <li key={key}><button class="info-person" type="button" data-mute-for={key} onClick={() => { muting = null; void setMuted(c, true, end(deps.now())); }}>{label}</button></li>))}</ul>
+          <li key={key}><button class="info-person" type="button" data-mute-for={key} onClick={() => { muting$.value = null; void setMuted(c, true, end(deps.now())); }}>{label}</button></li>))}</ul>
       </dialog>
     );
   };
@@ -62,13 +62,13 @@ export function createChoices(page: Page, chat: ChoicesContext) {
    * dots and tiles are the same ones Settings shows. On a phone it is a sheet from the bottom, like the other dialogs.
    */
   const lookView = () => {
-    const l = looking;
+    const l = looking$.value;
     if (l === null) return null;
-    const close = () => dismissDialog(root.querySelector('[data-look-panel]'), () => { looking = null; update(); });
+    const close = () => dismissDialog(root.querySelector('[data-look-panel]'), () => { looking$.value = null; });
     const save = async () => {
-      l.busy = true; l.error = null; update();
+      l.busy = true; l.error = null;
       const result = l.scope === 'me' ? await api.setMyLook(l.id, l.palette, l.pattern) : await api.setLook(l.id, l.palette, l.pattern);
-      if (!result.ok) { l.busy = false; l.error = result; update(); return; }
+      if (!result.ok) { l.busy = false; l.error = result; return; }
       const c = chat.chats()?.find((x) => x.id === l.id);
       if (c !== undefined) { if (l.scope === 'me') { c.myPalette = l.palette; c.myPattern = l.pattern; } else { c.palette = l.palette; c.pattern = l.pattern; } }
       close();
@@ -78,10 +78,10 @@ export function createChoices(page: Page, chat: ChoicesContext) {
         onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); close(); } }}>
         <div class="pcard-head look-head"><h2 id="look-title">{say.chat.look}</h2><button class="ib" type="button" aria-label={say.common.close} onClick={close}>{icons.close()}</button></div>
         <Segmented<'me' | 'all'> name="look-scope" label={say.chat.lookScope} value={l.scope} options={[['me', say.chat.lookOnlyMe], ['all', say.chat.lookEveryone]]}
-          onChange={(scope) => { Object.assign(l, { scope }, lookOf(chat.chats()?.find((x) => x.id === l.id), scope)); update(); }} />
+          onChange={(scope) => { Object.assign(l, { scope }, lookOf(chat.chats()?.find((x) => x.id === l.id), scope)); }} />
         <p class="hint" id="look-note">{l.scope === 'me' ? say.chat.lookNoteMe : say.chat.lookNote}</p>
-        <LookPicker tab={l.tab} onTab={(tab) => { l.tab = tab; update(); }} palette={l.palette as Palette | null} pattern={l.pattern as Pattern | null} each={true}
-          {...(l.scope === 'me' ? { eachLabel: say.chat.lookFollow } : {})} onPalette={(chosen) => { l.palette = chosen; update(); }} onPattern={(chosen) => { l.pattern = chosen; update(); }} />
+        <LookPicker tab={l.tab} onTab={(tab) => { l.tab = tab; }} palette={l.palette as Palette | null} pattern={l.pattern as Pattern | null} each={true}
+          {...(l.scope === 'me' ? { eachLabel: say.chat.lookFollow } : {})} onPalette={(chosen) => { l.palette = chosen; }} onPattern={(chosen) => { l.pattern = chosen; }} />
         <ErrorBox failure={l.error} />
         <button class="btn" type="button" data-look-save="" disabled={l.busy} onClick={() => void save()}>{say.chat.lookSave}</button>
       </dialog>
@@ -90,9 +90,9 @@ export function createChoices(page: Page, chat: ChoicesContext) {
 
   /** The question before an app file is saved, in the one shape of Gom's questions. "Không" is the easy answer; "Vẫn tải" saves it as the card's link would have. */
   const appFileView = () => {
-    const a = appFile;
+    const a = appFile$.value;
     if (a === null) return null;
-    const close = () => dismissDialog(root.querySelector('[data-question]'), () => { appFile = null; update(); });
+    const close = () => dismissDialog(root.querySelector('[data-question]'), () => { appFile$.value = null; });
     const save = () => {
       const link = document.createElement('a');
       link.href = `/api/attachments/${a.id}`;
@@ -108,7 +108,6 @@ export function createChoices(page: Page, chat: ChoicesContext) {
     const before = { muted: c.muted, mutedUntil: c.mutedUntil };
     c.muted = muted;
     c.mutedUntil = until?.toISOString() ?? null;
-    update();
     const result = await api.setMute(c.id, muted, until?.toISOString());
     if (result.ok) return;
     Object.assign(c, before);
@@ -117,8 +116,8 @@ export function createChoices(page: Page, chat: ChoicesContext) {
 
   return {
     bell: onBell,
-    look(c: Conversation): void { looking = { id: c.id, scope: 'me', tab: 'colour', ...lookOf(c, 'me'), busy: false, error: null }; update(); },
-    askAppFile(a: Attachment): void { appFile = a; update(); },
+    look(c: Conversation): void { looking$.value = { id: c.id, scope: 'me', tab: 'colour', ...lookOf(c, 'me'), busy: false, error: null }; },
+    askAppFile(a: Attachment): void { appFile$.value = a; },
     muteView,
     lookView,
     appFileView,

@@ -39,7 +39,7 @@ export interface TrayContext {
 
 /** The pictures and files chosen for the next message: going up, being made smaller, failing and trying again. */
 export function createTray(page: Page, chat: TrayContext) {
-  const { api, deps, update } = page;
+  const { api, deps } = page;
   let trayKey = 0;
 
   /** What is chosen for the next message, above the box where it is written. */
@@ -54,7 +54,7 @@ export function createTray(page: Page, chat: TrayContext) {
           {i.state === 'uploading' || i.state === 'waiting' ? <progress max={1} value={i.state === 'waiting' ? 0 : i.progress} aria-label={say.chat.uploading(i.name)} /> : null}
           {i.state === 'failed' ? <div class="tray-err" role="alert">{i.error ? errorText(i.error) : say.chat.uploadFailed}
             <button class="btn secondary small" type="button" data-tray-retry="" onClick={() => retryTray(i.key)}>{say.common.retry}</button></div> : null}
-          <button class="ib tray-x" type="button" data-tray-remove="" aria-label={say.chat.removeFile(i.name)} onClick={() => { t.tray = t.tray.filter((x) => x.key !== i.key); update(); }}>{icons.close()}</button>
+          <button class="ib tray-x" type="button" data-tray-remove="" aria-label={say.chat.removeFile(i.name)} onClick={() => { t.tray = t.tray.filter((x) => x.key !== i.key); }}>{icons.close()}</button>
         </div>))}
     </div>
   );
@@ -67,7 +67,6 @@ export function createTray(page: Page, chat: TrayContext) {
     const room = most - t.tray.length;
     t.tray = [...t.tray, ...files.slice(0, Math.max(0, room)).map((file): TrayItem => ({ key: ++trayKey, name: file.name || say.chat.fileFallbackName, file, state: 'waiting', progress: 0 }))];
     if (files.length > room) { chat.note(tooManyAttachments(most)); }
-    update();
     pumpTray(id);
   }
 
@@ -102,9 +101,9 @@ export function createTray(page: Page, chat: TrayContext) {
    */
   const progressOf = (t: Thread, key: number) => (fraction: number): void => {
     const was = held(t, key);
-    if (was === undefined) return;
+    // Only a new step is kept, as each is one drawing of the page.
+    if (was === undefined || Math.floor(fraction * PROGRESS_STEPS) === Math.floor(was.progress * PROGRESS_STEPS)) return;
     change(t, key, { progress: fraction });
-    if (Math.floor(fraction * PROGRESS_STEPS) !== Math.floor(was.progress * PROGRESS_STEPS)) update();
   };
 
   async function uploadOne(id: string, t: Thread, key: number): Promise<void> {
@@ -114,7 +113,6 @@ export function createTray(page: Page, chat: TrayContext) {
       if (held(t, key) === undefined) { pumpTray(id); return; }
     }
     change(t, key, { state: 'uploading', progress: 0 });
-    update();
     const result = await api.upload(id, held(t, key)!.file!, progressOf(t, key));
     const item = held(t, key);
     if (item === undefined) { pumpTray(id); return; }   // taken out while it was going up
@@ -122,7 +120,6 @@ export function createTray(page: Page, chat: TrayContext) {
     if (result.ok && result.data.kind === 'video' && item.poster) await api.setPoster(result.data.id, item.poster);
     if (result.ok && item.voice) {
       t.tray = t.tray.filter((x) => x.key !== key);
-      update();
       pumpTray(id);
       await chat.post(id, { body: '', attachments: [result.data] });
       return;
@@ -130,7 +127,6 @@ export function createTray(page: Page, chat: TrayContext) {
     if (result.ok) change(t, key, { state: 'done', attachment: result.data, file: null, error: undefined });
     else if (result.error === 'unauthorized') { chat.signIn(); return; }
     else change(t, key, { state: 'failed', error: result });
-    update();
     pumpTray(id);
   }
 
@@ -143,7 +139,6 @@ export function createTray(page: Page, chat: TrayContext) {
   async function prepare(t: Thread, key: number): Promise<boolean> {
     const original = held(t, key)!.file!;
     change(t, key, { state: 'converting', progress: 0 });
-    update();
     let ready: PreparedVideo | null = null;
     try { ready = await deps.prepareVideo?.(original, progressOf(t, key), limits().videoBytes) ?? null; } catch { ready = null; }
     const file = ready === null ? original : new File([ready.video], mp4Name(original.name), { type: 'video/mp4' });
@@ -151,7 +146,6 @@ export function createTray(page: Page, chat: TrayContext) {
     if (file.size > limits().videoBytes) {
       // A retry tries the device again.
       change(t, key, { state: 'failed', error: { ok: false, status: 413, error: 'video_too_large' }, file: original, prepared: false, ...(preview === undefined ? {} : { preview }) });
-      update();
       return false;
     }
     change(t, key, { prepared: true, file, poster: ready?.poster ?? null, ...(preview === undefined ? {} : { preview }) });
@@ -163,7 +157,6 @@ export function createTray(page: Page, chat: TrayContext) {
     const item = t === null ? undefined : held(chat.thread(t), key);
     if (t === null || item === undefined || item.file === null) return;
     change(chat.thread(t), key, { state: 'waiting', error: undefined });
-    update();
     pumpTray(t);
   }
 
@@ -175,7 +168,6 @@ export function createTray(page: Page, chat: TrayContext) {
     voice(conversation: string, name: string, file: File): void {
       const t = chat.thread(conversation);
       t.tray = [...t.tray, { key: ++trayKey, name, file, state: 'waiting', progress: 0, voice: true }];
-      update();
       pumpTray(conversation);
     },
   };

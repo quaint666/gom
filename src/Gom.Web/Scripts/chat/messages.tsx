@@ -72,7 +72,7 @@ function pointAt(e: MouseEvent): { x: number; y: number } {
 
 /** The messages of a thread as they are drawn: bubbles, what they carry, calls, days and notices. */
 export function createMessages(page: Page, chat: MessagesContext) {
-  const { deps, update } = page;
+  const { deps } = page;
   /** What a quote or the reply bar says of a message: its words, or with none, what it carried. */
   const quoted = (r: Reply) => r.snippet !== '' && r.snippet !== null ? r.snippet
     : r.attachment === 'image' ? say.common.picture : r.attachment === 'video' ? say.common.video : r.attachment === 'file' ? say.common.file : '';
@@ -125,7 +125,7 @@ export function createMessages(page: Page, chat: MessagesContext) {
   }
 
   /** Moving pictures someone paused or played here; any other plays, unless the device asks for less motion. */
-  const movingChoice = new Map<string, boolean>();
+  const movingChoice = page.held.map<string, boolean>();
 
   const lessMotion = (): boolean => typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -149,13 +149,13 @@ export function createMessages(page: Page, chat: MessagesContext) {
         <button class="pic-open" type="button" data-pic={a.id} aria-label={say.chat.viewPicture(i + 1, of)} onClick={open}>
           <img src={moving ? `/api/attachments/${a.id}` : `/api/attachments/${a.id}/thumb`} alt={a.name} decoding="async" width={a.width ?? undefined} height={a.height ?? undefined} ref={(el) => reserve(el, a)} /></button>
         <button class="moving-toggle" type="button" data-moving-toggle="" aria-label={moving ? say.chat.pauseMoving : say.chat.playMoving}
-          onClick={() => { movingChoice.set(a.id, !moving); update(); }}>{moving ? icons.pause() : icons.play()}<span aria-hidden="true">GIF</span></button>
+          onClick={() => { movingChoice.set(a.id, !moving); }}>{moving ? icons.pause() : icons.play()}<span aria-hidden="true">GIF</span></button>
       </div>
     );
   };
 
   /** Videos that this browser could not play: shown as a card to download instead. */
-  const unplayable = new Set<string>();
+  const unplayable = page.held.set<string>();
 
   /**
    * A video in its message: the browser's own player, with its still picture (when its sender's device made one) and how long it is.
@@ -168,7 +168,7 @@ export function createMessages(page: Page, chat: MessagesContext) {
     : <div key={a.id} class="vid" data-video={a.id}>
         <video controls playsinline preload="metadata" src={`/api/attachments/${a.id}`} poster={`/api/attachments/${a.id}/thumb`}
           width={a.width ?? undefined} height={a.height ?? undefined} aria-label={say.chat.videoLabel(a.name, playLength(a.durationMs))} ref={(el) => reserve(el, a)}
-          onError={() => { unplayable.add(a.id); update(); }} />
+          onError={() => { unplayable.add(a.id); }} />
         {a.durationMs ? <span class="vid-len" aria-hidden="true">{playLength(a.durationMs)}</span> : null}</div>;
 
   /**

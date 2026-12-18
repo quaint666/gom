@@ -35,18 +35,18 @@ export interface ListMenuContext {
 
 /** The "..." menu of a conversation in the list (also by right-click or a long press), in groups that belong together: call and group; pin and move; colour and hidden words; unread and mute; then what ends or hides it (hide, block, leave, delete for you), in red where it is dangerous. */
 export function createListMenu(page: Page, chat: ListMenuContext) {
-  const { root, api, deps, update, fail } = page;
+  const { root, api, deps, fail } = page;
   /** The "..." menu of one conversation in the list; `confirming` while it asks before deleting the conversation for you, or before leaving a group. */
-  let rowMenu: { id: string; confirming: 'clear' | 'leave' | null; at?: { x: number; y: number } } | null = null;
+  const rowMenu$ = page.held<{ id: string; confirming: 'clear' | 'leave' | null; at?: { x: number; y: number } } | null>(null);
 
   /** The conversation just hidden, while "Hoàn tác" is offered (UNDO_HIDE_MS), and the timer that takes the offer away. */
-  let undoHide: { id: string; timer: number } | null = null;
+  const undoHide$ = page.held<{ id: string; timer: number } | null>(null);
 
   function openRowMenu(id: string, at: { x: number; y: number }): void {
-    if (rowMenu?.id === id) return;   // the press and the browser's own long-press event both ask; the first one opens it
+    if (rowMenu$.value?.id === id) return;   // the press and the browser's own long-press event both ask; the first one opens it
     chat.closeMenu();
-    rowMenu = { id, confirming: null, at: deps.coarsePointer() ? undefined : at };
-    update();
+    rowMenu$.value = { id, confirming: null, at: deps.coarsePointer() ? undefined : at };
+    page.flush();
     focusMenu(root.querySelector<HTMLElement>('[data-conversation-menu]'));
   }
 
@@ -78,9 +78,9 @@ export function createListMenu(page: Page, chat: ListMenuContext) {
   }
 
   function closeRowMenu(): void {
-    const id = rowMenu?.id;
-    rowMenu = null;
-    update();
+    const id = rowMenu$.value?.id;
+    rowMenu$.value = null;
+    page.flush();
     if (id !== undefined) root.querySelector<HTMLElement>(`[data-row-menu="${id}"]`)?.focus();
   }
 
@@ -95,7 +95,7 @@ export function createListMenu(page: Page, chat: ListMenuContext) {
     ) : (
       <>
         <p>{say.chat.leaveQ}</p><p class="hint">{ask.note}</p>
-        <div class="ask"><button class="btn small danger" type="button" data-confirm-leave="" onClick={() => { rowMenu = null; void chat.leaveGroup(c.id); }}>{say.common.leaveGroup}</button>
+        <div class="ask"><button class="btn small danger" type="button" data-confirm-leave="" onClick={() => { rowMenu$.value = null; void chat.leaveGroup(c.id); }}>{say.common.leaveGroup}</button>
           <button class="btn secondary small" type="button" data-cancel-leave="" onClick={closeRowMenu}>{say.chat.stay}</button></div>
       </>
     );
@@ -106,7 +106,7 @@ export function createListMenu(page: Page, chat: ListMenuContext) {
     const announce = c.kind === 'announce';
     return [
       [
-        chat.callable(c) ? <MenuItem attr="call-chat" icon={icons.call()} label={say.calls.callShort} run={() => { rowMenu = null; chat.call(c); }} /> : null,
+        chat.callable(c) ? <MenuItem attr="call-chat" icon={icons.call()} label={say.calls.callShort} run={() => { rowMenu$.value = null; chat.call(c); }} /> : null,
         friend === null ? null : <a class="mi" role="menuitem" href={`/groups/new?with=${encodeURIComponent(friend)}`} data-group-with="">{icons.users()}<span>{say.chat.groupWith(c.title)}</span></a>,
       ],
       [
@@ -115,25 +115,25 @@ export function createListMenu(page: Page, chat: ListMenuContext) {
         ...moves(c),
         unread ? <MenuItem attr="mark-read" icon={icons.checks()} label={say.chat.markRead} run={() => void markAllRead(c)} />
           : <MenuItem attr="mark-unread" icon={icons.unread()} label={say.chat.markUnread} run={() => void setMarkedUnread(c)} />,
-        chat.isMuted(c) ? <MenuItem attr="unmute-chat" icon={icons.bell()} label={say.common.unmute} run={() => { rowMenu = null; chat.bell(c); }} />
-          : <MenuItem attr="mute-chat" icon={icons.bellOff()} label={say.common.mute} run={() => { rowMenu = null; chat.bell(c); }} />,
+        chat.isMuted(c) ? <MenuItem attr="unmute-chat" icon={icons.bell()} label={say.common.unmute} run={() => { rowMenu$.value = null; chat.bell(c); }} />
+          : <MenuItem attr="mute-chat" icon={icons.bellOff()} label={say.common.mute} run={() => { rowMenu$.value = null; chat.bell(c); }} />,
       ],
       announce ? [] : [
-        <MenuItem attr="look-chat" icon={icons.palette()} label={say.chat.lookMenu} run={() => { rowMenu = null; chat.look(c); }} />,
+        <MenuItem attr="look-chat" icon={icons.palette()} label={say.chat.lookMenu} run={() => { rowMenu$.value = null; chat.look(c); }} />,
         <MenuItem attr="words-chat" icon={c.wordsHidden ? icons.unlock() : icons.lock()} label={c.wordsHidden ? say.chat.showWords : say.chat.hideWords} run={() => void rowAction(api.setWordsHidden(c.id, c.wordsHidden !== true))} />,
         c.hidden ? <MenuItem attr="unhide-chat" icon={icons.eye()} label={say.chat.unhide} run={() => void rowAction(api.setHidden(c.id, false))} />
           : <MenuItem attr="hide-chat" icon={icons.eyeOff()} label={say.chat.hide} run={() => void hideConversation(c)} />,
       ],
       announce ? [] : [
-        c.kind === 'direct' && c.peer !== null && !c.peer.deleted ? <MenuItem attr="block-chat" icon={icons.block()} label={say.common.block} run={() => { rowMenu = null; chat.askBlock(c.peer!.id); }} danger /> : null,
-        c.kind === 'group' ? <MenuItem attr="leave-chat" icon={icons.signOut()} label={say.common.leaveGroup} run={() => { rowMenu = { ...rowMenu!, confirming: 'leave' }; update(); root.querySelector<HTMLElement>('[data-confirm-leave], [data-cancel-leave]')?.focus(); }} danger /> : null,
-        <MenuItem attr="clear-chat" icon={icons.trash()} label={say.chat.clear} run={() => { rowMenu = { ...rowMenu!, confirming: 'clear' }; update(); root.querySelector<HTMLElement>('[data-confirm-clear]')?.focus(); }} danger />,
+        c.kind === 'direct' && c.peer !== null && !c.peer.deleted ? <MenuItem attr="block-chat" icon={icons.block()} label={say.common.block} run={() => { rowMenu$.value = null; chat.askBlock(c.peer!.id); }} danger /> : null,
+        c.kind === 'group' ? <MenuItem attr="leave-chat" icon={icons.signOut()} label={say.common.leaveGroup} run={() => { rowMenu$.value = { ...rowMenu$.value!, confirming: 'leave' }; page.flush(); root.querySelector<HTMLElement>('[data-confirm-leave], [data-cancel-leave]')?.focus(); }} danger /> : null,
+        <MenuItem attr="clear-chat" icon={icons.trash()} label={say.chat.clear} run={() => { rowMenu$.value = { ...rowMenu$.value!, confirming: 'clear' }; page.flush(); root.querySelector<HTMLElement>('[data-confirm-clear]')?.focus(); }} danger />,
       ],
     ].filter((items) => items.some((item) => item !== null)).map((items, i) => <div key={i} class="mi-group">{items}</div>);
   };
 
   const rowMenuView = () => {
-    const c = rowMenu === null ? undefined : chat.chat(rowMenu.id);
+    const c = rowMenu$.value === null ? undefined : chat.chat(rowMenu$.value.id);
     if (c === undefined) return null;
     const unread = c.unread > 0 || c.markedUnread === true;
     const friend = c.kind === 'direct' && c.peer !== null && !c.peer.deleted && c.peer.gomId ? c.peer.gomId : null;
@@ -142,13 +142,13 @@ export function createListMenu(page: Page, chat: ListMenuContext) {
         <div class="scrim" data-scrim="" onPointerDown={pressOnShade} onClick={() => { if (!endsHold()) dismissMenu(root, closeRowMenu); }} />
         <div class="menu" role="menu" tabIndex={-1} aria-label={say.chat.optionsFor(c.title)} data-conversation-menu=""
           onKeyDown={(e) => { if (e.key === 'Escape') dismissMenu(root, closeRowMenu); }}>
-          {rowMenu!.confirming === 'clear' ? (
+          {rowMenu$.value!.confirming === 'clear' ? (
             <>
               <p>{say.chat.clearQ}</p>
               <div class="ask"><button class="btn small" type="button" data-confirm-clear="" onClick={() => void clearConversation(c)}>{say.chat.deleteForMe}</button>
                 <button class="btn secondary small" type="button" data-cancel-clear="" onClick={closeRowMenu}>{say.common.cancel}</button></div>
             </>
-          ) : rowMenu!.confirming === 'leave' ? leaveAsking(c) : (
+          ) : rowMenu$.value!.confirming === 'leave' ? leaveAsking(c) : (
             <>
               <div class="items-grid">{groups(c, friend, unread)}</div>
               <button class="btn secondary small close-menu" type="button" data-close-row-menu="" onClick={() => dismissMenu(root, closeRowMenu)}>{say.common.close}</button>
@@ -172,11 +172,10 @@ export function createListMenu(page: Page, chat: ListMenuContext) {
 
   /** Each action: the server first, then the list as it now is (the other devices are told by the server). */
   async function rowAction(result: Promise<Result<void>>, after?: () => void): Promise<void> {
-    rowMenu = null;
-    update();
+    rowMenu$.value = null;
     const done = await result;
     if (!done.ok) {
-      if (done.error === 'pin_limit') { chat.note(say.chat.pinChatLimit); update(); }
+      if (done.error === 'pin_limit') { chat.note(say.chat.pinChatLimit); }
       else fail(done);
       return;
     }
@@ -202,19 +201,19 @@ export function createListMenu(page: Page, chat: ListMenuContext) {
 
   /** For a moment after hiding: "Hoàn tác", for the tap that was a mistake. */
   function offerUndoHide(id: string): void {
-    if (undoHide !== null) deps.timer.clear(undoHide.timer);
-    undoHide = { id, timer: deps.timer.set(() => { undoHide = null; update(); }, UNDO_HIDE_MS) };
+    if (undoHide$.value !== null) deps.timer.clear(undoHide$.value.timer);
+    undoHide$.value = { id, timer: deps.timer.set(() => { undoHide$.value = null; }, UNDO_HIDE_MS) };
   }
 
   function undoHiding(): void {
-    if (undoHide === null) return;
-    deps.timer.clear(undoHide.timer);
-    const { id } = undoHide;
-    undoHide = null;
+    if (undoHide$.value === null) return;
+    deps.timer.clear(undoHide$.value.timer);
+    const { id } = undoHide$.value;
+    undoHide$.value = null;
     void rowAction(api.setHidden(id, false));
   }
 
-  const undoView = () => undoHide === null ? null : (
+  const undoView = () => undoHide$.value === null ? null : (
     <div class="toast" role="status" data-undo-hide=""><span>{say.chat.hiddenToast}</span>
       <button class="btn secondary small" type="button" data-undo="" onClick={undoHiding}>{say.common.undo}</button></div>
   );
@@ -230,9 +229,9 @@ export function createListMenu(page: Page, chat: ListMenuContext) {
     view: rowMenuView,
     undoView,
     unhide,
-    isOpen: (): boolean => rowMenu !== null,
-    isOpenFor: (conversation: string): boolean => rowMenu?.id === conversation,
+    isOpen: (): boolean => rowMenu$.value !== null,
+    isOpenFor: (conversation: string): boolean => rowMenu$.value?.id === conversation,
     /** Where the open menu was asked for, for `menu.ts` to place it. */
-    at: (): { x: number; y: number } | undefined => rowMenu?.at,
+    at: (): { x: number; y: number } | undefined => rowMenu$.value?.at,
   };
 }

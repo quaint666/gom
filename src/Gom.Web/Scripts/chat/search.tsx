@@ -24,22 +24,22 @@ export interface SearchContext {
 
 /** Searching the open conversation, and going to a message: one found, pinned, quoted or pictured. */
 export function createSearch(page: Page, chat: SearchContext) {
-  const { root, api, deps, update, fail } = page;
-  let searching: { q: string; results: ChatMessage[] | null; asked: string; ticket: number } | null = null;
+  const { root, api, deps, fail } = page;
+  const searching$ = page.held<{ q: string; results: ChatMessage[] | null; asked: string; ticket: number } | null>(null);
 
-  let found: string | null = null;
+  const found$ = page.held<string | null>(null);
 
   let threadSearchTimer: number | null = null;
 
   /** Looking for words in this conversation: a field, and the messages that contain them, newest first. */
-  const searchPanel = (s: NonNullable<typeof searching>) => (
+  const searchPanel = (s: NonNullable<typeof searching$.value>) => (
     <div class="searchbar" role="search">
       <form data-search-form="" onSubmit={(e) => { e.preventDefault(); searchNow(); }}>
         <div class="searchfield input">{icons.search()}
           <input type="search" name="q" aria-label={say.chat.searchWords} placeholder={say.chat.searchMessages} autocomplete="off" maxlength={limits().searchChars} enterkeyhint="search"
             value={s.q} onInput={(e) => { s.q = e.currentTarget.value; searchSoon(s); }}
-            onKeyDown={(e) => { if (e.key === 'Escape') { searching = null; update(); } }} />
-          <button class="clear" type="button" data-close-search="" aria-label={say.chat.closeSearch} onClick={() => { searching = null; update(); }}>{icons.close()}</button>
+            onKeyDown={(e) => { if (e.key === 'Escape') { searching$.value = null; } }} />
+          <button class="clear" type="button" data-close-search="" aria-label={say.chat.closeSearch} onClick={() => { searching$.value = null; }}>{icons.close()}</button>
         </div>
       </form>
       {s.results === null ? null : s.results.length === 0
@@ -55,11 +55,11 @@ export function createSearch(page: Page, chat: SearchContext) {
   const marked = (runs: Run[]) => runs.map((r) => r.hit ? <mark>{r.text}</mark> : r.text);
 
   /** Searches the open conversation once typing pauses; emptied, the results go. A character or two waits for Enter. */
-  function searchSoon(s: NonNullable<typeof searching>): void {
+  function searchSoon(s: NonNullable<typeof searching$.value>): void {
     if (threadSearchTimer !== null) deps.timer.clear(threadSearchTimer);
     threadSearchTimer = null;
     const q = s.q.trim();
-    if (q === '') { s.ticket++; s.results = null; s.asked = ''; update(); return; }
+    if (q === '') { s.ticket++; s.results = null; s.asked = ''; return; }
     if ([...q].length < SEARCH_AS_YOU_TYPE_CHARS) return;
     threadSearchTimer = deps.timer.set(() => { threadSearchTimer = null; void runSearch(); }, SEARCH_WAIT_MS);
   }
@@ -72,19 +72,18 @@ export function createSearch(page: Page, chat: SearchContext) {
 
   async function runSearch(): Promise<void> {
     const open = chat.openId();
-    if (searching === null || open === null) return;
-    const s = searching;
+    if (searching$.value === null || open === null) return;
+    const s = searching$.value;
     const q = s.q.trim();
     if (q === '') return;
     // Only the newest question may fill the list: an older, slower answer is dropped.
     const ticket = ++s.ticket;
     s.asked = q;
     const result = await api.search(open, q);
-    if (searching !== s || s.ticket !== ticket) return;
+    if (searching$.value !== s || s.ticket !== ticket) return;
     if (!result.ok) { fail(result); return; }
     s.results = result.data.results;
     chat.clearError();
-    update();
   }
 
   /**
@@ -95,37 +94,37 @@ export function createSearch(page: Page, chat: SearchContext) {
     chat.closeInfoPage();
     const id = m.conversationId;
     const t = chat.thread(id);
-    searching = null;
+    searching$.value = null;
     if (!t.loaded) await chat.loadHistory(id);   // just opened from the list's search
     t.pinsOpen = false;
     t.stick = false;
     t.jump = false;
-    update();
+    page.flush();
     if (!t.messages.some((x) => x.id === m.id) && t.hasMore) await chat.loadOlder(id, m.id);   // further back than the server reaches in one jump: not found
-    found = m.id;
-    update();
+    found$.value = m.id;
+    page.flush();
     const box = root.querySelector<HTMLElement>('.msgs');
     const row = root.querySelector<HTMLElement>(`[data-msg="${m.id}"]`);
     if (box !== null && row !== null) chat.scrollWithin(box, row, 'center');
-    deps.timer.set(() => { if (found === m.id) { found = null; update(); } }, 2500);
+    deps.timer.set(() => { if (found$.value === m.id) { found$.value = null; } }, 2500);
   }
 
   return {
-    isOpen: (): boolean => searching !== null,
-    toggle(): void { if (searching === null) start(); else { searching = null; update(); } },
+    isOpen: (): boolean => searching$.value !== null,
+    toggle(): void { if (searching$.value === null) start(); else { searching$.value = null; } },
     /** Opens the field (keeping what is already asked) and puts the cursor in it. */
     start,
-    view: () => searching === null ? null : searching === null ? null : searchPanel(searching),
+    view: () => searching$.value === null ? null : searching$.value === null ? null : searchPanel(searching$.value),
     reveal,
     /** The message just gone to, marked for a moment. */
-    marks: (message: string): boolean => found === message,
+    marks: (message: string): boolean => found$.value === message,
     /** A message that is gone leaves the results. */
-    forget(message: string): void { if (searching?.results) searching.results = searching.results.filter((r) => r.id !== message); },
+    forget(message: string): void { if (searching$.value?.results) searching$.value.results = searching$.value.results.filter((r) => r.id !== message); },
   };
 
   function start(): void {
-    searching ??= { q: '', results: null, asked: '', ticket: 0 };
-    update();
+    searching$.value ??= { q: '', results: null, asked: '', ticket: 0 };
+    page.flush();
     root.querySelector<HTMLInputElement>('.searchbar input')?.focus();
   }
 }

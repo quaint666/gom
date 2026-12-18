@@ -184,6 +184,7 @@ describe('chat: friend requests', () => {
     expect(text(root.querySelector('[data-friend-notice]')!)).toContain('Lan muốn kết bạn với bạn');
     expect(text(root.querySelector('[data-requests]')!)).toBe('1');
     root.querySelector<HTMLButtonElement>('[data-friend-notice-do]')!.click();
+    await flush();
     expect(go).toHaveBeenCalledWith('/friends');
     expect(root.querySelector('[data-friend-notice]')).toBeNull();
   });
@@ -1280,8 +1281,10 @@ describe('chat: sending while the connection is bad', () => {
     const h = open();
     await flush();
     h.handlers().state(false);
+    await flush();
     expect(root.querySelector('.warn')).not.toBeNull();
     h.handlers().tooOld!();
+    await flush();
     expect(root.querySelector('.warn')).toBeNull();
   });
 
@@ -1762,6 +1765,7 @@ describe('chat: who has seen your message', () => {
     await flush();
 
     h.handlers().delivered!(C1, 'u-minh', 1);
+    await flush();
 
     expect(tick('id1')!.classList.contains('t-delivered')).toBe(true);
   });
@@ -8193,6 +8197,7 @@ describe('chat: sharing into Gom (the app)', () => {
     const field = root.querySelector<HTMLInputElement>('[data-share-search]')!;
     field.value = 'lan';
     field.dispatchEvent(new Event('input', { bubbles: true }));
+    await flush();
     expect(picks()).toEqual([C2]);
   });
 });

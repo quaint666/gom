@@ -33,10 +33,10 @@ export function createViewer(page: Page, chat: ViewerContext) {
    * The picture shown large, in which conversation. `local` is the message, for a picture still being sent (the server does not list
    * it yet): then the viewer steps only through that message's pictures.
    */
-  let viewer: { conversation: string; attachmentId: string; local: string | null } | null = null;
+  const viewer$ = page.held<{ conversation: string; attachmentId: string; local: string | null } | null>(null);
 
   /** The zoom of the picture the viewer shows (not of a video). */
-  const zoomer = createZoomer(() => viewer === null ? null : root.querySelector<HTMLElement>(`[data-viewer-slide="${viewer.attachmentId}"]`), () => update());
+  const zoomer = createZoomer(() => viewer$.value === null ? null : root.querySelector<HTMLElement>(`[data-viewer-slide="${viewer$.value.attachmentId}"]`), () => update());
 
   /** After the next draw, move the viewer's strip to the current picture, at once: on opening, on a step, or when pictures came in front. */
   let viewerSync = false;
@@ -45,7 +45,7 @@ export function createViewer(page: Page, chat: ViewerContext) {
    * The pictures the viewer steps through, oldest first: all of the conversation's that the side panel's list has (the list grows
    * as older pages are asked for), or, for a picture the list does not have (yet), only the pictures of its own message.
    */
-  function slidesOf(v: NonNullable<typeof viewer>): Slide[] {
+  function slidesOf(v: NonNullable<typeof viewer$.value>): Slide[] {
     const items = chat.media(v.conversation).image.items;
     if (v.local === null && items.some((i) => i.attachment.id === v.attachmentId)) {
       // The list is newest message first; a stable sort keeps the sender's order inside one message.
@@ -61,17 +61,15 @@ export function createViewer(page: Page, chat: ViewerContext) {
   /** Opens the viewer on a picture. A sent one is looked up in the conversation's list, so the viewer can go on to the other messages' pictures. */
   function openViewer(conversation: string, attachmentId: string, local: string | null): void {
     zoomer.reset();
-    viewer = { conversation, attachmentId, local };
+    viewer$.value = { conversation, attachmentId, local };
     viewerSync = true;
-    update();
     if (local === null) void findInList(conversation, attachmentId);
   }
 
   function closeViewer(): void {
     zoomer.reset();
-    viewer = null;
+    viewer$.value = null;
     viewerSync = false;
-    update();
   }
 
   /**
@@ -81,20 +79,20 @@ export function createViewer(page: Page, chat: ViewerContext) {
   async function findInList(conversation: string, attachmentId: string): Promise<void> {
     const list = chat.media(conversation).image;
     if (!list.loaded) await chat.loadMedia(conversation, 'image', false, attachmentId);
-    if (viewer?.attachmentId !== attachmentId || !list.hasMore || list.items.some((i) => i.attachment.id === attachmentId)) return;
+    if (viewer$.value?.attachmentId !== attachmentId || !list.hasMore || list.items.some((i) => i.attachment.id === attachmentId)) return;
     await chat.loadMedia(conversation, 'image', true, attachmentId);
   }
 
   /** Moves the viewer one picture back (-1) or on (1). At the oldest picture with older ones on the server, they are asked for first. */
   async function stepViewer(by: -1 | 1): Promise<void> {
-    if (viewer === null) return;
-    const v = viewer;
+    if (viewer$.value === null) return;
+    const v = viewer$.value;
     let slides = slidesOf(v);
     let i = slides.findIndex((s) => s.attachment.id === v.attachmentId);
     const list = chat.media(v.conversation).image;
     if (by < 0 && i === 0 && v.local === null && list.hasMore && slides.length === list.items.length) {
       await chat.loadMedia(v.conversation, 'image', true);
-      if (viewer !== v) return;
+      if (viewer$.value !== v) return;
       slides = slidesOf(v);
       i = slides.findIndex((s) => s.attachment.id === v.attachmentId);
     }
@@ -103,17 +101,15 @@ export function createViewer(page: Page, chat: ViewerContext) {
     zoomer.reset();
     v.attachmentId = next.attachment.id;
     viewerSync = true;
-    update();
   }
 
   /** A small picture in the strip under the viewer was chosen: that one, at once. At the oldest, older ones are asked for. */
   function jumpViewer(attachmentId: string): void {
-    const v = viewer;
+    const v = viewer$.value;
     if (v === null || v.attachmentId === attachmentId) return;
     zoomer.reset();
     v.attachmentId = attachmentId;
     viewerSync = true;
-    update();
     const list = chat.media(v.conversation).image;
     const slides = slidesOf(v);
     if (v.local === null && slides[0]?.attachment.id === attachmentId && list.hasMore && slides.length === list.items.length) void chat.loadMedia(v.conversation, 'image', true);
@@ -121,11 +117,11 @@ export function createViewer(page: Page, chat: ViewerContext) {
 
   /** Where the strip of pictures came to rest after a swipe: that picture is the current one. Near the oldest, older ones are asked for. */
   function onViewerSettle(track: HTMLElement): void {
-    const v = viewer;
+    const v = viewer$.value;
     if (v === null || track.clientWidth <= 0) return;
     const slides = slidesOf(v);
     const s = slides[Math.round(track.scrollLeft / track.clientWidth)];
-    if (s !== undefined && s.attachment.id !== v.attachmentId) { zoomer.reset(); v.attachmentId = s.attachment.id; update(); }
+    if (s !== undefined && s.attachment.id !== v.attachmentId) { zoomer.reset(); v.attachmentId = s.attachment.id; }
     const list = chat.media(v.conversation).image;
     if (v.local === null && slides[0]?.attachment.id === v.attachmentId && list.hasMore && slides.length === list.items.length) void chat.loadMedia(v.conversation, 'image', true);
   }
@@ -147,8 +143,8 @@ export function createViewer(page: Page, chat: ViewerContext) {
    * the arrows and the arrow keys step too.
    */
   const viewerView = () => {
-    if (viewer === null || chat.openId() === null || viewer.conversation !== chat.openId()) return null;
-    const v = viewer;
+    if (viewer$.value === null || chat.openId() === null || viewer$.value.conversation !== chat.openId()) return null;
+    const v = viewer$.value;
     const slides = slidesOf(v);
     const i = slides.findIndex((s) => s.attachment.id === v.attachmentId);
     const current = slides[i];
@@ -210,11 +206,11 @@ export function createViewer(page: Page, chat: ViewerContext) {
   /** After a draw: moves the strip to the current picture, if it was asked for. */
   function place(): void {
     const track = root.querySelector<HTMLElement>('[data-viewer-track]');
-    if (viewer === null || !viewerSync || track === null) return;
+    if (viewer$.value === null || !viewerSync || track === null) return;
     // The strip of small pictures (a computer's) keeps the current one in view.
     root.querySelector<HTMLElement>('[data-viewer-thumbs] [aria-current="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
     if (track.clientWidth <= 0) return;
-    const i = slidesOf(viewer).findIndex((s) => s.attachment.id === viewer!.attachmentId);
+    const i = slidesOf(viewer$.value).findIndex((s) => s.attachment.id === viewer$.value!.attachmentId);
     const left = Math.max(0, i) * track.clientWidth;
     track.scrollLeft = left;
     viewerSync = false;
@@ -226,8 +222,8 @@ export function createViewer(page: Page, chat: ViewerContext) {
     view: viewerView,
     place,
     /** The conversation whose pictures are shown, or null. */
-    conversation: (): string | null => viewer?.conversation ?? null,
+    conversation: (): string | null => viewer$.value?.conversation ?? null,
     /** Its pictures changed (one arrived, left or an older page came): the strip is placed again after the next draw. */
-    changed(conversation: string): void { if (viewer?.conversation === conversation) viewerSync = true; },
+    changed(conversation: string): void { if (viewer$.value?.conversation === conversation) viewerSync = true; },
   };
 }

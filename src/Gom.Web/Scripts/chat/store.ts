@@ -60,22 +60,23 @@ export interface Thread {
 }
 
 /** An object whose every name is a signal: read, it is followed; set to another value, whoever read it is drawn again. */
-function signalled<T extends object>(values: T): T {
+function signalled<T extends object>(values: T, changed: () => void): T {
   const out = {} as T;
   for (const key of Object.keys(values) as Array<keyof T>) {
     const held = signal(values[key]);
-    Object.defineProperty(out, key, { enumerable: true, get: () => held.value, set: (value: T[keyof T]) => { held.value = value; } });
+    Object.defineProperty(out, key, { enumerable: true, get: () => held.value, set: (value: T[keyof T]) => { if (Object.is(value, held.peek())) return; held.value = value; changed(); } });
   }
   return out;
 }
 
 /** A conversation not yet loaded, with the words kept for it. What only the sending and catching up count is plain. */
-export function createThread(draft: string): Thread {
+export function createThread(draft: string, changed: () => void = () => undefined): Thread {
   const drawn = signalled({
     messages: [], pending: [], hasMore: false, loading: false, loaded: false, reads: { enabled: false, seqs: new Map() }, delivered: new Map(),
-    lastReadAtOpen: 0, unreadAtOpen: 0, jump: false, below: 0, pins: [], pinsOpen: false, editing: null, draft, tray: [], replying: null, stick: true,
-  } as Omit<Thread, 'cursor' | 'flushing' | 'retryTimer' | 'failures' | 'attempts'>);
-  return Object.assign(drawn, { cursor: 0, flushing: false, retryTimer: null, failures: 0, attempts: new Map<string, number>() });
+    lastReadAtOpen: 0, unreadAtOpen: 0, jump: false, below: 0, pins: [], pinsOpen: false, editing: null, tray: [], replying: null, stick: true,
+  } as Omit<Thread, 'draft' | 'cursor' | 'flushing' | 'retryTimer' | 'failures' | 'attempts'>, changed);
+  // The words being typed are not drawn from: the field holds them, and a key pressed draws nothing by itself.
+  return Object.assign(drawn, { draft, cursor: 0, flushing: false, retryTimer: null, failures: 0, attempts: new Map<string, number>() });
 }
 
 /** What the page itself shows, apart from the conversations' own. */
@@ -106,11 +107,11 @@ export interface PageState {
   fresh: ReadonlySet<string>;
 }
 
-export function createPageState(from: { openId: string | null; infoOpen: boolean }): PageState {
+export function createPageState(from: { openId: string | null; infoOpen: boolean }, changed: () => void = () => undefined): PageState {
   return signalled<PageState>({
     me: null, chats: null, error: null, notice: '', offline: false, menu: null, infoPage: false, filter: '', friends: null,
     copyNote: null, people: new Map(), mentionAt: new Map(), fresh: new Set(), ...from,
-  });
+  }, changed);
 }
 
 /** Adds a message of yours that is on its way, after the others. */

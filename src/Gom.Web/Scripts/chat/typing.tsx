@@ -23,7 +23,7 @@ export interface TypingContext {
 export function createTyping(page: Page, chat: TypingContext) {
   const { deps, update } = page;
   /** Who is typing, per conversation, in the order they began (the line does not shuffle), each with the timer that ends it. */
-  const typers = new Map<string, Map<string, { name: string; timer: number }>>();
+  const typers = page.held.map<string, Map<string, { name: string; timer: number }>>();
 
   /** When this page last said that you are typing, per conversation. */
   const typedAt = new Map<string, number>();
