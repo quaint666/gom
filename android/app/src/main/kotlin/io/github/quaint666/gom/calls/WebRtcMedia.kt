@@ -7,7 +7,6 @@ import android.media.AudioAttributes
 import android.util.Log
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
@@ -120,7 +119,7 @@ private class RtcConnection(
     @Volatile private var theirCamera: VideoTrack? = null
     @Volatile private var theirScreen: VideoTrack? = null
 
-    /** The connection; replaced only before anything is sent, when its first offer or answer had no addresses (see [withAddresses]). */
+    /** The connection; replaced only before anything is sent, when its first offer or answer had no addresses (see [firstDescription]). */
     @Volatile private var pc: PeerConnection? = newPc()
 
     /** A connection carrying the microphone, whose news counts only while it is the one in use. */
@@ -306,13 +305,13 @@ private class RtcConnection(
             pc.restartIce()
             return local(pc, create { pc.createOffer(it, MediaConstraints()) })
         }
-        return withAddresses { pc -> local(pc, create { pc.createOffer(it, MediaConstraints()) }) }
+        return firstDescription { pc -> local(pc, create { pc.createOffer(it, MediaConstraints()) }) }
     }
 
     override suspend fun answer(offer: String): String {
         if (!taken("offer", offer)) return ""
         Log.i(CallLog.TAG, "offer there: ${CallLog.kinds(offer)}")
-        return withAddresses { pc ->
+        val make: suspend (PeerConnection) -> String = { pc ->
             set { pc.setRemoteDescription(it, SessionDescription(SessionDescription.Type.OFFER, offer)) }
             // The offer's video streams, in its order. Taken once for a connection: WebRTC's list, asked for again, disposes the
             // handles it gave before, the tracks on the screen with them.
@@ -323,27 +322,27 @@ private class RtcConnection(
             }
             local(pc, create { pc.createAnswer(it, MediaConstraints()) })
         }
+        // A later answer is made on the connection in use, which a new one must never replace.
+        val pc = pc ?: return ""
+        return if (pc.localDescription != null) make(pc) else firstDescription(make)
     }
 
     /**
-     * A call's first offer or answer, made by [make], with addresses in it. WebRTC learns the phone's networks only once a
-     * connection starts gathering, a few milliseconds late, and a connection that gathered before then has none and never gathers
-     * again: such an offer or answer is never sent. A new connection made a moment later, while the first still holds WebRTC's
-     * watch on the networks, makes it again; the first then goes.
+     * A call's first offer or answer, made by [make], with addresses in it, or "" when there is none to send ([withAddresses]). WebRTC
+     * learns the phone's networks only once a connection starts gathering, a few milliseconds late, and a connection that gathered
+     * before then has none and never gathers again. A new connection made a moment later, while the first still holds WebRTC's watch
+     * on the networks, makes it again; the first then goes.
      */
-    private suspend fun withAddresses(make: suspend (PeerConnection) -> String): String {
-        var sdp = make(pc ?: return "")
-        for (attempt in 2..ATTEMPTS) {
-            if (sdp.isEmpty() || CallLog.hasAddresses(sdp)) break
+    private suspend fun firstDescription(make: suspend (PeerConnection) -> String): String = withAddresses(ATTEMPTS, RETRY_MS,
+        first = { pc?.let { make(it) }.orEmpty() },
+        again = { attempt ->
             Log.i(CallLog.TAG, "no addresses yet, trying again ($attempt of $ATTEMPTS)")
-            delay(RETRY_MS)
             val old = pc
-            pc = newPc() ?: break
-            sdp = make(pc ?: break)
-            old?.dispose()
-        }
-        return sdp
-    }
+            pc = newPc()
+            val made = pc?.let { make(it) }
+            if (made != null) old?.dispose()
+            made
+        })
 
     override suspend fun accept(answer: String) {
         val pc = pc ?: return
@@ -415,7 +414,7 @@ private class RtcConnection(
     }
 
     private companion object {
-        /** Tries at an offer or answer with addresses, and the wait between them (see [withAddresses]). */
+        /** Tries at an offer or answer with addresses, and the wait between them (see [firstDescription]). */
         const val ATTEMPTS = 3
         const val RETRY_MS = 200L
 

@@ -47,6 +47,26 @@ class CallEngineTest {
         assertTrue("still here every 30 s", "alive" in s.server.asked)
     }
 
+    // Requirement: CAL-10
+    @Test
+    fun a_first_offer_or_answer_with_no_addresses_is_never_sent() = runTest {
+        val s = Setup(this)
+        s.connection.noAddresses = true
+        s.engine.start(chat, Peer("Minh"))
+        runCurrent()
+        assertEquals(listOf("servers $chat"), s.server.asked)
+        assertEquals(Ending.Failed, s.view!!.ending)
+
+        val d = Setup(this)
+        d.connection.noAddresses = true
+        d.server.get = Reply.Ok(info())
+        d.engine.ringing(id, chat, Peer("Minh"))
+        d.engine.answer()
+        runCurrent()
+        assertEquals(listOf("servers $id", "get"), d.server.asked)   // not declined either: another device may still answer
+        assertEquals(Ending.Failed, d.view!!.ending)
+    }
+
     // Requirement: CAL-25
     @Test
     fun a_refused_call_or_no_microphone_stays_until_closed() = runTest {

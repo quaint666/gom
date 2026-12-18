@@ -375,6 +375,7 @@ class CallEngine(
         show(c) { it.copy(screenPossible = servers.data.screen && connection.screenSlot) }
         val offer = connection.offer()
         if (!live(c)) return
+        if (offer.isEmpty()) { finish(c, Ending.Failed); return }   // no addresses to offer (CAL-10)
         val started = server.start(c.view.conversation, newId(), offer, c.view.videoCall && servers.data.video)
         if (started !is Reply.Ok) { if (live(c)) finish(c, Ending.Refused((started as Reply.Failed).error)); return }
         val call = started.data
@@ -414,6 +415,8 @@ class CallEngine(
         renewLater(c, servers.data.seconds)
         val answer = connection.answer(offer)
         if (!live(c)) return
+        // No addresses to answer with (CAL-10). Not declined: another of the person's devices may still answer.
+        if (answer.isEmpty()) { finish(c, Ending.Failed); return }
         show(c) { it.copy(peerCamera = info.data.peerCamera, peerScreen = info.data.peerScreen, screenPossible = servers.data.screen && connection.screenSlot) }
         possible(c, connection.picture)
         deadline(c)

@@ -37,6 +37,8 @@ internal class FakeServer : CallServer {
 internal class FakeConnection : Connection {
     val did = mutableListOf<String>()
     var offers = 0
+    /** No try at a first offer or answer found an address: there is none to send. */
+    var noAddresses = false
     /** The call has a video slot; whether a camera can be opened. */
     override var picture = false
     var hasCamera = true
@@ -51,8 +53,8 @@ internal class FakeConnection : Connection {
     override suspend fun unshare() { did += "unshare" }
     override var waitingForAnswer = false
     override val stable: Boolean get() = !waitingForAnswer
-    override suspend fun offer(restart: Boolean): String { offers++; waitingForAnswer = true; did += "offer${if (restart) " restart" else ""}"; return "v=0 offer$offers" }
-    override suspend fun answer(offer: String): String { did += "answer to $offer"; if ("video" in offer) picture = true; if ("screen" in offer) screenSlot = true; return "v=0 answer" }
+    override suspend fun offer(restart: Boolean): String { offers++; waitingForAnswer = true; did += "offer${if (restart) " restart" else ""}"; return if (noAddresses) "" else "v=0 offer$offers" }
+    override suspend fun answer(offer: String): String { did += "answer to $offer"; if ("video" in offer) picture = true; if ("screen" in offer) screenSlot = true; return if (noAddresses) "" else "v=0 answer" }
     override suspend fun accept(answer: String) { waitingForAnswer = false; did += "took $answer" }
     override fun servers(list: List<IceServer>) { did += "servers ${list.size}" }
     override fun mute(on: Boolean) { did += "mute $on" }
