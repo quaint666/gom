@@ -48,7 +48,7 @@ Without the package source: download the `.deb` or `.rpm` from the [latest relea
 | Part | What it is built with |
 |---|---|
 | Server | ASP.NET Core 10 (Kestrel) with raw WebSockets (no SignalR), EF Core 10 and Npgsql on PostgreSQL 19, SkiaSharp for pictures, QRCoder, OpenTelemetry metrics; one Docker image with a separate migration bundle |
-| Web | TypeScript with Preact, bundled by esbuild, several pages and one bundle; a service worker for the "no connection" page, kept files and notifications; mediabunny converts a picked video in the browser; tests with vitest and jsdom |
+| Web | TypeScript with Preact, bundled by esbuild, several pages and one bundle; a service worker for the "no connection" page, kept files and notifications; mediabunny converts a picked video in the browser; tests with vitest and jsdom, and in Chromium, Firefox and WebKit for what needs a real layout (`npm run test:browser`) |
 | Android | Kotlin 2.5 and Jetpack Compose around a WebView, Firebase Cloud Messaging, Android's call system (Telecom), WebRTC and OkHttp for calls, R8-shrunk release builds, minSdk 31; built by Gradle (AGP 9.5) on a build machine |
 | Linux | Electron 45 around the same pages, with a tray, notifications and a screen picker; packaged by electron-builder as a deb and an rpm, with an apt, dnf and pacman repository on GitHub Pages and an AUR package definition |
 | Calls and notifications | WebRTC with Cloudflare Realtime TURN, REST for the call steps; Web Push and Firebase Cloud Messaging for notifications (never retried, best effort) |

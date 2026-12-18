@@ -41,6 +41,10 @@ jobs:
       - name: Script tests
         working-directory: src/Gom.Web
         run: npm test
+      # Where the conversation is scrolled to needs a real layout, in each browser engine.
+      - name: Browser tests
+        working-directory: src/Gom.Web
+        run: npx playwright install --with-deps chromium firefox webkit && npm run test:browser
       - name: Tests and requirements agree
         run: node tools/check-requirements.mjs
       - name: Bundle builds

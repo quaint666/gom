@@ -1,119 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { avatarTone, clock } from '../Scripts/chat/model.js';
-import type { Attachment, ChatEvent, ChatMessage, Conversation } from '../Scripts/api.js';
+import type { Attachment, ChatMessage, Conversation } from '../Scripts/api.js';
+import type { ChatDeps } from '../Scripts/pages/chat.js';
 import type { Pusher, PushSupport } from '../Scripts/push.js';
-import type { LiveControl, LiveHandlers } from '../Scripts/chat/live.js';
-import { mountChat, type ChatDeps, type OutboxItem } from '../Scripts/pages/chat.js';
 import { STICKER_PACKS, STICKERS } from '../Scripts/stickers.js';
 import { inFront } from '../Scripts/ui.js';
 import { vi as vietnamese } from '../Scripts/strings/vi.js';
-import { fail, fakeApi, fill, flush, ok, text } from './helpers.js';
+import { C1, C2, NOW, at, chat, created, later, me, msg, recalled, startChat, withLast, type Harness } from './chat-harness.js';
+import { fail, fill, flush, ok, text } from './helpers.js';
 
 let root: HTMLElement;
 beforeEach(() => { root = document.createElement('div'); document.body.replaceChildren(root); });
 
-const me = { id: 'u-mom', gomId: 'mom', displayName: 'Mẹ', isOwner: false };
-const C1 = '11111111-1111-4111-8111-111111111111';
-const C2 = '22222222-2222-4222-8222-222222222222';
-const NOW = new Date(Date.UTC(2026, 11, 10, 12, 30));
-/** How far the page's clock has moved on from NOW (a test sets it to make time pass). */
-const later = { ms: 0 };
-const at = (hh: number, mm = 0) => new Date(Date.UTC(2026, 11, 10, hh, mm)).toISOString();
-
-const msg = (seq: number, from: 'mom' | 'minh', body = `m${seq}`, when = at(10, seq), conv = C1): ChatMessage => ({
-  id: `id${seq}`, seq, conversationId: conv, clientId: `cl${seq}`, sender: from === 'mom' ? { id: 'u-mom', displayName: 'Mẹ' } : { id: 'u-minh', displayName: 'Minh' }, body, createdAt: when,
-});
-const created = (m: ChatMessage): ChatEvent => ({ seq: m.seq, kind: 'created', message: m });
-const recalled = (m: ChatMessage, eventSeq: number): ChatEvent => ({ seq: eventSeq, kind: 'deleted', message: { ...m, body: '', deleted: true } });
-
-const chat = (id: string, name: string, extra: Partial<Conversation> = {}): Conversation => ({
-  id, kind: 'direct', title: name, peer: { id: `u-${name.toLowerCase()}`, gomId: name.toLowerCase(), displayName: name }, lastSeq: 0, lastReadSeq: 0, unread: 0, lastMessage: null, ...extra,
-});
-const withLast = (m: ChatMessage, extra: Partial<Conversation> = {}) =>
-  chat(m.conversationId, m.sender.displayName, { lastSeq: m.seq, lastMessage: { seq: m.seq, body: m.body, createdAt: m.createdAt, sender: m.sender }, ...extra });
-
-interface Harness {
-  api: ReturnType<typeof fakeApi>;
-  handlers: () => LiveHandlers;
-  live: { start: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn>; sync: ReturnType<typeof vi.fn>; typing: ReturnType<typeof vi.fn>; retryNow: ReturnType<typeof vi.fn> };
-  nav: { path: string; push: ReturnType<typeof vi.fn>; replace: ReturnType<typeof vi.fn>; back: ReturnType<typeof vi.fn<() => void>>; pop: () => void; history: string[] };
-  go: ReturnType<typeof vi.fn>;
-  visible: { value: boolean };
-  coarse: { value: boolean };
-  timers: { ms: number; fn: () => void; live: boolean }[];
-  outbox: { items: OutboxItem[]; saves: number };
-  notes: ReturnType<typeof vi.fn>;
-  /** The words kept for a reload, as "<gomId>:<conversation>" → words. */
-  drafts: Map<string, string>;
-  /** The page's answer to "would a reload lose something?", once it has handed it over. */
-  busy: () => boolean;
-}
-
-function start(opts: { lastSeq?: Record<string, number>; outbox?: Harness['outbox']['items']; path?: string; chats?: Conversation[]; history?: Record<string, ChatMessage[]>; hasMore?: boolean; api?: Record<string, unknown>; pusher?: Pusher; prepareVideo?: ChatDeps['prepareVideo']; recordVoice?: ChatDeps['recordVoice']; drafts?: Map<string, string>; keyboardImages?: ChatDeps['keyboardImages']; shares?: ChatDeps['shares']; calls?: ChatDeps['calls']; viewing?: ChatDeps['viewing']; desktop?: ChatDeps['desktop'] } = {}): Harness {
-  const history = opts.history ?? {};
-  later.ms = 0;
-  const api = fakeApi({
-    me: vi.fn(async () => ok(me)),
-    // A fresh copy each time, as a real server gives: the page changes what it is handed.
-    conversations: vi.fn(async () => ok(structuredClone(opts.chats ?? []))),
-    history: vi.fn(async (id: string) => ok({ messages: [...(history[id] ?? [])].reverse(), hasMore: opts.hasMore ?? false, lastSeq: opts.lastSeq?.[id] ?? Math.max(0, ...(history[id] ?? []).map((m) => m.seq)) })),
-    ...(opts.api ?? {}),
-  });
-  let captured: LiveHandlers | null = null;
-  const live = { start: vi.fn(), stop: vi.fn(), sync: vi.fn(), typing: vi.fn(), retryNow: vi.fn() };
-  let popCallback: () => void = () => undefined;
-  // Like the browser's history: the path is location.pathname (no #part), and going back fires the pop handler.
-  const nav = {
-    path: opts.path ?? '/',
-    history: [opts.path ?? '/'],
-    push: vi.fn((p: string) => { nav.history.push(p); nav.path = p.split('#')[0]!; }),
-    replace: vi.fn((p: string) => { nav.history[nav.history.length - 1] = p; nav.path = p.split('#')[0]!; }),
-    back: vi.fn(() => { nav.history.pop(); nav.path = (nav.history.at(-1) ?? '/').split('#')[0]!; popCallback(); }),
-    pop: () => popCallback(),
-  };
-  const notes = vi.fn();
-  const visible = { value: true };
-  const coarse = { value: false };
-  const go = vi.fn();
-  let n = 0;
-  const timers: Harness['timers'] = [];
-  const outbox: Harness['outbox'] = { items: opts.outbox ?? [], saves: 0 };
-  const drafts = opts.drafts ?? new Map<string, string>();
-  let busy: () => boolean = () => { throw new Error('not handed over'); };
-  const deps: ChatDeps = {
-    drafts: (gomId) => ({
-      load: (c) => drafts.get(`${gomId}:${c}`) ?? '',
-      save: (c, words) => { if (words === '') drafts.delete(`${gomId}:${c}`); else drafts.set(`${gomId}:${c}`, words); },
-    }),
-    holdReload: (check) => { busy = check; },
-    timer: {
-      set: (fn, ms) => {
-        const entry = { ms, live: true, fn: () => { if (!entry.live) return; entry.live = false; fn(); } };
-        timers.push(entry);
-        return timers.length;
-      },
-      clear: (id) => { const t = timers[id - 1]; if (t) t.live = false; },
-    },
-    outbox: () => ({ load: () => outbox.items.map((i) => ({ ...i })), save: (items) => { outbox.items = items.map((i) => ({ ...i })); outbox.saves++; } }),
-    live: (h) => { captured = h; return live as unknown as LiveControl; },
-    nav: { path: () => nav.path, push: nav.push, replace: nav.replace, back: nav.back, onPop: (cb) => { popCallback = cb; } },
-    now: () => new Date(NOW.getTime() + later.ms),
-    newId: () => `new-${++n}`,
-    coarsePointer: () => coarse.value,
-    visible: () => visible.value,
-    clearNotifications: notes,
-    ...(opts.pusher ? { pusher: opts.pusher } : {}),
-    ...(opts.prepareVideo ? { prepareVideo: opts.prepareVideo } : {}),
-    ...(opts.recordVoice ? { recordVoice: opts.recordVoice } : {}),
-    ...(opts.keyboardImages ? { keyboardImages: opts.keyboardImages } : {}),
-    ...(opts.shares ? { shares: opts.shares } : {}),
-    ...(opts.calls ? { calls: opts.calls } : {}),
-    ...(opts.viewing ? { viewing: opts.viewing } : {}),
-    ...(opts.desktop ? { desktop: opts.desktop } : {}),
-  };
-  mountChat(root, api, go, deps);
-  return { api, handlers: () => captured!, live, nav, go, visible, coarse, timers, outbox, notes, drafts, busy: () => busy() };
-}
+const start = (opts: Parameters<typeof startChat>[1] = {}) => startChat(root, opts);
 
 const rows = () => [...root.querySelectorAll<HTMLElement>('[data-chat]')];
 /** Opens a row of the information panel (pictures and files, disappearing messages) inside it. */
