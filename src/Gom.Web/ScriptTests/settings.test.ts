@@ -43,7 +43,7 @@ describe('settings: where a refusal is said', () => {
     await flush();
   };
 
-  it('is the open part, not the menu a phone has put away, and is brought into view', async () => {
+  it('SET-1: is the open part, not the menu a phone has put away, and is brought into view', async () => {
     const into = vi.fn();
     Element.prototype.scrollIntoView = into;
     await refuse('/settings/profile');
@@ -54,7 +54,7 @@ describe('settings: where a refusal is said', () => {
     delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
   });
 
-  it('is the menu while no part is open (a wide screen shows both)', async () => {
+  it('SET-1: is the menu while no part is open (a wide screen shows both)', async () => {
     await refuse('/settings');
     expect(text(root.querySelector('.settings-menu [role="alert"]')!)).toContain('200 ký tự');
     expect(root.querySelector('.settings-pane > .page > [role="alert"]')).toBeNull();
@@ -62,7 +62,7 @@ describe('settings: where a refusal is said', () => {
 });
 
 describe('settings: the parts and their addresses', () => {
-  it('has the three places at the foot of the menu with Settings lit', async () => {
+  it('CON-8: has the three places at the foot of the menu with Settings lit', async () => {
     mountSettings(root, api(), vi.fn(), undefined, undefined, fakeNav('/settings'));
     await flush();
     expect(root.querySelector('.settings-menu .tabbar [aria-current="page"]')!.getAttribute('href')).toBe('/settings');
@@ -90,7 +90,7 @@ describe('settings: the parts and their addresses', () => {
     expect(open()).toBe('');
   });
 
-  it('heads the profile card with your cover, or the plain tint when you have none, with your picture and name under it', async () => {
+  it('SET-13: heads the profile card with your cover, or the plain tint when you have none, with your picture and name under it', async () => {
     mountSettings(root, api(), vi.fn());
     await flush();
     expect(root.querySelector('[data-profile] [data-profile-cover] svg.pf-cover')).not.toBeNull();
@@ -103,7 +103,7 @@ describe('settings: the parts and their addresses', () => {
     expect(other.querySelector('[data-profile] [data-profile-cover] img')!.getAttribute('src')).toBe('/api/covers/cv7');
   });
 
-  it('the bar\'s back arrow goes one step back like the phone\'s back button, with no page load (a part opened from the menu)', async () => {
+  it('SET-1: the bar\'s back arrow goes one step back like the phone\'s back button, with no page load (a part opened from the menu)', async () => {
     const nav = fakeNav('/settings');
     mountSettings(root, api(), vi.fn(), undefined, undefined, nav);
     await flush();
@@ -120,7 +120,7 @@ describe('settings: the parts and their addresses', () => {
     back.mockRestore();
   });
 
-  it('the back arrow of a part opened by its address leads to the menu in place', async () => {
+  it('SET-1: the back arrow of a part opened by its address leads to the menu in place', async () => {
     const nav = fakeNav('/settings/privacy');
     mountSettings(root, api(), vi.fn(), undefined, undefined, nav);
     await flush();
@@ -152,7 +152,7 @@ describe('settings: the parts and their addresses', () => {
     expect(open()).toBe('');
   });
 
-  it('has a slider for how dark the dark is: drawn at once, kept for the device, and off while pure black is on', async () => {
+  it('SET-5: has a slider for how dark the dark is: drawn at once, kept for the device, and off while pure black is on', async () => {
     localStorage.clear();
     mountSettings(root, api(), vi.fn(), undefined, undefined, fakeNav('/settings/appearance'));
     await flush();
@@ -169,6 +169,7 @@ describe('settings: the parts and their addresses', () => {
     await flush();
   });
 
+  // no requirement: layout and look, from design/design-notes.md
   it('keeps the open part while the view fades out to another tab (the address no longer Settings)', async () => {
     const nav = fakeNav('/settings/appearance');
     mountSettings(root, api(), vi.fn(), undefined, undefined, nav);
@@ -180,7 +181,7 @@ describe('settings: the parts and their addresses', () => {
     expect(open()).toBe('appearance');
   });
 
-  it('leaves a click with a modifier key to the browser (a new tab)', async () => {
+  it('PLT-3: leaves a click with a modifier key to the browser (a new tab)', async () => {
     const nav = fakeNav('/settings');
     mountSettings(root, api(), vi.fn(), undefined, undefined, nav);
     await flush();
@@ -238,6 +239,7 @@ describe('settings: the parts and their addresses', () => {
     expect(line('requests')).toContain('Đang mở, không ai chờ');
   });
 
+  // no requirement: how the page redraws
   it("does not open the group chooser of the invites by itself when something on the page changes (after a revoke, say)", async () => {
     const a = api({
       me: vi.fn(async () => ok({ ...me, isOwner: true })),
@@ -307,7 +309,7 @@ describe('settings: reloading Gom', () => {
     }
   });
 
-  it('has a row under the version that names the latest release and opens the page, with its own icon', async () => {
+  it('SET-11: has a row under the version that names the latest release and opens the page, with its own icon', async () => {
     mountSettings(root, api(), vi.fn(), undefined, undefined, fakeNav('/settings'), { version: '1.3.0', source: 'https://github.com/quaint666/gom', reload: vi.fn() });
     await flush();
     const row = root.querySelector<HTMLAnchorElement>('[data-whats-new-link]')!;
@@ -318,7 +320,7 @@ describe('settings: reloading Gom', () => {
     expect(row.querySelector('.lead-i')!.innerHTML).not.toBe(root.querySelector('[data-source-link] .lead-i')!.innerHTML);
   });
 
-  it('keeps the source-code row with the other links about Gom, after the setup guide and the policy', async () => {
+  it('SET-11: keeps the source-code row with the other links about Gom, after the setup guide and the policy', async () => {
     mountSettings(root, api(), vi.fn(), undefined, undefined, fakeNav('/settings'), { version: '1.3.0', source: 'https://github.com/quaint666/gom', reload: vi.fn() });
     await flush();
     const group = root.querySelector('[data-help-link]')!.closest('ul')!;
@@ -326,14 +328,14 @@ describe('settings: reloading Gom', () => {
       .toEqual(['help', 'policy', 'source']);
   });
 
-  it('has no source row when none is configured, and no app version in a browser', async () => {
+  it('SET-11: has no source row when none is configured, and no app version in a browser', async () => {
     mountSettings(root, api(), vi.fn(), undefined, undefined, fakeNav('/settings'), { version: '1.4.2', source: '', reload: vi.fn() });
     await flush();
     expect(root.querySelector('[data-source-link]')).toBeNull();
     expect(text(root.querySelector('[data-versions]')!)).not.toContain('ứng dụng');
   });
 
-  it('says only "get the latest" without a version, and has no row when the page gives no way to reload', async () => {
+  it('SET-11: says only "get the latest" without a version, and has no row when the page gives no way to reload', async () => {
     mountSettings(root, api(), vi.fn(), undefined, undefined, fakeNav('/settings'), { version: null, reload: vi.fn() });
     await flush();
     expect(text(root.querySelector('[data-reload-app]')!)).toContain('Lấy bản mới nhất');
@@ -412,7 +414,7 @@ describe('settings: inside the parts', () => {
     expect(root.querySelector('[data-blocked-none]')).not.toBeNull();
   });
 
-  it('shows the Gom ID and copies the friend link from Hồ sơ', async () => {
+  it('SET-13: shows the Gom ID and copies the friend link from Hồ sơ', async () => {
     const writeText = vi.fn(async () => undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     mountSettings(root, api(), vi.fn(), undefined, undefined, fakeNav('/settings/profile'));
@@ -426,7 +428,7 @@ describe('settings: inside the parts', () => {
     expect(text(part)).toContain('Đã sao chép');
   });
 
-  it('keeps deleting the account closed until it is asked for', async () => {
+  it('SET-8: keeps deleting the account closed until it is asked for', async () => {
     mountSettings(root, api(), vi.fn(), undefined, undefined, fakeNav('/settings/account'));
     await flush();
     const zone = root.querySelector<HTMLDetailsElement>('[data-delete-zone]')!;
@@ -434,7 +436,7 @@ describe('settings: inside the parts', () => {
     expect(text(zone.querySelector('summary')!)).toBe('Xóa tài khoản…');
   });
 
-  it('goes back to the same part after changing the language', async () => {
+  it('SET-1: goes back to the same part after changing the language', async () => {
     const go = vi.fn();
     mountSettings(root, api({ setLanguage: vi.fn(async () => ok(undefined)) }), go, undefined, undefined, fakeNav('/settings/appearance'));
     await flush();
@@ -475,7 +477,7 @@ describe('settings: two-step sign-in', () => {
     expect(text(card().querySelector('[data-two-step-status]')!)).toBe('Đã bật xác minh hai bước.');
   });
 
-  it('on a phone opens the authenticator app first, with the QR code (for another phone) folded away and the key still shown', async () => {
+  it('ACC-11: on a phone opens the authenticator app first, with the QR code (for another phone) folded away and the key still shown', async () => {
     const real = window.matchMedia;
     window.matchMedia = ((q: string) => ({ matches: q === '(pointer: coarse)', media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as unknown as typeof window.matchMedia;
     try {

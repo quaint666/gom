@@ -24,7 +24,7 @@ describe('stickers', () => {
     expect(pictures).toEqual([...STICKERS, ...NOT_OFFERED].sort());
   });
 
-  it('never offer two stickers with the same picture, and each flag Noto draws with another region\'s is hidden behind that one', () => {
+  it('MED-25: never offer two stickers with the same picture, and each flag Noto draws with another region\'s is hidden behind that one', () => {
     const picture = (code: string) => PICTURES.get(code)!;
     const seen = new Map<string, string>();
     const shared = STICKERS.flatMap((code) => { const svg = picture(code); const other = seen.get(svg); seen.set(svg, code); return other === undefined ? [] : [`${other} = ${code}`]; });
@@ -39,7 +39,7 @@ describe('stickers', () => {
     }
   });
 
-  it('are coded by code points in hex, four digits at least, without the variation selector', () => {
+  it('MED-25: are coded by code points in hex, four digits at least, without the variation selector', () => {
     expect(stickerCode('😀')).toBe('1f600');
     expect(stickerCode('❤️')).toBe('2764');
     expect(stickerCode('#️⃣')).toBe('0023_20e3');
@@ -54,13 +54,13 @@ describe('stickers', () => {
     for (const code of first48) expect(STICKERS, code).toContain(code);
   });
 
-  it('are named by the emoji they show', () => {
+  it('MED-25: are named by the emoji they show', () => {
     expect(stickerName('1f602')).toBe('😂');
     expect(stickerName('2764')).toBe('❤');
     expect(stickerName('1f1fb_1f1f3')).toBe('🇻🇳');
   });
 
-  it('have every flag of the emoji list but the thirteen flags not offered, in Unicode\'s order, and England\'s fits the database column (48)', () => {
+  it('MED-25: have every flag of the emoji list but the thirteen flags not offered, in Unicode\'s order, and England\'s fits the database column (48)', () => {
     const flags = STICKER_PACKS.find((p) => p.key === 'flags')!.codes;
     expect(flags).toHaveLength(256);
     expect(NOT_OFFERED).toHaveLength(15);
@@ -73,13 +73,13 @@ describe('stickers', () => {
     expect(Math.max(...STICKERS.map((c) => c.length))).toBeLessThanOrEqual(48);
   });
 
-  it('forget a sticker no longer offered from "Gần đây"', () => {
+  it('MED-24: forget a sticker no longer offered from "Gần đây"', () => {
     rememberSticker('1f1fa_1f1f2');
     rememberSticker('1f1fa_1f1f8');
     expect(recentStickers()).toEqual(['1f1fa_1f1f8']);
   });
 
-  it('remember at most 8 sent last, newest first, and ignore anything else found in storage', () => {
+  it('MED-24: remember at most 8 sent last, newest first, and ignore anything else found in storage', () => {
     for (const code of STICKERS.slice(0, 10)) rememberSticker(code);
     expect(recentStickers()).toEqual(STICKERS.slice(2, 10).reverse());
     localStorage.setItem('gom-stickers-recent', JSON.stringify(['1f602', 'evil', 5, '../x']));
@@ -88,7 +88,7 @@ describe('stickers', () => {
     expect(recentStickers()).toEqual([]);
   });
 
-  it("draw the owner's stickers from the server, unnamed, and remember them among those sent lately", () => {
+  it("MED-24: draw the owner's stickers from the server, unnamed, and remember them among those sent lately", () => {
     const code = 'c-0f8fad5bd9cb469fa16570867728950e';
     expect(isCustomSticker(code)).toBe(true);
     expect(isCustomSticker('c-../../x')).toBe(false);

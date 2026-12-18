@@ -45,7 +45,7 @@ const fireTimer = () => { const t = timers.shift()!; t.fn(); };
 beforeEach(() => { FakeSocket.all = []; timers = []; nextTimer = 0; clock = 0; watchers = []; });
 
 describe('live socket', () => {
-  it('connects, and is "connected" only once the server says ready', () => {
+  it('DLV-6: connects, and is "connected" only once the server says ready', () => {
     const h = handlers();
     createLive('ws://x/ws', h, deps()).start();
     expect(last().url).toBe('ws://x/ws');
@@ -64,7 +64,7 @@ describe('live socket', () => {
     expect(timers).toHaveLength(0);
   });
 
-  it('passes on the version the server names when ready, and nothing when it names none', () => {
+  it('PLT-6: passes on the version the server names when ready, and nothing when it names none', () => {
     const h = { ...handlers(), version: vi.fn() };
     createLive('ws://x/ws', h, deps()).start();
     last().accept();
@@ -77,7 +77,7 @@ describe('live socket', () => {
     expect(h.version).toHaveBeenCalledWith('bf066b7453');
   });
 
-  it('tells the page which catch-up was turned away as too fast, and ignores other error frames', () => {
+  it('DLV-7: tells the page which catch-up was turned away as too fast, and ignores other error frames', () => {
     const h = handlers();
     createLive('ws://x/ws', h, deps()).start();
     last().accept(); last().say({ t: 'ready' });
@@ -90,6 +90,7 @@ describe('live socket', () => {
     expect(h.slow).toHaveBeenCalledTimes(1);
   });
 
+  // no requirement: how the page reads and writes what goes to the server or an app
   it('passes live events and sync pages on, and ignores rubbish', () => {
     const h = handlers();
     createLive('ws://x/ws', h, deps()).start();
@@ -106,6 +107,7 @@ describe('live socket', () => {
     expect(h.events).toHaveBeenCalledWith('c1', [event], true);
   });
 
+  // no requirement: how the page reads and writes what goes to the server or an app
   it('tells the page how far someone has read', () => {
     const h = handlers();
     createLive('ws://x/ws', h, deps()).start();
@@ -117,6 +119,7 @@ describe('live socket', () => {
     expect(h.read).toHaveBeenCalledWith('c1', 'u-lan', 7);
   });
 
+  // no requirement: how the page reads and writes what goes to the server or an app
   it('tells the page which message you deleted for yourself on another device', () => {
     const h = handlers();
     createLive('ws://x/ws', h, deps()).start();
@@ -128,6 +131,7 @@ describe('live socket', () => {
     expect(h.hidden).toHaveBeenCalledWith('c1', 'msg-9');
   });
 
+  // no requirement: how the page reads and writes what goes to the server or an app
   it('tells the page which conversation you deleted for yourself on another device, and up to where', () => {
     const h = handlers();
     createLive('ws://x/ws', h, deps()).start();
@@ -139,6 +143,7 @@ describe('live socket', () => {
     expect(h.cleared).toHaveBeenCalledWith('c1', 12);
   });
 
+  // no requirement: how the page reads and writes what goes to the server or an app
   it('tells the page when its list of conversations changed', () => {
     const h = handlers();
     createLive('ws://x/ws', h, deps()).start();
@@ -147,6 +152,7 @@ describe('live socket', () => {
     expect(h.conversations).toHaveBeenCalledOnce();
   });
 
+  // no requirement: how the page reads and writes what goes to the server or an app
   it('tells the page when its friends or friend requests changed', () => {
     const h = handlers();
     createLive('ws://x/ws', h, deps()).start();
@@ -156,6 +162,7 @@ describe('live socket', () => {
     expect(h.conversations).not.toHaveBeenCalled();
   });
 
+  // no requirement: how the page reads and writes what goes to the server or an app
   it('asks for what it missed with a sync frame, only while open', () => {
     const live = createLive('ws://x/ws', handlers(), deps());
     live.start();
@@ -166,6 +173,7 @@ describe('live socket', () => {
     expect(last().sent.map((s) => JSON.parse(s))).toEqual([{ t: 'sync', c: 'c1', after: 5 }]);
   });
 
+  // no requirement: how the page reads and writes what goes to the server or an app
   it('tells the page who is typing where, and ignores a typing frame that lacks a part', () => {
     const h = handlers();
     createLive('ws://x/ws', h, deps()).start();
@@ -178,6 +186,7 @@ describe('live socket', () => {
     expect(h.typing).toHaveBeenCalledWith('c1', 'u1', 'Bảo');
   });
 
+  // no requirement: how the page reads and writes what goes to the server or an app
   it('says that you are typing with a typing frame, only while open', () => {
     const live = createLive('ws://x/ws', handlers(), deps());
     live.start();
@@ -236,7 +245,7 @@ describe('live socket', () => {
     expect(timers).toEqual([]);
   });
 
-  it('ignores a late second close from a socket it already gave up on', () => {
+  it('DLV-6: ignores a late second close from a socket it already gave up on', () => {
     const h = handlers();
     createLive('ws://x/ws', h, deps()).start();
     const old = last();
@@ -251,13 +260,14 @@ describe('live socket', () => {
     expect(timers).toEqual([]);
   });
 
-  it('reconnects after a "too slow" close (1013)', () => {
+  it('DLV-3: reconnects after a "too slow" close (1013)', () => {
     createLive('ws://x/ws', handlers(), deps()).start();
     last().accept(); last().say({ t: 'ready' });
     last().drop(1013);
     expect(timers).toHaveLength(1);
   });
 
+  // no requirement: a timer or listener cleaned up
   it('stop closes the socket and cancels any pending reconnect', () => {
     const live = createLive('ws://x/ws', handlers(), deps());
     live.start();
@@ -273,7 +283,7 @@ describe('live socket', () => {
     expect(timers).toEqual([]);
   });
 
-  it('retryNow connects at once instead of waiting, but not when already connected or connecting', () => {
+  it('DLV-6: retryNow connects at once instead of waiting, but not when already connected or connecting', () => {
     const live = createLive('ws://x/ws', handlers(), deps());
     live.start(); last().accept(); last().say({ t: 'ready' });
     live.retryNow();
@@ -287,7 +297,7 @@ describe('live socket', () => {
     expect(FakeSocket.all).toHaveLength(2);   // still connecting
   });
 
-  it('reports "not connected" when the first attempt fails, so a banner can show', () => {
+  it('PLT-5: reports "not connected" when the first attempt fails, so a banner can show', () => {
     const h = handlers();
     createLive('ws://x/ws', h, deps()).start();
     last().drop();
@@ -296,6 +306,7 @@ describe('live socket', () => {
 });
 
 describe('live socket: pinned messages', () => {
+  // no requirement: how the page reads and writes what goes to the server or an app
   it('tells the page which conversation has new pins, and ignores a frame without one', () => {
     const h = handlers();
     createLive('ws://x/ws', h, deps()).start();
@@ -309,6 +320,7 @@ describe('live socket: pinned messages', () => {
 });
 
 describe('live socket: voice calls', () => {
+  // no requirement: how the page reads and writes what goes to the server or an app
   it('hands each call frame on with its parts, and drops one missing a part', () => {
     const h = { ...handlers(), call: vi.fn() };
     createLive('ws://x/ws', h, deps()).start();
@@ -347,7 +359,7 @@ describe('live socket: a connection that has gone silent', () => {
     return { h, live };
   };
 
-  it('keeps a connection that keeps hearing from the server, even if the frames are only heartbeats', () => {
+  it('DLV-6: keeps a connection that keeps hearing from the server, even if the frames are only heartbeats', () => {
     const { h } = up();
     for (let i = 0; i < 6; i++) { tickWatch(25_000); last().say({ t: 'hb' }); }
     expect(FakeSocket.all).toHaveLength(1);
@@ -370,7 +382,7 @@ describe('live socket: a connection that has gone silent', () => {
     expect(FakeSocket.all).toHaveLength(1);
   });
 
-  it('gives up on a connection that never says "ready" either', () => {
+  it('DLV-6: gives up on a connection that never says "ready" either', () => {
     const h = handlers();
     createLive('ws://x/ws', h, deps()).start();
     last().accept();
@@ -378,7 +390,7 @@ describe('live socket: a connection that has gone silent', () => {
     expect(FakeSocket.all).toHaveLength(2);
   });
 
-  it('ignores what a let-go connection says or does afterwards', () => {
+  it('DLV-6: ignores what a let-go connection says or does afterwards', () => {
     const { h } = up();
     const old = last();
     tickWatch(61_000);
@@ -391,21 +403,21 @@ describe('live socket: a connection that has gone silent', () => {
     expect(FakeSocket.all).toHaveLength(2);
   });
 
-  it('on return to the tab, replaces a connection that has been silent for over 35 s', () => {
+  it('DLV-6: on return to the tab, replaces a connection that has been silent for over 35 s', () => {
     const { live } = up();
     clock += 36_000;
     live.retryNow();
     expect(FakeSocket.all).toHaveLength(2);
   });
 
-  it('on return to the tab, leaves a connection that was heard from a moment ago', () => {
+  it('DLV-6: on return to the tab, leaves a connection that was heard from a moment ago', () => {
     const { live } = up();
     clock += 20_000;
     live.retryNow();
     expect(FakeSocket.all).toHaveLength(1);
   });
 
-  it('stops watching when stopped', () => {
+  it('DLV-6: stops watching when stopped', () => {
     const { live } = up();
     live.stop();
     tickWatch(120_000);
@@ -413,7 +425,7 @@ describe('live socket: a connection that has gone silent', () => {
     expect(watchers.every((w) => !w.live)).toBe(true);   // the timer itself is gone, not just idle
   });
 
-  it('counts silence from the moment of connecting, not from the start of the page', () => {
+  it('DLV-6: counts silence from the moment of connecting, not from the start of the page', () => {
     clock = 500_000;
     const h = handlers();
     createLive('ws://x/ws', h, deps()).start();
@@ -422,7 +434,7 @@ describe('live socket: a connection that has gone silent', () => {
     expect(FakeSocket.all).toHaveLength(1);
   });
 
-  it('starts counting again from the new connection', () => {
+  it('DLV-6: starts counting again from the new connection', () => {
     up();
     tickWatch(61_000);
     last().accept(); last().say({ t: 'ready' });

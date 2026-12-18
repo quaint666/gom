@@ -142,6 +142,7 @@ describe('with the browser\'s timing', () => {
     expect(createGroup).toHaveBeenCalledTimes(1);
   });
 
+  // no requirement: how the page redraws
   it('an answer for a page that was replaced does not draw over the new one', async () => {
     let answer: (v: unknown) => void = () => undefined;
     const slow = vi.fn(() => new Promise((resolve) => { answer = resolve; }));
@@ -154,6 +155,7 @@ describe('with the browser\'s timing', () => {
     expect(root.querySelector('input[name="gomId"]')).not.toBeNull();
   });
 
+  // no requirement: how the page redraws
   it('draws the answer to a first question once it arrives, without a test having to ask for a drawing', async () => {
     mountSignIn(root, fakeApi({ signUpOpen: vi.fn(async () => ok({ open: true })) }), vi.fn());
     expect(root.querySelector('[data-ask-to-join]')).toBeNull();
@@ -162,7 +164,7 @@ describe('with the browser\'s timing', () => {
     expect(root.querySelector('[data-ask-to-join]')).not.toBeNull();
   });
 
-  it('the code step takes the focus, and takes it again when a code is refused', async () => {
+  it('ACC-11: the code step takes the focus, and takes it again when a code is refused', async () => {
     const signIn = vi.fn()
       .mockResolvedValueOnce({ ok: false, status: 401, error: 'code_required' })
       .mockResolvedValueOnce({ ok: false, status: 401, error: 'invalid_code' });

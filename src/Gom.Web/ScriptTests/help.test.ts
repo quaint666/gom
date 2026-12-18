@@ -20,7 +20,7 @@ beforeEach(() => {
 });
 
 describe('the help page folds the other devices', () => {
-  it('opens the part for this device and leaves the others closed, all in the page', () => {
+  it('PLT-31: opens the part for this device and leaves the others closed, all in the page', () => {
     mountHelp(root, 'android');
     const open = (d: string) => root.querySelector<HTMLDetailsElement>(`[data-help-part="${d}"] details`)!.open;
     expect([open('android'), open('web'), open('linux'), open('iphone')]).toEqual([true, false, false, false]);
@@ -31,7 +31,7 @@ const parts = () => [...root.querySelectorAll('[data-help-part]')].map((p) => p.
 const nav = (userAgent: string, platform = 'Linux x86_64', maxTouchPoints = 0) => ({ userAgent, platform, maxTouchPoints });
 
 describe('the setup guide', () => {
-  it('puts the part for this device first and marks it, then the others', () => {
+  it('PLT-31: puts the part for this device first and marks it, then the others', () => {
     mountHelp(root, 'android');
     expect(parts()).toEqual(['android', 'web', 'linux', 'iphone']);
     expect(root.querySelectorAll('[data-this-device]')).toHaveLength(1);
@@ -42,13 +42,14 @@ describe('the setup guide', () => {
     expect(parts()).toEqual(['iphone', 'web', 'linux', 'android']);
   });
 
-  it('tells Android app users to let Gom use the battery without limits, and iPhone users to add Gom to the Home Screen first', () => {
+  it('PLT-31: tells Android app users to let Gom use the battery without limits, and iPhone users to add Gom to the Home Screen first', () => {
     mountHelp(root, 'web');
     expect(root.querySelector('[data-help-part="android"]')?.textContent).toContain('Pin › Không hạn chế');
     expect(root.querySelector('[data-help-part="iphone"]')?.textContent).toContain('Thêm vào MH chính');
     expect(root.querySelector('[data-help-part="web"]')?.textContent).toContain('Micrô');
   });
 
+  // no requirement: a helper whose result other tests check
   it('knows the app, an iPhone, an iPad that says it is a Mac, and any other browser', () => {
     expect(helpDevice(true, nav('Mozilla/5.0 (Linux; Android 15)'))).toBe('android');
     expect(helpDevice(false, nav('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)'))).toBe('iphone');
@@ -59,11 +60,12 @@ describe('the setup guide', () => {
     expect(helpDevice(false, nav('Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) Chrome/140'))).toBe('web');
   });
 
+  // no requirement: a helper whose result other tests check
   it('has as many steps in English as in Vietnamese', () => {
     for (const d of ['android', 'web', 'linux', 'iphone'] as const) expect(en.help[d].items).toHaveLength(vi.help[d].items.length);
   });
 
-  it('is linked from every page before signing in, the waiting page and the welcome page, and from Settings', async () => {
+  it('PLT-31: is linked from every page before signing in, the waiting page and the welcome page, and from Settings', async () => {
     const pages: [string, (host: HTMLElement) => void][] = [
       ['sign-in', (host) => mountSignIn(host, fakeApi(), spy.fn())],
       ['sign-up', (host) => mountSignUp(host, fakeApi({ signUpOpen: spy.fn(async () => ok({ open: true })) }), spy.fn())],
@@ -87,7 +89,7 @@ describe('the setup guide', () => {
     expect(settings.querySelector('a[data-policy-link]')?.getAttribute('href')).toBe('/privacy?from=settings');
   });
 
-  it('leads back to Settings when it was opened from there, else to the start of Gom', () => {
+  it('PLT-31: leads back to Settings when it was opened from there, else to the start of Gom', () => {
     history.replaceState(null, '', '/help?from=settings');
     try {
       mountHelp(root, 'android');
@@ -102,7 +104,7 @@ describe('the setup guide', () => {
 });
 
 describe('the Linux part of the setup guide', () => {
-  it('comes first, open and marked, on a Linux computer, with the commands and a link to the latest release', () => {
+  it('PLT-31: comes first, open and marked, on a Linux computer, with the commands and a link to the latest release', () => {
     mountHelp(root, 'linux', 'https://github.com/quaint666/gom');
     expect(parts()[0]).toBe('linux');
     expect(root.querySelector<HTMLDetailsElement>('[data-help-part="linux"] details')!.open).toBe(true);
@@ -114,7 +116,7 @@ describe('the Linux part of the setup guide', () => {
     expect(link.getAttribute('href')).toBe('https://quaint666.github.io/gom/');
     expect(link.getAttribute('rel')).toBe('noopener');
   });
-  it('offers no link when no source is configured, and is closed on other devices', () => {
+  it('PLT-31: offers no link when no source is configured, and is closed on other devices', () => {
     mountHelp(root, 'web');
     expect(root.querySelector('[data-linux-download]')).toBeNull();
     expect(root.querySelector<HTMLDetailsElement>('[data-help-part="linux"] details')!.open).toBe(false);

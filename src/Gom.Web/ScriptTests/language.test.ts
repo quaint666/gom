@@ -19,7 +19,7 @@ describe('choosing the language', () => {
     expect(chosenLanguage(() => { throw new Error('storage off'); }, 'vi')).toBe('vi');
   });
 
-  it('titles a page in its language, and anything unknown is just Gom', () => {
+  it('ACC-14: titles a page in its language, and anything unknown is just Gom', () => {
     expect(pageTitle('settings', vietnamese)).toBe('Cài đặt · Gom');
     expect(pageTitle('settings', en)).toBe('Settings · Gom');
     expect(pageTitle('home', en)).toBe('Gom');
@@ -32,14 +32,14 @@ describe('the English words', () => {
     typeof value === 'object' ? flatten(value as object, `${prefix}${key}.`)
       : [[`${prefix}${key}`, typeof value === 'function' ? String((value as (...a: unknown[]) => unknown)(2, 3, 4, 5)) : String(value)]]);
 
-  it('have every line the Vietnamese have, none empty', () => {
+  it('ACC-14: have every line the Vietnamese have, none empty', () => {
     const vn = new Map(flatten(vietnamese));
     const english = new Map(flatten(en));
     expect([...english.keys()].sort()).toEqual([...vn.keys()].sort());
     for (const [key, text] of english) expect(text.trim(), key).not.toBe('');
   });
 
-  it('say who is typing in English, with "is" for one and "are" for more, and count the rest', () => {
+  it('MSG-22: say who is typing in English, with "is" for one and "are" for more, and count the rest', () => {
     expect(en.chat.typing('Bảo', 1, 0)).toBe('Bảo is typing…');
     expect(en.chat.typing('Bảo, Mai', 2, 0)).toBe('Bảo, Mai are typing…');
     expect(en.chat.typing('Bảo, Mai, Lan', 3, 1)).toBe('Bảo, Mai, Lan and 1 other are typing…');
@@ -47,6 +47,7 @@ describe('the English words', () => {
     expect(en.chat.typingDirect).toBe('typing…');
   });
 
+  // no requirement: a helper whose result other tests check
   it('count in English: one, or many', () => {
     expect(en.common.members(1)).toBe('1 member');
     expect(en.common.members(2)).toBe('2 members');
@@ -165,7 +166,7 @@ describe('settings: background', () => {
 });
 
 describe('the API: the person\'s colour', () => {
-  it('tells the page the account\'s colour', async () => {
+  it('SET-4: tells the page the account\'s colour', async () => {
     const onPalette = vi.fn();
     const api = createApi(async () => new Response(JSON.stringify({ id: 'u1', gomId: 'mom', displayName: 'Mẹ', isOwner: false, palette: 'troi' })), undefined, { onPalette });
     await api.me();
@@ -174,7 +175,7 @@ describe('the API: the person\'s colour', () => {
 });
 
 describe('the API: the person\'s language', () => {
-  it('tells the page when the account\'s language is not the page\'s', async () => {
+  it('ACC-14: tells the page when the account\'s language is not the page\'s', async () => {
     const onLanguage = vi.fn();
     const answer = (language: string) => new Response(JSON.stringify({ id: 'u1', gomId: 'mom', displayName: 'Mẹ', isOwner: false, language }));
     const answers = [answer('vi'), answer('en')];
@@ -207,6 +208,7 @@ describe('the Vietnamese spelling', () => {
     return found;
   };
 
+  // no requirement: layout and look, from design/design-notes.md
   it('writes xóa, khóa and hóa with the mark on the second vowel, never xoá, khoá or hoá', () => {
     const strings = everyString(vietnamese);
     expect(strings.length).toBeGreaterThan(500);

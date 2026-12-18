@@ -53,6 +53,7 @@ describe('video calls: the slot', () => {
     expect(old.cameras).toHaveLength(0);
   });
 
+  // no requirement: how the page reads and writes what goes to the server or an app
   it('answers a video offer ready to send as well as receive', async () => {
     const t = answering();
     ringingIn(t, false);
@@ -83,7 +84,7 @@ describe('video calls: your camera', () => {
     expect(t.host.querySelector('.call-self')).toBeNull();
   });
 
-  it('is on from the start of a video call, and the server hears once they answer', async () => {
+  it('CAL-11: is on from the start of a video call, and the server hears once they answer', async () => {
     const t = setup({ api: api() });
     const started = t.calls.start(CHAT, { name: 'Mẹ' }, true);
     await settle();
@@ -97,7 +98,7 @@ describe('video calls: your camera', () => {
     expect(t.api.callCamera).toHaveBeenCalledWith(ID, true);
   });
 
-  it('comes on when a video call is answered, unless turned off while it rang', async () => {
+  it('CAL-11: comes on when a video call is answered, unless turned off while it rang', async () => {
     const t = answering();
     ringingIn(t, true);
     expect(t.text()).toContain('Cuộc gọi video đến');
@@ -114,7 +115,7 @@ describe('video calls: your camera', () => {
     expect(off.cameras).toHaveLength(0);
   });
 
-  it('stays off, and the call goes on, when the camera is refused', async () => {
+  it('CAL-11: stays off, and the call goes on, when the camera is refused', async () => {
     const t = setup({ api: api(), camera: async () => { throw new Error('refused'); } });
     await answered(t);
     await press(t, 'camera');
@@ -124,7 +125,7 @@ describe('video calls: your camera', () => {
     expect(t.calls.busy()).toBe(true);
   });
 
-  it('switches between the front and back camera on a phone only', async () => {
+  it('CAL-11: switches between the front and back camera on a phone only', async () => {
     const t = setup({ api: api(), phone: true });
     await answered(t, true);
     await press(t, 'flip');
@@ -137,7 +138,7 @@ describe('video calls: your camera', () => {
     expect(button(desk, 'flip')).toBeNull();
   });
 
-  it('pauses on a phone while the call is minimised or the page is hidden, and comes back', async () => {
+  it('CAL-11: pauses on a phone while the call is minimised or the page is hidden, and comes back', async () => {
     const t = setup({ api: api(), phone: true });
     await answered(t, true);
     await press(t, 'minimise');
@@ -155,7 +156,7 @@ describe('video calls: your camera', () => {
     expect(t.cameras).toHaveLength(3);
   });
 
-  it('stays on at a computer, and the bar says the camera is on', async () => {
+  it('CAL-11: stays on at a computer, and the bar says the camera is on', async () => {
     const t = setup({ api: api() });
     await answered(t, true);
     t.calls.hidden(true);
@@ -170,7 +171,7 @@ describe('video calls: your camera', () => {
     expect(t.host.querySelector('.call-bar [aria-label="Máy ảnh đang bật"]')).toBeNull();
   });
 
-  it('is let go when the call ends', async () => {
+  it('CAL-11: is let go when the call ends', async () => {
     const t = setup({ api: api() });
     await answered(t, true);
     await press(t, 'hang');
@@ -179,7 +180,7 @@ describe('video calls: your camera', () => {
 });
 
 describe('video calls: their camera', () => {
-  it('fills the screen while it is on', async () => {
+  it('CAL-11: fills the screen while it is on', async () => {
     const t = setup({ api: api() });
     await answered(t);
     expect(t.host.querySelector('.call-picture')).toBeNull();
@@ -190,6 +191,7 @@ describe('video calls: their camera', () => {
     expect(t.host.querySelector('.call-picture')).toBeNull();
   });
 
+  // no requirement: a helper whose result other tests check
   it('does not silence the call when their picture arrives with no stream', async () => {
     const t = setup({ api: api() });
     await answered(t);
@@ -197,6 +199,7 @@ describe('video calls: their camera', () => {
     expect(t.deps.play).not.toHaveBeenCalled();
   });
 
+  // no requirement: a helper whose result other tests check
   it('leaves a refused call as it was', async () => {
     const t = setup({ api: { ...api(), startCall: vi.fn(async () => fail('invalid_sdp')) } });
     const started = t.calls.start(CHAT, { name: 'Mẹ' }, true);
@@ -218,7 +221,7 @@ function sized(el: Element, picture: [number, number], room: [number, number] = 
 }
 
 describe('video calls: the shape of a picture', () => {
-  it('shows the whole of their picture when it does not have the shape of the call', async () => {
+  it('CAL-11: shows the whole of their picture when it does not have the shape of the call', async () => {
     const t = setup({ api: api() });
     await answered(t);
     t.calls.frame({ kind: 'camera', id: ID, c: CHAT, on: true });
@@ -233,6 +236,7 @@ describe('video calls: the shape of a picture', () => {
     expect(t.host.querySelector('.call-box')!.hasAttribute('data-wide')).toBe(false);
   });
 
+  // no requirement: layout and look, from design/design-notes.md
   it('turns your own small picture with the camera', async () => {
     const t = setup({ api: api() });
     await answered(t, true);
@@ -245,7 +249,7 @@ describe('video calls: the shape of a picture', () => {
 });
 
 describe('video calls: a camera that goes', () => {
-  it('turns off and says so when the camera stops by itself', async () => {
+  it('CAL-11: turns off and says so when the camera stops by itself', async () => {
     const t = setup({ api: api() });
     await answered(t, true);
     t.cameras[0]!.track.onended!();
@@ -261,7 +265,7 @@ describe('video calls: a camera that goes', () => {
     expect(t.text()).not.toContain('Máy ảnh đã dừng');
   });
 
-  it('offers no switch where there is one camera', async () => {
+  it('CAL-11: offers no switch where there is one camera', async () => {
     const t = setup({ api: api(), phone: true, cameraCount: 1 });
     await answered(t, true);
     expect(button(t, 'flip')).toBeNull();
@@ -269,7 +273,7 @@ describe('video calls: a camera that goes', () => {
 });
 
 describe('calls: after the socket comes back', () => {
-  it('asks for the call again and takes their camera from it', async () => {
+  it('CAL-34: asks for the call again and takes their camera from it', async () => {
     const t = setup({ api: { ...api(), getCall: vi.fn(async () => ok(info({ state: 'active', peerCamera: true }))) } });
     await answered(t);
     expect(t.host.querySelector('.call-picture')).toBeNull();
@@ -278,7 +282,7 @@ describe('calls: after the socket comes back', () => {
     expect(t.host.querySelector('.call-picture')).not.toBeNull();
   });
 
-  it('stops ringing here when another device answered meanwhile', async () => {
+  it('CAL-34: stops ringing here when another device answered meanwhile', async () => {
     const t = setup({ api: { ...api(), getCall: vi.fn(async () => ok(info({ state: 'active' }))) } });
     ringingIn(t, false);
     t.calls.resync();
@@ -286,7 +290,7 @@ describe('calls: after the socket comes back', () => {
     expect(t.calls.busy()).toBe(false);
   });
 
-  it('ends a call that ended meanwhile', async () => {
+  it('CAL-34: ends a call that ended meanwhile', async () => {
     const t = setup({ api: { ...api(), getCall: vi.fn(async () => ok(info({ state: 'ended', outcome: 'completed' }))) } });
     await answered(t);
     t.calls.resync();
@@ -294,7 +298,7 @@ describe('calls: after the socket comes back', () => {
     expect(t.calls.busy()).toBe(false);
   });
 
-  it('takes an answer it missed', async () => {
+  it('CAL-34: takes an answer it missed', async () => {
     const t = setup({ api: { ...api(), getCall: vi.fn(async () => ok(info({ state: 'active', answer: 'v=0 their answer' }))) } });
     await ringingOut(t);
     t.calls.resync();
@@ -302,7 +306,7 @@ describe('calls: after the socket comes back', () => {
     expect(t.peers[0]!.remote.at(-1)).toEqual({ type: 'answer', sdp: 'v=0 their answer' });
   });
 
-  it('answers a mid-call offer it missed', async () => {
+  it('CAL-34: answers a mid-call offer it missed', async () => {
     const t = answering();
     ringingIn(t, false);
     await pickUp(t);
@@ -316,7 +320,7 @@ describe('calls: after the socket comes back', () => {
 });
 
 describe('calls: the keyboard', () => {
-  it('keeps Tab inside the call screen, round both ends', async () => {
+  it('UX-18: keeps Tab inside the call screen, round both ends', async () => {
     const t = setup({ api: api() });
     await answered(t);
     const all = [...t.host.querySelectorAll<HTMLButtonElement>('.call-screen button')];

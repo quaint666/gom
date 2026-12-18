@@ -20,7 +20,7 @@ const media = (...yes: string[]) => vi.spyOn(window, 'matchMedia').mockImplement
 afterEach(() => { vi.restoreAllMocks(); });
 
 describe('moving out', () => {
-  it('runs what comes next only once the animation has ended, then lets the animation go', async () => {
+  it('UX-5: runs what comes next only once the animation has ended, then lets the animation go', async () => {
     media();
     const a = animated();
     const done = vi.fn();
@@ -45,7 +45,7 @@ describe('moving out', () => {
     expect(plain).toHaveBeenCalledTimes(1);
   });
 
-  it('slides a dismissed sheet down on a phone, and shrinks a menu on a computer', async () => {
+  it('UX-5: slides a dismissed sheet down on a phone, and shrinks a menu on a computer', async () => {
     const scope = document.createElement('div');
     const shade = animated(); shade.el.className = 'scrim';
     const pop = animated(); pop.el.className = 'menu';
@@ -64,7 +64,7 @@ describe('moving out', () => {
 });
 
 describe('the information page closing on a phone', () => {
-  it('slides out to the right, and goes at once on a wide screen', async () => {
+  it('UX-5: slides out to the right, and goes at once on a wide screen', async () => {
     media('(max-width: 1199.98px)');
     const page = animated();
     const done = vi.fn();
@@ -80,7 +80,7 @@ describe('the information page closing on a phone', () => {
 });
 
 describe('the information panel closing', () => {
-  it('slides out to the right and fades on a wide screen, then closes', async () => {
+  it('UX-5: slides out to the right and fades on a wide screen, then closes', async () => {
     media('(min-width: 1200px)');
     const panel = animated();
     const done = vi.fn();
@@ -92,7 +92,7 @@ describe('the information panel closing', () => {
     expect(done).toHaveBeenCalledTimes(1);
   });
 
-  it('closes at once where it is not a panel beside the conversation', () => {
+  it('UX-5: closes at once where it is not a panel beside the conversation', () => {
     media();
     const panel = animated();
     const done = vi.fn();
@@ -105,7 +105,7 @@ describe('the information panel closing', () => {
 describe('a dialog closing', () => {
   const dialog = () => { const a = animated(); (a.el as unknown as { open: boolean }).open = true; return a; };
 
-  it('on a computer shrinks a little and fades with its shade, then closes it', async () => {
+  it('UX-5: on a computer shrinks a little and fades with its shade, then closes it', async () => {
     media();
     const a = dialog();
     const done = vi.fn();
@@ -118,7 +118,7 @@ describe('a dialog closing', () => {
     expect(done).toHaveBeenCalledTimes(1);
   });
 
-  it('on a phone slides down as a sheet', async () => {
+  it('UX-5: on a phone slides down as a sheet', async () => {
     media('(max-width: 640px)');
     const a = dialog();
     const done = vi.fn();
@@ -158,7 +158,7 @@ describe('a phone\'s conversation opening and closing', () => {
   }
   afterEach(() => { delete (document as { startViewTransition?: unknown }).startViewTransition; delete document.documentElement.dataset.slide; });
 
-  it('slides the picture of the page, tells the stylesheet which way, and lets go when it has ended', async () => {
+  it('UX-5: slides the picture of the page, tells the stylesheet which way, and lets go when it has ended', async () => {
     media('(max-width: 899.98px)');
     const b = browser();
     const change = vi.fn();

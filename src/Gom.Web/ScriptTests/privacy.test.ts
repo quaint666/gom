@@ -17,7 +17,7 @@ beforeEach(() => {
 const mount = (operator: string) => mountPrivacy(root, operator, { contact: contact as never });
 
 describe('the privacy policy', () => {
-  it('links to the source code when there is one, and says nothing of it when not', () => {
+  it('OPS-9: links to the source code when there is one, and says nothing of it when not', () => {
     mountPrivacy(root, '', { contact: contact as never }, 'https://github.com/quaint666/gom');
     expect(root.querySelector('[data-source] a')?.getAttribute('href')).toBe('https://github.com/quaint666/gom');
     expect(root.querySelector('[data-source]')?.textContent).toContain('mã nguồn mở');
@@ -27,30 +27,30 @@ describe('the privacy policy', () => {
     expect(root.querySelector('[data-source]')).toBeNull();
   });
 
-  it('folds its parts: the first is open, the others closed, and every part is in the page', () => {
+  it('OPS-7: folds its parts: the first is open, the others closed, and every part is in the page', () => {
     mount('');
     const folds = [...root.querySelectorAll<HTMLDetailsElement>('details.fold')];
     expect(folds.length).toBeGreaterThan(3);
     expect(folds.map((d) => d.open)).toEqual(folds.map((_, i) => i === 0));
   });
 
-  it('names who runs this Gom, as the server was configured', () => {
+  it('OPS-7: names who runs this Gom, as the server was configured', () => {
     mount('  Nguyễn An  ');
     expect(root.querySelector('[data-policy-intro]')?.textContent).toContain('do Nguyễn An vận hành');
   });
 
-  it('says "the person who runs this site" when nobody is configured', () => {
+  it('OPS-7: says "the person who runs this site" when nobody is configured', () => {
     mount(' ');
     expect(root.querySelector('[data-policy-intro]')?.textContent).toContain('do người quản trị trang này vận hành');
   });
 
-  it('shows the operator as text, never as markup', () => {
+  it('OPS-7: shows the operator as text, never as markup', () => {
     mount('<b>An</b>');
     expect(root.querySelector('[data-policy-intro] b')).toBeNull();
     expect(root.querySelector('[data-policy-intro]')?.textContent).toContain('<b>An</b>');
   });
 
-  it('dates itself in the page language', () => {
+  it('OPS-7: dates itself in the page language', () => {
     mount('');
     expect(root.querySelector('[data-policy-date]')?.textContent).toBe('Cập nhật ngày 4 tháng 12, 2026');
   });
@@ -70,7 +70,7 @@ describe('the privacy policy', () => {
     expect(root.querySelector('[data-policy-proxy], [data-policy-backups]')).toBeNull();
   });
 
-  it('has every part, each a heading with its points', () => {
+  it('OPS-7: has every part, each a heading with its points', () => {
     mount('');
     expect([...root.querySelectorAll('section h2')].map((h) => h.textContent)).toEqual([
       'Gom lưu những gì', 'Ai thấy được', 'Dịch vụ bên ngoài', 'Giữ an toàn', 'Lưu bao lâu và xóa thế nào', 'Quyền của bạn', 'Khi chính sách thay đổi', 'Liên hệ',
@@ -78,7 +78,7 @@ describe('the privacy policy', () => {
     expect(root.querySelectorAll('section li').length).toBe(vi.privacy.sections.flatMap((s) => s.items).length);
   });
 
-  it('leads back to Settings when it was opened from there', () => {
+  it('OPS-7: leads back to Settings when it was opened from there', () => {
     history.replaceState(null, '', '/privacy?from=settings');
     try {
       mount('');
@@ -87,7 +87,7 @@ describe('the privacy policy', () => {
     } finally { history.replaceState(null, '', '/'); }
   });
 
-  it('leads back to Gom with a button at the top and one at the foot, after the contact form', () => {
+  it('OPS-7: leads back to Gom with a button at the top and one at the foot, after the contact form', () => {
     mount('');
     const top = root.querySelector<HTMLAnchorElement>('a.btn[data-home-top]')!;
     const foot = root.querySelector<HTMLAnchorElement>('a.btn[data-home]')!;
@@ -103,7 +103,7 @@ describe('the privacy policy', () => {
     expect(en.account.toHome).toBe('Return to Gom');
   });
 
-  it('says the same number of things in English, part by part', () => {
+  it('OPS-7: says the same number of things in English, part by part', () => {
     expect(en.privacy.sections.map((s) => s.items.length)).toEqual(vi.privacy.sections.map((s) => s.items.length));
   });
 });
@@ -111,7 +111,7 @@ describe('the privacy policy', () => {
 describe('writing to the operator', () => {
   const send = async () => { root.querySelector<HTMLFormElement>('[data-contact-form]')!.requestSubmit(); await flush(); };
 
-  it('says how long a message is kept, as the server says', () => {
+  it('OWN-5: says how long a message is kept, as the server says', () => {
     mount('');
     expect(root.querySelector('[data-contact]')?.textContent).toContain('tự xóa sau 180 ngày');
   });
@@ -126,7 +126,7 @@ describe('writing to the operator', () => {
     expect(root.querySelector('[data-contact-form]')).toBeNull();
   });
 
-  it('keeps the form and says why when the server refuses', async () => {
+  it('UX-13: keeps the form and says why when the server refuses', async () => {
     contact.mockResolvedValueOnce(fail('contact_full', 429));
     mount('');
     fill(root, '#contact-body', 'Chào');

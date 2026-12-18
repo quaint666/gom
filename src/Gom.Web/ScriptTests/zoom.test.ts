@@ -7,11 +7,11 @@ const middle: Box = { stageWidth: 400, stageHeight: 800, left: 0, top: 250, widt
 const still = { zoom: 1, x: 0, y: 0 };
 
 describe('zoom: the view', () => {
-  it('grows about the middle', () => {
+  it('MED-19: grows about the middle', () => {
     expect(zoomAt(still, 2, { x: 200, y: 400 }, middle)).toEqual({ zoom: 2, x: 0, y: 0 });
   });
 
-  it('keeps what is under the pointer under it', () => {
+  it('MED-19: keeps what is under the pointer under it', () => {
     expect(zoomAt(still, 2, { x: 0, y: 400 }, middle)).toEqual({ zoom: 2, x: 200, y: 0 });
   });
 
@@ -21,12 +21,12 @@ describe('zoom: the view', () => {
     expect(zoomAt(still, 99, { x: 200, y: 400 }, middle).zoom).toBe(4);
   });
 
-  it('never drags the picture further than its edge', () => {
+  it('MED-19: never drags the picture further than its edge', () => {
     expect(clampZoom({ zoom: 2, x: 9999, y: 9999 }, middle)).toEqual({ zoom: 2, x: 200, y: 0 });   // 600 high in 800: nothing to pan
     expect(clampZoom({ zoom: 4, x: -9999, y: -9999 }, middle)).toEqual({ zoom: 4, x: -600, y: -200 });
   });
 
-  it('brings a picture that sits off the middle to the middle as it grows', () => {
+  it('MED-19: brings a picture that sits off the middle to the middle as it grows', () => {
     const high: Box = { ...middle, top: 100 };
     expect(clampZoom({ zoom: 2, x: 0, y: 0 }, high).y).toBe(90);
     expect(clampZoom({ zoom: 1, x: 5, y: 5 }, high)).toEqual(still);
@@ -53,7 +53,7 @@ describe('zoom: a picture on its stage', () => {
     return { stage, zoomer, changed, picture: stage.querySelector('img')! };
   };
 
-  it('zooms a video put on the stage for it, and no other', () => {
+  it('MED-19: zooms a video put on the stage for it, and no other', () => {
     document.body.innerHTML = '<div id="shared"><video class="screen"></video></div><div id="slide"><video></video></div>';
     const shared = document.getElementById('shared')!, slide = document.getElementById('slide')!;
     for (const stage of [shared, slide]) {
@@ -76,7 +76,7 @@ describe('zoom: a picture on its stage', () => {
     expect(zoomer.zoomed()).toBe(false);
   });
 
-  it('drags only once zoomed, and then the press that dragged is not a click', () => {
+  it('MED-19: drags only once zoomed, and then the press that dragged is not a click', () => {
     const { stage, zoomer, picture } = setup();
     pointer(stage, 'pointerdown', 100, 100); pointer(stage, 'pointermove', 50, 100); pointer(stage, 'pointerup', 50, 100);
     expect(picture.style.transform).toBe('');
@@ -109,7 +109,7 @@ describe('zoom: a picture on its stage', () => {
     zoomer.touchEnd({ touches: [] } as never);
   });
 
-  it('answers + - and 0', () => {
+  it('MED-19: answers + - and 0', () => {
     const { stage, zoomer } = setup();
     const press = (key: string) => stage.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
     press('+'); press('+');
@@ -139,7 +139,7 @@ describe('zoom: one picture on its own', () => {
     expect(dialog()!.querySelector('[data-zoom-level]')!.textContent).toBe('100%');
   });
 
-  it('closes by its button, Escape, or a press beside an unzoomed picture; only one at a time', () => {
+  it('MED-19: closes by its button, Escape, or a press beside an unzoomed picture; only one at a time', () => {
     showPicture({ src: '/a', name: 'A' });
     showPicture({ src: '/b', name: 'B' });
     expect(document.querySelectorAll('[data-picture-viewer]')).toHaveLength(1);
@@ -170,7 +170,7 @@ describe('zoom: a double tap', () => {
     return { stage, img, zoomer, tap };
   };
 
-  it('zooms to twice on the picture, and back with another', () => {
+  it('MED-19: zooms to twice on the picture, and back with another', () => {
     const { img, zoomer, tap } = setup();
     tap(img);
     expect(zoomer.zoomed()).toBe(false);
@@ -181,7 +181,7 @@ describe('zoom: a double tap', () => {
     expect(zoomer.percent()).toBe(100);
   });
 
-  it('is not two taps beside the picture, nor a swipe the browser took over', () => {
+  it('MED-19: is not two taps beside the picture, nor a swipe the browser took over', () => {
     const { stage, img, zoomer, tap } = setup();
     tap(stage);
     tap(stage);

@@ -24,7 +24,7 @@ function api(extra = {}) {
 }
 
 describe('storage page', () => {
-  it('sends a member away', async () => {
+  it('SET-3: sends a member away', async () => {
     const go = vi.fn();
     mountStorage(root, fakeApi({ me: vi.fn(async () => ok({ ...owner, isOwner: false })) }), go);
     await flush();
@@ -49,7 +49,7 @@ describe('storage page', () => {
     expect(text(root.querySelector('[data-total="direct"]')!)).toContain('180 tin nhắn · 33 ảnh, video và tệp · 13 MB');
   });
 
-  it('lists people, marking a deleted account', async () => {
+  it('OWN-2: lists people, marking a deleted account', async () => {
     mountStorage(root, api(), vi.fn());
     await flush();
     expect(text(root.querySelector('[data-person="lan"]')!)).toContain('@lan · 33 ảnh, video và tệp');
@@ -77,7 +77,7 @@ describe('storage page', () => {
     expect(a.storage).toHaveBeenCalledTimes(2);
   });
 
-  it('says why a delete was refused', async () => {
+  it('OWN-3: says why a delete was refused', async () => {
     mountStorage(root, api({ deleteEmptyGroup: vi.fn(async () => fail('group_not_empty', 409)) }), vi.fn());
     await flush();
     root.querySelector<HTMLButtonElement>('[data-group="g2"] [data-delete-group]')!.click();
@@ -98,7 +98,7 @@ describe('storage page', () => {
     const pickKind = async (value: string) => { const r = root.querySelector<HTMLInputElement>(`[data-trim-kind] input[value="${value}"]`)!; r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); await flush(); };
     const pickPlace = async (id: string, value: string) => { await click(`[data-picker="${id}"] [data-value="${value}"]`); };
 
-    it('can trim videos alone', async () => {
+    it('OWN-4: can trim videos alone', async () => {
       const a = api({ trimPreview: vi.fn(async () => ok(preview)) });
       mountStorage(root, a, vi.fn());
       await flush();
@@ -150,7 +150,7 @@ describe('storage page', () => {
       expect(root.querySelector('[data-trim-confirm]')).toBeNull();
     });
 
-    it('says so when nothing matches, and offers no delete', async () => {
+    it('OWN-4: says so when nothing matches, and offers no delete', async () => {
       const none = { pictures: { count: 0, bytes: 0 }, videos: { count: 0, bytes: 0 }, files: { count: 0, bytes: 0 }, conversations: 0, before: '2026-01-01T09:30:00+00:00' };
       mountStorage(root, api({ trimPreview: vi.fn(async () => ok(none)) }), vi.fn());
       await flush();
@@ -161,7 +161,7 @@ describe('storage page', () => {
       expect(root.querySelector('[data-trim-confirm]')).toBeNull();
     });
 
-    it('asks for the day it is "sent up to and including"', async () => {
+    it('OWN-4: asks for the day it is "sent up to and including"', async () => {
       mountStorage(root, api(), vi.fn());
       await flush();
       await click('[data-open-trim-files]');
@@ -171,7 +171,7 @@ describe('storage page', () => {
       expect([first, text(root.querySelector('label[for="mtrim-day"]')!)]).toEqual(['Gửi đến hết ngày', 'Gửi đến hết ngày']);
     });
 
-    it('offers every group, and one-to-one chats only together', async () => {
+    it('OWN-4: offers every group, and one-to-one chats only together', async () => {
       mountStorage(root, api(), vi.fn());
       await flush();
       await click('[data-open-trim-files]');
@@ -227,7 +227,7 @@ describe('storage page', () => {
 
   it.each([
     ['trim', 'trimPreview'], ['mtrim', 'trimMessagesPreview'],
-  ])('offers to take the announcements only when clearing everywhere, unticked, and a tick drops the preview (%s)', async (form, method) => {
+  ])('OWN-9: offers to take the announcements only when clearing everywhere, unticked, and a tick drops the preview (%s)', async (form, method) => {
     const nothing = { count: 0, bytes: 0 };
     const spy = vi.fn(async () => ok({ messages: 0, pictures: nothing, videos: nothing, files: nothing, conversations: 0, before: '2026-01-01T09:30:00+00:00' }));
     mountStorage(root, api({ [method]: spy }), vi.fn());
@@ -253,7 +253,7 @@ describe('storage page', () => {
     expect(root.querySelector(`#${form}-announcements`)).toBeNull();
   });
 
-  it('keeps the two clean-ups off the page of totals: a row each, each opening a page of its own with a way back', async () => {
+  it('OWN-2: keeps the two clean-ups off the page of totals: a row each, each opening a page of its own with a way back', async () => {
     mountStorage(root, api(), vi.fn());
     await flush();
     expect(root.querySelector('[data-trim], [data-mtrim]')).toBeNull();
@@ -288,6 +288,7 @@ describe('storage page', () => {
     expect(root.querySelector<HTMLButtonElement>(`[data-${form}-preview]`)!.disabled).toBe(false);
   });
 
+  // no requirement: a helper whose result other tests check
   it('writes sizes up to gigabytes', () => {
     expect(formatSize(512)).toBe('512 B');
     expect(formatSize(3 * MB)).toBe('3 MB');

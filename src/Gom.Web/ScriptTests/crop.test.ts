@@ -20,25 +20,26 @@ const opened = async (file: File) => { const chosen = chooseCrop(file); await un
 afterEach(async () => { document.querySelector<HTMLButtonElement>('[data-crop-cancel]')?.click(); document.body.innerHTML = ''; });
 
 describe('crop: the square', () => {
-  it('starts as the largest one in the middle', () => {
+  it('MED-13: starts as the largest one in the middle', () => {
     expect(cropOf({ zoom: 1, dx: 0, dy: 0 }, wide)).toEqual({ x: 0.25, y: 0, size: 1 });
   });
 
-  it('follows the picture as it is dragged, and never leaves it', () => {
+  it('MED-13: follows the picture as it is dragged, and never leaves it', () => {
     expect(cropOf(clampView({ zoom: 1, dx: 9999, dy: 9999 }, wide), wide)).toEqual({ x: 0, y: 0, size: 1 });   // dragged right: the left edge shows
     expect(cropOf(clampView({ zoom: 1, dx: -9999, dy: 0 }, wide), wide)).toEqual({ x: 0.5, y: 0, size: 1 });
   });
 
-  it('gets smaller as the picture is made bigger, about its middle', () => {
+  it('MED-13: gets smaller as the picture is made bigger, about its middle', () => {
     expect(cropOf(zoomTo({ zoom: 1, dx: 0, dy: 0 }, 2, wide), wide)).toEqual({ x: 0.375, y: 0.25, size: 0.5 });
   });
 
-  it('zooms no further out than the whole shorter side, and no further in than four times', () => {
+  it('MED-13: zooms no further out than the whole shorter side, and no further in than four times', () => {
     expect(MAX_ZOOM).toBe(4);
     expect(zoomTo({ zoom: 1, dx: 0, dy: 0 }, 0.2, wide).zoom).toBe(1);
     expect(zoomTo({ zoom: 1, dx: 0, dy: 0 }, 99, wide).zoom).toBe(4);
   });
 
+  // no requirement: a helper whose result other tests check
   it('knows a picture that moves: any GIF, and a WebP with frames', () => {
     const webp = (flags: number) => 'RIFF\0\0\0\0WEBPVP8X\x0a\0\0\0' + String.fromCharCode(flags);
     expect(isMoving('GIF89a')).toBe(true);
@@ -51,17 +52,17 @@ describe('crop: the square', () => {
 describe('crop: a cover, wider than it is high', () => {
   const strip = { width: 800, height: 800, window: 480, ratio: 8 / 3 };
 
-  it('starts as the largest strip in the middle, and never leaves the picture', () => {
+  it('MED-13: starts as the largest strip in the middle, and never leaves the picture', () => {
     expect(cropOf({ zoom: 1, dx: 0, dy: 0 }, strip)).toEqual({ x: 0, y: 0.3125, size: 1 });
     expect(cropOf(clampView({ zoom: 1, dx: 9999, dy: 9999 }, strip), strip)).toEqual({ x: 0, y: 0, size: 1 });
     expect(cropOf(clampView({ zoom: 1, dx: 0, dy: -9999 }, strip), strip)).toEqual({ x: 0, y: 0.625, size: 1 });
   });
 
-  it('gets smaller as the picture is made bigger', () => {
+  it('MED-13: gets smaller as the picture is made bigger', () => {
     expect(cropOf(zoomTo({ zoom: 1, dx: 0, dy: 0 }, 2, strip), strip)).toEqual({ x: 0.25, y: 0.40625, size: 0.5 });
   });
 
-  it('is cut in its own dialog', async () => {
+  it('MED-13: is cut in its own dialog', async () => {
     const chosen = chooseCrop(jpeg(), 'cover');
     await until(() => document.querySelector('[data-crop-image]') !== null);
     expect(dialog()!.textContent).toContain('Cắt ảnh bìa');
@@ -90,7 +91,7 @@ describe('crop: the dialog', () => {
     expect(dialog()).toBeNull();
   });
 
-  it('zooms with its slider', async () => {
+  it('MED-13: zooms with its slider', async () => {
     const { chosen } = await opened(jpeg());
     load(800, 400);
     const slider = document.querySelector<HTMLInputElement>('[data-crop-zoom]')!;
@@ -100,14 +101,14 @@ describe('crop: the dialog', () => {
     expect(await chosen).toEqual({ crop: { x: 0.375, y: 0.25, size: 0.5 } });
   });
 
-  it('gives nothing on "Hủy"', async () => {
+  it('MED-13: gives nothing on "Hủy"', async () => {
     const { chosen } = await opened(jpeg());
     press('[data-crop-cancel]');
     expect(await chosen).toBeNull();
     expect(dialog()).toBeNull();
   });
 
-  it('asks for no square when the picture was never read, so the server takes the middle', async () => {
+  it('MED-13: asks for no square when the picture was never read, so the server takes the middle', async () => {
     const { chosen } = await opened(jpeg());
     press('[data-crop-save]');
     expect(await chosen).toEqual({});

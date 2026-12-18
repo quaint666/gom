@@ -7,6 +7,7 @@ const json = (body: unknown, status = 200, headers: Record<string, string> = {})
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...headers } });
 
 describe('api', () => {
+  // no requirement: how the page reads and writes what goes to the server or an app
   it('signs in with a JSON POST to /api/session, same-origin, and returns the user', async () => {
     const fetchFn = vi.fn(async () => json({ gomId: 'me', displayName: 'Me', isOwner: false }));
     const result = await createApi(fetchFn).signIn('me', 'secret password');
@@ -31,17 +32,19 @@ describe('api', () => {
     expect(errorText({ ok: false, status: 409, error: 'update_required' })).toBe('Gom vừa được cập nhật. Tải lại trang để dùng tiếp.');
   });
 
+  // no requirement: how the page reads and writes what goes to the server or an app
   it('turns a 401 with an error code into that code', async () => {
     const api = createApi(async () => json({ error: 'invalid_credentials' }, 401));
     expect(await api.signIn('a', 'b')).toEqual({ ok: false, status: 401, error: 'invalid_credentials' });
   });
 
+  // no requirement: how the page reads and writes what goes to the server or an app
   it('reads Retry-After on a 429', async () => {
     const api = createApi(async () => json({ error: 'too_many_attempts' }, 429, { 'Retry-After': '7' }));
     expect(await api.signIn('a', 'b')).toEqual({ ok: false, status: 429, error: 'too_many_attempts', retryAfter: 7 });
   });
 
-  it('lets every code that has its own words through as itself, so the page never says only "something went wrong"', async () => {
+  it('UX-17: lets every code that has its own words through as itself, so the page never says only "something went wrong"', async () => {
     // Every case of errorText except the page's own codes and the default.
     const own = new Set(['unauthorized', 'forbidden', 'network', 'server', 'unknown']);
     const worded = [...textSource.matchAll(/case '([a-z_]+)'/g)].map((m) => m[1]!).filter((c) => !own.has(c));
@@ -53,7 +56,7 @@ describe('api', () => {
     }
   });
 
-  it('gives every request a time limit, a longer one for the owner\'s trims, and calls a request that ran out "network"', async () => {
+  it('UX-17: gives every request a time limit, a longer one for the owner\'s trims, and calls a request that ran out "network"', async () => {
     const limits: number[] = [];
     const real = AbortSignal.timeout.bind(AbortSignal);
     const spy = vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms: number) => { limits.push(ms); return real(ms); });
@@ -70,26 +73,31 @@ describe('api', () => {
     expect(await late.me()).toEqual({ ok: false, status: 0, error: 'network' });
   });
 
+  // no requirement: how the page reads and writes what goes to the server or an app
   it('calls a 401 without a body "unauthorized" and a 403 "forbidden"', async () => {
     expect(await createApi(async () => new Response(null, { status: 401 })).me()).toMatchObject({ ok: false, error: 'unauthorized' });
     expect(await createApi(async () => new Response(null, { status: 403 })).me()).toMatchObject({ ok: false, error: 'forbidden' });
   });
 
+  // no requirement: how the page reads and writes what goes to the server or an app
   it('calls a server error "server" and a dropped connection "network"', async () => {
     expect(await createApi(async () => new Response('<html>', { status: 502 })).me()).toMatchObject({ ok: false, error: 'server' });
     expect(await createApi(async () => { throw new TypeError('Failed to fetch'); }).me()).toMatchObject({ ok: false, error: 'network' });
   });
 
+  // no requirement: how the page reads and writes what goes to the server or an app
   it('treats 204 as success without a body', async () => {
     expect(await createApi(async () => new Response(null, { status: 204 })).signOut()).toEqual({ ok: true, data: undefined });
   });
 
+  // no requirement: how the page reads and writes what goes to the server or an app
   it('puts the token in the path, encoded', async () => {
     const fetchFn = vi.fn(async () => json({ invitedBy: 'x' }));
     await createApi(fetchFn).peekInvite('a/b c');
     expect((fetchFn.mock.calls[0] as unknown as [string])[0]).toBe('/api/join/a%2Fb%20c');
   });
 
+  // no requirement: how the page reads and writes what goes to the server or an app
   it('uses the right verb and path for each call', async () => {
     const fetchFn = vi.fn(async () => json([]));
     const api = createApi(fetchFn);
@@ -105,6 +113,7 @@ describe('api', () => {
     ]);
   });
 
+  // no requirement: how the page reads and writes what goes to the server or an app
   it('asks for the newest page, the page before one, and a jump back to a message', async () => {
     const fetchFn = vi.fn(async () => json({ messages: [], hasMore: false, lastSeq: 0 }));
     const api = createApi(fetchFn);
@@ -142,7 +151,7 @@ describe('api: voice calls', () => {
     ]);
   });
 
-  it('a hang-up as the page closes is let finish after it (keepalive); others are not', async () => {
+  it('CAL-9: a hang-up as the page closes is let finish after it (keepalive); others are not', async () => {
     const fetchFn = vi.fn(async () => new Response(null, { status: 204 }));
     const api = createApi(fetchFn as unknown as typeof fetch);
     await api.hangUp('k1', true);
@@ -151,7 +160,7 @@ describe('api: voice calls', () => {
     expect(inits).toEqual([true, undefined]);
   });
 
-  it('says in words why a call could not be made', () => {
+  it('UX-17: says in words why a call could not be made', () => {
     expect(errorText({ ok: false, status: 409, error: 'cannot_take_calls' })).toBe('Người này đang không mở Gom nên chưa nhận được cuộc gọi. Hãy thử lại sau.');
     expect(errorText({ ok: false, status: 409, error: 'in_call' })).toBe('Bạn đang trong một cuộc gọi khác.');
   });
@@ -172,6 +181,7 @@ describe('api: uploading a picture or a file', () => {
   const make = () => { const x = new FakeXhr(); return { x, api: createApi(vi.fn(), () => x as unknown as XMLHttpRequest) }; };
   const file = Object.assign(new Blob([new Uint8Array([1, 2, 3])]), { name: 'ảnh nghỉ hè.jpg' });
 
+  // no requirement: how the page reads and writes what goes to the server or an app
   it('posts the raw bytes with the name in the query, reports progress, and gives back the attachment', async () => {
     const { x, api } = make();
     const seen: number[] = [];
@@ -191,7 +201,7 @@ describe('api: uploading a picture or a file', () => {
     expect(result).toEqual({ ok: true, data: { id: 'a1', kind: 'image', name: 'x.webp', size: 3, width: 1, height: 1 } });
   });
 
-  it('turns the server\'s reason, a proxy\'s plain 413, and a lost connection into an error', async () => {
+  it('UX-17: turns the server\'s reason, a proxy\'s plain 413, and a lost connection into an error', async () => {
     let r = make();
     let pending = r.api.upload('c1', file, () => undefined);
     r.x.status = 422; r.x.responseText = '{"error":"invalid_image"}'; r.x.onload!();
@@ -214,7 +224,7 @@ describe('api: uploading a picture or a file', () => {
     expect(await pending).toEqual({ ok: false, status: 0, error: 'network' });
   });
 
-  it('gives up on an upload when nothing has moved for a minute, but not while it keeps moving', async () => {
+  it('UX-17: gives up on an upload when nothing has moved for a minute, but not while it keeps moving', async () => {
     vi.useFakeTimers();
     try {
       const { x, api } = make();
@@ -229,7 +239,7 @@ describe('api: uploading a picture or a file', () => {
     } finally { vi.useRealTimers(); }
   });
 
-  it('gives up on an upload that never moves at all', async () => {
+  it('UX-17: gives up on an upload that never moves at all', async () => {
     vi.useFakeTimers();
     try {
       const { x, api } = make();
@@ -240,6 +250,7 @@ describe('api: uploading a picture or a file', () => {
     } finally { vi.useRealTimers(); }
   });
 
+  // no requirement: a timer or listener cleaned up
   it('an upload that ends in time leaves no timer to abort it later', async () => {
     vi.useFakeTimers();
     try {
@@ -252,6 +263,7 @@ describe('api: uploading a picture or a file', () => {
     } finally { vi.useRealTimers(); }
   });
 
+  // no requirement: how the page reads and writes what goes to the server or an app
   it('sends the upload ids with a message only when there are some', async () => {
     const fetchFn = vi.fn(async () => new Response('{}', { status: 200 }));
     const api = createApi(fetchFn);

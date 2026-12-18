@@ -14,7 +14,7 @@ function draw(over: Partial<LookPickerProps> = {}) {
 const values = (selector: string) => [...box.querySelectorAll<HTMLInputElement>(`${selector} input`)].map((i) => i.value);
 
 describe('the colour and background picker', () => {
-  it('shows one group at a time: the five pairs, or the backgrounds', () => {
+  it('SET-4: shows one group at a time: the five pairs, or the backgrounds', () => {
     draw({ tab: 'colour' });
     expect(values('[data-look-colours]')).toEqual([...PALETTES]);
     expect(box.querySelector('[data-look-patterns]')).toBeNull();
@@ -34,7 +34,7 @@ describe('the colour and background picker', () => {
     expect(values('[data-look-colours]')).not.toContain('');
   });
 
-  it('draws the choice in a preview and names it in a caption, but not on the dots and tiles', () => {
+  it('SET-4: draws the choice in a preview and names it in a caption, but not on the dots and tiles', () => {
     draw({ tab: 'colour', palette: 'man', pattern: 'nonla' });
     const preview = box.querySelector('[data-look-preview]')!;
     expect(preview.getAttribute('data-palette')).toBe('man');
@@ -45,12 +45,12 @@ describe('the colour and background picker', () => {
     expect(labels.every((l) => l.querySelector('.sr-only') !== null && l.querySelectorAll('span:not(.sr-only):not(.dot)').length === 0)).toBe(true);
   });
 
-  it('names "the same as everyone\'s" once when both the colour and the background follow it', () => {
+  it('SET-4: names "the same as everyone\'s" once when both the colour and the background follow it', () => {
     draw({ each: true, palette: null, pattern: null, eachLabel: 'Theo chung' });
     expect(box.querySelector('[data-look-caption]')!.textContent).toBe('Theo chung');
   });
 
-  it('shows what this device last heard of when nothing is chosen, and tells the page what is chosen or which tab is wanted', () => {
+  it('SET-4: shows what this device last heard of when nothing is chosen, and tells the page what is chosen or which tab is wanted', () => {
     localStorage.setItem('gom-palette', 'la');
     localStorage.setItem('gom-pattern', 'drum');
     const o = draw({ tab: 'pattern', each: true, palette: null, pattern: null });

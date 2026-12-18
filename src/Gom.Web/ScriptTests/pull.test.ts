@@ -37,7 +37,7 @@ beforeEach(() => {
 });
 
 describe('how far a pull goes', () => {
-  it('moves the circle half as far as the finger, never above its start', () => {
+  it('PLT-24: moves the circle half as far as the finger, never above its start', () => {
     expect(pulled(100, 240)).toBe(70);
     expect(pulled(100, 50)).toBe(0);
   });
@@ -58,18 +58,18 @@ describe('pulling the list down', () => {
     expect(host.querySelector('[data-pull]')).toBeNull();
   });
 
-  it('says "release to reload" once far enough, before the finger is lifted', () => {
+  it('PLT-24: says "release to reload" once far enough, before the finger is lifted', () => {
     drag(PULL_READY * 2, false);
     expect(host.querySelector('[data-pull]')?.getAttribute('data-ready')).toBe('true');
     expect(host.textContent).toContain('Thả để tải lại');
   });
 
-  it('keeps the page from scrolling while pulling', () => {
+  it('PLT-24: keeps the page from scrolling while pulling', () => {
     touch('touchstart', 100);
     expect(touch('touchmove', 140).defaultPrevented).toBe(true);
   });
 
-  it('leaves a touch alone when it may not start here (a thread, a wide screen, a list scrolled down)', () => {
+  it('PLT-24: leaves a touch alone when it may not start here (a thread, a wide screen, a list scrolled down)', () => {
     allowed = false;
     touch('touchstart', 100);
     expect(touch('touchmove', 300).defaultPrevented).toBe(false);
@@ -77,7 +77,7 @@ describe('pulling the list down', () => {
     expect(reload).not.toHaveBeenCalled();
   });
 
-  it('is scrolling, not pulling, when the finger first goes up, even if it comes back down', () => {
+  it('PLT-24: is scrolling, not pulling, when the finger first goes up, even if it comes back down', () => {
     touch('touchstart', 100);
     expect(touch('touchmove', 80).defaultPrevented).toBe(false);
     touch('touchmove', 400);
@@ -85,7 +85,7 @@ describe('pulling the list down', () => {
     expect(reload).not.toHaveBeenCalled();
   });
 
-  it('is not a pull when the finger first goes sideways', () => {
+  it('PLT-24: is not a pull when the finger first goes sideways', () => {
     touch('touchstart', 100, 100);
     touch('touchmove', 110, 140);
     touch('touchmove', 400, 140);
@@ -93,7 +93,7 @@ describe('pulling the list down', () => {
     expect(reload).not.toHaveBeenCalled();
   });
 
-  it('does not reload when the touch is cancelled', () => {
+  it('PLT-24: does not reload when the touch is cancelled', () => {
     drag(PULL_READY * 2, false);
     touch('touchcancel', 0);
     expect(reload).not.toHaveBeenCalled();
@@ -125,17 +125,17 @@ describe('where a pull may start', () => {
     expect(canPullList(row, root, shown)).toBe(true);
   });
 
-  it('not with the thread beside the list (a wide screen)', () => {
+  it('PLT-24: not with the thread beside the list (a wide screen)', () => {
     const { root, row, shown } = page(0, true);
     expect(canPullList(row, root, shown)).toBe(false);
   });
 
-  it('not in a thread', () => {
+  it('PLT-24: not in a thread', () => {
     const { root, shown } = page(0, false);
     expect(canPullList(root.querySelector('.in-thread'), root, shown)).toBe(false);
   });
 
-  it('not when the list is scrolled down', () => {
+  it('PLT-24: not when the list is scrolled down', () => {
     const { root, row, shown } = page(120, false);
     expect(canPullList(row, root, shown)).toBe(false);
   });

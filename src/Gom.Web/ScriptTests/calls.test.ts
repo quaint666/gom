@@ -7,7 +7,7 @@ import { CHAT, ID, servers, info, setup, ringingOut } from './call-setup.js';
 beforeEach(() => { document.title = 'Gom'; });
 
 describe('calls: calling a friend', () => {
-  it('takes the microphone, asks for the servers, sends the offer with every address, and rings', async () => {
+  it('CAL-1: takes the microphone, asks for the servers, sends the offer with every address, and rings', async () => {
     const t = setup();
     await ringingOut(t);
     expect(t.api.callServers).toHaveBeenCalledWith({ conversationId: CHAT });
@@ -21,7 +21,7 @@ describe('calls: calling a friend', () => {
     expect(t.calls.busy()).toBe(true);
   });
 
-  it('sends the offer with what it has after 3 s when the addresses are slow', async () => {
+  it('CAL-6: sends the offer with what it has after 3 s when the addresses are slow', async () => {
     const t = setup();
     void t.calls.start(CHAT, { name: 'Mẹ' });
     await flush(); await flush();
@@ -31,7 +31,7 @@ describe('calls: calling a friend', () => {
     expect(t.api.startCall).toHaveBeenCalledTimes(1);
   });
 
-  it('connects when answered, counts the time, and says how long it lasted when hung up', async () => {
+  it('CAL-7: connects when answered, counts the time, and says how long it lasted when hung up', async () => {
     const t = setup();
     await ringingOut(t);
     t.calls.frame({ kind: 'accepted', id: ID, c: CHAT, sdp: 'v=0 their answer' });
@@ -52,7 +52,7 @@ describe('calls: calling a friend', () => {
     expect(t.host.textContent).toBe('');
   });
 
-  it('says "still here" every aliveSeconds while the call is on', async () => {
+  it('CAL-4: says "still here" every aliveSeconds while the call is on', async () => {
     const t = setup();
     await ringingOut(t);
     await t.pass(30_000);
@@ -62,7 +62,7 @@ describe('calls: calling a friend', () => {
   });
 
   it.each([['missed', 'Không trả lời'], ['declined', 'Cuộc gọi bị từ chối'], ['busy', 'Máy bận'], ['failed', 'Không kết nối được']])(
-    'says why a call that never connected ended (%s)', async (outcome, words) => {
+    'CAL-7: says why a call that never connected ended (%s)', async (outcome, words) => {
       const t = setup();
       await ringingOut(t);
       t.calls.frame({ kind: 'ended', id: ID, c: CHAT, outcome });
@@ -78,7 +78,7 @@ describe('calls: calling a friend', () => {
     expect(t.deps.ring.outgoing).not.toHaveBeenCalled();
   });
 
-  it('a decline that arrives before the call has its id still ends it', async () => {
+  it('CAL-34: a decline that arrives before the call has its id still ends it', async () => {
     let answer!: (v: unknown) => void;
     const t = setup({ api: { startCall: vi.fn(() => new Promise((resolve) => { answer = resolve; })) } });
     const started = t.calls.start(CHAT, { name: 'Mẹ' });
@@ -91,7 +91,7 @@ describe('calls: calling a friend', () => {
     expect(t.text()).toContain('Cuộc gọi bị từ chối');
   });
 
-  it('hung up before the server answered: the call is hung up as soon as it has an id', async () => {
+  it('CAL-34: hung up before the server answered: the call is hung up as soon as it has an id', async () => {
     let answer!: (v: unknown) => void;
     const t = setup({ api: { startCall: vi.fn(() => new Promise((resolve) => { answer = resolve; })) } });
     const started = t.calls.start(CHAT, { name: 'Mẹ' });
@@ -115,7 +115,7 @@ describe('calls: calling a friend', () => {
     expect(t.host.textContent).toBe('');
   });
 
-  it('a friend with no page open is said in words, and the microphone is let go', async () => {
+  it('UX-4: a friend with no page open is said in words, and the microphone is let go', async () => {
     const t = setup({ api: { callServers: vi.fn(async () => fail('cannot_take_calls', 409)) } });
     await t.calls.start(CHAT, { name: 'Mẹ' });
     expect(t.text()).toContain('Người này đang không mở Gom');
@@ -123,7 +123,7 @@ describe('calls: calling a friend', () => {
     expect(t.api.startCall).not.toHaveBeenCalled();
   });
 
-  it('mute turns the microphone off and says so on the button', async () => {
+  it('CAL-31: mute turns the microphone off and says so on the button', async () => {
     const t = setup();
     await ringingOut(t);
     await t.press('mute');
@@ -134,21 +134,21 @@ describe('calls: calling a friend', () => {
     expect(t.track.enabled).toBe(true);
   });
 
-  it('has no speaker button on the web, and asks a phone to keep Gom on screen', async () => {
+  it('CAL-13: has no speaker button on the web, and asks a phone to keep Gom on screen', async () => {
     const t = setup({ phone: true });
     await ringingOut(t);
     expect(t.host.querySelectorAll('.call-ctl button')).toHaveLength(2);
     expect(t.text()).toContain('Giữ Gom trên màn hình trong lúc gọi.');
   });
 
-  it('a page closing during a call hangs up on its way out', async () => {
+  it('CAL-9: a page closing during a call hangs up on its way out', async () => {
     const t = setup();
     await ringingOut(t);
     t.calls.leaving();
     expect(t.api.hangUp).toHaveBeenCalledWith(ID, true);
   });
 
-  it('a lost connection ends the call', async () => {
+  it('CAL-6: a lost connection ends the call', async () => {
     const t = setup();
     await ringingOut(t);
     t.calls.frame({ kind: 'accepted', id: ID, c: CHAT, sdp: 'v=0 a' });
@@ -190,7 +190,7 @@ describe('calls: calling a friend', () => {
 describe('calls: a call coming in', () => {
   const incoming = { kind: 'incoming' as const, id: ID, c: CHAT, from: { id: 'u-mom', displayName: 'Mẹ' }, video: false };
 
-  it('rings, with the caller in the tab title, and Decline and Answer', async () => {
+  it('CAL-2: rings, with the caller in the tab title, and Decline and Answer', async () => {
     const t = setup();
     t.calls.frame(incoming);
     expect(t.deps.ring.incoming).toHaveBeenCalled();
@@ -203,7 +203,7 @@ describe('calls: a call coming in', () => {
     expect(t.api.hangUp).not.toHaveBeenCalled();
   });
 
-  it('declining tells the server and quiets the page', async () => {
+  it('CAL-28: declining tells the server and quiets the page', async () => {
     const t = setup();
     t.calls.frame(incoming);
     await t.press('hang');
@@ -213,7 +213,7 @@ describe('calls: a call coming in', () => {
     expect(t.host.textContent).toBe('');
   });
 
-  it('answering fetches the offer, answers it with every address, and connects', async () => {
+  it('CAL-2: answering fetches the offer, answers it with every address, and connects', async () => {
     const t = setup();
     t.calls.frame(incoming);
     await t.press('answer');
@@ -273,7 +273,7 @@ describe('calls: a call coming in', () => {
     expect(t.text()).toContain('Đang đổ chuông…');
   });
 
-  it('frames of another call are ignored', async () => {
+  it('CAL-34: frames of another call are ignored', async () => {
     const t = setup();
     t.calls.frame(incoming);
     t.calls.frame({ kind: 'ended', id: 'call-other', c: CHAT, outcome: 'missed' });
@@ -291,7 +291,7 @@ async function talking(t: ReturnType<typeof setup>) {
 }
 
 describe('calls: the call bar (mockups 34, 35)', () => {
-  it('minimises to a bar with the name and time, which brings the call back; its red button ends it', async () => {
+  it('CAL-35: minimises to a bar with the name and time, which brings the call back; its red button ends it', async () => {
     const t = setup();
     await talking(t);
     await t.pass(5000);
@@ -312,7 +312,7 @@ describe('calls: the call bar (mockups 34, 35)', () => {
     expect(t.text()).toContain('Cuộc gọi đã kết thúc · 0:06');   // the ending is shown full size
   });
 
-  it('shows a crossed mic in the bar when muted, and can minimise while it rings, but not a call coming in', async () => {
+  it('CAL-35: shows a crossed mic in the bar when muted, and can minimise while it rings, but not a call coming in', async () => {
     const t = setup();
     await ringingOut(t);
     await t.press('mute');
@@ -471,7 +471,7 @@ describe('calls: what the desktop app is told, and what it can ask', () => {
     return states;
   };
 
-  it('tells that a call rings, with who and whether it is video, and that it is over, each once', async () => {
+  it('PLT-22: tells that a call rings, with who and whether it is video, and that it is over, each once', async () => {
     const t = setup();
     const states = watch(t);
     t.calls.frame(incoming);
@@ -484,7 +484,7 @@ describe('calls: what the desktop app is told, and what it can ask', () => {
     expect(videoStates).toEqual([{ s: 'incoming', name: 'Mẹ', video: true, muted: false }]);
   });
 
-  it('tells that a call is on from the moment you call, and whether the microphone is off', async () => {
+  it('PLT-22: tells that a call is on from the moment you call, and whether the microphone is off', async () => {
     const t = setup();
     const states = watch(t);
     await ringingOut(t);
@@ -495,7 +495,7 @@ describe('calls: what the desktop app is told, and what it can ask', () => {
     expect(states.at(-1)).toEqual({ s: 'none', name: '', video: false, muted: false });
   });
 
-  it('says nothing of a call that has not changed, however often the screen is drawn again', async () => {
+  it('PLT-22: says nothing of a call that has not changed, however often the screen is drawn again', async () => {
     const t = setup();
     const states = watch(t);
     t.calls.frame(incoming);
@@ -505,7 +505,7 @@ describe('calls: what the desktop app is told, and what it can ask', () => {
     expect(states).toHaveLength(1);
   });
 
-  it('answers a call that rings when asked to, as the Answer button does', async () => {
+  it('PLT-22: answers a call that rings when asked to, as the Answer button does', async () => {
     const t = setup();
     t.calls.frame(incoming);
     t.calls.answer!();
@@ -514,7 +514,7 @@ describe('calls: what the desktop app is told, and what it can ask', () => {
     expect(t.deps.ring.stop).toHaveBeenCalled();
   });
 
-  it('declines a call that rings when asked to, and does not hang up one that is on', async () => {
+  it('PLT-22: declines a call that rings when asked to, and does not hang up one that is on', async () => {
     const t = setup();
     t.calls.frame(incoming);
     t.calls.decline!();
@@ -526,7 +526,7 @@ describe('calls: what the desktop app is told, and what it can ask', () => {
     expect(u.api.declineCall).not.toHaveBeenCalled();
   });
 
-  it('mutes and hangs up a call that is on when asked to, and leaves a call that only rings alone', async () => {
+  it('PLT-22: mutes and hangs up a call that is on when asked to, and leaves a call that only rings alone', async () => {
     const t = setup();
     await ringingOut(t);
     t.calls.mute!();
@@ -543,7 +543,7 @@ describe('calls: what the desktop app is told, and what it can ask', () => {
     expect(u.api.declineCall).not.toHaveBeenCalled();
   });
 
-  it('does not answer a call that is already on (a late Answer click), and does not mute one that only rings', async () => {
+  it('PLT-22: does not answer a call that is already on (a late Answer click), and does not mute one that only rings', async () => {
     const t = setup();
     await ringingOut(t);
     const asked = t.api.callServers.mock.calls.length;
@@ -557,7 +557,7 @@ describe('calls: what the desktop app is told, and what it can ask', () => {
     expect(states).toEqual([{ s: 'incoming', name: 'Mẹ', video: false, muted: false }]);   // the microphone was never on: nothing to turn off
   });
 
-  it('does nothing for a late click when there is no call', () => {
+  it('PLT-22: does nothing for a late click when there is no call', () => {
     const t = setup();
     for (const f of [t.calls.answer!, t.calls.decline!, t.calls.mute!, t.calls.hangUp!]) f();
     expect(t.api.hangUp).not.toHaveBeenCalled();

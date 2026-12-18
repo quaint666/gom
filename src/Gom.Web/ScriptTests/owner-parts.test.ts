@@ -44,7 +44,7 @@ describe('what the Settings menu says under each row', () => {
     expect(await ownerCounts(fakeApi(every()))).toEqual({ activeInvites: 2, waiting: 2, signUpOpen: true, members: 2, packs: 3, contacts: 1 });
   });
 
-  it.each(['invites', 'signUpRequests', 'members', 'allStickerPacks', 'contactMessages'])('says nothing at all when %s could not be had', async (which) => {
+  it.each(['invites', 'signUpRequests', 'members', 'allStickerPacks', 'contactMessages'])('OWN-8: says nothing at all when %s could not be had', async (which) => {
     expect(await ownerCounts(fakeApi({ ...every(), [which]: vi.fn(async () => fail('server', 500)) }))).toBeNull();
   });
 });
@@ -151,7 +151,7 @@ describe('invites', () => {
     expect(changed).not.toHaveBeenCalled();
   });
 
-  it('closing a row\'s menu with Escape puts the focus back on its "..."', async () => {
+  it('UX-11: closing a row\'s menu with Escape puts the focus back on its "..."', async () => {
     mount('invites', { invites: vi.fn(async () => ok([invite('a', 'active')])) });
     await flush();
     await tap('[data-row-more="invite:a"]');
@@ -165,7 +165,7 @@ describe('invites', () => {
 describe('members', () => {
   const three = () => vi.fn(async () => ok([member('an'), member('bo', { disabled: true }), member('cu')]));
 
-  it('the tabs say which is chosen, and each counts its own', async () => {
+  it('OWN-8: the tabs say which is chosen, and each counts its own', async () => {
     mount('members', { members: three() });
     await flush();
     const tab = (id: string) => root.querySelector(`[data-member-filter="${id}"]`)!;
@@ -178,7 +178,7 @@ describe('members', () => {
     expect(tab('locked').getAttribute('aria-selected')).toBe('true');
   });
 
-  it('a search of spaces narrows nothing, and the search works inside the locked tab', async () => {
+  it('OWN-8: a search of spaces narrows nothing, and the search works inside the locked tab', async () => {
     mount('members', { members: three() });
     await flush();
     const find = (v: string) => { const f = root.querySelector<HTMLInputElement>('input[name="member-search"]')!; f.value = v; f.dispatchEvent(new Event('input', { bubbles: true })); };
@@ -241,7 +241,7 @@ describe('requests to join', () => {
     expect(root.querySelector<HTMLInputElement>('[data-sign-up-open]')!.checked).toBe(false);
   });
 
-  it('with sign-up closed and nobody waiting there is no list and no group choice; open, it says nobody waits', async () => {
+  it('INV-9: with sign-up closed and nobody waiting there is no list and no group choice; open, it says nobody waits', async () => {
     mount('requests', { signUpRequests: vi.fn(async () => ok({ open: false, requests: [] })) });
     await flush();
     expect(root.querySelector('[data-none-waiting]')).toBeNull();
@@ -305,13 +305,13 @@ describe('sticker packs', () => {
     expect(root.querySelector('[data-pack="p2"] [data-wipe-pack]')).toBeNull();
   });
 
-  it('a pack made by the owner themself, with their Gom ID, is theirs too', async () => {
+  it('MED-16: a pack made by the owner themself, with their Gom ID, is theirs too', async () => {
     mount('stickers', { allStickerPacks: vi.fn(async () => ok([pack('p3', { makerGomId: 'boss', maker: 'Boss' })])) });
     await flush();
     expect(root.querySelector('[data-pack="p3"] [data-pack-standard]')).not.toBeNull();
   });
 
-  it('a pack stays open or shut as it was left, through the list being drawn again', async () => {
+  it('MED-16: a pack stays open or shut as it was left, through the list being drawn again', async () => {
     const { api } = mount('stickers', { allStickerPacks: vi.fn(async () => ok([lanPack, pack('p4')])) });
     await flush();
     const details = (id: string) => root.querySelector<HTMLDetailsElement>(`[data-pack="${id}"]`)!;
@@ -328,7 +328,7 @@ describe('sticker packs', () => {
     expect(details('p4').open).toBe(false);
   });
 
-  it('each sticker of an open pack is drawn, and a pack with none draws no grid', async () => {
+  it('MED-16: each sticker of an open pack is drawn, and a pack with none draws no grid', async () => {
     mount('stickers', { allStickerPacks: vi.fn(async () => ok([lanPack, pack('p5', { stickers: [], count: 0 })])) });
     await flush();
     expect(root.querySelectorAll('[data-pack="p1"] [data-pack-sticker]')).toHaveLength(1);

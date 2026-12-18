@@ -53,7 +53,7 @@ beforeEach(() => {
 });
 
 describe('noticing a new version', () => {
-  it('asks once at the start, and takes the first answer as the version it is running', async () => {
+  it('PLT-6: asks once at the start, and takes the first answer as the version it is running', async () => {
     answers = [said('"a"')];
     start();
     await flush();
@@ -61,7 +61,7 @@ describe('noticing a new version', () => {
     expect(announce).not.toHaveBeenCalled();
   });
 
-  it('says nothing while the answer stays the same', async () => {
+  it('PLT-6: says nothing while the answer stays the same', async () => {
     answers = [said('"a"'), said('"a"'), said('"a"')];
     start();
     await flush();
@@ -91,7 +91,7 @@ describe('noticing a new version', () => {
     expect(announce).toHaveBeenCalledTimes(1);
   });
 
-  it('says nothing when it cannot ask or the server errs, and tries again later', async () => {
+  it('PLT-6: says nothing when it cannot ask or the server errs, and tries again later', async () => {
     answers = [said('"a"'), null, said('"error-page"', 500), said('"a"'), said('"b"')];
     start();
     await flush();
@@ -103,6 +103,7 @@ describe('noticing a new version', () => {
     expect(announce).toHaveBeenCalledTimes(1);
   });
 
+  // no requirement: a helper whose result other tests check
   it('cannot tell anything when the first answer has no ETag, and says nothing', async () => {
     answers = [said(null), said('"b"'), said('"c"')];
     start();
@@ -112,6 +113,7 @@ describe('noticing a new version', () => {
     expect(announce).not.toHaveBeenCalled();
   });
 
+  // no requirement: a helper whose result other tests check
   it('does not ask while a question is still waiting for its answer', async () => {
     answers = ['wait'];
     start();
@@ -121,7 +123,7 @@ describe('noticing a new version', () => {
     await flush();
   });
 
-  it('asks again when the tab is shown, but not within a minute of the last question', async () => {
+  it('PLT-6: asks again when the tab is shown, but not within a minute of the last question', async () => {
     answers = [said('"a"'), said('"a"'), said('"a"')];
     start();
     await flush();
@@ -148,7 +150,7 @@ describe('hearing the version over the live connection', () => {
     expect(probe).toHaveBeenCalledTimes(1);   // knowing already, it stops asking
   });
 
-  it('cannot compare without a version of its own (plain names), and leaves it to the probe', async () => {
+  it('PLT-6: cannot compare without a version of its own (plain names), and leaves it to the probe', async () => {
     answers = [said('"a"')];
     const w = start(null);
     await flush();
@@ -158,7 +160,7 @@ describe('hearing the version over the live connection', () => {
 });
 
 describe('moving to the new version', () => {
-  it('reloads once the tab is hidden', async () => {
+  it('PLT-6: reloads once the tab is hidden', async () => {
     answers = [said('"a"')];
     const w = start();
     await flush();
@@ -168,7 +170,7 @@ describe('moving to the new version', () => {
     expect(reloadedAt).toBe(clock);
   });
 
-  it('reloads at once when it finds out while the tab is hidden', async () => {
+  it('PLT-6: reloads at once when it finds out while the tab is hidden', async () => {
     answers = [said('"a"'), said('"b"')];
     start();
     await flush();
@@ -178,7 +180,7 @@ describe('moving to the new version', () => {
     expect(announce).not.toHaveBeenCalled();
   });
 
-  it('reloads as the tab is shown again, when it could not while hidden', async () => {
+  it('PLT-6: reloads as the tab is shown again, when it could not while hidden', async () => {
     answers = [said('"a"')];
     const w = start();
     await flush();
@@ -202,7 +204,7 @@ describe('moving to the new version', () => {
     expect(announce).toHaveBeenCalledTimes(3);
   });
 
-  it('does not reload by itself twice within a few minutes: the bar asks instead of a loop', async () => {
+  it('PLT-6: does not reload by itself twice within a few minutes: the bar asks instead of a loop', async () => {
     answers = [said('"a"')];
     reloadedAt = -60_000;   // this tab reloaded by itself a minute ago
     const w = start();
@@ -242,6 +244,7 @@ describe('moving to the new version', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
+  // no requirement: a helper whose result other tests check
   it('reads the version from the script name', () => {
     expect(versionOf('/js/main.bf066b7453.js')).toBe('bf066b7453');
     expect(versionOf('/js/main.js')).toBeNull();
@@ -269,7 +272,7 @@ describe('the bar', () => {
     expect(host.querySelector('[data-update-later]')).toBeNull();
   });
 
-  it('goes away on "later" without reloading', () => {
+  it('PLT-6: goes away on "later" without reloading', () => {
     const host = document.createElement('div');
     const reload = vi.fn();
     showUpdateBar(host, reload);

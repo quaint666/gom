@@ -17,11 +17,11 @@ const fakeLocks = () => {
 afterEach(() => { Reflect.deleteProperty(navigator, 'wakeLock'); });
 
 describe('the screen kept on', () => {
-  it('is not offered where the browser has no wake lock', () => {
+  it('CAL-13: is not offered where the browser has no wake lock', () => {
     expect(screenAwake()).toBeUndefined();
   });
 
-  it('takes one lock while wanted and lets it go after', async () => {
+  it('CAL-13: takes one lock while wanted and lets it go after', async () => {
     const locks = fakeLocks();
     const awake = screenAwake()!;
     awake(true);
@@ -33,7 +33,7 @@ describe('the screen kept on', () => {
     expect(locks.given[0]!.release).toHaveBeenCalled();
   });
 
-  it('takes it again when the page comes back, the browser having let it go', async () => {
+  it('CAL-13: takes it again when the page comes back, the browser having let it go', async () => {
     const locks = fakeLocks();
     const awake = screenAwake()!;
     awake(true);

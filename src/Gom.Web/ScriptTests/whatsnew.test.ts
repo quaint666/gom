@@ -26,7 +26,7 @@ describe('the what’s new page', () => {
     expect(root.querySelectorAll('[data-release="1.4.0"] li').length).toBeGreaterThan(3);
   });
 
-  it('a tap opens a folded release and leaves the others as they are', () => {
+  it('SET-12: a tap opens a folded release and leaves the others as they are', () => {
     mountWhatsNew(root);
     const old = root.querySelector<HTMLDetailsElement>('[data-release="1.0.0"]')!;
     old.querySelector('summary')!.click();
@@ -35,7 +35,7 @@ describe('the what’s new page', () => {
     expect(old.open).toBe(true);
   });
 
-  it('shows no dates, and goes back to Settings', () => {
+  it('SET-12: shows no dates, and goes back to Settings', () => {
     mountWhatsNew(root);
     expect(text(root)).not.toMatch(/\b\d{1,2}[/.]\d{1,2}[/.]\d{4}\b|\b20\d\d\b/);
     expect(root.querySelector('[data-home-top]')!.getAttribute('href')).toBe('/settings');

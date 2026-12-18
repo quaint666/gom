@@ -25,7 +25,7 @@ const mount = async (at = '/settings/notifications') => {
 const pick = (name: string, value: string) => { const r = root.querySelector<HTMLInputElement>(`input[name="${name}"][value="${value}"]`)!; r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); };
 
 describe('settings: notifications in the desktop app', () => {
-  it('shows the desktop card in place of the browser\'s, with no word about a push service', async () => {
+  it('PLT-12: shows the desktop card in place of the browser\'s, with no word about a push service', async () => {
     await mount();
     expect(root.querySelector('[data-desktop]')).not.toBeNull();
     expect(root.querySelector('[data-push]')).toBeNull();
@@ -64,7 +64,7 @@ describe('settings: notifications in the desktop app', () => {
     expect(text(root.querySelector('[data-desktop-close]')!)).toContain('Đóng cửa sổ là thoát');
   });
 
-  it('follows a choice the app changed itself (the tray menu), without being asked', async () => {
+  it('PLT-12: follows a choice the app changed itself (the tray menu), without being asked', async () => {
     const { app } = await mount();
     app.say({ t: 'settings', notifications: true, level: 'name', closeToTray: false });
     await flush();
@@ -72,7 +72,7 @@ describe('settings: notifications in the desktop app', () => {
     expect(root.querySelector<HTMLInputElement>('input[name="desktop-close"][value="quit"]')!.checked).toBe(true);
   });
 
-  it('says in the menu how notifications are set, and the app\'s version beside the server\'s', async () => {
+  it('SET-1: says in the menu how notifications are set, and the app\'s version beside the server\'s', async () => {
     const { app } = await mount('/settings');
     app.say({ t: 'hello', v: 1, app: '3.4.0', notifications: true, level: 'words', closeToTray: true });
     await flush();
@@ -82,7 +82,7 @@ describe('settings: notifications in the desktop app', () => {
     expect(text(root)).toContain('ứng dụng 3.4.0');
   });
 
-  it('leaves the browser\'s card alone when there is no desktop app', async () => {
+  it('PLT-12: leaves the browser\'s card alone when there is no desktop app', async () => {
     mountSettings(root, api(), vi.fn(), undefined, undefined, nav('/settings/notifications'));
     await flush();
     expect(root.querySelector('[data-desktop]')).toBeNull();
@@ -92,7 +92,7 @@ describe('settings: notifications in the desktop app', () => {
 
 describe('settings: starting Gom at sign-in in the desktop app', () => {
   const login = () => root.querySelector<HTMLInputElement>('[data-desktop-login-switch]');
-  it('shows nothing about it for an app that does not offer it', async () => {
+  it('PLT-12: shows nothing about it for an app that does not offer it', async () => {
     await mount();
     expect(login()).toBeNull();
   });
@@ -108,7 +108,7 @@ describe('settings: starting Gom at sign-in in the desktop app', () => {
     box.dispatchEvent(new Event('change', { bubbles: true }));
     expect(app.sent).toContainEqual({ t: 'set', startAtLogin: true });
   });
-  it('says the window opens when closing the window quits', async () => {
+  it('PLT-19: says the window opens when closing the window quits', async () => {
     const { app } = await mount();
     app.say({ t: 'settings', notifications: true, level: 'words', closeToTray: false, startAtLogin: true });
     await flush();
