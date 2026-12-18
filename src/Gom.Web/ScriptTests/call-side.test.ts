@@ -25,7 +25,7 @@ async function watching(over: Over = {}) {
 }
 
 describe('turning the phone for a shared screen', () => {
-  it('turns sideways by the button, and offers the way back', async () => {
+  it('CAL-24: turns sideways by the button, and offers the way back', async () => {
     const t = await watching();
     expect(button(t, 'turn')!.textContent).toContain('Xoay ngang');
     await press(t, 'turn');
@@ -36,7 +36,7 @@ describe('turning the phone for a shared screen', () => {
     expect(t.turn.lock).toHaveBeenLastCalledWith('portrait');
   });
 
-  it('says the word of the real orientation after full screen was left by Back', async () => {
+  it('CAL-24: says the word of the real orientation after full screen was left by Back', async () => {
     const t = await watching();
     await press(t, 'turn');
     t.side(true);
@@ -44,7 +44,7 @@ describe('turning the phone for a shared screen', () => {
     expect(button(t, 'turn')!.textContent).toContain('Xoay ngang');
   });
 
-  it('lets the turn go when their screen goes', async () => {
+  it('CAL-24: lets the turn go when their screen goes', async () => {
     const t = await watching();
     await press(t, 'turn');
     t.side(true);
@@ -55,14 +55,14 @@ describe('turning the phone for a shared screen', () => {
     expect(t.host.querySelector('[data-call="hang"]')).not.toBeNull();   // the usual call screen
   });
 
-  it('lets the turn go on minimise', async () => {
+  it('CAL-24: lets the turn go on minimise', async () => {
     const t = await watching();
     await press(t, 'turn');
     await press(t, 'minimise');
     expect(t.turn.unlock).toHaveBeenCalledTimes(1);
   });
 
-  it('lets the turn go when the call ends', async () => {
+  it('CAL-24: lets the turn go when the call ends', async () => {
     const t = await watching();
     await press(t, 'turn');
     t.calls.frame({ kind: 'ended', id: ID, c: CHAT, outcome: 'completed' });
@@ -70,14 +70,14 @@ describe('turning the phone for a shared screen', () => {
     expect(t.turn.unlock).toHaveBeenCalledTimes(1);
   });
 
-  it('leaves a phone it did not turn alone', async () => {
+  it('CAL-24: leaves a phone it did not turn alone', async () => {
     const t = await watching();
     await theirScreen(t, false);
     await press(t, 'hang');
     expect(t.turn.unlock).not.toHaveBeenCalled();
   });
 
-  it('has no turn button where the browser cannot lock, on a computer, or with no shared screen', async () => {
+  it('CAL-24: has no turn button where the browser cannot lock, on a computer, or with no shared screen', async () => {
     const cannot = await watching({ turn: false });
     expect(button(cannot, 'turn')).toBeNull();
 
@@ -107,6 +107,7 @@ describe('the panel beside their screen, sideways', () => {
     expect(t.host.textContent).not.toContain('Giữ Gom trên màn hình');
   });
 
+  // no requirement: how the page redraws
   it('keeps the same players through the redraw of each second', async () => {
     const t = await watching({ sideways: true });
     const screen = t.host.querySelector('.call-stage video');
@@ -115,7 +116,7 @@ describe('the panel beside their screen, sideways', () => {
     expect(t.host.querySelector('.call-stage video')).toBe(screen);
   });
 
-  it('mutes, turns upright and hangs up from the panel', async () => {
+  it('CAL-24: mutes, turns upright and hangs up from the panel', async () => {
     const t = await watching({ sideways: true });
     await press(t, 'mute');
     expect(t.track.enabled).toBe(false);
@@ -128,7 +129,7 @@ describe('the panel beside their screen, sideways', () => {
     expect(panel(t)).toBeNull();
   });
 
-  it('minimises from the panel, and comes back to it', async () => {
+  it('CAL-24: minimises from the panel, and comes back to it', async () => {
     const t = await watching({ sideways: true });
     await press(t, 'minimise');
     expect(panel(t)).toBeNull();
@@ -137,7 +138,7 @@ describe('the panel beside their screen, sideways', () => {
     expect(document.activeElement).toBe(button(t, 'hang'));
   });
 
-  it('shows their camera, and their avatar while it is off', async () => {
+  it('CAL-24: shows their camera, and their avatar while it is off', async () => {
     const t = await watching({ sideways: true });
     expect(panel(t)!.querySelector('.side-face video')).toBeNull();
     expect(panel(t)!.querySelector('.side-face .av')).not.toBeNull();
@@ -147,7 +148,7 @@ describe('the panel beside their screen, sideways', () => {
     expect(panel(t)!.querySelector('.side-face .av')).toBeNull();
   });
 
-  it('has the front/back switch and your picture only while your camera is on and there are two', async () => {
+  it('CAL-24: has the front/back switch and your picture only while your camera is on and there are two', async () => {
     const t = await watching({ sideways: true });
     expect(button(t, 'flip')).toBeNull();
     expect(panel(t)!.querySelector('.side-me video')).toBeNull();
@@ -164,7 +165,7 @@ describe('the panel beside their screen, sideways', () => {
     expect(button(one, 'flip')).toBeNull();
   });
 
-  it('has no panel on a computer, upright, or with no shared screen', async () => {
+  it('CAL-24: has no panel on a computer, upright, or with no shared screen', async () => {
     expect(panel(await watching({ phone: false }))).toBeNull();
     expect(panel(await watching())).toBeNull();
     const t = await watching({ sideways: true });
@@ -174,12 +175,12 @@ describe('the panel beside their screen, sideways', () => {
     expect(button(t, 'hang')).not.toBeNull();
   });
 
-  it('has no turn button in the panel where the browser cannot lock', async () => {
+  it('CAL-24: has no turn button in the panel where the browser cannot lock', async () => {
     const t = await watching({ sideways: true, turn: false });
     expect(keys(t)).toEqual(['minimise', 'camera', 'mute', 'hang']);
   });
 
-  it('shows the reconnecting line over the screen', async () => {
+  it('CAL-24: shows the reconnecting line over the screen', async () => {
     const t = await watching({ sideways: true });
     expect(t.host.querySelector('.side-note')).toBeNull();
     t.peers[0]!.state('disconnected');
@@ -188,7 +189,7 @@ describe('the panel beside their screen, sideways', () => {
     expect(panel(t)!.querySelector('[data-call-state]')!.textContent).toContain('Đang kết nối lại');
   });
 
-  it('says over the screen that the camera was refused', async () => {
+  it('CAL-24: says over the screen that the camera was refused', async () => {
     const t = await watching({ sideways: true, camera: async () => { throw new Error('NotAllowedError'); } });
     await press(t, 'camera');
     expect(t.host.querySelector('.side-note')!.textContent).toContain('Gom cần máy ảnh');
@@ -227,7 +228,7 @@ describe('their screen while the call is minimised', () => {
     expect(t.host.querySelector('.call-screen .call-stage video')).not.toBeNull();
   });
 
-  it('goes back to the name and time when they stop', async () => {
+  it('CAL-24: goes back to the name and time when they stop', async () => {
     const t = await minimised();
     await theirScreen(t, true);
     await theirScreen(t, false);
@@ -243,7 +244,7 @@ describe('their screen while the call is minimised', () => {
     expect(opener(t).querySelectorAll('svg')).toHaveLength(2);   // the screen, and the crossed mic
   });
 
-  it('says reconnecting while the connection is down, not that they share', async () => {
+  it('CAL-24: says reconnecting while the connection is down, not that they share', async () => {
     const t = await minimised();
     await theirScreen(t, true);
     t.peers[0]!.state('disconnected');

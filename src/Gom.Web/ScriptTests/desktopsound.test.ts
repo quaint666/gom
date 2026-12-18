@@ -29,17 +29,17 @@ function devices(over: { label?: string; track?: ReturnType<typeof fakeTrack> | 
 }
 
 describe('sharedSoundTrack', () => {
-  it('opens the microphone with that label, with no voice processing, and gives its track', async () => {
+  it('CAL-12: opens the microphone with that label, with no voice processing, and gives its track', async () => {
     const d = devices();
     expect(await sharedSoundTrack(LABEL, d.media)).toBe(d.audio);
     expect(d.getUserMedia).toHaveBeenCalledWith({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, deviceId: { exact: 'sound-id' }, channelCount: 2 } });
   });
-  it('does not take a device of another kind that has the same label', async () => {
+  it('CAL-12: does not take a device of another kind that has the same label', async () => {
     const d = devices();
     const media: Devices = { ...d.media, enumerateDevices: () => Promise.resolve([{ kind: 'audiooutput', label: LABEL, deviceId: 'speaker' }] as MediaDeviceInfo[]) };
     expect(await sharedSoundTrack(LABEL, media)).toBeNull();
   });
-  it('gives nothing when there is no such microphone, it cannot be opened, or it has no track', async () => {
+  it('CAL-12: gives nothing when there is no such microphone, it cannot be opened, or it has no track', async () => {
     expect(await sharedSoundTrack(LABEL, devices({ label: 'Other' }).media)).toBeNull();
     expect(await sharedSoundTrack(LABEL, devices({ opens: false }).media)).toBeNull();
     expect(await sharedSoundTrack(LABEL, devices({ track: null }).media)).toBeNull();
@@ -47,7 +47,7 @@ describe('sharedSoundTrack', () => {
 });
 
 describe('addToShare', () => {
-  it('adds the track, and tells once when the page stops it', () => {
+  it('CAL-12: adds the track, and tells once when the page stops it', () => {
     const { share, tracks } = fakeShare();
     const track = fakeTrack('audio');
     const ended = vi.fn();
@@ -58,7 +58,7 @@ describe('addToShare', () => {
     expect(ended).toHaveBeenCalledOnce();
     expect(track.stopped).toBe(2);
   });
-  it('tells when the track ends by itself', () => {
+  it('CAL-12: tells when the track ends by itself', () => {
     const track = fakeTrack('audio');
     const ended = vi.fn();
     addToShare(fakeShare().share, asTrack(track), ended);
@@ -78,26 +78,26 @@ describe('desktop.display: a share with the app\'s sound', () => {
     const display = desktop.display(() => { app?.(say); return Promise.resolve(share); }, d.media);
     return { display, sent, tracks, d, say };
   }
-  it('adds the sound the app made for this share, and tells the app when the share ends', async () => {
+  it('CAL-12: adds the sound the app made for this share, and tells the app when the share ends', async () => {
     const t = setup({}, (say) => say({ t: 'sound', label: LABEL }));
     await t.display({ video: true });
     expect(t.tracks).toEqual([t.d.audio]);
     asTrack(t.d.audio!).stop();
     expect(t.sent.filter((m) => m['t'] === 'soundoff')).toHaveLength(1);
   });
-  it('leaves the share as it is when the app made no sound', async () => {
+  it('CAL-12: leaves the share as it is when the app made no sound', async () => {
     const t = setup();
     await t.display({ video: true });
     expect(t.tracks).toEqual([]);
     expect(t.d.getUserMedia).not.toHaveBeenCalled();
   });
-  it('does not carry one share\'s sound over to the next', async () => {
+  it('CAL-12: does not carry one share\'s sound over to the next', async () => {
     const t = setup({}, undefined);
     t.say({ t: 'sound', label: LABEL });
     await t.display({ video: true });
     expect(t.tracks).toEqual([]);
   });
-  it('tells the app to take the sound away when it cannot be opened', async () => {
+  it('CAL-12: tells the app to take the sound away when it cannot be opened', async () => {
     const t = setup({ opens: false }, (say) => say({ t: 'sound', label: LABEL }));
     await t.display({ video: true });
     expect(t.tracks).toEqual([]);

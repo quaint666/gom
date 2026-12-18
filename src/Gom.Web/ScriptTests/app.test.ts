@@ -20,6 +20,7 @@ beforeEach(() => {
 });
 
 describe('app: finding the app', () => {
+  // no requirement: how the page reads and writes what goes to the server or an app
   it('sees the app only when it put its object on the page', () => {
     expect(appPort(window)).toBeUndefined();
     const w = { gomApp: { postMessage: () => undefined, onmessage: null } } as unknown as Window;
@@ -29,6 +30,7 @@ describe('app: finding the app', () => {
 });
 
 describe('app: notifications through the app', () => {
+  // no requirement: how the page reads and writes what goes to the server or an app
   it('says hello with its protocol version, and believes what the app says of itself', () => {
     const f = fakePort();
     const pusher = createAppPusher(f.port);
@@ -40,7 +42,7 @@ describe('app: notifications through the app', () => {
     expect(pusher.support()).toBe('unsupported');
   });
 
-  it('turning on asks the app, and the subscription is its installation id', async () => {
+  it('NOT-7: turning on asks the app, and the subscription is its installation id', async () => {
     const f = fakePort();
     const pusher = createAppPusher(f.port);
     f.answer(hello());
@@ -53,7 +55,7 @@ describe('app: notifications through the app', () => {
     expect(await pusher.current()).toEqual({ app: 'fid-1' });
   });
 
-  it('a refusal or a failure in the app is said as the browser says it', async () => {
+  it('UX-4: a refusal or a failure in the app is said as the browser says it', async () => {
     const f = fakePort();
     const pusher = createAppPusher(f.port);
     f.answer(hello());
@@ -81,7 +83,7 @@ describe('app: notifications through the app', () => {
     expect(f.of('clear')).toEqual([{ t: 'clear', c: 'c-1' }]);
   });
 
-  it('tells the app which conversation is looked at, and when none is', () => {
+  it('PLT-9: tells the app which conversation is looked at, and when none is', () => {
     const f = fakePort();
     const pusher = createAppPusher(f.port);
     pusher.viewing('c-1');
@@ -89,7 +91,7 @@ describe('app: notifications through the app', () => {
     expect(f.of('viewing')).toEqual([{ t: 'viewing', c: 'c-1' }, { t: 'viewing', c: '' }]);
   });
 
-  it('hears of its registration from the hello and of each new id FCM gives it', () => {
+  it('NOT-7: hears of its registration from the hello and of each new id FCM gives it', () => {
     const f = fakePort();
     const pusher = createAppPusher(f.port);
     const seen = vi.fn();
@@ -104,7 +106,7 @@ describe('app: notifications through the app', () => {
     expect(late).toHaveBeenCalledWith({ app: 'fid-2' });
   });
 
-  it('tells the app the colours behind the system bars, and again when they change', async () => {
+  it('PLT-30: tells the app the colours behind the system bars, and again when they change', async () => {
     const f = fakePort();
     createAppPusher(f.port);
     expect(f.of('theme')).toEqual([{ t: 'theme', bar: '#3F6B57', page: expect.any(String) }]);
@@ -116,13 +118,13 @@ describe('app: notifications through the app', () => {
 });
 
 describe('app: pictures from the keyboard', () => {
-  it('tells the app the largest picture the server takes', () => {
+  it('PLT-28: tells the app the largest picture the server takes', () => {
     const f = fakePort();
     createAppPusher(f.port, window, 5_000_000);
     expect(f.of('hello')[0]).toMatchObject({ images: 5_000_000 });
   });
 
-  it('turns a GIF the keyboard gave into a file, as a paste would, and drops anything else', async () => {
+  it('PLT-28: turns a GIF the keyboard gave into a file, as a paste would, and drops anything else', async () => {
     const f = fakePort();
     const pusher = createAppPusher(f.port);
     const got: File[] = [];
@@ -159,7 +161,7 @@ describe('app: sharing into Gom', () => {
     expect(shareOf(5, 'not a list')).toBeNull();
   });
 
-  it('keeps only files at the app\'s own address: another address, a way out of it or no address is dropped', () => {
+  it('PLT-10: keeps only files at the app\'s own address: another address, a way out of it or no address is dropped', () => {
     const share = shareOf('', [
       file('a'), { url: 'https://evil.example/x', name: 'x', type: '' }, { url: '/api/me', name: 'y', type: '' },
       { url: '/app-share/../api/me', name: 'z', type: '' }, { name: 'no address' }, 'text', null,
@@ -192,7 +194,7 @@ describe('app: calls through the app', () => {
     expect(f.of('call')).toEqual([{ t: 'call', c: 'c1', name: 'Minh', avatar: '/api/avatars/a.webp' }, { t: 'call', c: 'c2', name: 'Lan', avatar: null }]);
   });
 
-  it('leaves the call to the app: frames, reloads and closing the page are none of the page\'s business', () => {
+  it('CAL-10: leaves the call to the app: frames, reloads and closing the page are none of the page\'s business', () => {
     const f = fakePort();
     const { calls } = createAppPusher(f.port);
     f.answer(hello({ calls: true }));
@@ -204,6 +206,7 @@ describe('app: calls through the app', () => {
 });
 
 describe('app: the server side of its registration', () => {
+  // no requirement: how the page reads and writes what goes to the server or an app
   it('registers and forgets the app at its own address, with the id as the token', async () => {
     const fetchFn = vi.fn(async () => new Response(null, { status: 204 }));
     const api = createApi(fetchFn as unknown as typeof fetch);
@@ -214,7 +217,7 @@ describe('app: the server side of its registration', () => {
     expect(calls).toEqual([['/api/push/fcm', 'PUT', { token: 'fid-1', level: 'name', video: false, screen: false }], ['/api/push/fcm', 'DELETE', undefined], ['/api/push', 'DELETE', undefined]]);
   });
 
-  it('registers what the app says its calls take: video, and showing a shared screen', async () => {
+  it('CAL-11: registers what the app says its calls take: video, and showing a shared screen', async () => {
     const fetchFn = vi.fn(async () => new Response(null, { status: 204 }));
     const api = createApi(fetchFn as unknown as typeof fetch);
     const f = fakePort();
@@ -227,14 +230,14 @@ describe('app: the server side of its registration', () => {
     expect(JSON.parse(init.body as string)).toEqual({ token: 'fid-1', level: 'name', video: true, screen: true });
   });
 
-  it('says nothing of a screen for an app that does not show one', async () => {
+  it('CAL-12: says nothing of a screen for an app that does not show one', async () => {
     const f = fakePort();
     const pusher = createAppPusher(f.port);
     f.answer(hello({ fid: 'fid-1', calls: true, video: true }));
     expect(await pusher.current()).toEqual({ app: 'fid-1', video: true });
   });
 
-  it('turning notifications off in Settings inside the app forgets the app, not a browser', async () => {
+  it('NOT-7: turning notifications off in Settings inside the app forgets the app, not a browser', async () => {
     const root = document.createElement('div');
     document.body.replaceChildren(root);
     const f = fakePort();

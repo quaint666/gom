@@ -13,31 +13,32 @@ const msg = (seq: number, from: string, when: string, body = `m${seq}`): ChatMes
 describe('initials', () => {
   it.each([
     ['Minh Tâm', 'MT'], ['Mẹ', 'M'], ['lan_anh', 'L'], ['  Nguyễn  Văn  An ', 'NA'], ['', '?'], ['👨‍👩‍👧 Nhà', '👨‍👩‍👧N'], ['đỗ quyên', 'ĐQ'],
-  ])('%s is %s', (name, expected) => { expect(initials(name)).toBe(expected); });
+  ])('MSG-55: %s is %s', (name, expected) => { expect(initials(name)).toBe(expected); });
 });
 
 describe('time labels', () => {
-  it('shows a clock as hours and minutes', () => { expect(clock(at(10, 9, 5))).toMatch(/^\d{2}:\d{2}$/); });
+  it('MSG-55: shows a clock as hours and minutes', () => { expect(clock(at(10, 9, 5))).toMatch(/^\d{2}:\d{2}$/); });
 
   it.each([
     [at(10), 'Hôm nay'], [at(9), 'Hôm qua'], [at(3), '03/12/2026'], [new Date(Date.UTC(2025, 11, 31, 12)).toISOString(), '31/12/2025'],
-  ])('a day pill for %s says %s', (iso, label) => { expect(dayLabel(iso, NOW)).toBe(label); });
+  ])('MSG-55: a day pill for %s says %s', (iso, label) => { expect(dayLabel(iso, NOW)).toBe(label); });
 
   it.each([[at(10, 12, 0), /^\d{2}:\d{2}$/], [at(9), 'Hôm qua'], [at(3), '3/12'], [new Date(Date.UTC(2025, 11, 31, 12)).toISOString(), '31/12/2025']])(
-    'the list shows %s as %s', (iso, expected) => {
+    'MSG-53: the list shows %s as %s', (iso, expected) => {
       const got = listTime(iso, NOW);
       if (expected instanceof RegExp) expect(got).toMatch(expected); else expect(got).toBe(expected);
     });
 });
 
 describe('same day', () => {
-  it('is not fooled by the same day number in another month', () => {
+  it('MSG-55: is not fooled by the same day number in another month', () => {
     expect(dayLabel(new Date(Date.UTC(2026, 10, 10, 12)).toISOString(), NOW)).toBe('10/11/2026');
     expect(listTime(new Date(Date.UTC(2026, 10, 10, 12)).toISOString(), NOW)).toBe('10/11');
   });
 });
 
 describe('merging messages', () => {
+  // no requirement: a helper whose result other tests check
   it('keeps messages in sequence order without repeats, and later copies win', () => {
     const a = msg(1, 'me', at(10)); const b = msg(2, 'lan', at(10));
     const merged = mergeMessages([b], [a, { ...b, body: 'edited' }, a]);
@@ -45,6 +46,7 @@ describe('merging messages', () => {
     expect(merged[1]!.body).toBe('edited');
   });
 
+  // no requirement: a helper whose result other tests check
   it('does not change the lists it is given', () => {
     const left = [msg(2, 'me', at(10))]; const right = [msg(1, 'me', at(10))];
     mergeMessages(left, right);
@@ -56,19 +58,19 @@ describe('merging messages', () => {
 describe('building a thread', () => {
   const kinds = (items: ReturnType<typeof buildThread>) => items.map((i) => (i.kind === 'msg' ? `m${i.msg.seq}` : i.kind === 'day' ? `day:${i.label}` : i.kind === 'notice' ? `notice:${i.msg.seq}` : `new:${i.count}`));
 
-  it('puts a day pill before each new day', () => {
+  it('MSG-55: puts a day pill before each new day', () => {
     const items = buildThread([msg(1, 'me', at(9)), msg(2, 'me', at(10, 9)), msg(3, 'me', at(10, 14))], 'me', null, 0, NOW);
     expect(kinds(items)).toEqual(['day:Hôm qua', 'm1', 'day:Hôm nay', 'm2', 'm3']);
   });
 
-  it('marks the first and last of a run by one sender, and starts a new run for another sender', () => {
+  it('MSG-55: marks the first and last of a run by one sender, and starts a new run for another sender', () => {
     const items = buildThread([msg(1, 'lan', at(10)), msg(2, 'lan', at(10)), msg(3, 'me', at(10)), msg(4, 'lan', at(10))], 'me', null, 0, NOW)
       .filter((i) => i.kind === 'msg');
     expect(items.map((i) => [i.first, i.last])).toEqual([[true, false], [false, true], [true, true], [true, true]]);
     expect(items.map((i) => i.mine)).toEqual([false, false, true, false]);
   });
 
-  it('starts a new run after a gap of more than five minutes', () => {
+  it('MSG-55: starts a new run after a gap of more than five minutes', () => {
     const items = buildThread([msg(1, 'lan', at(10, 12, 0)), msg(2, 'lan', at(10, 12, 4)), msg(3, 'lan', at(10, 12, 20))], 'me', null, 0, NOW)
       .filter((i) => i.kind === 'msg');
     expect(items.map((i) => [i.first, i.last])).toEqual([[true, false], [false, true], [true, true]]);
@@ -94,19 +96,19 @@ describe('building a thread', () => {
     expect(kinds(buildThread([msg(1, 'lan', at(10)), msg(2, 'lan', at(10))], 'me', 1, 0, NOW))).toEqual(['day:Hôm nay', 'm1', 'm2']);
   });
 
-  it('starts a new run after midnight even within five minutes', () => {
+  it('MSG-55: starts a new run after midnight even within five minutes', () => {
     const before = new Date(2026, 11, 9, 23, 58).toISOString();
     const after = new Date(2026, 11, 10, 0, 1).toISOString();
     const items = buildThread([msg(1, 'lan', before), msg(2, 'lan', after)], 'me', null, 0, NOW).filter((i) => i.kind === 'msg');
     expect(items.map((i) => [i.first, i.last])).toEqual([[true, true], [true, true]]);
   });
 
-  it('a divider also ends a run, so the next message shows its sender again', () => {
+  it('MSG-55: a divider also ends a run, so the next message shows its sender again', () => {
     const items = buildThread([msg(1, 'lan', at(10)), msg(2, 'lan', at(10))], 'me', 1, 1, NOW).filter((i) => i.kind === 'msg');
     expect(items.map((i) => [i.first, i.last])).toEqual([[true, true], [true, true]]);
   });
 
-  it('puts messages that are still being sent at the end, in the order they were written, after the last day pill', () => {
+  it('MSG-7: puts messages that are still being sent at the end, in the order they were written, after the last day pill', () => {
     const pending: Shown[] = [
       { ...msg(0, 'me', at(10, 13)), id: 'p1', clientId: 'p1', state: 'sending' },
       { ...msg(0, 'me', at(10, 13, 1)), id: 'p2', clientId: 'p2', state: 'failed' },
@@ -116,6 +118,7 @@ describe('building a thread', () => {
     expect(items.filter((i) => i.kind === 'msg').map((i) => i.msg.clientId)).toEqual(['cl1', 'p1', 'p2']);
   });
 
+  // no requirement: how the page redraws
   it('gives every item a different key, so the page can reuse what it already drew', () => {
     const items = buildThread([msg(1, 'lan', at(9)), msg(2, 'me', at(10))], 'me', 2, 1, NOW);
     expect(new Set(items.map((i) => i.key)).size).toBe(items.length);
@@ -123,6 +126,7 @@ describe('building a thread', () => {
 });
 
 describe('avatarTone', () => {
+  // no requirement: layout and look, from design/design-notes.md
   it('is always one of the colours, and the same for the same name whatever the case or spaces', () => {
     for (const name of ['Mẹ', 'Linh Nguyễn', 'Đào Thị Lan', 'a', '😀', '']) {
       const tone = avatarTone(name);
@@ -133,6 +137,7 @@ describe('avatarTone', () => {
     expect(avatarTone('  Linh NGUYỄN ')).toBe(avatarTone('linh nguyễn'));
   });
 
+  // no requirement: layout and look, from design/design-notes.md
   it('uses more than one colour across a family of names (it is there for variety)', () => {
     const names = ['Bảo', 'Mai Trần', 'Hùng', 'Lan Anh', 'Nam', 'Thu Hà', 'Tommy', 'Linh Nguyễn'];
     expect(new Set(names.map(avatarTone)).size).toBeGreaterThanOrEqual(4);
@@ -144,20 +149,20 @@ describe('notices in a thread', () => {
   const notice = (n: number, who: string, type: 'added' | 'removed' | 'left' | 'renamed' | 'restyled' | 'pictured', target?: { id: string; displayName: string }, title?: string): ChatMessage =>
     ({ ...msg(n, who, at(10, 12, n)), body: '', sender: sender(who === 'me' ? 'me' : `u-${who}`, who), notice: { type, target: target ?? null, title: title ?? null } });
 
-  it('puts a notice between messages, breaks the run, and is never the first of a new-message divider', () => {
+  it('GRP-10: puts a notice between messages, breaks the run, and is never the first of a new-message divider', () => {
     const items = buildThread([msg(1, 'lan', at(10, 12, 1)), notice(2, 'lan', 'added', sender('u-bao', 'Bảo')), msg(3, 'lan', at(10, 12, 3))], 'me', 0, 2, NOW);   // a minute or two apart: one run, but for the notice
     expect(items.map((i) => i.kind)).toEqual(['day', 'new', 'msg', 'notice', 'msg']);
     const msgs = items.filter((i) => i.kind === 'msg');
     expect(msgs.map((i) => i.kind === 'msg' && [i.first, i.last])).toEqual([[true, true], [true, true]]);   // the notice split what was one run
   });
 
-  it('does not put the divider before a notice even when it is the first thing after what was read', () => {
+  it('GRP-10: does not put the divider before a notice even when it is the first thing after what was read', () => {
     const items = buildThread([notice(1, 'lan', 'left'), msg(2, 'lan', at(10, 2))], 'me', 0, 1, NOW);
     const order = items.map((i) => i.kind);
     expect(order.indexOf('notice')).toBeLessThan(order.indexOf('new'));
   });
 
-  it('says what happened, from the reader\'s side', () => {
+  it('GRP-10: says what happened, from the reader\'s side', () => {
     expect(noticeText(notice(1, 'lan', 'added', sender('u-bao', 'Bảo')), 'me')).toBe('lan đã thêm Bảo vào nhóm');
     expect(noticeText(notice(1, 'lan', 'added', sender('me', 'Mẹ')), 'me')).toBe('lan đã thêm bạn vào nhóm');
     expect(noticeText(notice(1, 'me', 'added', sender('u-bao', 'Bảo')), 'me')).toBe('Bạn đã thêm Bảo vào nhóm');

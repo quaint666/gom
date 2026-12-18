@@ -59,7 +59,7 @@ describe('opening a part', () => {
     expect(root.querySelector('.settings')!.getAttribute('data-open')).toBe('appearance');
   });
 
-  it('a click on the part already open changes nothing', async () => {
+  it('SET-1: a click on the part already open changes nothing', async () => {
     const { nav: n } = mount('/settings/appearance');
     await flush();
     click(root.querySelector('[data-section-link="appearance"]')!);
@@ -126,7 +126,7 @@ describe('opening a part', () => {
     expect(root.querySelector('.settings-menu [role="alert"]')).not.toBeNull();
   });
 
-  it('the owner\'s sticker part is opened in place, and the pack asked for is the one in the address', async () => {
+  it('OWN-8: the owner\'s sticker part is opened in place, and the pack asked for is the one in the address', async () => {
     const owner = { ...me, isOwner: true };
     history.replaceState(null, '', '/settings/mystickers?pack=p7');
     const a = mount('/settings/mystickers', { me: vi.fn(async () => ok(owner)), stickerPacks: vi.fn(async () => ok([{ id: 'p7', name: 'Bộ 7', mine: true, stickers: [] }])) });
@@ -169,7 +169,7 @@ describe('what the menu says under each part', () => {
 });
 
 describe('signing out and sessions', () => {
-  it('signing out goes to sign-in, also when the server says the person is signed out already; any other refusal is said in the menu', async () => {
+  it('ACC-1: signing out goes to sign-in, also when the server says the person is signed out already; any other refusal is said in the menu', async () => {
     const a = mount('/settings', { signOut: vi.fn(async () => ok(undefined)) });
     await flush(); await tap('[data-signout]');
     expect(a.go).toHaveBeenCalledWith('/sign-in');
@@ -223,7 +223,7 @@ describe('signing out and sessions', () => {
     expect(changePassword).toHaveBeenCalledTimes(1);
   });
 
-  it('both password fields show and hide together', async () => {
+  it('ACC-22: both password fields show and hide together', async () => {
     mount('/settings/account');
     await flush();
     const types = () => [...root.querySelectorAll<HTMLInputElement>('form[data-password] input[autocomplete$="password"]')].map((i) => i.type);
@@ -271,7 +271,7 @@ describe('two-step sign-in', () => {
     expect(root.querySelector('form[data-two-step="on"]')).toBeNull();
   });
 
-  it('cancelling setting it up drops the key', async () => {
+  it('ACC-11: cancelling setting it up drops the key', async () => {
     mount('/settings/account', { twoStepNew: vi.fn(async () => ok(key)) });
     await flush();
     await tap('[data-two-step-start]');
@@ -404,7 +404,7 @@ describe('notifications on this device', () => {
     expect(text(root.querySelector('[data-push-preview]')!)).toContain(say.settings.pushPreview.name[0]);
   });
 
-  it('a level cannot be saved for a subscription the browser has lost; the switch goes off and says so', async () => {
+  it('UX-14: a level cannot be saved for a subscription the browser has lost; the switch goes off and says so', async () => {
     const pusher = pushFake({ current: vi.fn(async () => null) });
     const a = await open({ pushState: state(true), setPush: vi.fn() }, pusher);
     root.querySelector<HTMLInputElement>('input[name="push-level"][value="nothing"]')!.click(); await flush();
@@ -440,7 +440,7 @@ describe('notifications on this device', () => {
     expect(root.querySelector('[data-push-switch]')).toBeNull();
   });
 
-  it('a device already subscribed and then blocked in the browser still shows its switch', async () => {
+  it('NOT-15: a device already subscribed and then blocked in the browser still shows its switch', async () => {
     await open({ pushState: state(true) }, pushFake({ permission: () => 'denied' }));
     expect(root.querySelector('[data-push-switch]')).not.toBeNull();
   });

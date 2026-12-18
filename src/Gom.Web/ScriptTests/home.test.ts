@@ -37,7 +37,7 @@ describe('settings page', () => {
     expect(a.sessions).toHaveBeenCalledTimes(2);
   });
 
-  it('signs out and goes to the sign-in page', async () => {
+  it('ACC-1: signs out and goes to the sign-in page', async () => {
     const a = api();
     const go = vi.fn();
     mountSettings(root, a, go);
@@ -48,7 +48,7 @@ describe('settings page', () => {
     expect(go).toHaveBeenCalledWith('/sign-in');
   });
 
-  it('shows the owner tools link only to the owner', async () => {
+  it('OWN-8: shows the owner tools link only to the owner', async () => {
     mountSettings(root, api(), vi.fn());
     await flush();
     expect(root.querySelector('a[href="/settings/invites"]')).toBeNull();

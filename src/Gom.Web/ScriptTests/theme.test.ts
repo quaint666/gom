@@ -7,20 +7,20 @@ describe('applyScheme', () => {
     localStorage.clear();
   });
 
-  it('writes the meta and the storage for an override', () => {
+  it('SET-5: writes the meta and the storage for an override', () => {
     applyScheme('dark');
     expect(document.querySelector('meta[name="color-scheme"]')!.getAttribute('content')).toBe('dark');
     expect(localStorage.getItem('color-scheme')).toBe('dark');
   });
 
-  it('goes back to "light dark" and clears the storage for null', () => {
+  it('SET-5: goes back to "light dark" and clears the storage for null', () => {
     applyScheme('dark');
     applyScheme(null);
     expect(document.querySelector('meta[name="color-scheme"]')!.getAttribute('content')).toBe('light dark');
     expect(localStorage.getItem('color-scheme')).toBeNull();
   });
 
-  it('still applies the scheme when storage is blocked', () => {
+  it('SET-5: still applies the scheme when storage is blocked', () => {
     const real = Storage.prototype.setItem;
     Storage.prototype.setItem = () => { throw new DOMException('blocked'); };
     try {
@@ -70,6 +70,7 @@ describe('the person\'s colour', () => {
     expect(storedPalette()).toBe('ngoc');
   });
 
+  // no requirement: layout and look, from design/design-notes.md
   it('gives the browser\'s bar the colour the stylesheet resolves', () => {
     document.documentElement.style.setProperty('--btn', '#A34867');
     try {
@@ -116,7 +117,7 @@ describe('dark depth (the slider)', () => {
     expect(storedLift()).toBe(LIFT_DEFAULT);
   });
 
-  it('can be drawn without being kept (while the slider is dragged)', () => {
+  it('SET-5: can be drawn without being kept (while the slider is dragged)', () => {
     applyLift(60, false);
     expect(document.documentElement.style.getPropertyValue('--lift')).toBe('60%');
     expect(localStorage.getItem('gom-dark-lift')).toBeNull();

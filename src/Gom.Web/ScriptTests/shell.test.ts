@@ -26,7 +26,7 @@ beforeEach(() => {
 afterEach(() => { shell.stop(); removeEventListener('popstate', popped); });
 
 describe('shell: Chats, Contacts and Settings are one page', () => {
-  it('knows the place an address belongs to', () => {
+  it('PLT-3: knows the place an address belongs to', () => {
     expect([['/', 'chats'], ['/c/abc', 'chats'], ['/friends', 'contacts'], ['/settings', 'settings'], ['/settings/privacy', 'settings'], ['/settingsx', 'chats']].map(([p]) => viewOf(p!)))
       .toEqual(['chats', 'chats', 'contacts', 'settings', 'settings', 'chats']);
   });
@@ -37,7 +37,7 @@ describe('shell: Chats, Contacts and Settings are one page', () => {
     expect(root.querySelector('[data-view="settings"]')!.textContent).toBe('');
   });
 
-  it('builds the places not shown yet once the page is idle, so the first tap shows a finished screen; each only once', () => {
+  it('PLT-3: builds the places not shown yet once the page is idle, so the first tap shows a finished screen; each only once', () => {
     shell.stop();
     document.body.replaceChildren(); root = document.createElement('main'); document.body.append(root);
     mounted.length = 0;
@@ -69,20 +69,20 @@ describe('shell: Chats, Contacts and Settings are one page', () => {
     expect(root.querySelector('[data-view="settings"]')!.textContent).toBe('settings');
   });
 
-  it('tells every page the address moved (an open chat closes, a Settings part returns to the menu)', () => {
+  it('PLT-3: tells every page the address moved (an open chat closes, a Settings part returns to the menu)', () => {
     click(tab('chats'));
     expect(popped).toHaveBeenCalled();
     expect(location.pathname).toBe('/');
   });
 
-  it('leaves a modified click, another button and the tab already shown to the browser', () => {
+  it('PLT-3: leaves a modified click, another button and the tab already shown to the browser', () => {
     expect(click(tab('settings'), { ctrlKey: true }).defaultPrevented).toBe(false);
     expect(click(tab('settings'), { button: 1 }).defaultPrevented).toBe(false);
     expect(visible()).toEqual(['contacts']);
     expect(location.pathname).toBe('/friends');
   });
 
-  it('does nothing when the tab already shown is tapped: no page load, no new history step', () => {
+  it('PLT-3: does nothing when the tab already shown is tapped: no page load, no new history step', () => {
     const before = history.length;
     const e = click(tab('contacts'));
     expect(e.defaultPrevented).toBe(true);
@@ -100,7 +100,7 @@ describe('shell: Chats, Contacts and Settings are one page', () => {
     expect(mounted.filter((v) => v === 'contacts')).toHaveLength(1);
   });
 
-  it('opens a chat\'s address inside the page, on Chats; anything else is a page to load', () => {
+  it('PLT-3: opens a chat\'s address inside the page, on Chats; anything else is a page to load', () => {
     const id = '11111111-1111-4111-8111-111111111111';
     expect(shell.open(`/c/${id}`)).toBe(true);
     expect(visible()).toEqual(['chats']);
@@ -112,7 +112,7 @@ describe('shell: Chats, Contacts and Settings are one page', () => {
     expect(shell.open('/help')).toBe(false);
   });
 
-  it('slides by a view transition where the browser has one, naming the direction, and changes at once where it has none', async () => {
+  it('UX-5: slides by a view transition where the browser has one, naming the direction, and changes at once where it has none', async () => {
     const doc = document as unknown as { startViewTransition?: (cb: () => void) => { finished: Promise<void>; ready: Promise<void>; updateCallbackDone: Promise<void> } };
     const seen: Array<string | undefined> = [];
     doc.startViewTransition = (cb) => { seen.push(document.documentElement.dataset['shift'], document.documentElement.dataset['dir']); cb(); return { finished: Promise.resolve(), ready: Promise.resolve(), updateCallbackDone: Promise.resolve() }; };

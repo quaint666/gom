@@ -100,7 +100,7 @@ describe('screen sharing: your screen', () => {
     expect(t.text()).toContain('Bạn đang chia sẻ màn hình. Mẹ thấy những gì bạn chọn.');
   });
 
-  it('asks for no sound of Gom’s own, or only a tab’s', async () => {
+  it('CAL-12: asks for no sound of Gom’s own, or only a tab’s', async () => {
     const can = desk({ restrictsOwnAudio: true });
     await answered(can);
     await press(can, 'share');
@@ -114,7 +114,7 @@ describe('screen sharing: your screen', () => {
     expect(cannot.screens[0]!.options).toEqual({ video: true, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }, systemAudio: 'exclude', windowAudio: 'exclude', selfBrowserSurface: 'exclude' });
   });
 
-  it('stops by the button and by the browser’s own stop', async () => {
+  it('CAL-12: stops by the button and by the browser’s own stop', async () => {
     const t = desk();
     await answered(t);
     await press(t, 'share');
@@ -145,7 +145,7 @@ describe('screen sharing: your screen', () => {
     expect(t.text()).not.toContain('Mẹ đang chia sẻ màn hình');
   });
 
-  it('gives the claim back, and says why, when it could not be told', async () => {
+  it('CAL-12: gives the claim back, and says why, when it could not be told', async () => {
     const callScreen = vi.fn(async (_id: string, on: boolean) => (on ? fail('network', 0) : ok(undefined)));
     const t = desk({ api: { callScreen } });
     await answered(t);
@@ -157,7 +157,7 @@ describe('screen sharing: your screen', () => {
     expect(t.text()).not.toContain('đang chia sẻ màn hình');
   });
 
-  it('says that nothing was shared when the picker is cancelled or the browser refuses, which look the same', async () => {
+  it('CAL-12: says that nothing was shared when the picker is cancelled or the browser refuses, which look the same', async () => {
     const display = vi.fn(async (): Promise<MediaStream> => { throw new DOMException('no', 'NotAllowedError'); });
     const t = desk({ display });
     await answered(t);
@@ -170,7 +170,7 @@ describe('screen sharing: your screen', () => {
     expect(display).toHaveBeenCalledTimes(2);
   });
 
-  it('drops that line when the other side starts sharing', async () => {
+  it('CAL-12: drops that line when the other side starts sharing', async () => {
     const t = desk({ display: async (): Promise<MediaStream> => { throw new Error('no'); } });
     await answered(t);
     await press(t, 'share');
@@ -228,7 +228,7 @@ describe('screen sharing: your screen', () => {
     expect(old.text()).toContain('Mẹ chưa xem được màn hình');
   });
 
-  it('clears the last "cannot" at once when another button is pressed that works (the camera), without waiting for the time', async () => {
+  it('CAL-14: clears the last "cannot" at once when another button is pressed that works (the camera), without waiting for the time', async () => {
     const old = setup({ api: api(false) });
     await answered(old);
     await press(old, 'share');
@@ -238,7 +238,7 @@ describe('screen sharing: your screen', () => {
     expect(old.text()).not.toContain('Mẹ chưa xem được màn hình');
   });
 
-  it('does not bring back an old "they are already sharing" line when they share again later', async () => {
+  it('CAL-14: does not bring back an old "they are already sharing" line when they share again later', async () => {
     const t = desk();
     await answered(t);
     t.calls.frame({ kind: 'screen', id: ID, c: CHAT, on: true });
@@ -255,6 +255,7 @@ describe('screen sharing: your screen', () => {
     expect(t.host.querySelector('[role="alert"]')).toBeNull();   // no line about a press that was long ago
   });
 
+  // no requirement: a timer or listener cleaned up
   it('leaves no timer running when the call ends with a note on the screen', async () => {
     const t = desk({ display: async (): Promise<MediaStream> => { throw new Error('no'); } });
     await answered(t);
@@ -264,7 +265,7 @@ describe('screen sharing: your screen', () => {
     expect(t.host.querySelector('.call-note')).toBeNull();
   });
 
-  it('tells the person called that the old device may be theirs, not the caller\'s', async () => {
+  it('CAL-12: tells the person called that the old device may be theirs, not the caller\'s', async () => {
     const t = setup({ api: api(false) });
     await pickedUp(t);
     await press(t, 'share');
@@ -272,7 +273,7 @@ describe('screen sharing: your screen', () => {
       'Cuộc gọi này không chia sẻ màn hình được. Một thiết bị còn dùng Gom bản cũ, có thể là của bạn.');
   });
 
-  it('opens one picker at a time, inside the click', async () => {
+  it('CAL-12: opens one picker at a time, inside the click', async () => {
     const display = vi.fn(() => new Promise<MediaStream>(() => undefined));
     const t = desk({ display });
     await answered(t);
@@ -283,7 +284,7 @@ describe('screen sharing: your screen', () => {
     expect(display).toHaveBeenCalledTimes(1);
   });
 
-  it('lets the capture go when the call ends with the picker open', async () => {
+  it('CAL-12: lets the capture go when the call ends with the picker open', async () => {
     let picked: (stream: MediaStream) => void = () => undefined;
     const track = { stopped: false, stop() { this.stopped = true; } };
     const t = desk({ display: () => new Promise<MediaStream>((resolve) => { picked = resolve; }) });
@@ -296,7 +297,7 @@ describe('screen sharing: your screen', () => {
     expect(t.api.callScreen).not.toHaveBeenCalled();
   });
 
-  it('lets the capture go when the call ends while sharing', async () => {
+  it('CAL-12: lets the capture go when the call ends while sharing', async () => {
     const t = desk();
     await answered(t);
     await press(t, 'share');
@@ -304,7 +305,7 @@ describe('screen sharing: your screen', () => {
     expect(t.screens[0]!.track.stopped).toBe(true);
   });
 
-  it('claims again after the socket comes back', async () => {
+  it('CAL-12: claims again after the socket comes back', async () => {
     const t = desk({ api: { getCall: vi.fn(async () => ok(info({ state: 'active' }))) } });
     await answered(t);
     t.calls.resync();
@@ -343,7 +344,7 @@ describe('screen sharing: your screen', () => {
     expect(limit(0)).toBe(1_500_000);
   });
 
-  it('keeps sharing while the call is minimised or the page hidden', async () => {
+  it('CAL-12: keeps sharing while the call is minimised or the page hidden', async () => {
     const t = desk();
     await answered(t);
     await press(t, 'share');
@@ -379,7 +380,7 @@ describe('screen sharing: their screen', () => {
     expect(shown()).toBeUndefined();
   });
 
-  it('takes it from the call read after the socket comes back, and when answering', async () => {
+  it('CAL-12: takes it from the call read after the socket comes back, and when answering', async () => {
     const t = desk({ api: { getCall: vi.fn(async () => ok(info({ state: 'active', peerScreen: true }))) } });
     await answered(t);
     expect(t.host.querySelector('.call-picture')).toBeNull();
@@ -417,7 +418,7 @@ describe('screen sharing: the computer’s sound', () => {
     expect(t.peers[0]!.video[1]!.parameters).toMatchObject({ degradationPreference: 'maintain-resolution' });
   });
 
-  it('leaves the voice alone when the picker gave no sound', async () => {
+  it('CAL-12: leaves the voice alone when the picker gave no sound', async () => {
     const t = await sharing({ screenSound: false });
     expect(t.mixes).toHaveLength(0);
     expect(voice(t)).toEqual([]);
@@ -426,7 +427,7 @@ describe('screen sharing: the computer’s sound', () => {
     expect(voice(t)).toEqual([]);
   });
 
-  it('puts the microphone back on stop', async () => {
+  it('CAL-12: puts the microphone back on stop', async () => {
     const t = await sharing();
     await press(t, 'share');
     expect(voice(t).at(-1)).toBe(t.track);
@@ -445,7 +446,7 @@ describe('screen sharing: the computer’s sound', () => {
     expect(t.mixes[0]!.closed).toBe(false);
   });
 
-  it('tells the sharer when the computer’s sound ends by itself, until the share is stopped', async () => {
+  it('CAL-12: tells the sharer when the computer’s sound ends by itself, until the share is stopped', async () => {
     const t = await sharing();
     expect(t.host.textContent).not.toContain('Âm thanh từ máy tính đã ngắt');
     t.screens[0]!.sound!.onended!();
@@ -455,13 +456,13 @@ describe('screen sharing: the computer’s sound', () => {
     expect(t.host.textContent).not.toContain('Âm thanh từ máy tính đã ngắt');
   });
 
-  it('closes the mix when the call ends', async () => {
+  it('CAL-12: closes the mix when the call ends', async () => {
     const t = await sharing();
     await press(t, 'hang');
     expect(t.mixes[0]!.closed).toBe(true);
   });
 
-  it('shares without sound when the browser cannot mix it', async () => {
+  it('CAL-12: shares without sound when the browser cannot mix it', async () => {
     const t = await sharing({ mix: () => { throw new Error('no'); } });
     expect(sent(t)).toEqual([t.screens[0]!.track]);
     expect(voice(t)).toEqual([]);
@@ -489,7 +490,7 @@ describe('screen sharing: how their screen looks', () => {
     return t;
   }
 
-  it('fills the card, whole and unmirrored', async () => {
+  it('CAL-26: fills the card, whole and unmirrored', async () => {
     const t = await watching();
     expect(box(t).hasAttribute('data-screen')).toBe(true);
     expect(box(t).classList).toContain('with-picture');
@@ -502,7 +503,7 @@ describe('screen sharing: how their screen looks', () => {
     expect(box(t).hasAttribute('data-screen')).toBe(false);
   });
 
-  it('puts both cameras in small tiles beside it', async () => {
+  it('CAL-26: puts both cameras in small tiles beside it', async () => {
     const t = await watching(true);
     theirCamera(t, true);
     const peer = box(t).querySelector('.call-self.peer video')!;
@@ -516,12 +517,13 @@ describe('screen sharing: how their screen looks', () => {
     expect(trackOf(box(t).querySelector('.call-picture'))).toBe(t.peers[0]!.video[0]!.receiver.track);
   });
 
-  it('shows no empty tiles with both cameras off', async () => {
+  it('CAL-26: shows no empty tiles with both cameras off', async () => {
     const t = await watching();
     expect(box(t).querySelectorAll('.call-self')).toHaveLength(0);
     expect(box(t).querySelector('.call-picture')).not.toBeNull();
   });
 
+  // no requirement: layout and look, from design/design-notes.md
   it('turns each tile with its own camera', async () => {
     const t = await watching(true);
     theirCamera(t, true);
@@ -533,7 +535,7 @@ describe('screen sharing: how their screen looks', () => {
     expect(peer!.hasAttribute('data-wide')).toBe(false);
   });
 
-  it('shows that you are sharing on the minimised bar', async () => {
+  it('CAL-24: shows that you are sharing on the minimised bar', async () => {
     const t = desk();
     await answered(t);
     const marked = () => t.host.querySelector('.call-bar [aria-label="Đang chia sẻ màn hình"]');
@@ -554,12 +556,12 @@ describe('screen sharing: how their screen looks', () => {
     return picture;
   }
 
-  it('is looked at closer with the wheel', async () => {
+  it('CAL-24: is looked at closer with the wheel', async () => {
     const t = await watching();
     expect(wheel(t).style.transform).toContain('scale(');
   });
 
-  it('is looked at closer with two fingers', async () => {
+  it('CAL-24: is looked at closer with two fingers', async () => {
     const t = await watching();
     const picture = box(t).querySelector<HTMLVideoElement>('.call-picture')!;
     measured(picture.parentElement!, { clientWidth: 400, clientHeight: 800 });
@@ -571,7 +573,7 @@ describe('screen sharing: how their screen looks', () => {
     expect(picture.style.transform).toContain('scale(2)');
   });
 
-  it('is as shown again after the window changes size, or another picture takes its place', async () => {
+  it('CAL-24: is as shown again after the window changes size, or another picture takes its place', async () => {
     const t = await watching();
     const picture = wheel(t);
     const first = picture.style.transform;
@@ -591,6 +593,7 @@ describe('screen sharing: how their screen looks', () => {
 });
 
 describe('screen sharing: the picture stays put', () => {
+  // no requirement: how the page redraws
   it('gives a player its stream once, not again on every redraw: each time would restart it, which flickers', async () => {
     const t = desk();
     await answered(t, true);
@@ -666,7 +669,7 @@ describe('screen sharing: the name and buttons over their screen', () => {
     expect(idle(t)).toBe(true);
   });
 
-  it('keeps no timer going once their screen is gone or the call is over, and fades nothing on a phone', async () => {
+  it('CAL-26: keeps no timer going once their screen is gone or the call is over, and fades nothing on a phone', async () => {
     const t = await theirScreen();
     t.calls.frame({ kind: 'screen', id: ID, c: CHAT, on: false });
     await settle();

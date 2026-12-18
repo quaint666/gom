@@ -12,11 +12,11 @@ function offer(outcome: 'accepted' | 'dismissed' = 'accepted') {
 }
 
 describe('the installer', () => {
-  it('has nothing to offer until the browser makes an offer', () => {
+  it('SET-10: has nothing to offer until the browser makes an offer', () => {
     expect(createInstaller(new EventTarget()).available()).toBe(false);
   });
 
-  it('keeps the offer, and stops the browser showing its own', () => {
+  it('SET-10: keeps the offer, and stops the browser showing its own', () => {
     const target = new EventTarget();
     const installer = createInstaller(target);
     const { event } = offer();
@@ -25,7 +25,7 @@ describe('the installer', () => {
     expect(event.defaultPrevented).toBe(true);
   });
 
-  it('asks the browser to install, once, and reports the answer', async () => {
+  it('SET-10: asks the browser to install, once, and reports the answer', async () => {
     const target = new EventTarget();
     const installer = createInstaller(target);
     const { event, prompt } = offer('accepted');
@@ -37,14 +37,14 @@ describe('the installer', () => {
     expect(prompt).toHaveBeenCalledTimes(1);
   });
 
-  it('reports a refusal as dismissed', async () => {
+  it('SET-10: reports a refusal as dismissed', async () => {
     const target = new EventTarget();
     const installer = createInstaller(target);
     target.dispatchEvent(offer('dismissed').event);
     expect(await installer.install()).toBe('dismissed');
   });
 
-  it('forgets the offer once the app is installed (by this button or the browser menu)', () => {
+  it('SET-10: forgets the offer once the app is installed (by this button or the browser menu)', () => {
     const target = new EventTarget();
     const installer = createInstaller(target);
     target.dispatchEvent(offer().event);
@@ -52,7 +52,7 @@ describe('the installer', () => {
     expect(installer.available()).toBe(false);
   });
 
-  it('says so when something changes', () => {
+  it('SET-10: says so when something changes', () => {
     const target = new EventTarget();
     const installer = createInstaller(target);
     const changed = vi.fn();
@@ -82,7 +82,7 @@ describe('settings: install button', () => {
     expect(root.querySelector('[data-install-button]')).not.toBeNull();
   });
 
-  it('installs on tap, then replaces the card with a short confirmation', async () => {
+  it('SET-10: installs on tap, then replaces the card with a short confirmation', async () => {
     const target = new EventTarget();
     mountSettings(root, api(), vi.fn(), createInstaller(target));
     const { event, prompt } = offer('accepted');
@@ -95,7 +95,7 @@ describe('settings: install button', () => {
     expect(text(root.querySelector('[data-install-status]')!)).toContain('Đã cài đặt');
   });
 
-  it('says nothing more when the person declines', async () => {
+  it('SET-10: says nothing more when the person declines', async () => {
     const target = new EventTarget();
     mountSettings(root, api(), vi.fn(), createInstaller(target));
     target.dispatchEvent(offer('dismissed').event);

@@ -19,14 +19,14 @@ async function answered(t: T) {
 }
 
 describe('a call in a floating window', () => {
-  it('is offered only where the browser has such windows, at a computer', async () => {
+  it('CAL-33: is offered only where the browser has such windows, at a computer', async () => {
     for (const [t, there] of [[desk(), true], [desk({ phone: true }), false], [setup({ api: api() }), false]] as const) {
       await answered(t);
       expect(inPage(t, 'float') !== null).toBe(there);
     }
   });
 
-  it('moves there, leaving the bar in the page', async () => {
+  it('CAL-33: moves there, leaving the bar in the page', async () => {
     const t = desk();
     await answered(t);
     await click(inPage(t, 'float')!);
@@ -39,7 +39,7 @@ describe('a call in a floating window', () => {
     expect(t.windows[0]!.document.querySelector('.call-picture')).not.toBeNull();
   });
 
-  it('mutes, films and hangs up from there', async () => {
+  it('CAL-33: mutes, films and hangs up from there', async () => {
     const t = desk();
     await answered(t);
     await click(inPage(t, 'float')!);
@@ -53,7 +53,7 @@ describe('a call in a floating window', () => {
     expect(t.windows[0]!.closed).toBe(true);
   });
 
-  it('brings the whole call back when the window is closed, or from the bar', async () => {
+  it('CAL-33: brings the whole call back when the window is closed, or from the bar', async () => {
     const t = desk();
     await answered(t);
     await click(inPage(t, 'float')!);
@@ -67,7 +67,7 @@ describe('a call in a floating window', () => {
     expect(t.host.querySelector('.call-screen')).not.toBeNull();
   });
 
-  it('takes your camera\'s shape there too, once its picture arrives', async () => {
+  it('CAL-33: takes your camera\'s shape there too, once its picture arrives', async () => {
     const t = desk();
     await answered(t);
     await click(inPage(t, 'float')!);
@@ -78,7 +78,7 @@ describe('a call in a floating window', () => {
     expect(t.windows[0]!.document.querySelector('.call-self')!.hasAttribute('data-wide')).toBe(true);
   });
 
-  it('says there when the camera is refused or stops', async () => {
+  it('CAL-33: says there when the camera is refused or stops', async () => {
     const t = desk({ camera: async () => { throw new Error('refused'); } });
     await answered(t);
     await click(inPage(t, 'float')!);
@@ -94,7 +94,7 @@ describe('a call in a floating window', () => {
     expect(gone.windows[0]!.document.body.textContent).toContain('Máy ảnh đã dừng');
   });
 
-  it('closes when they hang up', async () => {
+  it('CAL-33: closes when they hang up', async () => {
     const t = desk();
     await answered(t);
     await click(inPage(t, 'float')!);
@@ -103,7 +103,7 @@ describe('a call in a floating window', () => {
     expect(t.host.querySelector('.call-screen')).not.toBeNull();   // the ending is said in the page
   });
 
-  it('can be opened by the browser itself while a call goes on, and only then', async () => {
+  it('CAL-33: can be opened by the browser itself while a call goes on, and only then', async () => {
     const t = desk();
     expect(t.auto.open).toBeNull();
     await answered(t);
@@ -116,7 +116,7 @@ describe('a call in a floating window', () => {
 });
 
 describe('a shared screen in a floating window', () => {
-  it('takes their camera’s place there', async () => {
+  it('CAL-33: takes their camera’s place there', async () => {
     const t = desk({ api: { callServers: vi.fn(async () => ok({ ...servers, video: true, screen: true })) } });
     await answered(t);
     await click(inPage(t, 'float')!);

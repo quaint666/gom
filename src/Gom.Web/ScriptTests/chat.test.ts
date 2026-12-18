@@ -161,6 +161,7 @@ describe('chat: signed out and loading', () => {
     expect(h.go).toHaveBeenCalledWith('/sign-in');
   });
 
+  // no requirement: how the page reads and writes what goes to the server or an app
   it('connects to the live socket once signed in, and not before', async () => {
     const h = start({ api: { me: vi.fn(async () => fail('unauthorized', 401)) } });
     await flush();
@@ -170,7 +171,7 @@ describe('chat: signed out and loading', () => {
     expect(ok2.live.start).toHaveBeenCalledOnce();
   });
 
-  it('shows a failure in words', async () => {
+  it('UX-4: shows a failure in words', async () => {
     start({ api: { conversations: vi.fn(async () => fail('server', 500)) } });
     await flush();
     expect(root.querySelector('[role="alert"]')).not.toBeNull();
@@ -178,7 +179,7 @@ describe('chat: signed out and loading', () => {
 });
 
 describe('chat: the list', () => {
-  it('shows the empty state with a way to add friends', async () => {
+  it('CON-9: shows the empty state with a way to add friends', async () => {
     start();
     await flush();
     expect(text(root)).toContain('Chưa có cuộc trò chuyện nào');
@@ -201,7 +202,7 @@ describe('chat: the list', () => {
     expect(second!.querySelector('.badge')).toBeNull();
   });
 
-  it('says "Bạn:" before a message you wrote yourself', async () => {
+  it('MSG-53: says "Bạn:" before a message you wrote yourself', async () => {
     start({ chats: [withLast(msg(1, 'mom', 'Mẹ nhắn', at(12)), { peer: { id: 'u-minh', gomId: 'minh', displayName: 'Minh' }, title: 'Minh' })] });
     await flush();
     expect(text(rows()[0]!.querySelector('.pv')!)).toBe('Bạn: Mẹ nhắn');
@@ -213,13 +214,13 @@ describe('chat: the list', () => {
     expect(rows()[0]!.querySelector('.badge')!.textContent).toBe('99+');
   });
 
-  it('links each row to its conversation', async () => {
+  it('MSG-54: links each row to its conversation', async () => {
     start({ chats: [chat(C1, 'Minh')] });
     await flush();
     expect(rows()[0]!.getAttribute('href')).toBe(`/c/${C1}`);
   });
 
-  it('keeps the call and info buttons in the header to their icons, each named for a screen reader and as a tooltip', async () => {
+  it('UX-19: keeps the call and info buttons in the header to their icons, each named for a screen reader and as a tooltip', async () => {
     start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [msg(1, 'minh')] }, api: {} });
     await flush();
     for (const sel of ['[data-info]', '[data-info-page-open]']) {
@@ -230,14 +231,14 @@ describe('chat: the list', () => {
     }
   });
 
-  it('always has links to friends and settings', async () => {
+  it('CON-8: always has links to friends and settings', async () => {
     start();
     await flush();
     expect(root.querySelector('.tabbar a[href="/friends"]')).not.toBeNull();
     expect(root.querySelector('.tabbar a[href="/settings"]')).not.toBeNull();
   });
 
-  it('has the three places at the foot, with Chats lit by the pill, in this order', async () => {
+  it('CON-8: has the three places at the foot, with Chats lit by the pill, in this order', async () => {
     start();
     await flush();
     const places = [...root.querySelectorAll<HTMLAnchorElement>('.tabbar .tab-i')];
@@ -268,7 +269,7 @@ describe('chat: friend requests', () => {
     expect(root.querySelector('[data-requests]')).toBeNull();
   });
 
-  it('says nothing about requests that were already there when the page opened', async () => {
+  it('FRD-10: says nothing about requests that were already there when the page opened', async () => {
     start({ api: { friends: lists([asker]) } });
     await flush();
     expect(root.querySelector('[data-friend-notice]')).toBeNull();
@@ -302,7 +303,7 @@ describe('chat: friend requests', () => {
     expect(api.openDirect).toHaveBeenCalledWith('lan');
   });
 
-  it('does not announce a request again when a frame comes for something else, and names only the new one when two wait', async () => {
+  it('FRD-10: does not announce a request again when a frame comes for something else, and names only the new one when two wait', async () => {
     const friends = vi.fn(lists([asker]));
     const { handlers } = start({ api: { friends } });
     await flush();
@@ -316,7 +317,7 @@ describe('chat: friend requests', () => {
     expect(text(root.querySelector('[data-requests]')!)).toBe('2');
   });
 
-  it('lets the notice go by itself', async () => {
+  it('FRD-10: lets the notice go by itself', async () => {
     const friends = vi.fn(lists([]));
     const { handlers, timers } = start({ api: { friends } });
     await flush();
@@ -329,7 +330,7 @@ describe('chat: friend requests', () => {
     expect(root.querySelector('[data-friend-notice]')).toBeNull();
   });
 
-  it('catches the number up quietly when the connection comes back', async () => {
+  it('FRD-10: catches the number up quietly when the connection comes back', async () => {
     const friends = vi.fn(lists([]));
     const { handlers } = start({ api: { friends } });
     await flush();
@@ -340,7 +341,7 @@ describe('chat: friend requests', () => {
     expect(root.querySelector('[data-friend-notice]')).toBeNull();   // the push told of it
   });
 
-  it('does not send a person away when the lists cannot be had', async () => {
+  it('UX-17: does not send a person away when the lists cannot be had', async () => {
     const { go } = start({ api: { friends: vi.fn(async () => fail('unauthorized', 401)) } });
     await flush();
     expect(go).not.toHaveBeenCalledWith('/sign-in');
@@ -351,7 +352,7 @@ describe('chat: opening a conversation', () => {
   const chats = [withLast(msg(3, 'minh'), { lastReadSeq: 1, unread: 2 }), chat(C2, 'Lan')];
   const history = { [C1]: [msg(1, 'mom'), msg(2, 'minh'), msg(3, 'minh')] };
 
-  it('opens on a click, changes the address, and shows the messages oldest first', async () => {
+  it('MSG-54: opens on a click, changes the address, and shows the messages oldest first', async () => {
     const h = start({ chats, history });
     await flush();
 
@@ -365,7 +366,7 @@ describe('chat: opening a conversation', () => {
     expect(text(root.querySelector('.th-head')!)).toContain('Minh');
   });
 
-  it('does not take over a modified click (a new tab should open the link)', async () => {
+  it('MSG-54: does not take over a modified click (a new tab should open the link)', async () => {
     const h = start({ chats, history });
     await flush();
     rows()[0]!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true }));
@@ -373,7 +374,7 @@ describe('chat: opening a conversation', () => {
     expect(h.nav.push).not.toHaveBeenCalled();
   });
 
-  it('opens straight from the address', async () => {
+  it('MSG-54: opens straight from the address', async () => {
     const h = start({ path: `/c/${C1}`, chats, history });
     await flush();
     expect(h.api.history).toHaveBeenCalledWith(C1, undefined);
@@ -381,7 +382,7 @@ describe('chat: opening a conversation', () => {
     expect(root.querySelector('.chat')!.getAttribute('data-pane')).toBe('thread');
   });
 
-  it('tells the app which conversation is looked at, and none once the list or the background is shown', async () => {
+  it('PLT-9: tells the app which conversation is looked at, and none once the list or the background is shown', async () => {
     const viewing = vi.fn();
     const h = start({ path: `/c/${C1}`, chats, history, viewing });
     await flush();
@@ -394,7 +395,7 @@ describe('chat: opening a conversation', () => {
     expect(viewing).toHaveBeenLastCalledWith(C1);
   });
 
-  it('takes the address home when it names a conversation you are not in', async () => {
+  it('MSG-54: takes the address home when it names a conversation you are not in', async () => {
     const h = start({ path: `/c/${C2.replace('2', '3')}`, chats, history });
     await flush();
     expect(h.nav.replace).toHaveBeenCalledWith('/');
@@ -402,7 +403,7 @@ describe('chat: opening a conversation', () => {
     expect(root.querySelector('.chat')!.getAttribute('data-pane')).not.toBe('thread');
   });
 
-  it('goes back to the list with the back button, and follows the browser back button', async () => {
+  it('MSG-54: goes back to the list with the back button, and follows the browser back button', async () => {
     const h = start({ chats, history });
     await flush();
     rows()[0]!.click();
@@ -418,7 +419,7 @@ describe('chat: opening a conversation', () => {
     expect(root.querySelector('.chat')!.getAttribute('data-pane')).toBe('thread');
   });
 
-  it('on a phone, slides the conversation in from the list and out again, for the back button and the back gesture', async () => {
+  it('UX-5: on a phone, slides the conversation in from the list and out again, for the back button and the back gesture', async () => {
     vi.spyOn(window, 'matchMedia').mockImplementation((q: string) => ({ matches: q === '(max-width: 899.98px)', media: q } as MediaQueryList));
     const updates: Array<() => void> = [];
     const ends: Array<() => void> = [];
@@ -449,7 +450,7 @@ describe('chat: opening a conversation', () => {
     expect(startViewTransition).toHaveBeenCalledTimes(4);
   });
 
-  it('marks the active row', async () => {
+  it('MSG-54: marks the active row', async () => {
     start({ path: `/c/${C1}`, chats, history });
     await flush();
     expect(rows()[0]!.getAttribute('aria-current')).toBe('page');
@@ -486,7 +487,7 @@ describe('chat: opening a conversation', () => {
     expect(rows()[0]!.querySelector('.badge')).toBeNull();
   });
 
-  it('keeps the day pills and run grouping from the model', async () => {
+  it('MSG-55: keeps the day pills and run grouping from the model', async () => {
     start({ path: `/c/${C1}`, chats, history });
     await flush();
     expect(text(root.querySelector('.day')!)).toBe('Hôm nay');
@@ -503,7 +504,7 @@ describe('chat: opening a conversation', () => {
     expect(b.querySelector('.ts')!.textContent).toMatch(/\d{2}:\d{2}/);
   });
 
-  it('never treats message text as HTML', async () => {
+  it('SEC-24: never treats message text as HTML', async () => {
     start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [msg(1, 'minh', '<img src=x onerror=alert(1)><b>bold</b>')] } });
     await flush();
     expect(root.querySelector('[data-msg="id1"] img')).toBeNull();
@@ -532,7 +533,7 @@ describe('chat: older messages', () => {
     expect(root.querySelector('button[data-older]')).toBeNull();
   });
 
-  it('shows no such button when everything is loaded', async () => {
+  it('MSG-5: shows no such button when everything is loaded', async () => {
     start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [msg(1, 'minh')] } });
     await flush();
     expect(root.querySelector('button[data-older]')).toBeNull();
@@ -641,7 +642,7 @@ describe('chat: a long thread at the bottom', () => {
 describe('chat: live updates', () => {
   const chats = [withLast(msg(1, 'minh'), { lastReadSeq: 1 }), chat(C2, 'Lan')];
 
-  it('puts a new message in the open thread, and keeps the badge at zero while you are looking', async () => {
+  it('DLV-10: puts a new message in the open thread, and keeps the badge at zero while you are looking', async () => {
     const h = start({ path: `/c/${C1}`, chats, history: { [C1]: [msg(1, 'minh')] } });
     await flush();
 
@@ -657,7 +658,7 @@ describe('chat: live updates', () => {
   describe('when the server says to slow down', () => {
     const waits = (h: Harness) => h.timers.filter((t) => t.live);
 
-    it('asks again about that conversation after a moment, from where this device is', async () => {
+    it('DLV-7: asks again about that conversation after a moment, from where this device is', async () => {
       const h = start({ path: `/c/${C1}`, chats, history: { [C1]: [msg(1, 'minh'), msg(2, 'minh')] } });
       await flush();
       h.live.sync.mockClear();
@@ -669,7 +670,7 @@ describe('chat: live updates', () => {
       expect(h.live.sync).toHaveBeenCalledWith(C1, 2);
     });
 
-    it('waits once however many times it is told, and can be told again after asking', async () => {
+    it('DLV-7: waits once however many times it is told, and can be told again after asking', async () => {
       const h = start({ path: `/c/${C1}`, chats, history: { [C1]: [msg(1, 'minh')] } });
       await flush();
       h.live.sync.mockClear();
@@ -684,7 +685,7 @@ describe('chat: live updates', () => {
       expect(h.live.sync).toHaveBeenCalledTimes(2);
     });
 
-    it('does not ask for a conversation this device has not opened', async () => {
+    it('DLV-7: does not ask for a conversation this device has not opened', async () => {
       const h = start({ path: `/c/${C1}`, chats, history: { [C1]: [msg(1, 'minh')] } });
       await flush();
       h.live.sync.mockClear();
@@ -709,7 +710,7 @@ describe('chat: live updates', () => {
     } finally { vi.useRealTimers(); }
   });
 
-  it('says "Đã gửi một hình ảnh" in the list when the last message is only a picture, and for a file too', async () => {
+  it('MSG-53: says "Đã gửi một hình ảnh" in the list when the last message is only a picture, and for a file too', async () => {
     const sender = { id: 'u-minh', displayName: 'Minh' };
     const pic = chat(C1, 'Minh', { lastSeq: 1, lastMessage: { seq: 1, body: '', createdAt: at(10), sender, attachment: 'image' } });
     const doc = chat(C2, 'Lan', { lastSeq: 1, lastMessage: { seq: 1, body: '', createdAt: at(10), sender: { id: 'u-lan', displayName: 'Lan' }, attachment: 'file' } });
@@ -719,7 +720,7 @@ describe('chat: live updates', () => {
     expect(text(rows()[1]!.querySelector('.pv')!)).toBe('Đã gửi một tệp');
   });
 
-  it('takes the kind of the attachment for the list preview from a live message', async () => {
+  it('MSG-53: takes the kind of the attachment for the list preview from a live message', async () => {
     const h = start({ chats: [chat(C2, 'Lan')], history: {} });
     await flush();
     h.handlers().event(C2, created({ ...msg(1, 'minh', '', at(12, 5), C2), attachments: [{ id: 'a1', kind: 'image', name: 'x.webp', size: 10, width: 4, height: 3 }] }));
@@ -769,7 +770,7 @@ describe('chat: live updates', () => {
     expect(root.querySelector('[data-msg="id2"] .txt')!.textContent).toHaveLength(1000);
   });
 
-  it('counts a repeated event only once', async () => {
+  it('DLV-1: counts a repeated event only once', async () => {
     const h = start({ chats, history: {} });
     await flush();
     h.handlers().event(C2, created(msg(1, 'minh', 'x', at(12), C2)));
@@ -796,7 +797,7 @@ describe('chat: live updates', () => {
     expect(h.live.sync).toHaveBeenCalledWith(C1, 1);
   });
 
-  it('does not ask when the next message follows on', async () => {
+  it('DLV-1: does not ask when the next message follows on', async () => {
     const h = start({ path: `/c/${C1}`, chats, history: { [C1]: [msg(1, 'minh')] } });
     await flush();
     h.handlers().event(C1, created(msg(2, 'minh')));
@@ -819,7 +820,7 @@ describe('chat: live updates', () => {
     expect(h.live.sync).not.toHaveBeenCalled();
   });
 
-  it('reloads the list when a message arrives for a conversation it has never heard of', async () => {
+  it('DLV-1: reloads the list when a message arrives for a conversation it has never heard of', async () => {
     const h = start({ chats, history: {} });
     await flush();
     const before = (h.api.conversations as ReturnType<typeof vi.fn>).mock.calls.length;
@@ -858,14 +859,14 @@ describe('chat: live updates', () => {
     expect(text(root.querySelector('[role="status"]')!)).toContain('mở ở nơi khác');
   });
 
-  it('tries the connection again right away when the network comes back', async () => {
+  it('DLV-6: tries the connection again right away when the network comes back', async () => {
     const h = start();
     await flush();
     dispatchEvent(new Event('online'));
     expect(h.live.retryNow).toHaveBeenCalled();
   });
 
-  it('tries the connection again right away when the page comes back into view', async () => {
+  it('DLV-6: tries the connection again right away when the page comes back into view', async () => {
     const h = start();
     await flush();
     document.dispatchEvent(new Event('visibilitychange'));
@@ -877,7 +878,7 @@ describe('chat: writing', () => {
   const chats = [chat(C1, 'Minh')];
   const open = (extra: Record<string, unknown> = {}) => start({ path: `/c/${C1}`, chats, history: { [C1]: [msg(1, 'minh')] }, api: extra });
 
-  it('has a labelled message field and a send button', async () => {
+  it('UX-19: has a labelled message field and a send button', async () => {
     open();
     await flush();
     const field = root.querySelector<HTMLTextAreaElement>('textarea[name="message"]')!;
@@ -886,6 +887,7 @@ describe('chat: writing', () => {
     expect(root.querySelector('button.send')!.getAttribute('aria-label')).toBe('Gửi');
   });
 
+  // no requirement: layout and look, from design/design-notes.md
   it('leaves the field\'s height to the stylesheet, so it shrinks back once a long message is sent', async () => {
     open();
     await flush();
@@ -895,7 +897,7 @@ describe('chat: writing', () => {
     expect(root.querySelector<HTMLTextAreaElement>('textarea')!.style.height).toBe('');
   });
 
-  it('sends what you typed, shows it at once as being sent, then as sent', async () => {
+  it('MSG-7: sends what you typed, shows it at once as being sent, then as sent', async () => {
     let finish: (r: ReturnType<typeof ok>) => void = () => undefined;
     const send = vi.fn(() => new Promise((resolve) => { finish = resolve as never; }));
     const h = open({ send });
@@ -1234,7 +1236,7 @@ describe('chat: sending while the connection is bad', () => {
     expect(root.querySelector('button[data-retry]')).toBeNull();
   });
 
-  it('says "will try again" rather than "when there is a network" when the server, not the network, was the problem', async () => {
+  it('MSG-7: says "will try again" rather than "when there is a network" when the server, not the network, was the problem', async () => {
     open({ send: vi.fn(async () => fail('server', 503)) });
     await flush();
     write('máy chủ');
@@ -1275,7 +1277,7 @@ describe('chat: sending while the connection is bad', () => {
     expect(pendingOf('id2')).not.toBeNull();
   });
 
-  it('tries again on a timer too, waiting 1 s, 2 s, 4 s ... and never more than 30 s', async () => {
+  it('MSG-7: tries again on a timer too, waiting 1 s, 2 s, 4 s ... and never more than 30 s', async () => {
     const send = vi.fn(async () => networkDown());
     const h = open({ send });
     await flush();
@@ -1294,7 +1296,7 @@ describe('chat: sending while the connection is bad', () => {
     expect(send).toHaveBeenCalledTimes(9);
   });
 
-  it('stops the timer once the message has gone', async () => {
+  it('MSG-7: stops the timer once the message has gone', async () => {
     const send = vi.fn().mockResolvedValueOnce(networkDown()).mockResolvedValueOnce(ok({ ...msg(2, 'mom', 'x'), clientId: 'new-1' }));
     const h = open({ send });
     await flush();
@@ -1333,7 +1335,7 @@ describe('chat: sending while the connection is bad', () => {
     expect(pendingOf('new-2')).toBeNull();
   });
 
-  it('retries a busy server a few times and then gives up with the usual two choices', async () => {
+  it('MSG-7: retries a busy server a few times and then gives up with the usual two choices', async () => {
     const send = vi.fn(async () => fail('server', 503));
     const h = open({ send });
     await flush();
@@ -1350,7 +1352,7 @@ describe('chat: sending while the connection is bad', () => {
     expect(root.querySelector('button[data-discard]')).not.toBeNull();
   });
 
-  it('waits as long as the server asks when told to slow down', async () => {
+  it('MSG-7: waits as long as the server asks when told to slow down', async () => {
     const send = vi.fn(async () => fail('too_many_messages', 429, 7));
     const h = open({ send });
     await flush();
@@ -1361,7 +1363,7 @@ describe('chat: sending while the connection is bad', () => {
     expect(h.timers.filter((t) => t.live).at(-1)!.ms).toBe(7000);
   });
 
-  it('keeps a message the server turned away as from an older page, to send after the reload, and does not retry it here', async () => {
+  it('MSG-7: keeps a message the server turned away as from an older page, to send after the reload, and does not retry it here', async () => {
     const send = vi.fn(async () => fail('update_required', 409));
     const h = open({ send });
     await flush();
@@ -1373,7 +1375,7 @@ describe('chat: sending while the connection is bad', () => {
     expect(send).toHaveBeenCalledTimes(1);
   });
 
-  it('does not say "reconnecting" once the server has turned the page away as too old', async () => {
+  it('PLT-6: does not say "reconnecting" once the server has turned the page away as too old', async () => {
     const h = open();
     await flush();
     h.handlers().state(false);
@@ -1382,7 +1384,7 @@ describe('chat: sending while the connection is bad', () => {
     expect(root.querySelector('.warn')).toBeNull();
   });
 
-  it('never waits less than a second, even if told zero', async () => {
+  it('MSG-7: never waits less than a second, even if told zero', async () => {
     const h = open({ send: vi.fn(async () => fail('too_many_messages', 429, 0)) });
     await flush();
     write('ngay');
@@ -1390,7 +1392,7 @@ describe('chat: sending while the connection is bad', () => {
     expect(h.timers.filter((t) => t.live).at(-1)!.ms).toBe(1000);
   });
 
-  it('keeps only one retry timer going even when two things are waiting', async () => {
+  it('MSG-7: keeps only one retry timer going even when two things are waiting', async () => {
     const send = vi.fn(async (_c: string, clientId: string) => (clientId === 'new-1' ? fail('invalid_message', 400) : fail('network', 0)));
     const h = open({ send });
     await flush();
@@ -1406,7 +1408,7 @@ describe('chat: sending while the connection is bad', () => {
     expect(h.timers.filter((t) => t.live)).toHaveLength(1);
   });
 
-  it('starts the waits from one second again after something has gone through', async () => {
+  it('MSG-7: starts the waits from one second again after something has gone through', async () => {
     const results = [fail('network', 0), fail('network', 0)];
     const send = vi.fn(async (_c: string, clientId: string) => results.shift() ?? ok({ ...msg(9, 'mom', 'x'), clientId, id: `ok-${clientId}` }));
     const h = open({ send });
@@ -1525,7 +1527,7 @@ describe('chat: the outbox survives a reload', () => {
     expect(waiting.textContent).toContain('chờ nhé');
   });
 
-  it('drops a leftover for a conversation you are no longer in', async () => {
+  it('MSG-9: drops a leftover for a conversation you are no longer in', async () => {
     const send = vi.fn();
     const h = open({ send }, [{ conversation: C2, clientId: 'old-2', body: 'đi lạc', createdAt: at(11) }]);
     await flush();
@@ -1544,7 +1546,7 @@ describe('chat: groups', () => {
     sender: from === 'mom' ? { id: 'u-mom', displayName: 'Mẹ' } : from === 'minh' ? { id: 'u-minh', displayName: 'Minh' } : { id: 'u-ba', displayName: 'Chị Ba' },
   });
 
-  it('shows the group name and its size, and no separate link to a members page', async () => {
+  it('MSG-54: shows the group name and its size, and no separate link to a members page', async () => {
     start({ path: `/c/${G1}`, chats: [group()], history: { [G1]: [gmsg(1, 'minh')] } });
     await flush();
     const head = root.querySelector('.th-head')!;
@@ -1568,6 +1570,7 @@ describe('chat: groups', () => {
     expect(row('g4').querySelector('.av')!.textContent).toBe('CB');
   });
 
+  // no requirement: layout and look, from design/design-notes.md
   it('shows no names or initials in a one-to-one conversation', async () => {
     start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [msg(1, 'minh')] } });
     await flush();
@@ -1575,14 +1578,14 @@ describe('chat: groups', () => {
     expect(root.querySelector('[data-msg="id1"] .av')).toBeNull();
   });
 
-  it('puts the speaker in front of a group\'s last message in the list', async () => {
+  it('MSG-53: puts the speaker in front of a group\'s last message in the list', async () => {
     start({ chats: [group({ lastSeq: 1, lastMessage: { seq: 1, body: 'tối nay ăn gì', createdAt: at(11), sender: { id: 'u-minh', displayName: 'Minh' } } })] });
     await flush();
     expect(text(rows()[0]!.querySelector('.pv')!)).toBe('Minh: tối nay ăn gì');
     expect(rows()[0]!.querySelector('.av')!.textContent).toBe('GĐ');
   });
 
-  it('reloads the list when told it changed', async () => {
+  it('DLV-11: reloads the list when told it changed', async () => {
     const h = start({ chats: [group()] });
     await flush();
     const before = (h.api.conversations as ReturnType<typeof vi.fn>).mock.calls.length;
@@ -1591,7 +1594,7 @@ describe('chat: groups', () => {
     expect((h.api.conversations as ReturnType<typeof vi.fn>).mock.calls.length).toBe(before + 1);
   });
 
-  it('has one way into friends and groups (the contacts page) in the header, and settings stays where it was', async () => {
+  it('CON-8: has one way into friends and groups (the contacts page) in the header, and settings stays where it was', async () => {
     start({ chats: [] });
     await flush();
     expect(root.querySelector('.tabbar a[href="/friends"]')).not.toBeNull();
@@ -1627,7 +1630,7 @@ describe('chat: taking a message back', () => {
     expect(row('id1').querySelector('.txt:not(.gone)')).toBeNull();
   });
 
-  it('names who took it back in a group', async () => {
+  it('MSG-10: names who took it back in a group', async () => {
     const G = '33333333-3333-4333-8333-333333333333';
     const ghost: ChatMessage = { ...msg(1, 'minh', '', at(10), G), deleted: true };
     start({ path: `/c/${G}`, chats: [{ id: G, kind: 'group', title: 'Nhóm', peer: null, lastSeq: 1, lastReadSeq: 1, unread: 0, lastMessage: null, memberCount: 3 }], history: { [G]: [ghost] } });
@@ -1655,7 +1658,7 @@ describe('chat: taking a message back', () => {
     expect(root.querySelector('[data-msg="new-1"] button[data-menu]')).toBeNull();   // still on its way
   });
 
-  it('offers no menu on a message that has already been taken back', async () => {
+  it('MSG-10: offers no menu on a message that has already been taken back', async () => {
     open({}, [{ ...msg(1, 'mom', ''), deleted: true }]);
     await flush();
     expect(row('id1').querySelector('button[data-menu]')).toBeNull();
@@ -1680,7 +1683,7 @@ describe('chat: taking a message back', () => {
     expect(root.querySelector('.menu')).toBeNull();
   });
 
-  it('can change its mind', async () => {
+  it('MSG-38: can change its mind', async () => {
     const h = open({ recall: vi.fn(async () => ok(undefined)) });
     await flush();
     row('id1').querySelector<HTMLButtonElement>('button[data-menu]')!.click();
@@ -1694,7 +1697,7 @@ describe('chat: taking a message back', () => {
     expect(row('id1').classList.contains('recalled')).toBe(false);
   });
 
-  it('shows a refusal in words and leaves the message as it was', async () => {
+  it('UX-4: shows a refusal in words and leaves the message as it was', async () => {
     open({ recall: vi.fn(async () => fail('not_your_message', 403)) });
     await flush();
     row('id1').querySelector<HTMLButtonElement>('button[data-menu]')!.click();
@@ -1716,7 +1719,7 @@ describe('chat: taking a message back', () => {
     expect(text(row('id2'))).not.toContain('tin của Minh');
   });
 
-  it('does not ask for a catch-up when a recall takes a number but adds no message', async () => {
+  it('DLV-1: does not ask for a catch-up when a recall takes a number but adds no message', async () => {
     const h = open();
     await flush();
     h.handlers().event(C1, recalled(theirs, 3));   // number 3 is the recall
@@ -1726,7 +1729,7 @@ describe('chat: taking a message back', () => {
     expect(bubbles().map((b) => b.getAttribute('data-msg'))).toEqual(['id1', 'id2', 'id4']);
   });
 
-  it('starts from where the stream stood when the history was read, not from the last message', async () => {
+  it('DLV-1: starts from where the stream stood when the history was read, not from the last message', async () => {
     const h = open({}, [mine, theirs], { lastSeq: { [C1]: 4 } });   // numbers 3 and 4 were recalls
     await flush();
     h.handlers().event(C1, created(msg(5, 'minh', 'sau đó')));
@@ -1746,7 +1749,7 @@ describe('chat: taking a message back', () => {
     expect(h.live.sync).toHaveBeenCalledWith(C1, 4);
   });
 
-  it('updates the list when the last message is taken back, and takes it off the unread count once', async () => {
+  it('MSG-10: updates the list when the last message is taken back, and takes it off the unread count once', async () => {
     const m = msg(2, 'minh', 'sắp thu hồi');
     const h = start({ chats: [withLast(m, { lastReadSeq: 1, unread: 1 })], history: {} });
     await flush();
@@ -1760,7 +1763,7 @@ describe('chat: taking a message back', () => {
     expect(rows()[0]!.querySelector('.badge')).toBeNull();
   });
 
-  it('leaves the unread count alone when the message taken back was yours, or had already been read', async () => {
+  it('MSG-10: leaves the unread count alone when the message taken back was yours, or had already been read', async () => {
     const readOne = msg(1, 'minh', 'đã đọc');
     const unreadOne = msg(3, 'minh', 'chưa đọc');
     const own = msg(4, 'mom', 'của tôi');   // after the read position, so only the sender check stops it counting
@@ -1774,7 +1777,7 @@ describe('chat: taking a message back', () => {
     expect(rows()[0]!.querySelector('.badge')!.textContent).toBe('1');
   });
 
-  it('shows your own last message as taken back in the list at once', async () => {
+  it('MSG-10: shows your own last message as taken back in the list at once', async () => {
     const own = msg(1, 'mom', 'tôi viết');
     const h = start({ path: `/c/${C1}`, chats: [withLast(own, { lastReadSeq: 1 })], history: { [C1]: [own] }, api: { recall: vi.fn(async () => ok(undefined)) } });
     await flush();
@@ -1788,7 +1791,7 @@ describe('chat: taking a message back', () => {
     expect(text(rows()[0]!.querySelector('.pv')!)).toBe('Bạn đã thu hồi một tin nhắn');
   });
 
-  it('does not move a conversation to the top because a message in it was taken back', async () => {
+  it('MSG-10: does not move a conversation to the top because a message in it was taken back', async () => {
     const old = msg(1, 'minh', 'cũ', at(9), C2);
     const h = start({ chats: [withLast(msg(3, 'minh', 'mới', at(11))), withLast(old, { id: C2, title: 'Lan', peer: { id: 'u-lan', gomId: 'lan', displayName: 'Lan' } })] });
     await flush();
@@ -1806,7 +1809,7 @@ describe('chat: taking a message back', () => {
     expect(rows()[0]!.querySelector('.badge')).toBeNull();
   });
 
-  it('shows a recalled last message in the list as such, in your voice and theirs', async () => {
+  it('MSG-10: shows a recalled last message in the list as such, in your voice and theirs', async () => {
     const own = withLast(msg(1, 'mom'), { lastMessage: { seq: 1, body: '', createdAt: at(10), sender: { id: 'u-mom', displayName: 'Mẹ' }, deleted: true } });
     const their = chat(C2, 'Lan', { lastSeq: 1, lastMessage: { seq: 1, body: '', createdAt: at(10), sender: { id: 'u-lan', displayName: 'Lan' }, deleted: true } });
     start({ chats: [own, their] });
@@ -1943,7 +1946,7 @@ describe('chat: who has seen your message', () => {
     expect(seenWords()).toBe('Đã xem');
   });
 
-  it('never goes backwards when an older reading arrives late', async () => {
+  it('MSG-37: never goes backwards when an older reading arrives late', async () => {
     const h = open({ enabled: true, reads: [{ userId: 'u-minh', seq: 1 }] }, [mine1]);
     await flush();
     h.handlers().read(C1, 'u-minh', 0);
@@ -1951,7 +1954,7 @@ describe('chat: who has seen your message', () => {
     expect(seenWords()).toBe('Đã xem');
   });
 
-  it('ignores a reading in a conversation that is not open, and one while you have it hidden', async () => {
+  it('MSG-20: ignores a reading in a conversation that is not open, and one while you have it hidden', async () => {
     const h = open({ enabled: false, reads: [] });
     await flush();
     h.handlers().read(C1, 'u-minh', 1);
@@ -1966,7 +1969,7 @@ describe('chat: who has seen your message', () => {
     expect(seen()).toBeNull();
   });
 
-  it('asks again when told the list changed, because a switch may have been flipped', async () => {
+  it('MSG-20: asks again when told the list changed, because a switch may have been flipped', async () => {
     const h = open({ enabled: true, reads: [] });
     await flush();
     const before = (h.api.reads as ReturnType<typeof vi.fn>).mock.calls.length;
@@ -1975,7 +1978,7 @@ describe('chat: who has seen your message', () => {
     expect((h.api.reads as ReturnType<typeof vi.fn>).mock.calls.length).toBe(before + 1);
   });
 
-  it('asks again after the connection comes back', async () => {
+  it('DLV-6: asks again after the connection comes back', async () => {
     const h = open({ enabled: true, reads: [] });
     await flush();
     const before = (h.api.reads as ReturnType<typeof vi.fn>).mock.calls.length;
@@ -2044,7 +2047,7 @@ describe('chat: answering and copying', () => {
     expect(root.querySelector('.menu')).toBeNull();
   });
 
-  it('says "chính bạn" when you answer your own message', async () => {
+  it('MSG-12: says "chính bạn" when you answer your own message', async () => {
     open();
     await flush();
     await menuOf('id2');
@@ -2079,7 +2082,7 @@ describe('chat: answering and copying', () => {
     expect(text(root.querySelector('[data-quote="id1"]')!)).toContain('Tối nay ăn gì?');
   });
 
-  it('shows the quote at once on a message still on its way', async () => {
+  it('MSG-12: shows the quote at once on a message still on its way', async () => {
     open({ send: vi.fn(() => new Promise(() => undefined)) });
     await flush();
     await menuOf('id1');
@@ -2091,7 +2094,7 @@ describe('chat: answering and copying', () => {
     expect(text(root.querySelector('[data-state="sending"] [data-quote]')!)).toContain('Minh');
   });
 
-  it('cancels the answer with the close button', async () => {
+  it('MSG-12: cancels the answer with the close button', async () => {
     const send = vi.fn(async (_c: string, clientId: string) => ok({ ...msg(3, 'mom', 'x'), clientId }));
     open({ send });
     await flush();
@@ -2132,7 +2135,7 @@ describe('chat: answering and copying', () => {
     expect(root.querySelector('[data-quote="x2"]')!.tagName).toBe('DIV');
   });
 
-  it('says what a message with only pictures, videos or files carried, in the quote and in the bar', async () => {
+  it('MSG-12: says what a message with only pictures, videos or files carried, in the quote and in the bar', async () => {
     const picture: Attachment = { id: 'p1', kind: 'image', name: 'a.webp', size: 2048, width: 40, height: 30 };
     open({}, [
       { ...msg(1, 'minh', ''), attachments: [picture] },
@@ -2188,7 +2191,7 @@ describe('chat: answering and copying', () => {
     expect(saved[0]?.replyTo).toMatchObject({ id: 'id1', snippet: 'Tối nay ăn gì?' });
   });
 
-  it('copies the text of a message and says so', async () => {
+  it('MSG-57: copies the text of a message and says so', async () => {
     const writeText = vi.fn(async () => undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     const h = open();
@@ -2206,7 +2209,7 @@ describe('chat: answering and copying', () => {
     expect(root.querySelector('[data-copy-note]')).toBeNull();
   });
 
-  it('says when copying is not possible', async () => {
+  it('MSG-57: says when copying is not possible', async () => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn(async () => { throw new Error('no'); }) }, configurable: true });
     open();
     await flush();
@@ -2236,7 +2239,7 @@ describe('chat: passing a message on', () => {
     await flush(); await flush();
   };
 
-  it('lists your conversations to choose from, and shows the start of the message', async () => {
+  it('MSG-49: lists your conversations to choose from, and shows the start of the message', async () => {
     open();
     await flush();
     await pick('id1');
@@ -2248,14 +2251,14 @@ describe('chat: passing a message on', () => {
     expect(root.querySelector('.menu')).toBeNull();
   });
 
-  it('leaves hidden conversations out of the choices', async () => {
+  it('MSG-49: leaves hidden conversations out of the choices', async () => {
     start({ path: `/c/${C1}`, chats: [...chats, chat('33333333-3333-4333-8333-333333333333', 'Bà', { hidden: true })], history: { [C1]: [msg(1, 'minh', 'Tối nay ăn gì?')] } });
     await flush();
     await pick('id1');
     expect([...root.querySelectorAll('[data-forward-pick]')].map((b) => b.getAttribute('data-forward-pick'))).toEqual([C1, C2]);
   });
 
-  it('finds a hidden conversation by search, and one ticked stays in view when the search is cleared', async () => {
+  it('MSG-49: finds a hidden conversation by search, and one ticked stays in view when the search is cleared', async () => {
     const C3 = '33333333-3333-4333-8333-333333333333';
     start({ path: `/c/${C1}`, chats: [...chats, chat(C3, 'Bà', { hidden: true })], history: { [C1]: [msg(1, 'minh', 'Tối nay ăn gì?')] } });
     await flush();
@@ -2308,7 +2311,7 @@ describe('chat: passing a message on', () => {
     expect(send).toHaveBeenCalledWith(C2, 'w1', '@all họp', undefined, undefined, undefined, true);
   });
 
-  it('cancels without sending anything', async () => {
+  it('MSG-49: cancels without sending anything', async () => {
     const send = echo.mockClear();
     open({ send });
     await flush();
@@ -2319,7 +2322,7 @@ describe('chat: passing a message on', () => {
     expect(root.querySelector('[data-forward-panel]')).toBeNull();
   });
 
-  it('tells you when it was refused for good, and leaves nothing waiting in the other conversation', async () => {
+  it('MSG-49: tells you when it was refused for good, and leaves nothing waiting in the other conversation', async () => {
     const h = open({ send: vi.fn(async () => fail('not_friends', 403)) });
     await flush();
     await pick('id1');
@@ -2328,7 +2331,7 @@ describe('chat: passing a message on', () => {
     expect(h.outbox.items).toHaveLength(0);
   });
 
-  it('leaves no failed message behind in the conversation it was refused by', async () => {
+  it('MSG-49: leaves no failed message behind in the conversation it was refused by', async () => {
     open({ send: vi.fn(async () => fail('not_friends', 403)) });
     await flush();
     await pick('id1');
@@ -2376,7 +2379,7 @@ describe('chat: passing a message on', () => {
       expect(text(root)).toContain('Đã chuyển tiếp đến Lan');
     });
 
-    it('passes on a message of only pictures', async () => {
+    it('MSG-49: passes on a message of only pictures', async () => {
       const send = echo.mockClear();
       open({ send, copyAttachment: copyOf() }, [withFiles('')]);
       await flush();
@@ -2385,6 +2388,7 @@ describe('chat: passing a message on', () => {
       expect(send).toHaveBeenCalledWith(C2, expect.any(String), '', undefined, ['copy-p1', 'copy-f1']);
     });
 
+    // no requirement: how the page reads and writes what goes to the server or an app
     it('never asks for a copy when the message has no picture or file', async () => {
       const copyAttachment = copyOf();
       open({ send: echo.mockClear(), copyAttachment });
@@ -2394,7 +2398,7 @@ describe('chat: passing a message on', () => {
       expect(copyAttachment).not.toHaveBeenCalled();
     });
 
-    it('queues nothing and says a connection is needed when the copy cannot be made for lack of one', async () => {
+    it('MSG-49: queues nothing and says a connection is needed when the copy cannot be made for lack of one', async () => {
       const send = echo.mockClear();
       const h = open({ send, copyAttachment: vi.fn(async () => fail('network', 0)) }, [withFiles('xem này')]);
       await flush();
@@ -2405,7 +2409,7 @@ describe('chat: passing a message on', () => {
       expect(h.outbox.items).toHaveLength(0);
     });
 
-    it('sends nothing when one of the copies is refused, and says why', async () => {
+    it('MSG-49: sends nothing when one of the copies is refused, and says why', async () => {
       const send = echo.mockClear();
       const copyAttachment = vi.fn(async (_c: string, from: string) => from === 'p1' ? ok(att('copy-p1')) : fail('not_friends', 403));
       const h = open({ send, copyAttachment }, [withFiles('xem này')]);
@@ -2427,7 +2431,7 @@ describe('chat: passing a message on', () => {
       expect(send).not.toHaveBeenCalled();
     });
 
-    it('writes the message down with the copies before the send finishes', async () => {
+    it('MSG-49: writes the message down with the copies before the send finishes', async () => {
       const h = open({ send: vi.fn(() => new Promise(() => undefined)), copyAttachment: copyOf() }, [withFiles('xem này')]);
       await flush();
       await pick('id1');
@@ -2457,7 +2461,7 @@ describe('chat: passing a message on', () => {
       expect(root.querySelector('[data-forward-panel]')).toBeNull();
     });
 
-    it('says the button is for the ticked count', async () => {
+    it('MSG-49: says the button is for the ticked count', async () => {
       openMany();
       await flush();
       await pick('id1');
@@ -2466,7 +2470,7 @@ describe('chat: passing a message on', () => {
       expect(text(root.querySelector('[data-forward-send]')!)).toBe('Chuyển tiếp (2)');
     });
 
-    it('narrows the list by name, and keeps what was ticked while it is hidden', async () => {
+    it('MSG-49: narrows the list by name, and keeps what was ticked while it is hidden', async () => {
       openMany();
       await flush();
       await pick('id1');
@@ -2512,7 +2516,7 @@ describe('chat: passing a message on', () => {
       expect(said).toContain('bạn bè');
     });
 
-    it('sends no note where the message itself was refused', async () => {
+    it('MSG-49: sends no note where the message itself was refused', async () => {
       const send = vi.fn(async () => fail('not_friends', 403));
       openMany({ send });
       await flush();
@@ -2535,7 +2539,7 @@ describe('chat: passing a message on', () => {
     });
   });
 
-  it('offers no forwarding on a message taken back', async () => {
+  it('MSG-10: offers no forwarding on a message taken back', async () => {
     open({}, [{ ...msg(1, 'minh', ''), deleted: true }]);
     await flush();
     expect(row('id1').querySelector('button[data-menu]')).toBeNull();
@@ -2547,7 +2551,7 @@ describe('chat: muting', () => {
   const open = (extra: Record<string, unknown> = {}, path = `/c/${C2}`) => start({ path, chats, history: { [C1]: [msg(1, 'minh')], [C2]: [msg(1, 'minh', 'x', at(10, 1), C2)] }, api: extra });
   const bell = () => root.querySelector<HTMLButtonElement>('.th-head button[data-mute]')!;
 
-  it('marks a muted conversation in the list and greys its badge, and not the others', async () => {
+  it('MSG-53: marks a muted conversation in the list and greys its badge, and not the others', async () => {
     open({}, '/');
     await flush();
     const muted = root.querySelector(`[data-chat="${C1}"]`)!;
@@ -2558,7 +2562,7 @@ describe('chat: muting', () => {
     expect(loud.querySelector('.badge')!.classList.contains('muted')).toBe(false);
   });
 
-  it('shows the switch in the thread with the state it is in', async () => {
+  it('NOT-6: shows the switch in the thread with the state it is in', async () => {
     open({}, `/c/${C1}`);
     await flush();
     expect(bell().getAttribute('aria-pressed')).toBe('true');
@@ -2572,7 +2576,7 @@ describe('chat: muting', () => {
   };
   const until = (h: { api: { setMute: ReturnType<typeof vi.fn> } }) => new Date(h.api.setMute.mock.calls[0]![2] as string);
 
-  it('asks for how long before muting, and mutes nothing until a choice is made', async () => {
+  it('NOT-6: asks for how long before muting, and mutes nothing until a choice is made', async () => {
     const h = open();
     await flush();
     bell().click();
@@ -2651,7 +2655,7 @@ describe('chat: muting', () => {
     expect(end.getTime() - NOW.getTime()).toBeLessThanOrEqual(24 * 3_600_000);
   });
 
-  it('says until when a mute for a while lasts, in the side panel', async () => {
+  it('NOT-6: says until when a mute for a while lasts, in the side panel', async () => {
     open();
     await flush();
     await choose('1h');
@@ -2661,7 +2665,7 @@ describe('chat: muting', () => {
     expect(root.querySelector('[data-muted-until]')!.textContent).toContain(clock(new Date(NOW.getTime() + 3_600_000).toISOString()));
   });
 
-  it('treats a mute for a while that has ended as not muted', async () => {
+  it('NOT-6: treats a mute for a while that has ended as not muted', async () => {
     start({ path: '/', chats: [chat(C1, 'Minh', { lastSeq: 3, unread: 2, muted: true, mutedUntil: new Date(NOW.getTime() - 1000).toISOString() })], history: {}, api: {} });
     await flush();
     const row = root.querySelector(`[data-chat="${C1}"]`)!;
@@ -2669,7 +2673,7 @@ describe('chat: muting', () => {
     expect(row.querySelector('.badge')!.classList.contains('muted')).toBe(false);
   });
 
-  it('unmutes with one tap, without asking how long', async () => {
+  it('NOT-6: unmutes with one tap, without asking how long', async () => {
     const h = open({}, `/c/${C1}`);
     await flush();
     bell().click();
@@ -2744,7 +2748,7 @@ describe('chat: the offer to turn on notifications', () => {
     expect(bar()).toBeNull();
   });
 
-  it('is not offered where it cannot work or is already on', async () => {
+  it('NOT-1: is not offered where it cannot work or is already on', async () => {
     for (const [p, api] of [
       [undefined, { pushState: offered() }],
       [device({ support: 'unsupported' }), { pushState: offered() }],
@@ -2827,7 +2831,7 @@ describe('chat: deleting a message for yourself', () => {
     expect(row('id2')).toBeNull();
   });
 
-  it('asks first and says the others still see it, and does nothing until yes', async () => {
+  it('MSG-15: asks first and says the others still see it, and does nothing until yes', async () => {
     const h = open();
     await flush();
     await menuOf('id1');
@@ -2838,7 +2842,7 @@ describe('chat: deleting a message for yourself', () => {
     expect(row('id1')).not.toBeNull();
   });
 
-  it('takes its pictures out of the side panel too', async () => {
+  it('MSG-15: takes its pictures out of the side panel too', async () => {
     localStorage.setItem('gom-info', '1');
     const picture = { attachment: { id: 'px', kind: 'image' as const, name: 'a.webp', size: 1, width: 4, height: 3 }, messageId: 'id1', seq: 1, createdAt: at(10) };
     open({ media: vi.fn(async (_c: string, kind: string) => ok({ items: kind === 'image' ? [picture] : [], hasMore: false })) });
@@ -2868,7 +2872,7 @@ describe('chat: deleting a message for yourself', () => {
     expect(h.api.conversations).toHaveBeenCalledTimes(2);
   });
 
-  it('keeps it and says why when the server refuses', async () => {
+  it('MSG-15: keeps it and says why when the server refuses', async () => {
     open({ hideMessage: vi.fn(async () => fail('server', 500)) });
     await flush();
     await menuOf('id1');
@@ -2880,7 +2884,7 @@ describe('chat: deleting a message for yourself', () => {
     expect(root.querySelector('[role="alert"]')).not.toBeNull();
   });
 
-  it('cancels without asking the server', async () => {
+  it('MSG-15: cancels without asking the server', async () => {
     const h = open();
     await flush();
     await menuOf('id1');
@@ -2893,7 +2897,7 @@ describe('chat: deleting a message for yourself', () => {
     expect(row('id1')).not.toBeNull();
   });
 
-  it('drops a message when another device of yours deleted it', async () => {
+  it('MSG-15: drops a message when another device of yours deleted it', async () => {
     const h = open();
     await flush();
     h.handlers().hidden(C1, 'id2');
@@ -2902,7 +2906,7 @@ describe('chat: deleting a message for yourself', () => {
     expect(row('id1')).not.toBeNull();
   });
 
-  it('drops the bar above the composer if the message being answered was deleted for you', async () => {
+  it('MSG-15: drops the bar above the composer if the message being answered was deleted for you', async () => {
     const h = open();
     await flush();
     await menuOf('id1');
@@ -2935,7 +2939,7 @@ describe('chat: where reading starts', () => {
     expect(layout.landed()).toBeNull();
   });
 
-  it('jumps once, and a new message afterwards does not drag you back to the divider', async () => {
+  it('MSG-41: jumps once, and a new message afterwards does not drag you back to the divider', async () => {
     const h = start({ path: `/c/${C1}`, chats: unreadChats, history });
     await flush();
     expect(layout.landed()?.classList.contains('newdiv')).toBe(true);
@@ -2969,7 +2973,7 @@ describe('chat: where reading starts', () => {
     expect(root.querySelector('[data-jump-bottom]')).toBeNull();
   });
 
-  it('does not count your own messages or a repeat of one already shown', async () => {
+  it('MSG-43: does not count your own messages or a repeat of one already shown', async () => {
     const h = start({ path: `/c/${C1}`, chats: unreadChats, history });
     await flush();
     h.handlers().event(C1, created(msg(4, 'mom', 'của mẹ')));
@@ -2978,7 +2982,7 @@ describe('chat: where reading starts', () => {
     expect(root.querySelector('[data-jump-bottom]')).toBeNull();
   });
 
-  it('takes the button away when you scroll down to the end yourself', async () => {
+  it('MSG-43: takes the button away when you scroll down to the end yourself', async () => {
     const h = start({ path: `/c/${C1}`, chats: unreadChats, history });
     await flush();
     h.handlers().event(C1, created(msg(4, 'minh', 'mới')));
@@ -2989,7 +2993,7 @@ describe('chat: where reading starts', () => {
     expect(root.querySelector('[data-jump-bottom]')).toBeNull();
   });
 
-  it('shows no button while you are at the bottom', async () => {
+  it('MSG-43: shows no button while you are at the bottom', async () => {
     const h = start({ path: `/c/${C1}`, chats: [withLast(msg(3, 'minh'), { lastReadSeq: 3, unread: 0 })], history });
     await flush();
     h.handlers().event(C1, created(msg(4, 'minh', 'mới')));
@@ -3011,7 +3015,7 @@ describe('chat: where reading starts', () => {
       return box;
     };
 
-    it('is not there while you are at the end', async () => {
+    it('MSG-43: is not there while you are at the end', async () => {
       start({ path: `/c/${C1}`, chats: read, history });
       await flush();
       expect(arrow()).toBeNull();
@@ -3019,7 +3023,7 @@ describe('chat: where reading starts', () => {
       expect(arrow()).toBeNull();
     });
 
-    it('appears when you read further up, with nothing new, and goes when you are back near the end', async () => {
+    it('MSG-43: appears when you read further up, with nothing new, and goes when you are back near the end', async () => {
       start({ path: `/c/${C1}`, chats: read, history });
       await flush();
       await scrollTo(100);
@@ -3030,7 +3034,7 @@ describe('chat: where reading starts', () => {
       expect(arrow()).toBeNull();
     });
 
-    it('takes you to the end when pressed, and goes', async () => {
+    it('MSG-43: takes you to the end when pressed, and goes', async () => {
       start({ path: `/c/${C1}`, chats: read, history });
       await flush();
       const box = await scrollTo(100);
@@ -3040,7 +3044,7 @@ describe('chat: where reading starts', () => {
       expect(arrow()).toBeNull();
     });
 
-    it('stays beside the count of new messages, and pressing it clears the count too', async () => {
+    it('MSG-43: stays beside the count of new messages, and pressing it clears the count too', async () => {
       const h = start({ path: `/c/${C1}`, chats: read, history });
       await flush();
       await scrollTo(100);
@@ -3072,7 +3076,7 @@ describe('chat: searching a conversation', () => {
     await flush();
   };
 
-  it('opens a search bar from the header and closes it again', async () => {
+  it('MSG-27: opens a search bar from the header and closes it again', async () => {
     open();
     await flush();
     expect(root.querySelector('.searchbar')).toBeNull();
@@ -3082,7 +3086,7 @@ describe('chat: searching a conversation', () => {
     expect(root.querySelector('.searchbar')).toBeNull();
   });
 
-  it('asks the server about this conversation and lists who said it, when, and the words', async () => {
+  it('MSG-27: asks the server about this conversation and lists who said it, when, and the words', async () => {
     const search = vi.fn(async () => ok({ results: [hit(messages[0]!)] }));
     open({ search });
     await flush();
@@ -3094,7 +3098,7 @@ describe('chat: searching a conversation', () => {
     expect(text(row)).toContain('Tối nay ăn phở');
   });
 
-  it('says so when nothing was found', async () => {
+  it('MSG-27: says so when nothing was found', async () => {
     open();
     await flush();
     await toggle();
@@ -3102,7 +3106,7 @@ describe('chat: searching a conversation', () => {
     expect(root.querySelector('[data-no-results]')).not.toBeNull();
   });
 
-  it('closes the search with the cross inside the field', async () => {
+  it('MSG-27: closes the search with the cross inside the field', async () => {
     open();
     await flush();
     await toggle();
@@ -3111,7 +3115,7 @@ describe('chat: searching a conversation', () => {
     expect(root.querySelector('.searchbar')).toBeNull();
   });
 
-  it('does not ask for an empty search', async () => {
+  it('MSG-27: does not ask for an empty search', async () => {
     const h = open();
     await flush();
     await toggle();
@@ -3119,7 +3123,7 @@ describe('chat: searching a conversation', () => {
     expect(h.api.search).not.toHaveBeenCalled();
   });
 
-  it('shows what went wrong when the search fails', async () => {
+  it('MSG-27: shows what went wrong when the search fails', async () => {
     open({ search: vi.fn(async () => fail('server', 500)) });
     await flush();
     await toggle();
@@ -3127,7 +3131,7 @@ describe('chat: searching a conversation', () => {
     expect(root.querySelector('[role="alert"]')).not.toBeNull();
   });
 
-  it('closes on Escape', async () => {
+  it('MSG-27: closes on Escape', async () => {
     open();
     await flush();
     await toggle();
@@ -3227,7 +3231,7 @@ describe('chat: searching a conversation', () => {
     expect(root.querySelector('[data-msg="id1"]')!.classList.contains('found')).toBe(true);
   });
 
-  it('drops a result from the list when you delete that message for yourself', async () => {
+  it('MSG-15: drops a result from the list when you delete that message for yourself', async () => {
     const h = open({ search: vi.fn(async () => ok({ results: [hit(messages[0]!)] })) });
     await flush();
     await toggle();
@@ -3246,13 +3250,13 @@ describe('chat: pinned messages', () => {
   const open = (extra: Record<string, unknown> = {}) => start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh', { lastSeq: 3 })], history: { [C1]: messages }, api: extra });
   const menuOf = async (id: string) => { root.querySelector(`[data-msg="${id}"] button[data-menu]`)!.dispatchEvent(new MouseEvent('click', { bubbles: true })); await flush(); };
 
-  it('shows nothing when nothing is pinned', async () => {
+  it('MSG-14: shows nothing when nothing is pinned', async () => {
     open();
     await flush();
     expect(root.querySelector('[data-pinbar]')).toBeNull();
   });
 
-  it('shows the newest pin under the header, and a count when there are more', async () => {
+  it('MSG-14: shows the newest pin under the header, and a count when there are more', async () => {
     open({ pins: vi.fn(async () => ok({ pins: [messages[2]!, messages[0]!] })) });
     await flush();
     expect(text(root.querySelector('[data-pin-top]')!)).toContain('địa chỉ mới');
@@ -3263,7 +3267,7 @@ describe('chat: pinned messages', () => {
     expect([...root.querySelectorAll('[data-pin-item]')].map((b) => b.getAttribute('data-pin-item'))).toEqual(['id3', 'id1']);
   });
 
-  it('closes the list when you go to one of the pins in it', async () => {
+  it('MSG-14: closes the list when you go to one of the pins in it', async () => {
     open({ pins: vi.fn(async () => ok({ pins: [messages[2]!, messages[0]!] })) });
     await flush();
     root.querySelector<HTMLButtonElement>('[data-pin-all]')!.click();
@@ -3273,13 +3277,13 @@ describe('chat: pinned messages', () => {
     expect(root.querySelector('[data-pinlist]')).toBeNull();
   });
 
-  it('has no list button when only one message is pinned', async () => {
+  it('MSG-14: has no list button when only one message is pinned', async () => {
     open({ pins: vi.fn(async () => ok({ pins: [messages[0]!] })) });
     await flush();
     expect(root.querySelector('[data-pin-all]')).toBeNull();
   });
 
-  it('offers "Ghim" on an unpinned message and "Bỏ ghim" on a pinned one', async () => {
+  it('MSG-14: offers "Ghim" on an unpinned message and "Bỏ ghim" on a pinned one', async () => {
     open({ pins: vi.fn(async () => ok({ pins: [messages[0]!] })) });
     await flush();
     await menuOf('id2');
@@ -3318,7 +3322,7 @@ describe('chat: pinned messages', () => {
     expect(text(root.querySelector('[role="alert"]')!)).toContain('tối đa 3');
   });
 
-  it('asks for the pins again when the server says they changed, but only for a conversation that is open', async () => {
+  it('MSG-14: asks for the pins again when the server says they changed, but only for a conversation that is open', async () => {
     const h = open();
     await flush();
     const calls = h.api.pins.mock.calls.length;
@@ -3384,7 +3388,7 @@ describe('chat: mentions', () => {
     expect(text(root.querySelector('[data-mention-pick="all"]')!)).toContain('Báo cho cả nhóm');
   });
 
-  it('narrows the list as you type, with no accents or capitals needed', async () => {
+  it('MSG-23: narrows the list as you type, with no accents or capitals needed', async () => {
     open();
     await flush();
     await typeAt('ơi @DAO');
@@ -3429,7 +3433,7 @@ describe('chat: mentions', () => {
     expect(h.api.send).toHaveBeenCalledWith(G, expect.any(String), 'ơi @Minh  nhé', undefined, undefined, ['u-minh']);
   });
 
-  it('chooses with the keyboard: the arrows move, Enter takes, Escape closes', async () => {
+  it('MSG-23: chooses with the keyboard: the arrows move, Enter takes, Escape closes', async () => {
     open();
     await flush();
     await typeAt('@');
@@ -3470,7 +3474,7 @@ describe('chat: mentions', () => {
     expect(h.api.send).toHaveBeenCalledWith(G, expect.any(String), 'thôi, không nhắc nữa', undefined);
   });
 
-  it('keeps the mentions of a message you change, and sends the change with them', async () => {
+  it('MSG-23: keeps the mentions of a message you change, and sends the change with them', async () => {
     const mine = { ...msg(1, 'mom', '@Minh ơi', at(10), G), mentions: ['u-minh'] };
     const h = open([mine]);
     await flush();
@@ -3484,7 +3488,7 @@ describe('chat: mentions', () => {
     expect(h.api.edit).toHaveBeenCalledWith(G, 'id1', '@Minh ơi, đến chưa', ['u-minh']);
   });
 
-  it('lights a mention of you, outlines the message, and makes someone else\'s a name that opens their card', async () => {
+  it('MSG-23: lights a mention of you, outlines the message, and makes someone else\'s a name that opens their card', async () => {
     const h = open([
       { ...msg(1, 'minh', 'ơi @Mẹ xem nhé', at(10), G), mentions: ['u-mom'] },
       { ...msg(2, 'minh', 'còn @Lan Đào thì sao', at(10), G), mentions: ['u-lan'] },
@@ -3501,7 +3505,7 @@ describe('chat: mentions', () => {
     expect(h.api.person).toHaveBeenCalledWith('u-lan');
   });
 
-  it('lights "@all" for everyone but the writer, and leaves plain a name that is no longer a member or no longer matches', async () => {
+  it('MSG-23: lights "@all" for everyone but the writer, and leaves plain a name that is no longer a member or no longer matches', async () => {
     open([
       { ...msg(1, 'minh', '@all họp tối nay', at(10), G), mentionsAll: true },
       { ...msg(2, 'mom', '@all ăn cơm', at(10), G), mentionsAll: true },
@@ -3515,7 +3519,7 @@ describe('chat: mentions', () => {
     expect(text(root.querySelector('[data-msg="id3"] .txt')!)).toContain('@Cũ Tên');
   });
 
-  it('does not light a name that is only part of a longer word', async () => {
+  it('MSG-23: does not light a name that is only part of a longer word', async () => {
     open([{ ...msg(1, 'minh', '@Mẹo hay, a@Mẹ.com', at(10), G), mentions: ['u-mom'] }]);
     await flush();
     expect(root.querySelector('[data-msg="id1"] .mention')).toBeNull();
@@ -3630,7 +3634,7 @@ describe('chat: who is typing', () => {
     expect(text(line())).toBe('');
   });
 
-  it('ignores your own typing, and shows nothing for a conversation that is not open', async () => {
+  it('MSG-22: ignores your own typing, and shows nothing for a conversation that is not open', async () => {
     const h = open();
     await flush();
     typing(h, 'Mẹ', 'u-mom');
@@ -3668,7 +3672,7 @@ describe('chat: who is typing', () => {
     expect(h.live.typing).not.toHaveBeenCalled();
   });
 
-  it('does not say you are typing while you change a sent message', async () => {
+  it('MSG-22: does not say you are typing while you change a sent message', async () => {
     const h = start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh', { lastSeq: 1, kind: 'group' })], history: { [C1]: [msg(1, 'mom', 'của mình')] }, api: {} });
     await flush();
     root.querySelector<HTMLButtonElement>('[data-msg="id1"] button[data-menu]')!.click();
@@ -3739,7 +3743,7 @@ describe('chat: swipe to reply on a phone', () => {
     expect(replying()).toBeNull();
   });
 
-  it('moves the row with the finger while dragged, shows the arrow, and leaves nothing behind after', async () => {
+  it('MSG-31: moves the row with the finger while dragged, shows the arrow, and leaves nothing behind after', async () => {
     open();
     await flush();
     drag('id1', 50, 0, false);
@@ -3755,7 +3759,7 @@ describe('chat: swipe to reply on a phone', () => {
     expect(row.hasAttribute('data-swipe-ready')).toBe(false);
   });
 
-  it('a touch the browser takes away (it began scrolling) replies to nothing', async () => {
+  it('MSG-31: a touch the browser takes away (it began scrolling) replies to nothing', async () => {
     open();
     await flush();
     drag('id1', 90, 0, false);
@@ -3776,7 +3780,7 @@ describe('chat: swipe to reply on a phone', () => {
     expect(root.querySelector('.swipe-ico')).not.toBeNull();   // drawn, but only shown while dragged
   });
 
-  it('draws no arrow where there is no touch screen, and does nothing there', async () => {
+  it('MSG-31: draws no arrow where there is no touch screen, and does nothing there', async () => {
     open(false);
     await flush();
     expect(root.querySelector('.swipe-ico')).toBeNull();
@@ -3785,7 +3789,7 @@ describe('chat: swipe to reply on a phone', () => {
     expect(replying()).toBeNull();
   });
 
-  it('a drag is not also a long press or a double tap', async () => {
+  it('MSG-31: a drag is not also a long press or a double tap', async () => {
     const h = open();
     await flush();
     bub('id1').dispatchEvent(at('pointerdown', 200));
@@ -3806,7 +3810,7 @@ describe('chat: reactions', () => {
   const row = (id: string) => root.querySelector(`[data-msg="${id}"]`)!;
   const menuOf = async (id: string) => { row(id).querySelector<HTMLButtonElement>('button[data-menu]')!.click(); await flush(); };
 
-  it('shows each emoji under a message with how many chose it, and who', async () => {
+  it('MSG-33: shows each emoji under a message with how many chose it, and who', async () => {
     open({}, [{ ...base[0]!, reactions: [minhReacts('👍', [{ id: 'u-minh', displayName: 'Minh' }, { id: 'u-lan', displayName: 'Lan' }]), minhReacts('❤️')] }, base[1]!]);
     await flush();
     const chips = [...root.querySelectorAll('[data-chip]')];
@@ -3815,7 +3819,7 @@ describe('chat: reactions', () => {
     expect(chips[0]!.getAttribute('aria-label')).toBe('👍: Minh, Lan');
   });
 
-  it('marks your own reaction and names you "Bạn" for a screen reader', async () => {
+  it('MSG-33: marks your own reaction and names you "Bạn" for a screen reader', async () => {
     open({}, [{ ...base[0]!, reactions: [minhReacts('👍', [{ id: 'u-mom', displayName: 'Mẹ' }, { id: 'u-minh', displayName: 'Minh' }])] }, base[1]!]);
     await flush();
     const chip = root.querySelector('[data-chip="👍"]')!;
@@ -3823,7 +3827,7 @@ describe('chat: reactions', () => {
     expect(chip.getAttribute('aria-label')).toBe('👍: Bạn, Minh');
   });
 
-  it('shows no chips on a message with none, or one taken back', async () => {
+  it('MSG-33: shows no chips on a message with none, or one taken back', async () => {
     open({}, [{ ...base[0]!, reactions: [] }, { ...base[1]!, deleted: true, reactions: [minhReacts('👍')] }]);
     await flush();
     expect(root.querySelector('[data-chip]')).toBeNull();
@@ -3867,7 +3871,7 @@ describe('chat: reactions', () => {
       expect(text(card('❤️')!.querySelector('ul')!)).toContain('Minh');
     });
 
-    it('with a mouse, a click on a chip still chooses or takes back, and opens no card', async () => {
+    it('MSG-33: with a mouse, a click on a chip still chooses or takes back, and opens no card', async () => {
       const h = open({}, two());
       await flush();
       root.querySelector<HTMLButtonElement>('[data-chip="❤️"]')!.click();
@@ -3949,7 +3953,7 @@ describe('chat: reactions', () => {
       expect(root.querySelector('.who-pop[data-open]')).toBeNull();
     });
 
-    it('closes an open card on Escape', async () => {
+    it('MSG-33: closes an open card on Escape', async () => {
       const h = open({}, two());
       h.coarse.value = true;
       await flush();
@@ -3962,7 +3966,7 @@ describe('chat: reactions', () => {
       expect(root.querySelector('.who-pop[data-open]')).toBeNull();
     });
 
-    it('hides a hover card on Escape until the pointer or focus leaves the chip', async () => {
+    it('MSG-33: hides a hover card on Escape until the pointer or focus leaves the chip', async () => {
       open({}, two());
       await flush();
       const box = root.querySelector('[data-chip="👍"]')!.closest<HTMLElement>('.chipbox')!;
@@ -4000,7 +4004,7 @@ describe('chat: reactions', () => {
       expect(h.api.react).not.toHaveBeenCalled();
     });
 
-    it('does nothing for a tap on one message and then on another', async () => {
+    it('MSG-31: does nothing for a tap on one message and then on another', async () => {
       const h = open();
       await flush();
       tap(bub('id1'));
@@ -4043,7 +4047,7 @@ describe('chat: reactions', () => {
       expect(h.api.react).not.toHaveBeenCalled();
     });
 
-    it('does not count a hold (the menu opened) as a tap', async () => {
+    it('MSG-31: does not count a hold (the menu opened) as a tap', async () => {
       const h = open();
       await flush();
       touch(bub('id1'), 'pointerdown');
@@ -4054,7 +4058,7 @@ describe('chat: reactions', () => {
       expect(h.api.react).not.toHaveBeenCalled();
     });
 
-    it('does not heart a message that is not there yet or was taken back', async () => {
+    it('MSG-31: does not heart a message that is not there yet or was taken back', async () => {
       const h = open({ send: vi.fn(async () => fail('network', 0)) }, [{ ...base[0]!, deleted: true, body: '' }, base[1]!]);
       await flush();
       tap(bub('id1')); tap(bub('id1'));
@@ -4063,7 +4067,7 @@ describe('chat: reactions', () => {
     });
   });
 
-  it('puts the chips inside the message row, in the same column as the bubble, so they can sit at its edge', async () => {
+  it('MSG-32: puts the chips inside the message row, in the same column as the bubble, so they can sit at its edge', async () => {
     open({}, [{ ...base[0]!, reactions: [minhReacts('👍')] }, base[1]!]);
     await flush();
     const chips = root.querySelector('[data-msg="id1"] .bcol > .reacts');
@@ -4071,7 +4075,7 @@ describe('chat: reactions', () => {
     expect(chips!.previousElementSibling!.classList.contains('bub')).toBe(true);
   });
 
-  it('says why when the server refuses', async () => {
+  it('UX-4: says why when the server refuses', async () => {
     open({ react: vi.fn(async () => fail('not_friends', 403)) });
     await flush();
     await menuOf('id1');
@@ -4080,7 +4084,7 @@ describe('chat: reactions', () => {
     expect(root.querySelector('[role="alert"]')).not.toBeNull();
   });
 
-  it('shows a reaction that arrives live without moving the list or counting as unread', async () => {
+  it('MSG-13: shows a reaction that arrives live without moving the list or counting as unread', async () => {
     const h = open();
     await flush();
     const updated = { seq: 3, kind: 'updated' as const, message: { ...base[0]!, reactions: [minhReacts('😮')] } };
@@ -4091,7 +4095,7 @@ describe('chat: reactions', () => {
     expect(text(root.querySelector(`[data-chat="${C1}"] .pv`)!)).toContain('tin của mẹ');
   });
 
-  it('follows the words of the last message in the list when they change, and nothing else moves', async () => {
+  it('DLV-1: follows the words of the last message in the list when they change, and nothing else moves', async () => {
     const h = open();
     await flush();
     h.handlers().event(C1, { seq: 3, kind: 'updated', message: { ...base[1]!, body: 'đã sửa' } });
@@ -4099,7 +4103,7 @@ describe('chat: reactions', () => {
     expect(text(root.querySelector(`[data-chat="${C1}"] .pv`)!)).toContain('đã sửa');
   });
 
-  it('does not add a changed message that this device never loaded', async () => {
+  it('DLV-1: does not add a changed message that this device never loaded', async () => {
     const h = start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh', { lastSeq: 9 })], history: { [C1]: [msg(8, 'minh'), msg(9, 'mom')] }, hasMore: true });
     await flush();
     h.handlers().event(C1, { seq: 10, kind: 'updated', message: { ...msg(2, 'minh', 'cũ'), reactions: [minhReacts('👍')] } });
@@ -4108,7 +4112,7 @@ describe('chat: reactions', () => {
     expect([...root.querySelectorAll('[data-msg]')].map((m) => m.getAttribute('data-msg'))).toEqual(['id8', 'id9']);
   });
 
-  it('takes the cursor forward over an updated event so nothing is asked for twice', async () => {
+  it('DLV-1: takes the cursor forward over an updated event so nothing is asked for twice', async () => {
     const h = open();
     await flush();
     h.handlers().event(C1, { seq: 3, kind: 'updated', message: { ...base[0]!, reactions: [minhReacts('👍')] } });
@@ -4139,7 +4143,7 @@ describe('chat: editing a message', () => {
     expect(root.querySelector('button[data-edit]')).toBeNull();
   });
 
-  it('puts the words in the composer with a bar that says so', async () => {
+  it('MSG-11: puts the words in the composer with a bar that says so', async () => {
     open();
     await flush();
     await menuOf('id2');
@@ -4192,7 +4196,7 @@ describe('chat: editing a message', () => {
     expect(root.querySelector('[data-editbar]')).not.toBeNull();
   });
 
-  it('cancels with the close button and restores an empty composer', async () => {
+  it('MSG-11: cancels with the close button and restores an empty composer', async () => {
     const h = open();
     await flush();
     await menuOf('id2');
@@ -4205,7 +4209,7 @@ describe('chat: editing a message', () => {
     expect(h.api.edit).not.toHaveBeenCalled();
   });
 
-  it('leaves edit mode when the message is taken back meanwhile', async () => {
+  it('MSG-11: leaves edit mode when the message is taken back meanwhile', async () => {
     const h = open();
     await flush();
     await menuOf('id2');
@@ -4217,7 +4221,7 @@ describe('chat: editing a message', () => {
     expect(field().value).toBe('');
   });
 
-  it('leaves a reply behind when you start editing', async () => {
+  it('MSG-11: leaves a reply behind when you start editing', async () => {
     open();
     await flush();
     await menuOf('id1');
@@ -4241,13 +4245,13 @@ describe('chat: editing a message', () => {
     expect(text(row('id1'))).toContain('đã chỉnh sửa');
   });
 
-  it('does not mark a message taken back as edited', async () => {
+  it('MSG-11: does not mark a message taken back as edited', async () => {
     open({}, [{ ...base[0]!, deleted: true, body: '', editedAt: at(11) }, base[1]!]);
     await flush();
     expect(text(row('id1'))).not.toContain('đã chỉnh sửa');
   });
 
-  it('asks for the pins again when a pinned message is edited', async () => {
+  it('MSG-14: asks for the pins again when a pinned message is edited', async () => {
     const h = open({ pins: vi.fn(async () => ok({ pins: [base[0]!] })) });
     await flush();
     const calls = h.api.pins.mock.calls.length;
@@ -4266,7 +4270,7 @@ describe('chat: opening the menu by right-click or by a long press', () => {
     Object.assign(new Event(type, { bubbles: true }), { pointerType: init.pointerType ?? 'touch', clientX: init.clientX ?? 100, clientY: init.clientY ?? 100 });
   const menuFor = () => root.querySelector('.menu');
 
-  it('opens the menu of the message that was right-clicked, and keeps the browser\'s own menu away', async () => {
+  it('MSG-56: opens the menu of the message that was right-clicked, and keeps the browser\'s own menu away', async () => {
     open();
     await flush();
     const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
@@ -4277,7 +4281,7 @@ describe('chat: opening the menu by right-click or by a long press', () => {
     expect(root.querySelector('button[data-reply]')).not.toBeNull();
   });
 
-  it('right-clicking again on the same message keeps the menu open, and on another message moves it', async () => {
+  it('MSG-56: right-clicking again on the same message keeps the menu open, and on another message moves it', async () => {
     open();
     await flush();
     bubble('id1').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); await flush();
@@ -4289,7 +4293,7 @@ describe('chat: opening the menu by right-click or by a long press', () => {
     expect(root.querySelector('button[data-recall]')).not.toBeNull();
   });
 
-  it('leaves the browser\'s menu alone on a message that has none (taken back, or still on its way)', async () => {
+  it('MSG-56: leaves the browser\'s menu alone on a message that has none (taken back, or still on its way)', async () => {
     open({ send: vi.fn(async () => fail('network', 0)) }, [{ ...base[0]!, deleted: true, body: '' }, base[1]!]);
     await flush();
     const gone = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
@@ -4298,7 +4302,7 @@ describe('chat: opening the menu by right-click or by a long press', () => {
     expect(menuFor()).toBeNull();
   });
 
-  it('opens the menu after a finger is held on a message for 450 ms', async () => {
+  it('MSG-56: opens the menu after a finger is held on a message for 450 ms', async () => {
     const h = open();
     await flush();
     bubble('id1').dispatchEvent(pointer('pointerdown'));
@@ -4310,7 +4314,7 @@ describe('chat: opening the menu by right-click or by a long press', () => {
     expect(menuFor()).not.toBeNull();
   });
 
-  it('does not open it when the finger is lifted early', async () => {
+  it('MSG-56: does not open it when the finger is lifted early', async () => {
     const h = open();
     await flush();
     bubble('id1').dispatchEvent(pointer('pointerdown'));
@@ -4321,7 +4325,7 @@ describe('chat: opening the menu by right-click or by a long press', () => {
     expect(menuFor()).toBeNull();
   });
 
-  it('does not open it when the finger moves on: that is scrolling', async () => {
+  it('MSG-56: does not open it when the finger moves on: that is scrolling', async () => {
     const h = open();
     await flush();
     bubble('id1').dispatchEvent(pointer('pointerdown', { clientX: 100, clientY: 100 }));
@@ -4332,7 +4336,7 @@ describe('chat: opening the menu by right-click or by a long press', () => {
     expect(menuFor()).toBeNull();
   });
 
-  it('still opens it when the finger only drifts a little', async () => {
+  it('MSG-56: still opens it when the finger only drifts a little', async () => {
     const h = open();
     await flush();
     bubble('id1').dispatchEvent(pointer('pointerdown', { clientX: 100, clientY: 100 }));
@@ -4343,7 +4347,7 @@ describe('chat: opening the menu by right-click or by a long press', () => {
     expect(menuFor()).not.toBeNull();
   });
 
-  it('does not open it when the finger is cancelled or leaves the message', async () => {
+  it('MSG-56: does not open it when the finger is cancelled or leaves the message', async () => {
     const h = open();
     await flush();
     for (const end of ['pointercancel', 'pointerleave']) {
@@ -4356,7 +4360,7 @@ describe('chat: opening the menu by right-click or by a long press', () => {
     }
   });
 
-  it('forgets an earlier press when a new finger goes down on another message', async () => {
+  it('MSG-56: forgets an earlier press when a new finger goes down on another message', async () => {
     const h = open();
     await flush();
     bubble('id1').dispatchEvent(pointer('pointerdown'));
@@ -4367,7 +4371,7 @@ describe('chat: opening the menu by right-click or by a long press', () => {
     expect(menuFor()).toBeNull();
   });
 
-  it('does not start a long press for a mouse', async () => {
+  it('MSG-56: does not start a long press for a mouse', async () => {
     const h = open();
     await flush();
     const before = h.timers.length;
@@ -4375,7 +4379,7 @@ describe('chat: opening the menu by right-click or by a long press', () => {
     expect(h.timers.length).toBe(before);
   });
 
-  it('does not start a long press on a message with no menu', async () => {
+  it('MSG-56: does not start a long press on a message with no menu', async () => {
     const h = open({}, [{ ...base[0]!, deleted: true, body: '' }, base[1]!]);
     await flush();
     const before = h.timers.length;
@@ -4383,7 +4387,7 @@ describe('chat: opening the menu by right-click or by a long press', () => {
     expect(h.timers.length).toBe(before);
   });
 
-  it('keeps the button for keyboard and screen reader use', async () => {
+  it('MSG-56: keeps the button for keyboard and screen reader use', async () => {
     open();
     await flush();
     const button = root.querySelector<HTMLButtonElement>('[data-msg="id1"] button[data-menu]')!;
@@ -4407,7 +4411,7 @@ describe('chat: where the menu opens', () => {
     expect(menu.style.getPropertyValue('--y')).toBe('150px');
   });
 
-  it('opens leftwards from the "..." of your own message, and at the pointer for someone else\'s', async () => {
+  it('MSG-56: opens leftwards from the "..." of your own message, and at the pointer for someone else\'s', async () => {
     start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh', { lastSeq: 2 })], history: { [C1]: [msg(1, 'minh', 'tin của Minh'), msg(2, 'mom', 'tin của tôi')] } });
     await flush();
     const xAfterDots = async (id: string) => {
@@ -4421,7 +4425,7 @@ describe('chat: where the menu opens', () => {
     expect(await xAfterDots('id1')).toBe('500px');
   });
 
-  it('closes when the dimmed area behind it is pressed, and on Escape', async () => {
+  it('MSG-56: closes when the dimmed area behind it is pressed, and on Escape', async () => {
     start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh', { lastSeq: 1 })], history: { [C1]: base } });
     await flush();
     const open = async () => { root.querySelector('[data-msg="id1"] .bub')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); await flush(); };
@@ -4435,7 +4439,7 @@ describe('chat: where the menu opens', () => {
 });
 
 describe('chat: runs of messages', () => {
-  it('shows the time on the last message of a run only, and keeps it for a screen reader on the others', async () => {
+  it('MSG-55: shows the time on the last message of a run only, and keeps it for a screen reader on the others', async () => {
     start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh', { lastSeq: 2 })], history: { [C1]: [msg(1, 'minh', 'một'), msg(2, 'minh', 'hai')] } });
     await flush();
     expect(root.querySelector('[data-msg="id1"] .ts')).toBeNull();
@@ -4449,7 +4453,7 @@ describe('chat: the list of conversations', () => {
   const type = (value: string) => { const f = root.querySelector<HTMLInputElement>('input[name="filter"]')!; f.value = value; f.dispatchEvent(new Event('input', { bubbles: true })); };
   const names = () => [...root.querySelectorAll('.item .nm')].map((n) => n.textContent);
 
-  it('filters by name as you type, ignoring accents and capitals, and brings everything back when cleared', async () => {
+  it('MSG-28: filters by name as you type, ignoring accents and capitals, and brings everything back when cleared', async () => {
     start({ chats: several });
     await flush();
     expect(names()).toEqual(['Đào Thị Lan', 'Gia đình']);
@@ -4461,7 +4465,7 @@ describe('chat: the list of conversations', () => {
     expect(names()).toHaveLength(2);
   });
 
-  it('says so when nothing matches, and Escape clears the search', async () => {
+  it('MSG-28: says so when nothing matches, and Escape clears the search', async () => {
     start({ chats: several });
     await flush();
     type('zzz'); await flush();
@@ -4504,7 +4508,7 @@ describe('chat: the list of conversations', () => {
       expect(heading('found-groups')).toBeNull();
     });
 
-    it('opens a conversation with a friend not written to yet, and the search is done', async () => {
+    it('MSG-28: opens a conversation with a friend not written to yet, and the search is done', async () => {
       const h = start({ chats: mixed, api: { friends: friendList([{ gomId: 'minh', displayName: 'Minh' }]), openDirect: vi.fn(async () => ok({ id: C3 })) } });
       await flush();
       type('minh'); await flush();
@@ -4527,13 +4531,13 @@ describe('chat: the list of conversations', () => {
     });
   });
 
-  it('has no search when there is nothing to search', async () => {
+  it('MSG-28: has no search when there is nothing to search', async () => {
     start({ chats: [] });
     await flush();
     expect(root.querySelector('input[name="filter"]')).toBeNull();
   });
 
-  it('goes home from the Gom button: the open conversation closes and the address is the start', async () => {
+  it('MSG-54: goes home from the Gom button: the open conversation closes and the address is the start', async () => {
     const h = start({ path: `/c/${C1}`, chats: several });
     await flush();
     expect(root.querySelector('.chat')!.getAttribute('data-pane')).toBe('thread');
@@ -4543,7 +4547,7 @@ describe('chat: the list of conversations', () => {
     expect(h.nav.push).toHaveBeenLastCalledWith('/');
   });
 
-  it('does not add a history entry when the Gom button is pressed at the start already', async () => {
+  it('MSG-54: does not add a history entry when the Gom button is pressed at the start already', async () => {
     const h = start({ chats: several });
     await flush();
     root.querySelector<HTMLAnchorElement>('a.brand')!.click();
@@ -4551,6 +4555,7 @@ describe('chat: the list of conversations', () => {
     expect(h.nav.push).not.toHaveBeenCalled();
   });
 
+  // no requirement: layout and look, from design/design-notes.md
   it('shows a welcome in the empty right side instead of nothing', async () => {
     start({ chats: several });
     await flush();
@@ -4560,6 +4565,7 @@ describe('chat: the list of conversations', () => {
 });
 
 describe('chat: avatars and the header', () => {
+  // no requirement: layout and look, from design/design-notes.md
   it('has no theme button in the list header any more (it lives in settings)', async () => {
     start({ chats: [chat(C1, 'Minh', { lastSeq: 0 })] });
     await flush();
@@ -4567,6 +4573,7 @@ describe('chat: avatars and the header', () => {
     expect(root.querySelector('.list-pane .tabbar a[href="/settings"]')).not.toBeNull();
   });
 
+  // no requirement: layout and look, from design/design-notes.md
   it('colours the avatar beside a message in a group by the sender\'s name', async () => {
     const G = '55555555-5555-4555-8555-555555555555';
     const hung = { ...msg(1, 'minh', 'xin chào', at(10, 1), G), sender: { id: 'u-hung', displayName: 'Hùng' } };
@@ -4576,6 +4583,7 @@ describe('chat: avatars and the header', () => {
     expect(root.querySelector('[data-msg="id1"] .av.sm')!.classList.contains(`a${avatarTone('Hùng')}`)).toBe(true);
   });
 
+  // no requirement: layout and look, from design/design-notes.md
   it('gives a person the same colour in the list and in the thread', async () => {
     const name = 'Hùng';   // not tone 1, so a page that never varies its avatars fails here
     expect(avatarTone(name)).not.toBe(1);
@@ -4601,7 +4609,7 @@ describe('chat: the desktop shell (info panel)', () => {
   ];
   beforeEach(() => { try { localStorage.removeItem('gom-info'); } catch { /* nothing to clear */ } });
 
-  it('opens an info panel with the pins and the members of a group, and remembers that it is open', async () => {
+  it('MSG-58: opens an info panel with the pins and the members of a group, and remembers that it is open', async () => {
     const pinned = msg(1, 'mom', 'ghim này', at(10), G);
     const h = start({
       path: `/c/${G}`, chats: [group()], history: { [G]: [pinned] },
@@ -4679,7 +4687,7 @@ describe('chat: the desktop shell (info panel)', () => {
     expect(setLook).not.toHaveBeenCalled();
   });
 
-  it('keeps the dialog open with the reason when the server says no', async () => {
+  it('UX-13: keeps the dialog open with the reason when the server says no', async () => {
     const setLook = vi.fn(async () => fail('not_friends', 403));
     start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh', { palette: 'la', pattern: 'drum' })], history: { [C1]: [msg(1, 'minh')] }, api: { setLook } });
     await flush();
@@ -4700,7 +4708,7 @@ describe('chat: the desktop shell (info panel)', () => {
     expect(root.querySelector('.thread-pane')!.getAttribute('data-palette')).toBe('la');
   });
 
-  it('starts with the panel open when it was left open, and asks for the members only for a group', async () => {
+  it('MSG-58: starts with the panel open when it was left open, and asks for the members only for a group', async () => {
     localStorage.setItem('gom-info', '1');
     const h = start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [msg(1, 'minh')] }, api: { groupMembers: vi.fn(async () => ok(people)) } });
     await flush();
@@ -4722,7 +4730,7 @@ describe('chat: videos', () => {
     await flush(); await flush();
   };
 
-  it('has one "+" before the field, whose menu offers pictures and videos and any file', async () => {
+  it('MED-22: has one "+" before the field, whose menu offers pictures and videos and any file', async () => {
     open();
     await flush();
     expect(root.querySelector('[data-gallery]')).toBeNull();
@@ -4736,7 +4744,7 @@ describe('chat: videos', () => {
     expect(root.querySelector<HTMLInputElement>('input[name="files"]')!.accept).toBe('');
   });
 
-  it('closes the "+" menu with Escape, with a tap outside, and once a choice is made', async () => {
+  it('MED-22: closes the "+" menu with Escape, with a tap outside, and once a choice is made', async () => {
     open();
     await flush();
     const plus = () => root.querySelector<HTMLButtonElement>('[data-plus]')!;
@@ -4802,7 +4810,7 @@ describe('chat: videos', () => {
     expect(text(root.querySelector('[data-tray-item].failed [role="alert"]')!)).toContain('Video quá lớn (tối đa 45 MB, khoảng 8 phút).');
   });
 
-  it('plays a video in its message with its still picture and length, and offers a download where it cannot play', async () => {
+  it('MED-9: plays a video in its message with its still picture and length, and offers a download where it cannot play', async () => {
     open({ history: [{ ...msg(1, 'minh', ''), attachments: [video('v1')] }] });
     await flush();
     const player = root.querySelector<HTMLVideoElement>('[data-video="v1"] video')!;
@@ -4818,7 +4826,7 @@ describe('chat: videos', () => {
     expect(root.querySelector('a[data-video-download="v1"]')!.getAttribute('download')).toBe('clip.mp4');
   });
 
-  it('shows a video in the grid of pictures with a play mark, and plays it in the viewer', async () => {
+  it('MED-9: shows a video in the grid of pictures with a play mark, and plays it in the viewer', async () => {
     const v = video('v1');
     const shown = { ...msg(1, 'minh', ''), attachments: [v] };
     const listed = { attachment: v, messageId: shown.id, seq: 1, createdAt: shown.createdAt, sender: shown.sender, body: '' };
@@ -4837,13 +4845,13 @@ describe('chat: videos', () => {
     expect(player.controls).toBe(true);
   });
 
-  it('says a video was sent in the list', async () => {
+  it('MSG-53: says a video was sent in the list', async () => {
     start({ chats: [chat(C1, 'Minh', { lastSeq: 1, lastMessage: { seq: 1, body: '', createdAt: at(10, 1), sender: { id: 'u-minh', displayName: 'Minh' }, attachment: 'video' } })] });
     await flush();
     expect(text(root.querySelector('[data-chat] .pv')!)).toBe('Đã gửi một video');
   });
 
-  it('says a trimmed video is gone, keeping its place', async () => {
+  it('OWN-4: says a trimmed video is gone, keeping its place', async () => {
     open({ history: [{ ...msg(1, 'minh', ''), attachments: [video('v2', { removed: true })] }] });
     await flush();
     expect(text(root.querySelector('[data-video-removed="v2"]')!)).toBe('Video không còn khả dụng');
@@ -4881,7 +4889,7 @@ describe('chat: pictures and files', () => {
     expect(size('[data-pic="p3"] img')).toEqual(['40px', String(40 / 30)]);
   });
 
-  it('uploads what was chosen, shows it in the tray, and sends the message with the uploads, in the order chosen', async () => {
+  it('MED-22: uploads what was chosen, shows it in the tray, and sends the message with the uploads, in the order chosen', async () => {
     const upload = vi.fn(async (_c: string, file: { name?: string }) => ok(att(`id-${file.name}`, 'image', file.name)));
     const send = vi.fn(async (c: string, clientId: string, body: string) => ok({ ...msg(1, 'mom', body, at(10), c), clientId }));
     const h = open({ upload, send });
@@ -4899,7 +4907,7 @@ describe('chat: pictures and files', () => {
     expect(h.api.upload).toHaveBeenCalledTimes(2);
   });
 
-  it('sends only pictures with no words', async () => {
+  it('MED-22: sends only pictures with no words', async () => {
     const send = vi.fn(async (c: string, clientId: string, body: string) => ok({ ...msg(1, 'mom', body, at(10), c), clientId }));
     open({ upload: vi.fn(async () => ok(att('p1'))), send });
     await flush();
@@ -4909,7 +4917,7 @@ describe('chat: pictures and files', () => {
     expect(send).toHaveBeenCalledWith(C1, 'new-1', '', undefined, ['p1']);
   });
 
-  it('does not send while a file is still going up, and the send button says so', async () => {
+  it('MED-22: does not send while a file is still going up, and the send button says so', async () => {
     const finish: Array<(v: unknown) => void> = [];
     const send = vi.fn();
     open({ upload: vi.fn(() => new Promise((resolve) => { finish.push(resolve); })), send });
@@ -4926,7 +4934,7 @@ describe('chat: pictures and files', () => {
     expect(root.querySelector<HTMLButtonElement>('.composer .send')!.disabled).toBe(false);
   });
 
-  it('shows why an upload failed in words and lets the person try again or remove it', async () => {
+  it('MED-22: shows why an upload failed in words and lets the person try again or remove it', async () => {
     const upload = vi.fn()
       .mockResolvedValueOnce(fail('too_large', 413))
       .mockResolvedValueOnce(ok(att('p1')));
@@ -4944,7 +4952,7 @@ describe('chat: pictures and files', () => {
     expect(trayItems()).toHaveLength(0);
   });
 
-  it('takes at most ten and says so', async () => {
+  it('MED-1: takes at most ten and says so', async () => {
     const upload = vi.fn(async (_c: string, f: { name?: string }) => ok(att(`id-${f.name}`)));
     open({ upload });
     await flush();
@@ -4954,7 +4962,7 @@ describe('chat: pictures and files', () => {
     expect(root.textContent).toContain('tối đa 10 tệp');
   });
 
-  it('goes up two at a time', async () => {
+  it('MED-22: goes up two at a time', async () => {
     const finish: Array<(v: unknown) => void> = [];
     const upload = vi.fn(() => new Promise((resolve) => { finish.push(resolve); }));
     open({ upload });
@@ -4966,7 +4974,7 @@ describe('chat: pictures and files', () => {
     expect(upload).toHaveBeenCalledTimes(3);
   });
 
-  it('takes pictures pasted into the box, and leaves pasted text alone', async () => {
+  it('MED-22: takes pictures pasted into the box, and leaves pasted text alone', async () => {
     const upload = vi.fn(async () => ok(att('p1')));
     open({ upload });
     await flush();
@@ -4983,7 +4991,7 @@ describe('chat: pictures and files', () => {
     expect(upload).toHaveBeenCalledOnce();
   });
 
-  it('takes a GIF from the app\'s keyboard into the open conversation, only while its message box has the focus', async () => {
+  it('MED-22: takes a GIF from the app\'s keyboard into the open conversation, only while its message box has the focus', async () => {
     const upload = vi.fn(async () => ok(att('g1')));
     let hand: (file: File) => void = () => { throw new Error('not handed over'); };
     start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [] }, api: { upload }, keyboardImages: (callback) => { hand = callback; } });
@@ -4998,7 +5006,7 @@ describe('chat: pictures and files', () => {
     expect(upload).toHaveBeenCalledOnce();
   });
 
-  it('draws the pictures of a message as thumbnails and its files as cards, with no empty bubble of words', async () => {
+  it('MED-22: draws the pictures of a message as thumbnails and its files as cards, with no empty bubble of words', async () => {
     const m: ChatMessage = { ...msg(1, 'minh', '', at(10)), attachments: [att('p1'), att('p2'), att('f1', 'file', 'ghi chú.txt')] };
     open({}, [m]);
     await flush();
@@ -5050,7 +5058,7 @@ describe('chat: pictures and files', () => {
     } finally { vi.unstubAllGlobals(); }
   });
 
-  it('draws the background this device remembers behind the messages, under them', async () => {
+  it('SET-7: draws the background this device remembers behind the messages, under them', async () => {
     localStorage.setItem('gom-pattern', 'lotus');
     try {
       open({}, [msg(1, 'minh')]);
@@ -5111,7 +5119,7 @@ describe('chat: pictures and files', () => {
     const minh = { id: 'u-minh', displayName: 'Minh' };
     const listed = (id: string, seq: number, body = `m${seq}`) => ({ attachment: att(id), messageId: `id${seq}`, seq, createdAt: at(10, seq), sender: minh, body });
 
-    it('is a dialog that steps through the pictures of a message it cannot find in the list, without going round, and closes with Escape', async () => {
+    it('MED-23: is a dialog that steps through the pictures of a message it cannot find in the list, without going round, and closes with Escape', async () => {
       open({}, [{ ...msg(1, 'minh', 'ảnh', at(10)), attachments: [att('p1'), att('p2'), att('p3')] }]);
       await flush();
       await click('[data-pic="p2"]');
@@ -5155,7 +5163,7 @@ describe('chat: pictures and files', () => {
       expect(viewer()).toBeNull();
     });
 
-    it('goes on to the pictures of other messages, oldest on the left, with who sent each, when, and its words', async () => {
+    it('MED-23: goes on to the pictures of other messages, oldest on the left, with who sent each, when, and its words', async () => {
       const media = vi.fn(async () => ok({ items: [listed('p3', 2, 'cả nhà'), listed('p2', 2, 'cả nhà'), listed('p1', 1, 'hôm qua')], hasMore: false }));
       open({ media }, [{ ...msg(1, 'minh', 'hôm qua'), attachments: [att('p1')] }, { ...msg(2, 'minh', 'cả nhà'), attachments: [att('p3'), att('p2')] }]);
       await flush();
@@ -5171,7 +5179,7 @@ describe('chat: pictures and files', () => {
       expect(root.querySelector('[data-viewer-prev]')).toBeNull();
     });
 
-    it('asks for older pictures at the oldest one it has, and steps back into them', async () => {
+    it('MED-23: asks for older pictures at the oldest one it has, and steps back into them', async () => {
       const media = vi.fn(async (_c: string, _k: string, before?: number) => ok(before === undefined ? { items: [listed('p5', 5)], hasMore: true } : { items: [listed('p4', 4)], hasMore: false }));
       open({ media }, [{ ...msg(5, 'minh'), attachments: [att('p5')] }]);
       await flush();
@@ -5183,7 +5191,7 @@ describe('chat: pictures and files', () => {
       expect(count()).toBe('1 / 2');
     });
 
-    it('brings the list back to an older picture it opens on in one request, not page after page', async () => {
+    it('MED-23: brings the list back to an older picture it opens on in one request, not page after page', async () => {
       const media = vi.fn(async (_c: string, _k: string, _before?: number, to?: string) =>
         ok(to === 'p1' ? { items: [listed('p5', 5), listed('p1', 1)], hasMore: false } : { items: [listed('p5', 5)], hasMore: true }));
       open({ media }, [{ ...msg(1, 'minh'), attachments: [att('p1')] }, { ...msg(5, 'minh'), attachments: [att('p5')] }]);
@@ -5197,7 +5205,7 @@ describe('chat: pictures and files', () => {
       expect(count()).toBe('1 / 2');
     });
 
-    it('opens from a picture in the side panel instead of jumping to its message', async () => {
+    it('MED-23: opens from a picture in the side panel instead of jumping to its message', async () => {
       localStorage.setItem('gom-info', '1');
       try {
         open({ media: vi.fn(async (_c: string, kind: string) => ok({ items: kind === 'image' ? [listed('p9', 9)] : [], hasMore: false })) }, [msg(1, 'minh')]);
@@ -5209,7 +5217,7 @@ describe('chat: pictures and files', () => {
       } finally { localStorage.removeItem('gom-info'); }
     });
 
-    it('follows a swipe: the picture the strip comes to rest on is the current one', async () => {
+    it('MED-23: follows a swipe: the picture the strip comes to rest on is the current one', async () => {
       const h = open({ media: vi.fn(async () => ok({ items: [listed('p2', 2), listed('p1', 1)], hasMore: false })) }, [{ ...msg(1, 'minh'), attachments: [att('p1')] }, { ...msg(2, 'minh'), attachments: [att('p2')] }]);
       await flush();
       await click('[data-pic="p2"]');
@@ -5223,7 +5231,7 @@ describe('chat: pictures and files', () => {
       expect(current()).toBe('/api/attachments/p1');
     });
 
-    it('moves the strip at once on an arrow step, without a sliding animation, even where motion is allowed', async () => {
+    it('UX-5: moves the strip at once on an arrow step, without a sliding animation, even where motion is allowed', async () => {
       const motion = vi.fn(() => ({ matches: true }));
       vi.stubGlobal('matchMedia', motion);
       try {
@@ -5242,7 +5250,7 @@ describe('chat: pictures and files', () => {
       } finally { vi.unstubAllGlobals(); }
     });
 
-    it('closes when the browser closes the dialog (Escape or the Back gesture on a phone), and the conversation stays open', async () => {
+    it('MED-23: closes when the browser closes the dialog (Escape or the Back gesture on a phone), and the conversation stays open', async () => {
       const h = open({}, [{ ...msg(1, 'minh'), attachments: [att('p1')] }]);
       await flush();
       await click('[data-pic="p1"]');
@@ -5253,7 +5261,7 @@ describe('chat: pictures and files', () => {
       expect(h.nav.push).not.toHaveBeenCalled();
     });
 
-    it('has a strip of every picture small, the current one marked, and a click on one goes to it', async () => {
+    it('MED-23: has a strip of every picture small, the current one marked, and a click on one goes to it', async () => {
       const media = vi.fn(async () => ok({ items: [listed('p3', 2), listed('p2', 2), listed('p1', 1)], hasMore: false }));
       open({ media }, [{ ...msg(1, 'minh'), attachments: [att('p1')] }, { ...msg(2, 'minh'), attachments: [att('p3'), att('p2')] }]);
       await flush();
@@ -5269,7 +5277,7 @@ describe('chat: pictures and files', () => {
       expect(thumbs().map((b) => b.getAttribute('aria-current'))).toEqual(['true', null, null]);
     });
 
-    it('asks for older pictures when the oldest small one is chosen', async () => {
+    it('MED-23: asks for older pictures when the oldest small one is chosen', async () => {
       const media = vi.fn(async (_c: string, _k: string, before?: number) => ok(before === undefined ? { items: [listed('p6', 6), listed('p5', 5)], hasMore: true } : { items: [listed('p4', 4)], hasMore: false }));
       open({ media }, [{ ...msg(5, 'minh'), attachments: [att('p5')] }, { ...msg(6, 'minh'), attachments: [att('p6')] }]);
       await flush();
@@ -5280,7 +5288,7 @@ describe('chat: pictures and files', () => {
       expect(viewer()!.querySelector('[data-viewer-thumb="p4"]')).not.toBeNull();
     });
 
-    it('closes with the button, and has no arrows and no strip for a single picture', async () => {
+    it('MED-23: closes with the button, and has no arrows and no strip for a single picture', async () => {
       open({}, [{ ...msg(1, 'minh', '', at(10)), attachments: [att('p1')] }]);
       await flush();
       await click('[data-pic="p1"]');
@@ -5292,7 +5300,7 @@ describe('chat: pictures and files', () => {
       expect(viewer()).toBeNull();
     });
 
-    it('passes on just the picture shown, without the words', async () => {
+    it('MED-23: passes on just the picture shown, without the words', async () => {
       const copyAttachment = vi.fn(async (_c: string, from: string) => ok(att(`copy-${from}`)));
       const send = vi.fn(async (c: string, clientId: string, body: string) => ok({ ...msg(9, 'mom', body, at(11), c), clientId }));
       start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh'), chat(C2, 'Lan')], history: { [C1]: [{ ...msg(1, 'minh', 'hai ảnh'), attachments: [att('p1'), att('p2')] }] }, api: { copyAttachment, send } });
@@ -5308,7 +5316,7 @@ describe('chat: pictures and files', () => {
       expect(send).toHaveBeenCalledWith(C2, expect.any(String), '', undefined, ['copy-p2']);
     });
 
-    it('goes to the message of the picture', async () => {
+    it('MED-23: goes to the message of the picture', async () => {
       open({}, [{ ...msg(1, 'minh'), attachments: [att('p1')] }, msg(2, 'mom')]);
       await flush();
       await click('[data-pic="p1"]');
@@ -5317,7 +5325,7 @@ describe('chat: pictures and files', () => {
       expect(root.querySelector('[data-msg="id1"]')!.classList.contains('found')).toBe(true);
     });
 
-    it('stays inside a message still being sent, with no way to pass it on yet, and does not look for it on the server', async () => {
+    it('MED-23: stays inside a message still being sent, with no way to pass it on yet, and does not look for it on the server', async () => {
       const h = open({ upload: vi.fn(async () => ok(att('p1'))), send: vi.fn(() => new Promise(() => undefined)) });
       await flush();
       await choose([photo()]);
@@ -5330,7 +5338,7 @@ describe('chat: pictures and files', () => {
       expect(h.api.media).not.toHaveBeenCalled();
     });
 
-    it('closes when the message of the picture shown is taken back', async () => {
+    it('MED-23: closes when the message of the picture shown is taken back', async () => {
       const h = open({}, [{ ...msg(1, 'minh'), attachments: [att('p1')] }]);
       await flush();
       await click('[data-pic="p1"]');
@@ -5338,7 +5346,7 @@ describe('chat: pictures and files', () => {
       await flush();
       expect(viewer()).toBeNull();
     });
-    it('closes when you delete the message of the picture shown for yourself', async () => {
+    it('MED-23: closes when you delete the message of the picture shown for yourself', async () => {
       open({}, [{ ...msg(1, 'minh'), attachments: [att('p1')] }]);
       await flush();
       root.querySelector<HTMLButtonElement>('[data-msg="id1"] button[data-menu]')!.click(); await flush();
@@ -5349,7 +5357,7 @@ describe('chat: pictures and files', () => {
       expect(viewer()).toBeNull();
     });
 
-    it('shows the new words when the message of the picture is changed', async () => {
+    it('MED-23: shows the new words when the message of the picture is changed', async () => {
       const h = open({ media: vi.fn(async () => ok({ items: [listed('p1', 1, 'cũ')], hasMore: false })) }, [{ ...msg(1, 'minh', 'cũ'), attachments: [att('p1')] }]);
       await flush();
       await click('[data-pic="p1"]');
@@ -5362,7 +5370,7 @@ describe('chat: pictures and files', () => {
   describe('"Lưu về máy" in the menu', () => {
     const menuOf = async (id: string) => { root.querySelector<HTMLButtonElement>(`[data-msg="${id}"] button[data-menu]`)!.click(); await flush(); };
 
-    it('downloads the one picture or file of a message', async () => {
+    it('MED-3: downloads the one picture or file of a message', async () => {
       open({}, [{ ...msg(1, 'minh'), attachments: [att('f1', 'file', 'bảng.xlsx')] }]);
       await flush();
       await menuOf('id1');
@@ -5371,7 +5379,7 @@ describe('chat: pictures and files', () => {
       expect(save.getAttribute('download')).toBe('bảng.xlsx');
     });
 
-    it('is not offered for a message with several, or none', async () => {
+    it('MED-3: is not offered for a message with several, or none', async () => {
       open({}, [{ ...msg(1, 'minh'), attachments: [att('p1'), att('p2')] }, msg(2, 'minh')]);
       await flush();
       await menuOf('id1');
@@ -5387,7 +5395,7 @@ describe('chat: pictures and files', () => {
     const gone = (a: Attachment): Attachment => ({ ...a, removed: true });
     const menuOf = async (id: string) => { root.querySelector<HTMLButtonElement>(`[data-msg="${id}"] button[data-menu]`)!.click(); await flush(); };
 
-    it('shows a placeholder in their place, with nothing to open or download', async () => {
+    it('OWN-4: shows a placeholder in their place, with nothing to open or download', async () => {
       open({}, [{ ...msg(1, 'minh', ''), attachments: [gone(att('p1')), att('p2'), gone(att('f1', 'file', 'bảng.xlsx'))] }]);
       await flush();
       const bubble = root.querySelector('[data-msg="id1"] .bub')!;
@@ -5401,7 +5409,7 @@ describe('chat: pictures and files', () => {
       expect(bubble.querySelector('a[href="/api/attachments/f1"]')).toBeNull();
     });
 
-    it('offers neither saving nor passing on a message whose only file is gone, but passes on the words and the rest', async () => {
+    it('OWN-4: offers neither saving nor passing on a message whose only file is gone, but passes on the words and the rest', async () => {
       const h = open({ conversations: vi.fn(async () => ok([chat(C1, 'Minh', { lastSeq: 2 }), chat(C2, 'Lan')])) }, [
         { ...msg(1, 'minh', ''), attachments: [gone(att('f1', 'file'))] },
         { ...msg(2, 'minh', 'xem nè'), attachments: [gone(att('p1')), att('p2')] },
@@ -5420,7 +5428,7 @@ describe('chat: pictures and files', () => {
       expect(h.api.copyAttachment).not.toHaveBeenCalled();
     });
 
-    it('leaves a trimmed picture out of the viewer', async () => {
+    it('OWN-4: leaves a trimmed picture out of the viewer', async () => {
       open({}, [{ ...msg(1, 'minh', ''), attachments: [att('p1'), gone(att('p2')), att('p3')] }]);
       await flush();
       root.querySelector<HTMLButtonElement>('[data-pic="p1"]')!.click();
@@ -5428,7 +5436,7 @@ describe('chat: pictures and files', () => {
       expect(text(root.querySelector('[data-viewer] [data-viewer-count]')!)).toBe('1 / 2');
     });
 
-    it('asks for the thread and the side lists again when a trim notice arrives, and says what was trimmed', async () => {
+    it('OWN-4: asks for the thread and the side lists again when a trim notice arrives, and says what was trimmed', async () => {
       const history: ChatMessage[] = [{ ...msg(1, 'minh', ''), attachments: [att('p1')] }];
       const h = open({}, history);
       await flush();
@@ -5443,7 +5451,7 @@ describe('chat: pictures and files', () => {
       expect(root.querySelector('[data-pic-removed="p1"]')).not.toBeNull();
     });
 
-    it('asks again too when old messages were trimmed, and says so', async () => {
+    it('OWN-4: asks again too when old messages were trimmed, and says so', async () => {
       const history: ChatMessage[] = [msg(1, 'minh', 'cũ'), msg(2, 'minh', 'mới')];
       const h = open({}, history);
       await flush();
@@ -5458,13 +5466,14 @@ describe('chat: pictures and files', () => {
       expect(text(root.querySelector('[data-notice]')!)).toBe('Tin nhắn gửi đến hết ngày 01/01/2026 đã được dọn');
     });
 
-    it('names the last day trimmed when the cut is at midnight', async () => {
+    it('OWN-4: names the last day trimmed when the cut is at midnight', async () => {
       const trimmed = { ...msg(2, 'minh', ''), notice: { type: 'messagesTrimmed' as const, target: null, before: new Date(2026, 0, 2).toISOString() } };
       open({}, [trimmed]);
       await flush();
       expect(text(root.querySelector('[data-notice]')!)).toBe('Tin nhắn gửi đến hết ngày 01/01/2026 đã được dọn');
     });
 
+    // no requirement: how the page reads and writes what goes to the server or an app
     it('does not ask again for a notice of another kind', async () => {
       const h = open({}, [msg(1, 'minh')]);
       await flush();
@@ -5474,7 +5483,7 @@ describe('chat: pictures and files', () => {
     });
   });
 
-  it('shows the pictures it has sent while the message is still going, and keeps them in the outbox across a reload', async () => {
+  it('DLV-9: shows the pictures it has sent while the message is still going, and keeps them in the outbox across a reload', async () => {
     const send = vi.fn(() => new Promise(() => undefined));
     const h = open({ upload: vi.fn(async () => ok(att('p1'))), send });
     await flush();
@@ -5485,7 +5494,7 @@ describe('chat: pictures and files', () => {
     expect(h.outbox.items[0]!.attachments![0]!.id).toBe('p1');
   });
 
-  it('puts back an outbox message with its pictures and sends the same upload ids', async () => {
+  it('DLV-9: puts back an outbox message with its pictures and sends the same upload ids', async () => {
     const send = vi.fn(async (c: string, clientId: string, body: string) => ok({ ...msg(1, 'mom', body, at(10), c), clientId }));
     start({
       path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [] }, api: { send },
@@ -5503,7 +5512,7 @@ describe('chat: pictures and files', () => {
     const panel = () => { localStorage.setItem('gom-info', '1'); };
     afterEach(() => localStorage.removeItem('gom-info'));
 
-    it('lists the pictures and files the server names, not only what the thread has loaded', async () => {
+    it('MED-20: lists the pictures and files the server names, not only what the thread has loaded', async () => {
       panel();
       const media = served([item('p1', 9)], [item('f1', 8, 'file', 'bảng.xlsx')]);
       open({ media }, [msg(1, 'minh', 'xin chào')]);   // the thread itself has no attachment at all
@@ -5516,7 +5525,7 @@ describe('chat: pictures and files', () => {
       expect(root.querySelector('[data-info-more]')).toBeNull();
     });
 
-    it('asks for the next page after the last item shown, and adds it', async () => {
+    it('MED-20: asks for the next page after the last item shown, and adds it', async () => {
       panel();
       const media = vi.fn(async (_c: string, kind: 'image' | 'file', before?: number) =>
         ok(kind === 'file' ? { items: [], hasMore: false }
@@ -5532,7 +5541,7 @@ describe('chat: pictures and files', () => {
       expect(root.querySelector('[data-info-more]')).toBeNull();
     });
 
-    it('asks only when the panel is open, and again nothing on a second look', async () => {
+    it('MED-20: asks only when the panel is open, and again nothing on a second look', async () => {
       const media = served([item('p1', 9)], []);
       open({ media });
       await flush();
@@ -5546,7 +5555,7 @@ describe('chat: pictures and files', () => {
       expect(media).toHaveBeenCalledTimes(2);
     });
 
-    it('adds the pictures of a new message and drops those of a message taken back, as they happen', async () => {
+    it('MED-20: adds the pictures of a new message and drops those of a message taken back, as they happen', async () => {
       panel();
       const h = open({ media: served([item('p1', 1)], []) }, [msg(1, 'minh', 'a')]);
       await flush();
@@ -5559,7 +5568,7 @@ describe('chat: pictures and files', () => {
       expect([...root.querySelectorAll('[data-info-pic]')].map((e) => e.getAttribute('data-info-pic'))).toEqual(['p1']);
     });
 
-    it('shows nothing, and no error, when the list cannot be fetched', async () => {
+    it('MED-20: shows nothing, and no error, when the list cannot be fetched', async () => {
       panel();
       open({ media: vi.fn(async () => fail('server', 500)) });
       await flush();
@@ -5591,7 +5600,7 @@ describe('chat: addresses in messages', () => {
     expect(root.querySelector('[data-msg="id1"] a')).toBeNull();
   });
 
-  it('does not turn what is written in the box or a quoted snippet into a link', async () => {
+  it('MSG-19: does not turn what is written in the box or a quoted snippet into a link', async () => {
     open('chỉ là chữ');
     await flush();
     compose('https://example.com');
@@ -5599,7 +5608,7 @@ describe('chat: addresses in messages', () => {
     expect(root.querySelector('.composer a')).toBeNull();
   });
 
-  it('keeps the message menu away from an address on a right click, so the browser can offer to copy it', async () => {
+  it('MSG-19: keeps the message menu away from an address on a right click, so the browser can offer to copy it', async () => {
     open('https://example.com/x');
     await flush();
     const on = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
@@ -5619,7 +5628,7 @@ describe('chat: notices in a group', () => {
     ({ ...msg(seq, by, '', at(10, seq), G), notice: { type, target: target ?? null, title: title ?? null } });
   const open = (history: ChatMessage[]) => start({ path: `/c/${G}`, chats: [group()], history: { [G]: history } });
 
-  it("draws a group's own picture in the list and the header", async () => {
+  it("GRP-12: draws a group's own picture in the list and the header", async () => {
     start({ path: `/c/${G}`, chats: [group({ avatar: 'pic-g' })], history: { [G]: [] } });
     await flush();
     const pictures = [...root.querySelectorAll<HTMLImageElement>('.av img')].map((i) => i.getAttribute('src'));
@@ -5635,13 +5644,13 @@ describe('chat: notices in a group', () => {
     expect(root.querySelector('[data-notice] .tools, [data-notice] .menu-btn')).toBeNull();
   });
 
-  it('says "Bạn" and "bạn" when it is about you', async () => {
+  it('GRP-10: says "Bạn" and "bạn" when it is about you', async () => {
     open([notice(1, 'added', 'mom', { id: 'u-mom', displayName: 'Mẹ' }), notice(2, 'renamed', 'mom', undefined, 'Nhà mình')]);
     await flush();
     expect([...root.querySelectorAll('[data-notice]')].map((n) => text(n))).toEqual(['Bạn đã thêm bạn vào nhóm', 'Bạn đã đổi tên nhóm thành "Nhà mình"']);
   });
 
-  it('puts no tick or seen line on a notice of yours, even when it is the newest thing you did', async () => {
+  it('MSG-37: puts no tick or seen line on a notice of yours, even when it is the newest thing you did', async () => {
     const h = start({
       path: `/c/${G}`, chats: [group()], history: { [G]: [msg(1, 'mom', 'tin', at(10), G), notice(2, 'renamed', 'mom', undefined, 'Tên mới')] },
       api: { reads: vi.fn(async () => ok({ enabled: true, reads: [{ userId: 'u-a', seq: 9 }] })) },
@@ -5684,7 +5693,7 @@ describe("chat: someone's card", () => {
   const click = async (selector: string) => { root.querySelector<HTMLElement>(selector)!.click(); await flush(); await flush(); };
   const inGroup = (api: Record<string, unknown> = {}) => start({ path: `/c/${G}`, chats: [group, chat(C2, 'Lan')], history: { [G]: [msg(1, 'minh', 'chào')] }, api });
 
-  it('shows their cover behind the picture and what they say about themself', async () => {
+  it('CON-10: shows their cover behind the picture and what they say about themself', async () => {
     inGroup({ person: vi.fn(async () => ok(cardOf({ cover: 'c1', about: 'Ở Đà Lạt\nthích cây' }))) });
     await flush();
     await click('[data-sender="u-minh"]');
@@ -5707,7 +5716,7 @@ describe("chat: someone's card", () => {
     }
   });
 
-  it('asks for a still picture, as large, where the device asks for less motion', async () => {
+  it('CON-10: asks for a still picture, as large, where the device asks for less motion', async () => {
     vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduced-motion'), media: q, addEventListener: () => {}, removeEventListener: () => {} }));
     try {
       inGroup({ person: vi.fn(async () => ok(cardOf({ avatar: 'p7' }))) });
@@ -5719,14 +5728,14 @@ describe("chat: someone's card", () => {
     } finally { vi.unstubAllGlobals(); }
   });
 
-  it('has nothing to open for initials and a plain band', async () => {
+  it('CON-10: has nothing to open for initials and a plain band', async () => {
     inGroup({ person: vi.fn(async () => ok(cardOf({ avatar: null, cover: null }))) });
     await flush();
     await click('[data-sender="u-minh"]');
     expect(card()!.querySelector('[data-card-picture], [data-card-cover]')).toBeNull();
   });
 
-  it('keeps its shape with a plain band when they have no cover, and says nothing of an empty "Giới thiệu"', async () => {
+  it('CON-10: keeps its shape with a plain band when they have no cover, and says nothing of an empty "Giới thiệu"', async () => {
     inGroup({ person: vi.fn(async () => ok(cardOf({ cover: null, about: null }))) });
     await flush();
     await click('[data-sender="u-minh"]');
@@ -5752,14 +5761,14 @@ describe("chat: someone's card", () => {
     expect(card()!.querySelector('[data-card-befriend]')).toBeNull();
   });
 
-  it('shows their large picture, which may move, on the card', async () => {
+  it('CON-10: shows their large picture, which may move, on the card', async () => {
     inGroup({ person: vi.fn(async () => ok(cardOf({ avatar: 'p7' }))) });
     await flush();
     await click('[data-avatar="u-minh"]');
     expect(card()!.querySelector('.pf-who img')!.getAttribute('src')).toBe('/api/avatars/p7/large');
   });
 
-  it("opens from the sender's picture beside their last message, the same card as the name", async () => {
+  it("CON-10: opens from the sender's picture beside their last message, the same card as the name", async () => {
     const person = vi.fn(async () => ok(cardOf()));
     inGroup({ person });
     await flush();
@@ -5771,14 +5780,14 @@ describe("chat: someone's card", () => {
     expect(text(card()!)).toContain('Minh');
   });
 
-  it('offers to accept a request they sent', async () => {
+  it('CON-10: offers to accept a request they sent', async () => {
     inGroup({ person: vi.fn(async () => ok(cardOf({ friend: 'received' }))) });
     await flush();
     await click('[data-sender="u-minh"]');
     expect(text(card()!.querySelector('[data-card-befriend]')!)).toBe('Chấp nhận kết bạn');
   });
 
-  it('closes with a click or tap outside it, on its shade, but not with one inside it', async () => {
+  it('CON-10: closes with a click or tap outside it, on its shade, but not with one inside it', async () => {
     inGroup({ person: vi.fn(async () => ok(cardOf())) });
     await flush();
     await click('[data-sender="u-minh"]');
@@ -5795,7 +5804,7 @@ describe("chat: someone's card", () => {
     expect(card()).toBeNull();
   });
 
-  it('opens from a member of the side panel, but not for yourself', async () => {
+  it('CON-10: opens from a member of the side panel, but not for yourself', async () => {
     localStorage.setItem('gom-info', '1');
     try {
       const person = vi.fn(async () => ok(cardOf()));
@@ -5809,7 +5818,7 @@ describe("chat: someone's card", () => {
     } finally { localStorage.removeItem('gom-info'); }
   });
 
-  it("a friend's card has their Gom ID, and \"Nhắn tin\" opens your 1:1 conversation", async () => {
+  it("CON-10: a friend's card has their Gom ID, and \"Nhắn tin\" opens your 1:1 conversation", async () => {
     const h = inGroup({ person: vi.fn(async () => ok(cardOf({ gomId: 'minh', friend: 'friends' }))), openDirect: vi.fn(async () => ok({ id: C2 })) });
     await flush();
     await click('[data-sender="u-minh"]');
@@ -5843,7 +5852,7 @@ describe("chat: someone's card", () => {
     expect(h.api.block).toHaveBeenCalledWith('minh');
   });
 
-  it('offers no unfriending or blocking to someone who is not a friend', async () => {
+  it('CON-10: offers no unfriending or blocking to someone who is not a friend', async () => {
     inGroup({ person: vi.fn(async () => ok(cardOf())) });
     await flush();
     await click('[data-sender="u-minh"]');
@@ -5852,7 +5861,7 @@ describe("chat: someone's card", () => {
     expect(card()!.querySelector('[data-card-message]')).toBeNull();
   });
 
-  it('opens the same card from the header\'s picture as from the name', async () => {
+  it('CON-10: opens the same card from the header\'s picture as from the name', async () => {
     start({ path: `/c/${C2}`, chats: [chat(C2, 'Minh')], history: { [C2]: [msg(1, 'minh', 'chào', at(10, 1), C2)] },
       api: { person: vi.fn(async () => ok(cardOf({ gomId: 'minh', friend: 'friends' }))) } });
     await flush();
@@ -5861,7 +5870,7 @@ describe("chat: someone's card", () => {
     expect(text(card()!)).toContain('Minh');
   });
 
-  it('lists the groups you share, and one opens that group', async () => {
+  it('CON-10: lists the groups you share, and one opens that group', async () => {
     const h = start({ path: `/c/${C2}`, chats: [group, chat(C2, 'Minh')], history: { [C2]: [msg(1, 'minh', 'chào', at(10, 1), C2)], [G]: [] },
       api: { person: vi.fn(async () => ok(cardOf({ gomId: 'minh', friend: 'friends' }))) } });
     await flush();
@@ -5872,7 +5881,7 @@ describe("chat: someone's card", () => {
     expect(h.nav.path).toBe(`/c/${G}`);
   });
 
-  it("a 1:1 conversation's header says only the Gom ID; the groups you share stay in the info panel", async () => {
+  it("MSG-21: a 1:1 conversation's header says only the Gom ID; the groups you share stay in the info panel", async () => {
     const person = vi.fn(async () => ok(cardOf({ gomId: 'minh', friend: 'friends', commonGroups: [{ id: G, title: 'Nhà', memberCount: 3 }, { id: 'g2', title: 'Lớp', memberCount: 9 }] })));
     start({ path: `/c/${C2}`, chats: [chat(C2, 'Minh')], history: { [C2]: [] }, api: { person } });
     await flush(); await flush();
@@ -5892,7 +5901,7 @@ describe("chat: someone's card", () => {
     expect(line).not.toContain('@');
   });
 
-  it('says so when the card cannot be had, and closes when the browser closes the dialog', async () => {
+  it('CON-10: says so when the card cannot be had, and closes when the browser closes the dialog', async () => {
     inGroup({ person: vi.fn(async () => fail('unknown', 404)) });
     await flush();
     await click('[data-sender="u-minh"]');
@@ -5920,7 +5929,7 @@ describe('chat: the side panel of a group', () => {
   afterEach(() => localStorage.removeItem('gom-info'));
   const click = async (selector: string) => { root.querySelector<HTMLElement>(selector)!.click(); await flush(); await flush(); };
 
-  it('adds people from the members view, without leaving the conversation', async () => {
+  it('GRP-14: adds people from the members view, without leaving the conversation', async () => {
     openPanel('member');
     await flush();
     await click('[data-group-row="members"]');
@@ -6063,7 +6072,7 @@ describe('chat: the side panel of a group', () => {
       expect(root.querySelector('[data-ban-row="b1"]')).not.toBeNull();
     });
 
-    it('does not offer "Quản lý nhóm" to a plain member', async () => {
+    it('GRP-4: does not offer "Quản lý nhóm" to a plain member', async () => {
       openPanel('member', manage); await flush(); await flush();
       expect(root.querySelector('[data-group-row="manage"]')).toBeNull();
     });
@@ -6122,7 +6131,7 @@ describe('chat: the side panel of a group', () => {
       expect(h.api.leaveGroup).toHaveBeenCalledWith(G);
     });
 
-    it('keeps a refusal inside the dialog, where it was asked', async () => {
+    it('UX-13: keeps a refusal inside the dialog, where it was asked', async () => {
       openPanel('leader', { removeMember: vi.fn(async () => fail('forbidden', 403)) }); await flush();
       await click('[data-group-row="members"]');
       await click('[data-manage="u-minh"]');
@@ -6154,7 +6163,7 @@ describe('chat: the side panel of a group', () => {
     expect(root.querySelector('[data-info-leave-yes]')).toBeNull();
   });
 
-  it('says why when leaving is refused', async () => {
+  it('UX-4: says why when leaving is refused', async () => {
     openPanel('member', { leaveGroup: vi.fn(async () => fail('leader_must_hand_over', 409)) });
     await flush();
     await click('[data-group-row="leave"]');
@@ -6164,14 +6173,14 @@ describe('chat: the side panel of a group', () => {
 });
 
 describe('chat: profile pictures', () => {
-  it('shows the picture of the other person of a 1:1 conversation in the list and the header', async () => {
+  it('MSG-53: shows the picture of the other person of a 1:1 conversation in the list and the header', async () => {
     start({ path: `/c/${C2}`, chats: [chat(C2, 'Minh', { peer: { id: 'u-minh', gomId: 'minh', displayName: 'Minh', avatar: 'av-minh' } })], history: { [C2]: [] } });
     await flush();
     expect(root.querySelector(`[data-chat="${C2}"] .av img`)!.getAttribute('src')).toBe('/api/avatars/av-minh?moving=1');
     expect(root.querySelector('.th-head .av img')!.getAttribute('src')).toBe('/api/avatars/av-minh?moving=1');
   });
 
-  it("shows a group member's picture beside their messages, from the group's member list", async () => {
+  it("MED-13: shows a group member's picture beside their messages, from the group's member list", async () => {
     const groupMembers = vi.fn(async () => ok([{ id: 'u-minh', displayName: 'Minh', avatar: 'av-minh', isMe: false, isFriend: true, gomId: 'minh', request: 'none', role: 'member' }]));
     start({ path: `/c/${C1}`, chats: [chat(C1, 'Nhà', { kind: 'group', peer: null, memberCount: 2, lastSeq: 1 })], history: { [C1]: [msg(1, 'minh', 'chào')] }, api: { groupMembers } });
     await flush(); await flush();
@@ -6189,7 +6198,7 @@ describe('chat: profile pictures', () => {
     } finally { vi.unstubAllGlobals(); }
   });
 
-  it('shows the initials when there is no picture', async () => {
+  it('MSG-53: shows the initials when there is no picture', async () => {
     start({ path: `/c/${C2}`, chats: [chat(C2, 'Minh')], history: { [C2]: [] } });
     await flush();
     expect(root.querySelector(`[data-chat="${C2}"] .av img`)).toBeNull();
@@ -6210,7 +6219,7 @@ describe('chat: stickers', () => {
   const shown = () => [...root.querySelectorAll('[data-shown-stickers] [data-send-sticker]')].map((b) => b.getAttribute('data-send-sticker'));
   const tap = async (code: string, where = '[data-shown-stickers]') => { root.querySelector<HTMLButtonElement>(`${where} [data-send-sticker="${code}"]`)!.click(); await flush(); await flush(); };
 
-  it('opens a panel of sticker packs from the smiley, on the first pack, with the credit, and closes it again', async () => {
+  it('MED-24: opens a panel of sticker packs from the smiley, on the first pack, with the credit, and closes it again', async () => {
     open();
     await flush();
     expect(panel()).toBeNull();
@@ -6228,7 +6237,7 @@ describe('chat: stickers', () => {
     expect(panel()).toBeNull();
   });
 
-  it("shows the owner's packs after Gom's own, named as the owner named them, and sends one of theirs", async () => {
+  it("MED-24: shows the owner's packs after Gom's own, named as the owner named them, and sends one of theirs", async () => {
     const mine = 'c-0f8fad5bd9cb469fa16570867728950e';
     const stickerPacks = vi.fn(async () => ok([
       { id: 'p1', name: 'Mèo nhà', standard: false, mine: true, saved: false, hidden: false, maker: 'Mẹ', stickers: [{ id: '0f8fad5bd9cb469fa16570867728950e', code: mine }] },
@@ -6251,7 +6260,7 @@ describe('chat: stickers', () => {
     expect(stickerPacks).toHaveBeenCalledTimes(2);   // asked for each time the panel opens (a pack may have been saved since)
   });
 
-  it('leaves out a standard pack the person hid', async () => {
+  it('MED-16: leaves out a standard pack the person hid', async () => {
     const mine = 'c-0f8fad5bd9cb469fa16570867728950e';
     const stickerPacks = vi.fn(async () => ok([
       { id: 'p1', name: 'Mèo nhà', standard: false, mine: true, saved: false, hidden: false, maker: 'Mẹ', stickers: [{ id: '0f8fad5bd9cb469fa16570867728950e', code: mine }] },
@@ -6290,7 +6299,7 @@ describe('chat: stickers', () => {
       expect(text(sheet()!)).toContain('Đã lưu. Bộ này nằm trong bảng nhãn dán của bạn.');
     });
 
-    it('offers "Sửa bộ này" for your own pack, and nothing to save', async () => {
+    it('MED-16: offers "Sửa bộ này" for your own pack, and nothing to save', async () => {
       start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh', { lastSeq: 2 }), chat(C2, 'Lan')], history: { [C1]: [msg(1, 'minh', 'chào'), sticker(2, 'mom', own)] }, api: { packOfSticker: vi.fn(async () => ok(found({ mine: true }))) } });
       await flush();
       root.querySelector<HTMLButtonElement>('[data-open-pack]')!.click();
@@ -6313,7 +6322,7 @@ describe('chat: stickers', () => {
       expect(text(root.querySelector('[data-sticker-gone]')!)).toBe('Nhãn dán đã bị gỡ');
     });
 
-    it('lets the saved pack go from the panel after a moment, which "Hoàn tác" cancels, and hides a standard one the same way', async () => {
+    it('MED-16: lets the saved pack go from the panel after a moment, which "Hoàn tác" cancels, and hides a standard one the same way', async () => {
       const unsaveStickerPack = vi.fn(async () => ok(undefined));
       const hideStickerPack = vi.fn(async () => ok(undefined));
       const standard = listed({ id: 'p9', name: 'Nhà mình', standard: true, saved: false, maker: null });
@@ -6362,7 +6371,7 @@ describe('chat: stickers', () => {
     expect(root.querySelector('[data-msg="id2"] img.stk')).not.toBeNull();
   });
 
-  it('puts the stickers sent last at the top of the panel, newest first, on this device', async () => {
+  it('MED-24: puts the stickers sent last at the top of the panel, newest first, on this device', async () => {
     open({ sendSticker: echo() });
     await flush();
     await toggle();
@@ -6381,7 +6390,7 @@ describe('chat: stickers', () => {
     expect(root.querySelector('[data-sticker-pack="-1"]')!.getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('shows one pack at a time, each with its own stickers, and every sticker is in one pack', async () => {
+  it('MED-24: shows one pack at a time, each with its own stickers, and every sticker is in one pack', async () => {
     open();
     await flush();
     await toggle();
@@ -6393,7 +6402,7 @@ describe('chat: stickers', () => {
     expect(STICKER_PACKS.flatMap((p) => p.codes)).toEqual(STICKERS);
   });
 
-  it('closes the panel when the message field is used, or on Escape', async () => {
+  it('MED-24: closes the panel when the message field is used, or on Escape', async () => {
     open();
     await flush();
     await toggle();
@@ -6439,14 +6448,14 @@ describe('chat: stickers', () => {
     expect(root.querySelector('[data-replybar]')).toBeNull();
   });
 
-  it('says "Đã gửi một nhãn dán" in the list for a sticker', async () => {
+  it('MSG-53: says "Đã gửi một nhãn dán" in the list for a sticker', async () => {
     const last = sticker(1, 'minh', '1f602');
     start({ chats: [withLast(last, { lastMessage: { seq: 1, body: '', createdAt: last.createdAt, sender: last.sender, sticker: '1f602' } })] });
     await flush();
     expect(text(root.querySelector(`[data-chat="${C1}"] .pv`)!)).toBe('Đã gửi một nhãn dán');
   });
 
-  it('says so in the list too for a sticker that arrives live', async () => {
+  it('MSG-53: says so in the list too for a sticker that arrives live', async () => {
     const h = start({ chats: [withLast(msg(1, 'minh'))] });
     await flush();
     h.handlers().event(C1, created(sticker(2, 'minh', '1f44b')));
@@ -6471,7 +6480,7 @@ describe('chat: stickers', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it('keeps a sticker that could not go in the outbox, and sends it as a sticker after a reload', async () => {
+  it('DLV-9: keeps a sticker that could not go in the outbox, and sends it as a sticker after a reload', async () => {
     const h = open({ sendSticker: vi.fn(async () => fail('network', 0)) });
     await flush();
     await toggle();
@@ -6484,7 +6493,7 @@ describe('chat: stickers', () => {
     expect(again).toHaveBeenCalledWith(C1, 'new-1', '1f62d', undefined);
   });
 
-  it('offers no stickers while a message is being edited', async () => {
+  it('MSG-11: offers no stickers while a message is being edited', async () => {
     open({}, [msg(1, 'mom', 'sửa tôi')]);
     await flush();
     root.querySelector<HTMLButtonElement>('[data-msg="id1"] button[data-menu]')!.click(); await flush();
@@ -6501,7 +6510,7 @@ describe('chat: emoji', () => {
   const toggle = async () => { root.querySelector<HTMLButtonElement>('[data-picker-toggle]')!.click(); await flush(); };
   const tab = async (name: 'emoji' | 'stickers') => { root.querySelector<HTMLButtonElement>(`[data-tab="${name}"]`)!.click(); await flush(); };
 
-  it('opens on the sticker tab the first time, and on the tab used last after that', async () => {
+  it('MED-24: opens on the sticker tab the first time, and on the tab used last after that', async () => {
     open();
     await flush();
     await toggle();
@@ -6515,7 +6524,7 @@ describe('chat: emoji', () => {
     expect(root.querySelector('[data-tab="emoji"]')!.getAttribute('aria-selected')).toBe('true');
   });
 
-  it('puts an emoji where the cursor was, keeps the panel open, and sends it with the words', async () => {
+  it('MED-24: puts an emoji where the cursor was, keeps the panel open, and sends it with the words', async () => {
     const send = vi.fn(async (_c: string, clientId: string, body: string) => ok({ ...msg(2, 'mom', body), clientId }));
     open(undefined, { send });
     await flush();
@@ -6535,7 +6544,7 @@ describe('chat: emoji', () => {
     expect(send).toHaveBeenCalledWith(C1, 'new-1', 'a😀😂b', undefined);
   });
 
-  it('shows one group at a time, and the ones used lately once there are some', async () => {
+  it('MED-24: shows one group at a time, and the ones used lately once there are some', async () => {
     open();
     await flush();
     await toggle();
@@ -6575,7 +6584,7 @@ describe('chat: someone who deleted their account', () => {
     expect(text(root.querySelector('.th-title small')!)).toBe('Tài khoản đã bị xóa');
   });
 
-  it('has a card that says so and offers nothing', async () => {
+  it('ACC-13: has a card that says so and offers nothing', async () => {
     start({ path: `/c/${C1}`, chats: [gone], history: { [C1]: [] },
       api: { person: vi.fn(async () => ok({ id: 'u-gone', displayName: 'Tài khoản đã xóa', gomId: null, friend: 'none', commonGroups: [], deleted: true })) } });
     await flush();
@@ -6586,7 +6595,7 @@ describe('chat: someone who deleted their account', () => {
     expect(card.querySelector('.pcard-actions')).toBeNull();
   });
 
-  it('still has the composer for everyone else', async () => {
+  it('ACC-13: still has the composer for everyone else', async () => {
     start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [] } });
     await flush();
     expect(root.querySelector('form.composer')).not.toBeNull();
@@ -6600,7 +6609,7 @@ describe('the menu of a conversation in the list', () => {
   const menuEl = () => root.querySelector<HTMLElement>('[data-conversation-menu]');
   const item = (attr: string) => menuEl()!.querySelector<HTMLElement>(`[data-${attr}]`);
 
-  it('every row has a button that opens a menu named after the conversation, focused on its first item, and Escape closes it back to the button', async () => {
+  it('MSG-59: every row has a button that opens a menu named after the conversation, focused on its first item, and Escape closes it back to the button', async () => {
     start({ chats: [chat(C1, 'Minh'), chat(C2, 'Lan')] });
     await flush();
     expect(root.querySelectorAll('[data-row-menu]')).toHaveLength(2);
@@ -6664,7 +6673,7 @@ describe('the menu of a conversation in the list', () => {
     expect(h.api.leaveGroup).not.toHaveBeenCalled();
   });
 
-  it('the announcement channel\'s menu has neither Chặn nor Rời nhóm', async () => {
+  it('GRP-16: the announcement channel\'s menu has neither Chặn nor Rời nhóm', async () => {
     start({ chats: [chat(C3, 'Thông báo', { kind: 'announce', peer: null })] });
     await flush();
     await openMenu(C3);
@@ -6672,7 +6681,7 @@ describe('the menu of a conversation in the list', () => {
     expect(item('leave-chat')).toBeNull();
   });
 
-  it('draws no Close button on a sheet (a tap on the dimmed area closes it), but keeps one for a keyboard', async () => {
+  it('MSG-59: draws no Close button on a sheet (a tap on the dimmed area closes it), but keeps one for a keyboard', async () => {
     start({ chats: [chat(C1, 'Minh')] });
     await flush();
     await openMenu(C1);
@@ -6680,7 +6689,7 @@ describe('the menu of a conversation in the list', () => {
     expect(item('close-row-menu')!.classList.contains('close-menu')).toBe(true);
   });
 
-  it('right-click on a row opens the same menu instead of the browser\'s', async () => {
+  it('MSG-59: right-click on a row opens the same menu instead of the browser\'s', async () => {
     start({ chats: [chat(C1, 'Minh')] });
     await flush();
     const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 50, clientY: 60 });
@@ -6690,7 +6699,7 @@ describe('the menu of a conversation in the list', () => {
     expect(menuEl()).not.toBeNull();
   });
 
-  it('has a call ask for what it missed when the socket comes back', async () => {
+  it('CAL-34: has a call ask for what it missed when the socket comes back', async () => {
     const calls = { ready: vi.fn(() => true), start: vi.fn(async () => undefined), frame: vi.fn(), busy: vi.fn(() => false), leaving: vi.fn(), video: vi.fn(() => false), hidden: vi.fn(), turned: vi.fn(), resync: vi.fn() };
     const h = start({ chats: [chat(C1, 'Minh')], calls });
     await flush();
@@ -6701,7 +6710,7 @@ describe('the menu of a conversation in the list', () => {
     expect(calls.resync).toHaveBeenCalledTimes(1);
   });
 
-  it('a friend\'s menu offers "Gọi" where calls are taken, starting it without opening the chat; a group\'s does not', async () => {
+  it('MSG-59: a friend\'s menu offers "Gọi" where calls are taken, starting it without opening the chat; a group\'s does not', async () => {
     const calls = { ready: vi.fn(() => true), start: vi.fn(async () => undefined), frame: vi.fn(), busy: vi.fn(() => false), leaving: vi.fn(), video: vi.fn(() => false), hidden: vi.fn(), turned: vi.fn(), resync: vi.fn() };
     start({ chats: [chat(C1, 'Minh'), chat(C3, 'Nhà', { kind: 'group', peer: null, memberCount: 3 })], calls });
     await flush();
@@ -6730,7 +6739,7 @@ describe('the menu of a conversation in the list', () => {
     expect(h.api.setPinned).toHaveBeenLastCalledWith(C2, false);
   });
 
-  it('shows the pinned chats as cards in the colour they carry: your own, else the shared one, else none (the page\'s)', async () => {
+  it('MSG-52: shows the pinned chats as cards in the colour they carry: your own, else the shared one, else none (the page\'s)', async () => {
     start({ chats: [
       chat(C1, 'Minh', { pinned: true, palette: 'troi' }), chat(C2, 'Lan', { pinned: true, palette: 'troi', myPalette: 'nghe' }),
       chat(C3, 'Hoa', { pinned: true }), chat('d4444444-4444-4444-8444-444444444444', 'Mai'),
@@ -6749,7 +6758,7 @@ describe('the menu of a conversation in the list', () => {
     const lay = () => [C1, C2, C3].forEach((id, i) => { cellOf(id).getBoundingClientRect = () => ({ left: i * 100, right: i * 100 + 100, top: 0, bottom: 100, width: 100, height: 100, x: i * 100, y: 0, toJSON: () => ({}) }) as DOMRect; });
     const fire = (el: Element, type: string, x: number, y = 50, pointerType = 'mouse') => el.dispatchEvent(Object.assign(new Event(type, { bubbles: true, cancelable: true }), { pointerType, pointerId: 1, button: 0, clientX: x, clientY: y }));
 
-    it('a mouse takes a card and drops it on another: the dragged one takes that place, saved in the new order', async () => {
+    it('MSG-52: a mouse takes a card and drops it on another: the dragged one takes that place, saved in the new order', async () => {
       const h = three(); await flush(); lay();
       const card = root.querySelector(`[data-chat="${C1}"]`)!;
       fire(card, 'pointerdown', 50);
@@ -6763,7 +6772,7 @@ describe('the menu of a conversation in the list', () => {
       expect(cellOf(C1).classList.contains('lifted')).toBe(false);
     });
 
-    it('a small move is still a tap: nothing is lifted or saved, and a drop does not open the chat', async () => {
+    it('MSG-52: a small move is still a tap: nothing is lifted or saved, and a drop does not open the chat', async () => {
       const h = three(); await flush(); lay();
       const card = root.querySelector(`[data-chat="${C1}"]`)!;
       fire(card, 'pointerdown', 50); fire(card, 'pointermove', 52); fire(card, 'pointerup', 52); await flush();
@@ -6777,14 +6786,14 @@ describe('the menu of a conversation in the list', () => {
       expect(h.nav.push).toHaveBeenCalledTimes(1);   // the next, real tap does
     });
 
-    it('dropping on nothing changes nothing', async () => {
+    it('MSG-52: dropping on nothing changes nothing', async () => {
       const h = three(); await flush(); lay();
       const card = root.querySelector(`[data-chat="${C2}"]`)!;
       fire(card, 'pointerdown', 150); fire(card, 'pointermove', 150, 400); fire(card, 'pointerup', 150, 400); await flush();
       expect(h.api.orderPins).not.toHaveBeenCalled();
     });
 
-    it('a finger that moves at once is scrolling; one that waits a moment lifts the card, then drags it; one that waits longer without moving opens the menu', async () => {
+    it('MSG-52: a finger that moves at once is scrolling; one that waits a moment lifts the card, then drags it; one that waits longer without moving opens the menu', async () => {
       const h = three(); await flush(); lay();
       const card = root.querySelector(`[data-chat="${C1}"]`)!;
       const due = (ms: number) => h.timers.filter((t) => t.live && t.ms === ms).forEach((t) => t.fn());
@@ -6804,7 +6813,7 @@ describe('the menu of a conversation in the list', () => {
       expect(root.querySelector('[data-conversation-menu]')).not.toBeNull();
     });
 
-    it('a single pinned card has nothing to be dragged past', async () => {
+    it('MSG-52: a single pinned card has nothing to be dragged past', async () => {
       const h = start({ chats: [chat(C1, 'Minh', { pinned: true })] }); await flush();
       const card = root.querySelector(`[data-chat="${C1}"]`)!;
       fire(card, 'pointerdown', 50); fire(card, 'pointermove', 150);
@@ -6826,7 +6835,7 @@ describe('the menu of a conversation in the list', () => {
     expect(text(item('words-chat')!)).toBe('Hiện nội dung');
   });
 
-  it('moves a pinned chat one place earlier or later from its menu, as dragging a card would', async () => {
+  it('MSG-52: moves a pinned chat one place earlier or later from its menu, as dragging a card would', async () => {
     const h = start({ chats: [chat(C1, 'Minh', { pinned: true }), chat(C2, 'Lan', { pinned: true }), chat(C3, 'Hoa', { pinned: true })] });
     await flush();
     await openMenu(C1);
@@ -6898,7 +6907,7 @@ describe('the menu of a conversation in the list', () => {
     expect(h.api.markRead).toHaveBeenCalledWith(C1, 0);
   });
 
-  it('offers "mark as read" for a conversation with unread messages or a mark, which reads up to its end', async () => {
+  it('MSG-59: offers "mark as read" for a conversation with unread messages or a mark, which reads up to its end', async () => {
     const h = start({ chats: [chat(C1, 'Minh', { lastSeq: 7, lastReadSeq: 2, unread: 5 }), chat(C2, 'Lan', { lastSeq: 4, lastReadSeq: 4, markedUnread: true })] });
     await flush();
     await openMenu(C1);
@@ -6928,7 +6937,7 @@ describe('the menu of a conversation in the list', () => {
     expect(h.api.setMute).toHaveBeenLastCalledWith(C2, false, undefined);
   });
 
-  it('offers a group with a friend from a one-to-one chat only, with that friend ticked on the new-group page', async () => {
+  it('MSG-59: offers a group with a friend from a one-to-one chat only, with that friend ticked on the new-group page', async () => {
     const group: Conversation = { ...chat(C2, 'Nhà'), kind: 'group', peer: null };
     const gone = chat(C3, 'Cũ', { peer: { id: 'u-old', gomId: 'old', displayName: 'Cũ', deleted: true } });
     start({ chats: [chat(C1, 'Minh'), group, gone] });
@@ -6965,7 +6974,7 @@ describe('the menu of a conversation in the list', () => {
     expect(rows().map((r) => r.getAttribute('data-chat'))).toEqual([C2, C1]);
   });
 
-  it('offers "Hoàn tác" after hiding, which shows it again', async () => {
+  it('MSG-47: offers "Hoàn tác" after hiding, which shows it again', async () => {
     const h = start({ chats: [chat(C1, 'Minh'), chat(C2, 'Lan')] });
     await flush();
     h.api.conversations.mockImplementation(async () => ok([chat(C1, 'Minh', { hidden: true }), chat(C2, 'Lan')]));
@@ -6982,7 +6991,7 @@ describe('the menu of a conversation in the list', () => {
     expect(rows().map((r) => r.getAttribute('data-chat'))).toEqual([C1, C2]);
   });
 
-  it('takes "Hoàn tác" away after a few seconds', async () => {
+  it('MSG-47: takes "Hoàn tác" away after a few seconds', async () => {
     const h = start({ chats: [chat(C1, 'Minh')] });
     await flush();
     await openMenu(C1);
@@ -6995,7 +7004,7 @@ describe('the menu of a conversation in the list', () => {
     expect(root.querySelector('[data-undo-hide]')).toBeNull();
   });
 
-  it('offers no "Hoàn tác" when hiding failed', async () => {
+  it('MSG-47: offers no "Hoàn tác" when hiding failed', async () => {
     start({ chats: [chat(C1, 'Minh')], api: { setHidden: vi.fn(async () => fail('not_allowed', 403)) } });
     await flush();
     await openMenu(C1);
@@ -7018,7 +7027,7 @@ describe('the menu of a conversation in the list', () => {
     expect(root.querySelector('[data-no-match]')).not.toBeNull();
   });
 
-  it('opening a hidden conversation found by search brings it back to the list, here and on the server', async () => {
+  it('MSG-47: opening a hidden conversation found by search brings it back to the list, here and on the server', async () => {
     const h = start({ chats: [chat(C1, 'Minh'), chat(C2, 'Lan', { hidden: true })], history: { [C2]: [msg(1, 'minh', 'xin chào', at(10), C2)] } });
     await flush();
     fill(root, 'input[name="filter"]', 'lan');
@@ -7033,7 +7042,7 @@ describe('the menu of a conversation in the list', () => {
     expect(root.querySelector('[data-hidden-label]')).toBeNull();
   });
 
-  it('opening a hidden conversation by its address brings it back too (the card and Back go the same way)', async () => {
+  it('MSG-47: opening a hidden conversation by its address brings it back too (the card and Back go the same way)', async () => {
     const h = start({ path: `/c/${C2}`, chats: [chat(C1, 'Minh'), chat(C2, 'Lan', { hidden: true })], history: { [C2]: [msg(1, 'minh', 'xin chào', at(10), C2)] } });
     await flush(); await flush();
     expect(h.api.setHidden).toHaveBeenCalledWith(C2, false);
@@ -7041,14 +7050,14 @@ describe('the menu of a conversation in the list', () => {
     expect(rows().map((r) => r.getAttribute('data-chat'))).toEqual([C1, C2]);
   });
 
-  it('takes the address home, and unhides nothing, for a conversation you are not in', async () => {
+  it('MSG-54: takes the address home, and unhides nothing, for a conversation you are not in', async () => {
     const h = start({ path: `/c/${C3}`, chats: [chat(C1, 'Minh')] });
     await flush(); await flush();
     expect(h.nav.replace).toHaveBeenCalledWith('/');
     expect(h.api.setHidden).not.toHaveBeenCalled();
   });
 
-  it('offers "Bỏ ẩn" in the menu of a hidden one found by search', async () => {
+  it('MSG-47: offers "Bỏ ẩn" in the menu of a hidden one found by search', async () => {
     const h = start({ chats: [chat(C1, 'Minh'), chat(C2, 'Lan', { hidden: true })] });
     await flush();
     fill(root, 'input[name="filter"]', 'lan');
@@ -7061,14 +7070,14 @@ describe('the menu of a conversation in the list', () => {
     expect(h.api.conversations).toHaveBeenCalledTimes(2);
   });
 
-  it('shows the empty list when every conversation is hidden', async () => {
+  it('MSG-47: shows the empty list when every conversation is hidden', async () => {
     start({ chats: [chat(C1, 'Minh', { hidden: true })] });
     await flush();
     expect(rows()).toHaveLength(0);
     expect(text(root)).toContain('Chưa có cuộc trò chuyện nào');
   });
 
-  it('asks before deleting a conversation for you, and a no changes nothing', async () => {
+  it('MSG-47: asks before deleting a conversation for you, and a no changes nothing', async () => {
     const h = start({ chats: [chat(C1, 'Minh')] });
     await flush();
     await openMenu(C1);
@@ -7102,7 +7111,7 @@ describe('the menu of a conversation in the list', () => {
     expect(h.api.history.mock.calls.length).toBe(asked + 1);
   });
 
-  it('a "cleared" frame from another device drops what this page holds and asks again for an open thread', async () => {
+  it('MSG-47: a "cleared" frame from another device drops what this page holds and asks again for an open thread', async () => {
     const h = start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [msg(1, 'minh', 'bí mật')] } });
     await flush();
     h.api.history.mockImplementation(async () => ok({ messages: [], hasMore: false, lastSeq: 1 }));
@@ -7117,7 +7126,7 @@ describe('quieter menus', () => {
     Object.assign(new Event(type, { bubbles: true, cancelable: true }), { pointerType: init.pointerType ?? 'touch', clientX: init.clientX ?? 100, clientY: init.clientY ?? 100 });
   const menuEl = () => root.querySelector('[data-conversation-menu]');
 
-  it('a finger held on a row (the browser\'s long-press event) opens its menu, and the tap that ends it does not open the conversation', async () => {
+  it('MSG-59: a finger held on a row (the browser\'s long-press event) opens its menu, and the tap that ends it does not open the conversation', async () => {
     const h = start({ chats: [chat(C1, 'Minh')] });
     h.coarse.value = true;
     await flush();
@@ -7137,7 +7146,7 @@ describe('quieter menus', () => {
     expect(h.nav.push).toHaveBeenCalledWith(`/c/${C1}`);
   });
 
-  it('a finger held on a row for half a second opens its menu too, where the browser sends no long-press event, and not before', async () => {
+  it('MSG-59: a finger held on a row for half a second opens its menu too, where the browser sends no long-press event, and not before', async () => {
     const h = start({ chats: [chat(C1, 'Minh')] });
     await flush();
     rows()[0]!.dispatchEvent(pointer('pointerdown'));
@@ -7153,7 +7162,7 @@ describe('quieter menus', () => {
     expect(h.nav.push).not.toHaveBeenCalled();
   });
 
-  it('the click that ends the hold lands on the shade and does not close the menu; a later tap outside does', async () => {
+  it('MSG-59: the click that ends the hold lands on the shade and does not close the menu; a later tap outside does', async () => {
     const h = start({ chats: [chat(C1, 'Minh')] });
     await flush();
     rows()[0]!.dispatchEvent(pointer('pointerdown'));
@@ -7172,7 +7181,7 @@ describe('quieter menus', () => {
     expect(menuEl()).toBeNull();
   });
 
-  it('the press and the browser\'s long-press event, both arriving, open the menu once', async () => {
+  it('MSG-59: the press and the browser\'s long-press event, both arriving, open the menu once', async () => {
     const h = start({ chats: [chat(C1, 'Minh')] });
     h.coarse.value = true;
     await flush();
@@ -7187,7 +7196,7 @@ describe('quieter menus', () => {
     expect(menuEl()).toBe(first);
   });
 
-  it('a finger lifted early, or moving on to scroll, opens nothing; a mouse press is not a long press', async () => {
+  it('MSG-59: a finger lifted early, or moving on to scroll, opens nothing; a mouse press is not a long press', async () => {
     const h = start({ chats: [chat(C1, 'Minh')] });
     await flush();
     rows()[0]!.dispatchEvent(pointer('pointerdown'));
@@ -7205,7 +7214,7 @@ describe('quieter menus', () => {
     expect(menuEl()).toBeNull();
   });
 
-  it('a right-click opens the menu where it was made', async () => {
+  it('MSG-59: a right-click opens the menu where it was made', async () => {
     start({ chats: [chat(C1, 'Minh')] });
     await flush();
     const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 50, clientY: 60 });
@@ -7215,7 +7224,7 @@ describe('quieter menus', () => {
     expect(menuEl()).not.toBeNull();
   });
 
-  it('a press outside the emoji and sticker panel closes it; a press inside it or on its button does not', async () => {
+  it('MED-24: a press outside the emoji and sticker panel closes it; a press inside it or on its button does not', async () => {
     start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [msg(1, 'minh')] } });
     await flush();
     root.querySelector<HTMLButtonElement>('[data-picker-toggle]')!.click();
@@ -7242,6 +7251,7 @@ describe('chat: the information page on a phone', () => {
   };
   const page = () => root.querySelector<HTMLElement>('[data-info-page]');
 
+  // no requirement: layout and look, from design/design-notes.md
   it('keeps room in the header: search and mute are marked for wide screens only, there is no members icon, and an info button opens the page', async () => {
     start({ path: `/c/${G}`, chats: [{ id: G, kind: 'group', title: 'Nhà', peer: null, lastSeq: 0, lastReadSeq: 0, unread: 0, lastMessage: null, memberCount: 2 }], api: { groupMembers: vi.fn(async () => ok([])) } });
     await flush();
@@ -7263,7 +7273,7 @@ describe('chat: the information page on a phone', () => {
     start({ path: `/c/${G}`, chats: [{ ...groupChat, memberCount: 3, role }], api: { groupMembers: vi.fn(async () => ok(members(role))), joinRequests: vi.fn(async () => ok({ requests: [{ id: 'u-x', displayName: 'Xuân', by: { id: 'u-a', displayName: 'Anh' } }] })), bans: vi.fn(async () => ok({ bans: [] })), ...api } });
   const card = () => root.querySelector<HTMLElement>('[data-group-card]');
 
-  it.each(['[data-group-info]', '[data-group-info-pic]'])('a group\'s %s opens its card, not the information page or panel; the ⓘ opens those', async (sel) => {
+  it.each(['[data-group-info]', '[data-group-info-pic]'])('GRP-19: a group\'s %s opens its card, not the information page or panel; the ⓘ opens those', async (sel) => {
     vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === '(max-width: 899.98px)', media: q }));
     try {
       const h = startCard('member');
@@ -7284,7 +7294,7 @@ describe('chat: the information page on a phone', () => {
     } finally { vi.unstubAllGlobals(); }
   });
 
-  it("opens the group's large picture from its card, when it has one", async () => {
+  it("GRP-19: opens the group's large picture from its card, when it has one", async () => {
     const h = start({ path: `/c/${G}`, chats: [{ ...groupChat, memberCount: 3, role: 'member', avatar: 'g7' }], api: { groupMembers: vi.fn(async () => ok(members('member'))) } });
     expect(h).toBeTruthy();
     await flush();
@@ -7295,7 +7305,7 @@ describe('chat: the information page on a phone', () => {
     document.querySelector<HTMLButtonElement>('[data-picture-viewer] [data-viewer-close]')!.click();
   });
 
-  it('opens the group\'s card by itself when Contacts asked for it (?card=1), once, and tidies the address', async () => {
+  it('GRP-19: opens the group\'s card by itself when Contacts asked for it (?card=1), once, and tidies the address', async () => {
     window.history.replaceState(null, '', `/c/${G}?card=1`);
     try {
       const h = startCard('member');
@@ -7308,7 +7318,7 @@ describe('chat: the information page on a phone', () => {
     } finally { window.history.replaceState(null, '', '/'); }
   });
 
-  it('shows a plain member the picture, name, size, first members and Rời nhóm: no camera, pencil, add or management', async () => {
+  it('GRP-19: shows a plain member the picture, name, size, first members and Rời nhóm: no camera, pencil, add or management', async () => {
     startCard('member');
     await flush();
     root.querySelector<HTMLButtonElement>('[data-group-info]')!.click();
@@ -7322,7 +7332,7 @@ describe('chat: the information page on a phone', () => {
     expect(card()!.querySelector('.gnav li:last-child .danger')).not.toBeNull();
   });
 
-  it('gives a leader or deputy the camera, the pencil at the card\'s start opposite the ✕, "Thêm người" and "Quản lý nhóm" with its waiting count', async () => {
+  it('GRP-19: gives a leader or deputy the camera, the pencil at the card\'s start opposite the ✕, "Thêm người" and "Quản lý nhóm" with its waiting count', async () => {
     startCard('leader');
     await flush();
     root.querySelector<HTMLButtonElement>('[data-group-info]')!.click();
@@ -7334,7 +7344,7 @@ describe('chat: the information page on a phone', () => {
     expect(text(card()!.querySelector('[data-card-manage]')!)).toContain('Quản lý nhóm 1');
   });
 
-  it('opens a member\'s own card from the strip, and the member list in the panel from the ⋯, closing the group card first', async () => {
+  it('GRP-19: opens a member\'s own card from the strip, and the member list in the panel from the ⋯, closing the group card first', async () => {
     startCard('member', { person: vi.fn(async () => ok({ id: 'u-a', displayName: 'Anh', gomId: 'anh', friend: 'friends', commonGroups: [] })) });
     await flush();
     root.querySelector<HTMLButtonElement>('[data-group-info]')!.click();
@@ -7351,7 +7361,7 @@ describe('chat: the information page on a phone', () => {
     expect(root.querySelectorAll('[data-info-member]')).toHaveLength(3);
   });
 
-  it('"Quản lý nhóm" on the card opens management in the panel', async () => {
+  it('GRP-19: "Quản lý nhóm" on the card opens management in the panel', async () => {
     startCard('leader');
     await flush();
     root.querySelector<HTMLButtonElement>('[data-group-info]')!.click();
@@ -7403,7 +7413,7 @@ describe('chat: the information page on a phone', () => {
     expect(h.api.leaveGroup).not.toHaveBeenCalled();
   });
 
-  it('with the camera\'s menu open, Escape closes that menu and leaves the card', async () => {
+  it('GRP-19: with the camera\'s menu open, Escape closes that menu and leaves the card', async () => {
     startCard('leader');
     await flush();
     root.querySelector<HTMLButtonElement>('[data-group-info]')!.click();
@@ -7420,7 +7430,7 @@ describe('chat: the information page on a phone', () => {
     expect(card()!.querySelector('[data-row-actions]')).toBeNull();
   });
 
-  it('closes the card on a click on the dimmed area outside it, and on Escape', async () => {
+  it('GRP-19: closes the card on a click on the dimmed area outside it, and on Escape', async () => {
     startCard('member');
     await flush();
     root.querySelector<HTMLButtonElement>('[data-group-info]')!.click();
@@ -7505,7 +7515,7 @@ describe('chat: the information page on a phone', () => {
     expect(text(card)).toContain('Chặn Minh?');
   });
 
-  it('has no Chặn row for a person whose account is gone', async () => {
+  it('CON-10: has no Chặn row for a person whose account is gone', async () => {
     const gone = { ...chat(C1, 'Tài khoản đã xóa'), peer: { id: 'u-gone', displayName: 'Tài khoản đã xóa', gomId: null, deleted: true } };
     start({ path: `/c/${C1}`, chats: [gone], history: { [C1]: [msg(1, 'minh')] } });
     await flush();
@@ -7514,7 +7524,7 @@ describe('chat: the information page on a phone', () => {
     expect(page()!.querySelector('[data-info-block]')).toBeNull();
   });
 
-  it('offers no block in a group, and no foot at all: leaving is the row above, hiding and clearing are in the list\'s menu', async () => {
+  it('MSG-58: offers no block in a group, and no foot at all: leaving is the row above, hiding and clearing are in the list\'s menu', async () => {
     start({ path: `/c/${G}`, chats: [{ id: G, kind: 'group', title: 'Nhà', peer: null, lastSeq: 0, lastReadSeq: 0, unread: 0, lastMessage: null, memberCount: 2 }], api: { groupMembers: vi.fn(async () => ok([])) } });
     await flush();
     root.querySelector<HTMLButtonElement>('[data-info-page-open]')!.click();
@@ -7555,7 +7565,7 @@ describe('chat: a reload by itself (a new version)', () => {
     expect(field().value).toBe('Con đang gõ dở');
   });
 
-  it('forgets the words once they are sent', async () => {
+  it('UX-6: forgets the words once they are sent', async () => {
     const send = vi.fn(async (c: string, clientId: string, body: string) => ok({ ...msg(3, 'mom', body, at(10), c), clientId }));
     const h = open({ send });
     await flush();
@@ -7614,7 +7624,7 @@ describe('call lines (mockups 29 and 30)', () => {
 
   const fakeCalls = (ready = true, video = false) => ({ video: vi.fn(() => video), hidden: vi.fn(), turned: vi.fn(), ready: vi.fn(() => ready), start: vi.fn(async () => undefined), frame: vi.fn(), busy: vi.fn(() => false), leaving: vi.fn(), resync: vi.fn() });
 
-  it('a friend\'s chat has a video button where video can be asked for, and a video call\'s line says so and calls back with video', async () => {
+  it('CAL-11: a friend\'s chat has a video button where video can be asked for, and a video call\'s line says so and calls back with video', async () => {
     const calls = fakeCalls(true, true);
     const missed = callMsg(1, 'minh', 'missed');
     missed.notice!.call!.video = true;
@@ -7639,7 +7649,7 @@ describe('call lines (mockups 29 and 30)', () => {
     expect(calls.start).toHaveBeenCalledTimes(2);
   });
 
-  it('starts the call by itself when Contacts asked for it (?call=1), once, and tidies the address', async () => {
+  it('CAL-1: starts the call by itself when Contacts asked for it (?call=1), once, and tidies the address', async () => {
     window.history.replaceState(null, '', `/c/${C1}?call=1`);
     try {
       const calls = fakeCalls();
@@ -7661,7 +7671,7 @@ describe('call lines (mockups 29 and 30)', () => {
     } finally { window.history.replaceState(null, '', '/'); }
   });
 
-  it('opens the pictures and files part of the information by itself when asked (?info=media)', async () => {
+  it('MSG-58: opens the pictures and files part of the information by itself when asked (?info=media)', async () => {
     window.history.replaceState(null, '', `/c/${C1}?info=media`);
     try {
       const h = start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')] });
@@ -7688,7 +7698,7 @@ describe('call lines (mockups 29 and 30)', () => {
     }
   });
 
-  it('hands call frames to the calls, and holds a reload while a call is on', async () => {
+  it('PLT-6: hands call frames to the calls, and holds a reload while a call is on', async () => {
     const calls = fakeCalls();
     const h = start({ chats: [chat(C1, 'Minh')], calls });
     await flush();
@@ -7700,7 +7710,7 @@ describe('call lines (mockups 29 and 30)', () => {
     expect(h.busy()).toBe(true);
   });
 
-  it('shows a call as the last thing in the list, a missed one in red', async () => {
+  it('CAL-7: shows a call as the last thing in the list, a missed one in red', async () => {
     const missed = callMsg(4, 'minh', 'missed');
     start({ chats: [chat(C1, 'Minh', { lastSeq: 4, unread: 1, lastMessage: { seq: 4, body: '', createdAt: missed.createdAt, sender: missed.sender, call: missed.notice!.call } })] });
     await flush();
@@ -7737,7 +7747,7 @@ describe('chat: voice messages', () => {
   const bar = () => root.querySelector<HTMLElement>('[data-recording]');
   const tick = (h: Harness, times = 1) => { for (let i = 0; i < times; i++) h.timers.filter((t) => t.live && t.ms === 1000).at(-1)!.fn(); };
 
-  it('offers the microphone in the send button’s place while there is nothing to send, and the send button once there are words', async () => {
+  it('MSG-48: offers the microphone in the send button’s place while there is nothing to send, and the send button once there are words', async () => {
     open(vi.fn());
     await flush();
     expect(mic()!.getAttribute('aria-label')).toBe('Ghi âm tin nhắn thoại');
@@ -7751,7 +7761,7 @@ describe('chat: voice messages', () => {
     expect(mic()).not.toBeNull();
   });
 
-  it('has no microphone where this browser cannot record', async () => {
+  it('MSG-48: has no microphone where this browser cannot record', async () => {
     open(undefined);
     await flush();
     expect(mic()).toBeNull();
@@ -7847,7 +7857,7 @@ describe('chat: voice messages', () => {
     expect(bar()).toBeNull();
   });
 
-  it('says in words when the microphone is not allowed', async () => {
+  it('MSG-48: says in words when the microphone is not allowed', async () => {
     open(vi.fn(async () => 'denied' as const));
     await flush();
     mic()!.click();
@@ -7856,7 +7866,7 @@ describe('chat: voice messages', () => {
     expect(text(root)).toContain('Gom chưa được dùng micrô');
   });
 
-  it('says in words when this browser cannot record', async () => {
+  it('MSG-48: says in words when this browser cannot record', async () => {
     open(vi.fn(async () => 'unsupported' as const));
     await flush();
     mic()!.click();
@@ -7864,7 +7874,7 @@ describe('chat: voice messages', () => {
     expect(text(root)).toContain('Trình duyệt này không ghi âm được.');
   });
 
-  it('keeps a voice message that failed to go up in the tray, to try again, and sends it once it is up', async () => {
+  it('MSG-48: keeps a voice message that failed to go up in the tray, to try again, and sends it once it is up', async () => {
     const upload = vi.fn().mockResolvedValueOnce(fail('too_large', 413)).mockResolvedValueOnce(ok(voiceAtt('v1')));
     const send = vi.fn(async (c: string, clientId: string, body: string) => ok({ ...msg(1, 'mom', body, at(10), c), clientId }));
     open(vi.fn(async () => recorder()), { upload, send });
@@ -7981,7 +7991,7 @@ describe('chat: a one-to-one chat\'s information has the group\'s look', () => {
   beforeEach(() => { try { localStorage.setItem('gom-info', '1'); } catch { /* nothing to set */ } });
   afterEach(() => { try { localStorage.removeItem('gom-info'); } catch { /* nothing to clear */ } });
 
-  it('shows the picture, the name and the Gom ID, three round actions, then the rows Pictures and files and Disappearing messages', async () => {
+  it('MSG-58: shows the picture, the name and the Gom ID, three round actions, then the rows Pictures and files and Disappearing messages', async () => {
     start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh', { disappearSeconds: 3600 })], history: { [C1]: [msg(1, 'minh')] } });
     await flush();
     expect(panel().querySelector('[data-info-top] h2')!.textContent).toBe('Minh');
@@ -7993,7 +8003,7 @@ describe('chat: a one-to-one chat\'s information has the group\'s look', () => {
     expect(panel().querySelector('.hint')).toBeNull();
   });
 
-  it('opens a row inside the panel with a back arrow, and the back arrow returns to the rows', async () => {
+  it('MSG-58: opens a row inside the panel with a back arrow, and the back arrow returns to the rows', async () => {
     start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [msg(1, 'minh')] } });
     await flush();
     await openRow('disappear');
@@ -8004,6 +8014,7 @@ describe('chat: a one-to-one chat\'s information has the group\'s look', () => {
     expect(panel().querySelector('[data-group-rows]')).not.toBeNull();
   });
 
+  // no requirement: how the page redraws
   it('draws each view of the panel in a wrapper of its own, so a view that changes fades in as a new one', async () => {
     start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [msg(1, 'minh')] } });
     await flush();
@@ -8017,14 +8028,14 @@ describe('chat: a one-to-one chat\'s information has the group\'s look', () => {
     expect(panel().querySelector('.info-view')).not.toBe(media);
   });
 
-  it('gives the announcement channel the same look with only pictures and files', async () => {
+  it('GRP-16: gives the announcement channel the same look with only pictures and files', async () => {
     start({ path: `/c/${A}`, chats: [chat(A, 'Thông báo', { kind: 'announce', peer: null })], history: { [A]: [msg(1, 'minh', 'xin chào', at(10, 1), A)] } });
     await flush();
     expect([...panel().querySelectorAll('[data-group-rows] [data-group-row]')].map((r) => r.getAttribute('data-group-row'))).toEqual(['media']);
     expect([...panel().querySelectorAll('.info-actions .btn')].map((b) => b.getAttribute('aria-label'))).toEqual(['Tìm tin nhắn', 'Tắt thông báo']);
   });
 
-  it('ends a friend\'s rows with a red Chặn row, as a group\'s end with Rời nhóm: one list, no separate foot', async () => {
+  it('MSG-58: ends a friend\'s rows with a red Chặn row, as a group\'s end with Rời nhóm: one list, no separate foot', async () => {
     start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [msg(1, 'minh')] }, api: { person: vi.fn(async () => ok({ id: 'u-minh', displayName: 'Minh', gomId: 'minh', friend: 'friends', commonGroups: [] })) } });
     await flush();
     root.querySelector<HTMLButtonElement>('[data-info-page-open]')!.click();
@@ -8055,7 +8066,7 @@ describe('chat: the announcements', () => {
   });
   const menuOf = async (id: string) => { root.querySelector<HTMLButtonElement>(`[data-msg="${id}"] button[data-menu]`)!.click(); await flush(); };
 
-  it('is named in the list by the reader’s language, with a megaphone, and its preview names nobody', async () => {
+  it('GRP-16: is named in the list by the reader’s language, with a megaphone, and its preview names nobody', async () => {
     open('member', '/');
     await flush();
     const row = root.querySelector(`[data-chat="${A}"]`)!;
@@ -8065,13 +8076,13 @@ describe('chat: the announcements', () => {
     expect(root.querySelector(`[data-chat="${A}"] .badge`)!.textContent).toBe('2');
   });
 
-  it('names nobody in the preview, not even the owner\u2019s own "Bạn:"', async () => {
+  it('GRP-16: names nobody in the preview, not even the owner\u2019s own "Bạn:"', async () => {
     start({ path: '/', chats: [news({ lastMessage: { seq: 2, body: 'Tôi đã đăng', createdAt: at(9, 2), sender: { id: 'u-owner', displayName: 'Chủ Gom' } } })], api: { me: vi.fn(async () => ok(owner)) } });
     await flush();
     expect(text(root.querySelector(`[data-chat="${A}"] .pv`)!)).toBe('Tôi đã đăng');
   });
 
-  it('offers mute and mark-unread in its menu, and no pin, hide or delete', async () => {
+  it('GRP-16: offers mute and mark-unread in its menu, and no pin, hide or delete', async () => {
     open('member', '/');
     await flush();
     root.querySelector<HTMLButtonElement>(`[data-row-menu="${A}"]`)!.click();
@@ -8113,7 +8124,7 @@ describe('chat: the announcements', () => {
     expect(root.querySelector('button[data-pin], button[data-unpin]')).toBeNull();
   });
 
-  it('lets the owner pin there', async () => {
+  it('GRP-16: lets the owner pin there', async () => {
     open('owner');
     await flush();
     await menuOf('n1');
@@ -8121,7 +8132,7 @@ describe('chat: the announcements', () => {
     expect(root.querySelector('button[data-reply]')).toBeNull();
   });
 
-  it('has no look or disappearing setting in its information, and no swipe arrow on a phone', async () => {
+  it('GRP-16: has no look or disappearing setting in its information, and no swipe arrow on a phone', async () => {
     const h = open('member');
     h.coarse.value = true;
     await flush();
@@ -8135,7 +8146,7 @@ describe('chat: the announcements', () => {
     expect(root.querySelector('.swipe-ico')).toBeNull();
   });
 
-  it('is not typed in: the owner typing sends nothing', async () => {
+  it('GRP-16: is not typed in: the owner typing sends nothing', async () => {
     const h = open('owner');
     await flush();
     const field = root.querySelector<HTMLTextAreaElement>('.composer textarea')!;
@@ -8205,7 +8216,7 @@ describe('chat: sharing into Gom (the app)', () => {
     expect(h.live.start).toHaveBeenCalledOnce();   // no send: the message is the person's to send
   });
 
-  it('cuts shared words to what a message takes, so the field is never over its limit', async () => {
+  it('PLT-10: cuts shared words to what a message takes, so the field is never over its limit', async () => {
     const a = app();
     start({ chats: [chat(C1, 'Minh')], shares: a.shares });
     await flush();
@@ -8237,7 +8248,7 @@ describe('chat: sharing into Gom (the app)', () => {
     expect(root.querySelectorAll('[data-tray-item]')).toHaveLength(1);
   });
 
-  it('says how many files could not be read, and still opens the conversation with the rest', async () => {
+  it('PLT-10: says how many files could not be read, and still opens the conversation with the rest', async () => {
     const a = app();
     vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 404 })));
     const h = start({ chats: [chat(C1, 'Minh')], shares: a.shares });
@@ -8410,7 +8421,7 @@ describe('chat: what has reached you and what you have read', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it('asks from before the gap again when the server said to slow down', async () => {
+  it('DLV-7: asks from before the gap again when the server said to slow down', async () => {
     const h = await opened();
     h.handlers().event(C1, created(msg(5, 'minh')));
     expect(h.live.sync).toHaveBeenLastCalledWith(C1, 1);
@@ -8473,7 +8484,7 @@ describe('chat: small comforts', () => {
   };
   const escape = (el: HTMLElement) => { el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); };
 
-  it('pressing the send button leaves the focus in the message field, so a phone keeps its keyboard', async () => {
+  it('MSG-18: pressing the send button leaves the focus in the message field, so a phone keeps its keyboard', async () => {
     await setup();
     compose('chào');
     await flush();
@@ -8482,7 +8493,7 @@ describe('chat: small comforts', () => {
     expect(down.defaultPrevented).toBe(true);
   });
 
-  it('the microphone that takes the send button’s place ignores a tap for half a second, so a double tap does not record', async () => {
+  it('MSG-48: the microphone that takes the send button’s place ignores a tap for half a second, so a double tap does not record', async () => {
     const recordVoice = vi.fn(async () => 'denied' as const);
     const { h } = await setup({}, recordVoice);
     const mic = () => root.querySelector<HTMLButtonElement>('.composer [data-voice]')!;
@@ -8499,7 +8510,7 @@ describe('chat: small comforts', () => {
     expect(recordVoice).toHaveBeenCalledOnce();
   });
 
-  it('Escape takes back an answer being written, keeping the words', async () => {
+  it('MSG-12: Escape takes back an answer being written, keeping the words', async () => {
     const { field } = await setup();
     root.querySelector<HTMLButtonElement>('button[data-reply], button[data-quick-reply]')!.click();
     await flush();
@@ -8511,7 +8522,7 @@ describe('chat: small comforts', () => {
     expect(field().value).toBe('đang viết');
   });
 
-  it('the list menu comes in groups that belong together', async () => {
+  it('MSG-59: the list menu comes in groups that belong together', async () => {
     start({ chats: [chat(C1, 'Minh')] });
     await flush();
     rows()[0]!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
@@ -8529,7 +8540,7 @@ describe('chat: small comforts', () => {
 describe('chat: the up arrow', () => {
   const up = async () => { root.querySelector('textarea')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true })); await flush(); };
 
-  it('in an empty field opens your last message to change it', async () => {
+  it('MSG-11: in an empty field opens your last message to change it', async () => {
     start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [msg(1, 'mom', 'câu của mẹ'), msg(2, 'minh', 'câu của Minh')] } });
     await flush();
     await up();
@@ -8537,7 +8548,7 @@ describe('chat: the up arrow', () => {
     expect(root.querySelector('textarea')!.value).toBe('câu của mẹ');
   });
 
-  it('does nothing with words in the field, or on a phone', async () => {
+  it('MSG-11: does nothing with words in the field, or on a phone', async () => {
     const h = start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [msg(1, 'mom', 'câu của mẹ')] } });
     await flush();
     compose('đang viết');
@@ -8609,7 +8620,7 @@ describe('chat: the desktop app announces new messages', () => {
     expect(d.notes).toEqual([{ c: C1, title: 'Minh', body: 'ăn cơm chưa con?' }]);
   });
 
-  it('says the sender\'s name before the words in a group', async () => {
+  it('NOT-2: says the sender\'s name before the words in a group', async () => {
     const d = fakeDesktop();
     const h = start({ path: '/', chats: [chat(C1, 'Gia đình', { kind: 'group', title: 'Gia đình', peer: null })], desktop: d.desktop });
     await flush();
@@ -8673,7 +8684,7 @@ describe('chat: the desktop app announces new messages', () => {
     expect(hidden.notes).toEqual([{ c: C1, title: 'Minh', body: 'Tin nhắn mới' }]);
   });
 
-  it('counts the unread messages of conversations that are not muted for the badge', async () => {
+  it('NOT-6: counts the unread messages of conversations that are not muted for the badge', async () => {
     const d = fakeDesktop();
     const h = start({ path: '/', chats: [chat(C1, 'Minh', { unread: 3 }), chat(C2, 'Bố', { unread: 5, muted: true })], desktop: d.desktop });
     await flush();
@@ -8695,7 +8706,7 @@ describe('chat: the desktop app announces new messages', () => {
     expect(h.nav.push).toHaveBeenCalledWith(`/c/${C2}`);
   });
 
-  it('is as it was without the desktop app', async () => {
+  it('PLT-12: is as it was without the desktop app', async () => {
     const h = start({ path: '/', chats: [chat(C1, 'Minh')] });
     await flush();
     expect(() => h.handlers().event(C1, created(msg(1, 'minh', 'bình thường')))).not.toThrow();

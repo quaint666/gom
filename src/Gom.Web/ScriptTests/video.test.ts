@@ -10,13 +10,13 @@ describe('the size a video is sent at', () => {
     expect(fitted(640, 360)).toEqual({ width: 640, height: 360 });
   });
 
-  it('lets the shorter side decide for a squarer video, and keeps every side even', () => {
+  it('MED-9: lets the shorter side decide for a squarer video, and keeps every side even', () => {
     expect(fitted(4000, 3000)).toEqual({ width: 960, height: 720 });
     expect(fitted(1440, 1440)).toEqual({ width: 720, height: 720 });
     expect(fitted(853, 479)).toEqual({ width: 854, height: 480 });
   });
 
-  it('fits 480p when asked', () => {
+  it('MED-9: fits 480p when asked', () => {
     expect(fitted(1920, 1080, 480)).toEqual({ width: 854, height: 480 });
     expect(fitted(1080, 1920, 480)).toEqual({ width: 480, height: 854 });
   });
@@ -36,11 +36,11 @@ describe('fitting a video into the limit', () => {
     expect(videoPlan(1920, 1080, 600, limit, true)).toBeNull();
   });
 
-  it('leaves the sound\'s share to the pictures when there is no sound', () => {
+  it('MED-9: leaves the sound\'s share to the pictures when there is no sound', () => {
     expect(videoPlan(1920, 1080, 600, limit, false)).toEqual({ width: 854, height: 480, bitrate: 566_231 });
   });
 
-  it('says how long a video with sound may be', () => {
+  it('MED-9: says how long a video with sound may be', () => {
     expect(longestVideo(limit)).toBe(517);
     expect(videoPlan(1920, 1080, 517, limit, true)).not.toBeNull();
     expect(videoPlan(1920, 1080, 519, limit, true)).toBeNull();
@@ -48,7 +48,7 @@ describe('fitting a video into the limit', () => {
 });
 
 describe('a video in words', () => {
-  it('says how long it plays as a player does', () => {
+  it('MED-10: says how long it plays as a player does', () => {
     expect(playLength(42_000)).toBe('0:42');
     expect(playLength(61_500)).toBe('1:02');
     expect(playLength(3_723_000)).toBe('1:02:03');
@@ -56,7 +56,7 @@ describe('a video in words', () => {
     expect(playLength(null)).toBe('');
   });
 
-  it('knows a video by its type, or by its name when the device gives no type', () => {
+  it('MED-9: knows a video by its type, or by its name when the device gives no type', () => {
     expect(isVideoFile(new File([], 'a', { type: 'video/mp4' }))).toBe(true);
     expect(isVideoFile(new File([], 'IMG_0001.MOV'))).toBe(true);
     expect(isVideoFile(new File([], 'a.jpg', { type: 'image/jpeg' }))).toBe(false);

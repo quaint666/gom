@@ -18,7 +18,7 @@ describe('my stickers', () => {
     expect(root.querySelector('[data-new-pack]')).not.toBeNull();
   });
 
-  it('lists the packs you made, the ones you saved, and the standard ones you hid, with how many more you can make', async () => {
+  it('MED-16: lists the packs you made, the ones you saved, and the standard ones you hid, with how many more you can make', async () => {
     const saved = pack({ id: 'p2', name: 'Bữa cơm', mine: false, saved: true, maker: 'Chị Hai', stickers: [{ id: 's2', code: 'c-1f8fad5bd9cb469fa16570867728950e' }] });
     const hidden = pack({ id: 'p3', name: 'Nhà mình', mine: false, standard: true, hidden: true, maker: 'Bí Nhà' });
     const stickerPacks = vi.fn(async () => ok([pack(), saved, hidden]));
@@ -63,7 +63,7 @@ describe('my stickers', () => {
     expect(text(root.querySelector('[data-pack-told]')!)).toContain('Chủ Gom cũng xem được mọi bộ');
   });
 
-  it('says why a picture was turned away', async () => {
+  it('MED-16: says why a picture was turned away', async () => {
     mount(api({ stickerPacks: vi.fn(async () => ok([pack()])), addSticker: vi.fn(async () => fail('pack_full', 400)) }), 'p1');
     await flush(); await flush();
     const input = root.querySelector<HTMLInputElement>('[data-add-stickers] input')!;
@@ -73,7 +73,7 @@ describe('my stickers', () => {
     expect(text(root)).toContain('Bộ này đã đủ 100 nhãn dán.');
   });
 
-  it('opens the pack asked for, takes a sticker out, renames it on Done, and deletes it only after asking', async () => {
+  it('MED-16: opens the pack asked for, takes a sticker out, renames it on Done, and deletes it only after asking', async () => {
     const deleteSticker = vi.fn(async () => ok(undefined));
     const renameStickerPack = vi.fn(async () => ok(undefined));
     const deleteStickerPack = vi.fn(async () => ok(undefined));
@@ -99,7 +99,7 @@ describe('my stickers', () => {
     expect(deleteStickerPack).toHaveBeenCalledWith('p1');
   });
 
-  it('stops making packs at the limit', async () => {
+  it('MED-16: stops making packs at the limit', async () => {
     const full = Array.from({ length: 10 }, (_, i) => pack({ id: `p${i}`, name: `Bộ ${i}` }));
     mount(api({ stickerPacks: vi.fn(async () => ok(full)) }));
     await flush(); await flush();

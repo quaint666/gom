@@ -28,6 +28,7 @@ function fakePusher(over: Partial<{ support: PushSupport; permission: Notificati
 describe('api: notifications', () => {
   const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
+  // no requirement: how the page reads and writes what goes to the server or an app
   it('reads the key and the state with GET, registers with PUT and forgets with DELETE', async () => {
     const fetchFn = vi.fn(async (_u: string, init?: RequestInit) => (init?.method === 'GET' ? json({ key: 'K', subscribed: false, level: 'name' }) : new Response(null, { status: 204 })));
     const api = createApi(fetchFn as unknown as typeof fetch);
@@ -51,7 +52,7 @@ describe('settings: notifications', () => {
     await flush();
   };
 
-  it('shows nothing when the server has push off', async () => {
+  it('NOT-8: shows nothing when the server has push off', async () => {
     mountSettings(root, api({ pushState: vi.fn(async () => fail('unknown', 404)) }), vi.fn(), undefined, fakePusher());
     await flush();
     expect(card()).toBeNull();
@@ -77,7 +78,7 @@ describe('settings: notifications', () => {
     expect(text(root.querySelector('[data-push-preview]')!)).toContain('ăn cơm chưa con?');   // what the lock screen will show
   });
 
-  it('says so and registers nothing when the person does not allow it, or the browser fails', async () => {
+  it('UX-4: says so and registers nothing when the person does not allow it, or the browser fails', async () => {
     for (const [answer, words] of [['denied', 'chưa cho phép'], ['failed', 'Không bật được'], ['no-service', 'không có dịch vụ thông báo đẩy']] as const) {
       const a = api();
       mountSettings(root, a, vi.fn(), undefined, fakePusher({ subscribe: async () => answer }));
@@ -89,7 +90,7 @@ describe('settings: notifications', () => {
     }
   });
 
-  it('turns notifications off on both sides', async () => {
+  it('NOT-7: turns notifications off on both sides', async () => {
     const a = api({ pushState: state(true) });
     const p = fakePusher();
     mountSettings(root, a, vi.fn(), undefined, p);
@@ -101,7 +102,7 @@ describe('settings: notifications', () => {
     expect(root.querySelector('[data-push-level]')).toBeNull();
   });
 
-  it('changes how much a notification says, for this device (one registered before words were offered keeps "name")', async () => {
+  it('NOT-2: changes how much a notification says, for this device (one registered before words were offered keeps "name")', async () => {
     const a = api({ pushState: state(true, 'name') });
     mountSettings(root, a, vi.fn(), undefined, fakePusher());
     await flush();
@@ -113,7 +114,7 @@ describe('settings: notifications', () => {
     expect(text(root.querySelector('[data-push-preview]')!)).toContain('GomTin nhắn mới');   // the preview follows the choice
   });
 
-  it('says to turn it on again when the browser no longer has the subscription', async () => {
+  it('NOT-1: says to turn it on again when the browser no longer has the subscription', async () => {
     const a = api({ pushState: state(true) });
     mountSettings(root, a, vi.fn(), undefined, fakePusher({ current: async () => null }));
     await flush();
@@ -172,13 +173,13 @@ describe('the device: what it can do', () => {
     expect(await refused('Registration failed - permission denied')).toBe('failed');
   });
 
-  it('needs the Home Screen on an iPhone or iPad until opened from there', () => {
+  it('NOT-15: needs the Home Screen on an iPhone or iPad until opened from there', () => {
     expect(createPusher(win('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)')).support()).toBe('needs-home-screen');
     expect(createPusher(win('Mozilla/5.0 (Macintosh)', { platform: 'MacIntel', maxTouchPoints: 5 })).support()).toBe('needs-home-screen');
     expect(createPusher(win('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', {}, true)).support()).toBe('ok');
   });
 
-  it('subscribes with the server key, dropping an old subscription made with another key, and keeping one made with this key', async () => {
+  it('NOT-8: subscribes with the server key, dropping an old subscription made with another key, and keeping one made with this key', async () => {
     const key = 'AQID';   // the bytes 1, 2, 3
     const made = { toJSON: () => SUB };
     const run = async (oldKey: number[] | null) => {
@@ -198,7 +199,7 @@ describe('the device: what it can do', () => {
     expect(await run(null)).toBe(0);
   });
 
-  it('is ok on Android, and cannot without push support', () => {
+  it('NOT-15: is ok on Android, and cannot without push support', () => {
     expect(createPusher(win('Mozilla/5.0 (Linux; Android 15)')).support()).toBe('ok');
     const bare = { ...win('Mozilla/5.0 (Linux; Android 15)'), PushManager: undefined } as Record<string, unknown>;
     delete bare['PushManager'];
@@ -244,7 +245,7 @@ function worker(windows: Array<{ url: string; focus: () => Promise<unknown>; nav
 describe('service worker: notifications', () => {
   const C = '3f2b8c1e-0000-4000-8000-000000000001';
 
-  it('shows what the server wrote, one per conversation, opening that conversation', async () => {
+  it('NOT-9: shows what the server wrote, one per conversation, opening that conversation', async () => {
     const w = worker();
     await w.fire('push', { data: { json: () => ({ c: C, title: 'Nhà mình', body: 'Minh: Đã gửi 2 ảnh' }) } });
     expect(w.shown).toEqual([{ title: 'Nhà mình', options: expect.objectContaining({ body: 'Minh: Đã gửi 2 ảnh', tag: C, renotify: true, data: { url: `/c/${C}` } }) }]);
@@ -270,7 +271,7 @@ describe('service worker: notifications', () => {
     expect(asked.map(([url, init]) => [url, init?.method, init?.body])).toEqual([[`/api/conversations/${C}/delivered`, 'POST', '{"seq":7}']]);
   });
 
-  it('leaves nothing on screen, and makes no sound, for the conversation you are looking at', async () => {
+  it('NOT-9: leaves nothing on screen, and makes no sound, for the conversation you are looking at', async () => {
     const looking = { url: `https://gom.test/c/${C}`, focus: async () => null, focused: true, visibilityState: 'visible' };
     const w = worker([looking]);
     const shows = vi.spyOn(w.registration, 'showNotification');
@@ -281,7 +282,7 @@ describe('service worker: notifications', () => {
     expect(w.shown).toEqual([]);
   });
 
-  it('notifies as usual when the window is behind, hidden, or on another conversation', async () => {
+  it('NOT-9: notifies as usual when the window is behind, hidden, or on another conversation', async () => {
     const at = (url: string, focused: boolean, visibilityState: string) => ({ url, focus: async () => null, focused, visibilityState });
     for (const window of [at(`https://gom.test/c/${C}`, false, 'visible'), at(`https://gom.test/c/${C}`, true, 'hidden'), at('https://gom.test/', true, 'visible')]) {
       const w = worker([window]);
@@ -326,7 +327,7 @@ describe('service worker: no connection', () => {
     }
   });
 
-  it('asks once more, quickly, for a page that fails or is answered "away" the first time, and shows the "no connection" page only when the second try fails too', async () => {
+  it('PLT-4: asks once more, quickly, for a page that fails or is answered "away" the first time, and shows the "no connection" page only when the second try fails too', async () => {
     const page = new Response('the page');
     let calls = 0;
     expect(await worker([], async () => { calls++; if (calls === 1) throw new TypeError('reset'); return page; }).answer(PAGE)).toBe(page);
@@ -354,7 +355,7 @@ describe('service worker: no connection', () => {
     expect(await w.answer(request({}))).toBe('kept /offline.html');
   });
 
-  it('does not ask again for a page that hung: it had its 8 seconds', async () => {
+  it('PLT-4: does not ask again for a page that hung: it had its 8 seconds', async () => {
     vi.useFakeTimers();
     try {
       let calls = 0;
@@ -366,7 +367,7 @@ describe('service worker: no connection', () => {
     } finally { vi.useRealTimers(); }
   });
 
-  it('tells the "no connection" page why it was given, when asked', async () => {
+  it('PLT-5: tells the "no connection" page why it was given, when asked', async () => {
     const w = worker([], async () => new Response('Cloudflare', { status: 530 }));
     await w.answer(PAGE);
     const said: unknown[] = [];
@@ -379,7 +380,7 @@ describe('service worker: no connection', () => {
     expect(again).toEqual([{ why: 'the request failed (TypeError)' }]);
   });
 
-  it('stops waiting for a page that hangs, and gives the "no connection" page after 8 seconds', async () => {
+  it('PLT-4: stops waiting for a page that hangs, and gives the "no connection" page after 8 seconds', async () => {
     vi.useFakeTimers();
     try {
       let settled: unknown = 'waiting';
@@ -391,7 +392,7 @@ describe('service worker: no connection', () => {
     } finally { vi.useRealTimers(); }
   });
 
-  it('gives a stored copy of a file after 3 seconds of a hanging network, and keeps waiting for a file it has no copy of', async () => {
+  it('PLT-4: gives a stored copy of a file after 3 seconds of a hanging network, and keeps waiting for a file it has no copy of', async () => {
     vi.useFakeTimers();
     try {
       const CSS = 'https://gom.test/css/gom.css';
@@ -481,7 +482,7 @@ describe('the "no connection" page', () => {
     expect(location.reload).not.toHaveBeenCalled();
   });
 
-  it('keeps waiting when the server answers that it is away (502, 503, 504, 530), and reloads on any other answer', async () => {
+  it('PLT-5: keeps waiting when the server answers that it is away (502, 503, 504, 530), and reloads on any other answer', async () => {
     for (const away of [502, 503, 504, 530]) {
       const { location } = run({ fetchFn: async () => ({ status: away }) });
       await vi.advanceTimersByTimeAsync(1600);
@@ -495,21 +496,21 @@ describe('the "no connection" page', () => {
     }
   });
 
-  it('picks its language as the pages do: the remembered choice, else English for an English browser and Vietnamese for any other', () => {
+  it('PLT-5: picks its language as the pages do: the remembered choice, else English for an English browser and Vietnamese for any other', () => {
     for (const [stored, browser] of [[null, 'en-US'], [null, 'en'], [null, 'vi-VN'], [null, 'fr-FR'], ['vi', 'en-US'], ['en', 'vi-VN'], ['xx', 'en-US'], ['xx', 'vi']] as const) {
       run({ stored, browser });
       expect(document.documentElement.lang, `${stored} ${browser}`).toBe(chosenLanguage(() => stored, browser));
     }
   });
 
-  it('has words for every language the pages offer, so a new language cannot be added without them', () => {
+  it('PLT-5: has words for every language the pages offer, so a new language cannot be added without them', () => {
     for (const [code] of LANGUAGES) {
       run({ stored: code, browser: 'fr-FR' });
       expect(document.documentElement.lang, code).toBe(code);
     }
   });
 
-  it('says its words in Vietnamese for a Vietnamese choice, in the status line, the button and the title too', () => {
+  it('PLT-5: says its words in Vietnamese for a Vietnamese choice, in the status line, the button and the title too', () => {
     run({ stored: 'vi' });
     expect(status()).toBe('Tự thử lại sau 1 giây');
     expect(document.querySelector('[data-retry]')!.textContent).toBe('Thử lại');
@@ -517,7 +518,7 @@ describe('the "no connection" page', () => {
     expect(document.title).toBe('Gom: mất kết nối');
   });
 
-  it('has a button for the other language that changes the page at once, keeps counting, and is remembered for the pages (the same key)', () => {
+  it('PLT-5: has a button for the other language that changes the page at once, keeps counting, and is remembered for the pages (the same key)', () => {
     const { store } = run({ browser: 'en-US' });
     expect(document.querySelector('[data-language]')!.textContent).toBe('Tiếng Việt');
     (document.querySelector('[data-language]') as HTMLElement).click();
@@ -531,7 +532,7 @@ describe('the "no connection" page', () => {
     expect(status()).toMatch(/^Trying again in \d+ s$/);
   });
 
-  it('is English in offline.html itself (a browser without the script), the same words as the script\'s English', () => {
+  it('PLT-5: is English in offline.html itself (a browser without the script), the same words as the script\'s English', () => {
     const page = new DOMParser().parseFromString(offlineHtml, 'text/html');
     for (const script of page.querySelectorAll('script')) script.remove();   // the script is run by the test itself
     document.body.replaceChildren(...page.body.childNodes);
@@ -551,7 +552,7 @@ describe('service worker: a message taken back', () => {
   const words = (m: string, body: string) => ({ data: { json: () => ({ c: C, m, title: 'Minh', body }) } });
   const recalled = (m: string) => ({ data: { json: () => ({ c: C, m, title: 'Minh', body: 'Tin nhắn đã được thu hồi', recalled: true }) } });
 
-  it('keeps the message id with its notification', async () => {
+  it('NOT-5: keeps the message id with its notification', async () => {
     const w = worker();
     await w.fire('push', words(M1, 'mật khẩu wifi là 1234'));
     expect(w.shown[0]!.options['data']).toEqual({ url: `/c/${C}`, m: M1 });
@@ -564,7 +565,7 @@ describe('service worker: a message taken back', () => {
     expect(w.shown[1]).toEqual({ title: 'Minh', options: expect.objectContaining({ body: 'Tin nhắn đã được thu hồi', tag: C, renotify: false, silent: true }) });
   });
 
-  it('leaves a newer message\'s notification as it is, shown again without a sound', async () => {
+  it('NOT-5: leaves a newer message\'s notification as it is, shown again without a sound', async () => {
     const w = worker();
     await w.fire('push', words(M1, 'cũ'));
     await w.fire('push', words(M2, 'mới hơn'));
@@ -572,7 +573,7 @@ describe('service worker: a message taken back', () => {
     expect(w.shown[2]).toEqual({ title: 'Minh', options: expect.objectContaining({ body: 'mới hơn', tag: C, silent: true, renotify: false, data: { url: `/c/${C}`, m: M2 } }) });
   });
 
-  it('with nothing shown for the conversation, still shows something, quietly', async () => {
+  it('NOT-5: with nothing shown for the conversation, still shows something, quietly', async () => {
     const w = worker();
     await w.fire('push', recalled(M1));
     expect(w.shown).toEqual([{ title: 'Minh', options: expect.objectContaining({ body: 'Tin nhắn đã được thu hồi', silent: true, renotify: false }) }]);

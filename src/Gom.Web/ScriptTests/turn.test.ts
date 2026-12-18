@@ -22,14 +22,14 @@ afterEach(() => {
 });
 
 describe('screenTurner', () => {
-  it('is absent where the page cannot go full screen or cannot lock', () => {
+  it('CAL-24: is absent where the page cannot go full screen or cannot lock', () => {
     expect(screenTurner()).toBeUndefined();   // jsdom: neither
     browser();
     vi.stubGlobal('screen', { orientation: {} });
     expect(screenTurner()).toBeUndefined();
   });
 
-  it('goes full screen, then locks', async () => {
+  it('CAL-24: goes full screen, then locks', async () => {
     const b = browser();
     await screenTurner()!.lock('landscape');
     expect(b.enter).toHaveBeenCalledTimes(1);
@@ -38,13 +38,13 @@ describe('screenTurner', () => {
     expect(b.enter).toHaveBeenCalledTimes(1);   // full screen already
   });
 
-  it('leaves full screen again when the lock is refused', async () => {
+  it('CAL-24: leaves full screen again when the lock is refused', async () => {
     const b = browser({ lock: async () => { throw new Error('NotSupportedError'); } });
     await screenTurner()!.lock('landscape');
     expect(b.exit).toHaveBeenCalledTimes(1);
   });
 
-  it('lets go of the lock and full screen', async () => {
+  it('CAL-24: lets go of the lock and full screen', async () => {
     const b = browser();
     const turner = screenTurner()!;
     await turner.lock('landscape');
@@ -53,7 +53,7 @@ describe('screenTurner', () => {
     expect(b.exit).toHaveBeenCalledTimes(1);
   });
 
-  it('does not lock when let go while full screen was still coming', async () => {
+  it('CAL-24: does not lock when let go while full screen was still coming', async () => {
     let arrive: () => void = () => undefined;
     const b = browser({ enter: () => new Promise<void>((resolve) => { arrive = () => { b.state.full = document.documentElement; resolve(); }; }) });
     const turner = screenTurner()!;

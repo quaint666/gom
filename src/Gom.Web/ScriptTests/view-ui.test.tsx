@@ -41,7 +41,7 @@ describe('the fields', () => {
     expect(text(root.querySelector('.hint')!)).toBe('3 đến 20');
   });
 
-  it('the code field takes digits, offers the one-time code, and passes what is typed on', () => {
+  it('ACC-11: the code field takes digits, offers the one-time code, and passes what is typed on', () => {
     const typed: string[] = [];
     draw(<CodeField value="" onInput={(v) => typed.push(v)} hint="6 chữ số" />);
     const input = root.querySelector('input')!;
@@ -55,7 +55,7 @@ describe('the fields', () => {
 });
 
 describe('a choice among two or three', () => {
-  it('shows the chosen one lit and passes the other on when it is picked', () => {
+  it('UX-16: shows the chosen one lit and passes the other on when it is picked', () => {
     const picked: string[] = [];
     draw(<Segmented name="s" label="L" value="a" options={[['a', 'A'], ['b', 'B']] as const} onChange={(v) => picked.push(v)} />);
     expect(root.querySelector('[role="radiogroup"]')!.getAttribute('aria-label')).toBe('L');
@@ -69,7 +69,7 @@ describe('a choice among two or three', () => {
 describe('the language choice', () => {
   const langs = [['vi', 'Tiếng Việt'], ['en', 'English']] as const;
 
-  it('with two languages it is a switch, with more it is the picker', () => {
+  it('ACC-14: with two languages it is a switch, with more it is the picker', () => {
     draw(<LanguageChoice languages={langs} current="vi" onChange={() => {}} />);
     expect(root.querySelector('[role="radiogroup"]')).not.toBeNull();
     expect(root.querySelector('[data-picker]')).toBeNull();
@@ -94,7 +94,7 @@ describe('the language choice', () => {
     localStorage.clear();
   });
 
-  it('with the picker, the chosen one is passed on as its code', () => {
+  it('ACC-14: with the picker, the chosen one is passed on as its code', () => {
     const picked: string[] = [];
     const four = [...langs, ['fr', 'Français'], ['de', 'Deutsch']] as never;
     draw(<LanguageChoice languages={four} current="vi" onChange={(v) => picked.push(v)} />);
@@ -107,7 +107,7 @@ describe('a choice among many (the picker)', () => {
   const options = [['', 'Không'], ['a', 'Ánh'], ['b', 'Bảo'], ['c', 'Cúc'], ['d', 'Đào'], ['e', 'Em']] as const;
   const sheet = () => root.querySelector<HTMLDialogElement>('[data-picker-sheet]')!;
 
-  it('shows what is chosen on the row, opens the sheet from it, and a tap on an option closes it and passes the choice on', () => {
+  it('UX-16: shows what is chosen on the row, opens the sheet from it, and a tap on an option closes it and passes the choice on', () => {
     const picked: string[] = [];
     draw(<Picker id="p" label="Chọn" value="b" options={options} onChange={(v) => picked.push(v)} />);
     expect(text(root.querySelector('[data-picker-open]')!)).toBe('Bảo');
@@ -120,7 +120,7 @@ describe('a choice among many (the picker)', () => {
     expect(picked).toEqual(['c']);
   });
 
-  it('the option already chosen closes the sheet and changes nothing', () => {
+  it('UX-16: the option already chosen closes the sheet and changes nothing', () => {
     const picked: string[] = [];
     draw(<Picker id="p" label="Chọn" value="b" options={options} onChange={(v) => picked.push(v)} />);
     root.querySelector<HTMLButtonElement>('[data-picker-open]')!.click();
@@ -129,12 +129,12 @@ describe('a choice among many (the picker)', () => {
     expect(picked).toEqual([]);
   });
 
-  it('a value that is no option shows an empty row', () => {
+  it('UX-16: a value that is no option shows an empty row', () => {
     draw(<Picker id="p" label="Chọn" value="zzz" options={options} onChange={() => {}} />);
     expect(text(root.querySelector('[data-picker-open]')!)).toBe('');
   });
 
-  it('with six or more options there is a search, ignoring accents and capitals, emptied each time the sheet opens; with fewer there is none', () => {
+  it('UX-16: with six or more options there is a search, ignoring accents and capitals, emptied each time the sheet opens; with fewer there is none', () => {
     draw(<Picker id="p" label="Chọn" value="" options={options} onChange={() => {}} />);
     root.querySelector<HTMLButtonElement>('[data-picker-open]')!.click();
     const box = root.querySelector<HTMLInputElement>('[data-picker-search]')!;
@@ -156,7 +156,7 @@ describe('a choice among many (the picker)', () => {
     expect(root.querySelector('[data-picker-search]')).toBeNull();
   });
 
-  it('a press on the shade outside the sheet closes it, a press inside does not', () => {
+  it('UX-15: a press on the shade outside the sheet closes it, a press inside does not', () => {
     draw(<Picker id="p" label="Chọn" value="" options={options} onChange={() => {}} />);
     root.querySelector<HTMLButtonElement>('[data-picker-open]')!.click();
     vi.spyOn(sheet(), 'getBoundingClientRect').mockReturnValue({ left: 10, right: 100, top: 10, bottom: 100 } as DOMRect);
@@ -194,6 +194,7 @@ describe('asking before a dangerous act', () => {
     expect(text(root.querySelector('[data-question-no]')!)).toBe('Ở lại');
   });
 
+  // no requirement: how the page redraws
   it('it opens as a modal once when drawn, and drawing it again does not open it twice', () => {
     const show = vi.fn(function (this: HTMLDialogElement) { this.setAttribute('open', ''); });
     Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { value: show, configurable: true });
@@ -236,7 +237,7 @@ describe('asking before a dangerous act', () => {
 });
 
 describe('the foot, the bar and the faces', () => {
-  it('the three places are one nav, the open one lit by a pill, Contacts with its count, and Chats can take the tap', () => {
+  it('CON-8: the three places are one nav, the open one lit by a pill, Contacts with its count, and Chats can take the tap', () => {
     const onChats = vi.fn((e: MouseEvent) => e.preventDefault());
     draw(<TabBar active="contacts" badge={<span class="badge">3</span>} onChats={onChats} />);
     const tab = (t: string) => root.querySelector(`[data-tab="${t}"]`)!;
@@ -256,6 +257,7 @@ describe('the foot, the bar and the faces', () => {
     expect(root.querySelector('.badge')).toBeNull();
   });
 
+  // no requirement: layout and look, from design/design-notes.md
   it('a bar has its title, a way back only when given one, and what else is put in it', () => {
     draw(<AppBar title="Cài đặt" />);
     expect(text(root.querySelector('h1')!)).toBe('Cài đặt');
@@ -269,6 +271,7 @@ describe('the foot, the bar and the faces', () => {
     expect(root.querySelector('.extra')).not.toBeNull();
   });
 
+  // no requirement: layout and look, from design/design-notes.md
   it('a face is the letters of the name in the colour of the name, or the picture; small and big are marked', () => {
     draw(<Avatar name="Lan Anh" />);
     const av = root.querySelector('.av')!;
@@ -286,7 +289,7 @@ describe('the foot, the bar and the faces', () => {
     expect(root.querySelector('img')!.getAttribute('src')).toContain('large');
   });
 
-  it('a cover is the picture at the size the server says, or a plain band of that shape', () => {
+  it('MED-13: a cover is the picture at the size the server says, or a plain band of that shape', () => {
     draw(<CoverStrip cover="cv1" />);
     const img = root.querySelector('img.pf-cover')!;
     expect(img.getAttribute('src')).toBe('/api/covers/cv1');
@@ -350,7 +353,7 @@ describe('the look picker', () => {
     expect([...root.querySelectorAll<HTMLInputElement>('input[name="look-pattern"]')].every((i) => i.disabled)).toBe(true);
   });
 
-  it('the caption names the colour and the background, once when they are one name, and each-own when null', () => {
+  it('SET-4: the caption names the colour and the background, once when they are one name, and each-own when null', () => {
     picker({ palette: pal, pattern: pat });
     expect(text(root.querySelector('[data-look-caption]')!)).toBe(`${say.settings.palettes[pal]} · ${say.settings.patterns[pat]}`);
     picker({ palette: null, pattern: null, each: true, eachLabel: 'Riêng' });
@@ -361,7 +364,7 @@ describe('the look picker', () => {
     expect(text(root.querySelector('[data-look-caption]')!)).toContain(say.chat.lookEach);
   });
 
-  it('the preview shows the colour chosen and the background chosen, and the stored ones when nothing is chosen', () => {
+  it('SET-4: the preview shows the colour chosen and the background chosen, and the stored ones when nothing is chosen', () => {
     picker({ palette: pal, pattern: pat });
     expect(root.querySelector('[data-look-preview]')!.getAttribute('data-palette')).toBe(pal);
     expect(root.querySelector('[data-look-preview] .backdrop')!.getAttribute('data-pattern')).toBe(pat);

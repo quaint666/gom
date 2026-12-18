@@ -7,6 +7,7 @@ describe('voice messages', () => {
     expect(VOICE_RATE).toBe(16_000);
   });
 
+  // no requirement: how the page reads and writes what goes to the server or an app
   it('writes one channel as a 16-bit PCM WAV that the server takes as sound', async () => {
     const file = wav(new Float32Array([0, 1, -1, 2, -2, 0.5]), 16_000);
     expect(file.type).toBe('audio/wav');
@@ -29,7 +30,7 @@ describe('voice messages', () => {
     expect([0, 1, 2, 3, 4, 5].map((i) => v.getInt16(44 + i * 2, true))).toEqual([0, 32767, -32768, 32767, -32768, 16384]);
   });
 
-  it('names a recording by when it was made, in this device’s time, with no colon', () => {
+  it('MSG-48: names a recording by when it was made, in this device’s time, with no colon', () => {
     expect(voiceStamp(new Date(2026, 10, 8, 9, 5, 3))).toBe('2026-11-08 09.05.03');
   });
 });

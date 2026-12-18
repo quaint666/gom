@@ -9,7 +9,7 @@ const menuOf = (height: number) => {
 };
 
 describe('a row menu\'s place', () => {
-  it('opens where it was asked for when it fits', () => {
+  it('CON-5: opens where it was asked for when it fits', () => {
     const pop = menuOf(120);
     placeMenu(pop, { x: 300.4, y: 150.6 });
     expect(pop.style.getPropertyValue('--x')).toBe('300px');
@@ -28,7 +28,7 @@ describe('a row menu\'s place', () => {
     expect(pop.style.getPropertyValue('--y')).toBe('8px');
   });
 
-  it('is left alone with nowhere asked for (a phone\'s sheet)', () => {
+  it('CON-5: is left alone with nowhere asked for (a phone\'s sheet)', () => {
     const pop = menuOf(120);
     placeMenu(pop, undefined);
     expect(pop.style.getPropertyValue('--y')).toBe('');
@@ -38,6 +38,7 @@ describe('a row menu\'s place', () => {
 describe('a held finger\'s menu', () => {
   const touch = (type: string) => document.dispatchEvent(Object.assign(new Event(type), { pointerType: 'touch' }));
 
+  // no requirement: layout and look, from design/design-notes.md
   it('buzzes briefly as it opens, and only for a finger', () => {
     const vibrate = vi.fn();
     Object.defineProperty(navigator, 'vibrate', { value: vibrate, configurable: true });

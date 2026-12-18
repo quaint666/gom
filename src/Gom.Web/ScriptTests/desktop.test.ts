@@ -11,6 +11,7 @@ function fakeApp() {
 const hello = { t: 'hello', v: 1, app: '3.4.0', notifications: false, level: 'name', closeToTray: false };
 
 describe('desktop: finding the app', () => {
+  // no requirement: how the page reads and writes what goes to the server or an app
   it('is there only when the app put a gomDesktop object with postMessage on the window', () => {
     expect(desktopPort({} as Window)).toBeUndefined();
     expect(desktopPort({ gomDesktop: {} } as unknown as Window)).toBeUndefined();
@@ -19,12 +20,14 @@ describe('desktop: finding the app', () => {
     expect(desktopPort({ gomDesktop: port } as unknown as Window)).toBe(port);
   });
 
+  // no requirement: how the page reads and writes what goes to the server or an app
   it('is not Android\'s gomApp', () => {
     expect(desktopPort({ gomApp: { postMessage: () => undefined } } as unknown as Window)).toBeUndefined();
   });
 });
 
 describe('desktop: the conversation with the app', () => {
+  // no requirement: how the page reads and writes what goes to the server or an app
   it('says hello at once, with its protocol version', () => {
     const app = fakeApp();
     createDesktop(app.port);
@@ -32,7 +35,7 @@ describe('desktop: the conversation with the app', () => {
     expect(app.sent).toEqual([{ t: 'hello', v: 2 }]);
   });
 
-  it('knows the sign-in choice only when the app says it, and keeps it separate from the others', () => {
+  it('PLT-19: knows the sign-in choice only when the app says it, and keeps it separate from the others', () => {
     const app = fakeApp();
     const desktop = createDesktop(app.port);
     app.say(hello);
@@ -43,7 +46,7 @@ describe('desktop: the conversation with the app', () => {
     expect(desktop.settings().startAtLogin).toBeUndefined();
   });
 
-  it('assumes the defaults until the app answers, and then takes its choices and version', () => {
+  it('PLT-12: assumes the defaults until the app answers, and then takes its choices and version', () => {
     const app = fakeApp();
     const desktop = createDesktop(app.port);
     const changed = vi.fn();
@@ -59,7 +62,7 @@ describe('desktop: the conversation with the app', () => {
     expect(changed).toHaveBeenCalledTimes(1);
   });
 
-  it('follows a change the app makes itself (its tray menu)', () => {
+  it('PLT-12: follows a change the app makes itself (its tray menu)', () => {
     const app = fakeApp();
     const desktop = createDesktop(app.port);
     const changed = vi.fn();
@@ -69,6 +72,7 @@ describe('desktop: the conversation with the app', () => {
     expect(changed).toHaveBeenCalledTimes(1);
   });
 
+  // no requirement: how the page reads and writes what goes to the server or an app
   it('ignores what it cannot use: not JSON, no type, a choice missing or of the wrong kind, an unknown level', () => {
     const app = fakeApp();
     const desktop = createDesktop(app.port);
@@ -80,7 +84,7 @@ describe('desktop: the conversation with the app', () => {
     expect(changed).not.toHaveBeenCalled();
   });
 
-  it('answers a changed choice at once and tells the app only what changed', () => {
+  it('PLT-12: answers a changed choice at once and tells the app only what changed', () => {
     const app = fakeApp();
     const desktop = createDesktop(app.port);
     const changed = vi.fn();
@@ -91,7 +95,7 @@ describe('desktop: the conversation with the app', () => {
     expect(changed).toHaveBeenCalledTimes(1);
   });
 
-  it('hands a clicked notification\'s conversation to whoever asked, and nothing else', () => {
+  it('NOT-9: hands a clicked notification\'s conversation to whoever asked, and nothing else', () => {
     const app = fakeApp();
     const desktop = createDesktop(app.port);
     const opened = vi.fn();
@@ -114,6 +118,7 @@ describe('desktop: an app that has the page listen through a function (Electron)
     return { port, sent, say: (m: unknown) => listener?.(typeof m === 'string' ? m : JSON.stringify(m)) };
   }
 
+  // no requirement: how the page reads and writes what goes to the server or an app
   it('hears the app, as through onmessage', () => {
     const app = fakeListeningApp();
     const desktop = createDesktop(app.port);
@@ -126,6 +131,7 @@ describe('desktop: an app that has the page listen through a function (Electron)
     expect(opened).toHaveBeenCalledWith('c-1');
   });
 
+  // no requirement: how the page reads and writes what goes to the server or an app
   it('still says hello first, and ignores what it cannot use', () => {
     const app = fakeListeningApp();
     const desktop = createDesktop(app.port);
@@ -135,6 +141,7 @@ describe('desktop: an app that has the page listen through a function (Electron)
     expect(desktop.settings()).toEqual(DESKTOP_DEFAULTS);
   });
 
+  // no requirement: how the page reads and writes what goes to the server or an app
   it('is found as the app\'s object like the other form', () => {
     const port = { postMessage: () => undefined, listen: () => undefined };
     expect(desktopPort({ gomDesktop: port } as unknown as Window)).toBe(port);
@@ -142,7 +149,7 @@ describe('desktop: an app that has the page listen through a function (Electron)
 });
 
 describe('desktop: what the page asks of the app', () => {
-  it('asks for a notification while they are on, and not once they are off', () => {
+  it('PLT-12: asks for a notification while they are on, and not once they are off', () => {
     const app = fakeApp();
     const desktop = createDesktop(app.port);
     desktop.notify({ c: 'c-1', title: 'Minh', body: 'ăn cơm chưa?' });
@@ -154,7 +161,7 @@ describe('desktop: what the page asks of the app', () => {
     expect(app.sent).toHaveLength(before);
   });
 
-  it('sends the badge count only when it changes', () => {
+  it('PLT-12: sends the badge count only when it changes', () => {
     const app = fakeApp();
     const desktop = createDesktop(app.port);
     desktop.unread(0);
@@ -165,7 +172,7 @@ describe('desktop: what the page asks of the app', () => {
     expect(app.sent.filter((m) => m['t'] === 'unread')).toEqual([{ t: 'unread', n: 0 }, { t: 'unread', n: 3 }, { t: 'unread', n: 0 }]);
   });
 
-  it('closes a conversation\'s notifications when it is looked at, from the page or through the push interface', () => {
+  it('NOT-9: closes a conversation\'s notifications when it is looked at, from the page or through the push interface', () => {
     const app = fakeApp();
     const desktop = createDesktop(app.port);
     desktop.clear('c-1');
@@ -173,6 +180,7 @@ describe('desktop: what the page asks of the app', () => {
     expect(app.sent.slice(1)).toEqual([{ t: 'clear', c: 'c-1' }, { t: 'clear', c: 'c-2' }]);
   });
 
+  // no requirement: how the page reads and writes what goes to the server or an app
   it('keeps going when the app is gone', () => {
     const app = fakeApp();
     app.port.postMessage = () => { throw new Error('closed'); };
@@ -181,6 +189,7 @@ describe('desktop: what the page asks of the app', () => {
 });
 
 describe('desktop: the push interface it stands in for', () => {
+  // no requirement: how the page reads and writes what goes to the server or an app
   it('offers nothing to subscribe to, so the page\'s own notification offer finds no push service to ask', async () => {
     const desktop = createDesktop(fakeApp().port);
     expect(desktop.pusher.support()).toBe('unsupported');
@@ -189,7 +198,7 @@ describe('desktop: the push interface it stands in for', () => {
     await expect(desktop.pusher.unsubscribe()).resolves.toBeUndefined();
   });
 
-  it('reports the permission as the person\'s choice', () => {
+  it('PLT-12: reports the permission as the person\'s choice', () => {
     const app = fakeApp();
     const desktop = createDesktop(app.port);
     expect(desktop.pusher.permission()).toBe('granted');
@@ -201,7 +210,7 @@ describe('desktop: the push interface it stands in for', () => {
 describe('desktop: a call', () => {
   const ringing = { s: 'incoming' as const, name: 'Mẹ', video: false, muted: false };
 
-  it('tells the app how the call stands, with only what the app shows', () => {
+  it('PLT-22: tells the app how the call stands, with only what the app shows', () => {
     const app = fakeApp();
     const desktop = createDesktop(app.port);
     desktop.call(ringing);
@@ -212,7 +221,7 @@ describe('desktop: a call', () => {
     ]);
   });
 
-  it('does not tell the app the same thing twice, and tells it again when something changed', () => {
+  it('PLT-22: does not tell the app the same thing twice, and tells it again when something changed', () => {
     const app = fakeApp();
     const desktop = createDesktop(app.port);
     desktop.call(ringing);
@@ -223,13 +232,13 @@ describe('desktop: a call', () => {
     expect(app.sent.filter((m) => m['t'] === 'call')).toHaveLength(3);
   });
 
-  it('cuts a very long name before it goes to the app', () => {
+  it('PLT-22: cuts a very long name before it goes to the app', () => {
     const app = fakeApp();
     createDesktop(app.port).call({ ...ringing, name: 'x'.repeat(500) });
     expect((app.sent.at(-1)!['name'] as string).length).toBe(100);
   });
 
-  it('hears what the person chose in the app (the alert\'s buttons, the tray\'s items), and nothing it does not know', () => {
+  it('PLT-22: hears what the person chose in the app (the alert\'s buttons, the tray\'s items), and nothing it does not know', () => {
     const app = fakeApp();
     const desktop = createDesktop(app.port);
     const got = vi.fn();

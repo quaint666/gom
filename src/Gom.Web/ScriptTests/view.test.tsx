@@ -45,7 +45,7 @@ describe('Preact in the tests draws the moment after the change', () => {
 });
 
 describe('what Preact keeps between two drawings', () => {
-  it('sign-in draws each step new: nothing typed or focused on one step stays on the other', async () => {
+  it('ACC-11: sign-in draws each step new: nothing typed or focused on one step stays on the other', async () => {
     const { mountSignIn } = await import('../Scripts/pages/signin.js');
     const { fakeApi, fill, ok, fail } = await import('./helpers.js');
     const { vi } = await import('vitest');
@@ -63,6 +63,7 @@ describe('what Preact keeps between two drawings', () => {
     expect(root.querySelector<HTMLInputElement>('input[type="password"]')!.value).toBe('');
   });
 
+  // no requirement: how the page redraws
   it('the group form keeps the focus on a friend when the list is filtered above them', async () => {
     const { mountNewGroup } = await import('../Scripts/pages/newgroup.js');
     const { fakeApi, fill, flush, ok } = await import('./helpers.js');
@@ -78,7 +79,7 @@ describe('what Preact keeps between two drawings', () => {
     expect(root.querySelector('input[value="bo"]')).toBe(bo);
   });
 
-  it('an ID field is made with its spelling and correction off as attributes, which a word like "off" needs', async () => {
+  it('ACC-15: an ID field is made with its spelling and correction off as attributes, which a word like "off" needs', async () => {
     const { IdField } = await import('../Scripts/view/ui.js');
     render(<IdField value="" enterkeyhint="next" onInput={() => undefined} />, root);
     const id = root.querySelector('#gom-id')!;

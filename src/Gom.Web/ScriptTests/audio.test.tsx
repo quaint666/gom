@@ -64,7 +64,7 @@ describe('a sound file in a message', () => {
     expect(card.hasAttribute('data-playing')).toBe(false);
   });
 
-  it('keeps where it has got to and its speed when the page is drawn again', () => {
+  it('MED-10: keeps where it has got to and its speed when the page is drawn again', () => {
     render(<AudioCard a={song} />, host);
     const sound = host.querySelector('audio')!;
     set(sound, { duration: 204, currentTime: 72 });
@@ -76,13 +76,13 @@ describe('a sound file in a message', () => {
     expect(host.querySelector('[data-audio-speed]')!.textContent).toBe('1.5×');
   });
 
-  it('writes times as a player does', () => {
+  it('MED-10: writes times as a player does', () => {
     expect([clockOf(0), clockOf(7.9), clockOf(204), clockOf(3723), clockOf(Number.NaN)]).toEqual(['0:00', '0:07', '3:24', '1:02:03', '0:00']);
   });
 });
 
 describe('a sound card\'s speed', () => {
-  it('goes round 1, 1.5 and 2, and is kept for when the sound loads', () => {
+  it('MED-10: goes round 1, 1.5 and 2, and is kept for when the sound loads', () => {
     const host = document.createElement('div');
     render(<AudioCard a={{ id: 's1', kind: 'file', name: 'Ghi âm.wav', size: 4, width: null, height: null, audio: true }} />, host);
     const button = host.querySelector<HTMLButtonElement>('[data-audio-speed]')!;
