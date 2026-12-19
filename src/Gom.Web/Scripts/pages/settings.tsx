@@ -117,8 +117,8 @@ function Settings({ root, api, go, installer, pusher, nav, app, browserCalls, de
       rememberAppCalls(me.appCalls === true);
       guard();
       store.receipts.value = me.readReceipts !== false;
-      const state = await api.pushState();
-      if (state.ok) store.push.value = state.data;
+      // Side by side: none of the rest waits for this answer.
+      void api.pushState().then((state) => { if (state.ok) store.push.value = state.data; });
       if (me.isOwner) void loadCounts();
       void loadMyPacks();
       await loadLists(api, store);
