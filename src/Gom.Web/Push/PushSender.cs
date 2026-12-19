@@ -52,6 +52,7 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
             // Not waited for: the next job starts while this one's sends are still out.
             try { await StartAsync(job, [], stoppingToken); }
             catch (Exception e) when (!stoppingToken.IsCancellationRequested) { log.LogWarning(e, "notifications for a message failed"); }
+            await _lanes.Room(stoppingToken);
         }
     }
 
