@@ -404,6 +404,7 @@ sequenceDiagram
     N->>WP: encrypted Web Push to each browser device (RFC 8291, VAPID)
     WP-->>SW: delivers
     SW->>SW: shows one notification per conversation
+    Note over N: held 5 s for a person with a page open, dropped if read; a later read is pushed to apps woken for the chat
     Note over SW,A: a chat read elsewhere is closed when this device next connects (a recall or an added mention stays)
 ```
 

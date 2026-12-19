@@ -237,6 +237,8 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - NOT-15  A device that cannot get notifications and has none set up (blocked, unsupported, or not yet on the Home Screen) MUST say why, and show no switch. (H 2026-12-17)
 - NOT-16  A push service or a device that is slow or does not answer MUST delay only that device's own notifications and rings, which stay in order. (H 2026-12-19)
 - NOT-17  When Gom on a device connects and finds a conversation with nothing unread, or hears it was read elsewhere, it MUST close that conversation's notification there, except one telling of a message taken back or of a mention added by an edit, which stays until the conversation is opened there. (H 2026-12-19)
+- NOT-18  A new message's notification to a person with Gom open somewhere MUST wait (5 s unless configured), and MUST NOT be sent if they have read the message or it was taken back by then. (H 2026-12-19)
+- NOT-19  When a person reads a conversation, each of their other Android apps that was sent a message notification for it since they last read it MUST be told, showing nothing, so it closes that notification. (H 2026-12-19)
 
 ## CON — Contacts
 

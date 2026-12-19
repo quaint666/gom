@@ -44,6 +44,21 @@ public sealed class FakePush : IPushTransport
     }
 }
 
+/// <summary>The wait of a held notification (NOT-18): over at once, or when a test says so.</summary>
+public sealed class FakeHold : IPushHold
+{
+    /// <summary>Set by a test that wants to do something while a notification is held.</summary>
+    public TaskCompletionSource? Gate { get; set; }
+
+    public ConcurrentQueue<TimeSpan> Held { get; } = new();
+
+    public Task Wait(TimeSpan time, CancellationToken ct)
+    {
+        Held.Enqueue(time);
+        return Gate?.Task.WaitAsync(ct) ?? Task.CompletedTask;
+    }
+}
+
 /// <summary>The app with notifications switched on (a key pair made for the run).</summary>
 public sealed class PushFixture : AppFixture
 {

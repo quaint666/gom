@@ -145,6 +145,8 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<CallPusher>());
 builder.Services.AddHttpClient(HttpPushTransport.Client)
     .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
 builder.Services.AddSingleton<IPushTransport, HttpPushTransport>();
+builder.Services.AddSingleton<IPushHold, TimedPushHold>();
+builder.Services.AddSingleton<NotifiedApps>();
 builder.Services.AddSingleton<PushSender>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<PushSender>());
 builder.Services.AddSingleton<PasswordService>();

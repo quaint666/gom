@@ -167,6 +167,8 @@ class PushTest {
     @Test fun messages_recalls_and_owner_notices_are_read_with_their_word_address() {
         assertEquals("/api/push/notice?c=$c&m=$m", Push.parse(mapOf("t" to "message", "c" to c, "m" to m))!!.noticePath)
         assertEquals(Push.Recall(c, m), Push.parse(mapOf("t" to "recall", "c" to c, "m" to m)))
+        assertEquals(Push.Read(c, 7), Push.parse(mapOf("t" to "read", "c" to c, "s" to "7")))
+        assertNull(Push.parse(mapOf("t" to "read", "c" to c, "s" to "x")))
         assertEquals(Push.Message(c, m, keep = true), Push.parse(mapOf("t" to "message", "c" to c, "m" to m, "keep" to "1")))
         assertEquals("/api/push/notice?owner=join", Push.parse(mapOf("t" to "owner", "kind" to "join"))!!.noticePath)
     }

@@ -16,6 +16,9 @@ import io.github.quaint666.gom.calls.CallService
 class PushService : FirebaseMessagingService() {
     override fun onRegistered(installationId: String) = Registration.registered(this, installationId)
 
+    /** More waited than FCM keeps (a phone long off): what it would have closed is asked for. */
+    override fun onDeletedMessages() = Notices.catchUp(this)
+
     override fun onMessageReceived(message: RemoteMessage) {
         when (val call = CallPush.parse(message.data)) {
             is CallPush.Ring -> {
@@ -33,6 +36,7 @@ class PushService : FirebaseMessagingService() {
         when (val push = Push.parse(message.data)) {
             null -> Unit
             is Push.Recall -> Notices.recall(this, push)
+            is Push.Read -> Notices.read(this, push)
             else -> Notices.show(this, push)
         }
     }
