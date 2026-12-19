@@ -169,7 +169,8 @@ public static class MessageReading
 
     // ---- read position
 
-    private static async Task<IResult> MarkRead(Guid id, ReadRequest request, HttpContext http, GomDbContext db, LiveDelivery live, CancellationToken ct)
+    private static async Task<IResult> MarkRead(Guid id, ReadRequest request, HttpContext http, GomDbContext db, LiveDelivery live,
+        Push.NotifiedApps notified, Push.PushQueue push, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
         if (await Access.Of(db, id, me, ct) is null) return Results.NotFound();
@@ -183,6 +184,9 @@ public static class MessageReading
         if (moved > 0)   // only when it actually moved
         {
             live.ReadByMe(me, id, target);
+            // Phones woken for this chat close its notification (NOT-19).
+            var apps = notified.Take(me, id, GomClaims.Session(http.User));
+            if (apps.Length > 0) push.Enqueue(new Push.PushJob(id, target, me, "", 0, 0, ReadOn: apps));
             await live.ReadChangedAsync(db, id, me, target);
         }
         // Opening it is reading it: a "mark as unread" is done with, on every device.

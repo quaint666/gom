@@ -33,6 +33,10 @@ public sealed class PushOptions
     /// a service with a shorter limit shortens it. Once shown, a notification stays until closed.</summary>
     public int TtlSeconds { get; set; } = 2_419_200;
 
+    /// <summary>How long a new message's notification waits for a person who has Gom open somewhere, to be dropped if they read
+    /// it there (NOT-18). 0 sends at once.</summary>
+    public int HoldSeconds { get; set; } = 5;
+
     public bool Enabled => PublicKey.Length > 0 && PrivateKey.Length > 0;
 
     /// <summary>Whether a device may register this address: https, the standard port, and a host on the list.</summary>

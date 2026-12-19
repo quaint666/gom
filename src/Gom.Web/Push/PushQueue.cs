@@ -12,11 +12,13 @@ namespace Gom.Web.Push;
 /// <paramref name="Mentioned"/>: the members it names; each is told even if they muted the conversation (not if they blocked the writer).
 /// <paramref name="MentionsAll"/>: it says "@all": worded for everyone, but it never rings through a mute. <paramref name="OnlyMentioned"/>:
 /// tell only those named (a message edited to add a mention: the others heard of it when it was sent).
+/// <paramref name="ReadOn"/>: not a message but word that the chat was read up to <paramref name="Seq"/>, for these app devices to
+/// close its notification (NOT-19).
 /// <paramref name="Friend"/>: not a message but a friend request or its acceptance (the sender is who asked or who accepted), told to <paramref name="Told"/>.
 /// </summary>
 public sealed record PushJob(Guid ConversationId, long Seq, Guid SenderId, string SenderName, int Images, int Files, bool Sticker = false,
     string Text = "", Guid MessageId = default, bool Recalled = false, bool JoinRequest = false, int Videos = 0, bool Contact = false, bool MissedCall = false, bool VideoCall = false,
-    IReadOnlyList<Guid>? Mentioned = null, bool MentionsAll = false, bool OnlyMentioned = false, FriendEvent Friend = FriendEvent.None, Guid Told = default)
+    IReadOnlyList<Guid>? Mentioned = null, bool MentionsAll = false, bool OnlyMentioned = false, FriendEvent Friend = FriendEvent.None, Guid Told = default, IReadOnlyList<Guid>? ReadOn = null)
 {
     /// <summary>How this message names the person told: by name, by "@all", or not at all.</summary>
     public Mention MentionOf(Guid person) =>

@@ -927,6 +927,68 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
     // ---- Waking the app (FCM; docs/voice-calls.md, decisions 25 to 27) ----
 
     [Fact]
+    [Trait("Requirement", "NOT-18")]
+    public async Task A_message_read_while_its_notification_waits_is_not_sent_and_an_unread_one_is()
+    {
+        var p = await Friends();
+        using var page = await app.Page(p.CB);
+        app.Hold.Held.Clear();
+        var gate = app.Hold.Gate = new TaskCompletionSource();
+        try
+        {
+            var read = await Said(p.CA, p.Chat);
+            await WaitFor(() => app.Hold.Held.Count == 1);
+            Assert.Empty(app.Fcm.To(p.AppB));
+            using (var r = await app.Call(Post, $"/api/conversations/{p.Chat}/read", new { seq = read }, p.CB)) Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
+            gate.SetResult();
+
+            app.Hold.Gate = null;
+            var unread = await Said(p.CA, p.Chat);
+            var sent = await app.Fcm.Next(p.AppB);
+            Assert.Equal("message", sent.Data["t"]);
+            Assert.Equal(TimeSpan.FromSeconds(5), app.Hold.Held.First());
+            Assert.Single(app.Fcm.To(p.AppB));
+        }
+        finally { app.Hold.Gate = null; }
+    }
+
+    [Fact]
+    [Trait("Requirement", "NOT-19")]
+    public async Task Reading_on_one_device_tells_the_other_phones_woken_for_the_chat_once_and_quietly()
+    {
+        var p = await Friends();
+        var laptop = await app.SignIn(p.B.GomId, userAgent: "Laptop");
+        var seq = await Said(p.CA, p.Chat);
+        await app.Fcm.Next(p.AppB);
+
+        using (var r = await app.Call(Post, $"/api/conversations/{p.Chat}/read", new { seq }, laptop)) Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
+        var told = await app.Fcm.Next(p.AppB, already: 1);
+        Assert.Equal(new Dictionary<string, string> { ["t"] = "read", ["c"] = p.Chat.ToString(), ["s"] = seq.ToString() }, told.Data);
+        Assert.False(told.High);
+
+        // Read on the phone itself: it has nothing to be told. Nor has a phone nothing was sent to since.
+        var next = await Said(p.CA, p.Chat);
+        await app.Fcm.Next(p.AppB, already: 2);
+        using (await app.Call(Post, $"/api/conversations/{p.Chat}/read", new { seq = next }, p.CB)) { }
+        var last = await Said(p.CA, p.Chat);
+        await app.Fcm.Next(p.AppB, already: 3);
+        Assert.Equal(["message", "read", "message", "message"], app.Fcm.To(p.AppB).Select(s => s.Data["t"]));
+    }
+
+    private async Task<long> Said(string cookie, Guid chat)
+    {
+        using var r = await app.Call(Post, $"/api/conversations/{chat}/messages", new { clientId = Guid.NewGuid(), body = "xin chào" }, cookie);
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        return (await AppFixture.Json(r)).GetProperty("seq").GetInt64();
+    }
+
+    private static async Task WaitFor(Func<bool> done)
+    {
+        for (var i = 0; i < 250 && !done(); i++) await Task.Delay(20);
+        Assert.True(done());
+    }
+
+    [Fact]
     [Trait("Requirement", "NOT-16")]
     public async Task A_phone_fcm_does_not_answer_for_holds_up_only_its_own_rings()
     {

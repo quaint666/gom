@@ -52,6 +52,9 @@ public class AppFixture : IAsyncLifetime
             {
                 s.RemoveAll<Gom.Web.Push.IPushTransport>();
                 s.AddSingleton<Gom.Web.Push.IPushTransport>(Push);
+                // A held notification goes at once unless a test holds it: no test waits on a real clock.
+                s.RemoveAll<Gom.Web.Push.IPushHold>();
+                s.AddSingleton<Gom.Web.Push.IPushHold>(Hold);
                 s.RemoveAll<TimeProvider>();
                 s.AddSingleton<TimeProvider>(Clock);
                 s.AddSingleton<IStartupFilter, TestIpFilter>();
@@ -71,6 +74,8 @@ public class AppFixture : IAsyncLifetime
 
     /// <summary>Where the app's notifications go in tests: nowhere, but each is kept to look at.</summary>
     public FakePush Push { get; } = new();
+
+    public FakeHold Hold { get; } = new();
 
     /// <summary>More settings for a fixture of its own (push, for one).</summary>
     protected virtual void Settings(IWebHostBuilder b) { }

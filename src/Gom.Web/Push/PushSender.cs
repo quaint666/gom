@@ -1,5 +1,6 @@
 using System.Buffers.Text;
 using System.Text.Json;
+using Gom.Web.Chat.Live;
 using Gom.Web.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -36,7 +37,8 @@ public sealed class HttpPushTransport(IHttpClientFactory clients) : IPushTranspo
 /// and that notification is lost. Nothing is retried.
 /// </summary>
 public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPushTransport transport, IOptions<PushOptions> options,
-    IFcmTransport fcm, FcmAccount account, TimeProvider clock, ILogger<PushSender> log) : BackgroundService
+    IFcmTransport fcm, FcmAccount account, TimeProvider clock, ILogger<PushSender> log, ConnectionRegistry open, IPushHold hold,
+    NotifiedApps notified) : BackgroundService
 {
     private readonly PushOptions _o = options.Value;
     private readonly DeviceLanes _lanes = new(options.Value.QueueSize);
@@ -63,16 +65,29 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
         await Task.WhenAll(sends);
     }
 
-    private async Task StartAsync(PushJob job, List<Task> sends, CancellationToken ct)
+    /// <param name="held">Null for a job as it comes. Else the people it was held for, looked at again: only those who have not read it.</param>
+    private async Task StartAsync(PushJob job, List<Task> sends, CancellationToken ct, Guid[]? held = null)
     {
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<GomDbContext>();
         var now = clock.GetUtcNow();
         if (job.JoinRequest || job.Contact) { await TellOwnerAsync(db, sends, job, now, ct); return; }
+        if (job.ReadOn is { } apps) { await TellReadAsync(db, sends, job, apps, ct); return; }
         if (job.MissedCall) { await TellMissedAsync(db, sends, job, now, ct); return; }
         if (job.Friend != FriendEvent.None) { await TellFriendAsync(db, sends, job, now, ct); return; }
         var chat = await db.Conversations.AsNoTracking().Where(c => c.Id == job.ConversationId).Select(c => new { c.Kind, c.Title }).SingleOrDefaultAsync(ct);
         if (chat is null) return;
+
+        // Someone with Gom open may be reading it there right now: theirs waits, and is dropped if they did (NOT-18). Not a recall
+        // or a mention added later, which stay up after the chat is read.
+        Guid[] waiting = [];
+        if (held is null && _o.HoldSeconds > 0 && !job.Recalled && !job.OnlyMentioned)
+        {
+            var others = await db.Members.Where(m => m.ConversationId == job.ConversationId && m.UserId != job.SenderId).Select(m => m.UserId).ToListAsync(ct);
+            waiting = others.Where(person => open.For(person).Length > 0).ToArray();
+            if (waiting.Length > 0) sends.Add(AfterHoldAsync(job, waiting, ct));
+        }
+        if (held is not null && !await db.Messages.AnyAsync(m => m.Id == job.MessageId && m.DeletedAt == null, ct)) return;   // taken back meanwhile
 
         // A member who muted the conversation is still told of a message that names them, unless they blocked its writer.
         var named = job.Mentioned?.ToArray() ?? [];
@@ -80,6 +95,7 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
         var told =
             from m in db.Members
             where m.ConversationId == job.ConversationId && m.UserId != job.SenderId && m.JoinedSeq < job.Seq
+                && !waiting.Contains(m.UserId) && (held == null || (held.Contains(m.UserId) && m.LastReadSeq < job.Seq))
                 && (!onlyNamed || named.Contains(m.UserId))
                 && ((!m.Muted && (m.MutedUntil == null || m.MutedUntil <= now))
                     || (named.Contains(m.UserId) && !db.Blocks.Any(b => b.BlockerId == m.UserId && b.BlockedId == job.SenderId)))
@@ -91,7 +107,9 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
         var data = new Dictionary<string, string> { ["t"] = job.Recalled ? "recall" : "message", ["c"] = job.ConversationId.ToString(), ["m"] = job.MessageId.ToString() };
         // A mention added later: the app keeps its notification when the chat is only read (NOT-17).
         if (job.OnlyMentioned) data["keep"] = "1";
-        await TellAppsAsync(db, sends, told.Select(t => t.Session), onlyWords: job.Recalled, data, high: !job.Recalled, ct);
+        // A plain message's notification is one the app is later told to close; a kept one (NOT-17) is not.
+        await TellAppsAsync(db, sends, told.Select(t => t.Session), onlyWords: job.Recalled, data, high: !job.Recalled, ct,
+            closable: job.Recalled || job.OnlyMentioned ? null : job.ConversationId);
         if (!_o.Enabled) return;
         var devices = await (
             from t in told
@@ -114,6 +132,29 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
                 : new { c = job.ConversationId, m = job.MessageId, s = job.Seq, title, body, recalled = false, keep = job.OnlyMentioned };
             await SendAsync(sends, d.Id, d.Endpoint, d.P256dh, d.Auth, payload, job.Recalled ? "normal" : "high", topic, now, ct);
         }
+    }
+
+    /// <summary>A held notification: waits, then looks again. Nobody awaits the loop's copy, so a failure is logged here.</summary>
+    private async Task AfterHoldAsync(PushJob job, Guid[] people, CancellationToken ct)
+    {
+        try
+        {
+            await hold.Wait(TimeSpan.FromSeconds(_o.HoldSeconds), ct);
+            var sends = new List<Task>();
+            await StartAsync(job, sends, ct, people);
+            await Task.WhenAll(sends);
+        }
+        catch (Exception e) when (!ct.IsCancellationRequested) { log.LogWarning(e, "a held notification failed"); }
+    }
+
+    /// <summary>Read elsewhere: each app woken for this chat closes its notification. Data only and normal priority: it shows nothing.</summary>
+    private async Task TellReadAsync(GomDbContext db, List<Task> sends, PushJob job, IReadOnlyList<Guid> devices, CancellationToken ct)
+    {
+        if (!account.Enabled) return;
+        var data = new Dictionary<string, string> { ["t"] = "read", ["c"] = job.ConversationId.ToString(), ["s"] = job.Seq.ToString(System.Globalization.CultureInfo.InvariantCulture) };
+        var apps = await db.FcmDevices.Where(d => devices.Contains(d.Id)).Select(d => new { d.Id, d.Token }).AsNoTracking().ToListAsync(ct);
+        foreach (var app in apps)
+            await _lanes.Add(sends, app.Id, () => SendAppAsync(app.Id, app.Token, data, high: false, ct), ct);
     }
 
     /// <summary>
@@ -203,13 +244,16 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
     /// or words; the app fetches the message with its session and words the notification at its own level. A device FCM says is gone is
     /// forgotten; nothing is retried.
     /// </summary>
-    private async Task TellAppsAsync(GomDbContext db, List<Task> sends, IQueryable<Guid> sessions, bool onlyWords, Dictionary<string, string> data, bool high, CancellationToken ct)
+    private async Task TellAppsAsync(GomDbContext db, List<Task> sends, IQueryable<Guid> sessions, bool onlyWords, Dictionary<string, string> data, bool high, CancellationToken ct, Guid? closable = null)
     {
         if (!account.Enabled) return;
         var apps = await db.FcmDevices.Where(d => sessions.Contains(d.SessionId) && (!onlyWords || d.Level == PushLevel.Words))
-            .Select(d => new { d.Id, d.Token }).AsNoTracking().ToListAsync(ct);
+            .Join(db.Sessions, d => d.SessionId, s => s.Id, (d, s) => new { d.Id, d.Token, d.SessionId, s.UserId }).AsNoTracking().ToListAsync(ct);
         foreach (var app in apps)
+        {
+            if (closable is { } conversation) notified.Add(app.UserId, conversation, app.Id, app.SessionId);
             await _lanes.Add(sends, app.Id, () => SendAppAsync(app.Id, app.Token, data, high, ct), ct);
+        }
     }
 
     private async Task SendAppAsync(Guid id, string token, Dictionary<string, string> data, bool high, CancellationToken ct)

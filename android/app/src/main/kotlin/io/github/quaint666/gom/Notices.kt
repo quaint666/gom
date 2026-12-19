@@ -45,7 +45,7 @@ object Notices {
             is Push.Owner -> if (push.kind == "join") Notice("Gom", context.getString(R.string.new_notice), "/settings/requests", "join-requests")
                 else Notice("Gom", context.getString(R.string.new_notice), "/settings/contact", "contact")
             is Push.Friend -> Notice("Gom", context.getString(R.string.new_notice), "/friends", "friends")
-            is Push.Recall -> return
+            is Push.Recall, is Push.Read -> return
         }
         post(context, notice, if (push is Push.Owner || push is Push.Friend) OWNER else MESSAGES, (push as? Push.Message)?.message, silent = false, fresh = false,
             keep = (push as? Push.Message)?.keep == true)
@@ -71,6 +71,25 @@ object Notices {
     fun clear(context: Context, conversation: String, read: Boolean = false) {
         if (read && active(context, conversation)?.notification?.extras?.getBoolean(KEPT) == true) return
         NotificationManagerCompat.from(context).cancel(conversation, ID)
+    }
+
+    /** Read on another device: the notification goes, unless it shows something newer or is one to keep. */
+    fun read(context: Context, push: Push.Read) {
+        val extras = active(context, push.conversation)?.notification?.extras ?: return
+        if (extras.getLong(SEQ, Long.MAX_VALUE) <= push.seq) clear(context, push.conversation, read = true)
+    }
+
+    /** FCM dropped what it held for this phone: asks which chats have nothing unread and closes theirs. Blocks. */
+    fun catchUp(context: Context) {
+        val answer = Requests.get("/api/conversations")
+        if (!answer.ok) return
+        try {
+            val chats = org.json.JSONArray(answer.body)
+            for (i in 0 until chats.length()) {
+                val chat = chats.getJSONObject(i)
+                if (chat.getInt("unread") == 0) clear(context, chat.getString("id"), read = true)
+            }
+        } catch (_: org.json.JSONException) { /* not the list: nothing is closed */ }
     }
 
     /** A call nobody answered here (a `call-end` push said "missed" or "busy"): worded by the server, a tap opening the chat. */

@@ -138,7 +138,8 @@ public class FcmMessageTests(CallFixture app) : IClassFixture<CallFixture>
         Assert.True(queue.Enabled);
         var browsers = new FakePush();
         var sender = new PushSender(queue, app.Factory.Services.GetRequiredService<IServiceScopeFactory>(), browsers, noKeys, app.Fcm, account, app.Clock,
-            NullLogger<PushSender>.Instance);
+            NullLogger<PushSender>.Instance, app.Factory.Services.GetRequiredService<Gom.Web.Chat.Live.ConnectionRegistry>(),
+            new FakeHold(), new NotifiedApps());
         long seq;
         await using (var db = app.Db.NewContext()) seq = await db.Messages.Where(m => m.Id == id).Select(m => m.Seq).SingleAsync(TestContext.Current.CancellationToken);
         await sender.DeliverAsync(new PushJob(p.Chat, seq, p.B.Id, p.B.DisplayName, 0, 0, Text: "xin chào", MessageId: id), CancellationToken.None);

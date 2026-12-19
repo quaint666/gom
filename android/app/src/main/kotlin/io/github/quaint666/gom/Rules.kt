@@ -171,6 +171,8 @@ sealed interface Push {
     /** [keep]: a mention added later, whose notification stays when the chat is only read elsewhere. */
     data class Message(val conversation: String, val message: String, val keep: Boolean = false) : Push
     data class Recall(val conversation: String, val message: String) : Push
+    /** The chat was read up to [seq] on another device: its notification closes, without a word. */
+    data class Read(val conversation: String, val seq: Long) : Push
     data class Owner(val kind: String) : Push
     /** Someone asked to be friends (`request`), or accepted what this person sent (`accepted`). */
     data class Friend(val kind: String) : Push
@@ -180,6 +182,7 @@ sealed interface Push {
         get() = when (this) {
             is Message -> "/api/push/notice?c=$conversation&m=$message"
             is Recall -> "/api/push/notice?c=$conversation&m=$message"
+            is Read -> ""   // nothing to word
             is Owner -> "/api/push/notice?owner=$kind"
             is Friend -> "/api/push/notice?friend=$kind"
         }
@@ -197,6 +200,7 @@ sealed interface Push {
             return when (data["t"]) {
                 "message" -> if (c != null && m != null) Message(c, m, data["keep"] == "1") else null
                 "recall" -> if (c != null && m != null) Recall(c, m) else null
+                "read" -> data["s"]?.toLongOrNull()?.let { s -> c?.let { Read(it, s) } }
                 "owner" -> data["kind"]?.takeIf { it == "join" || it == "contact" }?.let { Owner(it) }
                 "friend" -> data["kind"]?.takeIf { it == "request" || it == "accepted" }?.let { Friend(it) }
                 else -> null

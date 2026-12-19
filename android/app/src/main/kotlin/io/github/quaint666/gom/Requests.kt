@@ -15,23 +15,29 @@ object Requests {
     /** The status (0 when the server was not reached) and the answer's body. */
     data class Answer(val status: Int, val body: String) { val ok: Boolean get() = status in 200..299 }
 
-    fun post(path: String, json: String): Answer {
+    fun get(path: String): Answer = send(path, null)
+
+    fun post(path: String, json: String): Answer = send(path, json)
+
+    private fun send(path: String, json: String?): Answer {
         val origins = GomApp.origins
         if (!origins.configured) return Answer(0, "")
         return try {
             val connection = URL(origins.origin + path).openConnection() as HttpURLConnection
             try {
-                connection.requestMethod = "POST"
+                connection.requestMethod = if (json == null) "GET" else "POST"
                 connection.connectTimeout = TIMEOUT_MS
                 connection.readTimeout = TIMEOUT_MS
                 connection.instanceFollowRedirects = false
-                connection.doOutput = true
-                connection.setRequestProperty("Content-Type", "application/json")
+                if (json != null) connection.setRequestProperty("Content-Type", "application/json")
                 connection.setRequestProperty("Accept", "application/json")
                 connection.setRequestProperty("Origin", origins.origin)
                 val cookies = CookieManager.getInstance()
                 cookies.getCookie(origins.origin)?.let { connection.setRequestProperty("Cookie", it) }
-                connection.outputStream.use { it.write(json.toByteArray()) }
+                if (json != null) {
+                    connection.doOutput = true
+                    connection.outputStream.use { it.write(json.toByteArray()) }
+                }
                 val status = connection.responseCode
                 connection.headerFields["Set-Cookie"]?.forEach { cookies.setCookie(origins.origin, it) }
                 if (connection.headerFields["Set-Cookie"] != null) cookies.flush()
