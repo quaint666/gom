@@ -11,7 +11,7 @@ import { watch } from 'node:fs';
 import { copyFile, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { build, context } from 'esbuild';
+import { build, context, transform } from 'esbuild';
 
 // video.js (the video converter) is its own file: a page loads it only when a video is picked.
 const SHEET = 'wwwroot/css/gom.css';
@@ -24,11 +24,12 @@ const HASH_LENGTH = 10;
 /** The most the page script may weigh compressed. Over it the build fails: see what grew, and raise it only on purpose. */
 const MAX_MAIN_GZIP_BYTES = 175_000;
 
-/** Writes the stylesheet: the parts one after the other, with nothing added between them. */
-async function sheet() {
+/** Writes the stylesheet: the parts one after the other; minified for the image (`--release`), for the oldest browsers Gom supports. */
+async function sheet(minify) {
   const parts = (await readdir(STYLES)).filter((f) => f.endsWith('.css')).sort();
   await mkdir(path.dirname(SHEET), { recursive: true });
-  await writeFile(SHEET, (await Promise.all(parts.map((f) => readFile(path.join(STYLES, f), 'utf8')))).join(''));
+  const joined = (await Promise.all(parts.map((f) => readFile(path.join(STYLES, f), 'utf8')))).join('');
+  await writeFile(SHEET, minify ? (await transform(joined, { loader: 'css', minify: true, target: ['chrome123', 'firefox125', 'safari17.5'] })).code : joined);
 }
 
 const bundle = (watching) => ({
@@ -38,12 +39,12 @@ const bundle = (watching) => ({
 
 if (process.argv.includes('--watch')) {
   await rm(LIST, { force: true });
-  await sheet();
-  watch(STYLES, () => void sheet());
+  await sheet(false);
+  watch(STYLES, () => void sheet(false));
   const watcher = await context(bundle(true));
   await watcher.watch();
 } else {
-  await sheet();
+  await sheet(process.argv.includes('--release'));
   await build(bundle(false));
   // Preact's checks are for the watch build and the tests only: they are large, and slow every draw.
   if ((await readFile('wwwroot/js/main.js', 'utf8')).includes('Improper nesting of table')) throw new Error("wwwroot/js/main.js has preact/debug in it: only Scripts/dev.ts may import it.");
