@@ -83,6 +83,14 @@ describe('app: notifications through the app', () => {
     expect(f.of('clear')).toEqual([{ t: 'clear', c: 'c-1' }]);
   });
 
+  it('NOT-17: tells the app a chat was only read, so it keeps what must stay', () => {
+    const f = fakePort();
+    const pusher = createAppPusher(f.port);
+    f.answer(hello());
+    pusher.clear('c-1', true);
+    expect(f.of('clear')).toEqual([{ t: 'clear', c: 'c-1', read: true }]);
+  });
+
   it('PLT-9: tells the app which conversation is looked at, and when none is', () => {
     const f = fakePort();
     const pusher = createAppPusher(f.port);

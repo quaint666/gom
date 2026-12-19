@@ -397,7 +397,7 @@ class MainActivity : ComponentActivity() {
             FromPage.Disable -> Registration.unregister(this)
             FromPage.ShareReady -> { pageReady = true; offerShare() }
             FromPage.ShareDone -> shares.drop()
-            is FromPage.Clear -> Notices.clear(this, message.conversation)
+            is FromPage.Clear -> Notices.clear(this, message.conversation, message.read)
             is FromPage.Viewing -> Notices.viewing = message.conversation
             is FromPage.Theme -> paint(message.bar ?: getColor(R.color.gom), message.page ?: getColor(R.color.page))
             is FromPage.Call -> call(message)

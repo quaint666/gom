@@ -89,8 +89,10 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
             where s.RevokedAt == null && s.ExpiresAt > now
             select new { Session = s.Id, u.Language, Person = m.UserId, m.WordsHidden };
         // Only a device that showed the words has anything to take back.
-        await TellAppsAsync(db, sends, told.Select(t => t.Session), onlyWords: job.Recalled,
-            new() { ["t"] = job.Recalled ? "recall" : "message", ["c"] = job.ConversationId.ToString(), ["m"] = job.MessageId.ToString() }, high: !job.Recalled, ct);
+        var data = new Dictionary<string, string> { ["t"] = job.Recalled ? "recall" : "message", ["c"] = job.ConversationId.ToString(), ["m"] = job.MessageId.ToString() };
+        // A mention added later: the app keeps its notification when the chat is only read (NOT-17).
+        if (job.OnlyMentioned) data["keep"] = "1";
+        await TellAppsAsync(db, sends, told.Select(t => t.Session), onlyWords: job.Recalled, data, high: !job.Recalled, ct);
         if (!_o.Enabled) return;
         var devices = await (
             from t in told
@@ -109,8 +111,8 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
             var (title, body) = Words(job, chat.Kind, chat.Title, say, words: d.Level == PushLevel.Words && !d.WordsHidden, mention);
             object payload = job.Recalled ? new { c = job.ConversationId, m = job.MessageId, title, body = say.Recalled, recalled = true }
                 // `s` is the message's number: the browser tells the server it has it ("delivered").
-                : d.Level == PushLevel.Nothing ? new { c = job.ConversationId, m = job.MessageId, s = job.Seq, title = "Gom", body = NamelessWords(say, mention), recalled = false }
-                : new { c = job.ConversationId, m = job.MessageId, s = job.Seq, title, body, recalled = false };
+                : d.Level == PushLevel.Nothing ? new { c = job.ConversationId, m = job.MessageId, s = job.Seq, title = "Gom", body = NamelessWords(say, mention), recalled = false, keep = job.OnlyMentioned }
+                : new { c = job.ConversationId, m = job.MessageId, s = job.Seq, title, body, recalled = false, keep = job.OnlyMentioned };
             await SendAsync(sends, d.Id, d.Endpoint, d.P256dh, d.Auth, payload, job.Recalled ? "normal" : "high", topic, now, ct);
         }
     }

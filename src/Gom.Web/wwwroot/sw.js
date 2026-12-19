@@ -107,7 +107,9 @@ self.addEventListener('push', (event) => {
   const body = typeof note.body === 'string' && note.body ? note.body : 'Tin nhắn mới';
   // Only a conversation id, the owner's page (someone asked to join) or Contacts (a friend request) is ever made into an address.
   const url = /^[0-9a-f-]{36}$/i.test(conversation) ? `/c/${conversation}` : note.open === 'owner' ? '/settings/owner' : note.open === 'friends' ? '/friends' : '/';
-  const data = message ? { url, m: message } : { url };
+  // A message taken back, or a mention added later: kept when the conversation is only read elsewhere (the page closes it on opening).
+  const keep = note.keep === true || note.recalled === true ? { keep: true } : {};
+  const data = message ? { url, m: message, ...keep } : { url };
   if (note.recalled === true) {
     // A message was taken back. Its notification, if still shown, now says so, without a sound. A newer notification of the
     // conversation stays as it is (shown again, unchanged and silent, since every push must show something); with none, the quiet line.

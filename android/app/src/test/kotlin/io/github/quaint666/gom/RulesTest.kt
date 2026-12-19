@@ -102,6 +102,7 @@ class ProtocolTest {
         assertEquals(FromPage.ShareDone, FromPage.parse("""{"t":"share-done"}"""))
         assertEquals(FromPage.Clear("c-1"), FromPage.parse("""{"t":"clear","c":"c-1"}"""))
         assertNull(FromPage.parse("""{"t":"clear"}"""))
+        assertEquals(FromPage.Clear("c-1", read = true), FromPage.parse("""{"t":"clear","c":"c-1","read":true}"""))
         assertNull(FromPage.parse("""{"t":"call"}"""))
         val chat = "6f1e2d3c-4b5a-4968-8776-655443322110"
         assertEquals(FromPage.Call(chat, "Minh", "/api/avatars/a.webp"), FromPage.parse("""{"t":"call","c":"$chat","name":"Minh","avatar":"/api/avatars/a.webp"}"""))
@@ -166,6 +167,7 @@ class PushTest {
     @Test fun messages_recalls_and_owner_notices_are_read_with_their_word_address() {
         assertEquals("/api/push/notice?c=$c&m=$m", Push.parse(mapOf("t" to "message", "c" to c, "m" to m))!!.noticePath)
         assertEquals(Push.Recall(c, m), Push.parse(mapOf("t" to "recall", "c" to c, "m" to m)))
+        assertEquals(Push.Message(c, m, keep = true), Push.parse(mapOf("t" to "message", "c" to c, "m" to m, "keep" to "1")))
         assertEquals("/api/push/notice?owner=join", Push.parse(mapOf("t" to "owner", "kind" to "join"))!!.noticePath)
     }
 

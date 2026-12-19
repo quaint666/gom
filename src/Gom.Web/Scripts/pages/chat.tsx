@@ -72,7 +72,8 @@ export interface ChatDeps {
   /** Hands over a question the update watcher asks before reloading by itself: true while a reload would lose something. */
   holdReload?(busy: () => boolean): void;
   /** Closes this device's notifications of a conversation once it is on screen. */
-  clearNotifications?(conversation: string): void;
+  /** `read`: closed because it was read, not opened here: a notice of a message taken back, or of a mention added later, stays. */
+  clearNotifications?(conversation: string, read?: boolean): void;
   /** The Android app is told which conversation is on screen and looked at (none: null), so it announces no message of it. */
   viewing?(conversation: string | null): void;
   /** This device's notifications, for the one-time "turn them on" banner. */
@@ -812,6 +813,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     const first = state.chats === null;
     state.chats = result.data.map((c) => followed(named(c)));
     receipts.listed(state.chats);
+    // Read on another device while this one was away: its notification may still be up here.
+    for (const c of state.chats) if (c.unread === 0) deps.clearNotifications?.(c.id, true);
     state.error = null;
     // An address that opens the page on a conversation that is not here (a typo, an old link, one left long ago) is no place to stay: the list, and the address says so.
     // (One that goes while it is open says so instead, as a group that ended.)
@@ -1165,7 +1168,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       c.mentioned = false;
       c.firstMentionSeq = null;
       c.firstMentionId = null;
-      deps.clearNotifications?.(conversation);
+      deps.clearNotifications?.(conversation, true);
     },
     slow(conversation) {
       // Too many catch-up requests too fast: wait a moment and ask again from where this device really is (one wait per conversation).

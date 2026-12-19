@@ -76,7 +76,7 @@ sealed interface FromPage {
     /** The chat page is drawn and can take a share, and it has read the share (or the person dismissed it). Added after protocol 1. */
     data object ShareReady : FromPage
     data object ShareDone : FromPage
-    data class Clear(val conversation: String) : FromPage
+    data class Clear(val conversation: String, val read: Boolean = false) : FromPage
     /** The conversation the open page shows and the person is looking at, or none (the list, another page, the window behind): no notification for that one. */
     data class Viewing(val conversation: String?) : FromPage
     data class Theme(val bar: Int?, val page: Int?) : FromPage
@@ -93,7 +93,7 @@ sealed interface FromPage {
                 "disable" -> Disable
                 "share-ready" -> ShareReady
                 "share-done" -> ShareDone
-                "clear" -> m.optString("c").takeIf { it.isNotEmpty() }?.let { Clear(it) }
+                "clear" -> m.optString("c").takeIf { it.isNotEmpty() }?.let { Clear(it, m.optBoolean("read")) }
                 "viewing" -> Viewing(m.optString("c").takeIf { Push.isId(it) })
                 "theme" -> Theme(Colors.parse(m.optString("bar")), Colors.parse(m.optString("page")))
                 "call" -> m.optString("c").takeIf { io.github.quaint666.gom.calls.CallProtocol.isId(it) }?.let { c ->
@@ -168,7 +168,8 @@ data class Notice(val title: String, val body: String, val url: String, val tag:
 
 /** What FCM brought (data only, from the server's `PushSender` and `CallPusher`), and where its words are asked for. */
 sealed interface Push {
-    data class Message(val conversation: String, val message: String) : Push
+    /** [keep]: a mention added later, whose notification stays when the chat is only read elsewhere. */
+    data class Message(val conversation: String, val message: String, val keep: Boolean = false) : Push
     data class Recall(val conversation: String, val message: String) : Push
     data class Owner(val kind: String) : Push
     /** Someone asked to be friends (`request`), or accepted what this person sent (`accepted`). */
@@ -194,7 +195,7 @@ sealed interface Push {
             val c = data["c"]?.takeIf { id.matches(it) }
             val m = data["m"]?.takeIf { id.matches(it) }
             return when (data["t"]) {
-                "message" -> if (c != null && m != null) Message(c, m) else null
+                "message" -> if (c != null && m != null) Message(c, m, data["keep"] == "1") else null
                 "recall" -> if (c != null && m != null) Recall(c, m) else null
                 "owner" -> data["kind"]?.takeIf { it == "join" || it == "contact" }?.let { Owner(it) }
                 "friend" -> data["kind"]?.takeIf { it == "request" || it == "accepted" }?.let { Friend(it) }
