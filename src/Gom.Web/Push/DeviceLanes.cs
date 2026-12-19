@@ -10,6 +10,13 @@ public sealed class DeviceLanes(int most)
     private readonly Dictionary<Guid, Task> _last = [];
     private readonly SemaphoreSlim _room = new(Math.Max(1, most));
 
+    /// <summary>Waits until another send would fit: asked before the next job is taken, so it waits in the queue, not here.</summary>
+    public async Task Room(CancellationToken ct)
+    {
+        await _room.WaitAsync(ct);
+        _room.Release();
+    }
+
     /// <summary>Puts a send in the device's lane and hands its task to <paramref name="sends"/>.</summary>
     public async Task Add(List<Task> sends, Guid device, Func<Task> send, CancellationToken ct)
     {
