@@ -929,6 +929,14 @@ export const en: Strings = {
     version: (version: string): string => `Version ${version}`,
     latest: (version: string): string => `Latest: v${version}`,
     releases: [
+      { version: '3.7.0', items: [
+        'Read a message on one device and its notification on your phone goes away. In a browser it goes when you next open Gom.',
+        'While you are reading on one device, your phone stays quiet. With Gom open somewhere, a notification may come a few seconds later.',
+        'A "taken back" notification, and one saying someone newly mentioned you, stay until you open the chat.',
+        'A device that cannot be reached no longer delays other people\'s notifications and calls.',
+        'Settings shows its lists sooner, and Gom is a little lighter to load.',
+        'Android app: update Gom from Google Play so notifications clear themselves.',
+      ] },
       { version: '3.6.0', items: [
         'A chat with many messages is now much smoother.',
         'Emoji and stickers: the row of groups and packs stays at the top while you scroll, so changing takes one tap.',

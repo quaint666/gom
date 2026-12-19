@@ -1,1 +1,1 @@
-Chats with many messages are much smoother, and the emoji and sticker packs stay in reach while you scroll. Fixed: a gap under the last message, and a chat with many unread messages opening part way up. Hidden words stay out of notifications. A call that finds no way to connect now stops and says so.
+Reading on another device now clears the notification here, and your phone stays quiet while you read elsewhere. A taken-back message or a new mention stays until you open the chat. One unreachable device no longer delays others' notifications and calls.

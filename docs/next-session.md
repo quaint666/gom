@@ -1,6 +1,6 @@
 # Next session: where things stand and what comes next
 
-Last checked 2026-12-18. `VERSION` says 3.6.0; 3.5.0 is the newest published on GitHub until 3.6.0 is tagged, when H says so. Designed and not built: encryption
+Last checked 2026-12-19. `VERSION` says 3.7.0; 3.6.0 is the newest published on GitHub until 3.7.0 is tagged. Designed and not built: encryption
 (`docs/encryption.md`), threads, audio rooms and big rooms (`docs/threads-and-rooms.md`); they go together in one later round (H, 2026-12-18). What each release brought is in
 `docs/releases.md`, and the reasons are in `docs/decisions.md`. This file is only the present: where things stand, what is next, what is limited and what nobody
 has seen yet. Claims are marked **[verified]** (seen in the code or real output), **[stated]** (someone said so; who is given), or **[inferred]** (reasoned, not tried).
@@ -74,9 +74,10 @@ shortcut per chat, `BubbleMetadata` on the message notification (`Notices.kt` al
    a seeded Vietnamese demo with no real people (the seed script and the plan are in my notes, not in the repository).
 1. **Read `pg_stat_statements`** on staging after a few days of real use, then on production (H asked to be reminded): the calls and
    mean time of the busiest statements. It decides whether anything else needs a look; the list query was the one found so far.
-2. **Left from message delivery:** a notification already read on another device is not cleared in the Android app (it needs a push
-   from the server, `docs/redesign.md` section 14); a browser that is closed keeps its notification after you read elsewhere; not seen
-   on a device: the window-focus rule in Firefox and Safari, and the closed-at-once notification in Safari on an iPhone.
+2. **Left from message delivery:** a browser that is closed keeps its notification after you read elsewhere until Gom is opened there (a browser's push must show
+   something); which phones were told of a chat is kept in memory, so after a restart they clear when Gom is opened; not tried on a device: a mention added by an
+   edit, the app's recovery after FCM drops messages, the 5-second wait; not seen: the window-focus rule in Firefox and Safari, and the closed-at-once notification
+   in Safari on an iPhone. Contacts and Settings are still built when the page is idle and fetch then (about 20 requests on opening); H has not said to change it.
 3. **The encryption session** (H, 2026-12-06): `docs/encryption.md` phases 3 to 8 at once, part of the big round above (H, 2026-12-18; its number chosen then).
    Nothing is built. Phase 3 holds the QR scan (or its typed-code alternative), the new-sign-in notice, QR codes for friend and invite
    links, and the device keys, backup and recovery key. Library: ts-mls 2.0.0 pinned (section 10). Unmeasured: a real phone's camera,

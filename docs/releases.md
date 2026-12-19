@@ -56,6 +56,19 @@ Between releases, staging may run newer code than its number says: the number mo
 
 ## What's new
 
+### 3.7.0 (19 December 2026)
+
+Notifications follow what you have read. Reading on one device closes the chat's notification on the person's Android phones by a silent "read" push (#596), and in a
+page or app when it next connects (#595); a new message's notification to someone with Gom open waits 5 seconds and is dropped if they read it by then (#596). A recalled
+message's notice and a mention added by an edit stay until the chat is opened (#595, #598). A push service or phone that does not answer holds up only its own device,
+where it held everyone's notifications and rings for up to 10 seconds (#594). Settings loads its lists without waiting for the notification state, and the image's
+stylesheet is minified, 37 to 23 KB compressed (#597). Node 26.15.1 builds it, for a critical `JSON.parse` fix (#593). No migration, no new permission. One new setting,
+`Push__HoldSeconds` (5; 0 sends at once). Version code 30700.
+
+Checked: the page's, the browser and the server's tests; on an Android emulator against production, a read elsewhere clearing the notification with the app's process
+dead, and a taken-back message's notice staying until the chat was opened; and the owner on production. **Not tried on a device:** a mention added by an edit, the app's
+recovery after FCM drops messages, and the 5-second wait.
+
 ### 3.6.0 (18 December 2026)
 
 The chat page was restructured (#586, #588-#590): what it draws from says when it changes, so no part asks for a drawing, a message's row is drawn again only when
