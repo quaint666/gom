@@ -491,3 +491,4 @@ One line each: the decision, then the reason.
 - 2026-12-18 (H): the chat's composer has its own file (`chat/composer.tsx`), and a file waiting to upload is replaced as it changes, never edited in place.
 - 2026-12-18 (H): the chat page draws itself again when something it draws from is written, instead of every part asking (`view/held.ts`); that ends the restructure of the page.
 - 2026-12-18 (H): 3.6.0 is released as things stand; threads, audio rooms, big rooms and the other large changes go together with encryption, later.
+- 2026-12-19 (H): Node 26.15.1 in CI and the image's build stage, for its critical `JSON.parse` fix (26.x before it). The running image is ASP.NET and has no Node.
