@@ -226,7 +226,7 @@ if (desktop !== undefined && webCalls !== undefined) {
 }
 
 const chatDeps = (): ChatDeps => ({
-  clearNotifications: (conversation) => pusher.clear(conversation),
+  clearNotifications: (conversation, read) => pusher.clear(conversation, read),
   pusher,
   ...(desktop === undefined ? {} : { desktop }),
   ...(appPusher === undefined ? {} : (({ viewing }) => ({ viewing }))(appPusher)),
