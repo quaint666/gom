@@ -943,6 +943,14 @@ export const vi = {
     version: (version: string): string => `Bản ${version}`,
     latest: (version: string): string => `Mới nhất: v${version}`,
     releases: [
+      { version: '3.7.0', items: [
+        'Đọc tin trên một thiết bị thì thông báo trên điện thoại cũng tự mất. Trên trình duyệt, thông báo mất khi bạn mở lại Gom.',
+        'Đang đọc trên máy này thì điện thoại không kêu nữa. Khi bạn đang mở Gom ở đâu đó, thông báo có thể đến chậm vài giây.',
+        'Thông báo "đã thu hồi" và thông báo có người mới nhắc tên bạn ở lại cho đến khi bạn mở cuộc trò chuyện.',
+        'Một thiết bị không liên lạc được không còn làm chậm thông báo và cuộc gọi của người khác.',
+        'Trang Cài đặt hiện danh sách nhanh hơn, và Gom tải nhẹ hơn một chút.',
+        'Ứng dụng Android: cập nhật Gom từ Google Play để thông báo tự mất.',
+      ] },
       { version: '3.6.0', items: [
         'Cuộc trò chuyện có nhiều tin nhắn nay mượt hơn hẳn.',
         'Bảng biểu tượng cảm xúc và nhãn dán: hàng chọn nhóm và bộ nay ở yên trên cùng khi cuộn, đổi bộ chỉ cần một chạm.',
