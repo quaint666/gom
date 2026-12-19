@@ -34,8 +34,8 @@ const open = () => root.querySelector<HTMLElement>('.settings')!.dataset['open']
 const visible = () => [...root.querySelectorAll<HTMLElement>('.part')].filter((p) => !p.hidden).map((p) => p.dataset['part']);
 const click = (el: Element, init: MouseEventInit = {}) => el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ...init }));
 
-// no requirement: speed, the lists are not held back by another answer
 describe('settings: loading', () => {
+  // no requirement: speed, the lists are not held back by another answer
   it('lists the signed-in devices while the notification state is still on its way', async () => {
     mountSettings(root, api({ pushState: vi.fn(() => new Promise<never>(() => undefined)) }), vi.fn(), undefined, undefined, fakeNav('/settings/devices'));
     await flush();
