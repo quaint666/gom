@@ -2599,7 +2599,7 @@ describe('chat: muting', () => {
 });
 
 describe('chat: notifications on this device', () => {
-  const chats = [chat(C1, 'Minh', { lastSeq: 1 }), chat(C2, 'Lan', { lastSeq: 1 })];
+  const chats = [chat(C1, 'Minh', { lastSeq: 1, unread: 1 }), chat(C2, 'Lan', { lastSeq: 1, unread: 1 })];
 
   it('NOT-9: closes a conversation\'s notifications when it is opened, and again when the page comes back on screen', async () => {
     const h = start({ path: '/', chats, history: { [C1]: [msg(1, 'minh')], [C2]: [msg(1, 'minh', 'x', at(10, 1), C2)] }, api: {} });
@@ -8296,8 +8296,28 @@ describe('chat: what has reached you and what you have read', () => {
     await flush();
 
     expect(badge(C1)).toBeNull();
-    expect(h.notes).toHaveBeenCalledWith(C1);
+    expect(h.notes).toHaveBeenCalledWith(C1, true);
     expect((h.api.conversations as ReturnType<typeof vi.fn>).mock.calls.length).toBe(asked);
+  });
+
+  it('NOT-17: opening Gom closes the notification of a chat read elsewhere, and keeps an unread one\'s', async () => {
+    const h = start({ chats: [chat(C1, 'Minh', { lastSeq: 3, lastReadSeq: 3 }), chat(C2, 'Lan', { lastSeq: 2, lastReadSeq: 1, unread: 1 })] });
+    await flush();
+
+    expect(h.notes.mock.calls).toEqual([[C1, true]]);
+  });
+
+  it('NOT-17: connecting again closes the notification of a chat read while away', async () => {
+    const chats = vi.fn(async () => ok([chat(C1, 'Minh', { lastSeq: 3, lastReadSeq: 1, unread: 2 })]));
+    const h = start({ api: { conversations: chats } });
+    await flush();
+    expect(h.notes).not.toHaveBeenCalled();
+
+    chats.mockImplementation(async () => ok([chat(C1, 'Minh', { lastSeq: 3, lastReadSeq: 3 })]));
+    h.handlers().state(true);
+    await flush();
+
+    expect(h.notes).toHaveBeenCalledWith(C1, true);
   });
 
   it('DLV-10: asks for the list again when another device read only part of it, and keeps the notification', async () => {

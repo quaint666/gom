@@ -9,7 +9,7 @@ import type { DeviceSubscription, Pusher } from './push.js';
  *
  * Protocol 1:
  * - page → app: `{t: 'hello', images}` (the largest picture the server takes, for the keyboard's pictures), `{t: 'enable'}` (ask Android's permission and register with FCM), `{t: 'disable'}`,
- *   `{t: 'clear', c}` (close one conversation's notifications), `{t: 'viewing', c}` (the conversation looked at, or '': none), `{t: 'theme', bar, page}` (the colours behind the system bars).
+ *   `{t: 'clear', c, read?}` (close one conversation's notifications; `read`: because it was read, so a kept one stays), `{t: 'viewing', c}` (the conversation looked at, or '': none), `{t: 'theme', bar, page}` (the colours behind the system bars).
  * - app → page: `{t: 'hello', v, app, push, permission, fid?}`, then `{t: 'enabled', fid}`, `{t: 'denied'}` or `{t: 'failed'}`
  *   for an `enable`, `{t: 'fid', fid}` when FCM gives the app a new installation id, and `{t: 'image', type, data}` (base64) for
  *   a picture or GIF the keyboard put into a text field (Gboard's GIF button; added after protocol 1 shipped, which pages that
@@ -203,7 +203,7 @@ export function createAppPusher(port: AppPort, w: Window & typeof globalThis = w
     },
     current: async () => (fid ? device(fid) : null),
     async unsubscribe() { fid = undefined; send({ t: 'disable' }); },
-    clear(conversation) { send({ t: 'clear', c: conversation }); },
+    clear(conversation, read) { send({ t: 'clear', c: conversation, ...(read ? { read: true } : {}) }); },
     viewing(conversation) { send({ t: 'viewing', c: conversation ?? '' }); },
     onRegistration(callback) {
       registered.push(callback);

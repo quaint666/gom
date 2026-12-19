@@ -28,7 +28,7 @@ export interface Pusher {
   current(): Promise<DeviceSubscription | null>;
   unsubscribe(): Promise<void>;
   /** Closes the notifications of one conversation, when it is opened on this device. */
-  clear(conversation: string): void;
+  clear(conversation: string, read?: boolean): void;
 }
 
 const toKey = (base64url: string): Uint8Array<ArrayBuffer> => {
@@ -84,9 +84,9 @@ export function createPusher(w: Window & typeof globalThis = window): Pusher {
     async unsubscribe() {
       try { await (await (await registration())?.pushManager.getSubscription())?.unsubscribe(); } catch { /* the server forgets it anyway */ }
     },
-    clear(conversation) {
+    clear(conversation, read) {
       void registration().then((reg) => reg?.getNotifications({ tag: conversation }))
-        .then((shown) => { for (const n of shown ?? []) n.close(); }).catch(() => undefined);
+        .then((shown) => { for (const n of shown ?? []) if (!(read && (n.data as { keep?: boolean } | null)?.keep)) n.close(); }).catch(() => undefined);
     },
   };
 }

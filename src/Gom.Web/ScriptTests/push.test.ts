@@ -251,6 +251,18 @@ describe('service worker: notifications', () => {
     expect(w.shown).toEqual([{ title: 'Nhà mình', options: expect.objectContaining({ body: 'Minh: Đã gửi 2 ảnh', tag: C, renotify: true, data: { url: `/c/${C}` } }) }]);
   });
 
+  it('NOT-17: marks a taken-back message and a mention added later to stay when the chat is only read', async () => {
+    const data = async (note: Record<string, unknown>) => {
+      const w = worker();
+      await w.fire('push', { data: { json: () => ({ c: C, m: C, title: 'Nhà', body: 'x', ...note }) } });
+      return w.shown[0]!.options['data'];
+    };
+
+    expect(await data({ keep: true })).toMatchObject({ keep: true });
+    expect(await data({ recalled: true })).toMatchObject({ keep: true });
+    expect(await data({ keep: false, recalled: false })).not.toHaveProperty('keep');
+  });
+
   it('NOT-9: still shows something for a push it cannot read, and never opens an address it was sent', async () => {
     const w = worker();
     await w.fire('push', { data: { json: () => { throw new SyntaxError('bad'); } } });

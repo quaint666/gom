@@ -288,6 +288,22 @@ public class PushTests(PushFixture app) : IClassFixture<PushFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-17")]
+    public async Task Only_a_mention_added_by_an_edit_is_marked_to_stay()
+    {
+        var (a, _, b, cb, chat) = await Pair();
+        using var browser = new FakeBrowser();
+        await Subscribe(cb, browser);
+        var sender = app.Factory.Services.GetRequiredService<PushSender>();
+        foreach (var (added, at) in new[] { (false, 0), (true, 1) })
+        {
+            await sender.DeliverAsync(new PushJob(chat, 1, a.Id, a.DisplayName, 0, 0, OnlyMentioned: added,
+                Mentioned: added ? [b.Id] : null), CancellationToken.None);
+            Assert.Equal(added, browser.Read(app.Push.To(browser.Endpoint)[at].Body).GetProperty("keep").GetBoolean());
+        }
+    }
+
+    [Fact]
     [Trait("Requirement", "NOT-16")]
     public async Task A_push_service_that_does_not_answer_holds_up_only_its_own_device()
     {

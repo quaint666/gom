@@ -28,6 +28,8 @@ object Notices {
     private const val MESSAGE_ID = "gom.m"
     /** The newest message number a notification shows (how far "mark as read" goes), in its extras. */
     private const val SEQ = "gom.seq"
+    /** A notification of a message taken back or a mention added later: it stays when the chat is only read elsewhere. */
+    private const val KEPT = "gom.keep"
     private const val TIMEOUT_MS = 8_000
     /** How many messages one conversation's notification keeps. */
     private const val KEEP = 8
@@ -45,7 +47,8 @@ object Notices {
             is Push.Friend -> Notice("Gom", context.getString(R.string.new_notice), "/friends", "friends")
             is Push.Recall -> return
         }
-        post(context, notice, if (push is Push.Owner || push is Push.Friend) OWNER else MESSAGES, (push as? Push.Message)?.message, silent = false, fresh = false)
+        post(context, notice, if (push is Push.Owner || push is Push.Friend) OWNER else MESSAGES, (push as? Push.Message)?.message, silent = false, fresh = false,
+            keep = (push as? Push.Message)?.keep == true)
         if (push is Push.Message && notice.seq != null) delivered(push.conversation, notice.seq)
     }
 
@@ -61,11 +64,14 @@ object Notices {
             .firstOrNull { it.tag == push.conversation && it.id == ID } ?: return
         if (shown.notification.extras.getString(MESSAGE_ID) != push.message) return
         val notice = words(push.noticePath) ?: return
-        post(context, notice, MESSAGES, push.message, silent = true, fresh = true)
+        post(context, notice, MESSAGES, push.message, silent = true, fresh = true, keep = true)
     }
 
-    /** Closes a conversation's notification, when the page opens it. */
-    fun clear(context: Context, conversation: String) = NotificationManagerCompat.from(context).cancel(conversation, ID)
+    /** Closes a conversation's notification: it was opened, or ([read]) only read, which leaves a kept one up. */
+    fun clear(context: Context, conversation: String, read: Boolean = false) {
+        if (read && active(context, conversation)?.notification?.extras?.getBoolean(KEPT) == true) return
+        NotificationManagerCompat.from(context).cancel(conversation, ID)
+    }
 
     /** A call nobody answered here (a `call-end` push said "missed" or "busy"): worded by the server, a tap opening the chat. */
     fun missedCall(context: Context, call: String) {
@@ -101,7 +107,7 @@ object Notices {
         return listOf(reply, read)
     }
 
-    private fun post(context: Context, notice: Notice, channel: String, message: String?, silent: Boolean, fresh: Boolean) {
+    private fun post(context: Context, notice: Notice, channel: String, message: String?, silent: Boolean, fresh: Boolean, keep: Boolean = false) {
         val manager = NotificationManagerCompat.from(context)
         if (!manager.areNotificationsEnabled()) return
         val open = Intent(context, MainActivity::class.java)
@@ -124,6 +130,7 @@ object Notices {
         builder.addExtras(android.os.Bundle().apply {
             if (message != null) putString(MESSAGE_ID, message)
             if (notice.seq != null) putLong(SEQ, notice.seq)
+            if (keep) putBoolean(KEPT, true)
         })
         notify(manager, notice.tag, builder.build())
     }
