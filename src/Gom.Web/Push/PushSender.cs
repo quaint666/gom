@@ -29,7 +29,8 @@ public sealed class HttpPushTransport(IHttpClientFactory clients) : IPushTranspo
 }
 
 /// <summary>
-/// Sends the notifications for each message on the queue, one after the other, off the request path: to every registered device of
+/// Sends the notifications for each message on the queue, off the request path (devices side by side, one device in order,
+/// <see cref="DeviceLanes"/>): to every registered device of
 /// every member who is told (not the writer, not someone who muted the conversation or joined after the message, not an ended
 /// session or a disabled account). A device whose push service says it is gone (404, 410) is forgotten; any other failure is logged
 /// and that notification is lost. Nothing is retried.
@@ -38,6 +39,7 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
     IFcmTransport fcm, FcmAccount account, TimeProvider clock, ILogger<PushSender> log) : BackgroundService
 {
     private readonly PushOptions _o = options.Value;
+    private readonly DeviceLanes _lanes = new(options.Value.QueueSize);
 
     /// <summary>FCM keeps a message for a phone that is off at most four weeks.</summary>
     private const int FcmMaxTtl = 2_419_200;
@@ -47,20 +49,28 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
         if (!queue.Enabled) return;
         await foreach (var job in queue.Reader.ReadAllAsync(stoppingToken))
         {
-            try { await DeliverAsync(job, stoppingToken); }
+            // Not waited for: the next job starts while this one's sends are still out.
+            try { await StartAsync(job, [], stoppingToken); }
             catch (Exception e) when (!stoppingToken.IsCancellationRequested) { log.LogWarning(e, "notifications for a message failed"); }
         }
     }
 
-    /// <summary>Sends one message's notifications. Public so a test can wait for it instead of the background loop.</summary>
+    /// <summary>Sends one message's notifications and waits for them. Public so a test can wait for it instead of the background loop.</summary>
     public async Task DeliverAsync(PushJob job, CancellationToken ct)
+    {
+        var sends = new List<Task>();
+        await StartAsync(job, sends, ct);
+        await Task.WhenAll(sends);
+    }
+
+    private async Task StartAsync(PushJob job, List<Task> sends, CancellationToken ct)
     {
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<GomDbContext>();
         var now = clock.GetUtcNow();
-        if (job.JoinRequest || job.Contact) { await TellOwnerAsync(db, job, now, ct); return; }
-        if (job.MissedCall) { await TellMissedAsync(db, job, now, ct); return; }
-        if (job.Friend != FriendEvent.None) { await TellFriendAsync(db, job, now, ct); return; }
+        if (job.JoinRequest || job.Contact) { await TellOwnerAsync(db, sends, job, now, ct); return; }
+        if (job.MissedCall) { await TellMissedAsync(db, sends, job, now, ct); return; }
+        if (job.Friend != FriendEvent.None) { await TellFriendAsync(db, sends, job, now, ct); return; }
         var chat = await db.Conversations.AsNoTracking().Where(c => c.Id == job.ConversationId).Select(c => new { c.Kind, c.Title }).SingleOrDefaultAsync(ct);
         if (chat is null) return;
 
@@ -78,7 +88,7 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
             where s.RevokedAt == null && s.ExpiresAt > now
             select new { Session = s.Id, u.Language, Person = m.UserId, m.WordsHidden };
         // Only a device that showed the words has anything to take back.
-        await TellAppsAsync(db, told.Select(t => t.Session), onlyWords: job.Recalled,
+        await TellAppsAsync(db, sends, told.Select(t => t.Session), onlyWords: job.Recalled,
             new() { ["t"] = job.Recalled ? "recall" : "message", ["c"] = job.ConversationId.ToString(), ["m"] = job.MessageId.ToString() }, high: !job.Recalled, ct);
         if (!_o.Enabled) return;
         var devices = await (
@@ -100,7 +110,7 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
                 // `s` is the message's number: the browser tells the server it has it ("delivered").
                 : d.Level == PushLevel.Nothing ? new { c = job.ConversationId, m = job.MessageId, s = job.Seq, title = "Gom", body = NamelessWords(say, mention), recalled = false }
                 : new { c = job.ConversationId, m = job.MessageId, s = job.Seq, title, body, recalled = false };
-            await SendAsync(db, d.Id, d.Endpoint, d.P256dh, d.Auth, payload, job.Recalled ? "normal" : "high", topic, now, ct);
+            await SendAsync(sends, d.Id, d.Endpoint, d.P256dh, d.Auth, payload, job.Recalled ? "normal" : "high", topic, now, ct);
         }
     }
 
@@ -109,7 +119,7 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
     /// decision 7), at their level ("nothing" names nobody). A tap opens the chat, as a message's does. Their apps heard already: the
     /// call's own "stopped ringing" push says it was missed (<see cref="CallPusher"/>).
     /// </summary>
-    private async Task TellMissedAsync(GomDbContext db, PushJob job, DateTimeOffset now, CancellationToken ct)
+    private async Task TellMissedAsync(GomDbContext db, List<Task> sends, PushJob job, DateTimeOffset now, CancellationToken ct)
     {
         if (!_o.Enabled) return;
         var devices = await (
@@ -125,7 +135,7 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
         {
             var say = ServerText.For(d.Language);
             var title = d.Level == PushLevel.Nothing ? "Gom" : job.SenderName;
-            await SendAsync(db, d.Id, d.Endpoint, d.P256dh, d.Auth, new { c = job.ConversationId, m = job.MessageId, title, body = job.VideoCall ? say.MissedVideoCall : say.MissedCall, recalled = false }, "high", topic, now, ct);
+            await SendAsync(sends, d.Id, d.Endpoint, d.P256dh, d.Auth, new { c = job.ConversationId, m = job.MessageId, title, body = job.VideoCall ? say.MissedVideoCall : say.MissedCall, recalled = false }, "high", topic, now, ct);
         }
     }
 
@@ -134,7 +144,7 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
     /// a tap opens Contacts. A muted conversation has nothing to do with it. Their Android apps are told as ids only
     /// (<c>t</c> "friend", <c>kind</c> "request" or "accepted"), and ask <c>GET /api/push/notice</c> for the words.
     /// </summary>
-    private async Task TellFriendAsync(GomDbContext db, PushJob job, DateTimeOffset now, CancellationToken ct)
+    private async Task TellFriendAsync(GomDbContext db, List<Task> sends, PushJob job, DateTimeOffset now, CancellationToken ct)
     {
         var kind = job.Friend == FriendEvent.Request ? "request" : "accepted";
         var told =
@@ -143,7 +153,7 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
             join s in db.Sessions on u.Id equals s.UserId
             where s.RevokedAt == null && s.ExpiresAt > now
             select new { Session = s.Id, u.Language };
-        await TellAppsAsync(db, told.Select(t => t.Session), onlyWords: false, new() { ["t"] = "friend", ["kind"] = kind }, high: false, ct);
+        await TellAppsAsync(db, sends, told.Select(t => t.Session), onlyWords: false, new() { ["t"] = "friend", ["kind"] = kind }, high: false, ct);
         if (!_o.Enabled) return;
         var devices = await (
             from t in told
@@ -156,7 +166,7 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
             var body = job.Friend == FriendEvent.Request
                 ? (named ? say.FriendRequest(job.SenderName) : say.FriendRequestUnnamed)
                 : (named ? say.FriendAccepted(job.SenderName) : say.FriendAcceptedUnnamed);
-            await SendAsync(db, d.Id, d.Endpoint, d.P256dh, d.Auth, new { c = "", title = "Gom", body, open = "friends" }, "normal", "friends", now, ct);
+            await SendAsync(sends, d.Id, d.Endpoint, d.P256dh, d.Auth, new { c = "", title = "Gom", body, open = "friends" }, "normal", "friends", now, ct);
         }
     }
 
@@ -164,7 +174,7 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
     /// Someone asked to join, or wrote from the privacy page: the owner's devices are told, at their level ("nothing" names nobody; a
     /// contact message never carries its words); a tap opens the owner's page.
     /// </summary>
-    private async Task TellOwnerAsync(GomDbContext db, PushJob job, DateTimeOffset now, CancellationToken ct)
+    private async Task TellOwnerAsync(GomDbContext db, List<Task> sends, PushJob job, DateTimeOffset now, CancellationToken ct)
     {
         var owners =
             from u in db.Users.Unlocked()
@@ -172,7 +182,7 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
             join s in db.Sessions on u.Id equals s.UserId
             where s.RevokedAt == null && s.ExpiresAt > now
             select new { Session = s.Id, u.Language };
-        await TellAppsAsync(db, owners.Select(o => o.Session), onlyWords: false, new() { ["t"] = "owner", ["kind"] = job.Contact ? "contact" : "join" }, high: false, ct);
+        await TellAppsAsync(db, sends, owners.Select(o => o.Session), onlyWords: false, new() { ["t"] = "owner", ["kind"] = job.Contact ? "contact" : "join" }, high: false, ct);
         if (!_o.Enabled) return;
         var devices = await (
             from o in owners
@@ -182,7 +192,7 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
         {
             var say = ServerText.For(d.Language);
             var body = job.Contact ? say.ContactMessage : d.Level == PushLevel.Nothing ? say.JoinRequestUnnamed : say.JoinRequest(job.SenderName);
-            await SendAsync(db, d.Id, d.Endpoint, d.P256dh, d.Auth, new { c = "", title = "Gom", body, open = "owner" }, "normal", job.Contact ? "contact" : "join-requests", now, ct);
+            await SendAsync(sends, d.Id, d.Endpoint, d.P256dh, d.Auth, new { c = "", title = "Gom", body, open = "owner" }, "normal", job.Contact ? "contact" : "join-requests", now, ct);
         }
     }
 
@@ -191,33 +201,47 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
     /// or words; the app fetches the message with its session and words the notification at its own level. A device FCM says is gone is
     /// forgotten; nothing is retried.
     /// </summary>
-    private async Task TellAppsAsync(GomDbContext db, IQueryable<Guid> sessions, bool onlyWords, Dictionary<string, string> data, bool high, CancellationToken ct)
+    private async Task TellAppsAsync(GomDbContext db, List<Task> sends, IQueryable<Guid> sessions, bool onlyWords, Dictionary<string, string> data, bool high, CancellationToken ct)
     {
         if (!account.Enabled) return;
         var apps = await db.FcmDevices.Where(d => sessions.Contains(d.SessionId) && (!onlyWords || d.Level == PushLevel.Words))
             .Select(d => new { d.Id, d.Token }).AsNoTracking().ToListAsync(ct);
         foreach (var app in apps)
+            await _lanes.Add(sends, app.Id, () => SendAppAsync(app.Id, app.Token, data, high, ct), ct);
+    }
+
+    private async Task SendAppAsync(Guid id, string token, Dictionary<string, string> data, bool high, CancellationToken ct)
+    {
+        try
         {
-            try
-            {
-                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                timeout.CancelAfter(TimeSpan.FromSeconds(_o.TimeoutSeconds));
-                var result = await fcm.SendAsync(app.Token, data, Math.Min(_o.TtlSeconds, FcmMaxTtl), high, timeout.Token);
-                if (result.Gone) await db.FcmDevices.Where(d => d.Id == app.Id).ExecuteDeleteAsync(ct);
-                else if (result.Status is < 200 or >= 300) { Failed("fcm"); log.LogWarning("FCM answered {Status}", result.Status); }
-            }
-            catch (Exception e) when (!ct.IsCancellationRequested)
-            {
-                Failed("fcm");
-                log.LogWarning("FCM push failed: {Error}", e.GetType().Name);
-            }
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromSeconds(_o.TimeoutSeconds));
+            var result = await fcm.SendAsync(token, data, Math.Min(_o.TtlSeconds, FcmMaxTtl), high, timeout.Token);
+            if (result.Gone) await ForgetAsync(db => db.FcmDevices.Where(d => d.Id == id), ct);
+            else if (result.Status is < 200 or >= 300) { Failed("fcm"); log.LogWarning("FCM answered {Status}", result.Status); }
         }
+        catch (Exception e) when (!ct.IsCancellationRequested)
+        {
+            Failed("fcm");
+            log.LogWarning("FCM push failed: {Error}", e.GetType().Name);
+        }
+    }
+
+    /// <summary>Takes a gone device out, on a context of its own: sends run side by side, after their job's context is done.</summary>
+    private async Task ForgetAsync<T>(Func<GomDbContext, IQueryable<T>> device, CancellationToken ct) where T : class
+    {
+        using var scope = scopes.CreateScope();
+        await device(scope.ServiceProvider.GetRequiredService<GomDbContext>()).ExecuteDeleteAsync(ct);
     }
 
     private static void Failed(string via) => Telemetry.PushFailed.Add(1, new KeyValuePair<string, object?>("via", via));
 
     /// <summary>Encrypts and hands one notification to one device's push service; forgets a device its service says is gone.</summary>
-    private async Task SendAsync(GomDbContext db, Guid id, string endpoint, byte[] p256dh, byte[] auth, object payload, string urgency, string topic,
+    private Task SendAsync(List<Task> sends, Guid id, string endpoint, byte[] p256dh, byte[] auth, object payload, string urgency, string topic,
+        DateTimeOffset now, CancellationToken ct) =>
+        _lanes.Add(sends, id, () => SendNowAsync(id, endpoint, p256dh, auth, payload, urgency, topic, now, ct), ct);
+
+    private async Task SendNowAsync(Guid id, string endpoint, byte[] p256dh, byte[] auth, object payload, string urgency, string topic,
         DateTimeOffset now, CancellationToken ct)
     {
         try
@@ -234,7 +258,7 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeout.CancelAfter(TimeSpan.FromSeconds(_o.TimeoutSeconds));
             var status = await transport.SendAsync(endpoint, headers, encrypted, timeout.Token);
-            if (status is 404 or 410) await db.PushSubscriptions.Where(p => p.Id == id).ExecuteDeleteAsync(ct);
+            if (status is 404 or 410) await ForgetAsync(db => db.PushSubscriptions.Where(p => p.Id == id), ct);
             else if (status is < 200 or >= 300) { Failed("web"); log.LogWarning("push service {Host} answered {Status}", new Uri(endpoint).Host, status); }
         }
         catch (Exception e) when (!ct.IsCancellationRequested)

@@ -394,6 +394,7 @@ sequenceDiagram
     participant A as Android app
     participant V as Server (/api/push/notice)
     Q->>N: job (message id, sender, kind, snippet)
+    Note over N: sends to different devices side by side, to one device in order
     N->>D: who is told: members except the writer, not muted, joined before it, live session
     N->>F: data-only push {message, conversation, id} to each app (high priority)
     F-->>A: wakes it

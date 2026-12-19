@@ -288,6 +288,31 @@ public class PushTests(PushFixture app) : IClassFixture<PushFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "NOT-16")]
+    public async Task A_push_service_that_does_not_answer_holds_up_only_its_own_device()
+    {
+        var (_, ca, _, cb, chat) = await Pair();
+        var (_, cc, _, cd, other) = await Pair();
+        using var silent = new FakeBrowser();
+        using var fine = new FakeBrowser();
+        await Subscribe(cb, silent);
+        await Subscribe(cd, fine);
+        var answer = new TaskCompletionSource<int>();
+        app.Push.Answers[silent.Endpoint] = () => answer.Task;
+
+        await Say(ca, chat);
+        await app.Push.Next(silent.Endpoint);
+        await Say(ca, chat, "tin thứ hai");
+        await Say(cc, other);
+        await app.Push.Next(fine.Endpoint);
+
+        // The silent one's second notification waits behind its first.
+        Assert.Single(app.Push.To(silent.Endpoint));
+        answer.SetResult(201);
+        await app.Push.Next(silent.Endpoint, already: 1);
+    }
+
+    [Fact]
     [Trait("Requirement", "SEC-19")]
     public void The_push_service_addresses_never_reach_the_log()
     {
