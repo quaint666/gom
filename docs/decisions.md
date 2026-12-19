@@ -492,3 +492,4 @@ One line each: the decision, then the reason.
 - 2026-12-18 (H): the chat page draws itself again when something it draws from is written, instead of every part asking (`view/held.ts`); that ends the restructure of the page.
 - 2026-12-18 (H): 3.6.0 is released as things stand; threads, audio rooms, big rooms and the other large changes go together with encryption, later.
 - 2026-12-19 (H): Node 26.15.1 in CI and the image's build stage, for its critical `JSON.parse` fix (26.x before it). The running image is ASP.NET and has no Node.
+- 2026-12-19 (H): pushes (messages and rings) go to devices side by side, to one device in order (`Push/DeviceLanes.cs`, NOT-16): one push service that did not answer held every other chat's notification for the whole timeout (10 s, measured).

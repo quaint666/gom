@@ -96,10 +96,14 @@ public sealed class FakeFcm : IFcmTransport
     public ConcurrentQueue<Sent> All { get; } = new();
     public ConcurrentDictionary<string, Func<FcmResult>> Answers { get; } = new();
 
-    public Task<FcmResult> SendAsync(string token, IReadOnlyDictionary<string, string> data, int ttlSeconds, bool high, CancellationToken ct)
+    /// <summary>A token here gets no answer until its task is done.</summary>
+    public ConcurrentDictionary<string, Task> Held { get; } = new();
+
+    public async Task<FcmResult> SendAsync(string token, IReadOnlyDictionary<string, string> data, int ttlSeconds, bool high, CancellationToken ct)
     {
         All.Enqueue(new Sent(token, data, ttlSeconds, high));
-        return Task.FromResult(Answers.TryGetValue(token, out var answer) ? answer() : new FcmResult(200));
+        if (Held.TryGetValue(token, out var held)) await held.WaitAsync(ct);
+        return Answers.TryGetValue(token, out var answer) ? answer() : new FcmResult(200);
     }
 
     public List<Sent> To(string token) => All.Where(s => s.Token == token).ToList();
@@ -921,6 +925,27 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     // ---- Waking the app (FCM; docs/voice-calls.md, decisions 25 to 27) ----
+
+    [Fact]
+    [Trait("Requirement", "NOT-16")]
+    public async Task A_phone_fcm_does_not_answer_for_holds_up_only_its_own_rings()
+    {
+        var p = await Friends();
+        var other = await Friends();
+        var answer = new TaskCompletionSource();
+        app.Fcm.Held[p.AppB] = answer.Task;
+
+        var id = await Ringing(p);
+        await app.Fcm.Next(p.AppB);
+        using (await app.Call(Post, $"/api/calls/{id}/hangup", cookie: p.CA)) { }
+        await Ringing(other);
+        await app.Fcm.Next(other.AppB);
+
+        // The stop waits behind the ring: it never overtakes it.
+        Assert.Single(app.Fcm.To(p.AppB));
+        answer.SetResult();
+        Assert.Equal("call-end", (await app.Fcm.Next(p.AppB, already: 1)).Data["t"]);
+    }
 
     [Fact]
     [Trait("Requirement", "CAL-21")]

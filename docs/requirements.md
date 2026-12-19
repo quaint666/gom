@@ -235,6 +235,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - NOT-13  The owner's devices MUST be told of a request to join and of a contact message, and MUST NOT be sent their words. (D 2026-11-25, D 2026-11-26)
 - NOT-14  A message notification job MUST be queued only after the commit, MUST go to members except the writer who are not muted, joined before the message and have a live session, and MUST NOT be retried; a full queue MUST drop the notification, never the send; a device whose push service says it is gone (404, 410) MUST be forgotten. (architecture §5.3, §7.15)
 - NOT-15  A device that cannot get notifications and has none set up (blocked, unsupported, or not yet on the Home Screen) MUST say why, and show no switch. (H 2026-12-17)
+- NOT-16  A push service or a device that is slow or does not answer MUST delay only that device's own notifications and rings, which stay in order. (H 2026-12-19)
 
 ## CON — Contacts
 
