@@ -270,6 +270,10 @@ button.fwd-row { inline-size: 100%; border: 0; background: none; color: inherit;
 .reacts { align-self: flex-end; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px; margin-block: -10px 8px; margin-inline: 0 10px; position: relative; z-index: 1; }
 .bub:has(+ .reacts) { padding-block-end: 14px; }   /* room under the words, so the badge does not cover the time */
 .out .reacts { align-self: flex-start; justify-content: flex-start; margin-inline: 10px 0; }   /* on your own message the badge sits at the bubble's left corner; on others' at the right */
+/* Where the bubble has no padding of its own under the time (a sticker, a big emoji, a bubble that is only a picture), the badge sits just
+   below it: pulled up it would cover the time. The padding rule above cannot reach these: their own padding rules are more specific. */
+.mrow.sticker .bcol > .reacts, .mrow.jumbo .bcol > .reacts,
+.bcol > .bub:has(> .pics:only-child) + .reacts, .bcol > .bub:has(> .pics:first-child:nth-last-child(2)) + .reacts { margin-block-start: 2px; }
 .chip { display: inline-flex; align-items: center; gap: 3px; min-block-size: 24px; padding-inline: 6px; border: 2px solid var(--bg); border-radius: 16px; background: var(--surface); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; box-shadow: 0 0 0 1px var(--border); }
 .chip.mine { background: var(--tint); box-shadow: 0 0 0 1px var(--btn); }
 /* Who chose a reaction: a card above its chip (below when the pane has no room above), from the chip's own corner, in the ⓘ note's look.

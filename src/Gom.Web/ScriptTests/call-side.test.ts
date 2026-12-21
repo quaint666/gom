@@ -209,11 +209,12 @@ describe('their screen while the call is minimised', () => {
 
   it('CAL-24: says on the bar that they share, and offers to watch', async () => {
     const t = await minimised();
-    expect(bar(t)).toBe('Mẹ· 0:00');
+    expect(bar(t)).toBe('Mẹ· 0:00Quay lại cuộc gọi');
     await theirScreen(t, true);
     expect(bar(t)).toContain('Mẹ đang chia sẻ màn hình');
     expect(bar(t)).toContain('Xem');
     expect(bar(t)).not.toContain('0:00');
+    expect(bar(t)).not.toContain('Quay lại cuộc gọi');   // "Xem" takes the pill's place, there is only one
     expect(opener(t).getAttribute('aria-label')).toBe('Mẹ đang chia sẻ màn hình. Xem');
     // One button, not two: the whole bar opens the call.
     expect(t.host.querySelectorAll('.call-bar button')).toHaveLength(1);
@@ -232,7 +233,7 @@ describe('their screen while the call is minimised', () => {
     const t = await minimised();
     await theirScreen(t, true);
     await theirScreen(t, false);
-    expect(bar(t)).toBe('Mẹ· 0:00');
+    expect(bar(t)).toBe('Mẹ· 0:00Quay lại cuộc gọi');
     expect(opener(t).getAttribute('aria-label')).toBe('Quay lại cuộc gọi với Mẹ');
   });
 
@@ -249,6 +250,6 @@ describe('their screen while the call is minimised', () => {
     await theirScreen(t, true);
     t.peers[0]!.state('disconnected');
     await settle();
-    expect(bar(t)).toBe('Mẹ· Đang kết nối lại…');
+    expect(bar(t)).toBe('Mẹ· Đang kết nối lại…Quay lại cuộc gọi');
   });
 });

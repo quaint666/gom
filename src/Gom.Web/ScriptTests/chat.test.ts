@@ -3776,6 +3776,40 @@ describe('chat: reactions', () => {
       expect(text(card('❤️')!.querySelector('ul')!)).toContain('Minh');
     });
 
+    describe('where the card opens', () => {
+      /** jsdom has no layout: the card is 160 wide and 50 tall, the pane is the stated box, the screen is 1200 wide. */
+      const laidOut = (pane: { left: number; right: number }, card: { left: number; right: number }) => {
+        vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1200);
+        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+          const box = this.classList.contains('who-pop') ? { ...card, top: 200, bottom: 250 } : this.classList.contains('msgs') ? { ...pane, top: 0, bottom: 800 } : { left: 0, right: 0, top: 0, bottom: 0 };
+          return { ...box, x: box.left, y: box.top, width: box.right - box.left, height: box.bottom - box.top, toJSON: () => ({}) };
+        });
+      };
+      const hover = async () => {
+        open({}, two());
+        await flush();
+        card('👍')!.closest('.chipbox')!.dispatchEvent(new PointerEvent('pointerenter'));
+      };
+
+      it('MSG-33: opens on the chip\'s other side when its own side would be cut off by the pane\'s edge, though still on the screen', async () => {
+        laidOut({ left: 360, right: 1026 }, { left: 325, right: 485 });   // the list beside the pane takes the first 360
+        await hover();
+        expect(card('👍')!.hasAttribute('data-flip')).toBe(true);
+      });
+
+      it('MSG-33: opens on the chip\'s own side when the pane has room for it', async () => {
+        laidOut({ left: 360, right: 1026 }, { left: 400, right: 560 });
+        await hover();
+        expect(card('👍')!.hasAttribute('data-flip')).toBe(false);
+      });
+
+      it('MSG-33: opens on the other side when its own would leave the pane at the right, as the info pane takes the rest', async () => {
+        laidOut({ left: 360, right: 1026 }, { left: 900, right: 1060 });
+        await hover();
+        expect(card('👍')!.hasAttribute('data-flip')).toBe(true);
+      });
+    });
+
     it('MSG-33: with a mouse, a click on a chip still chooses or takes back, and opens no card', async () => {
       const h = open({}, two());
       await flush();

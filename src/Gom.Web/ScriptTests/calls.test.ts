@@ -300,6 +300,7 @@ describe('calls: the call bar (mockups 34, 35)', () => {
     const bar = t.host.querySelector('[data-call-bar]')!;
     expect(bar.querySelector('b')!.textContent).toBe('Mẹ');
     expect(bar.querySelector('span')!.textContent).toBe('· 0:05');
+    expect(bar.textContent).toContain('Quay lại cuộc gọi');   // and says in words what a tap does
     expect(document.activeElement?.getAttribute('data-call')).toBe('open');
     await t.pass(1000);
     expect(bar.textContent).toContain('0:06');   // the time goes on in the bar

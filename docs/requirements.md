@@ -126,8 +126,8 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - MSG-29  A jump back to a message (a quote, a pin, a search result) MUST ask for everything from it up to what is on screen in one request, at most 2,000 messages; a quote MUST be a button that goes to the answered message, and a quote of one that cannot be seen MUST stay plain. (D 2026-11-28)
 - MSG-30  A conversation's unread count MUST stop counting at 100 (the page shows "99+"). (D 2026-11-28)
 - MSG-31  On a phone, dragging someone else's message right (or your own left) past 60 px MUST start a reply; a double tap with a finger MUST add a heart (replacing another reaction, never taking one back) and MUST NOT count on a link, picture, quote, button or player. An arrow MUST show while dragging, on a touch screen only. (D 2026-11-28, H 2026-12-18)
-- MSG-32  A reaction MUST be a small badge on the bubble's bottom corner: the left corner on your own messages, the right on others'. (D 2026-11-29, D 2026-11-28)
-- MSG-33  Beside each reaction a card MUST name who chose it, with their pictures (a mouse on hover, the keyboard on focus, a finger on a tap; on a phone that tap MUST NOT react). Your own row MUST offer "Nhấp để gỡ" or "Chạm để gỡ" to take your reaction back. (D 2026-12-01, D 2026-12-02)
+- MSG-32  A reaction MUST be a small badge on the bubble's bottom corner: the left corner on your own messages, the right on others'; on a sticker, a big emoji or a picture alone it MUST sit just below the time, never over it. (D 2026-11-29, D 2026-11-28, H 2026-12-21)
+- MSG-33  Beside each reaction a card MUST name who chose it, with their pictures (a mouse on hover, the keyboard on focus, a finger on a tap; on a phone that tap MUST NOT react). Your own row MUST offer "Nhấp để gỡ" or "Chạm để gỡ" to take your reaction back. The card MUST stay whole inside the messages pane, opening to the chip's other side when its own side would be cut off by the pane's edge. (D 2026-12-01, D 2026-12-02, H 2026-12-21)
 - MSG-34  A message MUST keep one key in the thread from sending to sent, so that nothing in it (a sound's play button) is drawn again at the moment the server confirms it; a pending message whose confirmed copy is in the list MUST NOT be drawn twice. (D 2026-12-02)
 - MSG-35  A trim MUST take what was sent up to and including the chosen day; the server MUST never cut later than its own now and MUST answer the preview with where it cut. (D 2026-12-04)
 - MSG-36  A message MUST show one check when sent and two when delivered (any device of everyone else has received it); the read-receipts switch MUST NOT hide delivery. (D 2026-12-09)
@@ -346,7 +346,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - CAL-32  A picture MUST move the sound from the earpiece to the loudspeaker and back, leaving a route the person chose. The speaker button MUST switch between the two, and offer a choice when there is a headset. (H 2026-12-18)
 - CAL-33  At a computer a call MAY move to a small window of its own, with mute, camera and hang up, and MUST come back when it is closed. (H 2026-12-18)
 - CAL-34  After its connection comes back a page MUST ask what its call missed; a call answered elsewhere or ended MUST stop ringing; one hung up before the server replied MUST be hung up once it has an id; another call's news MUST be ignored. (H 2026-12-18)
-- CAL-35  A call MUST be able to shrink to a bar with the name, time and mute state, which brings it back, with a button that ends it. (H 2026-12-18)
+- CAL-35  A call MUST be able to shrink to a bar with the name, time and mute state and the words "Quay lại cuộc gọi", which brings it back with one tap; the call is ended from the full screen, not from the bar. (H 2026-12-18, H 2026-12-21)
 
 ## PLT — Web, app and desktop
 
