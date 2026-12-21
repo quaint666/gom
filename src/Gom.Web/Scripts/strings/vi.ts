@@ -565,6 +565,7 @@ export const vi = {
     close: 'Đóng',
     minimise: 'Thu nhỏ',
     backTo: (name: string) => `Quay lại cuộc gọi với ${name}`,
+    returnToCall: 'Quay lại cuộc gọi',
     reconnecting: 'Đang kết nối lại…',
     reconnectNote: 'Mạng vừa đổi. Cuộc gọi vẫn giữ, tiếng sẽ trở lại khi kết nối xong.',
   },

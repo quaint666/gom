@@ -561,6 +561,7 @@ export const en: Strings = {
     close: 'Close',
     minimise: 'Minimise',
     backTo: (name: string) => `Back to the call with ${name}`,
+    returnToCall: 'Return to call',
     reconnecting: 'Reconnecting…',
     reconnectNote: 'The network changed. The call is still on; the sound comes back once it reconnects.',
   },

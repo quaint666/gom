@@ -96,7 +96,8 @@ export function createReactions(page: Page, chat: ReactionsContext) {
 
   /**
    * Places a chip's card before it shows: above the chip, or below it when the messages pane has no room above; and on the chip's own
-   * side (its bubble's corner), or the other side when that would leave the screen. Measured hidden, so the numbers stay in the stylesheet.
+   * side (its bubble's corner), or the other side when that would leave the messages pane (on a computer the list and the info pane sit
+   * beside it, and the pane clips what leaves it) or the screen. Measured hidden, so the numbers stay in the stylesheet.
    */
   function placeWho(e: { currentTarget: EventTarget | null }): void {
     const box = e.currentTarget as HTMLElement | null;
@@ -109,7 +110,8 @@ export function createReactions(page: Page, chat: ReactionsContext) {
     pop.removeAttribute('data-measure');
     const pane = box.closest('.msgs')?.getBoundingClientRect();
     if (pane && card.top < pane.top) pop.toggleAttribute('data-below', true);
-    if (card.left < 0 || card.right > document.documentElement.clientWidth) pop.toggleAttribute('data-flip', true);
+    const [from, to] = [Math.max(0, pane?.left ?? 0), Math.min(document.documentElement.clientWidth, pane?.right ?? Infinity)];
+    if (card.left < from || card.right > to) pop.toggleAttribute('data-flip', true);
   }
 
   /** Escape hid a hover card; it may show again once the pointer or the focus has left its chip. */

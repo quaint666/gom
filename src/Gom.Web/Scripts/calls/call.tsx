@@ -878,7 +878,7 @@ export function createCalls(deps: CallDeps): Calls {
           {shared !== null ? <>{icons.screenShare()}<b>{shared}</b></> : <>{icons.call()}<b>{c.peer.name}</b><span>· {statusOf(c)}</span></>}{c.muted ? icons.micOff() : null}
           {c.video.mine !== null ? <span class="cb-cam" role="img" aria-label={say.calls.cameraOn} title={say.calls.cameraOn}>{icons.videoCam()}</span> : null}
           {c.screen.sharing ? <span class="cb-cam" role="img" aria-label={say.calls.screenOn} title={say.calls.screenOn}>{icons.screenShare()}</span> : null}
-          {shared !== null ? <span class="cb-see">{say.calls.watch}</span> : null}</button>
+          <span class="cb-see">{shared !== null ? say.calls.watch : say.calls.returnToCall}</span></button>
       </div>
     );
   }
