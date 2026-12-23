@@ -53,27 +53,47 @@ Not goals: hiding who talks to whom; protecting an unlocked or infected device; 
 - The server alone can add neither. The first account key seen for a person is trusted; a later change puts a notice in every
   shared chat. The safety number (digits and a QR code, compared in person) checks the first one.
 
-## 5. QR sign-in
+## 5. Linking a device by QR code
 
-In the first encryption release (H, 2026-12-18): it is how a new device gets its keys with nothing to type. A typed 8-character code,
-once preferred to save work, is dropped: a QR code carries the new device's whole key, while a short code does not, so a tampered
-server could slip in its own **[inferred]**. Estimated at about 600 lines of server and page code with about as many of tests, a second
-Android change (the camera permission in the app's web view) and a new dependency (`qr`).
+Changed on 2026-12-23 (H) from signing in by QR code: **the code hands over keys and nothing else.** A new device signs in with the
+password (and the two-step code) as it does today, then gets its keys from a device that has them, with nothing to type. The typed
+recovery key stays as the other way. Offered only with encryption on.
 
-1. The signed-out page makes a one-time key pair and asks the server for a request: single use, 2 minutes, claimable only by that page.
-2. It shows a QR code holding the request's id and the public key. The key is **only** in the code, never sent to the server, so the
-   server cannot answer in the phone's place. The code is not a web address.
-3. A signed-in device scans it from Settings › Devices, sees the new device's label and a plain warning, and types the password.
-4. The server makes a session for the new page. If encryption is set up, the phone sends the account key and backup key sealed to the
-   scanned key.
-5. The new device certifies its own device key, reads the backup, and joins each encrypted chat itself (MLS external join **[open:
-   both libraries]**). No two-step code: a signed-in device and the password approved it.
-6. The person's other devices are told of the new sign-in (after any new sign-in, by password too) and can remove it.
+| Approach | A scanned code gives | Note |
+|---|---|---|
+| **Keys only (chosen)** | the account's keys, to a device already signed in to it | a code sent by someone else gives them nothing unless they already have the password |
+| Sign in and keys (the 2026-12-05 design) | a session and the keys | nothing to type at all, but talking someone into one scan and their password takes the account |
+| Keys only, with check digits typed across (as Matrix) | the same as the first | guards against a server swapping the key, which it cannot here (below) |
 
-A wrong password counts in the sign-in throttle. Requests are limited per address. A locked account cannot approve.
+1. The new device, signed in and without keys, makes a one-time key pair and asks the server for a request: one use, 2 minutes, tied
+   to its session.
+2. It shows a code holding the request's id and the public key. The public key is **only** in the code, never sent to the server, so
+   the server cannot answer in the phone's place or seal keys of its own to it **[inferred]**. The code is not a web address, so
+   another camera app can do nothing with it.
+3. On a device with keys, Settings › Encryption scans it, shows the new device's name and a plain warning, and asks to confirm. No
+   password: whoever holds the other end has already signed in with it. Scanning is reached only from there, never from a link.
+4. That device sends the account key and backup key sealed to the scanned key with HPKE (RFC 9180, as Matrix does), bound to the
+   person and the request. The server passes it only to the session that made the request, and only from a session of the same person.
+5. The new device opens it, checks the keys against the account key and backup the server holds, makes its own device key and
+   certifies it, as after typing the recovery key.
 
-**What it cannot stop:** someone who sends you their code and talks you into scanning it and typing your password. Gom cannot prove
-the two devices are in one room. Scanning only inside Gom, the warning, the short life and the notice reduce it.
+**The key pair is X25519,** from a library that does not need Web Crypto's X25519 (section 8's browser floor) **[open: which]**. A
+post-quantum key does not fit a code a phone can read; the new device's public key never reaches the server, so recorded traffic
+lacks what a quantum computer would need **[inferred]**.
+
+**What it cannot stop:** someone who already has a person's password, and talks them into scanning a code, gets their keys and so
+their history. Gom cannot prove the two devices are in one room. The new-sign-in notice is the backstop.
+
+**New-sign-in notice.** After any new sign-in, encryption on or off, the person's devices that were signed in before it say so until
+answered, with a notification where they are on. "It was me" clears it everywhere; "Not me" ends the new session and leads to
+changing the password. A session cannot answer about itself or one older than it. It is a backstop only: in a study of 229 people,
+22% of those told of a sign-in that was not theirs changed their password (Markert and others, CHI 2024).
+
+**Learned from others (read 2026-12-23).** Attacks on linking get the victim to approve the attacker's device: fake Signal codes
+(Google Threat Intelligence, February 2025) and WhatsApp pairing codes typed for a stranger (Gen Digital, December 2025, as
+reported). Signal's answer was to start linking only from inside the app. RFC 10027 says warnings alone cannot stop such attacks. A
+study of 109 websites' QR sign-in found flaws in 43%, most often a code not tied to the session that asked for it (USENIX Security
+2025). Friend and invite codes come later.
 
 ## 6. Setting up and recovery
 
@@ -141,15 +161,15 @@ message is read by a strict reader that drops what it does not know.
 ## 8. What changes
 
 - **Server:** tables for account keys, devices, key packages, MLS steps and group information, and wrapped backups; messages gain
-  ciphertext, key number, device and signature, with an empty body; link requests are held in memory. Search, previews and push words
+  ciphertext, key number, device and signature, with an empty body; link requests are held in memory; answers to new-sign-in notices are kept. Search, previews and push words
   are left to earlier messages only.
 - **Page:** the MLS library, loaded as a separate file (the main script is about 173 KB compressed against the build's limit of 175,000
   bytes **[verified 2026-12-23, local build]**); keys in IndexedDB, as non-extractable Web Crypto keys where the library allows **[open]**; scanning and
-  drawing QR codes (`qr` library lean **[open: not tried]**); `Permissions-Policy: camera=(self)`; `'wasm-unsafe-eval'` in the content
+  drawing QR codes (`qr` library lean **[open: not tried]**); the camera (the content policy and `Permissions-Policy` already allow Gom's own pages); `'wasm-unsafe-eval'` in the content
   policy if the library is WebAssembly **[inferred]**; `/privacy` rewritten.
-- **Android:** the camera permission (not required to install), granted to Gom's own pages only; content keys from the page, and
+- **Android:** the web view lets Gom's own pages use the camera (the app already has the permission, for calls); content keys from the page, and
   opening a message for its notification.
-- **Also:** a QR code for the friend link and for invites.
+- **Later:** a QR code for the friend link and for invites.
 - **Browser floor:** Gom supports Chrome and WebView 123, but Web Crypto's X25519 arrives in 133 and Ed25519 in 137
   **[verified: browser-compat-data]**. The library brings its own: see section 10.
 
@@ -159,7 +179,7 @@ message is read by a strict reader that drops what it does not know.
 |---|---|---|
 | 1 | this document | agreed |
 | 2 | throwaway prototype: OpenMLS and ts-mls; QR scanning | **done 2026-12-06**: ts-mls chosen (section 10). Not yet measured on a real phone or in the app's own web view |
-| 3 | QR sign-in, new-sign-in notice, friend and invite QR; then device keys, backup, the recovery-key screen | a new device gets back its keys by both ways; the server's database holds no usable key. Held: built in the encryption session |
+| 3 | device keys, backup and the recovery-key screen (**built 2026-12-23**); the new-sign-in notice; then linking by QR code | a new device gets back its keys by both ways; the server's database holds no usable key |
 | 4 | encrypted one-to-one text, safety number, search on the device, notifications | two browsers talk; the database shows no words; a server-added device is refused |
 | 5 | files, voice, video, reactions, edits | the untrusted-content rules have tests |
 | 6 | groups | adds, removals and removed devices change the key |
