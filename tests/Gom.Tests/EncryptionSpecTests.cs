@@ -170,4 +170,63 @@ public class EncryptionSpecTests(EncryptionAppFixture app) : IClassFixture<Encry
             await Expect(HttpStatusCode.BadRequest, "invalid_key_data", HttpMethod.Put, "/api/keys",
                 new { accountKey, wrappedKey = B64(60, 1), data = B64(40, 1), device = DeviceBody(Guid.NewGuid()) }, cookie);
     }
+
+    private static object Again(byte fill = 4) => new { publicKey = B64(32, fill), certificate = B64(64, fill) };
+
+    private async Task<Guid> SessionOfThis(string cookie)
+    {
+        using var r = await app.Call(HttpMethod.Get, "/api/sessions", cookie: cookie);
+        return (await AppFixture.Json(r)).EnumerateArray().Single(x => x.GetProperty("current").GetBoolean()).GetProperty("id").GetGuid();
+    }
+
+    [Fact]
+    [Trait("Requirement", "E2E-15")]
+    public async Task Signing_out_removes_this_device()
+    {
+        var (user, cookie, device) = await Ready();
+        using (var r = await app.Call(HttpMethod.Delete, "/api/session", cookie: cookie)) Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
+        var again = await app.SignIn(user.GomId);
+        Assert.Equal("removed", (await Keys(again, device)).GetProperty("device").GetString());
+        await Expect(HttpStatusCode.Conflict, "device_removed", HttpMethod.Put, $"/api/keys/devices/{device}", Again(), again);
+    }
+
+    [Fact]
+    [Trait("Requirement", "E2E-15")]
+    public async Task Ending_another_session_removes_its_device_and_no_other()
+    {
+        var (user, cookie, mine) = await Ready();
+        var other = await app.SignIn(user.GomId);
+        var theirs = Guid.NewGuid();
+        await Expect(HttpStatusCode.NoContent, null, HttpMethod.Put, $"/api/keys/devices/{theirs}", Again(), other);
+        using (var r = await app.Call(HttpMethod.Delete, $"/api/sessions/{await SessionOfThis(other)}", cookie: cookie)) Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
+        Assert.Equal("removed", (await Keys(cookie, theirs)).GetProperty("device").GetString());
+        Assert.Equal("known", (await Keys(cookie, mine)).GetProperty("device").GetString());
+    }
+
+    [Fact]
+    [Trait("Requirement", "E2E-15")]
+    public async Task A_password_change_leaves_the_other_devices_usable()
+    {
+        var (user, cookie, _) = await Ready();
+        var other = await app.SignIn(user.GomId);
+        var theirs = Guid.NewGuid();
+        await Expect(HttpStatusCode.NoContent, null, HttpMethod.Put, $"/api/keys/devices/{theirs}", Again(), other);
+        await Expect(HttpStatusCode.NoContent, null, HttpMethod.Put, "/api/me/password", new { current = AppFixture.Password, password = "another long password" }, cookie);
+        var again = await app.SignIn(user.GomId, "another long password");
+        await Expect(HttpStatusCode.NoContent, null, HttpMethod.Put, $"/api/keys/devices/{theirs}", Again(), again);
+    }
+
+    [Fact]
+    [Trait("Requirement", "E2E-19")]
+    public async Task Deleting_an_account_removes_its_keys_and_devices_and_backup()
+    {
+        var (user, cookie, _) = await Ready();
+        var (other, _, _) = await Ready();
+        await Expect(HttpStatusCode.NoContent, null, HttpMethod.Delete, "/api/me", new { gomId = user.GomId }, cookie);
+        await using var db = app.Db.NewContext();
+        Assert.False(await db.AccountKeys.AnyAsync(k => k.UserId == user.Id, Ct));
+        Assert.False(await db.Devices.AnyAsync(d => d.UserId == user.Id, Ct));
+        Assert.False(await db.KeyBackups.AnyAsync(b => b.UserId == user.Id, Ct));
+        Assert.True(await db.KeyBackups.AnyAsync(b => b.UserId == other.Id, Ct));
+    }
 }

@@ -111,11 +111,16 @@ public static class AuthEndpoints
     {
         var sid = GomClaims.Session(http.User);
         var now = clock.GetUtcNow();
+        await RemoveDevices(db, sid, now, ct);
         await db.Sessions.Where(s => s.Id == sid).ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, now), ct);
         sockets.CloseSession(sid);
         SessionCookie.Clear(http.Response);
         return Results.NoContent();
     }
+
+    /// <summary>A person who signs a device out, or ends its session, is done with it: its keys are not taken again (docs/encryption.md §6).</summary>
+    private static Task RemoveDevices(GomDbContext db, Guid session, DateTimeOffset now, CancellationToken ct) =>
+        db.Devices.Where(d => d.SessionId == session && d.RemovedAt == null).ExecuteUpdateAsync(s => s.SetProperty(d => d.RemovedAt, (DateTimeOffset?)now), ct);
 
     private static async Task<IResult> ListSessions(HttpContext http, GomDbContext db, TimeProvider clock, CancellationToken ct)
     {
@@ -137,6 +142,7 @@ public static class AuthEndpoints
         var ended = await db.Sessions.Where(s => s.Id == id && s.UserId == me && s.RevokedAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, now), ct);
         if (ended == 0) return Results.NotFound();
+        await RemoveDevices(db, id, now, ct);
         sockets.CloseSession(id);
         if (id == GomClaims.Session(http.User)) SessionCookie.Clear(http.Response);
         return Results.NoContent();
