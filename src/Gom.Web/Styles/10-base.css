@@ -93,6 +93,7 @@ form { display: flex; flex-direction: column; gap: 14px; }
 /* A question asked inside a row (refusing a request): the words on their own line, its two buttons under them. */
 .li .ask { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px; }
 .li .ask.stacked { flex-direction: column; padding-block: 6px; }
+.unsent-ask { display: flex; flex-direction: column; gap: 8px; text-align: center; }
 .li .ask p { flex-basis: 100%; margin: 0; }
 /* Where a sticker pack shows: every chat, or a list of the owner's chats to tick. */
 /* An owner's list that starts folded (past links, refused requests): its title and count stay in view, a chevron that turns. */

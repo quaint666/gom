@@ -3,6 +3,7 @@ import type { User } from '../api.js';
 import { LANGUAGES, language, say } from '../say.js';
 import { FROM_SETTINGS } from '../returnto.js';
 import { olderThan } from '../versions.js';
+import { UnsentAsk } from '../view/unsent.js';
 import * as icons from '../view/icons.js';
 import { Avatar, CoverStrip } from '../view/ui.js';
 import { latestRelease } from '../pages/whatsnew.js';
@@ -69,9 +70,13 @@ export interface MenuProps {
   installStatus: string;
   installApp: () => void;
   signOut: () => void;
+  /** More than 0 while the person is asked about messages that signing out would lose. */
+  losing: number;
+  signOutAnyway: () => void;
+  stay: () => void;
 }
 
-export function Menu({ u, open, openPart, app, installStatus, installApp, signOut }: MenuProps) {
+export function Menu({ u, open, openPart, app, installStatus, installApp, signOut, losing, signOutAnyway, stay }: MenuProps) {
   const { installer, encryption } = useSettings();
   const summary = useSummary();
 
@@ -111,7 +116,8 @@ export function Menu({ u, open, openPart, app, installStatus, installApp, signOu
           <span class="chev">{icons.chevron()}</span></a></li>
         {app?.source ? <li><a href={app.source} target="_blank" rel="noopener" data-source-link=""><span class="lead-i" data-kind="app">{icons.file()}</span>
           <span class="t"><b>{say.settings.sourceRow}</b><small>{say.settings.sourceSummary}</small></span><span class="chev">{icons.chevron()}</span></a></li> : null}</ul>
-      <button class="btn secondary signout" type="button" data-signout="" onClick={signOut}>{icons.signOut()}{say.common.signOut}</button>
+      {losing > 0 ? <UnsentAsk count={losing} onYes={signOutAnyway} onNo={stay} />
+        : <button class="btn secondary signout" type="button" data-signout="" onClick={signOut}>{icons.signOut()}{say.common.signOut}</button>}
     </>
   );
 }

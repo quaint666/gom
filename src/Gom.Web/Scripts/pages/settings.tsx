@@ -7,6 +7,7 @@ import { EncryptionPart } from '../settings/encryption.js';
 import type { Installer } from '../install.js';
 import type { Pusher } from '../push.js';
 import { say } from '../say.js';
+import { forgetTyped, unsentCount } from '../typed.js';
 import { AccountPart } from '../settings/account.js';
 import { AppearancePart } from '../settings/appearance.js';
 import { SettingsCtx, type SettingsContext } from '../settings/context.js';
@@ -99,11 +100,19 @@ function Settings({ root, api, go, installer, pusher, nav, app, browserCalls, de
     setInstallStatus(result === 'accepted' ? say.settings.installed : '');
   }
 
+  /** How many unsent messages signing out would lose, while the person is asked. */
+  const [losing, setLosing] = useState(0);
+
+  function askSignOut(): void {
+    const count = store.user.value === null ? 0 : unsentCount(store.user.value.gomId);
+    if (count > 0) setLosing(count); else void signOut();
+  }
+
   async function signOut(): Promise<void> {
     const result = await api.signOut();
     if (!result.ok && result.error !== 'unauthorized') { store.error.value = result; return; }
     const me = store.user.value;
-    if (me !== null) await encryption?.store.wipe(me.id).catch(() => undefined);
+    if (me !== null) { forgetTyped(me.gomId); await encryption?.store.wipe(me.id).catch(() => undefined); }
     go('/sign-in');
   }
 
@@ -146,7 +155,7 @@ function Settings({ root, api, go, installer, pusher, nav, app, browserCalls, de
           <AppBar title={say.settings.title} />
           <div class="page">
             {section === null ? <ErrorBox failure={error} /> : null}
-            {user === null ? null : <Menu u={user} open={open} openPart={openPart} app={app} installStatus={installStatus} installApp={() => void installApp()} signOut={() => void signOut()} />}
+            {user === null ? null : <Menu u={user} open={open} openPart={openPart} app={app} installStatus={installStatus} installApp={() => void installApp()} signOut={askSignOut} losing={losing} signOutAnyway={() => void signOut()} stay={() => setLosing(0)} />}
           </div>
           <TabBar active="settings" />
         </div>

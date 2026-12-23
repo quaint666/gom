@@ -40,6 +40,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - ACC-24  The pages before signing in MUST offer the other language at their foot. (H 2026-12-18)
 - ACC-25 [planned] After a new sign-in, the person's devices that were signed in before it MUST show a notice with the new device's name and time until it is answered, and send a notification where those are on. (H 2026-12-23, encryption.md §5)
 - ACC-26 [planned] "It was me" MUST clear the notice on every device; "Not me" MUST end the new session and lead to changing the password. A session MUST NOT be able to answer about itself or a session older than it. (H 2026-12-23)
+- ACC-27 Signing out or deleting the account MUST remove the unsent messages and drafts the browser holds for that person. With a message still unsent, signing out MUST say how many and ask first. A session ended any other way MUST keep them. (H 2026-12-23)
 
 ## INV — Invites and joining
 
@@ -167,7 +168,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - DLV-6  A socket MUST be sent a heartbeat every 25 seconds, and the page MUST treat 60 seconds of silence as a lost connection, reconnect after 1, 2, 4 … up to 30 seconds, reload the list and catch up the open thread. On coming back to the tab a connection silent for over 35 seconds MUST be replaced, and the network coming back MUST reconnect at once. (D 2026-11-24, H 2026-12-18)
 - DLV-7  A socket MUST allow a sync in a burst of 10 and then 2 a second; one that keeps ignoring `slow_down` MUST be closed (1013); a sync the server cannot answer MUST close with 1013. A socket MUST take only `sync` and `typing`, and a `typing` hint over the pace MUST be dropped, never queued. The page MUST ask again a moment after "slow_down", once however often told. (architecture §5.2, H 2026-12-18)
 - DLV-8  A page too old MUST be closed with 4426 and reload; the server MUST re-check every five minutes that a socket's session is live; on a stop it MUST close sockets with 1012 before waiting for requests. (architecture §5.2)
-- DLV-9  A message MUST be kept in the browser's outbox until the server answers and MUST be sent again with the same client id, so that a discarded tab loses nothing and a retry cannot duplicate. (architecture §5.1, D 2026-11-24)
+- DLV-9  A message MUST be kept in the browser's outbox until the server answers and MUST be sent again with the same client id, so that a discarded tab loses nothing and a retry cannot duplicate; signing out removes it (ACC-27). (architecture §5.1, D 2026-11-24, H 2026-12-23)
 - DLV-10  A message MUST count as read only when its conversation is open, the window in front and the newest message on screen; the server MUST then tell the reader's other devices so they drop the badge and the notification. A device MUST report what it has received, and others MUST see it as delivered, whatever the read-receipts switch says. (architecture §5.2)
 - DLV-11  Making a group, or adding someone to one, MUST tell each affected person's open pages to reload their list, and nobody else's. (H 2026-12-18)
 

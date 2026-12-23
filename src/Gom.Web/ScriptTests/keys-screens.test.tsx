@@ -5,6 +5,7 @@ import { gateChats, type Encryption } from '../Scripts/keys-gate.js';
 import { say } from '../Scripts/say.js';
 import { mountSignIn } from '../Scripts/pages/signin.js';
 import { browser, ok, server, set, user } from './keys-fake.js';
+import { outboxStore } from '../Scripts/typed.js';
 
 const me = { id: user, gomId: 'mom', displayName: 'Mẹ', isOwner: false, standing: 'member' as const };
 
@@ -168,6 +169,18 @@ describe('the recovery key before the chats', () => {
     await vi.waitFor(() => expect(go).toHaveBeenCalledWith('/sign-in'));
     expect(api.signOut).toHaveBeenCalled();
     expect(mount).not.toHaveBeenCalled();
+  });
+
+  it('ACC-27: signing out from here says how many messages are unsent, then removes them', async () => {
+    outboxStore('mom').add({ conversation: 'c1', clientId: 'x', body: 'chưa gửi', createdAt: '2026-12-01T09:00:00Z' });
+    const { root, api, go } = open();
+    await shown(root, '[data-signout]');
+    click(root, '[data-signout]');
+    await shown(root, '[data-unsent-ask]');
+    expect(api.signOut).not.toHaveBeenCalled();
+    click(root, '[data-unsent-yes]');
+    await vi.waitFor(() => expect(go).toHaveBeenCalledWith('/sign-in'));
+    expect(outboxStore('mom').load()).toEqual([]);
   });
 
   // no requirement: the plan's Review Focus 5

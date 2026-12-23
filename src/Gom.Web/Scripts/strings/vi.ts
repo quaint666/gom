@@ -87,6 +87,7 @@ export const vi = {
     settings: 'Cài đặt',
     ownerPage: 'Lời mời và thành viên',
     signOut: 'Đăng xuất',
+    unsentLost: (count: number) => `${count} tin chưa gửi sẽ bị xóa.`,
     addFriends: 'Thêm bạn bè',
     sticker: 'Nhãn dán',
     picture: 'Hình ảnh',

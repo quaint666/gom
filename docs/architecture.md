@@ -326,7 +326,9 @@ sequenceDiagram
 
 Where: `Chat/MessageEndpoints.cs`, `Send`. In words:
 1. The page sends the words with a `clientId` it made up. If the network fails it sends the same message again with the same
-   id, from the outbox in the browser's local storage (`Scripts/main.ts`, `gom-outbox:{gomId}`).
+   id, from the outbox in the browser's local storage (`Scripts/typed.ts`, `gom-outbox:{gomId}`), which
+   every page of theirs shares and changes one message at a time; it goes once the server is heard to have it.
+   Signing out removes it and the drafts; a session ended any other way keeps them (ACC-27).
 2. The server first looks for a stored message with that sender and id, and answers with it if it exists; a copy that loses a
    race hits the unique `(sender_id, client_id)`, rolls its number back, and answers with the winner's.
 3. In one transaction it takes the next number (`UPDATE … RETURNING`, which also locks the conversation row, so two sends queue
