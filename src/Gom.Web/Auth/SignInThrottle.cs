@@ -24,7 +24,7 @@ public sealed class SignInThrottle(TimeProvider clock, int maxEntries = 10_000)
         lock (_lock)
         {
             var now = clock.GetUtcNow();
-            return Max(WaitFor("ip:" + ip, now), WaitFor("id:" + gomId, now));
+            return Max(WaitFor("ip:" + Block(ip), now), WaitFor("id:" + gomId, now));
         }
     }
 
@@ -39,9 +39,9 @@ public sealed class SignInThrottle(TimeProvider clock, int maxEntries = 10_000)
         lock (_lock)
         {
             var now = clock.GetUtcNow();
-            var wait = Max(WaitFor("ip:" + ip, now), WaitFor("id:" + gomId, now));
+            var wait = Max(WaitFor("ip:" + Block(ip), now), WaitFor("id:" + gomId, now));
             if (wait > TimeSpan.Zero) return wait;
-            Count("ip:" + ip, now);
+            Count("ip:" + Block(ip), now);
             Count("id:" + gomId, now);
             if (_entries.Count > maxEntries) Trim(now);
             return TimeSpan.Zero;
@@ -51,7 +51,7 @@ public sealed class SignInThrottle(TimeProvider clock, int maxEntries = 10_000)
     /// <summary>An attempt <see cref="Begin"/> counted that was never checked (no hashing slot): it does not count.</summary>
     public void Undo(string ip, string gomId)
     {
-        lock (_lock) { TakeBack("ip:" + ip); TakeBack("id:" + gomId); }
+        lock (_lock) { TakeBack("ip:" + Block(ip)); TakeBack("id:" + gomId); }
     }
 
     /// <summary>
@@ -60,7 +60,7 @@ public sealed class SignInThrottle(TimeProvider clock, int maxEntries = 10_000)
     /// </summary>
     public void Succeeded(string ip, string gomId)
     {
-        lock (_lock) { _entries.Remove("id:" + gomId); TakeBack("ip:" + ip); }
+        lock (_lock) { _entries.Remove("id:" + gomId); TakeBack("ip:" + Block(ip)); }
     }
 
     private void TakeBack(string key)
@@ -101,6 +101,11 @@ public sealed class SignInThrottle(TimeProvider clock, int maxEntries = 10_000)
         foreach (var key in _entries.OrderBy(kv => kv.Value.LastFailure).Take(_entries.Count / 2).Select(kv => kv.Key).ToList())
             _entries.Remove(key);
     }
+
+    /// <summary>An IPv6 address is slowed with its whole /64: one line has more addresses in it than anyone could count.</summary>
+    private static string Block(string ip) =>
+        System.Net.IPAddress.TryParse(ip, out var address) && address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6 && !address.IsIPv4MappedToIPv6
+            ? Convert.ToHexString(address.GetAddressBytes(), 0, 8) : ip;
 
     private static TimeSpan Max(TimeSpan a, TimeSpan b) => a > b ? a : b;
 }

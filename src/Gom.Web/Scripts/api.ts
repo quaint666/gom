@@ -5,7 +5,7 @@ import { language, say, type Language } from './say.js';
 /** The error codes the server sends, each once. A code missing here would reach the page as 'unknown' and lose its own words. */
 const SERVER_CODE_LIST = [
   'invalid_credentials', 'too_many_attempts', 'invalid_link', 'id_taken', 'invalid_gom_id', 'password_too_short',
-  'password_too_long', 'password_too_common', 'password_has_name', 'password_short_for_two_step_off', 'password_too_short_two_step', 'invalid_display_name', 'missing_fields', 'bad_origin', 'wrong_password', 'cannot_disable_owner',
+  'password_too_long', 'password_too_common', 'password_has_name', 'password_short_for_two_step_off', 'password_too_short_two_step', 'sign_in_closed', 'invalid_display_name', 'missing_fields', 'bad_origin', 'wrong_password', 'cannot_disable_owner',
   'confirm_mismatch', 'owner_cannot_delete', 'account_deleted', 'group_not_empty', 'invalid_trim', 'trim_not_confirmed',
   'user_not_found', 'cannot_add_self', 'already_friends', 'you_blocked_them', 'not_friends', 'cannot_chat_self',
   'empty_message', 'message_too_long', 'invalid_message', 'too_many_messages', 'invalid_client_id', 'client_id_reused', 'invalid_seq',
@@ -31,7 +31,7 @@ export type Result<T> = { ok: true; data: T } | Failure;
 /** `avatar` is the id of the profile picture (at /api/avatars/{avatar}); none means the initials. `cover` likewise (/api/covers/{cover}). */
 /** `standing`: a member, or someone who asked to join and is waiting ("pending") or was refused. */
 export type Standing = 'member' | 'pending' | 'refused';
-export interface User { id: string; gomId: string; displayName: string; isOwner: boolean; readReceipts?: boolean; avatar?: string | null; cover?: string | null; about?: string | null; standing?: Standing; language?: Language; palette?: string; pattern?: string; appCalls?: boolean; twoStep?: boolean }
+export interface User { id: string; gomId: string; displayName: string; isOwner: boolean; readReceipts?: boolean; avatar?: string | null; cover?: string | null; about?: string | null; standing?: Standing; language?: Language; palette?: string; pattern?: string; appCalls?: boolean; twoStep?: boolean; signInClosed?: boolean }
 /** Someone asking to join, as the owner sees them. */
 /** One of the owner's packs: in every picker, or only for the chosen people (Gom IDs) and conversations (sent to the owner only). */
 /** A sticker pack in your picker (Chat/StickerPacks.cs): one you made (`mine`), one you saved, or a standard one of the owner's (`hidden` when you hid it). `maker` is null for the owner's first ones. */
@@ -227,6 +227,8 @@ export interface Api {
   twoStepNew(): Promise<Result<TwoStepKey>>;
   twoStepOn(key: string, code: string, password: string): Promise<Result<void>>;
   twoStepOff(code: string, password: string): Promise<Result<void>>;
+  /** Lets devices that never signed in try the password again, after too many wrong tries closed it. */
+  reopenSignIn(password: string): Promise<Result<void>>;
   /** Deletes your own account for good; `gomId` is what the person typed to confirm it. */
   deleteAccount(gomId: string): Promise<Result<void>>;
   /** Makes this picture your profile picture (the server keeps a square from its middle); the answer is its id. */
@@ -512,6 +514,7 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     twoStepNew: () => call('GET', '/api/me/two-step/new'),
     twoStepOn: (key, code, password) => call('PUT', '/api/me/two-step', { key, code, password }),
     twoStepOff: (code, password) => call('POST', '/api/me/two-step/off', { code, password }),
+    reopenSignIn: (password) => call('POST', '/api/me/sign-in/reopen', { password }),
     deleteAccount: (gomId) => call('DELETE', '/api/me', { gomId }),
     setAvatar: (picture, crop) => call('PUT', `/api/me/avatar${cropQuery(crop)}`, picture),
     stickerPacks: () => call('GET', '/api/sticker-packs'),

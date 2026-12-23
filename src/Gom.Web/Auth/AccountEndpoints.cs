@@ -80,7 +80,7 @@ public static class AccountEndpoints
         HashLimiter limiter, SignInThrottle throttle, TimeProvider clock, ConnectionRegistry sockets, CancellationToken ct)
     {
         if (string.IsNullOrEmpty(request.Current) || request.Password is null) return Results.BadRequest(new { error = "missing_fields" });
-        if (await MyPassword.Check(http, db, passwords, limiter, throttle, request.Current, ct) is { } refused) return refused;
+        if (await MyPassword.Check(http, db, passwords, limiter, throttle, clock, request.Current, ct) is { } refused) return refused;
         var me = GomClaims.User(http.User);
 
         var twoStep = await db.Users.AnyAsync(u => u.Id == me && u.TwoStepKey != null, ct);

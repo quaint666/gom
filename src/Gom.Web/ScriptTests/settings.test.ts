@@ -457,6 +457,38 @@ describe('settings: inside the parts', () => {
   });
 });
 
+describe('settings: sign-in closed to new devices', () => {
+  const card = () => root.querySelector<HTMLElement>('[data-part="account"] [data-sign-in-closed]');
+
+  it('ACC-6: says nothing about it while sign-in is open', async () => {
+    mountSettings(root, api({ me: vi.fn(async () => ok({ ...me, signInClosed: false })) }), vi.fn(), undefined, undefined, fakeNav('/settings/account'));
+    await flush();
+    expect(card()).toBeNull();
+  });
+
+  it('ACC-6: says it when closed, and opens it again with one button', async () => {
+    const reopenSignIn = vi.fn(async () => ok(undefined));
+    mountSettings(root, api({ me: vi.fn(async () => ok({ ...me, signInClosed: true })), reopenSignIn }), vi.fn(), undefined, undefined, fakeNav('/settings/account'));
+    await flush();
+    expect(text(card()!)).toContain('thiết bị mới đang không đăng nhập được');
+    fill(card()!, 'input[name="reopen-password"]', 'my long password');
+    card()!.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await flush();
+    expect(reopenSignIn).toHaveBeenCalledWith('my long password');
+    expect(card()).toBeNull();
+  });
+
+  it('ACC-6: keeps it on screen and says why when it could not be opened', async () => {
+    mountSettings(root, api({ me: vi.fn(async () => ok({ ...me, signInClosed: true })), reopenSignIn: vi.fn(async () => fail('network', 0)) }), vi.fn(), undefined, undefined, fakeNav('/settings/account'));
+    await flush();
+    fill(card()!, 'input[name="reopen-password"]', 'my long password');
+    card()!.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await flush();
+    expect(card()).not.toBeNull();
+    expect(card()!.querySelector('[role="alert"]')).not.toBeNull();
+  });
+});
+
 describe('settings: two-step sign-in', () => {
   const key = { key: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', uri: 'otpauth://totp/Gom:mom?secret=GEZD', qr: 'data:image/png;base64,AAAA' };
   const card = () => root.querySelector<HTMLElement>('[data-part="account"] [data-two-step]')!;

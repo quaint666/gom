@@ -41,6 +41,13 @@ describe('the server\'s limits in the sentences', () => {
     expect(errorText(fail('invalid_invite'))).toBe('Lời mời chỉ có hiệu lực từ 1 đến 30 ngày và cho tối đa 100 người.');
   });
 
+  it('ACC-6: says a long wait in minutes, and what to do when new devices are refused', () => {
+    expect(errorText(fail('too_many_attempts', 429, 3600))).toContain('60 phút');
+    expect(errorText(fail('too_many_attempts', 429, 61))).toContain('2 phút');
+    expect(errorText(fail('too_many_attempts', 429, 59))).toContain('59 giây');
+    expect(errorText(fail('sign_in_closed', 403))).toContain('liên kết đặt lại mật khẩu');
+  });
+
   it('PLT-26: follows a different limit when the server sends one', () => {
     const sent = document.body.dataset['limits']!;
     try {

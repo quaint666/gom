@@ -95,7 +95,7 @@ public static class KeyEndpoints
     {
         if (string.IsNullOrEmpty(request.Password)) return Error("missing_fields");
         if (Parse(request.AccountKey, request.WrappedKey, request.Data, request.Device) is not { } fresh) return Error("invalid_key_data");
-        if (await MyPassword.Check(http, db, passwords, limiter, throttle, request.Password, ct) is { } refused) return refused;
+        if (await MyPassword.Check(http, db, passwords, limiter, throttle, clock, request.Password, ct) is { } refused) return refused;
         var me = GomClaims.User(http.User);
         var session = GomClaims.Session(http.User);
         await using var tx = await Begin(db, me, session, ct);
@@ -135,7 +135,7 @@ public static class KeyEndpoints
         if (string.IsNullOrEmpty(request.Password)) return Error("missing_fields");
         if (Bytes(request.AccountKey, KeyBytes) is not { } account || Bytes(request.WrappedKey, WrappedKeyBytes) is not { } wrapped || Bytes(request.Data, MinData, MaxData) is not { } data)
             return Error("invalid_key_data");
-        if (await MyPassword.Check(http, db, passwords, limiter, throttle, request.Password, ct) is { } refused) return refused;
+        if (await MyPassword.Check(http, db, passwords, limiter, throttle, clock, request.Password, ct) is { } refused) return refused;
         var me = GomClaims.User(http.User);
         var now = clock.GetUtcNow();
         await using var tx = await Begin(db, me, GomClaims.Session(http.User), ct);

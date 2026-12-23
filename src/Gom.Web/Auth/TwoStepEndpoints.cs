@@ -43,9 +43,11 @@ public static class TwoStepEndpoints
         var key = Totp.FromBase32(request.Key);
         if (key is null) return Results.BadRequest(new { error = "invalid_code" });
         var me = GomClaims.User(http.User);
-        if (await MyPassword.Check(http, db, passwords, limiter, throttle, request.Password, ct) is { } refused) return refused;
-        if (await db.Users.AnyAsync(u => u.Id == me && u.TwoStepKey != null, ct)) return Results.Conflict(new { error = "two_step_on" });
+        var (refused, attempt) = await MyPassword.Begin(http, db, passwords, limiter, throttle, clock, request.Password, ct);
+        if (refused is not null) return refused;
+        if (await db.Users.AnyAsync(u => u.Id == me && u.TwoStepKey != null, ct)) { await attempt.Undo(ct); return Results.Conflict(new { error = "two_step_on" }); }
         if (Totp.Match(key, request.Code, clock.GetUtcNow(), 0) is not { } step) return Results.BadRequest(new { error = "invalid_code" });
+        await attempt.Succeeded(ct);
         await db.Users.Where(u => u.Id == me).ExecuteUpdateAsync(s => s.SetProperty(u => u.TwoStepKey, keys.Seal(key, me)).SetProperty(u => u.TwoStepLastStep, step), ct);
         return Results.NoContent();
     }
@@ -55,12 +57,18 @@ public static class TwoStepEndpoints
     {
         if (request.Code is null || string.IsNullOrEmpty(request.Password)) return Results.BadRequest(new { error = "missing_fields" });
         var me = GomClaims.User(http.User);
-        if (await MyPassword.Check(http, db, passwords, limiter, throttle, request.Password, ct) is { } refused) return refused;
+        var (refused, attempt) = await MyPassword.Begin(http, db, passwords, limiter, throttle, clock, request.Password, ct);
+        if (refused is not null) return refused;
         var row = await db.Users.Where(u => u.Id == me).Select(u => new { u.TwoStepKey, u.TwoStepLastStep }).SingleAsync(ct);
-        if (row.TwoStepKey is null) return Results.NoContent();
+        if (row.TwoStepKey is null) { await attempt.Succeeded(ct); return Results.NoContent(); }
         // Without two-step the password is all there is, so it has to be long enough for that first.
-        if (PasswordPolicy.Length(request.Password) < PasswordPolicy.MinLength) return Results.BadRequest(new { error = "password_short_for_two_step_off" });
+        if (PasswordPolicy.Length(request.Password) < PasswordPolicy.MinLength)
+        {
+            await attempt.Undo(ct);   // the password was right: being told to change it is not a wrong try
+            return Results.BadRequest(new { error = "password_short_for_two_step_off" });
+        }
         if (keys.Open(row.TwoStepKey, me) is not { } key || !await Use(db, me, key, row.TwoStepLastStep, request.Code, clock.GetUtcNow(), ct)) return Results.BadRequest(new { error = "invalid_code" });
+        await attempt.Succeeded(ct);
         await db.Users.Where(u => u.Id == me).ExecuteUpdateAsync(s => s.SetProperty(u => u.TwoStepKey, (byte[]?)null).SetProperty(u => u.TwoStepLastStep, 0L), ct);
         return Results.NoContent();
     }

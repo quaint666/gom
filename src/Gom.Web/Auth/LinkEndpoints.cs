@@ -193,6 +193,9 @@ public static class LinkEndpoints
         if (await TakeUse(db, link.Id, now, ct) == 0) return InvalidLink();
         db.InviteUses.Add(new InviteUse { LinkId = link.Id, UserId = user.Id, UsedAt = now });
 
+        // Tries made at this ID before anyone had it are not this person's.
+        await db.SignInCounts.Where(c => c.GomId == gomId).ExecuteDeleteAsync(ct);
+
         // Whoever invited you is your first friend.
         var (low, high) = Friendship.Order(link.CreatedBy, user.Id);
         db.Friendships.Add(new Friendship
@@ -206,6 +209,7 @@ public static class LinkEndpoints
         // The invite's group, if it still can take them; the account is made either way.
         var added = link.GroupId is { } group ? await Social.GroupAdmission.AdmitFromOwnerAsync(db, group, link.CreatedBy, user.Id, now, chat.Value.MaxGroupMembers, ct) : null;
         await tx.CommitAsync(ct);
+        await DeviceCookie.Remember(http, db, user.Id, now, ct);
 
         SessionCookie.Set(http.Response, started.Token, started.Expires);
         if (added is not null)
@@ -255,10 +259,14 @@ public static class LinkEndpoints
         await db.Sessions.Where(s => s.UserId == found.UserId && s.RevokedAt == null).ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, now), ct);
         var started = NewSession.Start(http, db, found.UserId, now, options.Value);
         await db.SaveChangesAsync(ct);
+        // The owner's link is the way back in: every count for the account starts again, in this transaction, so a lost
+        // connection cannot spend the link and leave sign-in closed.
+        await db.SignInCounts.Where(c => c.GomId == found.GomId).ExecuteDeleteAsync(ct);
         await tx.CommitAsync(ct);
 
         sockets.CloseUser(found.UserId);
         throttle.Succeeded(found.GomId);
+        await DeviceCookie.Remember(http, db, found.UserId, now, ct);
         SessionCookie.Set(http.Response, started.Token, started.Expires);
         var isOwner = await db.Users.Where(u => u.Id == found.UserId).Select(u => u.IsOwner).SingleAsync(ct);
         return Results.Ok(new { id = found.UserId, gomId = found.GomId, displayName = found.DisplayName, isOwner });
