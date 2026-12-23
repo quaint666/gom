@@ -3,6 +3,7 @@ import { useContext } from 'preact/hooks';
 import type { Api } from '../api.js';
 import type { Desktop } from '../desktop.js';
 import type { Installer } from '../install.js';
+import type { Encryption } from '../keys-gate.js';
 import type { Pusher } from '../push.js';
 import type { SettingsStore } from './store.js';
 
@@ -21,6 +22,8 @@ export interface SettingsContext {
   desktop?: Desktop | undefined;
   installer?: Installer | undefined;
   browserCalls: boolean;
+  /** Where encryption is switched on; none, and Settings shows nothing of it. */
+  encryption?: Encryption | undefined;
 }
 
 export const SettingsCtx = createContext<SettingsContext | null>(null);

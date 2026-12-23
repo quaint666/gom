@@ -192,6 +192,11 @@ What each part is for, and the file that shows it:
   Bytes go through `IBlobStore`. Limits are settings (`docs/configuration.md`).
 - **Notifications** (`Push/`). After a send commits, a job goes on a bounded queue (512); `PushSender` works through it off the
   request path. Section 5.3 follows one.
+- **Encryption's keys** (`Keys/`, off unless `Encryption__Enabled`; `encryption.md`). Three tables: `account_keys` (the public half
+  of each person's account key), `devices` (each browser or app that holds the keys, its certificate and its session) and
+  `key_backups` (what a new device needs, sealed on the person's own devices; the server cannot open it). The server checks sizes and
+  whose they are, never signatures. Every write holds the person's lock and looks at the session again. Ending a session removes its
+  device; deleting an account removes all three. No message is encrypted yet. Section 5.5 follows the keys.
 - **Calls** (`Chat/Call*.cs`, `Chat/Turn.cs`, `Push/CallPusher.cs`). Section 5.4 follows one. Video: the server decides when a
   call may carry a picture and passes on each camera going on or off (`Chat/CallVideo.cs`); the page films and shows
   (`Scripts/calls/video.ts`), and so does the app (`calls/WebRtcMedia.kt`, `calls/CallScreen.kt`). Screen sharing: a second video
@@ -464,6 +469,34 @@ Where: `Chat/CallEndpoints.cs`, `CallRecords.cs`, `CallRelay.cs`, `CallSweeper.c
   block, a lock, a deleted account, a signed-out device). A server restart fails a call that is still ringing; a connected call
   carries on phone to phone.
 - A network change (Wi-Fi to mobile) restarts the connection; a long call gets a fresh relay login near the 3-hour mark.
+
+### 5.5 Keys: the first time, and a new device
+
+Only where encryption is switched on. Before the chat page loads, `Scripts/keys-gate.tsx` asks what this browser holds; the crypto
+and IndexedDB are in `Scripts/keys/`, built as `keys.js`.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant P as Page
+    participant B as Browser storage
+    participant S as Server (Keys)
+    P->>B: this person's keys?
+    P->>S: GET /api/keys?device=
+    alt no keys anywhere
+        P->>P: make the keys and a recovery key, shown once
+        P->>P: the person types its last 4 characters
+        P->>B: keys, and the request as it will be sent
+        P->>S: PUT /api/keys (public keys, sealed backup)
+    else keys exist, none here
+        P->>P: the person types the recovery key, which opens the backup
+        P->>B: keys
+        P->>S: PUT /api/keys/devices/{id} (certificate)
+    end
+```
+
+The recovery key, the backup key and the private keys never leave the browser. A lost answer to the first request is sent again byte for
+byte, as sealing a second time would differ.
 
 ## 6. Where it runs
 

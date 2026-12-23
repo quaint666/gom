@@ -23,13 +23,13 @@ export interface AppReload { version: string | null; appVersion?: () => string |
 const newerApp = (app: AppReload): boolean => !!app.releases && !!app.version && !!app.appVersion?.() && olderThan(app.appVersion()!, app.version);
 
 const ICONS: Record<Section, () => VNode> = {
-  profile: icons.users, notifications: icons.bell, appearance: icons.palette, mystickers: icons.smile, privacy: icons.lock, account: icons.shield,
+  profile: icons.users, notifications: icons.bell, appearance: icons.palette, mystickers: icons.smile, privacy: icons.lock, account: icons.shield, encryption: icons.key,
   invites: icons.copy, requests: icons.users, members: icons.users, stickers: icons.smile, contact: icons.info, storage: icons.disk,
 };
 
 /** What kind of thing a row is, for the colour of its icon (the same in every mode). */
 const KIND: Record<Section, 'notice' | 'look' | 'privacy' | 'people' | 'app'> = {
-  profile: 'people', notifications: 'notice', appearance: 'look', mystickers: 'look', privacy: 'privacy', account: 'privacy',
+  profile: 'people', notifications: 'notice', appearance: 'look', mystickers: 'look', privacy: 'privacy', account: 'privacy', encryption: 'privacy',
   invites: 'people', requests: 'people', members: 'people', stickers: 'look', contact: 'app', storage: 'app',
 };
 
@@ -38,6 +38,7 @@ function useSummary(): (s: Section) => string {
   const { store, pusher, desktop } = useSettings();
   return (s) => {
     switch (s) {
+      case 'encryption': return say.keys.summary;
       case 'notifications': {
         if (desktop !== undefined) { const d = desktop.settings(); return d.notifications ? say.settings.pushSummary[d.level] : say.settings.pushSummaryOff; }
         const support = pusher?.support() ?? 'unsupported';
@@ -71,7 +72,7 @@ export interface MenuProps {
 }
 
 export function Menu({ u, open, openPart, app, installStatus, installApp, signOut }: MenuProps) {
-  const { installer } = useSettings();
+  const { installer, encryption } = useSettings();
   const summary = useSummary();
 
   /** One row of the menu: a link to its part, the open one marked (a wide screen shows it beside the menu). */
@@ -89,7 +90,7 @@ export function Menu({ u, open, openPart, app, installStatus, installApp, signOu
         onClick={(e) => open(e, 'profile')}>
         <span class="profile-cover" data-profile-cover=""><CoverStrip cover={u.cover} /></span><Avatar name={u.displayName} big picture={u.avatar} />
         <span class="t"><b>{u.displayName}</b><small>@{u.gomId}</small></span><span class="chev">{icons.chevron()}</span></a>
-      <ul class="nav">{(['notifications', 'appearance', 'mystickers', 'privacy', 'account'] as const).map(navRow)}</ul>
+      <ul class="nav">{(['notifications', 'appearance', 'mystickers', 'privacy', 'account', 'encryption'] as const).filter((s) => s !== 'encryption' || encryption !== undefined).map(navRow)}</ul>
       {u.isOwner ? <><h2 class="section">{say.settings.ownerHeading}</h2><ul class="nav">{OWNER_ONLY.map(navRow)}</ul></> : null}
       {installer?.available() ? (
         <ul class="nav"><li><button type="button" data-install-button="" onClick={installApp}>

@@ -107,7 +107,7 @@ function TwoStepCard({ u, shown, toggleShown }: { u: User; shown: boolean; toggl
 
 /** Deleting the account, for good: opened first, then what it does, then the person's own Gom ID typed out before the button works. */
 function DeleteCard({ u }: { u: User }) {
-  const { api, go, store, busy, start, stop } = useSettings();
+  const { api, go, store, busy, start, stop, encryption } = useSettings();
   const [confirm, setConfirm] = useState('');
   const typed = confirm.trim().replace(/^@/, '').toLowerCase();
 
@@ -117,7 +117,7 @@ function DeleteCard({ u }: { u: User }) {
     store.error.value = null;
     const result = await api.deleteAccount(confirm.trim());
     stop();
-    if (result.ok) { go('/sign-in'); return; }
+    if (result.ok) { await encryption?.store.wipe(u.id).catch(() => undefined); go('/sign-in'); return; }
     store.error.value = result;
   }
 

@@ -15,6 +15,8 @@ import { helpDevice, mountHelp } from './pages/help.js';
 import { linuxAppPage } from './pkgsite.js';
 import { mountWhatsNew } from './pages/whatsnew.js';
 import { mountSettings } from './pages/settings.js';
+import { gateChats, type Encryption } from './keys-gate.js';
+import { createKeyStore } from './keys/store.js';
 import { takesCallsHere } from './calls/here.js';
 import { appPort, createAppPusher, type AppPusher } from './app.js';
 import { createDesktop, desktopPort } from './desktop.js';
@@ -264,8 +266,15 @@ const chatDeps = (): ChatDeps => ({
   holdReload: (busy) => { pageBusy = busy; },
 });
 
+/** Encryption's keys, only where it is switched on: keys.js is at the address on the page, as the video converter's is. */
+const encryption: Encryption | undefined = limits().encryption ? {
+  store: createKeyStore(),
+  load: async () => await import(document.body.dataset['keysScript']!) as typeof import('./keys/index.js'),
+  inApp: port !== undefined,
+} : undefined;
+
 const mountHome = (el: HTMLElement): void => {
-  mountChat(el, api, go, chatDeps());
+  gateChats(el, encryption, api, go, (into) => mountChat(into, api, go, chatDeps()));
   // Pull the list down on a phone to reload. Only the chat page's own question decides (not a focused field: the search box
   // being filled in is no reason to refuse a pull the person asked for).
   const pullHost = document.createElement('div');
@@ -279,7 +288,7 @@ const mountHome = (el: HTMLElement): void => {
   });
 };
 const mountSettingsHere = (el: HTMLElement): void => {
-  mountSettings(el, api, go, installer, pusher, { path: () => location.pathname, push: (path) => history.pushState(null, '', path), replace: (path) => history.replaceState(null, '', path), onPop: (callback) => addEventListener('popstate', callback) }, { version: document.body.dataset['version'] || null, appVersion: () => appPusher?.appVersion() ?? desktop?.appVersion() ?? null, source: document.body.dataset['source'] ?? '', ...(desktop !== undefined && document.body.dataset['source'] ? { releases: linuxAppPage(document.body.dataset['source']) } : {}), reload: () => { void reloadFresh(); } }, browserCanCall, desktop);
+  mountSettings(el, api, go, installer, pusher, { path: () => location.pathname, push: (path) => history.pushState(null, '', path), replace: (path) => history.replaceState(null, '', path), onPop: (callback) => addEventListener('popstate', callback) }, { version: document.body.dataset['version'] || null, appVersion: () => appPusher?.appVersion() ?? desktop?.appVersion() ?? null, source: document.body.dataset['source'] ?? '', ...(desktop !== undefined && document.body.dataset['source'] ? { releases: linuxAppPage(document.body.dataset['source']) } : {}), reload: () => { void reloadFresh(); } }, browserCanCall, desktop, encryption);
 };
 
 if (root && SHELL_PAGES.includes(document.body.dataset['page'] ?? '')) {

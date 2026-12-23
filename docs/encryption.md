@@ -1,6 +1,6 @@
 # End-to-end encryption and QR sign-in: the design
 
-Written 2026-12-05, before any code; section 10 added 2026-12-06 after the prototype. **Nothing here is built yet.** On 2026-12-06 H held
+Written 2026-12-05, before any code; section 10 added 2026-12-06 after the prototype. **Built so far: the keys and the recovery screens (§3, §6), behind the setting; no message is encrypted.** On 2026-12-06 H held
 phases 3 to 8 for one encryption session and one release after it; 2.0.0 is what was already on `main` (it has no encryption and no QR; H chose that number the same day). The
 QR scan was deferred to that session (section 5). On 2026-12-18 H changed the design: every chat is encrypted, with no switch. On 2026-12-23: threads use their group's keys, the work is merged behind a
 server setting, the Linux app carries its own pages too, and the review is our own. Claims are **[verified]** (seen in real output that day), **[inferred]**
