@@ -188,12 +188,12 @@ jobs:
           done
 
       # Known vulnerabilities that have a fix. Before the registry login, so the scanner runs with no credentials; it reads the
-      # image from a file and never gets the Docker socket. Report-only until what it finds here has been seen and fixed.
-      - name: Scan the image for known vulnerabilities (report only)
+      # image from a file and never gets the Docker socket. A finding stops the run before anything is published.
+      - name: Scan the image for known vulnerabilities
         run: |
           docker save "$APP_IMAGE:$TAG" -o "$RUNNER_TEMP/image.tar"
           docker run --rm -v "$RUNNER_TEMP/image.tar:/image.tar:ro" "$TRIVY_IMAGE" image --input /image.tar \
-            --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --no-progress
+            --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --no-progress --exit-code 1
 
       - name: Log in and push the image (main only)
         if: github.ref == 'refs/heads/main'

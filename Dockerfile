@@ -65,7 +65,10 @@ RUN ConnectionStrings__Default="Host=placeholder;Database=placeholder" \
 # fontconfig: the picture library's native part (SkiaSharp, for making uploaded pictures smaller) is linked against it, even though
 # no text is ever drawn; without it the first upload fails with "Unable to load shared library 'libSkiaSharp'".
 FROM mcr.microsoft.com/dotnet/aspnet:10.0.16-alpine3.24@sha256:9dd98219c969bce690111b002347724bbcb903c4604ec3bd09b452ed640b816a AS web
-RUN apk add --no-cache icu-libs icu-data-full tzdata krb5-libs fontconfig
+# The upgrade is for BusyBox fixes Alpine has published and the pinned base does not have yet (CI scans the image,
+# images.yml). Drop it when a newer base carries 1.37.0-r35 or later.
+RUN apk upgrade --no-cache busybox busybox-binsh ssl_client \
+ && apk add --no-cache icu-libs icu-data-full tzdata krb5-libs fontconfig
 ENV DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=false
 WORKDIR /app
 COPY --from=publish /out/web ./
