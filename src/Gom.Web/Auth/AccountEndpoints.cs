@@ -83,11 +83,11 @@ public static class AccountEndpoints
         if (await MyPassword.Check(http, db, passwords, limiter, throttle, request.Current, ct) is { } refused) return refused;
         var me = GomClaims.User(http.User);
 
-        var problem = PasswordPolicy.Check(request.Password);
-        if (problem != PasswordProblem.None) return Results.BadRequest(new
-        {
-            error = problem switch { PasswordProblem.TooShort => "password_too_short", PasswordProblem.TooLong => "password_too_long", _ => "password_too_common" },
-        });
+        var twoStep = await db.Users.AnyAsync(u => u.Id == me && u.TwoStepKey != null, ct);
+        var problem = PasswordPolicy.Check(request.Password, http.User.FindFirst(GomClaims.GomId)!.Value, twoStep);
+        // Said apart, so the page names the right length.
+        if (problem == PasswordProblem.TooShort && twoStep) return Results.BadRequest(new { error = "password_too_short_two_step" });
+        if (problem != PasswordProblem.None) return LinkEndpoints.Rejected(problem);
 
         var password = request.Password;
         var hash = await limiter.RunAsync(() => (Hash: passwords.Hash(password), Ok: true));

@@ -141,6 +141,32 @@ public class SelfServiceTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-5")]
+    public async Task With_two_step_on_a_10_character_password_is_enough_and_without_it_is_not()
+    {
+        var plain = await app.AddUser();
+        var guarded = await app.AddUser();
+        var plainCookie = await app.SignIn(plain.GomId);
+        var guardedCookie = await app.SignIn(guarded.GomId);
+        await app.TurnOnTwoStep(guarded);
+
+        using var refused = await app.Call(HttpMethod.Put, "/api/me/password", new { current = AppFixture.Password, password = "vqzkwjxhfn" }, plainCookie);
+        using var taken = await app.Call(HttpMethod.Put, "/api/me/password", new { current = AppFixture.Password, password = "vqzkwjxhfn" }, guardedCookie);
+
+        Assert.Equal("password_too_short", await ErrorOf(refused));
+        Assert.Equal(HttpStatusCode.NoContent, taken.StatusCode);
+    }
+
+    [Fact]
+    [Trait("Requirement", "ACC-5")]
+    public async Task A_password_set_before_these_rules_still_signs_in()
+    {
+        var user = await app.AddUser(password: "twelve chars");
+
+        Assert.Equal(200, await SignInStatus(user.GomId, "twelve chars"));
+    }
+
+    [Fact]
     // no requirement: a malformed request
     public async Task Missing_fields_are_refused()
     {

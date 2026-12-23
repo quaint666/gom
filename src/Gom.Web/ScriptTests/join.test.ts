@@ -130,6 +130,6 @@ describe('reset page', () => {
     fill(root, 'input[name="password"]', 'short');
     submit(root);
     await flush();
-    expect(text(root.querySelector('[role="alert"]')!)).toContain('10 ký tự');
+    expect(text(root.querySelector('[role="alert"]')!)).toContain('15 ký tự');
   });
 });

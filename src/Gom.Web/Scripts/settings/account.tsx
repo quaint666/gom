@@ -170,7 +170,7 @@ export function AccountPart({ u }: { u: User }) {
         <input class="sr-only" name="username" type="text" autocomplete="username" readOnly tabindex={-1} aria-hidden="true" value={u.gomId} />
         <PasswordField label={say.settings.currentPassword} name="current" autocomplete="current-password" value={current} shown={shown} onInput={setCurrent} onToggle={toggleShown} />
         <PasswordField label={say.settings.newPassword} name="password" autocomplete="new-password" value={next} shown={shown}
-          hint={`${passwordHint()} ${say.settings.othersSignedOut}`} onInput={setNext} onToggle={toggleShown} />
+          hint={`${passwordHint(u.twoStep === true)} ${say.settings.othersSignedOut}`} onInput={setNext} onToggle={toggleShown} />
         <button class="btn" type="submit" disabled={busy}>{say.settings.changePassword}</button>
         <p class="hint" role="status" data-password-status="">{status}</p>
       </form>

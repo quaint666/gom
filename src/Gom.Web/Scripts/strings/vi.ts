@@ -116,6 +116,8 @@ export const vi = {
     invalidCredentials: 'Gom ID hoặc mật khẩu không đúng. Hãy thử lại.',
     idTaken: 'Gom ID này đã có người dùng. Hãy chọn ID khác.',
     passwordTooCommon: 'Mật khẩu này quá phổ biến. Hãy chọn mật khẩu khác.',
+    passwordHasName: 'Mật khẩu không được chỉ gồm Gom ID hoặc chữ "gom" kèm số và ký hiệu.',
+    passwordShortForTwoStepOff: (min: number) => `Để tắt xác minh hai bước, trước hết hãy đổi sang mật khẩu ít nhất ${min} ký tự.`,
     wrongPassword: 'Mật khẩu hiện tại không đúng.',
     codeRequired: 'Hãy nhập mã 6 số trong ứng dụng xác thực.',
     invalidCode: 'Mã không đúng hoặc đã dùng rồi. Hãy nhập mã đang hiện trong ứng dụng xác thực.',

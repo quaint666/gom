@@ -141,7 +141,8 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
         Assert.Equal(1024 * 1024, l.GetProperty("posterBytes").GetInt64());
         Assert.Equal(3, l.GetProperty("pins").GetInt32());
         Assert.Equal(60, l.GetProperty("nameChars").GetInt32());
-        Assert.Equal(10, l.GetProperty("passwordMin").GetInt32());
+        Assert.Equal(15, l.GetProperty("passwordMin").GetInt32());
+        Assert.Equal(10, l.GetProperty("passwordMinTwoStep").GetInt32());
         Assert.Equal(128, l.GetProperty("passwordMax").GetInt32());
         Assert.Equal(3, l.GetProperty("gomIdMin").GetInt32());
         Assert.Equal(20, l.GetProperty("gomIdMax").GetInt32());

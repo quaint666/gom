@@ -187,8 +187,9 @@ public class InviteTests(AppFixture app) : IClassFixture<AppFixture>
     [InlineData("ab", StrongPassword, "invalid_gom_id")]
     [InlineData("admin", StrongPassword, "invalid_gom_id")]
     [InlineData("has space", StrongPassword, "invalid_gom_id")]
-    [InlineData("fine_id_1", "short", "password_too_short")]
-    [InlineData("fine_id_2", "password123", "password_too_common")]
+    [InlineData("fine_id_1", "fourteen chars", "password_too_short")]
+    [InlineData("fine_id_2", "qwertyuiopasdfghjkl", "password_too_common")]
+    [InlineData("fine_id_3", "fine_id_3 fine_id_3 2026", "password_has_name")]
     public async Task A_bad_ID_or_password_is_a_400_with_a_reason_and_the_invite_stays_usable(string id, string password, string error)
     {
         var token = await app.NewInviteToken();

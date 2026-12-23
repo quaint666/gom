@@ -113,6 +113,8 @@ export const en: Strings = {
     invalidCredentials: 'Wrong Gom ID or password. Please try again.',
     idTaken: 'This Gom ID is taken. Please choose another.',
     passwordTooCommon: 'This password is too common. Please choose another.',
+    passwordHasName: 'A password cannot be just your Gom ID or "gom" with numbers and symbols.',
+    passwordShortForTwoStepOff: (min: number) => `To turn two-step sign-in off, first change to a password of at least ${min} characters.`,
     wrongPassword: 'Your current password is wrong.',
     codeRequired: 'Enter the 6-digit code from your authenticator app.',
     invalidCode: 'That code is wrong or was already used. Enter the one your authenticator app shows now.',

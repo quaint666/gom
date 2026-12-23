@@ -20,6 +20,7 @@ export interface Limits {
   /** A display name or a group's name. */
   nameChars: number;
   passwordMin: number;
+  passwordMinTwoStep: number;
   passwordMax: number;
   gomIdMin: number;
   gomIdMax: number;
