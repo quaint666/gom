@@ -889,7 +889,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       if (event.kind === 'created' && t.loaded && !t.stick && t.messages.length > had2 && message.sender.id !== state.me?.id && !message.notice && conversation === state.openId) t.below++;
       if (event.kind === 'created' && t.loaded && t.messages.length > had2 && message.sender.id !== state.me?.id && !message.notice && conversation === state.openId) {
         state.fresh = new Set(state.fresh).add(message.id);
-        setTimeout(() => { state.fresh = new Set([...state.fresh].filter((x) => x !== message.id)); }, 600);
+        deps.timer.set(() => { state.fresh = new Set([...state.fresh].filter((x) => x !== message.id)); }, 600);
       }
       // A number is missing: ask the server to fill in from the last step we knew of.
       if (t.loaded && event.seq > had + 1) syncFrom(conversation, had);

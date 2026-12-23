@@ -1,4 +1,4 @@
-import { vi } from 'vitest';
+import { onTestFinished, vi } from 'vitest';
 import type { ChatEvent, ChatMessage, Conversation } from '../Scripts/api.js';
 import type { LiveControl, LiveHandlers } from '../Scripts/chat/live.js';
 import { mountChat, type ChatDeps, type OutboxItem } from '../Scripts/pages/chat.js';
@@ -42,6 +42,24 @@ export interface Harness {
   drafts: Map<string, string>;
   /** The page's answer to "would a reload lose something?", once it has handed it over. */
   busy: () => boolean;
+}
+
+/**
+ * A page listens on the window for as long as the window lives. Here one window serves a whole file of tests, so what a page
+ * puts there is taken off when its test ends; otherwise every earlier page is drawn again at each `offline` or `online`.
+ */
+function takenOffAfterTheTest(mount: () => void): void {
+  const undo: (() => void)[] = [];
+  const restore = [globalThis, document].map((target: EventTarget) => {
+    const add = target.addEventListener;
+    target.addEventListener = (type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions) => {
+      add.call(target, type, listener, options);
+      undo.push(() => target.removeEventListener(type, listener, options));
+    };
+    return () => { target.addEventListener = add; };
+  });
+  try { mount(); } finally { restore.forEach((back) => back()); }
+  onTestFinished(() => undo.forEach((off) => off()));
 }
 
 /** Draws the chat page into `root` against a made-up server and surroundings, and hands back what a test can watch and drive. */
@@ -107,6 +125,6 @@ export function startChat(root: HTMLElement, opts: { lastSeq?: Record<string, nu
     ...(opts.viewing ? { viewing: opts.viewing } : {}),
     ...(opts.desktop ? { desktop: opts.desktop } : {}),
   };
-  mountChat(root, api, go, deps);
+  takenOffAfterTheTest(() => mountChat(root, api, go, deps));
   return { api, handlers: () => captured!, live, nav, go, visible, coarse, timers, outbox, notes, drafts, busy: () => busy() };
 }
