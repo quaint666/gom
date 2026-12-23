@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# The version production runs must keep working on this build's database (docs/requirements.md, OPS-10): a failed deploy
+# puts that image back, and migrations are not undone. In order: its schema and some data; this build's migrations, and this
+# build writing and deleting; its migration bundle again, as a rollback runs it; then it reads, writes and deletes.
+#
+# Wants APP_IMAGE and TAG (this build, present locally), PROD_TAG and PROD_APP_DIGEST (what production runs), and what
+# ci-app.sh wants, with its Postgres already started. It never prints an image reference with a digest: the deploy helper
+# reads this log for exactly one, this build's.
+set -euo pipefail
+. "$(dirname "$0")/ci-app.sh"
+
+: "${PROD_TAG:?the repository variable PROD_TAG is not set}"
+: "${PROD_APP_DIGEST:?the repository variable PROD_APP_DIGEST is not set}"
+
+new="$APP_IMAGE:$TAG"
+old="$APP_IMAGE:$PROD_TAG"
+database=upgrade
+
+trap 'code=$?; if [ "$code" -ne 0 ]; then echo "upgrade test failed"; docker logs "$CI_NAME-web" 2>&1 | tail -60; fi' EXIT
+
+docker pull --quiet "$old" >/dev/null
+docker image inspect -f '{{range .RepoDigests}}{{println .}}{{end}}' "$old" | sed 's/^.*@//' | grep -qxF "$PROD_APP_DIGEST" \
+  || { echo "the image tagged $PROD_TAG is not the one PROD_APP_DIGEST names"; exit 1; }
+
+# api METHOD PATH [JSON]: as the signed-in owner; prints the answer and fails on any status but a success.
+api() {
+  local data=()
+  [ $# -lt 3 ] || data=(-H 'Content-Type: application/json' -d "$3")
+  req --fail-with-body -X "$1" -H "Origin: $SITE" -H "Cookie: __Host-gom=$COOKIE" "${data[@]}" "http://$IP:8080$2" \
+    || { echo "$1 $2 failed" >&2; return 1; }
+}
+announcements() { api GET /api/conversations | jq -er '[.. | objects | select(.kind? == "announce") | .id][0]'; }
+send() { api POST "/api/conversations/$CHANNEL/messages" "{\"clientId\":\"$(cat /proc/sys/kernel/random/uuid)\",\"body\":\"$1\"}" >/dev/null; }
+reads() { api GET "/api/conversations/$CHANNEL/messages" | jq -e --arg body "$1" 'any(.messages[]; .body == $body)' >/dev/null; }
+# A visitor asks to join: what the newer build writes about that account is what a rollback has to live with.
+ask() {
+  req --fail-with-body -o /dev/null -X POST -H "Origin: $SITE" -H 'Content-Type: application/json' \
+    -d "{\"gomId\":\"$1\",\"password\":\"$OWNER_PASSWORD\",\"note\":\"ci\"}" "http://$IP:8080/api/sign-up"
+}
+
+docker exec "$CI_NAME-pg" createdb -U gom "$database"
+
+echo "== the production version: its schema and some data"
+migrate "$old" "$database" | tail -3
+start_web "$old" "$database"
+sign_in
+api PUT /api/sign-up-open '{"open":true}'
+CHANNEL=$(announcements)
+send 'from before the upgrade'
+ask ci_asked_before
+
+echo "== this build: its migrations, then reading, writing and deleting"
+migrate "$new" "$database" | tail -3
+start_web "$new" "$database"
+sign_in
+reads 'from before the upgrade'
+send 'from the new version'
+ask ci_asked_after
+ask ci_deleted_after
+api DELETE /api/join-requests/ci_deleted_after
+new_cookie=$COOKIE
+
+echo "== rolled back: the production bundle again, then the production version"
+migrate "$old" "$database" | tail -3
+start_web "$old" "$database"
+[ "$(req -o /dev/null -w '%{http_code}' "http://$IP:8080/sign-in")" = 200 ]
+COOKIE=$new_cookie
+reads 'from the new version'   # someone signed in on the newer build stays signed in
+sign_in
+[ "$(websocket "$SITE")" = 101 ]
+send 'from after the rollback'
+reads 'from after the rollback'
+api DELETE /api/join-requests/ci_asked_after
+api DELETE /api/join-requests/ci_asked_before
+
+docker rm -f "$CI_NAME-web" >/dev/null
+echo "upgrade tested: $TAG from: $PROD_TAG"
