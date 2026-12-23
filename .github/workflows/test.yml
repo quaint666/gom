@@ -51,4 +51,5 @@ jobs:
         working-directory: src/Gom.Web
         run: npm run build
       - name: Tests
-        run: dotnet test
+        # The long step: the first failure ends it, so the answer comes in minutes.
+        run: dotnet test --stop-on-fail on
