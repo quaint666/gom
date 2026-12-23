@@ -96,9 +96,12 @@ public static class SignUpEndpoints
         {
             return Error(StatusCodes.Status409Conflict, "id_taken");
         }
+        // Tries made at this ID before anyone had it are not this person's.
+        await db.SignInCounts.Where(c => c.GomId == gomId).ExecuteDeleteAsync(ct);
         var started = NewSession.Start(http, db, user.Id, now, options.Value);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
+        await DeviceCookie.Remember(http, db, user.Id, now, ct);
 
         SessionCookie.Set(http.Response, started.Token, started.Expires);
         push.Enqueue(new Push.PushJob(Guid.Empty, 0, user.Id, displayName, 0, 0, JoinRequest: true));
@@ -123,6 +126,8 @@ public static class SignUpEndpoints
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await db.Sessions.Where(s => s.UserId == user).ExecuteDeleteAsync(ct);
+        await db.KnownDevices.Where(d => d.UserId == user).ExecuteDeleteAsync(ct);
+        await db.SignInCounts.Where(c => db.Users.Any(u => u.Id == user && u.GomId == c.GomId)).ExecuteDeleteAsync(ct);
         await db.Users.Where(u => u.Id == user && u.RequestedAt != null).ExecuteDeleteAsync(ct);
         await tx.CommitAsync(ct);
     }

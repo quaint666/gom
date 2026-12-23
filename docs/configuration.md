@@ -50,6 +50,10 @@ Set `AppLinks__AndroidPackage` to the application id of the Android build that g
 
 The Android app is woken through Firebase Cloud Messaging: set `Fcm__ServiceAccount` to a Firebase service account's JSON key file, base64-encoded (`base64 -w0 key.json`); an unreadable value stops the app at start. Without it no app is woken, and nobody can be called (a call needs the person called to have the app signed in).
 
+## Too many wrong passwords
+
+After 30 wrong tries in a row from devices that never signed in to an account, the password is refused from new devices. The person opens it again in Settings, with their password, on a device that is signed in, or with a reset link from the owner. An owner with neither runs the app once with `--sign-in-reopen <gomId>` (in the container: `dotnet Gom.Web.dll --sign-in-reopen <gomId>`, with the same configuration); it prints what it did and stops.
+
 ## Two-step sign-in
 
 Two-step sign-in is each person's choice (Settings › Account). Each person's key is kept sealed (AES-256-GCM) under `TwoStep__EncryptionKey`, which is required in every environment: 32 random bytes, base64 (`openssl rand -base64 32`). The app does not start without it, or with a key that does not open the keys already stored (that would lock out everyone who has two-step on). It is a secret, kept where the other secrets are, and never changed once people have two-step on: a new key means each of them is reset (`--two-step-off`, below) and turns it on again. A database copy alone shows no codes; someone with the database and this key both can. Keys stored raw by 1.7 are sealed at the first start of 1.8. A member who loses the phone with their codes gets a password reset link from the owner, which turns it off. The owner who loses theirs runs the app once with `--two-step-off <gomId>` (in the container: `dotnet Gom.Web.dll --two-step-off <gomId>`, with the same configuration); it prints what it did and stops.

@@ -53,6 +53,7 @@ public sealed class SessionAuthenticationHandler(
             await db.Sessions.Where(s => s.Id == session.Id)
                 .ExecuteUpdateAsync(s => s.SetProperty(x => x.LastSeenAt, now).SetProperty(x => x.ExpiresAt, expires), Context.RequestAborted);
             SessionCookie.Set(Response, token, expires);
+            await DeviceCookie.Keep(Context, db, found.User.Id, now, Context.RequestAborted);
         }
 
         var identity = new ClaimsIdentity(

@@ -93,6 +93,26 @@ public class AccountSpecTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-6")]
+    public async Task A_deleted_account_is_checked_against_the_dummy_hash_too()
+    {
+        var (user, cookie) = await app.Member();
+        using (var deleted = await app.Call(HttpMethod.Delete, "/api/me", new { gomId = user.GomId }, cookie)) Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+        var passwords = new Counting();
+        await using var factory = app.Factory.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
+        {
+            s.RemoveAll<PasswordService>();
+            s.AddSingleton<PasswordService>(passwords);
+        }));
+        using var client = factory.CreateClient();
+
+        using var answer = await AppFixture.Send(client, HttpMethod.Post, "/api/session", new { gomId = user.GomId, password = "not the password" });
+
+        Assert.Equal(HttpStatusCode.Unauthorized, answer.StatusCode);
+        Assert.Equal(1, passwords.Dummies);
+    }
+
+    [Fact]
     [Trait("Requirement", "ACC-13")]
     public async Task The_Gom_ID_of_a_deleted_account_is_not_given_to_anyone_again()
     {

@@ -867,6 +867,32 @@ namespace Gom.Web.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Gom.Web.Data.KnownDevice", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<byte[]>("TokenHash")
+                        .HasColumnType("bytea")
+                        .HasColumnName("token_hash");
+
+                    b.Property<DateTimeOffset>("LastSeenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_seen_at");
+
+                    b.HasKey("UserId", "TokenHash")
+                        .HasName("pk_known_devices");
+
+                    b.HasIndex("TokenHash")
+                        .HasDatabaseName("ix_known_devices_token_hash");
+
+                    b.ToTable("known_devices", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_known_devices_token", "length(token_hash) = 32");
+                        });
+                });
+
             modelBuilder.Entity("Gom.Web.Data.Message", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1293,6 +1319,37 @@ namespace Gom.Web.Migrations
                             t.HasCheckConstraint("ck_sessions_expiry", "expires_at >= created_at");
 
                             t.HasCheckConstraint("ck_sessions_token", "length(token_hash) = 32");
+                        });
+                });
+
+            modelBuilder.Entity("Gom.Web.Data.SignInCount", b =>
+                {
+                    b.Property<string>("GomId")
+                        .HasColumnType("text")
+                        .HasColumnName("gom_id");
+
+                    b.Property<string>("Device")
+                        .HasColumnType("text")
+                        .HasColumnName("device");
+
+                    b.Property<int>("Failures")
+                        .HasColumnType("integer")
+                        .HasColumnName("failures");
+
+                    b.Property<DateTimeOffset>("LastAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_at");
+
+                    b.Property<DateTimeOffset?>("WaitUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("wait_until");
+
+                    b.HasKey("GomId", "Device")
+                        .HasName("pk_sign_in_counts");
+
+                    b.ToTable("sign_in_counts", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_sign_in_counts_failures", "failures >= 0");
                         });
                 });
 
@@ -1822,6 +1879,16 @@ namespace Gom.Web.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_key_backups_user_id");
+                });
+
+            modelBuilder.Entity("Gom.Web.Data.KnownDevice", b =>
+                {
+                    b.HasOne("Gom.Web.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_known_devices_user_id");
                 });
 
             modelBuilder.Entity("Gom.Web.Data.Message", b =>

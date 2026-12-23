@@ -29,6 +29,8 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
     public DbSet<GroupBan> Bans => Set<GroupBan>();
     public DbSet<Attachment> Attachments => Set<Attachment>();
     public DbSet<PushSubscription> PushSubscriptions => Set<PushSubscription>();
+    public DbSet<KnownDevice> KnownDevices => Set<KnownDevice>();
+    public DbSet<SignInCount> SignInCounts => Set<SignInCount>();
     public DbSet<FcmDevice> FcmDevices => Set<FcmDevice>();
     public DbSet<StickerPack> StickerPacks => Set<StickerPack>();
     public DbSet<CustomSticker> CustomStickers => Set<CustomSticker>();
@@ -54,6 +56,20 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
             e.ToTable("site_settings", t => t.HasCheckConstraint("ck_site_settings_one_row", "id = 1"));
             e.Property(x => x.Id).ValueGeneratedNever();
             e.HasData(new SiteSettings { Id = 1, OpenSignUp = false });
+        });
+
+        b.Entity<KnownDevice>(e =>
+        {
+            e.ToTable("known_devices", t => t.HasCheckConstraint("ck_known_devices_token", "length(token_hash) = 32"));
+            e.HasKey(x => new { x.UserId, x.TokenHash });
+            e.HasIndex(x => x.TokenHash);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<SignInCount>(e =>
+        {
+            e.ToTable("sign_in_counts", t => t.HasCheckConstraint("ck_sign_in_counts_failures", "failures >= 0"));
+            e.HasKey(x => new { x.GomId, x.Device });
         });
 
         b.Entity<AccountKey>(e =>

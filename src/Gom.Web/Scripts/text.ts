@@ -15,7 +15,9 @@ export function errorText(failure: Failure): string {
   switch (failure.error) {
     case 'invalid_credentials': return say.errors.invalidCredentials;
     case 'too_many_attempts':
-      return failure.retryAfter === undefined ? say.errors.tooManyAttempts : say.errors.tooManyAttemptsWait(failure.retryAfter);
+      if (failure.retryAfter === undefined) return say.errors.tooManyAttempts;
+      return failure.retryAfter < 60 ? say.errors.tooManyAttemptsWait(failure.retryAfter) : say.errors.tooManyAttemptsMinutes(Math.ceil(failure.retryAfter / 60));
+    case 'sign_in_closed': return say.errors.signInClosed;
     case 'id_taken': return say.errors.idTaken;
     case 'invalid_gom_id': return say.errors.invalidGomId(l.gomIdMin, l.gomIdMax);
     case 'password_too_short': return say.errors.passwordTooShort(l.passwordMin);

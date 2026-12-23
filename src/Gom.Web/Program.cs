@@ -192,6 +192,15 @@ if (args.Contains("--two-step-off"))
     return;
 }
 
+// "--sign-in-reopen <gomId>": for an owner closed out by wrong tries with no device signed in (a member gets the owner's reset link).
+if (args.Contains("--sign-in-reopen"))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var gomIdArg = args.SkipWhile(a => a != "--sign-in-reopen").Skip(1).FirstOrDefault();
+    Console.WriteLine(await SignInAttempts.ReopenFromCommand(scope.ServiceProvider.GetRequiredService<GomDbContext>(), gomIdArg, CancellationToken.None));
+    return;
+}
+
 if (metricsPort is { } scraped) app.UseTelemetry(scraped);   // first: nothing else of the site answers on that port
 if (proxyHops > 0) app.UseForwardedHeaders();
 app.UseMiddleware<SecurityHeaders>();

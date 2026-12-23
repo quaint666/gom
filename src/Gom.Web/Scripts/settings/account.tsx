@@ -20,6 +20,33 @@ function SessionRow({ s, end }: { s: SessionInfo; end: (id: string) => void }) {
   );
 }
 
+/** Shown only while too many wrong tries keep new devices out: what happened, and the button that lets them try again. */
+function SignInClosedCard({ u, shown, toggleShown }: { u: User; shown: boolean; toggleShown: () => void }) {
+  const { api, store, busy, start, stop } = useSettings();
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<Failure | null>(null);
+  async function reopen(event: Event): Promise<void> {
+    event.preventDefault();
+    if (!start()) return;
+    setError(null);
+    const result = await api.reopenSignIn(password);
+    stop();
+    if (result.ok) store.user.value = { ...store.user.value!, signInClosed: false }; else setError(result);
+  }
+  return (
+    <div class="tinted" data-sign-in-closed="">
+      <h2 class="section">{say.settings.signInClosedTitle}</h2>
+      <form class="card" onSubmit={(e) => void reopen(e)}>
+        <p class="hint">{say.settings.signInClosedNote}</p>
+        <ErrorBox failure={error} />
+        <input class="sr-only" name="username" type="text" autocomplete="username" readOnly tabindex={-1} aria-hidden="true" value={u.gomId} />
+        <PasswordField label={say.account.password} name="reopen-password" autocomplete="current-password" value={password} shown={shown} onInput={setPassword} onToggle={toggleShown} />
+        <button class="btn secondary" type="submit" disabled={busy}>{say.settings.signInReopen}</button>
+      </form>
+    </div>
+  );
+}
+
 /** Two-step sign-in (Settings › Account): what it is and a button to start; the key to add; or, when on, the way to turn it off. */
 function TwoStepCard({ u, shown, toggleShown }: { u: User; shown: boolean; toggleShown: () => void }) {
   const { api, store, busy, start, stop } = useSettings();
@@ -165,6 +192,7 @@ export function AccountPart({ u }: { u: User }) {
 
   return (
     <>
+      {u.signInClosed === true ? <SignInClosedCard u={u} shown={shown} toggleShown={toggleShown} /> : null}
       <h2 class="section">{say.settings.password}</h2>
       <form class="card" data-password="" onSubmit={savePassword}>
         <input class="sr-only" name="username" type="text" autocomplete="username" readOnly tabindex={-1} aria-hidden="true" value={u.gomId} />

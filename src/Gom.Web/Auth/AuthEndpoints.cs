@@ -41,12 +41,31 @@ public static class AuthEndpoints
             pattern = row.Pattern,
             // Whether two-step sign-in is on (Settings › Account).
             twoStep = row.TwoStep,
+            // Too many wrong tries: new devices are refused until opened again here (Settings › Account).
+            signInClosed = await SignInAttempts.Closed(db, c.User.FindFirst(GomClaims.GomId)!.Value, ct),
             // "member", or for a request to join "pending" or "refused": the page then shows only its waiting screen.
             standing = c.User.FindFirst(GomClaims.Standing)?.Value ?? "member",
             });
         }).RequireAuthorization("SignedIn");
+        app.MapPost("/api/me/sign-in/reopen", Reopen).RequireAuthorization();
         app.MapGet("/api/sessions", ListSessions).RequireAuthorization();
         app.MapDelete("/api/sessions/{id:guid}", EndSession).RequireAuthorization();
+    }
+
+    public sealed record ReopenRequest(string? Password);
+
+    /// <summary>
+    /// Lets new devices try again. It takes the password: without it a stolen session could guess, reopen and guess again, for ever.
+    /// </summary>
+    private static async Task<IResult> Reopen(ReopenRequest request, HttpContext http, GomDbContext db, PasswordService passwords,
+        HashLimiter limiter, SignInThrottle throttle, TimeProvider clock, CancellationToken ct)
+    {
+        if (string.IsNullOrEmpty(request.Password)) return Results.BadRequest(new { error = "missing_fields" });
+        if (await MyPassword.Check(http, db, passwords, limiter, throttle, clock, request.Password, ct) is { } refused) return refused;
+        var gomId = http.User.FindFirst(GomClaims.GomId)!.Value;
+        await SignInAttempts.Reopen(db, gomId, ct);
+        throttle.Succeeded(gomId);   // the short wait in memory goes too
+        return Results.NoContent();
     }
 
     private static async Task<IResult> SignIn(
@@ -57,40 +76,35 @@ public static class AuthEndpoints
             return Results.BadRequest(new { error = "missing_fields" });
 
         var gomId = request.GomId.Trim().ToLowerInvariant();
-        var ip = http.Connection.RemoteIpAddress?.ToString() ?? "unknown";
-
-        var wait = throttle.Begin(ip, gomId);
-        if (wait > TimeSpan.Zero)
-        {
-            http.Response.Headers.RetryAfter = ((int)Math.Ceiling(wait.TotalSeconds)).ToString();
-            return Results.Json(new { error = "too_many_attempts" }, statusCode: StatusCodes.Status429TooManyRequests);
-        }
-
         // Something that cannot be a Gom ID is nobody, without asking the database (a NUL there would be a 500).
         var user = GomId.IsValid(gomId) ? await db.Users.SingleOrDefaultAsync(u => u.GomId == gomId, ct) : null;
+        var device = await DeviceCookie.KnownAs(http, db, user?.Id, ct);
+        var (refused, attempt) = await SignInAttempts.Begin(http, db, throttle, clock, gomId, device, ct);
+        if (refused is not null) return refused;
 
         // A missing user is checked against a dummy hash, so the answer takes as long either way.
         var password = request.Password;
         var check = await limiter.RunAsync(() =>
         {
-            if (user is null) { passwords.BurnTime(password); return PasswordCheck.Wrong; }
+            // A deleted account has no hash, and checking none would answer at once.
+            if (user is null || user.PasswordHash.Length == 0) { passwords.BurnTime(password); return PasswordCheck.Wrong; }
             return passwords.Verify(user.PasswordHash, password);
         });
-        if (check is null) { throttle.Undo(ip, gomId); return Results.StatusCode(StatusCodes.Status503ServiceUnavailable); }
+        if (check is null) { await attempt.Undo(ct); return Results.StatusCode(StatusCodes.Status503ServiceUnavailable); }
 
-        // A wrong password was counted by Begin already.
+        // A wrong password was counted when the try began.
         if (user is null || user.DisabledAt is not null || check == PasswordCheck.Wrong)
             return Results.Json(new { error = "invalid_credentials" }, statusCode: StatusCodes.Status401Unauthorized);
 
         // Two-step sign-in: the right password asks for the code (not a failed try); a wrong code stays counted, as a wrong password does.
         if (user.TwoStepKey is { } stored)
         {
-            if (string.IsNullOrWhiteSpace(request.Code)) { throttle.Undo(ip, gomId); return Results.Json(new { error = "code_required" }, statusCode: StatusCodes.Status401Unauthorized); }
+            if (string.IsNullOrWhiteSpace(request.Code)) { await attempt.Undo(ct); return Results.Json(new { error = "code_required" }, statusCode: StatusCodes.Status401Unauthorized); }
             if (keys.Open(stored, user.Id) is not { } key || !await TwoStepEndpoints.Use(db, user.Id, key, user.TwoStepLastStep, request.Code, clock.GetUtcNow(), ct))
                 return Results.Json(new { error = "invalid_code" }, statusCode: StatusCodes.Status401Unauthorized);
         }
 
-        throttle.Succeeded(ip, gomId);
+        await attempt.Succeeded(ct);
 
         if (check == PasswordCheck.OkRehash)
         {
@@ -102,6 +116,7 @@ public static class AuthEndpoints
         var now = clock.GetUtcNow();
         var started = NewSession.Start(http, db, user.Id, now, options.Value);
         await db.SaveChangesAsync(ct);
+        await DeviceCookie.Remember(http, db, user.Id, now, ct);
 
         SessionCookie.Set(http.Response, started.Token, started.Expires);
         return Results.Ok(new { id = user.Id, gomId = user.GomId, displayName = user.DisplayName, isOwner = user.IsOwner });
@@ -118,6 +133,8 @@ public static class AuthEndpoints
             await RemoveDevices(db, sid, now, ct);
             await tx.CommitAsync(ct);
         }
+        // Signed in until now, so known from now on: also for a session older than the device cookie.
+        await DeviceCookie.Remember(http, db, GomClaims.User(http.User), now, ct);
         sockets.CloseSession(sid);
         SessionCookie.Clear(http.Response);
         return Results.NoContent();

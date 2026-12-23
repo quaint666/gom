@@ -166,7 +166,12 @@ What each part is for, and the file that shows it:
   30 days after its last use, with no longest age unless `Auth__SessionMaxDays` is set; signing a device out, changing the password
   or a reset ends it at once. Every request
   that changes something, and the WebSocket upgrade, must name one of Gom's own origins (`OriginCheck.cs`). Sign-in attempts
-  are slowed per Gom ID and per address (`SignInThrottle.cs`), and hashing runs in a bounded number of slots (`HashLimiter.cs`).
+  are slowed two ways (`SignInAttempts.cs`): short waits kept in memory per Gom ID and per address (`SignInThrottle.cs`), and a
+  count kept in the database per Gom ID and device (`sign_in_counts`), which holds every try for an hour after the 10th and 20th
+  wrong one in a row and refuses them from the 30th. A browser that has signed someone in carries the `__Host-gom_device` cookie,
+  new at each sign-in, its hash in `known_devices` (`DeviceCookie.cs`): its tries are counted apart, so a stranger cannot close
+  the owner out. It signs nobody in. An ID that does not exist is counted and answered the same way. Hashing runs in a bounded
+  number of slots (`HashLimiter.cs`).
   Security headers, including the Content-Security-Policy that allows only Gom's own scripts and styles, are on every response
   (`SecurityHeaders.cs`).
 - **Social** (`Social/`). Friendships are one row per pair (smaller id first); a one-to-one conversation exists only between
