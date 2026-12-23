@@ -240,6 +240,7 @@ app.MapContact();
 app.MapCalls();
 app.MapAccount();
 app.MapTwoStep();
+if (app.Services.GetRequiredService<IOptions<Gom.Web.Keys.EncryptionOptions>>().Value.Enabled) Gom.Web.Keys.KeyEndpoints.MapKeys(app);
 app.MapDisappearing();
 app.MapStickerPacks();
 app.MapFriends();
