@@ -15,7 +15,7 @@ start_postgres() {
   docker run -d --name "$CI_NAME-pg" --network "$CI_NAME" \
     --memory=512m --memory-swap=512m \
     -e POSTGRES_USER=gom -e POSTGRES_PASSWORD="$PG_PASSWORD" -e POSTGRES_DB=gom \
-    postgres:19
+    "$("$(dirname "${BASH_SOURCE[0]}")/pin.sh" postgres)"
   for i in $(seq 1 60); do
     docker exec "$CI_NAME-pg" pg_isready -h 127.0.0.1 -U gom -d gom && break
     sleep 1

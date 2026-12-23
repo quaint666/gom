@@ -11,28 +11,26 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:19
-        env:
-          POSTGRES_PASSWORD: dev
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     env:
       ConnectionStrings__Default: Host=localhost;Port=5432;Username=postgres;Password=dev;Database=postgres
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # A step and not `services:`, which cannot read the image's pin from a file.
+      - name: Start PostgreSQL
+        run: |
+          docker run -d --name pg -p 5432:5432 -e POSTGRES_PASSWORD=dev "$(.github/pin.sh postgres)"
+          for i in $(seq 1 60); do
+            docker exec pg pg_isready -h 127.0.0.1 -U postgres && break
+            sleep 1
+          done
+          docker exec pg pg_isready -h 127.0.0.1 -U postgres
+      - run: echo "NODE_VERSION=$(.github/pin.sh node)" >> "$GITHUB_ENV"
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           dotnet-version: 10.0.x
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: 26.15.1
+          node-version: ${{ env.NODE_VERSION }}
           cache: npm
           cache-dependency-path: src/Gom.Web/package-lock.json
       - name: TypeScript compiles
