@@ -548,10 +548,21 @@ flowchart LR
   before something of Gom's has loaded.
 - **CI** (`.github/workflows/`): `tests` runs the TypeScript check, the page tests (again in three real browsers for what needs a layout), the bundle and `dotnet test` against
   PostgreSQL 19; `images` builds the image, runs the bundle twice against a throwaway database, checks that the site refuses to
-  start with no connection string, smoke-tests a page, sign-in and a WebSocket, and pushes the image from `main` only; `android`
+  start with no connection string, smoke-tests a page, sign-in and a WebSocket, checks that the version production runs keeps
+  working on the new database (below), scans the image, and pushes it from `main` only; `android`
   lints, unit-tests and builds both flavours' debug builds with no secrets; `desktop` type-checks and tests the Linux app under a virtual
   display, builds its deb and rpm, installs each in clean Debian, Ubuntu and Fedora containers and the AUR package in Arch, and attaches them to a
-  published release; `codeql` scans. Dependabot proposes updates weekly.
+  published release; `codeql` scans. Dependabot proposes updates weekly. A pull request cannot merge into `main` until the
+  `test` job of `tests` passes.
+- **The upgrade check** (`.github/upgrade-test.sh`, OPS-10): on one throwaway database, the production version's bundle and site,
+  with some data; this build's bundle and site, writing and deleting; then the production bundle and site again, which read,
+  write and delete. `PROD_TAG` and `PROD_APP_DIGEST` say what production runs, and the check fails without them. It drives
+  sign-in, a page, the WebSocket, one message and requests to join, so a change that breaks something else for the previous
+  version is not caught. To run it again for an image already published, start `images` by hand with its tag.
+- **The image scan** (Trivy, pinned by version and digest in `images.yml`, bumped by hand) stops the build on a HIGH or CRITICAL
+  finding that has a fix, so a newly published one can stop a build that changed no code. Fix it where possible; otherwise add it
+  to `.trivyignore.yaml` with a statement and an `expired_at` date, after which it stops the build again. A published image is
+  not scanned again.
 - **Everything environment-specific is configuration** (`docs/configuration.md`, `docs/operations.md`): the connection string,
   allowed origins, the uploads path, push and call keys, limits. The repository is public and holds none of it.
 
@@ -704,6 +715,9 @@ change that old pages cannot work with.
 Chosen: the `Dockerfile` makes the site and an `efbundle`, run before each start. Why: the final image holds no SDK, no Node and
 no source (a `Dockerfile` comment). Why the app does not migrate itself at start: **not recorded**; the README and operations
 notes say only that it does not.
+
+A rollback starts the previous image on the newer database: migrations are not undone. So a change the previous version cannot
+live with is split, adding first and removing a release later (OPS-10; `docs/decisions.md`, 2026-12-23).
 
 Since 3.0.0 the migrations are one, `Initial` (the 61 earlier ones squashed, with the `gom_unaccent` function and the search index
 written by hand at its end), so a new database is built in one step and a reader does not wade through 61. Why now: before the

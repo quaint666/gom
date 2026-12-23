@@ -7,6 +7,10 @@ has seen yet. Claims are marked **[verified]** (seen in the code or real output)
 
 ## 1. Where things stand
 
+- **CI guards a rollback and the image** (2026-12-23, #621, #622; `docs/architecture.md`, 6): the version production runs is
+  tested on each build's database, the image is scanned, and `test` is required on `main`. The upgrade check was seen to fail on
+  a real fault and pass with the fix, and its re-run by tag passed once **[verified]**. Builds and tests run in CI, not on the
+  development machine (H, 2026-12-23).
 - **The pages are all Preact** (2026-12-17); lit-html is gone. H had it on staging and then production, and tried on real devices the typing,
   reading, touch, media, call and group checks of the move; all held **[stated: H, 2026-12-17]**.
 - **`docs/requirements.md`** says what Gom must and must not do; a test that checks a line carries its ID. Many built lines have no test yet
@@ -197,6 +201,9 @@ small harmless limits, and the trim notice's reload.
 - An avatar's initials come from a name's first and last words, so "Nguyễn … (bạn cấp ba 12A1)" shows "N1".
 
 ## 4. Not verified yet
+
+Whether a Dependabot or a fork's pull request can read `PROD_TAG` and `PROD_APP_DIGEST`: if not, its `images` run fails at the
+upgrade check. Look at the next Dependabot pull request.
 
 From 3.0.0 (2026-12-10). Seen on an emulator only (Android 16, WebView 158), not on a phone: the notification with Reply and Mark as read,
 the offline screen, Back. Not seen anywhere: a real phone's text size (the sweep scaled each element's own size, which is like Android's

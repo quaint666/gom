@@ -24,7 +24,8 @@ app takes it as its version name.
    (`whatsNew` in `Scripts/strings/vi.ts` and `en.ts`, written for the people who use Gom, with no dates): Settings
    names the first entry as the latest, and the page keeps every release from 1.0.0 (a test fails when the first entry of either
    language is not the release in `VERSION`).
-3. That commit is deployed to staging, checked, and promoted to production.
+3. That commit is deployed to staging, checked, and promoted to production. The repository variables `PROD_TAG` and
+   `PROD_APP_DIGEST` are then set to what production runs (`docs/operations.md`): CI tests each later build against them.
 4. The commit production runs is tagged `v1.1.0`, and the release is published on GitHub with its generated notes. A tag
    is public and permanent, so it is made only when the owner says so. The notes start with the versions line (below).
 5. Publishing the release also builds the Linux app's packages from the tag (`desktop.yml`) and attaches the deb, the rpm and
