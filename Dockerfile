@@ -47,6 +47,7 @@ COPY src/Gom.Web/Program.cs src/Gom.Web/ApiErrors.cs src/Gom.Web/AppLinks.cs src
 COPY src/Gom.Web/Auth ./src/Gom.Web/Auth
 COPY src/Gom.Web/Chat ./src/Gom.Web/Chat
 COPY src/Gom.Web/Data ./src/Gom.Web/Data
+COPY src/Gom.Web/Keys ./src/Gom.Web/Keys
 COPY src/Gom.Web/Migrations ./src/Gom.Web/Migrations
 COPY src/Gom.Web/Push ./src/Gom.Web/Push
 COPY src/Gom.Web/Social ./src/Gom.Web/Social

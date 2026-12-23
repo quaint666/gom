@@ -17,12 +17,36 @@ namespace Gom.Web.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "pg_trgm");
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "unaccent");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+            modelBuilder.Entity("Gom.Web.Data.AccountKey", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<byte[]>("PublicKey")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("public_key");
+
+                    b.HasKey("UserId")
+                        .HasName("pk_account_keys");
+
+                    b.ToTable("account_keys", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_account_keys_key", "length(public_key) = 32");
+                        });
+                });
 
             modelBuilder.Entity("Gom.Web.Data.Attachment", b =>
                 {
@@ -579,6 +603,53 @@ namespace Gom.Web.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Gom.Web.Data.Device", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<byte[]>("Certificate")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("certificate");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<byte[]>("PublicKey")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("public_key");
+
+                    b.Property<DateTimeOffset?>("RemovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("removed_at");
+
+                    b.Property<Guid?>("SessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("session_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_devices");
+
+                    b.HasIndex("SessionId")
+                        .HasDatabaseName("ix_devices_session_id");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_devices_user_id");
+
+                    b.ToTable("devices", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_devices_sizes", "length(public_key) = 32 AND length(certificate) = 64");
+                        });
+                });
+
             modelBuilder.Entity("Gom.Web.Data.FcmDevice", b =>
                 {
                     b.Property<Guid>("Id")
@@ -761,6 +832,39 @@ namespace Gom.Web.Migrations
                         .HasDatabaseName("ix_join_requests_user_id");
 
                     b.ToTable("join_requests", (string)null);
+                });
+
+            modelBuilder.Entity("Gom.Web.Data.KeyBackup", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("data");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.Property<byte[]>("WrappedKey")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("wrapped_key");
+
+                    b.HasKey("UserId")
+                        .HasName("pk_key_backups");
+
+                    b.ToTable("key_backups", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_key_backups_sizes", "length(wrapped_key) = 60 AND length(data) BETWEEN 28 AND 1048576");
+                        });
                 });
 
             modelBuilder.Entity("Gom.Web.Data.Message", b =>
@@ -1460,6 +1564,16 @@ namespace Gom.Web.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Gom.Web.Data.AccountKey", b =>
+                {
+                    b.HasOne("Gom.Web.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_account_keys_user_id");
+                });
+
             modelBuilder.Entity("Gom.Web.Data.Attachment", b =>
                 {
                     b.HasOne("Gom.Web.Data.Conversation", null)
@@ -1585,6 +1699,22 @@ namespace Gom.Web.Migrations
                         .HasConstraintName("fk_custom_stickers_pack_id");
                 });
 
+            modelBuilder.Entity("Gom.Web.Data.Device", b =>
+                {
+                    b.HasOne("Gom.Web.Data.Session", null)
+                        .WithMany()
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_devices_session_id");
+
+                    b.HasOne("Gom.Web.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_devices_user_id");
+                });
+
             modelBuilder.Entity("Gom.Web.Data.FcmDevice", b =>
                 {
                     b.HasOne("Gom.Web.Data.Session", null)
@@ -1682,6 +1812,16 @@ namespace Gom.Web.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_join_requests_user_id");
+                });
+
+            modelBuilder.Entity("Gom.Web.Data.KeyBackup", b =>
+                {
+                    b.HasOne("Gom.Web.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_key_backups_user_id");
                 });
 
             modelBuilder.Entity("Gom.Web.Data.Message", b =>

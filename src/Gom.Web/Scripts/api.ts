@@ -17,7 +17,7 @@ const SERVER_CODE_LIST = [
   'invalid_note', 'sign_up_closed', 'sign_up_full', 'pending_approval', 'not_a_request', 'invalid_language', 'invalid_palette', 'invalid_pattern',
   'update_required', 'invalid_contact', 'contact_full', 'pack_full', 'too_many_packs',
   'cannot_take_calls', 'in_call', 'call_waiting', 'too_many_calls', 'call_ended', 'call_answered', 'not_in_call', 'invalid_call', 'invalid_sdp', 'no_video', 'screen_taken', 'no_screen',
-  'unsupported_version', 'code_required', 'invalid_code', 'two_step_on', 'server',
+  'unsupported_version', 'code_required', 'invalid_code', 'two_step_on', 'invalid_key_data', 'keys_exist', 'no_keys', 'keys_changed', 'device_removed', 'backup_changed', 'server',
 ] as const;
 
 /** A server's code, or what the page says when there is none: no session, refused, no network, a server fault, anything else. */

@@ -93,6 +93,9 @@ public static class AccountDeletion
             await db.Attachments.Where(a => a.UploaderId == me && a.MessageId == null).ExecuteDeleteAsync(ct);
             await db.Links.Where(l => (l.CreatedBy == me || l.TargetUserId == me) && l.ConsumedAt == null && l.RevokedAt == null)
                 .ExecuteUpdateAsync(s => s.SetProperty(l => l.RevokedAt, (DateTimeOffset?)now), ct);
+            await db.Devices.Where(d => d.UserId == me).ExecuteDeleteAsync(ct);
+            await db.KeyBackups.Where(b => b.UserId == me).ExecuteDeleteAsync(ct);
+            await db.AccountKeys.Where(k => k.UserId == me).ExecuteDeleteAsync(ct);
             await db.PushSubscriptions.Where(p => db.Sessions.Any(s => s.Id == p.SessionId && s.UserId == me)).ExecuteDeleteAsync(ct);
             await db.FcmDevices.Where(d => db.Sessions.Any(s => s.Id == d.SessionId && s.UserId == me)).ExecuteDeleteAsync(ct);
             await db.Sessions.Where(s => s.UserId == me && s.RevokedAt == null).ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, (DateTimeOffset?)now), ct);

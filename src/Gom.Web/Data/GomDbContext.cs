@@ -7,6 +7,9 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
 {
     public DbSet<User> Users => Set<User>();
     public DbSet<Session> Sessions => Set<Session>();
+    public DbSet<AccountKey> AccountKeys => Set<AccountKey>();
+    public DbSet<Device> Devices => Set<Device>();
+    public DbSet<KeyBackup> KeyBackups => Set<KeyBackup>();
     public DbSet<SiteSettings> Site => Set<SiteSettings>();
     public DbSet<ContactMessage> ContactMessages => Set<ContactMessage>();
     public DbSet<Call> Calls => Set<Call>();
@@ -51,6 +54,32 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
             e.ToTable("site_settings", t => t.HasCheckConstraint("ck_site_settings_one_row", "id = 1"));
             e.Property(x => x.Id).ValueGeneratedNever();
             e.HasData(new SiteSettings { Id = 1, OpenSignUp = false });
+        });
+
+        b.Entity<AccountKey>(e =>
+        {
+            e.ToTable("account_keys", t => t.HasCheckConstraint("ck_account_keys_key", "length(public_key) = 32"));
+            e.HasKey(x => x.UserId);
+            e.Property(x => x.UserId).ValueGeneratedNever();
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<Device>(e =>
+        {
+            e.ToTable("devices", t => t.HasCheckConstraint("ck_devices_sizes", "length(public_key) = 32 AND length(certificate) = 64"));
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.HasIndex(x => x.UserId);
+            e.HasIndex(x => x.SessionId);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Session>().WithMany().HasForeignKey(x => x.SessionId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        b.Entity<KeyBackup>(e =>
+        {
+            e.ToTable("key_backups", t => t.HasCheckConstraint("ck_key_backups_sizes", "length(wrapped_key) = 60 AND length(data) BETWEEN 28 AND 1048576"));
+            e.HasKey(x => x.UserId);
+            e.Property(x => x.UserId).ValueGeneratedNever();
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
         });
 
         b.Entity<Call>(e =>

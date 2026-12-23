@@ -26,6 +26,12 @@ export function errorText(failure: Failure): string {
     case 'code_required': return say.errors.codeRequired;
     case 'invalid_code': return say.errors.invalidCode;
     case 'two_step_on': return say.errors.twoStepOn;
+    case 'invalid_key_data': return say.errors.invalidKeyData;
+    case 'keys_exist': return say.errors.keysExist;
+    case 'no_keys': return say.errors.noKeys;
+    case 'keys_changed': return say.errors.keysChanged;
+    case 'device_removed': return say.errors.deviceRemoved;
+    case 'backup_changed': return say.errors.backupChanged;
     case 'cannot_disable_owner': return say.errors.cannotDisableOwner;
     case 'confirm_mismatch': return say.errors.confirmMismatch;
     case 'owner_cannot_delete': return say.errors.ownerCannotDelete;

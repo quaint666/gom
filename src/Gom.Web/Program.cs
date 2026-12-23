@@ -110,6 +110,7 @@ builder.Services.AddOptions<AppLinksOptions>().Bind(builder.Configuration.GetSec
     .Validate(o => AppLinks.Problem(o) is null, "AppLinks: the settings are not usable (see docs/configuration.md).")
     .ValidateOnStart();
 builder.Services.Configure<ContactOptions>(builder.Configuration.GetSection("Contact"));
+builder.Services.Configure<Gom.Web.Keys.EncryptionOptions>(builder.Configuration.GetSection("Encryption"));
 builder.Services.Configure<CallOptions>(builder.Configuration.GetSection("Calls"));
 builder.Services.AddSingleton<CallRelay>();
 builder.Services.AddSingleton(sp =>
@@ -239,6 +240,7 @@ app.MapContact();
 app.MapCalls();
 app.MapAccount();
 app.MapTwoStep();
+if (app.Services.GetRequiredService<IOptions<Gom.Web.Keys.EncryptionOptions>>().Value.Enabled) Gom.Web.Keys.KeyEndpoints.MapKeys(app);
 app.MapDisappearing();
 app.MapStickerPacks();
 app.MapFriends();
@@ -265,7 +267,8 @@ var limits = Pages.Limits(
     app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<Gom.Web.Chat.ChatOptions>>().Value,
     app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<Gom.Web.Uploads.UploadOptions>>().Value,
     app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<Gom.Web.Auth.AuthOptions>>().Value,
-    app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<ContactOptions>>().Value);
+    app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<ContactOptions>>().Value,
+    app.Services.GetRequiredService<IOptions<Gom.Web.Keys.EncryptionOptions>>().Value.Enabled);
 var site = app.Configuration.GetSection("Site").Get<SiteOptions>() ?? new SiteOptions();
 foreach (var page in Pages.All)
 {
