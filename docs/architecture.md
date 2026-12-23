@@ -701,8 +701,8 @@ package and 268 MB installed (`docs/desktop.md`).
   ringing call. There is no failover.
 - **Delivery guarantees for notifications.** They are best effort and are never retried (7.15). Messages themselves are
   guaranteed by the database and the cursor.
-- **Calls beyond two people, or iPhone calls with the app closed.** One-to-one voice and video, with screen sharing; group calls would
-  need a media server (`voice-calls.md`).
+- **Calls beyond two people, or iPhone calls with the app closed.** One-to-one voice and video, with screen sharing; group audio rooms
+  are designed and not built (`threads-and-rooms.md`).
 - **Notifications on a phone without Google Play services** (7.14).
 - **Secrets at rest beyond the basics.** The two-step key is sealed (AES-256-GCM, `TwoStepKeys.cs`), and there are no backup codes
   (`docs/next-session.md`, section 3).
