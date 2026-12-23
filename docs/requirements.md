@@ -38,6 +38,8 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - ACC-22  Sign-in, sign-up, reset and password forms MUST tell the password manager which field is the username, the current password and a new one, and a password MUST be able to be shown and hidden. Two password fields MUST show and hide together. (H 2026-12-18)
 - ACC-23  A reset link's page MUST name whose password it is, and once saved MUST take them in. (H 2026-12-18)
 - ACC-24  The pages before signing in MUST offer the other language at their foot. (H 2026-12-18)
+- ACC-25 [planned] After a new sign-in, the person's devices that were signed in before it MUST show a notice with the new device's name and time until it is answered, and send a notification where those are on. (H 2026-12-23, encryption.md §5)
+- ACC-26 [planned] "It was me" MUST clear the notice on every device; "Not me" MUST end the new session and lead to changing the password. A session MUST NOT be able to answer about itself or a session older than it. (H 2026-12-23)
 
 ## INV — Invites and joining
 
@@ -409,7 +411,7 @@ These are decided but not built; no test is expected until they are, and the che
 - E2E-6  [planned] Every message MUST be signed over its chat, sender, client id, kind, key number, revision and ciphertext. A removed device MUST end its session, and the next message MUST use a new key without it. (encryption.md §3, §6)
 - E2E-7  [planned] The suite MUST be recorded with each encrypted chat, the library MUST be pinned to one exact version, and an update MUST run the tests first, including one that loads group state saved by the previous version. (encryption.md §10)
 - E2E-8  [planned] Search in a chat MUST open the messages and find them on the device; the words searched for MUST NOT be sent to the server. (H 2026-12-18, encryption.md §7)
-- E2E-9  [planned] A signed-in device MUST be able to give a new device its keys by scanning its QR code; a short typed code MUST NOT be used instead. (H 2026-12-18, encryption.md §5)
+- E2E-9  [planned] A device with its person's keys MUST be able to give them to another device signed in as the same person by scanning the QR code it shows; the code MUST NOT sign anyone in, and a short typed code MUST NOT be used instead. (H 2026-12-18, 2026-12-23, encryption.md §5)
 - E2E-10  [planned] A picture or video for an encrypted chat MUST have its location, camera and time data removed on the sender's device before it is encrypted, and a receiving device MUST refuse a picture over the pixel limit. (H 2026-12-18, encryption.md §7)
 - E2E-11  [planned] A chat MUST be encrypted even while a member has no keys yet. Once they set up, another member's device MUST pass them the keys of what was said since they became a member and nothing from before, and the others MUST see a notice. (H 2026-12-18, encryption.md §7)
 - E2E-12 With encryption off, the default, the server MUST refuse every key address and pages MUST show nothing about keys. (encryption.md §9)
@@ -420,6 +422,9 @@ These are decided but not built; no test is expected until they are, and the che
 - E2E-17 Settings MUST show when recovery was set up, check a typed key without changing anything, and make a new one after the password; the old key MUST then stop working. (encryption.md §6)
 - E2E-18 The server MUST NOT be sent the recovery key, the backup key or a private key. (encryption.md §3)
 - E2E-19 Deleting an account MUST remove its public keys, devices and backup. (encryption.md §7)
+- E2E-20 [planned] A linking code MUST work once and for 2 minutes, only for the session that showed it, and only when scanned by a device of the same person. It MUST NOT be a web address, and scanning MUST be reached only from inside Settings. (H 2026-12-23, encryption.md §5)
+- E2E-21 [planned] Before sending keys, the scanning device MUST show the other device's name and a warning, and send nothing unless confirmed. (H 2026-12-23)
+- E2E-22 [planned] The keys MUST travel sealed to the public key in the code, which MUST NOT be sent to the server; the receiving device MUST refuse keys that do not match what the server holds for the person. (H 2026-12-23, encryption.md §5)
 - THR-5  [planned] One-to-one chats and the announcement channel MUST have no threads. Every group member MUST be able to read and write in every thread; a thread follows its group's settings. (threads-and-rooms Threads 1, 5)
 - THR-6  [planned] A thread's notifications MUST go only to people who wrote in it or are mentioned; a group's mute MUST cover its threads. A thread ends when its starter, the leader or a deputy closes it: read-only, can be reopened, never by itself. (threads-and-rooms Settled)
 - THR-7  [planned] Any member MAY make an audio room; its maker, the leader or a deputy MAY rename or delete it, only while it is empty. A person MUST be in one room at a time, and a second device takes over. (threads-and-rooms Rooms 1, 2, 6)
