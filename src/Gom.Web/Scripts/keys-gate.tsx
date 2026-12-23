@@ -9,6 +9,8 @@ import type * as Keys from './keys/index.js';
 import { parseRecoveryKey } from './keys/recovery.js';
 import type { KeyStore } from './keys/store.js';
 import { say } from './say.js';
+import { forgetTyped, unsentCount } from './typed.js';
+import { UnsentAsk } from './view/unsent.js';
 import { useBusy, useOnce } from './view/hooks.js';
 import { mountView } from './view/mount.js';
 import { NewRecoveryKey } from './view/recovery.js';
@@ -115,16 +117,25 @@ function KeyGate({ encryption, api, go, done }: { encryption: Encryption; api: A
     if (sent.error === 'wrong_password' || sent.error === 'too_many_attempts') { setTyped(''); setState({ kind: 'over', next, password: null }); }
   });
 
+  /** How many unsent messages signing out would lose, while the person is asked. */
+  const [losing, setLosing] = useState(0);
+
+  function askSignOut(): void {
+    const count = who === null ? 0 : unsentCount(who.gomId);
+    if (count > 0) setLosing(count); else void signOut();
+  }
+
   async function signOut(): Promise<void> {
     if (!action.start()) return;
     const result = await api.signOut();
     action.stop();
     if (!result.ok && result.error !== 'unauthorized') { setError(result); return; }
-    if (who !== null) await encryption.store.wipe(who.id).catch(() => undefined);
+    if (who !== null) { forgetTyped(who.gomId); await encryption.store.wipe(who.id).catch(() => undefined); }
     go('/sign-in');
   }
 
-  const leave = <p class="foot"><a href="/sign-in" data-signout="" onClick={(e) => { e.preventDefault(); void signOut(); }}>{say.common.signOut}</a></p>;
+  const leave = losing > 0 ? <UnsentAsk count={losing} busy={action.busy} onYes={() => void signOut()} onNo={() => setLosing(0)} />
+    : <p class="foot"><a href="/sign-in" data-signout="" onClick={(e) => { e.preventDefault(); askSignOut(); }}>{say.common.signOut}</a></p>;
 
   return (
     <div class="page door" data-keys={state.kind}>

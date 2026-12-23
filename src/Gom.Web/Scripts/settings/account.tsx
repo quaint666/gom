@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import type { Failure, SessionInfo, TwoStepKey, User } from '../api.js';
 import { say } from '../say.js';
 import { passwordHint } from '../text.js';
+import { forgetTyped } from '../typed.js';
 import { formatTime } from '../ui.js';
 import { noSpellcheck as noSpelling } from '../view/attrs.js';
 import { CodeField, ErrorBox, PasswordField } from '../view/ui.js';
@@ -172,7 +173,7 @@ function DeleteCard({ u, shown, toggleShown }: { u: User } & Shown) {
     store.error.value = null;
     const result = await api.deleteAccount(confirm.trim(), password);
     stop();
-    if (result.ok) { await encryption?.store.wipe(u.id).catch(() => undefined); go('/sign-in'); return; }
+    if (result.ok) { forgetTyped(u.gomId); await encryption?.store.wipe(u.id).catch(() => undefined); go('/sign-in'); return; }
     store.error.value = result;
   }
 

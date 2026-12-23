@@ -85,6 +85,7 @@ export const en: Strings = {
     settings: 'Settings',
     ownerPage: 'Invites and members',
     signOut: 'Sign out',
+    unsentLost: (count: number) => count === 1 ? '1 unsent message will be deleted.' : `${count} unsent messages will be deleted.`,
     addFriends: 'Add friends',
     sticker: 'Sticker',
     picture: 'Picture',
