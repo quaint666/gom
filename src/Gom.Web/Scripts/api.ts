@@ -179,6 +179,12 @@ export interface Api {
   /** With two-step sign-in on, the first try answers `code_required`; the same again with the code signs in. */
   signIn(gomId: string, password: string, code?: string): Promise<Result<User>>;
   signOut(): Promise<Result<void>>;
+  /** This person's keys as the server holds them (docs/encryption.md); 404 while encryption is off. */
+  keys(device?: string): Promise<Result<ServerKeys>>;
+  setUpKeys(body: NewKeys): Promise<Result<void>>;
+  joinDevice(id: string, body: { accountKey: string; publicKey: string; certificate: string }): Promise<Result<void>>;
+  startOverKeys(body: NewKeys & { password: string }): Promise<Result<void>>;
+  newBackup(body: { password: string; wrappedKey: string; data: string; version: number }): Promise<Result<void>>;
   peekInvite(token: string): Promise<Result<{ invitedBy: string }>>;
   /** The new account; `group`: the group the invite put them in, if any. */
   join(token: string, body: JoinBody): Promise<Result<User & { group?: string | null }>>;
@@ -383,6 +389,15 @@ export interface ApiHooks {
   onTooOld?: () => void;
 }
 
+/** A first setup: all base64. */
+export interface NewKeys { accountKey: string; wrappedKey: string; data: string; device: { id: string; publicKey: string; certificate: string } }
+export interface ServerKeys {
+  accountKey: string | null;
+  backup: { wrappedKey: string; data: string; version: number; updatedAt: string } | null;
+  /** How the device asked about stands: `unbound` must be joined to this session before anything else. */
+  device: 'known' | 'unbound' | 'removed' | 'unknown';
+}
+
 /** The call protocol the page speaks (the server's CallEndpoints.ProtocolVersion; a test checks the two match). */
 export const CALL_PROTOCOL = 1;
 
@@ -459,6 +474,11 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     },
     signIn: (gomId, password, code) => call('POST', '/api/session', code === undefined ? { gomId, password } : { gomId, password, code }),
     signOut: () => call('DELETE', '/api/session'),
+    keys: (device) => call('GET', device === undefined ? '/api/keys' : `/api/keys?device=${enc(device)}`),
+    setUpKeys: (body) => call('PUT', '/api/keys', body),
+    joinDevice: (id, body) => call('PUT', `/api/keys/devices/${enc(id)}`, body),
+    startOverKeys: (body) => call('POST', '/api/keys/reset', body),
+    newBackup: (body) => call('PUT', '/api/keys/backup', body),
     peekInvite: (token) => call('GET', `/api/join/${enc(token)}`),
     join: (token, body) => call('POST', `/api/join/${enc(token)}`, body),
     peekReset: (token) => call('GET', `/api/reset/${enc(token)}`),
