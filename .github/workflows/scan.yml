@@ -12,6 +12,8 @@ on:
     paths:
       - ".github/workflows/scan.yml"
       - ".github/scan.sh"
+      - ".github/pin.sh"
+      - ".github/pins/**"
 
 permissions:
   contents: read

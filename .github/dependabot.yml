@@ -41,14 +41,21 @@ updates:
     groups:
       npm: { update-types: [minor, patch] }
 
+  # The root Dockerfile's base images, and the images CI only runs (.github/pins).
   - package-ecosystem: docker
-    directory: /
+    directories: [/, /.github/pins]
     schedule: { interval: weekly }
     labels: [ci]
     groups:
       images: { update-types: [minor, patch] }
     ignore:
       - dependency-name: "dotnet/*"   # Dependabot names these images without the registry: dotnet/sdk, dotnet/aspnet
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "aquasec/trivy"
         update-types: ["version-update:semver-major"]
 
   - package-ecosystem: gradle

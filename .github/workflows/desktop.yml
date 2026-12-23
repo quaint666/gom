@@ -20,12 +20,16 @@ on:
       - "desktop/**"
       - "VERSION"
       - ".github/workflows/desktop.yml"
+      - "Dockerfile" # its Node version is the one used here
+      - ".github/pin.sh"
   push:
     branches: [main]
     paths:
       - "desktop/**"
       - "VERSION"
       - ".github/workflows/desktop.yml"
+      - "Dockerfile" # its Node version is the one used here
+      - ".github/pin.sh"
   release:
     types: [published]
 
@@ -47,9 +51,11 @@ jobs:
         env:
           TAG: ${{ github.event.release.tag_name }}
         run: test "$TAG" = "v$(cat VERSION)"
+      - run: echo "NODE_VERSION=$(.github/pin.sh node)" >> "$GITHUB_ENV"
+        working-directory: .
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: 26.15.1
+          node-version: ${{ env.NODE_VERSION }}
           cache: npm
           cache-dependency-path: desktop/package-lock.json
       - name: Let Electron's sandbox run on this runner
