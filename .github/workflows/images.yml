@@ -25,9 +25,16 @@ on:
       - "**/*.md"
       - "android/**"
       - ".github/workflows/android.yml"
+  # The upgrade test again for a build already published, when production has moved since it was tested. Builds and pushes nothing.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The published image tag (12 characters of its commit)
+        required: true
 
 jobs:
   image:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -60,30 +67,16 @@ jobs:
 
       - name: Start a throwaway Postgres on a private network
         run: |
-          docker rm -f "$CI_NAME-web" "$CI_NAME-pg" 2>/dev/null || true
-          docker network rm "$CI_NAME" 2>/dev/null || true
-          docker network create "$CI_NAME"
-          docker run -d --name "$CI_NAME-pg" --network "$CI_NAME" \
-            --memory=512m --memory-swap=512m \
-            -e POSTGRES_USER=gom -e POSTGRES_PASSWORD="$PG_PASSWORD" -e POSTGRES_DB=gom \
-            postgres:19
-          for i in $(seq 1 60); do
-            docker exec "$CI_NAME-pg" pg_isready -h 127.0.0.1 -U gom -d gom && break
-            sleep 1
-          done
-          docker exec "$CI_NAME-pg" pg_isready -h 127.0.0.1 -U gom -d gom
+          . .github/ci-app.sh
+          start_postgres
 
       # The bundle reaches the database only through ConnectionStrings__Default, the way staging runs it (the same image,
       # entrypoint /app/efbundle). A second run must change nothing.
       - name: Run the migration bundle of the image twice
         run: |
-          migrate() {
-            docker run --rm --network "$CI_NAME" --entrypoint /app/efbundle \
-              -e ConnectionStrings__Default="Host=$CI_NAME-pg;Username=gom;Password=$PG_PASSWORD;Database=gom" \
-              "$APP_IMAGE:$TAG"
-          }
-          migrate | tail -3
-          OUT=$(migrate 2>&1)
+          . .github/ci-app.sh
+          migrate "$APP_IMAGE:$TAG" gom | tail -3
+          OUT=$(migrate "$APP_IMAGE:$TAG" gom 2>&1)
           echo "$OUT" | tail -3
           echo "$OUT" | grep -q 'No migrations were applied'
 
@@ -118,23 +111,10 @@ jobs:
       # localhost only.
       - name: Smoke test, health, HEAD, a page, the host check, a 405, sign-in and a WebSocket
         run: |
-          docker run -d --name "$CI_NAME-web" --network "$CI_NAME" \
-            --memory=256m --memory-swap=256m \
-            -e ConnectionStrings__Default="Host=$CI_NAME-pg;Username=gom;Password=$PG_PASSWORD;Database=gom" \
-            -e ForwardedHeaders__Hops=2 -e 'AllowedHosts=gom-staging.example;localhost' \
-            -e Auth__AllowedOrigins__0=https://gom-staging.example \
-            -e Owner__GomId=ci_owner -e Owner__Password=ci-only-password-not-a-secret \
-            -e TwoStep__EncryptionKey=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8= \
-            -e Uploads__Path=/tmp/uploads \
-            -e Metrics__Port=9464 \
+          . .github/ci-app.sh
+          start_web "$APP_IMAGE:$TAG" gom -e Metrics__Port=9464 \
             -e DOTNET_DbgEnableMiniDump=1 -e DOTNET_DbgMiniDumpType=1 -e DOTNET_EnableCrashReport=1 \
-            -e DOTNET_DbgMiniDumpName=/tmp/gom-crash.%p \
-            "$APP_IMAGE:$TAG"
-          for i in $(seq 1 30); do
-            docker exec "$CI_NAME-web" wget -qO- http://localhost:8080/healthz >/dev/null 2>&1 && break
-            sleep 1
-          done
-          [ "$(docker exec "$CI_NAME-web" wget -qO- http://localhost:8080/healthz)" = '{"status":"ok"}' ]
+            -e DOTNET_DbgMiniDumpName=/tmp/gom-crash.%p
           [ "$(docker exec "$CI_NAME-web" id -u)" != 0 ]
           docker logs "$CI_NAME-web" 2>&1 | grep -qF "Gom $(cat VERSION) ($TAG) starting"
           # Metrics answer on their own port, to localhost as a collector on the machine asks, and nowhere on the site's port.
@@ -144,9 +124,6 @@ jobs:
           CODE=0; docker exec "$CI_NAME-web" wget -qO- --header='Host: evil.example' http://127.0.0.1:8080/healthz >/dev/null 2>&1 || CODE=$?
           echo "a host that is not allowed: wget exit code $CODE"
           [ "$CODE" -ne 0 ]
-          # What a plain wget cannot do (the image has no curl, the runner does), against the published build.
-          IP=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$CI_NAME-web")
-          req() { curl -s -H 'Host: gom-staging.example' "$@"; }
           [ "$(req -o /dev/null -w '%{http_code}' -I "http://$IP:8080/healthz")" = 200 ]
           [ "$(req -o /dev/null -w '%{http_code}' -I "http://$IP:8080/sign-in")" = 200 ]
           # A PUT with no Origin is refused with 403 before routing; with the site's own Origin the method rule answers 405.
@@ -155,20 +132,11 @@ jobs:
           grep -qi '^permissions-policy:' "$RUNNER_TEMP/h"
           ! grep -qi '^server:' "$RUNNER_TEMP/h"
           # Sign in as the owner made by the settings above, then open the WebSocket with that cookie and the right Origin.
-          req -D "$RUNNER_TEMP/s" -o /dev/null -X POST "http://$IP:8080/api/session" \
-            -H 'Origin: https://gom-staging.example' -H 'Content-Type: application/json' \
-            -d '{"gomId":"ci_owner","password":"ci-only-password-not-a-secret"}'
-          head -1 "$RUNNER_TEMP/s" | grep -q ' 200'
-          COOKIE=$(grep -i '^set-cookie: __Host-gom=' "$RUNNER_TEMP/s" | sed 's/^[^=]*=\([^;]*\);.*/\1/' | tr -d '\r')
-          [ -n "$COOKIE" ]
-          WS=$(req -o /dev/null -w '%{http_code}' --max-time 3 -H 'Connection: Upgrade' -H 'Upgrade: websocket' \
-            -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' \
-            -H 'Origin: https://gom-staging.example' -H "Cookie: __Host-gom=$COOKIE" "http://$IP:8080/ws" || true)
+          sign_in
+          WS=$(websocket "$SITE")
           echo "websocket upgrade: $WS"
           [ "$WS" = 101 ]
-          WS=$(req -o /dev/null -w '%{http_code}' --max-time 3 -H 'Connection: Upgrade' -H 'Upgrade: websocket' \
-            -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' \
-            -H 'Origin: https://evil.example' -H "Cookie: __Host-gom=$COOKIE" "http://$IP:8080/ws" || true)
+          WS=$(websocket https://evil.example)
           echo "websocket upgrade from another site: $WS"
           [ "$WS" = 403 ]
 
@@ -195,6 +163,12 @@ jobs:
           docker run --rm -v "$RUNNER_TEMP/image.tar:/image.tar:ro" -v "$PWD/.trivyignore.yaml:/trivyignore.yaml:ro" \
             "$TRIVY_IMAGE" image --input /image.tar --ignorefile /trivyignore.yaml \
             --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --no-progress --exit-code 1
+
+      - name: The version production runs keeps working on this build's database
+        env:
+          PROD_TAG: ${{ vars.PROD_TAG }}
+          PROD_APP_DIGEST: ${{ vars.PROD_APP_DIGEST }}
+        run: .github/upgrade-test.sh
 
       - name: Log in and push the image (main only)
         if: github.ref == 'refs/heads/main'
@@ -224,3 +198,31 @@ jobs:
           docker network rm "$CI_NAME" 2>/dev/null || true
           docker logout "$REGISTRY" || true
           docker rmi "$APP_IMAGE:$TAG" 2>/dev/null || true
+
+  upgrade-again:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      APP_IMAGE: ghcr.io/${{ github.repository }}
+      CI_NAME: gom-ci-${{ github.run_id }}
+      PG_PASSWORD: ci
+      TAG: ${{ inputs.tag }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Pull the published image and start a throwaway Postgres
+        run: |
+          [[ "$TAG" =~ ^[0-9a-f]{12}$ ]]
+          docker pull --quiet "$APP_IMAGE:$TAG"
+          . .github/ci-app.sh
+          start_postgres
+
+      - name: The version production runs keeps working on that build's database
+        env:
+          PROD_TAG: ${{ vars.PROD_TAG }}
+          PROD_APP_DIGEST: ${{ vars.PROD_APP_DIGEST }}
+        run: .github/upgrade-test.sh
