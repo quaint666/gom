@@ -559,10 +559,11 @@ flowchart LR
   write and delete. `PROD_TAG` and `PROD_APP_DIGEST` say what production runs, and the check fails without them. It drives
   sign-in, a page, the WebSocket, one message and requests to join, so a change that breaks something else for the previous
   version is not caught. To run it again for an image already published, start `images` by hand with its tag.
-- **The image scan** (Trivy, pinned by version and digest in `images.yml`, bumped by hand) stops the build on a HIGH or CRITICAL
+- **The image scan** (Trivy, pinned by version and digest in `.github/scan.sh`, bumped by hand) stops the build on a HIGH or CRITICAL
   finding that has a fix, so a newly published one can stop a build that changed no code. Fix it where possible; otherwise add it
-  to `.trivyignore.yaml` with a statement and an `expired_at` date, after which it stops the build again. A published image is
-  not scanned again.
+  to `.trivyignore.yaml` with a statement and an `expired_at` date, after which it stops the build again. The `scan`
+  workflow builds and scans `main` every week, so a new finding is seen before a release needs to go out; the image already
+  running is not scanned.
 - **Everything environment-specific is configuration** (`docs/configuration.md`, `docs/operations.md`): the connection string,
   allowed origins, the uploads path, push and call keys, limits. The repository is public and holds none of it.
 
