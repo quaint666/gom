@@ -81,8 +81,9 @@ public static class Pages
     /// The limits a page shows or enforces before asking (a field's maxlength, "at most 60 characters"), as JSON. Some can be
     /// changed in the configuration, so they are read from it, never copied.
     /// </summary>
-    public static string Limits(ChatOptions chat, UploadOptions uploads, AuthOptions auth, ContactOptions contact) => JsonSerializer.Serialize(new
+    public static string Limits(ChatOptions chat, UploadOptions uploads, AuthOptions auth, ContactOptions contact, bool encryption = false) => JsonSerializer.Serialize(new
     {
+        encryption,
         messageChars = chat.MaxChars,
         attachments = uploads.MaxPerMessage,
         imageBytes = uploads.MaxImageBytes,

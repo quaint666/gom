@@ -32,6 +32,10 @@ Notifications need a key pair: `dotnet run --project src/Gom.Web -- --vapid-keys
 
 Settings, the privacy page and the welcome page link to where the code and bug reports are: `Site__SourceUrl`, this repository by default; only an https address is shown, and an empty one hides the link. A copy you change and run for other people must offer them its source (the licence's section 13): keep `Site__SourceUrl` set to where your changed code is. The privacy policy (`/privacy`, which Google Play asks for) names who runs this Gom: set `Site__Operator` to that name. Without it the page says "the person who runs this site". If a service in front of your server can read the traffic (a proxy or CDN that ends the TLS), name it in `Site__Proxy`, and set `Site__BackupKeepDays` to the most days deleted data stays in your backups; the policy says each only when set. Its contact form keeps each message `Contact__KeepDays` days (180 by default; the page says the number) and takes at most `Contact__DailyMax` messages a day from everyone together (50); the owner reads them in Settings and is told by a notification.
 
+## Encryption
+
+End-to-end encryption is being built (`docs/encryption.md`). `Encryption__Enabled` (`false`) turns on what exists of it: for a test server, not for one people rely on. Off, the key addresses answer 404 and pages show nothing of it.
+
 ## Voice calls
 
 A person can be called (`docs/voice-calls.md`) while one of their pages that takes calls is open (each browser can say it does not, in Settings › Thông báo; a phone's browser does not by default when its person has the app taking calls), or while they have the Android app signed in and woken (below). `Calls__RingSeconds` (45) is how long a call rings, `Calls__AliveSeconds` (30) how often a phone in a call says it is still there, `Calls__SilentSeconds` (90) how long a silent side is waited for, and `Calls__CallBurst` (3) and `Calls__SecondsBetweenCalls` (20) how fast one person may start calls.
