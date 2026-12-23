@@ -63,7 +63,7 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
             e.ToTable("known_devices", t => t.HasCheckConstraint("ck_known_devices_token", "length(token_hash) = 32"));
             e.HasKey(x => new { x.UserId, x.TokenHash });
             e.HasIndex(x => x.TokenHash);
-            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<SignInCount>(e =>

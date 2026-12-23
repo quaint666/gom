@@ -1,0 +1,6 @@
+# Findings the image scan lets through for a while (images.yml). Each entry needs a statement saying why, and expired_at,
+# the date (yyyy-mm-dd) from which the finding stops the build again. Prefer a fix to an entry.
+#   - id: CVE-0000-00000
+#     statement: why it may ship until then
+#     expired_at: 2000-01-01
+vulnerabilities: []

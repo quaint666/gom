@@ -1,3 +1,4 @@
+using System.Net;
 using Microsoft.EntityFrameworkCore;
 
 namespace Gom.Tests;
@@ -6,7 +7,7 @@ namespace Gom.Tests;
 /// An upgrade, not only a fresh install: a database as the first 3.0.0 made it, with a family's rows in it, takes every migration
 /// since and keeps them. The rows are written as SQL against that first schema, so the test does not follow the model as it changes.
 /// </summary>
-public sealed class UpgradeTests
+public sealed class UpgradeTests(AppFixture app) : IClassFixture<AppFixture>
 {
     private const string FirstSchema = "20261209175836_Initial";
 
@@ -43,5 +44,27 @@ public sealed class UpgradeTests
         var conversation = await db.Conversations.SingleAsync(TestContext.Current.CancellationToken);
         Assert.Equal(1L, conversation.LastSeq);
         Assert.Equal([0L, 1L], await db.Members.OrderBy(m => m.LastReadSeq).Select(m => m.LastReadSeq).ToListAsync(TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>
+    /// A rollback puts the previous image back on the upgraded database, with what the newer version wrote there. The two deletes
+    /// are what 3.7.0's builds run to take back a request to join: they know nothing of the tables added since.
+    /// </summary>
+    [Fact]
+    [Trait("Requirement", "OPS-10")]
+    public async Task The_previous_version_can_still_delete_a_join_request_made_on_this_one()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (_, owner) = await app.Owner();
+        using (var r = await app.Call(HttpMethod.Put, "/api/sign-up-open", new { open = true }, owner))
+            Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
+        using (var r = await app.Call(HttpMethod.Post, "/api/sign-up", new { gomId = "rolled_back", password = AppFixture.Password, note = "Con của cô Lan" }))
+            Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+
+        await using var db = app.Db.NewContext();
+        await db.Database.ExecuteSqlRawAsync("DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE gom_id = 'rolled_back')", ct);
+        var deleted = await db.Database.ExecuteSqlRawAsync("DELETE FROM users WHERE gom_id = 'rolled_back' AND requested_at IS NOT NULL", ct);
+
+        Assert.Equal(1, deleted);
     }
 }
