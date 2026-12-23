@@ -38,6 +38,8 @@ jobs:
       APP_IMAGE: ghcr.io/${{ github.repository }}
       CI_NAME: gom-ci-${{ github.run_id }}
       PG_PASSWORD: ci
+      # The image scanner, pinned by version and digest and bumped by hand, after reading its security advisories.
+      TRIVY_IMAGE: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -184,6 +186,14 @@ jobs:
             jq -r '.payload.threads[] | select(.crashed == "true") | .stack_frames[]
               | "\(.native_module // .filename // "?")  \(.method_name // "")  +\(.native_image_offset // "")"' "$report"
           done
+
+      # Known vulnerabilities that have a fix. Before the registry login, so the scanner runs with no credentials; it reads the
+      # image from a file and never gets the Docker socket. Report-only until what it finds here has been seen and fixed.
+      - name: Scan the image for known vulnerabilities (report only)
+        run: |
+          docker save "$APP_IMAGE:$TAG" -o "$RUNNER_TEMP/image.tar"
+          docker run --rm -v "$RUNNER_TEMP/image.tar:/image.tar:ro" "$TRIVY_IMAGE" image --input /image.tar \
+            --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --no-progress
 
       - name: Log in and push the image (main only)
         if: github.ref == 'refs/heads/main'
