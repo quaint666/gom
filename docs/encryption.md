@@ -208,11 +208,11 @@ review it. MLS stays.
 | Each device has its own keys; a new one is linked by QR code; encryption has no switch | sections 1, 3 and 5. History is already on the server, so step 4's keys are all a new device needs |
 | Backups under a long recovery key the server never sees | sections 3 and 6, 64 characters |
 | Fingerprints can be compared, and a changed key is flagged | section 4 |
-| Group calls: each person makes a key, sends it in encrypted messages, and replaces it when anyone joins or leaves; frames are encrypted | the plan for big rooms through the forwarding server: SFrame (RFC 9605), keys sent in the group's encrypted messages |
+| Group calls: each person makes a key, sends it in encrypted messages, and replaces it when anyone joins or leaves; frames are encrypted | not needed: a room is peer to peer, so its media is already encrypted between devices (Calls, below) |
 
 It does not cover history kept on the server (we keep old content keys), protecting a browser from a changed page, or hiding who is
 in a group (not a goal, section 1).
 
-**Calls [open]:** one-to-one and small rooms are peer to peer, encrypted in transit, and the server cannot hear them but carries
+**Calls [open]:** one-to-one calls and rooms are peer to peer, encrypted in transit, and the server cannot hear them but carries
 their set-up. Signing each call's fingerprint with the device key would stop it standing in the middle. Android's WebRTC library
 says it turns post-quantum key exchange on by default **[stated in its release notes]**; no call has been measured.

@@ -400,8 +400,7 @@ These are decided but not built; no test is expected until they are, and the che
 
 - THR-1  [planned] Threads MUST run beside a group's main chat. (D 2026-12-16)
 - THR-2  [planned] A group MUST be able to have any number of audio rooms. (D 2026-12-16)
-- THR-3  [planned] An audio room MUST hold at most 6 people while it is peer to peer. (D 2026-12-17)
-- THR-4  [planned] Big rooms (up to 12) MUST go through a self-hosted media server over IPv6 only; small rooms MUST stay peer to peer. (D 2026-12-17)
+- THR-3  [planned] An audio room MUST be peer to peer and hold at most 6 people. (D 2026-12-17, H 2026-12-23)
 - E2E-1  [planned] Every one-to-one chat and group MUST be encrypted, with no way to turn it off; the announcement channel MUST NOT be. Earlier messages MUST stay as they were, with a line marking the start. (H 2026-12-18, encryption.md §7)
 - E2E-2  [planned] An encrypted chat MUST be encrypted on the device with keys the server never holds; the server MUST NOT be able to add a person or a device to an encrypted chat by itself. (encryption.md §3, §4)
 - E2E-3  [planned] At their first sign-in a person MUST be shown their recovery key, offered to their password manager, and MUST type its last group to go on. The key is 64 characters, the server MUST NOT see it, and there MUST be no PIN. (H 2026-12-18, encryption.md §6)
@@ -418,6 +417,7 @@ These are decided but not built; no test is expected until they are, and the che
 - THR-7  [planned] Any member MAY make an audio room; its maker, the leader or a deputy MAY rename or delete it, only while it is empty. A person MUST be in one room at a time, and a second device takes over. (threads-and-rooms Rooms 1, 2, 6)
 - THR-8  [planned] A person alone in a room for 10 minutes MUST be taken out; a person removed from the group MUST be dropped at once; a leader MUST NOT be able to mute or remove others. (threads-and-rooms Rooms 6)
 - THR-9  [planned] A one-to-one call to someone in a room MUST get "busy" and a missed call. A blocked pair in a room MUST hear each other only through the relay, and the person who blocked MUST be warned. (threads-and-rooms Settled, Rooms 8)
+- THR-10 [planned] An audio room MUST have no camera video; one person at a time MAY share their screen. (H 2026-12-23)
 
 ## Still to cross-check
 

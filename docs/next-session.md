@@ -1,7 +1,7 @@
 # Next session: where things stand and what comes next
 
 Last checked 2026-12-19. `VERSION` says 3.7.0; 3.6.0 is the newest published on GitHub until 3.7.0 is tagged. Designed and not built: encryption
-(`docs/encryption.md`), threads, audio rooms and big rooms (`docs/threads-and-rooms.md`); they go together in one later round (H, 2026-12-18). What each release brought is in
+(`docs/encryption.md`), threads and audio rooms (`docs/threads-and-rooms.md`); they go together in one later round (H, 2026-12-18). What each release brought is in
 `docs/releases.md`, and the reasons are in `docs/decisions.md`. This file is only the present: where things stand, what is next, what is limited and what nobody
 has seen yet. Claims are marked **[verified]** (seen in the code or real output), **[stated]** (someone said so; who is given), or **[inferred]** (reasoned, not tried).
 
@@ -50,7 +50,7 @@ has seen yet. Claims are marked **[verified]** (seen in the code or real output)
 
 Each is discussed first (design, decisions, what cannot be verified), then built.
 
-**Stopped here to release 3.6.0** (H, 2026-12-18). **The next big round, together:** encryption, threads, audio rooms, big rooms and the other large changes
+**Stopped here to release 3.6.0** (H, 2026-12-18). **The next big round, together:** encryption, threads, audio rooms and the other large changes
 (`docs/encryption.md`, `docs/threads-and-rooms.md`). It starts with a discussion, threads' keys first.
 
 **Done, in 3.1.0: 1:1 video calls** (2026-12-12), deployed to production and tried once there, the production app against H's phone, both
