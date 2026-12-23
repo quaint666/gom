@@ -598,18 +598,16 @@ describe('chat: live updates', () => {
   });
 
   it('UX-5: lets a message from someone else rise in once, and not the ones already there', async () => {
-    vi.useFakeTimers();
-    try {
-      const h = start({ path: `/c/${C1}`, chats, history: { [C1]: [msg(1, 'minh')] } });
-      await vi.advanceTimersByTimeAsync(50);
-      h.handlers().event(C1, created(msg(2, 'minh', 'tin mới')));
-      await vi.advanceTimersByTimeAsync(10);
-      expect(bubbles().map((b) => b.closest('.mrow')!.classList.contains('fresh'))).toEqual([false, true]);
-      await vi.advanceTimersByTimeAsync(700);
-      h.handlers().event(C1, created(msg(3, 'minh', 'nữa')));
-      await vi.advanceTimersByTimeAsync(10);
-      expect(bubbles().map((b) => b.closest('.mrow')!.classList.contains('fresh'))).toEqual([false, false, true]);
-    } finally { vi.useRealTimers(); }
+    const h = start({ path: `/c/${C1}`, chats, history: { [C1]: [msg(1, 'minh')] } });
+    await flush();
+    const rising = () => bubbles().map((b) => b.closest('.mrow')!.classList.contains('fresh'));
+    h.handlers().event(C1, created(msg(2, 'minh', 'tin mới')));
+    await flush();
+    expect(rising()).toEqual([false, true]);
+    h.timers.find((t) => t.ms === 600)!.fn();
+    h.handlers().event(C1, created(msg(3, 'minh', 'nữa')));
+    await flush();
+    expect(rising()).toEqual([false, false, true]);
   });
 
   it('MSG-53: says "Đã gửi một hình ảnh" in the list when the last message is only a picture, and for a file too', async () => {
