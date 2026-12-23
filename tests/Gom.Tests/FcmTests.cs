@@ -89,7 +89,7 @@ public class FcmTests(CallFixture app) : IClassFixture<CallFixture>
     {
         var (user, cookie) = await app.Member();
         await app.App(cookie);
-        using (var r = await app.Call(HttpMethod.Delete, "/api/me", new { gomId = user.GomId }, cookie)) Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
+        using (var r = await app.Call(HttpMethod.Delete, "/api/me", new { gomId = user.GomId, password = AppFixture.Password }, cookie)) Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
         Assert.Empty(await Apps(user.Id));
     }
 

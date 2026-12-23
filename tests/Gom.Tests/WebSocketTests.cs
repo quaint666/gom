@@ -729,7 +729,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
         using var wsPhone = await ConnectReady(phone);
         var phoneSession = (await app.SessionsOf(user.Id)).First().Id;
 
-        using var end = await app.Call(HttpMethod.Delete, $"/api/sessions/{phoneSession}", cookie: laptop);
+        using var end = await app.Call(HttpMethod.Delete, $"/api/sessions/{phoneSession}", new { password = AppFixture.Password }, laptop);
 
         Assert.Equal(4401, await WaitForClose(wsPhone));
     }

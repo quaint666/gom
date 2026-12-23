@@ -8,14 +8,41 @@ import { CodeField, ErrorBox, PasswordField } from '../view/ui.js';
 import { useSettings } from './context.js';
 import { loadLists } from './store.js';
 
-function SessionRow({ s, end }: { s: SessionInfo; end: (id: string) => void }) {
+type Shown = { shown: boolean; toggleShown: () => void };
+
+/** One signed-in device. Signing another one out opens the password field under it: only the person themselves may do that. */
+function SessionRow({ u, s, open, setOpen, shown, toggleShown }: { u: User; s: SessionInfo; open: boolean; setOpen: (id: string | null) => void } & Shown) {
+  const { api, store, busy, start, stop } = useSettings();
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<Failure | null>(null);
+  const toggle = (on: boolean) => { setPassword(''); setError(null); setOpen(on ? s.id : null); };
+
+  async function end(event: Event): Promise<void> {
+    event.preventDefault();
+    if (!start()) return;
+    setError(null);
+    const result = await api.endSession(s.id, password);
+    stop();
+    if (!result.ok) { setError(result); return; }
+    setOpen(null);
+    await loadLists(api, store);
+  }
+
   return (
     <li class="li" data-session={s.id}>
       <div class="t">
         <b>{s.deviceLabel}{s.current ? <span class="tag">{say.settings.thisDevice}</span> : null}</b>
         <small>{say.settings.lastSeen(formatTime(s.lastSeenAt))}</small>
       </div>
-      {s.current ? null : <button class="btn secondary small" type="button" onClick={() => end(s.id)}>{say.settings.signOutDevice}</button>}
+      {s.current || open ? null : <button class="btn secondary small" type="button" onClick={() => toggle(true)}>{say.settings.signOutDevice}</button>}
+      {open ? (
+        <form class="ask stacked" data-end-session="" onSubmit={(e) => void end(e)}>
+          <ErrorBox failure={error} />
+          <input class="sr-only" name="username" type="text" autocomplete="username" readOnly tabindex={-1} aria-hidden="true" value={u.gomId} />
+          <PasswordField label={say.account.password} name="end-password" autocomplete="current-password" value={password} shown={shown} onInput={setPassword} onToggle={toggleShown} />
+          <button class="btn secondary danger-text" type="submit" disabled={busy}>{say.settings.signOutDevice}</button>
+          <button class="btn secondary" type="button" data-end-cancel="" onClick={() => toggle(false)}>{say.common.cancel}</button>
+        </form>) : null}
     </li>
   );
 }
@@ -132,17 +159,18 @@ function TwoStepCard({ u, shown, toggleShown }: { u: User; shown: boolean; toggl
   );
 }
 
-/** Deleting the account, for good: opened first, then what it does, then the person's own Gom ID typed out before the button works. */
-function DeleteCard({ u }: { u: User }) {
+/** Deleting the account, for good: opened first, then what it does, then the person's Gom ID and password before the button works. */
+function DeleteCard({ u, shown, toggleShown }: { u: User } & Shown) {
   const { api, go, store, busy, start, stop, encryption } = useSettings();
   const [confirm, setConfirm] = useState('');
+  const [password, setPassword] = useState('');
   const typed = confirm.trim().replace(/^@/, '').toLowerCase();
 
   async function deleteAccount(event: Event): Promise<void> {
     event.preventDefault();
     if (!start()) return;
     store.error.value = null;
-    const result = await api.deleteAccount(confirm.trim());
+    const result = await api.deleteAccount(confirm.trim(), password);
     stop();
     if (result.ok) { await encryption?.store.wipe(u.id).catch(() => undefined); go('/sign-in'); return; }
     store.error.value = result;
@@ -158,7 +186,9 @@ function DeleteCard({ u }: { u: User }) {
           <label for="delete-confirm">{say.settings.deleteConfirm(u.gomId)}</label>
           <div class="input"><input id="delete-confirm" name="confirm" type="text" autocomplete="off" autocapitalize="none" ref={noSpelling}
             value={confirm} onInput={(e) => setConfirm(e.currentTarget.value)} /></div>
-          <button class="btn danger arm" type="submit" data-delete-button="" disabled={busy || typed !== u.gomId}>{say.settings.deleteForever}</button>
+          <input class="sr-only" name="username" type="text" autocomplete="username" readOnly tabindex={-1} aria-hidden="true" value={u.gomId} />
+          <PasswordField label={say.account.password} name="delete-password" autocomplete="current-password" value={password} shown={shown} onInput={setPassword} onToggle={toggleShown} />
+          <button class="btn danger arm" type="submit" data-delete-button="" disabled={busy || typed !== u.gomId || password.length === 0}>{say.settings.deleteForever}</button>
         </form>
       </details>
     </>
@@ -171,6 +201,7 @@ export function AccountPart({ u }: { u: User }) {
   const [next, setNext] = useState('');
   const [shown, setShown] = useState(false);
   const [status, setStatus] = useState('');
+  const [ending, setEnding] = useState<string | null>(null);
   const toggleShown = () => setShown((on) => !on);
 
   async function savePassword(event: Event): Promise<void> {
@@ -181,12 +212,6 @@ export function AccountPart({ u }: { u: User }) {
     stop();
     if (!result.ok) { store.error.value = result; return; }
     setCurrent(''); setNext(''); setStatus(say.settings.passwordChanged);
-    await loadLists(api, store);
-  }
-
-  async function endSession(id: string): Promise<void> {
-    const result = await api.endSession(id);
-    if (!result.ok) { store.error.value = result; return; }
     await loadLists(api, store);
   }
 
@@ -203,9 +228,9 @@ export function AccountPart({ u }: { u: User }) {
         <p class="hint" role="status" data-password-status="">{status}</p>
       </form>
       <h2 class="section">{say.settings.devices}</h2>
-      <ul class="list">{store.sessions.value.map((s) => <SessionRow key={s.id} s={s} end={(id) => void endSession(id)} />)}</ul>
+      <ul class="list">{store.sessions.value.map((s) => <SessionRow key={s.id} u={u} s={s} open={ending === s.id} setOpen={setEnding} shown={shown} toggleShown={toggleShown} />)}</ul>
       <TwoStepCard u={u} shown={shown} toggleShown={toggleShown} />
-      {u.isOwner ? null : <DeleteCard u={u} />}
+      {u.isOwner ? null : <DeleteCard u={u} shown={shown} toggleShown={toggleShown} />}
     </>
   );
 }

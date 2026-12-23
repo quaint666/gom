@@ -158,6 +158,43 @@ public class SessionTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.DoesNotContain("tokenHash", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
     }
 
+    private Task<HttpResponseMessage> End(Guid session, string cookie, string? password = AppFixture.Password) =>
+        app.Call(HttpMethod.Delete, $"/api/sessions/{session}", new { password }, cookie);
+
+    [Theory]
+    [Trait("Requirement", "ACC-8")]
+    [InlineData(null, "missing_fields")]
+    [InlineData("not my password at all", "wrong_password")]
+    public async Task Ending_another_session_without_my_password_is_refused(string? password, string error)
+    {
+        var me = await app.AddUser();
+        var phone = await app.SignIn(me.GomId);
+        var laptop = await app.SignIn(me.GomId);
+        var laptopId = (await app.SessionsOf(me.Id)).Single(s => s.TokenHash.SequenceEqual(Gom.Web.Auth.Tokens.Hash(laptop))).Id;
+
+        using var attempt = await End(laptopId, phone, password);
+        using var laptopNow = await Call(HttpMethod.Get, "/api/me", laptop);
+
+        Assert.Equal(HttpStatusCode.BadRequest, attempt.StatusCode);
+        Assert.Equal(error, (await AppFixture.Json(attempt)).GetProperty("error").GetString());
+        Assert.Equal(HttpStatusCode.OK, laptopNow.StatusCode);
+    }
+
+    [Fact]
+    [Trait("Requirement", "ACC-8")]
+    public async Task Ending_the_session_I_am_using_needs_no_password()
+    {
+        var me = await app.AddUser();
+        var phone = await app.SignIn(me.GomId);
+        var id = (await app.SessionsOf(me.Id)).Single().Id;
+
+        using var ended = await Call(HttpMethod.Delete, $"/api/sessions/{id}", phone);
+        using var phoneNow = await Call(HttpMethod.Get, "/api/me", phone);
+
+        Assert.Equal(HttpStatusCode.NoContent, ended.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, phoneNow.StatusCode);
+    }
+
     [Fact]
     [Trait("Requirement", "ACC-8")]
     public async Task I_can_end_another_of_my_sessions()
@@ -167,7 +204,7 @@ public class SessionTests(AppFixture app) : IClassFixture<AppFixture>
         var laptop = await app.SignIn(me.GomId);
         var laptopId = (await app.SessionsOf(me.Id)).Single(s => s.TokenHash.SequenceEqual(Gom.Web.Auth.Tokens.Hash(laptop))).Id;
 
-        using var ended = await Call(HttpMethod.Delete, $"/api/sessions/{laptopId}", phone);
+        using var ended = await End(laptopId, phone);
         using var laptopNow = await Call(HttpMethod.Get, "/api/me", laptop);
         using var phoneNow = await Call(HttpMethod.Get, "/api/me", phone);
 
@@ -186,8 +223,8 @@ public class SessionTests(AppFixture app) : IClassFixture<AppFixture>
         var theirs = await app.SignIn(other.GomId);
         var theirId = (await app.SessionsOf(other.Id)).Single().Id;
 
-        using var attempt = await Call(HttpMethod.Delete, $"/api/sessions/{theirId}", mine);
-        using var missing = await Call(HttpMethod.Delete, $"/api/sessions/{Guid.NewGuid()}", mine);
+        using var attempt = await End(theirId, mine);
+        using var missing = await End(Guid.NewGuid(), mine);
         using var theirsStill = await Call(HttpMethod.Get, "/api/me", theirs);
 
         Assert.Equal(HttpStatusCode.NotFound, attempt.StatusCode);

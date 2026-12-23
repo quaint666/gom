@@ -203,7 +203,7 @@ public class EncryptionSpecTests(EncryptionAppFixture app) : IClassFixture<Encry
         var other = await app.SignIn(user.GomId);
         var theirs = Guid.NewGuid();
         await Expect(HttpStatusCode.NoContent, null, HttpMethod.Put, $"/api/keys/devices/{theirs}", Again(), other);
-        using (var r = await app.Call(HttpMethod.Delete, $"/api/sessions/{await SessionOfThis(other)}", cookie: cookie)) Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
+        using (var r = await app.Call(HttpMethod.Delete, $"/api/sessions/{await SessionOfThis(other)}", new { password = AppFixture.Password }, cookie)) Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
         Assert.Equal("removed", (await Keys(cookie, theirs)).GetProperty("device").GetString());
         Assert.Equal("known", (await Keys(cookie, mine)).GetProperty("device").GetString());
     }
@@ -227,7 +227,7 @@ public class EncryptionSpecTests(EncryptionAppFixture app) : IClassFixture<Encry
     {
         var (user, cookie, _) = await Ready();
         var (other, _, _) = await Ready();
-        await Expect(HttpStatusCode.NoContent, null, HttpMethod.Delete, "/api/me", new { gomId = user.GomId }, cookie);
+        await Expect(HttpStatusCode.NoContent, null, HttpMethod.Delete, "/api/me", new { gomId = user.GomId, password = AppFixture.Password }, cookie);
         await using var db = app.Db.NewContext();
         Assert.False(await db.AccountKeys.AnyAsync(k => k.UserId == user.Id, Ct));
         Assert.False(await db.Devices.AnyAsync(d => d.UserId == user.Id, Ct));
