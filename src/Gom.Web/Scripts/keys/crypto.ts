@@ -78,3 +78,11 @@ export async function open(recovery: Uint8Array, userId: string, sealed: Sealed)
     return null;
   }
 }
+
+/** The public half of a private key, to hold a server's account key against the one in the backup. */
+export const publicOf = (secret: Uint8Array): Bytes => ed25519.getPublicKey(secret) as Bytes;
+
+/** Whether this backup key is the one these data were sealed with. */
+export async function fits(backupKey: Bytes, userId: string, data: Bytes): Promise<boolean> {
+  try { await unlock(await aes(backupKey), userId, data); return true; } catch { return false; }
+}

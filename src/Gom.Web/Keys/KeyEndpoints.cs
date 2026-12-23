@@ -28,7 +28,7 @@ public static class KeyEndpoints
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     public sealed record JoinDeviceRequest(string? AccountKey, string? PublicKey, string? Certificate);
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-    public sealed record NewBackupRequest(string? Password, string? WrappedKey, string? Data, int Version);
+    public sealed record NewBackupRequest(string? Password, string? AccountKey, string? WrappedKey, string? Data, int Version);
 
     /// <summary>A setup's bytes, once every one of them has the size it must have.</summary>
     private sealed record Fresh(byte[] AccountKey, byte[] WrappedKey, byte[] Data, Guid DeviceId, byte[] DeviceKey, byte[] Certificate);
@@ -133,12 +133,19 @@ public static class KeyEndpoints
         HashLimiter limiter, SignInThrottle throttle, TimeProvider clock, CancellationToken ct)
     {
         if (string.IsNullOrEmpty(request.Password)) return Error("missing_fields");
-        if (Bytes(request.WrappedKey, WrappedKeyBytes) is not { } wrapped || Bytes(request.Data, MinData, MaxData) is not { } data) return Error("invalid_key_data");
+        if (Bytes(request.AccountKey, KeyBytes) is not { } account || Bytes(request.WrappedKey, WrappedKeyBytes) is not { } wrapped || Bytes(request.Data, MinData, MaxData) is not { } data)
+            return Error("invalid_key_data");
         if (await MyPassword.Check(http, db, passwords, limiter, throttle, request.Password, ct) is { } refused) return refused;
         var me = GomClaims.User(http.User);
         var now = clock.GetUtcNow();
         await using var tx = await Begin(db, me, GomClaims.Session(http.User), ct);
         if (tx is null) return Results.Unauthorized();
+        // Sealed for keys that have been replaced since: taken, it would leave a backup no recovery key opens.
+        var held = await db.AccountKeys.Where(k => k.UserId == me).Select(k => k.PublicKey).SingleOrDefaultAsync(ct);
+        if (held is null || !held.SequenceEqual(account)) return Error(StatusCodes.Status409Conflict, "keys_changed");
+        var current = await db.KeyBackups.Where(b => b.UserId == me).Select(b => new { b.WrappedKey, b.Data }).SingleAsync(ct);
+        // The same again: the first try was saved and its answer lost.
+        if (current.WrappedKey.SequenceEqual(wrapped) && current.Data.SequenceEqual(data)) return Results.NoContent();
         var changed = await db.KeyBackups.Where(b => b.UserId == me && b.Version == request.Version).ExecuteUpdateAsync(s => s
             .SetProperty(b => b.WrappedKey, wrapped).SetProperty(b => b.Data, data)
             .SetProperty(b => b.Version, b => b.Version + 1).SetProperty(b => b.UpdatedAt, now), ct);

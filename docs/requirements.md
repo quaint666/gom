@@ -415,7 +415,7 @@ These are decided but not built; no test is expected until they are, and the che
 - E2E-12 With encryption off, the default, the server MUST refuse every key address and pages MUST show nothing about keys. (encryption.md §9)
 - E2E-13 A member without keys MUST be shown the recovery-key screen on opening Chats and MUST NOT get past it until it is done. (H 2026-12-23)
 - E2E-14 A device without its person's keys MUST ask for the recovery key; a wrong one MUST be said and change nothing; the right one MUST give the device the keys. (encryption.md §6)
-- E2E-15 Signing out, or ending a device's session from Settings, MUST make that device's record unusable, and the device MUST wipe its keys. A session that runs out, a password change, a reset or a lock MUST NOT. (H 2026-12-23)
+- E2E-15 Signing out, or ending a device's session from Settings, MUST make that device's record unusable, and the device MUST wipe its keys (one ended from elsewhere, when its person next signs in on it). A session that runs out, a password change, a reset or a lock MUST NOT. (H 2026-12-23)
 - E2E-16 A person who lost the recovery key MUST be able to start over with their password; the old account key, devices and backup MUST be gone. (H 2026-12-23)
 - E2E-17 Settings MUST show when recovery was set up, check a typed key without changing anything, and make a new one after the password; the old key MUST then stop working. (encryption.md §6)
 - E2E-18 The server MUST NOT be sent the recovery key, the backup key or a private key. (encryption.md §3)

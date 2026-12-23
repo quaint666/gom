@@ -57,6 +57,8 @@ export const en: Strings = {
     changeTitle: 'Change the recovery key',
     changeNote: 'The old key will stop working.',
     changed: 'The recovery key is changed.',
+    notPassword: 'That is the recovery key, not your password. Type your password.',
+    overElsewhere: 'If Gom is still signed in on another device, make a new key there in Settings › Encryption: you lose nothing.',
     noneHere: 'This device has no key yet. Open Chats and enter your recovery key first.',
   },
   emojiGroups: {

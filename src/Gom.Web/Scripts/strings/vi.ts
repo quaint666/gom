@@ -59,6 +59,8 @@ export const vi = {
     changeTitle: 'Đổi khóa khôi phục',
     changeNote: 'Khóa cũ sẽ không dùng được nữa.',
     changed: 'Đã đổi khóa khôi phục.',
+    notPassword: 'Đó là khóa khôi phục, không phải mật khẩu. Hãy nhập mật khẩu của bạn.',
+    overElsewhere: 'Nếu còn thiết bị khác đang đăng nhập Gom, hãy tạo khóa mới trong Cài đặt › Mã hóa trên thiết bị đó: bạn không mất gì.',
     noneHere: 'Thiết bị này chưa có khóa. Mở Tin nhắn và nhập khóa khôi phục trước.',
   },
   emojiGroups: {

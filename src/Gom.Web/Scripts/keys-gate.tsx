@@ -6,6 +6,7 @@ import { render } from 'preact';
 import { useState } from 'preact/hooks';
 import type { Api, Failure, User } from './api.js';
 import type * as Keys from './keys/index.js';
+import { parseRecoveryKey } from './keys/recovery.js';
 import type { KeyStore } from './keys/store.js';
 import { say } from './say.js';
 import { useBusy, useOnce } from './view/hooks.js';
@@ -18,6 +19,7 @@ export interface Encryption {
   store: KeyStore;
   load(): Promise<Omit<typeof Keys, 'createKeyStore'>>;
   inApp: boolean;
+  showing?: ((on: boolean) => void) | undefined;
 }
 
 export function gateChats(root: HTMLElement, encryption: Encryption | undefined, api: Api, go: (path: string) => void, mountChats: (el: HTMLElement) => void): void {
@@ -40,6 +42,7 @@ function KeyGate({ encryption, api, go, done }: { encryption: Encryption; api: A
   const [who, setWho] = useState<User | null>(null);
   const [typed, setTyped] = useState('');
   const [wrong, setWrong] = useState(false);
+  const [notPassword, setNotPassword] = useState(false);
   const [error, setError] = useState<Failure | null>(null);
   const action = useBusy();
 
@@ -68,47 +71,49 @@ function KeyGate({ encryption, api, go, done }: { encryption: Encryption; api: A
   }
   useOnce(() => void check());
 
-  async function finishSetup(next: Keys.NewKey<[]>): Promise<void> {
+  /** One act at a time; what the browser throws (storage full or refused) is said, and the button comes back. */
+  async function act(run: () => Promise<void>): Promise<void> {
     if (!action.start()) return;
-    setError(null);
+    setError(null); setWrong(false); setNotPassword(false);
+    try { await run(); } catch { setState({ kind: 'unavailable' }); } finally { action.stop(); }
+  }
+
+  const finishSetup = (next: Keys.NewKey<[]>) => act(async () => {
     const sent = await next.finish();
-    action.stop();
     if (sent.ok) done();
-    // Another device got there first: ask for its recovery key.
+    // Another device or tab got there first: see where that leaves this one.
     else if (sent.error === 'keys_exist' || sent.error === 'device_removed') await check();
     else setError(sent);
-  }
+  });
 
-  async function enter(event: Event): Promise<void> {
+  function enter(event: Event): void {
     event.preventDefault();
-    if (!action.start()) return;
-    setError(null); setWrong(false);
-    const keys = await encryption.load();
-    const result = await keys.restore(deps(), who!.id, typed);
-    action.stop();
-    if (result === 'done') done();
-    else if (result === 'wrong') setWrong(true);
-    else setError(result);
+    void act(async () => {
+      const result = await (await encryption.load()).restore(deps(), who!.id, typed);
+      if (result === 'done') done();
+      else if (result === 'wrong') setWrong(true);
+      else setError(result);
+    });
   }
 
-  async function beginOver(event: Event): Promise<void> {
+  function beginOver(event: Event): void {
     event.preventDefault();
     if (state.kind !== 'over' || typed === '') return;
-    const keys = await encryption.load();
-    setError(null);
-    setState({ kind: 'over', next: state.next ?? keys.beginStartOver(deps(), who!.id), password: typed });
+    void act(async () => {
+      // A password manager may fill the recovery key in here: it must not reach the server.
+      if (parseRecoveryKey(typed) !== null) { setNotPassword(true); return; }
+      const keys = await encryption.load();
+      setState({ kind: 'over', next: state.next ?? keys.beginStartOver(deps(), who!.id), password: typed });
+    });
   }
 
-  async function finishOver(next: Keys.NewKey<[password: string]>, password: string): Promise<void> {
-    if (!action.start()) return;
-    setError(null);
+  const finishOver = (next: Keys.NewKey<[password: string]>, password: string) => act(async () => {
     const sent = await next.finish(password);
-    action.stop();
     if (sent.ok) { done(); return; }
     setError(sent);
     // A wrong password goes back to where it is typed, and the same new key is kept for the next try.
     if (sent.error === 'wrong_password' || sent.error === 'too_many_attempts') { setTyped(''); setState({ kind: 'over', next, password: null }); }
-  }
+  });
 
   async function signOut(): Promise<void> {
     if (!action.start()) return;
@@ -130,12 +135,13 @@ function KeyGate({ encryption, api, go, done }: { encryption: Encryption; api: A
         <button class="btn" type="button" data-retry="" onClick={() => void check()}>{say.common.retry}</button>{leave}</>
       : state.kind === 'unavailable' ? <><div class="alert" role="alert"><div>{say.keys.unavailable}</div></div>{leave}</>
       : state.kind === 'setup' ? <>
-        <NewRecoveryKey gomId={who!.gomId} recoveryKey={state.next.recoveryKey} inApp={encryption.inApp} busy={action.busy} failure={error} onSaved={() => void finishSetup(state.next)} />{leave}</>
+        <NewRecoveryKey gomId={who!.gomId} recoveryKey={state.next.recoveryKey} inApp={encryption.inApp} showing={encryption.showing} busy={action.busy} failure={error} onSaved={() => void finishSetup(state.next)} />{leave}</>
       : state.kind === 'enter' ? <>
         <div><h1>{say.keys.enterTitle}</h1><p class="lead">{say.keys.enterNote}</p></div>
         {wrong ? <div class="alert" role="alert"><div>{say.keys.enterWrong}</div></div> : null}
         <ErrorBox failure={error} />
-        <form class="card" data-enter="" onSubmit={(e) => void enter(e)}>
+        <form class="card" data-enter="" onSubmit={enter}>
+          <input type="text" autocomplete="username" value={say.keys.managerName(who!.gomId)} readOnly hidden />
           <div class="field"><label for="recovery-key">{say.keys.recoveryKey}</label>
             <div class="input"><input id="recovery-key" type="password" autocomplete="current-password" autocapitalize="characters" spellcheck={false} value={typed} onInput={(e) => setTyped(e.currentTarget.value)} /></div>
             <p class="hint">{say.keys.enterHint}</p></div>
@@ -143,11 +149,14 @@ function KeyGate({ encryption, api, go, done }: { encryption: Encryption; api: A
         </form>
         <button class="btn secondary" type="button" data-lost="" onClick={() => { setTyped(''); setError(null); setWrong(false); setState({ kind: 'over', next: null, password: null }); }}>{say.keys.lost}</button>{leave}</>
       : state.next !== null && state.password !== null ? <>
-        <NewRecoveryKey gomId={who!.gomId} recoveryKey={state.next.recoveryKey} inApp={encryption.inApp} busy={action.busy} failure={error} onSaved={() => void finishOver(state.next!, state.password!)} />{leave}</>
+        <NewRecoveryKey gomId={who!.gomId} recoveryKey={state.next.recoveryKey} inApp={encryption.inApp} showing={encryption.showing} busy={action.busy} failure={error} onSaved={() => void finishOver(state.next!, state.password!)} />{leave}</>
       : <>
         <div><h1>{say.keys.overTitle}</h1><p class="lead">{say.keys.overNote}</p></div>
+        <p class="lead">{say.keys.overElsewhere}</p>
+        {notPassword ? <div class="alert" role="alert"><div>{say.keys.notPassword}</div></div> : null}
         <ErrorBox failure={error} />
-        <form class="card" data-over="" onSubmit={(e) => void beginOver(e)}>
+        <form class="card" data-over="" onSubmit={beginOver}>
+          <input type="text" autocomplete="username" value={who!.gomId} readOnly hidden />
           <div class="field"><label for="password">{say.keys.password}</label>
             <div class="input"><input id="password" type="password" autocomplete="current-password" value={typed} onInput={(e) => setTyped(e.currentTarget.value)} /></div></div>
           <button class="btn danger" type="submit">{say.keys.makeNew}</button>

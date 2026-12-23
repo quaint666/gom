@@ -94,4 +94,40 @@ describe('Settings and the keys', () => {
     expect(go).not.toHaveBeenCalled();
     expect(kept.size).toBe(1);
   });
+
+  it('E2E-17: a wrong password keeps the same new key for the next try', async () => {
+    const { root, s } = await page('/settings/encryption');
+    await says(root, say.keys.changeTitle);
+    const shownKey = () => [...root.querySelectorAll('.recovery span')].map((e) => e.textContent).join('');
+    const prove = async () => {
+      const key = shownKey();
+      q(root, '[data-saved]').click();
+      await vi.waitFor(() => expect(root.querySelector('#last-four')).not.toBeNull());
+      type(root, '#last-four', key.slice(-4));
+      await tick();
+      submit(root, '[data-confirm]');
+      return key;
+    };
+    const ask = async (password: string) => { type(root, '#change-password', password); await tick(); submit(root, '[data-change-key]'); await vi.waitFor(() => expect(root.querySelector('.recovery')).not.toBeNull()); };
+    await ask('wrong');
+    const first = await prove();
+    await vi.waitFor(() => expect(root.querySelector('#change-password')).not.toBeNull());
+    await ask('right');
+    expect(shownKey()).toBe(first);
+    await prove();
+    await says(root, say.keys.changed);
+    expect(s.sent.filter((x) => x.call === 'newBackup')).toHaveLength(2);
+  });
+
+  it('E2E-18: a recovery key typed where the password belongs is not sent from Settings', async () => {
+    const { root, s, recoveryKey } = await page('/settings/encryption');
+    await says(root, say.keys.changeTitle);
+    type(root, '#change-password', recoveryKey);
+    await tick();
+    submit(root, '[data-change-key]');
+    await says(root, say.keys.notPassword);
+    expect(root.querySelector('.recovery')).toBeNull();
+    expect(s.sent.filter((x) => x.call === 'newBackup')).toHaveLength(0);
+  });
+
 });

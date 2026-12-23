@@ -76,6 +76,8 @@ document.body.append(updateBar);
 const ownScript = new URL(import.meta.url).pathname;
 /** True while a reload would lose something on this page; the chat page hands over its own question (holdReload). */
 let pageBusy = (): boolean => false;
+/** True while a new recovery key is on screen: a reload would replace it. */
+let keyShown = false;
 /** A field being filled in: focused and not empty. The message field does not count: its words are kept across a reload. */
 const fieldInUse = (): boolean => {
   const el = document.activeElement;
@@ -95,7 +97,7 @@ const updates = watchForUpdate({
   onShown: (fn) => { document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') fn(); }); },
   onHidden: (fn) => { document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') fn(); }); },
   visible: () => document.visibilityState === 'visible',
-  busy: () => pageBusy() || fieldInUse(),
+  busy: () => keyShown || pageBusy() || fieldInUse(),
   announce: (must) => showUpdateBar(updateBar, () => location.reload(), must),
   reload: () => location.reload(),
   reloadedAt: {
@@ -271,6 +273,7 @@ const encryption: Encryption | undefined = limits().encryption ? {
   store: createKeyStore(),
   load: async () => await import(document.body.dataset['keysScript']!) as typeof import('./keys/index.js'),
   inApp: port !== undefined,
+  showing: (on) => { keyShown = on; },
 } : undefined;
 
 const mountHome = (el: HTMLElement): void => {
@@ -282,7 +285,7 @@ const mountHome = (el: HTMLElement): void => {
   attachPull({
     area: el, host: pullHost,
     canStart: (target) => canPullList(target, el, (e) => getComputedStyle(e).display !== 'none'),
-    busy: () => pageBusy(),
+    busy: () => keyShown || pageBusy(),
     reload: () => location.reload(),
     later: (fn, ms) => { window.setTimeout(fn, ms); },
   });

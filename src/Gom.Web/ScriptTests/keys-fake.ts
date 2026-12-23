@@ -54,6 +54,8 @@ export function server() {
     newBackup: (body) => {
       sent.push({ call: 'newBackup', body });
       if (body.password !== 'right') return answer(no('wrong_password', 400));
+      if (body.accountKey !== accountKey) return answer(no('keys_changed'));
+      if (body.wrappedKey === backup!.wrappedKey && body.data === backup!.data) return answer(ok(undefined));
       if (body.version !== backup!.version) return answer(no('backup_changed'));
       backup = { ...backup!, wrappedKey: body.wrappedKey, data: body.data, version: body.version + 1 };
       return answer(ok(undefined));
@@ -65,6 +67,8 @@ export function server() {
     /** The next write is done, and its answer lost on the way. */
     loseAnswer: () => { lose = true; },
     get accountKey() { return accountKey; },
+    /** A server that swaps the account key for its own. */
+    tamper: (key: string) => { accountKey = key; },
   };
 }
 

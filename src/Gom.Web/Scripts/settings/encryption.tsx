@@ -1,7 +1,8 @@
 /** Settings › Mã hóa: when the recovery key was set up, checking a typed one, and making a new one (docs/encryption.md §6). */
-import { useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import type { Failure, User } from '../api.js';
 import type { NewKey } from '../keys/flow.js';
+import { parseRecoveryKey } from '../keys/recovery.js';
 import { say } from '../say.js';
 import { useOnce } from '../view/hooks.js';
 import { NewRecoveryKey } from '../view/recovery.js';
@@ -18,6 +19,9 @@ export function EncryptionPart({ u }: { u: User }) {
   const [next, setNext] = useState<NewKey<[password: string]> | null>(null);
   const [status, setStatus] = useState('');
   const [error, setError] = useState<Failure | null>(null);
+  const [notPassword, setNotPassword] = useState(false);
+  /** A new key already shown and saved, not yet taken: it is the one offered again, as it may be in the password manager now. */
+  const unsent = useRef<NewKey<[password: string]> | null>(null);
 
   async function load(): Promise<void> {
     const result = await api.keys();
@@ -28,51 +32,63 @@ export function EncryptionPart({ u }: { u: User }) {
   if (encryption === undefined) return null;
   const deps = { api, store: encryption.store };
 
-  async function check(event: Event): Promise<void> {
-    event.preventDefault();
+  /** One act at a time over all of Settings, so it must always be let go, whatever the browser throws. */
+  async function act(run: () => Promise<void>): Promise<void> {
     if (!start()) return;
-    setError(null); setChecked('');
-    const result = await (await encryption!.load()).checkKey(deps, u.id, typed);
-    stop();
-    if (typeof result === 'boolean') setChecked(result ? say.keys.checkRight : say.keys.checkWrong); else setError(result);
+    setError(null); setNotPassword(false);
+    try { await run(); } catch { setStatus(say.keys.unavailable); } finally { stop(); }
   }
 
-  async function change(event: Event): Promise<void> {
+  function check(event: Event): void {
     event.preventDefault();
-    if (password === '' || !start()) return;
-    setError(null); setStatus('');
-    const replace = await (await encryption!.load()).beginReplaceKey(deps, u.id);
-    stop();
-    if ('finish' in replace) setNext(replace);
-    else if (replace.error === 'no_keys') setStatus(say.keys.noneHere);
-    else setError(replace);
+    void act(async () => {
+      setChecked('');
+      const result = await (await encryption!.load()).checkKey(deps, u.id, typed);
+      if (typeof result === 'boolean') setChecked(result ? say.keys.checkRight : say.keys.checkWrong); else setError(result);
+    });
   }
 
-  async function finish(key: NewKey<[password: string]>): Promise<void> {
-    if (!start()) return;
-    setError(null);
+  function change(event: Event): void {
+    event.preventDefault();
+    if (password === '') return;
+    void act(async () => {
+      setStatus('');
+      // A password manager may fill the recovery key in here: it must not reach the server.
+      if (parseRecoveryKey(password) !== null) { setNotPassword(true); return; }
+      if (unsent.current !== null) { setNext(unsent.current); return; }
+      const replace = await (await encryption!.load()).beginReplaceKey(deps, u.id);
+      if ('finish' in replace) setNext(replace);
+      else if (replace.error === 'no_keys') setStatus(say.keys.noneHere);
+      else setError(replace);
+    });
+  }
+
+  const finish = (key: NewKey<[password: string]>) => act(async () => {
     const sent = await key.finish(password);
-    stop();
-    if (sent.ok) { setNext(null); setPassword(''); setTyped(''); setChecked(''); setStatus(say.keys.changed); void load(); return; }
+    if (sent.ok) { unsent.current = null; setNext(null); setPassword(''); setTyped(''); setChecked(''); setStatus(say.keys.changed); await load(); return; }
     setError(sent);
-    // A wrong password, or the key changed elsewhere: start this again from the password.
-    if (sent.error !== 'network' && sent.error !== 'server') { setNext(null); setPassword(''); }
-  }
+    if (sent.error === 'network' || sent.error === 'server') return;   // the key stays on screen, to send again
+    // A wrong password keeps the same key for the next try; keys changed elsewhere make it useless.
+    unsent.current = sent.error === 'wrong_password' || sent.error === 'too_many_attempts' ? key : null;
+    setNext(null); setPassword('');
+  });
 
   if (next !== null) {
     return (
       <div class="tinted">
-        <NewRecoveryKey gomId={u.gomId} recoveryKey={next.recoveryKey} inApp={encryption.inApp} busy={busy} failure={error} onSaved={() => void finish(next)} />
-        <button class="btn secondary" type="button" onClick={() => { setNext(null); setPassword(''); setError(null); }}>{say.common.cancel}</button>
+        <NewRecoveryKey gomId={u.gomId} recoveryKey={next.recoveryKey} inApp={encryption.inApp} showing={encryption.showing} busy={busy} failure={error} onSaved={() => void finish(next)} />
+        <button class="btn secondary" type="button" disabled={busy} onClick={() => { unsent.current = null; setNext(null); setPassword(''); setError(null); }}>{say.common.cancel}</button>
       </div>
     );
   }
   return (
     <div class="tinted">
       <ErrorBox failure={error} />
+      {notPassword ? <div class="alert" role="alert"><div>{say.keys.notPassword}</div></div> : null}
       {since === undefined ? null : since === null ? <p class="hint">{say.keys.notYet}</p> : <>
         <h2 class="section">{say.keys.recoveryKey}</h2>
-        <form class="card" data-check-key="" onSubmit={(e) => void check(e)}>
+        <form class="card" data-check-key="" onSubmit={check}>
+          <input type="text" autocomplete="username" value={say.keys.managerName(u.gomId)} readOnly hidden />
           <p class="hint">{say.keys.since(since)}</p>
           <div class="field"><label for="check-key">{say.keys.checkLabel}</label>
             <div class="input"><input id="check-key" type="password" autocomplete="current-password" spellcheck={false} value={typed} onInput={(e) => setTyped(e.currentTarget.value)} /></div></div>
@@ -80,7 +96,8 @@ export function EncryptionPart({ u }: { u: User }) {
           <p class="hint" role="status">{checked}</p>
         </form>
         <h2 class="section">{say.keys.changeTitle}</h2>
-        <form class="card" data-change-key="" onSubmit={(e) => void change(e)}>
+        <form class="card" data-change-key="" onSubmit={change}>
+          <input type="text" autocomplete="username" value={u.gomId} readOnly hidden />
           <p class="hint">{say.keys.changeNote}</p>
           <div class="field"><label for="change-password">{say.keys.password}</label>
             <div class="input"><input id="change-password" type="password" autocomplete="current-password" value={password} onInput={(e) => setPassword(e.currentTarget.value)} /></div></div>

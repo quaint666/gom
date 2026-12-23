@@ -2,7 +2,7 @@
  * A new recovery key, shown once and then proved saved by typing its last four characters (docs/encryption.md §6): used before the
  * chats (keys-gate.tsx) and in Settings.
  */
-import { useState } from 'preact/hooks';
+import { useLayoutEffect, useState } from 'preact/hooks';
 import type { Failure } from '../api.js';
 import { say } from '../say.js';
 import { ErrorBox } from './ui.js';
@@ -12,16 +12,19 @@ export interface NewRecoveryKeyProps {
   recoveryKey: string;
   /** Inside the Android app, which cannot save a file the page makes. */
   inApp: boolean;
+  /** Told while a key is on screen, so the page does not reload itself and lose it. */
+  showing?: ((on: boolean) => void) | undefined;
   busy: boolean;
   failure: Failure | null;
   onSaved: () => void;
 }
 
-export function NewRecoveryKey({ gomId, recoveryKey, inApp, busy, failure, onSaved }: NewRecoveryKeyProps) {
+export function NewRecoveryKey({ gomId, recoveryKey, inApp, showing, busy, failure, onSaved }: NewRecoveryKeyProps) {
   const [proving, setProving] = useState(false);
   const [last, setLast] = useState('');
   const [wrong, setWrong] = useState(false);
   const [status, setStatus] = useState('');
+  useLayoutEffect(() => { showing?.(true); return () => showing?.(false); }, []);
 
   function prove(event: Event): void {
     event.preventDefault();

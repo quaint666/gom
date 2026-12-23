@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { beginReplaceKey, beginSetup, beginStartOver, checkKey, keyState, restore, type KeyDeps } from '../Scripts/keys/flow.js';
-import { on, server, set, user } from './keys-fake.js';
+import { browser, on, server, set, user } from './keys-fake.js';
 
 describe('the keys on a device', () => {
   it('E2E-13: a person without keys sets them up, and is then ready', async () => {
@@ -152,4 +152,65 @@ describe('the keys on a device', () => {
     expect(everything).not.toContain(recoveryKey);
     expect(everything).not.toContain(recoveryKey.replaceAll('-', ''));
   });
+
+  it('E2E-17: a device whose keys were replaced elsewhere cannot make a new recovery key, and breaks nothing', async () => {
+    const s = server();
+    const { first } = await set(s);
+    const other = on(s);
+    const over = beginStartOver(other, user);
+    expect((await over.finish('right')).ok).toBe(true);
+    const sent = s.sent.length;
+    expect(await beginReplaceKey(first, user)).toMatchObject({ ok: false, error: 'keys_changed' });
+    expect(s.sent).toHaveLength(sent);
+    expect(await checkKey(other, user, over.recoveryKey)).toBe(true);
+  });
+
+  it('E2E-17: keys replaced between showing the new key and sending it are refused', async () => {
+    const s = server();
+    const { first } = await set(s);
+    const replace = await beginReplaceKey(first, user);
+    if (!('finish' in replace)) throw new Error('no keys here');
+    const over = beginStartOver(on(s), user);
+    await over.finish('right');
+    expect(await replace.finish('right')).toMatchObject({ ok: false, error: 'keys_changed' });
+    expect(await checkKey(first, user, over.recoveryKey)).toBe(true);
+  });
+
+  it('E2E-17: a new key whose answer was lost succeeds when sent again', async () => {
+    const s = server();
+    const { first } = await set(s);
+    const replace = await beginReplaceKey(first, user);
+    if (!('finish' in replace)) throw new Error('no keys here');
+    s.loseAnswer();
+    expect((await replace.finish('right')).ok).toBe(false);
+    expect((await replace.finish('right')).ok).toBe(true);
+    expect(await checkKey(first, user, replace.recoveryKey)).toBe(true);
+  });
+
+  it('E2E-14: two tabs of one browser setting up: the second leaves the first\'s keys alone', async () => {
+    const s = server();
+    const shared = browser();
+    const [a, b] = [on(s, shared), on(s, shared)];
+    const [one, two] = [beginSetup(a, user), beginSetup(b, user)];
+    expect((await one.finish()).ok).toBe(true);
+    expect(await two.finish()).toMatchObject({ ok: false, error: 'keys_exist' });
+    expect(await keyState(b, user)).toBe('ready');
+  });
+
+  it('E2E-14: a server that offers another account key than the backup\'s own is refused', async () => {
+    const s = server();
+    const { recoveryKey } = await set(s);
+    s.tamper(btoa('x'.repeat(32)));
+    const second = on(s);
+    expect(await restore(second, user, recoveryKey)).toMatchObject({ ok: false, error: 'keys_changed' });
+    expect(second.kept.size).toBe(0);
+  });
+
+  // no requirement: a store that cannot be written is said, not left hanging
+  it('says when this browser cannot write keys, before showing a recovery key', async () => {
+    const s = server();
+    const me: KeyDeps = { api: s.api, store: { load: () => Promise.resolve(null), save: () => Promise.reject(new Error('full')), wipe: () => Promise.reject(new Error('full')) } };
+    expect(await keyState(me, user)).toBe('unavailable');
+  });
+
 });

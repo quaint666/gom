@@ -144,10 +144,12 @@ public class EncryptionSpecTests(EncryptionAppFixture app) : IClassFixture<Encry
     public async Task A_new_recovery_key_needs_the_password_and_the_version_it_replaces()
     {
         var (_, cookie, device) = await Ready();
-        object Body(string password, int version, byte fill = 6) => new { password, wrappedKey = B64(60, fill), data = B64(40, fill), version };
+        object Body(string password, int version, byte fill = 6, byte account = 1) => new { password, accountKey = B64(32, account), wrappedKey = B64(60, fill), data = B64(40, fill), version };
         await Expect(HttpStatusCode.BadRequest, "wrong_password", HttpMethod.Put, "/api/keys/backup", Body("not the password", 1), cookie);
         await Expect(HttpStatusCode.NoContent, null, HttpMethod.Put, "/api/keys/backup", Body(AppFixture.Password, 1), cookie);
+        await Expect(HttpStatusCode.NoContent, null, HttpMethod.Put, "/api/keys/backup", Body(AppFixture.Password, 1), cookie);   // the same again: an answer lost on the way
         await Expect(HttpStatusCode.Conflict, "backup_changed", HttpMethod.Put, "/api/keys/backup", Body(AppFixture.Password, 1, 8), cookie);
+        await Expect(HttpStatusCode.Conflict, "keys_changed", HttpMethod.Put, "/api/keys/backup", Body(AppFixture.Password, 2, 8, 9), cookie);
         var backup = (await Keys(cookie, device)).GetProperty("backup");
         Assert.Equal(B64(60, 6), backup.GetProperty("wrappedKey").GetString());
         Assert.Equal(2, backup.GetProperty("version").GetInt32());

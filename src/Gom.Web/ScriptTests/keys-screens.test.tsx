@@ -3,17 +3,18 @@ import type { Api, Result } from '../Scripts/api.js';
 import * as flow from '../Scripts/keys/flow.js';
 import { gateChats, type Encryption } from '../Scripts/keys-gate.js';
 import { say } from '../Scripts/say.js';
+import { mountSignIn } from '../Scripts/pages/signin.js';
 import { browser, ok, server, set, user } from './keys-fake.js';
 
 const me = { id: user, gomId: 'mom', displayName: 'Mẹ', isOwner: false, standing: 'member' as const };
 
-function open(s = server(), b = browser(), extra: { inApp?: boolean; store?: Encryption['store'] } = {}, who: Result<typeof me> = ok(me)) {
+function open(s = server(), b = browser(), extra: { inApp?: boolean; store?: Encryption['store']; showing?: Encryption['showing'] } = {}, who: Result<typeof me> = ok(me)) {
   const root = document.createElement('div');
   document.body.append(root);
   const api = { ...s.api, me: vi.fn(() => Promise.resolve(who)), signOut: vi.fn(() => Promise.resolve(ok(undefined))) } as unknown as Api;
   const mount = vi.fn((el: HTMLElement) => { el.textContent = 'chats'; });
   const go = vi.fn();
-  gateChats(root, { store: extra.store ?? b.store, load: () => Promise.resolve(flow), inApp: extra.inApp ?? false }, api, go, mount);
+  gateChats(root, { store: extra.store ?? b.store, load: () => Promise.resolve(flow), inApp: extra.inApp ?? false, showing: extra.showing }, api, go, mount);
   return { root, api, mount, go, s, b };
 }
 
@@ -193,5 +194,73 @@ describe('the recovery key before the chats', () => {
     s.goDown(false);
     click(root, '[data-retry]');
     await shown(root, '.recovery');
+  });
+
+  it('E2E-18: a recovery key typed where the password belongs is not sent', async () => {
+    const s = server();
+    const { recoveryKey } = await set(s);
+    const { root } = open(s);
+    await shown(root, '[data-lost]');
+    click(root, '[data-lost]');
+    await shown(root, '#password');
+    type(root, '#password', recoveryKey);
+    await tick();
+    submit(root, '[data-over]');
+    await shown(root, '[role="alert"]');
+    expect(root.textContent).toContain(say.keys.notPassword);
+    expect(root.querySelector('.recovery')).toBeNull();
+    expect(s.sent.filter((x) => x.call === 'startOver')).toHaveLength(0);
+  });
+
+  it('E2E-3: the box for the recovery key is filed under the key\'s own name, not the sign-in\'s', async () => {
+    const s = server();
+    await set(s);
+    const { root } = open(s);
+    await shown(root, '#recovery-key');
+    expect(q<HTMLInputElement>(root, '[data-enter] input[autocomplete="username"]').value).toBe(say.keys.managerName('mom'));
+  });
+
+  // no requirement: a failed write is said and the button comes back
+  it('says so when the keys cannot be saved', async () => {
+    let writes = 0;
+    const b = browser();
+    const store = { ...b.store, save: () => (writes++, Promise.reject(new Error('full'))) };
+    const { root, mount } = open(server(), b, { store });
+    await shown(root, '.recovery');
+    await proveSaved(root);
+    await vi.waitFor(() => expect(root.textContent).toContain(say.keys.unavailable));
+    expect(writes).toBe(1);
+    expect(mount).not.toHaveBeenCalled();
+  });
+
+  // no requirement: a reload would replace the key the person has just written down
+  it('holds the page\'s own reload while a new key is on screen', async () => {
+    const holds: boolean[] = [];
+    const { root, mount } = open(server(), browser(), { showing: (on) => holds.push(on) });
+    await shown(root, '.recovery');
+    expect(holds.at(-1)).toBe(true);
+    await proveSaved(root);
+    await vi.waitFor(() => expect(mount).toHaveBeenCalled());
+    expect(holds.at(-1)).toBe(false);
+  });
+
+});
+
+describe('the sign-in page', () => {
+  it('E2E-18: does not send a recovery key that was typed or filled in as the password', async () => {
+    const sent = document.body.dataset['limits']!;
+    document.body.dataset['limits'] = JSON.stringify({ ...JSON.parse(sent) as object, encryption: true });
+    try {
+      const root = document.createElement('div');
+      document.body.append(root);
+      const signIn = vi.fn(() => Promise.resolve(ok(me)));
+      mountSignIn(root, { signIn, signUpOpen: () => Promise.resolve(ok({ open: false })) } as unknown as Api, vi.fn(), null);
+      type(root, '#gom-id', 'mom');
+      type(root, '#password', Array(16).fill('7KQ2').join('-'));
+      await tick();
+      submit(root, 'form');
+      await shown(root, '[role="alert"]');
+      expect(signIn).not.toHaveBeenCalled();
+    } finally { document.body.dataset['limits'] = sent; }
   });
 });
