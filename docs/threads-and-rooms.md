@@ -48,9 +48,8 @@ Rooms are not conversations: a table of rooms, who is in one held by the server 
 - **A thread ends** when its starter, the leader or a deputy closes it: read-only under "Đã đóng", can be reopened, never by itself.
 - **Threads are stored** as approach A.
 
-## Open
-- **Encryption** (`docs/encryption.md`) is per conversation. An encrypted group's threads need the group's keys or their own. Not
-  designed; settle it before either is built.
+## Encryption
+An encrypted group's threads use the group's keys, and encryption is built first (`docs/encryption.md`, H 2026-12-23).
 
 ## Build order
 1. Threads: server, then pages. The Android app gets them through its pages; only its notifications change.
