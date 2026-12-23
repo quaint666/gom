@@ -419,7 +419,7 @@ These are decided but not built; no test is expected until they are, and the che
 - E2E-16 [planned] A person who lost the recovery key MUST be able to start over with their password; the old account key, devices and backup MUST be gone. (H 2026-12-23)
 - E2E-17 [planned] Settings MUST show when recovery was set up, check a typed key without changing anything, and make a new one after the password; the old key MUST then stop working. (encryption.md §6)
 - E2E-18 [planned] The server MUST NOT be sent the recovery key, the backup key or a private key. (encryption.md §3)
-- E2E-19 [planned] Deleting an account MUST remove its public keys, devices and backup. (encryption.md §7)
+- E2E-19 Deleting an account MUST remove its public keys, devices and backup. (encryption.md §7)
 - THR-5  [planned] One-to-one chats and the announcement channel MUST have no threads. Every group member MUST be able to read and write in every thread; a thread follows its group's settings. (threads-and-rooms Threads 1, 5)
 - THR-6  [planned] A thread's notifications MUST go only to people who wrote in it or are mentioned; a group's mute MUST cover its threads. A thread ends when its starter, the leader or a deputy closes it: read-only, can be reopened, never by itself. (threads-and-rooms Settled)
 - THR-7  [planned] Any member MAY make an audio room; its maker, the leader or a deputy MAY rename or delete it, only while it is empty. A person MUST be in one room at a time, and a second device takes over. (threads-and-rooms Rooms 1, 2, 6)
