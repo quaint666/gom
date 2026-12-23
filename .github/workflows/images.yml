@@ -196,25 +196,6 @@ jobs:
             "$TRIVY_IMAGE" image --input /image.tar --ignorefile /trivyignore.yaml \
             --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --no-progress --exit-code 1
 
-      # TEMPORARY proof, removed before review: the unpatched base image has three known CVEs.
-      - name: Proof that an expired exception blocks again
-        run: |
-          BASE=$(awk '/^FROM mcr.microsoft.com\/dotnet\/aspnet/ {print $2}' Dockerfile)
-          proof() {
-            printf 'vulnerabilities:\n' > "$RUNNER_TEMP/proof.yaml"
-            for id in CVE-2026-124747 CVE-2026-140044 CVE-2026-38754; do
-              printf '  - id: %s\n    statement: proof\n    expired_at: %s\n' "$id" "$1" >> "$RUNNER_TEMP/proof.yaml"
-            done
-            CODE=0
-            docker run --rm -v "$RUNNER_TEMP/proof.yaml:/trivyignore.yaml:ro" "$TRIVY_IMAGE" image --ignorefile /trivyignore.yaml \
-              --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --no-progress --exit-code 1 "$BASE" || CODE=$?
-            echo "proof: expired_at $1 gave exit code $CODE"
-          }
-          proof 2099-01-01
-          [ "$CODE" = 0 ]
-          proof 2020-01-01
-          [ "$CODE" = 1 ]
-
       - name: Log in and push the image (main only)
         if: github.ref == 'refs/heads/main'
         env:
