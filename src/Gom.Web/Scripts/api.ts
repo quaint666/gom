@@ -184,7 +184,7 @@ export interface Api {
   setUpKeys(body: NewKeys): Promise<Result<void>>;
   joinDevice(id: string, body: { accountKey: string; publicKey: string; certificate: string }): Promise<Result<void>>;
   startOverKeys(body: NewKeys & { password: string }): Promise<Result<void>>;
-  newBackup(body: { password: string; wrappedKey: string; data: string; version: number }): Promise<Result<void>>;
+  newBackup(body: { password: string; accountKey: string; wrappedKey: string; data: string; version: number }): Promise<Result<void>>;
   peekInvite(token: string): Promise<Result<{ invitedBy: string }>>;
   /** The new account; `group`: the group the invite put them in, if any. */
   join(token: string, body: JoinBody): Promise<Result<User & { group?: string | null }>>;

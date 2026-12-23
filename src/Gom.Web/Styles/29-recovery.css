@@ -1,0 +1,7 @@
+/* The recovery key (view/recovery.tsx): sixteen groups in four columns, and the two ways to take it side by side. */
+.recovery { display: grid; grid-template-columns: repeat(4, auto); justify-content: center; gap: 8px 14px; margin: 0; padding: 4px 0; font: 600 18px/1.4 ui-monospace, monospace; letter-spacing: .06em; user-select: all; }
+.actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.actions .btn { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+/* Settings' encryption boxes are sage, so they stand apart from the page (H 2026-12-23). */
+.tinted { display: flex; flex-direction: column; gap: 14px; }
+.tinted .card { background: var(--tint); border-color: transparent; }

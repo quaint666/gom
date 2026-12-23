@@ -1,92 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Failure, Result } from '../Scripts/api.js';
-import { beginReplaceKey, beginSetup, beginStartOver, checkKey, keyState, restore, type KeyDeps, type KeysApi } from '../Scripts/keys/flow.js';
-import type { Kept, KeyStore } from '../Scripts/keys/store.js';
-
-const user = 'u-1';
-const ok = <T>(data: T): Result<T> => ({ ok: true, data });
-const no = (error: Failure['error'], status = 409): Failure => ({ ok: false, status, error });
-
-/** The server's rules as far as the page leans on them, and everything it was sent. */
-function server() {
-  let accountKey: string | null = null;
-  let backup: { wrappedKey: string; data: string; version: number; updatedAt: string } | null = null;
-  const devices = new Map<string, { bound: boolean; removed: boolean }>();
-  const sent: { call: string; body: unknown }[] = [];
-  let down = false;
-  let lose = false;
-  const answer = <T>(result: Result<T>): Promise<Result<T>> => Promise.resolve(lose ? (lose = false, no('network', 0)) : result);
-  const store = (body: { accountKey: string; wrappedKey: string; data: string; device: { id: string } }, version: number) => {
-    accountKey = body.accountKey;
-    backup = { wrappedKey: body.wrappedKey, data: body.data, version, updatedAt: '2026-12-23T00:00:00Z' };
-    devices.set(body.device.id, { bound: true, removed: false });
-  };
-  let first = '';
-  const api: KeysApi = {
-    keys: (device) => {
-      if (down) return Promise.resolve(no('network', 0));
-      const found = device === undefined ? undefined : devices.get(device);
-      return Promise.resolve(ok({ accountKey, backup, device: found === undefined ? 'unknown' : found.removed ? 'removed' : found.bound ? 'known' : 'unbound' }));
-    },
-    setUpKeys: (body) => {
-      sent.push({ call: 'setUp', body });
-      if (down) return Promise.resolve(no('network', 0));
-      if (accountKey !== null) return answer(JSON.stringify(body) === first ? ok(undefined) : no('keys_exist'));
-      first = JSON.stringify(body);
-      store(body, 1);
-      return answer(ok(undefined));
-    },
-    joinDevice: (id, body) => {
-      sent.push({ call: 'join', body });
-      if (body.accountKey !== accountKey) return answer(no('keys_changed'));
-      if (devices.get(id)?.removed) return answer(no('device_removed'));
-      devices.set(id, { bound: true, removed: false });
-      return answer(ok(undefined));
-    },
-    startOverKeys: (body) => {
-      sent.push({ call: 'startOver', body });
-      if (body.password !== 'right') return answer(no('wrong_password', 400));
-      devices.clear();
-      store(body, (backup?.version ?? 0) + 1);
-      return answer(ok(undefined));
-    },
-    newBackup: (body) => {
-      sent.push({ call: 'newBackup', body });
-      if (body.password !== 'right') return answer(no('wrong_password', 400));
-      if (body.version !== backup!.version) return answer(no('backup_changed'));
-      backup = { ...backup!, wrappedKey: body.wrappedKey, data: body.data, version: body.version + 1 };
-      return answer(ok(undefined));
-    },
-  };
-  return {
-    api, sent, devices,
-    goDown: (yes: boolean) => { down = yes; },
-    /** The next write is done, and its answer lost on the way. */
-    loseAnswer: () => { lose = true; },
-    get accountKey() { return accountKey; },
-  };
-}
-
-/** One browser's storage. */
-function browser() {
-  const kept = new Map<string, Kept>();
-  const store: KeyStore = {
-    load: (id) => Promise.resolve(kept.get(id) ?? null),
-    save: (value) => { kept.set(value.userId, structuredClone(value)); return Promise.resolve(); },
-    wipe: (id) => { kept.delete(id); return Promise.resolve(); },
-  };
-  return { store, kept };
-}
-
-const on = (s: ReturnType<typeof server>, b = browser()): KeyDeps & { kept: Map<string, Kept> } => ({ api: s.api, store: b.store, kept: b.kept });
-
-/** A person set up on one browser, and the recovery key they were shown. */
-async function set(s: ReturnType<typeof server>) {
-  const first = on(s);
-  const setup = beginSetup(first, user);
-  expect((await setup.finish()).ok).toBe(true);
-  return { first, recoveryKey: setup.recoveryKey };
-}
+import { beginReplaceKey, beginSetup, beginStartOver, checkKey, keyState, restore, type KeyDeps } from '../Scripts/keys/flow.js';
+import { browser, on, server, set, user } from './keys-fake.js';
 
 describe('the keys on a device', () => {
   it('E2E-13: a person without keys sets them up, and is then ready', async () => {
@@ -238,4 +152,65 @@ describe('the keys on a device', () => {
     expect(everything).not.toContain(recoveryKey);
     expect(everything).not.toContain(recoveryKey.replaceAll('-', ''));
   });
+
+  it('E2E-17: a device whose keys were replaced elsewhere cannot make a new recovery key, and breaks nothing', async () => {
+    const s = server();
+    const { first } = await set(s);
+    const other = on(s);
+    const over = beginStartOver(other, user);
+    expect((await over.finish('right')).ok).toBe(true);
+    const sent = s.sent.length;
+    expect(await beginReplaceKey(first, user)).toMatchObject({ ok: false, error: 'keys_changed' });
+    expect(s.sent).toHaveLength(sent);
+    expect(await checkKey(other, user, over.recoveryKey)).toBe(true);
+  });
+
+  it('E2E-17: keys replaced between showing the new key and sending it are refused', async () => {
+    const s = server();
+    const { first } = await set(s);
+    const replace = await beginReplaceKey(first, user);
+    if (!('finish' in replace)) throw new Error('no keys here');
+    const over = beginStartOver(on(s), user);
+    await over.finish('right');
+    expect(await replace.finish('right')).toMatchObject({ ok: false, error: 'keys_changed' });
+    expect(await checkKey(first, user, over.recoveryKey)).toBe(true);
+  });
+
+  it('E2E-17: a new key whose answer was lost succeeds when sent again', async () => {
+    const s = server();
+    const { first } = await set(s);
+    const replace = await beginReplaceKey(first, user);
+    if (!('finish' in replace)) throw new Error('no keys here');
+    s.loseAnswer();
+    expect((await replace.finish('right')).ok).toBe(false);
+    expect((await replace.finish('right')).ok).toBe(true);
+    expect(await checkKey(first, user, replace.recoveryKey)).toBe(true);
+  });
+
+  it('E2E-14: two tabs of one browser setting up: the second leaves the first\'s keys alone', async () => {
+    const s = server();
+    const shared = browser();
+    const [a, b] = [on(s, shared), on(s, shared)];
+    const [one, two] = [beginSetup(a, user), beginSetup(b, user)];
+    expect((await one.finish()).ok).toBe(true);
+    expect(await two.finish()).toMatchObject({ ok: false, error: 'keys_exist' });
+    expect(await keyState(b, user)).toBe('ready');
+  });
+
+  it('E2E-14: a server that offers another account key than the backup\'s own is refused', async () => {
+    const s = server();
+    const { recoveryKey } = await set(s);
+    s.tamper(btoa('x'.repeat(32)));
+    const second = on(s);
+    expect(await restore(second, user, recoveryKey)).toMatchObject({ ok: false, error: 'keys_changed' });
+    expect(second.kept.size).toBe(0);
+  });
+
+  // no requirement: a store that cannot be written is said, not left hanging
+  it('says when this browser cannot write keys, before showing a recovery key', async () => {
+    const s = server();
+    const me: KeyDeps = { api: s.api, store: { load: () => Promise.resolve(null), save: () => Promise.reject(new Error('full')), wipe: () => Promise.reject(new Error('full')) } };
+    expect(await keyState(me, user)).toBe('unavailable');
+  });
+
 });

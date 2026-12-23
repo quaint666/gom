@@ -15,6 +15,8 @@ import { helpDevice, mountHelp } from './pages/help.js';
 import { linuxAppPage } from './pkgsite.js';
 import { mountWhatsNew } from './pages/whatsnew.js';
 import { mountSettings } from './pages/settings.js';
+import { gateChats, type Encryption } from './keys-gate.js';
+import { createKeyStore } from './keys/store.js';
 import { takesCallsHere } from './calls/here.js';
 import { appPort, createAppPusher, type AppPusher } from './app.js';
 import { createDesktop, desktopPort } from './desktop.js';
@@ -74,6 +76,8 @@ document.body.append(updateBar);
 const ownScript = new URL(import.meta.url).pathname;
 /** True while a reload would lose something on this page; the chat page hands over its own question (holdReload). */
 let pageBusy = (): boolean => false;
+/** True while a new recovery key is on screen: a reload would replace it. */
+let keyShown = false;
 /** A field being filled in: focused and not empty. The message field does not count: its words are kept across a reload. */
 const fieldInUse = (): boolean => {
   const el = document.activeElement;
@@ -93,7 +97,7 @@ const updates = watchForUpdate({
   onShown: (fn) => { document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') fn(); }); },
   onHidden: (fn) => { document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') fn(); }); },
   visible: () => document.visibilityState === 'visible',
-  busy: () => pageBusy() || fieldInUse(),
+  busy: () => keyShown || pageBusy() || fieldInUse(),
   announce: (must) => showUpdateBar(updateBar, () => location.reload(), must),
   reload: () => location.reload(),
   reloadedAt: {
@@ -264,8 +268,16 @@ const chatDeps = (): ChatDeps => ({
   holdReload: (busy) => { pageBusy = busy; },
 });
 
+/** Encryption's keys, only where it is switched on: keys.js is at the address on the page, as the video converter's is. */
+const encryption: Encryption | undefined = limits().encryption ? {
+  store: createKeyStore(),
+  load: async () => await import(document.body.dataset['keysScript']!) as typeof import('./keys/index.js'),
+  inApp: port !== undefined,
+  showing: (on) => { keyShown = on; },
+} : undefined;
+
 const mountHome = (el: HTMLElement): void => {
-  mountChat(el, api, go, chatDeps());
+  gateChats(el, encryption, api, go, (into) => mountChat(into, api, go, chatDeps()));
   // Pull the list down on a phone to reload. Only the chat page's own question decides (not a focused field: the search box
   // being filled in is no reason to refuse a pull the person asked for).
   const pullHost = document.createElement('div');
@@ -273,13 +285,13 @@ const mountHome = (el: HTMLElement): void => {
   attachPull({
     area: el, host: pullHost,
     canStart: (target) => canPullList(target, el, (e) => getComputedStyle(e).display !== 'none'),
-    busy: () => pageBusy(),
+    busy: () => keyShown || pageBusy(),
     reload: () => location.reload(),
     later: (fn, ms) => { window.setTimeout(fn, ms); },
   });
 };
 const mountSettingsHere = (el: HTMLElement): void => {
-  mountSettings(el, api, go, installer, pusher, { path: () => location.pathname, push: (path) => history.pushState(null, '', path), replace: (path) => history.replaceState(null, '', path), onPop: (callback) => addEventListener('popstate', callback) }, { version: document.body.dataset['version'] || null, appVersion: () => appPusher?.appVersion() ?? desktop?.appVersion() ?? null, source: document.body.dataset['source'] ?? '', ...(desktop !== undefined && document.body.dataset['source'] ? { releases: linuxAppPage(document.body.dataset['source']) } : {}), reload: () => { void reloadFresh(); } }, browserCanCall, desktop);
+  mountSettings(el, api, go, installer, pusher, { path: () => location.pathname, push: (path) => history.pushState(null, '', path), replace: (path) => history.replaceState(null, '', path), onPop: (callback) => addEventListener('popstate', callback) }, { version: document.body.dataset['version'] || null, appVersion: () => appPusher?.appVersion() ?? desktop?.appVersion() ?? null, source: document.body.dataset['source'] ?? '', ...(desktop !== undefined && document.body.dataset['source'] ? { releases: linuxAppPage(document.body.dataset['source']) } : {}), reload: () => { void reloadFresh(); } }, browserCanCall, desktop, encryption);
 };
 
 if (root && SHELL_PAGES.includes(document.body.dataset['page'] ?? '')) {

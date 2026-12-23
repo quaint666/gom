@@ -2,6 +2,8 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Api, Failure, User } from '../api.js';
 import type { Desktop } from '../desktop.js';
 import { rememberAppCalls } from '../calls/here.js';
+import type { Encryption } from '../keys-gate.js';
+import { EncryptionPart } from '../settings/encryption.js';
 import type { Installer } from '../install.js';
 import type { Pusher } from '../push.js';
 import { say } from '../say.js';
@@ -31,17 +33,17 @@ export interface SettingsNav { path(): string; push(path: string): void; replace
 /**
  * `browserCalls`: this is a browser that can take calls (not the app, which rings natively), so Settings offers the switch for it.
  */
-export function mountSettings(root: HTMLElement, api: Api, go: (path: string) => void, installer?: Installer, pusher?: Pusher, nav?: SettingsNav, app?: AppReload, browserCalls = false, desktop?: Desktop): void {
-  mountView(root, <Settings root={root} api={api} go={go} installer={installer} pusher={pusher} nav={nav} app={app} browserCalls={browserCalls} desktop={desktop} />);
+export function mountSettings(root: HTMLElement, api: Api, go: (path: string) => void, installer?: Installer, pusher?: Pusher, nav?: SettingsNav, app?: AppReload, browserCalls = false, desktop?: Desktop, encryption?: Encryption): void {
+  mountView(root, <Settings root={root} api={api} go={go} installer={installer} pusher={pusher} nav={nav} app={app} browserCalls={browserCalls} desktop={desktop} encryption={encryption} />);
 }
 
-interface SettingsProps { root: HTMLElement; api: Api; go: (path: string) => void; installer?: Installer | undefined; pusher?: Pusher | undefined; nav?: SettingsNav | undefined; app?: AppReload | undefined; browserCalls: boolean; desktop?: Desktop | undefined }
+interface SettingsProps { root: HTMLElement; api: Api; go: (path: string) => void; installer?: Installer | undefined; pusher?: Pusher | undefined; nav?: SettingsNav | undefined; app?: AppReload | undefined; browserCalls: boolean; desktop?: Desktop | undefined; encryption?: Encryption | undefined }
 
 /** The parts, each in the DOM and shown only when it is the one open (the owner's two are mounted when opened). */
 const Part = ({ s, open, children }: { s: Section; open: Section; children?: preact.ComponentChildren }) =>
   <section class="part" data-part={s} aria-label={titleOf(s)} hidden={open !== s}>{children}</section>;
 
-function Settings({ root, api, go, installer, pusher, nav, app, browserCalls, desktop }: SettingsProps) {
+function Settings({ root, api, go, installer, pusher, nav, app, browserCalls, desktop, encryption }: SettingsProps) {
   const [store] = useState(() => createStore(nav?.path() ?? '/settings'));
   const action = useBusy();
   const [, redraw] = useState(0);
@@ -58,12 +60,12 @@ function Settings({ root, api, go, installer, pusher, nav, app, browserCalls, de
 
   /** Signed out meanwhile: to sign in, then back to this same part. */
   const signIn = () => { const s = store.section.value; go(`/sign-in?next=${encodeURIComponent(s === null ? '/settings' : `/settings/${s}`)}`); };
-  const ctx: SettingsContext = { api, go, store, busy: action.busy, start: action.start, stop: action.stop, signIn, pusher, desktop, installer, browserCalls };
+  const ctx: SettingsContext = { api, go, store, busy: action.busy, start: action.start, stop: action.stop, signIn, pusher, desktop, installer, browserCalls, encryption };
 
   /** A member at an owner's part (an old link, say) gets the menu: the part would only show refusals. */
   const guard = (): void => {
     const s = store.section.value; const u = store.user.value;
-    if (s !== null && OWNER_ONLY.includes(s) && u !== null && !u.isOwner) { nav?.replace('/settings'); store.section.value = null; }
+    if ((s === 'encryption' && encryption === undefined) || (s !== null && OWNER_ONLY.includes(s) && u !== null && !u.isOwner)) { nav?.replace('/settings'); store.section.value = null; }
   };
 
   async function loadMyPacks(): Promise<void> {
@@ -99,7 +101,10 @@ function Settings({ root, api, go, installer, pusher, nav, app, browserCalls, de
 
   async function signOut(): Promise<void> {
     const result = await api.signOut();
-    if (result.ok || result.error === 'unauthorized') go('/sign-in'); else store.error.value = result;
+    if (!result.ok && result.error !== 'unauthorized') { store.error.value = result; return; }
+    const me = store.user.value;
+    if (me !== null) await encryption?.store.wipe(me.id).catch(() => undefined);
+    go('/sign-in');
   }
 
   useOnce(() => {
@@ -158,6 +163,7 @@ function Settings({ root, api, go, installer, pusher, nav, app, browserCalls, de
                 <Part s="mystickers" open={openPart}>{openPart === 'mystickers'
                   ? <Embed mount={(el) => mountMyStickers(el, api, { pack: new URLSearchParams(location.search).get('pack'), changed: () => void loadMyPacks() })} /> : null}</Part>
                 <Part s="account" open={openPart}><AccountPart u={user} /></Part>
+                {encryption === undefined ? null : <Part s="encryption" open={openPart}>{openPart === 'encryption' ? <EncryptionPart u={user} /> : null}</Part>}
                 {user.isOwner ? OWNER_ONLY.map((s) => (
                   <Part key={s} s={s} open={openPart}>{openPart === s
                     ? <Embed mount={(el) => { if (isOwnerPart(s)) mountOwner(el, api, go, location.origin, s, () => void loadCounts()); else mountStorage(el, api, go); }} /> : null}</Part>

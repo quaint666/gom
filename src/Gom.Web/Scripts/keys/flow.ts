@@ -3,7 +3,7 @@
  * check or replace the recovery key. The screens call these; nothing here draws. A secret never goes to the server.
  */
 import type { Api, Failure, Result } from '../api.js';
-import { certify, fromBase64, newIdentity, open, seal, toBase64, type Identity } from './crypto.js';
+import { certify, fits, fromBase64, newIdentity, open, publicOf, seal, toBase64, type Identity } from './crypto.js';
 import { newRecoveryKey, parseRecoveryKey } from './recovery.js';
 import type { KeyStore } from './store.js';
 
@@ -17,7 +17,9 @@ export type KeyState = 'ready' | 'setup' | 'enter' | 'unavailable' | Failure;
 /** A step with a new recovery key to show first; `finish` sends it once the person has saved it, and may be tried again. */
 export interface NewKey<Args extends unknown[]> { recoveryKey: string; finish(...args: Args): Promise<Result<void>> }
 
-const done: Result<void> = { ok: true, data: undefined };
+/** One tab at a time where the browser can say so, as they share one storage. */
+const alone = <T>(run: () => Promise<T>): Promise<T> =>
+  navigator.locks === undefined ? run() : navigator.locks.request('gom-keys', run) as Promise<T>;
 /** The server's answers that mean what is kept here is no longer this person's. */
 const STALE: ReadonlySet<string> = new Set(['keys_exist', 'keys_changed', 'device_removed']);
 
@@ -34,9 +36,13 @@ async function body(userId: string, me: Identity, recoveryKey: string): Promise<
   };
 }
 
-export async function keyState({ api, store }: KeyDeps, userId: string): Promise<KeyState> {
-  let kept;
-  try { kept = await store.load(userId); } catch { return 'unavailable'; }
+export function keyState(deps: KeyDeps, userId: string): Promise<KeyState> {
+  // Anything thrown here is the browser's storage: the server's answers come back as values.
+  return alone(() => stateOf(deps, userId)).catch(() => 'unavailable' as const);
+}
+
+async function stateOf({ api, store }: KeyDeps, userId: string): Promise<KeyState> {
+  const kept = await store.load(userId);
 
   if (kept?.pending !== undefined) {
     const sent = await api.setUpKeys(kept.pending);
@@ -66,14 +72,17 @@ export function beginSetup({ api, store }: KeyDeps, userId: string): NewKey<[]> 
   let pending: SetUpBody | null = null;
   return {
     recoveryKey,
-    async finish() {
+    finish: () => alone(async () => {
+      // Another tab set up meanwhile: its keys are left as they are.
+      const kept = await store.load(userId);
+      if (kept !== null && kept.identity.deviceId !== identity.deviceId) return { ok: false, status: 409, error: 'keys_exist' };
       pending ??= await body(userId, identity, recoveryKey);
       await store.save({ userId, identity, pending });
       const sent = await api.setUpKeys(pending);
       if (sent.ok) await store.save({ userId, identity });
       else if (STALE.has(sent.error)) await store.wipe(userId);
       return sent;
-    },
+    }),
   };
 }
 
@@ -103,6 +112,8 @@ export async function restore({ api, store }: KeyDeps, userId: string, typed: st
   if (accountKey === null || backup === null) return { ok: false, status: 409, error: 'no_keys' };
   const opened = await open(recovery, userId, { wrappedKey: fromBase64(backup.wrappedKey), data: fromBase64(backup.data) });
   if (opened === null) return 'wrong';
+  // The server's account key is what friends will compare: it must be the one this backup holds.
+  if (accountKey !== toBase64(publicOf(opened.accountSecret))) return { ok: false, status: 409, error: 'keys_changed' };
   const identity: Identity = { ...newIdentity(), ...opened, accountPublic: fromBase64(accountKey) };
   // Kept before it is sent: if the answer is lost, the next start joins with these same keys.
   await store.save({ userId, identity });
@@ -119,20 +130,22 @@ export async function checkKey({ api }: KeyDeps, userId: string, typed: string):
   return backup !== null && await open(recovery, userId, { wrappedKey: fromBase64(backup.wrappedKey), data: fromBase64(backup.data) }) !== null;
 }
 
-/** A new recovery key for the same keys: only the sealed backup key changes, so the rest of the backup is sent back as it is. */
+/**
+ * A new recovery key for the same keys: only the sealed backup key changes, so the rest of the backup is sent back as it is. Only
+ * from a device whose keys are still the person's, or the two halves would not match and nothing would open them.
+ */
 export async function beginReplaceKey({ api, store }: KeyDeps, userId: string): Promise<NewKey<[password: string]> | Failure> {
   const kept = await store.load(userId);
   const server = await api.keys(kept?.identity.deviceId);
   if (!server.ok) return server;
-  const { backup } = server.data;
-  if (kept === null || backup === null) return { ok: false, status: 409, error: 'no_keys' };
+  const { accountKey, backup, device } = server.data;
+  if (kept === null || backup === null || accountKey === null) return { ok: false, status: 409, error: 'no_keys' };
+  if (accountKey !== toBase64(kept.identity.accountPublic) || device !== 'known' || !await fits(kept.identity.backupKey, userId, fromBase64(backup.data)))
+    return { ok: false, status: 409, error: 'keys_changed' };
   const recoveryKey = newRecoveryKey();
   const sealed = await seal(parseRecoveryKey(recoveryKey)!, userId, kept.identity.backupKey, kept.identity.accountSecret);
   return {
     recoveryKey,
-    async finish(password) {
-      const sent = await api.newBackup({ password, wrappedKey: toBase64(sealed.wrappedKey), data: backup.data, version: backup.version });
-      return sent.ok ? done : sent;
-    },
+    finish: (password) => api.newBackup({ password, accountKey, wrappedKey: toBase64(sealed.wrappedKey), data: backup.data, version: backup.version }),
   };
 }
