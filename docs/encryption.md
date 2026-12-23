@@ -2,7 +2,8 @@
 
 Written 2026-12-05, before any code; section 10 added 2026-12-06 after the prototype. **Nothing here is built yet.** On 2026-12-06 H held
 phases 3 to 8 for one encryption session and one release after it; 2.0.0 is what was already on `main` (it has no encryption and no QR; H chose that number the same day). The
-QR scan was deferred to that session (section 5). On 2026-12-18 H changed the design: every chat is encrypted, with no switch. Claims are **[verified]** (seen in real output that day), **[inferred]**
+QR scan was deferred to that session (section 5). On 2026-12-18 H changed the design: every chat is encrypted, with no switch. On 2026-12-23: threads use their group's keys, the work is merged behind a
+server setting, the Linux app carries its own pages too, and the review is our own. Claims are **[verified]** (seen in real output that day), **[inferred]**
 (reasoned, not tried) or **[open]** (waits for the prototype or a later design). H agreed the design on 2026-12-05.
 
 ## 1. Why
@@ -14,7 +15,7 @@ a new phone a chore.
 | Threat | Protected | Not protected |
 |---|---|---|
 | Server stolen, database copied | what is said in chats from the change on | who, when, where, sizes, names, earlier messages, the announcement channel |
-| Cloudflare compromised, Android app | the same, once the app carries its own pages (phase 7) | passwords and sessions pass through Cloudflare |
+| Server or Cloudflare taken over, Android and Linux apps | the same, because the apps carry their own pages (phase 7) | passwords and sessions pass through Cloudflare |
 | Cloudflare compromised, browser | nothing reliable: it could change the page's code | said plainly in the app |
 
 Not goals: hiding who talks to whom; protecting an unlocked or infected device; encrypting the announcement channel.
@@ -39,6 +40,8 @@ Not goals: hiding who talks to whom; protecting an unlocked or infected device; 
 
 - A content key is derived from the MLS step (its exporter). Any change of members or devices makes a new step, so a new key.
 - A new person gets keys only from the step that added them. A person's own new device gets all of their keys.
+- A thread has no keys of its own: its messages use its group's content key, since its members are always the group's. The signature
+  names the thread, so a message cannot be moved between a thread and its group.
 - Every message is signed over: chat, sender, client id, kind, key number, revision (for edits) and the ciphertext.
 
 ## 4. Who may be added
@@ -106,11 +109,11 @@ the two devices are in one room. Scanning only inside Gom, the warning, the shor
 | Feature | In an encrypted chat |
 |---|---|
 | Text, edits, reactions, stickers, quotes | encrypted; the server keeps its rules (one reaction each, who may edit or take back) |
-| List preview, reply quotes | made on the device; the server can no longer cut them from the words |
+| List preview, reply quotes, pinned lines | made on the device; the server can no longer cut them from the words |
 | Pictures, video, voice, files | prepared and encrypted on the sender's device, in chunks, each file with its own key; name and size on screen travel inside the message; small versions made and encrypted there too |
 | Picture and video data | removed by the sender's device: a still picture redrawn (JPEG where the browser cannot write WebP, as Safari), a moving one cut as the server does now, a video stripped even when it cannot be converted. The server cannot check |
 | Limits, storage page, trims | by size, kind and age: the server is told the kind (picture, video, voice, file) but cannot check it |
-| Mentions | the ids stay readable so a mention can ring |
+| Mentions | the ids stay readable so a mention can ring, and the server still keeps only current members. That the name is written in the words is checked by the sender's device, so a changed client could ring a member without writing it |
 | Notifications | the words, opened on the device (below) |
 | Search | in the open chat, as now, but on the device: it fetches the history newest first, opens it and shows matches as they come. No stored index |
 | Forwarding out | allowed, with a warning; into an encrypted chat the file is encrypted again |
@@ -140,7 +143,8 @@ message is read by a strict reader that drops what it does not know.
 - **Server:** tables for account keys, devices, key packages, MLS steps and group information, and wrapped backups; messages gain
   ciphertext, key number, device and signature, with an empty body; link requests are held in memory. Search, previews and push words
   are left to earlier messages only.
-- **Page:** the MLS library; keys in IndexedDB, as non-extractable Web Crypto keys where the library allows **[open]**; scanning and
+- **Page:** the MLS library, loaded as a separate file (the main script is about 173 KB compressed against the build's limit of 175,000
+  bytes **[verified 2026-12-23, local build]**); keys in IndexedDB, as non-extractable Web Crypto keys where the library allows **[open]**; scanning and
   drawing QR codes (`qr` library lean **[open: not tried]**); `Permissions-Policy: camera=(self)`; `'wasm-unsafe-eval'` in the content
   policy if the library is WebAssembly **[inferred]**; `/privacy` rewritten.
 - **Android:** the camera permission (not required to install), granted to Gom's own pages only; content keys from the page, and
@@ -159,11 +163,33 @@ message is read by a strict reader that drops what it does not know.
 | 4 | encrypted one-to-one text, safety number, search on the device, notifications | two browsers talk; the database shows no words; a server-added device is refused |
 | 5 | files, voice, video, reactions, edits | the untrusted-content rules have tests |
 | 6 | groups | adds, removals and removed devices change the key |
-| 7 | the app carries its own pages; calls tied to chat keys | the app runs without page code from the server |
-| 8 | an outside review | its findings answered, before Gom calls this safe |
+| 7 | the Android and Linux apps carry their own pages; calls tied to chat keys | both apps run without page code from the server |
+| 8 | our own review, written as an attacker | its findings answered |
 
-Phases 3 to 8 are one encryption session and one release (H, 2026-12-06), after 2.0.0, whose number is chosen then (`docs/releases.md`: a minor if nobody must act, a major if someone must); nothing of them is released before. Phase 7 has its own design first: how bundled pages keep sessions and versions, and how the app's own call screen, which runs outside
-the web view, checks the other side's keys **[open]**. Until phase 7, app users are protected from a stolen server, not from Cloudflare.
+Phases 3 to 8 are one release (H, 2026-12-06), whose number is chosen then (`docs/releases.md`: a minor if nobody must act, a major
+if someone must). Threads are built after it.
+
+**Merged before it is released (H, 2026-12-23).** Small pull requests go into `main` behind one server setting, off by default. Staging
+turns it on; production stays off until the release, so a bug fix can still be released meanwhile.
+
+- Off, the server refuses the new requests and pages show nothing new.
+- Database changes run everywhere and only add, so they change nothing while it is off.
+- Turning it on is one-way: the server does not start with it off once an encrypted message exists.
+- It is removed after the release, since encryption has no switch.
+
+**Phase 7** covers the Android and Linux apps (H, 2026-12-23); a browser always takes its pages from the server. Both ways of answering
+the app's own page requests from inside it, keeping sign-in and notifications, are tried in a throwaway build first **[open: not
+tried]**. Its design then says:
+
+- how the server keeps serving older app versions, since bundled pages change only when the app is updated (a Linux package may wait
+  weeks);
+- how the Android app's own call screen, which runs outside the web view, checks the other side's keys.
+
+Trust then rests on what builds and signs the apps: the repository, Google Play's signing and the package signing key.
+
+**The review (H, 2026-12-23).** Nobody outside can review it, so we do: at least a tampered server adding a person or a device, a
+removed member or device reading on, replayed and reordered steps, and hostile decrypted content. It will miss what an expert would
+find, so the app and `/privacy` say it has not been independently reviewed.
 
 ## 10. The library, and what its youth costs (2026-12-06)
 
@@ -181,7 +207,7 @@ post-quantum suites; saved state 8 KB (30 KB with the hybrid key). OpenMLS has n
   MLKEM768X25519, which ts-mls 2.0.0 does not have, so moving off X-Wing is a real move (point 2) **[inferred]**. The signatures are Ed25519, which a quantum computer would break; only recorded traffic is
   protected. ts-mls also has ML-DSA suites for later.
 - **Young:** one main maintainer, no audit, nine advisories in 2026 (two high: a removed member could read on, and old keys were kept),
-  all but possibly one low-severity item fixed in 2.0.0 **[stated by its advisories; code not re-read]**. Phase 8 is the answer to this.
+  all fixed in 2.0.0, still the newest on 2026-12-23 **[stated by its advisories; code not re-read]**. Phase 8 does not replace an audit.
 
 What this changes in the design:
 
