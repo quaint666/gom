@@ -3,6 +3,9 @@
 @media (forced-colors: active) { .gate { display: none; } }
 /* The foot of the pages before sign-in (the mockup): the way to join under a hairline and set at the foot of the window, then the two small links on one line. */
 .page.door { min-block-size: 100dvh; }
+/* The Chats page never scrolls itself (20-shell.css), so what is drawn there instead of the chats scrolls on its own; "safe": a centred screen taller than the window starts at its top. */
+body[data-page="home"] .page:is(.door, .center) { box-sizing: border-box; block-size: 100dvh; min-block-size: 0; overflow-y: auto; justify-content: safe flex-start; }
+body[data-page="home"] .page.center { justify-content: safe center; }
 .door-foot { margin-block-start: auto; padding-block-start: 24px; display: flex; flex-direction: column; gap: 8px; }
 .door-foot .btn { inline-size: 100%; }
 /* The language choice at the foot of the pages before sign-in: the Settings switch, not stretched across a wide column. */
