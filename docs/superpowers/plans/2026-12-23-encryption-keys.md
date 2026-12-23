@@ -89,9 +89,9 @@ Added under "THR — Planned"; `[planned]` is removed by the task that builds th
 
 | Call | Body | Answers |
 |---|---|---|
-| `GET /api/keys?device={guid}` | | `{accountKey?, backup?: {wrappedKey, data, version, updatedAt}, device: "known"\|"removed"\|"unknown"}` |
+| `GET /api/keys?device={guid}` | | `{accountKey?, backup?: {wrappedKey, data, version, updatedAt}, device: "known"\|"unbound"\|"removed"\|"unknown"}` |
 | `PUT /api/keys` | `{accountKey, wrappedKey, data, device: {id, publicKey, certificate}}` | 204; same body again 204; else 409 `keys_exist` |
-| `PUT /api/keys/devices/{id}` | `{publicKey, certificate}` | 204 (adds, or binds to this session); 409 `device_removed`; 409 `no_keys`; another person's id 404 |
+| `PUT /api/keys/devices/{id}` | `{accountKey, publicKey, certificate}` | 204 (adds, or binds to this session); 409 `device_removed`; 409 `no_keys`; 409 `keys_changed`; another person's id 404 |
 | `PUT /api/keys/backup` | `{password, wrappedKey, data, version}` | 204 and version+1; 409 `backup_changed`; `wrong_password` |
 | `POST /api/keys/reset` | `{password, accountKey, wrappedKey, data, device}` | 204, replacing all three; `wrong_password` |
 
@@ -156,7 +156,7 @@ A wrong size or bad base64 is 400 `invalid_keys` (an existing code). New codes `
 - `restore(deps, userId, typed: string): Promise<'done' | 'wrong' | Failure>`
 - `startOver(deps, userId, password)`, `checkKey(deps, userId, typed)`, `replaceKey(deps, userId, password)`
 
-`finish` saves the identity as pending, then `PUT /api/keys`, then marks it saved; a retry sends the same identity. `keys_exist` wipes the pending one and yields `enter`. `device_removed` wipes and yields `enter`.
+`finish` saves the identity and the exact request body as pending, then `PUT /api/keys`, then marks it saved; a retry sends that stored body byte for byte and never shows a new recovery key (sealing again would differ, and be refused). A start that reads `unbound` joins the device before anything else. `keys_exist` wipes the pending one and yields `enter`. `device_removed` wipes and yields `enter`.
 
 - [ ] Write the failing tests with a fake API and a fake store, one per Review Focus 1–3, plus `E2E-14` (a wrong key sends nothing) and `E2E-18` (no request body holds the recovery key, backup key or a secret, in any encoding used).
 - [ ] Run: FAIL. Implement. PASS.

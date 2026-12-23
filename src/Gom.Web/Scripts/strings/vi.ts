@@ -76,6 +76,7 @@ export const vi = {
     invalidKeyData: 'Khóa mã hóa gửi lên không hợp lệ.',
     keysExist: 'Tài khoản này đã có khóa mã hóa. Hãy nhập khóa khôi phục.',
     noKeys: 'Tài khoản này chưa có khóa mã hóa.',
+    keysChanged: 'Khóa mã hóa của bạn đã được đặt lại trên thiết bị khác. Hãy nhập khóa khôi phục mới.',
     deviceRemoved: 'Thiết bị này đã bị gỡ. Hãy nhập lại khóa khôi phục.',
     backupChanged: 'Khóa khôi phục vừa được đổi trên thiết bị khác. Hãy thử lại.',
     cannotDisableOwner: 'Không thể khóa tài khoản của chủ Gom.',

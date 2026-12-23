@@ -1,8 +1,11 @@
 using System.Net;
 using System.Text.Json;
 using Gom.Web.Data;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Gom.Tests;
 
@@ -83,9 +86,9 @@ public class EncryptionSpecTests(EncryptionAppFixture app) : IClassFixture<Encry
         Assert.Equal(B64(32, 1), keys.GetProperty("accountKey").GetString());
         Assert.Equal(B64(60, 1), keys.GetProperty("backup").GetProperty("wrappedKey").GetString());
         Assert.Equal(B64(40, 1), keys.GetProperty("backup").GetProperty("data").GetString());
-        await Expect(HttpStatusCode.NoContent, null, HttpMethod.Put, $"/api/keys/devices/{second}", new { publicKey = B64(32, 3), certificate = B64(64, 3) }, cookie);
+        await Expect(HttpStatusCode.NoContent, null, HttpMethod.Put, $"/api/keys/devices/{second}", Again(3), cookie);
         Assert.Equal("known", (await Keys(cookie, second)).GetProperty("device").GetString());
-        Assert.Equal("known", (await Keys(cookie, first)).GetProperty("device").GetString());
+        Assert.Equal("unbound", (await Keys(cookie, first)).GetProperty("device").GetString());   // the other session's
     }
 
     [Fact]
@@ -103,7 +106,7 @@ public class EncryptionSpecTests(EncryptionAppFixture app) : IClassFixture<Encry
     public async Task A_device_cannot_be_added_before_the_keys_are_set_up()
     {
         var (_, cookie) = await app.Member();
-        await Expect(HttpStatusCode.Conflict, "no_keys", HttpMethod.Put, $"/api/keys/devices/{Guid.NewGuid()}", new { publicKey = B64(32, 1), certificate = B64(64, 1) }, cookie);
+        await Expect(HttpStatusCode.Conflict, "no_keys", HttpMethod.Put, $"/api/keys/devices/{Guid.NewGuid()}", Again(), cookie);
     }
 
     // no requirement: ownership check
@@ -113,7 +116,7 @@ public class EncryptionSpecTests(EncryptionAppFixture app) : IClassFixture<Encry
         var (_, _, theirs) = await Ready();
         var (_, mine, _) = await Ready();
         Assert.Equal("unknown", (await Keys(mine, theirs)).GetProperty("device").GetString());
-        await Expect(HttpStatusCode.NotFound, null, HttpMethod.Put, $"/api/keys/devices/{theirs}", new { publicKey = B64(32, 9), certificate = B64(64, 9) }, mine);
+        await Expect(HttpStatusCode.NotFound, null, HttpMethod.Put, $"/api/keys/devices/{theirs}", Again(9), mine);
         await using var db = app.Db.NewContext();
         Assert.Equal(1, (await db.Devices.SingleAsync(d => d.Id == theirs, Ct)).PublicKey[0]);
     }
@@ -171,7 +174,7 @@ public class EncryptionSpecTests(EncryptionAppFixture app) : IClassFixture<Encry
                 new { accountKey, wrappedKey = B64(60, 1), data = B64(40, 1), device = DeviceBody(Guid.NewGuid()) }, cookie);
     }
 
-    private static object Again(byte fill = 4) => new { publicKey = B64(32, fill), certificate = B64(64, fill) };
+    private static object Again(byte fill = 4) => new { accountKey = B64(32, 1), publicKey = B64(32, fill), certificate = B64(64, fill) };
 
     private async Task<Guid> SessionOfThis(string cookie)
     {
@@ -228,5 +231,121 @@ public class EncryptionSpecTests(EncryptionAppFixture app) : IClassFixture<Encry
         Assert.False(await db.Devices.AnyAsync(d => d.UserId == user.Id, Ct));
         Assert.False(await db.KeyBackups.AnyAsync(b => b.UserId == user.Id, Ct));
         Assert.True(await db.KeyBackups.AnyAsync(b => b.UserId == other.Id, Ct));
+    }
+
+    private static string State(JsonElement keys) => keys.GetProperty("device").GetString()!;
+
+    [Fact]
+    [Trait("Requirement", "E2E-14")]
+    public async Task A_setup_sent_again_with_a_different_backup_is_refused()
+    {
+        var (_, cookie, device) = await Ready();
+        var changed = new { accountKey = B64(32, 1), wrappedKey = B64(60, 8), data = B64(40, 1), device = DeviceBody(device, 1) };
+        await Expect(HttpStatusCode.Conflict, "keys_exist", HttpMethod.Put, "/api/keys", changed, cookie);
+        Assert.Equal(B64(60, 1), (await Keys(cookie, device)).GetProperty("backup").GetProperty("wrappedKey").GetString());
+    }
+
+    [Fact]
+    [Trait("Requirement", "E2E-15")]
+    public async Task A_setup_sent_again_after_signing_in_again_moves_the_device_to_that_session()
+    {
+        var (user, _, device) = await Ready();
+        var cookie = await app.SignIn(user.GomId);
+        await Expect(HttpStatusCode.NoContent, null, HttpMethod.Put, "/api/keys", Setup(device), cookie);
+        using (var r = await app.Call(HttpMethod.Delete, "/api/session", cookie: cookie)) Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
+        var after = await app.SignIn(user.GomId);
+        Assert.Equal("removed", State(await Keys(after, device)));
+        await Expect(HttpStatusCode.Conflict, "device_removed", HttpMethod.Put, "/api/keys", Setup(device), after);
+    }
+
+    [Fact]
+    [Trait("Requirement", "E2E-15")]
+    public async Task A_device_from_an_earlier_session_is_told_to_join_this_one()
+    {
+        var (user, _, device) = await Ready();
+        var cookie = await app.SignIn(user.GomId);
+        Assert.Equal("unbound", State(await Keys(cookie, device)));
+        await Expect(HttpStatusCode.NoContent, null, HttpMethod.Put, $"/api/keys/devices/{device}", Again(), cookie);
+        Assert.Equal("known", State(await Keys(cookie, device)));
+    }
+
+    [Fact]
+    [Trait("Requirement", "E2E-16")]
+    public async Task A_device_certified_under_keys_that_were_replaced_cannot_join()
+    {
+        var (_, cookie, old) = await Ready();
+        var reset = new { password = AppFixture.Password, accountKey = B64(32, 5), wrappedKey = B64(60, 5), data = B64(40, 5), device = DeviceBody(Guid.NewGuid(), 5) };
+        await Expect(HttpStatusCode.NoContent, null, HttpMethod.Post, "/api/keys/reset", reset, cookie);
+        await Expect(HttpStatusCode.Conflict, "keys_changed", HttpMethod.Put, $"/api/keys/devices/{old}", Again(), cookie);
+        Assert.Equal("unknown", State(await Keys(cookie, old)));
+    }
+
+    /// <summary>
+    /// Sends a request while this person's row is held, changes something as another request would, then lets it go on: what it
+    /// finds after waiting is what it must act on. It waits for the database to show the request waiting, not for a length of time.
+    /// </summary>
+    private async Task<HttpResponseMessage> WhileHeld(Guid user, Func<GomDbContext, Task> meanwhile, Func<Task<HttpResponseMessage>> request)
+    {
+        await using var db = app.Db.NewContext();
+        await using var tx = await db.Database.BeginTransactionAsync(Ct);
+        await Locks.Person(db, user, Ct);
+        var sent = request();
+        await using var watch = app.Db.NewContext();
+        while (!sent.IsCompleted && (await watch.Database.SqlQuery<int>($"SELECT count(*)::int AS \"Value\" FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'").ToListAsync(Ct))[0] == 0)
+            await Task.Yield();
+        Assert.False(sent.IsCompleted, "the request did not wait for the person's row");
+        await meanwhile(db);
+        await tx.CommitAsync(Ct);
+        return await sent;
+    }
+
+    [Fact]
+    [Trait("Requirement", "E2E-15")]
+    public async Task A_device_joining_as_its_session_ends_is_not_kept()
+    {
+        var (user, _, _) = await Ready();
+        var cookie = await app.SignIn(user.GomId);
+        var session = await SessionOfThis(cookie);
+        var device = Guid.NewGuid();
+        using var r = await WhileHeld(user.Id,
+            db => db.Sessions.Where(x => x.Id == session).ExecuteUpdateAsync(x => x.SetProperty(y => y.RevokedAt, (DateTimeOffset?)app.Clock.Now), Ct),
+            () => app.Call(HttpMethod.Put, $"/api/keys/devices/{device}", Again(), cookie));
+        Assert.Equal(HttpStatusCode.Unauthorized, r.StatusCode);
+        await using var after = app.Db.NewContext();
+        Assert.False(await after.Devices.AnyAsync(d => d.Id == device, Ct));
+    }
+
+    [Fact]
+    [Trait("Requirement", "E2E-19")]
+    public async Task A_setup_under_way_as_the_account_is_deleted_leaves_nothing()
+    {
+        var (user, cookie) = await app.Member();
+        using var r = await WhileHeld(user.Id,
+            db => db.Users.Where(u => u.Id == user.Id).ExecuteUpdateAsync(x => x.SetProperty(u => u.DeletedAt, (DateTimeOffset?)app.Clock.Now)
+                .SetProperty(u => u.DeletedBy, (Guid?)user.Id).SetProperty(u => u.DisabledAt, (DateTimeOffset?)app.Clock.Now), Ct),
+            () => app.Call(HttpMethod.Put, "/api/keys", Setup(Guid.NewGuid()), cookie));
+        Assert.Equal(HttpStatusCode.Unauthorized, r.StatusCode);
+        await using var after = app.Db.NewContext();
+        Assert.False(await after.AccountKeys.AnyAsync(k => k.UserId == user.Id, Ct));
+    }
+
+    [Fact]
+    [Trait("Requirement", "SEC-20")]
+    public void With_encryption_on_every_key_address_still_needs_a_signed_in_person()
+    {
+        var keys = app.Factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+            .Where(e => e.RoutePattern.RawText!.StartsWith("/api/keys", StringComparison.Ordinal)).ToList();
+        Assert.Equal(5, keys.Count);
+        Assert.All(keys, e => Assert.NotEmpty(e.Metadata.GetOrderedMetadata<IAuthorizeData>()));
+    }
+
+    [Fact]
+    [Trait("Requirement", "ACC-18")]
+    public async Task Someone_still_waiting_to_be_let_in_cannot_set_up_keys()
+    {
+        var (user, cookie) = await app.Member();
+        await using (var db = app.Db.NewContext())
+            await db.Users.Where(u => u.Id == user.Id).ExecuteUpdateAsync(x => x.SetProperty(u => u.RequestedAt, (DateTimeOffset?)app.Clock.Now), Ct);
+        await Expect(HttpStatusCode.Forbidden, "pending_approval", HttpMethod.Put, "/api/keys", Setup(Guid.NewGuid()), cookie);
     }
 }

@@ -73,6 +73,7 @@ export const en: Strings = {
     invalidKeyData: 'The encryption keys sent are not valid.',
     keysExist: 'This account already has encryption keys. Enter your recovery key.',
     noKeys: 'This account has no encryption keys yet.',
+    keysChanged: 'Your encryption keys were reset on another device. Enter the new recovery key.',
     deviceRemoved: 'This device was removed. Enter your recovery key again.',
     backupChanged: 'The recovery key was just changed on another device. Try again.',
     cannotDisableOwner: 'The owner\'s account cannot be locked.',

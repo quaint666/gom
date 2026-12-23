@@ -29,6 +29,7 @@ export function errorText(failure: Failure): string {
     case 'invalid_key_data': return say.errors.invalidKeyData;
     case 'keys_exist': return say.errors.keysExist;
     case 'no_keys': return say.errors.noKeys;
+    case 'keys_changed': return say.errors.keysChanged;
     case 'device_removed': return say.errors.deviceRemoved;
     case 'backup_changed': return say.errors.backupChanged;
     case 'cannot_disable_owner': return say.errors.cannotDisableOwner;
