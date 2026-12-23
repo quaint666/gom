@@ -52,7 +52,7 @@ Without the package source: download the `.deb` or `.rpm` from the [latest relea
 | Android | Kotlin 2.5 and Jetpack Compose around a WebView, Firebase Cloud Messaging, Android's call system (Telecom), WebRTC and OkHttp for calls, R8-shrunk release builds, minSdk 31; built by Gradle (AGP 9.5) on a build machine |
 | Linux | Electron 45 around the same pages, with a tray, notifications and a screen picker; packaged by electron-builder as a deb and an rpm, with an apt, dnf and pacman repository on GitHub Pages and an AUR package definition |
 | Calls and notifications | WebRTC with Cloudflare Realtime TURN, REST for the call steps; Web Push and Firebase Cloud Messaging for notifications (never retried, best effort) |
-| Build and checks | GitHub Actions: `tests` (TypeScript check, page tests, `dotnet test` against PostgreSQL 19), `images`, `android`, `desktop` (packages installed in clean Debian, Ubuntu, Fedora and Arch containers), `repo` (the apt, dnf and pacman repository), `codeql`; Dependabot weekly |
+| Build and checks | GitHub Actions: `tests` (TypeScript check, page tests, `dotnet test` against PostgreSQL 19), `images` (an upgrade check against the version in production, and an image scan), `android`, `desktop` (packages installed in clean Debian, Ubuntu, Fedora and Arch containers), `repo` (the apt, dnf and pacman repository), `codeql`; Dependabot weekly |
 | Where it runs | A container behind one or more reverse proxies, PostgreSQL 19 and a volume for uploads; everything environment-specific is configuration, and the repository holds none of it |
 
 ## Run it locally
