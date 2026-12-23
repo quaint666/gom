@@ -30,8 +30,8 @@ public sealed class OwnerSeeder(OwnerOptions options, PasswordService passwords,
         var gomId = options.GomId?.Trim().ToLowerInvariant();
         if (!GomId.IsValid(gomId))
             throw new InvalidOperationException("Owner__GomId is missing or not a valid Gom ID (lowercase letters, digits and underscore, 3 to 20 characters, not a reserved word).");
-        if (options.Password is null || PasswordPolicy.Check(options.Password) != PasswordProblem.None)
-            throw new InvalidOperationException("Owner__Password is missing or not allowed (10 to 128 characters and not a very common password).");
+        if (options.Password is null || PasswordPolicy.Check(options.Password, gomId!, twoStep: false) != PasswordProblem.None)
+            throw new InvalidOperationException("Owner__Password is missing or not allowed (15 to 128 characters, not a common or leaked password).");
 
         db.Users.Add(new User
         {

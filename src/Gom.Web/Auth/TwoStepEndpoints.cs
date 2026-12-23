@@ -58,6 +58,8 @@ public static class TwoStepEndpoints
         if (await MyPassword.Check(http, db, passwords, limiter, throttle, request.Password, ct) is { } refused) return refused;
         var row = await db.Users.Where(u => u.Id == me).Select(u => new { u.TwoStepKey, u.TwoStepLastStep }).SingleAsync(ct);
         if (row.TwoStepKey is null) return Results.NoContent();
+        // Without two-step the password is all there is, so it has to be long enough for that first.
+        if (PasswordPolicy.Length(request.Password) < PasswordPolicy.MinLength) return Results.BadRequest(new { error = "password_short_for_two_step_off" });
         if (keys.Open(row.TwoStepKey, me) is not { } key || !await Use(db, me, key, row.TwoStepLastStep, request.Code, clock.GetUtcNow(), ct)) return Results.BadRequest(new { error = "invalid_code" });
         await db.Users.Where(u => u.Id == me).ExecuteUpdateAsync(s => s.SetProperty(u => u.TwoStepKey, (byte[]?)null).SetProperty(u => u.TwoStepLastStep, 0L), ct);
         return Results.NoContent();

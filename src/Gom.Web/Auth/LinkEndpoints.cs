@@ -37,6 +37,7 @@ public static class LinkEndpoints
         {
             PasswordProblem.TooShort => "password_too_short",
             PasswordProblem.TooLong => "password_too_long",
+            PasswordProblem.HasName => "password_has_name",
             _ => "password_too_common",
         },
     });
@@ -170,7 +171,7 @@ public static class LinkEndpoints
         if (request.GomId is null || request.Password is null) return Results.BadRequest(new { error = "missing_fields" });
         var gomId = request.GomId.Trim().ToLowerInvariant();
         if (!GomId.IsValid(gomId)) return Results.BadRequest(new { error = "invalid_gom_id" });
-        var problem = PasswordPolicy.Check(request.Password);
+        var problem = PasswordPolicy.Check(request.Password, gomId, twoStep: false);
         if (problem != PasswordProblem.None) return Rejected(problem);
         var displayName = DisplayName.Normalize(request.DisplayName, gomId);
         if (displayName is null) return Results.BadRequest(new { error = "invalid_display_name" });
@@ -237,7 +238,7 @@ public static class LinkEndpoints
         if (found is null) return InvalidLink();
 
         if (request.Password is null) return Results.BadRequest(new { error = "missing_fields" });
-        var problem = PasswordPolicy.Check(request.Password);
+        var problem = PasswordPolicy.Check(request.Password, found.GomId, twoStep: false);
         if (problem != PasswordProblem.None) return Rejected(problem);
 
         var password = request.Password;

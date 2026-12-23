@@ -81,6 +81,16 @@ public class OwnerSeederTests : IAsyncLifetime
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-5")]
+    public async Task An_owner_password_of_14_characters_stops_the_start()
+    {
+        await using var db = _database.NewContext();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Seeder("the_boss", "fourteen chars").SeedAsync(db, TestContext.Current.CancellationToken));
+        Assert.Equal(0, await db.Users.CountAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     [Trait("Requirement", "SEC-19")]
     public async Task The_log_does_not_name_the_owner_it_made()
     {

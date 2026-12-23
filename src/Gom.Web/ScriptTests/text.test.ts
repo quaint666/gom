@@ -6,7 +6,7 @@ import { fail } from './helpers.js';
 describe('errorText', () => {
   it.each([
     'invalid_credentials', 'too_many_attempts', 'id_taken', 'invalid_gom_id', 'password_too_short', 'password_too_long',
-    'password_too_common', 'invalid_display_name', 'missing_fields', 'network', 'server', 'invalid_endpoint', 'invalid_keys',
+    'password_too_common', 'password_has_name', 'password_short_for_two_step_off', 'password_too_short_two_step', 'invalid_display_name', 'missing_fields', 'network', 'server', 'invalid_endpoint', 'invalid_keys',
   ] as const)('UX-17: has its own Vietnamese sentence for %s', (code) => {
     const sentence = errorText(fail(code));
     expect(sentence).toContain(' '); // a sentence, not the code

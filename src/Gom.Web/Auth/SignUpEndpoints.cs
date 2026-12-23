@@ -68,7 +68,7 @@ public static class SignUpEndpoints
         if (request.GomId is null || request.Password is null) return Error(StatusCodes.Status400BadRequest, "missing_fields");
         var gomId = request.GomId.Trim().ToLowerInvariant();
         if (!GomId.IsValid(gomId)) return Error(StatusCodes.Status400BadRequest, "invalid_gom_id");
-        var problem = PasswordPolicy.Check(request.Password);
+        var problem = PasswordPolicy.Check(request.Password, gomId, twoStep: false);
         if (problem != PasswordProblem.None) return LinkEndpoints.Rejected(problem);
         var displayName = DisplayName.Normalize(request.DisplayName, gomId);
         if (displayName is null) return Error(StatusCodes.Status400BadRequest, "invalid_display_name");

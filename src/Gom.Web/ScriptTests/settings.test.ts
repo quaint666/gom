@@ -466,6 +466,22 @@ describe('settings: two-step sign-in', () => {
     card().dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
   };
 
+  it.each([[false, '15'], [true, '10']])('ACC-5: under a new password says how long it must be (two-step on: %s)', async (twoStep, least) => {
+    mountSettings(root, api({ me: vi.fn(async () => ok({ ...me, twoStep })) }), vi.fn(), undefined, undefined, fakeNav('/settings/account'));
+    await flush();
+    expect(text(root.querySelector('[data-part="account"] form[data-password]')!)).toContain(`Ít nhất ${least} ký tự`);
+  });
+
+  it('ACC-5: says to change the password first when two-step cannot be turned off with it', async () => {
+    const twoStepOff = vi.fn(async () => fail('password_short_for_two_step_off'));
+    mountSettings(root, api({ me: vi.fn(async () => ok({ ...me, twoStep: true })), twoStepOff }), vi.fn(), undefined, undefined, fakeNav('/settings/account'));
+    await flush();
+    fillCard('123456', 'twelve chars');
+    await flush();
+    expect(text(card())).toContain('đổi sang mật khẩu ít nhất 15 ký tự');
+    expect(card().dataset['twoStep']).toBe('on');
+  });
+
   it('ACC-11: explains it while off, then shows the QR code (open) and the key in fours on a computer, and turns on with a code and the password', async () => {
     const twoStepOn = vi.fn(async () => ok(undefined));
     mountSettings(root, api({ me: vi.fn(async () => ok({ ...me })), twoStepNew: vi.fn(async () => ok(key)), twoStepOn }), vi.fn(), undefined, undefined, fakeNav('/settings/account'));

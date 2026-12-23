@@ -96,6 +96,7 @@ public static class Pages
         pins = chat.MaxPins,
         nameChars = DisplayName.MaxLength,
         passwordMin = PasswordPolicy.MinLength,
+        passwordMinTwoStep = PasswordPolicy.MinLengthTwoStep,
         passwordMax = PasswordPolicy.MaxLength,
         gomIdMin = GomId.MinLength,
         gomIdMax = GomId.MaxLength,

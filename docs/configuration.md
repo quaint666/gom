@@ -6,7 +6,7 @@ Every value that depends on the environment comes from configuration, never from
 
 Two settings are needed to run at all: `ConnectionStrings__Default` (PostgreSQL 19) and `TwoStep__EncryptionKey` (below). A third is needed for anyone to do anything: `Auth__AllowedOrigins__0` (then `__1` and so on), each address people open Gom at, exactly as the browser writes it (`https://gom.example`, no path). Every request that changes something, and the socket, must come from one of them; with none, or a wrong one, signing in answers 403 `bad_origin`. The session cookie is `Secure`, so serve Gom over HTTPS (on your own machine Chrome and Firefox also take it from `http://127.0.0.1`).
 
-The first start needs an owner account: set `Owner__GomId` and `Owner__Password` (10 characters or more) once, on an empty database, then remove the password from the configuration. Apply the database migrations first (`dotnet dotnet-ef database update --project src/Gom.Web`); the app does not do it for you.
+The first start needs an owner account: set `Owner__GomId` and `Owner__Password` (15 characters or more) once, on an empty database, then remove the password from the configuration. Apply the database migrations first (`dotnet dotnet-ef database update --project src/Gom.Web`); the app does not do it for you.
 
 ## Metrics
 

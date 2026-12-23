@@ -92,6 +92,24 @@ public class TwoStepTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-5")]
+    public async Task It_cannot_be_turned_off_while_the_password_is_shorter_than_15()
+    {
+        var user = await app.AddUser(password: "twelve chars");
+        var cookie = await app.SignIn(user.GomId, "twelve chars");
+        var (key, bytes) = await NewKey(cookie);
+        using var on = await app.Call(HttpMethod.Put, "/api/me/two-step", new { key, code = CodeNow(bytes), password = "twelve chars" }, cookie);
+        Assert.Equal(HttpStatusCode.NoContent, on.StatusCode);
+        app.Clock.Advance(TimeSpan.FromSeconds(30));
+
+        using var off = await app.Call(HttpMethod.Post, "/api/me/two-step/off", new { code = CodeNow(bytes), password = "twelve chars" }, cookie);
+
+        Assert.Equal(HttpStatusCode.BadRequest, off.StatusCode);
+        Assert.Equal("password_short_for_two_step_off", await Error(off));
+        Assert.True(await IsOn(user.Id));
+    }
+
+    [Fact]
     [Trait("Requirement", "ACC-11")]
     public async Task Turning_it_on_takes_the_password_and_a_code_from_the_new_key_and_me_then_says_so()
     {

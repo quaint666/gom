@@ -35,40 +35,63 @@ public class GomIdTests
 
 public class PasswordPolicyTests
 {
-    [Fact]
-    [Trait("Requirement", "ACC-5")]
-    public void Accepts_a_long_enough_password_with_spaces() =>
-        Assert.Equal(PasswordProblem.None, PasswordPolicy.Check("bánh mì trứng 2026"));
+    private static PasswordProblem Check(string password, bool twoStep = false, string gomId = "minh") => PasswordPolicy.Check(password, gomId, twoStep);
 
     [Fact]
     [Trait("Requirement", "ACC-5")]
-    public void Rejects_fewer_than_10_characters() =>
-        Assert.Equal(PasswordProblem.TooShort, PasswordPolicy.Check("abcdefghi"));
+    public void Accepts_a_long_enough_password_with_spaces() => Assert.Equal(PasswordProblem.None, Check("bánh mì trứng 2026"));
+
+    [Theory]
+    [Trait("Requirement", "ACC-5")]
+    [InlineData(14, false, PasswordProblem.TooShort)]
+    [InlineData(15, false, PasswordProblem.None)]
+    [InlineData(9, true, PasswordProblem.TooShort)]
+    [InlineData(10, true, PasswordProblem.None)]
+    public void Needs_15_characters_or_10_with_two_step(int length, bool twoStep, PasswordProblem expected) =>
+        Assert.Equal(expected, Check("vqzkwjxhfnrtmpb"[..length], twoStep));
 
     [Fact]
     [Trait("Requirement", "ACC-5")]
     public void Counts_characters_not_bytes() =>
-        // 9 Vietnamese letters are 9 characters even though they take more than 9 bytes.
-        Assert.Equal(PasswordProblem.TooShort, PasswordPolicy.Check("ặặặặặặặặặ"));
+        // 14 Vietnamese letters are 14 characters even though they take more than 15 bytes.
+        Assert.Equal(PasswordProblem.TooShort, Check(new string('ặ', 14)));
 
     [Fact]
     [Trait("Requirement", "ACC-5")]
-    public void Rejects_more_than_128_characters() =>
-        Assert.Equal(PasswordProblem.TooLong, PasswordPolicy.Check(new string('x', 129)));
+    public void Rejects_more_than_128_characters() => Assert.Equal(PasswordProblem.TooLong, Check(new string('x', 129)));
 
     [Fact]
     [Trait("Requirement", "ACC-5")]
-    public void Accepts_exactly_128_characters() =>
-        Assert.Equal(PasswordProblem.None, PasswordPolicy.Check(new string('x', 128)));
+    public void Accepts_exactly_128_characters() => Assert.Equal(PasswordProblem.None, Check(new string('x', 128)));
 
     [Theory]
     [Trait("Requirement", "ACC-5")]
-    [InlineData("password123")]
-    [InlineData("PASSWORD123")]
-    [InlineData("1234567890")]
-    [InlineData("qwertyuiop")]
-    public void Rejects_very_common_passwords_in_any_case(string password) =>
-        Assert.Equal(PasswordProblem.TooCommon, PasswordPolicy.Check(password));
+    [InlineData("qwertyuiopasdfghjkl", false)]
+    [InlineData("QwertyUiopAsdfghjkl", false)]
+    [InlineData("manchesterunited", false)]
+    [InlineData("password123", true)]
+    [InlineData("vietnam2026", true)]
+    public void Rejects_common_and_leaked_passwords_in_any_case(string password, bool twoStep) =>
+        Assert.Equal(PasswordProblem.TooCommon, Check(password, twoStep));
+
+    [Fact]
+    [Trait("Requirement", "ACC-5")]
+    public void Knows_thousands_of_passwords() => Assert.True(PasswordPolicy.CommonCount >= 3000, $"{PasswordPolicy.CommonCount}");
+
+    [Theory]
+    [Trait("Requirement", "ACC-5")]
+    [InlineData("gom12345678901234")]
+    [InlineData("GOM-gom-gom-gom-2026")]
+    [InlineData("minh.minh.minh.2024")]
+    [InlineData("2026!!minhgom!!2026")]
+    public void Rejects_a_password_made_only_of_the_Gom_ID_or_gom(string password) => Assert.Equal(PasswordProblem.HasName, Check(password));
+
+    [Theory]
+    [Trait("Requirement", "ACC-5")]
+    [InlineData("gom nhà mình vui lắm")]
+    [InlineData("minh thích ăn phở bò")]
+    [InlineData("482915736028417395")]   // no name in it: not this rule's business
+    public void Allows_the_name_inside_a_longer_phrase(string password) => Assert.Equal(PasswordProblem.None, Check(password));
 }
 
 public class PasswordServiceTests

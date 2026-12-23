@@ -21,6 +21,9 @@ export function errorText(failure: Failure): string {
     case 'password_too_short': return say.errors.passwordTooShort(l.passwordMin);
     case 'password_too_long': return say.errors.passwordTooLong(l.passwordMax);
     case 'password_too_common': return say.errors.passwordTooCommon;
+    case 'password_has_name': return say.errors.passwordHasName;
+    case 'password_short_for_two_step_off': return say.errors.passwordShortForTwoStepOff(l.passwordMin);
+    case 'password_too_short_two_step': return say.errors.passwordTooShort(l.passwordMinTwoStep);
     case 'invalid_display_name': return say.errors.invalidDisplayName(l.nameChars);
     case 'wrong_password': return say.errors.wrongPassword;
     case 'code_required': return say.errors.codeRequired;
@@ -129,8 +132,8 @@ export function errorText(failure: Failure): string {
 /** Said when a message would carry more pictures and files than the server takes, by the server or by the page before it asks. */
 export const tooManyAttachments = (most: number): string => say.errors.tooManyAttachments(most);
 
-/** The hint under a new password. */
-export const passwordHint = (): string => say.common.passwordHint(limits().passwordMin);
+/** The hint under a new password: longer where the password is the only thing asked at sign-in. */
+export const passwordHint = (twoStep = false): string => say.common.passwordHint(twoStep ? limits().passwordMinTwoStep : limits().passwordMin);
 
 /** At most `chars` characters as a person counts them (a flag or a family emoji is one), with "…" when cut. */
 export function clip(text: string, chars: number): string {

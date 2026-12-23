@@ -18,7 +18,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - ACC-2  A Gom ID MUST be lowercase letters, digits and underscore, 3 to 20 characters, unique ignoring case, with reserved words refused. (D 2026-11-24)
 - ACC-3  A Gom ID MUST NOT change. (D 2026-11-24, R11)
 - ACC-4  A person MUST have a display name (a nickname) that defaults to the Gom ID and that they can change; others see the name, never the ID unless friends. (R11, D 2026-11-24)
-- ACC-5  A password MUST be at least 10 characters, at most about 128, with no composition rules and spaces allowed; the most common passwords MUST be refused. (D 2026-11-24)
+- ACC-5  A password MUST be at least 15 characters, or 10 for an account with two-step sign-in, and at most 128, with no composition rules and spaces allowed. Common and leaked passwords, and ones made only of the Gom ID or "gom" with digits and signs, MUST be refused. A password set before these rules MUST keep working. Two-step MUST NOT be turned off while the password is shorter than 15. (D 2026-11-24, H 2026-12-23)
 - ACC-6  Sign-in attempts MUST be slowed per Gom ID and per address and MUST NOT lock anyone out for good. An ID that does not exist MUST cost the same time as one that does. The page MUST say how long to wait. (D 2026-11-24, D 2026-11-25, H 2026-12-18)
 - ACC-7  The sign-in error MUST NOT say whether the Gom ID exists. (R10)
 - ACC-8  A session MUST be held on the server: the cookie carries a random token and the database only its hash. A person MUST be able to see and end their own other sessions. There MUST be no longest session by default: a device used at least every 30 days stays signed in. Sessions and links that ended MUST be deleted 30 days after. (D 2026-11-24, R11, D 2026-12-09)
