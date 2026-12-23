@@ -12,6 +12,7 @@
     "test:browser": "vitest run -c vitest.browser.config.mts"
   },
   "dependencies": {
+    "@noble/curves": "2.5.2",
     "@preact/signals": "2.12.0",
     "mediabunny": "1.66.8",
     "preact": "11.3.0"
