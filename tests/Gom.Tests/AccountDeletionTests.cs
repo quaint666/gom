@@ -13,7 +13,7 @@ public class AccountDeletionTests(AppFixture app) : IClassFixture<AppFixture>
 {
     private static readonly HttpMethod Get = HttpMethod.Get, Post = HttpMethod.Post, Put = HttpMethod.Put, Delete = HttpMethod.Delete;
 
-    private Task<HttpResponseMessage> DeleteMe(string cookie, string? gomId) => app.Call(Delete, "/api/me", new { gomId }, cookie);
+    private Task<HttpResponseMessage> DeleteMe(string cookie, string? gomId) => app.Call(Delete, "/api/me", new { gomId, password = AppFixture.Password }, cookie);
 
     private async Task<User> Row(Guid id)
     {
@@ -37,6 +37,21 @@ public class AccountDeletionTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     private string BlobPath(Guid id) { var name = id.ToString(); return Path.Combine(app.UploadsDir, name[..2], name); }
+
+    [Theory]
+    [Trait("Requirement", "ACC-13")]
+    [InlineData(null, "missing_fields")]
+    [InlineData("not my password at all", "wrong_password")]
+    public async Task Without_your_password_nothing_happens(string? password, string error)
+    {
+        var (a, ca) = await app.Member();
+
+        using var r = await app.Call(Delete, "/api/me", new { gomId = a.GomId, password }, ca);
+
+        Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+        Assert.Equal(error, (await AppFixture.Json(r)).GetProperty("error").GetString());
+        Assert.Null((await Row(a.Id)).DeletedAt);
+    }
 
     [Fact]
     [Trait("Requirement", "ACC-13")]

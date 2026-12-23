@@ -97,7 +97,7 @@ public class AccountSpecTests(AppFixture app) : IClassFixture<AppFixture>
     public async Task A_deleted_account_is_checked_against_the_dummy_hash_too()
     {
         var (user, cookie) = await app.Member();
-        using (var deleted = await app.Call(HttpMethod.Delete, "/api/me", new { gomId = user.GomId }, cookie)) Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+        using (var deleted = await app.Call(HttpMethod.Delete, "/api/me", new { gomId = user.GomId, password = AppFixture.Password }, cookie)) Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
         var passwords = new Counting();
         await using var factory = app.Factory.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
         {
@@ -117,7 +117,7 @@ public class AccountSpecTests(AppFixture app) : IClassFixture<AppFixture>
     public async Task The_Gom_ID_of_a_deleted_account_is_not_given_to_anyone_again()
     {
         var (gone, cookie) = await app.Member();
-        using (var deleted = await app.Call(HttpMethod.Delete, "/api/me", new { gomId = gone.GomId }, cookie)) Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+        using (var deleted = await app.Call(HttpMethod.Delete, "/api/me", new { gomId = gone.GomId, password = AppFixture.Password }, cookie)) Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
         var token = await app.NewInviteToken();
 
         using var again = await app.Call(HttpMethod.Post, $"/api/join/{token}", new { gomId = gone.GomId.ToUpperInvariant(), password = AppFixture.Password });

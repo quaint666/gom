@@ -186,12 +186,13 @@ describe('signing out and sessions', () => {
     const endSession = vi.fn().mockResolvedValueOnce(fail('server', 500)).mockResolvedValueOnce(ok(undefined));
     const a = mount('/settings/account', { endSession });
     await flush();
-    const endFirefox = () => [...root.querySelectorAll<HTMLButtonElement>('[data-part="account"] .list button')].find((b) => text(b.closest('li')!).includes('Firefox'))!.click();
-    endFirefox(); await flush();
-    expect(root.querySelector('[role="alert"]')).not.toBeNull();
+    await tap('[data-session="s2"] button');
+    fill(root, 'input[name="end-password"]', 'secret one');
+    submit('form[data-end-session]'); await flush();
+    expect(root.querySelector('[data-session="s2"] [role="alert"]')).not.toBeNull();
     const before = a.api.sessions.mock.calls.length;
-    endFirefox(); await flush();
-    expect(endSession).toHaveBeenLastCalledWith('s2');
+    submit('form[data-end-session]'); await flush();
+    expect(endSession).toHaveBeenLastCalledWith('s2', 'secret one');
     expect(a.api.sessions.mock.calls.length).toBe(before + 1);
   });
 
@@ -287,10 +288,12 @@ describe('deleting the account', () => {
     return a;
   };
   const type = (value: string) => fill(root, '#delete-confirm', value);
+  const password = () => fill(root, 'input[name="delete-password"]', 'secret one');
   const button = () => root.querySelector<HTMLButtonElement>('[data-delete-button]')!;
 
   it('ACC-13: the button works only once the person\'s own Gom ID is typed; "@" and capitals are forgiven, other text is not', async () => {
     await arm();
+    password();
     expect(button().disabled).toBe(true);
     for (const [typed, on] of [['mom', true], ['@Mom', true], ['  MOM ', true], ['mo', false], ['@@mom', false], ['mom2', false], ['', false]] as const) {
       type(typed); await flush();
@@ -301,9 +304,9 @@ describe('deleting the account', () => {
   it('ACC-13: deleting sends what was typed, trimmed, and goes to sign-in; a refusal is said and the button comes on again', async () => {
     const deleteAccount = vi.fn().mockResolvedValueOnce(fail('server', 500)).mockResolvedValueOnce(ok(undefined));
     const a = await arm({ deleteAccount });
-    type(' @mom '); await flush();
+    type(' @mom '); password(); await flush();
     submit('form[data-delete-account]'); await flush();
-    expect(deleteAccount).toHaveBeenLastCalledWith('@mom');
+    expect(deleteAccount).toHaveBeenLastCalledWith('@mom', 'secret one');
     expect(root.querySelector('[role="alert"]')).not.toBeNull();
     expect(button().disabled).toBe(false);
     submit('form[data-delete-account]'); await flush();

@@ -594,8 +594,8 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
         {
             "blocked" => await app.Call(Post, $"/api/blocks/{p.A.GomId}", cookie: p.CB),
             "locked" => await app.Call(Post, $"/api/users/{p.A.GomId}/disable", cookie: (await app.Owner()).Cookie),
-            "device removed" => await app.Call(Delete, $"/api/sessions/{(await app.SessionsOf(p.A.Id)).Single().Id}", cookie: await app.SignIn(p.A.GomId, userAgent: "Tablet")),
-            _ => await app.Call(Delete, "/api/me", new { gomId = p.A.GomId }, p.CA),
+            "device removed" => await app.Call(Delete, $"/api/sessions/{(await app.SessionsOf(p.A.Id)).Single().Id}", new { password = AppFixture.Password }, cookie: await app.SignIn(p.A.GomId, userAgent: "Tablet")),
+            _ => await app.Call(Delete, "/api/me", new { gomId = p.A.GomId, password = AppFixture.Password }, p.CA),
         };
         Assert.True(done.IsSuccessStatusCode, $"{how}: {done.StatusCode}");
         await Sweep();
@@ -664,9 +664,9 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
         var q = await Friends();
         var going = await Answered(q);
         using var survivor = await Connect(q.CB);
-        using (var r = await app.Call(Delete, "/api/me", new { gomId = q.A.GomId }, q.CA)) Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
+        using (var r = await app.Call(Delete, "/api/me", new { gomId = q.A.GomId, password = AppFixture.Password }, q.CA)) Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
         Assert.Equal("ended", (await CallFixture.NextCall(survivor)).GetProperty("kind").GetString());
-        using (var r = await app.Call(Delete, "/api/me", new { gomId = p.A.GomId }, p.CA)) Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
+        using (var r = await app.Call(Delete, "/api/me", new { gomId = p.A.GomId, password = AppFixture.Password }, p.CA)) Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
         await using var db = app.Db.NewContext();
         Assert.False(await db.Calls.AnyAsync(k => k.Id == id || k.Id == going, cancellationToken: TestContext.Current.CancellationToken));
         Assert.False(await db.Messages.AnyAsync(m => m.ConversationId == p.Chat && m.Notice == NoticeKind.Call, cancellationToken: TestContext.Current.CancellationToken));

@@ -497,11 +497,11 @@ describe('settings: deleting the account', () => {
   const api = (extra = {}, who = me) => fakeApi({ me: vi.fn(async () => ok(who)), sessions: vi.fn(async () => ok([])), ...extra });
   const button = () => root.querySelector<HTMLButtonElement>('[data-delete-button]')!;
 
-  it('ACC-13: sends DELETE /api/me with what was typed', async () => {
+  it('ACC-13: sends DELETE /api/me with what was typed and the password', async () => {
     const fetchFn = vi.fn(async () => new Response(null, { status: 204 }));
-    await createApi(fetchFn).deleteAccount('mom');
+    await createApi(fetchFn).deleteAccount('mom', 'secret one');
     const [url, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
-    expect([url, init.method, JSON.parse(init.body as string)]).toEqual(['/api/me', 'DELETE', { gomId: 'mom' }]);
+    expect([url, init.method, JSON.parse(init.body as string)]).toEqual(['/api/me', 'DELETE', { gomId: 'mom', password: 'secret one' }]);
   });
 
   it('ACC-13: is not offered to the owner', async () => {
@@ -510,7 +510,7 @@ describe('settings: deleting the account', () => {
     expect(root.querySelector('[data-delete-account]')).toBeNull();
   });
 
-  it('ACC-13: says what it does, and can be pressed only once the Gom ID is typed (an @ and capitals do not matter)', async () => {
+  it('ACC-13: says what it does, and can be pressed only once the Gom ID (an @ and capitals do not matter) and the password are typed', async () => {
     mountSettings(root, api(), vi.fn());
     await flush();
     const card = root.querySelector('[data-delete-account]')!;
@@ -522,6 +522,9 @@ describe('settings: deleting the account', () => {
     expect(button().disabled).toBe(true);
     fill(root, '#delete-confirm', ' @MOM ');
     await flush();
+    expect(button().disabled).toBe(true);
+    fill(root, 'input[name="delete-password"]', 'secret one');
+    await flush();
     expect(button().disabled).toBe(false);
   });
 
@@ -531,16 +534,18 @@ describe('settings: deleting the account', () => {
     mountSettings(root, api({ deleteAccount }), go);
     await flush();
     fill(root, '#delete-confirm', 'mom');
+    fill(root, 'input[name="delete-password"]', 'secret one');
     await flush();
     root.querySelector('[data-delete-account]')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     await flush();
-    expect(deleteAccount).toHaveBeenCalledWith('mom');
+    expect(deleteAccount).toHaveBeenCalledWith('mom', 'secret one');
     expect(go).toHaveBeenCalledWith('/sign-in');
 
     const go2 = vi.fn();
     mountSettings(root, api({ deleteAccount: vi.fn(async () => fail('confirm_mismatch', 400)) }), go2);
     await flush();
     fill(root, '#delete-confirm', 'mom');
+    fill(root, 'input[name="delete-password"]', 'secret one');
     await flush();
     root.querySelector('[data-delete-account]')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     await flush();

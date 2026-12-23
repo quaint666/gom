@@ -157,9 +157,20 @@ public static class AuthEndpoints
         return Results.Ok(rows);
     }
 
-    private static async Task<IResult> EndSession(Guid id, HttpContext http, GomDbContext db, TimeProvider clock, ConnectionRegistry sockets, CancellationToken ct)
+    public sealed record EndSessionRequest(string? Password);
+
+    // Ending another device needs the password, so a session left open or stolen cannot throw the person out of the rest. Ending the
+    // session in use is signing out and needs none.
+    private static async Task<IResult> EndSession(Guid id, [Microsoft.AspNetCore.Mvc.FromBody] EndSessionRequest? request, HttpContext http,
+        GomDbContext db, PasswordService passwords, HashLimiter limiter, SignInThrottle throttle, TimeProvider clock, ConnectionRegistry sockets,
+        CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
+        if (id != GomClaims.Session(http.User))
+        {
+            if (string.IsNullOrEmpty(request?.Password)) return Results.BadRequest(new { error = "missing_fields" });
+            if (await MyPassword.Check(http, db, passwords, limiter, throttle, clock, request.Password, ct) is { } refused) return refused;
+        }
         var now = clock.GetUtcNow();
         await using (var tx = await db.Database.BeginTransactionAsync(ct))
         {

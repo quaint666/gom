@@ -466,7 +466,7 @@ public class SignInLimitTests(AppFixture app) : IClassFixture<AppFixture>
         var (session, device) = await Known(user.GomId);
         await Fail(user.GomId, 1);
 
-        var deleted = await Call(HttpMethod.Delete, "/api/me", new { gomId = user.GomId }, session, device, Home);
+        var deleted = await Call(HttpMethod.Delete, "/api/me", new { gomId = user.GomId, password = AppFixture.Password }, session, device, Home);
 
         Assert.Equal(HttpStatusCode.NoContent, deleted.Status);
         await using var db = app.Db.NewContext();

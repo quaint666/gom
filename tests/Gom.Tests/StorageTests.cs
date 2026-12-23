@@ -110,7 +110,7 @@ public class StorageTests(AppFixture app) : IClassFixture<AppFixture>
         var pic = await Upload(group, ca, "d.jpg", TestImages.Jpeg(200, 100));
         await Send(group, ca, pic.Id);
         foreach (var (user, cookie) in new[] { (a, ca), (b, cb) })
-            (await app.Call(Delete, "/api/me", new { gomId = user.GomId }, cookie)).Dispose();
+            (await app.Call(Delete, "/api/me", new { gomId = user.GomId, password = AppFixture.Password }, cookie)).Dispose();
         Assert.Equal(0, GroupRow(await Storage(), group).GetProperty("members").GetInt32());
 
         var (_, co) = await app.Owner();

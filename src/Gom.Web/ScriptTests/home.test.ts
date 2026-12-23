@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountSettings } from '../Scripts/pages/settings.js';
-import { fail, fakeApi, flush, ok, text } from './helpers.js';
+import { errorText } from '../Scripts/text.js';
+import { fail, fakeApi, fill, flush, ok, text } from './helpers.js';
 
 let root: HTMLElement;
 beforeEach(() => { root = document.createElement('div'); document.body.replaceChildren(root); });
@@ -27,14 +28,46 @@ describe('settings page', () => {
     expect(rows[1]!.querySelector('button')).not.toBeNull();
   });
 
-  it('ACC-8: ends another session and reloads the list', async () => {
+  const row = () => root.querySelector('[data-session="s2"]')!;
+  const openRow = async () => { row().querySelector<HTMLButtonElement>('button')!.click(); await flush(); };
+  const send = async () => {
+    row().querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await flush();
+  };
+
+  it('ACC-8: asks for the password before ending another session, then ends it and reloads the list', async () => {
     const a = api();
     mountSettings(root, a, vi.fn());
     await flush();
-    root.querySelector<HTMLButtonElement>('[data-session="s2"] button')!.click();
-    await flush();
-    expect(a.endSession).toHaveBeenCalledWith('s2');
+    expect(row().querySelector('input[type="password"]')).toBeNull();
+    await openRow();
+    expect(a.endSession).not.toHaveBeenCalled();
+    fill(root, 'input[name="end-password"]', 'secret one');
+    await send();
+    expect(a.endSession).toHaveBeenCalledWith('s2', 'secret one');
     expect(a.sessions).toHaveBeenCalledTimes(2);
+  });
+
+  it('ACC-8: says a wrong password by that device, which stays listed', async () => {
+    const a = api({ endSession: vi.fn(async () => fail('wrong_password', 400)) });
+    mountSettings(root, a, vi.fn());
+    await flush();
+    await openRow();
+    fill(root, 'input[name="end-password"]', 'not it');
+    await send();
+    expect(text(row())).toContain(errorText(fail('wrong_password', 400)));
+    expect(a.sessions).toHaveBeenCalledTimes(1);
+  });
+
+  it('ACC-8: cancelling puts the password field away without ending anything', async () => {
+    const a = api();
+    mountSettings(root, a, vi.fn());
+    await flush();
+    await openRow();
+    row().querySelector<HTMLButtonElement>('button[data-end-cancel]')!.click();
+    await flush();
+    expect(row().querySelector('input[type="password"]')).toBeNull();
+    expect(a.endSession).not.toHaveBeenCalled();
   });
 
   it('ACC-1: signs out and goes to the sign-in page', async () => {

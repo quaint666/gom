@@ -12,17 +12,17 @@ namespace Gom.Web.Auth;
 /// Deleting your own account, as Zalo does it: the person is gone, what they said stays. The row is kept, emptied (a fixed name, no
 /// password, no picture) and switched off, so the messages, pictures and reactions in other people's conversations still have a
 /// sender and the Gom ID is never given to anyone else. Friendships, group places (with a notice; a leader's role passes on),
-/// waiting requests, unused links, uploads not in a message, devices and sign-ins go. Confirmed by typing your own Gom ID.
+/// waiting requests, unused links, uploads not in a message, devices and sign-ins go. Confirmed by typing your own Gom ID and your password.
 /// </summary>
 public static class AccountDeletion
 {
     /// <summary>The name a deleted account shows everywhere it still appears.</summary>
     public const string DeletedName = "Tài khoản đã xóa";
 
-    public sealed record DeleteRequest(string? GomId);
+    public sealed record DeleteRequest(string? GomId, string? Password);
 
-    internal static async Task<IResult> Delete([FromBody] DeleteRequest request, HttpContext http, GomDbContext db, TimeProvider clock, LiveDelivery live,
-        ConnectionRegistry sockets, IBlobStore blobs, Chat.CallRelay relay, CancellationToken ct)
+    internal static async Task<IResult> Delete([FromBody] DeleteRequest request, HttpContext http, GomDbContext db, PasswordService passwords,
+        HashLimiter limiter, SignInThrottle throttle, TimeProvider clock, LiveDelivery live, ConnectionRegistry sockets, IBlobStore blobs, Chat.CallRelay relay, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
         var gomId = http.User.FindFirst(GomClaims.GomId)!.Value;
@@ -30,6 +30,9 @@ public static class AccountDeletion
         if (http.User.FindFirst(GomClaims.IsOwner)!.Value == "true") return Error("owner_cannot_delete");
         var typed = (request.GomId ?? "").Trim().TrimStart('@').ToLowerInvariant();
         if (typed != gomId) return Error("confirm_mismatch");
+        // The Gom ID shows what is meant; the password shows who means it.
+        if (string.IsNullOrEmpty(request.Password)) return Error("missing_fields");
+        if (await MyPassword.Check(http, db, passwords, limiter, throttle, clock, request.Password, ct) is { } refused) return refused;
 
         var now = clock.GetUtcNow();
         List<Guid> files;

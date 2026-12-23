@@ -191,7 +191,7 @@ export interface Api {
   peekReset(token: string): Promise<Result<{ gomId: string; displayName: string }>>;
   reset(token: string, password: string): Promise<Result<User>>;
   sessions(): Promise<Result<SessionInfo[]>>;
-  endSession(id: string): Promise<Result<void>>;
+  endSession(id: string, password: string): Promise<Result<void>>;
   /** `days` 1 to 30 and `uses` 1 to 100 (0 for any number); without them the server's defaults. */
   createInvite(options?: { days: number; uses: number; group?: string }): Promise<Result<Issued>>;
   invites(): Promise<Result<Invite[]>>;
@@ -230,7 +230,7 @@ export interface Api {
   /** Lets devices that never signed in try the password again, after too many wrong tries closed it. */
   reopenSignIn(password: string): Promise<Result<void>>;
   /** Deletes your own account for good; `gomId` is what the person typed to confirm it. */
-  deleteAccount(gomId: string): Promise<Result<void>>;
+  deleteAccount(gomId: string, password: string): Promise<Result<void>>;
   /** Makes this picture your profile picture (the server keeps a square from its middle); the answer is its id. */
   setAvatar(picture: Blob, crop?: Crop): Promise<Result<{ avatar: string }>>;
   /** Your picker's packs: those you made or saved, newest first, then the owner's standard ones. */
@@ -486,7 +486,7 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     peekReset: (token) => call('GET', `/api/reset/${enc(token)}`),
     reset: (token, password) => call('POST', `/api/reset/${enc(token)}`, { password }),
     sessions: () => call('GET', '/api/sessions'),
-    endSession: (id) => call('DELETE', `/api/sessions/${enc(id)}`),
+    endSession: (id, password) => call('DELETE', `/api/sessions/${enc(id)}`, { password }),
     createInvite: (options) => call('POST', '/api/invites', options),
     invites: () => call('GET', '/api/invites'),
     revokeInvite: (id) => call('DELETE', `/api/invites/${enc(id)}`),
@@ -515,7 +515,7 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     twoStepOn: (key, code, password) => call('PUT', '/api/me/two-step', { key, code, password }),
     twoStepOff: (code, password) => call('POST', '/api/me/two-step/off', { code, password }),
     reopenSignIn: (password) => call('POST', '/api/me/sign-in/reopen', { password }),
-    deleteAccount: (gomId) => call('DELETE', '/api/me', { gomId }),
+    deleteAccount: (gomId, password) => call('DELETE', '/api/me', { gomId, password }),
     setAvatar: (picture, crop) => call('PUT', `/api/me/avatar${cropQuery(crop)}`, picture),
     stickerPacks: () => call('GET', '/api/sticker-packs'),
     createStickerPack: (name) => call('POST', '/api/sticker-packs', { name }),

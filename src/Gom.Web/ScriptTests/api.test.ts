@@ -101,9 +101,10 @@ describe('api', () => {
   it('uses the right verb and path for each call', async () => {
     const fetchFn = vi.fn(async () => json([]));
     const api = createApi(fetchFn);
-    await api.sessions(); await api.endSession('s1'); await api.createInvite(); await api.createInvite({ days: 30, uses: 0 }); await api.invites();
+    await api.sessions(); await api.endSession('s1', 'secret one'); await api.createInvite(); await api.createInvite({ days: 30, uses: 0 }); await api.invites();
     await api.revokeInvite('i1'); await api.members(); await api.resetLink('mom'); await api.signOut();
     const bodies = fetchFn.mock.calls.map((c) => (c as unknown as [string, RequestInit])[1].body);
+    expect(JSON.parse(bodies[1] as string)).toEqual({ password: 'secret one' });
     expect(bodies[2]).toBeUndefined();
     expect(JSON.parse(bodies[3] as string)).toEqual({ days: 30, uses: 0 });
     const calls = fetchFn.mock.calls.map((c) => { const [url, init] = c as unknown as [string, RequestInit]; return `${init.method ?? 'GET'} ${url}`; });
