@@ -396,6 +396,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - OPS-7  The privacy page MUST say what depends on the server only from its configuration (the proxy, how long backups keep deleted data). The operator's name on the privacy page MUST also come only from configuration. It MUST have the same parts in both languages, dated, naming the operator or "the person who runs this site" as text, with a way back. (D 2026-12-03, H 2026-12-18)
 - OPS-8  Upgrading MUST keep every person, conversation and message. (H 2026-12-17)
 - OPS-9  Every page MUST link the source code at the configured address, https only, or none. (H 2026-12-18)
+- OPS-10  The version running before an upgrade MUST keep working on the upgraded database. (H 2026-12-23)
 
 ## THR — Planned, not built
 
