@@ -11,6 +11,9 @@ has seen yet. Claims are marked **[verified]** (seen in the code or real output)
   tested on each build's database, the image is scanned, and `test` is required on `main`. The upgrade check was seen to fail on
   a real fault and pass with the fix, and its re-run by tag passed once **[verified]**. Builds and tests run in CI, not on the
   development machine (H, 2026-12-23).
+  Added the same day: `main`'s image is scanned every week (#624; run once by hand, passed), and the images CI only runs are
+  pinned where Dependabot reads them (#625; its first run read them) **[verified]**. These changes were not yet released to
+  production when the day ended **[stated: the deploy side]**.
 - **The pages are all Preact** (2026-12-17); lit-html is gone. H had it on staging and then production, and tried on real devices the typing,
   reading, touch, media, call and group checks of the move; all held **[stated: H, 2026-12-17]**.
 - **`docs/requirements.md`** says what Gom must and must not do; a test that checks a line carries its ID. Many built lines have no test yet
@@ -204,6 +207,9 @@ small harmless limits, and the trim notice's reload.
 
 Whether a Dependabot or a fork's pull request can read `PROD_TAG` and `PROD_APP_DIGEST`: if not, its `images` run fails at the
 upgrade check. Look at the next Dependabot pull request.
+
+From 2026-12-23, seen only when it happens: the weekly scan starting by itself and GitHub's mail when it fails, and the monthly
+`common-passwords` run, which now reads Node's version through `.github/pin.sh`.
 
 From 3.0.0 (2026-12-10). Seen on an emulator only (Android 16, WebView 158), not on a phone: the notification with Reply and Mark as read,
 the offline screen, Back. Not seen anywhere: a real phone's text size (the sweep scaled each element's own size, which is like Android's
