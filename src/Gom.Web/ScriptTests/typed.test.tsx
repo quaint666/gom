@@ -11,7 +11,7 @@ const item = (clientId: string) => ({ conversation: 'c1', clientId, body: 'chưa
 
 /** What the browser holds for a person: their unsent messages and what they were typing. */
 function leave(gomId: string, unsent: number): void {
-  outboxStore(gomId).save(Array.from({ length: unsent }, (_, i) => item(`${gomId}-${i}`)));
+  for (let i = 0; i < unsent; i++) outboxStore(gomId).add(item(`${gomId}-${i}`));
   draftStore(gomId).save('c1', 'đang gõ dở');
 }
 const held = (gomId: string) => ({ unsent: outboxStore(gomId).load().length, draft: draftStore(gomId).load('c1') });
@@ -58,7 +58,8 @@ describe('what was typed, after signing out', () => {
   });
 
   it('ACC-27: a message written down twice is one message', async () => {
-    outboxStore('mom').save([item('same'), item('same')]);
+    outboxStore('mom').add(item('same'));
+    outboxStore('mom').add(item('same'));
     await settings();
     await tap('button[data-signout]');
     expect(text(root.querySelector('[data-unsent-ask]')!)).toContain('1 tin chưa gửi sẽ bị xóa');
@@ -116,26 +117,26 @@ describe('what was typed, after signing out', () => {
     localStorage.removeItem('gom-outbox:lan');   // what the other tab did in the storage the tabs share
     localStorage.setItem('gom-forgot:lan', '1');
     window.dispatchEvent(new StorageEvent('storage', { key: 'gom-forgot:lan', newValue: '1' }));
-    openInThisTab.save([item('late')]);
+    openInThisTab.add(item('late'));
     typing.save('c1', 'còn nữa');
     expect(held('lan')).toEqual(nothing);
   });
 
   it('ACC-27: a chat still running in the page that signed out cannot write them back', () => {
     const running = { outbox: outboxStore('hoa'), drafts: draftStore('hoa') };
-    running.outbox.save([item('stuck')]);
+    running.outbox.add(item('stuck'));
     forgetTyped('hoa');
-    running.outbox.save([item('stuck')]);   // its retry, or its answer, arrives late
+    running.outbox.add(item('stuck'));   // its retry, or its answer, arrives late
     running.drafts.save('c1', 'còn nữa');
     expect(held('hoa')).toEqual(nothing);
   });
 
   it('ACC-27: another tab cannot write them back before it has heard of the sign-out', () => {
     const running = outboxStore('cuc');
-    running.save([item('stuck')]);
+    running.add(item('stuck'));
     localStorage.removeItem('gom-outbox:cuc');   // what the other tab did; its signal has not arrived here
     localStorage.setItem('gom-forgot:cuc', '123');
-    running.save([item('stuck')]);
+    running.add(item('stuck'));
     expect(held('cuc').unsent).toBe(0);
   });
 

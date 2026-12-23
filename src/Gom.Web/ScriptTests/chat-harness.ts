@@ -3,6 +3,7 @@ import type { ChatEvent, ChatMessage, Conversation } from '../Scripts/api.js';
 import type { LiveControl, LiveHandlers } from '../Scripts/chat/live.js';
 import { mountChat, type ChatDeps, type OutboxItem } from '../Scripts/pages/chat.js';
 import type { Pusher } from '../Scripts/push.js';
+import { outboxStore } from '../Scripts/typed.js';
 import { fakeApi, ok } from './helpers.js';
 
 /** The chat page's made-up world, shared by the jsdom tests and the real-browser ones. */
@@ -36,7 +37,8 @@ export interface Harness {
   visible: { value: boolean };
   coarse: { value: boolean };
   timers: { ms: number; fn: () => void; live: boolean }[];
-  outbox: { items: OutboxItem[]; saves: number };
+  /** What the browser's storage holds for this person's unsent messages. */
+  outbox: { items: OutboxItem[] };
   notes: ReturnType<typeof vi.fn>;
   /** The words kept for a reload, as "<gomId>:<conversation>" → words. */
   drafts: Map<string, string>;
@@ -63,7 +65,7 @@ function takenOffAfterTheTest(mount: () => void): void {
 }
 
 /** Draws the chat page into `root` against a made-up server and surroundings, and hands back what a test can watch and drive. */
-export function startChat(root: HTMLElement, opts: { lastSeq?: Record<string, number>; outbox?: Harness['outbox']['items']; path?: string; chats?: Conversation[]; history?: Record<string, ChatMessage[]>; hasMore?: boolean; api?: Record<string, unknown>; pusher?: Pusher; prepareVideo?: ChatDeps['prepareVideo']; recordVoice?: ChatDeps['recordVoice']; drafts?: Map<string, string>; keyboardImages?: ChatDeps['keyboardImages']; shares?: ChatDeps['shares']; calls?: ChatDeps['calls']; viewing?: ChatDeps['viewing']; desktop?: ChatDeps['desktop'] } = {}): Harness {
+export function startChat(root: HTMLElement, opts: { lastSeq?: Record<string, number>; outbox?: Harness['outbox']['items']; path?: string; chats?: Conversation[]; history?: Record<string, ChatMessage[]>; hasMore?: boolean; api?: Record<string, unknown>; pusher?: Pusher; prepareVideo?: ChatDeps['prepareVideo']; recordVoice?: ChatDeps['recordVoice']; drafts?: Map<string, string>; secondTab?: boolean; keyboardImages?: ChatDeps['keyboardImages']; shares?: ChatDeps['shares']; calls?: ChatDeps['calls']; viewing?: ChatDeps['viewing']; desktop?: ChatDeps['desktop'] } = {}): Harness {
   const history = opts.history ?? {};
   later.ms = 0;
   const api = fakeApi({
@@ -91,7 +93,12 @@ export function startChat(root: HTMLElement, opts: { lastSeq?: Record<string, nu
   const go = vi.fn();
   let n = 0;
   const timers: Harness['timers'] = [];
-  const outbox: Harness['outbox'] = { items: opts.outbox ?? [], saves: 0 };
+  // The real storage, so two pages in one test share it as two tabs do.
+  const outbox: Harness['outbox'] = {
+    get items() { return outboxStore(me.gomId).load(); },
+    set items(items) { if (items.length === 0) localStorage.removeItem(`gom-outbox:${me.gomId}`); else localStorage.setItem(`gom-outbox:${me.gomId}`, JSON.stringify(items)); },
+  };
+  if (!opts.secondTab) outbox.items = opts.outbox ?? [];
   const drafts = opts.drafts ?? new Map<string, string>();
   let busy: () => boolean = () => { throw new Error('not handed over'); };
   const deps: ChatDeps = {
@@ -108,11 +115,11 @@ export function startChat(root: HTMLElement, opts: { lastSeq?: Record<string, nu
       },
       clear: (id) => { const t = timers[id - 1]; if (t) t.live = false; },
     },
-    outbox: () => ({ load: () => outbox.items.map((i) => ({ ...i })), save: (items) => { outbox.items = items.map((i) => ({ ...i })); outbox.saves++; } }),
+    outbox: outboxStore,
     live: (h) => { captured = h; return live as unknown as LiveControl; },
     nav: { path: () => nav.path, push: nav.push, replace: nav.replace, back: nav.back, onPop: (cb) => { popCallback = cb; } },
     now: () => new Date(NOW.getTime() + later.ms),
-    newId: () => `new-${++n}`,
+    newId: () => `${opts.secondTab ? 'second' : 'new'}-${++n}`,
     coarsePointer: () => coarse.value,
     visible: () => visible.value,
     clearNotifications: notes,

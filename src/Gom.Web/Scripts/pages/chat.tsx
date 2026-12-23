@@ -66,7 +66,7 @@ export interface ChatDeps {
   desktop?: Pick<Desktop, 'notify' | 'unread' | 'onOpen' | 'settings'>;
   timer: { set(fn: () => void, ms: number): number; clear(id: number): void };
   /** Messages written but not yet delivered, kept for this person across a reload. */
-  outbox(gomId: string): { load(): OutboxItem[]; save(items: OutboxItem[]): void };
+  outbox(gomId: string): OutboxStore;
   /** Words typed in a conversation's message field and not sent yet, kept across a reload of this tab (not after it is closed). */
   drafts?(gomId: string): { load(conversation: string): string; save(conversation: string, text: string): void };
   /** Hands over a question the update watcher asks before reloading by itself: true while a reload would lose something. */
@@ -93,6 +93,12 @@ export interface ChatDeps {
   calls?: Calls;
 }
 
+export interface OutboxStore {
+  load(): OutboxItem[];
+  add(item: OutboxItem): void;
+  update(item: OutboxItem): void;
+  remove(clientId: string): void;
+}
 export interface OutboxItem { conversation: string; clientId: string; body: string; createdAt: string; replyTo?: Reply; attachments?: Attachment[]; sticker?: string; mentions?: string[]; noMentions?: boolean; failed?: Failure }
 
 /** How long to wait before asking again after the server said "slow down". */
@@ -150,7 +156,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   });
   const forward = createForward(page, {
     me: () => state.me, shownChats: () => shownChats(), chats: () => state.chats ?? [], hiddenMatches: (words) => hiddenMatches(words),
-    title: (id) => chatOf(id)?.title ?? '', thread: (id) => threadOf(id), persist: () => outbox.persist(), flush: (id) => outbox.flush(id),
+    title: (id) => chatOf(id)?.title ?? '', thread: (id) => threadOf(id), hold: (id, clientId) => outbox.hold(id, clientId), discard: (id, clientId) => outbox.discard(id, clientId), flush: (id) => outbox.flush(id),
     open: (id) => open(id), setDraft: (id, text) => composer.setDraft(id, text), addFiles: (id, files) => tray.add(id, files),
     closeMenu: () => { state.menu = null; }, note: (words) => { state.notice = words; }, signIn: () => go('/sign-in'),
   });
@@ -819,6 +825,9 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     // An address that opens the page on a conversation that is not here (a typo, an old link, one left long ago) is no place to stay: the list, and the address says so.
     // (One that goes while it is open says so instead, as a group that ended.)
     if (first && state.openId !== null && chatOf(state.openId) === undefined) { state.openId = null; deps.nav.replace('/'); }
+    // What was left unsent goes back once, when the conversations are first known, whichever request brought them: before that
+    // nothing can tell which it may still go to, and nothing can have been written that it would repeat.
+    if (first) outbox.restore();
   }
 
   function handleFailure(failure: Failure): void {
@@ -863,6 +872,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   /** Takes a created event into the thread and the list. Safe to apply twice: the second time changes nothing. */
   function apply(conversation: string, event: ChatEvent): void {
     const message = event.message;
+    // The server has it, however this page hears of it (its own answer may have been lost): it is not unsent any more.
+    if (message.sender.id === state.me?.id && message.clientId) outbox.done(message.clientId);
     const c = chatOf(conversation);
     if (c === undefined) { if (state.chats !== null) void refreshList(); return; }
 
@@ -1225,7 +1236,6 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     live.start();
     void notices.refresh(false);   // the number on the contacts icon; what is already waiting is not announced
     await refreshList();
-    outbox.restore();
     if (state.openId !== null) show(state.openId);
     deps.shares?.ready();
     void pushOffer.offer();

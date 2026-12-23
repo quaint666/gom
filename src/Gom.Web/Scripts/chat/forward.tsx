@@ -24,7 +24,9 @@ export interface ForwardContext {
   hiddenMatches(words: string): Conversation[];
   title(conversation: string): string;
   thread(conversation: string): Thread;
-  persist(): void;
+  /** Writes a queued message down until it has gone. */
+  hold(conversation: string, clientId: string): void;
+  discard(conversation: string, clientId: string): void;
   flush(conversation: string): Promise<void>;
   open(conversation: string): void;
   setDraft(conversation: string, text: string): void;
@@ -178,7 +180,7 @@ export function createForward(page: Page, chat: ForwardContext) {
         id: clientId, clientId, seq: 0, conversationId: target, sender: { id: chat.me()!.id, displayName: chat.me()!.displayName }, body,
         createdAt: deps.now().toISOString(), state: waiting ? 'queued' : 'sending', ...(files.length > 0 ? { attachments: files } : {}), ...(sticker ? { sticker } : {}), ...(noMentions ? { noMentions } : {}),
       });
-      chat.persist();
+      chat.hold(target, clientId);
       return clientId;
     };
     /** Sends what is queued, and says how this one fared; one refused for good is taken out again. */
@@ -187,8 +189,7 @@ export function createForward(page: Page, chat: ForwardContext) {
       const p = t.pending.find((x) => x.clientId === clientId);
       if (p === undefined) return { kind: 'sent' };
       if (p.state !== 'failed') return { kind: 'queued' };
-      t.pending = t.pending.filter((x) => x.clientId !== clientId);
-      chat.persist();
+      chat.discard(target, clientId);
       return { kind: 'failed', why: p.error ? errorText(p.error) : say.chat.forwardFailed(name) };
     };
     // Passed-on words mention nobody (MSG-25), "@all" included; the note after them is your own.

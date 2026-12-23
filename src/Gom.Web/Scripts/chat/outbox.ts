@@ -1,6 +1,7 @@
 import type { Attachment, ChatEvent, Failure, User } from '../api.js';
-import type { ChatDeps } from '../pages/chat.js';
+import type { ChatDeps, OutboxItem } from '../pages/chat.js';
 import type { Page } from './page.js';
+import type { Shown } from './model.js';
 import { addPending, setPending, type Thread } from './store.js';
 
 /** A busy or failing server is tried this many times before the message is called failed. A bad network is waited out for ever. */
@@ -23,12 +24,25 @@ export function createOutbox(page: Page, chat: OutboxContext) {
   const { api, deps } = page;
   let store: ReturnType<ChatDeps['outbox']> | null = null;
 
-  /** The whole outbox, written down so a reload or a discarded tab does not lose what has not gone yet. */
-  function persist(): void {
-    if (store === null) return;
-    store.save([...chat.threads].flatMap(([id, t]) => t.pending
-      .map((p) => ({ ...(p.state === 'failed' && p.error ? { failed: p.error } : {}), conversation: id, clientId: p.clientId, body: p.body, createdAt: p.createdAt, ...(p.reply ? { replyTo: p.reply } : {}), ...(p.attachments && p.attachments.length > 0 ? { attachments: p.attachments } : {}), ...(p.sticker ? { sticker: p.sticker } : {}), ...(p.mentions && p.mentions.length > 0 ? { mentions: p.mentions } : {}), ...(p.noMentions ? { noMentions: true } : {}) }))));
+  /** A message as it is written down, so that a reload or a discarded tab does not lose what has not gone yet. */
+  const itemOf = (conversation: string, p: Shown): OutboxItem => ({ ...(p.state === 'failed' && p.error ? { failed: p.error } : {}), conversation, clientId: p.clientId!, body: p.body, createdAt: p.createdAt, ...(p.reply ? { replyTo: p.reply } : {}), ...(p.attachments && p.attachments.length > 0 ? { attachments: p.attachments } : {}), ...(p.sticker ? { sticker: p.sticker } : {}), ...(p.mentions && p.mentions.length > 0 ? { mentions: p.mentions } : {}), ...(p.noMentions ? { noMentions: true } : {}) });
+
+  const pending = (id: string, clientId: string): Shown | undefined => chat.thread(id).pending.find((x) => x.clientId === clientId);
+
+  /** Writes down a new message. */
+  function hold(id: string, clientId: string): void {
+    const p = pending(id, clientId);
+    if (p !== undefined) store?.add(itemOf(id, p));
   }
+
+  /** Writes down how one now stands. One that has gone, here or in another tab, is not brought back. */
+  function note(id: string, clientId: string): void {
+    const p = pending(id, clientId);
+    if (p !== undefined) store?.update(itemOf(id, p));
+  }
+
+  /** The server has this one. */
+  const done = (clientId: string): void => store?.remove(clientId);
 
   /** Puts a message of yours in the conversation, as the answer if one is being written, and sends it. */
   async function post(id: string, what: { body: string; attachments?: Attachment[]; sticker?: string; mentions?: string[] }): Promise<void> {
@@ -43,7 +57,7 @@ export function createOutbox(page: Page, chat: OutboxContext) {
       createdAt: deps.now().toISOString(), state: waiting ? 'queued' : 'sending', ...(reply ? { reply } : {}),
     });
     t.stick = true;
-    persist();
+    hold(id, clientId);
     if (!waiting) await flush(id);
   }
 
@@ -66,26 +80,26 @@ export function createOutbox(page: Page, chat: OutboxContext) {
           t.failures = 0;
           t.attempts.delete(p.clientId);
           chat.apply(id, { seq: result.data.seq, kind: 'created', message: result.data });
-          persist();
+          done(p.clientId!);
           continue;
         }
         if (result.error === 'unauthorized') { setPending(t, p.clientId, 'queued'); chat.signIn(); return; }
         // The server wants a newer page: it waits, kept in the outbox, and goes once the page has reloaded.
-        if (result.error === 'update_required') { setPending(t, p.clientId, 'queued', result); persist(); return; }
+        if (result.error === 'update_required') { setPending(t, p.clientId, 'queued', result); note(id, p.clientId); return; }
 
         const transient = result.error === 'network' || result.error === 'server' || result.error === 'too_many_messages';
         const tries = (t.attempts.get(p.clientId) ?? 0) + (result.error === 'network' ? 0 : 1);
         t.attempts.set(p.clientId, tries);
         if (transient && tries < MAX_SERVER_TRIES) {
           setPending(t, p.clientId, 'queued', result);
-          persist();
+          note(id, p.clientId);
           scheduleRetry(id, result);
           return;
         }
         // Turned away for good: it stays, with the reason, and the ones behind it go on.
         setPending(t, p.clientId, 'failed', result);
         t.attempts.delete(p.clientId);
-        persist();
+        note(id, p.clientId);
       }
     } finally {
       t.flushing = false;
@@ -115,14 +129,14 @@ export function createOutbox(page: Page, chat: OutboxContext) {
     const t = chat.thread(id);
     if (!t.pending.some((x) => x.clientId === clientId)) return;
     setPending(t, clientId, 'queued');
-    persist();
+    note(id, clientId);
     void flush(id);
   }
 
   function discard(id: string, clientId: string): void {
     const t = chat.thread(id);
     t.pending = t.pending.filter((x) => x.clientId !== clientId);
-    persist();
+    done(clientId);
   }
 
   /** Puts back what was left in the outbox when the page last closed, and sends it. The same ids make a second send harmless. */
@@ -130,13 +144,12 @@ export function createOutbox(page: Page, chat: OutboxContext) {
     const me = chat.me();
     if (store === null || me === null) return;
     for (const item of store.load()) {
-      if (!chat.has(item.conversation)) continue;   // no longer in that conversation: let it go
+      if (!chat.has(item.conversation)) { store.remove(item.clientId); continue; }   // no longer in that conversation: let it go
       addPending(chat.thread(item.conversation), {
         id: item.clientId, clientId: item.clientId, seq: 0, conversationId: item.conversation,
         sender: { id: me.id, displayName: me.displayName }, body: item.body, createdAt: item.createdAt, ...(item.failed ? { state: 'failed' as const, error: item.failed } : { state: 'queued' as const }), ...(item.replyTo ? { reply: item.replyTo } : {}), ...(item.attachments && item.attachments.length > 0 ? { attachments: item.attachments } : {}), ...(item.sticker ? { sticker: item.sticker } : {}), ...(item.mentions && item.mentions.length > 0 ? { mentions: item.mentions } : {}), ...(item.noMentions ? { noMentions: true } : {}),
       });
     }
-    persist();
     for (const [id, t] of chat.threads) if (t.pending.length > 0) void flush(id);
   }
 
@@ -144,7 +157,8 @@ export function createOutbox(page: Page, chat: OutboxContext) {
     /** Opens this person's kept messages; `restore` then puts them back and sends them. */
     use(gomId: string): void { store = deps.outbox(gomId); },
     restore: restoreOutbox,
-    persist,
+    hold,
+    done,
     post,
     flush,
     retryAll,

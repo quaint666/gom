@@ -2,7 +2,7 @@
  * What a person typed that this browser holds: messages not yet sent (kept until the server answers) and drafts (this tab only).
  * Signing out or deleting the account removes both (ACC-27); a session ended any other way keeps them for the next sign-in.
  */
-import type { OutboxItem } from './pages/chat.js';
+import type { OutboxItem, OutboxStore } from './pages/chat.js';
 
 const outboxKey = (gomId: string): string => `gom-outbox:${gomId}`;
 const draftPrefix = (gomId: string): string => `gom-draft:${gomId}:`;
@@ -17,17 +17,33 @@ function signedOutSince(gomId: string): () => boolean {
   return () => stamp(gomId) !== then;
 }
 
-export function outboxStore(gomId: string): { load(): OutboxItem[]; save(items: OutboxItem[]): void } {
+/**
+ * The unsent messages, shared by every page of this person's. Each change is to one message: a page that wrote its whole list would
+ * erase what another had added, and put back what another had sent.
+ */
+export function outboxStore(gomId: string): OutboxStore {
   const key = outboxKey(gomId);
   const closed = signedOutSince(gomId);
+  const load = (): OutboxItem[] => {
+    try { const parsed: unknown = JSON.parse(localStorage.getItem(key) ?? '[]'); return Array.isArray(parsed) ? (parsed as OutboxItem[]) : []; } catch { return []; }
+  };
+  // Storage can be full or switched off (private browsing): then the queue still works until the page closes.
+  const save = (items: OutboxItem[]): void => {
+    if (closed()) return;
+    try { if (items.length === 0) localStorage.removeItem(key); else localStorage.setItem(key, JSON.stringify(items)); } catch { /* keep going without it */ }
+  };
   return {
-    load: () => {
-      try { const parsed: unknown = JSON.parse(localStorage.getItem(key) ?? '[]'); return Array.isArray(parsed) ? (parsed as OutboxItem[]) : []; } catch { return []; }
+    load,
+    add: (item) => save([...load().filter((x) => x.clientId !== item.clientId), item]),
+    // Only what is still there: a message sent or thrown away elsewhere stays gone.
+    update: (item) => {
+      const items = load();
+      if (items.some((x) => x.clientId === item.clientId)) save(items.map((x) => (x.clientId === item.clientId ? item : x)));
     },
-    // Storage can be full or switched off (private browsing): then the queue still works until the page closes.
-    save: (items) => {
-      if (closed()) return;
-      try { if (items.length === 0) localStorage.removeItem(key); else localStorage.setItem(key, JSON.stringify(items)); } catch { /* keep going without it */ }
+    remove: (clientId) => {
+      const items = load();
+      const rest = items.filter((x) => x.clientId !== clientId);
+      if (rest.length < items.length) save(rest);
     },
   };
 }
@@ -45,8 +61,7 @@ export function draftStore(gomId: string): { load(conversation: string): string;
   };
 }
 
-/** Messages, not rows: one sent again with the same id is the same message, to the server too. */
-export const unsentCount = (gomId: string): number => new Set(outboxStore(gomId).load().map((item) => item.clientId)).size;
+export const unsentCount = (gomId: string): number => outboxStore(gomId).load().length;
 
 function dropDrafts(gomId: string): void {
   try {

@@ -172,7 +172,7 @@ describe('the recovery key before the chats', () => {
   });
 
   it('ACC-27: signing out from here says how many messages are unsent, then removes them', async () => {
-    outboxStore('mom').save([{ conversation: 'c1', clientId: 'x', body: 'chưa gửi', createdAt: '2026-12-01T09:00:00Z' }]);
+    outboxStore('mom').add({ conversation: 'c1', clientId: 'x', body: 'chưa gửi', createdAt: '2026-12-01T09:00:00Z' });
     const { root, api, go } = open();
     await shown(root, '[data-signout]');
     click(root, '[data-signout]');
