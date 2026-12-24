@@ -53,11 +53,11 @@ start_web() {
 # What a plain wget cannot do (the image has no curl, the runner does), against the published build.
 req() { curl -s -H "Host: ${SITE#https://}" "$@"; }
 
-# sign_in: the owner signs in; sets COOKIE.
+# sign_in: the owner signs in, with the two-step code in CODE when there is one; sets COOKIE.
 sign_in() {
   req -D "$RUNNER_TEMP/s" -o /dev/null -X POST "http://$IP:8080/api/session" \
     -H "Origin: $SITE" -H 'Content-Type: application/json' \
-    -d "{\"gomId\":\"$OWNER_ID\",\"password\":\"$OWNER_PASSWORD\"}"
+    -d "{\"gomId\":\"$OWNER_ID\",\"password\":\"$OWNER_PASSWORD\"${CODE:+,\"code\":\"$CODE\"}}"
   head -1 "$RUNNER_TEMP/s" | grep -q ' 200'
   COOKIE=$(grep -i '^set-cookie: __Host-gom=' "$RUNNER_TEMP/s" | sed 's/^[^=]*=\([^;]*\);.*/\1/' | tr -d '\r')
   [ -n "$COOKIE" ]
