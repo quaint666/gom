@@ -176,6 +176,23 @@ describe('api: voice calls', () => {
     expect(inits).toEqual([true, undefined]);
   });
 
+  // no requirement: a photo on a slow line takes longer than an ordinary request may
+  it('gives an upload of a picture, cover or sticker the long time limit', async () => {
+    const limits: number[] = [];
+    const real = AbortSignal.timeout.bind(AbortSignal);
+    const spy = vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms: number) => { limits.push(ms); return real(ms); });
+    try {
+      const api = createApi(async () => json({}));
+      const photo = new Blob(['x']);
+      const crop = { x: 0, y: 0, size: 1 } as never;
+      await api.setAvatar(photo, crop);
+      await api.setCover(photo, crop);
+      await api.setGroupAvatar('g1', photo, crop);
+      await api.addSticker('p1', photo);
+      expect(limits).toEqual([300_000, 300_000, 300_000, 300_000]);
+    } finally { spy.mockRestore(); }
+  });
+
   it('UX-17: says in words why a call could not be made', () => {
     expect(errorText({ ok: false, status: 409, error: 'cannot_take_calls' })).toBe('Người này đang không mở Gom nên chưa nhận được cuộc gọi. Hãy thử lại sau.');
     expect(errorText({ ok: false, status: 409, error: 'in_call' })).toBe('Bạn đang trong một cuộc gọi khác.');

@@ -127,7 +127,7 @@ class SharesTest {
         assertEquals(Received(kept = true, leftOut = 5), shares.receive("", List(Shares.MAX_FILES + 5) { source("f$it.jpg", "x") }))
     }
 
-    // no requirement: PLT-10 does not say what a sign-out does to a share that still waits
+    // Requirement: PLT-32
     @Test fun a_share_made_while_signed_in_is_not_offered_after_that_sign_in_ends() {
         var session: String? = "a"
         val held = Shares(dir, { session }) { clock }
@@ -140,7 +140,7 @@ class SharesTest {
         assertNull(held.open(token))
     }
 
-    // Requirement: PLT-10
+    // Requirement: PLT-32
     @Test fun a_share_made_while_signed_out_waits_for_the_sign_in() {
         var session: String? = null
         val held = Shares(dir, { session }) { clock }

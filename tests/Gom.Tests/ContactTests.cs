@@ -88,6 +88,25 @@ public class ContactTests(AppFixture app) : IClassFixture<AppFixture>
 
     [Fact]
     [Trait("Requirement", "OWN-5")]
+    public async Task Emoji_made_of_several_and_pasted_tabs_are_taken()
+    {
+        var mark = Guid.NewGuid().ToString("N")[..6];
+        using (var r = await Write(new { body = $"Cả nhà 👨‍👩‍👧 🤷‍♀️\tnhé {mark}" })) Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
+        Assert.Contains(await Listed(), m => m.GetProperty("body").GetString() == $"Cả nhà 👨‍👩‍👧 🤷‍♀️ nhé {mark}");
+    }
+
+    /// <summary>One character a person sees can be thousands of marks: longer than the column holds, so refused rather than a server error.</summary>
+    [Fact]
+    // no requirement: a refusal in place of a server error
+    public async Task A_message_too_long_to_store_is_refused()
+    {
+        var piled = "a" + new string('\u0301', 20_000);
+        using (var r = await Write(new { body = piled })) Assert.Equal("invalid_contact", await ErrorOf(r));
+        using (var r = await Write(new { body = "Chào", replyTo = piled })) Assert.Equal("invalid_contact", await ErrorOf(r));
+    }
+
+    [Fact]
+    [Trait("Requirement", "OWN-5")]
     public async Task The_way_to_answer_is_one_line_of_at_most_200_characters()
     {
         using (var r = await Write(new { body = "Chào", replyTo = "an@example.com\nb" })) Assert.Equal("invalid_contact", await ErrorOf(r));

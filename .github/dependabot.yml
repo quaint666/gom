@@ -55,6 +55,8 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "postgres"
         update-types: ["version-update:semver-major"]
+      - dependency-name: "debian"   # the Linux repository is built on the release it names
+        update-types: ["version-update:semver-major"]
       - dependency-name: "aquasec/trivy"
         update-types: ["version-update:semver-major"]
 

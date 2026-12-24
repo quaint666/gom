@@ -454,6 +454,14 @@ describe('notifications on this device', () => {
     expect(c.go).toHaveBeenCalled();
   });
 
+  it('UX-14: switching notifications off keeps the subscription when the server cannot be told', async () => {
+    const pusher = pushFake();
+    await open({ pushState: state(true), removePush: vi.fn(async () => fail('network', 0)) }, pusher);
+    await toggle(false);
+    expect(sw().checked).toBe(true);
+    expect(pusher.unsubscribe).not.toHaveBeenCalled();
+  });
+
   it('NOT-2: the level is saved with the subscription, shown in a preview, and the "words" note shows only at that level', async () => {
     const pusher = pushFake();
     const a = await open({ pushState: state(true, 'words'), setPush: vi.fn(async () => ok(undefined)) }, pusher);
