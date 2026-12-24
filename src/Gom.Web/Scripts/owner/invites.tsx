@@ -1,5 +1,6 @@
 import type { Invite } from '../api.js';
 import { say } from '../say.js';
+import { useBusy } from '../view/hooks.js';
 import { formatTime } from '../ui.js';
 import { Segmented } from '../view/ui.js';
 import { Folded, GroupField, LinkBox, MoreButton } from './common.js';
@@ -29,6 +30,8 @@ export function InvitesPart() {
   const invites = store.invites.value;
   const active = invites.filter((i) => i.status === 'active');
   const past = invites.filter((i) => i.status !== 'active');
+  const making = useBusy();
+  const make = async (): Promise<void> => { if (!making.start()) return; await d.makeInvite(); making.stop(); };
   return (
     <>
       <div class="card invite-form">
@@ -39,7 +42,7 @@ export function InvitesPart() {
           <Segmented name="invite-uses" label={say.owner.letsIn} value={String(store.uses.value)} options={USES.map((u) => [String(u), u === 0 ? say.owner.anyNumber : say.owner.people(u)] as const)}
             onChange={(v) => { store.uses.value = Number(v); }} /></div>
         <GroupField id="invite-group" label={say.owner.addToGroup} value={store.group.value} pick={(v) => { store.group.value = v; }} />
-        <button class="btn" type="button" data-create-invite="" onClick={() => void d.makeInvite()}>{say.owner.makeInvite}</button>
+        <button class="btn" type="button" data-create-invite="" disabled={making.busy} onClick={() => void make()}>{say.owner.makeInvite}</button>
       </div>
       <LinkBox />
       {active.length === 0 ? <p class="hint" data-no-active="">{say.owner.noActive}</p> : <ul class="list" data-active-invites="">{active.map((i) => <InviteRow key={i.id} i={i} />)}</ul>}

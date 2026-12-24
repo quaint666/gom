@@ -4,9 +4,11 @@ import type { Page } from './page.js';
 import type { Shown } from './model.js';
 import { addPending, setPending, type Thread } from './store.js';
 
-/** A busy or failing server is tried this many times before the message is called failed. A bad network is waited out for ever. */
+/** A busy or failing server is tried this many times before the message is called failed. A bad network, or a server that is away, is waited out for ever. */
 const MAX_SERVER_TRIES = 5;
 const MAX_RETRY_WAIT_MS = 30_000;
+/** A proxy or tunnel answering for a server that is away (as `sw.js` takes them): waited out like a bad network. */
+const AWAY = [502, 503, 504, 530];
 
 /** What sending needs from the page around it. */
 export interface OutboxContext {
@@ -88,7 +90,7 @@ export function createOutbox(page: Page, chat: OutboxContext) {
         if (result.error === 'update_required') { setPending(t, p.clientId, 'queued', result); note(id, p.clientId); return; }
 
         const transient = result.error === 'network' || result.error === 'server' || result.error === 'too_many_messages';
-        const tries = (t.attempts.get(p.clientId) ?? 0) + (result.error === 'network' ? 0 : 1);
+        const tries = (t.attempts.get(p.clientId) ?? 0) + (result.error === 'network' || AWAY.includes(result.status) ? 0 : 1);
         t.attempts.set(p.clientId, tries);
         if (transient && tries < MAX_SERVER_TRIES) {
           setPending(t, p.clientId, 'queued', result);

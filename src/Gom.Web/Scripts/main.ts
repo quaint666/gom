@@ -1,3 +1,4 @@
+import { watchFields } from './fields.js';
 import { fromAddress } from './linksecret.js';
 import { inFront } from './ui.js';
 import { createApi, REQUEST_TIMEOUT_MS } from './api.js';
@@ -80,12 +81,7 @@ const ownScript = new URL(import.meta.url).pathname;
 let pageBusy = (): boolean => false;
 /** True while a new recovery key is on screen: a reload would replace it. */
 let keyShown = false;
-/** A field being filled in: focused and not empty. The message field does not count: its words are kept across a reload. */
-const fieldInUse = (): boolean => {
-  const el = document.activeElement;
-  const typed = el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && ['text', 'search', 'password', 'email', 'url', 'tel', 'number', 'date'].includes(el.type));
-  return typed && !el.hasAttribute('data-kept') && el.value !== '';
-};
+const fieldInUse = watchFields(document);
 const RELOADED_AT = 'gom-reloaded-at';
 const updates = watchForUpdate({
   probe: async () => {
@@ -143,9 +139,10 @@ const pusher: Pusher = desktop !== undefined ? desktop.pusher : port === undefin
   app.onRegistration((sub) => void (async () => {
     const KEY = 'gom.appRegistration';
     if (!('app' in sub)) return;
-    try { if (sessionStorage.getItem(KEY) === sub.app) return; } catch { /* not remembered: sent again */ }
     const state = await api.pushState();
     if (!state.ok) return;
+    // Sent already, and the server has it for this sign-in: after a new one it has not.
+    try { if (state.data.subscribed && sessionStorage.getItem(KEY) === sub.app) return; } catch { /* not remembered: sent again */ }
     const result = await api.setPush(sub, state.data.level);
     if (result.ok) try { sessionStorage.setItem(KEY, sub.app); } catch { /* sent again next time */ }
   })());

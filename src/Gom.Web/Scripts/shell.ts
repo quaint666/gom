@@ -16,6 +16,9 @@ export const PAGE_OF: Record<View, string> = { chats: 'home', contacts: 'friends
 /** The place an address belongs to: anything not Contacts or Settings is a chat. */
 export const viewOf = (path: string): View => path === '/friends' ? 'contacts' : path === '/settings' || path.startsWith('/settings/') ? 'settings' : 'chats';
 
+/** Sent to a place's element when it is shown again: it stayed as it was while away, so it asks for what is new. */
+export const SHOWN = 'gom-shown';
+
 const CHAT_PATH = /^\/c\/[0-9a-f-]{36}$/i;
 
 export interface ShellOptions {
@@ -64,11 +67,13 @@ export function createShell(o: ShellOptions): Shell {
   for (const v of ORDER) idle(() => { if (!gone) ensure(v); });
 
   const swap = (next: View): void => {
+    const again = mounted.has(next);
     ensure(next);
     for (const v of ORDER) els[v].hidden = v !== next;
     now = next;
     document.body.dataset['page'] = PAGE_OF[next];
     document.title = o.title(PAGE_OF[next]);
+    if (again) els[next].dispatchEvent(new Event(SHOWN));
   };
 
   function show(next: View): void {

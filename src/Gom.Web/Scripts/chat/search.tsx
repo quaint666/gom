@@ -112,6 +112,8 @@ export function createSearch(page: Page, chat: SearchContext) {
   return {
     isOpen: (): boolean => searching$.value !== null,
     toggle(): void { if (searching$.value === null) start(); else { searching$.value = null; } },
+    /** Another conversation, or none, is open now: the words and results were this one's. */
+    close(): void { searching$.value = null; },
     /** Opens the field (keeping what is already asked) and puts the cursor in it. */
     start,
     view: () => searching$.value === null ? null : searching$.value === null ? null : searchPanel(searching$.value),

@@ -282,8 +282,19 @@ describe('two-step sign-in', () => {
     await flush();
     const before = a.api.sessions.mock.calls.length;
     fill(root, 'form[data-two-step="on"] input[name="code"]', '123456'); fill(root, 'input[name="two-step-password"]', 'secret one');
-    submit('form[data-two-step="on"]'); await flush();
+    await tap('[data-two-step-turn-off]');
     expect(a.api.sessions.mock.calls.length).toBe(before + 1);
+  });
+
+  // no requirement: what Enter does in a form with two acts
+  it('does not turn two-step off when Enter submits the card that also makes a new backup code', async () => {
+    const twoStepOff = vi.fn(async () => ok(undefined));
+    mount('/settings/account', { me: vi.fn(async () => ok({ ...me, twoStep: true })), twoStepOff });
+    await flush();
+    fill(root, 'form[data-two-step="on"] input[name="code"]', '123456'); fill(root, 'input[name="two-step-password"]', 'secret one');
+    submit('form[data-two-step="on"]'); await flush();
+    expect(twoStepOff).not.toHaveBeenCalled();
+    expect(root.querySelector('form[data-two-step="on"] button:not([type="button"])')).toBeNull();
   });
 
   it('ACC-11: a key that could not be made says why; one made shows in groups of four, and turning on sends the key, code and password', async () => {
@@ -311,10 +322,10 @@ describe('two-step sign-in', () => {
     mount('/settings/account', { me: vi.fn(async () => ok({ ...me, twoStep: true })), twoStepOff });
     await flush();
     fill(root, '#code', '000000'); fill(root, '#two-step-password', 'a long password');
-    submit('form[data-two-step="on"]'); await flush();
+    await tap('[data-two-step-turn-off]');
     expect(root.querySelector('[data-part="account"] [role="alert"]')).not.toBeNull();
     expect(root.querySelector('form[data-two-step="on"]')).not.toBeNull();
-    fill(root, '#code', '123456'); submit('form[data-two-step="on"]'); await flush();
+    fill(root, '#code', '123456'); await tap('[data-two-step-turn-off]');
     expect(twoStepOff).toHaveBeenLastCalledWith('123456', 'a long password');
     expect(root.querySelector('form[data-two-step="on"]')).toBeNull();
   });

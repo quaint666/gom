@@ -936,6 +936,7 @@ export const en: Strings = {
     foundFriends: 'Friends',
     foundGroups: 'Groups',
     pinned: 'Pinned messages',
+    pinCount: (n: number) => `${n} ${n === 1 ? 'message' : 'messages'}`,
     forwardMax: (n: number) => `Choose at most ${count(n, 'conversation', 'conversations')} at a time.`,
     forwardNote: 'Note to send with it',
     forwardNotePlaceholder: 'Add a note (optional)',

@@ -945,6 +945,7 @@ export const vi = {
     foundFriends: 'Bạn bè',
     foundGroups: 'Nhóm',
     pinned: 'Tin đã ghim',
+    pinCount: (n: number) => `${n} tin`,
     // forwarding
     forwardMax: (n: number) => `Chọn tối đa ${n} cuộc trò chuyện mỗi lần.`,
     forwardNote: 'Lời nhắn kèm theo',

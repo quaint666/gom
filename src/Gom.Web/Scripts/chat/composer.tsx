@@ -27,6 +27,8 @@ export interface ComposerContext {
   error(failure: Parameters<Page['fail']>[0] | null): void;
   /** Keeps the words for a reload. */
   keep(conversation: string, words: string): void;
+  /** The words so kept. */
+  kept(conversation: string): string;
   post(conversation: string, what: Parameters<ReturnType<typeof import('./outbox.js').createOutbox>['post']>[1]): Promise<void>;
   quoted(reply: NonNullable<Thread['replying']>): string;
   mentions: ReturnType<typeof createMentions>;
@@ -79,9 +81,18 @@ export function createComposer(page: Page, chat: ComposerContext) {
     if (wasEmpty !== (written.value.trim() === '') && deps.recordVoice !== undefined) update();   // the send button and the microphone trade places
   }
 
+  /** The change to a sent message is over, however it ended: the draft it took the place of is back in the field. */
+  function endEdit(id: string): void {
+    const t = chat.thread(id);
+    t.editing = null;
+    t.draft = chat.kept(id);
+    mentions.restore(id);
+  }
+
   /** Lets go of the change or the answer being written (its ✕, or Escape). A change's words go with it; an answer's stay. */
-  function cancelAnswering(t: Thread): void {
-    if (t.editing !== null) { t.editing = null; t.draft = ''; }
+  function cancelAnswering(id: string): void {
+    const t = chat.thread(id);
+    if (t.editing !== null) endEdit(id);
     else t.replying = null;
     update();
   }
@@ -92,7 +103,7 @@ export function createComposer(page: Page, chat: ComposerContext) {
     if (id === null) return;
     if (e.key === 'Escape' && !e.isComposing) {
       const t = chat.thread(id);
-      if (t.editing !== null || t.replying !== null) { e.preventDefault(); cancelAnswering(t); }
+      if (t.editing !== null || t.replying !== null) { e.preventDefault(); cancelAnswering(id); }
       return;
     }
     // Up in an empty field, on a keyboard: change the last thing you wrote.
@@ -121,7 +132,7 @@ export function createComposer(page: Page, chat: ComposerContext) {
       const name = who === me?.id ? me.displayName : chat.memberName(m.conversationId, who);
       if (name !== undefined) known.set(who, name);
     }
-    mentions.remember(m.conversationId, known);
+    mentions.change(m.conversationId, known);
     page.flush();
     field()?.focus();
   }
@@ -135,8 +146,7 @@ export function createComposer(page: Page, chat: ComposerContext) {
     const result = mentioned.length > 0 ? await api.edit(id, target, body, mentioned) : await api.edit(id, target, body);
     if (!result.ok) { chat.error(result); return; }   // what was typed stays, so it can be tried again
     chat.error(null);
-    t.editing = null;
-    t.draft = '';
+    endEdit(id);
     update();
   }
 
@@ -160,6 +170,7 @@ export function createComposer(page: Page, chat: ComposerContext) {
     if ((body === '' && ready.length === 0) || chat.me() === null) return;
     if (t.tray.some((i) => i.state !== 'done')) return;   // still going up, or failed: remove or retry it first
     const mentioned = mentions.ids(id, body);
+    mentions.forget(id);
     setDraft(id, '');
     t.tray = [];
     await chat.post(id, { body, ...(ready.length > 0 ? { attachments: ready } : {}), ...(mentioned.length > 0 ? { mentions: mentioned } : {}) });
@@ -181,12 +192,12 @@ export function createComposer(page: Page, chat: ComposerContext) {
         {t.editing === null ? null : (
           <div key="editbar" class="replybar" data-editbar="">
             <div class="rb-text"><b>{say.chat.editing}</b></div>
-            <button class="ib" type="button" data-cancel-edit="" aria-label={say.chat.cancelEdit} onClick={() => cancelAnswering(t)}>{icons.close()}</button>
+            <button class="ib" type="button" data-cancel-edit="" aria-label={say.chat.cancelEdit} onClick={() => cancelAnswering(id)}>{icons.close()}</button>
           </div>)}
         {t.replying === null ? null : (
           <div key="replybar" class="replybar" data-replybar="">
             <div class="rb-text"><b>{say.chat.replyingTo(t.replying.sender?.id === me?.id ? say.chat.yourself : t.replying.sender?.displayName ?? '')}</b><span>{t.replying.sticker ? say.common.sticker : chat.quoted(t.replying)}</span></div>
-            <button class="ib" type="button" data-cancel-reply="" aria-label={say.chat.cancelReply} onClick={() => cancelAnswering(t)}>{icons.close()}</button>
+            <button class="ib" type="button" data-cancel-reply="" aria-label={say.chat.cancelReply} onClick={() => cancelAnswering(id)}>{icons.close()}</button>
           </div>)}
         {tray.view(t)}
         {recording !== null && recording.conversation === id ? voice.bar(recording) : (
@@ -223,5 +234,5 @@ export function createComposer(page: Page, chat: ComposerContext) {
     );
   }
 
-  return { view, setDraft, startEdit, startReply, sendSticker };
+  return { view, setDraft, startEdit, endEdit, startReply, sendSticker };
 }

@@ -1,7 +1,7 @@
 import { render } from 'preact';
 import type { Pusher } from '../push.js';
 import type { Api, Attachment, ChatEvent, ChatMessage, Conversation, Failure, Reply } from '../api.js';
-import { CLIP, buildThread, callPreview, listTime, mergeMessages, missedByMe, playLength, type Shown } from '../chat/model.js';
+import { CLIP, buildThread, callPreview, listTime, mergeChange, mergeMessages, missedByMe, playLength, type Shown } from '../chat/model.js';
 import type { LiveControl, LiveHandlers } from '../chat/live.js';
 import * as icons from '../view/icons.js';
 import { MenuItem } from '../view/menu.js';
@@ -209,7 +209,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   });
   const composer = createComposer(page, {
     me: () => state.me, openId: () => state.openId, thread: (id) => threadOf(id), memberName: (conversation, userId) => state.people.get(conversation)?.find((p) => p.id === userId)?.displayName,
-    closeMenu: () => { state.menu = null; }, error: (failure) => { state.error = failure; }, keep: (id, words) => drafts?.save(id, words),
+    closeMenu: () => { state.menu = null; }, error: (failure) => { state.error = failure; }, keep: (id, words) => drafts?.save(id, words), kept: (id) => drafts?.load(id) ?? '',
     post: (id, what) => outbox.post(id, what), quoted: (reply) => messages.quoted(reply), mentions, picker, tray, typing, voice,
   });
   const notices = createFriendNotices(page, { writeTo: (gomId) => writeTo(gomId), openFriends: () => go('/friends') });
@@ -400,7 +400,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
         <button class="pin-top" type="button" data-pin-top="" onClick={() => void search.reveal(t.pins[0]!)}>
           {icons.pin()}<span class="pin-text"><b>{say.chat.pinned}</b><span>{t.pins[0]!.sticker ? say.common.sticker : clip(t.pins[0]!.body, CLIP.pin)}</span></span></button>
         {t.pins.length > 1 ? <button class="btn secondary small" type="button" data-pin-all="" aria-expanded={t.pinsOpen ? 'true' : 'false'}
-          onClick={() => { t.pinsOpen = !t.pinsOpen; }}>{t.pins.length} tin</button> : null}
+          onClick={() => { t.pinsOpen = !t.pinsOpen; }}>{say.chat.pinCount(t.pins.length)}</button> : null}
       </div>
       {t.pinsOpen ? <ul class="pinlist" data-pinlist="">{t.pins.map((p) => (
         <li key={p.id}><button type="button" class="result" data-pin-item={p.id} onClick={() => void search.reveal(p)}>
@@ -702,7 +702,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
 
   /** Back to the list: on a phone the conversation slides out (motion.ts), as it slid in. */
   function toList(): void {
-    voice.cancel();
+    closing();
     const leaving = state.openId;
     // Drawn at once: a phone's slide takes its picture of the page as this returns.
     const close = () => { if (state.openId === leaving) { state.openId = null; draw(); } };
@@ -758,8 +758,15 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     if (state.openId === null) slideThread('in', () => show(id)); else show(id);   // from the list, a phone slides the conversation in
   }
 
+  /** The open conversation is going: a recording made in it is thrown away, and its search closes. */
+  function closing(): void {
+    voice.cancel();
+    search.close();
+  }
+
   /** Makes this conversation the open one: starts loading it, and remembers what was unread now. */
   function show(id: string): void {
+    if (state.openId !== id) search.close();
     if (voice.current() !== null && voice.current()!.conversation !== id) voice.cancel();
     state.openId = id;
     const t = threadOf(id);
@@ -788,6 +795,15 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   /** The first page of a conversation being asked for, so something waiting for it (going to a found message) waits for the same one. */
   const historyLoads = new Map<string, Promise<void>>();
 
+  /** Messages heard of while a page of their conversation was on its way: its answer may be from before them. */
+  const meanwhile = new Map<string, Array<{ message: ChatMessage; recalled: boolean }>>();
+
+  /** Puts what arrived during a load on top of its answer. */
+  function applyMeanwhile(id: string, t: Thread): void {
+    for (const { message, recalled } of meanwhile.get(id) ?? []) t.messages = mergeChange(t.messages, message, recalled, !t.hasMore);
+    meanwhile.delete(id);
+  }
+
   function loadHistory(id: string): Promise<void> {
     let loading = historyLoads.get(id);
     if (loading === undefined) {
@@ -801,11 +817,13 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     const t = threadOf(id);
     if (t.loading) return;
     t.loading = true;
+    meanwhile.set(id, []);
     const result = await api.history(id, undefined);
     t.loading = false;
-    if (!result.ok) { handleFailure(result); return; }
+    if (!result.ok) { meanwhile.delete(id); handleFailure(result); return; }
     t.messages = mergeMessages(t.messages, result.data.messages);
     t.hasMore = result.data.hasMore;
+    applyMeanwhile(id, t);
     t.cursor = Math.max(t.cursor, result.data.lastSeq);
     t.loaded = true;
     markRead(id);
@@ -819,11 +837,13 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     const oldest = t.messages[0]?.seq;
     if (t.loading || oldest === undefined) return;
     t.loading = true;
+    meanwhile.set(id, []);
     const result = await api.history(id, oldest, to);
     t.loading = false;
-    if (!result.ok) { handleFailure(result); return; }
+    if (!result.ok) { meanwhile.delete(id); handleFailure(result); return; }
     t.messages = mergeMessages(result.data.messages, t.messages);
     t.hasMore = result.data.hasMore;
+    applyMeanwhile(id, t);
     t.stick = false;
     scroller.keepPlace();
   }
@@ -847,6 +867,9 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     for (const c of state.chats) if (c.unread === 0) deps.clearNotifications?.(c.id, true);
     if (!first) announceMissed(before);
     state.error = null;
+    // Removed from the chat being recorded in.
+    const recording = voice.current();
+    if (recording !== null && chatOf(recording.conversation) === undefined) voice.cancel();
     // An address that opens the page on a conversation that is not here (a typo, an old link, one left long ago) is no place to stay: the list, and the address says so.
     // (One that goes while it is open says so instead, as a group that ended.)
     if (first && state.openId !== null && chatOf(state.openId) === undefined) { state.openId = null; deps.nav.replace('/'); }
@@ -894,8 +917,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     void api.markRead(id, newest);
   }
 
-  /** Takes a created event into the thread and the list. Safe to apply twice: the second time changes nothing. */
-  function apply(conversation: string, event: ChatEvent): void {
+  /** Takes an event into the thread and the list. Safe to apply twice: the second time changes nothing. `caughtUp`: it is from a sync answer. */
+  function apply(conversation: string, event: ChatEvent, caughtUp = false): void {
     const message = event.message;
     // The server has it, however this page hears of it (its own answer may have been lost): it is not unsent any more.
     if (message.sender.id === state.me?.id && message.clientId) outbox.done(message.clientId);
@@ -916,19 +939,19 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       t.pending = t.pending.filter((p) => p.clientId !== message.clientId);
       // The message being answered was taken back: there is nothing left to answer.
       if (event.kind === 'deleted' && t.replying?.id === message.id) t.replying = null;
-      if (event.kind === 'deleted' && t.editing?.id === message.id) { t.editing = null; t.draft = ''; }
+      if (event.kind === 'deleted' && t.editing?.id === message.id) composer.endEdit(conversation);
       if (event.kind === 'updated' && t.pins.some((p) => p.id === message.id)) void refreshPins(conversation);
       const had2 = t.messages.length;
-      // A change to a message this device has not loaded is not added: a lone old message would break the paging.
-      if (event.kind !== 'updated' || t.messages.some((x) => x.id === message.id)) t.messages = mergeMessages(t.messages, [message]);
+      meanwhile.get(conversation)?.push({ message, recalled: event.kind === 'deleted' });
+      t.messages = event.kind === 'created' ? mergeMessages(t.messages, [message]) : mergeChange(t.messages, message, event.kind === 'deleted', t.loaded && !t.hasMore);
       // Something new from someone else while you are reading further up: say so, and offer the way down.
       if (event.kind === 'created' && t.loaded && !t.stick && t.messages.length > had2 && message.sender.id !== state.me?.id && !message.notice && conversation === state.openId) t.below++;
       if (event.kind === 'created' && t.loaded && t.messages.length > had2 && message.sender.id !== state.me?.id && !message.notice && conversation === state.openId) {
         state.fresh = new Set(state.fresh).add(message.id);
         deps.timer.set(() => { state.fresh = new Set([...state.fresh].filter((x) => x !== message.id)); }, 600);
       }
-      // A number is missing: ask the server to fill in from the last step we knew of.
-      if (t.loaded && event.seq > had + 1) syncFrom(conversation, had);
+      // A number is missing: ask the server to fill in from the last step we knew of. A sync answer's gaps are what the server does not have.
+      if (!caughtUp && t.loaded && event.seq > had + 1) syncFrom(conversation, had);
       t.cursor = Math.max(t.cursor, event.seq);
       trimAtBottom(t);
     }
@@ -995,7 +1018,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   function forget(id: string, thread: boolean): void {
     state.chats = (state.chats ?? []).filter((x) => x.id !== id);
     if (thread) { const t = threads.get(id); if (t !== undefined) { t.messages = []; t.pins = []; t.hasMore = false; t.loaded = false; } details.forget(id); }
-    if (state.openId === id) { deps.nav.push('/'); state.openId = null; }
+    if (state.openId === id) { closing(); deps.nav.push('/'); state.openId = null; }
   }
 
   /** Puts the open menu where it was asked for, after drawing (`menu.ts`). */
@@ -1035,6 +1058,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   /** The group is no longer yours (you left it, or it was ended): out of the list, and back to the list. */
   function groupGone(id: string): void {
     state.chats = (state.chats ?? []).filter((c) => c.id !== id);
+    closing();
     deps.nav.push('/');
     state.openId = null;
     void refreshList();
@@ -1083,7 +1107,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     if (t !== undefined) {
       t.messages = t.messages.filter((x) => x.id !== messageId);
       if (t.replying?.id === messageId) t.replying = null;
-      if (t.editing?.id === messageId) { t.editing = null; t.draft = ''; }
+      if (t.editing?.id === messageId) composer.endEdit(conversation);
     }
     if (state.menu?.id === messageId) state.menu = null;
     search.forget(messageId);
@@ -1170,8 +1194,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       void accountNotices.refresh();
       void refreshList().then(() => {
         if (state.openId === null) return;
-        const t = threads.get(state.openId);
-        if (t?.loaded) { syncFrom(state.openId, t.cursor); void receipts.fetch(state.openId); }
+        if (threads.get(state.openId)?.loaded) catchUp(state.openId);
+        markRead(state.openId);   // the line may have dropped as it was said
       });
     },
     event: (conversation, event) => {
@@ -1193,7 +1217,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     delivered: (conversation, userId, seq) => receipts.delivered(conversation, userId, seq),
     events(conversation, events, hasMore) {
       askedFrom.delete(conversation);
-      for (const e of events) apply(conversation, e);
+      for (const e of events) apply(conversation, e, true);
       const last = events[events.length - 1];
       if (hasMore && last !== undefined) syncFrom(conversation, last.seq);
     },
