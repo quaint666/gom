@@ -19,6 +19,10 @@ on:
       - "src/Gom.Web/Scripts/main.ts"
       - "src/Gom.Web/Scripts/calls/**"
       - "src/Gom.Web/Scripts/zoom.tsx"
+      # And these: the offline screen's steps, the call colours and the session cookie's name (OfflineRulesTest, CallColorsTest, RulesTest).
+      - "src/Gom.Web/wwwroot/offline.js"
+      - "src/Gom.Web/Styles/**"
+      - "src/Gom.Web/Auth/SessionCookie.cs"
   push:
     branches: [main]
     paths:
@@ -30,6 +34,10 @@ on:
       - "src/Gom.Web/Scripts/main.ts"
       - "src/Gom.Web/Scripts/calls/**"
       - "src/Gom.Web/Scripts/zoom.tsx"
+      # And these: the offline screen's steps, the call colours and the session cookie's name (OfflineRulesTest, CallColorsTest, RulesTest).
+      - "src/Gom.Web/wwwroot/offline.js"
+      - "src/Gom.Web/Styles/**"
+      - "src/Gom.Web/Auth/SessionCookie.cs"
 
 permissions:
   contents: read
