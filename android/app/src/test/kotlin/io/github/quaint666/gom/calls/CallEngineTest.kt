@@ -61,7 +61,7 @@ class CallEngineTest {
         val d = Setup(this)
         d.connection.noAddresses = true
         d.server.get = Reply.Ok(info())
-        d.engine.ringing(id, chat, Peer("Minh"))
+        d.engine.ringing(id, chat, Peer("Minh"), 45)
         d.engine.answer()
         runCurrent()
         assertEquals(listOf("servers $id", "get"), d.server.asked)   // not declined either: another device may still answer
@@ -126,8 +126,8 @@ class CallEngineTest {
         val s = Setup(this)
         s.server.get = Reply.Ok(info())
         s.server.accept = Reply.Ok(info(state = "active"))
-        s.engine.ringing(id, chat, Peer("Minh"))
-        s.engine.ringing("another", chat, Peer("Lan"))   // a second call while this one rings: the server made it busy
+        s.engine.ringing(id, chat, Peer("Minh"), 45)
+        s.engine.ringing("another", chat, Peer("Lan"), 45)   // a second call while this one rings: the server made it busy
         assertEquals(Phase.INCOMING, s.view!!.phase)
         assertEquals(id, s.view!!.id)
         s.engine.answer()
@@ -143,13 +143,13 @@ class CallEngineTest {
         val s = Setup(this)
         s.server.get = Reply.Ok(info())
         s.server.accept = Reply.Failed("call_answered", 409)
-        s.engine.ringing(id, chat, Peer("Minh"))
+        s.engine.ringing(id, chat, Peer("Minh"), 45)
         s.engine.answer()
         runCurrent()
         assertEquals(Ending.AnsweredElsewhere, s.view!!.ending)
 
         val d = Setup(this)
-        d.engine.ringing(id, chat, Peer("Minh"))
+        d.engine.ringing(id, chat, Peer("Minh"), 45)
         d.engine.hangUp()
         runCurrent()
         assertNull(d.view)   // the person called hears nothing more of a call they declined
@@ -169,7 +169,7 @@ class CallEngineTest {
             } else {
                 s.server.get = Reply.Ok(info())
                 s.server.accept = Reply.Ok(info(state = "active"))
-                s.engine.ringing(id, chat, Peer("Minh"))
+                s.engine.ringing(id, chat, Peer("Minh"), 45)
                 s.engine.answer()
             }
             runCurrent()
@@ -203,7 +203,7 @@ class CallEngineTest {
         } else {
             s.server.get = Reply.Ok(info())
             s.server.accept = Reply.Ok(info(state = "active"))
-            s.engine.ringing(id, chat, Peer("Minh"))
+            s.engine.ringing(id, chat, Peer("Minh"), 45)
             s.engine.answer()
         }
         runCurrent()
@@ -353,5 +353,115 @@ class CallEngineTest {
         assertTrue(view(Phase.ACTIVE, peerScreen = true).turnable)
         assertFalse(view(Phase.ACTIVE, peerScreen = false).turnable)
         assertFalse(view(Phase.ENDED, peerScreen = true).turnable)
+    }
+
+    // Requirement: CAL-2
+    @Test
+    fun a_ring_that_hears_nothing_more_stops_by_itself() = runTest {
+        val s = Setup(this)
+        s.engine.ringing(id, chat, Peer("Minh"), 45)
+        advanceTimeBy(45_000 + CallProtocol.RING_SLACK_MS - 1)
+        runCurrent()
+        assertEquals(Phase.INCOMING, s.view!!.phase)
+        advanceTimeBy(2)
+        runCurrent()
+        assertNull(s.view)
+        assertEquals(5_000L, CallProtocol.RING_SLACK_MS)
+    }
+
+    // Requirement: CAL-21
+    @Test
+    fun a_call_that_ended_before_it_was_shown_never_rings() = runTest {
+        val s = Setup(this)
+        s.engine.ended(id, "missed")
+        assertFalse(s.engine.ringing(id, chat, Peer("Minh"), 45))
+        assertNull(s.view)
+    }
+
+    // Requirement: CAL-36
+    @Test
+    fun a_new_call_rings_while_the_screen_of_a_failed_one_is_still_up() = runTest {
+        val s = Setup(this, mic = false)
+        s.engine.start(chat, Peer("Minh"))
+        runCurrent()
+        assertEquals(Ending.NeedMic, s.view!!.ending)
+        assertTrue(s.engine.ringing(id, chat, Peer("Minh"), 45))
+        assertEquals(Phase.INCOMING, s.view!!.phase)
+        assertEquals(id, s.view!!.id)
+    }
+
+    // Requirement: CAL-37
+    @Test
+    fun a_tap_or_an_end_before_the_call_is_shown_is_kept() {
+        val ring = PendingRing()
+        assertFalse(ring.answer())
+        ring.start(id)
+        assertTrue(ring.answer())
+        assertEquals(true, ring.take(id))
+        assertNull(ring.take(id))
+
+        ring.start(id)
+        assertEquals(id, ring.decline())
+        assertNull(ring.take(id))
+        assertNull(ring.decline())
+
+        ring.start(id)
+        assertFalse(ring.ended("another"))
+        assertTrue(ring.ended(id))
+        assertNull(ring.take(id))
+
+        ring.start(id)
+        assertEquals(false, ring.take(id))
+    }
+
+    // Requirement: CAL-31
+    @Test
+    fun mute_tapped_before_the_connection_exists_still_silences_it() = runTest {
+        val s = Setup(this)
+        s.server.start = Reply.Ok(info())
+        s.engine.start(chat, Peer("Minh"))
+        s.engine.mute(true)
+        runCurrent()
+        assertTrue(s.view!!.muted)
+        assertTrue("mute true" in s.connection.did)
+
+        val d = Setup(this)
+        d.server.get = Reply.Ok(info())
+        d.server.accept = Reply.Ok(info(state = "active"))
+        d.engine.ringing(id, chat, Peer("Minh"), 45)
+        d.engine.answer()
+        d.engine.mute(true)
+        runCurrent()
+        assertTrue("mute true" in d.connection.did)
+    }
+
+    // Requirement: CAL-30
+    @Test
+    fun a_ringing_call_that_cannot_be_read_is_asked_for_again() = runTest {
+        val s = Setup(this)
+        s.server.get = Reply.Ok(info())
+        s.server.getFails = 2
+        assertEquals(id, s.server.readRinging(id) { true }!!.id)
+        assertEquals(listOf("get", "get", "get"), s.server.asked)
+    }
+
+    // Requirement: CAL-30
+    @Test
+    fun asking_stops_when_the_call_is_refused_no_longer_wanted_or_has_rung_out() = runTest {
+        val gone = Setup(this)
+        gone.server.get = Reply.Failed("not_found", 404)
+        assertNull(gone.server.readRinging(id) { true })
+        assertEquals(listOf("get"), gone.server.asked)
+
+        val declined = Setup(this)
+        assertNull(declined.server.readRinging(id) { false })
+        assertEquals(emptyList<String>(), declined.server.asked)
+
+        val offline = Setup(this)
+        offline.server.getFails = Int.MAX_VALUE
+        val before = testScheduler.currentTime
+        assertNull(offline.server.readRinging(id) { true })
+        assertEquals(CallProtocol.RING_UNREAD_MS, testScheduler.currentTime - before)
+        assertEquals(45_000L, CallProtocol.RING_UNREAD_MS)
     }
 }

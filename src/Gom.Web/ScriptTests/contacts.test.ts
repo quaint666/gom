@@ -37,6 +37,20 @@ const type = (value: string) => { const f = root.querySelector<HTMLInputElement>
 const ids = (selector: string) => [...root.querySelectorAll(selector)].map((r) => r.getAttribute('data-friend') ?? r.getAttribute('data-group'));
 const touch = (el: Element, type: string, x = 5, y = 5) => el.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { pointerType: 'touch', clientX: x, clientY: y }));
 
+describe('an error with a page open on a phone', () => {
+  it('CON-7: a refused "add by ID" is said in the pane, which is all a phone shows', async () => {
+    mount({ askFriend: vi.fn(async () => fail('user_not_found', 404)) });
+    await flush();
+    root.querySelector<HTMLButtonElement>('[data-plus]')!.click(); await flush();
+    root.querySelector<HTMLButtonElement>('[data-add-friend]')!.click(); await flush();
+    const field = root.querySelector<HTMLInputElement>('#friend-id')!;
+    field.value = 'nobody'; field.dispatchEvent(new Event('input', { bubbles: true }));
+    root.querySelector('form[data-add]')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); await flush();
+    expect(root.querySelectorAll('[role="alert"]')).toHaveLength(1);
+    expect(root.querySelector('.contacts-pane [role="alert"]')).not.toBeNull();
+  });
+});
+
 describe('the lists', () => {
   it('CON-2: a name that starts with no letter goes under "#", after Z', async () => {
     mount({ friends: vi.fn(async () => ok({ friends: [person('a', 'Zoe'), person('b', '7 Eleven'), person('c', 'Anh')], incoming: [], outgoing: [] })) });
@@ -425,6 +439,32 @@ describe('a request, and what comes of an answer', () => {
     expect(api.acceptFriend).toHaveBeenCalledWith('lan');
     expect(root.querySelector('[data-request-card] [role="alert"], [data-request-card] .error')).not.toBeNull();
     expect(root.querySelector('[data-now-friends]')).toBeNull();
+  });
+
+  const rowButton = (g: string, action: string) => root.querySelector<HTMLButtonElement>(`[data-incoming="${g}"] [data-action="${action}"]`)!;
+
+  it('UX-4: an answer refused from the list is said in the pane, and the lists are loaded again', async () => {
+    const { api } = await openRequests({ acceptFriend: vi.fn(async () => fail('server', 500)) });
+    const loaded = (api.friends as ReturnType<typeof vi.fn>).mock.calls.length;
+    rowButton('lan', 'accept').click(); await flush();
+    expect(root.querySelector('.contacts-pane [role="alert"]')).not.toBeNull();
+    expect(api.friends).toHaveBeenCalledTimes(loaded + 1);
+  });
+
+  it.each(['accept', 'decline'])('UX-2: two taps on "%s" in the requests list answer once', async (action) => {
+    const never = vi.fn(() => new Promise<never>(() => undefined));
+    await openRequests({ acceptFriend: never, withdrawFriend: never });
+    rowButton('lan', action).click(); rowButton('lan', action).click(); await flush();
+    expect(never).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([['cancel', 'withdrawFriend'], ['unblock', 'unblock']])('UX-2: two taps on "%s" send it once', async (action, call) => {
+    const never = vi.fn(() => new Promise<never>(() => undefined));
+    mount({ friends: vi.fn(async () => ok({ friends: [], incoming: [], outgoing: [{ ...lan }] })), blocks: vi.fn(async () => ok([nam])), [call]: never });
+    await flush();
+    const button = () => root.querySelector<HTMLButtonElement>(`[data-action="${action}"]`)!;
+    button().click(); button().click(); await flush();
+    expect(never).toHaveBeenCalledTimes(1);
   });
 
   it('FRD-10: the notice that they are friends goes after six seconds, and not before', async () => {

@@ -264,4 +264,30 @@ public class FriendNoticeTests(CallFixture app) : IClassFixture<CallFixture>
         Assert.Equal(a.Id, incoming.GetProperty("id").GetGuid());
         Assert.Equal(a.GomId, incoming.GetProperty("gomId").GetString());
     }
+
+    [Theory]
+    // no requirement: each of your own devices keeps up with what you did on one
+    [InlineData("decline")]
+    [InlineData("cancel")]
+    [InlineData("unfriend")]
+    [InlineData("block")]
+    public async Task Your_other_open_pages_hear_what_you_did(string act)
+    {
+        var (a, ca) = await app.Member(); var (b, cb) = await app.Member();
+        await Ask(ca, b.GomId);
+        if (act == "unfriend")
+            using (var r = await app.Call(Post, $"/api/friends/requests/{a.GomId}/accept", cookie: cb)) Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
+        var (method, path, cookie) = act switch
+        {
+            "decline" => (Delete, $"/api/friends/requests/{a.GomId}", cb),
+            "cancel" => (Delete, $"/api/friends/requests/{b.GomId}", ca),
+            "unfriend" => (Delete, $"/api/friends/{a.GomId}", cb),
+            _ => (Post, $"/api/blocks/{a.GomId}", cb),
+        };
+        using var other = await Connect(cookie);
+
+        using (var r = await app.Call(method, path, cookie: cookie)) Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
+
+        Assert.True(await Gets(other, "friends"));
+    }
 }

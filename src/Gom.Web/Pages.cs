@@ -117,6 +117,12 @@ public static class Pages
         contactChars = ContactEndpoints.MaxChars,
         contactReplyChars = ContactEndpoints.ReplyMaxChars,
         contactKeepDays = contact.KeepDays,
+        // What Gom deletes by itself, as the privacy page says it.
+        pendingHours = Math.Max(1, uploads.PendingHours),
+        sessionDays = auth.SessionDays,
+        keepEndedDays = auth.KeepEndedDays,
+        deviceDays = DeviceCookie.Days,
+        signInCountDays = SignInAttempts.KeepDays,
         disappearChoices = Chat.Disappearing.Choices,
         stickerPackChars = Chat.StickerPacks.NameChars,
         stickerPacksPerPerson = Chat.StickerPacks.PerPerson,

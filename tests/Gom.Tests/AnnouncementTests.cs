@@ -243,9 +243,9 @@ public class AnnouncementTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.False(said.TryGetProperty("mentionsAll", out var all) && all.GetBoolean());   // everyone is told already
 
         var job = new PushJob(channel, 1, Guid.NewGuid(), "bi_nha", 0, 0, Text: "Họp 8h");
-        Assert.Equal(("Thông báo", "Họp 8h"), PushSender.Words(job, ConversationKind.Announce, null, ServerText.Vi, words: true));
-        Assert.Equal(("Announcements", "Họp 8h"), PushSender.Words(job, ConversationKind.Announce, null, ServerText.En, words: true));
-        Assert.Equal(("Thông báo", "Tin nhắn mới"), PushSender.Words(job, ConversationKind.Announce, null, ServerText.Vi));
+        Assert.Equal(("Bảng tin", "Họp 8h"), PushSender.Words(job, ConversationKind.Announce, null, ServerText.Vi, words: true));
+        Assert.Equal(("Notice board", "Họp 8h"), PushSender.Words(job, ConversationKind.Announce, null, ServerText.En, words: true));
+        Assert.Equal(("Bảng tin", "Tin nhắn mới"), PushSender.Words(job, ConversationKind.Announce, null, ServerText.Vi));
     }
 
     [Fact]

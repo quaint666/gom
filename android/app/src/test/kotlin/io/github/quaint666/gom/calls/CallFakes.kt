@@ -22,7 +22,9 @@ internal class FakeServer : CallServer {
 
     override suspend fun servers(conversation: String?, call: String?): Reply<Servers> { asked += "servers ${conversation ?: call}"; return servers }
     override suspend fun start(conversation: String, clientId: String, offer: String, video: Boolean): Reply<CallInfo> { asked += "start $conversation $offer${if (video) " video" else ""}"; startGate?.await(); return start!! }
-    override suspend fun get(id: String): Reply<CallInfo> { asked += "get"; return get!! }
+    /** How many of the next reads do not get through (no network). */
+    var getFails = 0
+    override suspend fun get(id: String): Reply<CallInfo> { asked += "get"; return if (getFails-- > 0) Reply.Failed(null) else get!! }
     override suspend fun accept(id: String, answer: String): Reply<CallInfo> { asked += "accept $answer"; return accept!! }
     override suspend fun decline(id: String): Reply<Unit> { asked += "decline"; return Reply.Ok(Unit) }
     override suspend fun hangUp(id: String): Reply<Unit> { asked += "hangup $id"; return Reply.Ok(Unit) }

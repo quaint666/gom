@@ -12,7 +12,7 @@ import java.io.File
 class GomApp : Application() {
     override fun onCreate() {
         super.onCreate()
-        shares = Shares(File(cacheDir, "shares"))   // empties what a process that was stopped left
+        shares = Shares(File(cacheDir, "shares"), session = { sessionOf(android.webkit.CookieManager.getInstance().getCookie(origins.origin)) })   // empties what a process that was stopped left
         Notices.channels(this)
         CallService.channels(this)
         if (push) {

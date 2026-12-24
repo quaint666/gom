@@ -312,6 +312,8 @@ public static class GroupEndpoints
         if (role == GroupRole.Member) return Error(StatusCodes.Status403Forbidden, "not_allowed");
         if (!await db.JoinRequests.AnyAsync(x => x.ConversationId == id && x.UserId == userId, ct)) return Results.NotFound();
         if (await db.Bans.AnyAsync(x => x.ConversationId == id && x.UserId == userId, ct)) return Error(StatusCodes.Status403Forbidden, "banned");
+        // Locked since they were asked for: refused as on adding (GRP-3). The request stays, for when they are unlocked.
+        if (!await db.Users.Unlocked().AnyAsync(u => u.Id == userId, ct)) return Results.NotFound();
         var now = clock.GetUtcNow();
         var problem = await GroupAdmission.AdmitAsync(db, id, userId, now, options.Value.MaxGroupMembers, ct);
         if (problem is not null) return problem;

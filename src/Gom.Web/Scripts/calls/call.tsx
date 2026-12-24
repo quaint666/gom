@@ -411,7 +411,8 @@ export function createCalls(deps: CallDeps): Calls {
     c.pc = pc;
     c.stream = stream;
     canFloat()?.auto(() => void floatOut(c));
-    for (const track of stream.getAudioTracks()) c.sound = pc.addTrack(track, stream);
+    // Mute may have been pressed before there was a microphone to mute.
+    for (const track of stream.getAudioTracks()) { track.enabled = !c.muted; c.sound = pc.addTrack(track, stream); }
     // Their picture can come with no stream of its own: that must not take the sound's place.
     pc.ontrack = (e) => { if (live(c) && e.streams[0] !== undefined) deps.play(e.streams[0]); };
     pc.onconnectionstatechange = () => {
@@ -892,8 +893,9 @@ export function createCalls(deps: CallDeps): Calls {
     frame(f) {
       const c = cur;
       if (f.kind === 'incoming') {
-        if (c !== null) return;   // the server makes a second call "busy" for the person already in one
+        if (c !== null && c.phase !== 'ended') return;   // the server makes a second call "busy" for the person already in one
         if (!deps.takesCalls()) return;   // this browser does not ring: the app, or another device, takes the call
+        if (c !== null) close(c);   // an ending still on screen gives way
         const next = fresh({ id: f.id, conversation: f.c, peer: { name: f.from.displayName }, mine: false, phase: 'incoming',
           status: f.video ? say.calls.incomingVideo : say.calls.incoming, videoCall: f.video });
         begin(next);

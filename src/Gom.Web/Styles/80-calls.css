@@ -52,6 +52,7 @@
 .call-bar { position: fixed; z-index: 40; inset-inline: 0; inset-block-start: 0; display: flex; align-items: center; gap: 8px; block-size: calc(48px + env(safe-area-inset-top));
   padding: env(safe-area-inset-top) 8px 0 0; background: var(--btn); color: var(--on-btn); }
 body:has(.call-bar) .chat { inset-block-start: calc(48px + env(safe-area-inset-top)); }
+body:has(.call-bar) :is(.settings, .info-sheet) { padding-block-start: calc(48px + env(safe-area-inset-top)); }   /* padding: a phone's part of Settings is not fixed */
 .cb-open { flex: 1; min-inline-size: 0; align-self: stretch; display: flex; align-items: center; gap: 8px; padding: 0 0 0 16px; border: 0; background: none; color: inherit; font: inherit; font-size: 15px; text-align: start; cursor: pointer; }
 .cb-open b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cb-open span { opacity: .9; font-variant-numeric: tabular-nums; white-space: nowrap; }

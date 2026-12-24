@@ -90,6 +90,7 @@
     </plurals>
     <string name="offline_trying">Trying again…</string>
     <string name="share_nothing">What was shared could not be read.</string>
+    <string name="share_left_out">Files that could not be read: %1$d.</string>
     <string name="reply">Reply</string>
     <string name="mark_read">Mark as read</string>
     <string name="reply_failed">Could not send your reply. Try again.</string>

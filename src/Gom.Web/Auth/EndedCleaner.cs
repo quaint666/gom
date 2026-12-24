@@ -23,9 +23,9 @@ public static class EndedCleaner
             && !db.Sessions.Any(s => s.UserId == n.UserId && s.CreatedAt < n.At && s.RevokedAt == null && s.ExpiresAt > now)).ExecuteDeleteAsync(ct);
         var forgotten = now.AddDays(-DeviceCookie.Days);
         await db.KnownDevices.Where(d => d.LastSeenAt < forgotten).ExecuteDeleteAsync(ct);
-        // A count untouched for a year is forgotten, and an ended session's at once. A closed one stays closed. Whether an
+        // A count untouched for SignInAttempts.KeepDays is forgotten, and an ended session's at once. A closed one stays closed. Whether an
         // account has the ID plays no part, so the two cannot be told apart.
-        var stale = now.AddYears(-1);
+        var stale = now.AddDays(-SignInAttempts.KeepDays);
         await db.SignInCounts.Where(c => (c.LastAt < stale && c.Failures < SignInAttempts.Most)
             || (c.Device.StartsWith("session:") && !db.Sessions.Any(x => c.Device == "session:" + x.Id.ToString() && x.RevokedAt == null && x.ExpiresAt > now))).ExecuteDeleteAsync(ct);
         return (sessions, links);

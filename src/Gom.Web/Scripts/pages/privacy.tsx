@@ -9,7 +9,7 @@ import { mountView } from '../view/mount.js';
 import { Brand, ErrorBox, Gate } from '../view/ui.js';
 
 /** When the policy's words last changed: shown at the top, in the page's language. Change it with the words. */
-export const POLICY_DATE = '2026-12-04';
+export const POLICY_DATE = '2026-12-24';
 
 /**
  * The privacy policy, in the page's language (a signed-in person's choice as this device knows it, else the browser's), and a form
@@ -72,7 +72,7 @@ function Privacy({ operator, api, source, server }: { operator: string; api: Pic
       <h1>{say.privacy.title}</h1>
       <p class="hint" data-policy-date="">{say.privacy.updated(date)}</p>
       <p data-policy-intro="">{say.privacy.intro(who)}</p>
-      {say.privacy.sections.map((s, i) => (
+      {say.privacy.sections(limits()).map((s, i) => (
         <section><details class="fold" open={i === 0}><summary>{icons.chevron()}<h2>{s.heading}</h2></summary><ul>{s.items.map((item) => <li>{item}</li>)}
           {s.about === 'access' && proxy !== '' ? <li data-policy-proxy="">{say.privacy.proxy(proxy)}</li> : null}
           {s.about === 'keeping' && server.backupDays !== '' ? <li data-policy-backups="">{say.privacy.backups(server.backupDays)}</li> : null}</ul></details></section>

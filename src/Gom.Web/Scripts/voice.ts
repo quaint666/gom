@@ -29,16 +29,17 @@ export async function recordVoice(): Promise<Recording | 'denied' | 'unsupported
   const recorder = new MediaRecorder(stream);
   recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
   const release = () => { for (const track of stream.getTracks()) track.stop(); };
+  // Listened for from the start: the recorder stops by itself when the microphone goes away, before "send" is pressed.
+  const stopped = new Promise<void>((resolve) => { recorder.onstop = () => resolve(); });
   recorder.start(1000);
   return {
-    stop: () => new Promise<Blob | null>((resolve) => {
-      recorder.onstop = () => {
-        release();
-        void toWav(new Blob(chunks, { type: recorder.mimeType })).then(resolve, () => resolve(null));
-      };
-      recorder.stop();
-    }),
-    cancel: () => { recorder.onstop = null; if (recorder.state !== 'inactive') recorder.stop(); release(); },
+    stop: async () => {
+      if (recorder.state !== 'inactive') recorder.stop();
+      await stopped;
+      release();
+      return toWav(new Blob(chunks, { type: recorder.mimeType })).catch(() => null);
+    },
+    cancel: () => { if (recorder.state !== 'inactive') recorder.stop(); release(); },
   };
 }
 

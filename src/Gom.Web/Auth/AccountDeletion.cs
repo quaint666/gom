@@ -80,7 +80,12 @@ public static class AccountDeletion
                 if (others.Count == 0) continue;
                 if (members.Single(m => m.UserId == me).Role == GroupRole.Leader)
                 {
-                    var next = others.FirstOrDefault(m => m.Role == GroupRole.Deputy) ?? others[0];
+                    // Not to someone locked, who could not manage the group; when everyone left is locked, one of them still holds the role.
+                    var ids = others.Select(m => m.UserId).ToList();
+                    var unlocked = await db.Users.Unlocked().Where(u => ids.Contains(u.Id)).Select(u => u.Id).ToListAsync(ct);
+                    var able = others.Where(m => unlocked.Contains(m.UserId)).ToList();
+                    if (able.Count == 0) able = others;
+                    var next = able.FirstOrDefault(m => m.Role == GroupRole.Deputy) ?? able[0];
                     await db.Members.Where(m => m.ConversationId == group && m.UserId == next.UserId).ExecuteUpdateAsync(s => s.SetProperty(m => m.Role, GroupRole.Leader), ct);
                 }
                 notices.Add(await Notices.Write(db, group, me, NoticeKind.Left, null, "", now, ct));

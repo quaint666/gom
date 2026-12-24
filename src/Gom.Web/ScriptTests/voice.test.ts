@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { VOICE_RATE, VOICE_SECONDS, voiceStamp, wav } from '../Scripts/voice.js';
+import { describe, expect, it, vi } from 'vitest';
+import { recordVoice, VOICE_RATE, VOICE_SECONDS, voiceStamp, wav } from '../Scripts/voice.js';
 
 describe('voice messages', () => {
   it('MSG-48: lasts at most five minutes, at 16,000 samples a second', () => {
@@ -32,5 +32,28 @@ describe('voice messages', () => {
 
   it('MSG-48: names a recording by when it was made, in this device’s time, with no colon', () => {
     expect(voiceStamp(new Date(2026, 10, 8, 9, 5, 3))).toBe('2026-11-08 09.05.03');
+  });
+
+  it('MSG-48: still gives what was recorded when the microphone went away before "send"', async () => {
+    class Recorder {
+      static last: Recorder;
+      state = 'recording'; mimeType = 'audio/webm';
+      ondataavailable: ((e: { data: Blob }) => void) | null = null;
+      onstop: (() => void) | null = null;
+      constructor() { Recorder.last = this; }
+      start(): void {}
+      /** As a browser does: on an inactive recorder it does nothing at all. */
+      stop(): void { if (this.state === 'inactive') return; this.state = 'inactive'; this.ondataavailable?.({ data: new Blob(['abc']) }); this.onstop?.(); }
+    }
+    vi.stubGlobal('MediaRecorder', Recorder);
+    vi.stubGlobal('OfflineAudioContext', class { decodeAudioData = async () => ({ length: 1, numberOfChannels: 1, sampleRate: VOICE_RATE, getChannelData: () => new Float32Array([0.5]) }); });
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: async () => ({ getTracks: () => [] }) } });
+    try {
+      const recording = await recordVoice();
+      if (typeof recording === 'string') throw new Error(recording);
+      Recorder.last.stop();   // the track ended: the recorder stops by itself
+      const sent = await Promise.race([recording.stop(), new Promise<'never'>((r) => setTimeout(() => r('never'), 100))]);
+      expect(sent).toBeInstanceOf(Blob);
+    } finally { vi.unstubAllGlobals(); }
   });
 });

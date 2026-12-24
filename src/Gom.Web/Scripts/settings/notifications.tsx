@@ -32,10 +32,10 @@ function PushCard({ p }: { p: PushState }) {
         else setStatus(errorText(result));
       }
     } else {
-      const sub = await pusher.current();
-      await pusher.unsubscribe();
-      const result = await api.removePush(sub);
-      if (result.ok) { store.push.value = { ...p, subscribed: false }; setStatus(say.settings.pushTurnedOff); }
+      // The server first: a device it still sends to must keep its subscription when it cannot be told.
+      const result = await api.removePush(await pusher.current());
+      if (result.ok) {
+        await pusher.unsubscribe(); store.push.value = { ...p, subscribed: false }; setStatus(say.settings.pushTurnedOff); }
       else if (result.error === 'unauthorized') { signIn(); return; }
       else setStatus(errorText(result));
     }

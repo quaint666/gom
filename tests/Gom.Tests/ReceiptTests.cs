@@ -176,6 +176,25 @@ public class ReceiptTests(AppFixture app) : IClassFixture<AppFixture>
 
     [Fact]
     [Trait("Requirement", "MSG-36")]
+    public async Task Someone_added_to_a_group_later_does_not_take_the_second_check_off_earlier_messages()
+    {
+        var (a, ca) = await app.Member(); var (b, _) = await app.Member(); var (c, _) = await app.Member();
+        await app.Befriend(a, b); await app.Befriend(a, c);
+        using var made = await app.Call(Post, "/api/conversations/group", new { title = "Nhà", members = new[] { b.GomId } }, ca);
+        var chat = (await AppFixture.Json(made)).GetProperty("id").GetGuid();
+        using var sent = await Send(ca, chat, "một");
+        var seq = (await AppFixture.Json(sent)).GetProperty("seq").GetInt64();
+
+        using var added = await app.Call(Post, $"/api/conversations/{chat}/members", new { gomId = c.GomId }, ca);
+        Assert.True(added.IsSuccessStatusCode);
+
+        using var r = await app.Call(Get, $"/api/conversations/{chat}/reads", cookie: ca);
+        var delivered = (await AppFixture.Json(r)).GetProperty("delivered").EnumerateArray().ToDictionary(x => x.GetProperty("userId").GetGuid(), x => x.GetProperty("seq").GetInt64());
+        Assert.True(delivered[c.Id] >= seq);
+    }
+
+    [Fact]
+    [Trait("Requirement", "MSG-36")]
     [Trait("Requirement", "DLV-10")]
     public async Task What_reached_a_device_moves_forward_only_and_never_past_the_newest()
     {

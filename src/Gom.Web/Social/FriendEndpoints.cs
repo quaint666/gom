@@ -147,6 +147,7 @@ public static class FriendEndpoints
         var removed = await db.Friendships.Where(f => f.UserLow == low && f.UserHigh == high && f.Status == FriendStatus.Pending).ExecuteDeleteAsync(ct);
         if (removed == 0) return Results.NotFound();
         notices.Changed(other.Value);   // a declined request goes quietly: only their lists change, with no push
+        notices.Changed(me);   // your other devices
         return Results.NoContent();
     }
 
@@ -159,6 +160,7 @@ public static class FriendEndpoints
         var removed = await db.Friendships.Where(f => f.UserLow == low && f.UserHigh == high && f.Status == FriendStatus.Accepted).ExecuteDeleteAsync(ct);
         if (removed == 0) return Results.NotFound();
         notices.Changed(other.Value);
+        notices.Changed(me);
         return Results.NoContent();
     }
 
@@ -169,7 +171,7 @@ public static class FriendEndpoints
             .Join(db.Users, b => b.BlockedId, u => u.Id, (b, u) => new { gomId = u.GomId, displayName = u.DisplayName }).OrderBy(x => x.gomId).ToListAsync(ct));
     }
 
-    private static async Task<IResult> Block(string gomId, HttpContext http, GomDbContext db, TimeProvider clock, CancellationToken ct)
+    private static async Task<IResult> Block(string gomId, HttpContext http, GomDbContext db, TimeProvider clock, FriendNotices notices, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
         var other = await FindMember(db, gomId, ct);
@@ -182,6 +184,7 @@ public static class FriendEndpoints
         await db.Database.ExecuteSqlAsync($"INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES ({me}, {other.Value}, {now}) ON CONFLICT DO NOTHING", ct);
         await db.Friendships.Where(f => f.UserLow == low && f.UserHigh == high).ExecuteDeleteAsync(ct);
         await tx.CommitAsync(ct);
+        notices.Changed(me);   // your other devices only: the one blocked is told nothing
         return Results.NoContent();
     }
 

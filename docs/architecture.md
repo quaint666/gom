@@ -47,7 +47,8 @@ approved after a request). Any member can make sticker packs; the **owner** is a
 or make standard any sticker pack and trim old files and messages. Joining is by an invite link, or by a request that the owner approves; nobody else can open the door
 (`Auth/SignUpEndpoints.cs`, `Auth/LinkEndpoints.cs`).
 
-Three outside services take part, and each is optional: Gom works without any of them.
+Three outside services take part, and each is optional: Gom works without any of them, though a call with no relay set up
+still hands each device the address of Cloudflare's STUN server (`Turn__Stun` names another).
 - **Browser push services** carry notifications to browsers. The server sends an encrypted message to an address the browser
   gave it, and only to addresses at known push services (`Push/PushOptions.cs`, `Hosts`).
 - **Firebase Cloud Messaging** wakes the Android app, for messages and for a ringing call. What it carries is ids; the app
@@ -192,7 +193,7 @@ What each part is for, and the file that shows it:
   is told when it is accepted. Accepting also makes their one-to-one conversation, so each is in the other's list at once.
   Declining is quiet. Joining by an invite link and the owner's own sign-up are the only friendships made without an answer.
 - **Messages** (`Chat/MessageEndpoints.cs` sends, `MessageReading.cs` reads, `MessageActions.cs` changes). The send path is in section 5.1. History is paged by sequence number, not time.
-  Search ignores capitals and accents through a trigram index on the messages (`SearchIndex` migration).
+  Search ignores capitals and accents through a trigram index on the messages (made by the `Initial` migration).
 - **Live delivery** (`Chat/Live/`). `SocketEndpoint` accepts the upgrade; `ConnectionRegistry` holds at most five sockets per
   person (the oldest is closed with 1008 to make room) and ends a person's or a session's sockets with 4401 when a session
   ends; each `Connection` is a bounded queue (64 frames) with one writer loop; `LiveDelivery` decides who is told, reading
@@ -222,7 +223,9 @@ What each part is for, and the file that shows it:
   (`calls/PhoneSound.kt`), and pages and the app watch.
 - **Background jobs.** `AttachmentJanitor` deletes uploads no message took within an hour; `OrphanJanitor` deletes, at start and daily, stored
   files over a day old that no database row names (none when they are more than 20 and more than half of all); `DisappearingJanitor` deletes due
-  messages every 30 seconds; `ContactJanitor` ages out contact messages; `CallSweeper` (run by `CallJanitor`) ends calls that
+  messages every 30 seconds; `EndedJanitor` deletes, at start and hourly, sessions, links, account notices, known devices and
+sign-in counts that are over; `ConsistencyJanitor` checks at start and daily what no database rule can, and only says in the
+log what is wrong; `ContactJanitor` ages out contact messages; `CallSweeper` (run by `CallJanitor`) ends calls that
   rang out or went silent; `TurnRevoker` takes relay logins back; `GroupPurger` takes a closed group's messages, files and row
   out (a disband, a leader leaving alone, the owner deleting an empty group: the request only marks the group closed, with
   `conversations.closed_at`, and answers; the purge runs at once in the background and again at start and every five minutes,
@@ -235,7 +238,7 @@ What each part is for, and the file that shows it:
   do the shapes sent to the page (`Chat/MessageDtos.cs`, `Uploads/AttachmentDto.cs`) and the one refusal helper (`ApiErrors.cs`).
   Services are checked at start in every environment, so one wired up wrongly stops the start.
 
-`Program.cs` maps twenty-three groups of endpoints (`MapAuth`, `MapMessages`, `MapSocket` and so on), and every page route is the same
+`Program.cs` maps its endpoints in groups (`MapAuth`, `MapMessages`, `MapSocket` and so on), and every page route is the same
 shell with its own page name.
 
 ## 4. The Android app's components
@@ -290,12 +293,15 @@ flowchart TB
   offers the share once the chat page says it is ready (`share-ready`). The page asks which conversation, reads each file
   from `/app-share/<token>`, which the web view's `shouldInterceptRequest` answers from the copy (nothing else there), puts the words
   in the message field and the files in the tray, and says `share-done`, so the app deletes its copies (`Shares.kt`, `chat.ts`).
-  Nothing is sent by itself. A share nobody used is deleted after 15 minutes. There is no web equivalent.
+  Nothing is sent by itself. A share nobody used is deleted after 15 minutes, and one made while signed in is not offered once
+  that sign-in has ended (the app compares the session cookie). There is no web equivalent.
 - A message arrives as a data-only FCM push with ids; the app fetches the words with the web view's session
   (`GET /api/push/notice`) and builds the notification itself (`PushService.kt`, `Notices.kt`).
 - A ring starts `CallService` as a foreground service registered with Android's call system (`CallsManager`), so the screen can
   come up over the lock screen and the microphone stays on in the background. The app opens its own socket only during a call
-  (`CallSocket.kt`) and uses the web view's cookie, so there is no second sign-in (`CallServer.kt`).
+  (`CallSocket.kt`) and uses the web view's cookie, so there is no second sign-in (`CallServer.kt`). Since no socket is open while
+  it rings, the app also stops a ring by itself, 5 seconds past the ringing time, and keeps a tap or a `call-end` that arrives
+  before it has read the call; a read that gets no answer is tried again while the call can still ring (`PendingRing.kt`).
 - Calls on the web page itself use the same server steps through `Scripts/calls/`, with the browser's own WebRTC; they work only
   while a Gom page is open.
 - A page on a phone held sideways shows their shared screen at full height with a panel beside it (`Scripts/calls/sidepanel.tsx`);
@@ -473,7 +479,8 @@ sequenceDiagram
     S->>B: socket frame: ended, FCM stops a phone still ringing
 ```
 
-An offer or answer is taken only if it describes one stream and that stream is sound, checked by the server and again by the
+An offer or answer is taken only if it describes one sound stream and at most two video streams (a camera and a shared screen),
+as the call allows (SEC-12), checked by the server and again by the
 Android app before its WebRTC reads it: the app's WebRTC build lags Chrome's fixes, and has no browser sandbox around it.
 
 Where: `Chat/CallEndpoints.cs`, `CallRecords.cs`, `CallRelay.cs`, `CallSweeper.cs`, `Chat/Turn.cs`, `Push/CallPusher.cs`, `Scripts/calls/`,
@@ -568,13 +575,14 @@ flowchart LR
 - **The upgrade check** (`.github/upgrade-test.sh`, OPS-10): on one throwaway database, the production version's bundle and site,
   with some data; this build's bundle and site, writing and deleting; then the production bundle and site again, which read,
   write and delete. `PROD_TAG` and `PROD_APP_DIGEST` say what production runs, and the check fails without them. It drives
-  sign-in, a page, the WebSocket, one message and requests to join, so a change that breaks something else for the previous
+  sign-in, a page, the WebSocket, messages, requests to join, joining by an invite, a group with a file and a reaction, and a
+  notification subscription, so a change that breaks something else for the previous
   version is not caught. To run it again for an image already published, start `images` by hand with its tag.
 - **The image scan** (Trivy, pinned by version and digest in `.github/pins/Dockerfile`) stops the build on a HIGH or CRITICAL
   finding that has a fix, so a newly published one can stop a build that changed no code. Fix it where possible; otherwise add it
   to `.trivyignore.yaml` with a statement and an `expired_at` date, after which it stops the build again. The `scan`
-  workflow builds and scans `main` every week, so a new finding is seen before a release needs to go out; the image already
-  running is not scanned.
+  workflow builds and scans `main` every week, so a new finding is seen before a release needs to go out, and scans the image
+  production runs (`PROD_TAG`), since a rebuild installs newer system packages than that image holds.
 - **Everything environment-specific is configuration** (`docs/configuration.md`, `docs/operations.md`): the connection string,
   allowed origins, the uploads path, push and call keys, limits. The repository is public and holds none of it.
 

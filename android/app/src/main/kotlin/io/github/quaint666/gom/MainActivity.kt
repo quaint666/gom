@@ -18,7 +18,7 @@ import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
-import android.webkit.URLUtil
+import android.webkit.MimeTypeMap
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -247,10 +247,13 @@ class MainActivity : ComponentActivity() {
         val kind = intent.type?.takeIf { !it.endsWith("/*") }
         copier.execute {
             val sources = streams.map { uri -> ShareSource(nameOf(uri), contentResolver.getType(uri) ?: kind ?: "application/octet-stream") { contentResolver.openInputStream(uri) } }
-            val kept = shares.receive(words, sources)
+            val received = shares.receive(words, sources)
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
-                if (kept) offerShare() else android.widget.Toast.makeText(this, R.string.share_nothing, android.widget.Toast.LENGTH_LONG).show()
+                val said = if (!received.kept) getString(R.string.share_nothing)
+                    else if (received.leftOut > 0) getString(R.string.share_left_out, received.leftOut) else null
+                if (said != null) android.widget.Toast.makeText(this, said, android.widget.Toast.LENGTH_LONG).show()
+                if (received.kept) offerShare()
             }
         }
     }
@@ -370,11 +373,12 @@ class MainActivity : ComponentActivity() {
         // A file from Gom is saved by Android's download manager, with the session, into Downloads.
         web.setDownloadListener { url, userAgent, disposition, mime, _ ->
             if (!origins.isGom(url)) { outside(url.toUri()); return@setDownloadListener }
-            val name = URLUtil.guessFileName(url, disposition, mime)
+            val name = downloadName(disposition, url)
+            val type = downloadType(name, mime) { MimeTypeMap.getSingleton().getMimeTypeFromExtension(it) }
             val request = DownloadManager.Request(url.toUri())
                 .addRequestHeader("Cookie", CookieManager.getInstance().getCookie(url).orEmpty())
                 .addRequestHeader("User-Agent", userAgent)
-                .setMimeType(mime)
+                .setMimeType(type)
                 .setTitle(name)
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                 .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)

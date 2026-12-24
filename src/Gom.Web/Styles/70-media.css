@@ -80,6 +80,7 @@
 .tray-err { padding: 8px; font-size: 13px; display: flex; flex-direction: column; gap: 6px; }
 .tray-x { position: absolute; inset-block-start: 2px; inset-inline-end: 2px; inline-size: 26px; block-size: 26px; background: var(--scrim); color: var(--on-btn); }
 .tray-x .i { inline-size: 14px; block-size: 14px; }
+.tray-x::after { content: ""; position: absolute; inset: -9px; }   /* a finger's reach, larger than the button that shows */
 .file-input { position: absolute; inline-size: 1px; block-size: 1px; opacity: 0; pointer-events: none; }
 .composer .attach { flex: none; }
 /* Recording a voice message: in the composer's place, throw away · a red dot and the time · send. */
@@ -155,7 +156,7 @@ a.ext:hover { text-decoration-thickness: 2px; }
 
 /* the owner's form for a new invite */
 .invite-form { display: grid; gap: 12px; }
-select { inline-size: 100%; min-block-size: 44px; padding-inline: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; font-size: 16px; }
+select { inline-size: 100%; min-block-size: 44px; padding-inline: 12px; border: 1px solid var(--edge); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; font-size: 16px; }
 select:focus-visible { outline-offset: 0; }
 .invite small { display: block; color: var(--muted); }
 
