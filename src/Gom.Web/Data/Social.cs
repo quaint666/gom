@@ -184,6 +184,16 @@ public class Message
     /// </summary>
     public Guid? ReplyToId { get; set; }
     public string Body { get; set; } = "";
+    /// <summary>
+    /// Set for an encrypted message: the chat's key number it was sealed under. It stays when the message is taken back, so that
+    /// Gom can tell it has stored encrypted messages.
+    /// </summary>
+    public int? KeyNumber { get; set; }
+    /// <summary>The encryption device that sent it and signed it.</summary>
+    public Guid? DeviceId { get; set; }
+    /// <summary>What was said, sealed on the sender's device; then <see cref="Body"/> is empty. Erased when the message is taken back.</summary>
+    public byte[]? Ciphertext { get; set; }
+    public byte[]? Signature { get; set; }
     /// <summary>Set when the message is one sticker (its code, from <see cref="Chat.Stickers"/>); then it has no words and no files.</summary>
     public string? Sticker { get; set; }
     public DateTimeOffset CreatedAt { get; set; }

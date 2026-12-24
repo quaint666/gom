@@ -295,7 +295,7 @@ public static class ConversationEndpoints
                     {
                         x.Seq, Body = x.Body.Length > PreviewChars ? x.Body.Substring(0, PreviewChars) : x.Body, x.Sticker, x.CreatedAt, Deleted = x.DeletedAt != null, Removed = x.RemovedBy != null, SenderId = u.Id, u.DisplayName,
                         Attached = db.Attachments.Where(a => a.MessageId == x.Id).OrderBy(a => a.Position).Select(a => (AttachmentKind?)a.Kind).FirstOrDefault(),
-                        x.Id,
+                        x.Id, x.ClientId, x.KeyNumber, x.DeviceId, x.Ciphertext, x.Signature,
                     }).FirstOrDefault(),
                 // A notice is not unread, except a call this person missed (rang out, or found them busy). Counted no further than
                 // UnreadMost: the page shows "99+" past 99, and someone far behind in a big group would otherwise wait for every one.
@@ -356,6 +356,9 @@ public static class ConversationEndpoints
                 sticker = r.Last.Deleted ? null : r.Last.Sticker,
                 sender = new { id = r.Last.SenderId, displayName = r.Last.DisplayName },
                 call = calls.GetValueOrDefault(r.Last.Id),
+                clientId = r.Last.ClientId,
+                // An encrypted message is previewed by the device, which needs all of it to check the signature.
+                @sealed = r.Last.Deleted ? null : SealedDto.From(r.Last.KeyNumber, r.Last.DeviceId, r.Last.Ciphertext, r.Last.Signature),
             },
         }));
     }

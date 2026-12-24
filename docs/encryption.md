@@ -192,6 +192,11 @@ message is read by a strict reader that drops what it does not know.
 
 **The server could still** hold back, reorder or delete messages, or show an older edit. Signatures stop it writing or altering them.
 
+**What the server refuses in an encrypted chat (H, 2026-12-24).** A chat is encrypted from the first step of its keys. From then:
+readable words, stickers and every file (until files are encrypted, phase 5), and every edit, of an older readable message too.
+A send names the key number it was sealed under; it is refused unless that is the newest, the sending device is in the keys and no
+listed device has since been removed or retired (the page then moves the keys on and sends again). Reactions stay readable for now.
+
 ## 8. What changes
 
 - **Server:** tables for account keys, devices, key packages, MLS steps and group information, and wrapped backups; messages gain
