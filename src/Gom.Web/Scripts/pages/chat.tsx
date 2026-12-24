@@ -8,6 +8,7 @@ import { MenuItem } from '../view/menu.js';
 import { ErrorBox, TabBar } from '../view/ui.js';
 import { endsHold, forgetHold, placeMenu as placeMenuAt, pressOnShade } from '../menu.js';
 import { createInfoPane } from '../chat/infopane.js';
+import { createAccountNotices } from '../chat/accountnotices.js';
 import { createFriendNotices } from '../chat/friendnotices.js';
 import { createMentions } from '../chat/mentions.js';
 import { createTyping } from '../chat/typing.js';
@@ -141,6 +142,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   const page: Page = { root, api, deps, held, update: () => update(), flush: () => draw(), fail: (failure) => handleFailure(failure) };
   const picker = createPicker(page, { openId: () => state.openId, setDraft: (id, text) => composer.setDraft(id, text), sendSticker: (id, code) => void composer.sendSticker(id, code), manage: () => go('/settings/mystickers'), edit: (pack) => go(`/settings/mystickers?pack=${encodeURIComponent(pack)}`) });
   const pushOffer = createPushOffer(page);
+  const accountNotices = createAccountNotices(page, { changePassword: () => go('/settings/account') });
   const voice = createVoiceBar(page, {
     thread: (id) => threadOf(id), closePanels: () => picker.close(), note: (words) => { state.notice = words; },
     send: (conversation, name, file) => tray.voice(conversation, name, file),
@@ -559,6 +561,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
                 value={state.filter} onInput={(e) => { state.filter = e.currentTarget.value; loadFriends(); }}
                 onKeyDown={(e) => { if (e.key === 'Escape') { state.filter = ''; } }} /></div>)}
           {state.chats === null || state.chats.length === 0 || state.filter.trim() !== '' ? null : <div key="filter" class="list-filter">{listFilter.control()}</div>}
+          {accountNotices.view()}
           {pushOffer.view()}
           <ErrorBox failure={state.error} />
           {state.notice === '' ? null : <p key="note" class="note" role="status">{state.notice}</p>}
@@ -1141,6 +1144,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       askedFrom.clear();
       outbox.retryAll();
       void notices.refresh(false);   // a request may have come while this page was away: the push told of it, the badge catches up
+      void accountNotices.refresh();
       void refreshList().then(() => {
         if (state.openId === null) return;
         const t = threads.get(state.openId);
@@ -1153,6 +1157,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     },
     typing: (conversation, userId, name) => typing.show(conversation, userId, name),
     friends: () => void notices.refresh(true),
+    notices: () => void accountNotices.refresh(),
     conversations() {
       void refreshList();
       if (state.openId !== null) void receipts.fetch(state.openId);   // a switch may have been flipped by someone
@@ -1235,6 +1240,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     live = deps.live(handlers);
     live.start();
     void notices.refresh(false);   // the number on the contacts icon; what is already waiting is not announced
+    void accountNotices.refresh();
     await refreshList();
     if (state.openId !== null) show(state.openId);
     deps.shares?.ready();

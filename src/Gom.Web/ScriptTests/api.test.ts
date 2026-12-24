@@ -98,6 +98,16 @@ describe('api', () => {
   });
 
   // no requirement: how the page reads and writes what goes to the server or an app
+  it('ACC-26: the account notices are read, dismissed and answered at their own addresses', async () => {
+    const fetchFn = vi.fn(async () => json([]));
+    const api = createApi(fetchFn);
+    await api.accountNotices(); await api.dismissNotice('n1'); await api.notMe('n1', 'secret one');
+
+    const calls = fetchFn.mock.calls as unknown as [string, RequestInit][];
+    expect(calls.map(([url, init]) => [init.method, url])).toEqual([['GET', '/api/me/notices'], ['POST', '/api/me/notices/n1/ok'], ['POST', '/api/me/notices/n1/not-me']]);
+    expect(JSON.parse(calls[2]![1].body as string)).toEqual({ password: 'secret one' });
+  });
+
   it('uses the right verb and path for each call', async () => {
     const fetchFn = vi.fn(async () => json([]));
     const api = createApi(fetchFn);

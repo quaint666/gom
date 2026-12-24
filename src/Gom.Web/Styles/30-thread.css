@@ -109,6 +109,7 @@ button.mention { padding: 0; border: 0; background: none; color: var(--link); fo
 .pushbar > span { flex: 1 1 calc(100% - 40px); }   /* the words take the first line, the buttons go under them together */
 .pushbar > .btn:first-of-type { margin-inline-start: auto; }
 .pushbar > svg { flex: none; inline-size: 20px; block-size: 20px; }
+.pushbar > form { flex: 1 1 100%; }   /* "Not me" asking for the password under its card */
 .queued-note { align-self: flex-end; margin-block: 0 6px; margin-inline-end: 4px; font-size: 13px; color: var(--muted); }
 .mrow[data-state="failed"] .bub { background: var(--err-bg); color: var(--err-text); border: 2px solid var(--err-border); }
 
