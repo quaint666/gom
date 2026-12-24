@@ -18,6 +18,16 @@ export const vi = {
     newgroup: 'Nhóm mới', group: 'Thành viên nhóm', add: 'Kết bạn', owner: 'Lời mời và thành viên', storage: 'Dung lượng', privacy: 'Chính sách quyền riêng tư', help: 'Hướng dẫn cài đặt', whatsnew: 'Có gì mới',
   },
   /** The emoji panel's groups (emoji-data.ts) and the sticker packs (stickers.ts), by key. */
+  link: {
+    get: 'Nhận khóa từ thiết bị khác',
+    showTitle: 'Quét mã này',
+    showNote: 'Trên thiết bị đã có khóa, mở Cài đặt › Mã hóa, chọn "Liên kết thiết bị" rồi quét mã này.',
+    codeLabel: 'Mã liên kết thiết bị',
+    waiting: 'Đang chờ thiết bị kia…',
+    expired: 'Mã đã hết hạn.',
+    again: 'Tạo mã mới',
+    mismatch: 'Khóa nhận được không khớp với tài khoản của bạn. Không có gì được lưu.',
+  },
   keys: {
     title: 'Mã hóa',
     summary: 'Khóa khôi phục',
@@ -135,6 +145,7 @@ export const vi = {
     twoStepRequired: 'Hãy bật xác minh hai bước trước.',
     twoStepOn: 'Xác minh hai bước đã bật rồi.',
     invalidKeyData: 'Khóa mã hóa gửi lên không hợp lệ.',
+    linkGone: 'Mã này đã hết hạn hoặc đã được dùng. Hãy tạo mã mới trên thiết bị kia.',
     keysExist: 'Tài khoản này đã có khóa mã hóa. Hãy nhập khóa khôi phục.',
     noKeys: 'Tài khoản này chưa có khóa mã hóa.',
     keysChanged: 'Khóa mã hóa của bạn đã được đặt lại trên thiết bị khác. Hãy nhập khóa khôi phục mới.',

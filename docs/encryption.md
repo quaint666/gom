@@ -77,7 +77,10 @@ recovery key stays as the other way. Offered only with encryption on.
 5. The new device opens it, checks the keys against the account key and backup the server holds, makes its own device key and
    certifies it, as after typing the recovery key.
 
-**The key pair is X25519,** from a library that does not need Web Crypto's X25519 (section 8's browser floor) **[open: which]**. A
+**The key pair is X25519,** from a library that does not need Web Crypto's X25519 (section 8's browser floor): `@hpke/dhkem-x25519`
+with `@hpke/core` 1.10.1 (HKDF-SHA-256, AES-256-GCM), never `@hpke/core`'s own class of the same name, which uses Web Crypto's. Codes
+are drawn and read by `qr` 0.7.2. The code's words are `GOM LINK 1`, the request's id and the public key; the sealed keys are bound
+to the person and the request (HPKE `info`). A
 post-quantum key does not fit a code a phone can read; the new device's public key never reaches the server, so recorded traffic
 lacks what a quantum computer would need **[inferred]**.
 

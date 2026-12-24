@@ -40,6 +40,7 @@ export function errorText(failure: Failure): string {
     case 'keys_changed': return say.errors.keysChanged;
     case 'device_removed': return say.errors.deviceRemoved;
     case 'backup_changed': return say.errors.backupChanged;
+    case 'link_gone': return say.errors.linkGone;
     case 'cannot_disable_owner': return say.errors.cannotDisableOwner;
     case 'confirm_mismatch': return say.errors.confirmMismatch;
     case 'owner_cannot_delete': return say.errors.ownerCannotDelete;

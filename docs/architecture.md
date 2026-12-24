@@ -520,6 +520,26 @@ sequenceDiagram
 The recovery key, the backup key and the private keys never leave the browser. A lost answer to the first request is sent again byte for
 byte, as sealing a second time would differ. `api.ts` holds back any password field that holds a recovery key as Gom writes it.
 
+**Linking by QR code** (the other way to get the keys; `encryption.md` §5). `link.js` (HPKE and QR libraries) is loaded only for it.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant N as New device
+    participant S as Server
+    participant K as Device with the keys
+    N->>S: POST /api/keys/link (nothing but the session)
+    N->>N: code = request id + one-time X25519 public key
+    N-->>K: shown on screen, scanned by camera
+    K->>S: GET /api/keys/link/{id}/device (its name, to confirm)
+    K->>S: PUT /api/keys/link/{id} (account and backup keys, sealed to the scanned key)
+    N->>S: GET /api/keys/link/{id}, every 2 s: the sealed keys, once
+    N->>N: open, check against the account key and backup the server holds
+    N->>S: PUT /api/keys/devices/{id} (certificate)
+```
+
+Requests are held in memory (`Keys/LinkRequests.cs`): one per session, 2 minutes, one answer. A restart drops them.
+
 The question for the recovery key can be put off (a flag in `localStorage`; Chats then carries a bar back to it). Keys the server no
 longer matches are marked aside, not deleted, until new ones are in place; only a removed device wipes them, and a browser keeps one
 person's keys. A start-over names the account key it replaces, so of two only one wins, and a key the person saved that was not
