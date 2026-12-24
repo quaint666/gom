@@ -80,12 +80,13 @@ describe('getting the keys from another device', () => {
   it('E2E-22: the public key in the code is never sent to the server', async () => {
     const t = await setup();
     await t.show();
+    // Read while it is on screen: the chats take its place once the keys are here.
+    const key = parseLinkCode(t.code())!.publicKey;
     await t.answer();
     await t.poll();
     await vi.waitFor(() => expect(t.mount).toHaveBeenCalled());
-    const key = parseLinkCode(t.code() ?? '')?.publicKey;
     const everything = JSON.stringify([t.s.sent, t.openLink.mock.calls, t.takeLink.mock.calls]);
-    if (key !== undefined) expect(everything).not.toContain(toBase64(key));
+    for (const form of [toBase64(key), toBase64(key).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, ''), JSON.stringify([...key]).slice(1, -1)]) expect(everything).not.toContain(form);
     expect(everything).not.toContain('GOM LINK');
   });
 
