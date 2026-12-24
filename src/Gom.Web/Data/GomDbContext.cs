@@ -23,6 +23,7 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
     public DbSet<ConversationMember> Members => Set<ConversationMember>();
     public DbSet<Message> Messages => Set<Message>();
     public DbSet<MessageEvent> Events => Set<MessageEvent>();
+    public DbSet<ModerationAction> ModerationActions => Set<ModerationAction>();
     public DbSet<MessageHide> Hides => Set<MessageHide>();
     public DbSet<MessagePin> Pins => Set<MessagePin>();
     public DbSet<MessageReaction> Reactions => Set<MessageReaction>();
@@ -388,6 +389,14 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
             e.HasOne<User>().WithMany().HasForeignKey(x => x.SenderId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.NoticeTargetId).OnDelete(DeleteBehavior.Restrict);
             // ReplyToId is deliberately not a key: trimming old messages keeps newer answers to them (see Message.ReplyToId).
+        });
+
+        b.Entity<ModerationAction>(e =>
+        {
+            e.ToTable("moderation_actions");
+            e.Property(x => x.Kind).HasConversion(Named<ModerationKind>()).HasMaxLength(20);
+            e.HasIndex(x => new { x.ActorId, x.At });
+            e.HasIndex(x => x.At);
         });
 
         b.Entity<MessageEvent>(e =>

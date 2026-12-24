@@ -160,6 +160,8 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - MSG-57  A message's words MUST be copyable, with a line saying it was or could not be. (H 2026-12-18)
 - MSG-58  A chat's information MUST open in a panel with its actions, members or friend, pins, pictures and files, and be remembered open. (H 2026-12-18)
 - MSG-59  Every row of the chat list MUST offer a menu (button, right-click, finger held half a second) for that conversation alone, grouped, with only what it can do. (H 2026-12-18)
+- MSG-60  A group's leader, and the owner (with two-step sign-in on) in a group they are in, MUST be able to remove another person's message, after being asked; nobody else may: not a deputy, a member, or anyone in a one-to-one chat. (H 2026-12-24)
+- MSG-61  A removed message MUST lose its words, sticker, files and pin for everyone, on every device and in the chat list, and MUST leave a line saying it was removed, not that its sender took it back. A notification that showed its words MUST be replaced. Removing it again changes nothing. (H 2026-12-24)
 
 ## DLV — Live delivery
 
@@ -202,6 +204,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - SEC-23  Forwarded address headers MUST be believed only from the configured number of proxies, none unless configured. (H 2026-12-17)
 - SEC-24  Message words MUST never be read as HTML. (H 2026-12-18)
 - SEC-25  Every sign-in, failed try, password or two-step change, reset link and ended session MUST be logged with the time, the account's internal id (none for an unknown Gom ID), the factor used and the outcome, and no password, code or token. (H 2026-12-24)
+- SEC-27  Every removal of someone else's message MUST be recorded: when, by whom, whose message and in which chat, and MUST NOT record its words. (H 2026-12-24)
 
 ## UX — How every page behaves
 

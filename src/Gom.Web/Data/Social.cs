@@ -188,6 +188,8 @@ public class Message
     public string? Sticker { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset? DeletedAt { get; set; }
+    /// <summary>Set with <see cref="DeletedAt"/> when someone else removed it (a group's leader, the owner); null when its sender took it back.</summary>
+    public Guid? RemovedBy { get; set; }
     /// <summary>When its words were last changed by the sender; null if never. The old words are not kept.</summary>
     public DateTimeOffset? EditedAt { get; set; }
     /// <summary>Set when this is a notice ("Bảo added Mai to the group"), not a message: <see cref="SenderId"/> is who did it.</summary>
