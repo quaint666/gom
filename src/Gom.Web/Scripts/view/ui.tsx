@@ -54,10 +54,10 @@ export function PasswordField(o: PasswordFieldProps) {
 }
 
 /** A two-step code: digits only, and the phone's keyboard and autofill offer the code from the authenticator app or a notification. */
-export const CodeField = (o: { value: string; onInput: (value: string) => void; hint?: string }) => (
+export const CodeField = (o: { value: string; onInput: (value: string) => void; hint?: string; id?: string }) => (
   <div class="field">
-    <label for="code">{say.account.code}</label>
-    <div class="input"><input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength={7}
+    <label for={o.id ?? 'code'}>{say.account.code}</label>
+    <div class="input"><input id={o.id ?? 'code'} name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength={7}
       required enterkeyhint="done" value={o.value} onInput={(e) => o.onInput(e.currentTarget.value)} /></div>
     <Hint text={o.hint} />
   </div>

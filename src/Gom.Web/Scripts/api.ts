@@ -222,7 +222,8 @@ export interface Api {
   trimMessages(rule: MessageTrimRule, confirm: string): Promise<Result<MessageTrimResult>>;
   resetLink(gomId: string): Promise<Result<Issued>>;
   setNickname(displayName: string): Promise<Result<User>>;
-  changePassword(current: string, password: string): Promise<Result<void>>;
+  /** `code` is the 6-digit one, needed with two-step sign-in on. */
+  changePassword(current: string, password: string, code?: string): Promise<Result<void>>;
   /** A new key for an authenticator app (typed in, opened, or as a QR code); nothing is kept until twoStepOn. */
   twoStepNew(): Promise<Result<TwoStepKey>>;
   twoStepOn(key: string, code: string, password: string): Promise<Result<void>>;
@@ -510,7 +511,7 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     trimMessages: (rule, confirm) => call('POST', '/api/owner/trim/messages', { ...rule, confirm }, SLOW_REQUEST_TIMEOUT_MS),
     resetLink: (gomId) => call('POST', `/api/users/${enc(gomId)}/reset-link`),
     setNickname: (displayName) => call('PATCH', '/api/me', { displayName }),
-    changePassword: (current, password) => call('PUT', '/api/me/password', { current, password }),
+    changePassword: (current, password, code) => call('PUT', '/api/me/password', { current, password, code }),
     twoStepNew: () => call('GET', '/api/me/two-step/new'),
     twoStepOn: (key, code, password) => call('PUT', '/api/me/two-step', { key, code, password }),
     twoStepOff: (code, password) => call('POST', '/api/me/two-step/off', { code, password }),

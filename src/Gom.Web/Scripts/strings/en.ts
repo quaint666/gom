@@ -245,6 +245,7 @@ export const en: Strings = {
     schemeLight: 'Light',
     schemeDark: 'Dark',
     thisDevice: 'This device',
+    signedInAt: (when: string) => `Signed in: ${when}`,
     lastSeen: (when: string) => `Last active: ${when}`,
     signOutDevice: 'Sign out this device',
     picture: 'Profile picture',

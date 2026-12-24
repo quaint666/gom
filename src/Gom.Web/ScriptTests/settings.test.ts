@@ -8,8 +8,8 @@ beforeEach(() => { root = document.createElement('div'); document.body.replaceCh
 
 const me = { id: 'u1', gomId: 'mom', displayName: 'Mẹ', isOwner: false, readReceipts: true };
 const sessions = [
-  { id: 's1', deviceLabel: 'Chrome on Android', current: true, lastSeenAt: '2026-11-26T08:00:00Z' },
-  { id: 's2', deviceLabel: 'Firefox on Linux', current: false, lastSeenAt: '2026-11-25T08:00:00Z' },
+  { id: 's1', deviceLabel: 'Chrome on Android', current: true, createdAt: '2026-11-01T08:00:00Z', lastSeenAt: '2026-11-26T08:00:00Z' },
+  { id: 's2', deviceLabel: 'Firefox on Linux', current: false, createdAt: '2026-11-01T08:00:00Z', lastSeenAt: '2026-11-25T08:00:00Z' },
 ];
 const api = (over: Parameters<typeof fakeApi>[0] = {}) => fakeApi({
   me: vi.fn(async () => ok(me)), sessions: vi.fn(async () => ok(sessions)), blocks: vi.fn(async () => ok([])),

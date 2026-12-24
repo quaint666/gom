@@ -98,12 +98,14 @@ public class AppFixture : IAsyncLifetime
         return client;
     }
 
-    /// <summary>Two-step sign-in on for this person, with a key of no one's phone: for tests that only need it to be on.</summary>
-    public async Task TurnOnTwoStep(User user)
+    /// <summary>Two-step sign-in on for this person, with a key of no one's phone: for tests that only need it to be on. Gives the key back.</summary>
+    public async Task<byte[]> TurnOnTwoStep(User user)
     {
-        var sealedKey = Factory.Services.GetRequiredService<TwoStepKeys>().Seal(Totp.NewKey(), user.Id);
+        var key = Totp.NewKey();
+        var sealedKey = Factory.Services.GetRequiredService<TwoStepKeys>().Seal(key, user.Id);
         await using var db = Db.NewContext();
         await db.Users.Where(u => u.Id == user.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.TwoStepKey, sealedKey));
+        return key;
     }
 
     public async Task<User> AddUser(string? gomId = null, string password = Password, bool owner = false, bool disabled = false)
