@@ -174,6 +174,14 @@ What each part is for, and the file that shows it:
   number of slots (`HashLimiter.cs`).
   Security headers, including the Content-Security-Policy that allows only Gom's own scripts and styles, are on every response
   (`SecurityHeaders.cs`).
+  A person is told about their own account (`AccountNotices.cs`, table `account_notices`): a new sign-in, shown to the sessions
+  older than it until one answers "It was me" or "Not me" (which takes the password and ends the new session); and a password
+  change or reset, two-step on or off, or a reset link made for them, shown to every session but the one that did it until
+  dismissed. Open pages get a `notices` frame. Who to notify is read before anyone is signed out, so a device a change signs out
+  still hears of it. A browser gets the words and the time, which its service worker writes in its own zone; the Android app gets
+  only the kind, an id and the time, asks for the words of a new sign-in, and words the rest itself, since it may be signed out.
+  Every sign-in, failed try, change and ended session is one log line (`AuthLog.cs`): the account's internal id, never a Gom ID,
+  address, password, code or token.
 - **Social** (`Social/`). Friendships are one row per pair (smaller id first); a one-to-one conversation exists only between
   friends; a group has a leader, deputies and members; a new member sees only what is said after they join (`joined_seq`).
   A friend request is a pending row that only the person asked can accept, decline or block; they are told when it arrives
