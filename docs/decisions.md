@@ -537,4 +537,4 @@ One line each: the decision, then the reason.
 - 2026-12-24 (H): terms of use (`/terms`) are accepted at joining and once by people already here, with the version and the time kept, and a separate tick for data leaving Vietnam. 16 or over, younger only with a parent's approval. The server refuses a join without both ticks; for people already here the page asks and the API does not block, so that no client from before breaks.
 - 2026-12-24 (H): account deletion is explained on a public page (`/delete-account`); data export and further erasure are done by hand (`docs/runbook.md`).
 - 2026-12-24 (H): Gom keeps no IP address, in the database or its logs; the address is used in memory to slow tries, and no more.
-
+- 2026-12-24 (H): in `desktop/`, the 9.x and 10.x copies of `minimatch` are forced to 11.0.8 or later (two Dependabot alerts, build-time only; neither line has a fix). Their callers use the named export, which 11 keeps. The 3.x and 5.x copies are not in the alerts and stay.
