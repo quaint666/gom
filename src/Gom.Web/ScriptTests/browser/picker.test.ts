@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import { C1, chat, startChat } from '../chat-harness.js';
 
 /** The emoji and sticker panel on a real layout: what stays in view as its pictures are scrolled. */
@@ -39,5 +40,27 @@ describe('chat: the emoji and sticker panel', () => {
 
     await press(other);
     expect(panel.scrollTop).toBe(0);
+  });
+});
+
+describe('chat: a tap on the composer while the panel is open', () => {
+  // A real pointer, down and up where the button is: if the button moves in between, there is no click.
+  const tap = async (selector: string): Promise<void> => { await userEvent.click(root.querySelector<HTMLElement>(selector)!); await settle(); };
+
+  it('MED-22: one tap on "+" offers pictures and files', async () => {
+    await open('stickers');
+    await tap('[data-plus]');
+    expect(root.querySelector('[data-gallery]')).not.toBeNull();
+    expect(root.querySelector('[data-picker]')).toBeNull();
+  });
+
+  it('one tap on send sends what is written', async () => {
+    const h = startChat(root, { path: `/c/${C1}`, chats: [chat(C1, 'Minh')] });
+    await vi.waitFor(() => expect(h.api.history).toHaveBeenCalled());
+    await settle();
+    await userEvent.fill(root.querySelector('textarea')!, 'chào');
+    await press('[data-picker-toggle]');
+    await tap('.composer .send');
+    expect(h.api.send).toHaveBeenCalled();
   });
 });
