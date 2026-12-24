@@ -49,18 +49,36 @@ public sealed class AccountNotices(GomDbContext db, LiveDelivery live, PushQueue
     /// </summary>
     public async Task SignedIn(Guid user, Guid session, string device, DateTimeOffset now, CancellationToken ct)
     {
-        if (!await db.Sessions.AnyAsync(s => s.UserId == user && s.Id != session && s.RevokedAt == null && s.ExpiresAt > now && s.CreatedAt < now, ct)) return;
+        if (!await AnyOlder(user, session, now, ct)) return;
         var devices = await Devices(user, session, now, ct);
         Tell(await Add(user, AccountEvent.SignIn, session, now, ct, device), devices);
     }
 
+    /// <summary>Whether there is anyone to tell: another live session of theirs from before <paramref name="now"/>.</summary>
+    private Task<bool> AnyOlder(Guid user, Guid session, DateTimeOffset now, CancellationToken ct) =>
+        db.Sessions.AnyAsync(s => s.UserId == user && s.Id != session && s.RevokedAt == null && s.ExpiresAt > now && s.CreatedAt < now, ct);
+
     /// <summary>
-    /// What this session is shown. A new sign-in: only to a session older than it (never to itself, so whoever signed in cannot
-    /// answer for the person). Anything else: to every session but the one that did it.
+    /// News of the person's encryption keys (E2E-27), written down inside the caller's transaction and naming the device that did it.
+    /// Null when no session from before it is there to hear. After the commit the caller gives both to <see cref="Tell"/>.
+    /// </summary>
+    public async Task<(AccountNotice Notice, AccountDevices Devices)?> AddKeyNews(Guid user, AccountEvent kind, Guid session, DateTimeOffset now, CancellationToken ct)
+    {
+        if (!await AnyOlder(user, session, now, ct)) return null;
+        var device = await db.Sessions.Where(s => s.Id == session).Select(s => s.DeviceLabel).SingleAsync(ct);
+        var devices = await Devices(user, session, now, ct);
+        return (await Add(user, kind, session, now, ct, device), devices);
+    }
+
+    /// <summary>
+    /// What this session is shown. A new sign-in, and news of encryption's keys: only to a session older than it (never to itself,
+    /// so whoever did it cannot answer for the person, under this sign-in or a later one). Anything else: to every session but the
+    /// one that did it.
     /// </summary>
     public IQueryable<AccountNotice> VisibleTo(Guid user, Guid session) =>
         db.AccountNotices.Where(n => n.UserId == user && n.SessionId != session
-            && (n.Kind != AccountEvent.SignIn || db.Sessions.Any(s => s.Id == session && s.CreatedAt < n.At)));
+            && ((n.Kind != AccountEvent.SignIn && n.Kind != AccountEvent.EncryptionDevice && n.Kind != AccountEvent.KeysReplaced && n.Kind != AccountEvent.RecoveryKeyChanged)
+                || db.Sessions.Any(s => s.Id == session && s.CreatedAt < n.At)));
 
     /// <summary>What the page and the app call it: "sign_in", "two_step_on".</summary>
     public static string Name(AccountEvent kind) => JsonNamingPolicy.SnakeCaseLower.ConvertName(kind.ToString());
@@ -73,6 +91,9 @@ public sealed class AccountNotices(GomDbContext db, LiveDelivery live, PushQueue
         AccountEvent.PasswordReset => say.PasswordReset,
         AccountEvent.TwoStepOn => say.TwoStepOn,
         AccountEvent.TwoStepOff => say.TwoStepOff,
+        AccountEvent.EncryptionDevice => say.EncryptionDevice(device),
+        AccountEvent.KeysReplaced => say.KeysReplaced(device),
+        AccountEvent.RecoveryKeyChanged => say.RecoveryKeyChanged(device),
         _ => say.ResetLinkMade,
     };
 }

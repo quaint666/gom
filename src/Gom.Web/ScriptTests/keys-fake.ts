@@ -47,6 +47,8 @@ export function server() {
     startOverKeys: (body) => {
       sent.push({ call: 'startOver', body });
       if (body.password !== 'right') return answer(no('wrong_password', 400));
+      // Only the keys named are replaced; the same start-over again is fine.
+      if (body.replaces !== accountKey) return answer(body.accountKey === accountKey ? ok(undefined) : no('keys_changed'));
       devices.clear();
       store(body, (backup?.version ?? 0) + 1);
       return answer(ok(undefined));
@@ -67,6 +69,8 @@ export function server() {
     /** The next write is done, and its answer lost on the way. */
     loseAnswer: () => { lose = true; },
     get accountKey() { return accountKey; },
+    /** A server restored from a copy made before anyone set up. */
+    forget: () => { accountKey = null; backup = null; devices.clear(); },
     /** A server that swaps the account key for its own. */
     tamper: (key: string) => { accountKey = key; },
   };
@@ -79,6 +83,7 @@ export function browser() {
     load: (id) => Promise.resolve(kept.get(id) ?? null),
     save: (value) => { kept.set(value.userId, structuredClone(value)); return Promise.resolve(); },
     wipe: (id) => { kept.delete(id); return Promise.resolve(); },
+    wipeOthers: (id) => { for (const other of [...kept.keys()]) if (other !== id) kept.delete(other); return Promise.resolve(); },
   };
   return { store, kept };
 }

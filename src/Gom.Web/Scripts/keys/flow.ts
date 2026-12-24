@@ -5,17 +5,25 @@
 import type { Api, Failure, Result } from '../api.js';
 import { certify, fits, fromBase64, newIdentity, open, publicOf, seal, toBase64, type Identity } from './crypto.js';
 import { newRecoveryKey, parseRecoveryKey } from './recovery.js';
-import type { KeyStore } from './store.js';
+import type { Kept, KeyStore } from './store.js';
 
 export type KeysApi = Pick<Api, 'keys' | 'setUpKeys' | 'joinDevice' | 'startOverKeys' | 'newBackup'>;
 export type SetUpBody = Parameters<Api['setUpKeys']>[0];
 export interface KeyDeps { api: KeysApi; store: KeyStore }
 
-/** `setup`: no keys anywhere yet. `enter`: this device needs the recovery key. `unavailable`: this browser cannot store keys. */
-export type KeyState = 'ready' | 'setup' | 'enter' | 'unavailable' | Failure;
+/**
+ * `setup`: no keys anywhere yet. `enter`: this device needs the recovery key. `unused`: a first setup was not taken, so the key the
+ * person saved opens nothing, until {@link discard}. `unavailable`: this browser cannot store keys.
+ */
+export type KeyState = 'ready' | 'setup' | 'enter' | 'unused' | 'unavailable' | Failure;
 
 /** A step with a new recovery key to show first; `finish` sends it once the person has saved it, and may be tried again. */
-export interface NewKey<Args extends unknown[]> { recoveryKey: string; finish(...args: Args): Promise<Result<void>> }
+export interface NewKey<Args extends unknown[]> {
+  recoveryKey: string;
+  /** When it was made: part of the name a password manager saves it under. */
+  made: Date;
+  finish(...args: Args): Promise<Result<void>>;
+}
 
 /** One tab at a time where the browser can say so, as they share one storage. */
 const alone = <T>(run: () => Promise<T>): Promise<T> =>
@@ -42,28 +50,45 @@ export function keyState(deps: KeyDeps, userId: string): Promise<KeyState> {
 }
 
 async function stateOf({ api, store }: KeyDeps, userId: string): Promise<KeyState> {
+  await store.wipeOthers(userId);
   const kept = await store.load(userId);
 
   if (kept?.pending !== undefined) {
     const sent = await api.setUpKeys(kept.pending);
     if (sent.ok) { await store.save({ userId, identity: kept.identity }); return 'ready'; }
-    if (!STALE.has(sent.error)) return sent;
-    await store.wipe(userId);
-    return 'enter';
+    return STALE.has(sent.error) ? 'unused' : sent;
   }
 
   const server = await api.keys(kept?.identity.deviceId);
   if (!server.ok) return server;
   const { accountKey, device } = server.data;
-  if (accountKey === null) { await store.wipe(userId); return 'setup'; }
+  // Keys the server does not match are not used, and not thrown away: a server restored from an old copy would cost them (E2E-25).
+  if (accountKey === null) { await setAside(store, kept); return 'setup'; }
   if (kept === null) return 'enter';
-  if (accountKey !== toBase64(kept.identity.accountPublic) || device === 'removed') { await store.wipe(userId); return 'enter'; }
+  if (device === 'removed') { await store.wipe(userId); return 'enter'; }
+  if (accountKey !== toBase64(kept.identity.accountPublic)) { await setAside(store, kept); return 'enter'; }
+  if (kept.aside === true) await store.save({ userId, identity: kept.identity });
   if (device === 'known') return 'ready';
   const joined = await api.joinDevice(kept.identity.deviceId, { accountKey, ...deviceOf(userId, kept.identity) });
   if (joined.ok) return 'ready';
-  if (!STALE.has(joined.error)) return joined;
-  await store.wipe(userId);
+  if (joined.error === 'device_removed') await store.wipe(userId);
+  else if (joined.error === 'keys_changed') await setAside(store, kept);
+  else return joined;
   return 'enter';
+}
+
+async function setAside(store: KeyStore, kept: Kept | null): Promise<void> {
+  if (kept !== null && kept.aside !== true) await store.save({ userId: kept.userId, identity: kept.identity, aside: true });
+}
+
+/** The person has read that their saved key is not in use: the setup that was not taken goes. */
+export function discard({ store }: KeyDeps, userId: string): Promise<void> {
+  return alone(async () => {
+    const kept = await store.load(userId);
+    if (kept?.pending === undefined) return;
+    if (kept.old === undefined) await store.wipe(userId);
+    else await store.save({ userId, identity: kept.old, aside: true });
+  });
 }
 
 export function beginSetup({ api, store }: KeyDeps, userId: string): NewKey<[]> {
@@ -72,30 +97,38 @@ export function beginSetup({ api, store }: KeyDeps, userId: string): NewKey<[]> 
   let pending: SetUpBody | null = null;
   return {
     recoveryKey,
+    made: new Date(),
     finish: () => alone(async () => {
       // Another tab set up meanwhile: its keys are left as they are.
       const kept = await store.load(userId);
-      if (kept !== null && kept.identity.deviceId !== identity.deviceId) return { ok: false, status: 409, error: 'keys_exist' };
+      if (kept !== null && kept.aside !== true && kept.identity.deviceId !== identity.deviceId) return { ok: false, status: 409, error: 'keys_exist' };
+      const old = kept?.aside === true ? kept.identity : kept?.old;
       pending ??= await body(userId, identity, recoveryKey);
-      await store.save({ userId, identity, pending });
+      await store.save({ userId, identity, pending, ...(old === undefined ? {} : { old }) });
       const sent = await api.setUpKeys(pending);
       if (sent.ok) await store.save({ userId, identity });
-      else if (STALE.has(sent.error)) await store.wipe(userId);
       return sent;
     }),
   };
 }
 
-/** For someone who has lost the recovery key: new keys altogether, with their password. What was encrypted before is lost to them. */
-export function beginStartOver({ api, store }: KeyDeps, userId: string): NewKey<[password: string]> {
+/**
+ * For someone who has lost the recovery key: new keys altogether, with their password. What was encrypted before is lost to them.
+ * It replaces the keys the person has now, and no others: when two start over, the second is refused.
+ */
+export async function beginStartOver({ api, store }: KeyDeps, userId: string): Promise<NewKey<[password: string]> | Failure> {
+  const server = await api.keys();
+  if (!server.ok) return server;
+  const replaces = server.data.accountKey;
   const identity = newIdentity();
   const recoveryKey = newRecoveryKey();
   let fresh: SetUpBody | null = null;
   return {
     recoveryKey,
+    made: new Date(),
     async finish(password) {
       fresh ??= await body(userId, identity, recoveryKey);
-      const sent = await api.startOverKeys({ password, ...fresh });
+      const sent = await api.startOverKeys({ password, replaces, ...fresh });
       if (sent.ok) await store.save({ userId, identity });
       return sent;
     },
@@ -146,6 +179,7 @@ export async function beginReplaceKey({ api, store }: KeyDeps, userId: string): 
   const sealed = await seal(parseRecoveryKey(recoveryKey)!, userId, kept.identity.backupKey, kept.identity.accountSecret);
   return {
     recoveryKey,
+    made: new Date(),
     finish: (password) => api.newBackup({ password, accountKey, wrappedKey: toBase64(sealed.wrappedKey), data: backup.data, version: backup.version }),
   };
 }

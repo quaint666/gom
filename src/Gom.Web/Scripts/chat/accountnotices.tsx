@@ -22,7 +22,8 @@ function Card({ page, notice, dismiss, ended }: CardProps) {
   const [shown, setShown] = useState(false);
   const [error, setError] = useState<Failure | null>(null);
   const [busy, setBusy] = useState(false);
-  const words = notice.kind === 'sign_in' ? say.accountNotices.sign_in(notice.device) : say.accountNotices[notice.kind];
+  const said = say.accountNotices[notice.kind];
+  const words = typeof said === 'function' ? said(notice.device) : said;
 
   async function notMe(event: Event): Promise<void> {
     event.preventDefault();

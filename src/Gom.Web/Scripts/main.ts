@@ -259,10 +259,11 @@ const encryption: Encryption | undefined = limits().encryption ? {
   load: async () => await import(document.body.dataset['keysScript']!) as typeof import('./keys/index.js'),
   inApp: port !== undefined,
   showing: (on) => { keyShown = on; },
+  open: () => location.assign('/'),
 } : undefined;
 
 const mountHome = (el: HTMLElement): void => {
-  gateChats(el, encryption, api, go, (into) => mountChat(into, api, go, chatDeps()));
+  gateChats(el, encryption, api, go, (into, keysMissing) => mountChat(into, api, go, { ...chatDeps(), ...(keysMissing === undefined ? {} : { keysMissing }) }));
   // Pull the list down on a phone to reload. Only the chat page's own question decides (not a focused field: the search box
   // being filled in is no reason to refuse a pull the person asked for).
   const pullHost = document.createElement('div');

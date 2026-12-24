@@ -98,8 +98,20 @@ study of 109 websites' QR sign-in found flaws in 43%, most often a code not tied
 ## 6. Setting up and recovery
 
 - At their first sign-in after the change, a person sees one screen: save the recovery key and type its last group. Without it, keys
-  would be made silently and someone whose phone breaks might never have seen theirs.
-- The screen offers the key to the browser's or phone's password manager, so a new device fills it in by itself; copy and download too.
+  would be made silently and someone whose phone breaks might never have seen theirs. This screen cannot be put off.
+- On another device the screen that asks for the key **can be put off** (H, 2026-12-24): Chats opens and keeps a bar leading back.
+  Otherwise someone without the key at hand had no chats and no calls, and could only start over or sign out.
+- The screen offers the key to the browser's password manager where the page can do that (`PasswordCredential`, Chromium only);
+  elsewhere it says to paste it in by hand. Each key is saved under a name with the time it was made, so an older one is never written
+  over before the server has taken the new one. Copy and download too.
+- A password field that holds a recovery key in the form Gom writes it is not sent, whichever form it is in (`api.ts`). The key typed
+  some other way (small letters, no dashes) is not recognised: anything looser refused real passwords.
+- A key the person saved and the server did not take (keys set up or replaced elsewhere meanwhile) is said to be **not in use**. A
+  start-over names the keys it replaces, so one cannot undo another unseen.
+- The person's other devices are told of every new encryption device, start-over and new recovery key (H, 2026-12-24): a card in Gom
+  and a notification, to the sessions older than the one that did it.
+- Keys the server no longer matches are kept aside, not deleted, until new ones are in place (a server restored from an old copy
+  would otherwise cost them). A browser holds one person's keys: opening Chats wipes anyone else's.
 - Ways back in, easiest first: a signed-in device scans the new one's QR code (section 5); the password manager fills in the key;
   the person types it. A passkey (fingerprint or face) may be added later as another way, once tried inside the Android app; it is
   not available in the Linux app, and the key stays, since a deleted passkey would take its data with it.
