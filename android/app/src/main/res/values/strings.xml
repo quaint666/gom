@@ -11,6 +11,9 @@
     <string name="account_two_step_on">Đã bật xác minh hai bước</string>
     <string name="account_two_step_off">Đã tắt xác minh hai bước</string>
     <string name="account_reset_link">Có người vừa tạo liên kết đặt lại mật khẩu cho bạn</string>
+    <string name="account_encryption_device">Thiết bị vừa nhận khóa mã hóa của bạn</string>
+    <string name="account_keys_replaced">Khóa mã hóa đã được tạo lại từ đầu</string>
+    <string name="account_recovery_key_changed">Khóa khôi phục đã được đổi</string>
     <string name="not_configured">Bản này được dựng mà không có địa chỉ máy chủ (gom.&lt;flavour&gt;.baseUrl).</string>
     <string name="channel_calls">Cuộc gọi</string>
     <string name="channel_missed_calls">Cuộc gọi nhỡ</string>

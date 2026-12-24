@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Api, Failure, User } from '../api.js';
 import type { Desktop } from '../desktop.js';
 import { rememberAppCalls } from '../calls/here.js';
-import type { Encryption } from '../keys-gate.js';
+import { forgetKeys, type Encryption } from '../keys-gate.js';
 import { EncryptionPart } from '../settings/encryption.js';
 import type { Installer } from '../install.js';
 import type { Pusher } from '../push.js';
@@ -116,7 +116,7 @@ function Settings({ root, api, go, installer, pusher, nav, app, browserCalls, de
     const result = await api.signOut();
     if (!result.ok && result.error !== 'unauthorized') { store.error.value = result; return; }
     const me = store.user.value;
-    if (me !== null) { forgetTyped(me.gomId); await encryption?.store.wipe(me.id).catch(() => undefined); }
+    if (me !== null) { forgetTyped(me.gomId); if (encryption !== undefined) await forgetKeys(encryption, me.id); }
     go('/sign-in');
   }
 

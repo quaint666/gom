@@ -63,6 +63,9 @@ object Notices {
             "password_reset" -> R.string.account_password_reset
             "two_step_on" -> R.string.account_two_step_on
             "two_step_off" -> R.string.account_two_step_off
+            "encryption_device" -> R.string.account_encryption_device
+            "keys_replaced" -> R.string.account_keys_replaced
+            "recovery_key_changed" -> R.string.account_recovery_key_changed
             else -> R.string.account_reset_link
         })
         val body = timed(said, push.at, java.time.ZoneId.systemDefault(), context.resources.configuration.locales[0])

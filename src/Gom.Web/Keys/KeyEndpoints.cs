@@ -24,7 +24,7 @@ public static class KeyEndpoints
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     public sealed record SetUpRequest(string? AccountKey, string? WrappedKey, string? Data, DeviceRequest? Device);
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-    public sealed record StartOverRequest(string? Password, string? AccountKey, string? WrappedKey, string? Data, DeviceRequest? Device);
+    public sealed record StartOverRequest(string? Password, string? Replaces, string? AccountKey, string? WrappedKey, string? Data, DeviceRequest? Device);
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     public sealed record JoinDeviceRequest(string? AccountKey, string? PublicKey, string? Certificate);
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -54,7 +54,7 @@ public static class KeyEndpoints
         return Results.Ok(new { accountKey, backup, device = state });
     }
 
-    private static async Task<IResult> SetUp(SetUpRequest request, HttpContext http, GomDbContext db, TimeProvider clock, CancellationToken ct)
+    private static async Task<IResult> SetUp(SetUpRequest request, HttpContext http, GomDbContext db, AccountNotices notices, TimeProvider clock, CancellationToken ct)
     {
         if (Parse(request.AccountKey, request.WrappedKey, request.Data, request.Device) is not { } fresh) return Error("invalid_key_data");
         var me = GomClaims.User(http.User);
@@ -68,8 +68,9 @@ public static class KeyEndpoints
             return again;
         }
         if (await db.Devices.AnyAsync(d => d.Id == fresh.DeviceId, ct)) return Results.NotFound();
-        Add(db, me, session, fresh, 1, clock.GetUtcNow());
-        return await Save(db, tx, ct);
+        var now = clock.GetUtcNow();
+        Add(db, me, session, fresh, 1, now);
+        return await Save(db, tx, notices, new(me, AccountEvent.EncryptionDevice, session, now), ct);
     }
 
     /// <summary>
@@ -78,38 +79,52 @@ public static class KeyEndpoints
     /// </summary>
     private static async Task<IResult> Again(GomDbContext db, Guid me, Guid session, Fresh fresh, CancellationToken ct)
     {
-        var account = await db.AccountKeys.SingleAsync(k => k.UserId == me, ct);
-        var backup = await db.KeyBackups.SingleAsync(b => b.UserId == me, ct);
-        var device = await db.Devices.SingleOrDefaultAsync(d => d.Id == fresh.DeviceId && d.UserId == me, ct);
-        if (device is null || !account.PublicKey.SequenceEqual(fresh.AccountKey) || !backup.WrappedKey.SequenceEqual(fresh.WrappedKey)
-            || !backup.Data.SequenceEqual(fresh.Data) || !device.PublicKey.SequenceEqual(fresh.DeviceKey) || !device.Certificate.SequenceEqual(fresh.Certificate))
-            return Error(StatusCodes.Status409Conflict, "keys_exist");
+        if (await Held(db, me, fresh, ct) is not { } device) return Error(StatusCodes.Status409Conflict, "keys_exist");
         if (device.RemovedAt is not null) return Error(StatusCodes.Status409Conflict, "device_removed");
         device.SessionId = session;
         await db.SaveChangesAsync(ct);
         return Results.NoContent();
     }
 
+    /// <summary>The device of the keys the person holds, when those are <paramref name="fresh"/>, every byte of them; else null.</summary>
+    private static async Task<Device?> Held(GomDbContext db, Guid me, Fresh fresh, CancellationToken ct)
+    {
+        var account = await db.AccountKeys.SingleOrDefaultAsync(k => k.UserId == me, ct);
+        var backup = await db.KeyBackups.SingleOrDefaultAsync(b => b.UserId == me, ct);
+        var device = await db.Devices.SingleOrDefaultAsync(d => d.Id == fresh.DeviceId && d.UserId == me, ct);
+        return device is not null && account is not null && backup is not null && account.PublicKey.SequenceEqual(fresh.AccountKey)
+            && backup.WrappedKey.SequenceEqual(fresh.WrappedKey) && backup.Data.SequenceEqual(fresh.Data)
+            && device.PublicKey.SequenceEqual(fresh.DeviceKey) && device.Certificate.SequenceEqual(fresh.Certificate) ? device : null;
+    }
+
     private static async Task<IResult> StartOver(StartOverRequest request, HttpContext http, GomDbContext db, PasswordService passwords,
-        HashLimiter limiter, SignInThrottle throttle, TimeProvider clock, CancellationToken ct)
+        HashLimiter limiter, SignInThrottle throttle, AccountNotices notices, TimeProvider clock, CancellationToken ct)
     {
         if (string.IsNullOrEmpty(request.Password)) return Error("missing_fields");
         if (Parse(request.AccountKey, request.WrappedKey, request.Data, request.Device) is not { } fresh) return Error("invalid_key_data");
+        // Null: nothing to replace. A value of the wrong size is refused rather than read as nothing.
+        var replaces = Bytes(request.Replaces, KeyBytes);
+        if (request.Replaces is not null && replaces is null) return Error("invalid_key_data");
         if (await MyPassword.Check(http, db, passwords, limiter, throttle, clock, request.Password, ct) is { } refused) return refused;
         var me = GomClaims.User(http.User);
         var session = GomClaims.Session(http.User);
         await using var tx = await Begin(db, me, session, ct);
         if (tx is null) return Results.Unauthorized();
         if (await db.Devices.AnyAsync(d => d.Id == fresh.DeviceId && d.UserId != me, ct)) return Results.NotFound();
+        // Only the keys the person was looking at are replaced, so one start-over cannot undo another unseen.
+        var current = await db.AccountKeys.Where(k => k.UserId == me).Select(k => k.PublicKey).SingleOrDefaultAsync(ct);
+        if (!(current ?? []).SequenceEqual(replaces ?? []))
+            return await Held(db, me, fresh, ct) is null ? Error(StatusCodes.Status409Conflict, "keys_changed") : Results.NoContent();
         var version = await db.KeyBackups.Where(b => b.UserId == me).Select(b => b.Version).SingleOrDefaultAsync(ct);
         await db.Devices.Where(d => d.UserId == me).ExecuteDeleteAsync(ct);
         await db.KeyBackups.Where(b => b.UserId == me).ExecuteDeleteAsync(ct);
         await db.AccountKeys.Where(k => k.UserId == me).ExecuteDeleteAsync(ct);
-        Add(db, me, session, fresh, version + 1, clock.GetUtcNow());
-        return await Save(db, tx, ct);
+        var now = clock.GetUtcNow();
+        Add(db, me, session, fresh, version + 1, now);
+        return await Save(db, tx, notices, new(me, AccountEvent.KeysReplaced, session, now), ct);
     }
 
-    private static async Task<IResult> Join(Guid id, JoinDeviceRequest request, HttpContext http, GomDbContext db, TimeProvider clock, CancellationToken ct)
+    private static async Task<IResult> Join(Guid id, JoinDeviceRequest request, HttpContext http, GomDbContext db, AccountNotices notices, TimeProvider clock, CancellationToken ct)
     {
         if (Bytes(request.AccountKey, KeyBytes) is not { } account || Bytes(request.PublicKey, KeyBytes) is not { } key || Bytes(request.Certificate, CertificateBytes) is not { } certificate) return Error("invalid_key_data");
         var me = GomClaims.User(http.User);
@@ -120,25 +135,31 @@ public static class KeyEndpoints
         if (held is null) return Error(StatusCodes.Status409Conflict, "no_keys");
         // Certified under keys that have been replaced since: the certificate would lead nowhere.
         if (!held.SequenceEqual(account)) return Error(StatusCodes.Status409Conflict, "keys_changed");
+        var now = clock.GetUtcNow();
         var device = await db.Devices.SingleOrDefaultAsync(d => d.Id == id, ct);
+        News? news = null;
         if (device is null)
-            db.Devices.Add(new Device { Id = id, UserId = me, SessionId = session, PublicKey = key, Certificate = certificate, CreatedAt = clock.GetUtcNow() });
+        {
+            db.Devices.Add(new Device { Id = id, UserId = me, SessionId = session, PublicKey = key, Certificate = certificate, CreatedAt = now });
+            news = new(me, AccountEvent.EncryptionDevice, session, now);
+        }
         else if (device.UserId != me) return Results.NotFound();
         else if (device.RemovedAt is not null) return Error(StatusCodes.Status409Conflict, "device_removed");
         else (device.SessionId, device.PublicKey, device.Certificate) = (session, key, certificate);
-        return await Save(db, tx, ct);
+        return await Save(db, tx, notices, news, ct);
     }
 
     private static async Task<IResult> NewBackup(NewBackupRequest request, HttpContext http, GomDbContext db, PasswordService passwords,
-        HashLimiter limiter, SignInThrottle throttle, TimeProvider clock, CancellationToken ct)
+        HashLimiter limiter, SignInThrottle throttle, AccountNotices notices, TimeProvider clock, CancellationToken ct)
     {
         if (string.IsNullOrEmpty(request.Password)) return Error("missing_fields");
         if (Bytes(request.AccountKey, KeyBytes) is not { } account || Bytes(request.WrappedKey, WrappedKeyBytes) is not { } wrapped || Bytes(request.Data, MinData, MaxData) is not { } data)
             return Error("invalid_key_data");
         if (await MyPassword.Check(http, db, passwords, limiter, throttle, clock, request.Password, ct) is { } refused) return refused;
         var me = GomClaims.User(http.User);
+        var session = GomClaims.Session(http.User);
         var now = clock.GetUtcNow();
-        await using var tx = await Begin(db, me, GomClaims.Session(http.User), ct);
+        await using var tx = await Begin(db, me, session, ct);
         if (tx is null) return Results.Unauthorized();
         // Sealed for keys that have been replaced since: taken, it would leave a backup no recovery key opens.
         var held = await db.AccountKeys.Where(k => k.UserId == me).Select(k => k.PublicKey).SingleOrDefaultAsync(ct);
@@ -149,8 +170,8 @@ public static class KeyEndpoints
         var changed = await db.KeyBackups.Where(b => b.UserId == me && b.Version == request.Version).ExecuteUpdateAsync(s => s
             .SetProperty(b => b.WrappedKey, wrapped).SetProperty(b => b.Data, data)
             .SetProperty(b => b.Version, b => b.Version + 1).SetProperty(b => b.UpdatedAt, now), ct);
-        await tx.CommitAsync(ct);
-        return changed == 1 ? Results.NoContent() : Error(StatusCodes.Status409Conflict, "backup_changed");
+        if (changed != 1) return Error(StatusCodes.Status409Conflict, "backup_changed");
+        return await Save(db, tx, notices, new(me, AccountEvent.RecoveryKeyChanged, session, now), ct);
     }
 
     /// <summary>
@@ -166,8 +187,14 @@ public static class KeyEndpoints
         return null;
     }
 
-    /// <summary>Saves and commits. A device id someone else took in the same moment is answered as theirs: not found.</summary>
-    private static async Task<IResult> Save(GomDbContext db, IDbContextTransaction tx, CancellationToken ct)
+    /// <summary>What the person's other devices are to be told once a write is in.</summary>
+    private sealed record News(Guid User, AccountEvent Kind, Guid Session, DateTimeOffset At);
+
+    /// <summary>
+    /// Saves, writes down the news, commits, then tells. A device id someone else took in the same moment is answered as theirs:
+    /// not found.
+    /// </summary>
+    private static async Task<IResult> Save(GomDbContext db, IDbContextTransaction tx, AccountNotices notices, News? news, CancellationToken ct)
     {
         try
         {
@@ -177,7 +204,9 @@ public static class KeyEndpoints
         {
             return Results.NotFound();
         }
+        var told = news is null ? null : await notices.AddKeyNews(news.User, news.Kind, news.Session, news.At, ct);
         await tx.CommitAsync(ct);
+        if (told is { } t) notices.Tell(t.Notice, t.Devices);
         return Results.NoContent();
     }
 
