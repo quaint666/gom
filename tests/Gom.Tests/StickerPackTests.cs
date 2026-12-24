@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Gom.Web.Chat;
 using Microsoft.EntityFrameworkCore;
 using SkiaSharp;
@@ -87,8 +88,7 @@ public class StickerPackTests(AppFixture app) : IClassFixture<AppFixture>
         using var sent = await SendSticker(ca, chat, code);
         Assert.Equal(HttpStatusCode.OK, sent.StatusCode);
         Assert.Equal(code, (await AppFixture.Json(sent)).GetProperty("sticker").GetString());
-        using var notHis = await SendSticker(cb, chat, code);   // the friend has not saved it
-        Assert.Equal("invalid_sticker", Error(await AppFixture.Json(notHis)));
+        Assert.DoesNotContain(await Listed(cb), p => p.GetProperty("id").GetGuid() == pack);   // the friend has not saved it
     }
 
     [Fact]
@@ -148,7 +148,13 @@ public class StickerPackTests(AppFixture app) : IClassFixture<AppFixture>
         }
         var pack = await NewPack(ca);
         var small = TestImages.PlainPng(8, 8);
-        for (var i = 0; i < StickerPacks.PerPack; i++) { using var r = await Add(ca, pack, small); Assert.Equal(HttpStatusCode.OK, r.StatusCode); }
+        await using (var db = app.Db.NewContext())
+        {
+            // All but the last place taken already: nobody may add a hundred at once (MED-5).
+            db.CustomStickers.AddRange(Enumerable.Range(0, StickerPacks.PerPack - 1).Select(i => new Gom.Web.Data.CustomSticker { Id = Guid.NewGuid(), PackId = pack, ContentType = "image/webp", Position = i, CreatedAt = app.Clock.Now }));
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+        using (var last = await Add(ca, pack, small)) Assert.Equal(HttpStatusCode.OK, last.StatusCode);
         using var full = await Add(ca, pack, small);
         Assert.Equal("pack_full", Error(await AppFixture.Json(full)));
         for (var i = 1; i < StickerPacks.PerPerson; i++) await NewPack(ca);
@@ -244,7 +250,8 @@ public class StickerPackTests(AppFixture app) : IClassFixture<AppFixture>
 
         using (var un = await app.Call(Delete, $"/api/sticker-packs/{pack}/saved", cookie: cb)) Assert.Equal(HttpStatusCode.NoContent, un.StatusCode);
         Assert.DoesNotContain(await Listed(cb), p => p.GetProperty("id").GetGuid() == pack);
-        using (var gone = await SendSticker(cb, chat, code1)) Assert.Equal("invalid_sticker", Error(await AppFixture.Json(gone)));
+        // Sent to them, so still theirs to pass on (MED-26); the other sticker of the pack, never sent to them, is not.
+        using (var gone = await SendSticker(cb, chat, StickerPacks.CodeOf(s2))) Assert.Equal("invalid_sticker", Error(await AppFixture.Json(gone)));
     }
 
     [Fact]
@@ -309,5 +316,95 @@ public class StickerPackTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.DoesNotContain(await Listed(ca), p => p.GetProperty("id").GetGuid() == pack);
         using (var picture = await app.Call(Get, $"/api/stickers/{sticker}", cookie: cb)) Assert.Equal(HttpStatusCode.NotFound, picture.StatusCode);   // sent ones say they were removed
         using (var shown = await app.Call(Get, $"/api/stickers/{sticker}/pack?message={message}", cookie: cb)) Assert.Equal(HttpStatusCode.NotFound, shown.StatusCode);
+    }
+
+    /// <summary>The same server and database with one setting changed, asked as this person.</summary>
+    private async Task<(HttpStatusCode Status, string? Error)> UploadTo(HttpClient client, string cookie, string path, byte[] body)
+    {
+        using var request = AppFixture.Request(HttpMethod.Post, path);
+        request.Content = new ByteArrayContent(body);
+        request.Headers.Add("Cookie", $"{Gom.Web.Auth.SessionCookie.Name}={cookie}");
+        request.Headers.Add("Origin", AppFixture.Origin);
+        using var r = await client.SendAsync(request, TestContext.Current.CancellationToken);
+        return (r.StatusCode, r.IsSuccessStatusCode ? null : Error(await AppFixture.Json(r)));
+    }
+
+    [Fact]
+    [Trait("Requirement", "MED-5")]
+    public async Task Sticker_uploads_are_slowed_like_any_upload()
+    {
+        var (_, ca) = await app.Member();
+        var pack = await NewPack(ca);
+        using var slow = app.Factory.WithWebHostBuilder(b => b.UseSetting("Uploads:UploadBurst", "2"));
+        using var client = slow.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false, BaseAddress = new Uri(AppFixture.Origin) });
+        var path = $"/api/sticker-packs/{pack}/stickers";
+        var small = TestImages.PlainPng(8, 8);
+
+        Assert.Equal(HttpStatusCode.OK, (await UploadTo(client, ca, path, small)).Status);
+        Assert.Equal(HttpStatusCode.OK, (await UploadTo(client, ca, path, small)).Status);
+        Assert.Equal((HttpStatusCode.TooManyRequests, "too_many_uploads"), await UploadTo(client, ca, path, small));
+    }
+
+    [Fact]
+    [Trait("Requirement", "MED-5")]
+    public async Task Stickers_count_toward_the_day_even_after_they_are_taken_out()
+    {
+        var (a, ca) = await app.Member(); var (b, _) = await app.Member();
+        await app.Befriend(a, b);
+        var chat = await app.OpenChat(ca, b.GomId);
+        var pack = await NewPack(ca);
+        var moving = AnimatedPictureTests.Gif(4, 3, 3);   // kept as sent, so its size is known here
+        using var capped = app.Factory.WithWebHostBuilder(x => x.UseSetting("Uploads:DailyBytes", (moving.Length * 2).ToString()));
+        using var client = capped.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false, BaseAddress = new Uri(AppFixture.Origin) });
+        var path = $"/api/sticker-packs/{pack}/stickers";
+
+        Assert.Equal(HttpStatusCode.OK, (await UploadTo(client, ca, path, moving)).Status);
+        Assert.Equal(HttpStatusCode.OK, (await UploadTo(client, ca, path, moving)).Status);
+        foreach (var sticker in (await Listed(ca)).Single(p => p.GetProperty("id").GetGuid() == pack).GetProperty("stickers").EnumerateArray())
+        {
+            using var out_ = await app.Call(Delete, $"/api/stickers/{sticker.GetProperty("id").GetGuid()}", cookie: ca);
+            Assert.Equal(HttpStatusCode.NoContent, out_.StatusCode);
+        }
+
+        Assert.Equal((HttpStatusCode.TooManyRequests, "daily_upload_limit"), await UploadTo(client, ca, path, moving));
+        Assert.Equal((HttpStatusCode.TooManyRequests, "daily_upload_limit"), await UploadTo(client, ca, $"/api/conversations/{chat}/attachments?name=a.txt", "x"u8.ToArray()));
+    }
+
+    [Fact]
+    [Trait("Requirement", "MED-26")]
+    public async Task A_sticker_someone_sent_you_can_be_passed_on_without_saving_its_pack_and_one_you_cannot_see_cannot()
+    {
+        var (maker, cm) = await app.Member(); var (got, cg) = await app.Member(); var (next, _) = await app.Member(); var (outsider, co) = await app.Member();
+        await app.Befriend(maker, got); await app.Befriend(got, next); await app.Befriend(outsider, next);
+        var pack = await NewPack(cm);
+        var (_, code) = await Added(cm, pack, TestImages.Png(50, 50));
+        var from = await app.OpenChat(cm, got.GomId);
+        var on = await app.OpenChat(cg, next.GomId);
+        var elsewhere = await app.OpenChat(co, next.GomId);
+        var message = await Sent(cm, from, code);
+
+        using (var forwarded = await SendSticker(cg, on, code)) Assert.Equal(HttpStatusCode.OK, forwarded.StatusCode);
+        using (var unseen = await SendSticker(co, elsewhere, code)) Assert.Equal("invalid_sticker", Error(await AppFixture.Json(unseen)));
+        Assert.DoesNotContain(await Listed(cg), p => p.GetProperty("id").GetGuid() == pack);
+
+        using (var hide = await app.Call(Put, $"/api/conversations/{from}/messages/{message}/hidden", cookie: cg)) Assert.Equal(HttpStatusCode.NoContent, hide.StatusCode);
+        using (var hidden = await SendSticker(cg, on, code)) Assert.Equal("invalid_sticker", Error(await AppFixture.Json(hidden)));
+    }
+
+    [Fact]
+    [Trait("Requirement", "MED-26")]
+    public async Task A_sticker_of_a_pack_the_owner_removed_cannot_be_passed_on()
+    {
+        var (maker, cm) = await app.Member(); var (got, cg) = await app.Member();
+        await app.Befriend(maker, got);
+        var pack = await NewPack(cm);
+        var (_, code) = await Added(cm, pack, TestImages.Png(50, 50));
+        var chat = await app.OpenChat(cm, got.GomId);
+        await Sent(cm, chat, code);
+        var (_, owner) = await app.Owner();
+        using (var r = await app.Call(Delete, $"/api/owner/sticker-packs/{pack}", cookie: owner)) Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
+
+        using var again = await SendSticker(cg, chat, code);
+        Assert.Equal("invalid_sticker", Error(await AppFixture.Json(again)));
     }
 }

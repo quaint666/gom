@@ -96,7 +96,7 @@ public static class AttachmentEndpoints
         var me = GomClaims.User(http.User);
         var access = await Access.Of(db, id, me, ct);
         if (access is null) return Results.NotFound();
-        if (!Announcements.MayPost(access.Kind, http.User)) return Error(StatusCodes.Status403Forbidden, Announcements.OwnerOnly);
+        if (Announcements.PostRefusal(access.Kind, http.User) is { } refusal) return Error(StatusCodes.Status403Forbidden, refusal);
         if (access.Kind == ConversationKind.Direct && !await Friendships.StillFriends(db, id, me, ct)) return Error(StatusCodes.Status403Forbidden, "not_friends");
 
         var slow = limiter.TryTake(me);
@@ -157,7 +157,7 @@ public static class AttachmentEndpoints
         var me = GomClaims.User(http.User);
         var access = await Access.Of(db, id, me, ct);
         if (access is null) return Results.NotFound();
-        if (!Announcements.MayPost(access.Kind, http.User)) return Error(StatusCodes.Status403Forbidden, Announcements.OwnerOnly);
+        if (Announcements.PostRefusal(access.Kind, http.User) is { } refusal) return Error(StatusCodes.Status403Forbidden, refusal);
         if (access.Kind == ConversationKind.Direct && !await Friendships.StillFriends(db, id, me, ct)) return Error(StatusCodes.Status403Forbidden, "not_friends");
 
         var slow = limiter.TryTake(me);
@@ -269,13 +269,18 @@ public static class AttachmentEndpoints
 
     /// <summary>
     /// Whether <paramref name="adding"/> more bytes would take this person past the day's limit: everything they uploaded in the last
-    /// 24 hours that is still kept, sent or not. Asked early to spare the work; <see cref="SaveWithinDaily"/> decides.
+    /// 24 hours that is still kept, sent or not, and every sticker they added in that time, deleted ones too (their files stay).
+    /// Asked early to spare the work; asked again with the person locked before anything is kept.
     /// </summary>
-    private static async Task<bool> OverDaily(GomDbContext db, Guid me, long adding, UploadOptions o, TimeProvider clock, CancellationToken ct)
+    internal static async Task<bool> OverDaily(GomDbContext db, Guid me, long adding, UploadOptions o, TimeProvider clock, CancellationToken ct)
     {
         if (o.DailyBytes <= 0) return false;
         var since = clock.GetUtcNow().AddHours(-24);
         var used = await db.Attachments.Where(a => a.UploaderId == me && a.CreatedAt > since).SumAsync(a => (long?)a.Size, ct) ?? 0;
+        // A pack with no maker is the owner's, from before anyone could make one.
+        var owner = await db.Users.AnyAsync(u => u.Id == me && u.IsOwner, ct);
+        used += await db.CustomStickers.Where(s => s.CreatedAt > since && db.StickerPacks.Any(p => p.Id == s.PackId && (p.MakerId == me || (owner && p.MakerId == null))))
+            .SumAsync(s => (long?)s.Size, ct) ?? 0;
         return used + adding > o.DailyBytes;
     }
 
@@ -307,6 +312,10 @@ public static class AttachmentEndpoints
         {
             var size = await store.WriteStreamAsync(key, head, http.Request.Body, Math.Max(o.MaxVideoBytes, o.MaxFileBytes), ct);
             if (size is not { } bytes) return Error(StatusCodes.Status413PayloadTooLarge, "too_large");
+
+            // Where it was taken comes out before anyone can fetch it (SEC-26); a video it cannot be taken out of is not kept.
+            await using (var file = store.OpenEdit(key))
+                if (file is not null && !Mp4Location.Strip(file)) { store.Delete(key); return Error(StatusCodes.Status422UnprocessableEntity, "invalid_attachment"); }
 
             VideoInfo? video;
             var sound = false;

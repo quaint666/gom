@@ -88,7 +88,7 @@ public static class MessageActions
         if (access is null) return Results.NotFound();
         if (!await db.Messages.AnyAsync(m => m.Id == messageId && m.ConversationId == id && m.Seq > access.SeesAfter && m.DeletedAt == null && m.Notice == null
                 && !db.Hides.Any(h => h.UserId == me && h.MessageId == m.Id), ct)) return Results.NotFound();
-        if (!Announcements.MayPost(access.Kind, http.User)) return Error(StatusCodes.Status403Forbidden, Announcements.OwnerOnly);   // the pins there are the owner's
+        if (Announcements.PostRefusal(access.Kind, http.User) is { } refusal) return Error(StatusCodes.Status403Forbidden, refusal);   // the pins there are the owner's
         if (access.Kind == ConversationKind.Direct && !await Friendships.StillFriends(db, id, me, ct)) return Error(StatusCodes.Status403Forbidden, "not_friends");
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -111,7 +111,7 @@ public static class MessageActions
         var me = GomClaims.User(http.User);
         var access = await Access.Of(db, id, me, ct);
         if (access is null) return Results.NotFound();
-        if (!Announcements.MayPost(access.Kind, http.User)) return Error(StatusCodes.Status403Forbidden, Announcements.OwnerOnly);
+        if (Announcements.PostRefusal(access.Kind, http.User) is { } refusal) return Error(StatusCodes.Status403Forbidden, refusal);
         var removed = await db.Pins.Where(p => p.ConversationId == id && p.MessageId == messageId).ExecuteDeleteAsync(ct);
         if (removed > 0) await live.PinsChangedAsync(db, id);
         return Results.NoContent();
@@ -132,6 +132,8 @@ public static class MessageActions
         var found = await db.Messages.AsNoTracking().Where(m => m.Id == messageId && m.ConversationId == id && m.Seq > access.SeesAfter && m.DeletedAt == null && m.Notice == null).SingleOrDefaultAsync(ct);
         if (found is null) return Results.NotFound();
         if (found.SenderId != me) return Error(StatusCodes.Status403Forbidden, "not_your_message");
+        // New words in the announcements are a new post.
+        if (Announcements.PostRefusal(access.Kind, http.User) is { } refusal) return Error(StatusCodes.Status403Forbidden, refusal);
         if (found.Sticker is not null) return Error(StatusCodes.Status400BadRequest, "not_editable");   // a sticker has no words to change
         var (body, problem) = MessageEndpoints.Clean(request.Body, options.Value.MaxChars);
         if (body is null) return Error(StatusCodes.Status400BadRequest, problem!);
