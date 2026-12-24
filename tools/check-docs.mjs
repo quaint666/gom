@@ -99,11 +99,19 @@ for (const file of markdown.filter((f) => !history.test(f))) {
 }
 
 // Source files that comments name. A line is read as a comment by how it starts, or from a // after code.
-const comment = /(?:^\s*(?:\/\/|\/\*|\*|#|<!--)|\s\/\/)(.*)$/;
+const commentStarts = ['//', '/*', '*', '#', '<!--'];
+/** The part of a line that is a comment, or nothing. */
+const commentOf = (line) => {
+  const text = line.trimStart();
+  const start = commentStarts.find((s) => text.startsWith(s));
+  if (start) return text.slice(start.length);
+  const after = line.search(/\s\/\//);
+  return after < 0 ? '' : line.slice(after + 3);
+};
 const sourceName = /(?<![\w.*/-])(?:[\w.-]+\/)*[\w-][\w.-]*\.(?:cs|ts|tsx|kt|kts|mjs|js|css|html|sh|yml|yaml|json|py|props)(?![\w/-])/g;
 for (const file of tracked.filter((f) => !/\.(?:md|svg|json|txt)$|lock/.test(f) && f !== 'tools/check-docs.mjs')) {
   lines(read(file)).forEach((line, i) => {
-    for (const [named] of (comment.exec(line)?.[1] ?? '').matchAll(sourceName)) {
+    for (const [named] of commentOf(line).matchAll(sourceName)) {
       // Documents are the pointers' business, below.
       if (/^(?:docs|design)\//.test(named)) continue;
       looked['names in comments']++;
