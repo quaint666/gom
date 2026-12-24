@@ -1,6 +1,12 @@
 package io.github.quaint666.gom
 
 import java.net.URI
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
+import java.time.format.FormatStyle
+import java.util.Locale
 import org.json.JSONException
 import org.json.JSONObject
 
@@ -176,6 +182,11 @@ sealed interface Push {
     data class Owner(val kind: String) : Push
     /** Someone asked to be friends (`request`), or accepted what this person sent (`accepted`). */
     data class Friend(val kind: String) : Push
+    /**
+     * Something about the person's own account: [kind], the notice's id and when. Only a new sign-in is asked for (it names the
+     * device); the others may have signed this phone out, so the app words them itself.
+     */
+    data class Account(val kind: String, val notice: String, val at: String) : Push
 
     /** The address that words it. */
     val noticePath: String
@@ -185,10 +196,12 @@ sealed interface Push {
             is Read -> ""   // nothing to word
             is Owner -> "/api/push/notice?owner=$kind"
             is Friend -> "/api/push/notice?friend=$kind"
+            is Account -> if (kind == "sign_in") "/api/push/notice?account=$notice" else ""
         }
 
     companion object {
         private val id = Regex("^[0-9a-fA-F-]{36}$")
+        private val accountKinds = setOf("sign_in", "password_changed", "password_reset", "two_step_on", "two_step_off", "reset_link")
 
         /** Whether this is a conversation or message id (they go into addresses, so they are checked). */
         fun isId(value: String): Boolean = id.matches(value)
@@ -203,11 +216,22 @@ sealed interface Push {
                 "read" -> data["s"]?.toLongOrNull()?.let { s -> c?.let { Read(it, s) } }
                 "owner" -> data["kind"]?.takeIf { it == "join" || it == "contact" }?.let { Owner(it) }
                 "friend" -> data["kind"]?.takeIf { it == "request" || it == "accepted" }?.let { Friend(it) }
+                "account" -> {
+                    val kind = data["kind"]?.takeIf { it in accountKinds }
+                    val notice = data["n"]?.takeIf { id.matches(it) }
+                    if (kind != null && notice != null) Account(kind, notice, data["at"].orEmpty()) else null
+                }
                 else -> null
             }
         }
     }
 }
+
+/** The sentence with its time in this phone's own zone, as the page writes it; a time that cannot be read is left off. */
+fun timed(words: String, at: String, zone: ZoneId, locale: Locale): String = try {
+    val time = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(locale)
+    "$words, ${OffsetDateTime.parse(at).atZoneSameInstant(zone).format(time)}"
+} catch (_: DateTimeParseException) { words }
 
 /** All of [input] when it is at most [limit] bytes; null when it is longer (read only one byte past the limit to know). */
 fun readAtMost(input: java.io.InputStream, limit: Long): ByteArray? {

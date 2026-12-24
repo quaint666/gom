@@ -5,6 +5,12 @@
     <string name="channel_owner">Thông báo</string>
     <string name="new_message">Tin nhắn mới</string>
     <string name="new_notice">Có thông báo mới</string>
+    <string name="account_sign_in">Có thiết bị mới đăng nhập</string>
+    <string name="account_password_changed">Mật khẩu của bạn đã được đổi</string>
+    <string name="account_password_reset">Mật khẩu của bạn đã được đặt lại</string>
+    <string name="account_two_step_on">Đã bật xác minh hai bước</string>
+    <string name="account_two_step_off">Đã tắt xác minh hai bước</string>
+    <string name="account_reset_link">Có người vừa tạo liên kết đặt lại mật khẩu cho bạn</string>
     <string name="not_configured">Bản này được dựng mà không có địa chỉ máy chủ (gom.&lt;flavour&gt;.baseUrl).</string>
     <string name="channel_calls">Cuộc gọi</string>
     <string name="channel_missed_calls">Cuộc gọi nhỡ</string>

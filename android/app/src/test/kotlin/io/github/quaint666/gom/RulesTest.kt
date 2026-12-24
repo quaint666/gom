@@ -180,6 +180,24 @@ class PushTest {
         assertEquals("/api/push/notice?friend=accepted", Push.parse(mapOf("t" to "friend", "kind" to "accepted"))!!.noticePath)
     }
 
+    // Requirement: NOT-11
+    @Test fun word_about_the_account_asks_for_words_only_for_a_new_sign_in() {
+        val data = mapOf("t" to "account", "kind" to "sign_in", "n" to m, "at" to "2026-12-24T07:05:00.0000000+00:00")
+        assertEquals(Push.Account("sign_in", m, "2026-12-24T07:05:00.0000000+00:00"), Push.parse(data))
+        assertEquals("/api/push/notice?account=$m", Push.parse(data)!!.noticePath)
+        assertEquals("", Push.parse(data + ("kind" to "password_reset"))!!.noticePath)
+        assertNull(Push.parse(data + ("kind" to "other")))
+        assertNull(Push.parse(data + ("n" to "$m&owner=join")))
+    }
+
+    // Requirement: ACC-25
+    @Test fun a_notice_about_the_account_says_its_time_in_the_phones_zone() {
+        val body = timed("New sign-in", "2026-12-24T07:05:00.0000000+00:00", java.time.ZoneId.of("Asia/Ho_Chi_Minh"), java.util.Locale.US)
+        assertTrue(body, body.startsWith("New sign-in, Dec 24, 2026"))
+        assertTrue(body, body.contains("2:05"))
+        assertEquals("New sign-in", timed("New sign-in", "", java.time.ZoneId.of("UTC"), java.util.Locale.US))
+    }
+
     // no requirement: the messages between the page, the server and the app
     @Test fun calls_unknown_kinds_and_ids_that_are_not_ids_are_ignored() {
         assertNull(Push.parse(mapOf("t" to "call", "id" to c)))
