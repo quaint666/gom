@@ -40,10 +40,10 @@ public static class Reports
     public static void MapReports(this IEndpointRouteBuilder app)
     {
         app.MapPost("/api/reports", Send).RequireAuthorization();
-        var owner = app.MapGroup("/api/owner/reports").RequireAuthorization("Owner");
-        owner.MapGet("", List);
-        owner.MapDelete("/{id:guid}", Close);
-        owner.MapDelete("/{id:guid}/message", RemoveMessage);
+        var owner = app.MapGroup("/api/owner").RequireAuthorization("Owner");
+        owner.MapGet("/reports", List);
+        owner.MapDelete("/reports/{id:guid}", Close);
+        owner.MapDelete("/reports/{id:guid}/message", RemoveMessage);
     }
 
     private static async Task<IResult> Send(ReportRequest request, HttpContext http, GomDbContext db, TimeProvider clock, IOptions<ReportOptions> options, FriendNotices notices, CancellationToken ct)
