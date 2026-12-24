@@ -21,6 +21,9 @@ public interface IBlobStore
     /// <summary>The bytes to read, or null when there is nothing under that name.</summary>
     Stream? OpenRead(string name);
 
+    /// <summary>The bytes to read and change in place, or null when there is nothing under that name.</summary>
+    Stream? OpenEdit(string name);
+
     /// <summary>Everything stored under a name the server makes, and when each was last written.</summary>
     IEnumerable<StoredBlob> List();
 

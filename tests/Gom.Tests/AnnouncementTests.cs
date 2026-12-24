@@ -385,4 +385,41 @@ public class AnnouncementTests(AppFixture app) : IClassFixture<AppFixture>
         catch (OperationCanceledException) { }
         Assert.DoesNotContain(frames, f => f.Contains(s.Seen.Id.ToString()));
     }
+
+    [Fact]
+    [Trait("Requirement", "OWN-11")]
+    public async Task An_owner_without_two_step_can_neither_post_edit_nor_pin_there()
+    {
+        var channel = await Channel();
+        var (owner, oc) = await app.Owner();
+        var said = (await Say(oc, channel, "Nội quy nhóm")).GetProperty("id").GetGuid();
+        byte[] key;
+        await using (var db = app.Db.NewContext())
+        {
+            key = (await db.Users.Where(u => u.Id == owner.Id).Select(u => u.TwoStepKey).SingleAsync(TestContext.Current.CancellationToken))!;
+            await db.Users.Where(u => u.Id == owner.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.TwoStepKey, (byte[]?)null), TestContext.Current.CancellationToken);
+        }
+        try
+        {
+            var at = $"/api/conversations/{channel}";
+            foreach (var call in new Func<Task<HttpResponseMessage>>[]
+            {
+                () => app.Call(Post, $"{at}/messages", new { clientId = Guid.NewGuid(), body = "mới" }, oc),
+                () => app.CallBytes(Post, $"{at}/attachments?name=a.jpg", TestImages.Jpeg(20, 20), oc),
+                () => app.Call(Patch, $"{at}/messages/{said}", new { body = "đổi" }, oc),
+                () => app.Call(Put, $"{at}/messages/{said}/pin", cookie: oc),
+                () => app.Call(Delete, $"{at}/messages/{said}/pin", cookie: oc),
+            })
+            {
+                using var refused = await call();
+                Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+                Assert.Equal("two_step_required", await ErrorOf(refused));
+            }
+        }
+        finally
+        {
+            await using var db = app.Db.NewContext();
+            await db.Users.Where(u => u.Id == owner.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.TwoStepKey, key), TestContext.Current.CancellationToken);
+        }
+    }
 }

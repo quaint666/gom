@@ -170,7 +170,7 @@ What each part is for, and the file that shows it:
   count kept in the database per Gom ID and device (`sign_in_counts`), which holds every try for an hour after the 10th and 20th
   wrong one in a row and refuses them from the 30th. A browser that has signed someone in carries the `__Host-gom_device` cookie,
   new at each sign-in, its hash in `known_devices` (`DeviceCookie.cs`): its tries are counted apart, so a stranger cannot close
-  the owner out. It signs nobody in. An ID that does not exist is counted and answered the same way. Hashing runs in a bounded
+  the owner out. It signs nobody in. A new or reset password forgets all of the account's but the browser doing it. An ID that does not exist is counted and answered the same way. Hashing runs in a bounded
   number of slots (`HashLimiter.cs`).
   The secret of an invite or reset link comes after `#` (`/join/#…`), which a browser never sends; the page reads it there and
   sends it in a `Gom-Link` header, so no server or proxy log holds it. A link made before has it in the path until it expires.
@@ -200,7 +200,7 @@ What each part is for, and the file that shows it:
 - **Uploads** (`Uploads/`). A picture is decoded within memory and pixel limits, turned upright, scaled down and stored as WebP,
   so none of the original metadata survives (`ImageProcessor.cs`). Pictures are made one at a time (`ImageLimiter.cs`,
   `Uploads__ImageSlots`), the others waiting their turn; a moving picture is kept with its frames as sent after every one is
-  checked, and everything beside them (location, camera, comments) cut out (`MovingMetadata.cs`); an MP4 video is streamed to disk as it arrives; anything else is stored as it is and only ever served as a download.
+  checked, and everything beside them (location, camera, comments) cut out (`MovingMetadata.cs`); an MP4 video is streamed to disk as it arrives and its location taken out in place (`Mp4Location.cs`); anything else is stored as it is and only ever served as a download.
   A profile or group picture is cut to the square the page sends and kept small and large (a moving one's frames as sent, with a still
   square), and a cover to a strip of 8:3 (`AvatarEndpoints.cs`, `CoverEndpoints.cs`); a photo is decoded large enough for the part
   cut. Whoever may see who a person is may fetch their picture and cover (`PeopleEndpoints.MayKnow`; sharing only
@@ -220,7 +220,7 @@ What each part is for, and the file that shows it:
   page shares and mixes in its sound (`Scripts/calls/screen.ts`, `mix.ts`), the app shares its phone's screen
   (`calls/ScreenCapture.kt`) with what the phone plays mixed into the microphone
   (`calls/PhoneSound.kt`), and pages and the app watch.
-- **Background jobs.** `AttachmentJanitor` deletes uploads no message took within an hour; `OrphanJanitor` deletes, at start and daily, stored
+- **Background jobs.** `AttachmentJanitor` deletes uploads no message took within 24 hours; `OrphanJanitor` deletes, at start and daily, stored
   files over a day old that no database row names (none when they are more than 20 and more than half of all); `DisappearingJanitor` deletes due
   messages every 30 seconds; `ContactJanitor` ages out contact messages; `CallSweeper` (run by `CallJanitor`) ends calls that
   rang out or went silent; `TurnRevoker` takes relay logins back; `GroupPurger` takes a closed group's messages, files and row

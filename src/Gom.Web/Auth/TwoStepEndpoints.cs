@@ -135,6 +135,7 @@ public static class TwoStepEndpoints
     {
         var id = gomId?.Trim().ToLowerInvariant();
         if (!GomId.IsValid(id)) return "Usage: --two-step-off <gomId>";
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
         var changed = await db.Users.Where(u => u.GomId == id && u.TwoStepKey != null)
             .ExecuteUpdateAsync(s => s.SetProperty(u => u.TwoStepKey, (byte[]?)null).SetProperty(u => u.TwoStepLastStep, 0L)
                 .SetProperty(u => u.TwoStepBackupHash, (byte[]?)null), ct);
@@ -144,8 +145,12 @@ public static class TwoStepEndpoints
             var user = await db.Users.Where(u => u.GomId == id).Select(u => u.Id).SingleAsync(ct);
             db.AccountNotices.Add(new AccountNotice { Id = Guid.NewGuid(), UserId = user, Kind = AccountEvent.TwoStepOff, At = now });
             await db.SaveChangesAsync(ct);
+            // Signed out everywhere (ACC-10): the lost phone may be signed in. The running server closes their sockets at its next check.
+            var ended = await db.Sessions.Where(s => s.UserId == user && s.RevokedAt == null).ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, now), ct);
+            await tx.CommitAsync(ct);
             log.Write("two_step_off", "ok", user, "server_command");
+            if (ended > 0) log.Write("session_ended", "sign_in_changed", user);
         }
-        return changed == 1 ? $"Two-step sign-in is now off for {id}." : $"{id} has no two-step sign-in on (or no such account).";
+        return changed == 1 ? $"Two-step sign-in is now off for {id}. It is signed out everywhere." : $"{id} has no two-step sign-in on (or no such account).";
     }
 }

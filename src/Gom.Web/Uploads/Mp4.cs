@@ -73,9 +73,10 @@ public static class Mp4
         catch (Exception e) when (e is EndOfStreamException or InvalidDataException or IOException) { return false; }
     }
 
-    private sealed record Box(string Type, long Body, long End);
+    /// <param name="At">Where its header starts; <paramref name="Body"/> is where what it holds does.</param>
+    internal sealed record Box(string Type, long At, long Body, long End);
 
-    private sealed class Reader(Stream file)
+    internal sealed class Reader(Stream file, int maxBoxes = MaxBoxes)
     {
         private int _boxes;
 
@@ -86,7 +87,7 @@ public static class Mp4
             var at = from;
             while (at + 8 <= to)
             {
-                if (++_boxes > MaxBoxes) throw new InvalidDataException("Too many boxes.");
+                if (++_boxes > maxBoxes) throw new InvalidDataException("Too many boxes.");
                 var header = ReadAt(at, 8);
                 long size = BinaryPrimitives.ReadUInt32BigEndian(header);
                 var type = System.Text.Encoding.ASCII.GetString(header, 4, 4);
@@ -94,7 +95,7 @@ public static class Mp4
                 if (size == 1) { size = BinaryPrimitives.ReadInt64BigEndian(ReadAt(at + 8, 8)); body = at + 16; }   // a 64-bit size follows
                 else if (size == 0) size = to - at;   // runs to the end
                 if (size < body - at || at + size > to) throw new InvalidDataException("A box runs past its parent.");
-                yield return new Box(type, body, at + size);
+                yield return new Box(type, at, body, at + size);
                 at += size;
             }
         }
@@ -146,7 +147,7 @@ public static class Mp4
             return turned ? (h, w) : (w, h);
         }
 
-        private byte[] ReadAt(long at, int count)
+        public byte[] ReadAt(long at, int count)
         {
             var bytes = new byte[count];
             file.Position = at;

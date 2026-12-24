@@ -73,5 +73,5 @@ public sealed class UploadOptions
     public long DailyBytes { get; set; } = 500L * 1024 * 1024;
 
     /// <summary>An upload that is not put in a message within this many hours is deleted.</summary>
-    public int PendingHours { get; set; } = 1;
+    public int PendingHours { get; set; } = 24;
 }

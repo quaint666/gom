@@ -474,4 +474,24 @@ public class SignInLimitTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.False(await db.KnownDevices.AnyAsync(d => d.UserId == user.Id));
         Assert.False(await db.SignInCounts.AnyAsync(c => c.GomId == user.GomId));
     }
+
+    [Fact]
+    [Trait("Requirement", "ACC-10")]
+    public async Task A_new_password_forgets_the_other_devices_the_account_knew_and_keeps_this_one()
+    {
+        var user = await app.AddUser();
+        var here = await Known(user.GomId);
+        var other = await Known(user.GomId);
+        const string next = "another long password here";
+
+        app.Clock.Advance(TimeSpan.FromSeconds(61));
+        var changed = await Call(HttpMethod.Put, "/api/me/password", new { current = Right, password = next }, here.Session, here.Device, Home);
+        Assert.Equal(HttpStatusCode.NoContent, changed.Status);
+        await Fail(user.GomId, 10);   // strangers' tries: whoever is not known now waits
+
+        app.Clock.Advance(TimeSpan.FromSeconds(61));
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await SignIn(user.GomId, next, other.Device)).Status);
+        app.Clock.Advance(TimeSpan.FromSeconds(61));
+        Assert.Equal(HttpStatusCode.OK, (await SignIn(user.GomId, next, here.Device)).Status);
+    }
 }

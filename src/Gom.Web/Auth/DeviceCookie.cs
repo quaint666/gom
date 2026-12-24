@@ -40,6 +40,13 @@ public static class DeviceCookie
         Send(http, issued.Token, now);
     }
 
+    /// <summary>After a password changed: every device the account knew counts as a stranger again, but this browser (ACC-10).</summary>
+    public static Task ForgetOthers(HttpContext http, GomDbContext db, Guid userId, CancellationToken ct)
+    {
+        var here = Hash(http) ?? [];
+        return db.KnownDevices.Where(d => d.UserId == userId && d.TokenHash != here).ExecuteDeleteAsync(ct);
+    }
+
     /// <summary>A device still in use stays known, under the cookie it has. One that is not known does not become so here.</summary>
     public static async Task Keep(HttpContext http, GomDbContext db, Guid userId, DateTimeOffset now, CancellationToken ct)
     {
