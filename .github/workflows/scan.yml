@@ -1,5 +1,6 @@
 # A vulnerability can be published when no code changes, and images.yml only looks when an image is built. This builds main's
-# image once a week and scans it; a failed run is the notice (GitHub's mail). It publishes nothing.
+# image once a week and scans it, and scans the image production runs; a failed run is the notice (GitHub's mail). It publishes
+# nothing.
 
 name: scan
 
@@ -31,3 +32,16 @@ jobs:
 
       - name: Scan it
         run: .github/scan.sh gom:scan
+
+      # The build above installs today's system packages, so it can pass while the image production runs still holds the old ones.
+      - name: Scan the image production runs
+        if: ${{ !cancelled() }}
+        env:
+          APP_IMAGE: ghcr.io/${{ github.repository }}
+          PROD_TAG: ${{ vars.PROD_TAG }}
+          PROD_APP_DIGEST: ${{ vars.PROD_APP_DIGEST }}
+        run: |
+          [ -n "$PROD_TAG" ] && [ -n "$PROD_APP_DIGEST" ] || { echo "the repository variables PROD_TAG and PROD_APP_DIGEST are not set"; exit 1; }
+          docker pull --quiet "$APP_IMAGE@$PROD_APP_DIGEST"
+          docker tag "$APP_IMAGE@$PROD_APP_DIGEST" "$APP_IMAGE:$PROD_TAG"
+          .github/scan.sh "$APP_IMAGE:$PROD_TAG"

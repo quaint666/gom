@@ -318,7 +318,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - OWN-10  Stored files that no database row names MUST be deleted at start and daily once a day old, but MUST NOT be deleted when they are more than 20 and more than half of all files (a wrong or empty database). (D 2026-12-03)
 - OWN-11  The owner's actions MUST be refused until the owner has two-step sign-in on, and Settings MUST say so. Chatting MUST NOT be affected. (H 2026-12-24)
 
-## CAL — Calls (voice; video, screen sharing and rooms are not drafted yet)
+## CAL — Calls (voice, video and screen sharing; rooms are planned, under THR)
 
 - CAL-1  A call MUST be one to one, between friends, started from the phone button in a friend's chat header. (R16, D 2026-11-26)
 - CAL-2  A call MUST ring for 45 seconds. The first device to accept MUST win and the others MUST hear "answered elsewhere". The tab title MUST name the caller while it rings. (D 2026-11-26, H 2026-12-18)
@@ -432,6 +432,7 @@ These are decided but not built; no test is expected until they are, and the che
 - E2E-20 [planned] A linking code MUST work once and for 2 minutes, only for the session that showed it, and only when scanned by a device of the same person. It MUST NOT be a web address, and scanning MUST be reached only from inside Settings. (H 2026-12-23, encryption.md §5)
 - E2E-21 [planned] Before sending keys, the scanning device MUST show the other device's name and a warning, and send nothing unless confirmed. (H 2026-12-23)
 - E2E-22 [planned] The keys MUST travel sealed to the public key in the code, which MUST NOT be sent to the server; the receiving device MUST refuse keys that do not match what the server holds for the person. (H 2026-12-23, encryption.md §5)
+- ~~THR-4  [planned] Big rooms (up to 12) MUST go through a self-hosted media server over IPv6 only.~~ Dropped: rooms are peer to peer only, at most 6 (H 2026-12-23).
 - THR-5  [planned] One-to-one chats and the announcement channel MUST have no threads. Every group member MUST be able to read and write in every thread; a thread follows its group's settings. (threads-and-rooms Threads 1, 5)
 - THR-6  [planned] A thread's notifications MUST go only to people who wrote in it or are mentioned; a group's mute MUST cover its threads. A thread ends when its starter, the leader or a deputy closes it: read-only, can be reopened, never by itself. (threads-and-rooms Settled)
 - THR-7  [planned] Any member MAY make an audio room; its maker, the leader or a deputy MAY rename or delete it, only while it is empty. A person MUST be in one room at a time, and a second device takes over. (threads-and-rooms Rooms 1, 2, 6)
@@ -441,4 +442,4 @@ These are decided but not built; no test is expected until they are, and the che
 
 ## Still to cross-check
 
-The decision log, the product rules, `CLAUDE.md` and these documents are read against this file: `docs/voice-calls.md`, `docs/encryption.md`, `docs/threads-and-rooms.md`, `docs/android.md`, `docs/desktop.md`, `docs/operations.md` and `docs/architecture.md`. Not yet: the tests' own names (about 2,600), which hold behaviour nobody wrote down. Tagging each test with an ID (the next step) is how that gets done: a test that fits no line shows a missing requirement.
+The decision log, the product rules, `CLAUDE.md` and these documents are read against this file: `docs/voice-calls.md`, `docs/encryption.md`, `docs/threads-and-rooms.md`, `docs/android.md`, `docs/desktop.md`, `docs/operations.md` and `docs/architecture.md`. The tests carry their IDs; `node tools/check-requirements.mjs` lists what has none.

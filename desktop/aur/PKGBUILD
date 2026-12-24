@@ -2,7 +2,7 @@
 # Gom's Linux desktop app, repacked from the deb that is attached to each GitHub release (docs/desktop.md). `update.sh` sets pkgver and
 # the checksum after a release is published; nothing else here changes from release to release.
 pkgname=gom-desktop-bin
-pkgver=3.4.0
+pkgver=3.7.0
 pkgrel=1
 pkgdesc='Gom, a small chat for family and friends, as a Linux desktop app'
 arch=('x86_64')
@@ -14,7 +14,7 @@ provides=('gom-desktop')
 options=('!strip' '!debug')
 _deb="gom-desktop_${pkgver}_amd64.deb"
 source=("${_deb}::${url}/releases/download/v${pkgver}/${_deb}")
-sha256sums=('SKIP')
+sha256sums=('cf7bef4138b7c2e69b64d9d05ac94ff11c667a568fb6bfd6c846e285037497ef')
 
 package() {
   # makepkg does not unpack a deb: it is an ar archive holding the files in data.tar.*.
