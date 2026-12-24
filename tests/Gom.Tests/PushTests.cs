@@ -184,8 +184,8 @@ public class PushCryptoTests
     [Trait("Requirement", "NOT-2")]
     [InlineData(0, 0, "Tin nhắn mới")]
     [InlineData(2, 0, "Đã gửi 2 ảnh")]
-    [InlineData(0, 1, "Đã gửi 1 file")]
-    [InlineData(3, 2, "Đã gửi 3 ảnh và 2 file")]
+    [InlineData(0, 1, "Đã gửi 1 tệp")]
+    [InlineData(3, 2, "Đã gửi 3 ảnh và 2 tệp")]
     public void A_notification_says_what_kind_of_message_never_its_words(int images, int files, string what)
     {
         var job = new PushJob(Guid.NewGuid(), 5, Guid.NewGuid(), "Minh", images, files);
