@@ -6,6 +6,7 @@ import { mountSettings } from '../Scripts/pages/settings.js';
 import { mountSignIn } from '../Scripts/pages/signin.js';
 import { mountSignUp } from '../Scripts/pages/signup.js';
 import { mountWaiting } from '../Scripts/pages/waiting.js';
+import { mountReset } from '../Scripts/pages/reset.js';
 import { mountWelcome } from '../Scripts/pages/welcome.js';
 import { helpDevice, mountHelp } from '../Scripts/pages/help.js';
 import { en } from '../Scripts/strings/en.js';
@@ -72,6 +73,7 @@ describe('the setup guide', () => {
       ['join', (host) => mountJoin(host, fakeApi({ peekInvite: spy.fn(async () => ok({ invitedBy: 'An' })) }), spy.fn(), 'token')],
       ['waiting', (host) => mountWaiting(host, fakeApi(), spy.fn(), { standing: 'pending' } as User, spy.fn())],
       ['welcome', (host) => mountWelcome(host, fakeApi(), spy.fn(), null)],
+      ['reset', (host) => mountReset(host, fakeApi({ peekReset: spy.fn(async () => ok({ gomId: 'mom' })) }), spy.fn(), 'token')],
     ];
     for (const [name, mount] of pages) {
       const host = document.createElement('main');
