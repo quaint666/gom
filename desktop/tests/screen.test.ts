@@ -96,9 +96,13 @@ describe('who may ask', () => {
   it('CAL-12: offers sound once a source is picked, before the answer, on X11 and on Wayland', async () => {
     for (const wayland of [false, true]) {
       const order: string[] = [];
-      const t = setup({ wayland, sound: () => { order.push('sound'); return Promise.resolve(); } });
-      await t.request().then(() => order.push('answered'));
-      expect(order, wayland ? 'wayland' : 'x11').toEqual(['sound', 'answered']);
+      let offered: () => void = () => undefined;
+      const t = setup({ wayland, sound: () => new Promise<void>((resolve) => { order.push('sound'); offered = () => { order.push('offered'); resolve(); }; }) });
+      const done = t.request().then(() => order.push('answered'));
+      await new Promise((r) => setTimeout(r, 0));   // the answer would be here by now if it did not wait
+      offered();
+      await done;
+      expect(order, wayland ? 'wayland' : 'x11').toEqual(['sound', 'offered', 'answered']);
     }
   });
 

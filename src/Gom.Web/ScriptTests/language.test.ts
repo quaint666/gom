@@ -74,6 +74,25 @@ describe('settings: language', () => {
   });
 });
 
+describe('settings: a language the server refuses', () => {
+  const me = { id: 'u1', gomId: 'mom', displayName: 'Mẹ', isOwner: false, language: 'vi' as const };
+
+  it('UX-14: stays on the page in the old language and says why', async () => {
+    localStorage.setItem('gom-language', 'vi');
+    const go = vi.fn();
+    const setLanguage = vi.fn(async () => fail('server', 500));
+    mountSettings(root, fakeApi({ me: vi.fn(async () => ok(me)), sessions: vi.fn(async () => ok([])), pushState: vi.fn(async () => fail('unknown', 404)), setLanguage }), go);
+    await flush();
+    root.querySelector<HTMLInputElement>('input[name="language"][value="en"]')!.dispatchEvent(new Event('change'));
+    await flush();
+    expect(setLanguage).toHaveBeenCalledWith('en');
+    expect(localStorage.getItem('gom-language')).toBe('vi');
+    expect(go).not.toHaveBeenCalled();
+    expect(root.querySelector('[role="alert"]')).not.toBeNull();
+    localStorage.clear();
+  });
+});
+
 describe('settings: colour', () => {
   const me = { id: 'u1', gomId: 'mom', displayName: 'Mẹ', isOwner: false, language: 'vi' as const };
   const swatch = (code: string) => root.querySelector<HTMLInputElement>(`[data-look-colours] input[value="${code}"]`)!;

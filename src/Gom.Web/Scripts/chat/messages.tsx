@@ -39,7 +39,7 @@ export interface MessagesContext {
   chat(conversation: string): Conversation | undefined;
   members(conversation: string): GroupMember[] | undefined;
   picture(conversation: string, userId: string): string | null | undefined;
-  recalled(mine: boolean, name: string | null): string;
+  recalled(mine: boolean, name: string | null, removed?: boolean): string;
   marked(message: string): boolean;
   fresh(message: string): boolean;
   mentionsMe(m: ChatMessage): boolean;
@@ -249,7 +249,7 @@ export function createMessages(page: Page, chat: MessagesContext) {
               onPointerMove={(e) => { gestures.pressMove(e); gestures.swipeMove(e); }} onPointerUp={(e) => { gestures.swipeEnd(true); gestures.tapEnd(e, m); gestures.pressEnd(); }}
               onPointerCancel={() => { gestures.swipeEnd(false); gestures.pressEnd(); }} onPointerLeave={gestures.pressEnd}>
               {others && item.first ? <button class="sender" type="button" data-sender={m.sender.id} onClick={(e) => { e.stopPropagation(); chat.person(m.sender.id); }}>{m.sender.displayName}</button> : null}
-              {m.deleted ? <span class="txt gone">{chat.recalled(item.mine, others ? m.sender.displayName : null)}</span> : (
+              {m.deleted ? <span class="txt gone">{chat.recalled(item.mine, others ? m.sender.displayName : null, m.removed === true)}</span> : (
                 <>
                   {m.reply ? quote(m.reply, m.conversationId) : null}
                   {m.sticker ? stickerOf(m, m.sticker) : null}

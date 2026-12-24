@@ -20,7 +20,7 @@ public static class Pages
     /// (<see cref="PageVersionHeader"/>) and on the socket (<c>?page=</c>); a lower one is told "update_required" and reloads. Most
     /// deploys leave it alone: the version in the socket's "ready" moves those pages over when it loses nothing.
     /// </summary>
-    public const int PageVersion = 3;
+    public const int PageVersion = 4;
     public const string PageVersionHeader = "Gom-Page-Version";
 
     /// <summary>The release this server is ("1.0.0", from the repository's VERSION file through the build), shown in Settings.</summary>
@@ -44,7 +44,7 @@ public static class Pages
     /// The parts of Settings, each at /settings/{code} (a phone shows one at a time, a wide screen the menu beside it); the owner's two
     /// are only for the owner, whose API checks it again. Scripts/pages/settings.tsx lists the same codes; a test keeps them together.
     /// </summary>
-    public static readonly IReadOnlyList<string> SettingsSections = ["profile", "notifications", "appearance", "mystickers", "privacy", "account", "encryption", "invites", "requests", "members", "stickers", "contact", "storage"];
+    public static readonly IReadOnlyList<string> SettingsSections = ["profile", "notifications", "appearance", "mystickers", "privacy", "account", "encryption", "invites", "requests", "members", "stickers", "contact", "reports", "storage"];
 
     /// <summary>
     /// Addresses that moved, kept so old links and bookmarks still land: the owner's pages are parts of Settings, and the one owner's
@@ -74,6 +74,8 @@ public static class Pages
         new("/groups/new", "newgroup"),
         new("/add/{gomId}", "add"),
         new("/privacy", "privacy"),
+        new("/terms", "terms"),
+        new("/delete-account", "deleteaccount"),
         new("/help", "help"),
         new("/whats-new", "whatsnew"),
     ];
@@ -82,7 +84,7 @@ public static class Pages
     /// The limits a page shows or enforces before asking (a field's maxlength, "at most 60 characters"), as JSON. Some can be
     /// changed in the configuration, so they are read from it, never copied.
     /// </summary>
-    public static string Limits(ChatOptions chat, UploadOptions uploads, AuthOptions auth, ContactOptions contact, bool encryption = false) => JsonSerializer.Serialize(new
+    public static string Limits(ChatOptions chat, UploadOptions uploads, AuthOptions auth, ContactOptions contact, bool encryption = false, ReportOptions? reports = null) => JsonSerializer.Serialize(new
     {
         encryption,
         messageChars = chat.MaxChars,
@@ -114,6 +116,9 @@ public static class Pages
         inviteDefaultDays = auth.InviteDays,
         inviteDefaultUses = auth.InviteMaxUses,
         pageVersion = PageVersion,
+        termsVersion = Terms.Version,
+        reportNoteChars = Reports.NoteMaxChars,
+        reportKeepDays = (reports ?? new ReportOptions()).KeepDays,
         contactChars = ContactEndpoints.MaxChars,
         contactReplyChars = ContactEndpoints.ReplyMaxChars,
         contactKeepDays = contact.KeepDays,

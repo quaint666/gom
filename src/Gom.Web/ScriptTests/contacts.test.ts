@@ -255,10 +255,11 @@ describe('the menus', () => {
     fresh(); await vi.advanceTimersByTimeAsync(0);
     touch(row(), 'pointerdown');
     await vi.advanceTimersByTimeAsync(300);
-    touch(row(), 'pointerup');
-    touch(row(), 'pointerdown');
+    touch(row(), 'pointerdown');   // a second finger, the first not lifted
     await vi.advanceTimersByTimeAsync(300);
-    expect(menuOpen()).toBe(false);
+    expect(menuOpen()).toBe(false);   // the first hold's 500 ms are past
+    await vi.advanceTimersByTimeAsync(200);
+    expect(menuOpen()).toBe(true);
   });
 
   it('CON-5: a menu is told to a screen reader, as open and as closed', async () => {

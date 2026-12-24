@@ -70,6 +70,21 @@ public class GroupPictureTests(AppFixture app) : IClassFixture<AppFixture>
 
     [Fact]
     [Trait("Requirement", "GRP-12")]
+    public async Task A_deputy_sets_it_and_takes_it_away()
+    {
+        var (group, _, lc, mc, _) = await Group();
+        using var me = await app.Call(Get, "/api/me", cookie: mc);
+        var deputy = (await AppFixture.Json(me)).GetProperty("id").GetGuid();
+        using (var role = await app.Call(Put, $"/api/conversations/{group}/members/{deputy}/role", new { role = "deputy" }, lc)) Assert.Equal(HttpStatusCode.NoContent, role.StatusCode);
+
+        using (var set = await Set(group, mc)) Assert.Equal(HttpStatusCode.OK, set.StatusCode);
+        Assert.NotNull(await Listed(group, lc));
+        using (var remove = await app.Call(Delete, $"/api/conversations/{group}/avatar", cookie: mc)) Assert.True(remove.IsSuccessStatusCode);
+        Assert.Null(await Listed(group, lc));
+    }
+
+    [Fact]
+    [Trait("Requirement", "GRP-12")]
     public async Task Taken_away_the_group_shows_its_initials_and_the_old_picture_is_gone()
     {
         var (group, _, lc, mc, _) = await Group();

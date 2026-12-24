@@ -131,11 +131,24 @@ describe('opening a part', () => {
   it('OWN-8: the owner\'s sticker part is opened in place, and the pack asked for is the one in the address', async () => {
     const owner = { ...me, isOwner: true, twoStep: true };
     history.replaceState(null, '', '/settings/mystickers?pack=p7');
-    const a = mount('/settings/mystickers', { me: vi.fn(async () => ok(owner)), stickerPacks: vi.fn(async () => ok([{ id: 'p7', name: 'Bộ 7', mine: true, stickers: [] }])) });
+    mount('/settings/mystickers', { me: vi.fn(async () => ok(owner)), stickerPacks: vi.fn(async () => ok([{ id: 'p7', name: 'Bộ 7', mine: true, stickers: [] }])) });
     await flush();
     expect(root.querySelector('[data-part="mystickers"]')!.hasAttribute('hidden')).toBe(false);
-    expect(a.api.stickerPacks).toHaveBeenCalled();
+    expect(root.querySelector<HTMLInputElement>('#pack-name')!.value).toBe('Bộ 7');
     history.replaceState(null, '', '/');
+  });
+});
+
+describe('the parts not shown', () => {
+  it('SET-2: what was typed in one part is still there after another has been opened', async () => {
+    mount('/settings/account');
+    await flush();
+    const field = () => root.querySelector<HTMLInputElement>('#delete-confirm')!;
+    field().value = 'mom';
+    field().dispatchEvent(new Event('input', { bubbles: true }));
+    await tap('[data-section-link="appearance"]');
+    await tap('[data-section-link="account"]');
+    expect(field().value).toBe('mom');
   });
 });
 

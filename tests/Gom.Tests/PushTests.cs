@@ -10,6 +10,7 @@ using Gom.Web.Push;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Gom.Tests;
 
@@ -720,6 +721,47 @@ public class PushTests(PushFixture app) : IClassFixture<PushFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-19")]
+    public async Task A_push_that_fails_is_logged_without_the_address_of_the_device()
+    {
+        var capture = new CapturedLog();
+        using var factory = app.Factory.WithWebHostBuilder(b => b.ConfigureLogging(l => l.AddProvider(capture)));
+        using var client = factory.CreateClient();
+        var (a, ca, _, cb, chat) = await Pair();
+        using var thrown = new FakeBrowser();
+        using var refused = new FakeBrowser();
+        await Subscribe(cb, thrown);
+        await Subscribe(await app.SignIn((await UserOf(cb)).GomId), refused);
+        app.Push.Answers[thrown.Endpoint] = () => throw new HttpRequestException("down");
+        app.Push.Answers[refused.Endpoint] = () => Task.FromResult(500);
+        var seq = await Say(ca, chat);
+
+        await factory.Services.GetRequiredService<PushSender>().DeliverAsync(new PushJob(chat, seq, a.Id, a.DisplayName, 0, 0), CancellationToken.None);
+
+        Assert.True(capture.Lines.Count(l => l.Contains("push", StringComparison.OrdinalIgnoreCase)) >= 2, string.Join('\n', capture.Lines));
+        Assert.DoesNotContain(capture.Lines, l => l.Contains(thrown.Endpoint.Split('/')[^1], StringComparison.Ordinal) || l.Contains(refused.Endpoint.Split('/')[^1], StringComparison.Ordinal));
+    }
+
+    private async Task<Gom.Web.Data.User> UserOf(string cookie)
+    {
+        using var r = await app.Call(HttpMethod.Get, "/api/me", cookie: cookie);
+        var id = (await AppFixture.Json(r)).GetProperty("id").GetGuid();
+        await using var db = app.Db.NewContext();
+        return await db.Users.SingleAsync(u => u.Id == id);
+    }
+
+    private sealed class CapturedLog : ILoggerProvider, ILogger
+    {
+        public System.Collections.Concurrent.ConcurrentQueue<string> Lines { get; } = new();
+        public ILogger CreateLogger(string categoryName) => this;
+        public void Dispose() { }
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Information;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            Lines.Enqueue(formatter(state, exception) + exception);
+    }
+
+    [Fact]
     [Trait("Requirement", "NOT-14")]
     public async Task One_failing_device_does_not_stop_the_others()
     {
@@ -834,7 +876,7 @@ public class PushTests(PushFixture app) : IClassFixture<PushFixture>
         using var phone = new FakeBrowser();
         await Subscribe(owner, phone, "name");
         using (var open = await app.Call(HttpMethod.Put, "/api/sign-up-open", new { open = true }, owner)) Assert.Equal(HttpStatusCode.NoContent, open.StatusCode);
-        using var r = await app.Call(HttpMethod.Post, "/api/sign-up", new { gomId = "bi_" + Guid.NewGuid().ToString("N")[..8], password = AppFixture.Password, displayName = "Bi", note = "Con của cô Lan" });
+        using var r = await app.Call(HttpMethod.Post, "/api/sign-up", new { gomId = "bi_" + Guid.NewGuid().ToString("N")[..8], password = AppFixture.Password, displayName = "Bi", note = "Con của cô Lan", acceptTerms = true, acceptTransfer = true });
         Assert.Equal(HttpStatusCode.OK, r.StatusCode);
         var note = phone.Read((await app.Push.Next(phone.Endpoint)).Body);
         Assert.Equal("Bi xin tham gia Gom", note.GetProperty("body").GetString());
