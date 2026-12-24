@@ -353,10 +353,16 @@ public static class AttachmentEndpoints
     /// It is made into a small WebP like any picture's small version; sent again, it replaces the first.
     /// </summary>
     private static async Task<IResult> Poster(Guid id, HttpContext http, GomDbContext db, IBlobStore store, IOptions<UploadOptions> options,
-        ImageLimiter images, UploadMemory memory, CancellationToken ct)
+        UploadLimiter limiter, ImageLimiter images, UploadMemory memory, CancellationToken ct)
     {
         var o = options.Value;
         var me = GomClaims.User(http.User);
+        // Decoded in the one picture slot like any photo, so it is slowed like any upload (MED-5).
+        if (limiter.TryTake(me) is { } wait)
+        {
+            http.Response.Headers.RetryAfter = ((int)Math.Ceiling(wait.TotalSeconds)).ToString();
+            return Error(StatusCodes.Status429TooManyRequests, "too_many_uploads");
+        }
         var video = await db.Attachments.AsNoTracking().SingleOrDefaultAsync(a => a.Id == id, ct);
         if (video is null || video.UploaderId != me || video.Kind != AttachmentKind.Video || video.MessageId is not null || video.RemovedAt is not null)
             return Results.NotFound();

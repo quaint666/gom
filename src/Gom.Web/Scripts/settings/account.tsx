@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import { limits } from '../limits.js';
 import type { Failure, SessionInfo, TwoStepKey, User } from '../api.js';
 import { say } from '../say.js';
 import { passwordHint } from '../text.js';
@@ -68,7 +69,7 @@ function SignInClosedCard({ u, shown, toggleShown }: { u: User; shown: boolean; 
     <div class="tinted" data-sign-in-closed="">
       <h2 class="section">{say.settings.signInClosedTitle}</h2>
       <form class="card" onSubmit={(e) => void reopen(e)}>
-        <p class="hint">{say.settings.signInClosedNote}</p>
+        <p class="hint">{say.settings.signInClosedNote(limits().signInTries)}</p>
         <ErrorBox failure={error} />
         <input class="sr-only" name="username" type="text" autocomplete="username" readOnly tabindex={-1} aria-hidden="true" value={u.gomId} />
         <PasswordField label={say.account.password} name="reopen-password" autocomplete="current-password" value={password} shown={shown} onInput={setPassword} onToggle={toggleShown} />

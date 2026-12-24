@@ -318,6 +318,7 @@ public static class LinkEndpoints
 
         sockets.CloseUser(found.UserId);
         log.Write("password_reset", "ok", found.UserId, "reset_link");
+        if (turnedOff) log.Write("two_step_off", "ok", found.UserId, "reset_link");
         log.Write("session_ended", "password_reset", found.UserId);
         await NewSession.EndHeld(http, db, sockets, log, now, ct);   // the browser may have held someone else's
         throttle.Succeeded(found.GomId);

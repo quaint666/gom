@@ -1,4 +1,5 @@
 import { render } from 'preact';
+import { SHOWN } from '../shell.js';
 import type { Pusher } from '../push.js';
 import type { Api, Attachment, ChatEvent, ChatMessage, Conversation, Failure, Reply, ReportTarget } from '../api.js';
 import { CLIP, buildThread, callPreview, listTime, mergeChange, mergeMessages, missedByMe, playLength, type Shown } from '../chat/model.js';
@@ -474,6 +475,14 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     const result = await api.groupMembers(id);
     if (!result.ok) return;
     state.people = new Map(state.people).set(id, result.data);
+  }
+
+  /** Someone joined, left or got a role, or a request came: the open group is asked again, the others when next opened. */
+  function peopleMayHaveChanged(): void {
+    const id = state.openId;
+    state.people = new Map([...state.people].filter(([key]) => key === id));
+    if (id === null || chatOf(id)?.kind !== 'group') return;
+    void api.groupMembers(id).then((result) => { if (result.ok) { state.people = new Map(state.people).set(id, result.data); infoPane.stale(); } });
   }
 
   /** A group's information: its own pane (members, changes in place), with the shared pieces handed in. */
@@ -1169,6 +1178,9 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     if (c?.lastMessage?.seq === m.seq) c.lastMessage = { ...c.lastMessage, body: '', deleted: true, removed: true };
   }
 
+  // Back from Contacts or Settings: the name, picture or read receipts may have been changed there.
+  root.addEventListener(SHOWN, () => void api.me().then((result) => { if (result.ok) { state.me = result.data; update(); } }));
+
   deps.shares?.onShare((share) => forward.share(share));
   // A notification was clicked. From Contacts or Settings the chats come to the front first, or the chat would open unseen.
   deps.desktop?.onOpen((id) => { if (chatOf(id) !== undefined && deps.showChat?.(`/c/${id}`) !== true) open(id); });
@@ -1188,7 +1200,12 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     const now = deps.now().getTime();
     const gone = (m: { expiresAt?: string | null }) => m.expiresAt != null && Date.parse(m.expiresAt) <= now;
     for (const t of threads.values()) {
-      if (t.messages.some(gone)) t.messages = t.messages.filter((m) => !gone(m));
+      const dropped = new Set(t.messages.filter(gone).map((m) => m.id));
+      if (dropped.size > 0) {
+        // An answer outlives what it quotes: the quoted words go with their message (MSG-12, MSG-46).
+        t.messages = t.messages.filter((m) => !gone(m)).map((m) => (m.reply && dropped.has(m.reply.id) ? { ...m, reply: { id: m.reply.id, sender: null, snippet: null } } : m));
+        if (t.replying !== null && dropped.has(t.replying.id)) t.replying = null;
+      }
       if (t.pins.some(gone)) t.pins = t.pins.filter((m) => !gone(m));
     }
   }
@@ -1240,6 +1257,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     notices: () => void accountNotices.refresh(),
     conversations() {
       void refreshList();
+      peopleMayHaveChanged();
       if (state.openId !== null) void receipts.fetch(state.openId);   // a switch may have been flipped by someone
     },
     hidden: (conversation, messageId) => drop(conversation, messageId),

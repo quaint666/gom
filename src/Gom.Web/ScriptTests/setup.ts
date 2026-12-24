@@ -61,5 +61,5 @@ document.body.dataset['limits'] = JSON.stringify({
   inviteDays: 30, inviteUses: 100, inviteDefaultDays: 7, inviteDefaultUses: 10, pageVersion: 1, termsVersion: '2026-12-24', encryption: false,
   reportNoteChars: 500, reportKeepDays: 180, contactChars: 2000, contactReplyChars: 200, contactKeepDays: 180,
   pendingHours: 24, sessionDays: 30, keepEndedDays: 30, deviceDays: 400, signInCountDays: 365,
-  disappearChoices: [900, 1800, 3600, 10800, 21600, 43200, 86400, 604800], stickerPackChars: 40, stickerPacksPerPerson: 10, stickersPerPack: 100, stickerBytes: 1048576,
+  disappearChoices: [900, 1800, 3600, 10800, 21600, 43200, 86400, 604800], stickerPackChars: 40, stickerPacksPerPerson: 10, stickersPerPack: 100, stickerBytes: 1048576, signInTries: 30,
 });
