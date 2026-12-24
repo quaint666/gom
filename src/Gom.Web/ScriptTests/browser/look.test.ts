@@ -75,7 +75,9 @@ it('the keyboard\'s focus ring shows on your own bubble', async () => {
   for (const scheme of ['light', 'dark']) {
     document.documentElement.style.colorScheme = scheme;
     thread(`<div class="mrow out"><div class="bcol"><div class="bub">${quote}${ts}</div></div></div>`);
-    (document.activeElement as HTMLElement | null)?.blur();
+    // Tab from a button just before: from nowhere, Firefox sometimes leaves the page instead.
+    root.insertAdjacentHTML('afterbegin', '<button type="button">start</button>');
+    root.querySelector('button')!.focus();
     await userEvent.tab();
     const el = root.querySelector('.quote')!;
     expect(document.activeElement).toBe(el);
