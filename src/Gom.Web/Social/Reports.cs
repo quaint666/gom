@@ -127,6 +127,7 @@ public static class Reports
         if (await db.Friendships.Where(f => f.UserLow == low && f.UserHigh == high && f.Status == FriendStatus.Accepted).ExecuteDeleteAsync(ct) == 0) return;
         await db.Database.ExecuteSqlAsync($"INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES ({me}, {other}, {now}) ON CONFLICT DO NOTHING", ct);
         await tx.CommitAsync(ct);
+        notices.Changed(me);   // your other devices only: the one blocked is told nothing
     }
 
     private static async Task<IResult> List(GomDbContext db, TimeProvider clock, IOptions<ReportOptions> options, CancellationToken ct)
