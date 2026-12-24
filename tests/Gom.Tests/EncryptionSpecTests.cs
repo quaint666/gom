@@ -231,6 +231,40 @@ public class EncryptionSpecTests(EncryptionAppFixture app) : IClassFixture<Encry
         await Expect(HttpStatusCode.NoContent, null, HttpMethod.Put, $"/api/keys/devices/{theirs}", Again(), again);
     }
 
+    [Theory]
+    [Trait("Requirement", "E2E-15")]
+    [InlineData("run out")]
+    [InlineData("reset")]
+    [InlineData("lock")]
+    public async Task A_session_that_runs_out_a_reset_or_a_lock_leaves_the_device_usable(string how)
+    {
+        var (user, _, device) = await Ready();
+        var password = AppFixture.Password;
+        if (how == "run out")
+        {
+            // Its time is put in the past rather than the clock moved on, which would run out the owner of every other test too.
+            await using var db = app.Db.NewContext();
+            await db.Sessions.Where(s => s.UserId == user.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.ExpiresAt, app.Clock.Now), Ct);
+        }
+        var (_, owner) = await app.Owner();
+        if (how == "reset")
+        {
+            using var link = await app.Call(HttpMethod.Post, $"/api/users/{user.GomId}/reset-link", cookie: owner);
+            var token = (await AppFixture.Json(link)).GetProperty("token").GetString();
+            password = "another long password";
+            await Expect(HttpStatusCode.OK, null, HttpMethod.Post, $"/api/reset#{token}", new { password }, null!);
+        }
+        if (how == "lock")
+        {
+            await Expect(HttpStatusCode.NoContent, null, HttpMethod.Post, $"/api/users/{user.GomId}/disable", null!, owner);
+            await Expect(HttpStatusCode.NoContent, null, HttpMethod.Post, $"/api/users/{user.GomId}/enable", null!, owner);
+        }
+
+        var again = await app.SignIn(user.GomId, password);
+
+        await Expect(HttpStatusCode.NoContent, null, HttpMethod.Put, $"/api/keys/devices/{device}", Again(), again);
+    }
+
     [Fact]
     [Trait("Requirement", "E2E-19")]
     public async Task Deleting_an_account_removes_its_keys_and_devices_and_backup()

@@ -186,9 +186,10 @@ public static class PushEndpoints
         var spoken = level == PushLevel.Words && !await db.Members.AnyAsync(x => x.ConversationId == chat && x.UserId == me && x.WordsHidden, ct);
         var (title, body) = PushSender.Words(job, access.Kind, found.Title, say, words: spoken, mention);
         var recalled = found.Message.DeletedAt is not null;
-        return Results.Ok(new NoticeDto(title, recalled ? say.Recalled : body, url, tag,
+        var gone = found.Message.RemovedBy is null ? say.Recalled : say.Removed;
+        return Results.Ok(new NoticeDto(title, recalled ? gone : body, url, tag,
             access.Kind == ConversationKind.Announce ? say.Announcements : job.SenderName,   // the announcements name nobody in a notification
-            recalled ? say.Recalled : PushSender.What(job, say, spoken), found.Message.Seq));
+            recalled ? gone : PushSender.What(job, say, spoken), found.Message.Seq));
     }
 
     private static PushLevel? ParseLevel(string? level) => level switch

@@ -115,6 +115,71 @@ public class AuthLogTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Contains($"session_ended sign_out account={user.Id} factor=- at={At}", lines);
     }
 
+    /// <summary>Each way a session ends but signing out and a password reset, which have their own tests, and the line it leaves.</summary>
+    [Theory]
+    [InlineData("ended_in_settings")]
+    [InlineData("locked")]
+    [InlineData("not_me")]
+    [InlineData("sign_in_changed")]
+    [InlineData("replaced")]
+    [InlineData("account_deleted")]
+    [InlineData("request_deleted by the person")]
+    [InlineData("request_deleted by the owner")]
+    public async Task Every_other_way_a_session_ends_is_written(string how)
+    {
+        var (user, cookie) = await app.Member();
+        var (_, owner) = await app.Owner();
+        var id = user.Id;
+        Func<HttpClient, Task> act;
+        switch (how)
+        {
+            case "ended_in_settings":
+                var mine = (await app.SessionsOf(user.Id)).Select(s => s.Id).ToList();
+                await app.SignIn(user.GomId, userAgent: "Tablet");
+                var other = (await app.SessionsOf(user.Id)).Select(s => s.Id).Except(mine).Single();
+                act = c => Do(c, Delete, $"/api/sessions/{other}", new { password = AppFixture.Password }, cookie);
+                break;
+            case "locked":
+                act = c => Do(c, Post, $"/api/users/{user.GomId}/disable", null, owner);
+                break;
+            case "not_me":
+                app.Clock.Advance(TimeSpan.FromMinutes(1));   // the notice goes to sessions older than the new one
+                await app.SignIn(user.GomId, userAgent: "Tablet");
+                using (var list = await app.Call(Get, "/api/me/notices", cookie: cookie))
+                {
+                    var notice = (await AppFixture.Json(list)).EnumerateArray().First().GetProperty("id").GetGuid();
+                    act = c => Do(c, Post, $"/api/me/notices/{notice}/not-me", new { password = AppFixture.Password }, cookie);
+                }
+                break;
+            case "sign_in_changed":
+                await app.SignIn(user.GomId, userAgent: "Tablet");
+                act = c => Do(c, Put, "/api/me/password", new { current = AppFixture.Password, password = NewPassword }, cookie);
+                break;
+            case "replaced":
+                act = c => Do(c, Post, "/api/session", new { gomId = user.GomId, password = AppFixture.Password }, cookie);
+                break;
+            case "account_deleted":
+                act = c => Do(c, Delete, "/api/me", new { gomId = user.GomId, password = AppFixture.Password }, cookie);
+                break;
+            default:
+                using (var open = await app.Call(Put, "/api/sign-up-open", new { open = true }, owner)) Assert.True(open.IsSuccessStatusCode);
+                var gomId = "log_" + Guid.NewGuid().ToString("N")[..8];
+                using (var asked = await app.Call(Post, "/api/sign-up", new { gomId, password = AppFixture.Password, displayName = "Bi", note = "Bi", acceptTerms = true, acceptTransfer = true }))
+                {
+                    var waiting = AppFixture.CookieValue(asked);
+                    id = (await AppFixture.Json(asked)).GetProperty("id").GetGuid();
+                    act = how.EndsWith("person", StringComparison.Ordinal)
+                        ? c => Do(c, Delete, "/api/sign-up", null, waiting)
+                        : c => Do(c, Delete, $"/api/join-requests/{gomId}", null, owner);
+                }
+                break;
+        }
+
+        var lines = await Logged(act);
+
+        Assert.Contains($"session_ended {how.Split(' ')[0]} account={id} factor=- at={At}", lines);
+    }
+
     [Fact]
     public async Task A_reset_link_and_its_use_are_written_without_the_link()
     {
@@ -131,6 +196,7 @@ public class AuthLogTests(AppFixture app) : IClassFixture<AppFixture>
 
         Assert.Contains($"reset_link_made ok account={user.Id} factor=- at={At}", lines);
         Assert.Contains($"password_reset ok account={user.Id} factor=reset_link at={At}", lines);
+        Assert.Contains($"session_ended password_reset account={user.Id} factor=- at={At}", lines);
         Assert.DoesNotContain(lines, l => l.Contains(token, StringComparison.Ordinal));
     }
 

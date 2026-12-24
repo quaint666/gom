@@ -217,6 +217,26 @@ public class NoticeTests(CallFixture app) : IClassFixture<CallFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-5")]
+    [Trait("Requirement", "GRP-6")]
+    public async Task A_member_is_not_given_the_words_from_before_they_joined_nor_anything_once_removed()
+    {
+        var (a, ca) = await app.Member(); var (b, cb) = await app.Member(); var (c, cc) = await app.Member();
+        await app.Befriend(a, b); await app.Befriend(a, c);
+        using var made = await app.Call(HttpMethod.Post, "/api/conversations/group", new { title = "Nhà", members = new[] { b.GomId } }, ca);
+        var group = (await AppFixture.Json(made)).GetProperty("id").GetGuid();
+        var before = await Say(cb, group, "trước khi vào");
+        using (var add = await app.Call(HttpMethod.Post, $"/api/conversations/{group}/members", new { gomId = c.GomId }, ca)) Assert.True(add.IsSuccessStatusCode);
+        var after = await Say(cb, group, "sau khi vào");
+        await app.App(cc);
+
+        Assert.Equal(HttpStatusCode.NotFound, (await Notice(cc, $"c={group}&m={before}")).Status);
+        Assert.Equal(HttpStatusCode.OK, (await Notice(cc, $"c={group}&m={after}")).Status);
+        using (var out_ = await app.Call(HttpMethod.Delete, $"/api/conversations/{group}/members/{c.Id}", cookie: ca)) Assert.True(out_.IsSuccessStatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Notice(cc, $"c={group}&m={after}")).Status);
+    }
+
+    [Fact]
     // no requirement: a malformed request
     public async Task A_message_asked_for_by_another_chats_id_is_not_found()
     {
@@ -244,7 +264,7 @@ public class NoticeTests(CallFixture app) : IClassFixture<CallFixture>
         await app.App(owner, "name");
         using (var open = await app.Call(HttpMethod.Put, "/api/sign-up-open", new { open = true }, owner)) Assert.Equal(HttpStatusCode.NoContent, open.StatusCode);
         var name = "Bi " + Guid.NewGuid().ToString("N")[..6];
-        using (var r = await app.Call(HttpMethod.Post, "/api/sign-up", new { gomId = "bi_" + Guid.NewGuid().ToString("N")[..8], password = AppFixture.Password, displayName = name, note = "Con của cô Lan" }))
+        using (var r = await app.Call(HttpMethod.Post, "/api/sign-up", new { gomId = "bi_" + Guid.NewGuid().ToString("N")[..8], password = AppFixture.Password, displayName = name, note = "Con của cô Lan", acceptTerms = true, acceptTransfer = true }))
             Assert.Equal(HttpStatusCode.OK, r.StatusCode);
         var (_, join) = await Notice(owner, "owner=join");
         Assert.Equal(("Gom", $"{name} xin tham gia Gom", "/settings/requests", "join-requests"), Parts(join));

@@ -293,7 +293,7 @@ public static class ConversationEndpoints
                 Last = db.Messages.Where(x => x.ConversationId == c.Id && x.Seq > m.JoinedSeq && x.Seq > m.ClearedSeq && (x.Notice == null || x.Notice == NoticeKind.Call) && !db.Hides.Any(h => h.UserId == me && h.MessageId == x.Id)).OrderByDescending(x => x.Seq)
                     .Join(db.Users, x => x.SenderId, u => u.Id, (x, u) => new
                     {
-                        x.Seq, Body = x.Body.Length > PreviewChars ? x.Body.Substring(0, PreviewChars) : x.Body, x.Sticker, x.CreatedAt, Deleted = x.DeletedAt != null, SenderId = u.Id, u.DisplayName,
+                        x.Seq, Body = x.Body.Length > PreviewChars ? x.Body.Substring(0, PreviewChars) : x.Body, x.Sticker, x.CreatedAt, Deleted = x.DeletedAt != null, Removed = x.RemovedBy != null, SenderId = u.Id, u.DisplayName,
                         Attached = db.Attachments.Where(a => a.MessageId == x.Id).OrderBy(a => a.Position).Select(a => (AttachmentKind?)a.Kind).FirstOrDefault(),
                         x.Id,
                     }).FirstOrDefault(),
@@ -351,7 +351,7 @@ public static class ConversationEndpoints
             hidden = r.Kind != ConversationKind.Announce && r.HiddenSeq is { } h && (r.Last is null || r.Last.Seq <= h),
             lastMessage = r.Last is null ? null : new
             {
-                seq = r.Last.Seq, body = r.Last.Body, createdAt = r.Last.CreatedAt, deleted = r.Last.Deleted,
+                seq = r.Last.Seq, body = r.Last.Body, createdAt = r.Last.CreatedAt, deleted = r.Last.Deleted, removed = r.Last.Removed,
                 attachment = r.Last.Attached is { } kind ? Uploads.AttachmentDto.KindName(kind) : null,
                 sticker = r.Last.Deleted ? null : r.Last.Sticker,
                 sender = new { id = r.Last.SenderId, displayName = r.Last.DisplayName },

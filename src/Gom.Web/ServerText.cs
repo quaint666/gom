@@ -15,6 +15,8 @@ public sealed class ServerText
     public required string Announcements { get; init; }
     /// <summary>What replaces a notification once its message is taken back.</summary>
     public required string Recalled { get; init; }
+    /// <summary>A message someone else removed.</summary>
+    public required string Removed { get; init; }
     public required string SentSticker { get; init; }
     /// <summary>A group message that names the person told: who wrote and what it says.</summary>
     public required Func<string, string, string> MentionedYou { get; init; }
@@ -63,6 +65,7 @@ public sealed class ServerText
         Group = "Nhóm",
         Announcements = "Bảng tin",
         Recalled = "Tin nhắn đã được thu hồi",
+        Removed = "Tin nhắn đã bị gỡ",
         SentSticker = "Đã gửi 1 nhãn dán",
         MentionedYou = (name, what) => $"{name} đã nhắc đến bạn: {what}",
         MentionedAll = (name, what) => $"{name} nhắc mọi người: {what}",
@@ -100,6 +103,7 @@ public sealed class ServerText
         Group = "Group",
         Announcements = "Notice board",
         Recalled = "This message was taken back",
+        Removed = "This message was removed",
         SentSticker = "Sent a sticker",
         MentionedYou = (name, what) => $"{name} mentioned you: {what}",
         MentionedAll = (name, what) => $"{name} mentioned everyone: {what}",

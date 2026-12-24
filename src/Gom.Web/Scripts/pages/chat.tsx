@@ -1,6 +1,6 @@
 import { render } from 'preact';
 import type { Pusher } from '../push.js';
-import type { Api, Attachment, ChatEvent, ChatMessage, Conversation, Failure, Reply } from '../api.js';
+import type { Api, Attachment, ChatEvent, ChatMessage, Conversation, Failure, Reply, ReportTarget } from '../api.js';
 import { CLIP, buildThread, callPreview, listTime, mergeChange, mergeMessages, missedByMe, playLength, type Shown } from '../chat/model.js';
 import type { LiveControl, LiveHandlers } from '../chat/live.js';
 import * as icons from '../view/icons.js';
@@ -56,6 +56,8 @@ import type { Recording } from '../voice.js';
 
 /** Everything the page takes from its surroundings, so a test can stand in for each. */
 export interface ChatDeps {
+  /** Opens the sheet that reports a message, a person or a group to the owner (legal.js, fetched then). */
+  report?: (target: ReportTarget) => void;
   live(handlers: LiveHandlers): LiveControl;
   nav: { path(): string; push(path: string): void; replace(path: string): void; back(): void; onPop(callback: () => void): void };
   now(): Date;
@@ -190,7 +192,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   const stickerPack = createStickerPack(page, { send: (conversation, code) => void composer.sendSticker(conversation, code), edit: (pack) => go(`/settings/mystickers?pack=${encodeURIComponent(pack)}`) });
   const messages = createMessages(page, {
     me: () => state.me, chat: (id) => chatOf(id), members: (id) => state.people.get(id), picture: (conversation, userId) => memberPicture(conversation, userId),
-    recalled: (mine, name) => recalledText(mine, name), marked: (id) => search.marks(id), fresh: (id) => state.fresh.has(id), mentionsMe: (m) => mentionsMe(m),
+    recalled: (mine, name, removed) => recalledText(mine, name, removed), marked: (id) => search.marks(id), fresh: (id) => state.fresh.has(id), mentionsMe: (m) => mentionsMe(m),
     menuIsFor: (id) => state.menu?.id === id, toggleMenu: (id, at) => { state.menu = state.menu?.id === id ? null : { id, confirming: false, at }; },
     reply: (m) => composer.startReply(m), reveal: (message, conversationId) => void search.reveal({ id: message, conversationId }), person: (id) => personCard.open(id),
     pack: (code, message, conversation) => stickerPack.open(code, message, conversation), stickerGone: (code) => stickerPack.gone(code), markStickerGone: (code) => stickerPack.markGone(code),
@@ -268,8 +270,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     desktopNotes?.announce(c.id, last.seq, noteTitle(c), line, c.wordsHidden === true);
   }
 
-  function announceRecall(c: Conversation, seq: number): void {
-    desktopNotes?.recalled(c.id, seq, noteTitle(c), c.wordsHidden === true, seq > c.lastReadSeq);
+  function announceRecall(c: Conversation, seq: number, removed: boolean): void {
+    desktopNotes?.recalled(c.id, seq, noteTitle(c), c.wordsHidden === true, seq > c.lastReadSeq, removed);
   }
 
   /** What arrived while this page was not connected reaches it only as the list: `before` is each chat's newest message until then. */
@@ -277,7 +279,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     for (const c of state.chats ?? []) {
       const last = c.lastMessage;
       if (last === null) continue;
-      if (last.deleted) { announceRecall(c, last.seq); continue; }
+      if (last.deleted) { announceRecall(c, last.seq, last.removed === true); continue; }
       const toRead = last.call ? missedByMe(last.call, state.me?.id ?? '') : last.sender.id !== state.me?.id;
       if (toRead && last.seq > (before.get(c.id) ?? 0) && c.unread > 0 && !reading(c.id) && !isMuted(c)) announce(c);
     }
@@ -323,8 +325,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   );
 
   /** What stands where a message was: in your voice, or theirs (with their name in a group). */
-  const recalledText = (mine: boolean, name: string | null): string =>
-    mine ? say.chat.recalledByYou : name === null ? say.chat.recalled : say.chat.recalledBy(name);
+  const recalledText = (mine: boolean, name: string | null, removed = false): string =>
+    removed ? say.chat.removedLine : mine ? say.chat.recalledByYou : name === null ? say.chat.recalled : say.chat.recalledBy(name);
 
 
   /**
@@ -340,6 +342,9 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     /** Escape, the shade or "Đóng": the menu moves out first (motion.ts). A choice closes it at once. */
     const dismiss = () => dismissMenu(root, close);
     const pinned = t.pins.some((p) => p.id === m.id);
+    // Someone else's message in a group: its leader may remove it for everyone, and the owner when two-step sign-in is on.
+    const chatIn = chatOf(m.conversationId);
+    const mayRemove = !mine && chatIn?.kind === 'group' && (chatIn.role === 'leader' || (state.me?.isOwner === true && state.me.twoStep === true));
     // What can still be passed on or saved: a trimmed picture or file cannot.
     const kept = (m.attachments ?? []).filter((a) => !a.removed);
     return (
@@ -351,6 +356,13 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
               <p>{say.chat.hideQ}</p>
               <div class="ask"><button class="btn small" type="button" data-confirm-hide="" onClick={() => void hide(m)}>{say.chat.deleteForMe}</button>
                 <button class="btn secondary small" type="button" data-cancel-hide="" onClick={close}>{say.common.cancel}</button></div>
+            </>
+          ) : state.menu.removing ? (
+            <>
+              <p><b>{say.chat.removeQ}</b></p>
+              <p class="hint">{say.chat.removeOtherNote}</p>
+              <div class="ask"><button class="btn small danger" type="button" data-confirm-remove="" onClick={() => void removeFor(m)}>{say.chat.removeForAll}</button>
+                <button class="btn secondary small" type="button" data-cancel-remove="" onClick={close}>{say.common.cancel}</button></div>
             </>
           ) : state.menu.confirming ? (
             <>
@@ -374,6 +386,9 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
                 {mine && !m.sticker ? <MenuItem attr="edit" icon={icons.pencil()} label={say.chat.edit} run={() => composer.startEdit(m)} /> : null}
                 {mine ? <MenuItem attr="recall" icon={icons.undo()} label={say.chat.removeMessage} run={() => { state.menu = { id: m.id, confirming: true }; }} danger />
                   : <MenuItem attr="hide" icon={icons.trash()} label={say.chat.deleteForMe} run={() => { state.menu = { id: m.id, confirming: false, hide: true }; }} />}
+                {!mine && deps.report !== undefined && chatIn !== undefined && chatIn.kind !== 'announce' ? <MenuItem attr="report" icon={icons.alert()} label={say.common.report} run={() => { state.menu = null; deps.report!({ name: m.sender.displayName, conversationId: m.conversationId, messageId: m.id,
+                  canBlock: chatIn.kind === 'direct' ? chatIn.peer?.gomId != null : state.people.get(m.conversationId)?.find((p) => p.id === m.sender.id)?.isFriend === true }); }} /> : null}
+                {mayRemove ? <MenuItem attr="remove" icon={icons.block()} label={say.chat.removeForAll} run={() => { state.menu = { id: m.id, confirming: false, removing: true }; }} danger /> : null}
               </div>
               <button class="btn secondary small close-menu" type="button" data-cancel-recall="" onClick={dismiss}>{say.common.close}</button>
             </>)}
@@ -465,7 +480,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   const infoPane = createInfoPane({
     root, api, held, update, openCard: (id) => personCard.open(id),
     members: (id) => state.people.get(id), setMembers: (id, m) => { state.people = new Map(state.people).set(id, m); },
-    refreshList: () => refreshList(), showInfo, block: (c) => personCard.askBlock(c.peer!.id), leave: (id) => leaveGroup(id), outside: (close) => outside(close),
+    refreshList: () => refreshList(), showInfo, ...(deps.report === undefined ? {} : { report: (c: Conversation) => deps.report!({ name: c.title ?? '', conversationId: c.id, canBlock: false }) }), block: (c) => personCard.askBlock(c.peer!.id), leave: (id) => leaveGroup(id), outside: (close) => outside(close),
     picture: (c) => <ChatAvatar c={c} big />, subline: (c) => c.kind === 'announce' ? say.chat.announcementsSub : details.peerLine(c),
     actions: (c) => details.actions(c), pins: () => details.pins(), media: (c) => details.media(c.id), disappear: (c) => details.disappear(c),
     disband: (id) => disbandGroup(id),
@@ -933,7 +948,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     if (c === undefined) { if (state.chats !== null) void refreshList(); return; }
 
     // A message taken back leaves the viewer (if its picture was the one shown, the viewer is gone); the others keep their place.
-    if (event.kind === 'deleted') { viewer.changed(conversation); announceRecall(c, message.seq); }
+    if (event.kind === 'deleted') { viewer.changed(conversation); announceRecall(c, message.seq, message.removed === true); }
 
     details.follow(conversation, event);
 
@@ -967,7 +982,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       c.lastSeq = event.seq;
       if (event.kind === 'deleted') {
         // A message taken back: the preview says so if it was the last one, and it is no longer something to read.
-        if (c.lastMessage?.seq === message.seq) c.lastMessage = { ...c.lastMessage, body: '', deleted: true };
+        if (c.lastMessage?.seq === message.seq) c.lastMessage = { ...c.lastMessage, body: '', deleted: true, ...(message.removed ? { removed: true } : {}) };
         if (message.seq > c.lastReadSeq && message.sender.id !== state.me?.id && c.unread > 0) c.unread--;
       } else if (event.kind === 'updated') {
         // The same message changed (its reactions, its words): the preview follows its words, nothing else about the list moves.
@@ -976,7 +991,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
         const call = message.notice?.call ?? null;
         c.lastMessage = {
           seq: message.seq, body: message.body.slice(0, limits().listPreviewChars),
-          createdAt: message.createdAt, sender: message.sender, deleted: message.deleted === true, attachment: message.attachments?.[0]?.kind ?? null, sticker: message.sticker ?? null, call,
+          createdAt: message.createdAt, sender: message.sender, deleted: message.deleted === true, removed: message.removed === true, attachment: message.attachments?.[0]?.kind ?? null, sticker: message.sticker ?? null, call,
         };
         const toRead = call ? missedByMe(call, state.me?.id ?? '') : message.sender.id !== state.me?.id && message.deleted !== true;
         const seen = reading(conversation);
@@ -1141,6 +1156,17 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     if (t !== undefined) t.messages = mergeMessages(t.messages, [{ ...m, body: '', deleted: true }]);
     const c = chatOf(m.conversationId);
     if (c?.lastMessage?.seq === m.seq) c.lastMessage = { ...c.lastMessage, body: '', deleted: true };
+  }
+
+  async function removeFor(m: Shown): Promise<void> {
+    const result = await api.removeMessage(m.conversationId, m.id);
+    state.menu = null;
+    if (!result.ok) { state.error = result; return; }
+    state.error = null;
+    const t = threads.get(m.conversationId);
+    if (t !== undefined) t.messages = mergeMessages(t.messages, [{ ...m, body: '', deleted: true, removed: true }]);
+    const c = chatOf(m.conversationId);
+    if (c?.lastMessage?.seq === m.seq) c.lastMessage = { ...c.lastMessage, body: '', deleted: true, removed: true };
   }
 
   deps.shares?.onShare((share) => forward.share(share));

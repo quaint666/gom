@@ -17,7 +17,7 @@ describe('initials', () => {
 });
 
 describe('time labels', () => {
-  it('MSG-55: shows a clock as hours and minutes', () => { expect(clock(at(10, 9, 5))).toMatch(/^\d{2}:\d{2}$/); });
+  it('MSG-55: shows a clock as hours and minutes', () => { expect(clock(at(10, 9, 5))).toBe('09:05'); });
 
   it.each([
     [at(10), 'Hôm nay'], [at(9), 'Hôm qua'], [at(3), '03/12/2026'], [new Date(Date.UTC(2025, 11, 31, 12)).toISOString(), '31/12/2025'],
