@@ -71,7 +71,7 @@ public class TwoStepKeyTests(AppFixture app) : IClassFixture<AppFixture>
         var bytes = Totp.FromBase32(json.GetProperty("key").GetString()!)!;
         var code = Totp.Code(bytes, Totp.StepAt(app.Clock.GetUtcNow()));
         using var on = await app.Call(HttpMethod.Put, "/api/me/two-step", new { key = json.GetProperty("key").GetString(), code, password = AppFixture.Password }, cookie);
-        Assert.Equal(HttpStatusCode.NoContent, on.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, on.StatusCode);
         app.Clock.Advance(TimeSpan.FromSeconds(30));
         return (user, cookie, bytes);
     }
