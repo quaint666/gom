@@ -106,8 +106,9 @@ public static class AccountEndpoints
         if (!taken.Ok) { log.Write("code_check", "wrong_code", me, AuthLog.With(request.Code)); return Results.BadRequest(new { error = "invalid_code" }); }
         await attempt.Succeeded(ct);
 
-        await NewSession.ChangeSignIn(http, db, sockets, log, notices, clock.GetUtcNow(), AccountEvent.PasswordChanged,
-            () => db.Users.Where(u => u.Id == me).ExecuteUpdateAsync(s => s.SetProperty(u => u.PasswordHash, hash.Value.Hash), ct), ct);
+        if (!await NewSession.ChangeSignIn(http, db, sockets, log, notices, clock.GetUtcNow(), AccountEvent.PasswordChanged,
+            () => db.Users.Where(u => u.Id == me).ExecuteUpdateAsync(s => s.SetProperty(u => u.PasswordHash, hash.Value.Hash), ct), ct))
+            return Results.Unauthorized();
         log.Write("password_changed", "ok", me, twoStep ? AuthLog.With(request.Code) : "password");
         return taken.NextBackup is { } backup ? Results.Ok(new { backupCode = backup }) : Results.NoContent();
     }

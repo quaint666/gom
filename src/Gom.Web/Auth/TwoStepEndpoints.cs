@@ -55,9 +55,9 @@ public static class TwoStepEndpoints
         if (Totp.Match(key, request.Code, clock.GetUtcNow(), 0) is not { } step) { log.Write("code_check", "wrong_code", me, "password+code"); return Results.BadRequest(new { error = "invalid_code" }); }
         await attempt.Succeeded(ct);
         var backup = BackupCode.New();
-        await NewSession.ChangeSignIn(http, db, sockets, log, notices, clock.GetUtcNow(), AccountEvent.TwoStepOn,
+        if (!await NewSession.ChangeSignIn(http, db, sockets, log, notices, clock.GetUtcNow(), AccountEvent.TwoStepOn,
             () => db.Users.Where(u => u.Id == me).ExecuteUpdateAsync(s => s.SetProperty(u => u.TwoStepKey, keys.Seal(key, me))
-                .SetProperty(u => u.TwoStepLastStep, step).SetProperty(u => u.TwoStepBackupHash, BackupCode.Hash(backup)), ct), ct);
+                .SetProperty(u => u.TwoStepLastStep, step).SetProperty(u => u.TwoStepBackupHash, BackupCode.Hash(backup)), ct), ct)) return Results.Unauthorized();
         log.Write("two_step_on", "ok", me, "password+code");
         return Results.Ok(new { backupCode = backup });
     }
@@ -78,9 +78,9 @@ public static class TwoStepEndpoints
         }
         if (!(await Take(db, keys, me, request.Code, clock.GetUtcNow(), ct)).Ok) { log.Write("code_check", "wrong_code", me, AuthLog.With(request.Code)); return Results.BadRequest(new { error = "invalid_code" }); }
         await attempt.Succeeded(ct);
-        await NewSession.ChangeSignIn(http, db, sockets, log, notices, clock.GetUtcNow(), AccountEvent.TwoStepOff,
+        if (!await NewSession.ChangeSignIn(http, db, sockets, log, notices, clock.GetUtcNow(), AccountEvent.TwoStepOff,
             () => db.Users.Where(u => u.Id == me).ExecuteUpdateAsync(s => s.SetProperty(u => u.TwoStepKey, (byte[]?)null)
-                .SetProperty(u => u.TwoStepLastStep, 0L).SetProperty(u => u.TwoStepBackupHash, (byte[]?)null), ct), ct);
+                .SetProperty(u => u.TwoStepLastStep, 0L).SetProperty(u => u.TwoStepBackupHash, (byte[]?)null), ct), ct)) return Results.Unauthorized();
         log.Write("two_step_off", "ok", me, AuthLog.With(request.Code));
         return Results.NoContent();
     }
@@ -131,7 +131,7 @@ public static class TwoStepEndpoints
     }
 
     /// <summary>The server command for an owner who lost their phone: <c>--two-step-off gomId</c>. Returns what to print.</summary>
-    public static async Task<string> TurnOffFromCommand(GomDbContext db, string? gomId, DateTimeOffset now, CancellationToken ct)
+    public static async Task<string> TurnOffFromCommand(GomDbContext db, string? gomId, DateTimeOffset now, AuthLog log, CancellationToken ct)
     {
         var id = gomId?.Trim().ToLowerInvariant();
         if (!GomId.IsValid(id)) return "Usage: --two-step-off <gomId>";
@@ -144,6 +144,7 @@ public static class TwoStepEndpoints
             var user = await db.Users.Where(u => u.GomId == id).Select(u => u.Id).SingleAsync(ct);
             db.AccountNotices.Add(new AccountNotice { Id = Guid.NewGuid(), UserId = user, Kind = AccountEvent.TwoStepOff, At = now });
             await db.SaveChangesAsync(ct);
+            log.Write("two_step_off", "ok", user, "server_command");
         }
         return changed == 1 ? $"Two-step sign-in is now off for {id}." : $"{id} has no two-step sign-in on (or no such account).";
     }

@@ -141,8 +141,10 @@ public static class LinkEndpoints
     private static async Task<IResult> CreateReset(string gomId, ResetLinkRequest? request, HttpContext http, GomDbContext db, TimeProvider clock, IOptions<AuthOptions> options, AuthLog log, AccountNotices notices, CancellationToken ct)
     {
         var id = gomId.Trim().ToLowerInvariant();
-        var target = await db.Users.Usable().Where(u => u.GomId == id).Select(u => new { u.Id }).SingleOrDefaultAsync(ct);
+        var target = await db.Users.Usable().Where(u => u.GomId == id).Select(u => new { u.Id, u.IsOwner }).SingleOrDefaultAsync(ct);
         if (target is null) return Results.NotFound();
+        // A session of the owner's left open must not become the account: the server command turns the owner's two-step off.
+        if (target.IsOwner && request?.TurnOffTwoStep == true) return Results.BadRequest(new { error = "owner_two_step" });
 
         var now = clock.GetUtcNow();
         // One live reset link per person: a new one cancels the old.

@@ -193,4 +193,16 @@ public class ResetTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.DoesNotContain("passwordHash", text);
         Assert.Equal(HttpStatusCode.Forbidden, asMember.StatusCode);
     }
+
+    [Fact]
+    [Trait("Requirement", "ACC-11")]
+    public async Task A_link_for_the_owner_cannot_turn_two_step_off()
+    {
+        var (owner, cookie) = await app.Owner();
+
+        using var r = await app.Call(HttpMethod.Post, $"/api/users/{owner.GomId}/reset-link", new { turnOffTwoStep = true }, cookie);
+
+        Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+        Assert.Equal("owner_two_step", (await AppFixture.Json(r)).GetProperty("error").GetString());
+    }
 }

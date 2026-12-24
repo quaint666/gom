@@ -23,7 +23,7 @@ export function BackupCodeCard({ code, done }: { code: string; done: () => void 
     try { await navigator.clipboard.writeText(grouped); setCopied(say.friends.copied); } catch { setCopied(say.friends.copyFailed); }
   }
   return (
-    <div class="card" data-backup-code="" ref={card}>
+    <div class="card" data-backup-code="" data-shown-once="" ref={card}>
       <h3>{say.settings.backupTitle}</h3>
       <p class="key"><code>{grouped}</code></p>
       <p class="hint">{say.settings.backupNote}</p>

@@ -1,5 +1,6 @@
 using static Gom.Web.ApiErrors;
 using System.Globalization;
+using Gom.Web.Chat.Live;
 using Gom.Web.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -52,7 +53,7 @@ public static class SignUpEndpoints
     }
 
     private static async Task<IResult> SignUp(SignUpRequest request, HttpContext http, GomDbContext db, PasswordService passwords, HashLimiter limiter,
-        SignInThrottle throttle, Push.PushQueue push, TimeProvider clock, IOptions<AuthOptions> options, CancellationToken ct)
+        SignInThrottle throttle, Push.PushQueue push, TimeProvider clock, IOptions<AuthOptions> options, ConnectionRegistry sockets, AuthLog log, CancellationToken ct)
     {
         if (!await Open(db, ct)) return Error(StatusCodes.Status403Forbidden, "sign_up_closed");
 
@@ -101,6 +102,8 @@ public static class SignUpEndpoints
         var started = NewSession.Start(http, db, user.Id, now, options.Value);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
+        log.Write("sign_in", "ok", user.Id, "sign_up");
+        await NewSession.EndHeld(http, db, sockets, log, now, ct);
         await DeviceCookie.Remember(http, db, user.Id, now, ct);
 
         SessionCookie.Set(http.Response, started.Token, started.Expires);
@@ -112,11 +115,12 @@ public static class SignUpEndpoints
         await db.Users.CountAsync(u => u.RequestedAt != null && u.RefusedAt == null, ct) >= options.MaxWaitingRequests;
 
     /// <summary>The person takes back their own request (waiting or refused): the account goes, and its Gom ID is free again.</summary>
-    private static async Task<IResult> Withdraw(HttpContext http, GomDbContext db, CancellationToken ct)
+    private static async Task<IResult> Withdraw(HttpContext http, GomDbContext db, AuthLog log, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
         if (!await db.Users.AnyAsync(u => u.Id == me && u.RequestedAt != null, ct)) return Error(StatusCodes.Status409Conflict, "not_a_request");
         await Remove(db, me, ct);
+        log.Write("session_ended", "request_deleted", me);
         SessionCookie.Clear(http.Response);
         return Results.NoContent();
     }
@@ -193,11 +197,12 @@ public static class SignUpEndpoints
         return done == 0 ? Results.NotFound() : Results.NoContent();
     }
 
-    private static async Task<IResult> Delete(string gomId, GomDbContext db, CancellationToken ct)
+    private static async Task<IResult> Delete(string gomId, GomDbContext db, AuthLog log, CancellationToken ct)
     {
         var user = await RequestId(db, gomId, ct);
         if (user == Guid.Empty) return Results.NotFound();
         await Remove(db, user, ct);
+        log.Write("session_ended", "request_deleted", user);
         return Results.NoContent();
     }
 }

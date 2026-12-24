@@ -106,6 +106,9 @@ export function watchForUpdate(deps: UpdateDeps): { check(): Promise<void>; hear
 }
 
 /** The version in this page's script name (main.<version>.js), or null for a plain name. */
+/** Whether something is on screen that is shown only once, such as a new backup code: no reload of Gom's own accord meanwhile. */
+export const shownOnce = (): boolean => document.querySelector('[data-shown-once]') !== null;
+
 export function versionOf(scriptPath: string): string | null {
   return /\/main\.([0-9a-f]+)\.js$/.exec(scriptPath)?.[1] ?? null;
 }

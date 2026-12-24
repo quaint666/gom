@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using System.Net;
 using System.Net.WebSockets;
 using System.Text;
@@ -271,7 +272,7 @@ public class AccountNoticeTests(CallFixture app) : IClassFixture<CallFixture>
     {
         var (user, cookie) = await app.Member();
         await app.TurnOnTwoStep(user);
-        await using (var db = app.Db.NewContext()) await TwoStepEndpoints.TurnOffFromCommand(db, user.GomId, app.Clock.Now, CancellationToken.None);
+        await using (var db = app.Db.NewContext()) await TwoStepEndpoints.TurnOffFromCommand(db, user.GomId, app.Clock.Now, app.Factory.Services.GetRequiredService<AuthLog>(), CancellationToken.None);
 
         Assert.Equal("two_step_off", Assert.Single(await Notices(cookie)).Kind);
     }
@@ -316,6 +317,24 @@ public class AccountNoticeTests(CallFixture app) : IClassFixture<CallFixture>
         Assert.DoesNotContain(await Notices(AppFixture.CookieValue(reset)!), n => n.Kind == "password_reset");
         var back = await Later(user, password: NewPassword);
         Assert.Contains(await Notices(back), n => n.Kind == "password_reset");
+    }
+
+    [Fact]
+    [Trait("Requirement", "ACC-28")]
+    public async Task Two_notifications_of_the_same_moment_do_not_take_each_others_place()
+    {
+        var (user, cookie) = await app.Member();
+        await app.TurnOnTwoStep(user);
+        using var browser = new FakeBrowser();
+        await Subscribe(cookie, browser);
+        var token = await ResetLink(user, turnOffTwoStep: true);
+        await Pushed(browser);   // the link
+
+        using var reset = await app.Call(Post, $"/api/reset#{token}", new { password = NewPassword });
+
+        var first = await Pushed(browser, 1);
+        var second = await Pushed(browser, 2);
+        Assert.NotEqual(first.GetProperty("n").GetString(), second.GetProperty("n").GetString());
     }
 
     [Fact]

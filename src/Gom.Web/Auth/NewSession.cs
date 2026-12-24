@@ -50,9 +50,9 @@ public static class NewSession
     /// <summary>
     /// Makes a change to how the signed-in person signs in (<paramref name="change"/>, in one transaction with the rest): whoever
     /// else is signed in as them is signed out, and this device stays, under a new token. The person is told (ACC-28), the devices
-    /// being signed out too.
+    /// being signed out too. False when this session was ended meanwhile: nothing is changed.
     /// </summary>
-    internal static async Task ChangeSignIn(HttpContext http, GomDbContext db, ConnectionRegistry sockets, AuthLog log, AccountNotices notices,
+    internal static async Task<bool> ChangeSignIn(HttpContext http, GomDbContext db, ConnectionRegistry sockets, AuthLog log, AccountNotices notices,
         DateTimeOffset now, AccountEvent what, Func<Task> change, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
@@ -60,10 +60,14 @@ public static class NewSession
         var issued = Tokens.New();
         var devices = await notices.Devices(me, here, now, ct);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        // The person first, then the session, the order a reset takes them in. A reset or another change that got here first has
+        // ended this session, and then nothing of this one is written.
+        await Locks.Person(db, me, ct);
+        var kept = await db.Sessions.Where(s => s.Id == here && s.RevokedAt == null).ExecuteUpdateAsync(s => s.SetProperty(x => x.TokenHash, issued.Hash), ct);
+        if (kept == 0) return false;
         await change();
         var ended = await db.Sessions.Where(s => s.UserId == me && s.Id != here && s.RevokedAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, now), ct);
-        await db.Sessions.Where(s => s.Id == here).ExecuteUpdateAsync(s => s.SetProperty(x => x.TokenHash, issued.Hash), ct);
         var expires = await db.Sessions.Where(s => s.Id == here).Select(s => s.ExpiresAt).SingleAsync(ct);
         var notice = await notices.Add(me, what, here, now, ct);
         await tx.CommitAsync(ct);
@@ -72,5 +76,6 @@ public static class NewSession
         sockets.CloseUser(me, here);
         if (ended > 0) log.Write("session_ended", "sign_in_changed", me);
         SessionCookie.Set(http.Response, issued.Token, expires);
+        return true;
     }
 }

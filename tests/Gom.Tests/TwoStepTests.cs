@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using System.Net;
 using System.Text.Json;
 using Gom.Web.Auth;
@@ -216,9 +217,9 @@ public class TwoStepTests(AppFixture app) : IClassFixture<AppFixture>
         var (user, _, _) = await WithTwoStep();
         await using var db = app.Db.NewContext();
 
-        Assert.Equal($"Two-step sign-in is now off for {user.GomId}.", await TwoStepEndpoints.TurnOffFromCommand(db, user.GomId.ToUpperInvariant(), app.Clock.Now, CancellationToken.None));
+        Assert.Equal($"Two-step sign-in is now off for {user.GomId}.", await TwoStepEndpoints.TurnOffFromCommand(db, user.GomId.ToUpperInvariant(), app.Clock.Now, app.Factory.Services.GetRequiredService<AuthLog>(), CancellationToken.None));
         Assert.False(await IsOn(user.Id));
-        Assert.Equal($"{user.GomId} has no two-step sign-in on (or no such account).", await TwoStepEndpoints.TurnOffFromCommand(db, user.GomId, app.Clock.Now, CancellationToken.None));
-        Assert.Equal("Usage: --two-step-off <gomId>", await TwoStepEndpoints.TurnOffFromCommand(db, null, app.Clock.Now, CancellationToken.None));
+        Assert.Equal($"{user.GomId} has no two-step sign-in on (or no such account).", await TwoStepEndpoints.TurnOffFromCommand(db, user.GomId, app.Clock.Now, app.Factory.Services.GetRequiredService<AuthLog>(), CancellationToken.None));
+        Assert.Equal("Usage: --two-step-off <gomId>", await TwoStepEndpoints.TurnOffFromCommand(db, null, app.Clock.Now, app.Factory.Services.GetRequiredService<AuthLog>(), CancellationToken.None));
     }
 }

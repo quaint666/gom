@@ -113,18 +113,31 @@ public static class AuthEndpoints
             backup = taken.NextBackup;
         }
 
+        var now = clock.GetUtcNow();
+        (string Token, DateTimeOffset Expires, Guid Id, string Device) started;
+        // What was checked above must still hold as the session is added, or a change made meanwhile would miss it.
+        await using (var tx = await db.Database.BeginTransactionAsync(ct))
+        {
+            await Locks.PersonUnchanged(db, user.Id, ct);
+            var held = await db.Users.Where(u => u.Id == user.Id).Select(u => new { u.PasswordHash, TwoStep = u.TwoStepKey != null, u.DisabledAt }).SingleAsync(ct);
+            if (held.PasswordHash != user.PasswordHash || held.TwoStep != (user.TwoStepKey is not null) || held.DisabledAt is not null)
+            {
+                log.Write("sign_in", "changed_meanwhile", user.Id, "password");
+                return Results.Json(new { error = "invalid_credentials" }, statusCode: StatusCodes.Status401Unauthorized);
+            }
+            started = NewSession.Start(http, db, user.Id, now, options.Value);
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+        }
         await attempt.Succeeded(ct);
 
         if (check == PasswordCheck.OkRehash)
         {
             var fresh = await limiter.RunAsync(() => (Hash: passwords.Hash(password), Ok: true));
-            if (fresh is not null)
-                await db.Users.Where(u => u.Id == user.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.PasswordHash, fresh.Value.Hash), ct);
+            if (fresh is not null)   // only over the one just checked: never over a password set meanwhile
+                await db.Users.Where(u => u.Id == user.Id && u.PasswordHash == user.PasswordHash)
+                    .ExecuteUpdateAsync(s => s.SetProperty(u => u.PasswordHash, fresh.Value.Hash), ct);
         }
-
-        var now = clock.GetUtcNow();
-        var started = NewSession.Start(http, db, user.Id, now, options.Value);
-        await db.SaveChangesAsync(ct);
         log.Write("sign_in", "ok", user.Id, user.TwoStepKey is null ? "password" : AuthLog.With(request.Code));
         await NewSession.EndHeld(http, db, sockets, log, now, ct);
         await notices.SignedIn(user.Id, started.Id, started.Device, now, ct);

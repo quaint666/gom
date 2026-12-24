@@ -201,7 +201,7 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
         var body = Auth.AccountNotices.Words(ServerText.For(about.Devices.Language), about.Kind, about.Device);
         var topic = Base64Url.EncodeToString(about.Notice.ToByteArray());   // its own: no later one takes its place
         foreach (var d in about.Devices.Browsers)
-            await SendAsync(sends, d.Id, d.Endpoint, d.P256dh, d.Auth, new { c = "", title = "Gom", body, at, open = "" }, "high", topic, now, ct);
+            await SendAsync(sends, d.Id, d.Endpoint, d.P256dh, d.Auth, new { c = "", title = "Gom", body, at, n = about.Notice, open = "" }, "high", topic, now, ct);
     }
 
     /// <summary>
