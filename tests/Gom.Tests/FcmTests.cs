@@ -35,6 +35,21 @@ public class FcmTests(CallFixture app) : IClassFixture<CallFixture>
 
     [Fact]
     [Trait("Requirement", "NOT-7")]
+    public async Task A_phone_another_person_signs_in_on_is_theirs_alone()
+    {
+        var (first, firstCookie) = await app.Member();
+        var (second, secondCookie) = await app.Member();
+        var token = await app.App(firstCookie);
+
+        using (var r = await app.Call(HttpMethod.Put, "/api/push/fcm", new { token, level = "words" }, secondCookie))
+            Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
+
+        Assert.Empty(await Apps(first.Id));
+        Assert.Equal([(token, "words")], await Apps(second.Id));
+    }
+
+    [Fact]
+    [Trait("Requirement", "NOT-7")]
     public async Task The_same_app_signed_in_again_moves_to_its_new_session()
     {
         var (user, first) = await app.Member();

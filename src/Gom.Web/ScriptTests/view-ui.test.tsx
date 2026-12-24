@@ -324,10 +324,11 @@ describe('the look picker', () => {
     c = picker({ tab: 'pattern', pattern: null, each: true });
     expect(root.querySelectorAll('input[name="look-pattern"]')).toHaveLength(PATTERNS.length + 1);
     expect(root.querySelector<HTMLInputElement>('input[name="look-pattern"][value=""]')!.checked).toBe(true);
-    root.querySelector<HTMLInputElement>('input[name="look-pattern"][value=""]')!.dispatchEvent(new Event('change', { bubbles: true }));
+    root.querySelector<HTMLInputElement>(`input[name="look-pattern"][value="${PATTERNS[0]}"]`)!.click();
+    root.querySelector<HTMLInputElement>('input[name="look-pattern"][value=""]')!.click();
+    expect(c.pattern).toHaveBeenLastCalledWith(null);
     picker({ tab: 'pattern', each: false });
     expect(root.querySelectorAll('input[name="look-pattern"]')).toHaveLength(PATTERNS.length);
-    expect(c.pattern).toBeDefined();
   });
 
   it('SET-4: the pattern tab passes the tile tapped, and the choices are off while disabled', () => {

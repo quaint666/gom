@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Api, Result } from '../Scripts/api.js';
+import { newIdentity } from '../Scripts/keys/crypto.js';
 import * as flow from '../Scripts/keys/flow.js';
 import { gateChats, type Encryption } from '../Scripts/keys-gate.js';
 import { say } from '../Scripts/say.js';
-import { browser, ok, server, set, user } from './keys-fake.js';
+import { browser, no, ok, server, set, user } from './keys-fake.js';
 import { outboxStore } from '../Scripts/typed.js';
 
 const me = { id: user, gomId: 'mom', displayName: 'Mẹ', isOwner: false, standing: 'member' as const };
@@ -238,6 +239,20 @@ describe('the recovery key before the chats', () => {
     await vi.waitFor(() => expect(go).toHaveBeenCalledWith('/sign-in'));
     expect(api.signOut).toHaveBeenCalled();
     expect(mount).not.toHaveBeenCalled();
+  });
+
+  it('E2E-15: signing out from here wipes this person\'s keys', async () => {
+    const b = browser();
+    await b.store.save({ userId: user, identity: newIdentity() });
+    // The server cannot be asked, so the screen offers sign-out while the keys are still on the device.
+    const s = server();
+    s.api.keys = () => Promise.resolve(no('server', 500));
+    const { root, go } = open(s, b);
+    await shown(root, '[data-retry]');
+    expect(b.kept.has(user)).toBe(true);
+    click(root, '[data-signout]');
+    await vi.waitFor(() => expect(go).toHaveBeenCalledWith('/sign-in'));
+    expect(b.kept.has(user)).toBe(false);
   });
 
   it('ACC-27: signing out from here says how many messages are unsent, then removes them', async () => {
