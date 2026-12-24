@@ -10,6 +10,7 @@ import { forgetHold } from '../menu.js';
 import { say } from '../say.js';
 import { MenuItem, RowMenu } from '../view/menu.js';
 import { mountView } from '../view/mount.js';
+import { SHOWN } from '../shell.js';
 import { useOnce } from '../view/hooks.js';
 import { useFriends } from '../friends/store.js';
 
@@ -17,16 +18,21 @@ import { useFriends } from '../friends/store.js';
 export function mountFriends(root: HTMLElement, api: Api, go: (path: string) => void, origin: string): void {
   forgetHold();
   root.classList.add('has-foot');   // the page fills the window, so the foot bar rests at the bottom whatever is loaded
-  mountView(root, <Friends api={api} go={go} origin={origin} />);
+  mountView(root, <Friends root={root} api={api} go={go} origin={origin} />);
 }
 
-function Friends({ api, go, origin }: { api: Api; go: (path: string) => void; origin: string }) {
+function Friends({ root, api, go, origin }: { root: HTMLElement; api: Api; go: (path: string) => void; origin: string }) {
   const [ctx] = useState<FriendsContext>(() => {
     const store = createStore();
     return { api, go, origin, store, do: createActions(api, go, origin, store) };
   });
   const { store } = ctx;
   useOnce(() => { void ctx.do.start(); });
+  useLayoutEffect(() => {
+    const again = () => { store.error.value = null; void (store.user.value === null ? ctx.do.start() : ctx.do.reload()); };
+    root.addEventListener(SHOWN, again);
+    return () => root.removeEventListener(SHOWN, again);
+  }, []);
   useLayoutEffect(() => { addEventListener('popstate', ctx.do.popped); return () => removeEventListener('popstate', ctx.do.popped); }, []);
   const detail = store.detail.value;
   const now = store.nowFriends.value;

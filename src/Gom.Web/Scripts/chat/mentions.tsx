@@ -20,6 +20,8 @@ export function createMentions(page: Page, chat: MentionsContext) {
   const { root } = page;
   /** The members chosen from the "@" list for the message being written, per conversation: who, and the name written for them. */
   const picked = new Map<string, Map<string, string>>();
+  /** While a sent message is being changed: who was chosen for the draft it took the place of. */
+  const aside = new Map<string, Map<string, string>>();
 
   /** The "@" being typed in the message field: where it starts, what follows it, and which choice is lit. */
   const mention$ = page.held<{ conversation: string; at: number; query: string; sel: number } | null>(null);
@@ -67,10 +69,9 @@ export function createMentions(page: Page, chat: MentionsContext) {
     field.setSelectionRange(caret, caret);
   }
 
-  /** The members to send as mentioned: those chosen whose name is still written in the words. Forgets the choices. */
+  /** The members to send as mentioned: those chosen whose name is still written in the words. */
   function mentionIds(id: string, body: string): string[] {
     const chosen = picked.get(id);
-    picked.delete(id);
     if (chosen === undefined) return [];
     const low = body.toLowerCase();
     return [...chosen].filter(([, name]) => low.includes(`@${name.toLowerCase()}`)).map(([who]) => who);
@@ -110,7 +111,19 @@ export function createMentions(page: Page, chat: MentionsContext) {
     view: mentionView,
     onKey,
     ids: mentionIds,
-    /** Sets who is already named in the words, as when a sent message is changed. */
-    remember(conversation: string, chosen: Map<string, string>): void { picked.set(conversation, chosen); },
+    /** The message being written has gone: its choices go with it. */
+    forget(conversation: string): void { picked.delete(conversation); },
+    /** A sent message is to be changed: `chosen` is who it already names. The draft's choices wait until `restore`. */
+    change(conversation: string, chosen: Map<string, string>): void {
+      if (!aside.has(conversation)) aside.set(conversation, picked.get(conversation) ?? new Map());
+      picked.set(conversation, chosen);
+    },
+    /** The change is over (saved or let go): the draft's choices are back. */
+    restore(conversation: string): void {
+      const kept = aside.get(conversation);
+      if (kept === undefined) return;
+      aside.delete(conversation);
+      picked.set(conversation, kept);
+    },
   };
 }

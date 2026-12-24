@@ -20,6 +20,7 @@ import { OWNER_ONLY, isOwnerPart, sectionOf, titleOf, type Section } from '../se
 import { createStore, loadLists } from '../settings/store.js';
 import { useBusy, useOnce } from '../view/hooks.js';
 import { mountView } from '../view/mount.js';
+import { SHOWN } from '../shell.js';
 import { AppBar, ErrorBox, TabBar } from '../view/ui.js';
 import { mountMyStickers } from './mystickers.js';
 import { mountOwner, ownerCounts } from './owner.js';
@@ -121,22 +122,36 @@ function Settings({ root, api, go, installer, pusher, nav, app, browserCalls, de
     desktop?.onSettings(() => redraw((n) => n + 1));   // the app changed a choice (its tray menu), or answered one
     // The address leaving Settings (the tab to Chats) is no change of part: the part shown while the view fades out stays as it was, not the menu's first.
     nav?.onPop(() => { if (!nav.path().startsWith('/settings')) return; store.section.value = sectionOf(nav.path()); guard(); });
-    void api.me().then(async (result) => {
-      if (!result.ok) {
-        if (result.error === 'unauthorized') signIn(); else store.error.value = result;
-        return;
-      }
-      const me: User = result.data;
-      store.user.value = me;
-      rememberAppCalls(me.appCalls === true);
-      guard();
-      store.receipts.value = me.readReceipts !== false;
-      // Side by side: none of the rest waits for this answer.
-      void api.pushState().then((state) => { if (state.ok) store.push.value = state.data; });
-      void loadMyPacks();
-      await loadLists(api, store);
-    });
+    void load();
   });
+
+  /** Who you are and the lists, as the server has them now: at the start, and each time Settings is shown again. */
+  async function load(): Promise<void> {
+    const result = await api.me();
+    if (!result.ok) {
+      if (result.error === 'unauthorized') signIn(); else store.error.value = result;
+      return;
+    }
+    const me: User = result.data;
+    store.user.value = me;
+    rememberAppCalls(me.appCalls === true);
+    guard();
+    store.receipts.value = me.readReceipts !== false;
+    // Side by side: none of the rest waits for this answer.
+    void api.pushState().then((state) => { if (state.ok) store.push.value = state.data; });
+    void loadMyPacks();
+    await loadLists(api, store);
+  }
+
+  useLayoutEffect(() => {
+    const again = () => {
+      store.error.value = null;
+      void load();
+      if (store.user.value?.isOwner === true && store.user.value.twoStep === true) void loadCounts();
+    };
+    root.addEventListener(SHOWN, again);
+    return () => root.removeEventListener(SHOWN, again);
+  }, []);
 
   /** The owner's parts wait for two-step sign-in, as the server does; the counts come once it is on. */
   const ownerReady = user?.isOwner === true && user.twoStep === true;

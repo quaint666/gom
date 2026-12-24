@@ -65,6 +65,16 @@ export function mergeMessages(have: readonly ChatMessage[], incoming: readonly C
   return [...bySeq.values()].sort((a, b) => a.seq - b.seq);
 }
 
+/**
+ * `have` with a change to a message heard of (a recall, an edit, a reaction). One that is not there is added only if it is a recall
+ * newer than the oldest held: a lone old message would break the paging. `whole` says nothing older is missing.
+ */
+export function mergeChange(have: readonly ChatMessage[], message: ChatMessage, recalled: boolean, whole: boolean): ChatMessage[] {
+  const oldest = have[0]?.seq;
+  const wanted = have.some((x) => x.id === message.id) || (recalled && (oldest === undefined ? whole : message.seq > oldest));
+  return wanted ? mergeMessages(have, [message]) : [...have];
+}
+
 /** The side panel's list with these added: newest message first, each picture or file once (a later copy wins). Neither input is changed. */
 export function mergeMedia(have: readonly MediaItem[], incoming: readonly MediaItem[]): MediaItem[] {
   const byId = new Map<string, MediaItem>();

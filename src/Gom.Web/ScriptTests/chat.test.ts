@@ -1236,7 +1236,7 @@ describe('chat: sending while the connection is bad', () => {
   });
 
   it('MSG-7: retries a busy server a few times and then gives up with the usual two choices', async () => {
-    const send = vi.fn(async () => fail('server', 503));
+    const send = vi.fn(async () => fail('server', 500));
     const h = open({ send });
     await flush();
     write('máy chủ bận');
@@ -1250,6 +1250,22 @@ describe('chat: sending while the connection is bad', () => {
     expect(pendingOf('new-1')!.getAttribute('data-state')).toBe('failed');
     expect(root.querySelector('button[data-retry]')).not.toBeNull();
     expect(root.querySelector('button[data-discard]')).not.toBeNull();
+  });
+
+  it('DLV-9: keeps a message while the server is away, however long, and sends it when it is back', async () => {
+    let status = 502;
+    const send = vi.fn(async () => (status === 0 ? ok({ ...msg(2, 'mom', 'x'), clientId: 'new-1' }) : fail('server', status)));
+    const h = open({ send });
+    await flush();
+    write('x');
+    await flush();
+    for (status of [503, 504, 530, 502, 503, 504, 530, 0]) {
+      h.timers.filter((t) => t.live).at(-1)!.fn();
+      await flush();
+    }
+    expect(send).toHaveBeenCalledTimes(9);
+    expect(pendingOf('id2')).not.toBeNull();
+    expect(root.querySelector('button[data-retry]')).toBeNull();
   });
 
   it('MSG-7: waits as long as the server asks when told to slow down', async () => {

@@ -117,8 +117,7 @@ function TwoStepCard({ u, shown, toggleShown, backup, setBackup }: { u: User; sh
     await loadLists(api, store);
   }
 
-  async function turnOff(event: Event): Promise<void> {
-    event.preventDefault();
+  async function turnOff(): Promise<void> {
     if (!start()) return;
     setError(null); setStatus('');
     const result = await api.twoStepOff(code, password);
@@ -142,12 +141,13 @@ function TwoStepCard({ u, shown, toggleShown, backup, setBackup }: { u: User; sh
       <h2 class="section">{say.settings.twoStep}</h2>
       {backup === null ? null : <BackupCodeCard code={backup} done={() => setBackup(null)} />}
       {u.twoStep === true ? (
-        <form key="on" class="card" data-two-step="on" onSubmit={(e) => void turnOff(e)}>
+        // Two acts share these fields, one of them destructive, so Enter does neither.
+        <form key="on" class="card" data-two-step="on" onSubmit={(e) => e.preventDefault()}>
           <ErrorBox failure={error} />
           <p class="hint">{say.settings.twoStepOnNote} {say.settings.othersSignedOut}</p>
           {fields(false)}
           <button class="btn secondary" type="button" data-new-backup="" disabled={busy} onClick={() => void makeBackup()}>{say.settings.newBackup}</button>
-          <button class="btn secondary danger-text" type="submit" disabled={busy}>{say.settings.twoStepTurnOff}</button>
+          <button class="btn secondary danger-text" type="button" data-two-step-turn-off="" disabled={busy} onClick={() => void turnOff()}>{say.settings.twoStepTurnOff}</button>
           <p class="hint" role="status" data-two-step-status="">{status}</p>
         </form>)
       : key === null ? (
