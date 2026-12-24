@@ -63,7 +63,11 @@ async function stateOf({ api, store }: KeyDeps, userId: string): Promise<KeyStat
   if (!server.ok) return server;
   const { accountKey, device } = server.data;
   // Keys the server does not match are not used, and not thrown away: a server restored from an old copy would cost them (E2E-25).
-  if (accountKey === null) { await setAside(store, kept); return 'setup'; }
+  if (accountKey === null) {
+    // With nothing kept, a write that changes nothing: a browser that cannot store keys is found out before a key is shown.
+    if (kept === null) await store.wipe(userId); else await setAside(store, kept);
+    return 'setup';
+  }
   if (kept === null) return 'enter';
   if (device === 'removed') { await store.wipe(userId); return 'enter'; }
   if (accountKey !== toBase64(kept.identity.accountPublic)) { await setAside(store, kept); return 'enter'; }
