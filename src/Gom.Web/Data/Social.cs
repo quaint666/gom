@@ -302,6 +302,8 @@ public class CustomSticker
     /// <summary>Its place in the pack: the order they were added.</summary>
     public int Position { get; set; }
     public string ContentType { get; set; } = "";
+    /// <summary>The stored picture's bytes, counted in its maker's day (0 for one added before this was kept).</summary>
+    public long Size { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     /// <summary>Taken out of the picker; one already sent still shows.</summary>
     public DateTimeOffset? DeletedAt { get; set; }

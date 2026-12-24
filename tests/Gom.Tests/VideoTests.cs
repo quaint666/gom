@@ -321,4 +321,73 @@ public class VideoTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.NotNull(Gom.Web.Uploads.Mp4.Read(new MemoryStream(Mp4(emptyBoxes: 9_000))));
         Assert.NotNull(Gom.Web.Uploads.Mp4.Read(new MemoryStream(Mp4())));
     }
+
+    // ---- location (SEC-26)
+
+    private const string Place = "+10.7769+106.7009/";
+
+    private static byte[] Text(string text) => Encoding.UTF8.GetBytes(text);
+
+    /// <summary>A track that is neither pictures nor sound, its two samples at <paramref name="at"/> in the file, as a GPS track has.</summary>
+    private static byte[] GpsTrack(uint at, int first, int second, bool wide) =>
+        Box("trak", Box("mdia",
+            Box("hdlr", U32(0, 0), Text("meta"), new byte[13]),
+            Box("minf", Box("stbl",
+                Box("stsz", U32(0, 0, 2, (uint)first, (uint)second)),
+                Box("stsc", U32(0, 1, 1, 2, 1)),
+                wide ? Box("co64", U32(0, 1, 0, at)) : Box("stco", U32(0, 1, at))))));
+
+    /// <summary>A video saying where it was taken in every place a phone or camera says it, its pictures being 2,000 bytes.</summary>
+    private static (byte[] File, byte[] Pictures) Located(bool wide = false, bool pieces = false)
+    {
+        var pictures = Enumerable.Range(0, 2000).Select(i => (byte)i).ToArray();
+        var sample = Text(Place);
+        var ftyp = Box("ftyp", Text("isom"), U32(0x200), Text("isomavc1mp41"));
+        byte[] Moov(uint gpsAt) => Box("moov",
+            Box("mvhd", U32(0, 0, 0, 1000, 4200), new byte[80]),
+            Box("trak", Box("udta", Text(Place)), Box("mdia", Box("hdlr", U32(0, 0), Text("vide"), new byte[13]), Box("meta", Text(Place))),
+                Box("tkhd", U32(0, 0, 0, 1, 0, 1000), new byte[16], U32(0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x40000000), U32(1280u << 16, 720u << 16))),
+            GpsTrack(gpsAt, sample.Length, sample.Length, wide),
+            Box("udta", Box("\u00a9xyz", Text(Place))),
+            Box("meta", Text("com.apple.quicktime.location.ISO6709" + Place)));
+        var gpsAt = (uint)(ftyp.Length + Moov(0).Length + 8 + pictures.Length);
+        byte[] file = [.. ftyp, .. Moov(gpsAt), .. Box("mdat", pictures, sample, sample), .. pieces ? Box("moof", Box("traf")) : [],
+            .. Box("uuid", Text("<x:xmpmeta>" + Place)), .. Text("trailing " + Place)];
+        return (file, pictures);
+    }
+
+    [Theory]
+    [Trait("Requirement", "SEC-26")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_video_sent_as_it_is_is_kept_without_where_it_was_taken_and_plays_the_same(bool wide)
+    {
+        var (cookie, chat, _) = await Chat();
+        var (mp4, pictures) = Located(wide);
+
+        var json = await Uploaded(chat, cookie, mp4);
+
+        using var fetched = await app.Call(Get, $"/api/attachments/{json.GetProperty("id").GetGuid()}", cookie: cookie);
+        var kept = await fetched.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken);
+        Assert.DoesNotContain("106.7009", Encoding.Latin1.GetString(kept), StringComparison.Ordinal);
+        Assert.Equal(("video", 1280, 720, 4200), (json.GetProperty("kind").GetString(), json.GetProperty("width").GetInt32(), json.GetProperty("height").GetInt32(), json.GetProperty("durationMs").GetInt32()));
+        // Nothing moved: the pictures are where the file's tables say they are.
+        Assert.Equal(mp4.Length, kept.Length);
+        var at = mp4.AsSpan().IndexOf(pictures);
+        Assert.Equal(pictures, kept[at..(at + pictures.Length)]);
+    }
+
+    [Fact]
+    [Trait("Requirement", "SEC-26")]
+    public async Task A_video_whose_location_cannot_be_taken_out_is_refused_and_not_kept()
+    {
+        var (cookie, chat, _) = await Chat();
+        var before = Directory.EnumerateFiles(app.UploadsDir, "*", SearchOption.AllDirectories).Count();
+
+        using var refused = await Upload(chat, cookie, Located(pieces: true).File);
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, refused.StatusCode);
+        Assert.Equal("invalid_attachment", await ErrorOf(refused));
+        Assert.Equal(before, Directory.EnumerateFiles(app.UploadsDir, "*", SearchOption.AllDirectories).Count());
+    }
 }

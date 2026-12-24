@@ -95,12 +95,20 @@ public static class ImageProcessor
             using var frame = new SKBitmap(info);
             var frames = codec.FrameInfo;
             byte[]? still = null;
+            // A frame that is undone after it was shown is drawn beside the picture, so the picture stays what later frames are drawn on.
+            // Left to work that out itself, the codec decodes the whole chain again for each frame: minutes for a crafted GIF (MED-4).
+            using var aside = new SKBitmap(info);
+            var held = -1;   // the frame the bitmap holds
             for (var i = 0; i < plan.Frames; i++)
             {
                 var required = frames[i].RequiredFrame;
-                // The frame before is in the bitmap; any other needed frame the codec decodes again itself.
-                var prior = required >= 0 && required == i - 1 ? required : -1;
-                if (codec.GetPixels(info, frame.GetPixels(), new SKCodecOptions(i, prior)) != SKCodecResult.Success) return new AnimatedResult(null, ImageProblem.Unreadable);
+                // Any frame from the needed one on will do as the one already there, if it was not undone.
+                var prior = required >= 0 && held >= required ? held : -1;
+                var undone = i > 0 && frames[i].DisposalMethod == SKCodecAnimationDisposalMethod.RestorePrevious;
+                var target = undone ? aside : frame;
+                if (undone && prior >= 0) frame.GetPixelSpan().CopyTo(aside.GetPixelSpan());
+                if (codec.GetPixels(info, target.GetPixels(), new SKCodecOptions(i, prior)) != SKCodecResult.Success) return new AnimatedResult(null, ImageProblem.Unreadable);
+                if (!undone) held = i;
                 if (i == 0)
                 {
                     using var small = Scale(frame, o.ThumbEdge);

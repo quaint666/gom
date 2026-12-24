@@ -482,4 +482,22 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal((p.Chat, p.A.Id, (Guid?)null, AttachmentKind.File, "ghi chú.txt", 4L), (row.ConversationId, row.UploaderId, row.MessageId, row.Kind, row.Name, row.Size));
         Assert.Null(row.Width);
     }
+
+    [Theory]
+    [Trait("Requirement", "MED-3")]
+    [InlineData("a", 116, ".jpg")]          // fits as sent, too long once it ends in ".webp"
+    [InlineData("e\u0323\u0302", 60, ".jpg")]   // "ệ" as an iPhone writes it: three characters a letter
+    [InlineData("👍🏽", 70, ".txt")]           // one letter, two characters
+    public async Task A_long_name_is_cut_to_what_can_be_stored(string letter, int times, string type)
+    {
+        var p = await NewPair();
+        var body = type == ".jpg" ? TestImages.Jpeg(20, 20) : "xin chào"u8.ToArray();
+
+        using var created = await Upload(p.Chat, p.CA, body, string.Concat(Enumerable.Repeat(letter, times)) + type);
+
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var name = (await AppFixture.Json(created)).GetProperty("name").GetString()!;
+        Assert.InRange(name.EnumerateRunes().Count(), 100, 120);
+        Assert.EndsWith(type == ".jpg" ? ".webp" : type, name);
+    }
 }

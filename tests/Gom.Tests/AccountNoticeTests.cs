@@ -274,7 +274,7 @@ public class AccountNoticeTests(CallFixture app) : IClassFixture<CallFixture>
         await app.TurnOnTwoStep(user);
         await using (var db = app.Db.NewContext()) await TwoStepEndpoints.TurnOffFromCommand(db, user.GomId, app.Clock.Now, app.Factory.Services.GetRequiredService<AuthLog>(), CancellationToken.None);
 
-        Assert.Equal("two_step_off", Assert.Single(await Notices(cookie)).Kind);
+        Assert.Equal("two_step_off", Assert.Single(await Notices(await Later(user))).Kind);   // signed out, so read on signing in again
     }
 
     private async Task<string> ResetLink(User user, bool turnOffTwoStep = false)

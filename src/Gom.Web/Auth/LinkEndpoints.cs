@@ -305,6 +305,7 @@ public static class LinkEndpoints
                 .SetProperty(u => u.TwoStepLastStep, 0L).SetProperty(u => u.TwoStepBackupHash, (byte[]?)null), ct);
         // Whoever held the old password, on whatever device, is signed out.
         await db.Sessions.Where(s => s.UserId == found.UserId && s.RevokedAt == null).ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, now), ct);
+        await DeviceCookie.ForgetOthers(http, db, found.UserId, ct);
         var started = NewSession.Start(http, db, found.UserId, now, options.Value);
         await db.SaveChangesAsync(ct);
         // The owner's link is the way back in: every count for the account starts again, in this transaction, so a lost

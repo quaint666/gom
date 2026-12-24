@@ -629,6 +629,12 @@ namespace Gom.Web.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("position");
 
+                    b.Property<long>("Size")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("size");
+
                     b.HasKey("Id")
                         .HasName("pk_custom_stickers");
 

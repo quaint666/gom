@@ -118,12 +118,11 @@ public class FileNameTests
     {
         var name = new string('a', 300) + ".pdf";
         var clean = FileNames.Clean(name);
-        Assert.Equal(FileNames.MaxLength, new System.Globalization.StringInfo(clean).LengthInTextElements);
+        Assert.Equal(120, clean.Length);
         Assert.EndsWith(".pdf", clean);
-        var emojis = string.Concat(Enumerable.Repeat("👨‍👩‍👧", 200)) + ".png";
-        var cleanEmoji = FileNames.Clean(emojis);
-        Assert.Equal(FileNames.MaxLength, new System.Globalization.StringInfo(cleanEmoji).LengthInTextElements);
-        Assert.EndsWith(".png", cleanEmoji);
+        const string letter = "e\u0323\u0302";   // "ệ": one letter to a person, three characters to the database
+        var marked = FileNames.Clean(string.Concat(Enumerable.Repeat(letter, 200)) + ".png");
+        Assert.Equal(string.Concat(Enumerable.Repeat(letter, 38)) + ".png", marked);
     }
 
     [Theory]
@@ -373,7 +372,7 @@ public class UploadDefaultTests
 
     [Fact]
     [Trait("Requirement", "MED-6")]
-    public void An_upload_no_message_uses_is_kept_one_hour() => Assert.Equal(1, AsSetUp.PendingHours);
+    public void An_upload_no_message_uses_is_kept_24_hours() => Assert.Equal(24, AsSetUp.PendingHours);
 
     [Fact]
     [Trait("Requirement", "MED-8")]

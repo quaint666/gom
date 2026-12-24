@@ -52,10 +52,25 @@ public static class StickerPacks
     private static IQueryable<StickerPack> For(GomDbContext db, Guid me, bool owner) =>
         Live(db).Where(p => p.Standard || p.MakerId == me || (owner && p.MakerId == null) || db.StickerPackSaved.Any(x => x.PackId == p.Id && x.UserId == me));
 
-    /// <summary>Gom's own, or a sticker of a pack in this person's picker.</summary>
+    /// <summary>
+    /// Gom's own, a sticker of a pack in this person's picker, or one somebody else sent them in a message they can still see (so it
+    /// can be passed on), unless the owner removed its pack.
+    /// </summary>
     public static async Task<bool> MaySend(GomDbContext db, string code, Guid me, bool owner, CancellationToken ct) =>
         Stickers.Allowed.Contains(code)
-        || (IdOf(code) is { } id && await db.CustomStickers.AnyAsync(s => s.Id == id && s.DeletedAt == null && For(db, me, owner).Any(p => p.Id == s.PackId), ct));
+        || (IdOf(code) is { } id && (await db.CustomStickers.AnyAsync(s => s.Id == id && s.DeletedAt == null && For(db, me, owner).Any(p => p.Id == s.PackId), ct)
+            || await Received(db, id, me, ct)));
+
+    private static async Task<bool> Received(GomDbContext db, Guid sticker, Guid me, CancellationToken ct)
+    {
+        var code = CodeOf(sticker);
+        return await db.CustomStickers.AnyAsync(s => s.Id == sticker && db.StickerPacks.Any(p => p.Id == s.PackId && p.RemovedAt == null), ct)
+            && await (from m in db.Messages
+                      join c in db.Members on m.ConversationId equals c.ConversationId
+                      where c.UserId == me && m.Sticker == code && m.SenderId != me && m.DeletedAt == null && m.Seq > c.JoinedSeq && m.Seq > c.ClearedSeq
+                          && !db.Hides.Any(h => h.UserId == me && h.MessageId == m.Id)
+                      select m.Id).AnyAsync(ct);
+    }
 
     public static void MapStickerPacks(this IEndpointRouteBuilder app)
     {
@@ -270,11 +285,20 @@ public static class StickerPacks
 
     /// <summary>A picture as the body, added at the end of the pack. The answer is the new sticker and its code.</summary>
     private static async Task<IResult> Add(Guid id, HttpContext http, GomDbContext db, IBlobStore store, IOptions<UploadOptions> options,
-        ImageLimiter images, UploadMemory memory, TimeProvider clock, CancellationToken ct)
+        UploadLimiter limiter, ImageLimiter images, UploadMemory memory, TimeProvider clock, CancellationToken ct)
     {
         var o = options.Value;
-        if (!await MadeBy(db, GomClaims.User(http.User), ActsAsOwner(http)).AnyAsync(p => p.Id == id, ct)) return Results.NotFound();
+        var me = GomClaims.User(http.User);
+        if (!await MadeBy(db, me, ActsAsOwner(http)).AnyAsync(p => p.Id == id, ct)) return Results.NotFound();
         if (await db.CustomStickers.CountAsync(s => s.PackId == id && s.DeletedAt == null, ct) >= PerPack) return Error(StatusCodes.Status400BadRequest, "pack_full");
+
+        // A sticker is an upload like any other: the same pace and the same day (MED-5).
+        if (limiter.TryTake(me) is { } slow)
+        {
+            http.Response.Headers.RetryAfter = ((int)Math.Ceiling(slow.TotalSeconds)).ToString();
+            return Error(StatusCodes.Status429TooManyRequests, "too_many_uploads");
+        }
+        if (await AttachmentEndpoints.OverDaily(db, me, 1, o, clock, ct)) return Error(StatusCodes.Status429TooManyRequests, "daily_upload_limit");
 
         if (http.Request.ContentLength > MaxBytes) return Error(StatusCodes.Status413PayloadTooLarge, "too_large");
         http.Features.Get<IHttpMaxRequestBodySizeFeature>()?.MaxRequestBodySize = MaxBytes;
@@ -314,12 +338,19 @@ public static class StickerPacks
             (bytes, type) = (still, "image/webp");
         }
 
-        var sticker = new CustomSticker { Id = Guid.NewGuid(), PackId = id, ContentType = type, CreatedAt = clock.GetUtcNow() };
+        var sticker = new CustomSticker { Id = Guid.NewGuid(), PackId = id, ContentType = type, Size = bytes.Length, CreatedAt = clock.GetUtcNow() };
         await store.WriteAsync(sticker.Id.ToString(), bytes, ct);
         try
         {
-            // Counted and placed with the pack locked, so two added at once cannot both be the last one that fits, or share a place.
+            // Counted and placed with the pack locked, so two added at once cannot both be the last one that fits, or share a place;
+            // the person first, so two packs filled at once cannot both take the last of the day.
             await using var tx = await db.Database.BeginTransactionAsync(ct);
+            await Locks.Person(db, me, ct);
+            if (await AttachmentEndpoints.OverDaily(db, me, sticker.Size, o, clock, ct))
+            {
+                store.Delete(sticker.Id.ToString());
+                return Error(StatusCodes.Status429TooManyRequests, "daily_upload_limit");
+            }
             await Locks.Pack(db, id, ct);
             if (await db.CustomStickers.CountAsync(s => s.PackId == id && s.DeletedAt == null, ct) >= PerPack)
             {

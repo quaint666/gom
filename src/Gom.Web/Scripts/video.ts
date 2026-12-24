@@ -26,6 +26,8 @@ export async function prepareVideo(file: File, onProgress: (fraction: number) =>
     const output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target: new BufferTarget() });
     const conversion = await Conversion.init({
       input, output, showWarnings: false,
+      // Nothing the original says about itself goes along: a phone writes where it was taken there (SEC-26).
+      tags: {},
       video: { width: plan.width, height: plan.height, fit: 'contain', codec: 'avc', bitrate: plan.bitrate },
       // No quality or bitrate asked of the sound: AAC sound (what phones record) is then copied as it is, which needs no AAC encoder
       // (Chrome on Linux has none); other sound is encoded to AAC where the device can.

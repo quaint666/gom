@@ -205,4 +205,25 @@ public class ResetTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
         Assert.Equal("owner_two_step", (await AppFixture.Json(r)).GetProperty("error").GetString());
     }
+
+    [Fact]
+    [Trait("Requirement", "ACC-10")]
+    public async Task A_reset_forgets_the_devices_the_account_knew_but_the_browser_that_did_it()
+    {
+        var member = await app.AddUser();
+        await using (var db = app.Db.NewContext())
+        {
+            db.KnownDevices.Add(new KnownDevice { UserId = member.Id, TokenHash = Tokens.New().Hash, LastSeenAt = app.Clock.Now });
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+        var token = await ResetToken(member.GomId);
+
+        using var reset = await app.Call(HttpMethod.Post, $"/api/reset#{token}", new { password = NewPassword });
+
+        Assert.Equal(HttpStatusCode.OK, reset.StatusCode);
+        var cookie = reset.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith(DeviceCookie.Name + "=", StringComparison.Ordinal)).Split(';')[0].Split('=', 2)[1];
+        await using var check = app.Db.NewContext();
+        var known = await check.KnownDevices.Where(d => d.UserId == member.Id).ToListAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(Tokens.Hash(cookie), Assert.Single(known).TokenHash);
+    }
 }

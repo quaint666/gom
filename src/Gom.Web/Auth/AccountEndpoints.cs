@@ -107,7 +107,11 @@ public static class AccountEndpoints
         await attempt.Succeeded(ct);
 
         if (!await NewSession.ChangeSignIn(http, db, sockets, log, notices, clock.GetUtcNow(), AccountEvent.PasswordChanged,
-            () => db.Users.Where(u => u.Id == me).ExecuteUpdateAsync(s => s.SetProperty(u => u.PasswordHash, hash.Value.Hash), ct), ct))
+            async () =>
+            {
+                await db.Users.Where(u => u.Id == me).ExecuteUpdateAsync(s => s.SetProperty(u => u.PasswordHash, hash.Value.Hash), ct);
+                await DeviceCookie.ForgetOthers(http, db, me, ct);
+            }, ct))
             return Results.Unauthorized();
         log.Write("password_changed", "ok", me, twoStep ? AuthLog.With(request.Code) : "password");
         return taken.NextBackup is { } backup ? Results.Ok(new { backupCode = backup }) : Results.NoContent();

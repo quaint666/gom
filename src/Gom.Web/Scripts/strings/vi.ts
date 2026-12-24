@@ -1351,7 +1351,7 @@ export const vi = {
         'Tài khoản: Gom ID, tên hiển thị, mật khẩu (chỉ lưu dạng đã băm, không ai đọc lại được), ảnh đại diện, ảnh bìa và phần giới thiệu bản thân nếu bạn đặt, ngày tạo, ngôn ngữ, giao diện, lựa chọn xác nhận đã đọc, và lời giới thiệu nếu bạn xin tham gia (xóa khi bạn được duyệt).',
         'Bạn bè và lời mời kết bạn, nhóm, những người bạn đã chặn, và cách bạn sắp xếp các cuộc trò chuyện (tắt tiếng, ghim).',
         'Những gì bạn gửi: tin nhắn, ảnh, video, tệp, nhãn dán, cảm xúc và tin ghim, cùng vị trí bạn đã đọc và đã nhận tới trong mỗi cuộc trò chuyện; các bộ nhãn dán bạn làm hoặc lưu.',
-        'Ảnh được bỏ vị trí và thông tin máy ảnh. Video và tệp có thể giữ nguyên thông tin bên trong, kể cả nơi chúng được tạo ra.',
+        'Ảnh được bỏ vị trí và thông tin máy ảnh. Video MP4 được bỏ vị trí. Video khác, âm thanh và tệp có thể giữ nguyên thông tin bên trong, kể cả nơi chúng được tạo ra, và video đã gửi trước khi Gom bắt đầu bỏ vị trí cũng vậy.',
         'Phiên đăng nhập: loại thiết bị (ví dụ "Chrome trên Android") và thời điểm đăng nhập, dùng gần nhất. Gom không lưu địa chỉ IP vào cơ sở dữ liệu; địa chỉ IP được giữ trong bộ nhớ máy chủ để chặn việc dò mật khẩu và gửi yêu cầu hay thư ồ ạt.',
         'Cookie: một cookie giữ bạn đăng nhập, một cookie để nhận ra trình duyệt đã từng đăng nhập, nhờ đó lần thử của bạn được đếm riêng với người lạ. Máy chủ chỉ giữ bản băm của chúng. Gom không có cookie theo dõi.',
         'Số lần nhập sai mật khẩu liên tiếp theo từng Gom ID và thiết bị, kèm thời điểm.',
