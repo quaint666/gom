@@ -28,6 +28,8 @@ object Notices {
     private const val MESSAGE_ID = "gom.m"
     /** The newest message number a notification shows (how far "mark as read" goes), in its extras. */
     private const val SEQ = "gom.seq"
+    /** The message of each of the newest lines of a stacked notification (empty for the person's own reply). */
+    private const val LINES = "gom.lines"
     /** A notification of a message taken back or a mention added later: it stays when the chat is only read elsewhere. */
     private const val KEPT = "gom.keep"
     private const val TIMEOUT_MS = 8_000
@@ -71,15 +73,34 @@ object Notices {
     private fun delivered(conversation: String, seq: Long) { Requests.post("/api/conversations/$conversation/delivered", """{"seq":$seq}""") }
 
     /**
-     * A message was taken back. Its notification, if still shown, now says so, without a sound; a newer one of the conversation
-     * stays as it is. Nothing is shown otherwise: this push is normal priority, so it need not show anything.
+     * A message was taken back. Its line in the notification, if still shown, now says so, without a sound; the other lines of the
+     * conversation stay as they are. Nothing is shown otherwise: this push is normal priority, so it need not show anything.
      */
     fun recall(context: Context, push: Push.Recall) {
         val shown = context.getSystemService(NotificationManager::class.java).activeNotifications
             .firstOrNull { it.tag == push.conversation && it.id == ID } ?: return
-        if (shown.notification.extras.getString(MESSAGE_ID) != push.message) return
+        val extras = shown.notification.extras
+        val ids = extras.getStringArray(LINES)?.toList().orEmpty()
+        val newest = extras.getString(MESSAGE_ID) == push.message
+        if (!newest && push.message !in ids) return
         val notice = words(push.noticePath) ?: return
-        post(context, notice, MESSAGES, push.message, silent = true, fresh = true, keep = true)
+        val style = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(shown.notification)
+        val lines = style?.let { s -> notice.text?.let { said -> withReplaced(s.messages, ids, push.message) {
+            NotificationCompat.MessagingStyle.Message(said, it.timestamp, it.person)
+        } } }
+        // Not a stack (no words at this level): the whole notification is the one message.
+        if (style == null || lines == null) {
+            if (newest) post(context, notice, MESSAGES, push.message, silent = true, fresh = true, keep = true)
+            return
+        }
+        val redrawn = NotificationCompat.MessagingStyle(style.user)
+        redrawn.conversationTitle = style.conversationTitle
+        redrawn.isGroupConversation = style.isGroupConversation
+        lines.forEach { redrawn.addMessage(it) }
+        val builder = NotificationCompat.Builder(context, shown.notification).setStyle(redrawn).setSilent(true).setOnlyAlertOnce(true)
+            .setContentText(lines.last().text)
+        if (newest) builder.addExtras(android.os.Bundle().apply { putBoolean(KEPT, true) })
+        notify(NotificationManagerCompat.from(context), push.conversation, builder.build())
     }
 
     /** Closes a conversation's notification: it was opened, or ([read]) only read, which leaves a kept one up. */
@@ -114,6 +135,9 @@ object Notices {
     }
 
     private fun active(context: Context, tag: String) = NotificationManagerCompat.from(context).activeNotifications.firstOrNull { it.tag == tag && it.id == ID }
+
+    private fun linesOf(context: Context, tag: String): List<String> =
+        active(context, tag)?.notification?.extras?.getStringArray(LINES)?.toList().orEmpty()
 
     private fun person(name: String): Person = Person.Builder().setName(name).build()
 
@@ -163,6 +187,12 @@ object Notices {
         if (channel == MESSAGES && notice.seq != null && Push.isId(notice.tag)) actions(context, notice.tag, notice.seq).forEach { builder.addAction(it) }
         builder.addExtras(android.os.Bundle().apply {
             if (message != null) putString(MESSAGE_ID, message)
+            if (stacked) {
+                val before = if (fresh) emptyList() else linesOf(context, notice.tag)
+                val kept = if (fresh) 0 else active(context, notice.tag)?.notification
+                    ?.let { NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(it) }?.messages?.takeLast(KEEP - 1)?.size ?: 0
+                putStringArray(LINES, lineIds(before, kept, message.orEmpty()).toTypedArray())
+            }
             if (notice.seq != null) putLong(SEQ, notice.seq)
             if (keep) putBoolean(KEPT, true)
         })
@@ -177,9 +207,11 @@ object Notices {
         val shown = active(context, conversation) ?: return false
         val style = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(shown.notification) ?: return false
         val none: Person? = null
+        val ids = lineIds(linesOf(context, conversation), style.messages.size, "")
         style.addMessage(text, System.currentTimeMillis(), none)
         notify(NotificationManagerCompat.from(context), conversation,
-            NotificationCompat.Builder(context, shown.notification).setStyle(style).setSilent(true).setOnlyAlertOnce(true).build())
+            NotificationCompat.Builder(context, shown.notification).setStyle(style).setSilent(true).setOnlyAlertOnce(true)
+                .addExtras(android.os.Bundle().apply { putStringArray(LINES, ids.toTypedArray()) }).build())
         return true
     }
 

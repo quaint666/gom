@@ -290,12 +290,15 @@ flowchart TB
   offers the share once the chat page says it is ready (`share-ready`). The page asks which conversation, reads each file
   from `/app-share/<token>`, which the web view's `shouldInterceptRequest` answers from the copy (nothing else there), puts the words
   in the message field and the files in the tray, and says `share-done`, so the app deletes its copies (`Shares.kt`, `chat.ts`).
-  Nothing is sent by itself. A share nobody used is deleted after 15 minutes. There is no web equivalent.
+  Nothing is sent by itself. A share nobody used is deleted after 15 minutes, and one made while signed in is not offered once
+  that sign-in has ended (the app compares the session cookie). There is no web equivalent.
 - A message arrives as a data-only FCM push with ids; the app fetches the words with the web view's session
   (`GET /api/push/notice`) and builds the notification itself (`PushService.kt`, `Notices.kt`).
 - A ring starts `CallService` as a foreground service registered with Android's call system (`CallsManager`), so the screen can
   come up over the lock screen and the microphone stays on in the background. The app opens its own socket only during a call
-  (`CallSocket.kt`) and uses the web view's cookie, so there is no second sign-in (`CallServer.kt`).
+  (`CallSocket.kt`) and uses the web view's cookie, so there is no second sign-in (`CallServer.kt`). Since no socket is open while
+  it rings, the app also stops a ring by itself, 5 seconds past the ringing time, and keeps a tap or a `call-end` that arrives
+  before it has read the call (`PendingRing.kt`).
 - Calls on the web page itself use the same server steps through `Scripts/calls/`, with the browser's own WebRTC; they work only
   while a Gom page is open.
 - A page on a phone held sideways shows their shared screen at full height with a panel beside it (`Scripts/calls/sidepanel.tsx`);

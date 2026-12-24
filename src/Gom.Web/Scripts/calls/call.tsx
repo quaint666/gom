@@ -892,8 +892,9 @@ export function createCalls(deps: CallDeps): Calls {
     frame(f) {
       const c = cur;
       if (f.kind === 'incoming') {
-        if (c !== null) return;   // the server makes a second call "busy" for the person already in one
+        if (c !== null && c.phase !== 'ended') return;   // the server makes a second call "busy" for the person already in one
         if (!deps.takesCalls()) return;   // this browser does not ring: the app, or another device, takes the call
+        if (c !== null) close(c);   // an ending still on screen gives way
         const next = fresh({ id: f.id, conversation: f.c, peer: { name: f.from.displayName }, mine: false, phase: 'incoming',
           status: f.video ? say.calls.incomingVideo : say.calls.incoming, videoCall: f.video });
         begin(next);

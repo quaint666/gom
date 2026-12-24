@@ -273,6 +273,17 @@ describe('calls: a call coming in', () => {
     expect(t.text()).toContain('Đang đổ chuông…');
   });
 
+  // no requirement: CAL-2 says how long a call rings, not that the screen of an ended one must give way to it
+  it('rings for a new call while the screen of a failed one is still up', async () => {
+    const t = setup({ mic: async () => { throw new DOMException('no', 'NotAllowedError'); } });
+    await t.calls.start(CHAT, { name: 'Mẹ' });
+    expect(t.text()).toContain('Gom cần micro để gọi');
+    t.calls.frame(incoming);
+    expect(t.deps.ring.incoming).toHaveBeenCalled();
+    expect(t.text()).not.toContain('Gom cần micro để gọi');
+    expect(t.host.querySelector('[data-call="answer"]')).not.toBeNull();
+  });
+
   it('CAL-34: frames of another call are ignored', async () => {
     const t = setup();
     t.calls.frame(incoming);

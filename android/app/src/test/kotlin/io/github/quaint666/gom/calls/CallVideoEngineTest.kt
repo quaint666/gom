@@ -97,7 +97,7 @@ class CallVideoEngineTest {
             s.server.servers = servers(true)
             s.server.get = Reply.Ok(info(offer = "v=0 offer video", video = true, peerCamera = true))
             s.server.accept = Reply.Ok(info(state = "active"))
-            s.engine.ringing(id, chat, Peer("Minh"), video = true)
+            s.engine.ringing(id, chat, Peer("Minh"), 45, video = true)
             assertEquals(emptyList<String>(), s.filmed)   // nothing is filmed before the answer
             if (off) s.engine.camera(false)
             s.engine.answer()
@@ -181,7 +181,7 @@ class CallVideoEngineTest {
         s.server.servers = servers(true)
         s.server.get = Reply.Ok(info(offer = "v=0 offer video").copy(peerScreen = true))
         s.server.accept = Reply.Ok(info(state = "active"))
-        s.engine.ringing(id, chat, Peer("Minh"))
+        s.engine.ringing(id, chat, Peer("Minh"), 45)
         s.engine.answer()
         runCurrent()
         assertTrue(s.view!!.peerScreen)

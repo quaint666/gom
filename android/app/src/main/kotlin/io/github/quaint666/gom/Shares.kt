@@ -13,13 +13,18 @@ class ShareSource(val name: String, val type: String, val open: () -> InputStrea
 /** A file the app copied: [file] is in the app's cache, and [token] is the only way the page names it. */
 class SharedFile(val token: String, val name: String, val type: String, val file: File)
 
+/** What [Shares.receive] made of a share: whether anything is held, and how many files could not be taken. */
+data class Received(val kept: Boolean, val leftOut: Int)
+
 /**
  * What another app shared into Gom ("Share" in Gallery, a browser, Files), held until the person has chosen a conversation for it.
  * Android lets the app read a shared file only for a while, so each file is copied into the app's cache at once; the page then reads
  * its copy at `/app-share/<token>`, which only the app answers ([Origins.shareToken]; MainActivity). A copy goes when the page says it
- * is done, when another share replaces it, after [KEEP_MS], and with the app's process (a new one empties the folder).
+ * is done, when another share replaces it, after [KEEP_MS], and with the app's process (a new one empties the folder). One shared
+ * while signed in is that sign-in's only ([session], its cookie): after a sign-out it is not offered to whoever signs in next.
  */
-class Shares(private val dir: File, private val now: () -> Long = System::currentTimeMillis) {
+class Shares(private val dir: File, private val session: () -> String? = { null }, private val now: () -> Long = System::currentTimeMillis) {
+    private var owner: String? = null
     private var text = ""
     private var files: List<SharedFile> = emptyList()
     private var heldAt = 0L
@@ -28,10 +33,11 @@ class Shares(private val dir: File, private val now: () -> Long = System::curren
 
     /**
      * Copies what was shared (call it off the main thread: a video is large) and holds it in place of any earlier share. A file that
-     * cannot be read is left out; false when nothing at all was kept. At most [MAX_FILES] are copied, a bound for the app's own cache:
+     * cannot be read is left out, and counted. At most [MAX_FILES] are copied, a bound for the app's own cache:
      * what a message takes is for the page to say.
      */
-    fun receive(words: String, sources: List<ShareSource>): Boolean {
+    fun receive(words: String, sources: List<ShareSource>): Received {
+        val signedIn = session()
         val folder = File(dir, UUID.randomUUID().toString()).apply { mkdirs() }
         val copied = ArrayList<SharedFile>()
         for (source in sources.take(MAX_FILES)) {
@@ -49,22 +55,23 @@ class Shares(private val dir: File, private val now: () -> Long = System::curren
             text = if (kept) words else ""
             files = copied
             heldAt = if (kept) now() else 0L
+            owner = signedIn
             before.firstOrNull()?.file?.parentFile?.deleteRecursively()
         }
         if (!kept) folder.deleteRecursively()
-        return kept
+        return Received(kept, sources.size - copied.size)
     }
 
     /** The share waiting for a conversation, as the page is told of it; null when there is none or it is older than [KEEP_MS]. */
     @Synchronized fun pending(): String? {
-        if (expired()) { drop(); return null }
+        if (gone()) { drop(); return null }
         if (heldAt == 0L) return null
         return ToPage.share(text, files)
     }
 
     /** One file of the share by its token, for the page to read; null when unknown, or when the share has been dropped or is old. */
     @Synchronized fun open(token: String): SharedFile? {
-        if (expired()) { drop(); return null }
+        if (gone()) { drop(); return null }
         return files.firstOrNull { it.token == token }
     }
 
@@ -76,7 +83,8 @@ class Shares(private val dir: File, private val now: () -> Long = System::curren
         heldAt = 0L
     }
 
-    private fun expired() = heldAt != 0L && now() - heldAt > KEEP_MS
+    /** Too old, or the sign-in it was shared into has ended. */
+    private fun gone() = heldAt != 0L && (now() - heldAt > KEEP_MS || owner != null && owner != session())
 
     companion object {
         /** How long a share waits for the person to choose a conversation (or to sign in first). */

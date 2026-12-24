@@ -26,7 +26,6 @@ import androidx.core.telecom.CallsManager
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import io.github.quaint666.gom.GomApp
-import io.github.quaint666.gom.Notice
 import io.github.quaint666.gom.Notices
 import io.github.quaint666.gom.R
 import java.util.UUID
@@ -49,8 +48,8 @@ class CallService : LifecycleService() {
     private lateinit var calls: CallsManager
     private var control: CallControlScope? = null
     private var telecom: Job? = null
-    /** The words for the ringing notification (`GET /api/push/notice?call=`): no name at the "nothing" level. */
-    private var words: Notice? = null
+    /** A ring whose call the engine does not show yet. */
+    private val pending = PendingRing()
     private var foreground = 0
     /** The call screen is not shown, floating neither: as it says when it goes and comes (its PAUSE). */
     private var away = false
@@ -103,9 +102,12 @@ class CallService : LifecycleService() {
                 engine.start(conversation, peer, video)
             }
             RING -> ring(i.getStringExtra(EXTRA_ID).orEmpty())
-            ANSWER -> answer(fromTelecom = false)
+            ANSWER -> if (!pending.answer()) answer(fromTelecom = false)
             // On a call that has ended (its ending still shown), the notification's button closes it.
-            HANG_UP -> if (engine.view.value?.phase == Phase.ENDED) engine.close() else engine.hangUp()
+            HANG_UP -> {
+                val waiting = pending.decline()
+                if (waiting != null) decline(waiting) else if (engine.view.value?.phase == Phase.ENDED) engine.close() else engine.hangUp()
+            }
             MUTE -> engine.mute(i.getBooleanExtra(EXTRA_ON, false))
             CAMERA -> engine.camera(i.getBooleanExtra(EXTRA_ON, false))
             FLIP -> engine.flip()
@@ -116,7 +118,8 @@ class CallService : LifecycleService() {
             CLOSE -> engine.close()
             ENDED -> {
                 val id = i.getStringExtra(EXTRA_ID).orEmpty()
-                if (engine.view.value?.id == id) engine.ended(id, i.getStringExtra(EXTRA_OUTCOME).orEmpty())
+                engine.ended(id, i.getStringExtra(EXTRA_OUTCOME).orEmpty())
+                if (pending.ended(id)) unring()
                 return stopIfIdle()
             }
             else -> return stopIfIdle()
@@ -124,23 +127,44 @@ class CallService : LifecycleService() {
         return START_NOT_STICKY
     }
 
-    /** A push says a call rings: shown at once (FCM's rule, and Android's for a foreground service), then worded and checked. */
+    /** A push says a call rings: shown at once (FCM's rule, and Android's for a foreground service), then checked and worded. */
     private fun ring(id: String) {
         // In a call already: the server made this one busy. Android still wants the call shown for this start: the one that is on.
-        engine.view.value?.let { changed(it, it); return }
-        words = null
-        locked.value = getString(R.string.call_voice)   // nobody named until the server says the level allows it
-        show(ringing(Peer(getString(R.string.call_voice))), ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL)
+        // An ending still shown gives way.
+        engine.view.value?.takeIf { it.phase != Phase.ENDED }?.let { changed(it, it); return }
+        val unnamed = Peer(getString(R.string.call_voice))
+        if (pending.id != null) { show(ringing(unnamed), ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL); return }
+        pending.start(id)
+        locked.value = unnamed.name   // nobody named until the server says the level allows it
+        show(ringing(unnamed), ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL)
         ringer.incoming()
         lifecycleScope.launch {
-            val server = HttpCallServer(GomApp.origins.origin)
-            val info = (server.get(id) as? Reply.Ok)?.data
-            if (info == null || info.state != "ringing") { if (engine.view.value == null) { ringer.stop(); stop() }; return@launch }
-            words = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Notices.words("/api/push/notice?call=$id") }
+            val info = (HttpCallServer(GomApp.origins.origin).get(id) as? Reply.Ok)?.data
+            val answerTapped = pending.take(id) ?: return@launch
+            if (info == null || info.state != "ringing" ||
+                !engine.ringing(id, info.conversation, Peer(info.callerName, info.callerAvatar), info.ringSeconds, info.video)) { unring(); return@launch }
+            if (answerTapped) answer(fromTelecom = false)
+            val words = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Notices.words("/api/push/notice?call=$id") }
+            val v = engine.view.value?.takeIf { it.id == id } ?: return@launch
             // At the "nothing" level the server's title names nobody: the lock screen then shows no name (decision 8).
-            locked.value = words.let { if (it == null) getString(R.string.call_voice) else it.title.takeIf { t -> t != info.callerName } }
-            engine.ringing(id, info.conversation, Peer(info.callerName, info.callerAvatar), info.video)
+            locked.value = if (words == null) unnamed.name else words.title.takeIf { it != info.callerName }
+            if (v.phase == Phase.INCOMING) show(ringing(v.peer), ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL)
         }
+    }
+
+    /** Declined before the call was shown: the server is told first, as stopping the service would cancel the request. */
+    private fun decline(id: String) {
+        ringer.stop()
+        lifecycleScope.launch {
+            HttpCallServer(GomApp.origins.origin).decline(id)
+            unring()
+        }
+    }
+
+    /** The ring that waited is not to be shown: what was there before it comes back, or the service ends. */
+    private fun unring() {
+        val v = engine.view.value
+        if (v == null) { ringer.stop(); stop() } else changed(v, v)
     }
 
     /** Answered here (the notification's button) or through Android (a headset's button, the system's call screen). */
@@ -172,8 +196,10 @@ class CallService : LifecycleService() {
     /** Follows the call: the notification, the socket, Android's call system, and the service's own end. */
     private fun changed(before: CallView?, v: CallView?) {
         if (showsShareNotice(before) != showsShareNotice(v)) shareNotice(v?.takeIf(::showsShareNotice))
+        // A ring that waits keeps ringing, and keeps the service, when the ending shown before it closes.
+        val waiting = pending.id != null && (v == null || v.phase == Phase.ENDED)
         when {
-            v?.phase == Phase.INCOMING -> ringer.incoming()
+            waiting || v?.phase == Phase.INCOMING -> ringer.incoming()
             v?.phase == Phase.OUTGOING && v.ringing -> ringer.ringback()
             else -> ringer.stop()
         }
@@ -182,10 +208,12 @@ class CallService : LifecycleService() {
             if (before == null) return
             socket.close()
             disconnect(before)
-            stop()
+            if (!waiting) stop()
             return
         }
-        if (before == null || before.id != v.id && before.id != null) { speaker = PictureSpeaker(); telecom(v) }
+        // Also a call that takes the place of an ending still shown, which may never have had an id.
+        val replaces = before != null && before.phase == Phase.ENDED && v.phase != Phase.ENDED
+        if (before == null || replaces || before.id != v.id && before.id != null) { speaker = PictureSpeaker(); telecom(v) }
         // A picture (a camera's, or their screen) came or went: Android's call system is told, and the sound moves for it ([PictureSpeaker]).
         if (before != null && pictured(before) != pictured(v)) {
             val video = pictured(v)
@@ -242,6 +270,9 @@ class CallService : LifecycleService() {
                     onSetInactive = { engine.hangUp() },
                 ) {
                     control = this
+                    // Answered before Android had the call (a tap held while it was being set up): told now.
+                    val now = engine.view.value
+                    if (!v.mine && now != null && (now.phase == Phase.CONNECTING || now.phase == Phase.ACTIVE)) launch { control?.answer(callType(now.videoCall)) }
                     launch { isMuted.collect { muted -> if (engine.view.value?.muted != muted) engine.mute(muted) } }
                     launch { availableEndpoints.collect { list -> endpoints = list; refreshRoutes() } }
                     launch {
@@ -521,6 +552,9 @@ class CallService : LifecycleService() {
         fun hangUpButton(context: Context): PendingIntent = PendingIntent.getService(context, 12,
             Intent(context, CallService::class.java).setAction(HANG_UP), PendingIntent.FLAG_IMMUTABLE)
 
+        /** The last call a ring was asked for: its end is heard also while the service is still starting. */
+        @Volatile private var asked: String? = null
+
         /** Whether the service runs (a call is on here, ringing or not). */
         @Volatile var running = false
             private set
@@ -541,12 +575,13 @@ class CallService : LifecycleService() {
         /** FCM says a call rings (a high-priority push lets the app start a foreground service from the background). */
         fun ring(context: Context, id: String) {
             if (!CallProtocol.isId(id)) return
+            asked = id
             ContextCompat.startForegroundService(context, Intent(context, CallService::class.java).setAction(RING).putExtra(EXTRA_ID, id))
         }
 
         /** FCM says a call stopped ringing here, and how it ended: a call ringing or in progress here hears it. */
         fun ended(context: Context, id: String, outcome: String) {
-            if (!running) return
+            if (!running && asked != id) return
             context.startService(Intent(context, CallService::class.java).setAction(ENDED).putExtra(EXTRA_ID, id).putExtra(EXTRA_OUTCOME, outcome))
         }
 
