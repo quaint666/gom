@@ -1,0 +1,83 @@
+using Gom.Web.Chat.Live;
+using Gom.Web.Data;
+using Gom.Web.Push;
+using Microsoft.EntityFrameworkCore;
+
+namespace Gom.Web.Auth;
+
+/// <summary>
+/// What a person is told about their own account (ACC-25, ACC-26, ACC-28): a card in Gom until answered or dismissed, and a
+/// notification on the devices that have them on. Who to notify is read (<see cref="Devices"/>) before anyone is signed out, so a
+/// device a change signs out still hears of it.
+/// </summary>
+public sealed class AccountNotices(GomDbContext db, LiveDelivery live, PushQueue push)
+{
+    /// <summary>Where the person's notifications go now, leaving out one session (the one that made the change).</summary>
+    public async Task<AccountDevices> Devices(Guid user, Guid? except, DateTimeOffset now, CancellationToken ct)
+    {
+        var sessions = db.Sessions.Where(s => s.UserId == user && s.Id != except && s.RevokedAt == null && s.ExpiresAt > now);
+        var language = await db.Users.Where(u => u.Id == user).Select(u => u.Language).SingleAsync(ct);
+        var browsers = await (from s in sessions join p in db.PushSubscriptions on s.Id equals p.SessionId
+                              select new AccountBrowser(p.Id, p.Endpoint, p.P256dh, p.Auth)).AsNoTracking().ToListAsync(ct);
+        var apps = await (from s in sessions join d in db.FcmDevices on s.Id equals d.SessionId
+                          select new AccountApp(d.Id, d.Token)).AsNoTracking().ToListAsync(ct);
+        return new AccountDevices(language, browsers, apps);
+    }
+
+    /// <summary>Writes the notice down; saved at once, inside the caller's transaction if it has one.</summary>
+    public async Task<AccountNotice> Add(Guid user, AccountEvent kind, Guid? session, DateTimeOffset now, CancellationToken ct, string device = "")
+    {
+        var notice = new AccountNotice { Id = Guid.NewGuid(), UserId = user, Kind = kind, SessionId = session, DeviceLabel = device, At = now };
+        db.AccountNotices.Add(notice);
+        await db.SaveChangesAsync(ct);
+        return notice;
+    }
+
+    /// <summary>After the commit: open pages look again, and the devices read earlier are notified.</summary>
+    public void Tell(AccountNotice notice, AccountDevices devices)
+    {
+        live.AccountNoticesChanged(notice.UserId);
+        push.Enqueue(new PushJob(default, 0, notice.UserId, "", 0, 0,
+            Account: new AccountPush(notice.Id, notice.Kind, notice.DeviceLabel, notice.At, devices)));
+    }
+
+    /// <summary>
+    /// After a sign-in: the person's sessions from before it are asked whether it was them. With none there is nobody to ask, and
+    /// nothing is kept.
+    /// </summary>
+    public async Task SignedIn(Guid user, Guid session, string device, DateTimeOffset now, CancellationToken ct)
+    {
+        if (!await db.Sessions.AnyAsync(s => s.UserId == user && s.Id != session && s.RevokedAt == null && s.ExpiresAt > now && s.CreatedAt < now, ct)) return;
+        var devices = await Devices(user, session, now, ct);
+        Tell(await Add(user, AccountEvent.SignIn, session, now, ct, device), devices);
+    }
+
+    /// <summary>
+    /// What this session is shown. A new sign-in: only to a session older than it (never to itself, so whoever signed in cannot
+    /// answer for the person). Anything else: to every session but the one that did it.
+    /// </summary>
+    public IQueryable<AccountNotice> VisibleTo(Guid user, Guid session) =>
+        db.AccountNotices.Where(n => n.UserId == user && n.SessionId != session
+            && (n.Kind != AccountEvent.SignIn || db.Sessions.Any(s => s.Id == session && s.CreatedAt < n.At)));
+
+    public static string Name(AccountEvent kind) => kind switch
+    {
+        AccountEvent.SignIn => "sign_in",
+        AccountEvent.PasswordChanged => "password_changed",
+        AccountEvent.PasswordReset => "password_reset",
+        AccountEvent.TwoStepOn => "two_step_on",
+        AccountEvent.TwoStepOff => "two_step_off",
+        _ => "reset_link",
+    };
+
+    /// <summary>The sentence on the card and in the notification.</summary>
+    public static string Words(ServerText say, AccountEvent kind, string device) => kind switch
+    {
+        AccountEvent.SignIn => say.NewSignIn(device),
+        AccountEvent.PasswordChanged => say.PasswordChanged,
+        AccountEvent.PasswordReset => say.PasswordReset,
+        AccountEvent.TwoStepOn => say.TwoStepOn,
+        AccountEvent.TwoStepOff => say.TwoStepOff,
+        _ => say.ResetLinkMade,
+    };
+}

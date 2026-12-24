@@ -43,7 +43,7 @@ public static class TwoStepEndpoints
     }
 
     private static async Task<IResult> TurnOn(TurnOnRequest request, HttpContext http, GomDbContext db, PasswordService passwords, TwoStepKeys keys,
-        HashLimiter limiter, SignInThrottle throttle, TimeProvider clock, ConnectionRegistry sockets, AuthLog log, CancellationToken ct)
+        HashLimiter limiter, SignInThrottle throttle, TimeProvider clock, ConnectionRegistry sockets, AuthLog log, AccountNotices notices, CancellationToken ct)
     {
         if (request.Key is null || request.Code is null || string.IsNullOrEmpty(request.Password)) return Results.BadRequest(new { error = "missing_fields" });
         var key = Totp.FromBase32(request.Key);
@@ -55,7 +55,7 @@ public static class TwoStepEndpoints
         if (Totp.Match(key, request.Code, clock.GetUtcNow(), 0) is not { } step) { log.Write("code_check", "wrong_code", me, "password+code"); return Results.BadRequest(new { error = "invalid_code" }); }
         await attempt.Succeeded(ct);
         var backup = BackupCode.New();
-        await NewSession.ChangeSignIn(http, db, sockets, log, clock.GetUtcNow(),
+        await NewSession.ChangeSignIn(http, db, sockets, log, notices, clock.GetUtcNow(), AccountEvent.TwoStepOn,
             () => db.Users.Where(u => u.Id == me).ExecuteUpdateAsync(s => s.SetProperty(u => u.TwoStepKey, keys.Seal(key, me))
                 .SetProperty(u => u.TwoStepLastStep, step).SetProperty(u => u.TwoStepBackupHash, BackupCode.Hash(backup)), ct), ct);
         log.Write("two_step_on", "ok", me, "password+code");
@@ -63,7 +63,7 @@ public static class TwoStepEndpoints
     }
 
     private static async Task<IResult> TurnOff(TurnOffRequest request, HttpContext http, GomDbContext db, PasswordService passwords, TwoStepKeys keys,
-        HashLimiter limiter, SignInThrottle throttle, TimeProvider clock, ConnectionRegistry sockets, AuthLog log, CancellationToken ct)
+        HashLimiter limiter, SignInThrottle throttle, TimeProvider clock, ConnectionRegistry sockets, AuthLog log, AccountNotices notices, CancellationToken ct)
     {
         if (request.Code is null || string.IsNullOrEmpty(request.Password)) return Results.BadRequest(new { error = "missing_fields" });
         var me = GomClaims.User(http.User);
@@ -78,7 +78,7 @@ public static class TwoStepEndpoints
         }
         if (!(await Take(db, keys, me, request.Code, clock.GetUtcNow(), ct)).Ok) { log.Write("code_check", "wrong_code", me, AuthLog.With(request.Code)); return Results.BadRequest(new { error = "invalid_code" }); }
         await attempt.Succeeded(ct);
-        await NewSession.ChangeSignIn(http, db, sockets, log, clock.GetUtcNow(),
+        await NewSession.ChangeSignIn(http, db, sockets, log, notices, clock.GetUtcNow(), AccountEvent.TwoStepOff,
             () => db.Users.Where(u => u.Id == me).ExecuteUpdateAsync(s => s.SetProperty(u => u.TwoStepKey, (byte[]?)null)
                 .SetProperty(u => u.TwoStepLastStep, 0L).SetProperty(u => u.TwoStepBackupHash, (byte[]?)null), ct), ct);
         log.Write("two_step_off", "ok", me, AuthLog.With(request.Code));
@@ -131,13 +131,20 @@ public static class TwoStepEndpoints
     }
 
     /// <summary>The server command for an owner who lost their phone: <c>--two-step-off gomId</c>. Returns what to print.</summary>
-    public static async Task<string> TurnOffFromCommand(GomDbContext db, string? gomId, CancellationToken ct)
+    public static async Task<string> TurnOffFromCommand(GomDbContext db, string? gomId, DateTimeOffset now, CancellationToken ct)
     {
         var id = gomId?.Trim().ToLowerInvariant();
         if (!GomId.IsValid(id)) return "Usage: --two-step-off <gomId>";
         var changed = await db.Users.Where(u => u.GomId == id && u.TwoStepKey != null)
             .ExecuteUpdateAsync(s => s.SetProperty(u => u.TwoStepKey, (byte[]?)null).SetProperty(u => u.TwoStepLastStep, 0L)
                 .SetProperty(u => u.TwoStepBackupHash, (byte[]?)null), ct);
+        if (changed == 1)
+        {
+            // Told in Gom only: a command has nothing to send a notification with.
+            var user = await db.Users.Where(u => u.GomId == id).Select(u => u.Id).SingleAsync(ct);
+            db.AccountNotices.Add(new AccountNotice { Id = Guid.NewGuid(), UserId = user, Kind = AccountEvent.TwoStepOff, At = now });
+            await db.SaveChangesAsync(ct);
+        }
         return changed == 1 ? $"Two-step sign-in is now off for {id}." : $"{id} has no two-step sign-in on (or no such account).";
     }
 }

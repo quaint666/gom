@@ -8,17 +8,27 @@ namespace Gom.Web.Auth;
 public static class NewSession
 {
     /// <summary>Adds a new session for the user to the context; the caller saves it, then sets the cookie.</summary>
-    internal static (string Token, DateTimeOffset Expires) Start(HttpContext http, GomDbContext db, Guid userId, DateTimeOffset now, AuthOptions options)
+    internal static (string Token, DateTimeOffset Expires, Guid Id, string Device) Start(HttpContext http, GomDbContext db, Guid userId, DateTimeOffset now, AuthOptions options)
     {
         var issued = Tokens.New();
         var expires = now.AddDays(options.SessionDays);
+        var id = Guid.NewGuid();
+        var device = DeviceLabel.From(http.Request.Headers.UserAgent.ToString());
         db.Sessions.Add(new Session
         {
-            Id = Guid.NewGuid(), UserId = userId, TokenHash = issued.Hash,
-            DeviceLabel = DeviceLabel.From(http.Request.Headers.UserAgent.ToString()),
+            Id = id, UserId = userId, TokenHash = issued.Hash,
+            DeviceLabel = device,
             CreatedAt = now, LastSeenAt = now, ExpiresAt = expires,
         });
-        return (issued.Token, expires);
+        return (issued.Token, expires, id, device);
+    }
+
+    /// <summary>The live session this browser came in with, if any.</summary>
+    internal static async Task<Guid?> Held(HttpContext http, GomDbContext db, CancellationToken ct)
+    {
+        if (!http.Request.Cookies.TryGetValue(SessionCookie.Name, out var token) || string.IsNullOrEmpty(token)) return null;
+        var hash = Tokens.Hash(token);
+        return await db.Sessions.Where(s => s.TokenHash == hash && s.RevokedAt == null).Select(s => (Guid?)s.Id).SingleOrDefaultAsync(ct);
     }
 
     /// <summary>
@@ -39,22 +49,26 @@ public static class NewSession
 
     /// <summary>
     /// Makes a change to how the signed-in person signs in (<paramref name="change"/>, in one transaction with the rest): whoever
-    /// else is signed in as them is signed out, and this device stays, under a new token.
+    /// else is signed in as them is signed out, and this device stays, under a new token. The person is told (ACC-28), the devices
+    /// being signed out too.
     /// </summary>
-    internal static async Task ChangeSignIn(HttpContext http, GomDbContext db, ConnectionRegistry sockets, AuthLog log, DateTimeOffset now,
-        Func<Task> change, CancellationToken ct)
+    internal static async Task ChangeSignIn(HttpContext http, GomDbContext db, ConnectionRegistry sockets, AuthLog log, AccountNotices notices,
+        DateTimeOffset now, AccountEvent what, Func<Task> change, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
         var here = GomClaims.Session(http.User);
         var issued = Tokens.New();
+        var devices = await notices.Devices(me, here, now, ct);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await change();
         var ended = await db.Sessions.Where(s => s.UserId == me && s.Id != here && s.RevokedAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, now), ct);
         await db.Sessions.Where(s => s.Id == here).ExecuteUpdateAsync(s => s.SetProperty(x => x.TokenHash, issued.Hash), ct);
         var expires = await db.Sessions.Where(s => s.Id == here).Select(s => s.ExpiresAt).SingleAsync(ct);
+        var notice = await notices.Add(me, what, here, now, ct);
         await tx.CommitAsync(ct);
 
+        notices.Tell(notice, devices);
         sockets.CloseUser(me, here);
         if (ended > 0) log.Write("session_ended", "sign_in_changed", me);
         SessionCookie.Set(http.Response, issued.Token, expires);

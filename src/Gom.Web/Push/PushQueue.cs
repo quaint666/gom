@@ -14,11 +14,13 @@ namespace Gom.Web.Push;
 /// tell only those named (a message edited to add a mention: the others heard of it when it was sent).
 /// <paramref name="ReadOn"/>: not a message but word that the chat was read up to <paramref name="Seq"/>, for these app devices to
 /// close its notification (NOT-19).
+/// <paramref name="Account"/>: not a message but word about the person's own account, with where to send it.
 /// <paramref name="Friend"/>: not a message but a friend request or its acceptance (the sender is who asked or who accepted), told to <paramref name="Told"/>.
 /// </summary>
 public sealed record PushJob(Guid ConversationId, long Seq, Guid SenderId, string SenderName, int Images, int Files, bool Sticker = false,
     string Text = "", Guid MessageId = default, bool Recalled = false, bool JoinRequest = false, int Videos = 0, bool Contact = false, bool MissedCall = false, bool VideoCall = false,
-    IReadOnlyList<Guid>? Mentioned = null, bool MentionsAll = false, bool OnlyMentioned = false, FriendEvent Friend = FriendEvent.None, Guid Told = default, IReadOnlyList<Guid>? ReadOn = null)
+    IReadOnlyList<Guid>? Mentioned = null, bool MentionsAll = false, bool OnlyMentioned = false, FriendEvent Friend = FriendEvent.None, Guid Told = default, IReadOnlyList<Guid>? ReadOn = null,
+    AccountPush? Account = null)
 {
     /// <summary>How this message names the person told: by name, by "@all", or not at all.</summary>
     public Mention MentionOf(Guid person) =>
@@ -36,6 +38,12 @@ public sealed record PushJob(Guid ConversationId, long Seq, Guid SenderId, strin
             Videos: files.Count(a => a.Kind == "video"), Mentioned: message.Mentions, MentionsAll: message.MentionsAll);
     }
 }
+
+/// <summary>Something that happened to an account, and the devices that were signed in to hear of it (<see cref="Auth.AccountNotices"/>).</summary>
+public sealed record AccountPush(Guid Notice, Data.AccountEvent Kind, string Device, DateTimeOffset At, AccountDevices Devices);
+public sealed record AccountDevices(string Language, IReadOnlyList<AccountBrowser> Browsers, IReadOnlyList<AccountApp> Apps);
+public sealed record AccountBrowser(Guid Id, string Endpoint, byte[] P256dh, byte[] Auth);
+public sealed record AccountApp(Guid Id, string Token);
 
 /// <summary>Which friend notice a job is: none (it is a message), a request to the person asked, or the acceptance told to the one who asked.</summary>
 public enum FriendEvent { None, Request, Accepted }

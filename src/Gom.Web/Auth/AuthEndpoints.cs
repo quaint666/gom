@@ -70,7 +70,7 @@ public static class AuthEndpoints
 
     private static async Task<IResult> SignIn(
         SignInRequest request, HttpContext http, GomDbContext db, PasswordService passwords, SignInThrottle throttle, TwoStepKeys keys,
-        HashLimiter limiter, ConnectionRegistry sockets, AuthLog log, TimeProvider clock, Microsoft.Extensions.Options.IOptions<AuthOptions> options, CancellationToken ct)
+        HashLimiter limiter, ConnectionRegistry sockets, AuthLog log, AccountNotices notices, TimeProvider clock, Microsoft.Extensions.Options.IOptions<AuthOptions> options, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(request.GomId) || string.IsNullOrEmpty(request.Password))
             return Results.BadRequest(new { error = "missing_fields" });
@@ -127,6 +127,7 @@ public static class AuthEndpoints
         await db.SaveChangesAsync(ct);
         log.Write("sign_in", "ok", user.Id, user.TwoStepKey is null ? "password" : AuthLog.With(request.Code));
         await NewSession.EndHeld(http, db, sockets, log, now, ct);
+        await notices.SignedIn(user.Id, started.Id, started.Device, now, ct);
         await DeviceCookie.Remember(http, db, user.Id, now, ct);
 
         SessionCookie.Set(http.Response, started.Token, started.Expires);
@@ -169,6 +170,19 @@ public static class AuthEndpoints
         return Results.Ok(rows);
     }
 
+    /// <summary>Ends one of the person's sessions and removes its encryption device; false when it was not live.</summary>
+    internal static async Task<bool> End(GomDbContext db, Guid user, Guid session, DateTimeOffset now, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await Locks.Person(db, user, ct);
+        var ended = await db.Sessions.Where(s => s.Id == session && s.UserId == user && s.RevokedAt == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, now), ct);
+        if (ended == 0) return false;
+        await RemoveDevices(db, session, now, ct);
+        await tx.CommitAsync(ct);
+        return true;
+    }
+
     public sealed record EndSessionRequest(string? Password);
 
     // Ending another device needs the password, so a session left open or stolen cannot throw the person out of the rest. Ending the
@@ -183,16 +197,7 @@ public static class AuthEndpoints
             if (string.IsNullOrEmpty(request?.Password)) return Results.BadRequest(new { error = "missing_fields" });
             if (await MyPassword.Check(http, db, passwords, limiter, throttle, clock, request.Password, ct) is { } refused) return refused;
         }
-        var now = clock.GetUtcNow();
-        await using (var tx = await db.Database.BeginTransactionAsync(ct))
-        {
-            await Locks.Person(db, me, ct);
-            var ended = await db.Sessions.Where(s => s.Id == id && s.UserId == me && s.RevokedAt == null)
-                .ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, now), ct);
-            if (ended == 0) return Results.NotFound();
-            await RemoveDevices(db, id, now, ct);
-            await tx.CommitAsync(ct);
-        }
+        if (!await End(db, me, id, clock.GetUtcNow(), ct)) return Results.NotFound();
         sockets.CloseSession(id);
         log.Write("session_ended", "ended_in_settings", me);
         if (id == GomClaims.Session(http.User)) SessionCookie.Clear(http.Response);

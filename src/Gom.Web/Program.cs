@@ -171,6 +171,7 @@ builder.Services.AddAuthorization(o =>
 builder.Services.AddSingleton(sp => builder.Configuration.GetSection("Owner").Get<OwnerOptions>() ?? new OwnerOptions());
 builder.Services.AddSingleton<OwnerSeeder>();
 builder.Services.AddSingleton<Gom.Web.Auth.AuthLog>();
+builder.Services.AddScoped<Gom.Web.Auth.AccountNotices>();
 // Two-step keys are kept sealed: the app does not start without TwoStep__EncryptionKey (Auth/TwoStepKeys.cs).
 builder.Services.AddSingleton(_ => TwoStepKeys.Parse(builder.Configuration["TwoStep:EncryptionKey"]));
 builder.Services.AddHostedService<TwoStepKeysStartup>();
@@ -190,7 +191,7 @@ if (args.Contains("--two-step-off"))
 {
     await using var scope = app.Services.CreateAsyncScope();
     var gomIdArg = args.SkipWhile(a => a != "--two-step-off").Skip(1).FirstOrDefault();
-    Console.WriteLine(await TwoStepEndpoints.TurnOffFromCommand(scope.ServiceProvider.GetRequiredService<GomDbContext>(), gomIdArg, CancellationToken.None));
+    Console.WriteLine(await TwoStepEndpoints.TurnOffFromCommand(scope.ServiceProvider.GetRequiredService<GomDbContext>(), gomIdArg, scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow(), CancellationToken.None));
     return;
 }
 
@@ -251,6 +252,7 @@ app.MapContact();
 app.MapCalls();
 app.MapAccount();
 app.MapTwoStep();
+app.MapAccountNotices();
 if (app.Services.GetRequiredService<IOptions<Gom.Web.Keys.EncryptionOptions>>().Value.Enabled) Gom.Web.Keys.KeyEndpoints.MapKeys(app);
 app.MapDisappearing();
 app.MapStickerPacks();

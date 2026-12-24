@@ -131,7 +131,7 @@ public static class LinkEndpoints
             .Select(u => new { gomId = u.GomId, displayName = u.DisplayName, isOwner = u.IsOwner, disabled = u.DisabledAt != null, deleted = u.DeletedAt != null, createdAt = u.CreatedAt })
             .ToListAsync(ct));
 
-    private static async Task<IResult> CreateReset(string gomId, ResetLinkRequest? request, HttpContext http, GomDbContext db, TimeProvider clock, IOptions<AuthOptions> options, AuthLog log, CancellationToken ct)
+    private static async Task<IResult> CreateReset(string gomId, ResetLinkRequest? request, HttpContext http, GomDbContext db, TimeProvider clock, IOptions<AuthOptions> options, AuthLog log, AccountNotices notices, CancellationToken ct)
     {
         var id = gomId.Trim().ToLowerInvariant();
         var target = await db.Users.Usable().Where(u => u.GomId == id).Select(u => new { u.Id }).SingleOrDefaultAsync(ct);
@@ -152,6 +152,9 @@ public static class LinkEndpoints
         db.Links.Add(link);
         await db.SaveChangesAsync(ct);
         log.Write("reset_link_made", "ok", target.Id);
+        var maker = GomClaims.Session(http.User);
+        var devices = await notices.Devices(target.Id, maker, now, ct);
+        notices.Tell(await notices.Add(target.Id, AccountEvent.ResetLink, maker, now, ct), devices);
         return Results.Ok(new { token = issued.Token, path = "/reset/" + issued.Token, expiresAt = link.ExpiresAt });
     }
 
@@ -243,7 +246,7 @@ public static class LinkEndpoints
 
     private static async Task<IResult> Reset(string token, ResetRequest request, HttpContext http, GomDbContext db, PasswordService passwords,
         HashLimiter limiter, SignInThrottle throttle, ConnectionRegistry sockets, TwoStepKeys keys, TimeProvider clock, IOptions<AuthOptions> options,
-        AuthLog log, CancellationToken ct)
+        AuthLog log, AccountNotices notices, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
         var found = await FindReset(db, token, now).SingleOrDefaultAsync(ct);
@@ -281,9 +284,12 @@ public static class LinkEndpoints
             }
             backup = taken.NextBackup;
         }
+        // Read before they are signed out, so they can still be told; this browser's own session is the one being replaced.
+        var devices = await notices.Devices(found.UserId, await NewSession.Held(http, db, ct), now, ct);
         await db.Users.Where(u => u.Id == found.UserId).ExecuteUpdateAsync(s => s.SetProperty(u => u.PasswordHash, hash.Value.Hash), ct);
+        var turnedOff = false;
         if (!found.KeepsTwoStep)   // the owner chose so, for someone who lost the phone and the backup code; or it was never on
-            await db.Users.Where(u => u.Id == found.UserId).ExecuteUpdateAsync(s => s.SetProperty(u => u.TwoStepKey, (byte[]?)null)
+            turnedOff = 0 < await db.Users.Where(u => u.Id == found.UserId && u.TwoStepKey != null).ExecuteUpdateAsync(s => s.SetProperty(u => u.TwoStepKey, (byte[]?)null)
                 .SetProperty(u => u.TwoStepLastStep, 0L).SetProperty(u => u.TwoStepBackupHash, (byte[]?)null), ct);
         // Whoever held the old password, on whatever device, is signed out.
         await db.Sessions.Where(s => s.UserId == found.UserId && s.RevokedAt == null).ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, now), ct);
@@ -292,7 +298,10 @@ public static class LinkEndpoints
         // The owner's link is the way back in: every count for the account starts again, in this transaction, so a lost
         // connection cannot spend the link and leave sign-in closed.
         await db.SignInCounts.Where(c => c.GomId == found.GomId).ExecuteDeleteAsync(ct);
+        var told = new List<AccountNotice> { await notices.Add(found.UserId, AccountEvent.PasswordReset, started.Id, now, ct) };
+        if (turnedOff) told.Add(await notices.Add(found.UserId, AccountEvent.TwoStepOff, started.Id, now, ct));
         await tx.CommitAsync(ct);
+        foreach (var notice in told) notices.Tell(notice, devices);
 
         sockets.CloseUser(found.UserId);
         log.Write("password_reset", "ok", found.UserId, "reset_link");

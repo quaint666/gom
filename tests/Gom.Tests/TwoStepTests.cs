@@ -216,9 +216,9 @@ public class TwoStepTests(AppFixture app) : IClassFixture<AppFixture>
         var (user, _, _) = await WithTwoStep();
         await using var db = app.Db.NewContext();
 
-        Assert.Equal($"Two-step sign-in is now off for {user.GomId}.", await TwoStepEndpoints.TurnOffFromCommand(db, user.GomId.ToUpperInvariant(), CancellationToken.None));
+        Assert.Equal($"Two-step sign-in is now off for {user.GomId}.", await TwoStepEndpoints.TurnOffFromCommand(db, user.GomId.ToUpperInvariant(), app.Clock.Now, CancellationToken.None));
         Assert.False(await IsOn(user.Id));
-        Assert.Equal($"{user.GomId} has no two-step sign-in on (or no such account).", await TwoStepEndpoints.TurnOffFromCommand(db, user.GomId, CancellationToken.None));
-        Assert.Equal("Usage: --two-step-off <gomId>", await TwoStepEndpoints.TurnOffFromCommand(db, null, CancellationToken.None));
+        Assert.Equal($"{user.GomId} has no two-step sign-in on (or no such account).", await TwoStepEndpoints.TurnOffFromCommand(db, user.GomId, app.Clock.Now, CancellationToken.None));
+        Assert.Equal("Usage: --two-step-off <gomId>", await TwoStepEndpoints.TurnOffFromCommand(db, null, app.Clock.Now, CancellationToken.None));
     }
 }

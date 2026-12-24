@@ -73,6 +73,7 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
         var db = scope.ServiceProvider.GetRequiredService<GomDbContext>();
         var now = clock.GetUtcNow();
         if (job.JoinRequest || job.Contact) { await TellOwnerAsync(db, sends, job, now, ct); return; }
+        if (job.Account is { } about) { await TellAccountAsync(sends, about, now, ct); return; }
         if (job.ReadOn is { } apps) { await TellReadAsync(db, sends, job, apps, ct); return; }
         if (job.MissedCall) { await TellMissedAsync(db, sends, job, now, ct); return; }
         if (job.Friend != FriendEvent.None) { await TellFriendAsync(db, sends, job, now, ct); return; }
@@ -181,6 +182,26 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
             var title = d.Level == PushLevel.Nothing ? "Gom" : job.SenderName;
             await SendAsync(sends, d.Id, d.Endpoint, d.P256dh, d.Auth, new { c = job.ConversationId, m = job.MessageId, title, body = job.VideoCall ? say.MissedVideoCall : say.MissedCall, recalled = false }, "high", topic, now, ct);
         }
+    }
+
+    /// <summary>
+    /// Something about the person's own account. A browser gets the words and the time (which it writes in its own time zone); an
+    /// app gets the kind, the notice and the time, never a device's name (NOT-11), and words it itself.
+    /// </summary>
+    private async Task TellAccountAsync(List<Task> sends, AccountPush about, DateTimeOffset now, CancellationToken ct)
+    {
+        var at = about.At.ToString("O", System.Globalization.CultureInfo.InvariantCulture);
+        if (account.Enabled)
+        {
+            var data = new Dictionary<string, string> { ["t"] = "account", ["kind"] = Auth.AccountNotices.Name(about.Kind), ["n"] = about.Notice.ToString(), ["at"] = at };
+            foreach (var app in about.Devices.Apps)
+                await _lanes.Add(sends, app.Id, () => SendAppAsync(app.Id, app.Token, data, high: true, ct), ct);
+        }
+        if (!_o.Enabled) return;
+        var body = Auth.AccountNotices.Words(ServerText.For(about.Devices.Language), about.Kind, about.Device);
+        var topic = Base64Url.EncodeToString(about.Notice.ToByteArray());   // its own: no later one takes its place
+        foreach (var d in about.Devices.Browsers)
+            await SendAsync(sends, d.Id, d.Endpoint, d.P256dh, d.Auth, new { c = "", title = "Gom", body, at, open = "" }, "high", topic, now, ct);
     }
 
     /// <summary>
