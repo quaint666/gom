@@ -266,3 +266,14 @@ describe('app: the server side of its registration', () => {
     expect(f.of('disable')).toHaveLength(1);
   });
 });
+
+describe('the camera in the app', () => {
+  it('E2E-30: only an app that says it gives the page its camera is taken to do so', () => {
+    for (const [said, expected] of [[{}, false], [{ scan: true }, true]] as const) {
+      const port = { postMessage: () => undefined, onmessage: null as ((e: { data: unknown }) => void) | null };
+      const pusher = createAppPusher(port, window, 0);
+      port.onmessage!({ data: JSON.stringify(hello(said)) });
+      expect(pusher.scans()).toBe(expected);
+    }
+  });
+});

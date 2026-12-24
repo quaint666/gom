@@ -23,7 +23,7 @@ COPY src/Gom.Web/Scripts ./Scripts
 COPY src/Gom.Web/Styles ./Styles
 COPY src/Gom.Web/wwwroot/theme-init.js ./wwwroot/
 # The check fails the build if nothing came out.
-RUN npm run build -- --release && [ -s wwwroot/js/main.js ] && [ -s wwwroot/js/video.js ] && [ -s wwwroot/js/keys.js ] && [ -s wwwroot/js/legal.js ] && [ -s wwwroot/assets.json ]
+RUN npm run build -- --release && [ -s wwwroot/js/main.js ] && [ -s wwwroot/js/video.js ] && [ -s wwwroot/js/keys.js ] && [ -s wwwroot/js/link.js ] && [ -s wwwroot/js/legal.js ] && [ -s wwwroot/assets.json ]
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0.405-alpine3.24@sha256:044eb0d119adb0b9f8a2a9ad039742d61aa70ff17a8e9d67648464250da0193e AS restore
 

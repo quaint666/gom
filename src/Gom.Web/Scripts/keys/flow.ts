@@ -151,6 +151,12 @@ export async function restore({ api, store }: KeyDeps, userId: string, typed: st
   if (opened === null) return 'wrong';
   // The server's account key is what friends will compare: it must be the one this backup holds.
   if (accountKey !== toBase64(publicOf(opened.accountSecret))) return { ok: false, status: 409, error: 'keys_changed' };
+  return adopt({ api, store }, userId, accountKey, opened);
+}
+
+/** This device takes the person's keys, however it got them: its own device key, certified, kept and joined. */
+export async function adopt({ api, store }: { api: Pick<Api, 'joinDevice'>; store: KeyStore }, userId: string, accountKey: string,
+  opened: { accountSecret: Identity['accountSecret']; backupKey: Identity['backupKey'] }): Promise<'done' | Failure> {
   const identity: Identity = { ...newIdentity(), ...opened, accountPublic: fromBase64(accountKey) };
   // Kept before it is sent: if the answer is lost, the next start joins with these same keys.
   await store.save({ userId, identity });

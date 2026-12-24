@@ -37,7 +37,7 @@ const retiredLines = [
 ];
 /** Named in comments and rightly not tracked: what the build writes, a library, and a file kept out of the repository. */
 const notSource = new Set([
-  'wwwroot/css/gom.css', 'gom.css', 'wwwroot/js/main.js', 'keys.js', 'video.js', 'legal.js', 'wwwroot/assets.json', 'org.json', 'google-services.json',
+  'wwwroot/css/gom.css', 'gom.css', 'wwwroot/js/main.js', 'keys.js', 'link.js', 'video.js', 'legal.js', 'wwwroot/assets.json', 'org.json', 'google-services.json',
 ]);
 /** Made-up values that only look private. */
 const madeUp = new Set([
