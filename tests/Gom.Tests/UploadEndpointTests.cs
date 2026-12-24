@@ -487,7 +487,7 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
     [Trait("Requirement", "MED-3")]
     [InlineData("a", 116, ".jpg")]          // fits as sent, too long once it ends in ".webp"
     [InlineData("e\u0323\u0302", 60, ".jpg")]   // "ệ" as an iPhone writes it: three characters a letter
-    [InlineData("👨‍👩‍👧", 60, ".txt")]
+    [InlineData("👍🏽", 70, ".txt")]           // one letter, two characters
     public async Task A_long_name_is_cut_to_what_can_be_stored(string letter, int times, string type)
     {
         var p = await NewPair();

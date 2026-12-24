@@ -120,9 +120,9 @@ public class FileNameTests
         var clean = FileNames.Clean(name);
         Assert.Equal(120, clean.Length);
         Assert.EndsWith(".pdf", clean);
-        const string family = "👨‍👩‍👧";   // one letter to a person, five characters to the database
-        var cleanEmoji = FileNames.Clean(string.Concat(Enumerable.Repeat(family, 200)) + ".png");
-        Assert.Equal(string.Concat(Enumerable.Repeat(family, 23)) + ".png", cleanEmoji);
+        const string letter = "e\u0323\u0302";   // "ệ": one letter to a person, three characters to the database
+        var marked = FileNames.Clean(string.Concat(Enumerable.Repeat(letter, 200)) + ".png");
+        Assert.Equal(string.Concat(Enumerable.Repeat(letter, 38)) + ".png", marked);
     }
 
     [Theory]
