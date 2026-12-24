@@ -41,13 +41,7 @@ public class DeploymentTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Empty(offenders);
     }
 
-    private static string RepoRoot()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Gom.slnx"))) dir = dir.Parent;
-        Assert.NotNull(dir);
-        return dir.FullName;
-    }
+    private static string RepoRoot() => Repo.Root();
 
     /// <summary>
     /// The hidden time text in a message is positioned absolutely. Without a positioned scroller around it the page itself grows and scrolls

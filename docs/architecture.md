@@ -197,7 +197,7 @@ What each part is for, and the file that shows it:
   Bytes go through `IBlobStore`. Limits are settings (`docs/configuration.md`).
 - **Notifications** (`Push/`). After a send commits, a job goes on a bounded queue (512); `PushSender` works through it off the
   request path. Section 5.3 follows one.
-- **Encryption's keys** (`Keys/`, off unless `Encryption__Enabled`; `encryption.md`). Three tables: `account_keys` (the public half
+- **Encryption's keys** (`Keys/`, off unless `Encryption__Enabled`; `encryption.md`). Its tables: `account_keys` (the public half
   of each person's account key), `devices` (each browser or app that holds the keys, its certificate and its session) and
   `key_backups` (what a new device needs, sealed on the person's own devices; the server cannot open it). The server checks sizes and
   whose they are, never signatures. Every write holds the person's lock and looks at the session again. Ending a session removes its
@@ -287,7 +287,7 @@ flowchart TB
   (`CallSocket.kt`) and uses the web view's cookie, so there is no second sign-in (`CallServer.kt`).
 - Calls on the web page itself use the same server steps through `Scripts/calls/`, with the browser's own WebRTC; they work only
   while a Gom page is open.
-- A page on a phone held sideways shows their shared screen at full height with a panel beside it (`Scripts/calls/sidepanel.ts`);
+- A page on a phone held sideways shows their shared screen at full height with a panel beside it (`Scripts/calls/sidepanel.tsx`);
   upright, a button turns the phone where the browser can lock the orientation (`turn.ts`).
 
 ## 5. Four journeys
@@ -466,7 +466,7 @@ An offer or answer is taken only if it describes one stream and that stream is s
 Android app before its WebRTC reads it: the app's WebRTC build lags Chrome's fixes, and has no browser sandbox around it.
 
 Where: `Chat/CallEndpoints.cs`, `CallRecords.cs`, `CallRelay.cs`, `CallSweeper.cs`, `Chat/Turn.cs`, `Push/CallPusher.cs`, `Scripts/calls/`,
-`android/.../calls/`.
+`android/app/src/main/kotlin/io/github/quaint666/gom/calls/`.
 - Every step is a REST request (the same rule as sending), and reaches the other side as a socket frame. The server decides
   which answer wins. Each offer and answer carries all its addresses (no trickle ICE), so a device gets its relay login before it
   builds either.
@@ -640,8 +640,8 @@ never edited. The text below is the first choice (2026-11-24, then with lit-html
 
 Chosen first: TypeScript with lit-html, esbuild into one `main.js`, one shell HTML per route, tested with vitest and jsdom. Why
 (decisions of 2026-11-24): the same stack as Bloomy and Peekbox; plain `tsc` output cannot resolve `import 'lit-html'` in a
-browser without an import map, and one bundle is the smallest fix. Costs: the page code is large (`Scripts/pages/chat.ts` was about 3,300 lines; since the split of 2026-12-08 it is about 1,400 and
-the rest is in 27 modules under `Scripts/chat/`, each a `createX(page)` with private state), and there is no framework to lean on.
+browser without an import map, and one bundle is the smallest fix. Costs: the page code is large (the chat page was about 3,300 lines before the split of 2026-12-08;
+most of it is now in the modules under `Scripts/chat/`, each a `createX(page)` with private state), and there is no framework to lean on.
 
 The look (3.0.0) has one source: `Styles/00-tokens.css` holds every colour as a `light-dark()` pair, one block for each of the five
 colour pairs (Ngọc, Lá, Trời, Mận, Nghệ), a `--black-*` set for pure black and `--lift` for how deep dark is; the other stylesheets
