@@ -42,7 +42,7 @@ public static class Pages
 
     /// <summary>
     /// The parts of Settings, each at /settings/{code} (a phone shows one at a time, a wide screen the menu beside it); the owner's two
-    /// are only for the owner, whose API checks it again. Scripts/pages/settings.ts lists the same codes; a test keeps them together.
+    /// are only for the owner, whose API checks it again. Scripts/pages/settings.tsx lists the same codes; a test keeps them together.
     /// </summary>
     public static readonly IReadOnlyList<string> SettingsSections = ["profile", "notifications", "appearance", "mystickers", "privacy", "account", "encryption", "invites", "requests", "members", "stickers", "contact", "storage"];
 

@@ -24,7 +24,7 @@ public class DeploymentTests(AppFixture app) : IClassFixture<AppFixture>
 
     /// <summary>
     /// The page policy is <c>style-src 'self'</c>: a style attribute is refused, also the one a template writes on its first draw.
-    /// Styles that depend on a value go through the style object after drawing (see placeMenu in chat.ts).
+    /// Styles that depend on a value go through the style object after drawing (see placeMenu in menu.ts).
     /// </summary>
     [Fact]
     [Trait("Requirement", "SEC-8")]
@@ -41,13 +41,7 @@ public class DeploymentTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Empty(offenders);
     }
 
-    private static string RepoRoot()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Gom.slnx"))) dir = dir.Parent;
-        Assert.NotNull(dir);
-        return dir.FullName;
-    }
+    private static string RepoRoot() => Repo.Root();
 
     /// <summary>
     /// The hidden time text in a message is positioned absolutely. Without a positioned scroller around it the page itself grows and scrolls

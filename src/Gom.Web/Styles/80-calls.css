@@ -148,7 +148,7 @@ body:has(.call-bar) .chat { inset-block-start: calc(48px + env(safe-area-inset-t
   /* The tiles stand higher for the button: a wide screen goes to the top of its stage, clear of them. A tall one fills it either way. */
   .call-box[data-screen]:has(.call-turn):has(.call-self) .call-picture { object-position: 50% 0; }
 }
-/* The call floating over other programs (`calls/float.ts`): their picture, yours in the corner, and a row of small buttons. */
+/* The call floating over other programs (`calls/float.tsx`): their picture, yours in the corner, and a row of small buttons. */
 .call-float { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px; overflow: hidden; text-align: center; background: var(--black); color: var(--on-btn); }
 .call-float .call-picture.screen { object-fit: contain; }
 .call-float .call-who { gap: 2px; margin: 0; max-inline-size: 60%; }

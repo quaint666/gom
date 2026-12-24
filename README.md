@@ -76,23 +76,24 @@ Then open http://127.0.0.1:5080 and sign in. Uploads, notifications, calls and e
 
 | To learn | Read |
 |---|---|
-| How it fits together (diagrams), and why | `docs/architecture.md` |
-| Every setting, by area | `docs/configuration.md` |
-| Running it on a server (proxies, limits, backups) | `docs/operations.md` |
-| Building the Android app | `docs/android.md` |
-| Getting, building and understanding the Linux app | `docs/desktop.md` |
-| How end-to-end encryption is planned (not built yet) | `docs/encryption.md` |
-| What a tester should try on the current release | `docs/testing.md` |
-| How voice calls work, and why | `docs/voice-calls.md` |
-| The version number, how a release is made, what each brought | `docs/releases.md` |
-| What was decided, and why | `docs/decisions.md` |
-| What building Gom taught, for the next project | `docs/lessons.md` |
-| Where things stand and what comes next | `docs/next-session.md` |
-| How testers join | `docs/testers.md` |
-| The prompt for a whole-repository review | `docs/repo-review.md` |
-| The 3.0.0 look (what it is and why) | `docs/redesign.md` |
-| The design rules, and the mockups of the look before 3.0.0 | `design/` |
-| How to contribute, and how to report a security hole | `CONTRIBUTING.md`, `SECURITY.md` |
+| How it fits together (diagrams), and why | [`docs/architecture.md`](docs/architecture.md) |
+| What Gom must and must not do, one line each with an ID | [`docs/requirements.md`](docs/requirements.md) |
+| Every setting, by area | [`docs/configuration.md`](docs/configuration.md) |
+| Running it on a server (proxies, limits, backups) | [`docs/operations.md`](docs/operations.md) |
+| Building the Android app | [`docs/android.md`](docs/android.md) |
+| Getting, building and understanding the Linux app | [`docs/desktop.md`](docs/desktop.md) |
+| How end-to-end encryption is planned (not built yet) | [`docs/encryption.md`](docs/encryption.md) |
+| What a tester should try on the current release | [`docs/testing.md`](docs/testing.md) |
+| How voice calls work, and why | [`docs/voice-calls.md`](docs/voice-calls.md) |
+| The version number, how a release is made, what each brought | [`docs/releases.md`](docs/releases.md) |
+| What was decided, and why | [`docs/decisions.md`](docs/decisions.md) |
+| What building Gom taught, for the next project | [`docs/lessons.md`](docs/lessons.md) |
+| Where things stand and what comes next | [`docs/next-session.md`](docs/next-session.md) |
+| How testers join | [`docs/testers.md`](docs/testers.md) |
+| The prompt for a whole-repository review | [`docs/repo-review.md`](docs/repo-review.md) |
+| The 3.0.0 look (what it is and why) | [`docs/redesign.md`](docs/redesign.md) |
+| The design rules, and the mockups of the look before 3.0.0 | [`design/`](design/) |
+| How to contribute, and how to report a security hole | [`CONTRIBUTING.md`](CONTRIBUTING.md), [`SECURITY.md`](SECURITY.md) |
 
 ## Licence
 

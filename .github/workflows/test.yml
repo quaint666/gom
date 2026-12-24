@@ -45,6 +45,8 @@ jobs:
         run: npx playwright install --with-deps chromium firefox webkit && npm run test:browser
       - name: Tests and requirements agree
         run: node tools/check-requirements.mjs
+      - name: What the docs point at is there
+        run: node tools/check-docs.mjs
       - name: Bundle builds
         working-directory: src/Gom.Web
         run: npm run build

@@ -14,7 +14,7 @@ has seen yet. Claims are marked **[verified]** (seen in the code or real output)
   Added the same day: `main`'s image is scanned every week (#624; run once by hand, passed), and the images CI only runs are
   pinned where Dependabot reads them (#625; its first run read them) **[verified]**. Production was released at `2ae20d914632`
   the same day, with `PROD_TAG` and `PROD_APP_DIGEST` set to it **[stated: the deploy side; the variables verified]**.
-- **The pages are all Preact** (2026-12-17); lit-html is gone. H had it on staging and then production, and tried on real devices the typing,
+- **The pages are all Preact** (2026-12-17). H had it on staging and then production, and tried on real devices the typing,
   reading, touch, media, call and group checks of the move; all held **[stated: H, 2026-12-17]**.
 - **`docs/requirements.md`** says what Gom must and must not do; a test that checks a line carries its ID. Many built lines have no test yet
   (`node tools/check-requirements.mjs` lists them). ACC-15 and CON-3 are marked `[assumed]` and wait for H.

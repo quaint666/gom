@@ -7,7 +7,7 @@ import { say } from '../say.js';
 
 /**
  * The owner's parts of Settings, each a page of its own at /settings/{code} (H: one long page made the lists hard to read and easy to
- * press wrong). Storage is the sixth (storage.ts). Pages.cs and settings.ts list the same codes.
+ * press wrong). Storage is the sixth (storage.tsx). Pages.cs and settings/sections.ts list the same codes.
  */
 export const OWNER_PARTS = ['invites', 'requests', 'members', 'stickers', 'contact'] as const;
 export type OwnerPart = typeof OWNER_PARTS[number];

@@ -23,7 +23,7 @@ export interface DetailsContext {
   view(conversation: string, attachment: string): void;
   /** The viewer's pictures changed under it. */
   picturesChanged(conversation: string): void;
-  /** What is inside the panel (`infopane.ts`). */
+  /** What is inside the panel (`infopane.tsx`). */
   pane(c: Conversation): ComponentChildren;
   closeInfoPage(): void;
   back(): void;

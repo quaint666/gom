@@ -5,7 +5,7 @@ import org.json.JSONException
 import org.json.JSONObject
 
 /**
- * The call protocol as the server speaks it (`Chat/CallEndpoints.cs`) and as the page's calls use it (`Scripts/calls/call.ts`): the
+ * The call protocol as the server speaks it (`Chat/CallEndpoints.cs`) and as the page's calls use it (`Scripts/calls/call.tsx`): the
  * same version and timings, which a unit test checks against the page's (`ProtocolTest`), so the app and a browser behave alike.
  */
 object CallProtocol {
@@ -36,7 +36,7 @@ object CallProtocol {
     const val SOUND_SHARING_BITRATE = 96_000
     /** The longer side of what is captured of this phone's screen. */
     const val SCREEN_LONG_SIDE = 1920
-    /** How many times bigger than whole a shared screen is pinched to (`ZOOM_MAX` in `Scripts/zoom.ts`). */
+    /** How many times bigger than whole a shared screen is pinched to (`ZOOM_MAX` in `Scripts/zoom.tsx`). */
     const val SCREEN_ZOOM_MAX = 4
     /** How long the "ended" screen stays (`ENDED_MS`). */
     const val ENDED_MS = 2_500L

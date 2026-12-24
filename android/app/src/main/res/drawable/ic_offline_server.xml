@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The "server not answering" icon of the offline screen: Scripts/icons.ts's clock, drawn as the page draws it (stroke 1.8, round ends). -->
+<!-- The "server not answering" icon of the offline screen: Scripts/view/icons.tsx's clock, drawn as the page draws it (stroke 1.8, round ends). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="34dp"
     android:height="34dp"
