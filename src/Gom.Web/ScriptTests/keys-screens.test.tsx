@@ -15,7 +15,7 @@ function open(s = server(), b = browser(), extra: { inApp?: boolean; store?: Enc
   const mount = vi.fn((el: HTMLElement, _keysMissing?: () => void) => { el.textContent = 'chats'; });
   const go = vi.fn();
   const openChats = vi.fn();
-  gateChats(root, { store: extra.store ?? b.store, load: () => Promise.resolve(flow), inApp: extra.inApp ?? false, showing: extra.showing, open: openChats }, api, go, mount);
+  gateChats(root, { store: extra.store ?? b.store, load: () => Promise.resolve(flow), inApp: extra.inApp ?? false, loadLink: () => Promise.reject(new Error('unused')), showing: extra.showing, open: openChats }, api, go, mount);
   return { root, api, mount, go, s, b, openChats };
 }
 

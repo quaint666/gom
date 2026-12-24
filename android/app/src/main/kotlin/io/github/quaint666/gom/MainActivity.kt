@@ -111,6 +111,15 @@ class MainActivity : ComponentActivity() {
         if (granted) request?.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) else request?.deny()
     }
 
+    /** The page's request for the camera (scanning a linking code), waiting for Android's question. */
+    private var cameraRequest: PermissionRequest? = null
+
+    private val askCameraForPage = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val request = cameraRequest
+        cameraRequest = null
+        if (granted) request?.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) else request?.deny()
+    }
+
     private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         Registration.markAsked(this)
         if (granted) register() else bridge.send(ToPage.denied)
@@ -333,9 +342,16 @@ class MainActivity : ComponentActivity() {
         }
 
         web.webChromeClient = object : WebChromeClient() {
-            // The page asks for the microphone (to record a voice message): granted only to Gom's own pages, and after Android's own
-            // question, as a browser asks; anything else a page asks for is refused.
+            // The page asks for the microphone (to record a voice message) or the camera (to scan a linking code): granted only to
+            // Gom's own pages, one at a time, and after Android's own question, as a browser asks; anything else is refused.
             override fun onPermissionRequest(request: PermissionRequest) {
+                if (origins.mayUseCamera(request.origin.toString(), request.resources.toList())) {
+                    if (CallService.hasCamera(this@MainActivity)) { request.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE)); return }
+                    cameraRequest?.deny()
+                    cameraRequest = request
+                    askCameraForPage.launch(Manifest.permission.CAMERA)
+                    return
+                }
                 if (!origins.mayUseMicrophone(request.origin.toString(), request.resources.toList())) { request.deny(); return }
                 if (CallService.hasMic(this@MainActivity)) { request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE)); return }
                 micRequest?.deny()

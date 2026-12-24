@@ -120,7 +120,7 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
     private static async Task<JsonElement> LimitsOf(HttpClient client, string path)
     {
         var html = await (await client.GetAsync(path)).Content.ReadAsStringAsync();
-        var attribute = Regex.Match(html, "<body data-page=\"[a-z]+\" data-limits=\"([^\"]*)\" data-operator=\"[^\"]*\" data-source=\"[^\"]*\" data-proxy=\"[^\"]*\" data-backup-days=\"[^\"]*\" data-version=\"\\d+\\.\\d+\\.\\d+\" data-video-script=\"/js/video(\\.[0-9a-f]{10})?\\.js\" data-keys-script=\"/js/keys(\\.[0-9a-f]{10})?\\.js\">");
+        var attribute = Regex.Match(html, "<body data-page=\"[a-z]+\" data-limits=\"([^\"]*)\" data-operator=\"[^\"]*\" data-source=\"[^\"]*\" data-proxy=\"[^\"]*\" data-backup-days=\"[^\"]*\" data-version=\"\\d+\\.\\d+\\.\\d+\" data-video-script=\"/js/video(\\.[0-9a-f]{10})?\\.js\" data-keys-script=\"/js/keys(\\.[0-9a-f]{10})?\\.js\" data-link-script=\"/js/link(\\.[0-9a-f]{10})?\\.js\">");
         Assert.True(attribute.Success);   // the video converter's address, fingerprinted when the build made a copy
         return JsonDocument.Parse(WebUtility.HtmlDecode(attribute.Groups[1].Value)).RootElement.Clone();
     }

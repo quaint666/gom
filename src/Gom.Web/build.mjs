@@ -14,16 +14,17 @@ import { gzipSync } from 'node:zlib';
 import { build, context, transform } from 'esbuild';
 
 // video.js (the video converter) is its own file: a page loads it only when a video is picked. keys.js (encryption's keys, with the
-// signing library) is loaded only where encryption is switched on.
+// signing library) is loaded only where encryption is switched on; link.js (linking a device by QR code, with the sealing and QR
+// libraries) only when a code is to be shown or scanned.
 const SHEET = 'wwwroot/css/gom.css';
-const FILES = ['wwwroot/js/main.js', 'wwwroot/js/video.js', 'wwwroot/js/keys.js', SHEET, 'wwwroot/theme-init.js'];
+const FILES = ['wwwroot/js/main.js', 'wwwroot/js/video.js', 'wwwroot/js/keys.js', 'wwwroot/js/link.js', SHEET, 'wwwroot/theme-init.js'];
 /** The stylesheet's parts: each starts with a number, so the name order is the cascade order. */
 const STYLES = 'Styles';
 const LIST = 'wwwroot/assets.json';
 /** The same length as the server checks for (Assets.cs). */
 const HASH_LENGTH = 10;
 /** The most the page script may weigh compressed. Over it the build fails: see what grew, and raise it only on purpose. */
-const MAX_MAIN_GZIP_BYTES = 190_000;
+const MAX_MAIN_GZIP_BYTES = 192_000;
 
 /** Writes the stylesheet: the parts one after the other; minified for the image (`--release`), for the oldest browsers Gom supports. */
 async function sheet(minify) {
@@ -34,7 +35,7 @@ async function sheet(minify) {
 }
 
 const bundle = (watching) => ({
-  entryPoints: { main: watching ? 'Scripts/dev.ts' : 'Scripts/main.ts', video: 'Scripts/video.ts', keys: 'Scripts/keys/index.ts' }, bundle: true, format: 'esm', target: 'es2022', jsx: 'automatic', jsxImportSource: 'preact', sourcemap: true, minify: !watching,
+  entryPoints: { main: watching ? 'Scripts/dev.ts' : 'Scripts/main.ts', video: 'Scripts/video.ts', keys: 'Scripts/keys/index.ts', link: 'Scripts/link/index.ts' }, bundle: true, format: 'esm', target: 'es2022', jsx: 'automatic', jsxImportSource: 'preact', sourcemap: true, minify: !watching,
   outdir: 'wwwroot/js',
 });
 

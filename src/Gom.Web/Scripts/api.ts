@@ -18,7 +18,7 @@ const SERVER_CODE_LIST = [
   'invalid_note', 'sign_up_closed', 'sign_up_full', 'pending_approval', 'not_a_request', 'invalid_language', 'invalid_palette', 'invalid_pattern',
   'update_required', 'invalid_contact', 'contact_full', 'pack_full', 'too_many_packs',
   'cannot_take_calls', 'in_call', 'call_waiting', 'too_many_calls', 'call_ended', 'call_answered', 'not_in_call', 'invalid_call', 'invalid_sdp', 'no_video', 'screen_taken', 'no_screen',
-  'unsupported_version', 'code_required', 'invalid_code', 'two_step_on', 'two_step_off', 'two_step_required', 'invalid_key_data', 'keys_exist', 'no_keys', 'keys_changed', 'device_removed', 'backup_changed', 'server',
+  'unsupported_version', 'code_required', 'invalid_code', 'two_step_on', 'two_step_off', 'two_step_required', 'invalid_key_data', 'keys_exist', 'no_keys', 'keys_changed', 'device_removed', 'backup_changed', 'link_gone', 'server',
 ] as const;
 
 /** A server's code, or what the page says when there is none: no session, refused, no network, a server fault, anything else. */
@@ -194,6 +194,13 @@ export interface Api {
   /** `replaces`: the account key being replaced, null when there is none. */
   startOverKeys(body: NewKeys & { password: string; replaces: string | null }): Promise<Result<void>>;
   newBackup(body: { password: string; accountKey: string; wrappedKey: string; data: string; version: number }): Promise<Result<void>>;
+  /** Linking by QR code (docs/encryption.md §5): a request to be given keys, open for `seconds`. */
+  openLink(): Promise<Result<{ id: string; seconds: number }>>;
+  /** For the session that asked: the sealed keys, once; null while there are none. */
+  takeLink(id: string): Promise<Result<{ sealed: string | null }>>;
+  /** For the device that scanned: what the one asking is called. */
+  linkDevice(id: string): Promise<Result<{ device: string }>>;
+  answerLink(id: string, sealed: string): Promise<Result<void>>;
   peekInvite(token: string): Promise<Result<{ invitedBy: string }>>;
   /** The new account; `group`: the group the invite put them in, if any. */
   join(token: string, body: JoinBody): Promise<Result<User & { group?: string | null }>>;
@@ -512,6 +519,10 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     joinDevice: (id, body) => call('PUT', `/api/keys/devices/${enc(id)}`, body),
     startOverKeys: (body) => call('POST', '/api/keys/reset', body),
     newBackup: (body) => call('PUT', '/api/keys/backup', body),
+    openLink: () => call('POST', '/api/keys/link'),
+    takeLink: (id) => call('GET', `/api/keys/link/${enc(id)}`),
+    linkDevice: (id) => call('GET', `/api/keys/link/${enc(id)}/device`),
+    answerLink: (id, sealed) => call('PUT', `/api/keys/link/${enc(id)}`, { sealed }),
     peekInvite: (token) => linked('GET', '/api/join', token),
     join: (token, body) => linked('POST', '/api/join', token, body),
     peekReset: (token) => linked('GET', '/api/reset', token),
