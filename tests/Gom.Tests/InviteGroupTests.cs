@@ -33,7 +33,7 @@ public class InviteGroupTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     private Task<HttpResponseMessage> Join(string token, string gomId) =>
-        app.Call(Post, $"/api/join#{token}", new { gomId, password = AppFixture.Password });
+        app.Call(Post, $"/api/join#{token}", new { gomId, password = AppFixture.Password, acceptTerms = true, acceptTransfer = true });
 
     private async Task<bool> IsMember(Guid group, string gomId)
     {
@@ -142,7 +142,7 @@ public class InviteGroupTests(AppFixture app) : IClassFixture<AppFixture>
         using (var open = await app.Call(Put, "/api/sign-up-open", new { open = true }, cookie)) Assert.Equal(HttpStatusCode.NoContent, open.StatusCode);
         app.Clock.Advance(TimeSpan.FromDays(1));
         var id = NewId();
-        using var r = await app.Call(Post, "/api/sign-up", new { gomId = id, password = AppFixture.Password, note = "I'm here to test" });
+        using var r = await app.Call(Post, "/api/sign-up", new { gomId = id, password = AppFixture.Password, note = "I'm here to test", acceptTerms = true, acceptTransfer = true });
         Assert.Equal(HttpStatusCode.OK, r.StatusCode);
         return id;
     }

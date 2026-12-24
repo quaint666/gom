@@ -170,7 +170,7 @@ public class ResetTests(AppFixture app) : IClassFixture<AppFixture>
         var reset = await ResetToken(member.GomId);
 
         using var inviteAsReset = await app.Call(HttpMethod.Post, $"/api/reset#{invite}", new { password = NewPassword });
-        using var resetAsInvite = await app.Call(HttpMethod.Post, $"/api/join#{reset}", new { gomId = "someone_new_1", password = NewPassword });
+        using var resetAsInvite = await app.Call(HttpMethod.Post, $"/api/join#{reset}", new { gomId = "someone_new_1", password = NewPassword, acceptTerms = true, acceptTransfer = true });
 
         Assert.Equal(HttpStatusCode.NotFound, inviteAsReset.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, resetAsInvite.StatusCode);

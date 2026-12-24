@@ -67,7 +67,7 @@ public class SessionRenewalTests(AppFixture app) : IClassFixture<AppFixture>
         var (_, old) = await app.Member();
         var token = await app.NewInviteToken();
 
-        using var join = await app.Call(HttpMethod.Post, $"/api/join#{token}", new { gomId = "joins_again", password = AppFixture.Password, displayName = "Lan" }, old);
+        using var join = await app.Call(HttpMethod.Post, $"/api/join#{token}", new { gomId = "joins_again", password = AppFixture.Password, displayName = "Lan", acceptTerms = true, acceptTransfer = true }, old);
 
         Assert.Equal(HttpStatusCode.OK, join.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, await Me(old));

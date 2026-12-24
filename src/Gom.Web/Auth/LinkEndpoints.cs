@@ -11,7 +11,7 @@ namespace Gom.Web.Auth;
 /// <summary>Invites, sign-up through an invite, password-reset links, and the owner's lists.</summary>
 public static class LinkEndpoints
 {
-    public sealed record JoinRequest(string? GomId, string? Password, string? DisplayName);
+    public sealed record JoinRequest(string? GomId, string? Password, string? DisplayName, bool AcceptTerms = false, bool AcceptTransfer = false);
     public sealed record ResetRequest(string? Password, string? Code = null);
     public sealed record ResetLinkRequest(bool TurnOffTwoStep = false);
 
@@ -192,12 +192,15 @@ public static class LinkEndpoints
         var displayName = DisplayName.Normalize(request.DisplayName, gomId);
         if (displayName is null) return Results.BadRequest(new { error = "invalid_display_name" });
 
+        if (Terms.Refused(request.AcceptTerms, request.AcceptTransfer) is { } unticked) return unticked;
+
         var password = request.Password;
         var hash = await limiter.RunAsync(() => (Hash: passwords.Hash(password), Ok: true));
         if (hash is null) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var user = new User { Id = Guid.NewGuid(), GomId = gomId, DisplayName = displayName, PasswordHash = hash.Value.Hash, CreatedAt = now };
+        Terms.Accepted(user, now);
         db.Users.Add(user);
         try { await db.SaveChangesAsync(ct); }
         catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })

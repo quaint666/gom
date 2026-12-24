@@ -35,17 +35,20 @@ export interface SettingsNav { path(): string; push(path: string): void; replace
 /**
  * `browserCalls`: this is a browser that can take calls (not the app, which rings natively), so Settings offers the switch for it.
  */
-export function mountSettings(root: HTMLElement, api: Api, go: (path: string) => void, installer?: Installer, pusher?: Pusher, nav?: SettingsNav, app?: AppReload, browserCalls = false, desktop?: Desktop, encryption?: Encryption): void {
-  mountView(root, <Settings root={root} api={api} go={go} installer={installer} pusher={pusher} nav={nav} app={app} browserCalls={browserCalls} desktop={desktop} encryption={encryption} />);
+export function mountSettings(root: HTMLElement, api: Api, go: (path: string) => void, installer?: Installer, pusher?: Pusher, nav?: SettingsNav, app?: AppReload, browserCalls = false, desktop?: Desktop, encryption?: Encryption, reports?: ShowReports): void {
+  mountView(root, <Settings root={root} api={api} go={go} installer={installer} pusher={pusher} nav={nav} app={app} browserCalls={browserCalls} desktop={desktop} encryption={encryption} reports={reports} />);
 }
 
-interface SettingsProps { root: HTMLElement; api: Api; go: (path: string) => void; installer?: Installer | undefined; pusher?: Pusher | undefined; nav?: SettingsNav | undefined; app?: AppReload | undefined; browserCalls: boolean; desktop?: Desktop | undefined; encryption?: Encryption | undefined }
+interface SettingsProps { root: HTMLElement; api: Api; go: (path: string) => void; installer?: Installer | undefined; pusher?: Pusher | undefined; nav?: SettingsNav | undefined; app?: AppReload | undefined; browserCalls: boolean; desktop?: Desktop | undefined; encryption?: Encryption | undefined; reports?: ShowReports | undefined }
+
+/** Draws the owner's reports into an element (legal.js, fetched then). */
+export type ShowReports = (el: HTMLElement, changed: () => void) => void;
 
 /** The parts, each in the DOM and shown only when it is the one open (the owner's two are mounted when opened). */
 const Part = ({ s, open, children }: { s: Section; open: Section; children?: preact.ComponentChildren }) =>
   <section class="part" data-part={s} aria-label={titleOf(s)} hidden={open !== s}>{children}</section>;
 
-function Settings({ root, api, go, installer, pusher, nav, app, browserCalls, desktop, encryption }: SettingsProps) {
+function Settings({ root, api, go, installer, pusher, nav, app, browserCalls, desktop, encryption, reports }: SettingsProps) {
   const [store] = useState(() => createStore(nav?.path() ?? '/settings'));
   const action = useBusy();
   const [, redraw] = useState(0);
@@ -197,7 +200,7 @@ function Settings({ root, api, go, installer, pusher, nav, app, browserCalls, de
                       <p class="hint">{say.settings.ownerNeedsTwoStep}</p>
                       <a class="btn" href="/settings/account" onClick={(e) => open(e, 'account')}>{say.settings.ownerNeedsTwoStepGo}</a>
                     </div>
-                    : <Embed mount={(el) => { if (isOwnerPart(s)) mountOwner(el, api, go, location.origin, s, () => void loadCounts()); else mountStorage(el, api, go); }} />}</Part>
+                    : <Embed mount={(el) => { if (isOwnerPart(s)) mountOwner(el, api, go, location.origin, s, () => void loadCounts()); else if (s === 'reports') reports?.(el, () => void loadCounts()); else mountStorage(el, api, go); }} />}</Part>
                 )) : null}
               </>)}
           </div>

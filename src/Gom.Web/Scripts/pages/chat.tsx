@@ -1,6 +1,6 @@
 import { render } from 'preact';
 import type { Pusher } from '../push.js';
-import type { Api, Attachment, ChatEvent, ChatMessage, Conversation, Failure, Reply } from '../api.js';
+import type { Api, Attachment, ChatEvent, ChatMessage, Conversation, Failure, Reply, ReportTarget } from '../api.js';
 import { CLIP, buildThread, callPreview, listTime, mergeChange, mergeMessages, missedByMe, playLength, type Shown } from '../chat/model.js';
 import type { LiveControl, LiveHandlers } from '../chat/live.js';
 import * as icons from '../view/icons.js';
@@ -56,6 +56,8 @@ import type { Recording } from '../voice.js';
 
 /** Everything the page takes from its surroundings, so a test can stand in for each. */
 export interface ChatDeps {
+  /** Opens the sheet that reports a message, a person or a group to the owner (legal.js, fetched then). */
+  report?: (target: ReportTarget) => void;
   live(handlers: LiveHandlers): LiveControl;
   nav: { path(): string; push(path: string): void; replace(path: string): void; back(): void; onPop(callback: () => void): void };
   now(): Date;
@@ -384,6 +386,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
                 {mine && !m.sticker ? <MenuItem attr="edit" icon={icons.pencil()} label={say.chat.edit} run={() => composer.startEdit(m)} /> : null}
                 {mine ? <MenuItem attr="recall" icon={icons.undo()} label={say.chat.removeMessage} run={() => { state.menu = { id: m.id, confirming: true }; }} danger />
                   : <MenuItem attr="hide" icon={icons.trash()} label={say.chat.deleteForMe} run={() => { state.menu = { id: m.id, confirming: false, hide: true }; }} />}
+                {!mine && deps.report !== undefined && chatIn !== undefined && chatIn.kind !== 'announce' ? <MenuItem attr="report" icon={icons.alert()} label={say.common.report} run={() => { state.menu = null; deps.report!({ name: m.sender.displayName, conversationId: m.conversationId, messageId: m.id,
+                  canBlock: chatIn.kind === 'direct' ? chatIn.peer?.gomId != null : state.people.get(m.conversationId)?.find((p) => p.id === m.sender.id)?.isFriend === true }); }} /> : null}
                 {mayRemove ? <MenuItem attr="remove" icon={icons.block()} label={say.chat.removeForAll} run={() => { state.menu = { id: m.id, confirming: false, removing: true }; }} danger /> : null}
               </div>
               <button class="btn secondary small close-menu" type="button" data-cancel-recall="" onClick={dismiss}>{say.common.close}</button>
@@ -476,7 +480,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   const infoPane = createInfoPane({
     root, api, held, update, openCard: (id) => personCard.open(id),
     members: (id) => state.people.get(id), setMembers: (id, m) => { state.people = new Map(state.people).set(id, m); },
-    refreshList: () => refreshList(), showInfo, block: (c) => personCard.askBlock(c.peer!.id), leave: (id) => leaveGroup(id), outside: (close) => outside(close),
+    refreshList: () => refreshList(), showInfo, ...(deps.report === undefined ? {} : { report: (c: Conversation) => deps.report!({ name: c.title ?? '', conversationId: c.id, canBlock: false }) }), block: (c) => personCard.askBlock(c.peer!.id), leave: (id) => leaveGroup(id), outside: (close) => outside(close),
     picture: (c) => <ChatAvatar c={c} big />, subline: (c) => c.kind === 'announce' ? say.chat.announcementsSub : details.peerLine(c),
     actions: (c) => details.actions(c), pins: () => details.pins(), media: (c) => details.media(c.id), disappear: (c) => details.disappear(c),
     disband: (id) => disbandGroup(id),

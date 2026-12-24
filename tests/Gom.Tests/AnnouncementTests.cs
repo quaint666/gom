@@ -169,7 +169,7 @@ public class AnnouncementTests(AppFixture app) : IClassFixture<AppFixture>
         await Say(oc, channel, "một");
         var last = (await Say(oc, channel, "hai")).GetProperty("seq").GetInt64();   // other tests write there too: count from this one
         var token = await app.NewInviteToken();
-        using var joined = await app.Call(Post, $"/api/join#{token}", new { gomId = "n" + Guid.NewGuid().ToString("N")[..10], password = AppFixture.Password, displayName = "Mới" });
+        using var joined = await app.Call(Post, $"/api/join#{token}", new { gomId = "n" + Guid.NewGuid().ToString("N")[..10], password = AppFixture.Password, displayName = "Mới", acceptTerms = true, acceptTransfer = true });
         Assert.Equal(HttpStatusCode.OK, joined.StatusCode);
         var cookie = AppFixture.CookieValue(joined)!;
 
@@ -191,7 +191,7 @@ public class AnnouncementTests(AppFixture app) : IClassFixture<AppFixture>
         using (var open = await app.Call(Put, "/api/sign-up-open", new { open = true }, oc)) Assert.Equal(HttpStatusCode.NoContent, open.StatusCode);
         var id = "q" + Guid.NewGuid().ToString("N")[..10];
         app.Clock.Advance(TimeSpan.FromDays(1));
-        using (var ask = await app.Call(Post, "/api/sign-up", new { gomId = id, password = AppFixture.Password, displayName = "Hỏi", note = "con cô Lan" })) Assert.Equal(HttpStatusCode.OK, ask.StatusCode);
+        using (var ask = await app.Call(Post, "/api/sign-up", new { gomId = id, password = AppFixture.Password, displayName = "Hỏi", note = "con cô Lan", acceptTerms = true, acceptTransfer = true })) Assert.Equal(HttpStatusCode.OK, ask.StatusCode);
         var user = await app.SignIn(id);
         await using (var db = app.Db.NewContext())
             Assert.False(await db.Members.AnyAsync(m => db.Users.Any(u => u.GomId == id && u.Id == m.UserId) && db.Conversations.Any(c => c.Id == m.ConversationId && c.Kind == ConversationKind.Announce), cancellationToken: TestContext.Current.CancellationToken));

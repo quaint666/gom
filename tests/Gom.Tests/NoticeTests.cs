@@ -264,7 +264,7 @@ public class NoticeTests(CallFixture app) : IClassFixture<CallFixture>
         await app.App(owner, "name");
         using (var open = await app.Call(HttpMethod.Put, "/api/sign-up-open", new { open = true }, owner)) Assert.Equal(HttpStatusCode.NoContent, open.StatusCode);
         var name = "Bi " + Guid.NewGuid().ToString("N")[..6];
-        using (var r = await app.Call(HttpMethod.Post, "/api/sign-up", new { gomId = "bi_" + Guid.NewGuid().ToString("N")[..8], password = AppFixture.Password, displayName = name, note = "Con của cô Lan" }))
+        using (var r = await app.Call(HttpMethod.Post, "/api/sign-up", new { gomId = "bi_" + Guid.NewGuid().ToString("N")[..8], password = AppFixture.Password, displayName = name, note = "Con của cô Lan", acceptTerms = true, acceptTransfer = true }))
             Assert.Equal(HttpStatusCode.OK, r.StatusCode);
         var (_, join) = await Notice(owner, "owner=join");
         Assert.Equal(("Gom", $"{name} xin tham gia Gom", "/settings/requests", "join-requests"), Parts(join));
