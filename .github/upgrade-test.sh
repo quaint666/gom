@@ -36,7 +36,7 @@ reads() { api GET "/api/conversations/$CHANNEL/messages" | jq -e --arg body "$1"
 # A visitor asks to join: what the newer build writes about that account is what a rollback has to live with.
 ask() {
   req --fail-with-body -o /dev/null -X POST -H "Origin: $SITE" -H 'Content-Type: application/json' \
-    -d "{\"gomId\":\"$1\",\"password\":\"$OWNER_PASSWORD\",\"note\":\"ci\"}" "http://$IP:8080/api/sign-up"
+    -d "{\"gomId\":\"$1\",\"password\":\"$OWNER_PASSWORD\",\"note\":\"ci\",\"acceptTerms\":true,\"acceptTransfer\":true}" "http://$IP:8080/api/sign-up"
 }
 
 # The owner's actions need two-step sign-in (OWN-11): the check's owner turns it on with this made-up key (RFC 6238's own).

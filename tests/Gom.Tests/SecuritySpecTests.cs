@@ -286,8 +286,8 @@ public class SecuritySpecTests(AppFixture app) : IClassFixture<AppFixture>
 
         foreach (var (path, body) in new (string, object)[]
         {
-            ($"/api/join#{invite}", new { gomId = "u" + Guid.NewGuid().ToString("N")[..10], password = AppFixture.Password }),
-            ("/api/sign-up", new { gomId = "u" + Guid.NewGuid().ToString("N")[..10], password = AppFixture.Password, displayName = "Bạn mới", note = "Con của cô Lan" }),
+            ($"/api/join#{invite}", new { gomId = "u" + Guid.NewGuid().ToString("N")[..10], password = AppFixture.Password, acceptTerms = true, acceptTransfer = true }),
+            ("/api/sign-up", new { gomId = "u" + Guid.NewGuid().ToString("N")[..10], password = AppFixture.Password, displayName = "Bạn mới", note = "Con của cô Lan", acceptTerms = true, acceptTransfer = true }),
             ($"/api/reset#{reset}", new { password = "another long password" }),
         })
         {

@@ -94,7 +94,7 @@ describe('api', () => {
   it('INV-14: sends a link\'s secret in a header, in no address', async () => {
     const fetchFn = vi.fn(async () => json({}));
     const api = createApi(fetchFn);
-    await api.peekInvite('tok-1'); await api.join('tok-1', { gomId: 'a', password: 'b', displayName: 'c' });
+    await api.peekInvite('tok-1'); await api.join('tok-1', { gomId: 'a', password: 'b', displayName: 'c', acceptTerms: true, acceptTransfer: true });
     await api.peekReset('tok-2'); await api.reset('tok-2', 'new password');
 
     const calls = fetchFn.mock.calls as unknown as [string, RequestInit][];

@@ -79,7 +79,7 @@ public class InviteTests(AppFixture app) : IClassFixture<AppFixture>
         var expired = await app.NewInviteToken();
         app.Clock.Advance(TimeSpan.FromDays(8));
         var used = await app.NewInviteToken();
-        (await Join(used, new { gomId = NewId(), password = StrongPassword })).Dispose();
+        (await Join(used, new { gomId = NewId(), password = StrongPassword, acceptTerms = true, acceptTransfer = true })).Dispose();
         var (_, cookie) = await app.Owner();
         var revoked = await app.NewInviteToken();
         var revokedId = (await LinkFor(revoked)).Id;
@@ -105,7 +105,7 @@ public class InviteTests(AppFixture app) : IClassFixture<AppFixture>
         var token = await app.NewInviteToken();
         var id = NewId();
 
-        using var response = await Join(token, new { gomId = id, password = StrongPassword });
+        using var response = await Join(token, new { gomId = id, password = StrongPassword, acceptTerms = true, acceptTransfer = true });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var cookie = AppFixture.CookieValue(response)!;
@@ -131,7 +131,7 @@ public class InviteTests(AppFixture app) : IClassFixture<AppFixture>
         var token = await app.NewInviteToken();
         var id = NewId();
 
-        using var response = await Join(token, new { gomId = "  " + id.ToUpperInvariant() + " ", password = StrongPassword, displayName = "  Mẹ Lan " });
+        using var response = await Join(token, new { gomId = "  " + id.ToUpperInvariant() + " ", password = StrongPassword, displayName = "  Mẹ Lan ", acceptTerms = true, acceptTransfer = true });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         await using var db = app.Db.NewContext();
@@ -144,8 +144,8 @@ public class InviteTests(AppFixture app) : IClassFixture<AppFixture>
     public async Task An_invite_works_once()
     {
         var token = await app.NewInviteToken();
-        using var first = await Join(token, new { gomId = NewId(), password = StrongPassword });
-        using var second = await Join(token, new { gomId = NewId(), password = StrongPassword });
+        using var first = await Join(token, new { gomId = NewId(), password = StrongPassword, acceptTerms = true, acceptTransfer = true });
+        using var second = await Join(token, new { gomId = NewId(), password = StrongPassword, acceptTerms = true, acceptTransfer = true });
 
         Assert.Equal(HttpStatusCode.OK, first.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, second.StatusCode);
@@ -159,7 +159,7 @@ public class InviteTests(AppFixture app) : IClassFixture<AppFixture>
         var a = NewId();
         var b = NewId();
 
-        var responses = await Task.WhenAll(Join(token, new { gomId = a, password = StrongPassword }), Join(token, new { gomId = b, password = StrongPassword }));
+        var responses = await Task.WhenAll(Join(token, new { gomId = a, password = StrongPassword, acceptTerms = true, acceptTransfer = true }), Join(token, new { gomId = b, password = StrongPassword, acceptTerms = true, acceptTransfer = true }));
 
         Assert.Equal([HttpStatusCode.OK, HttpStatusCode.NotFound], responses.Select(r => r.StatusCode).Order().ToArray());
         await using var db = app.Db.NewContext();
@@ -173,8 +173,8 @@ public class InviteTests(AppFixture app) : IClassFixture<AppFixture>
         var token = await app.NewInviteToken();
         var taken = (await app.AddUser()).GomId;
 
-        using var clash = await Join(token, new { gomId = taken, password = StrongPassword });
-        using var retry = await Join(token, new { gomId = NewId(), password = StrongPassword });
+        using var clash = await Join(token, new { gomId = taken, password = StrongPassword, acceptTerms = true, acceptTransfer = true });
+        using var retry = await Join(token, new { gomId = NewId(), password = StrongPassword, acceptTerms = true, acceptTransfer = true });
 
         Assert.Equal(HttpStatusCode.Conflict, clash.StatusCode);
         Assert.Contains("id_taken", await clash.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
@@ -194,8 +194,8 @@ public class InviteTests(AppFixture app) : IClassFixture<AppFixture>
     {
         var token = await app.NewInviteToken();
 
-        using var response = await Join(token, new { gomId = id, password });
-        using var retry = await Join(token, new { gomId = NewId(), password = StrongPassword });
+        using var response = await Join(token, new { gomId = id, password, acceptTerms = true, acceptTransfer = true });
+        using var retry = await Join(token, new { gomId = NewId(), password = StrongPassword, acceptTerms = true, acceptTransfer = true });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Contains(error, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
@@ -207,7 +207,7 @@ public class InviteTests(AppFixture app) : IClassFixture<AppFixture>
     public async Task A_nickname_that_is_too_long_is_a_400()
     {
         var token = await app.NewInviteToken();
-        using var response = await Join(token, new { gomId = NewId(), password = StrongPassword, displayName = new string('x', 61) });
+        using var response = await Join(token, new { gomId = NewId(), password = StrongPassword, displayName = new string('x', 61), acceptTerms = true, acceptTransfer = true });
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Contains("invalid_display_name", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
     }
@@ -223,7 +223,7 @@ public class InviteTests(AppFixture app) : IClassFixture<AppFixture>
         var pending = await app.NewInviteToken();
         var used = await app.NewInviteToken();
         var usedId = NewId();
-        (await Join(used, new { gomId = usedId, password = StrongPassword })).Dispose();
+        (await Join(used, new { gomId = usedId, password = StrongPassword, acceptTerms = true, acceptTransfer = true })).Dispose();
 
         using var response = await app.Call(HttpMethod.Get, "/api/invites", cookie: cookie);
 
@@ -242,10 +242,10 @@ public class InviteTests(AppFixture app) : IClassFixture<AppFixture>
         var (_, cookie) = await app.Owner();
         var pending = await app.NewInviteToken();
         var used = await app.NewInviteToken();
-        (await Join(used, new { gomId = NewId(), password = StrongPassword })).Dispose();
+        (await Join(used, new { gomId = NewId(), password = StrongPassword, acceptTerms = true, acceptTransfer = true })).Dispose();
 
         using var revoke = await app.Call(HttpMethod.Delete, $"/api/invites/{(await LinkFor(pending)).Id}", cookie: cookie);
-        using var afterwards = await Join(pending, new { gomId = NewId(), password = StrongPassword });
+        using var afterwards = await Join(pending, new { gomId = NewId(), password = StrongPassword, acceptTerms = true, acceptTransfer = true });
         using var revokeUsed = await app.Call(HttpMethod.Delete, $"/api/invites/{(await LinkFor(used)).Id}", cookie: cookie);
 
         Assert.Equal(HttpStatusCode.NoContent, revoke.StatusCode);

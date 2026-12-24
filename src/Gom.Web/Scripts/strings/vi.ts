@@ -14,6 +14,7 @@ export const vi = {
   locale: 'vi-VN',
   /** Each page's title before " · Gom", by its script's name; a page not listed is just "Gom". */
   titles: {
+    terms: 'Điều khoản sử dụng', deleteaccount: 'Xóa tài khoản',
     signin: 'Đăng nhập', join: 'Lời mời', signup: 'Xin tham gia', reset: 'Đặt lại mật khẩu', settings: 'Cài đặt', friends: 'Bạn bè',
     newgroup: 'Nhóm mới', group: 'Thành viên nhóm', add: 'Kết bạn', owner: 'Lời mời và thành viên', storage: 'Dung lượng', privacy: 'Chính sách quyền riêng tư', help: 'Hướng dẫn cài đặt', whatsnew: 'Có gì mới',
   },
@@ -69,6 +70,12 @@ export const vi = {
     smileys: 'Mặt cười', people: 'Con người', nature: 'Động vật và thiên nhiên', food: 'Đồ ăn và thức uống', travel: 'Du lịch và địa điểm',
     activities: 'Hoạt động', objects: 'Đồ vật', symbols: 'Biểu tượng', flags: 'Cờ',
   },
+  terms: {
+    link: 'Điều khoản sử dụng',
+    agree: 'Tôi đã đọc và đồng ý Điều khoản sử dụng. Tôi từ đủ 16 tuổi, hoặc được cha mẹ đồng ý.',
+    transfer: 'Tôi đồng ý để dữ liệu của tôi được lưu và xử lý ngoài Việt Nam, bởi những dịch vụ Gom dùng (xem chính sách quyền riêng tư).',
+    read: 'Đọc Điều khoản sử dụng',
+  },
   common: {
     report: 'Báo cáo',
     backToSettings: 'Về Cài đặt',
@@ -117,6 +124,7 @@ export const vi = {
   },
   /** What went wrong, for each error the server or the page can give (`errorText`). */
   errors: {
+    termsRequired: 'Hãy đánh dấu cả hai ô để tiếp tục.',
     invalidReport: 'Nội dung báo cáo không hợp lệ.',
     reportLimit: 'Bạn đã gửi nhiều báo cáo hôm nay. Hãy thử lại vào ngày mai.',
     invalidCredentials: 'Gom ID hoặc mật khẩu không đúng. Hãy thử lại.',

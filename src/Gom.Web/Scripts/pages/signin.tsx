@@ -90,7 +90,7 @@ function SignIn({ api, go, next }: { api: Api; go: (path: string) => void; next:
           ? <><div class="rule" data-sign-in-foot=""><span>{say.account.noAccount}</span></div>
             <a class="btn secondary" href="/sign-up" data-ask-to-join="">{say.account.askToJoin}</a></>
           : <p class="foot" data-sign-in-foot="">{say.account.invitedOnly}</p>}
-        <p class="legal"><a href="/help" data-help-link="">{say.help.link}</a><span aria-hidden="true">·</span><a href="/privacy" data-policy-link="">{say.account.policy}</a></p>
+        <p class="legal"><a href="/help" data-help-link="">{say.help.link}</a><span aria-hidden="true">·</span><a href="/privacy" data-policy-link="">{say.account.policy}</a><span aria-hidden="true">·</span><a href="/terms" data-terms-page="">{say.terms.link}</a></p>
       </div>
     </div>
   );

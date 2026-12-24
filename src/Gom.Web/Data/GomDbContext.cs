@@ -140,6 +140,7 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
 
         b.Entity<User>(e =>
         {
+            e.Property(x => x.TermsVersion).HasMaxLength(20);
             e.ToTable("users", t =>
             {
                 t.HasCheckConstraint("ck_users_gom_id", $"gom_id ~ '{GomId.DatabasePattern}'");

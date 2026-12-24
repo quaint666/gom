@@ -115,6 +115,8 @@ export function Menu({ u, open, openPart, app, installStatus, installApp, signOu
         <span class="chev">{icons.chevron()}</span></a></li>
         <li><a href={`/privacy?${FROM_SETTINGS}`} data-policy-link=""><span class="lead-i" data-kind="privacy">{icons.shield()}</span><span class="t"><b>{say.settings.policyRow}</b></span>
           <span class="chev">{icons.chevron()}</span></a></li>
+        <li><a href={`/terms?${FROM_SETTINGS}`} data-terms-page=""><span class="lead-i" data-kind="app">{icons.file()}</span><span class="t"><b>{say.terms.link}</b></span>
+          <span class="chev">{icons.chevron()}</span></a></li>
         {app?.source ? <li><a href={app.source} target="_blank" rel="noopener" data-source-link=""><span class="lead-i" data-kind="app">{icons.file()}</span>
           <span class="t"><b>{say.settings.sourceRow}</b><small>{say.settings.sourceSummary}</small></span><span class="chev">{icons.chevron()}</span></a></li> : null}</ul>
       {losing > 0 ? <UnsentAsk count={losing} onYes={signOutAnyway} onNo={stay} />
