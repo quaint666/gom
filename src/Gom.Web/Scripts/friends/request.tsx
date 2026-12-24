@@ -35,12 +35,12 @@ export function RequestCard() {
       {k.asking ? (
         <div class="ask" role="group" aria-labelledby="request-q" data-request-ask="">
           <p id="request-q"><b>{say.common.blockQ(name)}</b><br /><span class="hint">{say.common.blockNote(name)}</span></p>
-          <button class="btn small" type="button" data-request-block-yes="" onClick={() => void d.answer(() => api.block(p.gomId))}>{say.common.block}</button>
+          <button class="btn small" type="button" data-request-block-yes="" onClick={() => void d.answer(p.gomId, () => api.block(p.gomId))}>{say.common.block}</button>
           <button class="btn secondary small" type="button" data-request-block-no="" onClick={() => { store.request.value = { ...k, asking: false }; }}>{say.common.no}</button>
         </div>) : (
         <div class="pcard-actions">
-          <button class="btn small" type="button" data-action="accept" onClick={() => void d.answer(() => api.acceptFriend(p.gomId), p)}>{say.friends.accept}</button>
-          <button class="btn secondary small" type="button" data-action="decline" onClick={() => void d.answer(() => api.withdrawFriend(p.gomId))}>{say.friends.decline}</button>
+          <button class="btn small" type="button" data-action="accept" onClick={() => void d.answer(p.gomId, () => api.acceptFriend(p.gomId), p)}>{say.friends.accept}</button>
+          <button class="btn secondary small" type="button" data-action="decline" onClick={() => void d.answer(p.gomId, () => api.withdrawFriend(p.gomId))}>{say.friends.decline}</button>
           <button class="btn secondary small danger-text" type="button" data-action="block" onClick={() => { store.request.value = { ...k, asking: true }; }}>{say.common.block}</button>
         </div>)}
     </dialog>
