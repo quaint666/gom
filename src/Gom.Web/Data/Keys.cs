@@ -8,7 +8,34 @@ public class AccountKey
 {
     public Guid UserId { get; set; }
     public byte[] PublicKey { get; set; } = [];
+    /// <summary>1 for the first keys, one more after each start-over.</summary>
+    public int Generation { get; set; } = 1;
     public DateTimeOffset CreatedAt { get; set; }
+}
+
+/// <summary>An account key that was started over: it does nothing any more, and stays so what it vouched for can still be checked.</summary>
+public class RetiredAccountKey
+{
+    public Guid UserId { get; set; }
+    public int Generation { get; set; }
+    public byte[] PublicKey { get; set; } = [];
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset RetiredAt { get; set; }
+}
+
+/// <summary>
+/// One chat's content key, sealed on a device of one person under their backup key. Added, never changed: a backup that any device
+/// could rewrite could lose keys another had put there.
+/// </summary>
+public class ContentKey
+{
+    public Guid UserId { get; set; }
+    /// <summary>The <see cref="AccountKey.Generation"/> whose backup key sealed it.</summary>
+    public int Generation { get; set; }
+    public Guid ConversationId { get; set; }
+    /// <summary>The chat's key number.</summary>
+    public int Number { get; set; }
+    public byte[] Sealed { get; set; } = [];
 }
 
 /// <summary>One browser or app that holds a person's keys, under an id it chose itself and keeps.</summary>
@@ -22,8 +49,12 @@ public class Device
     /// <summary>The account key's signature over this device's key.</summary>
     public byte[] Certificate { get; set; } = [];
     public DateTimeOffset CreatedAt { get; set; }
-    /// <summary>Signed out, or ended from Settings: never taken again.</summary>
+    /// <summary>Signed out, or ended from Settings: never taken again, and it wipes its keys.</summary>
     public DateTimeOffset? RemovedAt { get; set; }
+    /// <summary>Started over, or replaced on its own session: never taken again, but it keeps what it holds (E2E-25).</summary>
+    public DateTimeOffset? RetiredAt { get; set; }
+    /// <summary>The <see cref="AccountKey.Generation"/> its certificate chains to.</summary>
+    public int Generation { get; set; } = 1;
 }
 
 /// <summary>What a new device needs, sealed on the person's own devices: the server cannot open either half.</summary>

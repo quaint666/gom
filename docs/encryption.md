@@ -44,6 +44,16 @@ Not goals: hiding who talks to whom; protecting an unlocked or infected device; 
   names the thread, so a message cannot be moved between a thread and its group.
 - Every message is signed over: chat, sender, client id, kind, key number, revision (for edits) and the ciphertext.
 
+**What the server keeps of them (H, 2026-12-24).**
+
+- A content key in a person's backup is its own row: person, **generation** (1 for the first keys, one more after each start-over),
+  chat, key number, and the key sealed under the backup key. A device adds rows without the password. No request changes or removes
+  one, so no device can lose what another put there; rows are given to their own person only, and only those of the keys they have
+  now. Account deletion removes them.
+- Account keys and devices that are replaced are **retired, not deleted**: they do nothing more, and their public halves stay so
+  what they signed can still be checked. A start-over retires both; a second device on the same session retires the first. A retired
+  device is not told to wipe: only a removed one is.
+
 ## 4. Who may be added
 
 - The server orders MLS steps: exactly one is accepted for each step number. A message under an old key is refused.

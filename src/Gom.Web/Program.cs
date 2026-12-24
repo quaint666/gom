@@ -258,6 +258,7 @@ app.MapAccountNotices();
 if (app.Services.GetRequiredService<IOptions<Gom.Web.Keys.EncryptionOptions>>().Value.Enabled)
 {
     Gom.Web.Keys.KeyEndpoints.MapKeys(app);
+    Gom.Web.Keys.ContentKeyEndpoints.MapContentKeys(app);
     Gom.Web.Keys.DeviceLinkEndpoints.MapDeviceLinks(app);
 }
 app.MapDisappearing();
