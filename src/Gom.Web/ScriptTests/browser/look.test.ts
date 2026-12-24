@@ -75,7 +75,10 @@ it('the keyboard\'s focus ring shows on your own bubble', async () => {
   for (const scheme of ['light', 'dark']) {
     document.documentElement.style.colorScheme = scheme;
     thread(`<div class="mrow out"><div class="bcol"><div class="bub">${quote}${ts}</div></div></div>`);
-    (document.activeElement as HTMLElement | null)?.blur();
+    // Tab from a button just before the bubble: after a mere blur, where the next Tab lands differs from run to run in Firefox.
+    const before = document.createElement('button');
+    root.prepend(before);
+    before.focus();
     await userEvent.tab();
     const el = root.querySelector('.quote')!;
     expect(document.activeElement).toBe(el);
