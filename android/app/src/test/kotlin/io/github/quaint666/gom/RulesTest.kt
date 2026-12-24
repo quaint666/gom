@@ -257,3 +257,59 @@ class KeyboardImageTest {
         assertEquals(0, readAtMost(java.io.ByteArrayInputStream(ByteArray(0)), 0)!!.size)
     }
 }
+
+class DownloadTest {
+    private val url = "https://gom.example/api/attachments/6f1e2d3c-4b5a-4968-8776-655443322110"
+
+    // no requirement: no line says what name a downloaded file keeps
+    @Test fun a_download_keeps_the_name_the_server_gives() {
+        assertEquals("báo cáo.pdf", downloadName("attachment; filename=\"b_o c_o.pdf\"; filename*=UTF-8''b%C3%A1o%20c%C3%A1o.pdf", url))
+        assertEquals("a+b.txt", downloadName("attachment; filename=a+b.txt; filename*=UTF-8''a+b.txt", url))
+        assertEquals("bao cao.pdf", downloadName("attachment; filename=\"bao cao.pdf\"", url))
+        assertEquals("report.pdf", downloadName("attachment; filename=report.pdf", url))
+    }
+
+    // no requirement: no line says what name a downloaded file keeps
+    @Test fun a_download_s_name_is_never_a_path() {
+        assertEquals("passwd", downloadName("attachment; filename*=UTF-8''..%2F..%2Fetc%2Fpasswd", url))
+        assertEquals("x_.txt", downloadName("attachment; filename=\"..\\x?.txt\"", url))
+        assertEquals("6f1e2d3c-4b5a-4968-8776-655443322110", downloadName("attachment; filename=\"..\"", url))
+        assertEquals("6f1e2d3c-4b5a-4968-8776-655443322110", downloadName(null, "$url?x=1"))
+    }
+
+    // no requirement: no line says what kind a downloaded file is saved as
+    @Test fun a_download_s_kind_follows_its_name() {
+        val table = { e: String -> if (e == "pdf") "application/pdf" else null }
+        assertEquals("application/pdf", downloadType("A.PDF", "application/octet-stream", table))
+        assertEquals("application/octet-stream", downloadType("a.xyz", "application/octet-stream", table))
+        assertEquals("text/plain", downloadType("pdf", "text/plain", table))
+    }
+}
+
+class SessionTest {
+    // no requirement: how the app reads which sign-in it holds is nobody's requirement
+    @Test fun the_session_is_read_from_the_cookies_under_the_server_s_name() {
+        val server = java.io.File("../../src/Gom.Web/Auth/SessionCookie.cs").readText()
+        assertTrue("Name = \"$SESSION_COOKIE\"" in server)
+        assertEquals("abc=", sessionOf("x=1; __Host-gom=abc=; __Host-gom_device=d"))
+        assertNull(sessionOf("__Host-gom_device=d"))
+        assertNull(sessionOf(null))
+    }
+}
+
+class NoticeLinesTest {
+    // Requirement: NOT-5
+    @Test fun a_message_taken_back_has_its_own_line_replaced() {
+        val lines = listOf("cũ", "một", "trả lời", "hai")
+        assertEquals(listOf("cũ", "đã thu hồi", "trả lời", "hai"), withReplaced(lines, listOf("m1", "", "m2"), "m1") { "đã thu hồi" })
+        assertNull(withReplaced(lines, listOf("m1", "", "m2"), "m9") { "đã thu hồi" })
+        assertNull(withReplaced(listOf("hai"), listOf("m1", "m2"), "m1") { "đã thu hồi" })
+    }
+
+    // no requirement: which line is which message is the app's own bookkeeping
+    @Test fun the_ids_stay_in_step_with_the_lines_kept() {
+        assertEquals(listOf("a"), lineIds(emptyList(), 0, "a"))
+        assertEquals(listOf("", "a", "b"), lineIds(listOf("a"), 2, "b"))
+        assertEquals(listOf("b", "c"), lineIds(listOf("a", "b"), 1, "c"))
+    }
+}

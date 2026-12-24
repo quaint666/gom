@@ -193,6 +193,27 @@ public class AccountDeletionTests(AppFixture app) : IClassFixture<AppFixture>
             Assert.True(await db.Messages.AnyAsync(m => m.ConversationId == g && m.Notice == NoticeKind.Left && m.SenderId == a.Id, cancellationToken: TestContext.Current.CancellationToken));
     }
 
+    // no requirement: ACC-13 does not say who takes over a group when the next in line is locked
+    [Fact]
+    public async Task The_role_never_passes_to_a_locked_member_while_another_can_take_it()
+    {
+        var (a, ca) = await app.Member(); var (b, _) = await app.Member(); var (c, _) = await app.Member();
+        await app.Befriend(a, b); await app.Befriend(a, c);
+        // b has been in it longest and is a deputy, so would come first; but b is locked.
+        var group = await Group(ca, "Khóa", b.GomId);
+        app.Clock.Advance(TimeSpan.FromMinutes(1));
+        (await app.Call(Post, $"/api/conversations/{group}/members", new { gomId = c.GomId }, ca)).Dispose();
+        (await app.Call(Put, $"/api/conversations/{group}/members/{b.Id}/role", new { role = "deputy" }, ca)).Dispose();
+        await using (var db = app.Db.NewContext())
+            await db.Users.Where(u => u.Id == b.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.DisabledAt, app.Clock.Now), TestContext.Current.CancellationToken);
+
+        using var r = await DeleteMe(ca, a.GomId);
+        Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
+
+        await using var check = app.Db.NewContext();
+        Assert.Equal(c.Id, await check.Members.Where(m => m.ConversationId == group && m.Role == GroupRole.Leader).Select(m => m.UserId).SingleAsync(TestContext.Current.CancellationToken));
+    }
+
     [Fact]
     [Trait("Requirement", "ACC-13")]
     public async Task A_group_with_nobody_else_left_stays_as_it_was()

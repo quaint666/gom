@@ -90,6 +90,7 @@
     </plurals>
     <string name="offline_trying">Đang thử lại…</string>
     <string name="share_nothing">Không đọc được nội dung được chia sẻ.</string>
+    <string name="share_left_out">Số tệp được chia sẻ không đọc được: %1$d.</string>
     <string name="reply">Trả lời</string>
     <string name="mark_read">Đánh dấu đã đọc</string>
     <string name="reply_failed">Không gửi được câu trả lời. Hãy thử lại.</string>

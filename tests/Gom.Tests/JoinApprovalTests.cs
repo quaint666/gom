@@ -289,6 +289,21 @@ public class JoinApprovalTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "GRP-3")]
+    public async Task A_person_locked_after_they_were_asked_for_cannot_be_approved()
+    {
+        var t = await NewTeam();
+        (await Add(t, t.CB, t.D)).Dispose();
+        await using (var db = app.Db.NewContext())
+            await db.Users.Where(u => u.Id == t.D.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.DisabledAt, app.Clock.Now), TestContext.Current.CancellationToken);
+
+        using var r = await Approve(t, t.CA, t.D);
+
+        Assert.Equal(HttpStatusCode.NotFound, r.StatusCode);
+        Assert.False(await IsMember(t, t.D));
+    }
+
+    [Fact]
     [Trait("Requirement", "GRP-8")]
     public async Task Leaving_is_not_a_ban()
     {
