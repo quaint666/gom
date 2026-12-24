@@ -23,6 +23,8 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
     public DbSet<ConversationMember> Members => Set<ConversationMember>();
     public DbSet<Message> Messages => Set<Message>();
     public DbSet<MessageEvent> Events => Set<MessageEvent>();
+    public DbSet<ModerationAction> ModerationActions => Set<ModerationAction>();
+    public DbSet<Report> Reports => Set<Report>();
     public DbSet<MessageHide> Hides => Set<MessageHide>();
     public DbSet<MessagePin> Pins => Set<MessagePin>();
     public DbSet<MessageReaction> Reactions => Set<MessageReaction>();
@@ -138,6 +140,7 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
 
         b.Entity<User>(e =>
         {
+            e.Property(x => x.TermsVersion).HasMaxLength(20);
             e.ToTable("users", t =>
             {
                 t.HasCheckConstraint("ck_users_gom_id", $"gom_id ~ '{GomId.DatabasePattern}'");
@@ -390,6 +393,23 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
             e.HasOne<User>().WithMany().HasForeignKey(x => x.SenderId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.NoticeTargetId).OnDelete(DeleteBehavior.Restrict);
             // ReplyToId is deliberately not a key: trimming old messages keeps newer answers to them (see Message.ReplyToId).
+        });
+
+        b.Entity<ModerationAction>(e =>
+        {
+            e.ToTable("moderation_actions");
+            e.Property(x => x.Kind).HasConversion(Named<ModerationKind>()).HasMaxLength(20);
+            e.HasIndex(x => new { x.ActorId, x.At });
+            e.HasIndex(x => x.At);
+        });
+
+        b.Entity<Report>(e =>
+        {
+            e.ToTable("reports");
+            e.Property(x => x.Kind).HasConversion(Named<ReportKind>()).HasMaxLength(10);
+            e.Property(x => x.Note).HasMaxLength(Social.Reports.NoteMaxChars * 8);
+            e.HasIndex(x => new { x.ReporterId, x.MessageId }).IsUnique().HasFilter("message_id IS NOT NULL");
+            e.HasIndex(x => x.CreatedAt);
         });
 
         b.Entity<MessageEvent>(e =>

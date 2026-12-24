@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Gom.Web.Migrations
 {
     [DbContext(typeof(GomDbContext))]
-    [Migration("20261224161343_SessionEndedByPerson")]
-    partial class SessionEndedByPerson
+    [Migration("20261224115322_RemovedMessages")]
+    partial class RemovedMessages
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -88,7 +88,7 @@ namespace Gom.Web.Migrations
 
                     b.ToTable("account_notices", null, t =>
                         {
-                            t.HasCheckConstraint("ck_account_notices_kind", "kind BETWEEN 0 AND 8");
+                            t.HasCheckConstraint("ck_account_notices_kind", "kind BETWEEN 0 AND 5");
                         });
                 });
 
@@ -632,12 +632,6 @@ namespace Gom.Web.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("position");
 
-                    b.Property<long>("Size")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint")
-                        .HasDefaultValue(0L)
-                        .HasColumnName("size");
-
                     b.HasKey("Id")
                         .HasName("pk_custom_stickers");
 
@@ -1002,6 +996,10 @@ namespace Gom.Web.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("notice_target_id");
 
+                    b.Property<Guid?>("RemovedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("removed_by");
+
                     b.Property<Guid?>("ReplyToId")
                         .HasColumnType("uuid")
                         .HasColumnName("reply_to_id");
@@ -1174,6 +1172,51 @@ namespace Gom.Web.Migrations
                     b.ToTable("message_reactions", (string)null);
                 });
 
+            modelBuilder.Entity("Gom.Web.Data.ModerationAction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AboutUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("about_user_id");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<Guid?>("ConversationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("conversation_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid?>("MessageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("message_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_moderation_actions");
+
+                    b.HasIndex("At")
+                        .HasDatabaseName("ix_moderation_actions_at");
+
+                    b.HasIndex("ActorId", "At")
+                        .HasDatabaseName("ix_moderation_actions_actor_id_at");
+
+                    b.ToTable("moderation_actions", (string)null);
+                });
+
             modelBuilder.Entity("Gom.Web.Data.OneTimeLink", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1336,10 +1379,6 @@ namespace Gom.Web.Migrations
                         .HasMaxLength(80)
                         .HasColumnType("character varying(80)")
                         .HasColumnName("device_label");
-
-                    b.Property<bool>("EndedByPerson")
-                        .HasColumnType("boolean")
-                        .HasColumnName("ended_by_person");
 
                     b.Property<DateTimeOffset>("ExpiresAt")
                         .HasColumnType("timestamp with time zone")

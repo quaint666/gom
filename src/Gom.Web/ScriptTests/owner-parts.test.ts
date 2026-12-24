@@ -41,7 +41,7 @@ describe('what the Settings menu says under each row', () => {
   });
 
   it('OWN-8: counts only the working links, the requests still waiting and the members not deleted', async () => {
-    expect(await ownerCounts(fakeApi(every()))).toEqual({ activeInvites: 2, waiting: 2, signUpOpen: true, members: 2, packs: 3, contacts: 1 });
+    expect(await ownerCounts(fakeApi(every()))).toEqual({ activeInvites: 2, waiting: 2, signUpOpen: true, members: 2, packs: 3, contacts: 1, reports: 0 });
   });
 
   it.each(['invites', 'signUpRequests', 'members', 'allStickerPacks', 'contactMessages'])('OWN-8: says nothing at all when %s could not be had', async (which) => {

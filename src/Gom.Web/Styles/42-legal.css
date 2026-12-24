@@ -1,0 +1,20 @@
+/* Reporting: the sheet's tick, and the owner's list with its copied messages. */
+.tick-row { display: flex; align-items: flex-start; gap: 10px; min-block-size: 44px; padding-block: 8px; font-weight: 400; }
+.tick-row input { flex: none; inline-size: 20px; block-size: 20px; margin: 1px 0 0; accent-color: var(--btn); }
+.report p { margin-block: 6px; overflow-wrap: anywhere; }
+.report-lines { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.report-lines li { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); white-space: pre-wrap; overflow-wrap: anywhere; }
+.report-lines li.reported { border-color: var(--danger); border-width: 2px; }
+.report-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-block-start: 8px; }
+.report-actions .btn { inline-size: auto; padding-inline: 14px; }
+.report .ask { display: flex; flex-wrap: wrap; gap: 8px; }
+.report .ask p { flex-basis: 100%; }
+.report .ask .btn { inline-size: auto; padding-inline: 14px; }
+
+/* The terms, the account-deletion page and the ticks. */
+.legal-doc h2 { margin: 18px 0 6px; font-size: 16px; }
+.legal-doc ul { margin: 0; padding-inline-start: 20px; }
+.legal-doc p, .legal-doc li { line-height: 1.55; overflow-wrap: anywhere; }
+.ticks { display: flex; flex-direction: column; }
+.ticks .hint { margin: 0 0 4px 30px; }
+.terms-gate .btn { inline-size: 100%; margin-block-start: 12px; }

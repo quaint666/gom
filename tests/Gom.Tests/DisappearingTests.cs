@@ -152,7 +152,7 @@ public class DisappearingTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Contains(await History(p.Chat, p.CA), m => m.GetProperty("id").GetGuid() == goingId);
 
         app.Clock.Advance(TimeSpan.FromMinutes(1));
-        Assert.InRange(await RunJob(), 0, 1);   // the app's own job (every 30 s) may have been first
+        Assert.Equal(1, await RunJob());
         var history = await History(p.Chat, p.CA);
         Assert.DoesNotContain(history, m => m.GetProperty("id").GetGuid() == goingId);
         Assert.Contains(history, m => m.GetProperty("id").GetGuid() == kept.GetProperty("id").GetGuid());
@@ -166,6 +166,28 @@ public class DisappearingTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal(0, listed.GetProperty("unread").GetInt32());
         Assert.Equal("gone at minute 25", listed.GetProperty("lastMessage").GetProperty("body").GetString());
     }
+
+    [Fact]
+    [Trait("Requirement", "MSG-46")]
+    public async Task A_picture_sent_in_a_disappearing_message_is_taken_off_the_disk_with_it()
+    {
+        var p = await Pair();
+        using (var r = await Set(p.Chat, p.CA, 900)) Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
+        var before = FilesOnDisk();
+        using var up = await app.CallBytes(Post, $"/api/conversations/{p.Chat}/attachments?name=a.jpg", TestImages.Jpeg(600, 400), p.CA);
+        var picture = (await AppFixture.Json(up)).GetProperty("id").GetGuid();
+        using (var sent = await app.Call(Post, $"/api/conversations/{p.Chat}/messages", new { clientId = Guid.NewGuid(), attachments = new[] { picture } }, p.CA))
+            Assert.Equal(HttpStatusCode.OK, sent.StatusCode);
+        var kept = FilesOnDisk().Except(before).ToList();
+        Assert.Equal(2, kept.Count);   // the picture and its small version
+
+        app.Clock.Advance(TimeSpan.FromMinutes(15));
+        await RunJob();
+
+        Assert.DoesNotContain(kept, File.Exists);
+    }
+
+    private string[] FilesOnDisk() => Directory.Exists(app.UploadsDir) ? Directory.GetFiles(app.UploadsDir, "*", SearchOption.AllDirectories) : [];
 
     [Fact]
     [Trait("Requirement", "OWN-7")]

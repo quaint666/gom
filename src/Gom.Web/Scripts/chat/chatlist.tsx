@@ -19,7 +19,7 @@ export interface ListContext {
   unsent(c: Conversation): string;
   /** The last message as a line: who said it, and its words or what it carried. */
   lastLine(c: Conversation, last: NonNullable<Conversation['lastMessage']>): string;
-  recalled(mine: boolean, name: string | null): string;
+  recalled(mine: boolean, name: string | null, removed?: boolean): string;
   onRow(e: MouseEvent, id: string): void;
   menu: {
     context(e: MouseEvent, id: string): void;
@@ -50,7 +50,7 @@ function preview(c: Conversation, list: ListContext): ComponentChildren {
   if (draft !== '') return <><b class="draft">{say.chat.draft}</b> {draft}</>;
   const last = c.lastMessage;
   if (last === null) return say.chat.noMessagesYet;
-  if (last.deleted) return list.recalled(last.sender.id === list.me(), c.kind === 'group' ? last.sender.displayName : null);
+  if (last.deleted) return list.recalled(last.sender.id === list.me(), c.kind === 'group' ? last.sender.displayName : null, last.removed === true);
   if (last.call) return callPreview(last.call, list.me() ?? '');
   return list.lastLine(c, last);
 }

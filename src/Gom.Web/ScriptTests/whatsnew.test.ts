@@ -30,7 +30,6 @@ describe('the what’s new page', () => {
     mountWhatsNew(root);
     const old = root.querySelector<HTMLDetailsElement>('[data-release="1.0.0"]')!;
     old.querySelector('summary')!.click();
-    old.open = true;   // what the browser does with the tap
     expect(root.querySelector<HTMLDetailsElement>('[data-release="3.7.0"]')!.open).toBe(true);
     expect(old.open).toBe(true);
   });

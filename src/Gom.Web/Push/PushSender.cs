@@ -128,7 +128,7 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
             var mention = job.MentionOf(d.Person);
             // Words the person hid are not given away, whatever their device's level (MSG-51).
             var (title, body) = Words(job, chat.Kind, chat.Title, say, words: d.Level == PushLevel.Words && !d.WordsHidden, mention);
-            object payload = job.Recalled ? new { c = job.ConversationId, m = job.MessageId, title, body = say.Recalled, recalled = true }
+            object payload = job.Recalled ? new { c = job.ConversationId, m = job.MessageId, title, body = job.Removed ? say.Removed : say.Recalled, recalled = true }
                 // `s` is the message's number: the browser tells the server it has it ("delivered").
                 : d.Level == PushLevel.Nothing ? new { c = job.ConversationId, m = job.MessageId, s = job.Seq, title = "Gom", body = NamelessWords(say, mention), recalled = false, keep = job.OnlyMentioned }
                 : new { c = job.ConversationId, m = job.MessageId, s = job.Seq, title, body, recalled = false, keep = job.OnlyMentioned };

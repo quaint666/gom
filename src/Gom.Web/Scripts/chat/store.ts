@@ -88,7 +88,7 @@ export interface PageState {
   notice: string;
   offline: boolean;
   /** The menu of a message. `at` is where it was asked for (the pointer or the button), so a mouse gets it there; a finger always gets the sheet at the bottom. */
-  menu: { id: string; confirming: boolean; hide?: boolean; at?: { x: number; y: number } } | null;
+  menu: { id: string; confirming: boolean; hide?: boolean; removing?: boolean; at?: { x: number; y: number } } | null;
   /** The info panel beside a thread (its open or closed state is remembered on this device). */
   infoOpen: boolean;
   /** A phone: the conversation's information shown as its own page (never remembered). */

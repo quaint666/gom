@@ -89,6 +89,16 @@ describe('Settings and the keys', () => {
     expect(kept.size).toBe(0);
   });
 
+  it('E2E-15: deleting the account wipes this person\'s keys', async () => {
+    const { root, go, kept } = await page('/settings/account', true, { deleteAccount: vi.fn(async () => ok(undefined)) });
+    type(root, '#delete-confirm', 'mom');
+    type(root, 'input[name="delete-password"]', 'secret one');
+    await flush();
+    submit(root, '[data-delete-account]');
+    await vi.waitFor(() => expect(go).toHaveBeenCalledWith('/sign-in'));
+    expect(kept.size).toBe(0);
+  });
+
   it('E2E-15: a sign-out that fails keeps them', async () => {
     const { root, go, kept } = await page('/settings', true, { signOut: vi.fn(async () => fail('network', 0)) });
     q(root, '[data-signout]').click();

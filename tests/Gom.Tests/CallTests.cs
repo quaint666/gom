@@ -604,6 +604,37 @@ public class CallTests(CallFixture app) : IClassFixture<CallFixture>
 
     [Fact]
     [Trait("Requirement", "CAL-4")]
+    public async Task Answering_after_the_two_stopped_being_friends_is_refused_and_ends_the_call()
+    {
+        var p = await Friends();
+        var id = await Ringing(p);
+        using (var r = await app.Call(HttpMethod.Delete, $"/api/friends/{p.B.GomId}", cookie: p.CA)) Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
+
+        using var answer = await app.Call(Post, $"/api/calls/{id}/accept", new { sdp = Answer, v = CallEndpoints.ProtocolVersion }, p.CB);
+
+        Assert.Equal(HttpStatusCode.Forbidden, answer.StatusCode);
+        Assert.Equal("not_friends", await ErrorOf(answer));
+        Assert.Equal("ended", (await Read(id, p.CA)).GetProperty("state").GetString());
+    }
+
+    [Fact]
+    [Trait("Requirement", "NOT-14")]
+    public async Task An_app_a_ring_could_not_reach_for_a_passing_reason_stays_registered()
+    {
+        var p = await Friends();
+        app.Fcm.Answers[p.AppB] = () => new FcmResult(500);
+        var id = await Ringing(p);
+        await app.Fcm.Next(p.AppB);
+
+        // Sent again by hand, so that whatever the answer led to is done when this returns.
+        await app.Factory.Services.GetRequiredService<CallPusher>().DeliverAsync(new CallPush(id, p.B.Id, true, app.Clock.Now.AddMinutes(1)), CancellationToken.None);
+
+        await using var db = app.Db.NewContext();
+        Assert.True(await db.FcmDevices.AnyAsync(d => d.Token == p.AppB, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    [Trait("Requirement", "CAL-4")]
     public async Task A_side_silent_for_90_seconds_ends_the_call_and_not_a_second_sooner()
     {
         var p = await Friends();

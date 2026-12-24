@@ -48,6 +48,13 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - ACC-32  A server command MUST print a password reset link for the owner's account and no other, to its own output and never to the log. The link MUST work once and for 30 minutes, leave two-step sign-in on, end older reset links of the owner and leave the account notice a reset link leaves. (H 2026-12-24)
 - ACC-33  Signing out, ending one's own session, deleting the account and withdrawing a request to join MUST tell the browser to drop its cached copies of the site (`Clear-Site-Data: "cache"`); it is best effort and MUST NOT ask it to drop cookies or stored data that way. (H 2026-12-24)
 
+## TRM — Terms, age and leaving
+
+- TRM-1  Joining by an invite and asking to join MUST need two ticks, the terms of use (with "16 or over, or a parent has approved") and, separately, data leaving Vietnam; without both, no account is made and no invite used. The version and the time MUST be kept. (H 2026-12-24)
+- TRM-2  Someone who has not accepted the current terms MUST be asked, on whatever page they open, and MUST NOT get past without both ticks; they MAY sign out or read how to delete the account. Accepted once, they are not asked again for those terms. (H 2026-12-24)
+- TRM-3  The terms (`/terms`) and a page saying how an account is deleted, what goes and what stays (`/delete-account`) MUST open signed out, in Vietnamese and English. (H 2026-12-24)
+- TRM-4  The terms MUST say that senders are responsible for what they send, list what is not allowed, and say the age rule; they MUST NOT claim the operator has no legal duties. (H 2026-12-24)
+
 ## INV — Invites and joining
 
 - INV-1  Only the owner MUST be able to invite. (R2, D 2026-11-24)
@@ -168,6 +175,8 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - MSG-57  A message's words MUST be copyable, with a line saying it was or could not be. (H 2026-12-18)
 - MSG-58  A chat's information MUST open in a panel with its actions, members or friend, pins, pictures and files, and be remembered open. (H 2026-12-18)
 - MSG-59  Every row of the chat list MUST offer a menu (button, right-click, finger held half a second) for that conversation alone, grouped, with only what it can do. (H 2026-12-18)
+- MSG-60  A group's leader, and the owner (with two-step sign-in on) in a group they are in, MUST be able to remove another person's message, after being asked; nobody else may: not a deputy, a member, or anyone in a one-to-one chat. (H 2026-12-24)
+- MSG-61  A removed message MUST lose its words, sticker, files and pin for everyone, on every device and in the chat list, and MUST leave a line saying it was removed, not that its sender took it back. A notification that showed its words MUST be replaced. Removing it again changes nothing. (H 2026-12-24)
 
 ## DLV — Live delivery
 
@@ -211,6 +220,8 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - SEC-24  Message words MUST never be read as HTML. (H 2026-12-18)
 - SEC-25  Every sign-in, failed try, password or two-step change, reset link and ended session MUST be logged with the time, the account's internal id (none for an unknown Gom ID), the factor used and the outcome, and no password, code or token. (H 2026-12-24)
 - SEC-26  No location MUST remain in a video: the page MUST leave the original's metadata out of what it converts, and the server MUST remove location from an MP4 sent as it is, which MUST still play; one it cannot be removed from MUST be refused. (H 2026-12-24)
+- SEC-27  Every removal of someone else's message MUST be recorded: when, by whom, whose message and in which chat, and MUST NOT record its words. (H 2026-12-24)
+- SEC-28  The server MUST NOT keep a visitor's IP address in its database or its logs. (H 2026-12-24)
 
 ## UX — How every page behaves
 
@@ -313,6 +324,17 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - SET-11  "Tải lại Gom" MUST fetch every kept file again and then reload; Settings MUST show the release number. The rows under the version MUST link the release, the source, the guide and the policy, leaving out what is not configured. (D 2026-11-26, H 2026-12-18)
 - SET-12  "Có gì mới" MUST list the releases from 1.0.0, newest first, the newest open. It MUST show no dates and lead back to Settings. (R25, H 2026-12-18)
 - SET-13  The profile MUST show your name, Gom ID, picture (or initials) and cover (or a plain band), and picture and cover MUST each be able to be added and removed. The friend link MUST be copyable there. (H 2026-12-18)
+
+## RPT — Reporting
+
+- RPT-1  A member MUST be able to report a message, a person or a group to the owner, with an optional note of up to 500 characters. A message report MUST take a copy of that message and the 5 before it, as the reporter can see them, which stays if they are later taken back; files MUST NOT be copied, only that there were some. A person or group report MUST copy no messages. (H 2026-12-24)
+- RPT-2  Nothing MUST be reportable that the reporter cannot see: a chat they are not in, a message before they joined or that they deleted, a stranger; nor their own message or themself; nor anything by a signed-out visitor. (H 2026-12-24)
+- RPT-3  One person MUST be able to report one message only once (another try changes nothing, as for a person or a group already waiting), and at most 10 times in 24 hours, also after reports were closed. (H 2026-12-24)
+- RPT-4  A report of a message or a person who is a friend MUST offer "also block", off until ticked. It MUST NOT be offered for anyone else: the list of the blocked shows Gom IDs. (H 2026-12-24)
+- RPT-5  The person reported MUST NOT be told. (H 2026-12-24)
+- RPT-6  Only the owner, with two-step sign-in on, MUST see reports: who reported whom, the note and the copy. (H 2026-12-24)
+- RPT-7  A report MUST be deleted, with its copy, when the owner closes it, and after 180 days at most; the record of actions too after 180 days. (H 2026-12-24)
+- RPT-8  From a report the owner MUST be able to remove the reported message, in any chat, and to lock the reported account, each after being asked. (H 2026-12-24)
 
 ## OWN — The owner
 

@@ -14,6 +14,7 @@ export const vi = {
   locale: 'vi-VN',
   /** Each page's title before " · Gom", by its script's name; a page not listed is just "Gom". */
   titles: {
+    terms: 'Điều khoản sử dụng', deleteaccount: 'Xóa tài khoản',
     signin: 'Đăng nhập', join: 'Lời mời', signup: 'Xin tham gia', reset: 'Đặt lại mật khẩu', settings: 'Cài đặt', friends: 'Bạn bè',
     newgroup: 'Nhóm mới', group: 'Thành viên nhóm', add: 'Kết bạn', owner: 'Lời mời và thành viên', storage: 'Dung lượng', privacy: 'Chính sách quyền riêng tư', help: 'Hướng dẫn cài đặt', whatsnew: 'Có gì mới',
   },
@@ -96,7 +97,14 @@ export const vi = {
     smileys: 'Mặt cười', people: 'Con người', nature: 'Động vật và thiên nhiên', food: 'Đồ ăn và thức uống', travel: 'Du lịch và địa điểm',
     activities: 'Hoạt động', objects: 'Đồ vật', symbols: 'Biểu tượng', flags: 'Cờ',
   },
+  terms: {
+    link: 'Điều khoản sử dụng',
+    agree: 'Tôi đã đọc và đồng ý Điều khoản sử dụng. Tôi từ đủ 16 tuổi, hoặc được cha mẹ đồng ý.',
+    transfer: 'Tôi đồng ý để dữ liệu của tôi được lưu và xử lý ngoài Việt Nam, bởi những dịch vụ Gom dùng (xem chính sách quyền riêng tư).',
+    read: 'Đọc Điều khoản sử dụng',
+  },
   common: {
+    report: 'Báo cáo',
     backToSettings: 'Về Cài đặt',
     about: 'Giới thiệu',
     you: 'Bạn',
@@ -143,6 +151,9 @@ export const vi = {
   },
   /** What went wrong, for each error the server or the page can give (`errorText`). */
   errors: {
+    termsRequired: 'Hãy đánh dấu cả hai ô để tiếp tục.',
+    invalidReport: 'Nội dung báo cáo không hợp lệ.',
+    reportLimit: 'Bạn đã gửi nhiều báo cáo hôm nay. Hãy thử lại vào ngày mai.',
     invalidCredentials: 'Gom ID hoặc mật khẩu không đúng. Hãy thử lại.',
     idTaken: 'Gom ID này đã có người dùng. Hãy chọn ID khác.',
     passwordTooCommon: 'Mật khẩu này quá phổ biến. Hãy chọn mật khẩu khác.',
@@ -279,6 +290,7 @@ export const vi = {
     ended: 'Đã đăng xuất thiết bị đó. Hãy đổi mật khẩu ngay.',
   },
   settings: {
+    reportsSummary: (n: number) => (n === 0 ? 'Không có báo cáo' : `${n} báo cáo đang chờ`),
     title: 'Cài đặt',
     language: 'Ngôn ngữ',
     darkDepth: 'Độ sâu của nền tối',
@@ -558,6 +570,7 @@ export const vi = {
     requestCount: (n: number) => `${n} lời mời kết bạn`,
   },
   owner: {
+    reports: 'Báo cáo',
     lockQ: 'Khóa tài khoản này?',
     lockEffect: 'Họ bị đăng xuất khỏi mọi thiết bị và không đăng nhập lại được cho đến khi bạn mở khóa. Tin nhắn và bạn bè của họ vẫn còn.',
     lockAct: 'Khóa tài khoản',
@@ -867,6 +880,9 @@ export const vi = {
     messageOptions: 'Tùy chọn tin nhắn',
     hideQ: 'Xóa tin nhắn này chỉ ở phía bạn? Người khác vẫn thấy nó.',
     deleteForMe: 'Xóa với tôi',
+    removedLine: 'Tin nhắn đã bị gỡ',
+    removeForAll: 'Gỡ với mọi người',
+    removeOtherNote: 'Ai cũng không còn thấy. Chỗ đó ghi là tin nhắn đã bị gỡ.',
     removeMessage: 'Gỡ',
     removeQ: 'Gỡ tin nhắn này?',
     recallAll: 'Thu hồi với mọi người',

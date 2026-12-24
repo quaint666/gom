@@ -163,12 +163,18 @@ describe('the keys on a device', () => {
     const replace = await beginReplaceKey(first, user);
     if ('finish' in replace) await replace.finish('right');
     const { identity } = first.kept.get(user)!;
-    await (await startOver(on(s))).finish('right');
+    const lost = on(s);
+    const over = await startOver(lost);
+    expect((await over.finish('right')).ok).toBe(true);
+    const fresh = lost.kept.get(user)!.identity;
     const everything = JSON.stringify(s.sent);
     const forms = (b: Uint8Array) => [btoa(String.fromCharCode(...b)), [...b].map((x) => x.toString(16).padStart(2, '0')).join(''), JSON.stringify([...b]).slice(1, -1)];
-    for (const secret of [identity.accountSecret, identity.deviceSecret, identity.backupKey]) for (const form of forms(secret)) expect(everything).not.toContain(form);
-    expect(everything).not.toContain(recoveryKey);
-    expect(everything).not.toContain(recoveryKey.replaceAll('-', ''));
+    for (const { accountSecret, deviceSecret, backupKey } of [identity, fresh])
+      for (const secret of [accountSecret, deviceSecret, backupKey]) for (const form of forms(secret)) expect(everything).not.toContain(form);
+    for (const key of [recoveryKey, over.recoveryKey]) {
+      expect(everything).not.toContain(key);
+      expect(everything).not.toContain(key.replaceAll('-', ''));
+    }
   });
 
   it('E2E-17: a device whose keys were replaced elsewhere cannot make a new recovery key, and breaks nothing', async () => {

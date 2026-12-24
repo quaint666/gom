@@ -21,7 +21,7 @@ public partial class DocumentedValuesTests
     private static readonly Dictionary<string, object> Sections = new()
     {
         ["Uploads"] = new UploadOptions(), ["Push"] = new PushOptions(), ["Calls"] = new CallOptions(), ["Chat"] = new ChatOptions(),
-        ["Turn"] = new TurnOptions(), ["Contact"] = new ContactOptions(), ["Server"] = new ServerLimits(),
+        ["Turn"] = new TurnOptions(), ["Contact"] = new ContactOptions(), ["Reports"] = new Gom.Web.Social.ReportOptions(), ["Server"] = new ServerLimits(),
     };
 
     /// <summary>A setting's name in backticks with its default in the brackets after it: `Calls__RingSeconds` (45).</summary>

@@ -15,6 +15,8 @@ import { chooseCrop } from '../crop.js';
 
 /** What the group pane needs from the conversation page around it: the lists it keeps, and the bits of the old panel it still shows. */
 export interface InfoPaneContext {
+  /** Reports this group to the owner; absent where reporting is not offered. */
+  report?: (c: Conversation) => void;
   root: HTMLElement;
   api: Api;
   held: Held;
@@ -453,6 +455,8 @@ export function createInfoPane(ctx: InfoPaneContext) {
             <span class="lead-i">{icons.shield()}</span><span class="t"><b>{say.chat.manageGroup}</b></span>{' '}
             {requests$.value.length === 0 ? null : <span class="badge" aria-label={say.chat.waitingCount(requests$.value.length)}>{requests$.value.length}</span>}
             <span class="chev">{icons.chevron()}</span></button></li> : null}
+          {ctx.report === undefined ? null : <li><button type="button" data-card-report="" onClick={() => { cardOpen$.value = false; ctx.report!(c); }}>
+            <span class="lead-i">{icons.alert()}</span><span class="t"><b>{say.common.report}</b></span><span class="chev">{icons.chevron()}</span></button></li>}
           <li><button class="danger" type="button" data-card-leave="" onClick={() => { dialog$.value = { kind: 'leave' }; error$.value = null; }}>
             <span class="lead-i">{icons.signOut()}</span><span class="t"><b>{say.common.leaveGroup}</b></span><span class="chev">{icons.chevron()}</span></button></li>
         </ul>

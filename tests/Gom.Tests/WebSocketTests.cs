@@ -258,6 +258,26 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.True(await db.Messages.AnyAsync(m => m.Id == id, cancellationToken: TestContext.Current.CancellationToken));
     }
 
+    /// <summary>The commit itself fails (a check left to the end of the transaction): whatever was said before it would be heard.</summary>
+    [Fact]
+    [Trait("Requirement", "DLV-2")]
+    public async Task A_message_that_fails_at_commit_is_never_heard_of()
+    {
+        var p = await NewPair();
+        await using (var db = app.Db.NewContext())
+            await db.Database.ExecuteSqlRawAsync("""
+                CREATE OR REPLACE FUNCTION refuse_at_commit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'refused at commit'; END $$;
+                CREATE CONSTRAINT TRIGGER refuse_at_commit AFTER INSERT ON messages DEFERRABLE INITIALLY DEFERRED
+                    FOR EACH ROW WHEN (NEW.body = 'fails at commit') EXECUTE FUNCTION refuse_at_commit();
+                """, TestContext.Current.CancellationToken);
+        using var ws = await ConnectReady(p.CB);
+
+        using var sent = await Send(p.CA, p.Chat, "fails at commit");
+
+        Assert.Equal(HttpStatusCode.InternalServerError, sent.StatusCode);
+        await AssertSilent(ws);
+    }
+
     [Fact]
     [Trait("Requirement", "DLV-2")]
     public async Task A_refused_or_repeated_send_is_announced_at_most_once()

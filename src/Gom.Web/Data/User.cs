@@ -25,6 +25,11 @@ public class User
     public Guid? CoverId { get; set; }
     /// <summary>What the person says about themself ("Giới thiệu"), seen by whoever may see their picture. Null when empty.</summary>
     public string? About { get; set; }
+    /// <summary>The terms this person accepted (<see cref="Auth.Terms.Version"/>) and when; null: not asked yet.</summary>
+    public string? TermsVersion { get; set; }
+    public DateTimeOffset? TermsAcceptedAt { get; set; }
+    /// <summary>When they agreed, with its own tick, to their data leaving Vietnam.</summary>
+    public DateTimeOffset? TransferAcceptedAt { get; set; }
     /// <summary>The language of the pages and of the notifications this person gets: "vi" or "en".</summary>
     public string Language { get; set; } = ServerText.DefaultLanguage;
     /// <summary>The colour of their pages, on every device (a code from <see cref="Chat.Appearance.Palettes"/>).</summary>

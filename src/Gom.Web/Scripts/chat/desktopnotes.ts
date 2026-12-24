@@ -25,10 +25,10 @@ export function createDesktopNotes(desktop: Pick<Desktop, 'notify' | 'settings'>
       desktop.notify({ c, ...noteText(title, line, desktop.settings().level, wordsHidden) });
     },
     /** Message `seq` was taken back; `unread` is false once it was read, when its notification is closed already. */
-    recalled(c: string, seq: number, title: string, wordsHidden: boolean, unread: boolean): void {
+    recalled(c: string, seq: number, title: string, wordsHidden: boolean, unread: boolean, removed = false): void {
       if (about.get(c) !== seq) return;
       about.delete(c);
-      if (unread && !wordsHidden && desktop.settings().level === 'words') desktop.notify({ c, title, body: say.chat.recalled, quiet: true });
+      if (unread && !wordsHidden && desktop.settings().level === 'words') desktop.notify({ c, title, body: removed ? say.chat.removedLine : say.chat.recalled, quiet: true });
     },
   };
 }

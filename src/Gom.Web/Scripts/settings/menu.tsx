@@ -25,13 +25,13 @@ const newerApp = (app: AppReload): boolean => !!app.releases && !!app.version &&
 
 const ICONS: Record<Section, () => VNode> = {
   profile: icons.users, notifications: icons.bell, appearance: icons.palette, mystickers: icons.smile, privacy: icons.lock, account: icons.shield, encryption: icons.key,
-  invites: icons.copy, requests: icons.users, members: icons.users, stickers: icons.smile, contact: icons.info, storage: icons.disk,
+  invites: icons.copy, requests: icons.users, members: icons.users, stickers: icons.smile, contact: icons.info, reports: icons.alert, storage: icons.disk,
 };
 
 /** What kind of thing a row is, for the colour of its icon (the same in every mode). */
 const KIND: Record<Section, 'notice' | 'look' | 'privacy' | 'people' | 'app'> = {
   profile: 'people', notifications: 'notice', appearance: 'look', mystickers: 'look', privacy: 'privacy', account: 'privacy', encryption: 'privacy',
-  invites: 'people', requests: 'people', members: 'people', stickers: 'look', contact: 'app', storage: 'app',
+  invites: 'people', requests: 'people', members: 'people', stickers: 'look', contact: 'app', reports: 'people', storage: 'app',
 };
 
 /** What a row in the menu says under its title: how that part is set now. */
@@ -56,6 +56,7 @@ function useSummary(): (s: Section) => string {
       case 'members': { const c = store.counts.value; return c === null ? '' : say.settings.membersSummary(c.members); }
       case 'stickers': { const c = store.counts.value; return c === null ? '' : say.settings.stickersSummary(c.packs); }
       case 'contact': { const c = store.counts.value; return c === null ? '' : say.settings.contactSummary(c.contacts); }
+      case 'reports': { const c = store.counts.value; return c === null ? '' : say.settings.reportsSummary(c.reports); }
       case 'storage': return say.settings.storageSummary;
       default: return '';
     }
@@ -113,6 +114,8 @@ export function Menu({ u, open, openPart, app, installStatus, installApp, signOu
       <ul class="nav"><li><a href={`/help?${FROM_SETTINGS}`} data-help-link=""><span class="lead-i" data-kind="app">{icons.info()}</span><span class="t"><b>{say.help.link}</b></span>
         <span class="chev">{icons.chevron()}</span></a></li>
         <li><a href={`/privacy?${FROM_SETTINGS}`} data-policy-link=""><span class="lead-i" data-kind="privacy">{icons.shield()}</span><span class="t"><b>{say.settings.policyRow}</b></span>
+          <span class="chev">{icons.chevron()}</span></a></li>
+        <li><a href={`/terms?${FROM_SETTINGS}`} data-terms-page=""><span class="lead-i" data-kind="app">{icons.file()}</span><span class="t"><b>{say.terms.link}</b></span>
           <span class="chev">{icons.chevron()}</span></a></li>
         {app?.source ? <li><a href={app.source} target="_blank" rel="noopener" data-source-link=""><span class="lead-i" data-kind="app">{icons.file()}</span>
           <span class="t"><b>{say.settings.sourceRow}</b><small>{say.settings.sourceSummary}</small></span><span class="chev">{icons.chevron()}</span></a></li> : null}</ul>
