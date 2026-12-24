@@ -54,6 +54,8 @@ const api = createApi(undefined, undefined, {
   onPattern: (chosen) => { if (isPattern(chosen)) rememberPattern(chosen); },
   // The server has moved past this page's code: reload, at once if that loses nothing (the watcher, set up below, decides).
   onTooOld: () => updates.tooOld(),
+  // Asked once, over whatever page this is (TRM-2); not over the two pages it sends people to read.
+  onTerms: () => { if (!['terms', 'deleteaccount', 'privacy'].includes(document.body.dataset['page'] ?? '')) void legal().then((l) => l.showTermsGate(api, () => location.assign('/sign-in'))); },
 });
 syncThemeColor();
 document.documentElement.lang = language;
@@ -300,6 +302,8 @@ if (root && SHELL_PAGES.includes(document.body.dataset['page'] ?? '')) {
     case 'add': mountAdd(root, api, go, token); break;
     case 'newgroup': mountNewGroup(root, api, go, new URLSearchParams(location.search).get('with')); break;
     case 'privacy': mountPrivacy(root, document.body.dataset['operator'] ?? '', api, document.body.dataset['source'] ?? '', { proxy: document.body.dataset['proxy'] ?? '', backupDays: document.body.dataset['backupDays'] ?? '' }); break;
+    case 'terms': void legal().then((l) => l.mountTerms(root, document.body.dataset['operator'] ?? '')); break;
+    case 'deleteaccount': void legal().then((l) => l.mountDeleteAccount(root)); break;
     case 'help': mountHelp(root, helpDevice(port !== undefined), document.body.dataset['source'] ?? ''); break;
     case 'whatsnew': mountWhatsNew(root); break;
   }

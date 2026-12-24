@@ -67,7 +67,7 @@ describe('join page', () => {
     fill(root, 'input[name="password"]', 'a long enough password');
     submit(root);
     await flush();
-    expect(api.join).toHaveBeenCalledWith('tok', { gomId: 'minh_tam', password: 'a long enough password', displayName: 'Minh Tâm' });
+    expect(api.join).toHaveBeenCalledWith('tok', { gomId: 'minh_tam', password: 'a long enough password', displayName: 'Minh Tâm', acceptTerms: false, acceptTransfer: false });
     expect(go).toHaveBeenCalledWith('/welcome');
   });
 

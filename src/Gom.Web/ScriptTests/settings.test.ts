@@ -333,8 +333,8 @@ describe('settings: reloading Gom', () => {
     mountSettings(root, api(), vi.fn(), undefined, undefined, fakeNav('/settings'), { version: '1.3.0', source: 'https://github.com/quaint666/gom', reload: vi.fn() });
     await flush();
     const group = root.querySelector('[data-help-link]')!.closest('ul')!;
-    expect([...group.querySelectorAll('li > a')].map((a) => a.hasAttribute('data-help-link') ? 'help' : a.hasAttribute('data-policy-link') ? 'policy' : a.hasAttribute('data-source-link') ? 'source' : '?'))
-      .toEqual(['help', 'policy', 'source']);
+    expect([...group.querySelectorAll('li > a')].map((a) => a.hasAttribute('data-help-link') ? 'help' : a.hasAttribute('data-policy-link') ? 'policy' : a.hasAttribute('data-terms-page') ? 'terms' : a.hasAttribute('data-source-link') ? 'source' : '?'))
+      .toEqual(['help', 'policy', 'terms', 'source']);
   });
 
   it('SET-11: has no source row when none is configured, and no app version in a browser', async () => {

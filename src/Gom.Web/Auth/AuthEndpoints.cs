@@ -15,7 +15,7 @@ public static class AuthEndpoints
         app.MapGet("/api/me", async (HttpContext c, GomDbContext db, TimeProvider clock, CancellationToken ct) =>
         {
             var me = GomClaims.User(c.User);
-            var row = await db.Users.Where(u => u.Id == me).Select(u => new { u.AvatarId, u.CoverId, u.About, u.Language, u.Palette, u.Pattern, TwoStep = u.TwoStepKey != null }).SingleAsync(ct);
+            var row = await db.Users.Where(u => u.Id == me).Select(u => new { u.AvatarId, u.CoverId, u.About, u.Language, u.Palette, u.Pattern, TwoStep = u.TwoStepKey != null, u.TermsVersion }).SingleAsync(ct);
             var now = clock.GetUtcNow();
             // The Android app signed in somewhere and taking calls: a phone's browser then leaves the ringing to it (Settings).
             var appCalls = await (
@@ -41,6 +41,8 @@ public static class AuthEndpoints
             pattern = row.Pattern,
             // Whether two-step sign-in is on (Settings › Account).
             twoStep = row.TwoStep,
+            // The terms, or their newest words, are still to be accepted (TRM-2).
+            termsNeeded = row.TermsVersion != Terms.Version,
             // Too many wrong tries: new devices are refused until opened again here (Settings › Account).
             signInClosed = await SignInAttempts.Closed(db, c.User.FindFirst(GomClaims.GomId)!.Value, ct),
             // "member", or for a request to join "pending" or "refused": the page then shows only its waiting screen.

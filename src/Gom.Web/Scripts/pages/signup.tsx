@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import type { Api, Failure } from '../api.js';
 import { limits } from '../limits.js';
 import { say } from '../say.js';
+import { AcceptTicks } from '../view/accept.js';
 import { passwordHint } from '../text.js';
 import { useBusy, useOnce } from '../view/hooks.js';
 import { mountView } from '../view/mount.js';
@@ -21,6 +22,8 @@ function SignUp({ api, go }: { api: Api; go: (path: string) => void }) {
   const [password, setPassword] = useState('');
   const [note, setNote] = useState('');
   const [shown, setShown] = useState(false);
+  const [acceptTerms, setAcceptTerms] = useState(false);
+  const [acceptTransfer, setAcceptTransfer] = useState(false);
   const { busy, start, stop } = useBusy();
   const [error, setError] = useState<Failure | null>(null);
 
@@ -30,7 +33,7 @@ function SignUp({ api, go }: { api: Api; go: (path: string) => void }) {
     event.preventDefault();
     if (!start()) return;
     setError(null);
-    const result = await api.signUp({ gomId, password, displayName, note });
+    const result = await api.signUp({ gomId, password, displayName, note, acceptTerms, acceptTransfer });
     if (result.ok) { go('/'); return; }
     stop();
     if (result.error === 'sign_up_closed') setState('closed'); else setError(result);
@@ -67,12 +70,13 @@ function SignUp({ api, go }: { api: Api; go: (path: string) => void }) {
             value={note} onInput={(e) => setNote(e.currentTarget.value)} /></div>
           <p class="hint">{say.signUp.noteHint}</p>
         </div>
+        <AcceptTicks terms={acceptTerms} transfer={acceptTransfer} setTerms={setAcceptTerms} setTransfer={setAcceptTransfer} />
         <button class="btn" type="submit" disabled={busy}>{say.signUp.send}</button>
       </form>
       <div class="door-foot">
         <LanguageChoice />
         <p class="foot">{say.account.haveAccount} <a href="/sign-in">{say.account.signIn}</a></p>
-        <p class="legal"><a href="/help" data-help-link="">{say.help.link}</a><span aria-hidden="true">·</span><a href="/privacy" data-policy-link="">{say.account.policy}</a></p>
+        <p class="legal"><a href="/help" data-help-link="">{say.help.link}</a><span aria-hidden="true">·</span><a href="/privacy" data-policy-link="">{say.account.policy}</a><a href="/terms" data-terms-page="">{say.terms.link}</a></p>
       </div>
     </div>
   );

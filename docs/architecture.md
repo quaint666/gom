@@ -400,6 +400,9 @@ Where: `Chat/Live/SocketEndpoint.cs`, `Connection.cs`, `LiveDelivery.cs`, `Conne
   report of a person or a group copies nothing. Closing deletes it, and `ReportJanitor` deletes it after 180 days. The owner
   removes a reported message from the report itself, without being in that chat. The report sheet and the owner's list are in
   `legal.js`, fetched when first opened, not in `main.js`.
+- **Terms** (`Auth/Terms.cs`): joining and asking to join need two ticks, and the account keeps the version and the times.
+  Someone from before is asked by the page: `GET /api/me` says `termsNeeded` and `legal.js` lays a dialog over whatever is
+  open. The API does not block them, so no client from before breaks. `/terms` and `/delete-account` are public pages.
 - A device's **cursor** is the last step of the stream it knows. A recall or an edit takes a number but adds no message, so the
   cursor counts steps, not messages. When the server stops it closes every socket with 1012 ("restarting") before it waits for
   requests to finish, so a page reconnects and shows its bar at once and not 30 seconds later (`ConnectionRegistry.CloseAll`).

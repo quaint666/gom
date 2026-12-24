@@ -249,6 +249,7 @@ app.Use(async (http, next) =>
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapAuth();
+app.MapTerms();
 app.MapLinks();
 app.MapSignUp();
 app.MapContact();
