@@ -4,7 +4,6 @@ import { newIdentity } from '../Scripts/keys/crypto.js';
 import * as flow from '../Scripts/keys/flow.js';
 import { gateChats, type Encryption } from '../Scripts/keys-gate.js';
 import { say } from '../Scripts/say.js';
-import { mountSignIn } from '../Scripts/pages/signin.js';
 import { browser, no, ok, server, set, user } from './keys-fake.js';
 import { outboxStore } from '../Scripts/typed.js';
 
@@ -14,10 +13,11 @@ function open(s = server(), b = browser(), extra: { inApp?: boolean; store?: Enc
   const root = document.createElement('div');
   document.body.append(root);
   const api = { ...s.api, me: vi.fn(() => Promise.resolve(who)), signOut: vi.fn(() => Promise.resolve(ok(undefined))) } as unknown as Api;
-  const mount = vi.fn((el: HTMLElement) => { el.textContent = 'chats'; });
+  const mount = vi.fn((el: HTMLElement, _keysMissing?: () => void) => { el.textContent = 'chats'; });
   const go = vi.fn();
-  gateChats(root, { store: extra.store ?? b.store, load: () => Promise.resolve(flow), inApp: extra.inApp ?? false, showing: extra.showing }, api, go, mount);
-  return { root, api, mount, go, s, b };
+  const openChats = vi.fn();
+  gateChats(root, { store: extra.store ?? b.store, load: () => Promise.resolve(flow), inApp: extra.inApp ?? false, showing: extra.showing, open: openChats }, api, go, mount);
+  return { root, api, mount, go, s, b, openChats };
 }
 
 const q = <T extends Element = HTMLElement>(root: HTMLElement, selector: string) => root.querySelector<T>(selector)!;
@@ -41,7 +41,15 @@ async function proveSaved(root: HTMLElement, last = keyOn(root).slice(-4)): Prom
   submit(root, '[data-confirm]');
 }
 
-afterEach(() => { document.body.replaceChildren(); vi.unstubAllGlobals(); });
+afterEach(() => { document.body.replaceChildren(); vi.unstubAllGlobals(); vi.useRealTimers(); localStorage.clear(); });
+
+/** A browser that can keep a password for the page (Chromium). */
+const withManager = () => {
+  const stored: { id: string }[] = [];
+  vi.stubGlobal('PasswordCredential', class { constructor(public data: { id: string }) { } });
+  vi.stubGlobal('navigator', { ...navigator, credentials: { store: (c: { data: { id: string } }) => { stored.push(c.data); return Promise.resolve(); } } });
+  return stored;
+};
 
 describe('the recovery key before the chats', () => {
   it('E2E-12: with encryption off the chats open at once and nothing is asked', () => {
@@ -105,13 +113,34 @@ describe('the recovery key before the chats', () => {
   });
 
   it('E2E-3: the password manager is offered the key under a name that is not the sign-in\'s', async () => {
+    withManager();
     const { root } = open();
     await shown(root, '.recovery');
     const name = q<HTMLInputElement>(root, '[data-password-manager] input[autocomplete="username"]');
     const secret = q<HTMLInputElement>(root, '[data-password-manager] input[autocomplete="new-password"]');
-    expect(name.value).toBe(say.keys.managerName('mom'));
+    expect(name.value).toContain(say.keys.managerName('mom').slice(0, -1));
     expect(name.value).not.toBe('mom');
     expect(secret.value).toBe(keyOn(root));
+  });
+
+  it('E2E-3: the saved name carries the date and time the key was made, so an older one is not written over', async () => {
+    const stored = withManager();
+    const made = new Date(2026, 11, 24, 17, 5, 9);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(made);
+    const { root } = open();
+    await shown(root, '.recovery');
+    vi.setSystemTime(new Date(2026, 11, 25, 8, 0, 0));
+    submit(root, '[data-password-manager]');
+    expect(stored.map((c) => c.id)).toEqual([say.keys.managerName('mom', made.toLocaleString(say.locale))]);
+    expect(stored[0]!.id).toContain('2026');
+  });
+
+  it('E2E-3: a browser that cannot save it shows no button and says to copy it in by hand', async () => {
+    const { root } = open();
+    await shown(root, '.recovery');
+    expect(root.querySelector('[data-password-manager]')).toBeNull();
+    expect(root.textContent).toContain(say.keys.managerByHand);
   });
 
   // no requirement: the Android app cannot save a file made by the page
@@ -163,6 +192,46 @@ describe('the recovery key before the chats', () => {
     expect(s.accountKey).not.toBe(old);
   });
 
+  it('E2E-24: keys set up elsewhere while a new key was on screen: said until acknowledged, then the right key is asked', async () => {
+    const s = server();
+    const { root, mount } = open(s);
+    await shown(root, '.recovery');
+    await set(s);
+    await proveSaved(root);
+    await vi.waitFor(() => expect(root.textContent).toContain(say.keys.unused));
+    expect(mount).not.toHaveBeenCalled();
+    click(root, '[data-understood]');
+    await shown(root, '#recovery-key');
+  });
+
+  it('E2E-23: the key can be asked for later: the chats open with a way back to the question', async () => {
+    const s = server();
+    await set(s);
+    const b = browser();
+    const first = open(s, b);
+    await shown(first.root, '[data-later]');
+    click(first.root, '[data-later]');
+    await vi.waitFor(() => expect(first.mount).toHaveBeenCalled());
+    const missing = first.mount.mock.calls[0]![1]!;
+    expect(missing).toBeTypeOf('function');
+
+    const again = open(s, b);
+    await vi.waitFor(() => expect(again.mount).toHaveBeenCalled());
+    expect(again.mount.mock.calls[0]![1]).toBeTypeOf('function');
+
+    again.mount.mock.calls[0]![1]!();
+    expect(again.openChats).toHaveBeenCalled();
+    const after = open(s, b);
+    await shown(after.root, '#recovery-key');
+    expect(after.mount).not.toHaveBeenCalled();
+  });
+
+  it('E2E-23: a person without keys cannot put the screen off', async () => {
+    const { root } = open();
+    await shown(root, '.recovery');
+    expect(root.querySelector('[data-later]')).toBeNull();
+  });
+
   it('E2E-13: signing out is possible, and opens nothing', async () => {
     const { root, api, go, mount } = open();
     await shown(root, '[data-signout]');
@@ -200,7 +269,7 @@ describe('the recovery key before the chats', () => {
 
   // no requirement: the plan's Review Focus 5
   it('says so when this browser cannot keep keys', async () => {
-    const store = { load: () => Promise.reject(new Error('no')), save: () => Promise.reject(new Error('no')), wipe: () => Promise.resolve() };
+    const store = { load: () => Promise.reject(new Error('no')), save: () => Promise.reject(new Error('no')), wipe: () => Promise.resolve(), wipeOthers: () => Promise.resolve() };
     const { root, mount } = open(server(), browser(), { store });
     await vi.waitFor(() => expect(root.textContent).toContain(say.keys.unavailable));
     expect(mount).not.toHaveBeenCalled();
@@ -272,23 +341,4 @@ describe('the recovery key before the chats', () => {
     expect(holds.at(-1)).toBe(false);
   });
 
-});
-
-describe('the sign-in page', () => {
-  it('E2E-18: does not send a recovery key that was typed or filled in as the password', async () => {
-    const sent = document.body.dataset['limits']!;
-    document.body.dataset['limits'] = JSON.stringify({ ...JSON.parse(sent) as object, encryption: true });
-    try {
-      const root = document.createElement('div');
-      document.body.append(root);
-      const signIn = vi.fn(() => Promise.resolve(ok(me)));
-      mountSignIn(root, { signIn, signUpOpen: () => Promise.resolve(ok({ open: false })) } as unknown as Api, vi.fn(), null);
-      type(root, '#gom-id', 'mom');
-      type(root, '#password', Array(16).fill('7KQ2').join('-'));
-      await tick();
-      submit(root, 'form');
-      await shown(root, '[role="alert"]');
-      expect(signIn).not.toHaveBeenCalled();
-    } finally { document.body.dataset['limits'] = sent; }
-  });
 });

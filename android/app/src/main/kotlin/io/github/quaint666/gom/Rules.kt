@@ -201,7 +201,8 @@ sealed interface Push {
 
     companion object {
         private val id = Regex("^[0-9a-fA-F-]{36}$")
-        private val accountKinds = setOf("sign_in", "password_changed", "password_reset", "two_step_on", "two_step_off", "reset_link")
+        private val accountKinds = setOf("sign_in", "password_changed", "password_reset", "two_step_on", "two_step_off", "reset_link",
+            "encryption_device", "keys_replaced", "recovery_key_changed")
 
         /** Whether this is a conversation or message id (they go into addresses, so they are checked). */
         fun isId(value: String): Boolean = id.matches(value)

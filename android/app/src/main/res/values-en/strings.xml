@@ -10,6 +10,9 @@
     <string name="account_two_step_on">Two-step sign-in was turned on</string>
     <string name="account_two_step_off">Two-step sign-in was turned off</string>
     <string name="account_reset_link">A password reset link was made for you</string>
+    <string name="account_encryption_device">A device just received your encryption keys</string>
+    <string name="account_keys_replaced">Your encryption keys were started over</string>
+    <string name="account_recovery_key_changed">Your recovery key was changed</string>
     <string name="not_configured">This build was made without a server address (gom.&lt;flavour&gt;.baseUrl).</string>
     <string name="channel_calls">Calls</string>
     <string name="channel_missed_calls">Missed calls</string>

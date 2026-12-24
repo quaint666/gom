@@ -1,7 +1,5 @@
 import { useLayoutEffect, useState } from 'preact/hooks';
 import type { Api, Failure } from '../api.js';
-import { parseRecoveryKey } from '../keys/recovery.js';
-import { limits } from '../limits.js';
 import { say } from '../say.js';
 import { keepBackupCode } from '../settings/backup.js';
 import { useBusy, useOnce } from '../view/hooks.js';
@@ -31,18 +29,14 @@ function SignIn({ api, go, next }: { api: Api; go: (path: string) => void; next:
   const [asking, setAsking] = useState(false);
   const [code, setCode] = useState('');
 
-  const [notPassword, setNotPassword] = useState(false);
-
   useOnce(() => { void api.signUpOpen().then((result) => { if (result.ok && result.data.open) setOpen(true); }); });
   // The code step is drawn, or its code is refused: the code field takes the focus.
   useLayoutEffect(() => { if (asking) document.getElementById('code')?.focus(); }, [asking, error]);
 
   async function onSubmit(event: Event): Promise<void> {
     event.preventDefault();
-    // A password manager may hold the recovery key beside the password: it must not reach the server.
-    if (limits().encryption && parseRecoveryKey(password) !== null) { setNotPassword(true); return; }
     if (!start()) return;
-    setError(null); setNotPassword(false);
+    setError(null);
     const result = asking ? await api.signIn(gomId, password, code) : await api.signIn(gomId, password);
     // The backup code was used: the one that replaces it is shown in Settings, before anywhere else.
     if (result.ok && result.data?.backupCode) { keepBackupCode(result.data.backupCode); go('/settings/account'); return; }
@@ -75,7 +69,6 @@ function SignIn({ api, go, next }: { api: Api; go: (path: string) => void; next:
       <Gate /><Brand />
       <h1 class="center">{say.account.signIn}</h1>
       <form onSubmit={onSubmit}>
-        {notPassword ? <div class="alert" role="alert"><div>{say.keys.notPassword}</div></div> : null}
         <ErrorBox failure={error} />
         <IdField value={gomId} enterkeyhint="next" onInput={setGomId} />
         <PasswordField label={say.account.password} autocomplete="current-password" value={password} shown={shown}

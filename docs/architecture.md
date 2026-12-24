@@ -181,7 +181,8 @@ What each part is for, and the file that shows it:
   A person is told about their own account (`AccountNotices.cs`, table `account_notices`): a new sign-in, shown to the sessions
   older than it until one answers "It was me" or "Not me" (which takes the password and ends the new session); and a password
   change or reset, two-step on or off, or a reset link made for them, shown to every session but the one that did it until
-  dismissed. Open pages get a `notices` frame. Who to notify is read before anyone is signed out, so a device a change signs out
+  dismissed. With encryption on, the same cards say a new encryption device, a start-over or a new recovery key, to the sessions
+  older than the one that did it (`Keys/KeyEndpoints.cs` writes them in the same transaction). Open pages get a `notices` frame. Who to notify is read before anyone is signed out, so a device a change signs out
   still hears of it. A browser gets the words and the time, which its service worker writes in its own zone; the Android app gets
   only the kind, an id and the time, asks for the words of a new sign-in, and words the rest itself, since it may be signed out.
   Every sign-in, failed try, change and ended session is one log line (`AuthLog.cs`): the account's internal id, never a Gom ID,
@@ -521,7 +522,12 @@ sequenceDiagram
 ```
 
 The recovery key, the backup key and the private keys never leave the browser. A lost answer to the first request is sent again byte for
-byte, as sealing a second time would differ.
+byte, as sealing a second time would differ. `api.ts` holds back any password field that holds a recovery key as Gom writes it.
+
+The question for the recovery key can be put off (a flag in `localStorage`; Chats then carries a bar back to it). Keys the server no
+longer matches are marked aside, not deleted, until new ones are in place; only a removed device wipes them, and a browser keeps one
+person's keys. A start-over names the account key it replaces, so of two only one wins, and a key the person saved that was not
+taken is said on screen until acknowledged.
 
 ## 6. Where it runs
 
