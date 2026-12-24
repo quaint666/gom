@@ -161,7 +161,7 @@ with `pacman-key`, add a `[gom]` section to `/etc/pacman.conf`, then `pacman -Sy
 - **What is made** (`repo/make.sh`, in a clean Debian container, the same one locally and in CI): `deb/` with the pool, `dists/stable/main/binary-amd64/Packages`
   and a `Release` signed as `InRelease` and `Release.gpg`; `rpm/x86_64/` with the rpms signed one by one and `repodata/` with `repomd.xml.asc`;
   `gom.asc` (the public key), `gom.sources`, `gom.repo` and `index.html`, with the address filled in. The site holds the newest three releases, which
-  is also how long a person can pin an older version (`apt install gom-desktop=3.4.0`, `dnf install gom-desktop-3.4.0`).
+  is also how long a person can pin an older version (`apt install gom-desktop=VERSION`, `dnf install gom-desktop-VERSION`).
 - **The key** is made for this alone (RSA 4096, no passphrase, no expiry set yet) and lives as the secret `GOM_REPO_SIGNING_KEY` of the
   `repo-publish` environment, which asks the owner before `repo.yml` runs; the owner keeps a backup, as GitHub never shows a secret again. The public
   key is on the site. Losing the key means everyone adds a new one.

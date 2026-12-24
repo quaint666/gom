@@ -59,7 +59,7 @@ public sealed class ServerText
     {
         NewMessage = "Tin nhắn mới",
         Group = "Nhóm",
-        Announcements = "Thông báo",
+        Announcements = "Bảng tin",
         Recalled = "Tin nhắn đã được thu hồi",
         Removed = "Tin nhắn đã bị gỡ",
         SentSticker = "Đã gửi 1 nhãn dán",
@@ -84,8 +84,8 @@ public sealed class ServerText
         MissedVideoCall = "Cuộc gọi video nhỡ",
         IncomingVideoCall = "Cuộc gọi video đến",
         SentPictures = n => $"Đã gửi {n} ảnh",
-        SentFiles = n => $"Đã gửi {n} file",
-        SentPicturesAndFiles = (pictures, files) => $"Đã gửi {pictures} ảnh và {files} file",
+        SentFiles = n => $"Đã gửi {n} tệp",
+        SentPicturesAndFiles = (pictures, files) => $"Đã gửi {pictures} ảnh và {files} tệp",
         SentVideos = n => $"Đã gửi {n} video",
         SentAttachments = n => $"Đã gửi {n} tệp đính kèm",
     };
@@ -94,7 +94,7 @@ public sealed class ServerText
     {
         NewMessage = "New message",
         Group = "Group",
-        Announcements = "Announcements",
+        Announcements = "Notice board",
         Recalled = "This message was taken back",
         Removed = "This message was removed",
         SentSticker = "Sent a sticker",
