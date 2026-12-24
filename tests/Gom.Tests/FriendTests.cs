@@ -29,6 +29,29 @@ public class FriendTests(AppFixture app) : IClassFixture<AppFixture>
         return await db.Friendships.CountAsync(f => f.UserLow == low && f.UserHigh == high);
     }
 
+    [Fact]
+    [Trait("Requirement", "FRD-5")]
+    public async Task A_locked_person_can_be_blocked_and_unblocked()
+    {
+        var (a, ca) = await app.Member();
+        var b = await app.AddUser();
+        await using (var db = app.Db.NewContext())
+            await db.Users.Where(u => u.Id == b.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.DisabledAt, app.Clock.Now), TestContext.Current.CancellationToken);
+        async Task<bool> Blocked()
+        {
+            await using var db = app.Db.NewContext();
+            return await db.Blocks.AnyAsync(x => x.BlockerId == a.Id && x.BlockedId == b.Id, TestContext.Current.CancellationToken);
+        }
+
+        using var block = await app.Call(HttpMethod.Post, $"/api/blocks/{b.GomId}", cookie: ca);
+        Assert.Equal(HttpStatusCode.NoContent, block.StatusCode);
+        Assert.True(await Blocked());
+
+        using var unblock = await app.Call(HttpMethod.Delete, $"/api/blocks/{b.GomId}", cookie: ca);
+        Assert.Equal(HttpStatusCode.NoContent, unblock.StatusCode);
+        Assert.False(await Blocked());
+    }
+
     // ---- asking
 
     [Fact]
