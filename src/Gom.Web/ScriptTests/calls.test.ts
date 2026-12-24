@@ -104,6 +104,20 @@ describe('calls: calling a friend', () => {
     expect(t.api.hangUp).toHaveBeenCalledWith(ID);
   });
 
+  it('CAL-31: mute pressed before the connection exists still silences the microphone', async () => {
+    let answer!: (v: unknown) => void;
+    const t = setup({ api: { callServers: vi.fn(() => new Promise((resolve) => { answer = resolve; })) } });
+    const started = t.calls.start(CHAT, { name: 'Mẹ' });
+    await flush(); await flush();
+    await t.press('mute');
+    answer(ok(servers));
+    await flush(); await flush();
+    t.peers[0]!.gatherNow();
+    await started;
+    expect(t.host.querySelector('[data-call="mute"]')!.getAttribute('aria-pressed')).toBe('true');
+    expect(t.track.enabled).toBe(false);
+  });
+
   it('CAL-25: a refused microphone says how to allow it, calls nobody, and stays until closed', async () => {
     const t = setup({ mic: async () => { throw new DOMException('no', 'NotAllowedError'); } });
     await t.calls.start(CHAT, { name: 'Mẹ' });

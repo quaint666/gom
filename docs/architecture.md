@@ -298,7 +298,7 @@ flowchart TB
   come up over the lock screen and the microphone stays on in the background. The app opens its own socket only during a call
   (`CallSocket.kt`) and uses the web view's cookie, so there is no second sign-in (`CallServer.kt`). Since no socket is open while
   it rings, the app also stops a ring by itself, 5 seconds past the ringing time, and keeps a tap or a `call-end` that arrives
-  before it has read the call (`PendingRing.kt`).
+  before it has read the call; a read that gets no answer is tried again while the call can still ring (`PendingRing.kt`).
 - Calls on the web page itself use the same server steps through `Scripts/calls/`, with the browser's own WebRTC; they work only
   while a Gom page is open.
 - A page on a phone held sideways shows their shared screen at full height with a panel beside it (`Scripts/calls/sidepanel.tsx`);

@@ -1,5 +1,8 @@
 package io.github.quaint666.gom.calls
 
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
+
 /**
  * A ring a push announced that the engine does not show yet, while the server is asked about it. The notification is already up, so
  * a tap on it, or the call's end, can arrive first: each is kept here.
@@ -37,4 +40,19 @@ class PendingRing {
         id = null
         return answered
     }
+}
+
+/**
+ * The ringing call [id] as the server has it. No answer at all, or the server failing (the network not yet up as the phone wakes, a
+ * restart), is asked again while the ring is [wanted] and can still be ringing; a refusal is not. Null when it was never read.
+ */
+suspend fun CallServer.readRinging(id: String, wanted: () -> Boolean): CallInfo? = withTimeoutOrNull(CallProtocol.RING_UNREAD_MS) {
+    var read: CallInfo? = null
+    while (wanted()) {
+        val reply = get(id)
+        if (reply is Reply.Ok) { read = reply.data; break }
+        if (reply is Reply.Failed && reply.status in 1..499) break
+        delay(CallProtocol.RING_RETRY_MS)
+    }
+    read
 }

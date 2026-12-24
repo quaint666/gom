@@ -235,6 +235,7 @@ class CallEngine(
     private fun connect(c: Current, servers: List<IceServer>, video: Boolean, screen: Boolean): Connection? {
         val connection = media.open(servers, video, screen) { link -> scope.launch { onLink(c, link) } } ?: return null
         c.connection = connection
+        if (c.view.muted) connection.mute(true)   // tapped before there was a connection
         connection.onCameraLost = { scope.launch { lost(c) } }
         connection.onShareEnded = { scope.launch { if (c === cur) stopShare() } }
         return connection

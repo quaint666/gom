@@ -47,6 +47,9 @@ object CallProtocol {
     const val GIVE_UP_MS = 60_000L
     /** A restart's offer with no answer this long is taken as lost on the way (`ANSWER_WAIT_MS`). */
     const val ANSWER_WAIT_MS = 15_000L
+    /** A ringing call that cannot be read is asked for again this often, for at most the time it rings (CAL-2): unread, no other is known. */
+    const val RING_RETRY_MS = 2_000L
+    const val RING_UNREAD_MS = 45_000L
     /** How long past the ringing time a phone that heard nothing more goes on ringing, before it stops by itself. */
     const val RING_SLACK_MS = 5_000L
     /** Answered but never connected this long, the call is given up, never left "connecting" (`CONNECT_MS`). */

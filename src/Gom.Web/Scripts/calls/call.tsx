@@ -411,7 +411,8 @@ export function createCalls(deps: CallDeps): Calls {
     c.pc = pc;
     c.stream = stream;
     canFloat()?.auto(() => void floatOut(c));
-    for (const track of stream.getAudioTracks()) c.sound = pc.addTrack(track, stream);
+    // Mute may have been pressed before there was a microphone to mute.
+    for (const track of stream.getAudioTracks()) { track.enabled = !c.muted; c.sound = pc.addTrack(track, stream); }
     // Their picture can come with no stream of its own: that must not take the sound's place.
     pc.ontrack = (e) => { if (live(c) && e.streams[0] !== undefined) deps.play(e.streams[0]); };
     pc.onconnectionstatechange = () => {

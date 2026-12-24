@@ -139,7 +139,7 @@ class CallService : LifecycleService() {
         show(ringing(unnamed), ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL)
         ringer.incoming()
         lifecycleScope.launch {
-            val info = (HttpCallServer(GomApp.origins.origin).get(id) as? Reply.Ok)?.data
+            val info = HttpCallServer(GomApp.origins.origin).readRinging(id) { pending.id == id }
             val answerTapped = pending.take(id) ?: return@launch
             if (info == null || info.state != "ringing" ||
                 !engine.ringing(id, info.conversation, Peer(info.callerName, info.callerAvatar), info.ringSeconds, info.video)) { unring(); return@launch }
