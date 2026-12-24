@@ -186,8 +186,8 @@ public class BackupCodeTests(AppFixture app) : IClassFixture<AppFixture>
         var (gomId, _, _, _) = await WithTwoStep();
         var token = await ResetLink(gomId);
 
-        using var peek = await app.Call(HttpMethod.Get, $"/api/reset/{token}");
-        using var without = await app.Call(HttpMethod.Post, $"/api/reset/{token}", new { password = NewPassword });
+        using var peek = await app.Call(HttpMethod.Get, $"/api/reset#{token}");
+        using var without = await app.Call(HttpMethod.Post, $"/api/reset#{token}", new { password = NewPassword });
 
         Assert.True((await AppFixture.Json(peek)).GetProperty("twoStep").GetBoolean());
         Assert.Equal("code_required", await Text(without, "error"));
@@ -201,7 +201,7 @@ public class BackupCodeTests(AppFixture app) : IClassFixture<AppFixture>
         var (gomId, _, key, backup) = await WithTwoStep();
         var token = await ResetLink(gomId);
 
-        using var reset = await app.Call(HttpMethod.Post, $"/api/reset/{token}", new { password = NewPassword, code = backup });
+        using var reset = await app.Call(HttpMethod.Post, $"/api/reset#{token}", new { password = NewPassword, code = backup });
 
         Assert.Equal(HttpStatusCode.OK, reset.StatusCode);
         Assert.NotNull(await Text(reset, "backupCode"));
@@ -220,13 +220,13 @@ public class BackupCodeTests(AppFixture app) : IClassFixture<AppFixture>
 
         for (var i = 0; i < 11; i++)
         {
-            using var response = await app.Call(HttpMethod.Post, $"/api/reset/{token}", new { password = NewPassword, code = wrong });
+            using var response = await app.Call(HttpMethod.Post, $"/api/reset#{token}", new { password = NewPassword, code = wrong });
             last = response.StatusCode;
         }
 
         Assert.Equal(HttpStatusCode.TooManyRequests, last);
         app.Clock.Advance(TimeSpan.FromHours(1));
-        using var right = await app.Call(HttpMethod.Post, $"/api/reset/{token}", new { password = NewPassword, code = CodeNow(key) });
+        using var right = await app.Call(HttpMethod.Post, $"/api/reset#{token}", new { password = NewPassword, code = CodeNow(key) });
         Assert.Equal(HttpStatusCode.OK, right.StatusCode);
     }
 
@@ -237,7 +237,7 @@ public class BackupCodeTests(AppFixture app) : IClassFixture<AppFixture>
         var (gomId, _, _, _) = await WithTwoStep();
         var token = await ResetLink(gomId, new { turnOffTwoStep = true });
 
-        using var reset = await app.Call(HttpMethod.Post, $"/api/reset/{token}", new { password = NewPassword });
+        using var reset = await app.Call(HttpMethod.Post, $"/api/reset#{token}", new { password = NewPassword });
 
         Assert.Equal(HttpStatusCode.OK, reset.StatusCode);
         using var plain = await app.Call(HttpMethod.Post, "/api/session", new { gomId, password = NewPassword });

@@ -780,7 +780,7 @@ public class WebSocketTests(AppFixture app) : IClassFixture<AppFixture>
         using var link = await app.Call(HttpMethod.Post, $"/api/users/{member.GomId}/reset-link", cookie: ownerCookie);
         var token = (await AppFixture.Json(link)).GetProperty("token").GetString();
 
-        using var reset = await app.Call(HttpMethod.Post, $"/api/reset/{token}", new { password = "yet another long password" });
+        using var reset = await app.Call(HttpMethod.Post, $"/api/reset#{token}", new { password = "yet another long password" });
 
         Assert.Equal(4401, await WaitForClose(ws));
     }

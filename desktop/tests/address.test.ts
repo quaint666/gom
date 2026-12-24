@@ -47,6 +47,11 @@ describe('parseAddress', () => {
       expect(parseAddress(`https://gom.example.org${path}`), path).toEqual({ ok: true, origin: 'https://gom.example.org' });
   });
 
+  it('INV-14: keeps a new invite\'s secret, which comes after "#"', () => {
+    expect(parseAddress(`https://gom.example.org/join/#${token}`)).toEqual({ ok: true, origin: 'https://gom.example.org', invite: `/join/#${token}` });
+    expect(parseAddress(`gom.example.org/join/#${token.slice(1)}`)).toEqual({ ok: true, origin: 'https://gom.example.org' });
+  });
+
   // no requirement: the length of an invite's token
   it('has the invite token as long as the server makes it (32 random bytes in base64url, 43 characters)', () => {
     const tokens = readFileSync(new URL('../../src/Gom.Web/Auth/Tokens.cs', import.meta.url), 'utf8');

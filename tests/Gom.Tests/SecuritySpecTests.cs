@@ -114,7 +114,6 @@ public class SecuritySpecTests(AppFixture app) : IClassFixture<AppFixture>
             {
                 var path = Fill(route, (name, kind) => name switch
                 {
-                    "token" => route.StartsWith("/api/reset", StringComparison.Ordinal) ? reset : invite,
                     "gomId" => h.B.GomId,
                     "userId" => h.B.Id.ToString(),
                     "avatarId" => avatar.ToString(),
@@ -124,6 +123,8 @@ public class SecuritySpecTests(AppFixture app) : IClassFixture<AppFixture>
                     _ when kind.Contains("guid") => chat.ToString(),
                     _ => "someone",
                 });
+                if (route == "/api/join") path += "#" + invite;
+                if (route == "/api/reset") path += "#" + reset;
                 if (route.EndsWith("/search", StringComparison.Ordinal)) path += "?q=ch%C3%A0o";
                 if (route.EndsWith("/media", StringComparison.Ordinal)) path += "?kind=file";
                 using var r = await app.Call(HttpMethod.Get, path, cookie: cookie);
@@ -285,9 +286,9 @@ public class SecuritySpecTests(AppFixture app) : IClassFixture<AppFixture>
 
         foreach (var (path, body) in new (string, object)[]
         {
-            ($"/api/join/{invite}", new { gomId = "u" + Guid.NewGuid().ToString("N")[..10], password = AppFixture.Password }),
+            ($"/api/join#{invite}", new { gomId = "u" + Guid.NewGuid().ToString("N")[..10], password = AppFixture.Password }),
             ("/api/sign-up", new { gomId = "u" + Guid.NewGuid().ToString("N")[..10], password = AppFixture.Password, displayName = "Bạn mới", note = "Con của cô Lan" }),
-            ($"/api/reset/{reset}", new { password = "another long password" }),
+            ($"/api/reset#{reset}", new { password = "another long password" }),
         })
         {
             using var r = await app.Call(HttpMethod.Post, path, body);

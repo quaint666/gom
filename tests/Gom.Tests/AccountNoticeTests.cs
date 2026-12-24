@@ -310,7 +310,7 @@ public class AccountNoticeTests(CallFixture app) : IClassFixture<CallFixture>
         await Pushed(browser);   // the link
 
         app.Clock.Advance(TimeSpan.FromMinutes(1));
-        using var reset = await app.Call(Post, $"/api/reset/{token}", new { password = NewPassword });
+        using var reset = await app.Call(Post, $"/api/reset#{token}", new { password = NewPassword });
         Assert.Equal(HttpStatusCode.OK, reset.StatusCode);
 
         Assert.Equal("Mật khẩu của bạn đã được đặt lại", (await Pushed(browser, 1)).GetProperty("body").GetString());
@@ -330,7 +330,7 @@ public class AccountNoticeTests(CallFixture app) : IClassFixture<CallFixture>
         var token = await ResetLink(user, turnOffTwoStep: true);
         await Pushed(browser);   // the link
 
-        using var reset = await app.Call(Post, $"/api/reset/{token}", new { password = NewPassword });
+        using var reset = await app.Call(Post, $"/api/reset#{token}", new { password = NewPassword });
 
         var first = await Pushed(browser, 1);
         var second = await Pushed(browser, 2);
@@ -346,7 +346,7 @@ public class AccountNoticeTests(CallFixture app) : IClassFixture<CallFixture>
         var token = await ResetLink(user, turnOffTwoStep: true);
 
         app.Clock.Advance(TimeSpan.FromMinutes(1));
-        using var reset = await app.Call(Post, $"/api/reset/{token}", new { password = NewPassword });
+        using var reset = await app.Call(Post, $"/api/reset#{token}", new { password = NewPassword });
         var back = await Later(user, password: NewPassword);
 
         Assert.Contains(await Notices(back), n => n.Kind == "two_step_off");

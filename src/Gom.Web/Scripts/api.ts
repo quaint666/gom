@@ -424,7 +424,9 @@ const pageVersion = (): string => String(limits().pageVersion);
 const cropQuery = (crop?: Crop): string => crop === undefined ? '' : `?x=${crop.x}&y=${crop.y}&size=${crop.size}`;
 
 export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, init), makeXhr: () => XMLHttpRequest = () => new XMLHttpRequest(), hooks: ApiHooks = {}): Api {
-  async function call<T>(method: string, path: string, body?: unknown, timeoutMs = REQUEST_TIMEOUT_MS, keepalive = false): Promise<Result<T>> {
+  async function call<T>(method: string, path: string, body?: unknown, timeoutMs = REQUEST_TIMEOUT_MS, keepalive = false, link?: string): Promise<Result<T>> {
+    // An invite or reset link's secret goes in a header, never in an address (INV-14).
+    const headers = { [PAGE_VERSION_HEADER]: pageVersion(), ...(link === undefined ? {} : { 'Gom-Link': link }) };
     let response: Response;
     try {
       response = await fetchFn(path, {
@@ -432,9 +434,9 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
         credentials: 'same-origin',
         signal: AbortSignal.timeout(timeoutMs),
         ...(keepalive ? { keepalive } : {}),
-        ...(body === undefined ? { headers: { [PAGE_VERSION_HEADER]: pageVersion() } }
-          : body instanceof Blob ? { headers: { 'Content-Type': 'application/octet-stream', [PAGE_VERSION_HEADER]: pageVersion() }, body }
-          : { headers: { 'Content-Type': 'application/json', [PAGE_VERSION_HEADER]: pageVersion() }, body: JSON.stringify(body) }),
+        ...(body === undefined ? { headers }
+          : body instanceof Blob ? { headers: { 'Content-Type': 'application/octet-stream', ...headers }, body }
+          : { headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) }),
       });
     } catch {
       return { ok: false, status: 0, error: 'network' };
@@ -448,6 +450,8 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     if (failed.error === 'update_required') hooks.onTooOld?.();
     return failed;
   }
+
+  const linked = <T>(method: string, path: string, link: string, body?: unknown) => call<T>(method, path, body, REQUEST_TIMEOUT_MS, false, link);
 
   /** fetch cannot tell how much of an upload has gone, so uploads use XMLHttpRequest. */
   function upload(conversation: string, file: Blob & { name?: string }, onProgress: (fraction: number) => void): Promise<Result<Attachment>> {
@@ -494,10 +498,10 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     joinDevice: (id, body) => call('PUT', `/api/keys/devices/${enc(id)}`, body),
     startOverKeys: (body) => call('POST', '/api/keys/reset', body),
     newBackup: (body) => call('PUT', '/api/keys/backup', body),
-    peekInvite: (token) => call('GET', `/api/join/${enc(token)}`),
-    join: (token, body) => call('POST', `/api/join/${enc(token)}`, body),
-    peekReset: (token) => call('GET', `/api/reset/${enc(token)}`),
-    reset: (token, password, code) => call('POST', `/api/reset/${enc(token)}`, { password, code }),
+    peekInvite: (token) => linked('GET', '/api/join', token),
+    join: (token, body) => linked('POST', '/api/join', token, body),
+    peekReset: (token) => linked('GET', '/api/reset', token),
+    reset: (token, password, code) => linked('POST', '/api/reset', token, { password, code }),
     sessions: () => call('GET', '/api/sessions'),
     accountNotices: () => call('GET', '/api/me/notices'),
     dismissNotice: (id) => call('POST', `/api/me/notices/${enc(id)}/ok`),

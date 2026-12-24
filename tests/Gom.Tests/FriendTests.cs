@@ -290,7 +290,7 @@ public class FriendTests(AppFixture app) : IClassFixture<AppFixture>
         var (owner, ownerCookie) = await app.Owner();
         var token = await app.NewInviteToken();
 
-        using var join = await app.Call(Post, $"/api/join/{token}", new { gomId = "newcomer_1", password = AppFixture.Password, displayName = "" });
+        using var join = await app.Call(Post, $"/api/join#{token}", new { gomId = "newcomer_1", password = AppFixture.Password, displayName = "" });
 
         Assert.Equal(HttpStatusCode.OK, join.StatusCode);
         Assert.Equal(["newcomer_1"], Ids((await Lists(ownerCookie)).GetProperty("friends")));

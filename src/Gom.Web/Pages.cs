@@ -20,7 +20,7 @@ public static class Pages
     /// (<see cref="PageVersionHeader"/>) and on the socket (<c>?page=</c>); a lower one is told "update_required" and reloads. Most
     /// deploys leave it alone: the version in the socket's "ready" moves those pages over when it loses nothing.
     /// </summary>
-    public const int PageVersion = 2;
+    public const int PageVersion = 3;
     public const string PageVersionHeader = "Gom-Page-Version";
 
     /// <summary>The release this server is ("1.0.0", from the repository's VERSION file through the build), shown in Settings.</summary>
@@ -62,10 +62,11 @@ public static class Pages
         new("/", "home"),
         new("/c/{id}", "home"),
         new("/sign-in", "signin"),
-        new("/join/{token}", "join"),
+        // The secret comes after "#" (INV-14); a link made before has it in the path.
+        new("/join/{token?}", "join"),
         new("/welcome", "welcome"),
         new("/sign-up", "signup"),
-        new("/reset/{token}", "reset"),
+        new("/reset/{token?}", "reset"),
         new("/settings", "settings"),
         // Only the known parts: any other /settings/... is not found.
         new($"/settings/{{section:regex(^({string.Join('|', SettingsSections)})$)}}", "settings"),

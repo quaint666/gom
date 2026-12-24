@@ -1,3 +1,4 @@
+import { fromAddress } from './linksecret.js';
 import { inFront } from './ui.js';
 import { createApi, REQUEST_TIMEOUT_MS } from './api.js';
 import { mountAdd } from './pages/add.js';
@@ -61,8 +62,8 @@ const installer = createInstaller(window);
 /** Chats, Contacts and Settings are one page (shell.ts): an address that is one of them, or a chat, opens inside it; any other is a page. */
 let shell: Shell | undefined;
 const go = (path: string): void => { if (shell?.open(path) !== true) location.assign(path); };
-// /join/<token> and /reset/<token>
-const token = decodeURIComponent(location.pathname.split('/')[2] ?? '');
+// /join/#<token> and /reset/#<token>; /add/<gomId>
+const token = fromAddress(location);
 
 // Another tab changed the colour scheme: follow it.
 addEventListener('storage', (e) => {

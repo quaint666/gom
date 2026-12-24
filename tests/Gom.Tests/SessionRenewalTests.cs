@@ -67,7 +67,7 @@ public class SessionRenewalTests(AppFixture app) : IClassFixture<AppFixture>
         var (_, old) = await app.Member();
         var token = await app.NewInviteToken();
 
-        using var join = await app.Call(HttpMethod.Post, $"/api/join/{token}", new { gomId = "joins_again", password = AppFixture.Password, displayName = "Lan" }, old);
+        using var join = await app.Call(HttpMethod.Post, $"/api/join#{token}", new { gomId = "joins_again", password = AppFixture.Password, displayName = "Lan" }, old);
 
         Assert.Equal(HttpStatusCode.OK, join.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, await Me(old));
@@ -83,7 +83,7 @@ public class SessionRenewalTests(AppFixture app) : IClassFixture<AppFixture>
         using var link = await app.Call(HttpMethod.Post, $"/api/users/{mine.GomId}/reset-link", cookie: owner);
         var token = (await AppFixture.Json(link)).GetProperty("token").GetString();
 
-        using var reset = await app.Call(HttpMethod.Post, $"/api/reset/{token}", new { password = NewPassword }, theirs);
+        using var reset = await app.Call(HttpMethod.Post, $"/api/reset#{token}", new { password = NewPassword }, theirs);
 
         Assert.Equal(HttpStatusCode.OK, reset.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, await Me(theirs));

@@ -15,7 +15,7 @@ public class ReusableInviteTests(AppFixture app) : IClassFixture<AppFixture>
     private const string Password = "a fine long password";
 
     private Task<HttpResponseMessage> Join(string token, string? id = null) =>
-        app.Call(HttpMethod.Post, $"/api/join/{token}", new { gomId = id ?? NewId(), password = Password });
+        app.Call(HttpMethod.Post, $"/api/join#{token}", new { gomId = id ?? NewId(), password = Password });
 
     private async Task<(string Token, Guid Id)> Make(object? body = null)
     {
@@ -83,12 +83,12 @@ public class ReusableInviteTests(AppFixture app) : IClassFixture<AppFixture>
             using var r = await Join(token, name);
             Assert.Equal(HttpStatusCode.OK, r.StatusCode);
             joined.Add(name);
-            if (i < 2) { using var peek = await app.Call(HttpMethod.Get, $"/api/join/{token}"); Assert.Equal(HttpStatusCode.OK, peek.StatusCode); }
+            if (i < 2) { using var peek = await app.Call(HttpMethod.Get, $"/api/join#{token}"); Assert.Equal(HttpStatusCode.OK, peek.StatusCode); }
         }
         using var fourth = await Join(token);
         Assert.Equal(HttpStatusCode.NotFound, fourth.StatusCode);
         Assert.Equal("invalid_link", (await AppFixture.Json(fourth)).GetProperty("error").GetString());
-        using var peekFull = await app.Call(HttpMethod.Get, $"/api/join/{token}");
+        using var peekFull = await app.Call(HttpMethod.Get, $"/api/join#{token}");
         Assert.Equal(HttpStatusCode.NotFound, peekFull.StatusCode);
 
         var link = await Row(id);
@@ -145,7 +145,7 @@ public class ReusableInviteTests(AppFixture app) : IClassFixture<AppFixture>
         {
             using var late = await Join(token);
             Assert.Equal(HttpStatusCode.NotFound, late.StatusCode);
-            using var peek = await app.Call(HttpMethod.Get, $"/api/join/{token}");
+            using var peek = await app.Call(HttpMethod.Get, $"/api/join#{token}");
             Assert.Equal(HttpStatusCode.NotFound, peek.StatusCode);
         }
         finally { app.Clock.Advance(-(TimeSpan.FromDays(1) + TimeSpan.FromSeconds(1))); }
