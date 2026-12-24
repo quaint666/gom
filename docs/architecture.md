@@ -542,7 +542,10 @@ sequenceDiagram
     N->>S: PUT /api/keys/devices/{id} (certificate)
 ```
 
-Requests are held in memory (`Keys/LinkRequests.cs`): one per session, 2 minutes, one answer. A restart drops them.
+Requests are held in memory (`Keys/LinkRequests.cs`): one per session, 2 minutes, one answer. A restart drops them. The camera is
+reached only from Settings › Encryption (`settings/linkdevice.tsx`, `link/camera.ts`), is read in the page four times a second and
+stops once a code is read or the picture is off screen. The Android web view gives video only to Gom's own origin (`Rules.kt`), and
+says so in its hello (`scan`), so an older app is told to update.
 
 The question for the recovery key can be put off (a flag in `localStorage`; Chats then carries a bar back to it). Keys the server no
 longer matches are marked aside, not deleted, until new ones are in place; only a removed device wipes them, and a browser keeps one

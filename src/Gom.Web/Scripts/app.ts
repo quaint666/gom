@@ -50,6 +50,8 @@ export interface AppHello {
   video?: boolean;
   /** Whether its calls show a screen the other side shares. */
   screen?: boolean;
+  /** Whether it gives Gom's pages the camera, to scan a device's linking code. */
+  scan?: boolean;
 }
 
 /** The app's object, when this page runs inside it. */
@@ -135,6 +137,8 @@ export interface AppPusher extends Pusher {
   calls: Calls;
   /** The app's own version ("1.1.0"), once it has said hello; Settings shows it beside the server's. */
   appVersion(): string | null;
+  /** Whether this app gives the page its camera; false for one from before that. */
+  scans(): boolean;
   /** Which conversation is on screen and being looked at (none: the list, another page, the window behind), so the app announces no message of it. */
   viewing(conversation: string | null): void;
 }
@@ -184,6 +188,7 @@ export function createAppPusher(port: AppPort, w: Window & typeof globalThis = w
     support: () => (hello === null || hello.push ? 'ok' : 'unsupported'),
     permission: () => hello?.permission ?? 'default',
     appVersion: () => hello?.app ?? null,
+    scans: () => hello?.scan === true,
     async subscribe() {
       const answer = await new Promise<FromApp | null>((resolve) => {
         waiting = resolve;

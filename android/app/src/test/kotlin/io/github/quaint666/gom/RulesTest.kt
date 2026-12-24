@@ -57,6 +57,17 @@ class OriginsTest {
         assertFalse(gom.mayUseMicrophone("https://gom.example", mic + "android.webkit.resource.VIDEO_CAPTURE"))
     }
 
+    // Requirement: E2E-30
+    @Test fun only_gom_s_own_pages_get_the_camera_and_only_video() {
+        val camera = listOf("android.webkit.resource.VIDEO_CAPTURE")
+        assertTrue(gom.mayUseCamera("https://gom.example", camera))
+        assertFalse(gom.mayUseCamera("https://team.login.example", camera))
+        assertFalse(gom.mayUseCamera("https://evil.example", camera))
+        assertFalse(gom.mayUseCamera("http://gom.example", camera))
+        assertFalse(gom.mayUseCamera("https://gom.example", listOf("android.webkit.resource.AUDIO_CAPTURE")))
+        assertFalse(gom.mayUseCamera("https://gom.example", camera + "android.webkit.resource.AUDIO_CAPTURE"))
+    }
+
     // Requirement: PLT-7
     @Test fun the_origin_and_pages_come_from_the_setting() {
         assertEquals("https://gom.example", gom.origin)
@@ -126,6 +137,7 @@ class ProtocolTest {
         assertEquals("hello", hello.getString("t"))
         assertEquals(1, hello.getInt("v"))
         assertEquals("fid-1", hello.getString("fid"))
+        assertTrue(hello.getBoolean("scan"))
         assertTrue(hello.getBoolean("push"))
         assertFalse(JSONObject(ToPage.hello("1.0.0", push = false, permission = "default", fid = null)).has("fid"))
         assertFalse(hello.has("calls"))   // a build that takes no calls says nothing of them, as an older app

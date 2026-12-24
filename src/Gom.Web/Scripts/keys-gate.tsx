@@ -25,6 +25,8 @@ export interface Encryption {
   /** link.js, fetched when a code is to be shown or scanned. */
   loadLink(): Promise<typeof Link>;
   inApp: boolean;
+  /** False in an app too old to give the page its camera; left out: it can. */
+  canScan?: () => boolean;
   showing?: ((on: boolean) => void) | undefined;
   /** Loads Chats anew, so the question about the keys is asked again. */
   open(): void;

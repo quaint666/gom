@@ -32,10 +32,17 @@ class Origins(baseUrl: String, alsoAllow: String = "") {
 
     /**
      * Whether a page may have the microphone (a voice message): only Gom's own pages, and only the microphone; never a page of
-     * [alsoAllow]'s host, nor the camera. Android's own question still comes first.
+     * [alsoAllow]'s host. Android's own question still comes first.
      */
     fun mayUseMicrophone(origin: String, resources: List<String>): Boolean =
         isGom(origin) && resources == listOf(android.webkit.PermissionRequest.RESOURCE_AUDIO_CAPTURE)
+
+    /**
+     * Whether a page may have the camera (scanning a device's linking code): only Gom's own pages, and only video, never with the
+     * microphone in one request. Android's own question still comes first.
+     */
+    fun mayUseCamera(origin: String, resources: List<String>): Boolean =
+        isGom(origin) && resources == listOf(android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE)
 
     /** The token in a shared file's address (`/app-share/<token>` on Gom's own origin, which only the app answers); null for any other address. */
     fun shareToken(url: String): String? {
@@ -118,6 +125,8 @@ object ToPage {
     /** [calls]: this build makes and takes calls, so the page offers them (added after protocol 1, as `image` was). */
     fun hello(app: String, push: Boolean, permission: String, fid: String?, calls: Boolean = false): String = JSONObject()
         .put("t", "hello").put("v", PROTOCOL).put("app", app).put("push", push).put("permission", permission)
+        // This build gives Gom's pages the camera, to scan a linking code (added after protocol 1).
+        .put("scan", true)
         .apply { if (!fid.isNullOrEmpty()) put("fid", fid) }.apply { if (calls) put("calls", true).put("video", true).put("screen", true) }.toString()
 
     fun enabled(fid: String): String = JSONObject().put("t", "enabled").put("fid", fid).toString()
