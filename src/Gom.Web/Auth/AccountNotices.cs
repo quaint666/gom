@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Gom.Web.Chat.Live;
 using Gom.Web.Data;
 using Gom.Web.Push;
@@ -36,7 +37,8 @@ public sealed class AccountNotices(GomDbContext db, LiveDelivery live, PushQueue
     /// <summary>After the commit: open pages look again, and the devices read earlier are notified.</summary>
     public void Tell(AccountNotice notice, AccountDevices devices)
     {
-        live.AccountNoticesChanged(notice.UserId);
+        // Not the session that did it, which is never shown it (a sign-in's own session has no page open yet).
+        live.AccountNoticesChanged(notice.UserId, except: notice.SessionId);
         push.Enqueue(new PushJob(default, 0, notice.UserId, "", 0, 0,
             Account: new AccountPush(notice.Id, notice.Kind, notice.DeviceLabel, notice.At, devices)));
     }
@@ -60,15 +62,8 @@ public sealed class AccountNotices(GomDbContext db, LiveDelivery live, PushQueue
         db.AccountNotices.Where(n => n.UserId == user && n.SessionId != session
             && (n.Kind != AccountEvent.SignIn || db.Sessions.Any(s => s.Id == session && s.CreatedAt < n.At)));
 
-    public static string Name(AccountEvent kind) => kind switch
-    {
-        AccountEvent.SignIn => "sign_in",
-        AccountEvent.PasswordChanged => "password_changed",
-        AccountEvent.PasswordReset => "password_reset",
-        AccountEvent.TwoStepOn => "two_step_on",
-        AccountEvent.TwoStepOff => "two_step_off",
-        _ => "reset_link",
-    };
+    /// <summary>What the page and the app call it: "sign_in", "two_step_on".</summary>
+    public static string Name(AccountEvent kind) => JsonNamingPolicy.SnakeCaseLower.ConvertName(kind.ToString());
 
     /// <summary>The sentence on the card and in the notification.</summary>
     public static string Words(ServerText say, AccountEvent kind, string device) => kind switch
