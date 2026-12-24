@@ -19,6 +19,16 @@ export const vi = {
   },
   /** The emoji panel's groups (emoji-data.ts) and the sticker packs (stickers.ts), by key. */
   link: {
+    add: 'Liên kết thiết bị',
+    addNote: 'Đưa khóa mã hóa sang thiết bị mới của bạn bằng cách quét mã đang hiện trên màn hình của nó.',
+    scan: 'Quét mã',
+    aim: 'Hướng camera vào mã trên thiết bị kia.',
+    confirmTitle: (device: string) => `Gửi khóa cho ${device}?`,
+    warning: 'Thiết bị đó sẽ đọc được tin nhắn đã mã hóa của bạn. Chỉ gửi khi bạn đang cầm nó và chính bạn đã đăng nhập trên đó. Đừng quét mã do người khác gửi cho bạn.',
+    send: 'Gửi khóa',
+    sent: (device: string) => `Đã gửi khóa cho ${device}.`,
+    noCamera: 'Không dùng được camera. Hãy đổi khóa khôi phục ở bên dưới, rồi nhập khóa mới trên thiết bị kia.',
+    update: 'Hãy cập nhật ứng dụng Gom để quét mã. Hoặc đổi khóa khôi phục ở bên dưới, rồi nhập khóa mới trên thiết bị kia.',
     get: 'Nhận khóa từ thiết bị khác',
     showTitle: 'Quét mã này',
     showNote: 'Trên thiết bị đã có khóa, mở Cài đặt › Mã hóa, chọn "Liên kết thiết bị" rồi quét mã này.',
