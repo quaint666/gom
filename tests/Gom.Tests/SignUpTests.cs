@@ -167,6 +167,40 @@ public class SignUpTests(SignUpFixture app) : IClassFixture<SignUpFixture>
         await Asked(id);   // the Gom ID is free again
     }
 
+    /// <summary>A request that signed in again has a card about that sign-in: it must not hold the account in place.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    [Trait("Requirement", "INV-9")]
+    public async Task A_request_that_signed_in_twice_can_still_be_taken_back_or_deleted(bool byThemselves)
+    {
+        await SetOpen(true);
+        var id = NewId();
+        var cookie = await Asked(id);
+        app.Clock.Advance(TimeSpan.FromMinutes(1));
+        await app.SignIn(id);
+
+        using var r = byThemselves
+            ? await app.Call(Delete, "/api/sign-up", cookie: cookie)
+            : await app.Call(Delete, $"/api/join-requests/{id}", cookie: (await app.Owner()).Cookie);
+
+        Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
+    }
+
+    [Fact]
+    [Trait("Requirement", "ACC-8")]
+    public async Task Asking_to_join_ends_the_session_the_browser_held()
+    {
+        await SetOpen(true);
+        var (_, old) = await app.Member();
+
+        using var r = await app.Call(Post, "/api/sign-up", new { gomId = NewId(), password = AppFixture.Password, displayName = "Bi", note = "Con của cô Lan" }, old);
+
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        using var me = await app.Call(Get, "/api/me", cookie: old);
+        Assert.Equal(HttpStatusCode.Unauthorized, me.StatusCode);
+    }
+
     [Fact]
     [Trait("Requirement", "ACC-18")]
     public async Task The_person_can_withdraw_their_own_request_and_a_member_cannot_use_that()

@@ -269,4 +269,27 @@ public class OwnerNeedsTwoStepTests(AppFixture app) : IClassFixture<AppFixture>
         using var allowed = await app.Call(HttpMethod.Get, "/api/users", cookie: cookie);
         Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
     }
+
+}
+
+[Trait("Requirement", "OWN-11")]
+public class OwnerPacksNeedTwoStepTests(AppFixture app) : IClassFixture<AppFixture>
+{
+    [Fact]
+    public async Task Without_two_step_the_owner_cannot_change_the_packs_that_have_no_maker()
+    {
+        var owner = await app.AddUser("pack_owner", owner: true);
+        var cookie = await app.SignIn(owner.GomId);
+        var pack = Guid.NewGuid();
+        await using (var db = app.Db.NewContext())
+        {
+            db.StickerPacks.Add(new Gom.Web.Data.StickerPack { Id = pack, Name = "Cũ", CreatedAt = app.Clock.Now });
+            await db.SaveChangesAsync();
+        }
+
+        using var rename = await app.Call(HttpMethod.Put, $"/api/sticker-packs/{pack}", new { name = "Mới" }, cookie);
+        using var delete = await app.Call(HttpMethod.Delete, $"/api/sticker-packs/{pack}", cookie: cookie);
+
+        Assert.Equal((HttpStatusCode.NotFound, HttpStatusCode.NotFound), (rename.StatusCode, delete.StatusCode));
+    }
 }

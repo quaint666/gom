@@ -1688,7 +1688,7 @@ namespace Gom.Web.Migrations
                     b.HasOne("Gom.Web.Data.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_account_notices_user_id");
                 });

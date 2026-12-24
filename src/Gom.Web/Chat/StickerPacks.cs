@@ -39,6 +39,9 @@ public static class StickerPacks
 
     private static bool IsOwner(HttpContext http) => http.User.FindFirst(GomClaims.IsOwner)?.Value == "true";
 
+    /// <summary>The owner as one who may change what is everyone's: with two-step on (OWN-11).</summary>
+    private static bool ActsAsOwner(HttpContext http) => IsOwner(http) && http.User.HasClaim(c => c.Type == GomClaims.TwoStep);
+
     /// <summary>The packs still in use (not deleted by their maker, not removed by the owner).</summary>
     private static IQueryable<StickerPack> Live(GomDbContext db) => db.StickerPacks.Where(p => p.DeletedAt == null && p.RemovedAt == null);
 
@@ -212,7 +215,7 @@ public static class StickerPacks
     {
         var name = request.Name?.Trim() ?? "";
         if (name.Length == 0 || name.Length > NameChars || name.Any(char.IsControl)) return Error(StatusCodes.Status400BadRequest, "invalid_title");
-        var changed = await MadeBy(db, GomClaims.User(http.User), IsOwner(http)).Where(p => p.Id == id).ExecuteUpdateAsync(s => s.SetProperty(p => p.Name, name), ct);
+        var changed = await MadeBy(db, GomClaims.User(http.User), ActsAsOwner(http)).Where(p => p.Id == id).ExecuteUpdateAsync(s => s.SetProperty(p => p.Name, name), ct);
         return changed == 0 ? Results.NotFound() : Results.NoContent();
     }
 
@@ -220,14 +223,14 @@ public static class StickerPacks
     private static async Task<IResult> DeletePack(Guid id, HttpContext http, GomDbContext db, TimeProvider clock, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
-        var changed = await MadeBy(db, GomClaims.User(http.User), IsOwner(http)).Where(p => p.Id == id).ExecuteUpdateAsync(s => s.SetProperty(p => p.DeletedAt, now), ct);
+        var changed = await MadeBy(db, GomClaims.User(http.User), ActsAsOwner(http)).Where(p => p.Id == id).ExecuteUpdateAsync(s => s.SetProperty(p => p.DeletedAt, now), ct);
         return changed == 0 ? Results.NotFound() : Results.NoContent();
     }
 
     private static async Task<IResult> DeleteSticker(Guid id, HttpContext http, GomDbContext db, TimeProvider clock, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
-        var mine = MadeBy(db, GomClaims.User(http.User), IsOwner(http));
+        var mine = MadeBy(db, GomClaims.User(http.User), ActsAsOwner(http));
         var changed = await db.CustomStickers.Where(s => s.Id == id && s.DeletedAt == null && mine.Any(p => p.Id == s.PackId)).ExecuteUpdateAsync(s => s.SetProperty(x => x.DeletedAt, now), ct);
         return changed == 0 ? Results.NotFound() : Results.NoContent();
     }
@@ -270,7 +273,7 @@ public static class StickerPacks
         ImageLimiter images, UploadMemory memory, TimeProvider clock, CancellationToken ct)
     {
         var o = options.Value;
-        if (!await MadeBy(db, GomClaims.User(http.User), IsOwner(http)).AnyAsync(p => p.Id == id, ct)) return Results.NotFound();
+        if (!await MadeBy(db, GomClaims.User(http.User), ActsAsOwner(http)).AnyAsync(p => p.Id == id, ct)) return Results.NotFound();
         if (await db.CustomStickers.CountAsync(s => s.PackId == id && s.DeletedAt == null, ct) >= PerPack) return Error(StatusCodes.Status400BadRequest, "pack_full");
 
         if (http.Request.ContentLength > MaxBytes) return Error(StatusCodes.Status413PayloadTooLarge, "too_large");

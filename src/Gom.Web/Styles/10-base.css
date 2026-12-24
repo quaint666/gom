@@ -87,7 +87,7 @@ form { display: flex; flex-direction: column; gap: 14px; }
 .li:last-child { border-block-end: 0; }
 .li .t { flex: 1 1 10rem; min-inline-size: 0; }
 .li .t b { display: block; font-weight: 600; overflow-wrap: anywhere; }
-.li .t small { color: var(--muted); font-size: 13px; }
+.li .t small { display: block; color: var(--muted); font-size: 13px; }
 /* A row's buttons stay together when the row wraps. */
 .li .acts { display: flex; gap: 8px; }
 /* A question asked inside a row (refusing a request): the words on their own line, its two buttons under them. */

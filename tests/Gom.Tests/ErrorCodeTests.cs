@@ -9,7 +9,7 @@ namespace Gom.Tests;
 public class ErrorCodeTests
 {
     /// <summary>Codes the server sends that no page acts on: a request no page makes that way.</summary>
-    private static readonly HashSet<string> NotForPages = ["bad_request", "websocket_required", "invalid_token", "invalid_notice"];
+    private static readonly HashSet<string> NotForPages = ["bad_request", "websocket_required", "invalid_token", "invalid_notice", "owner_two_step"];
 
     private static string Web()
     {

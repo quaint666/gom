@@ -253,10 +253,10 @@ describe('service worker: notifications', () => {
 
   it('ACC-25: a notice about the account adds its time, stands on its own and opens the chat list', async () => {
     const w = worker();
-    await w.fire('push', { data: { json: () => ({ c: '', title: 'Gom', body: 'New sign-in: Chrome on Android', at: '2026-12-10T07:05:00Z', open: '' }) } });
+    await w.fire('push', { data: { json: () => ({ c: '', title: 'Gom', body: 'New sign-in: Chrome on Android', at: '2026-12-10T07:05:00Z', n: 'abc', open: '' }) } });
 
     const time = new Date('2026-12-10T07:05:00Z').toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-    expect(w.shown).toEqual([{ title: 'Gom', options: expect.objectContaining({ body: `New sign-in: Chrome on Android, ${time}`, tag: 'account-2026-12-10T07:05:00Z', data: { url: '/' } }) }]);
+    expect(w.shown).toEqual([{ title: 'Gom', options: expect.objectContaining({ body: `New sign-in: Chrome on Android, ${time}`, tag: 'account-abc', data: { url: '/' } }) }]);
   });
 
   it('ACC-25: a time it cannot read is left off', async () => {

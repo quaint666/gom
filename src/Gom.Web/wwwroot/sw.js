@@ -104,7 +104,7 @@ self.addEventListener('push', (event) => {
   const message = typeof note.m === 'string' && /^[0-9a-f-]{36}$/i.test(note.m) ? note.m : '';
   // A notice about the person's own account says when, in this device's time, and no later notification takes its place.
   const at = typeof note.at === 'string' && !Number.isNaN(Date.parse(note.at)) ? note.at : '';
-  const tag = conversation || (at ? `account-${at}` : 'gom');
+  const tag = conversation || (at ? `account-${typeof note.n === 'string' ? note.n : at}` : 'gom');
   const title = typeof note.title === 'string' && note.title ? note.title : 'Gom';
   const words = typeof note.body === 'string' && note.body ? note.body : 'Tin nhắn mới';
   const body = at ? `${words}, ${new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}` : words;
