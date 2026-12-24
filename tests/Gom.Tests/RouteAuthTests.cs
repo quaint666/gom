@@ -75,9 +75,9 @@ public class RouteAuthTests(AppFixture app) : IClassFixture<AppFixture>
 
     /// <summary>
     /// What a person still waiting to join, or refused, may use (their session is signed in but is no member): who they are,
-    /// signing out, and taking the request back. Everything else signed-in asks for a member.
+    /// signing out, taking the request back, and accepting the terms. Everything else signed-in asks for a member.
     /// </summary>
-    private static readonly string[] WaitingToo = ["DELETE /api/session", "DELETE /api/sign-up", "GET /api/me"];
+    private static readonly string[] WaitingToo = ["DELETE /api/session", "DELETE /api/sign-up", "GET /api/me", "POST /api/me/terms"];
 
     [Fact]
     [Trait("Requirement", "ACC-18")]
