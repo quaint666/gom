@@ -25,6 +25,14 @@ export function newRecoveryKey(random: RandomBytes = randomBytes): string {
   return text.match(/.{4}/g)!.join('-');
 }
 
+const AS_WRITTEN = new RegExp(`^(?:[${ALPHABET}]{4}-){15}[${ALPHABET}]{4}$`);
+
+/**
+ * Whether this is a key exactly as Gom writes it, as a password manager fills it in: such a thing is never sent as a password
+ * (E2E-18). Anything looser would refuse real passwords of 64 letters and digits.
+ */
+export const isRecoveryKeyAsWritten = (text: string): boolean => AS_WRITTEN.test(text.trim());
+
 /** The bytes of a key as typed (any case, with or without the dashes and spaces), or null when it is not one. */
 export function parseRecoveryKey(typed: string): Uint8Array | null {
   const text = typed.replace(/[\s-]/g, '').toUpperCase().replaceAll('O', '0').replace(/[IL]/g, '1');

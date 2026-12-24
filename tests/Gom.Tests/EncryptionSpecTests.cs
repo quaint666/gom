@@ -12,7 +12,13 @@ namespace Gom.Tests;
 /// <summary>The app with encryption switched on.</summary>
 public sealed class EncryptionAppFixture : AppFixture
 {
-    protected override void Settings(IWebHostBuilder b) => b.UseSetting("Encryption:Enabled", "true");
+    protected override void Settings(IWebHostBuilder b)
+    {
+        b.UseSetting("Encryption:Enabled", "true");
+        b.UseSetting("Push:PublicKey", PushFixture.Keys.Public);
+        b.UseSetting("Push:PrivateKey", PushFixture.Keys.Private);
+        b.UseSetting("Push:Subject", PushFixture.Subject);
+    }
 }
 
 /// <summary>Encryption's keys (docs/requirements.md, E2E), switched off as it is by default.</summary>
@@ -50,6 +56,10 @@ public class EncryptionSpecTests(EncryptionAppFixture app) : IClassFixture<Encry
     /// <summary>A first setup, the bytes all <paramref name="fill"/> so two setups can be told apart.</summary>
     private static object Setup(Guid device, byte fill = 1) =>
         new { accountKey = B64(32, fill), wrappedKey = B64(60, fill), data = B64(40, fill), device = DeviceBody(device, fill) };
+
+    /// <summary>A start-over that replaces the account key of fill <paramref name="replaces"/> with one of fill <paramref name="fill"/>.</summary>
+    private static object Over(string password, Guid device, byte fill = 5, byte replaces = 1) =>
+        new { password, replaces = B64(32, replaces), accountKey = B64(32, fill), wrappedKey = B64(60, fill), data = B64(40, fill), device = DeviceBody(device, fill) };
 
     private async Task<JsonElement> Keys(string cookie, Guid device)
     {
@@ -127,7 +137,7 @@ public class EncryptionSpecTests(EncryptionAppFixture app) : IClassFixture<Encry
     {
         var (_, cookie, old) = await Ready();
         var fresh = Guid.NewGuid();
-        object Body(string password) => new { password, accountKey = B64(32, 5), wrappedKey = B64(60, 5), data = B64(40, 5), device = DeviceBody(fresh, 5) };
+        object Body(string password) => Over(password, fresh);
         await Expect(HttpStatusCode.BadRequest, "wrong_password", HttpMethod.Post, "/api/keys/reset", Body("not the password"), cookie);
         Assert.Equal(B64(32, 1), (await Keys(cookie, old)).GetProperty("accountKey").GetString());
 
@@ -235,6 +245,92 @@ public class EncryptionSpecTests(EncryptionAppFixture app) : IClassFixture<Encry
         Assert.True(await db.KeyBackups.AnyAsync(b => b.UserId == other.Id, Ct));
     }
 
+    [Fact]
+    [Trait("Requirement", "E2E-16")]
+    public async Task Starting_over_from_keys_already_replaced_is_refused_and_the_newer_ones_stay()
+    {
+        var (_, cookie, _) = await Ready();
+        var first = Guid.NewGuid();
+        await Expect(HttpStatusCode.NoContent, null, HttpMethod.Post, "/api/keys/reset", Over(AppFixture.Password, first), cookie);
+        await Expect(HttpStatusCode.NoContent, null, HttpMethod.Post, "/api/keys/reset", Over(AppFixture.Password, first), cookie);   // the same again: an answer lost on the way
+        await Expect(HttpStatusCode.Conflict, "keys_changed", HttpMethod.Post, "/api/keys/reset", Over(AppFixture.Password, Guid.NewGuid(), 7), cookie);
+        Assert.Equal(B64(32, 5), (await Keys(cookie, first)).GetProperty("accountKey").GetString());
+    }
+
+    private sealed record Card(Guid Id, string Kind, string Device);
+
+    private async Task<List<Card>> Cards(string cookie)
+    {
+        using var r = await app.Call(HttpMethod.Get, "/api/me/notices", cookie: cookie);
+        return (await AppFixture.Json(r)).EnumerateArray().Select(n => new Card(n.GetProperty("id").GetGuid(), n.GetProperty("kind").GetString()!, n.GetProperty("device").GetString()!))
+            .Where(n => n.Kind != "sign_in").ToList();
+    }
+
+    private async Task<string> Later(User user)
+    {
+        app.Clock.Advance(TimeSpan.FromMinutes(1));
+        return await app.SignIn(user.GomId, userAgent: "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36");
+    }
+
+    [Fact]
+    [Trait("Requirement", "E2E-27")]
+    public async Task A_new_encryption_device_is_told_to_the_devices_signed_in_before_it_only()
+    {
+        var (user, older) = await app.Member();
+        var cookie = await Later(user);
+        app.Clock.Advance(TimeSpan.FromMinutes(1));
+        await Expect(HttpStatusCode.NoContent, null, HttpMethod.Put, "/api/keys", Setup(Guid.NewGuid()), cookie);
+
+        var card = Assert.Single(await Cards(older));
+        Assert.Equal(("encryption_device", "Chrome on Android"), (card.Kind, card.Device));
+        Assert.Empty(await Cards(cookie));
+        var after = await Later(user);
+        Assert.Empty(await Cards(after));
+        await Expect(HttpStatusCode.NotFound, null, HttpMethod.Post, $"/api/me/notices/{card.Id}/ok", new { }, after);
+
+        var second = Guid.NewGuid();
+        app.Clock.Advance(TimeSpan.FromMinutes(1));
+        await Expect(HttpStatusCode.NoContent, null, HttpMethod.Put, $"/api/keys/devices/{second}", Again(), after);
+        Assert.Equal(2, (await Cards(older)).Count);
+        await Expect(HttpStatusCode.NoContent, null, HttpMethod.Put, $"/api/keys/devices/{second}", Again(), after);   // the same device again is not news
+        Assert.Equal(2, (await Cards(older)).Count);
+    }
+
+    [Fact]
+    [Trait("Requirement", "E2E-27")]
+    public async Task A_start_over_and_a_new_recovery_key_are_each_told_once()
+    {
+        var (user, older) = await app.Member();
+        var cookie = await Later(user);
+        app.Clock.Advance(TimeSpan.FromMinutes(1));
+        var device = Guid.NewGuid();
+        await Expect(HttpStatusCode.NoContent, null, HttpMethod.Put, "/api/keys", Setup(device), cookie);
+        object Backup() => new { password = AppFixture.Password, accountKey = B64(32, 1), wrappedKey = B64(60, 6), data = B64(40, 6), version = 1 };
+        await Expect(HttpStatusCode.NoContent, null, HttpMethod.Put, "/api/keys/backup", Backup(), cookie);
+        await Expect(HttpStatusCode.NoContent, null, HttpMethod.Put, "/api/keys/backup", Backup(), cookie);
+        var fresh = Guid.NewGuid();
+        await Expect(HttpStatusCode.NoContent, null, HttpMethod.Post, "/api/keys/reset", Over(AppFixture.Password, fresh), cookie);
+        await Expect(HttpStatusCode.NoContent, null, HttpMethod.Post, "/api/keys/reset", Over(AppFixture.Password, fresh), cookie);
+
+        Assert.Equal(["encryption_device", "keys_replaced", "recovery_key_changed"], (await Cards(older)).Select(c => c.Kind).Order());
+    }
+
+    [Fact]
+    [Trait("Requirement", "E2E-27")]
+    public async Task A_new_encryption_device_is_notified_to_a_browser_signed_in_before_it()
+    {
+        var (user, older) = await app.Member();
+        using var browser = new FakeBrowser();
+        using (var r = await app.Call(HttpMethod.Put, "/api/push", browser.Subscription(), older)) Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
+        var cookie = await Later(user);
+        var already = 1;   // the new sign-in's own notification
+        await app.Push.Next(browser.Endpoint);
+        await Expect(HttpStatusCode.NoContent, null, HttpMethod.Put, "/api/keys", Setup(Guid.NewGuid()), cookie);
+
+        var note = browser.Read((await app.Push.Next(browser.Endpoint, already)).Body);
+        Assert.Equal("Thiết bị vừa nhận khóa mã hóa: Chrome on Android", note.GetProperty("body").GetString());
+    }
+
     private static string State(JsonElement keys) => keys.GetProperty("device").GetString()!;
 
     [Fact]
@@ -276,7 +372,7 @@ public class EncryptionSpecTests(EncryptionAppFixture app) : IClassFixture<Encry
     public async Task A_device_certified_under_keys_that_were_replaced_cannot_join()
     {
         var (_, cookie, old) = await Ready();
-        var reset = new { password = AppFixture.Password, accountKey = B64(32, 5), wrappedKey = B64(60, 5), data = B64(40, 5), device = DeviceBody(Guid.NewGuid(), 5) };
+        var reset = Over(AppFixture.Password, Guid.NewGuid());
         await Expect(HttpStatusCode.NoContent, null, HttpMethod.Post, "/api/keys/reset", reset, cookie);
         await Expect(HttpStatusCode.Conflict, "keys_changed", HttpMethod.Put, $"/api/keys/devices/{old}", Again(), cookie);
         Assert.Equal("unknown", State(await Keys(cookie, old)));

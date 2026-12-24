@@ -2,7 +2,8 @@
 import { useRef, useState } from 'preact/hooks';
 import type { Failure, User } from '../api.js';
 import type { NewKey } from '../keys/flow.js';
-import { parseRecoveryKey } from '../keys/recovery.js';
+import { askForKeys } from '../keys-gate.js';
+import { isRecoveryKeyAsWritten } from '../keys/recovery.js';
 import { say } from '../say.js';
 import { useOnce } from '../view/hooks.js';
 import { NewRecoveryKey } from '../view/recovery.js';
@@ -20,12 +21,18 @@ export function EncryptionPart({ u }: { u: User }) {
   const [status, setStatus] = useState('');
   const [error, setError] = useState<Failure | null>(null);
   const [notPassword, setNotPassword] = useState(false);
+  /** Whether this device holds the keys; a person may have put the question off (E2E-23). */
+  const [here, setHere] = useState(true);
+  /** A new key was saved and not taken: said until acknowledged (E2E-24). */
+  const [unused, setUnused] = useState(false);
   /** A new key already shown and saved, not yet taken: it is the one offered again, as it may be in the password manager now. */
   const unsent = useRef<NewKey<[password: string]> | null>(null);
 
   async function load(): Promise<void> {
     const result = await api.keys();
     if (!result.ok) { setError(result); return; }
+    const kept = await encryption!.store.load(u.id).catch(() => null);
+    setHere(kept !== null && kept.aside !== true && kept.pending === undefined);
     setSince(result.data.backup === null ? null : new Date(result.data.backup.updatedAt).toLocaleDateString(say.locale));
   }
   useOnce(() => void load());
@@ -54,7 +61,7 @@ export function EncryptionPart({ u }: { u: User }) {
     void act(async () => {
       setStatus('');
       // A password manager may fill the recovery key in here: it must not reach the server.
-      if (parseRecoveryKey(password) !== null) { setNotPassword(true); return; }
+      if (isRecoveryKeyAsWritten(password)) { setNotPassword(true); return; }
       if (unsent.current !== null) { setNext(unsent.current); return; }
       const replace = await (await encryption!.load()).beginReplaceKey(deps, u.id);
       if ('finish' in replace) setNext(replace);
@@ -66,7 +73,8 @@ export function EncryptionPart({ u }: { u: User }) {
   const finish = (key: NewKey<[password: string]>) => act(async () => {
     const sent = await key.finish(password);
     if (sent.ok) { unsent.current = null; setNext(null); setPassword(''); setTyped(''); setChecked(''); setStatus(say.keys.changed); await load(); return; }
-    setError(sent);
+    const gone = sent.error === 'keys_changed' || sent.error === 'backup_changed';
+    if (gone) setUnused(true); else setError(sent);
     if (sent.error === 'network' || sent.error === 'server') return;   // the key stays on screen, to send again
     // A wrong password keeps the same key for the next try; keys changed elsewhere make it useless.
     unsent.current = sent.error === 'wrong_password' || sent.error === 'too_many_attempts' ? key : null;
@@ -76,7 +84,7 @@ export function EncryptionPart({ u }: { u: User }) {
   if (next !== null) {
     return (
       <div class="tinted">
-        <NewRecoveryKey gomId={u.gomId} recoveryKey={next.recoveryKey} inApp={encryption.inApp} showing={encryption.showing} busy={busy} failure={error} onSaved={() => void finish(next)} />
+        <NewRecoveryKey gomId={u.gomId} recoveryKey={next.recoveryKey} made={next.made} inApp={encryption.inApp} showing={encryption.showing} busy={busy} failure={error} onSaved={() => void finish(next)} />
         <button class="btn secondary" type="button" disabled={busy} onClick={() => { unsent.current = null; setNext(null); setPassword(''); setError(null); }}>{say.common.cancel}</button>
       </div>
     );
@@ -85,6 +93,15 @@ export function EncryptionPart({ u }: { u: User }) {
     <div class="tinted">
       <ErrorBox failure={error} />
       {notPassword ? <div class="alert" role="alert"><div>{say.keys.notPassword}</div></div> : null}
+      {unused ? <>
+        <div class="alert" role="alert"><div>{say.keys.unused}</div></div>
+        <button class="btn secondary" type="button" data-understood="" onClick={() => setUnused(false)}>{say.keys.understood}</button>
+      </> : null}
+      {since === undefined || since === null || here ? null : (
+        <div class="card">
+          <p class="hint">{say.keys.noneOnDevice}</p>
+          <button class="btn" type="button" data-enter-key="" onClick={() => askForKeys(encryption, u.id)}>{say.keys.enterNow}</button>
+        </div>)}
       {since === undefined ? null : since === null ? <p class="hint">{say.keys.notYet}</p> : <>
         <h2 class="section">{say.keys.recoveryKey}</h2>
         <form class="card" data-check-key="" onSubmit={check}>
@@ -95,7 +112,7 @@ export function EncryptionPart({ u }: { u: User }) {
           <button class="btn secondary" type="submit" disabled={busy}>{say.keys.check}</button>
           <p class="hint" role="status">{checked}</p>
         </form>
-        <h2 class="section">{say.keys.changeTitle}</h2>
+        {here ? <><h2 class="section">{say.keys.changeTitle}</h2>
         <form class="card" data-change-key="" onSubmit={change}>
           <input type="text" autocomplete="username" value={u.gomId} readOnly hidden />
           <p class="hint">{say.keys.changeNote}</p>
@@ -103,7 +120,7 @@ export function EncryptionPart({ u }: { u: User }) {
             <div class="input"><input id="change-password" type="password" autocomplete="current-password" value={password} onInput={(e) => setPassword(e.currentTarget.value)} /></div></div>
           <button class="btn secondary" type="submit" disabled={busy}>{say.keys.makeNew}</button>
           <p class="hint" role="status">{status}</p>
-        </form>
+        </form></> : null}
       </>}
     </div>
   );

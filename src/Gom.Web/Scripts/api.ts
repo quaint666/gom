@@ -1,5 +1,6 @@
 import type { Crop } from './crop.js';
 import type { DeviceSubscription } from './push.js';
+import { isRecoveryKeyAsWritten } from './keys/recovery.js';
 import { limits } from './limits.js';
 import { language, say, type Language } from './say.js';
 /** The error codes the server sends, each once. A code missing here would reach the page as 'unknown' and lose its own words. */
@@ -21,7 +22,9 @@ const SERVER_CODE_LIST = [
 ] as const;
 
 /** A server's code, or what the page says when there is none: no session, refused, no network, a server fault, anything else. */
-export type ErrorCode = (typeof SERVER_CODE_LIST)[number] | 'unauthorized' | 'forbidden' | 'network' | 'unknown';
+export type ErrorCode = (typeof SERVER_CODE_LIST)[number] | 'unauthorized' | 'forbidden' | 'network' | 'unknown'
+  /** The page's own: a recovery key where a password belongs, so nothing was sent. */
+  | 'recovery_key';
 
 const SERVER_CODES: ReadonlySet<string> = new Set<string>(SERVER_CODE_LIST);
 
@@ -47,7 +50,7 @@ export interface ContactMessage { id: string; body: string; replyTo: string | nu
 export interface SignUpBody { gomId: string; password: string; displayName: string; note: string }
 /** A new backup code, shown once. */
 /** Something that happened to the person's own account, shown until answered. `device` is the new one's, for a sign-in. */
-export interface AccountNotice { id: string; kind: 'sign_in' | 'password_changed' | 'password_reset' | 'two_step_on' | 'two_step_off' | 'reset_link'; device: string; at: string }
+export interface AccountNotice { id: string; kind: 'sign_in' | 'password_changed' | 'password_reset' | 'two_step_on' | 'two_step_off' | 'reset_link' | 'encryption_device' | 'keys_replaced' | 'recovery_key_changed'; device: string; at: string }
 export interface NewBackupCode { backupCode: string }
 export interface SessionInfo { id: string; deviceLabel: string; createdAt: string; lastSeenAt: string; current: boolean }
 /** A link the owner gives out. It works for `maxUses` people (any number when null) until it expires or is revoked. */
@@ -188,7 +191,8 @@ export interface Api {
   keys(device?: string): Promise<Result<ServerKeys>>;
   setUpKeys(body: NewKeys): Promise<Result<void>>;
   joinDevice(id: string, body: { accountKey: string; publicKey: string; certificate: string }): Promise<Result<void>>;
-  startOverKeys(body: NewKeys & { password: string }): Promise<Result<void>>;
+  /** `replaces`: the account key being replaced, null when there is none. */
+  startOverKeys(body: NewKeys & { password: string; replaces: string | null }): Promise<Result<void>>;
   newBackup(body: { password: string; accountKey: string; wrappedKey: string; data: string; version: number }): Promise<Result<void>>;
   peekInvite(token: string): Promise<Result<{ invitedBy: string }>>;
   /** The new account; `group`: the group the invite put them in, if any. */
@@ -382,6 +386,12 @@ export interface Api {
   askMember(conversation: string, userId: string): Promise<Result<{ status: 'pending' | 'friends' }>>;
 }
 
+const PASSWORD_FIELDS = ['password', 'current'];
+const carriesRecoveryKey = (body: unknown): boolean => typeof body === 'object' && body !== null && PASSWORD_FIELDS.some((field) => {
+  const value = (body as Record<string, unknown>)[field];
+  return typeof value === 'string' && isRecoveryKeyAsWritten(value);
+});
+
 /** The browser sends the Origin header itself on same-origin POST and DELETE; the server checks it. */
 /**
  * How long a request may take before the page gives up on it and calls it a network failure. Without one, a request lost on a bad mobile
@@ -427,6 +437,8 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
   async function call<T>(method: string, path: string, body?: unknown, timeoutMs = REQUEST_TIMEOUT_MS, keepalive = false, link?: string): Promise<Result<T>> {
     // An invite or reset link's secret goes in a header, never in an address (INV-14).
     const headers = { [PAGE_VERSION_HEADER]: pageVersion(), ...(link === undefined ? {} : { 'Gom-Link': link }) };
+    // The one place every password goes through: a password manager may fill the recovery key into any of those fields (E2E-18).
+    if (limits().encryption && carriesRecoveryKey(body)) return { ok: false, status: 0, error: 'recovery_key' };
     let response: Response;
     try {
       response = await fetchFn(path, {

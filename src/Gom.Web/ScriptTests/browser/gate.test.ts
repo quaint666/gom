@@ -29,7 +29,7 @@ describe('the screens on the Chats page', () => {
     await page.viewport(393, SHORT);
     const s = server();
     const api = Object.assign(fakeApi({ me: vi.fn(async () => ok(me)) }), s.api);
-    gateChats(root, { store: browser().store, load: () => Promise.resolve(flow), inApp: false }, api, vi.fn(), () => undefined);
+    gateChats(root, { store: browser().store, load: () => Promise.resolve(flow), inApp: false, open: () => undefined }, api, vi.fn(), () => undefined);
     await vi.waitFor(() => expect(root.querySelector('.recovery')).not.toBeNull());
 
     const screen = root.querySelector<HTMLElement>('.page')!;

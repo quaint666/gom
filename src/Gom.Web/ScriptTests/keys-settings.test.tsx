@@ -8,7 +8,7 @@ import { server, set, user } from './keys-fake.js';
 
 const me = { id: user, gomId: 'mom', displayName: 'Mẹ', isOwner: false, readReceipts: true };
 
-async function page(at: string, on = true, over: Record<string, unknown> = {}) {
+async function page(at: string, on = true, over: Record<string, unknown> = {}, keyless = false) {
   const s = server();
   const { first, recoveryKey } = await set(s);
   const root = document.createElement('div');
@@ -16,10 +16,12 @@ async function page(at: string, on = true, over: Record<string, unknown> = {}) {
   const api = fakeApi({ ...s.api, me: vi.fn(async () => ok(me)), sessions: vi.fn(async () => ok([])), blocks: vi.fn(async () => ok([])), pushState: vi.fn(async () => fail('unknown', 404)), ...over } as unknown as Parameters<typeof fakeApi>[0]);
   const go = vi.fn();
   const n: SettingsNav & { at: string } = { at, path: () => n.at, push: (p) => { n.at = p; }, replace: (p) => { n.at = p; }, onPop: () => undefined };
-  const encryption: Encryption = { store: first.store, load: () => Promise.resolve(flow), inApp: false };
+  if (keyless) first.kept.clear();
+  const openChats = vi.fn();
+  const encryption: Encryption = { store: first.store, load: () => Promise.resolve(flow), inApp: false, open: openChats };
   mountSettings(root, api, go, undefined, undefined, n, undefined, false, undefined, on ? encryption : undefined);
   await flush();
-  return { root, go, s, kept: first.kept, recoveryKey, nav: n };
+  return { root, go, s, kept: first.kept, recoveryKey, nav: n, openChats };
 }
 const q = <T extends Element = HTMLElement>(root: HTMLElement, selector: string) => root.querySelector<T>(selector)!;
 function type(root: HTMLElement, selector: string, value: string): void {
@@ -130,4 +132,30 @@ describe('Settings and the keys', () => {
     expect(s.sent.filter((x) => x.call === 'newBackup')).toHaveLength(0);
   });
 
+  it('E2E-23: on a device that put the key off, Settings says so and leads to where it is typed', async () => {
+    const { root, openChats } = await page('/settings/encryption', true, {}, true);
+    await says(root, say.keys.noneOnDevice);
+    expect(root.querySelector('[data-change-key]')).toBeNull();
+    q(root, '[data-enter-key]').click();
+    expect(openChats).toHaveBeenCalled();
+  });
+
+  it('E2E-24: keys replaced while a new recovery key was on screen: said that it is not in use, until acknowledged', async () => {
+    const { root, s } = await page('/settings/encryption', true, { newBackup: vi.fn(async () => fail('keys_changed', 409)) });
+    await says(root, say.keys.changeTitle);
+    type(root, '#change-password', 'right');
+    await tick();
+    submit(root, '[data-change-key]');
+    await vi.waitFor(() => expect(root.querySelector('.recovery')).not.toBeNull());
+    const key = [...root.querySelectorAll('.recovery span')].map((e) => e.textContent).join('');
+    q(root, '[data-saved]').click();
+    await vi.waitFor(() => expect(root.querySelector('#last-four')).not.toBeNull());
+    type(root, '#last-four', key.slice(-4));
+    await tick();
+    submit(root, '[data-confirm]');
+    await says(root, say.keys.unused);
+    q(root, '[data-understood]').click();
+    await vi.waitFor(() => expect(root.textContent).not.toContain(say.keys.unused));
+    expect(s.sent.filter((x) => x.call === 'newBackup')).toHaveLength(0);
+  });
 });
