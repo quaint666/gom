@@ -28,7 +28,8 @@ export type ErrorCode = (typeof SERVER_CODE_LIST)[number] | 'unauthorized' | 'fo
 
 const SERVER_CODES: ReadonlySet<string> = new Set<string>(SERVER_CODE_LIST);
 
-export interface Failure { ok: false; status: number; error: ErrorCode; retryAfter?: number }
+/** `id`: with `call_waiting`, the call the other person is making to you. */
+export interface Failure { ok: false; status: number; error: ErrorCode; retryAfter?: number; id?: string }
 export type Result<T> = { ok: true; data: T } | Failure;
 
 /** `avatar` is the id of the profile picture (at /api/avatars/{avatar}); none means the initials. `cover` likewise (/api/covers/{cover}). */
@@ -688,7 +689,12 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
 
 async function failure(response: Response): Promise<Failure> {
   let code: string | undefined;
-  try { code = ((await response.json()) as { error?: unknown }).error as string | undefined; } catch { /* no JSON body */ }
+  let id: unknown;
+  try {
+    const body = (await response.json()) as { error?: unknown; id?: unknown };
+    code = body.error as string | undefined;
+    id = body.id;
+  } catch { /* no JSON body */ }
 
   const error: ErrorCode =
     code !== undefined && SERVER_CODES.has(code) ? (code as ErrorCode) :
@@ -697,7 +703,5 @@ async function failure(response: Response): Promise<Failure> {
     response.status >= 500 ? 'server' : 'unknown';
 
   const retry = Number.parseInt(response.headers.get('Retry-After') ?? '', 10);
-  return Number.isFinite(retry)
-    ? { ok: false, status: response.status, error, retryAfter: retry }
-    : { ok: false, status: response.status, error };
+  return { ok: false, status: response.status, error, ...(Number.isFinite(retry) ? { retryAfter: retry } : {}), ...(typeof id === 'string' ? { id } : {}) };
 }

@@ -189,10 +189,10 @@ interface Current {
   videoCall: boolean;
   /** What was asked for that this call cannot do, while that is being said on the screen. */
   cannot: 'video' | 'screen' | 'taken' | null;
-  /** The timer that takes `cannot` and "nothing was shared" off the screen (`NOTE_MS`). */
+  /** The timer that takes a note about what did not work off the screen (`NOTE_MS`). */
   noteTimer: number | null;
-  /** "Nothing was shared" was already on the screen at the last change, so a new one is told from the old. */
-  nothingSeen: boolean;
+  /** Which troubles were on the screen at the last change (`troubled`), so a new one is told from the old. */
+  troubleSeen: boolean[];
 }
 
 export function createCalls(deps: CallDeps): Calls {
@@ -217,8 +217,16 @@ export function createCalls(deps: CallDeps): Calls {
       picture: (track) => deps.picture(track),
       cameras: () => deps.cameraCount(),
       tell: (on) => { const id = of().id; if (id !== null) void deps.api.callCamera(id, on); },
-      changed: () => { if (of() === cur) draw(); },
+      changed: () => { if (of() === cur) troubled(of()); },
     });
+  }
+
+  /** A redraw after the camera or the screen changed: a note about what did not work starts its time when it comes (CAL-14). */
+  function troubled(c: Current): void {
+    const now = [c.video.refused, c.video.lost, c.screen.nothingShared, c.screen.problem !== null];
+    if (now.some((on, i) => on && !c.troubleSeen[i])) noteFades(c);
+    c.troubleSeen = now;
+    draw();
   }
 
   function newScreen(of: () => Current): CallScreenShare {
@@ -234,14 +242,7 @@ export function createCalls(deps: CallDeps): Calls {
       },
       cameraLimit: (bps) => of().video.limit(bps),
       mix: (mic, computer) => deps.mix(mic, computer),
-      changed: () => {
-        const c = of();
-        if (c !== cur) return;
-        // "Nothing was shared" shows for a moment, from when it comes (not again at every redraw while it is there).
-        if (c.screen.nothingShared && !c.nothingSeen) noteFades(c);
-        c.nothingSeen = c.screen.nothingShared;
-        draw();
-      },
+      changed: () => { if (of() === cur) troubled(of()); },
     });
   }
 
@@ -359,6 +360,7 @@ export function createCalls(deps: CallDeps): Calls {
       if (c !== cur) return;
       c.cannot = null;
       c.screen.forgetNothing();
+      c.video.forgetTrouble();
       draw();
     }, NOTE_MS);
   }
@@ -547,7 +549,7 @@ export function createCalls(deps: CallDeps): Calls {
   /** A call as it begins, before anything has happened to it. */
   function fresh(over: Pick<Current, 'id' | 'conversation' | 'peer' | 'mine' | 'phase' | 'status' | 'videoCall'>): Current {
     const c: Current = { ...over, problem: false, muted: false, connectedAt: null, pc: null, stream: null, timers: [], cancelled: false, minimised: false,
-      downSince: null, rev: 0, offered: null, chasing: false, ringSeconds: 45, cannot: null, noteTimer: null, nothingSeen: false, video: newVideo(() => c), screen: newScreen(() => c), sound: null };
+      downSince: null, rev: 0, offered: null, chasing: false, ringSeconds: 45, cannot: null, noteTimer: null, troubleSeen: [], video: newVideo(() => c), screen: newScreen(() => c), sound: null };
     if (over.videoCall) c.video.want(true);
     watch(c);
     return c;
@@ -580,8 +582,17 @@ export function createCalls(deps: CallDeps): Calls {
     await pc.setLocalDescription(await pc.createOffer());
     const offer = await gathered(pc);
     if (!live(c)) return;
-    const started = await deps.api.startCall(conversation, deps.newId(), offer, video && servers.data.video);
-    if (!started.ok) { if (live(c)) failed(c, started); return; }
+    const clientId = deps.newId();
+    const send = () => deps.api.startCall(conversation, clientId, offer, video && servers.data.video);
+    let started = await send();
+    // The reply may be what was lost: the same start again is the same call, so they are not left ringing for nobody.
+    if (!started.ok && started.error === 'network') started = await send();
+    if (!started.ok) {
+      if (!live(c)) return;
+      if (started.error === 'call_waiting' && started.id !== undefined) await takeTheirs(c, started.id, started);
+      else failed(c, started);
+      return;
+    }
     const call = started.data;
     if (c.cancelled || !live(c)) { void deps.api.hangUp(call.id); return; }
     c.id = call.id;
@@ -592,6 +603,22 @@ export function createCalls(deps: CallDeps): Calls {
     deps.ring.outgoing();
     keepAlive(c, call.aliveSeconds);
     draw();
+  }
+
+  /** They were calling at the same moment: our call gives way, and theirs rings here (its own frame came while ours was on). */
+  async function takeTheirs(c: Current, id: string, refused: Failure): Promise<void> {
+    const read = await deps.api.getCall(id);
+    if (!live(c)) return;
+    if (!read.ok || read.data.state !== 'ringing') { failed(c, refused); return; }
+    close(c);
+    ringIn(id, read.data.conversationId, read.data.caller.displayName, read.data.video);
+  }
+
+  /** A call rings here. */
+  function ringIn(id: string, conversation: string, name: string, video: boolean): void {
+    begin(fresh({ id, conversation, peer: { name }, mine: false, phase: 'incoming', status: video ? say.calls.incomingVideo : say.calls.incoming, videoCall: video }));
+    deps.ring.incoming();
+    deps.title(say.calls.tabRinging(name));
   }
 
   /** They answered: their description is taken and the connection comes up. */
@@ -615,6 +642,9 @@ export function createCalls(deps: CallDeps): Calls {
     c.video.peerCamera(call.peerCamera);
     c.screen.peerScreen(call.peerScreen);
     c.screen.claimAgain();
+    c.video.tellAgain();
+    // No offer kept there: after a restart the server numbers them from 1 again, so the old count no longer says which is newer.
+    if (call.state === 'active' && call.sdp == null) c.rev = 0;
     if (c.mine && c.phase === 'outgoing' && call.answer !== null) accepted(c, call.answer);
     else if (call.sdp != null) await renegotiate(c, call.sdp.type, call.sdp.sdp, call.sdp.rev);
   }
@@ -647,6 +677,8 @@ export function createCalls(deps: CallDeps): Calls {
     deadline(c);
     const accepted = await deps.api.acceptCall(id, sdp);
     if (!accepted.ok) {
+      // The answer may have arrived with its reply lost: the caller would then be connecting to nobody.
+      if (accepted.error === 'network') void deps.api.hangUp(id);
       if (!live(c)) return;
       if (accepted.error === 'call_answered') finish(c, say.calls.answeredElsewhere);
       else if (accepted.error === 'call_ended') finish(c, '');
@@ -896,11 +928,7 @@ export function createCalls(deps: CallDeps): Calls {
         if (c !== null && c.phase !== 'ended') return;   // the server makes a second call "busy" for the person already in one
         if (!deps.takesCalls()) return;   // this browser does not ring: the app, or another device, takes the call
         if (c !== null) close(c);   // an ending still on screen gives way
-        const next = fresh({ id: f.id, conversation: f.c, peer: { name: f.from.displayName }, mine: false, phase: 'incoming',
-          status: f.video ? say.calls.incomingVideo : say.calls.incoming, videoCall: f.video });
-        begin(next);
-        deps.ring.incoming();
-        deps.title(say.calls.tabRinging(f.from.displayName));
+        ringIn(f.id, f.c, f.from.displayName, f.video);
         return;
       }
       if (c === null || c.id !== f.id) {
