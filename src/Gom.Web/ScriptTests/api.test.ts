@@ -102,7 +102,6 @@ describe('api', () => {
       ['GET', '/api/join', 'tok-1'], ['POST', '/api/join', 'tok-1'], ['GET', '/api/reset', 'tok-2'], ['POST', '/api/reset', 'tok-2']]);
   });
 
-  // no requirement: how the page reads and writes what goes to the server or an app
   it('ACC-26: the account notices are read, dismissed and answered at their own addresses', async () => {
     const fetchFn = vi.fn(async () => json([]));
     const api = createApi(fetchFn);
@@ -113,6 +112,7 @@ describe('api', () => {
     expect(JSON.parse(calls[2]![1].body as string)).toEqual({ password: 'secret one' });
   });
 
+  // no requirement: how the page reads and writes what goes to the server or an app
   it('uses the right verb and path for each call', async () => {
     const fetchFn = vi.fn(async () => json([]));
     const api = createApi(fetchFn);
