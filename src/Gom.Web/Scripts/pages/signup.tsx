@@ -76,7 +76,7 @@ function SignUp({ api, go }: { api: Api; go: (path: string) => void }) {
       <div class="door-foot">
         <LanguageChoice />
         <p class="foot">{say.account.haveAccount} <a href="/sign-in">{say.account.signIn}</a></p>
-        <p class="legal"><a href="/help" data-help-link="">{say.help.link}</a><span aria-hidden="true">·</span><a href="/privacy" data-policy-link="">{say.account.policy}</a><span aria-hidden="true">·</span><a href="/terms" data-terms-page="">{say.terms.link}</a></p>
+        <p class="legal"><a href="/help" data-help-link="">{say.help.link}</a><span aria-hidden="true">·</span><a href="/privacy" data-policy-link="">{say.account.policy}</a><a href="/terms" data-terms-page="">{say.terms.link}</a></p>
       </div>
     </div>
   );
