@@ -1,6 +1,6 @@
 /**
  * Dragging a pinned card to a new place (Home): a mouse takes hold of it and moves; a finger holds still for a moment (the card lifts), then moves.
- * A finger held longer without moving opens the card's menu instead (listmenu.ts); a finger that moves at once is scrolling the list. The menu's
+ * A finger held longer without moving opens the card's menu instead (listmenu.tsx); a finger that moves at once is scrolling the list. The menu's
  * "earlier" and "later" stay for the keyboard. Dropping on another card puts the dragged one in that card's place.
  */
 const SLOP_PX = 6;

@@ -227,7 +227,7 @@ export const AppBar = (o: BarProps) => (
   </header>
 );
 
-/** Something drawn that a press opens large (zoom.ts): a profile picture, or with `wide` a cover. */
+/** Something drawn that a press opens large (zoom.tsx): a profile picture, or with `wide` a cover. */
 export const Viewable = (o: { mark: string; label: string; src: string; name: string; wide?: boolean; children: ComponentChildren }) => {
   const mark = { [`data-${o.mark}`]: '' };
   return <button class={`pf-view ${o.wide ? 'wide' : ''}`} type="button" {...mark} aria-label={o.label} onClick={() => showPicture({ src: o.src, name: o.name })}>{o.children}</button>;

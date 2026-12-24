@@ -996,7 +996,7 @@ export const vi = {
     muteAlways: 'Cho đến khi được mở lại',
   },
   /** The public privacy policy (/privacy), required by Google Play; anyone can read it, signed in or not. */
-  /** What changed in each release (pages/whatsnew.ts). */
+  /** What changed in each release (pages/whatsnew.tsx). */
   whatsNew: {
     /** "Có gì mới": the page, and what changed in each release (newest first; the first is the latest, and Settings' row names it). */
     title: 'Có gì mới',

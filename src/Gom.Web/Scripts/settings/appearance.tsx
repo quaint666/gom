@@ -11,7 +11,7 @@ import { useSettings } from './context.js';
 /** The choices for the colour scheme, in the order shown. */
 export const SCHEMES: ReadonlyArray<readonly [Choice, string]> = [['system', say.settings.schemeSystem], ['light', say.settings.schemeLight], ['dark', say.settings.schemeDark]];
 
-/** Colour and background: one row with your choice, opening a sheet with a preview and three tabs (Scripts/lookpicker.ts). */
+/** Colour and background: one row with your choice, opening a sheet with a preview and three tabs (Scripts/view/lookpicker.tsx). */
 function LookRow({ open }: { open: () => void }) {
   const { store } = useSettings();
   const palette = store.palette.value;

@@ -4,7 +4,7 @@
 //   node tools/check-docs.mjs
 //
 // Fails when: a relative link or anchor in a Markdown file does not resolve; a current document names a file in backticks that
-// is not there; a comment points at a document, section or decision that is not there; a tracked text file holds a private IP
+// is not there; a comment names a source file that is not there, or points at a document, section or decision that is not there; a tracked text file holds a private IP
 // address, an email address or a home path; a current document uses a retired name; an exception below is no longer needed
 // (so the lists only shrink); or a check found nothing to look at.
 // It reads what git tracks, so a new file is seen once it is added. It detects a private detail: it cannot unpublish one.
@@ -35,6 +35,10 @@ const retiredLines = [
   ['docs/architecture.md', 'Chosen first: TypeScript with lit-html'],
   ['docs/architecture.md', 'the same stack as Bloomy and Peekbox'],
 ];
+/** Named in comments and rightly not tracked: what the build writes, a library, and a file kept out of the repository. */
+const notSource = new Set([
+  'wwwroot/css/gom.css', 'gom.css', 'wwwroot/js/main.js', 'keys.js', 'video.js', 'wwwroot/assets.json', 'org.json', 'google-services.json',
+]);
 /** Made-up values that only look private. */
 const madeUp = new Set([
   '10.9.9.9', '192.168.1.10', '/home/a', '/home/builder',
@@ -45,7 +49,7 @@ const madeUp = new Set([
 const publicDomain = /@(?:[\w-]+\.)*(?:example|example\.com|example\.org|users\.noreply\.github\.com)$/;
 
 const problems = [];
-const looked = { links: 0, paths: 0, pointers: 0, 'text files': 0, 'current documents': 0 };
+const looked = { links: 0, paths: 0, 'names in comments': 0, pointers: 0, 'text files': 0, 'current documents': 0 };
 const used = new Set();
 const lines = (text) => text.split('\n');
 const markdown = tracked.filter((f) => f.endsWith('.md'));
@@ -90,6 +94,22 @@ for (const file of markdown.filter((f) => !history.test(f))) {
       const kept = retiredLines.find(([f, words]) => f === file && line.includes(words));
       if (kept) used.add(kept[1]);
       else problems.push(`${file}:${i + 1}: uses the retired name ${name}`);
+    }
+  });
+}
+
+// Source files that comments name. A line is read as a comment by how it starts, or from a // after code.
+const comment = /(?:^\s*(?:\/\/|\/\*|\*|#|<!--)|\s\/\/)(.*)$/;
+const sourceName = /(?<![\w.*/-])(?:[\w.-]+\/)*[\w-][\w.-]*\.(?:cs|ts|tsx|kt|kts|mjs|js|css|html|sh|yml|yaml|json|py|props)(?![\w/-])/g;
+for (const file of tracked.filter((f) => !/\.(?:md|svg|json|txt)$|lock/.test(f) && f !== 'tools/check-docs.mjs')) {
+  lines(read(file)).forEach((line, i) => {
+    for (const [named] of (comment.exec(line)?.[1] ?? '').matchAll(sourceName)) {
+      // Documents are the pointers' business, below.
+      if (/^(?:docs|design)\//.test(named)) continue;
+      looked['names in comments']++;
+      if (bySuffix(named)) continue;
+      if (notSource.has(named)) used.add(named);
+      else problems.push(`${file}:${i + 1}: a comment names ${named}, which is not there`);
     }
   });
 }
@@ -141,7 +161,7 @@ for (const file of tracked.filter((f) => !notText.test(f) && f !== 'tools/check-
   });
 }
 
-for (const entry of [...notTracked.keys(), ...retiredLines.map(([, words]) => words), ...madeUp]) {
+for (const entry of [...notTracked.keys(), ...retiredLines.map(([, words]) => words), ...notSource, ...madeUp]) {
   if (!used.has(entry)) problems.push(`tools/check-docs.mjs: the exception "${entry}" is no longer needed: take it out`);
 }
 for (const [what, n] of Object.entries(looked)) if (n === 0) problems.push(`found no ${what} to check`);

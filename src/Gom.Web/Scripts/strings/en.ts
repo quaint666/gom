@@ -982,7 +982,7 @@ export const en: Strings = {
     muteTill8: 'Until 8:00 in the morning',
     muteAlways: 'Until I turn them back on',
   },
-  /** What changed in each release (pages/whatsnew.ts). */
+  /** What changed in each release (pages/whatsnew.tsx). */
   whatsNew: {
     /** "What's new": the page, and what changed in each release (newest first; the first is the latest, and Settings' row names it). */
     title: 'What\u2019s new',

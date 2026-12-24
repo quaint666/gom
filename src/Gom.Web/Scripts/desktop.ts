@@ -22,7 +22,7 @@ import type { DeviceSubscription, Pusher } from './push.js';
  *
  * A call, added to protocol 2 (nothing changes for an app or a page that does not know it; both sides ignore a message they do not know):
  * page → app `{t: 'call', s, name, video, muted}` each time the call's summary changes (`s` is `incoming` while it rings for you, `active`
- * from your calling until it ends, `none` after; `Scripts/calls/call.ts`), and app → page `{t: 'call', do}` with `do` one of `answer` and
+ * from your calling until it ends, `none` after; `Scripts/calls/call.tsx`), and app → page `{t: 'call', do}` with `do` one of `answer` and
  * `decline` (the alert's buttons), `mute` and `hangup` (the tray's items): the page does what its own buttons do.
  *
  * Protocol 2 adds sound with a shared screen: app → page `{t: 'sound', label}` (the label of a microphone the app made, which carries one

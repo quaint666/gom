@@ -87,7 +87,7 @@
 .pattern-tile .backdrop { position: absolute; inset: 0; }
 .pattern-tile:has(input:checked) { outline: 3px solid var(--btn); outline-offset: 2px; }
 .pattern-tile:has(input:focus-visible) { outline: 3px solid var(--ring); outline-offset: 4px; }
-/* Colour and background, chosen from a preview and three tabs (Scripts/lookpicker.ts): Settings' sheet and a conversation's own look. The box of dots
+/* Colour and background, chosen from a preview and three tabs (Scripts/view/lookpicker.tsx): Settings' sheet and a conversation's own look. The box of dots
    or tiles scrolls; the preview, the tabs and the caption stay. It fades at the bottom, and its padding there keeps the last row clear of the fade. */
 .pcard.look .look-head { justify-content: space-between; align-items: center; }
 .look h2 { margin: 0; font-size: 18px; }

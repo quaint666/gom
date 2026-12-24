@@ -96,7 +96,7 @@ internal fun palette(): Palette = Palette(colorResource(R.color.page), colorReso
     colorResource(R.color.gom), colorResource(R.color.call_hang), colorResource(R.color.call_warn_bg), colorResource(R.color.call_warn_text),
     colorResource(R.color.call_warn_border))
 
-/** The page's icons (`Scripts/icons.ts`, and the mockups' for the sound routes): 24-unit strokes. */
+/** The page's icons (`Scripts/view/icons.tsx`, and the mockups' for the sound routes): 24-unit strokes. */
 internal object Icons {
     val chat = listOf("M4 5h16v11H11l-4 4v-4H4z")
     val call = listOf("M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z")

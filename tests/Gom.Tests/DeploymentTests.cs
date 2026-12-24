@@ -24,7 +24,7 @@ public class DeploymentTests(AppFixture app) : IClassFixture<AppFixture>
 
     /// <summary>
     /// The page policy is <c>style-src 'self'</c>: a style attribute is refused, also the one a template writes on its first draw.
-    /// Styles that depend on a value go through the style object after drawing (see placeMenu in chat.ts).
+    /// Styles that depend on a value go through the style object after drawing (see placeMenu in menu.ts).
     /// </summary>
     [Fact]
     [Trait("Requirement", "SEC-8")]

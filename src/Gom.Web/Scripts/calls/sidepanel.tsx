@@ -4,14 +4,14 @@ import { say } from '../say.js';
 
 /**
  * The call on a phone held sideways while their screen is shown (docs/voice-calls.md, 2f): the screen at full height, and a panel
- * beside it that always shows. A template of its own: what each button does stays with the call (`call.ts`).
+ * beside it that always shows. A template of its own: what each button does stays with the call (`call.tsx`).
  */
 export interface SideView {
   name: string;
   /** The line under the name, and whether it says the connection is down. */
   status: string;
   down: boolean;
-  /** Their screen (`screenview.ts`). */
+  /** Their screen (`screenview.tsx`). */
   screen: VNode;
   /** Their camera, or their avatar while it is off. */
   face: VNode;

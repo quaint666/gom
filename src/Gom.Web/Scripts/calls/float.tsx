@@ -3,7 +3,7 @@ import { shapePictures } from './shape.js';
 
 /**
  * A computer's call in a small window that stays over other programs (the browser's Document Picture-in-Picture: Chrome, Edge,
- * Firefox). The window starts blank, so it takes the page's styles and theme; what is drawn in it is `call.ts`'s.
+ * Firefox). The window starts blank, so it takes the page's styles and theme; what is drawn in it is `call.tsx`'s.
  */
 export interface FloatingWindows {
   /** A new floating window; the browser allows it only on a click, or by its own choice (`auto`). */

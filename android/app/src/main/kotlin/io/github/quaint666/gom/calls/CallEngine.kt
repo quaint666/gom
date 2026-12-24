@@ -115,7 +115,7 @@ data class CallView(
 val CallView.turnable: Boolean get() = peerScreen && phase != Phase.INCOMING && phase != Phase.ENDED
 
 /**
- * One call at a time, as the page's `createCalls` (`Scripts/calls/call.ts`) runs it, without its screen: the call steps with the
+ * One call at a time, as the page's `createCalls` (`Scripts/calls/call.tsx`) runs it, without its screen: the call steps with the
  * server, the connection, keeping it alive, restarting it after a network change (the caller only), and renewing relay logins.
  * Everything runs on [scope]'s thread; [now] is in milliseconds.
  */
