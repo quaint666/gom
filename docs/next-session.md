@@ -7,6 +7,10 @@ has seen yet. Claims are marked **[verified]** (seen in the code or real output)
 
 ## 1. Where things stand
 
+- **Accounts were hardened** (2026-12-24, #628, #629 and the two pull requests after them): sessions replaced on a change, a
+  backup code, two-step required of the owner, new-sign-in and account notices, a sign-in log, a previous two-step key, and link
+  secrets after `#`. Why is in `docs/decisions.md`. **Not seen:** the new screens in a real browser or on a phone, the Android
+  app's wording of the account notifications on a device (it needs a new release), and a key change on a real server.
 - **CI guards a rollback and the image** (2026-12-23, #621, #622; `docs/architecture.md`, 6): the version production runs is
   tested on each build's database, the image is scanned, and `test` is required on `main`. The upgrade check was seen to fail on
   a real fault and pass with the fix, and its re-run by tag passed once **[verified]**. Builds and tests run in CI, not on the

@@ -172,6 +172,9 @@ What each part is for, and the file that shows it:
   new at each sign-in, its hash in `known_devices` (`DeviceCookie.cs`): its tries are counted apart, so a stranger cannot close
   the owner out. It signs nobody in. An ID that does not exist is counted and answered the same way. Hashing runs in a bounded
   number of slots (`HashLimiter.cs`).
+  The secret of an invite or reset link comes after `#` (`/join/#…`), which a browser never sends; the page reads it there and
+  sends it in a `Gom-Link` header, so no server or proxy log holds it. A link made before has it in the path until it expires.
+  A two-step code is taken for its 30 seconds and one step either side (a phone's clock is rarely exact), and once only.
   Security headers, including the Content-Security-Policy that allows only Gom's own scripts and styles, are on every response
   (`SecurityHeaders.cs`).
   A person is told about their own account (`AccountNotices.cs`, table `account_notices`): a new sign-in, shown to the sessions
@@ -274,7 +277,7 @@ flowchart TB
 - When Gom cannot be reached (no network, or the main page answered 502, 503, 504 or 530 as Cloudflare and the proxy do with the server away)
   the app draws the web's "no connection" page natively (`OfflineScreen.kt`, the tries in `RetryCycle.kt`, the rules in `OfflineRules.kt`) in
   the phone's language: "Try again" now, and by itself after 1, 5, 15 and then every 60 s, or at once when the network returns.
-- An invite link (`https://<the build's server>/join/<token>`) opens the app and not the browser: the manifest's filter is `autoVerify`, and
+- An invite link (`https://<the build's server>/join/#<token>`) opens the app and not the browser: the manifest's filter is `autoVerify`, and
   Android checks the server's `assetlinks.json` (the package and the signing keys' fingerprints, which are server settings, never in the
   repository). Where the check has not passed, the link opens a chooser or the browser, as any link does (`docs/android.md`).
 - The page and the app talk through one object, `gomApp` (`Bridge.kt`, `Scripts/app.ts`). It carries only: the page's hello
@@ -768,7 +771,9 @@ package and 268 MB installed (`docs/desktop.md`).
   are designed and not built (`threads-and-rooms.md`).
 - **Notifications on a phone without Google Play services** (7.14).
 - **Secrets at rest beyond the basics.** The two-step key is sealed (AES-256-GCM, `TwoStepKeys.cs`); of the backup code only a
-  SHA-256 is kept (`BackupCode.cs`).
+  SHA-256 is kept (`BackupCode.cs`). The keys and how to replace each are in `configuration.md`.
+- **A virus scan of uploads.** A file is stored as sent and only ever served as a download, with a warning on app files; who
+  can send one is a person the owner let in.
 - **A first visit during an outage.** The proxy's own page shows, since nothing of Gom's has loaded to show anything better (7.23).
 - **Updates of the Linux app for someone who installed a downloaded file.** They add the repository once; until then it is downloaded again by hand, and Settings says when a newer one is out (7.24).
 - **Backups.** They are run outside this repository; what Gom asks of them is in `docs/operations.md`.

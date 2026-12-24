@@ -56,4 +56,23 @@ After 30 wrong tries in a row from devices that never signed in to an account, t
 
 ## Two-step sign-in
 
-Two-step sign-in is each person's choice (Settings › Account). Each person's key is kept sealed (AES-256-GCM) under `TwoStep__EncryptionKey`, which is required in every environment: 32 random bytes, base64 (`openssl rand -base64 32`). The app does not start without it, or with a key that does not open the keys already stored (that would lock out everyone who has two-step on). It is a secret, kept where the other secrets are, and never changed once people have two-step on: a new key means each of them is reset (`--two-step-off`, below) and turns it on again. A database copy alone shows no codes; someone with the database and this key both can. Keys stored raw by 1.7 are sealed at the first start of 1.8. Each person also has one backup code, shown when they turn two-step on and replaced each time it is used. Without the phone and that code, a member gets a password reset link from the owner with "also turn off two-step" ticked. The owner's own actions are refused until the owner has two-step on. The owner who loses theirs runs the app once with `--two-step-off <gomId>` (in the container: `dotnet Gom.Web.dll --two-step-off <gomId>`, with the same configuration); it prints what it did and stops.
+Two-step sign-in is each person's choice (Settings › Account). Each person's key is kept sealed (AES-256-GCM) under `TwoStep__EncryptionKey`, which is required in every environment: 32 random bytes, base64 (`openssl rand -base64 32`). The app does not start without it, or with a key that does not open the keys already stored (that would lock out everyone who has two-step on). It is a secret, kept where the other secrets are; to change it, see below. A database copy alone shows no codes; someone with the database and this key both can. Keys stored raw by 1.7 are sealed at the first start of 1.8. Each person also has one backup code, shown when they turn two-step on and replaced each time it is used. Without the phone and that code, a member gets a password reset link from the owner with "also turn off two-step" ticked. The owner's own actions are refused until the owner has two-step on. The owner who loses theirs runs the app once with `--two-step-off <gomId>` (in the container: `dotnet Gom.Web.dll --two-step-off <gomId>`, with the same configuration); it prints what it did and stops.
+
+**Changing `TwoStep__EncryptionKey`.** Set the new one there and the one in use as `TwoStep__PreviousEncryptionKey`, then start the app: each stored key is sealed again under the new one (the log says how many). Once it has started, take `TwoStep__PreviousEncryptionKey` out. Nobody signs in again or adds Gom to their phone again. A version from before this setting, started afterwards, needs the new key as `TwoStep__EncryptionKey`. Losing both means each person with two-step on is reset and turns it on again.
+
+## Keys and secrets
+
+Every secret Gom uses, and what replacing one does. None is in the repository.
+
+| Secret | Where it is | Replacing it |
+|---|---|---|
+| Two-step key, `TwoStep__EncryptionKey` | server settings | As above. |
+| Database password, in `ConnectionStrings__Default` | server settings | Change it in PostgreSQL and in the setting, then restart. |
+| `Owner__Password` | server settings, first start only | Take it out after the first start; the owner changes the password in Settings. |
+| Push key pair, `Push__PrivateKey` (with `Push__PublicKey`) | server settings | Make a new pair and restart. Every browser's notifications end until turned on again. |
+| Firebase service account, `Fcm__ServiceAccount` | server settings | Make a new key for the account in Google Cloud, set it, restart, then delete the old one. |
+| Relay token, `Turn__ApiToken` (with `Turn__KeyId`) | server settings | Make a new TURN key in Cloudflare, set both, restart, then delete the old one. |
+| Android upload key and the Play publisher's key | the machine that builds the app (`android.md`) | The upload key is reset through Play Console; the publisher's key is remade in Google Cloud. |
+| Linux repository signing key, `GOM_REPO_SIGNING_KEY` | a GitHub environment secret (`desktop.md`) | A new one means everyone adds the new public key. |
+
+Sign-in tokens, link secrets and backup codes are not here: they are random per person, and only their hashes are kept. A proxy's TLS certificate and whatever guards the backups belong to the server around Gom.

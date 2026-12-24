@@ -122,6 +122,71 @@ public class TwoStepKeyTests(AppFixture app) : IClassFixture<AppFixture>
         finally { await Keep(sealedKey); }   // the class shares its database
     }
 
+    private static readonly string OtherSetting = Convert.ToBase64String(Enumerable.Range(1, 32).Select(i => (byte)(i * 7)).ToArray());
+
+    /// <summary>Runs, then puts every stored key back: the class shares its database.</summary>
+    private async Task KeepingStoredKeys(Func<Task> act)
+    {
+        await using var db = app.Db.NewContext();
+        var before = await db.Users.Where(u => u.TwoStepKey != null).Select(u => new { u.Id, u.TwoStepKey }).ToListAsync();
+        try { await act(); }
+        finally
+        {
+            foreach (var row in before)
+                await db.Users.Where(u => u.Id == row.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.TwoStepKey, row.TwoStepKey));
+        }
+    }
+
+    [Fact]
+    [Trait("Requirement", "SEC-11")]
+    public async Task Keys_sealed_under_the_previous_key_are_sealed_again_at_start()
+    {
+        var (user, _, bytes) = await WithTwoStep();
+        await KeepingStoredKeys(async () =>
+        {
+            await Startup(TwoStepKeys.Parse(OtherSetting, TestKeys.TwoStep)).StartAsync(CancellationToken.None);
+
+            var stored = await Stored(user.Id);
+            Assert.Equal(bytes, Other.Open(stored, user.Id));   // with the new key alone
+            Assert.Null(Mine.Open(stored, user.Id));
+            await Startup(Other).StartAsync(CancellationToken.None);   // the previous one can now be taken out
+        });
+    }
+
+    [Fact]
+    [Trait("Requirement", "SEC-11")]
+    public async Task The_setting_for_the_previous_key_is_read()
+    {
+        var (user, _, bytes) = await WithTwoStep();
+        await KeepingStoredKeys(async () =>
+        {
+            await using var factory = app.Factory.WithWebHostBuilder(b =>
+            {
+                b.UseSetting("TwoStep:EncryptionKey", OtherSetting);
+                b.UseSetting("TwoStep:PreviousEncryptionKey", TestKeys.TwoStep);
+            });
+            using var client = factory.CreateClient();   // starting is what seals them again
+
+            Assert.Equal(bytes, Other.Open(await Stored(user.Id), user.Id));
+        });
+    }
+
+    [Fact]
+    [Trait("Requirement", "SEC-11")]
+    public void A_key_sealed_under_the_previous_key_still_opens()
+    {
+        var me = Guid.NewGuid();
+        Assert.Equal(Key, TwoStepKeys.Parse(OtherSetting, TestKeys.TwoStep).Open(Mine.Seal(Key, me), me));
+    }
+
+    [Fact]
+    [Trait("Requirement", "SEC-11")]
+    public void A_previous_key_of_the_wrong_shape_is_refused()
+    {
+        var e = Assert.Throws<InvalidOperationException>(() => TwoStepKeys.Parse(TestKeys.TwoStep, "short"));
+        Assert.Contains("TwoStep__PreviousEncryptionKey", e.Message);
+    }
+
     [Fact]
     [Trait("Requirement", "SEC-11")]
     public async Task A_server_key_that_does_not_open_the_stored_keys_stops_the_start_instead_of_locking_people_out()
