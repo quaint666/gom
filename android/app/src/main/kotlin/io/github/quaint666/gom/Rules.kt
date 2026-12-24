@@ -246,3 +246,47 @@ fun readAtMost(input: java.io.InputStream, limit: Long): ByteArray? {
         out.write(buffer, 0, n)
     }
 }
+
+/**
+ * The name a download is saved under, from the server's `Content-Disposition`: `filename*` (UTF-8), else `filename`, else the end of
+ * [url]. Android 12 to 14 read neither shape the server sends (`URLUtil.guessFileName`). Never a path: only the last part is kept.
+ */
+fun downloadName(disposition: String?, url: String): String {
+    fun value(pattern: String): String? = disposition?.let { Regex(pattern, RegexOption.IGNORE_CASE).find(it) }?.groupValues?.get(1)
+    // A "+" is a plus here, not a space as in a form.
+    val encoded = value("""(?:^|;)\s*filename\*\s*=\s*UTF-8''([^;\s]+)""")
+        ?.let { runCatching { java.net.URLDecoder.decode(it.replace("+", "%2B"), "UTF-8") }.getOrNull() }
+    val quoted = value("""(?:^|;)\s*filename\s*=\s*"((?:\\.|[^"\\])*)"""")?.replace(Regex("""\\(.)"""), "$1")
+    val plain = value("""(?:^|;)\s*filename\s*=\s*([^";\s]+)""")
+    val last = url.substringBefore('?').substringBefore('#').trimEnd('/').substringAfterLast('/')
+    return listOfNotNull(encoded, quoted, plain, last).firstNotNullOfOrNull(::fileName) ?: "file"
+}
+
+/** [name] without any folder and without what a file system refuses; null when nothing is left. */
+private fun fileName(name: String): String? = name.substringAfterLast('/').substringAfterLast('\\')
+    .replace(Regex("""[\x00-\x1f\x7f:*?"<>|]"""), "_").trim().trimStart('.').takeIf { it.isNotEmpty() }
+
+/** The kind a download is saved as: the one its name's ending means ([ofExtension], Android's own table), else the one the server sent. */
+fun downloadType(name: String, sent: String?, ofExtension: (String) -> String?): String? =
+    name.substringAfterLast('.', "").lowercase().takeIf { it.isNotEmpty() }?.let(ofExtension) ?: sent
+
+/** Gom's session cookie (`SessionCookie.cs`) out of the web view's cookies for Gom; null when signed out. */
+fun sessionOf(cookies: String?): String? = cookies?.split(';')?.map { it.trim() }
+    ?.firstOrNull { it.startsWith("$SESSION_COOKIE=") }?.substringAfter('=')?.takeIf { it.isNotEmpty() }
+
+const val SESSION_COOKIE = "__Host-gom"
+
+/**
+ * A notification's [lines] with the one of [message] replaced, or null when it shows no line of it. [ids] names the message of each
+ * of the last lines (empty for a line that is none, as a reply typed there), so it may be shorter than [lines].
+ */
+fun <T> withReplaced(lines: List<T>, ids: List<String>, message: String, replace: (T) -> T): List<T>? {
+    val found = ids.lastIndexOf(message)
+    val at = found + lines.size - ids.size
+    if (found < 0 || at < 0) return null
+    return lines.mapIndexed { i, line -> if (i == at) replace(line) else line }
+}
+
+/** The ids of a notification's lines after one more: in step with the [lines] kept from before, then [added]. */
+fun lineIds(before: List<String>, lines: Int, added: String): List<String> =
+    List(maxOf(0, lines - before.size)) { "" } + before.takeLast(lines) + added

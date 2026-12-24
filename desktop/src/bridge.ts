@@ -7,7 +7,7 @@ export interface Bridge {
   settings(): Settings;
   /** Changes some choices, keeps them, and gives the choices as they are now. */
   change(patch: Partial<Settings>): Settings;
-  show(conversation: string, note: { title: string; body: string }): void;
+  show(conversation: string, note: { title: string; body: string; quiet?: boolean }): void;
   clear(conversation: string): void;
   unread(count: number): void;
   /** The page said hello and speaks protocol `version`. */
@@ -25,7 +25,7 @@ export function handleFromPage(bridge: Bridge, data: unknown): void {
   if (m === null) return;
   switch (m.t) {
     case 'hello': bridge.hello(m.v); bridge.send(helloMessage(bridge.version, bridge.settings())); return;
-    case 'notify': if (bridge.settings().notifications) bridge.show(m.c, notificationText(m.title, m.body)); return;
+    case 'notify': if (bridge.settings().notifications) bridge.show(m.c, { ...notificationText(m.title, m.body), ...(m.quiet ? { quiet: true } : {}) }); return;
     case 'unread': bridge.unread(m.n); return;
     case 'clear': bridge.clear(m.c); return;
     case 'soundoff': bridge.soundOff(); return;

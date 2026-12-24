@@ -5,9 +5,9 @@ import { createNoteBook } from './notes.js';
 export function createNotifier(icon: string, open: (conversation: string) => void) {
   const book = createNoteBook<Notification>();
   return {
-    show(conversation: string, text: { title: string; body: string }): void {
+    show(conversation: string, text: { title: string; body: string; quiet?: boolean }): void {
       if (!Notification.isSupported()) return;
-      const note = new Notification({ title: text.title, body: text.body, icon, silent: false });
+      const note = new Notification({ title: text.title, body: text.body, icon, silent: text.quiet === true });
       note.on('click', () => { book.forget(conversation, note); open(conversation); });
       note.on('close', () => book.forget(conversation, note));
       book.put(conversation, note);

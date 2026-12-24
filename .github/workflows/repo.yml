@@ -46,8 +46,11 @@ jobs:
           for tag in $(gh release list --limit 30 --json tagName,isDraft,isPrerelease -q '.[] | select(.isDraft | not) | select(.isPrerelease | not) | .tagName'); do
             [ "$found" -lt 3 ] || break
             rm -rf "all/$tag"
-            gh release download "$tag" --dir "all/$tag" --pattern 'gom-desktop_*_amd64.deb' --pattern 'gom-desktop-*.x86_64.rpm' --pattern SHA256SUMS 2>/dev/null || continue
-            ls "all/$tag"/gom-desktop_*_amd64.deb >/dev/null 2>&1 || continue
+            # A release without the packages is passed over. Any failure to ask or to fetch stops the job: a repository without the
+            # newest release must not be published as if all were well.
+            assets=$(gh release view "$tag" --json assets -q '.assets[].name')
+            grep -q '^gom-desktop_.*_amd64\.deb$' <<<"$assets" || continue
+            gh release download "$tag" --dir "all/$tag" --pattern 'gom-desktop_*_amd64.deb' --pattern 'gom-desktop-*.x86_64.rpm' --pattern SHA256SUMS
             (cd "all/$tag" && sha256sum --check --strict SHA256SUMS)
             cp "all/$tag"/*.deb "all/$tag"/*.rpm packages/
             found=$((found + 1))

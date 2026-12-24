@@ -495,7 +495,9 @@ describe('settings: two-step sign-in', () => {
   const fillCard = (code: string, password: string) => {
     fill(card(), 'input[name="code"]', code);
     fill(card(), 'input[name="two-step-password"]', password);
-    card().dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    // The card that is on has two acts and no submit button: turning off is its own button.
+    const off = card().querySelector<HTMLButtonElement>('[data-two-step-turn-off]');
+    if (off !== null) off.click(); else card().dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
   };
 
   it.each([[false, '15'], [true, '10']])('ACC-5: under a new password says how long it must be (two-step on: %s)', async (twoStep, least) => {

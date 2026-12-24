@@ -157,7 +157,7 @@ class CallEngine(
     }
 
     private var cur: Current? = null
-    /** Calls the server said had ended before this side knew their id (a decline faster than the start's answer). */
+    /** Calls heard to have ended before they were known here: a decline faster than the start's answer, or a caller who gave up as it began to ring. */
     private val endedEarly = mutableMapOf<String, String>()
 
     private fun live(c: Current?): Boolean = c != null && c === cur && c.view.phase != Phase.ENDED
@@ -235,6 +235,7 @@ class CallEngine(
     private fun connect(c: Current, servers: List<IceServer>, video: Boolean, screen: Boolean): Connection? {
         val connection = media.open(servers, video, screen) { link -> scope.launch { onLink(c, link) } } ?: return null
         c.connection = connection
+        if (c.view.muted) connection.mute(true)   // tapped before there was a connection
         connection.onCameraLost = { scope.launch { lost(c) } }
         connection.onShareEnded = { scope.launch { if (c === cur) stopShare() } }
         return connection
@@ -388,10 +389,20 @@ class CallEngine(
         keepAlive(c, call.aliveSeconds)
     }
 
-    /** A call ringing for this person (from a push, or the socket). Ignored while another call is on: the server made it busy. */
-    fun ringing(id: String, conversation: String, peer: Peer, video: Boolean = false) {
-        if (cur != null) return
-        begin(Current(CallView(id, conversation, peer, mine = false, phase = Phase.INCOMING, videoCall = video, camera = video)))
+    /**
+     * A call ringing for this person (from a push, or the socket). Ignored while another call is on (the server made it busy), and
+     * when it was already heard to have ended; an ending still shown gives way. It stops ringing by itself after [ringSeconds] and a
+     * little, since the push that says so may never come. False when it was ignored.
+     */
+    fun ringing(id: String, conversation: String, peer: Peer, ringSeconds: Long, video: Boolean = false): Boolean {
+        cur?.let { if (it.view.phase != Phase.ENDED) return false }
+        if (endedEarly.remove(id) != null) return false
+        cur?.let(::release)
+        val c = Current(CallView(id, conversation, peer, mine = false, phase = Phase.INCOMING, videoCall = video, camera = video))
+        c.ringSeconds = ringSeconds
+        begin(c)
+        later(c, ringSeconds * 1000 + CallProtocol.RING_SLACK_MS) { if (c.view.phase == Phase.INCOMING) finish(c, null) }
+        return true
     }
 
     /** Answers the call ringing here. */
@@ -561,8 +572,11 @@ class CallEngine(
         }
     }
 
-    /** The call ended on the server (a push said so; the socket may be down). */
-    fun ended(id: String, outcome: String) = frame(Frame.Ended(id, outcome))
+    /** The call ended on the server (a push said so; the socket may be down). Kept for a call not shown yet. */
+    fun ended(id: String, outcome: String) {
+        if (cur?.view?.id != id) endedEarly[id] = outcome
+        frame(Frame.Ended(id, outcome))
+    }
 
     /**
      * The socket came back: what happened while it was away is asked for (an answer, a mid-call offer, the end), as the server keeps

@@ -130,6 +130,15 @@ describe('invites', () => {
     expect(root.querySelector('[data-link]')).toBeNull();
   });
 
+  it('UX-2: two taps on "make a link" in the same instant make one', async () => {
+    const createInvite = vi.fn(() => new Promise<never>(() => {}));
+    mount('invites', { createInvite });
+    await flush();
+    const button = root.querySelector<HTMLButtonElement>('[data-create-invite]')!;
+    button.click(); button.click(); await flush();
+    expect(createInvite).toHaveBeenCalledTimes(1);
+  });
+
   it('OWN-8: the menu is told when a link is made and when one is revoked', async () => {
     const { changed } = mount('invites', { createInvite: vi.fn(async () => ok({ path: '/join/abc' })), invites: vi.fn(async () => ok([invite('a', 'active')])) });
     await flush();

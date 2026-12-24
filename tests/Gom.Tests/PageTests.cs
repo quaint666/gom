@@ -158,6 +158,12 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
         Assert.Equal(2000, l.GetProperty("contactChars").GetInt32());
         Assert.Equal(200, l.GetProperty("contactReplyChars").GetInt32());
         Assert.Equal(180, l.GetProperty("contactKeepDays").GetInt32());
+        // The periods the privacy page says.
+        Assert.Equal(1, l.GetProperty("pendingHours").GetInt32());
+        Assert.Equal(30, l.GetProperty("sessionDays").GetInt32());
+        Assert.Equal(30, l.GetProperty("keepEndedDays").GetInt32());
+        Assert.Equal(400, l.GetProperty("deviceDays").GetInt32());
+        Assert.Equal(365, l.GetProperty("signInCountDays").GetInt32());
     }
 
     /// <summary>The privacy policy names who runs this Gom: from the configuration only (the repository is public), escaped.</summary>

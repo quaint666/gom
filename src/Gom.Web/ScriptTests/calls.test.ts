@@ -104,6 +104,20 @@ describe('calls: calling a friend', () => {
     expect(t.api.hangUp).toHaveBeenCalledWith(ID);
   });
 
+  it('CAL-31: mute pressed before the connection exists still silences the microphone', async () => {
+    let answer!: (v: unknown) => void;
+    const t = setup({ api: { callServers: vi.fn(() => new Promise((resolve) => { answer = resolve; })) } });
+    const started = t.calls.start(CHAT, { name: 'Mẹ' });
+    await flush(); await flush();
+    await t.press('mute');
+    answer(ok(servers));
+    await flush(); await flush();
+    t.peers[0]!.gatherNow();
+    await started;
+    expect(t.host.querySelector('[data-call="mute"]')!.getAttribute('aria-pressed')).toBe('true');
+    expect(t.track.enabled).toBe(false);
+  });
+
   it('CAL-25: a refused microphone says how to allow it, calls nobody, and stays until closed', async () => {
     const t = setup({ mic: async () => { throw new DOMException('no', 'NotAllowedError'); } });
     await t.calls.start(CHAT, { name: 'Mẹ' });
@@ -271,6 +285,17 @@ describe('calls: a call coming in', () => {
     t.calls.frame({ ...incoming, id: 'call-2' });
     expect(t.deps.ring.incoming).not.toHaveBeenCalled();
     expect(t.text()).toContain('Đang đổ chuông…');
+  });
+
+  // no requirement: CAL-2 says how long a call rings, not that the screen of an ended one must give way to it
+  it('rings for a new call while the screen of a failed one is still up', async () => {
+    const t = setup({ mic: async () => { throw new DOMException('no', 'NotAllowedError'); } });
+    await t.calls.start(CHAT, { name: 'Mẹ' });
+    expect(t.text()).toContain('Gom cần micro để gọi');
+    t.calls.frame(incoming);
+    expect(t.deps.ring.incoming).toHaveBeenCalled();
+    expect(t.text()).not.toContain('Gom cần micro để gọi');
+    expect(t.host.querySelector('[data-call="answer"]')).not.toBeNull();
   });
 
   it('CAL-34: frames of another call are ignored', async () => {

@@ -13,7 +13,7 @@ import type { DeviceSubscription, Pusher } from './push.js';
  * worked out here, from the person's choice, so the app only shows text it is given.
  *
  * Protocol 1:
- * - page → app: `{t: 'hello', v}`, `{t: 'notify', c, title, body}` (a message to announce, for conversation `c`), `{t: 'unread', n}`
+ * - page → app: `{t: 'hello', v}`, `{t: 'notify', c, title, body, quiet?}` (a message to announce, for conversation `c`; `quiet`: without sound), `{t: 'unread', n}`
  *   (what the badge counts), `{t: 'clear', c}` (that conversation is on screen: close its notifications), and
  *   `{t: 'set', notifications?, level?, closeToTray?, startAtLogin?}` (the person changed a choice in Settings).
  * - app → page: `{t: 'hello', v, app, notifications, level, closeToTray, startAtLogin}`, `{t: 'settings', notifications, level, closeToTray, startAtLogin}` (the
@@ -70,7 +70,7 @@ export interface Desktop {
   /** Called when the app says what the choices are now. */
   onSettings(callback: () => void): void;
   /** Asks the app to show a notification; nothing is sent when the person has turned them off. */
-  notify(note: { c: string; title: string; body: string }): void;
+  notify(note: { c: string; title: string; body: string; quiet?: boolean }): void;
   /** What the badge counts (a number that has not changed is not sent again). */
   unread(total: number): void;
   clear(conversation: string): void;

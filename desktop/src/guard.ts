@@ -30,3 +30,18 @@ export const permissionAllowed = (permission: string, requestOrigin: string | nu
 
 /** The page's bridge answers the server's own pages only: not a sign-in page that is also allowed to load, and not another site. */
 export const mayUseBridge = (senderOrigin: string | null, server: string | null): boolean => server !== null && senderOrigin === server;
+
+/** The path of an address on the server's own pages, or null for any other address. */
+const serverPath = (address: string, server: string | null): string | null =>
+  server !== null && originOf(address) === server ? new URL(address).pathname : null;
+
+export const isSignInPage = (address: string, server: string | null): boolean => serverPath(address, server) === '/sign-in';
+
+/** The chats, contacts and settings hold the live connection; the signed-out pages have none to hold, and may carry a link's token. */
+const KEEPS_ITS_PLACE = /^\/($|c\/|friends$|settings($|\/)|sign-in$|sign-up$|join($|\/)|reset($|\/))/;
+
+/** Whether a window being hidden to the tray has to go back to the server's start page to hear of messages and calls. */
+export const needsRootWhenHidden = (address: string, server: string | null): boolean => {
+  const path = serverPath(address, server);
+  return path !== null && !KEEPS_ITS_PLACE.test(path);
+};

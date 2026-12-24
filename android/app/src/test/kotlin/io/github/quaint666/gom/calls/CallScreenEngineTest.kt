@@ -136,7 +136,7 @@ class CallScreenEngineTest {
         s.server.servers = Reply.Ok(Servers(listOf(IceServer(listOf("stun:s.example"))), relay = false, seconds = 10_800, video = true, screen = true))
         s.server.get = Reply.Ok(info(offer = "v=0 offer video screen"))
         s.server.accept = Reply.Ok(info(state = "active"))
-        s.engine.ringing(id, chat, Peer("Minh"))
+        s.engine.ringing(id, chat, Peer("Minh"), 45)
         s.engine.answer()
         runCurrent()
         assertEquals(true, s.view!!.screenPossible)
