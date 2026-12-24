@@ -8787,3 +8787,42 @@ describe('chat: the desktop app announces new messages', () => {
     expect(() => h.handlers().event(C1, created(msg(1, 'minh', 'bình thường')))).not.toThrow();
   });
 });
+
+describe('chat: removing someone else\u2019s message', () => {
+  const theirs = msg(1, 'minh', 'tin của Minh');
+  const group = (extra: Record<string, unknown>) => [withLast(theirs, { kind: 'group', peer: null, title: 'Nhà mình', memberCount: 3, lastReadSeq: 1, ...extra })];
+  const open = (extra: Record<string, unknown>, api: Record<string, unknown> = {}) => start({ path: `/c/${C1}`, chats: group(extra), history: { [C1]: [theirs] }, api });
+  const row = () => root.querySelector('[data-msg="id1"]')!;
+  const menu = async () => { row().querySelector<HTMLButtonElement>('button[data-menu]')!.click(); await flush(); };
+
+  it('MSG-60: a leader removes it after being asked, and the line says it was removed', async () => {
+    const h = open({ role: 'leader' }, { removeMessage: vi.fn(async () => ok(undefined)) });
+    await flush();
+    await menu();
+    root.querySelector<HTMLButtonElement>('button[data-remove]')!.click();
+    await flush();
+    expect(h.api.removeMessage).not.toHaveBeenCalled();
+    root.querySelector<HTMLButtonElement>('button[data-confirm-remove]')!.click();
+    await flush();
+    expect(h.api.removeMessage).toHaveBeenCalledWith(C1, 'id1');
+    expect(text(row())).toContain('Tin nhắn đã bị gỡ');
+    expect(text(row())).not.toContain('tin của Minh');
+  });
+
+  it.each(['member', 'deputy'])('MSG-60: a %s is not offered it', async (role) => {
+    open({ role });
+    await flush();
+    await menu();
+    expect(root.querySelector('button[data-hide]')).not.toBeNull();
+    expect(root.querySelector('button[data-remove]')).toBeNull();
+  });
+
+  it('MSG-61: a removal heard of from the server is shown as removed, in the thread and the list', async () => {
+    const h = open({ role: 'member' });
+    await flush();
+    h.handlers().event(C1, { seq: 2, kind: 'deleted', message: { ...theirs, body: '', deleted: true, removed: true } });
+    await flush();
+    expect(text(row())).toContain('Tin nhắn đã bị gỡ');
+    expect(text(root.querySelector('.items')!)).toContain('Tin nhắn đã bị gỡ');
+  });
+});

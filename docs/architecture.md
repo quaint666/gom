@@ -391,6 +391,10 @@ Where: `Chat/Live/SocketEndpoint.cs`, `Connection.cs`, `LiveDelivery.cs`, `Conne
   speaks HTTP/1.1 to Gom only ever sends GET. The Origin check covers both (`OriginCheck.cs`).
 - The socket carries news to the device; it is not how a device sends (section 7.2). Besides `sync` it takes only `typing`,
   a hint that is dropped, never queued against the client, when the pace is over.
+- Taking a message back (its sender) and removing it (a group's leader, or the owner in a group they are in) are one step
+  (`MessageActions.TakeBack`): the words, sticker, pin and files go and a "deleted" event takes the next number. A removed one
+  keeps who did it (`messages.removed_by`), so every page says "removed" rather than "taken back", and `moderation_actions`
+  records who, when, whose and which chat, never the words.
 - A device's **cursor** is the last step of the stream it knows. A recall or an edit takes a number but adds no message, so the
   cursor counts steps, not messages. When the server stops it closes every socket with 1012 ("restarting") before it waits for
   requests to finish, so a page reconnects and shows its bar at once and not 30 seconds later (`ConnectionRegistry.CloseAll`).

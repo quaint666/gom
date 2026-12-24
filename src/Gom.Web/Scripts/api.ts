@@ -122,7 +122,7 @@ export interface CallInfo {
 }
 export interface CallLine { callerId: string; outcome: 'completed' | 'missed' | 'declined' | 'busy' | 'failed'; startedAt: string; seconds: number; video: boolean }
 export interface Notice { type: 'added' | 'removed' | 'left' | 'renamed' | 'filesTrimmed' | 'messagesTrimmed' | 'restyled' | 'call' | 'disappearing' | 'pictured'; target?: Sender | null; title?: string | null; before?: string | null; call?: CallLine | null; seconds?: number | null }
-export interface ChatMessage { id: string; seq: number; conversationId: string; clientId: string; sender: Sender; body: string; createdAt: string; deleted?: boolean; reply?: Reply | null; reactions?: Reaction[] | null; editedAt?: string | null; attachments?: Attachment[] | null; notice?: Notice | null;
+export interface ChatMessage { id: string; seq: number; conversationId: string; clientId: string; sender: Sender; body: string; createdAt: string; deleted?: boolean; removed?: boolean; reply?: Reply | null; reactions?: Reaction[] | null; editedAt?: string | null; attachments?: Attachment[] | null; notice?: Notice | null;
   /** Set when the message is one sticker (its code): then it has no words and no files. */
   sticker?: string | null;
   /** Disappearing messages: when it is deleted for good (fixed when it was sent); absent or null: kept. */
@@ -132,7 +132,7 @@ export interface ChatMessage { id: string; seq: number; conversationId: string; 
 /** One step of a conversation's stream, as the server sends it (live or in a sync page). */
 export interface ChatEvent { seq: number; kind: 'created' | 'deleted' | 'updated'; message: ChatMessage }
 /** `attachment` is what the last message carries (its first one), so the list can say "Hình ảnh" when there are no words. */
-export interface LastMessage { seq: number; body: string; createdAt: string; sender: Sender; deleted?: boolean; attachment?: 'image' | 'video' | 'file' | null; sticker?: string | null; call?: CallLine | null }
+export interface LastMessage { seq: number; body: string; createdAt: string; sender: Sender; deleted?: boolean; removed?: boolean; attachment?: 'image' | 'video' | 'file' | null; sticker?: string | null; call?: CallLine | null }
 /** How much a notification on this device says: who and where, or only "Tin nhắn mới". */
 export type PushLevel = 'words' | 'name' | 'nothing';
 export interface PushState { key: string; subscribed: boolean; level: PushLevel }
@@ -305,6 +305,8 @@ export interface Api {
   /** The newest page, or the page before `before`; with `to` as well, everything from that message up to `before` in one page (a jump back). */
   history(conversation: string, before?: number, to?: string): Promise<Result<{ messages: ChatMessage[]; hasMore: boolean; lastSeq: number }>>;
   recall(conversation: string, message: string): Promise<Result<void>>;
+  /** Someone else's message: a group's leader, or the owner. */
+  removeMessage(conversation: string, message: string): Promise<Result<void>>;
   /** The servers for a call's connection: before calling (the chat) or answering (the call), or again during a long call. */
   callServers(about: { conversationId: string } | { callId: string }): Promise<Result<CallServers>>;
   /** Calls the friend of a one-to-one chat with this offer; `clientId` makes a retry the same call. */
@@ -634,6 +636,7 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     setPalette: (chosen) => call('PUT', '/api/me/palette', { palette: chosen }),
     setPattern: (chosen) => call('PUT', '/api/me/pattern', { pattern: chosen }),
     recall: (conversation, message) => call('DELETE', `/api/conversations/${enc(conversation)}/messages/${enc(message)}`),
+    removeMessage: (conversation, message) => call('POST', `/api/conversations/${enc(conversation)}/messages/${enc(message)}/remove`),
     callServers: (about) => call('POST', '/api/calls/relay', about),
     startCall: (conversation, clientId, offer, video) => call('POST', '/api/calls', { conversationId: conversation, clientId, sdp: offer, v: CALL_PROTOCOL, video }),
     callCamera: (id, on) => call('POST', `/api/calls/${enc(id)}/camera`, { on }),
