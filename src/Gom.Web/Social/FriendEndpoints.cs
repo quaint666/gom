@@ -168,7 +168,7 @@ public static class FriendEndpoints
     {
         var me = GomClaims.User(http.User);
         return Results.Ok(await db.Blocks.Where(b => b.BlockerId == me)
-            .Join(db.Users, b => b.BlockedId, u => u.Id, (b, u) => new { gomId = u.GomId, displayName = u.DisplayName }).OrderBy(x => x.gomId).ToListAsync(ct));
+            .Join(db.Users, b => b.BlockedId, u => u.Id, (b, u) => new { id = u.Id, gomId = u.GomId, displayName = u.DisplayName }).OrderBy(x => x.gomId).ToListAsync(ct));
     }
 
     private static async Task<IResult> Block(string gomId, HttpContext http, GomDbContext db, TimeProvider clock, FriendNotices notices, CancellationToken ct)
