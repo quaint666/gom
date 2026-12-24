@@ -12,6 +12,7 @@ const theyShare = (name: string): string => `${name} is sharing their screen`;
 export const en: Strings = {
   locale: 'en-GB',
   titles: {
+    terms: 'Terms of use', deleteaccount: 'Deleting your account',
     signin: 'Sign in', join: 'Invitation', signup: 'Ask to join', reset: 'Reset password', settings: 'Settings', friends: 'Friends',
     newgroup: 'New group', group: 'Group members', add: 'Add friend', owner: 'Invites and members', storage: 'Storage', privacy: 'Privacy policy', help: 'Setup guide', whatsnew: 'What\u2019s new',
   },
@@ -93,6 +94,12 @@ export const en: Strings = {
     smileys: 'Smileys', people: 'People', nature: 'Animals and nature', food: 'Food and drink', travel: 'Travel and places',
     activities: 'Activities', objects: 'Objects', symbols: 'Symbols', flags: 'Flags',
   },
+  terms: {
+    link: 'Terms of use',
+    agree: 'I have read and agree to the Terms of use. I am 16 or over, or a parent has approved.',
+    transfer: 'I agree that my data is stored and processed outside Vietnam, by the services Gom uses (see the privacy policy).',
+    read: 'Read the Terms of use',
+  },
   common: {
     report: 'Report',
     backToSettings: 'Back to Settings',
@@ -140,6 +147,7 @@ export const en: Strings = {
     blockNote: (name: string) => `${name} will no longer be your friend and cannot send you requests. You can unblock them later.`,
   },
   errors: {
+    termsRequired: 'Tick both boxes to continue.',
     invalidReport: 'That report cannot be sent.',
     reportLimit: 'You have sent many reports today. Try again tomorrow.',
     invalidCredentials: 'Wrong Gom ID or password. Please try again.',

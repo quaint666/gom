@@ -1719,6 +1719,19 @@ namespace Gom.Web.Migrations
                         .HasDefaultValue(true)
                         .HasColumnName("share_read_receipts");
 
+                    b.Property<DateTimeOffset?>("TermsAcceptedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("terms_accepted_at");
+
+                    b.Property<string>("TermsVersion")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("terms_version");
+
+                    b.Property<DateTimeOffset?>("TransferAcceptedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("transfer_accepted_at");
+
                     b.Property<byte[]>("TwoStepBackupHash")
                         .HasColumnType("bytea")
                         .HasColumnName("two_step_backup_hash");

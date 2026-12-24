@@ -10,3 +10,11 @@
 .report .ask { display: flex; flex-wrap: wrap; gap: 8px; }
 .report .ask p { flex-basis: 100%; }
 .report .ask .btn { inline-size: auto; padding-inline: 14px; }
+
+/* The terms, the account-deletion page and the ticks. */
+.legal-doc h2 { margin: 18px 0 6px; font-size: 16px; }
+.legal-doc ul { margin: 0; padding-inline-start: 20px; }
+.legal-doc p, .legal-doc li { line-height: 1.55; overflow-wrap: anywhere; }
+.ticks { display: flex; flex-direction: column; }
+.ticks .hint { margin: 0 0 4px 30px; }
+.terms-gate .btn { inline-size: 100%; margin-block-start: 12px; }

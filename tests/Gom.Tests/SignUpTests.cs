@@ -32,7 +32,7 @@ public class SignUpTests(SignUpFixture app) : IClassFixture<SignUpFixture>
     private async Task<HttpResponseMessage> Ask(string gomId, string? note = "Con của cô Lan", string? name = null)
     {
         app.Clock.Advance(TimeSpan.FromDays(1));
-        return await app.Call(Post, "/api/sign-up", new { gomId, password = AppFixture.Password, displayName = name, note });
+        return await app.Call(Post, "/api/sign-up", new { gomId, password = AppFixture.Password, displayName = name, note, acceptTerms = true, acceptTransfer = true });
     }
 
     private async Task<string> Asked(string gomId, string name = "Bi")
@@ -194,7 +194,7 @@ public class SignUpTests(SignUpFixture app) : IClassFixture<SignUpFixture>
         await SetOpen(true);
         var (_, old) = await app.Member();
 
-        using var r = await app.Call(Post, "/api/sign-up", new { gomId = NewId(), password = AppFixture.Password, displayName = "Bi", note = "Con của cô Lan" }, old);
+        using var r = await app.Call(Post, "/api/sign-up", new { gomId = NewId(), password = AppFixture.Password, displayName = "Bi", note = "Con của cô Lan", acceptTerms = true, acceptTransfer = true }, old);
 
         Assert.Equal(HttpStatusCode.OK, r.StatusCode);
         using var me = await app.Call(Get, "/api/me", cookie: old);
@@ -209,7 +209,7 @@ public class SignUpTests(SignUpFixture app) : IClassFixture<SignUpFixture>
         var id = NewId();
         var cookie = await Asked(id);
         using (var r = await app.Call(Delete, "/api/sign-up", cookie: cookie)) Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
-        using (var r = await app.Call(Post, "/api/session", new { gomId = id, password = AppFixture.Password })) Assert.Equal(HttpStatusCode.Unauthorized, r.StatusCode);
+        using (var r = await app.Call(Post, "/api/session", new { gomId = id, password = AppFixture.Password, acceptTerms = true, acceptTransfer = true })) Assert.Equal(HttpStatusCode.Unauthorized, r.StatusCode);
         var (_, member) = await app.Member();
         using (var r = await app.Call(Delete, "/api/sign-up", cookie: member)) Assert.Equal(HttpStatusCode.Conflict, r.StatusCode);
         using (var r = await app.Call(Get, "/api/me", cookie: member)) Assert.Equal(HttpStatusCode.OK, r.StatusCode);
@@ -241,7 +241,7 @@ public class SignUpTests(SignUpFixture app) : IClassFixture<SignUpFixture>
         using var one = app.Client();   // one address (each new client is another)
         for (var i = 0; i < 5; i++)
         {
-            using var r = await AppFixture.Send(one, Post, "/api/sign-up", new { gomId = NewId(), password = "short", note = "Bi" });
+            using var r = await AppFixture.Send(one, Post, "/api/sign-up", new { gomId = NewId(), password = "short", note = "Bi", acceptTerms = true, acceptTransfer = true });
             codes.Add(r.StatusCode);
         }
         Assert.Contains(HttpStatusCode.TooManyRequests, codes);

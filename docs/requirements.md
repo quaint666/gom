@@ -44,6 +44,13 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - ACC-28  A person MUST be told on their signed-in devices, with a notification where those are on, when their password is changed or reset, two-step is turned on or off, or a reset link is made for them. The notice MUST stay until dismissed. A reset MUST still notify the devices it signs out. The server command's change is shown in Gom and sends no notification. (H 2026-12-24)
 - ACC-29  Turning two-step on MUST give one backup code of at least 112 random bits, shown once and stored only as a hash; a person with two-step already on MUST be able to make one with their password and a code. It MUST be accepted wherever the 6-digit code is, work once and be replaced by a new one, shown to them. Making a new one MUST end the old. Wrong ones MUST count as wrong codes do. (H 2026-12-24)
 
+## TRM — Terms, age and leaving
+
+- TRM-1  Joining by an invite and asking to join MUST need two ticks, the terms of use (with "16 or over, or a parent has approved") and, separately, data leaving Vietnam; without both, no account is made and no invite used. The version and the time MUST be kept. (H 2026-12-24)
+- TRM-2  Someone who has not accepted the current terms MUST be asked, on whatever page they open, and MUST NOT get past without both ticks; they MAY sign out or read how to delete the account. Accepted once, they are not asked again for those terms. (H 2026-12-24)
+- TRM-3  The terms (`/terms`) and a page saying how an account is deleted, what goes and what stays (`/delete-account`) MUST open signed out, in Vietnamese and English. (H 2026-12-24)
+- TRM-4  The terms MUST say that senders are responsible for what they send, list what is not allowed, and say the age rule; they MUST NOT claim the operator has no legal duties. (H 2026-12-24)
+
 ## INV — Invites and joining
 
 - INV-1  Only the owner MUST be able to invite. (R2, D 2026-11-24)
@@ -206,6 +213,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - SEC-24  Message words MUST never be read as HTML. (H 2026-12-18)
 - SEC-25  Every sign-in, failed try, password or two-step change, reset link and ended session MUST be logged with the time, the account's internal id (none for an unknown Gom ID), the factor used and the outcome, and no password, code or token. (H 2026-12-24)
 - SEC-27  Every removal of someone else's message MUST be recorded: when, by whom, whose message and in which chat, and MUST NOT record its words. (H 2026-12-24)
+- SEC-28  The server MUST NOT keep a visitor's IP address in its database or its logs. (H 2026-12-24)
 
 ## UX — How every page behaves
 
