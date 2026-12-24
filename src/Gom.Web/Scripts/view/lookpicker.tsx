@@ -59,8 +59,9 @@ export function LookPicker(o: LookPickerProps) {
         <div class="look-bubbles"><span class="lb them">{say.chat.lookThem}</span><span class="lb me">{say.chat.lookMe}</span></div>
       </div>
       <div class="tabs" role="tablist" aria-label={say.chat.look}>{tab('colour', say.chat.lookColour)}{tab('pattern', say.chat.lookPattern)}</div>
-      <p class="hint look-note" id="look-tab-note">{note}</p>
-      <div class="look-body" role="tabpanel" aria-describedby="look-tab-note">{group}</div>
+      {/* The note is Settings' words ("only you see this"), so not under a conversation's look. */}
+      {o.each ? null : <p class="hint look-note" id="look-tab-note">{note}</p>}
+      <div class="look-body" role="tabpanel" aria-describedby={o.each ? undefined : 'look-tab-note'}>{group}</div>
       <p class="look-caption" data-look-caption=""><b>{colourName}</b>{patternName === colourName ? null : <> · {patternName}</>}</p>
     </>
   );

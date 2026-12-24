@@ -1,7 +1,8 @@
 # Next session: where things stand and what comes next
 
-Last checked 2026-12-19. `VERSION` says 3.7.0; 3.6.0 is the newest published on GitHub until 3.7.0 is tagged. Designed and not built: encryption
-(`docs/encryption.md`), threads and audio rooms (`docs/threads-and-rooms.md`); they go together in one later round (H, 2026-12-18). What each release brought is in
+Last checked 2026-12-24. `VERSION` says 3.7.0, the newest published on GitHub. Partly built: encryption (`docs/encryption.md`; keys, devices and
+the recovery screen are merged, off behind `Encryption__Enabled`; no message is encrypted yet). Designed and not built: threads and audio rooms
+(`docs/threads-and-rooms.md`). They go together in one later round (H, 2026-12-18). What each release brought is in
 `docs/releases.md`, and the reasons are in `docs/decisions.md`. This file is only the present: where things stand, what is next, what is limited and what nobody
 has seen yet. Claims are marked **[verified]** (seen in the code or real output), **[stated]** (someone said so; who is given), or **[inferred]** (reasoned, not tried).
 
@@ -20,7 +21,7 @@ has seen yet. Claims are marked **[verified]** (seen in the code or real output)
   the same day, with `PROD_TAG` and `PROD_APP_DIGEST` set to it **[stated: the deploy side; the variables verified]**.
 - **The pages are all Preact** (2026-12-17). H had it on staging and then production, and tried on real devices the typing,
   reading, touch, media, call and group checks of the move; all held **[stated: H, 2026-12-17]**.
-- **`docs/requirements.md`** says what Gom must and must not do; a test that checks a line carries its ID. Many built lines have no test yet
+- **`docs/requirements.md`** says what Gom must and must not do; a test that checks a line carries its ID. A few built lines have no test yet
   (`node tools/check-requirements.mjs` lists them). ACC-15 and CON-3 are marked `[assumed]` and wait for H.
 - **The 61 migrations are one, `Initial`** (#419). A database from before 3.0.0 needs the one-time baseline in `docs/releases.md` (3.0.0) first.
 - **Speed and the database** were measured on a synthetic server of 200 people, 10,000 chats and 2 million messages (2026-12-10):
@@ -68,8 +69,8 @@ Each is discussed first (design, decisions, what cannot be verified), then built
 ways, voice then video **[stated: H]**. What is left, with what was found and never tried, is in `docs/voice-calls.md` section 2d.
 **Done, in 3.2.0: screen sharing in 1:1 calls** (2026-12-13), on staging and production **[stated: H]**. Left to try on real devices:
 the phone answering a call and then watching, and whether a friend hears themselves when tab or computer sound is shared. The rest
-never tried is in the 3.2.0 entry of `docs/releases.md`. Agreed for later, not designed (H, 2026-12-13): audio rooms, one per group
-chat with up to 8 people, sharing in them and from Android, and polls.
+never tried is in the 3.2.0 entry of `docs/releases.md`. Agreed for later, not designed (H, 2026-12-13): audio rooms (any number in a
+group, at most 6 people in each, one of them sharing a screen), and polls.
 **Done, in 3.3.0 and 3.3.1: the rest of screen sharing** (H, 2026-12-14; `docs/voice-calls.md` 2f). With 3.3.0 on Play, turning
 sideways in a phone's browser and the phone's sound, muted or not, were tried on a call **[stated: H, 2026-12-14]**. Not seen: on a
 phone, 3.3.1's "Stop sharing" notification; whether muting silences a real microphone while the phone's sound goes; a first press of
@@ -90,7 +91,7 @@ shortcut per chat, `BubbleMetadata` on the message notification (`Notices.kt` al
    edit, the app's recovery after FCM drops messages, the 5-second wait; not seen: the window-focus rule in Firefox and Safari, and the closed-at-once notification
    in Safari on an iPhone. Contacts and Settings are still built when the page is idle and fetch then (about 20 requests on opening); H has not said to change it.
 3. **The encryption session** (H, 2026-12-06): `docs/encryption.md` phases 3 to 8 at once, part of the big round above (H, 2026-12-18; its number chosen then).
-   Nothing is built. Phase 3 holds the QR scan (or its typed-code alternative), the new-sign-in notice, QR codes for friend and invite
+   Built so far: the keys, devices, backup, recovery screen and settings (#609 to #614), off behind a setting. Phase 3 also holds the QR scan (or its typed-code alternative), the new-sign-in notice, QR codes for friend and invite
    links, and the device keys, backup and recovery key. Library: ts-mls 2.0.0 pinned (section 10). Unmeasured: a real phone's camera,
    the app's web view, Firefox 125 and Safari 17.5.
 4. **Going public on Play** is on hold (H, 2026-12-01). If it resumes: 12 testers for 14 days on the closed track (`docs/testers.md`),
@@ -110,7 +111,7 @@ shortcut per chat, `BubbleMetadata` on the message notification (`Notices.kt` al
 
    (g) **Extras** (H, 2026-12-15 to 2026-12-17): **done.** A: start at sign-in, the log and "Report a problem", the page's wake lock (#488). B: the
    incoming-call alert and the tray's Mute and Hang up (#492); reconnect after resume needed nothing new, and "away" was dropped (Gom has no
-   presence). C: a pasted invite keeps `/join/<token>` (#493), `gom-desktop --toggle-mute` (#497), the update row in Settings (#498), and https App Links
+   presence). C: a pasted invite keeps the invite (#493; new links are `/join/#<token>`), `gom-desktop --toggle-mute` (#497), the update row in Settings (#498), and https App Links
    in the Android app (#496). Not built, on purpose: a global shortcut (Wayland has no portable way to grab one), `gom://` on the desktop, and
    the crash report Ubuntu shows when a session ends (documented, `docs/desktop.md`). **What is left:** the 3.4.0 release (H's word), then
    the checks on Plasma and Ubuntu 26.04's desktop, and a Safari and Firefox sweep of the pages. The test machines are virtual machines
@@ -188,8 +189,8 @@ small harmless limits, and the trim notice's reload.
   at a time, and a restart carries on where it stopped (`docs/decisions.md`). The group is gone for everyone at once; its
   storage is freed over the next minutes **[inferred]**.
 
-- A moving profile or group picture is kept as sent: at most 1 MB, not cut, and a moving WebP keeps whatever metadata it
-  came with. A cover cannot move. A picture set on 1.8.1 or earlier has only the 256 px square until set again.
+- A moving profile or group picture is kept as sent: at most 1 MB, not cut; what a camera or an editor put beside its frames
+  (where, when, with what) is taken out. A cover cannot move. A picture set on 1.8.1 or earlier has only the 256 px square until set again.
 - A moving profile or group picture moves in every circle it is shown in, with no pause button: up to 1 MB to fetch each,
   and more work for a phone when a list shows several (not measured). Where less motion is asked for, its first frame
   stands in its place, which for some GIFs is nearly blank **[stated: H's own GIF]**.
@@ -281,7 +282,7 @@ packs; the background names; videos from another phone.
   interfaces and breaks packaging (tried). Wait for electron-builder 27 (alpha now), then drop the override, bump it and run the container
   checks again. `@types/node` was bumped to 26 by Dependabot although the decision (2026-12-15) is types matching Electron's Node (24).
 - **The Linux desktop app:** Wayland (the window, the portal's screen share), the tray on GNOME, a click on a real notification, typing
-  Vietnamese, the keyring, the Wayland screen share and sound in it, and a package installed on Debian, Ubuntu, Fedora or Arch (nothing is packaged yet).
+  Vietnamese, the keyring, the Wayland screen share and sound in it, and a package installed on a real Debian, Ubuntu, Fedora or Arch desktop (CI installs each in a clean container).
   Seen: the window on X11 under a virtual display, the real shell against a stand-in server (`desktop/tests/launch.test.ts`), and a
   notification reaching a stand-in notification service with its body escaped **[verified]**. A local `dotnet test` of
   `ContactTests.Messages_past_their_time_are_deleted_and_never_listed` failed alone and on a clean `main` on one machine and passed in a

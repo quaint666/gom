@@ -4,7 +4,7 @@ import { say } from '../say.js';
 import { coverUrl, viewedAvatarUrl } from '../ui.js';
 import { noCorrection } from '../view/attrs.js';
 import { useBusy } from '../view/hooks.js';
-import { Avatar, CoverStrip, Viewable } from '../view/ui.js';
+import { Avatar, CoverStrip, ErrorBox, Viewable } from '../view/ui.js';
 import { useFriends } from './store.js';
 
 /** Asking by Gom ID, and your own link to send. */
@@ -54,8 +54,8 @@ function RequestsPane() {
             <button class="rowmain" type="button" data-action="open-request" onClick={() => void d.openRequest(p)}><Avatar name={p.displayName} picture={p.avatar} />
               <span class="t"><b>{p.displayName}</b><small>@{p.gomId} · {listTime(p.createdAt, new Date())}</small></span></button>
             <div class="acts request-acts">
-              <button class="btn small" type="button" data-action="accept" onClick={() => void d.answer(() => api.acceptFriend(p.gomId), p)}>{say.friends.accept}</button>
-              <button class="btn secondary small" type="button" data-action="decline" onClick={() => void d.answer(() => api.withdrawFriend(p.gomId))}>{say.friends.decline}</button>
+              <button class="btn small" type="button" data-action="accept" onClick={() => void d.answer(p.gomId, () => api.acceptFriend(p.gomId), p)}>{say.friends.accept}</button>
+              <button class="btn secondary small" type="button" data-action="decline" onClick={() => void d.answer(p.gomId, () => api.withdrawFriend(p.gomId))}>{say.friends.decline}</button>
             </div>
           </li>))}</ul>)}
     </div>
@@ -112,7 +112,7 @@ export function Pane() {
         <h1>{paneTitle(store)}</h1>
       </header>
       {detail === null ? <div class="empty welcome" data-pick=""><div class="big-icon">{icons.users()}</div><p class="lead">{say.friends.pickOne}</p></div>
-        : <div class="page" key={detail.kind === 'person' ? detail.gomId : detail.kind}>{detail.kind === 'add' ? <AddPane /> : detail.kind === 'requests' ? <RequestsPane /> : <PersonPane gomId={detail.gomId} />}</div>}
+        : <div class="page" key={detail.kind === 'person' ? detail.gomId : detail.kind}><ErrorBox failure={store.error.value} />{detail.kind === 'add' ? <AddPane /> : detail.kind === 'requests' ? <RequestsPane /> : <PersonPane gomId={detail.gomId} />}</div>}
     </div>
   );
 }

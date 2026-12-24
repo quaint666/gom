@@ -10,11 +10,14 @@ packages=$(cd "$1" && pwd)
 mkdir -p "$2"
 site=$(cd "$2" && pwd)
 key=$(cd "$(dirname "$3")" && pwd)/$(basename "$3")
+# Pinned by digest (.github/pins): two of these containers are given the signing key.
+debian=$("$here/../../.github/pin.sh" debian)
+arch=$("$here/../../.github/pin.sh" archlinux)
 docker run --rm -v "$packages:/in:ro" -v "$site:/out" -v "$key:/key.asc:ro" -v "$here/inside.sh:/inside.sh:ro" -v "$here/index.html:/index.html:ro" \
-  -v "$here/install.sh:/install.sh:ro" debian:13 sh /inside.sh "$4" "$(id -u):$(id -g)"
+  -v "$here/install.sh:/install.sh:ro" "$debian" sh /inside.sh "$4" "$(id -u):$(id -g)"
 # The pacman one: built where there is no key, then signed where nothing is built.
 mkdir -p "$site/arch/x86_64"
 docker run --rm -v "$packages:/in:ro" -v "$site/arch/x86_64:/out" -v "$here/../aur/PKGBUILD:/PKGBUILD:ro" -v "$here/arch.sh:/arch.sh:ro" \
-  archlinux:latest sh /arch.sh "$(id -u):$(id -g)"
+  "$arch" sh /arch.sh "$(id -u):$(id -g)"
 docker run --rm --network none -v "$site/arch/x86_64:/out" -v "$key:/key.asc:ro" -v "$here/arch-sign.sh:/arch-sign.sh:ro" \
-  archlinux:latest sh /arch-sign.sh "$(id -u):$(id -g)"
+  "$arch" sh /arch-sign.sh "$(id -u):$(id -g)"

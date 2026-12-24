@@ -38,18 +38,16 @@ public static class ContactEndpoints
         owner.MapDelete("/contact/{id:guid}", Delete);
     }
 
-    /// <summary>Trimmed, 1 to <paramref name="max"/> characters, no control or invisible formatting characters (new lines only where allowed).</summary>
+    /// <summary>
+    /// Trimmed, tabs turned into spaces, 1 to <paramref name="max"/> characters and no longer than its column, nothing hidden
+    /// (<see cref="PlainText.Hides"/>; new lines only where allowed).
+    /// </summary>
     public static string? Clean(string? input, int max, bool lines)
     {
-        var text = input?.Trim();
-        if (string.IsNullOrEmpty(text) || new StringInfo(text).LengthInTextElements > max) return null;
-        foreach (var c in text)
-        {
-            if (lines && c is '\n') continue;
-            var category = char.GetUnicodeCategory(c);
-            if (category is UnicodeCategory.Control or UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator) return null;
-        }
-        return text;
+        var text = input?.Replace('\t', ' ').Trim();
+        // The column holds eight units for each character allowed; one character with thousands of marks on it is longer.
+        if (string.IsNullOrEmpty(text) || text.Length > max * 8 || new StringInfo(text).LengthInTextElements > max) return null;
+        return PlainText.Hides(text, newLines: lines) ? null : text;
     }
 
     private static async Task<IResult> Send(ContactRequest request, HttpContext http, GomDbContext db, SignInThrottle throttle, Push.PushQueue push,

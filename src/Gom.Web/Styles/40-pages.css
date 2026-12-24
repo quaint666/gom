@@ -16,6 +16,8 @@
 .clear { display: inline-grid; place-items: center; inline-size: 28px; block-size: 28px; flex: none; border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; }
 .clear:hover { background: var(--hover); color: var(--text); }
 .clear .i { inline-size: 16px; block-size: 16px; }
+.clear { position: relative; }
+.clear::after { content: ""; position: absolute; inset: -8px; }
 .nomatch { padding: 14px; text-align: center; }
 
 /* contacts: two tabs, a handful of rows */

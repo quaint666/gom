@@ -61,6 +61,8 @@ export function createGestures(page: Page, chat: GesturesContext) {
   function swipeStart(e: PointerEvent, m: Shown, mine: boolean, hasMenu: boolean): void {
     swipeEnd(false);
     if (!hasMenu || e.pointerType !== 'touch' || !deps.coarsePointer()) return;
+    // Dragging a player's slider is seeking.
+    if ((e.target as Element | null)?.closest?.('input, audio, video')) return;
     const row = (e.currentTarget as Element | null)?.closest<HTMLElement>('.mrow') ?? null;
     if (row !== null) swipe = { row, m, mine, x: e.clientX, y: e.clientY, moved: 0, live: false };
   }
@@ -108,7 +110,7 @@ export function createGestures(page: Page, chat: GesturesContext) {
     if (press === null) return;
     const first = lastTap;
     lastTap = null;
-    if ((e.target as Element | null)?.closest?.('a, button, video, audio')) return;
+    if ((e.target as Element | null)?.closest?.('a, button, video, audio, input, [data-audio]')) return;
     const at = deps.now().getTime();
     if (first === null || first.id !== m.id || at - first.at > DOUBLE_TAP_MS) { lastTap = { id: m.id, at }; return; }
     if (m.reactions?.some((r) => r.emoji === HEART && r.users.some((u) => u.id === chat.myId()))) return;
