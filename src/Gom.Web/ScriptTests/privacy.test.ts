@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi as mock } from 'vitest';
+import { limits } from '../Scripts/limits.js';
 import { mountPrivacy } from '../Scripts/pages/privacy.js';
 import { en } from '../Scripts/strings/en.js';
 import { vi } from '../Scripts/strings/vi.js';
@@ -52,7 +53,7 @@ describe('the privacy policy', () => {
 
   it('OPS-7: dates itself in the page language', () => {
     mount('');
-    expect(root.querySelector('[data-policy-date]')?.textContent).toBe('Cập nhật ngày 4 tháng 12, 2026');
+    expect(root.querySelector('[data-policy-date]')?.textContent).toBe('Cập nhật ngày 24 tháng 12, 2026');
   });
 
   it('OPS-7: says who carries the traffic and how long backups keep deleted data, in their parts, as the server was configured', () => {
@@ -70,12 +71,35 @@ describe('the privacy policy', () => {
     expect(root.querySelector('[data-policy-proxy], [data-policy-backups]')).toBeNull();
   });
 
+  it('OPS-7: says after how long Gom deletes things by itself, with the periods the server holds', () => {
+    const was = document.body.dataset['limits']!;
+    document.body.dataset['limits'] = JSON.stringify({
+      ...JSON.parse(was), pendingHours: 2, sessionDays: 31, keepEndedDays: 32, deviceDays: 401, signInCountDays: 366, contactKeepDays: 181,
+    });
+    try {
+      mount('');
+      const keeping = [...root.querySelectorAll('section')].find((s) => s.querySelector('h2')?.textContent === 'Lưu bao lâu và xóa thế nào')!;
+      for (const period of ['sau 2 giờ', '31 ngày không dùng', '32 ngày sau khi', '401 ngày không dùng', '366 ngày không có lần thử', '181 ngày']) {
+        expect(keeping.textContent).toContain(period);
+      }
+    } finally { document.body.dataset['limits'] = was; }
+  });
+
+  it('OPS-7: says what goes to the push services and to Cloudflare, and what deleting an account leaves', () => {
+    mount('');
+    const text = root.querySelector('[data-privacy]')!.textContent;
+    expect(text).toContain('Google đọc được');
+    expect(text).toContain('nhãn gộp các thông báo của cùng một cuộc trò chuyện');
+    expect(text).toContain('Cloudflare thấy địa chỉ IP');
+    expect(text).toContain('Những thứ còn lại sau khi xóa tài khoản');
+  });
+
   it('OPS-7: has every part, each a heading with its points', () => {
     mount('');
     expect([...root.querySelectorAll('section h2')].map((h) => h.textContent)).toEqual([
       'Gom lưu những gì', 'Ai thấy được', 'Dịch vụ bên ngoài', 'Giữ an toàn', 'Lưu bao lâu và xóa thế nào', 'Quyền của bạn', 'Khi chính sách thay đổi', 'Liên hệ',
     ]);
-    expect(root.querySelectorAll('section li').length).toBe(vi.privacy.sections.flatMap((s) => s.items).length);
+    expect(root.querySelectorAll('section li').length).toBe(vi.privacy.sections(limits()).flatMap((s) => s.items).length);
   });
 
   it('OPS-7: leads back to Settings when it was opened from there', () => {
@@ -104,7 +128,7 @@ describe('the privacy policy', () => {
   });
 
   it('OPS-7: says the same number of things in English, part by part', () => {
-    expect(en.privacy.sections.map((s) => s.items.length)).toEqual(vi.privacy.sections.map((s) => s.items.length));
+    expect(en.privacy.sections(limits()).map((s) => s.items.length)).toEqual(vi.privacy.sections(limits()).map((s) => s.items.length));
   });
 });
 

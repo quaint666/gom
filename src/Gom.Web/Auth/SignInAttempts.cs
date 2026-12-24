@@ -14,6 +14,8 @@ public static class SignInAttempts
     public const int Round = 10;
     public const int Most = 30;
     public static readonly TimeSpan Hold = TimeSpan.FromHours(1);
+    /// <summary>A count with no new try for this long is forgotten (<see cref="EndedCleaner"/>), unless it is closed.</summary>
+    public const int KeepDays = 365;
 
     public sealed class Attempt(GomDbContext db, SignInThrottle throttle, string ip, string gomId, string device, string key, bool counted)
     {
