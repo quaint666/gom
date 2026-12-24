@@ -70,9 +70,10 @@ user's config folder (`~/.config/Gom/`). Nothing is built in. For a run that mus
   program if it is moved or updated, each time the app starts. A run from source (`npm start`) does nothing here, since it would
   start Electron bare. (`src/autostart.ts`; an older app does not report the choice, and Settings then does not show it.)
 - **The log.** The app writes `gom.log` (its version, Electron's, the session type, a page process that ended and why, a page that
-  did not load and its error code, a settings file that could not be saved) and Chromium's own `chromium.log`, in the app's logs
-  folder (`~/.config/Gom/logs`). No message words, names, conversation ids or addresses go in; each file is moved aside at 1 MB, keeping
-  one old copy (`src/log.ts`). **Report a problem…** (tray and Gom menu) says that, and offers the log folder and the project's issue
+  did not load and its error code, a settings file that could not be saved) in the app's logs folder (`~/.config/Gom/logs`). No message
+  words, names, conversation ids or addresses go in; the file is moved aside at 1 MB, keeping one old copy (`src/log.ts`). Chromium's own
+  log is not written, since its lines carry the server's address and conversation ids; a `chromium.log` left by an older version is
+  removed at start. **Report a problem…** (tray and Gom menu) says what the log holds, and offers the log folder and the project's issue
   page; the app sends nothing by itself.
 
 - **Screen awake in a call.** The page asks for a wake lock while a call has something to look at (`calls/awake.ts`). The app used to
@@ -120,7 +121,7 @@ in `src/recovery.ts`, `src/offline.ts`, `src/store.ts` and `src/soundrig.ts`.
 ## How it is kept safe
 
 The window is sandboxed, has no Node, and shows only the server's origin (and what `GOM_ALSO_ALLOW` names); other web and mail links go
-to the system's browser, and anything else is refused (`src/guard.ts`, compared as parsed, never by how an address starts). The camera,
+to the system's browser, as does a link that asks for a new window (a link to Gom in a message too; the app opens none), and anything else is refused (`src/guard.ts`, compared as parsed, never by how an address starts). The camera,
 microphone, notifications, copying and full screen are answered yes only to the server's own pages. Only the server's own page may use
 the bridge: another allowed origin is shown but not heard. What the page sends is read only if complete and of the right kind
 (`src/protocol.ts`). A notification's body is escaped and cut (`src/notifytext.ts`): Electron on Linux hands the text to the notification
@@ -187,8 +188,7 @@ account and an ssh key are needed). Until then `makepkg -si` in `aur/` builds it
 
 **Sharing the screen on Cinnamon under Wayland (Linux Mint 27) does not work, and nothing in the app can fix it.** On Wayland the app asks the system's `org.freedesktop.portal.ScreenCast` for the screen, and Cinnamon's portal backend (`xdg-desktop-portal-xapp` 1.2.4) does not offer it. Chromium logs `No such interface "org.freedesktop.portal.ScreenCast"`, no dialog comes up, the app answers "nothing", and the page says "No screen was shared" **[verified: Linux Mint 27, Cinnamon, Wayland, 2026-12-22; `busctl --user get-property org.freedesktop.portal.Desktop /org/freedesktop/portal/desktop org.freedesktop.portal.ScreenCast version` fails with the same words]**. Mint has not shipped one: the pull request that adds it to `xdg-desktop-portal-xapp` (#31) was closed unmerged on 2026-10-11, and `linuxmint/wayland` issue #84 is open **[verified: read through `gh api`, 2026-12-22]**. Under an X11 session on the same machine the app's own picker works **[stated: H]**. GNOME and KDE ship a portal backend that has it (GNOME 46 seen working, above). The page's line does not tell the cases apart (a cancelled dialog gives the same answer), so the app says nothing more. Third-party workarounds that point the portal at the GNOME backend are unofficial and untested here.
 
-Sound in a screen share is from one chosen app and needs PipeWire's tools; a stream that starts and stops many times is followed once a second, so its first moments can be missed. No arm64 or AppImage, and the AUR package is written and checked in CI but not uploaded (AUR registration was closed when this was written). No notification while the app is quit, and none for what came while the connection was down (the unread count in the tray and the title shows it). A link that
-opens a new window on an allowed origin is refused. The app has no language setting of its own: its tray, dialogs and "cannot connect" page follow the computer's language (Vietnamese for a Vietnamese one, else English), while the pages follow Gom's own choice.
+Sound in a screen share is from one chosen app and needs PipeWire's tools; a stream that starts and stops many times is followed once a second, so its first moments can be missed. No arm64 or AppImage, and the AUR package is written and checked in CI but not uploaded (AUR registration was closed when this was written). No notification while the app is quit. What came while the connection was down is announced when it returns, the newest message of each chat. The app has no language setting of its own: its tray, dialogs and "cannot connect" page follow the computer's language (Vietnamese for a Vietnamese one, else English), while the pages follow Gom's own choice.
 
 Seen on a real desktop (Ubuntu 24.04, GNOME 46, Wayland, in a virtual machine): the sandbox with the installed deb, native Wayland, the portal's screen share and the sound picker, the tray through AppIndicator, a notification with Vietnamese words and a click that reaches the page, the first-close question, the call alert and the tray's Mute and Hang up. Not tried: Plasma, Ubuntu 26.04's desktop, Fedora and Arch as real desktops (CI installs their packages in containers), typing Vietnamese, the keyring.
 
