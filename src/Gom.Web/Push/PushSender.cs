@@ -91,7 +91,7 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
         }
         if (held is not null && !await db.Messages.AnyAsync(m => m.Id == job.MessageId && m.DeletedAt == null, ct)) return;   // taken back meanwhile
 
-        // A member who muted the conversation is still told of a message that names them, unless they blocked its writer.
+        // Nobody is told of anything by someone they blocked. A member who muted the conversation is still told of a message that names them.
         var named = job.Mentioned?.ToArray() ?? [];
         var onlyNamed = job.OnlyMentioned;
         var told =
@@ -99,8 +99,8 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
             where m.ConversationId == job.ConversationId && m.UserId != job.SenderId && m.JoinedSeq < job.Seq
                 && !waiting.Contains(m.UserId) && (held == null || (held.Contains(m.UserId) && m.LastReadSeq < job.Seq))
                 && (!onlyNamed || named.Contains(m.UserId))
-                && ((!m.Muted && (m.MutedUntil == null || m.MutedUntil <= now))
-                    || (named.Contains(m.UserId) && !db.Blocks.Any(b => b.BlockerId == m.UserId && b.BlockedId == job.SenderId)))
+                && !db.Blocks.Any(b => b.BlockerId == m.UserId && b.BlockedId == job.SenderId)
+                && ((!m.Muted && (m.MutedUntil == null || m.MutedUntil <= now)) || named.Contains(m.UserId))
             join u in db.Users.Unlocked() on m.UserId equals u.Id
             join s in db.Sessions on m.UserId equals s.UserId
             where s.RevokedAt == null && s.ExpiresAt > now

@@ -341,7 +341,7 @@ public class FriendTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal(0, await RowsBetween(a, b));
         Assert.Equal(0, await RowsBetween(a, c));
         using var list = await app.Call(Get, "/api/blocks", cookie: ca);
-        Assert.Equal(new[] { b.GomId, c.GomId }.Order(), Ids(await AppFixture.Json(list)).Order());
+        Assert.Equal(new[] { b.Id, c.Id }.Order(), (await AppFixture.Json(list)).EnumerateArray().Select(x => x.GetProperty("id").GetGuid()).Order());
     }
 
     [Fact]

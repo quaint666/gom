@@ -1,7 +1,7 @@
 import { createContext } from 'preact';
 import { useContext } from 'preact/hooks';
 import { signal, type Signal } from '@preact/signals';
-import type { Api, Conversation, Failure, FriendLists, FriendRequest, Person, PersonCard, User } from '../api.js';
+import type { Api, Blocked, Conversation, Failure, FriendLists, FriendRequest, Person, PersonCard, User } from '../api.js';
 import { say } from '../say.js';
 
 /** How long the notice that someone is now a friend stays: long enough to tap "Nhắn tin". */
@@ -19,7 +19,7 @@ export interface OpenRequest { from: FriendRequest; card: PersonCard | null; err
 export interface FriendsStore {
   user: Signal<User | null>;
   lists: Signal<FriendLists>;
-  blocked: Signal<Person[]>;
+  blocked: Signal<Blocked[]>;
   groups: Signal<Conversation[]>;
   /** When you last talked with each friend (their one-to-one conversation's last message), by Gom ID. */
   lastTalk: Signal<Map<string, string>>;

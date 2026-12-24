@@ -50,6 +50,7 @@ public static class AuthEndpoints
         app.MapPost("/api/me/sign-in/reopen", Reopen).RequireAuthorization();
         app.MapGet("/api/sessions", ListSessions).RequireAuthorization();
         app.MapDelete("/api/sessions/{id:guid}", EndSession).RequireAuthorization();
+        app.MapPost("/api/sessions/end-others", EndOthers).RequireAuthorization();
     }
 
     public sealed record ReopenRequest(string? Password);
@@ -155,7 +156,7 @@ public static class AuthEndpoints
         {
             await Locks.Person(db, GomClaims.User(http.User), ct);
             await db.Sessions.Where(s => s.Id == sid).ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, now), ct);
-            await RemoveDevices(db, sid, now, ct);
+            await RemoveDevices(db, [sid], now, ct);
             await tx.CommitAsync(ct);
         }
         // Signed in until now, so known from now on: also for a session older than the device cookie.
@@ -167,8 +168,8 @@ public static class AuthEndpoints
     }
 
     /// <summary>A person who signs a device out, or ends its session, is done with it: its keys are not taken again (docs/encryption.md §6).</summary>
-    private static Task RemoveDevices(GomDbContext db, Guid session, DateTimeOffset now, CancellationToken ct) =>
-        db.Devices.Where(d => d.SessionId == session && d.RemovedAt == null).ExecuteUpdateAsync(s => s.SetProperty(d => d.RemovedAt, (DateTimeOffset?)now), ct);
+    private static Task RemoveDevices(GomDbContext db, IReadOnlyCollection<Guid> sessions, DateTimeOffset now, CancellationToken ct) =>
+        db.Devices.Where(d => d.SessionId != null && sessions.Contains(d.SessionId.Value) && d.RemovedAt == null).ExecuteUpdateAsync(s => s.SetProperty(d => d.RemovedAt, (DateTimeOffset?)now), ct);
 
     private static async Task<IResult> ListSessions(HttpContext http, GomDbContext db, TimeProvider clock, CancellationToken ct)
     {
@@ -189,14 +190,40 @@ public static class AuthEndpoints
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await Locks.Person(db, user, ct);
         var ended = await db.Sessions.Where(s => s.Id == session && s.UserId == user && s.RevokedAt == null)
-            .ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, now), ct);
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, now).SetProperty(x => x.EndedByPerson, true), ct);
         if (ended == 0) return false;
-        await RemoveDevices(db, session, now, ct);
+        await RemoveDevices(db, [session], now, ct);
         await tx.CommitAsync(ct);
         return true;
     }
 
     public sealed record EndSessionRequest(string? Password);
+
+    /// <summary>Signs out every other device at once (ACC-30): the password once, their encryption devices gone in the same step.</summary>
+    private static async Task<IResult> EndOthers(EndSessionRequest request, HttpContext http, GomDbContext db, PasswordService passwords,
+        HashLimiter limiter, SignInThrottle throttle, TimeProvider clock, ConnectionRegistry sockets, AuthLog log, CancellationToken ct)
+    {
+        if (string.IsNullOrEmpty(request.Password)) return Results.BadRequest(new { error = "missing_fields" });
+        if (await MyPassword.Check(http, db, passwords, limiter, throttle, clock, request.Password, ct) is { } refused) return refused;
+        var me = GomClaims.User(http.User);
+        var current = GomClaims.Session(http.User);
+        var now = clock.GetUtcNow();
+        List<Guid> others;
+        await using (var tx = await db.Database.BeginTransactionAsync(ct))
+        {
+            await Locks.Person(db, me, ct);
+            // Ended meanwhile (another device did the same): it ends nobody.
+            if (!await db.Sessions.AnyAsync(s => s.Id == current && s.RevokedAt == null, ct)) return Results.Unauthorized();
+            others = await db.Sessions.Where(s => s.UserId == me && s.Id != current && s.RevokedAt == null && s.ExpiresAt > now).Select(s => s.Id).ToListAsync(ct);
+            await db.Sessions.Where(s => others.Contains(s.Id))
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, now).SetProperty(x => x.EndedByPerson, true), ct);
+            await RemoveDevices(db, others, now, ct);
+            await tx.CommitAsync(ct);
+        }
+        foreach (var session in others) sockets.CloseSession(session);
+        if (others.Count > 0) log.Write("session_ended", "ended_others", me);
+        return Results.Ok(new { ended = others.Count });
+    }
 
     // Ending another device needs the password, so a session left open or stolen cannot throw the person out of the rest. Ending the
     // session in use is signing out and needs none.

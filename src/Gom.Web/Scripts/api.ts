@@ -28,7 +28,9 @@ export type ErrorCode = (typeof SERVER_CODE_LIST)[number] | 'unauthorized' | 'fo
 
 const SERVER_CODES: ReadonlySet<string> = new Set<string>(SERVER_CODE_LIST);
 
-export interface Failure { ok: false; status: number; error: ErrorCode; retryAfter?: number }
+export interface Failure { ok: false; status: number; error: ErrorCode; retryAfter?: number;
+  /** Set when the person signed this device out from another one (ACC-31): whose session it was. */
+  endedByYou?: string }
 export type Result<T> = { ok: true; data: T } | Failure;
 
 /** `avatar` is the id of the profile picture (at /api/avatars/{avatar}); none means the initials. `cover` likewise (/api/covers/{cover}). */
@@ -85,6 +87,7 @@ export interface Issued { id?: string; token: string; path: string; expiresAt: s
 export interface JoinBody { gomId: string; password: string; displayName: string }
 
 /** `id` is what their page (`person`) is opened by; the friends list carries it. */
+export interface Blocked { id: string; displayName: string }
 export interface Person { gomId: string; displayName: string; avatar?: string | null; id?: string }
 /** Someone waiting for your answer carries the id their card is opened by (`person`). */
 export interface FriendRequest extends Person { id: string; createdAt: string }
@@ -170,6 +173,8 @@ export interface PersonCard {
   commonGroups: { id: string; title: string | null; memberCount: number }[];
   /** The account was deleted: nothing can be asked of it any more. */
   deleted?: boolean;
+  /** You blocked them: the card offers to unblock. */
+  blocked?: boolean;
 }
 /** Someone a member wants to add to a group that asks for approval, and who asked. */
 export interface JoinRequestRow { id: string; displayName: string; by: Sender; createdAt: string }
@@ -213,6 +218,8 @@ export interface Api {
   /** "Not me": ends the new sign-in the notice is about. */
   notMe(id: string, password: string): Promise<Result<void>>;
   endSession(id: string, password: string): Promise<Result<void>>;
+  /** Signs out every other device at once. */
+  endOtherSessions(password: string): Promise<Result<{ ended: number }>>;
   /** `days` 1 to 30 and `uses` 1 to 100 (0 for any number); without them the server's defaults. */
   createInvite(options?: { days: number; uses: number; group?: string }): Promise<Result<Issued>>;
   invites(): Promise<Result<Invite[]>>;
@@ -297,9 +304,12 @@ export interface Api {
   /** Declines a request sent to you, or cancels one you sent. */
   withdrawFriend(gomId: string): Promise<Result<void>>;
   unfriend(gomId: string): Promise<Result<void>>;
-  blocks(): Promise<Result<Person[]>>;
+  /** The people you blocked: names only, as they need not be friends (their Gom ID is not yours to see). */
+  blocks(): Promise<Result<Blocked[]>>;
   block(gomId: string): Promise<Result<void>>;
-  unblock(gomId: string): Promise<Result<void>>;
+  /** Someone you share a conversation with, friend or not. */
+  blockById(userId: string): Promise<Result<void>>;
+  unblock(userId: string): Promise<Result<void>>;
   conversations(): Promise<Result<Conversation[]>>;
   openDirect(gomId: string): Promise<Result<{ id: string }>>;
   /** The newest page, or the page before `before`; with `to` as well, everything from that message up to `before` in one page (a jump back). */
@@ -419,6 +429,8 @@ export interface ApiHooks {
   onPending?: () => void; onLanguage?: (chosen: Language) => void; onPalette?: (chosen: string) => void; onPattern?: (chosen: string) => void;
   /** The server has moved past this page's code ("update_required"): it must reload before asking anything more. */
   onTooOld?: () => void;
+  /** The person signed this device out from another one: what it keeps for them is wiped (ACC-31). */
+  onEndedByYou?: (user: string) => Promise<void> | void;
 }
 
 /** A first setup: all base64. */
@@ -466,6 +478,8 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     }
     const failed = await failure(response);
     if (failed.error === 'pending_approval') hooks.onPending?.();
+    // Before the answer goes on: a page leaves for sign-in on it, and the keys must be gone first.
+    if (failed.endedByYou !== undefined) await hooks.onEndedByYou?.(failed.endedByYou);
     if (failed.error === 'update_required') hooks.onTooOld?.();
     return failed;
   }
@@ -530,6 +544,7 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     dismissNotice: (id) => call('POST', `/api/me/notices/${enc(id)}/ok`),
     notMe: (id, password) => call('POST', `/api/me/notices/${enc(id)}/not-me`, { password }),
     endSession: (id, password) => call('DELETE', `/api/sessions/${enc(id)}`, { password }),
+    endOtherSessions: (password) => call('POST', '/api/sessions/end-others', { password }),
     createInvite: (options) => call('POST', '/api/invites', options),
     invites: () => call('GET', '/api/invites'),
     revokeInvite: (id) => call('DELETE', `/api/invites/${enc(id)}`),
@@ -595,7 +610,8 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     unfriend: (gomId) => call('DELETE', `/api/friends/${enc(gomId)}`),
     blocks: () => call('GET', '/api/blocks'),
     block: (gomId) => call('POST', `/api/blocks/${enc(gomId)}`),
-    unblock: (gomId) => call('DELETE', `/api/blocks/${enc(gomId)}`),
+    blockById: (userId) => call('POST', `/api/blocks/by-id/${enc(userId)}`),
+    unblock: (userId) => call('DELETE', `/api/blocks/by-id/${enc(userId)}`),
     conversations: () => call('GET', '/api/conversations'),
     openDirect: (gomId) => call('POST', '/api/conversations/direct', { gomId }),
     history: (conversation, before, to) => call('GET', `/api/conversations/${enc(conversation)}/messages${before === undefined ? '' : `?before=${before}`}${before === undefined || to === undefined ? '' : `&to=${enc(to)}`}`),
@@ -662,7 +678,8 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
 
 async function failure(response: Response): Promise<Failure> {
   let code: string | undefined;
-  try { code = ((await response.json()) as { error?: unknown }).error as string | undefined; } catch { /* no JSON body */ }
+  let user: unknown;
+  try { ({ error: code, user } = (await response.json()) as { error?: string; user?: unknown }); } catch { /* no JSON body */ }
 
   const error: ErrorCode =
     code !== undefined && SERVER_CODES.has(code) ? (code as ErrorCode) :
@@ -670,6 +687,8 @@ async function failure(response: Response): Promise<Failure> {
     response.status === 403 ? 'forbidden' :
     response.status >= 500 ? 'server' : 'unknown';
 
+  // To the pages it is "unauthorized" like any session that is over.
+  if (response.status === 401 && code === 'ended_by_you' && typeof user === 'string') return { ok: false, status: 401, error, endedByYou: user };
   const retry = Number.parseInt(response.headers.get('Retry-After') ?? '', 10);
   return Number.isFinite(retry)
     ? { ok: false, status: response.status, error, retryAfter: retry }

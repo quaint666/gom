@@ -147,24 +147,48 @@ public static class LinkEndpoints
         if (target.IsOwner && request?.TurnOffTwoStep == true) return Results.BadRequest(new { error = "owner_two_step" });
 
         var now = clock.GetUtcNow();
-        // One live reset link per person: a new one cancels the old.
-        await db.Links.Where(l => l.Kind == LinkKind.Reset && l.TargetUserId == target.Id && l.ConsumedAt == null && l.RevokedAt == null)
-            .ExecuteUpdateAsync(s => s.SetProperty(l => l.RevokedAt, now), ct);
-
-        var issued = Tokens.New();
-        var link = new OneTimeLink
-        {
-            Id = Guid.NewGuid(), Kind = LinkKind.Reset, TokenHash = issued.Hash, CreatedBy = GomClaims.User(http.User),
-            TargetUserId = target.Id, CreatedAt = now, ExpiresAt = now.AddHours(options.Value.ResetHours),
-            TurnsOffTwoStep = request?.TurnOffTwoStep == true,
-        };
-        db.Links.Add(link);
-        await db.SaveChangesAsync(ct);
+        var (token, link) = await IssueReset(db, target.Id, GomClaims.User(http.User), now, TimeSpan.FromHours(options.Value.ResetHours), request?.TurnOffTwoStep == true, ct);
         log.Write("reset_link_made", "ok", target.Id);
         var maker = GomClaims.Session(http.User);
         var devices = await notices.Devices(target.Id, maker, now, ct);
         notices.Tell(await notices.Add(target.Id, AccountEvent.ResetLink, maker, now, ct), devices);
-        return Results.Ok(new { token = issued.Token, path = "/reset/#" + issued.Token, expiresAt = link.ExpiresAt });
+        return Results.Ok(new { token, path = ResetPath(token), expiresAt = link.ExpiresAt });
+    }
+
+    private static string ResetPath(string token) => "/reset/#" + token;
+
+    /// <summary>Makes a reset link for one person. One live link per person: a new one cancels the old.</summary>
+    private static async Task<(string Token, OneTimeLink Link)> IssueReset(GomDbContext db, Guid target, Guid maker, DateTimeOffset now,
+        TimeSpan lasts, bool turnOffTwoStep, CancellationToken ct)
+    {
+        await db.Links.Where(l => l.Kind == LinkKind.Reset && l.TargetUserId == target && l.ConsumedAt == null && l.RevokedAt == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(l => l.RevokedAt, now), ct);
+        var issued = Tokens.New();
+        var link = new OneTimeLink
+        {
+            Id = Guid.NewGuid(), Kind = LinkKind.Reset, TokenHash = issued.Hash, CreatedBy = maker,
+            TargetUserId = target, CreatedAt = now, ExpiresAt = now.Add(lasts), TurnsOffTwoStep = turnOffTwoStep,
+        };
+        db.Links.Add(link);
+        await db.SaveChangesAsync(ct);
+        return (issued.Token, link);
+    }
+
+    /// <summary>
+    /// The server command for an owner who cannot sign in (ACC-32): a reset link for the owner alone, short-lived, with two-step left
+    /// on. What it returns is for the command's own output; nothing of the link goes to the log.
+    /// </summary>
+    public static async Task<string> OwnerResetFromCommand(GomDbContext db, AccountNotices notices, AuthOptions options, DateTimeOffset now, AuthLog log, CancellationToken ct)
+    {
+        var owner = await db.Users.Usable().Where(u => u.IsOwner).Select(u => (Guid?)u.Id).SingleOrDefaultAsync(ct);
+        if (owner is not { } id) return "There is no owner account yet.";
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var (token, _) = await IssueReset(db, id, id, now, TimeSpan.FromMinutes(options.OwnerResetMinutes), turnOffTwoStep: false, ct);
+        // Shown in Gom to whoever is signed in; no server is running here to send a notification.
+        await notices.Add(id, AccountEvent.ResetLink, null, now, ct);
+        await tx.CommitAsync(ct);
+        log.Write("reset_link_made", "ok", id);
+        return $"Open this after your Gom's address within {options.OwnerResetMinutes} minutes. It works once:\n{ResetPath(token)}";
     }
 
     // ---- sign-up through an invite

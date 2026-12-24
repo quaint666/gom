@@ -43,6 +43,10 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - ACC-27 Signing out or deleting the account MUST remove the unsent messages and drafts the browser holds for that person. With a message still unsent, signing out MUST say how many and ask first. A session ended any other way MUST keep them. (H 2026-12-23)
 - ACC-28  A person MUST be told on their signed-in devices, with a notification where those are on, when their password is changed or reset, two-step is turned on or off, or a reset link is made for them. The notice MUST stay until dismissed. A reset MUST still notify the devices it signs out. The server command's change is shown in Gom and sends no notification. (H 2026-12-24)
 - ACC-29  Turning two-step on MUST give one backup code of at least 112 random bits, shown once and stored only as a hash; a person with two-step already on MUST be able to make one with their password and a code. It MUST be accepted wherever the 6-digit code is, work once and be replaced by a new one, shown to them. Making a new one MUST end the old. Wrong ones MUST count as wrong codes do. (H 2026-12-24)
+- ACC-30  Settings MUST offer to sign out every other device at once, with the password once. It MUST end every other session of the person and remove those sessions' encryption devices in the same step, and leave this one. It MUST then offer to change the password and, where encryption is on, MUST say that a lost or stolen device also needs the encryption keys replaced, and how. (H 2026-12-24)
+- ACC-31  A device whose session the person ended (in Settings, one or all others, or "Not me") MUST be told it was ended by them, as distinct from a session that ran out or ended any other way, and MUST then wipe its encryption keys. (H 2026-12-24)
+- ACC-32  A server command MUST print a password reset link for the owner's account and no other, to its own output and never to the log. The link MUST work once and for 30 minutes, leave two-step sign-in on, end older reset links of the owner and leave the account notice a reset link leaves. (H 2026-12-24)
+- ACC-33  Signing out, ending one's own session, deleting the account and withdrawing a request to join MUST tell the browser to drop its cached copies of the site (`Clear-Site-Data: "cache"`); it is best effort and MUST NOT ask it to drop cookies or stored data that way. (H 2026-12-24)
 
 ## INV — Invites and joining
 
@@ -76,6 +80,9 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - FRD-11  Joining by an invite link, and asking someone who already asked you, MUST still make friends without an answer. (D 2026-12-06)
 - FRD-12  A person whose friend request waits for my answer MUST be seen by me (their picture and cover) unless I blocked them; the one who asked MUST see nothing of the other until they accept. (D 2026-12-15)
 - FRD-13  Unfriending MUST remove the friendship for both; a request still waiting cannot be unfriended. (H 2026-12-18)
+- FRD-14  A person MUST be able to block someone they share a conversation with who is not their friend (the announcement channel does not count), naming them by their account's id, never needing their Gom ID. Someone they share nothing with MUST NOT be blockable that way. (H 2026-12-24)
+- FRD-15  The list of people blocked MUST show their names and MUST NOT give a Gom ID; each MUST be unblockable from it. (H 2026-12-24)
+- FRD-16  A person MUST get no notification from someone they blocked, a mention included. That person's messages in a shared group MUST stay visible, and the question before blocking MUST say both. (H 2026-12-24)
 
 ## GRP — Groups
 
@@ -260,7 +267,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - CON-7  Adding a friend by ID MUST say what happened (a request was sent, or they are friends already) in the ID's lower case, clear the field, send nothing for an empty one, and show the person's own link with a way to copy it. Requests sent and people blocked MUST be listed folded, each with a way to withdraw or unblock. (D 2026-11-24, R1)
 - CON-8  Chats, Contacts and Settings MUST be the three places at the foot, with the one you are in lit. (H 2026-12-18)
 - CON-9  A section with nothing in it MUST be hidden, and with no friends yet the page MUST say so. The empty chat list MUST offer a way to add friends. (H 2026-12-18)
-- CON-10  A person's name or picture MUST open their card: cover, picture, what they say, their ID and "Nhắn tin" for a friend, accept for a request of theirs, the groups you share; never unfriend or block for someone who is not a friend. (H 2026-12-18)
+- CON-10  A person's name or picture MUST open their card: cover, picture, what they say, their ID and "Nhắn tin" for a friend, accept for a request of theirs, the groups you share; never unfriend for someone who is not a friend; block for a friend, a request of theirs, or someone you share a conversation with (FRD-14), and unblock for someone you blocked. (H 2026-12-18, 2026-12-24)
 
 ## MED — Pictures, files, stickers, emoji, video and sound
 
@@ -431,7 +438,7 @@ These are decided but not built; no test is expected until they are, and the che
 - E2E-12 With encryption off, the default, the server MUST refuse every key address and pages MUST show nothing about keys. (encryption.md §9)
 - E2E-13 A member without keys MUST be shown the recovery-key screen on opening Chats and MUST NOT get past it until it is done. (H 2026-12-23)
 - E2E-14 A device without its person's keys MUST ask for the recovery key; a wrong one MUST be said and change nothing; the right one MUST give the device the keys. (encryption.md §6)
-- E2E-15 Signing out, or ending a device's session from Settings, MUST make that device's record unusable, and the device MUST wipe its keys (one ended from elsewhere, when its person next signs in on it). A session that runs out, a password change, a reset or a lock MUST NOT. (H 2026-12-23)
+- E2E-15 Signing out, or ending a device's session from Settings, MUST make that device's record unusable, and the device MUST wipe its keys (one ended from elsewhere, when it next reaches the server (ACC-31), at the latest when its person next signs in on it). A session that runs out, a password change, a reset or a lock MUST NOT. (H 2026-12-23)
 - E2E-16 A person who lost the recovery key MUST be able to start over with their password; the old account key, devices and backup MUST be gone. Starting over MUST name the keys it replaces, and MUST be refused when others have taken their place meanwhile. (H 2026-12-23, 2026-12-24)
 - E2E-17 Settings MUST show when recovery was set up, check a typed key without changing anything, and make a new one after the password; the old key MUST then stop working. (encryption.md §6)
 - E2E-18 The server MUST NOT be sent the recovery key, the backup key or a private key. A password field that holds a recovery key as Gom writes it (16 groups of 4 capitals and digits, with dashes) MUST NOT be sent, from any form, and the page MUST say it is the recovery key; any other password MUST be sent as it is. (H 2026-12-24, encryption.md §3)
