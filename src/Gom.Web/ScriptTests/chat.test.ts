@@ -8664,6 +8664,82 @@ describe('chat: the desktop app announces new messages', () => {
     expect(h.nav.push).toHaveBeenCalledWith(`/c/${C2}`);
   });
 
+  it('NOT-5: replaces the notification of a message taken back with the recalled words, quietly', async () => {
+    const d = fakeDesktop();
+    const h = start({ path: '/', chats: [chat(C1, 'Minh')], desktop: d.desktop });
+    await flush();
+    const m = msg(1, 'minh', 'gửi nhầm chỗ');
+    h.handlers().event(C1, created(m));
+    h.handlers().event(C1, recalled(m, 2));
+    h.handlers().event(C1, recalled(m, 2));
+    await flush();
+    expect(d.notes.slice(1)).toEqual([{ c: C1, title: 'Minh', body: 'Tin nhắn đã được thu hồi', quiet: true }]);
+  });
+
+  it('NOT-5: says nothing of a recall below the level "words", or of a message it never announced or that was read here', async () => {
+    const name = fakeDesktop('name');
+    let h = start({ path: '/', chats: [chat(C1, 'Minh')], desktop: name.desktop });
+    await flush();
+    const m = msg(1, 'minh', 'gửi nhầm chỗ');
+    h.handlers().event(C1, created(m));
+    h.handlers().event(C1, recalled(m, 2));
+    await flush();
+    expect(name.notes).toHaveLength(1);
+
+    const words = fakeDesktop();
+    h = start({ path: '/', chats: [chat(C1, 'Minh', { muted: true })], desktop: words.desktop });
+    await flush();
+    h.handlers().event(C1, created(m));
+    h.handlers().event(C1, recalled(m, 2));
+    await flush();
+    expect(words.notes).toEqual([]);
+
+    const read = fakeDesktop();
+    h = start({ path: '/', chats: [chat(C1, 'Minh')], history: { [C1]: [m] }, desktop: read.desktop });
+    await flush();
+    h.handlers().event(C1, created(m));
+    read.click(C1);
+    await flush();
+    h.handlers().event(C1, recalled(m, 2));
+    await flush();
+    expect(read.notes).toHaveLength(1);
+  });
+
+  it('PLT-12: announces, after a reconnect, the newest message of each chat that arrived meanwhile, once', async () => {
+    const d = fakeDesktop();
+    const C3 = '33333333-3333-4333-8333-333333333333';
+    const C4 = '44444444-4444-4444-8444-444444444444';
+    let list = [chat(C1, 'Minh'), chat(C2, 'Bố', { muted: true }), chat(C3, 'Cô'), withLast(msg(1, 'minh', 'cũ rồi', at(9), C4), { unread: 1, title: 'Dì' })];
+    const h = start({ path: '/', api: { conversations: vi.fn(async () => ok(structuredClone(list))) }, desktop: d.desktop });
+    await flush();
+    expect(d.notes).toEqual([]);   // what was waiting when the page opened is not announced
+    list = [
+      withLast(msg(2, 'minh', 'lúc máy ngủ'), { unread: 2 }),
+      withLast(msg(1, 'minh', 'đã tắt tiếng', at(10), C2), { unread: 1, muted: true, title: 'Bố' }),
+      withLast(msg(1, 'mom', 'tôi gửi từ điện thoại', at(10), C3), { title: 'Cô' }),
+      list[3]!,
+    ];
+    h.handlers().state(true);
+    await flush();
+    h.handlers().state(true);
+    await flush();
+    expect(d.notes).toEqual([{ c: C1, title: 'Minh', body: 'lúc máy ngủ' }]);
+  });
+
+  it('NOT-5: replaces the notification when the list after a reconnect says the message was taken back', async () => {
+    const d = fakeDesktop();
+    let list = [chat(C1, 'Minh')];
+    const h = start({ path: '/', api: { conversations: vi.fn(async () => ok(structuredClone(list))) }, desktop: d.desktop });
+    await flush();
+    const m = msg(1, 'minh', 'gửi nhầm chỗ');
+    h.handlers().event(C1, created(m));
+    const back = withLast(m, { lastSeq: 2 });
+    list = [{ ...back, lastMessage: { ...back.lastMessage!, body: '', deleted: true } }];
+    h.handlers().state(true);
+    await flush();
+    expect(d.notes.map((n) => n.body)).toEqual(['gửi nhầm chỗ', 'Tin nhắn đã được thu hồi']);
+  });
+
   it('PLT-12: is as it was without the desktop app', async () => {
     const h = start({ path: '/', chats: [chat(C1, 'Minh')] });
     await flush();

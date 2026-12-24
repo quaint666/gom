@@ -16,5 +16,5 @@ docker run --rm -v "$packages:/in:ro" -v "$site:/out" -v "$key:/key.asc:ro" -v "
 mkdir -p "$site/arch/x86_64"
 docker run --rm -v "$packages:/in:ro" -v "$site/arch/x86_64:/out" -v "$here/../aur/PKGBUILD:/PKGBUILD:ro" -v "$here/arch.sh:/arch.sh:ro" \
   archlinux:latest sh /arch.sh "$(id -u):$(id -g)"
-docker run --rm -v "$site/arch/x86_64:/out" -v "$key:/key.asc:ro" -v "$here/arch-sign.sh:/arch-sign.sh:ro" \
+docker run --rm --network none -v "$site/arch/x86_64:/out" -v "$key:/key.asc:ro" -v "$here/arch-sign.sh:/arch-sign.sh:ro" \
   archlinux:latest sh /arch-sign.sh "$(id -u):$(id -g)"

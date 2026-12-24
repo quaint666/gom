@@ -1,5 +1,5 @@
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { createServer as createSocketServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -215,6 +215,7 @@ describe.skipIf(!haveXvfb)('the shell, launched', () => {
     expect(log).toContain(' start version=');   // it is the log, and it was written
     expect(log).not.toContain('<b>x</b>');
     expect(log).not.toContain('y</a>');
+    expect(readdirSync(join(userData, 'logs'))).toEqual(['gom.log']);   // Chromium writes none of its own: it would hold addresses
   });
 
   it('PLT-11: answers permissions only for what Gom uses: no location, and notifications yes', () => {

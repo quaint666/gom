@@ -234,7 +234,7 @@ if (desktop !== undefined && webCalls !== undefined) {
 const chatDeps = (): ChatDeps => ({
   clearNotifications: (conversation, read) => pusher.clear(conversation, read),
   pusher,
-  ...(desktop === undefined ? {} : { desktop }),
+  ...(desktop === undefined ? {} : { desktop, showChat: (path: string) => shell?.open(path) === true }),
   ...(appPusher === undefined ? {} : (({ viewing }) => ({ viewing }))(appPusher)),
   ...(appPusher === undefined ? {} : (({ onKeyboardImage, shares }) => ({ keyboardImages: onKeyboardImage, shares }))(appPusher)),
   prepareVideo,

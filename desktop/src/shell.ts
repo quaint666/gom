@@ -1,3 +1,4 @@
+import { rmSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -8,8 +9,8 @@ import { HIDDEN_FLAG, autostartPath, setAutostart } from './autostart.js';
 import { handleFromPage, type Bridge } from './bridge.js';
 import { createCallAlert } from './callalert.js';
 import { allowedOrigins, withEnvironment, type Config } from './config.js';
-import { mayUseBridge } from './guard.js';
-import { createLog, rotateLog } from './log.js';
+import { isSignInPage, mayUseBridge, needsRootWhenHidden } from './guard.js';
+import { createLog } from './log.js';
 import { REPORT_URL } from './report.js';
 import { buildAppMenu } from './menu.js';
 import { createNotifier } from './notify.js';
@@ -52,12 +53,12 @@ export function startShell(): void {
   const pickerFile = join(here, 'picker.html');
   const configFile = join(app.getPath('userData'), 'config.json');
 
-  // The app's own log, and Chromium's beside it, in one folder that "Report a problem" opens (`log.ts`).
+  // The app's own log, in a folder that "Report a problem" opens (`log.ts`). Chromium's own log is not written: its lines carry
+  // the server's address and conversation ids. The one an older version left is removed.
   const logsDir = app.getPath('logs');
-  const chromiumLog = join(logsDir, 'chromium.log');
-  rotateLog(chromiumLog);
-  app.commandLine.appendSwitch('enable-logging', 'file');
-  app.commandLine.appendSwitch('log-file', chromiumLog);
+  for (const old of ['chromium.log', 'chromium.log.1']) {
+    try { rmSync(join(logsDir, old), { force: true }); } catch { /* not ours to remove: the app starts all the same */ }
+  }
   const log = createLog(join(logsDir, 'gom.log'));
   log.write(`start version=${app.getVersion()} electron=${process.versions.electron} session=${process.env['XDG_SESSION_TYPE'] ?? 'unknown'} packaged=${String(app.isPackaged)}`);
 
@@ -90,7 +91,8 @@ export function startShell(): void {
   const retitle = (): void => { win?.setTitle(unread > 0 ? `(${unread}) ${pageTitle}` : pageTitle); };
   const quit = (): void => { quitting = true; app.quit(); };
   const showMain = (): void => {
-    if (win === null) return;
+    // The window can be gone while Gom still runs: opening it again then makes a new one.
+    if (win === null) { if (app.isReady()) openMain(); return; }
     if (win.isMinimized()) win.restore();
     win.show();
     win.focus();
@@ -188,7 +190,10 @@ export function startShell(): void {
         changeAndTell({ closeToTray: response === 0 });
         keep({ closeAsked: true });
       }
-      if (effective.closeToTray) win.hide(); else quit();
+      if (!effective.closeToTray) { quit(); return; }
+      win.hide();
+      // Only the chats, contacts and settings hold the live connection that announces messages and rings calls.
+      if (needsRootWhenHidden(win.webContents.getURL(), effective.server)) void win.loadURL(effective.server!).catch(() => undefined);
     } finally { leaving = false; }
   }
 
@@ -229,6 +234,10 @@ export function startShell(): void {
         if (AWAY_STATUSES.includes(status)) log.write(`the server answered ${String(status)}`);
         mine.answered(status);
       });
+      // A call's page objects to being left, which would otherwise cancel Quit without a word.
+      web.on('will-prevent-unload', (event) => { if (quitting) event.preventDefault(); });
+      // Signed out (here or from another device): the count and the notifications, with their words, are the last person's.
+      web.on('did-navigate', (_event, url) => { if (isSignInPage(url, effective.server)) { bridge.unread(0); notifier.clearAll(); } });
       // Only the server's own page counts as loaded: the app's "cannot connect" page loads fine, and must not reset the waits.
       web.on('did-finish-load', () => { if (effective.server !== null && web.getURL().startsWith(effective.server)) { landing = ''; mine.loaded(); } });
       created.on('close', (event) => { if (!quitting) { event.preventDefault(); void leave(); } });
