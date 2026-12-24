@@ -73,6 +73,23 @@ public class RouteAuthTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Empty(wrong);
     }
 
+    /// <summary>
+    /// What a person still waiting to join, or refused, may use (their session is signed in but is no member): who they are,
+    /// signing out, and taking the request back. Everything else signed-in asks for a member.
+    /// </summary>
+    private static readonly string[] WaitingToo = ["DELETE /api/session", "DELETE /api/sign-up", "GET /api/me"];
+
+    [Fact]
+    [Trait("Requirement", "ACC-18")]
+    [Trait("Requirement", "INV-8")]
+    public void A_person_still_waiting_can_use_only_these_addresses()
+    {
+        var waiting = app.Factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+            .Where(e => e.Metadata.GetOrderedMetadata<IAuthorizeData>().Any(a => a.Policy == "SignedIn"))
+            .SelectMany(e => (e.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? ["ANY"]).Select(m => $"{m} {e.RoutePattern.RawText}"));
+        Assert.Equal(WaitingToo, waiting.Order(StringComparer.Ordinal));
+    }
+
     /// <summary>A route's parameters filled with something of the right shape ({id:guid} with a GUID, anything else with a word).</summary>
     private static string Filled(string pattern) =>
         System.Text.RegularExpressions.Regex.Replace(pattern, @"\{([a-zA-Z]+)(:[^}]*)?\}", m => m.Groups[2].Value.Contains("guid") ? Guid.NewGuid().ToString() : "someone");

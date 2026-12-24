@@ -226,6 +226,31 @@ describe('storage page', () => {
   });
 
   it.each([
+    ['trim', 'trimPreview', 'trimFiles', 'data-open-trim-files'], ['mtrim', 'trimMessagesPreview', 'trimMessages', 'data-open-trim-messages'],
+  ])('UX-14: a refused clean-up does not say it was done (%s)', async (form, previewing, deleting, open) => {
+    const some = { count: 1, bytes: 10 };
+    const found = { messages: 1, pictures: some, videos: some, files: some, conversations: 1, before: '2026-01-01T09:30:00+00:00' };
+    const refused = vi.fn(async () => fail('server', 500));
+    mountStorage(root, api({ [previewing]: vi.fn(async () => ok(found)), [deleting]: refused }), vi.fn());
+    await flush();
+    const click = async (selector: string) => { root.querySelector<HTMLButtonElement>(selector)!.click(); await flush(); };
+    const change = async (selector: string, value: string) => {
+      const input = root.querySelector<HTMLInputElement>(selector)!;
+      input.value = value;
+      for (const type of ['input', 'change']) input.dispatchEvent(new Event(type, { bubbles: true }));
+      await flush();
+    };
+    await click(`[${open}]`);
+    await change(`#${form}-day`, '2026-01-01');
+    await click(`[data-${form}-preview]`);
+    await change(`#${form}-confirm`, 'Delete');
+    await click(`[data-${form}-confirm]`);
+    expect(refused).toHaveBeenCalled();
+    expect(root.querySelector(`[data-${form}-done]`)).toBeNull();
+    expect(root.querySelector('[role="alert"]')).not.toBeNull();
+  });
+
+  it.each([
     ['trim', 'trimPreview'], ['mtrim', 'trimMessagesPreview'],
   ])('OWN-9: offers to take the announcements only when clearing everywhere, unticked, and a tick drops the preview (%s)', async (form, method) => {
     const nothing = { count: 0, bytes: 0 };

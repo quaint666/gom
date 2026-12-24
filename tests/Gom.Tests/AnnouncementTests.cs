@@ -223,7 +223,7 @@ public class AnnouncementTests(AppFixture app) : IClassFixture<AppFixture>
 
     [Fact]
     [Trait("Requirement", "NOT-6")]
-    public async Task A_member_can_mute_it_and_a_muted_member_is_not_notified()
+    public async Task A_member_can_mute_it()
     {
         var channel = await Channel();
         var (_, mc) = await app.Member();

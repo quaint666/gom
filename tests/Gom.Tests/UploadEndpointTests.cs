@@ -306,6 +306,9 @@ public class UploadEndpointTests(AppFixture app) : IClassFixture<AppFixture>
         var before = Directory.Exists(app.UploadsDir) ? Directory.EnumerateFiles(app.UploadsDir, "*", SearchOption.AllDirectories).Count() : 0;
         var broken = TestImages.Jpeg(100, 100); Array.Resize(ref broken, 400);
         (await Upload(p.Chat, p.CA, broken)).Dispose();
+        (await Upload(p.Chat, p.CA, [])).Dispose();
+        await using (var db = app.Db.NewContext())
+            Assert.False(await db.Attachments.AnyAsync(a => a.ConversationId == p.Chat, TestContext.Current.CancellationToken));
         var after = Directory.Exists(app.UploadsDir) ? Directory.EnumerateFiles(app.UploadsDir, "*", SearchOption.AllDirectories).Count() : 0;
         Assert.Equal(before, after);
     }

@@ -97,6 +97,12 @@ public class SignUpTests(SignUpFixture app) : IClassFixture<SignUpFixture>
             Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
             Assert.Equal(error, (await AppFixture.Json(r)).GetProperty("error").GetString());
         }
+        foreach (var (password, error) in new[] { ("short", "password_too_short"), ("qwertyuiopasdfghjkl", "password_too_common") })
+        {
+            app.Clock.Advance(TimeSpan.FromDays(1));
+            using var r = await app.Call(Post, "/api/sign-up", new { gomId = NewId(), password, displayName = "Bi", note = "Bi" });
+            Assert.Equal(error, (await AppFixture.Json(r)).GetProperty("error").GetString());
+        }
         using var ok = await Ask(NewId(), string.Concat(Enumerable.Repeat("🇻🇳", 200)));
         Assert.Equal(HttpStatusCode.OK, ok.StatusCode);   // 200 flags are 200 characters as a person counts them
     }

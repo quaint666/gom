@@ -267,6 +267,25 @@ public class StickerPackTests(AppFixture app) : IClassFixture<AppFixture>
 
     [Fact]
     [Trait("Requirement", "MED-16")]
+    public async Task A_pack_is_not_shown_from_a_message_sent_before_the_person_joined()
+    {
+        var (a, ca) = await app.Member(); var (b, _) = await app.Member(); var (c, cc) = await app.Member();
+        await app.Befriend(a, b); await app.Befriend(a, c);
+        var pack = await NewPack(ca);
+        var (sticker, code) = await Added(ca, pack, TestImages.Png(50, 50));
+        using var made = await app.Call(Post, "/api/conversations/group", new { title = "Nhà", members = new[] { b.GomId } }, ca);
+        var group = (await AppFixture.Json(made)).GetProperty("id").GetGuid();
+        var before = await Sent(ca, group, code);
+        using (var add = await app.Call(Post, $"/api/conversations/{group}/members", new { gomId = c.GomId }, ca)) Assert.True(add.IsSuccessStatusCode);
+        var after = await Sent(ca, group, code);
+
+        using (var old = await app.Call(Get, $"/api/stickers/{sticker}/pack?message={before}", cookie: cc)) Assert.Equal(HttpStatusCode.NotFound, old.StatusCode);
+        using (var save = await app.Call(Put, $"/api/sticker-packs/{pack}/saved?sticker={sticker}&message={before}", cookie: cc)) Assert.Equal(HttpStatusCode.NotFound, save.StatusCode);
+        using (var seen = await app.Call(Get, $"/api/stickers/{sticker}/pack?message={after}", cookie: cc)) Assert.Equal(HttpStatusCode.OK, seen.StatusCode);
+    }
+
+    [Fact]
+    [Trait("Requirement", "MED-16")]
     public async Task The_owner_sees_every_pack_and_its_maker_makes_one_standard_for_everyone_and_removes_one_entirely()
     {
         var (_, owner) = await app.Owner();

@@ -61,6 +61,15 @@ describe('calls: calling a friend', () => {
     expect(t.api.callAlive).toHaveBeenCalledWith(ID);
   });
 
+  it('CAL-4: stops saying "still here" once the call is over', async () => {
+    const t = setup();
+    await ringingOut(t);
+    await t.pass(30_000);
+    await t.press('hang');
+    await t.pass(90_000);
+    expect(t.api.callAlive).toHaveBeenCalledTimes(1);
+  });
+
   it.each([['missed', 'Không trả lời'], ['declined', 'Cuộc gọi bị từ chối'], ['busy', 'Máy bận'], ['failed', 'Không kết nối được']])(
     'CAL-7: says why a call that never connected ended (%s)', async (outcome, words) => {
       const t = setup();

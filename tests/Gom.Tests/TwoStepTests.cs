@@ -202,6 +202,9 @@ public class TwoStepTests(AppFixture app) : IClassFixture<AppFixture>
         using (var noCode = await app.Call(HttpMethod.Post, "/api/me/two-step/off", new { code = CodeNow(key, 4), password = AppFixture.Password }, cookie))
             Assert.Equal("invalid_code", await Error(noCode));
         Assert.True(await IsOn(user.Id));
+        using (var noPassword = await app.Call(HttpMethod.Post, "/api/me/two-step/off", new { code = CodeNow(key), password = "a wrong password here" }, cookie))
+            Assert.Equal("wrong_password", await Error(noPassword));
+        Assert.True(await IsOn(user.Id));
 
         using (var off = await app.Call(HttpMethod.Post, "/api/me/two-step/off", new { code = CodeNow(key), password = AppFixture.Password }, cookie))
             Assert.Equal(HttpStatusCode.NoContent, off.StatusCode);
