@@ -12,7 +12,6 @@ import { limits } from './limits.js';
 import { mountJoin } from './pages/join.js';
 import { mountWelcome } from './pages/welcome.js';
 import { mountReset } from './pages/reset.js';
-import { mountPrivacy } from './pages/privacy.js';
 import { helpDevice, mountHelp } from './pages/help.js';
 import { linuxAppPage } from './pkgsite.js';
 import { mountWhatsNew } from './pages/whatsnew.js';
@@ -303,7 +302,7 @@ if (root && SHELL_PAGES.includes(document.body.dataset['page'] ?? '')) {
     case 'reset': mountReset(root, api, go, token); break;
     case 'add': mountAdd(root, api, go, token); break;
     case 'newgroup': mountNewGroup(root, api, go, new URLSearchParams(location.search).get('with')); break;
-    case 'privacy': mountPrivacy(root, document.body.dataset['operator'] ?? '', api, document.body.dataset['source'] ?? '', { proxy: document.body.dataset['proxy'] ?? '', backupDays: document.body.dataset['backupDays'] ?? '' }); break;
+    case 'privacy': void legal().then((l) => l.mountPrivacy(root, document.body.dataset['operator'] ?? '', api, document.body.dataset['source'] ?? '', { proxy: document.body.dataset['proxy'] ?? '', backupDays: document.body.dataset['backupDays'] ?? '' })); break;
     case 'terms': void legal().then((l) => l.mountTerms(root, document.body.dataset['operator'] ?? '')); break;
     case 'deleteaccount': void legal().then((l) => l.mountDeleteAccount(root)); break;
     case 'help': mountHelp(root, helpDevice(port !== undefined), document.body.dataset['source'] ?? ''); break;

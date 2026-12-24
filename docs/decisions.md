@@ -538,3 +538,4 @@ One line each: the decision, then the reason.
 - 2026-12-24 (H): account deletion is explained on a public page (`/delete-account`); data export and further erasure are done by hand (`docs/runbook.md`).
 - 2026-12-24 (H): Gom keeps no IP address, in the database or its logs; the address is used in memory to slow tries, and no more.
 
+- 2026-12-24: The privacy page and its words are in legal.js, not the page script, which was at its size limit and is loaded by every page.
