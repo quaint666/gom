@@ -307,6 +307,17 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - SET-12  "Có gì mới" MUST list the releases from 1.0.0, newest first, the newest open. It MUST show no dates and lead back to Settings. (R25, H 2026-12-18)
 - SET-13  The profile MUST show your name, Gom ID, picture (or initials) and cover (or a plain band), and picture and cover MUST each be able to be added and removed. The friend link MUST be copyable there. (H 2026-12-18)
 
+## RPT — Reporting
+
+- RPT-1  A member MUST be able to report a message, a person or a group to the owner, with an optional note of up to 500 characters. A message report MUST take a copy of that message and the 5 before it, as the reporter can see them, which stays if they are later taken back; files MUST NOT be copied, only that there were some. A person or group report MUST copy no messages. (H 2026-12-24)
+- RPT-2  Nothing MUST be reportable that the reporter cannot see: a chat they are not in, a message before they joined or that they deleted, a stranger; nor their own message or themself; nor anything by a signed-out visitor. (H 2026-12-24)
+- RPT-3  One person MUST be able to report one message only once (another try changes nothing, as for a person or a group already waiting), and at most 10 times in 24 hours, also after reports were closed. (H 2026-12-24)
+- RPT-4  A report of a message or a person who is a friend MUST offer "also block", off until ticked. It MUST NOT be offered for anyone else: the list of the blocked shows Gom IDs. (H 2026-12-24)
+- RPT-5  The person reported MUST NOT be told. (H 2026-12-24)
+- RPT-6  Only the owner, with two-step sign-in on, MUST see reports: who reported whom, the note and the copy. (H 2026-12-24)
+- RPT-7  A report MUST be deleted, with its copy, when the owner closes it, and after 180 days at most; the record of actions too after 180 days. (H 2026-12-24)
+- RPT-8  From a report the owner MUST be able to remove the reported message, in any chat, and to lock the reported account, each after being asked. (H 2026-12-24)
+
 ## OWN — The owner
 
 - OWN-1  The owner MUST be able to see each invite with its state (active, full, revoked, expired), how many came and who; to give a member a password-reset link; and to lock or unlock a member. A member's acts MUST sit in a menu named for that member, which closes once one is chosen. (D 2026-11-24, D 2026-11-25, H 2026-12-18)

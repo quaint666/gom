@@ -16,4 +16,4 @@ public class ModerationAction
     public Guid? MessageId { get; set; }
 }
 
-public enum ModerationKind { Removed = 1 }
+public enum ModerationKind { Removed = 1, Reported = 2 }

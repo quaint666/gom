@@ -70,6 +70,7 @@ export const vi = {
     activities: 'Hoạt động', objects: 'Đồ vật', symbols: 'Biểu tượng', flags: 'Cờ',
   },
   common: {
+    report: 'Báo cáo',
     backToSettings: 'Về Cài đặt',
     about: 'Giới thiệu',
     you: 'Bạn',
@@ -116,6 +117,8 @@ export const vi = {
   },
   /** What went wrong, for each error the server or the page can give (`errorText`). */
   errors: {
+    invalidReport: 'Nội dung báo cáo không hợp lệ.',
+    reportLimit: 'Bạn đã gửi nhiều báo cáo hôm nay. Hãy thử lại vào ngày mai.',
     invalidCredentials: 'Gom ID hoặc mật khẩu không đúng. Hãy thử lại.',
     idTaken: 'Gom ID này đã có người dùng. Hãy chọn ID khác.',
     passwordTooCommon: 'Mật khẩu này quá phổ biến. Hãy chọn mật khẩu khác.',
@@ -248,6 +251,7 @@ export const vi = {
     ended: 'Đã đăng xuất thiết bị đó. Hãy đổi mật khẩu ngay.',
   },
   settings: {
+    reportsSummary: (n: number) => (n === 0 ? 'Không có báo cáo' : `${n} báo cáo đang chờ`),
     title: 'Cài đặt',
     language: 'Ngôn ngữ',
     darkDepth: 'Độ sâu của nền tối',
@@ -522,6 +526,7 @@ export const vi = {
     requestCount: (n: number) => `${n} lời mời kết bạn`,
   },
   owner: {
+    reports: 'Báo cáo',
     lockQ: 'Khóa tài khoản này?',
     lockEffect: 'Họ bị đăng xuất khỏi mọi thiết bị và không đăng nhập lại được cho đến khi bạn mở khóa. Tin nhắn và bạn bè của họ vẫn còn.',
     lockAct: 'Khóa tài khoản',

@@ -391,6 +391,11 @@ Where: `Chat/Live/SocketEndpoint.cs`, `Connection.cs`, `LiveDelivery.cs`, `Conne
   (`MessageActions.TakeBack`): the words, sticker, pin and files go and a "deleted" event takes the next number. A removed one
   keeps who did it (`messages.removed_by`), so every page says "removed" rather than "taken back", and `moderation_actions`
   records who, when, whose and which chat, never the words.
+- A **report** (`Social/Reports.cs`) goes to the owner and no one else. The server copies what the reporter can see at that
+  moment (the message and the 5 before it, never the files) into `reports`, so it stands if the words are later taken back; a
+  report of a person or a group copies nothing. Closing deletes it, and `ReportJanitor` deletes it after 180 days. The owner
+  removes a reported message from the report itself, without being in that chat. The report sheet and the owner's list are in
+  `legal.js`, fetched when first opened, not in `main.js`.
 - A device's **cursor** is the last step of the stream it knows. A recall or an edit takes a number but adds no message, so the
   cursor counts steps, not messages. When the server stops it closes every socket with 1012 ("restarting") before it waits for
   requests to finish, so a page reconnects and shows its bar at once and not 30 seconds later (`ConnectionRegistry.CloseAll`).

@@ -8801,3 +8801,47 @@ describe('chat: removing someone else\u2019s message', () => {
     expect(text(root.querySelector('.items')!)).toContain('Tin nhắn đã bị gỡ');
   });
 });
+
+describe('chat: reporting to the owner', () => {
+  const mine = msg(1, 'mom', 'của mẹ');
+  const theirs = msg(2, 'minh', 'tin của Minh');
+  const row = (id: string) => root.querySelector(`[data-msg="${id}"]`)!;
+  const open = async (chats: ReturnType<typeof withLast>[], api: Record<string, unknown> = {}) => {
+    const report = vi.fn();
+    start({ path: `/c/${C1}`, chats, history: { [C1]: [mine, theirs] }, api, report });
+    await flush();
+    return report;
+  };
+  const menuOf = async (id: string) => { row(id).querySelector<HTMLButtonElement>('button[data-menu]')!.click(); await flush(); };
+
+  it('RPT-4: another person\u2019s message can be reported, with blocking offered for a friend', async () => {
+    const report = await open([withLast(theirs, { lastReadSeq: 2 })]);
+    await menuOf('id2');
+    root.querySelector<HTMLButtonElement>('button[data-report]')!.click();
+    await flush();
+    expect(report).toHaveBeenCalledWith({ name: 'Minh', conversationId: C1, messageId: 'id2', canBlock: true });
+  });
+
+  it.each([true, false])('RPT-4: in a group, blocking is offered for a friend only (friend: %s)', async (isFriend) => {
+    const members = [{ id: 'u-minh', displayName: 'Minh', isMe: false, isFriend, gomId: isFriend ? 'minh' : null, request: 'none', role: 'member' }];
+    const report = await open([withLast(theirs, { kind: 'group', peer: null, title: 'Nhà mình', lastReadSeq: 2 })], { groupMembers: vi.fn(async () => ok(members)) });
+    await menuOf('id2');
+    root.querySelector<HTMLButtonElement>('button[data-report]')!.click();
+    await flush();
+    expect(report).toHaveBeenCalledWith(expect.objectContaining({ canBlock: isFriend }));
+  });
+
+  it('RPT-2: your own message offers no report', async () => {
+    await open([withLast(theirs, { lastReadSeq: 2 })]);
+    await menuOf('id1');
+    expect(root.querySelector('button[data-recall]')).not.toBeNull();
+    expect(root.querySelector('button[data-report]')).toBeNull();
+  });
+
+  it('RPT-2: the announcements offer no report', async () => {
+    await open([withLast(theirs, { kind: 'announce', peer: null, lastReadSeq: 2 })]);
+    await menuOf('id2');
+    expect(root.querySelector('button[data-hide]')).not.toBeNull();
+    expect(root.querySelector('button[data-report]')).toBeNull();
+  });
+});

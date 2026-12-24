@@ -13,6 +13,8 @@ const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 export function errorText(failure: Failure): string {
   const l = limits();
   switch (failure.error) {
+    case 'invalid_report': return say.errors.invalidReport;
+    case 'report_limit': return say.errors.reportLimit;
     case 'invalid_credentials': return say.errors.invalidCredentials;
     case 'too_many_attempts':
       if (failure.retryAfter === undefined) return say.errors.tooManyAttempts;

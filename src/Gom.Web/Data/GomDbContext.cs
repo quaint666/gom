@@ -24,6 +24,7 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
     public DbSet<Message> Messages => Set<Message>();
     public DbSet<MessageEvent> Events => Set<MessageEvent>();
     public DbSet<ModerationAction> ModerationActions => Set<ModerationAction>();
+    public DbSet<Report> Reports => Set<Report>();
     public DbSet<MessageHide> Hides => Set<MessageHide>();
     public DbSet<MessagePin> Pins => Set<MessagePin>();
     public DbSet<MessageReaction> Reactions => Set<MessageReaction>();
@@ -397,6 +398,15 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
             e.Property(x => x.Kind).HasConversion(Named<ModerationKind>()).HasMaxLength(20);
             e.HasIndex(x => new { x.ActorId, x.At });
             e.HasIndex(x => x.At);
+        });
+
+        b.Entity<Report>(e =>
+        {
+            e.ToTable("reports");
+            e.Property(x => x.Kind).HasConversion(Named<ReportKind>()).HasMaxLength(10);
+            e.Property(x => x.Note).HasMaxLength(Social.Reports.NoteMaxChars * 8);
+            e.HasIndex(x => new { x.ReporterId, x.MessageId }).IsUnique().HasFilter("message_id IS NOT NULL");
+            e.HasIndex(x => x.CreatedAt);
         });
 
         b.Entity<MessageEvent>(e =>

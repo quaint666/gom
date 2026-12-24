@@ -111,6 +111,8 @@ builder.Services.AddOptions<AppLinksOptions>().Bind(builder.Configuration.GetSec
     .ValidateOnStart();
 builder.Services.Configure<ContactOptions>(builder.Configuration.GetSection("Contact"));
 builder.Services.Configure<Gom.Web.Keys.EncryptionOptions>(builder.Configuration.GetSection("Encryption"));
+builder.Services.Configure<ReportOptions>(builder.Configuration.GetSection("Reports"));
+builder.Services.AddHostedService<ReportJanitor>();
 builder.Services.Configure<CallOptions>(builder.Configuration.GetSection("Calls"));
 builder.Services.AddSingleton<CallRelay>();
 builder.Services.AddSingleton(sp =>
@@ -261,6 +263,7 @@ app.MapFriends();
 app.MapConversations();
 app.MapGroups();
 app.MapStorage();
+app.MapReports();
 app.MapPeople();
 app.MapMessages();
 app.MapMessageReading();
@@ -282,7 +285,8 @@ var limits = Pages.Limits(
     app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<Gom.Web.Uploads.UploadOptions>>().Value,
     app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<Gom.Web.Auth.AuthOptions>>().Value,
     app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<ContactOptions>>().Value,
-    app.Services.GetRequiredService<IOptions<Gom.Web.Keys.EncryptionOptions>>().Value.Enabled);
+    app.Services.GetRequiredService<IOptions<Gom.Web.Keys.EncryptionOptions>>().Value.Enabled,
+    app.Services.GetRequiredService<IOptions<ReportOptions>>().Value);
 var site = app.Configuration.GetSection("Site").Get<SiteOptions>() ?? new SiteOptions();
 foreach (var page in Pages.All)
 {

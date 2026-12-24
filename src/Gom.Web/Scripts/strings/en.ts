@@ -67,6 +67,7 @@ export const en: Strings = {
     activities: 'Activities', objects: 'Objects', symbols: 'Symbols', flags: 'Flags',
   },
   common: {
+    report: 'Report',
     backToSettings: 'Back to Settings',
     about: 'About',
     you: 'You',
@@ -112,6 +113,8 @@ export const en: Strings = {
     blockNote: (name: string) => `${name} will no longer be your friend and cannot send you requests. You can unblock them later.`,
   },
   errors: {
+    invalidReport: 'That report cannot be sent.',
+    reportLimit: 'You have sent many reports today. Try again tomorrow.',
     invalidCredentials: 'Wrong Gom ID or password. Please try again.',
     idTaken: 'This Gom ID is taken. Please choose another.',
     passwordTooCommon: 'This password is too common. Please choose another.',
@@ -244,6 +247,7 @@ export const en: Strings = {
     ended: 'That device was signed out. Change your password now.',
   },
   settings: {
+    reportsSummary: (n: number) => (n === 0 ? 'No reports' : `${n} waiting`),
     title: 'Settings',
     language: 'Language',
     darkDepth: 'How dark the dark is',
@@ -518,6 +522,7 @@ export const en: Strings = {
     requestCount: (n: number) => n === 1 ? '1 friend request' : `${n} friend requests`,
   },
   owner: {
+    reports: 'Reports',
     lockQ: 'Lock this account?',
     lockEffect: 'They are signed out of every device and cannot sign in again until you unlock them. Their messages and friends stay.',
     lockAct: 'Lock account',

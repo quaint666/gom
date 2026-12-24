@@ -14,15 +14,15 @@ import { ErrorBox } from '../view/ui.js';
 export { OWNER_PARTS, type OwnerPart };
 
 /** What the Settings menu says under each owner part, asked for when it is drawn and again after a change. */
-export interface OwnerCounts { activeInvites: number; waiting: number; signUpOpen: boolean; members: number; packs: number; contacts: number }
+export interface OwnerCounts { activeInvites: number; waiting: number; signUpOpen: boolean; members: number; packs: number; contacts: number; reports: number }
 
 export async function ownerCounts(api: Api): Promise<OwnerCounts | null> {
-  const [i, r, m, p, c] = await Promise.all([api.invites(), api.signUpRequests(), api.members(), api.allStickerPacks(), api.contactMessages()]);
-  if (!i.ok || !r.ok || !m.ok || !p.ok || !c.ok) return null;
+  const [i, r, m, p, c, told] = await Promise.all([api.invites(), api.signUpRequests(), api.members(), api.allStickerPacks(), api.contactMessages(), api.reports()]);
+  if (!i.ok || !r.ok || !m.ok || !p.ok || !c.ok || !told.ok) return null;
   return {
     activeInvites: i.data.filter((x) => x.status === 'active').length,
     waiting: r.data.requests.filter((x) => !x.refused).length, signUpOpen: r.data.open,
-    members: m.data.filter((x) => !x.deleted).length, packs: p.data.length, contacts: c.data.messages.length,
+    members: m.data.filter((x) => !x.deleted).length, packs: p.data.length, contacts: c.data.messages.length, reports: told.data.reports.length,
   };
 }
 

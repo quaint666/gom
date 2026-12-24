@@ -160,6 +160,9 @@ const prepareVideo: ChatDeps['prepareVideo'] = async (file, onProgress, maxBytes
   return converter.prepareVideo(file, onProgress, maxBytes);
 };
 
+/** The screens few people open (reporting, the owner's reports): their own file, fetched the first time one is asked for. */
+const legal = async (): Promise<typeof import('./legal/index.js')> => await import(document.body.dataset['legalScript']!) as typeof import('./legal/index.js');
+
 /** The browser's floating windows (Document Picture-in-Picture), where it has them. */
 function floatingWindows(): { floating?: FloatingWindows } {
   const pip = (window as unknown as { documentPictureInPicture?: { requestWindow(options: { width: number; height: number }): Promise<Window> } }).documentPictureInPicture;
@@ -235,6 +238,7 @@ const chatDeps = (): ChatDeps => ({
   ...(appPusher === undefined ? {} : (({ viewing }) => ({ viewing }))(appPusher)),
   ...(appPusher === undefined ? {} : (({ onKeyboardImage, shares }) => ({ keyboardImages: onKeyboardImage, shares }))(appPusher)),
   prepareVideo,
+  report: (target) => void legal().then((l) => l.openReport(api, target)),
   // Voice messages, where this browser (or the app's web view) can record.
   ...(typeof MediaRecorder === 'function' && navigator.mediaDevices?.getUserMedia !== undefined ? { recordVoice } : {}),
   ...(calls === undefined ? {} : { calls }),
@@ -276,7 +280,7 @@ const mountHome = (el: HTMLElement): void => {
   });
 };
 const mountSettingsHere = (el: HTMLElement): void => {
-  mountSettings(el, api, go, installer, pusher, { path: () => location.pathname, push: (path) => history.pushState(null, '', path), replace: (path) => history.replaceState(null, '', path), onPop: (callback) => addEventListener('popstate', callback) }, { version: document.body.dataset['version'] || null, appVersion: () => appPusher?.appVersion() ?? desktop?.appVersion() ?? null, source: document.body.dataset['source'] ?? '', ...(desktop !== undefined && document.body.dataset['source'] ? { releases: linuxAppPage(document.body.dataset['source']) } : {}), reload: () => { void reloadFresh(); } }, browserCanCall, desktop, encryption);
+  mountSettings(el, api, go, installer, pusher, { path: () => location.pathname, push: (path) => history.pushState(null, '', path), replace: (path) => history.replaceState(null, '', path), onPop: (callback) => addEventListener('popstate', callback) }, { version: document.body.dataset['version'] || null, appVersion: () => appPusher?.appVersion() ?? desktop?.appVersion() ?? null, source: document.body.dataset['source'] ?? '', ...(desktop !== undefined && document.body.dataset['source'] ? { releases: linuxAppPage(document.body.dataset['source']) } : {}), reload: () => { void reloadFresh(); } }, browserCanCall, desktop, encryption, (el2, changed) => void legal().then((l) => l.mountReports(el2, api, changed)));
 };
 
 if (root && SHELL_PAGES.includes(document.body.dataset['page'] ?? '')) {

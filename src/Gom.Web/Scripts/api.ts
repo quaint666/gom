@@ -6,7 +6,7 @@ import { language, say, type Language } from './say.js';
 const SERVER_CODE_LIST = [
   'invalid_credentials', 'too_many_attempts', 'invalid_link', 'id_taken', 'invalid_gom_id', 'password_too_short',
   'password_too_long', 'password_too_common', 'password_has_name', 'password_short_for_two_step_off', 'password_too_short_two_step', 'sign_in_closed', 'invalid_display_name', 'missing_fields', 'bad_origin', 'wrong_password', 'cannot_disable_owner',
-  'confirm_mismatch', 'owner_cannot_delete', 'account_deleted', 'group_not_empty', 'invalid_trim', 'trim_not_confirmed',
+  'invalid_report', 'report_limit', 'confirm_mismatch', 'owner_cannot_delete', 'account_deleted', 'group_not_empty', 'invalid_trim', 'trim_not_confirmed',
   'user_not_found', 'cannot_add_self', 'already_friends', 'you_blocked_them', 'not_friends', 'cannot_chat_self',
   'empty_message', 'message_too_long', 'invalid_message', 'too_many_messages', 'invalid_client_id', 'client_id_reused', 'invalid_seq',
   'owner_only', 'invalid_title', 'no_members', 'group_too_big', 'already_member', 'group_full', 'not_a_group', 'not_your_message',
@@ -56,6 +56,15 @@ export interface Invite {
   status: 'active' | 'full' | 'revoked' | 'expired'; members: { gomId: string; displayName: string; usedAt: string }[];
   /** The group whoever joins is added to; null for none (or a group that is gone). */
   group?: { id: string; title: string | null } | null;
+}
+/** What a report is about, as the button that opens the sheet knows it. `canBlock`: a friend, so "also block" may be offered. */
+export interface ReportTarget { name: string; conversationId?: string; messageId?: string; userId?: string; canBlock: boolean }
+export interface ReportRequest { conversationId?: string; messageId?: string; userId?: string; note?: string; block?: boolean }
+export interface ReportLine { sender: string; at: string; body: string; sticker: boolean; pictures: number; videos: number; files: number; reported: boolean }
+export interface OwnerReport {
+  id: string; createdAt: string; kind: 'message' | 'person' | 'group'; note: string | null; group: string | null;
+  reporter: { gomId: string; displayName: string }; about: { gomId: string; displayName: string; isOwner: boolean; locked: boolean } | null;
+  canRemove: boolean; lines: ReportLine[];
 }
 export interface Member { gomId: string; displayName: string; isOwner: boolean; disabled: boolean; deleted?: boolean; createdAt: string }
 /** A count of pictures or files and the bytes they take. */
@@ -217,6 +226,10 @@ export interface Api {
   contact(body: string, replyTo: string, website: string): Promise<Result<void>>;
   contactMessages(): Promise<Result<{ messages: ContactMessage[] }>>;
   deleteContact(id: string): Promise<Result<void>>;
+  report(what: ReportRequest): Promise<Result<void>>;
+  reports(): Promise<Result<{ reports: OwnerReport[] }>>;
+  closeReport(id: string): Promise<Result<void>>;
+  removeReported(id: string): Promise<Result<void>>;
   setSignUpOpen(open: boolean): Promise<Result<void>>;
   approveJoin(gomId: string, group?: string): Promise<Result<void>>;
   refuseJoin(gomId: string): Promise<Result<void>>;
@@ -520,6 +533,10 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     contact: (body, replyTo, website) => call('POST', '/api/contact', { body, replyTo, website }),
     contactMessages: () => call('GET', '/api/contact'),
     deleteContact: (id) => call('DELETE', `/api/contact/${enc(id)}`),
+    report: (what) => call('POST', '/api/reports', what),
+    reports: () => call('GET', '/api/owner/reports'),
+    closeReport: (id) => call('DELETE', `/api/owner/reports/${enc(id)}`),
+    removeReported: (id) => call('DELETE', `/api/owner/reports/${enc(id)}/message`),
     setSignUpOpen: (open) => call('PUT', '/api/sign-up-open', { open }),
     approveJoin: (gomId, group) => call('POST', `/api/join-requests/${enc(gomId)}/approve`, group === undefined ? undefined : { group }),
     refuseJoin: (gomId) => call('POST', `/api/join-requests/${enc(gomId)}/refuse`),

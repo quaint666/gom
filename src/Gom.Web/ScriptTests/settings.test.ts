@@ -221,8 +221,8 @@ describe('settings: the parts and their addresses', () => {
     document.body.append(ownerRoot);
     mountSettings(ownerRoot, api({ me: vi.fn(async () => ok({ ...me, isOwner: true, twoStep: true })) }), vi.fn(), undefined, undefined, fakeNav('/settings'));
     await flush();
-    expect([...ownerRoot.querySelectorAll('[data-section-link]')].map((a) => a.getAttribute('data-section-link')).slice(-6))
-      .toEqual(['invites', 'requests', 'members', 'stickers', 'contact', 'storage']);
+    expect([...ownerRoot.querySelectorAll('[data-section-link]')].map((a) => a.getAttribute('data-section-link')).slice(-7))
+      .toEqual(['invites', 'requests', 'members', 'stickers', 'contact', 'reports', 'storage']);
     expect(ownerRoot.querySelector('[data-delete-zone]')).toBeNull();   // the owner cannot delete the account
   });
 
