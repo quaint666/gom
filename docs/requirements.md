@@ -63,11 +63,11 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 
 ## FRD — Friends and blocking
 
-- FRD-1  A friend request MUST be made by exact Gom ID or by a link; there MUST be no list of matches and no lookup by phone number. (R1, D 2026-11-24)
+- FRD-1  A friend request MUST be made by exact Gom ID or by a link; there MUST be no list of matches and no lookup by phone number. A leading "@" typed with the ID MUST be forgiven. (R1, D 2026-11-24, H 2026-12-24)
 - FRD-2  A request MUST be accepted before it makes a friendship. The person asked MUST be told on every device and an open page, and MUST be able to accept, decline or block. Declining MUST be quiet; accepting MUST tell the asker. (R1)
 - FRD-3  Asking someone who already asked you MUST make you friends at once. A declined or cancelled request MUST leave no trace and MAY be made again. (D 2026-11-24)
 - FRD-4  Opening a friend link MUST NOT change anything: a button MUST be pressed first. Signed out, it MUST go to sign-in and come back. (D 2026-11-24)
-- FRD-5  Blocking MUST end any friendship or request between two people. The blocked person MUST NOT be able to tell: their request looks sent, and is stored and shown as waiting only to the one who blocked, if they unblock. (D 2026-11-24, D 2026-11-25)
+- FRD-5  Blocking MUST end any friendship or request between two people. The blocked person MUST NOT be able to tell: their request looks sent, and is stored and shown as waiting only to the one who blocked, if they unblock. A locked person MUST be able to be blocked and unblocked. (D 2026-11-24, D 2026-11-25, H 2026-12-24)
 - FRD-6  A person MUST NOT be able to ask someone they have blocked until they unblock them. (D 2026-11-24)
 - FRD-7  A locked member MUST drop out of every friend list. (D 2026-11-24)
 - FRD-8  A one-to-one conversation MUST be startable only between friends, and a pair MUST have only one. After an unfriend or a block it MUST stay in both lists with its history, and sending MUST stop. (D 2026-11-24)

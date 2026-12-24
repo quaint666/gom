@@ -331,6 +331,18 @@ describe('friends page', () => {
     expect(a.friends).toHaveBeenCalledTimes(2);
   });
 
+  it('FRD-1: forgives an "@" typed with the ID', async () => {
+    const a = api({ askFriend: vi.fn(async () => ok({ status: 'pending' })) });
+    mount(a);
+    await flush();
+    await openAdd();
+    fill(root, 'input[name="friendId"]', ' @lan ');
+    submit(root);
+    await flush();
+    expect(a.askFriend).toHaveBeenCalledWith('lan');
+    expect(text(root.querySelector('[data-add-status]')!)).not.toContain('@@');
+  });
+
   it('CON-7, FRD-3: says "you are now friends" when the other had already asked', async () => {
     mount(api({ askFriend: vi.fn(async () => ok({ status: 'friends' })) }));
     await flush();

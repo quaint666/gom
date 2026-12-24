@@ -148,7 +148,7 @@ export function createActions(api: Api, go: (path: string) => void, origin: stri
 
   /** Sends a request to the person typed; false when nothing was sent. */
   async function ask(raw: string): Promise<void> {
-    const id = raw.trim();
+    const id = raw.trim().replace(/^@/, '');   // the ID is shown with one, so it gets typed with one
     s.error.value = null; s.status.value = '';
     const result = await api.askFriend(id);
     if (!result.ok) { s.error.value = result; return; }
