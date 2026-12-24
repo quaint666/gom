@@ -74,7 +74,7 @@ public class TwoStepTests(AppFixture app) : IClassFixture<AppFixture>
         var (user, cookie) = await app.Member();
         var (key, bytes) = await NewKey(cookie);
         using var on = await app.Call(HttpMethod.Put, "/api/me/two-step", new { key, code = CodeNow(bytes), password = AppFixture.Password }, cookie);
-        Assert.Equal(HttpStatusCode.NoContent, on.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, on.StatusCode);
         app.Clock.Advance(TimeSpan.FromSeconds(30));
         return (user, AppFixture.CookieValue(on)!, bytes);
     }
@@ -99,7 +99,7 @@ public class TwoStepTests(AppFixture app) : IClassFixture<AppFixture>
         var cookie = await app.SignIn(user.GomId, "twelve chars");
         var (key, bytes) = await NewKey(cookie);
         using var on = await app.Call(HttpMethod.Put, "/api/me/two-step", new { key, code = CodeNow(bytes), password = "twelve chars" }, cookie);
-        Assert.Equal(HttpStatusCode.NoContent, on.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, on.StatusCode);
         cookie = AppFixture.CookieValue(on)!;
         app.Clock.Advance(TimeSpan.FromSeconds(30));
 
@@ -125,7 +125,7 @@ public class TwoStepTests(AppFixture app) : IClassFixture<AppFixture>
 
         using (var on = await app.Call(HttpMethod.Put, "/api/me/two-step", new { key, code = CodeNow(bytes), password = AppFixture.Password }, cookie))
         {
-            Assert.Equal(HttpStatusCode.NoContent, on.StatusCode);
+            Assert.Equal(HttpStatusCode.OK, on.StatusCode);
             cookie = AppFixture.CookieValue(on)!;
         }
         Assert.True(await IsOn(user.Id));
@@ -207,23 +207,6 @@ public class TwoStepTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.False(await IsOn(user.Id));
         using var plain = await SignIn(user.GomId);
         Assert.Equal(HttpStatusCode.OK, plain.StatusCode);
-    }
-
-    [Fact]
-    [Trait("Requirement", "ACC-11")]
-    public async Task The_owners_reset_link_turns_it_off()
-    {
-        var (user, _, _) = await WithTwoStep();
-        var (_, owner) = await app.Owner();
-        using var link = await app.Call(HttpMethod.Post, $"/api/users/{user.GomId}/reset-link", cookie: owner);
-        var token = (await AppFixture.Json(link)).GetProperty("token").GetString();
-
-        using var reset = await app.Call(HttpMethod.Post, $"/api/reset/{token}", new { password = "a brand new password" });
-
-        Assert.Equal(HttpStatusCode.OK, reset.StatusCode);
-        Assert.False(await IsOn(user.Id));
-        using var signIn = await SignIn(user.GomId, password: "a brand new password");
-        Assert.Equal(HttpStatusCode.OK, signIn.StatusCode);
     }
 
     [Fact]

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Api, Failure, User } from '../api.js';
 import type { Desktop } from '../desktop.js';
 import { rememberAppCalls } from '../calls/here.js';
@@ -133,11 +133,14 @@ function Settings({ root, api, go, installer, pusher, nav, app, browserCalls, de
       store.receipts.value = me.readReceipts !== false;
       // Side by side: none of the rest waits for this answer.
       void api.pushState().then((state) => { if (state.ok) store.push.value = state.data; });
-      if (me.isOwner) void loadCounts();
       void loadMyPacks();
       await loadLists(api, store);
     });
   });
+
+  /** The owner's parts wait for two-step sign-in, as the server does; the counts come once it is on. */
+  const ownerReady = user?.isOwner === true && user.twoStep === true;
+  useEffect(() => { if (ownerReady) void loadCounts(); }, [ownerReady]);
 
   // After a drawing: the pane's heading takes the focus when a part was just opened, and a new refusal is brought into view, as the form
   // that was refused may be far below it.
@@ -174,8 +177,12 @@ function Settings({ root, api, go, installer, pusher, nav, app, browserCalls, de
                 <Part s="account" open={openPart}><AccountPart u={user} /></Part>
                 {encryption === undefined ? null : <Part s="encryption" open={openPart}>{openPart === 'encryption' ? <EncryptionPart u={user} /> : null}</Part>}
                 {user.isOwner ? OWNER_ONLY.map((s) => (
-                  <Part key={s} s={s} open={openPart}>{openPart === s
-                    ? <Embed mount={(el) => { if (isOwnerPart(s)) mountOwner(el, api, go, location.origin, s, () => void loadCounts()); else mountStorage(el, api, go); }} /> : null}</Part>
+                  <Part key={s} s={s} open={openPart}>{openPart !== s ? null : !ownerReady
+                    ? <div class="card" data-owner-needs-two-step="">
+                      <p class="hint">{say.settings.ownerNeedsTwoStep}</p>
+                      <a class="btn" href="/settings/account" onClick={(e) => open(e, 'account')}>{say.settings.ownerNeedsTwoStepGo}</a>
+                    </div>
+                    : <Embed mount={(el) => { if (isOwnerPart(s)) mountOwner(el, api, go, location.origin, s, () => void loadCounts()); else mountStorage(el, api, go); }} />}</Part>
                 )) : null}
               </>)}
           </div>

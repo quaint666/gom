@@ -25,7 +25,7 @@ public class SessionRenewalTests(AppFixture app) : IClassFixture<AppFixture>
         var (user, cookie) = await app.Member();
         var key = Totp.NewKey();
         using var on = await app.Call(HttpMethod.Put, "/api/me/two-step", new { key = Totp.Base32(key), code = CodeNow(key), password = AppFixture.Password }, cookie);
-        Assert.Equal(HttpStatusCode.NoContent, on.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, on.StatusCode);
         app.Clock.Advance(TimeSpan.FromSeconds(30));
         return (user.GomId, AppFixture.CookieValue(on) ?? cookie, key);
     }

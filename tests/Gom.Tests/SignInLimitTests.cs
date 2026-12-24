@@ -74,7 +74,8 @@ public class SignInLimitTests(AppFixture app) : IClassFixture<AppFixture>
     {
         var (owner, _) = await app.Owner();
         app.Clock.Advance(TimeSpan.FromSeconds(61));
-        return (await SignIn(owner.GomId, ip: Home)).Session!;
+        var signedIn = await Call(HttpMethod.Post, "/api/session", new { gomId = owner.GomId, password = Right, code = app.OwnerCode() }, ip: Home);
+        return signedIn.Session!;
     }
 
     [Fact]

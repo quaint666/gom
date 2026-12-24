@@ -102,7 +102,7 @@ describe('api', () => {
     const fetchFn = vi.fn(async () => json([]));
     const api = createApi(fetchFn);
     await api.sessions(); await api.endSession('s1', 'secret one'); await api.createInvite(); await api.createInvite({ days: 30, uses: 0 }); await api.invites();
-    await api.revokeInvite('i1'); await api.members(); await api.resetLink('mom'); await api.signOut();
+    await api.revokeInvite('i1'); await api.members(); await api.resetLink('mom', false); await api.signOut();
     const bodies = fetchFn.mock.calls.map((c) => (c as unknown as [string, RequestInit])[1].body);
     expect(JSON.parse(bodies[1] as string)).toEqual({ password: 'secret one' });
     expect(bodies[2]).toBeUndefined();

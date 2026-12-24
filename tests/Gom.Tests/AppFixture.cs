@@ -154,6 +154,10 @@ public class AppFixture : IAsyncLifetime
     }
 
     private (User User, string Cookie)? _owner;
+    private byte[] _ownerKey = [];
+
+    /// <summary>The code the owner's phone shows now, for a test that signs the owner in again.</summary>
+    public string OwnerCode() => Totp.Code(_ownerKey, Totp.StepAt(Clock.Now));
 
     /// <summary>The one owner of this database, signed in. Made on first use.</summary>
     public async Task<(User User, string Cookie)> Owner()
@@ -162,6 +166,7 @@ public class AppFixture : IAsyncLifetime
         {
             var user = await AddUser("the_owner", owner: true);
             _owner = (user, await SignIn(user.GomId));
+            _ownerKey = await TurnOnTwoStep(user);   // the owner's parts wait for it (OWN-11)
         }
         return _owner.Value;
     }

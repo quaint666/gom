@@ -1174,6 +1174,10 @@ namespace Gom.Web.Migrations
                         .HasColumnType("bytea")
                         .HasColumnName("token_hash");
 
+                    b.Property<bool>("TurnsOffTwoStep")
+                        .HasColumnType("boolean")
+                        .HasColumnName("turns_off_two_step");
+
                     b.Property<int>("Uses")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
@@ -1563,6 +1567,10 @@ namespace Gom.Web.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(true)
                         .HasColumnName("share_read_receipts");
+
+                    b.Property<byte[]>("TwoStepBackupHash")
+                        .HasColumnType("bytea")
+                        .HasColumnName("two_step_backup_hash");
 
                     b.Property<byte[]>("TwoStepKey")
                         .HasColumnType("bytea")

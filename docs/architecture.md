@@ -759,8 +759,8 @@ package and 268 MB installed (`docs/desktop.md`).
 - **Calls beyond two people, or iPhone calls with the app closed.** One-to-one voice and video, with screen sharing; group audio rooms
   are designed and not built (`threads-and-rooms.md`).
 - **Notifications on a phone without Google Play services** (7.14).
-- **Secrets at rest beyond the basics.** The two-step key is sealed (AES-256-GCM, `TwoStepKeys.cs`), and there are no backup codes
-  (`docs/next-session.md`, section 3).
+- **Secrets at rest beyond the basics.** The two-step key is sealed (AES-256-GCM, `TwoStepKeys.cs`); of the backup code only a
+  SHA-256 is kept (`BackupCode.cs`).
 - **A first visit during an outage.** The proxy's own page shows, since nothing of Gom's has loaded to show anything better (7.23).
 - **Updates of the Linux app for someone who installed a downloaded file.** They add the repository once; until then it is downloaded again by hand, and Settings says when a newer one is out (7.24).
 - **Backups.** They are run outside this repository; what Gom asks of them is in `docs/operations.md`.

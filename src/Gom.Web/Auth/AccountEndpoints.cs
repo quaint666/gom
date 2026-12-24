@@ -83,8 +83,7 @@ public static class AccountEndpoints
         var (refused, attempt) = await MyPassword.Begin(http, db, passwords, limiter, throttle, clock, request.Current, ct);
         if (refused is not null) return refused;
         var me = GomClaims.User(http.User);
-        var row = await db.Users.Where(u => u.Id == me).Select(u => new { u.TwoStepKey, u.TwoStepLastStep }).SingleAsync(ct);
-        var twoStep = row.TwoStepKey is not null;
+        var twoStep = await db.Users.AnyAsync(u => u.Id == me && u.TwoStepKey != null, ct);
 
         // The rules before the code: a code is good once, and a password that is turned down must not use it up.
         var problem = PasswordPolicy.Check(request.Password, http.User.FindFirst(GomClaims.GomId)!.Value, twoStep);
@@ -97,18 +96,18 @@ public static class AccountEndpoints
             if (problem == PasswordProblem.TooShort && twoStep) return Results.BadRequest(new { error = "password_too_short_two_step" });
             return problem != PasswordProblem.None ? LinkEndpoints.Rejected(problem) : Results.BadRequest(new { error = "code_required" });
         }
-        if (row.TwoStepKey is { } stored
-            && (keys.Open(stored, me) is not { } key || !await TwoStepEndpoints.Use(db, me, key, row.TwoStepLastStep, request.Code, clock.GetUtcNow(), ct)))
-            return Results.BadRequest(new { error = "invalid_code" });
-        await attempt.Succeeded(ct);
-
+        // Hashed before the code is taken: a server too busy to hash must not have used up the backup code.
         var password = request.Password;
         var hash = await limiter.RunAsync(() => (Hash: passwords.Hash(password), Ok: true));
-        if (hash is null) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+        if (hash is null) { await attempt.Undo(ct); return Results.StatusCode(StatusCodes.Status503ServiceUnavailable); }
+
+        var taken = twoStep ? await TwoStepEndpoints.Take(db, keys, me, request.Code, clock.GetUtcNow(), ct) : new TwoStepEndpoints.Taken(true);
+        if (!taken.Ok) return Results.BadRequest(new { error = "invalid_code" });
+        await attempt.Succeeded(ct);
 
         await NewSession.ChangeSignIn(http, db, sockets, clock.GetUtcNow(),
             () => db.Users.Where(u => u.Id == me).ExecuteUpdateAsync(s => s.SetProperty(u => u.PasswordHash, hash.Value.Hash), ct), ct);
-        return Results.NoContent();
+        return taken.NextBackup is { } backup ? Results.Ok(new { backupCode = backup }) : Results.NoContent();
     }
 
     private static async Task<IResult> Disable(string gomId, GomDbContext db, TimeProvider clock, ConnectionRegistry sockets, CancellationToken ct)
