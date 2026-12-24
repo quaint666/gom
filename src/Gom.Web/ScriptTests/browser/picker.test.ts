@@ -54,7 +54,7 @@ describe('chat: a tap on the composer while the panel is open', () => {
     expect(root.querySelector('[data-picker]')).toBeNull();
   });
 
-  it('one tap on send sends what is written', async () => {
+  it('MSG-18: one tap on send sends what is written, with the panel open', async () => {
     const h = startChat(root, { path: `/c/${C1}`, chats: [chat(C1, 'Minh')] });
     await vi.waitFor(() => expect(h.api.history).toHaveBeenCalled());
     await settle();
