@@ -93,7 +93,9 @@ describe('linking a device from Settings', () => {
     await says(t.root, say.link.sent('Firefox on Linux'));
     const [id, sealed] = t.answerLink.mock.calls[0]!;
     expect(id).toBe(REQUEST);
-    expect(await t.keys.open(user, REQUEST, fromBase64(sealed))).toEqual({ accountSecret: t.identity.accountSecret, backupKey: t.identity.backupKey });
+    // As plain numbers: what the page opens and what the store copied are arrays from two realms here.
+    const opened = (await t.keys.open(user, REQUEST, fromBase64(sealed)))!;
+    expect([[...opened.accountSecret], [...opened.backupKey]]).toEqual([[...t.identity.accountSecret], [...t.identity.backupKey]]);
   });
 
   it('E2E-21: cancelling sends nothing', async () => {
