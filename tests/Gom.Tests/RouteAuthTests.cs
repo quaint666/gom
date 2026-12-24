@@ -14,9 +14,9 @@ public class RouteAuthTests(AppFixture app) : IClassFixture<AppFixture>
     private static readonly HashSet<string> Open =
     [
         "POST /api/session",
-        "GET /api/join/{token}", "POST /api/join/{token}",
+        "GET /api/join", "POST /api/join",
         "GET /api/sign-up", "POST /api/sign-up",
-        "GET /api/reset/{token}", "POST /api/reset/{token}",
+        "GET /api/reset", "POST /api/reset",
         "POST /api/contact",
     ];
 

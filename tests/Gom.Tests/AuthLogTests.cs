@@ -126,7 +126,7 @@ public class AuthLogTests(AppFixture app) : IClassFixture<AppFixture>
         {
             using var link = await AppFixture.Send(c, Post, $"/api/users/{user.GomId}/reset-link", cookie: owner);
             token = (await AppFixture.Json(link)).GetProperty("token").GetString()!;
-            await Do(c, Post, $"/api/reset/{token}", new { password = NewPassword });
+            await Do(c, Post, $"/api/reset#{token}", new { password = NewPassword });
         });
 
         Assert.Contains($"reset_link_made ok account={user.Id} factor=- at={At}", lines);

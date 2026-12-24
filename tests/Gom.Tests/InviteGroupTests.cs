@@ -33,7 +33,7 @@ public class InviteGroupTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     private Task<HttpResponseMessage> Join(string token, string gomId) =>
-        app.Call(Post, $"/api/join/{token}", new { gomId, password = AppFixture.Password });
+        app.Call(Post, $"/api/join#{token}", new { gomId, password = AppFixture.Password });
 
     private async Task<bool> IsMember(Guid group, string gomId)
     {

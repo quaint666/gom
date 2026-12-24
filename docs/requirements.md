@@ -59,6 +59,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - INV-11  A new account MUST see the welcome page once, after joining by invite or when the waiting page finds the request approved; it MUST say invite only, history on its own server, the group it was put in, and the way in. The welcome page MUST lead to the chats and to their picture; with no group named, it shows the only one they are in. (D 2026-11-28, H 2026-12-18)
 - INV-12  An invite or reset link that no longer works MUST show a page saying so, with a way to sign in. (H 2026-12-17)
 - INV-13  A live invite link MUST say who invited. (H 2026-12-18)
+- INV-14  The secret in a new invite or reset link MUST come after `#` and MUST NOT be part of any address sent to the server. A link made before MUST work until it expires. (H 2026-12-24)
 
 ## FRD — Friends and blocking
 
@@ -186,7 +187,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - SEC-8  The page MUST NOT use an inline `style` attribute (its content security policy refuses it). (D 2026-11-24)
 - SEC-9  A stranger's id alone MUST find nobody: asking for a person who is neither a friend nor shares a conversation MUST answer "not found", and so MUST asking for oneself. (D 2026-11-25)
 - SEC-10  Passwords MUST be stored with PBKDF2-HMAC-SHA512 at 600,000 rounds. (D 2026-12-05)
-- SEC-11  Two-step keys MUST be stored sealed (AES-256-GCM, bound to the person's id) under a key from configuration; the app MUST NOT start without that key, nor with one that does not open the keys already stored; an unsealed key MUST NOT be taken. (D 2026-12-02, D 2026-12-05)
+- SEC-11  Two-step keys MUST be stored sealed (AES-256-GCM, bound to the person's id) under a key from configuration; the app MUST NOT start without that key, nor with one that does not open the keys already stored; an unsealed key MUST NOT be taken. A previous key MAY also be configured; at start, keys sealed under it MUST be sealed again under the current one. (D 2026-12-02, D 2026-12-05, H 2026-12-24)
 - SEC-12  A call's offer or answer MUST describe only sound, a camera and a screen, as the call allows. A shared file MUST be read only through another app's content provider. A picture MUST be judged by its first bytes before the picture library sees it. (D 2026-12-05, H 2026-12-17)
 - SEC-13  `/ws` MUST take CONNECT as well as GET (a browser speaking HTTP/2 asks that way), with the Origin check on both. (D 2026-12-04)
 - SEC-14  A request the server cannot answer MUST get `{ error: "server", requestId }` and one "fail:" line carrying that number and the route; a socket sync it cannot answer MUST close with 1013. (D 2026-12-05)

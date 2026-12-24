@@ -13,7 +13,7 @@ public class InviteTests(AppFixture app) : IClassFixture<AppFixture>
     private const string StrongPassword = "a fine long password";
 
     private Task<HttpResponseMessage> Join(string token, object body, string? origin = AppFixture.Origin) =>
-        app.Call(HttpMethod.Post, $"/api/join/{token}", body, origin: origin);
+        app.Call(HttpMethod.Post, $"/api/join#{token}", body, origin: origin);
 
     private async Task<OneTimeLink> LinkFor(string token)
     {
@@ -37,7 +37,7 @@ public class InviteTests(AppFixture app) : IClassFixture<AppFixture>
         var json = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
         var token = json.GetProperty("token").GetString()!;
         Assert.Matches("^[A-Za-z0-9_-]{43}$", token);
-        Assert.Equal("/join/" + token, json.GetProperty("path").GetString());
+        Assert.Equal("/join/#" + token, json.GetProperty("path").GetString());
         var link = await LinkFor(token);
         Assert.Equal(LinkKind.Invite, link.Kind);
         Assert.Equal(owner.Id, link.CreatedBy);
@@ -65,7 +65,7 @@ public class InviteTests(AppFixture app) : IClassFixture<AppFixture>
     {
         var token = await app.NewInviteToken();
 
-        using var response = await app.Call(HttpMethod.Get, $"/api/join/{token}");
+        using var response = await app.Call(HttpMethod.Get, $"/api/join#{token}");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var json = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
@@ -88,7 +88,7 @@ public class InviteTests(AppFixture app) : IClassFixture<AppFixture>
         var bodies = new List<string>();
         foreach (var token in new[] { "A".PadRight(43, 'A'), expired, used, revoked })
         {
-            using var response = await app.Call(HttpMethod.Get, $"/api/join/{token}");
+            using var response = await app.Call(HttpMethod.Get, $"/api/join#{token}");
             Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
             bodies.Add(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         }

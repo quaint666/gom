@@ -1,6 +1,7 @@
 using Gom.Web.Chat;
 using Gom.Web.Chat.Live;
 using Gom.Web.Data;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Npgsql;
@@ -14,6 +15,12 @@ public static class LinkEndpoints
     public sealed record ResetRequest(string? Password, string? Code = null);
     public sealed record ResetLinkRequest(bool TurnOffTwoStep = false);
 
+    /// <summary>
+    /// Where a page sends a link's secret. The link carries it after "#", which a browser never sends; the page reads it there
+    /// and puts it in this header, so it is in no address a server or a proxy writes down (INV-14).
+    /// </summary>
+    public const string LinkHeader = "Gom-Link";
+
     public static void MapLinks(this IEndpointRouteBuilder app)
     {
         var owner = app.MapGroup("/api").RequireAuthorization("Owner");
@@ -23,10 +30,10 @@ public static class LinkEndpoints
         owner.MapGet("/users", ListUsers);
         owner.MapPost("/users/{gomId}/reset-link", CreateReset);
 
-        app.MapGet("/api/join/{token}", PeekInvite);
-        app.MapPost("/api/join/{token}", Join);
-        app.MapGet("/api/reset/{token}", PeekReset);
-        app.MapPost("/api/reset/{token}", Reset);
+        app.MapGet("/api/join", PeekInvite);
+        app.MapPost("/api/join", Join);
+        app.MapGet("/api/reset", PeekReset);
+        app.MapPost("/api/reset", Reset);
     }
 
     // The same answer for a link that never existed, ran out, was used or was revoked: no hints.
@@ -43,9 +50,9 @@ public static class LinkEndpoints
         },
     });
 
-    private static IQueryable<OneTimeLink> Live(GomDbContext db, string token, LinkKind kind, DateTimeOffset now)
+    private static IQueryable<OneTimeLink> Live(GomDbContext db, string? token, LinkKind kind, DateTimeOffset now)
     {
-        var hash = Tokens.Hash(token);
+        var hash = Tokens.Hash(token ?? "");
         return kind == LinkKind.Invite
             // An invite works for several people: until it expires, is revoked, or has let in as many as it may.
             ? db.Links.Where(l => l.TokenHash == hash && l.Kind == kind && l.RevokedAt == null && l.ExpiresAt > now && (l.MaxUses == null || l.Uses < l.MaxUses))
@@ -94,7 +101,7 @@ public static class LinkEndpoints
         };
         db.Links.Add(link);
         await db.SaveChangesAsync(ct);
-        return Results.Ok(new { id = link.Id, token = issued.Token, path = "/join/" + issued.Token, expiresAt = link.ExpiresAt, maxUses = link.MaxUses });
+        return Results.Ok(new { id = link.Id, token = issued.Token, path = "/join/#" + issued.Token, expiresAt = link.ExpiresAt, maxUses = link.MaxUses });
     }
 
     private static async Task<IResult> ListInvites(GomDbContext db, TimeProvider clock, CancellationToken ct)
@@ -155,19 +162,19 @@ public static class LinkEndpoints
         var maker = GomClaims.Session(http.User);
         var devices = await notices.Devices(target.Id, maker, now, ct);
         notices.Tell(await notices.Add(target.Id, AccountEvent.ResetLink, maker, now, ct), devices);
-        return Results.Ok(new { token = issued.Token, path = "/reset/" + issued.Token, expiresAt = link.ExpiresAt });
+        return Results.Ok(new { token = issued.Token, path = "/reset/#" + issued.Token, expiresAt = link.ExpiresAt });
     }
 
     // ---- sign-up through an invite
 
-    private static async Task<IResult> PeekInvite(string token, GomDbContext db, TimeProvider clock, CancellationToken ct)
+    private static async Task<IResult> PeekInvite([FromHeader(Name = LinkHeader)] string? token, GomDbContext db, TimeProvider clock, CancellationToken ct)
     {
         var invitedBy = await Live(db, token, LinkKind.Invite, clock.GetUtcNow())
             .Select(l => db.Users.Where(u => u.Id == l.CreatedBy).Select(u => u.DisplayName).First()).SingleOrDefaultAsync(ct);
         return invitedBy is null ? InvalidLink() : Results.Ok(new { invitedBy });
     }
 
-    private static async Task<IResult> Join(string token, JoinRequest request, HttpContext http, GomDbContext db, PasswordService passwords,
+    private static async Task<IResult> Join([FromHeader(Name = LinkHeader)] string? token, JoinRequest request, HttpContext http, GomDbContext db, PasswordService passwords,
         HashLimiter limiter, TimeProvider clock, IOptions<AuthOptions> options, IOptions<ChatOptions> chat, LiveDelivery live,
         ConnectionRegistry sockets, AuthLog log, CancellationToken ct)
     {
@@ -231,20 +238,20 @@ public static class LinkEndpoints
 
     // ---- password reset
 
-    private static IQueryable<ResetTarget> FindReset(GomDbContext db, string token, DateTimeOffset now) =>
+    private static IQueryable<ResetTarget> FindReset(GomDbContext db, string? token, DateTimeOffset now) =>
         Live(db, token, LinkKind.Reset, now)
             .Join(db.Users.Unlocked(), l => l.TargetUserId, u => u.Id, (l, u) => new ResetTarget(l.Id, u.Id, u.GomId, u.DisplayName, u.TwoStepKey != null && !l.TurnsOffTwoStep));
 
     /// <param name="KeepsTwoStep">Two-step is on and this link leaves it on: saving the password then takes a code too.</param>
     private sealed record ResetTarget(Guid LinkId, Guid UserId, string GomId, string DisplayName, bool KeepsTwoStep);
 
-    private static async Task<IResult> PeekReset(string token, GomDbContext db, TimeProvider clock, CancellationToken ct)
+    private static async Task<IResult> PeekReset([FromHeader(Name = LinkHeader)] string? token, GomDbContext db, TimeProvider clock, CancellationToken ct)
     {
         var found = await FindReset(db, token, clock.GetUtcNow()).SingleOrDefaultAsync(ct);
         return found is null ? InvalidLink() : Results.Ok(new { gomId = found.GomId, displayName = found.DisplayName, twoStep = found.KeepsTwoStep });
     }
 
-    private static async Task<IResult> Reset(string token, ResetRequest request, HttpContext http, GomDbContext db, PasswordService passwords,
+    private static async Task<IResult> Reset([FromHeader(Name = LinkHeader)] string? token, ResetRequest request, HttpContext http, GomDbContext db, PasswordService passwords,
         HashLimiter limiter, SignInThrottle throttle, ConnectionRegistry sockets, TwoStepKeys keys, TimeProvider clock, IOptions<AuthOptions> options,
         AuthLog log, AccountNotices notices, CancellationToken ct)
     {

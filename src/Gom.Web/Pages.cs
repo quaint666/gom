@@ -62,10 +62,11 @@ public static class Pages
         new("/", "home"),
         new("/c/{id}", "home"),
         new("/sign-in", "signin"),
-        new("/join/{token}", "join"),
+        // The secret comes after "#" (INV-14); a link made before has it in the path.
+        new("/join/{token?}", "join"),
         new("/welcome", "welcome"),
         new("/sign-up", "signup"),
-        new("/reset/{token}", "reset"),
+        new("/reset/{token?}", "reset"),
         new("/settings", "settings"),
         // Only the known parts: any other /settings/... is not found.
         new($"/settings/{{section:regex(^({string.Join('|', SettingsSections)})$)}}", "settings"),

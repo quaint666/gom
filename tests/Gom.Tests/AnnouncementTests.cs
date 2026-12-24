@@ -169,7 +169,7 @@ public class AnnouncementTests(AppFixture app) : IClassFixture<AppFixture>
         await Say(oc, channel, "một");
         var last = (await Say(oc, channel, "hai")).GetProperty("seq").GetInt64();   // other tests write there too: count from this one
         var token = await app.NewInviteToken();
-        using var joined = await app.Call(Post, $"/api/join/{token}", new { gomId = "n" + Guid.NewGuid().ToString("N")[..10], password = AppFixture.Password, displayName = "Mới" });
+        using var joined = await app.Call(Post, $"/api/join#{token}", new { gomId = "n" + Guid.NewGuid().ToString("N")[..10], password = AppFixture.Password, displayName = "Mới" });
         Assert.Equal(HttpStatusCode.OK, joined.StatusCode);
         var cookie = AppFixture.CookieValue(joined)!;
 

@@ -38,7 +38,7 @@ public class ResetTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var json = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
         var token = json.GetProperty("token").GetString()!;
-        Assert.Equal("/reset/" + token, json.GetProperty("path").GetString());
+        Assert.Equal("/reset/#" + token, json.GetProperty("path").GetString());
         var link = await LinkFor(token);
         Assert.Equal(LinkKind.Reset, link.Kind);
         Assert.Equal(member.Id, link.TargetUserId);
@@ -63,8 +63,8 @@ public class ResetTests(AppFixture app) : IClassFixture<AppFixture>
         var first = await ResetToken(member.GomId);
         var second = await ResetToken(member.GomId);
 
-        using var old = await app.Call(HttpMethod.Get, $"/api/reset/{first}");
-        using var current = await app.Call(HttpMethod.Get, $"/api/reset/{second}");
+        using var old = await app.Call(HttpMethod.Get, $"/api/reset#{first}");
+        using var current = await app.Call(HttpMethod.Get, $"/api/reset#{second}");
 
         Assert.Equal(HttpStatusCode.NotFound, old.StatusCode);
         Assert.Equal(HttpStatusCode.OK, current.StatusCode);
@@ -77,7 +77,7 @@ public class ResetTests(AppFixture app) : IClassFixture<AppFixture>
         var member = await app.AddUser();
         var token = await ResetToken(member.GomId);
 
-        using var response = await app.Call(HttpMethod.Get, $"/api/reset/{token}");
+        using var response = await app.Call(HttpMethod.Get, $"/api/reset#{token}");
 
         var json = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
         Assert.Equal(member.GomId, json.GetProperty("gomId").GetString());
@@ -92,7 +92,7 @@ public class ResetTests(AppFixture app) : IClassFixture<AppFixture>
         var laptop = await app.SignIn(member.GomId);
         var token = await ResetToken(member.GomId);
 
-        using var response = await app.Call(HttpMethod.Post, $"/api/reset/{token}", new { password = NewPassword });
+        using var response = await app.Call(HttpMethod.Post, $"/api/reset#{token}", new { password = NewPassword });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var fresh = AppFixture.CookieValue(response)!;
@@ -117,8 +117,8 @@ public class ResetTests(AppFixture app) : IClassFixture<AppFixture>
     {
         var member = await app.AddUser();
         var token = await ResetToken(member.GomId);
-        using var first = await app.Call(HttpMethod.Post, $"/api/reset/{token}", new { password = NewPassword });
-        using var second = await app.Call(HttpMethod.Post, $"/api/reset/{token}", new { password = "another new password" });
+        using var first = await app.Call(HttpMethod.Post, $"/api/reset#{token}", new { password = NewPassword });
+        using var second = await app.Call(HttpMethod.Post, $"/api/reset#{token}", new { password = "another new password" });
         Assert.Equal(HttpStatusCode.OK, first.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, second.StatusCode);
     }
@@ -130,8 +130,8 @@ public class ResetTests(AppFixture app) : IClassFixture<AppFixture>
         var member = await app.AddUser();
         var token = await ResetToken(member.GomId);
 
-        using var weak = await app.Call(HttpMethod.Post, $"/api/reset/{token}", new { password = "short" });
-        using var retry = await app.Call(HttpMethod.Post, $"/api/reset/{token}", new { password = NewPassword });
+        using var weak = await app.Call(HttpMethod.Post, $"/api/reset#{token}", new { password = "short" });
+        using var retry = await app.Call(HttpMethod.Post, $"/api/reset#{token}", new { password = NewPassword });
 
         Assert.Equal(HttpStatusCode.BadRequest, weak.StatusCode);
         Assert.Contains("password_too_short", await weak.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
@@ -145,7 +145,7 @@ public class ResetTests(AppFixture app) : IClassFixture<AppFixture>
         var member = await app.AddUser();
         var token = await ResetToken(member.GomId);
         app.Clock.Advance(TimeSpan.FromHours(25));
-        using var response = await app.Call(HttpMethod.Post, $"/api/reset/{token}", new { password = NewPassword });
+        using var response = await app.Call(HttpMethod.Post, $"/api/reset#{token}", new { password = NewPassword });
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
@@ -157,7 +157,7 @@ public class ResetTests(AppFixture app) : IClassFixture<AppFixture>
         var token = await ResetToken(member.GomId);
         await using (var db = app.Db.NewContext())
             await db.Users.Where(u => u.Id == member.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.DisabledAt, app.Clock.Now), cancellationToken: TestContext.Current.CancellationToken);
-        using var response = await app.Call(HttpMethod.Post, $"/api/reset/{token}", new { password = NewPassword });
+        using var response = await app.Call(HttpMethod.Post, $"/api/reset#{token}", new { password = NewPassword });
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
@@ -169,8 +169,8 @@ public class ResetTests(AppFixture app) : IClassFixture<AppFixture>
         var invite = await app.NewInviteToken();
         var reset = await ResetToken(member.GomId);
 
-        using var inviteAsReset = await app.Call(HttpMethod.Post, $"/api/reset/{invite}", new { password = NewPassword });
-        using var resetAsInvite = await app.Call(HttpMethod.Post, $"/api/join/{reset}", new { gomId = "someone_new_1", password = NewPassword });
+        using var inviteAsReset = await app.Call(HttpMethod.Post, $"/api/reset#{invite}", new { password = NewPassword });
+        using var resetAsInvite = await app.Call(HttpMethod.Post, $"/api/join#{reset}", new { gomId = "someone_new_1", password = NewPassword });
 
         Assert.Equal(HttpStatusCode.NotFound, inviteAsReset.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, resetAsInvite.StatusCode);

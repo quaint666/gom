@@ -20,7 +20,7 @@ public class SignInLimitTests(AppFixture app) : IClassFixture<AppFixture>
     private async Task<Answer> Call(HttpMethod method, string path, object? body, string? session = null, string? device = null, string ip = Stranger, HttpClient? on = null)
     {
         var own = on is null ? app.Client() : null;
-        using var request = new HttpRequestMessage(method, path);
+        using var request = AppFixture.Request(method, path);
         if (body is not null) request.Content = JsonContent.Create(body);
         var cookies = new List<string>();
         if (session is not null) cookies.Add($"{SessionCookie.Name}={session}");
@@ -285,7 +285,7 @@ public class SignInLimitTests(AppFixture app) : IClassFixture<AppFixture>
         using var link = await app.Call(HttpMethod.Post, $"/api/users/{user.GomId}/reset-link", cookie: owner);
         var token = (await AppFixture.Json(link)).GetProperty("token").GetString();
 
-        var reset = await Call(HttpMethod.Post, $"/api/reset/{token}", new { password = Right }, ip: Home);
+        var reset = await Call(HttpMethod.Post, $"/api/reset#{token}", new { password = Right }, ip: Home);
         var elsewhere = await SignIn(user.GomId, ip: "192.0.2.48");
 
         Assert.NotNull(reset.Device);
@@ -422,7 +422,7 @@ public class SignInLimitTests(AppFixture app) : IClassFixture<AppFixture>
         await Close(id);
         using var invite = await app.Call(HttpMethod.Post, "/api/invites", new { uses = 1 }, cookie: await OwnerNow());
         var token = (await AppFixture.Json(invite)).GetProperty("token").GetString();
-        using (var joined = await app.Call(HttpMethod.Post, $"/api/join/{token}", new { gomId = id, password = Right })) Assert.Equal(HttpStatusCode.OK, joined.StatusCode);
+        using (var joined = await app.Call(HttpMethod.Post, $"/api/join#{token}", new { gomId = id, password = Right })) Assert.Equal(HttpStatusCode.OK, joined.StatusCode);
         app.Clock.Advance(TimeSpan.FromSeconds(61));
 
         var answer = await SignIn(id, ip: "192.0.2.50");

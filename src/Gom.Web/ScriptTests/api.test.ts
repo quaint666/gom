@@ -91,10 +91,15 @@ describe('api', () => {
   });
 
   // no requirement: how the page reads and writes what goes to the server or an app
-  it('puts the token in the path, encoded', async () => {
-    const fetchFn = vi.fn(async () => json({ invitedBy: 'x' }));
-    await createApi(fetchFn).peekInvite('a/b c');
-    expect((fetchFn.mock.calls[0] as unknown as [string])[0]).toBe('/api/join/a%2Fb%20c');
+  it('INV-14: sends a link\'s secret in a header, in no address', async () => {
+    const fetchFn = vi.fn(async () => json({}));
+    const api = createApi(fetchFn);
+    await api.peekInvite('tok-1'); await api.join('tok-1', { gomId: 'a', password: 'b', displayName: 'c' });
+    await api.peekReset('tok-2'); await api.reset('tok-2', 'new password');
+
+    const calls = fetchFn.mock.calls as unknown as [string, RequestInit][];
+    expect(calls.map(([url, init]) => [init.method, url, (init.headers as Record<string, string>)['Gom-Link']])).toEqual([
+      ['GET', '/api/join', 'tok-1'], ['POST', '/api/join', 'tok-1'], ['GET', '/api/reset', 'tok-2'], ['POST', '/api/reset', 'tok-2']]);
   });
 
   // no requirement: how the page reads and writes what goes to the server or an app

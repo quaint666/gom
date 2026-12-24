@@ -142,10 +142,19 @@ public class AppFixture : IAsyncLifetime
         response.Headers.TryGetValues("Set-Cookie", out var values)
             ? values.FirstOrDefault(v => v.StartsWith(SessionCookie.Name + "=")) : null;
 
+    /// <summary>As the pages do it: what follows "#" is a link's secret, sent in a header and never in the address (INV-14).</summary>
+    public static HttpRequestMessage Request(HttpMethod method, string path)
+    {
+        var parts = path.Split('#', 2);
+        var request = new HttpRequestMessage(method, parts[0]);
+        if (parts.Length == 2) request.Headers.Add("Gom-Link", parts[1]);
+        return request;
+    }
+
     public static Task<HttpResponseMessage> Send(HttpClient client, HttpMethod method, string path, object? body = null,
         string? cookie = null, string? origin = Origin, string userAgent = "TestAgent")
     {
-        var request = new HttpRequestMessage(method, path);
+        var request = Request(method, path);
         if (body is not null) request.Content = JsonContent.Create(body);
         if (cookie is not null) request.Headers.Add("Cookie", $"{SessionCookie.Name}={cookie}");
         if (origin is not null) request.Headers.Add("Origin", origin);
