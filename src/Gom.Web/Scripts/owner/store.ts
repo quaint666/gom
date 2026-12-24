@@ -13,7 +13,7 @@ export const OWNER_PARTS = ['invites', 'requests', 'members', 'stickers', 'conta
 export type OwnerPart = typeof OWNER_PARTS[number];
 
 /** The question being asked before something hard to undo: locking an account, revoking an invite, deleting a contact letter or a pack. */
-export interface Asking { kind: 'lock' | 'revoke' | 'letter' | 'wipe'; id: string; busy: boolean }
+export interface Asking { kind: 'lock' | 'reset' | 'revoke' | 'letter' | 'wipe'; id: string; busy: boolean; turnOffTwoStep?: boolean }
 
 /** What the owner's parts share: what the server last said and what the open part has chosen. */
 export interface OwnerStore {
@@ -116,8 +116,8 @@ export function createActions(api: Api, go: (path: string) => void, origin: stri
     changed();
   }
 
-  async function makeReset(gomId: string): Promise<void> {
-    const result = await api.resetLink(gomId);
+  async function makeReset(gomId: string, turnOffTwoStep: boolean): Promise<void> {
+    const result = await api.resetLink(gomId, turnOffTwoStep);
     if (!result.ok) { s.error.value = result; return; }
     show(result.data, say.owner.resetMade);
   }

@@ -1,5 +1,5 @@
 import type { ComponentChildren, VNode } from 'preact';
-import { useLayoutEffect, useRef } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Failure } from '../api.js';
 import { avatarTone, initials } from '../chat/model.js';
 import { limits } from '../limits.js';
@@ -54,14 +54,27 @@ export function PasswordField(o: PasswordFieldProps) {
 }
 
 /** A two-step code: digits only, and the phone's keyboard and autofill offer the code from the authenticator app or a notification. */
-export const CodeField = (o: { value: string; onInput: (value: string) => void; hint?: string; id?: string }) => (
-  <div class="field">
-    <label for={o.id ?? 'code'}>{say.account.code}</label>
-    <div class="input"><input id={o.id ?? 'code'} name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength={7}
-      required enterkeyhint="done" value={o.value} onInput={(e) => o.onInput(e.currentTarget.value)} /></div>
-    <Hint text={o.hint} />
-  </div>
-);
+/**
+ * A two-step code: the phone's 6 digits, on a number pad. Its link swaps in a text field for the backup code; `digitsOnly` leaves
+ * the link out, where no backup code exists yet.
+ */
+export function CodeField(o: { value: string; onInput: (value: string) => void; hint?: string; id?: string; digitsOnly?: boolean }) {
+  const [backup, setBackup] = useState(false);
+  const id = o.id ?? 'code';
+  return (
+    <div class="field">
+      <label for={id}>{backup ? say.account.backupCode : say.account.code}</label>
+      <div class="input">{backup
+        ? <input key="backup" id={id} name="code" type="text" autocomplete="off" autocapitalize="characters" ref={noCorrection} maxlength={40}
+          required enterkeyhint="done" value={o.value} onInput={(e) => o.onInput(e.currentTarget.value)} />
+        : <input key="digits" id={id} name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength={7}
+          required enterkeyhint="done" value={o.value} onInput={(e) => o.onInput(e.currentTarget.value)} />}</div>
+      <Hint text={o.hint} />
+      {o.digitsOnly === true ? null
+        : <button class="linkish" type="button" data-use-backup="" onClick={() => { setBackup(!backup); o.onInput(''); }}>{backup ? say.account.usePhoneCode : say.account.useBackup}</button>}
+    </div>
+  );
+}
 
 /** The Gom ID: an identifier, not prose, so no capital letters, autocorrect or spellcheck. */
 export const IdField = (o: { value: string; enterkeyhint: 'next' | 'done'; onInput: (value: string) => void; hint?: string }) => (
@@ -160,6 +173,8 @@ export function Picker(o: { id: string; label: string; value: string; options: r
 }
 
 export interface QuestionProps {
+  /** Something to choose before the yes. */
+  children?: ComponentChildren;
   /** What it is, as a question. */
   title: string;
   /** The thing itself, shown: who or what this is about. */
@@ -190,6 +205,7 @@ export function Question(q: QuestionProps) {
       <h2 id="question-title">{q.title}</h2>
       <div class="question-thing" data-question-thing="">{q.thing}</div>
       <p id="question-effect" class="hint">{q.effect}</p>
+      {q.children}
       <button class={`btn ${q.danger ? 'danger' : ''}`} type="button" data-question-yes="" disabled={q.busy === true} onClick={q.onYes}>{q.act}</button>
       <button class="btn secondary" type="button" data-question-no="" onClick={q.onNo}>{q.stay ?? say.common.no}</button>
     </dialog>

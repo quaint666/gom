@@ -165,7 +165,8 @@ builder.Services.AddAuthorization(o =>
     o.DefaultPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser()
         .RequireAssertion(c => !c.User.HasClaim(x => x.Type == GomClaims.Standing)).Build();
     o.AddPolicy("SignedIn", p => p.RequireAuthenticatedUser());
-    o.AddPolicy("Owner", p => p.RequireAuthenticatedUser().RequireClaim(GomClaims.IsOwner, "true"));
+    // The owner's parts also wait for two-step sign-in: that account can reset anyone's password (OWN-11).
+    o.AddPolicy("Owner", p => p.RequireAuthenticatedUser().RequireClaim(GomClaims.IsOwner, "true").RequireClaim(GomClaims.TwoStep));
 });
 builder.Services.AddSingleton(sp => builder.Configuration.GetSection("Owner").Get<OwnerOptions>() ?? new OwnerOptions());
 builder.Services.AddSingleton<OwnerSeeder>();

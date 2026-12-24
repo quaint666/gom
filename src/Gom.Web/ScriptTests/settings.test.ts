@@ -219,7 +219,7 @@ describe('settings: the parts and their addresses', () => {
 
     const ownerRoot = document.createElement('div');
     document.body.append(ownerRoot);
-    mountSettings(ownerRoot, api({ me: vi.fn(async () => ok({ ...me, isOwner: true })) }), vi.fn(), undefined, undefined, fakeNav('/settings'));
+    mountSettings(ownerRoot, api({ me: vi.fn(async () => ok({ ...me, isOwner: true, twoStep: true })) }), vi.fn(), undefined, undefined, fakeNav('/settings'));
     await flush();
     expect([...ownerRoot.querySelectorAll('[data-section-link]')].map((a) => a.getAttribute('data-section-link')).slice(-6))
       .toEqual(['invites', 'requests', 'members', 'stickers', 'contact', 'storage']);
@@ -229,7 +229,7 @@ describe('settings: the parts and their addresses', () => {
   it("OWN-8: says under each owner part what is in it, and says it again after a change there", async () => {
     const requests = vi.fn(async () => ok({ open: true, requests: [{ gomId: 'bi', displayName: 'Bi', note: 'chào', requestedAt: '2026-12-01T09:00:00Z', refused: false }] }));
     const a = api({
-      me: vi.fn(async () => ok({ ...me, isOwner: true })),
+      me: vi.fn(async () => ok({ ...me, isOwner: true, twoStep: true })),
       invites: vi.fn(async () => ok([{ id: 'i1', createdAt: '2026-12-01T09:00:00Z', expiresAt: '2026-12-08T09:00:00Z', uses: 0, maxUses: 10, status: 'active', members: [] }])),
       members: vi.fn(async () => ok([{ gomId: 'boss', displayName: 'Boss', isOwner: true, disabled: false, createdAt: '2026-11-01T00:00:00Z' }])),
       signUpRequests: requests, allStickerPacks: vi.fn(async () => ok([])), contactMessages: vi.fn(async () => ok({ messages: [] })),
@@ -251,7 +251,7 @@ describe('settings: the parts and their addresses', () => {
   // no requirement: how the page redraws
   it("does not open the group chooser of the invites by itself when something on the page changes (after a revoke, say)", async () => {
     const a = api({
-      me: vi.fn(async () => ok({ ...me, isOwner: true })),
+      me: vi.fn(async () => ok({ ...me, isOwner: true, twoStep: true })),
       invites: vi.fn(async () => ok([{ id: 'i1', createdAt: '2026-12-01T09:00:00Z', expiresAt: '2026-12-08T09:00:00Z', uses: 0, maxUses: 10, status: 'active', members: [] }])),
       members: vi.fn(async () => ok([{ gomId: 'boss', displayName: 'Boss', isOwner: true, disabled: false, createdAt: '2026-11-01T00:00:00Z' }])),
       conversations: vi.fn(async () => ok([{ id: 'g1', kind: 'group', title: 'Nhà', role: 'leader' }])),
@@ -515,7 +515,7 @@ describe('settings: two-step sign-in', () => {
   });
 
   it('ACC-11: explains it while off, then shows the QR code (open) and the key in fours on a computer, and turns on with a code and the password', async () => {
-    const twoStepOn = vi.fn(async () => ok(undefined));
+    const twoStepOn = vi.fn(async () => ok({ backupCode: 'AAAABBBBCCCCDDDDEEEEFFF' }));
     mountSettings(root, api({ me: vi.fn(async () => ok({ ...me })), twoStepNew: vi.fn(async () => ok(key)), twoStepOn }), vi.fn(), undefined, undefined, fakeNav('/settings/account'));
     await flush();
     expect(card().dataset['twoStep']).toBe('off');

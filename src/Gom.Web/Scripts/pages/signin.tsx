@@ -3,6 +3,7 @@ import type { Api, Failure } from '../api.js';
 import { parseRecoveryKey } from '../keys/recovery.js';
 import { limits } from '../limits.js';
 import { say } from '../say.js';
+import { keepBackupCode } from '../settings/backup.js';
 import { useBusy, useOnce } from '../view/hooks.js';
 import { mountView } from '../view/mount.js';
 import { Brand, CodeField, ErrorBox, Gate, IdField, LanguageChoice, PasswordField } from '../view/ui.js';
@@ -43,6 +44,8 @@ function SignIn({ api, go, next }: { api: Api; go: (path: string) => void; next:
     if (!start()) return;
     setError(null); setNotPassword(false);
     const result = asking ? await api.signIn(gomId, password, code) : await api.signIn(gomId, password);
+    // The backup code was used: the one that replaces it is shown in Settings, before anywhere else.
+    if (result.ok && result.data?.backupCode) { keepBackupCode(result.data.backupCode); go('/settings/account'); return; }
     if (result.ok) { go(safeNext(next)); return; }
     stop();
     if (result.error === 'code_required') { setAsking(true); setError(null); return; }

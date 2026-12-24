@@ -195,6 +195,7 @@ describe('members', () => {
     await flush();
     await tap('[data-row-more="member:an"]');
     await tap('[data-reset]');
+    await tap('[data-question-yes]');
     expect(hasError()).toBe(true);
     expect(root.querySelector('[data-link]')).toBeNull();
   });

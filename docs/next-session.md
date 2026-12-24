@@ -174,8 +174,6 @@ small harmless limits, and the trim notice's reload.
 - Sound sent before 1.2.0 stays a download: its type was stored as "file" when it came.
 - Disappearing messages cannot reach notifications already shown on a phone, screenshots or forwarded copies (the panel
   says so). A message is deleted by the server within 30 s of its time; open pages take it away at its time themselves.
-- Two-step sign-in has no backup codes (H): a lost phone needs the owner's reset link, or the server command for the
-  owner. The key is stored sealed under `TwoStep__EncryptionKey` (1.8).
 - A search for a word of one or two letters still reads the whole conversation: the index works on three letters at a
   time. A jump back reaches at most 2,000 messages, the picture viewer 1,000 messages with pictures; past that the
   message is not shown.

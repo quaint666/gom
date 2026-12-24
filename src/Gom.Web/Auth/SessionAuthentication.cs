@@ -16,6 +16,8 @@ public static class GomClaims
     public const string DisplayName = "displayname";
     public const string IsOwner = "isowner";
     public const string ReadReceipts = "receipts";
+    /// <summary>Present when two-step sign-in is on; the owner's parts need it.</summary>
+    public const string TwoStep = "twostep";
     /// <summary>Only on a request to join: "pending" or "refused". Such a session may use only what the "SignedIn" policy allows.</summary>
     public const string Standing = "standing";
     public const string Pending = "pending", Refused = "refused";
@@ -65,6 +67,7 @@ public sealed class SessionAuthenticationHandler(
             new Claim(GomClaims.IsOwner, found.User.IsOwner ? "true" : "false"),
             new Claim(GomClaims.ReadReceipts, found.User.ShareReadReceipts ? "true" : "false"),
         ], GomClaims.Scheme);
+        if (found.User.TwoStepKey is not null) identity.AddClaim(new Claim(GomClaims.TwoStep, "true"));
         if (found.User.RequestedAt is not null)
             identity.AddClaim(new Claim(GomClaims.Standing, found.User.RefusedAt is null ? GomClaims.Pending : GomClaims.Refused));
         return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), GomClaims.Scheme));
@@ -75,6 +78,8 @@ public sealed class SessionAuthenticationHandler(
     {
         Response.StatusCode = StatusCodes.Status403Forbidden;
         if (Context.User.HasClaim(c => c.Type == GomClaims.Standing)) await Response.WriteAsJsonAsync(new { error = "pending_approval" });
+        else if (Context.User.HasClaim(GomClaims.IsOwner, "true") && !Context.User.HasClaim(c => c.Type == GomClaims.TwoStep))
+            await Response.WriteAsJsonAsync(new { error = "two_step_required" });
     }
 
     private static DateTimeOffset Min(DateTimeOffset a, DateTimeOffset b) => a < b ? a : b;

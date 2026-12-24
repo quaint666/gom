@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Api } from '../Scripts/api.js';
 import { mountAdd } from '../Scripts/pages/add.js';
 import { mountJoin } from '../Scripts/pages/join.js';
 import { mountNewGroup } from '../Scripts/pages/newgroup.js';
@@ -482,3 +483,33 @@ describe('making a group', () => {
   });
 });
 
+
+describe('the backup code at the doors', () => {
+  const code = 'AAAABBBBCCCCDDDDEEEEFFF';
+  beforeEach(() => sessionStorage.clear());
+
+  it('ACC-29: the code step swaps to a field for it; what it is replaced with is kept for Settings, where the person lands', async () => {
+    const signIn = vi.fn().mockResolvedValueOnce(fail('code_required', 401)).mockResolvedValueOnce(ok({ backupCode: code }));
+    const go = vi.fn();
+    mountSignIn(root, { signIn, signUpOpen: vi.fn(async () => ok({ open: false })) } as unknown as Api, go, '/c/abc');
+    await flush();
+    fill(root, '[name="gomId"]', 'mom'); fill(root, '[name="password"]', 'secret one');
+    submit(root); await flush();
+    root.querySelector<HTMLButtonElement>('[data-use-backup]')!.click(); await flush();
+    expect(root.querySelector('#code')!.getAttribute('inputmode')).toBeNull();
+    fill(root, '#code', 'AAAA-BBBB');
+    submit(root); await flush();
+    expect(signIn).toHaveBeenLastCalledWith('mom', 'secret one', 'AAAA-BBBB');
+    expect(go).toHaveBeenCalledWith('/settings/account');
+    expect(sessionStorage.getItem('gom.backup-code')).toBe(code);
+  });
+
+  it('ACC-23: a reset that keeps two-step asks for a code and sends it', async () => {
+    const reset = vi.fn(async () => ok({}));
+    mountReset(root, { peekReset: vi.fn(async () => ok({ gomId: 'mom', twoStep: true })), reset } as unknown as Api, vi.fn(), 'TOK');
+    await flush();
+    fill(root, 'input[autocomplete="new-password"]', 'new password 22'); fill(root, '#code', '123456');
+    submit(root); await flush();
+    expect(reset).toHaveBeenCalledWith('TOK', 'new password 22', '123456');
+  });
+});

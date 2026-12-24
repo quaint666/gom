@@ -17,7 +17,7 @@ const SERVER_CODE_LIST = [
   'invalid_note', 'sign_up_closed', 'sign_up_full', 'pending_approval', 'not_a_request', 'invalid_language', 'invalid_palette', 'invalid_pattern',
   'update_required', 'invalid_contact', 'contact_full', 'pack_full', 'too_many_packs',
   'cannot_take_calls', 'in_call', 'call_waiting', 'too_many_calls', 'call_ended', 'call_answered', 'not_in_call', 'invalid_call', 'invalid_sdp', 'no_video', 'screen_taken', 'no_screen',
-  'unsupported_version', 'code_required', 'invalid_code', 'two_step_on', 'invalid_key_data', 'keys_exist', 'no_keys', 'keys_changed', 'device_removed', 'backup_changed', 'server',
+  'unsupported_version', 'code_required', 'invalid_code', 'two_step_on', 'two_step_off', 'two_step_required', 'invalid_key_data', 'keys_exist', 'no_keys', 'keys_changed', 'device_removed', 'backup_changed', 'server',
 ] as const;
 
 /** A server's code, or what the page says when there is none: no session, refused, no network, a server fault, anything else. */
@@ -45,6 +45,8 @@ export interface JoinRequest { gomId: string; displayName: string; note: string;
 /** A message to the owner from the privacy page's form. */
 export interface ContactMessage { id: string; body: string; replyTo: string | null; createdAt: string }
 export interface SignUpBody { gomId: string; password: string; displayName: string; note: string }
+/** A new backup code, shown once. */
+export interface NewBackupCode { backupCode: string }
 export interface SessionInfo { id: string; deviceLabel: string; createdAt: string; lastSeenAt: string; current: boolean }
 /** A link the owner gives out. It works for `maxUses` people (any number when null) until it expires or is revoked. */
 export interface Invite {
@@ -177,7 +179,8 @@ export interface GroupMember {
 export interface Api {
   me(): Promise<Result<User>>;
   /** With two-step sign-in on, the first try answers `code_required`; the same again with the code signs in. */
-  signIn(gomId: string, password: string, code?: string): Promise<Result<User>>;
+  /** `code` may be the backup code; then `backupCode` is the one that replaces it, to be shown. */
+  signIn(gomId: string, password: string, code?: string): Promise<Result<User & { backupCode?: string | null }>>;
   signOut(): Promise<Result<void>>;
   /** This person's keys as the server holds them (docs/encryption.md); 404 while encryption is off. */
   keys(device?: string): Promise<Result<ServerKeys>>;
@@ -188,8 +191,8 @@ export interface Api {
   peekInvite(token: string): Promise<Result<{ invitedBy: string }>>;
   /** The new account; `group`: the group the invite put them in, if any. */
   join(token: string, body: JoinBody): Promise<Result<User & { group?: string | null }>>;
-  peekReset(token: string): Promise<Result<{ gomId: string; displayName: string }>>;
-  reset(token: string, password: string): Promise<Result<User>>;
+  peekReset(token: string): Promise<Result<{ gomId: string; displayName: string; twoStep?: boolean }>>;
+  reset(token: string, password: string, code?: string): Promise<Result<User & { backupCode?: string | null }>>;
   sessions(): Promise<Result<SessionInfo[]>>;
   endSession(id: string, password: string): Promise<Result<void>>;
   /** `days` 1 to 30 and `uses` 1 to 100 (0 for any number); without them the server's defaults. */
@@ -220,13 +223,15 @@ export interface Api {
   /** Messages sent before `before`, in `where` ('all', 'direct' or a group's id). */
   trimMessagesPreview(rule: MessageTrimRule): Promise<Result<MessageTrimResult>>;
   trimMessages(rule: MessageTrimRule, confirm: string): Promise<Result<MessageTrimResult>>;
-  resetLink(gomId: string): Promise<Result<Issued>>;
+  /** `turnOffTwoStep`: for someone who lost both the phone and the backup code. */
+  resetLink(gomId: string, turnOffTwoStep: boolean): Promise<Result<Issued>>;
   setNickname(displayName: string): Promise<Result<User>>;
   /** `code` is the 6-digit one, needed with two-step sign-in on. */
-  changePassword(current: string, password: string, code?: string): Promise<Result<void>>;
+  changePassword(current: string, password: string, code?: string): Promise<Result<NewBackupCode | void>>;
   /** A new key for an authenticator app (typed in, opened, or as a QR code); nothing is kept until twoStepOn. */
   twoStepNew(): Promise<Result<TwoStepKey>>;
-  twoStepOn(key: string, code: string, password: string): Promise<Result<void>>;
+  twoStepOn(key: string, code: string, password: string): Promise<Result<NewBackupCode>>;
+  newBackupCode(code: string, password: string): Promise<Result<NewBackupCode>>;
   twoStepOff(code: string, password: string): Promise<Result<void>>;
   /** Lets devices that never signed in try the password again, after too many wrong tries closed it. */
   reopenSignIn(password: string): Promise<Result<void>>;
@@ -485,7 +490,7 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     peekInvite: (token) => call('GET', `/api/join/${enc(token)}`),
     join: (token, body) => call('POST', `/api/join/${enc(token)}`, body),
     peekReset: (token) => call('GET', `/api/reset/${enc(token)}`),
-    reset: (token, password) => call('POST', `/api/reset/${enc(token)}`, { password }),
+    reset: (token, password, code) => call('POST', `/api/reset/${enc(token)}`, { password, code }),
     sessions: () => call('GET', '/api/sessions'),
     endSession: (id, password) => call('DELETE', `/api/sessions/${enc(id)}`, { password }),
     createInvite: (options) => call('POST', '/api/invites', options),
@@ -509,12 +514,13 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     trimFiles: (rule, confirm) => call('POST', '/api/owner/trim/files', { ...rule, confirm }, SLOW_REQUEST_TIMEOUT_MS),
     trimMessagesPreview: (rule) => call('POST', '/api/owner/trim/messages/preview', rule),
     trimMessages: (rule, confirm) => call('POST', '/api/owner/trim/messages', { ...rule, confirm }, SLOW_REQUEST_TIMEOUT_MS),
-    resetLink: (gomId) => call('POST', `/api/users/${enc(gomId)}/reset-link`),
+    resetLink: (gomId, turnOffTwoStep) => call('POST', `/api/users/${enc(gomId)}/reset-link`, { turnOffTwoStep }),
     setNickname: (displayName) => call('PATCH', '/api/me', { displayName }),
     changePassword: (current, password, code) => call('PUT', '/api/me/password', { current, password, code }),
     twoStepNew: () => call('GET', '/api/me/two-step/new'),
     twoStepOn: (key, code, password) => call('PUT', '/api/me/two-step', { key, code, password }),
     twoStepOff: (code, password) => call('POST', '/api/me/two-step/off', { code, password }),
+    newBackupCode: (code, password) => call('POST', '/api/me/two-step/backup-code', { code, password }),
     reopenSignIn: (password) => call('POST', '/api/me/sign-in/reopen', { password }),
     deleteAccount: (gomId, password) => call('DELETE', '/api/me', { gomId, password }),
     setAvatar: (picture, crop) => call('PUT', `/api/me/avatar${cropQuery(crop)}`, picture),

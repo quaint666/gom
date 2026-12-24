@@ -145,9 +145,28 @@ describe('owner page', () => {
     await flush();
     root.querySelector<HTMLButtonElement>('[data-row-actions] button[data-reset]')!.click();
     await flush();
-    expect(a.resetLink).toHaveBeenCalledWith('minh');
+    expect(a.resetLink).not.toHaveBeenCalled();
+    expect(root.querySelector<HTMLInputElement>('[data-reset-two-step]')!.checked).toBe(false);
+    root.querySelector<HTMLButtonElement>('[data-question-yes]')!.click();
+    await flush();
+    expect(a.resetLink).toHaveBeenCalledWith('minh', false);
     expect(root.querySelector<HTMLInputElement>('input[data-link]')!.value).toBe('https://gom.test/reset/RT');
     expect(text(root)).toContain('24 giờ');
+  });
+
+  it('ACC-11: a reset link turns two-step off only when the owner ticks it', async () => {
+    const a = api({ resetLink: vi.fn(async () => ok({ token: 'RT', path: '/reset/RT', expiresAt: '2026-12-02T09:00:00Z' })) });
+    mountOwner(root, a, vi.fn(), 'https://gom.test', 'members');
+    await flush();
+    root.querySelector<HTMLButtonElement>('[data-member="minh"] button[data-row-more]')!.click();
+    await flush();
+    root.querySelector<HTMLButtonElement>('[data-row-actions] button[data-reset]')!.click();
+    await flush();
+    root.querySelector<HTMLInputElement>('[data-reset-two-step]')!.click();
+    await flush();
+    root.querySelector<HTMLButtonElement>('[data-question-yes]')!.click();
+    await flush();
+    expect(a.resetLink).toHaveBeenCalledWith('minh', true);
   });
 
   it('UX-4: shows a failure in words', async () => {

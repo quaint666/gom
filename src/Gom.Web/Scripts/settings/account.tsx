@@ -8,6 +8,7 @@ import { noSpellcheck as noSpelling } from '../view/attrs.js';
 import { CodeField, ErrorBox, PasswordField } from '../view/ui.js';
 import { useSettings } from './context.js';
 import { loadLists } from './store.js';
+import { BackupCodeCard, takeBackupCode } from './backup.js';
 
 type Shown = { shown: boolean; toggleShown: () => void };
 
@@ -77,7 +78,7 @@ function SignInClosedCard({ u, shown, toggleShown }: { u: User; shown: boolean; 
 }
 
 /** Two-step sign-in (Settings › Account): what it is and a button to start; the key to add; or, when on, the way to turn it off. */
-function TwoStepCard({ u, shown, toggleShown }: { u: User; shown: boolean; toggleShown: () => void }) {
+function TwoStepCard({ u, shown, toggleShown, backup, setBackup }: { u: User; shown: boolean; toggleShown: () => void; backup: string | null; setBackup: (code: string | null) => void }) {
   const { api, store, busy, start, stop } = useSettings();
   const [key, setKey] = useState<TwoStepKey | null>(null);
   const [code, setCode] = useState('');
@@ -87,9 +88,9 @@ function TwoStepCard({ u, shown, toggleShown }: { u: User; shown: boolean; toggl
   /** On a phone the authenticator app is on the same device: it opens first, and the QR code (for another phone) is folded away. */
   const phone = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
-  const fields = (
+  const fields = (digitsOnly: boolean) => (
     <>
-      <CodeField value={code} onInput={setCode} />
+      <CodeField value={code} onInput={setCode} digitsOnly={digitsOnly} />
       <input class="sr-only" name="username" type="text" autocomplete="username" readOnly tabindex={-1} aria-hidden="true" value={u.gomId} />
       <PasswordField label={say.account.password} name="two-step-password" autocomplete="current-password" value={password} shown={shown}
         onInput={setPassword} onToggle={toggleShown} />
@@ -111,7 +112,7 @@ function TwoStepCard({ u, shown, toggleShown }: { u: User; shown: boolean; toggl
     const result = await api.twoStepOn(key.key, code, password);
     stop(); setCode('');
     if (!result.ok) { setError(result); return; }
-    store.user.value = { ...store.user.value!, twoStep: true }; setKey(null); setPassword(''); setStatus(say.settings.twoStepNowOn);
+    store.user.value = { ...store.user.value!, twoStep: true }; setKey(null); setPassword(''); setStatus(say.settings.twoStepNowOn); setBackup(result.data.backupCode);
     await loadLists(api, store);
   }
 
@@ -122,18 +123,29 @@ function TwoStepCard({ u, shown, toggleShown }: { u: User; shown: boolean; toggl
     const result = await api.twoStepOff(code, password);
     stop(); setCode('');
     if (!result.ok) { setError(result); return; }
-    store.user.value = { ...store.user.value!, twoStep: false }; setPassword(''); setStatus(say.settings.twoStepNowOff);
+    store.user.value = { ...store.user.value!, twoStep: false }; setBackup(null); setPassword(''); setStatus(say.settings.twoStepNowOff);
     await loadLists(api, store);
+  }
+
+  async function makeBackup(): Promise<void> {
+    if (!start()) return;
+    setError(null); setStatus('');
+    const result = await api.newBackupCode(code, password);
+    stop(); setCode('');
+    if (!result.ok) { setError(result); return; }
+    setPassword(''); setBackup(result.data.backupCode);
   }
 
   return (
     <>
       <h2 class="section">{say.settings.twoStep}</h2>
+      {backup === null ? null : <BackupCodeCard code={backup} done={() => setBackup(null)} />}
       {u.twoStep === true ? (
         <form key="on" class="card" data-two-step="on" onSubmit={(e) => void turnOff(e)}>
           <ErrorBox failure={error} />
           <p class="hint">{say.settings.twoStepOnNote} {say.settings.othersSignedOut}</p>
-          {fields}
+          {fields(false)}
+          <button class="btn secondary" type="button" data-new-backup="" disabled={busy} onClick={() => void makeBackup()}>{say.settings.newBackup}</button>
           <button class="btn secondary danger-text" type="submit" disabled={busy}>{say.settings.twoStepTurnOff}</button>
           <p class="hint" role="status" data-two-step-status="">{status}</p>
         </form>)
@@ -155,7 +167,7 @@ function TwoStepCard({ u, shown, toggleShown }: { u: User; shown: boolean; toggl
           </details>
           <p class="key"><small>{say.settings.twoStepKey}</small> <code data-two-step-key="">{key.key.replace(/(.{4})/g, '$1 ').trim()}</code></p>
           <p class="hint">{say.settings.twoStepConfirm} {say.settings.othersSignedOut}</p>
-          {fields}
+          {fields(true)}
           <button class="btn" type="submit" disabled={busy}>{say.settings.twoStepTurnOn}</button>
           <button class="btn secondary" type="button" data-two-step-cancel="" onClick={() => { setKey(null); setError(null); setCode(''); setPassword(''); }}>{say.common.cancel}</button>
         </form>)}
@@ -207,6 +219,7 @@ export function AccountPart({ u }: { u: User }) {
   const [shown, setShown] = useState(false);
   const [status, setStatus] = useState('');
   const [ending, setEnding] = useState<string | null>(null);
+  const [backup, setBackup] = useState(takeBackupCode);
   const toggleShown = () => setShown((on) => !on);
 
   async function savePassword(event: Event): Promise<void> {
@@ -216,6 +229,7 @@ export function AccountPart({ u }: { u: User }) {
     const result = u.twoStep === true ? await api.changePassword(current, next, code) : await api.changePassword(current, next);
     stop(); setCode('');
     if (!result.ok) { store.error.value = result; return; }
+    if (result.data) setBackup(result.data.backupCode);
     setCurrent(''); setNext(''); setStatus(say.settings.passwordChanged);
     await loadLists(api, store);
   }
@@ -235,7 +249,7 @@ export function AccountPart({ u }: { u: User }) {
       </form>
       <h2 class="section">{say.settings.devices}</h2>
       <ul class="list">{store.sessions.value.map((s) => <SessionRow key={s.id} u={u} s={s} open={ending === s.id} setOpen={setEnding} shown={shown} toggleShown={toggleShown} />)}</ul>
-      <TwoStepCard u={u} shown={shown} toggleShown={toggleShown} />
+      <TwoStepCard u={u} shown={shown} toggleShown={toggleShown} backup={backup} setBackup={setBackup} />
       {u.isOwner ? null : <DeleteCard u={u} shown={shown} toggleShown={toggleShown} />}
     </>
   );

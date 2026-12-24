@@ -11,7 +11,8 @@ namespace Gom.Web.Auth;
 public static class LinkEndpoints
 {
     public sealed record JoinRequest(string? GomId, string? Password, string? DisplayName);
-    public sealed record ResetRequest(string? Password);
+    public sealed record ResetRequest(string? Password, string? Code = null);
+    public sealed record ResetLinkRequest(bool TurnOffTwoStep = false);
 
     public static void MapLinks(this IEndpointRouteBuilder app)
     {
@@ -130,7 +131,7 @@ public static class LinkEndpoints
             .Select(u => new { gomId = u.GomId, displayName = u.DisplayName, isOwner = u.IsOwner, disabled = u.DisabledAt != null, deleted = u.DeletedAt != null, createdAt = u.CreatedAt })
             .ToListAsync(ct));
 
-    private static async Task<IResult> CreateReset(string gomId, HttpContext http, GomDbContext db, TimeProvider clock, IOptions<AuthOptions> options, CancellationToken ct)
+    private static async Task<IResult> CreateReset(string gomId, ResetLinkRequest? request, HttpContext http, GomDbContext db, TimeProvider clock, IOptions<AuthOptions> options, CancellationToken ct)
     {
         var id = gomId.Trim().ToLowerInvariant();
         var target = await db.Users.Usable().Where(u => u.GomId == id).Select(u => new { u.Id }).SingleOrDefaultAsync(ct);
@@ -146,6 +147,7 @@ public static class LinkEndpoints
         {
             Id = Guid.NewGuid(), Kind = LinkKind.Reset, TokenHash = issued.Hash, CreatedBy = GomClaims.User(http.User),
             TargetUserId = target.Id, CreatedAt = now, ExpiresAt = now.AddHours(options.Value.ResetHours),
+            TurnsOffTwoStep = request?.TurnOffTwoStep == true,
         };
         db.Links.Add(link);
         await db.SaveChangesAsync(ct);
@@ -226,37 +228,57 @@ public static class LinkEndpoints
 
     private static IQueryable<ResetTarget> FindReset(GomDbContext db, string token, DateTimeOffset now) =>
         Live(db, token, LinkKind.Reset, now)
-            .Join(db.Users.Unlocked(), l => l.TargetUserId, u => u.Id, (l, u) => new ResetTarget(l.Id, u.Id, u.GomId, u.DisplayName));
+            .Join(db.Users.Unlocked(), l => l.TargetUserId, u => u.Id, (l, u) => new ResetTarget(l.Id, u.Id, u.GomId, u.DisplayName, u.TwoStepKey != null && !l.TurnsOffTwoStep));
 
-    private sealed record ResetTarget(Guid LinkId, Guid UserId, string GomId, string DisplayName);
+    /// <param name="KeepsTwoStep">Two-step is on and this link leaves it on: saving the password then takes a code too.</param>
+    private sealed record ResetTarget(Guid LinkId, Guid UserId, string GomId, string DisplayName, bool KeepsTwoStep);
 
     private static async Task<IResult> PeekReset(string token, GomDbContext db, TimeProvider clock, CancellationToken ct)
     {
         var found = await FindReset(db, token, clock.GetUtcNow()).SingleOrDefaultAsync(ct);
-        return found is null ? InvalidLink() : Results.Ok(new { gomId = found.GomId, displayName = found.DisplayName });
+        return found is null ? InvalidLink() : Results.Ok(new { gomId = found.GomId, displayName = found.DisplayName, twoStep = found.KeepsTwoStep });
     }
 
     private static async Task<IResult> Reset(string token, ResetRequest request, HttpContext http, GomDbContext db, PasswordService passwords,
-        HashLimiter limiter, SignInThrottle throttle, ConnectionRegistry sockets, TimeProvider clock, IOptions<AuthOptions> options, CancellationToken ct)
+        HashLimiter limiter, SignInThrottle throttle, ConnectionRegistry sockets, TwoStepKeys keys, TimeProvider clock, IOptions<AuthOptions> options,
+        CancellationToken ct)
     {
         var now = clock.GetUtcNow();
         var found = await FindReset(db, token, now).SingleOrDefaultAsync(ct);
         if (found is null) return InvalidLink();
 
         if (request.Password is null) return Results.BadRequest(new { error = "missing_fields" });
-        var problem = PasswordPolicy.Check(request.Password, found.GomId, twoStep: false);
+        var problem = PasswordPolicy.Check(request.Password, found.GomId, twoStep: found.KeepsTwoStep);
         if (problem != PasswordProblem.None) return Rejected(problem);
 
         var password = request.Password;
         var hash = await limiter.RunAsync(() => (Hash: passwords.Hash(password), Ok: true));
         if (hash is null) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
 
+        // Two-step stays on, so a code is asked, counted per link: wrong ones at sign-in must not close this way back in (ACC-6).
+        SignInAttempts.Attempt? attempt = null;
+        if (found.KeepsTwoStep)
+        {
+            if (string.IsNullOrWhiteSpace(request.Code)) return Results.BadRequest(new { error = "code_required" });
+            var (refused, begun) = await SignInAttempts.Begin(http, db, throttle, clock, found.GomId, "reset:" + found.LinkId, ct);
+            if (refused is not null) return refused;
+            attempt = begun;
+        }
+
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         if (await Consume(db, found.LinkId, found.UserId, now, ct) == 0) return InvalidLink();
 
-        // The owner's link is also the way back in for someone who lost the phone with their codes: two-step sign-in goes off (H).
-        await db.Users.Where(u => u.Id == found.UserId).ExecuteUpdateAsync(s => s.SetProperty(u => u.PasswordHash, hash.Value.Hash)
-            .SetProperty(u => u.TwoStepKey, (byte[]?)null).SetProperty(u => u.TwoStepLastStep, 0L), ct);
+        string? backup = null;
+        if (attempt is not null)
+        {
+            var taken = await TwoStepEndpoints.Take(db, keys, found.UserId, request.Code, now, ct);
+            if (!taken.Ok) return Results.BadRequest(new { error = "invalid_code" });   // nothing is committed: the link stays unused
+            backup = taken.NextBackup;
+        }
+        await db.Users.Where(u => u.Id == found.UserId).ExecuteUpdateAsync(s => s.SetProperty(u => u.PasswordHash, hash.Value.Hash), ct);
+        if (!found.KeepsTwoStep)   // the owner chose so, for someone who lost the phone and the backup code; or it was never on
+            await db.Users.Where(u => u.Id == found.UserId).ExecuteUpdateAsync(s => s.SetProperty(u => u.TwoStepKey, (byte[]?)null)
+                .SetProperty(u => u.TwoStepLastStep, 0L).SetProperty(u => u.TwoStepBackupHash, (byte[]?)null), ct);
         // Whoever held the old password, on whatever device, is signed out.
         await db.Sessions.Where(s => s.UserId == found.UserId && s.RevokedAt == null).ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, now), ct);
         var started = NewSession.Start(http, db, found.UserId, now, options.Value);
@@ -272,6 +294,6 @@ public static class LinkEndpoints
         await DeviceCookie.Remember(http, db, found.UserId, now, ct);
         SessionCookie.Set(http.Response, started.Token, started.Expires);
         var isOwner = await db.Users.Where(u => u.Id == found.UserId).Select(u => u.IsOwner).SingleAsync(ct);
-        return Results.Ok(new { id = found.UserId, gomId = found.GomId, displayName = found.DisplayName, isOwner });
+        return Results.Ok(new { id = found.UserId, gomId = found.GomId, displayName = found.DisplayName, isOwner, backupCode = backup });
     }
 }

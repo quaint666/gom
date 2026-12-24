@@ -47,6 +47,8 @@ public class User
     public byte[]? TwoStepKey { get; set; }
     /// <summary>The 30-second step of the last code taken, so a code is never taken twice.</summary>
     public long TwoStepLastStep { get; set; }
+    /// <summary>SHA-256 of the one backup code (<see cref="Auth.BackupCode"/>); null when there is none.</summary>
+    public byte[]? TwoStepBackupHash { get; set; }
 }
 
 /// <summary>The site's own switches, changed by the owner while it runs: one row.</summary>
@@ -101,6 +103,8 @@ public class OneTimeLink
     public int Uses { get; set; }
     /// <summary>For an invite: a group of the owner's that whoever joins through it is added to (null: none). Cleared when the group goes.</summary>
     public Guid? GroupId { get; set; }
+    /// <summary>For a reset link: whether using it also turns two-step sign-in off (the owner's choice when making it).</summary>
+    public bool TurnsOffTwoStep { get; set; }
 }
 
 /// <summary>Who joined through which invite, and when.</summary>

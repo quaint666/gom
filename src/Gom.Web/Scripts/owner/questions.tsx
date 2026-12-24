@@ -32,7 +32,7 @@ export function OwnerMenu() {
       {m.disabled
         ? <MenuItem attr="enable" icon={icons.unlock()} label={say.owner.enable} run={pick(() => void d.setDisabled(id, false))} />
         : <>
-          <MenuItem attr="reset" icon={icons.key()} label={say.owner.makeReset} run={pick(() => void d.makeReset(id))} />
+          <MenuItem attr="reset" icon={icons.key()} label={say.owner.makeReset} run={pick(() => { store.asking.value = { kind: 'reset', id, busy: false }; })} />
           <MenuItem attr="disable" icon={icons.lock()} label={say.owner.disable} danger run={pick(() => { store.asking.value = { kind: 'lock', id, busy: false }; })} />
         </>}
     </RowMenu>
@@ -51,6 +51,19 @@ export function Questions() {
     if (m === undefined) return null;
     return <Question title={say.owner.lockQ} thing={<><b>{m.displayName}</b><small>@{m.gomId}</small></>} effect={say.owner.lockEffect} act={say.owner.lockAct} danger busy={a.busy}
       onYes={yes(() => d.setDisabled(a.id, true))} onNo={no} />;
+  }
+  if (a.kind === 'reset') {
+    const m = store.members.value.find((x) => x.gomId === a.id);
+    if (m === undefined) return null;
+    const off = a.turnOffTwoStep === true;
+    return (
+      <Question title={say.owner.resetQ} thing={<><b>{m.displayName}</b><small>@{m.gomId}</small></>} effect={say.owner.resetEffect} act={say.owner.resetAct} busy={a.busy}
+        onYes={yes(() => d.makeReset(a.id, off))} onNo={no}>
+        <div class="pick"><input type="checkbox" id="reset-two-step" data-reset-two-step="" checked={off}
+          onChange={(e) => { store.asking.value = { ...a, turnOffTwoStep: e.currentTarget.checked }; }} />
+          <label for="reset-two-step">{say.owner.resetTurnOff}</label></div>
+      </Question>
+    );
   }
   if (a.kind === 'revoke') {
     const i = store.invites.value.find((x) => x.id === a.id);

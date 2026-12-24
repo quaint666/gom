@@ -51,6 +51,8 @@ public static class AccountDeletion
                 .SetProperty(u => u.DisabledAt, u => u.DisabledAt ?? (DateTimeOffset?)now)
                 .SetProperty(u => u.DisplayName, DeletedName)
                 .SetProperty(u => u.PasswordHash, "")
+                .SetProperty(u => u.TwoStepKey, (byte[]?)null)
+                .SetProperty(u => u.TwoStepBackupHash, (byte[]?)null)
                 .SetProperty(u => u.AvatarId, (Guid?)null)
                 .SetProperty(u => u.CoverId, (Guid?)null)
                 .SetProperty(u => u.About, (string?)null), ct);

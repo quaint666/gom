@@ -97,11 +97,13 @@ public static class AuthEndpoints
             return Results.Json(new { error = "invalid_credentials" }, statusCode: StatusCodes.Status401Unauthorized);
 
         // Two-step sign-in: the right password asks for the code (not a failed try); a wrong code stays counted, as a wrong password does.
-        if (user.TwoStepKey is { } stored)
+        string? backup = null;
+        if (user.TwoStepKey is not null)
         {
             if (string.IsNullOrWhiteSpace(request.Code)) { await attempt.Undo(ct); return Results.Json(new { error = "code_required" }, statusCode: StatusCodes.Status401Unauthorized); }
-            if (keys.Open(stored, user.Id) is not { } key || !await TwoStepEndpoints.Use(db, user.Id, key, user.TwoStepLastStep, request.Code, clock.GetUtcNow(), ct))
-                return Results.Json(new { error = "invalid_code" }, statusCode: StatusCodes.Status401Unauthorized);
+            var taken = await TwoStepEndpoints.Take(db, keys, user.Id, request.Code, clock.GetUtcNow(), ct);
+            if (!taken.Ok) return Results.Json(new { error = "invalid_code" }, statusCode: StatusCodes.Status401Unauthorized);
+            backup = taken.NextBackup;
         }
 
         await attempt.Succeeded(ct);
@@ -120,7 +122,7 @@ public static class AuthEndpoints
         await DeviceCookie.Remember(http, db, user.Id, now, ct);
 
         SessionCookie.Set(http.Response, started.Token, started.Expires);
-        return Results.Ok(new { id = user.Id, gomId = user.GomId, displayName = user.DisplayName, isOwner = user.IsOwner });
+        return Results.Ok(new { id = user.Id, gomId = user.GomId, displayName = user.DisplayName, isOwner = user.IsOwner, backupCode = backup });
     }
 
     private static async Task<IResult> SignOut(HttpContext http, GomDbContext db, TimeProvider clock, ConnectionRegistry sockets, CancellationToken ct)

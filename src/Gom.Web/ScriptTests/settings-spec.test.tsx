@@ -105,7 +105,7 @@ describe('opening a part', () => {
   });
 
   it('OWN-8: an owner at an owner\'s part stays there, and the counts under the rows are asked for; a member\'s are not', async () => {
-    const owner = { ...me, isOwner: true };
+    const owner = { ...me, isOwner: true, twoStep: true };
     const a = mount('/settings/invites', { me: vi.fn(async () => ok(owner)), invites: vi.fn(async () => ok([])), members: vi.fn(async () => ok([])) });
     await flush();
     expect(a.nav.replaced).toEqual([]);
@@ -129,7 +129,7 @@ describe('opening a part', () => {
   });
 
   it('OWN-8: the owner\'s sticker part is opened in place, and the pack asked for is the one in the address', async () => {
-    const owner = { ...me, isOwner: true };
+    const owner = { ...me, isOwner: true, twoStep: true };
     history.replaceState(null, '', '/settings/mystickers?pack=p7');
     const a = mount('/settings/mystickers', { me: vi.fn(async () => ok(owner)), stickerPacks: vi.fn(async () => ok([{ id: 'p7', name: 'Bộ 7', mine: true, stickers: [] }])) });
     await flush();
@@ -163,7 +163,7 @@ describe('what the menu says under each part', () => {
   });
 
   it('SET-1: the storage row has its own words, and the appearance row names the scheme and the language', async () => {
-    mount('/settings', { me: vi.fn(async () => ok({ ...me, isOwner: true })), invites: vi.fn(async () => ok([])), members: vi.fn(async () => ok([])) });
+    mount('/settings', { me: vi.fn(async () => ok({ ...me, isOwner: true, twoStep: true })), invites: vi.fn(async () => ok([])), members: vi.fn(async () => ok([])) });
     await flush();
     expect(row('storage')).toContain(say.settings.storageSummary);
     expect(row('appearance')).toContain('Tiếng Việt');
@@ -268,7 +268,7 @@ describe('two-step sign-in', () => {
   const key = { key: 'ABCDEFGHIJKLMNOP', uri: 'otpauth://x', qr: '<svg></svg>' };
 
   it('ACC-10: turning two-step on lists the devices again, since the others were signed out', async () => {
-    const a = mount('/settings/account', { twoStepNew: vi.fn(async () => ok(key)), twoStepOn: vi.fn(async () => ok(undefined)) });
+    const a = mount('/settings/account', { twoStepNew: vi.fn(async () => ok(key)), twoStepOn: vi.fn(async () => ok({ backupCode: 'AAAABBBBCCCCDDDDEEEEFFF' })) });
     await flush();
     await tap('[data-two-step-start]');
     const before = a.api.sessions.mock.calls.length;
@@ -288,7 +288,7 @@ describe('two-step sign-in', () => {
 
   it('ACC-11: a key that could not be made says why; one made shows in groups of four, and turning on sends the key, code and password', async () => {
     const twoStepNew = vi.fn().mockResolvedValueOnce(fail('server', 500)).mockResolvedValueOnce(ok(key));
-    const twoStepOn = vi.fn().mockResolvedValueOnce(fail('invalid_code', 400)).mockResolvedValueOnce(ok(undefined));
+    const twoStepOn = vi.fn().mockResolvedValueOnce(fail('invalid_code', 400)).mockResolvedValueOnce(ok({ backupCode: 'AAAABBBBCCCCDDDDEEEEFFF' }));
     mount('/settings/account', { twoStepNew, twoStepOn });
     await flush();
     await tap('[data-two-step-start]');
@@ -361,7 +361,7 @@ describe('deleting the account', () => {
   });
 
   it('ACC-13: the owner has no such card', async () => {
-    mount('/settings/account', { me: vi.fn(async () => ok({ ...me, isOwner: true })), invites: vi.fn(async () => ok([])), members: vi.fn(async () => ok([])) });
+    mount('/settings/account', { me: vi.fn(async () => ok({ ...me, isOwner: true, twoStep: true })), invites: vi.fn(async () => ok([])), members: vi.fn(async () => ok([])) });
     await flush();
     expect(root.querySelector('[data-delete-zone]')).toBeNull();
   });
@@ -493,5 +493,57 @@ describe('notifications on this device', () => {
   it('NOT-15: a device already subscribed and then blocked in the browser still shows its switch', async () => {
     await open({ pushState: state(true) }, pushFake({ permission: () => 'denied' }));
     expect(root.querySelector('[data-push-switch]')).not.toBeNull();
+  });
+});
+
+describe('the backup code', () => {
+  const code = 'AAAABBBBCCCCDDDDEEEEFFF';
+  const shownCode = () => root.querySelector('[data-backup-code] code')?.textContent;
+  const on = () => vi.fn(async () => ok({ ...me, twoStep: true }));
+  beforeEach(() => sessionStorage.clear());
+
+  it('ACC-29: turning two-step on shows it once, in fours, until Done', async () => {
+    mount('/settings/account', { twoStepNew: vi.fn(async () => ok({ key: 'ABCDEFGHIJKLMNOP', uri: 'otpauth://x', qr: '<svg></svg>' })), twoStepOn: vi.fn(async () => ok({ backupCode: code })) });
+    await flush();
+    await tap('[data-two-step-start]');
+    expect(root.querySelector('form[data-two-step="setup"] [data-use-backup]')).toBeNull();
+    fill(root, 'form[data-two-step="setup"] input[name="code"]', '123456'); fill(root, 'input[name="two-step-password"]', 'secret one');
+    submit('form[data-two-step="setup"]'); await flush();
+    expect(shownCode()).toBe('AAAA BBBB CCCC DDDD EEEE FFF');
+    await tap('[data-backup-done]');
+    expect(root.querySelector('[data-backup-code]')).toBeNull();
+  });
+
+  it('ACC-29: a new one is made with the password and a code, and shown', async () => {
+    const newBackupCode = vi.fn(async () => ok({ backupCode: code }));
+    mount('/settings/account', { me: on(), newBackupCode });
+    await flush();
+    fill(root, 'form[data-two-step="on"] input[name="code"]', '123456'); fill(root, 'input[name="two-step-password"]', 'secret one');
+    await tap('[data-new-backup]');
+    expect(newBackupCode).toHaveBeenCalledWith('123456', 'secret one');
+    expect(shownCode()).toBe('AAAA BBBB CCCC DDDD EEEE FFF');
+  });
+
+  it('ACC-29: the one that replaced a used code at sign-in is shown in Settings, and not kept', async () => {
+    sessionStorage.setItem('gom.backup-code', code);
+    mount('/settings/account', { me: on() });
+    await flush();
+    expect(shownCode()).toBe('AAAA BBBB CCCC DDDD EEEE FFF');
+    expect(sessionStorage.getItem('gom.backup-code')).toBeNull();
+  });
+
+  it('ACC-29: a password changed with it shows the new one', async () => {
+    mount('/settings/account', { me: on(), changePassword: vi.fn(async () => ok({ backupCode: code })) });
+    await flush();
+    fill(root, '#current', 'old password 1'); fill(root, '#password', 'new password 22'); fill(root, '#password-code', 'typed');
+    submit('form[data-password]'); await flush();
+    expect(shownCode()).toBe('AAAA BBBB CCCC DDDD EEEE FFF');
+  });
+
+  it('OWN-11: without two-step an owner part says to turn it on, and asks the server for nothing of the owner\'s', async () => {
+    const a = mount('/settings/invites', { me: vi.fn(async () => ok({ ...me, isOwner: true })), invites: vi.fn(async () => ok([])) });
+    await flush();
+    expect(root.querySelector('[data-owner-needs-two-step] a')!.getAttribute('href')).toBe('/settings/account');
+    expect(a.api.invites).not.toHaveBeenCalled();
   });
 });

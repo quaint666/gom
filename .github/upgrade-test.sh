@@ -38,12 +38,32 @@ ask() {
     -d "{\"gomId\":\"$1\",\"password\":\"$OWNER_PASSWORD\",\"note\":\"ci\"}" "http://$IP:8080/api/sign-up"
 }
 
+# The owner's actions need two-step sign-in (OWN-11): the check's owner turns it on with this made-up key (RFC 6238's own).
+TWO_STEP_KEY=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ
+LAST_STEP=0
+# next_code: sets CODE to a code not used before. A step is good once, and at most one ahead of the clock, so it may wait.
+next_code() {
+  local now=$(($(date +%s) / 30))
+  local step=$((LAST_STEP + 1 > now ? LAST_STEP + 1 : now))
+  while [ "$step" -gt $(($(date +%s) / 30 + 1)) ]; do sleep 1; done
+  LAST_STEP=$step
+  CODE=$(python3 -I -c 'import base64, hashlib, hmac, struct, sys
+digest = hmac.new(base64.b32decode(sys.argv[1]), struct.pack(">Q", int(sys.argv[2])), hashlib.sha1).digest()
+at = digest[-1] & 15
+print("%06d" % ((struct.unpack(">I", digest[at:at + 4])[0] & 0x7fffffff) % 1000000))' "$TWO_STEP_KEY" "$step")
+}
+sign_in_with_code() { next_code; sign_in; }
+
 docker exec "$CI_NAME-pg" createdb -U gom "$database"
 
 echo "== the production version: its schema and some data"
 migrate "$old" "$database" | tail -3
 start_web "$old" "$database"
+CODE=''
 sign_in
+next_code
+api PUT /api/me/two-step "{\"key\":\"$TWO_STEP_KEY\",\"code\":\"$CODE\",\"password\":\"$OWNER_PASSWORD\"}" >/dev/null
+sign_in_with_code   # turning it on may have replaced the cookie
 api PUT /api/sign-up-open '{"open":true}'
 CHANNEL=$(announcements)
 send 'from before the upgrade'
@@ -52,7 +72,7 @@ ask ci_asked_before
 echo "== this build: its migrations, then reading, writing and deleting"
 migrate "$new" "$database" | tail -3
 start_web "$new" "$database"
-sign_in
+sign_in_with_code
 reads 'from before the upgrade'
 send 'from the new version'
 ask ci_asked_after
@@ -66,7 +86,7 @@ start_web "$old" "$database"
 [ "$(req -o /dev/null -w '%{http_code}' "http://$IP:8080/sign-in")" = 200 ]
 COOKIE=$new_cookie
 reads 'from the new version'   # someone signed in on the newer build stays signed in
-sign_in
+sign_in_with_code
 [ "$(websocket "$SITE")" = 101 ]
 send 'from after the rollback'
 reads 'from after the rollback'
