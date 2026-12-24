@@ -230,7 +230,12 @@ public class EncryptionSpecTests(EncryptionAppFixture app) : IClassFixture<Encry
     {
         var (user, _, device) = await Ready();
         var password = AppFixture.Password;
-        if (how == "run out") app.Clock.Advance(TimeSpan.FromDays(400));
+        if (how == "run out")
+        {
+            // Its time is put in the past rather than the clock moved on, which would run out the owner of every other test too.
+            await using var db = app.Db.NewContext();
+            await db.Sessions.Where(s => s.UserId == user.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.ExpiresAt, app.Clock.Now), Ct);
+        }
         var (_, owner) = await app.Owner();
         if (how == "reset")
         {
