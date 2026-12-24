@@ -60,6 +60,8 @@ public class AppFixture : IAsyncLifetime
                 s.AddSingleton<IStartupFilter, TestIpFilter>();
                 // The background purge of closed groups is run by hand (PurgeClosedGroups), so a test sees a group between its closing and its purge.
                 s.Remove(s.Single(d => d.ImplementationType == typeof(Gom.Web.Social.GroupPurger)));
+                // So is the sweep of disappearing messages: on its own 30 s timer it could take what a test is about to count.
+                s.Remove(s.Single(d => d.ImplementationType == typeof(Gom.Web.Chat.DisappearingJanitor)));
             });
         });
     }

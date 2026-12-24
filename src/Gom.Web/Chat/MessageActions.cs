@@ -9,7 +9,7 @@ using static Gom.Web.ApiErrors;
 
 namespace Gom.Web.Chat;
 
-/// <summary>What can be done to a message that is already there: taking it back, changing it, reactions, pins, and "delete for me".</summary>
+/// <summary>What can be done to a message that is already there: taking it back, removing it, changing it, reactions, pins, and "delete for me".</summary>
 public static class MessageActions
 {
     public sealed record ReactRequest(string? Emoji);
@@ -20,6 +20,7 @@ public static class MessageActions
         var api = app.MapGroup("/api/conversations/{id:guid}").RequireAuthorization();
         api.MapDelete("/messages/{messageId:guid}", Recall);
         api.MapPut("/messages/{messageId:guid}/hidden", Hide);
+        api.MapPost("/messages/{messageId:guid}/remove", Remove);
         api.MapPatch("/messages/{messageId:guid}", Edit);
         api.MapPut("/messages/{messageId:guid}/reaction", React);
         api.MapDelete("/messages/{messageId:guid}/reaction", Unreact);
@@ -43,7 +44,37 @@ public static class MessageActions
         if (found is null) return Results.NotFound();
         if (found.SenderId != me) return Error(StatusCodes.Status403Forbidden, "not_your_message");
 
-        var now = clock.GetUtcNow();
+        await TakeBack(db, found, clock.GetUtcNow(), null, http.User.FindFirst(GomClaims.DisplayName)!.Value, live, blobs, push, ct);
+        return Results.NoContent();
+    }
+
+    // ---- remove
+
+    /// <summary>Removes someone else's message: a group's leader, or the owner in a group they are in (docs/requirements.md, MSG-60).</summary>
+    private static async Task<IResult> Remove(Guid id, Guid messageId, HttpContext http, GomDbContext db, TimeProvider clock, LiveDelivery live, IBlobStore blobs, Push.PushQueue push, CancellationToken ct)
+    {
+        var me = GomClaims.User(http.User);
+        var access = await Access.Of(db, id, me, ct);
+        if (access is null) return Results.NotFound();
+        var owner = http.User.HasClaim(GomClaims.IsOwner, "true") && http.User.HasClaim(c => c.Type == GomClaims.TwoStep);
+        if (access.Kind != ConversationKind.Group || (access.Role != GroupRole.Leader && !owner)) return Error(StatusCodes.Status403Forbidden, "not_allowed");
+        var found = await db.Messages.AsNoTracking().Where(m => m.Id == messageId && m.ConversationId == id && m.Seq > access.SeesAfter && m.Notice == null).SingleOrDefaultAsync(ct);
+        if (found is null) return Results.NotFound();
+        if (found.SenderId == me) return Error(StatusCodes.Status403Forbidden, "not_allowed");   // your own is taken back instead
+        var name = await db.Users.Where(u => u.Id == found.SenderId).Select(u => u.DisplayName).SingleAsync(ct);
+        await TakeBack(db, found, clock.GetUtcNow(), me, name, live, blobs, push, ct);
+        return Results.NoContent();
+    }
+
+    /// <summary>
+    /// Takes a message out of its conversation for everyone: words, sticker, pin and files go, and a "deleted" event tells every device.
+    /// <paramref name="removedBy"/>: someone else did it, which is shown as such and recorded without the words; null: its sender
+    /// took it back. A message already taken out is left as it is.
+    /// </summary>
+    internal static async Task TakeBack(GomDbContext db, Message found, DateTimeOffset now, Guid? removedBy, string senderName,
+        LiveDelivery live, IBlobStore blobs, Push.PushQueue push, CancellationToken ct)
+    {
+        var (id, messageId) = (found.ConversationId, found.Id);
         long seq;
         var pinsGone = false;
         List<Guid> files;
@@ -52,10 +83,11 @@ public static class MessageActions
             // The conversation row first, as every other change to a message takes it (edit, react, pin, trims): locked in the other
             // order, a recall and an edit of one message at the same moment deadlocked, and one of them was a 500.
             await Conversations.Lock(db, id, ct);
-            // Erase first, and only if it is still there: of several recalls at once exactly one gets 1 here.
+            // Erase first, and only if it is still there: of several at once exactly one gets 1 here.
             var erased = await db.Messages.Where(m => m.Id == messageId && m.DeletedAt == null)
-                .ExecuteUpdateAsync(s => s.SetProperty(m => m.DeletedAt, (DateTimeOffset?)now).SetProperty(m => m.Body, "").SetProperty(m => m.Sticker, (string?)null), ct);
-            if (erased == 0) return Results.NoContent();
+                .ExecuteUpdateAsync(s => s.SetProperty(m => m.DeletedAt, (DateTimeOffset?)now).SetProperty(m => m.RemovedBy, removedBy)
+                    .SetProperty(m => m.Body, "").SetProperty(m => m.Sticker, (string?)null), ct);
+            if (erased == 0) return;
             // A message taken back is no longer there to stay at the top.
             pinsGone = await db.Pins.Where(p => p.MessageId == messageId).ExecuteDeleteAsync(ct) > 0;
             // Its pictures and files go with it.
@@ -65,17 +97,18 @@ public static class MessageActions
             seq = (await db.Database.SqlQuery<long>(
                 $"UPDATE conversations SET last_seq = last_seq + 1 WHERE id = {id} RETURNING last_seq AS \"Value\"").ToListAsync(ct)).Single();
             db.Events.Add(new MessageEvent { ConversationId = id, Seq = seq, Kind = EventKind.Deleted, MessageId = messageId, CreatedAt = now });
+            if (removedBy is { } actor)
+                db.ModerationActions.Add(new ModerationAction { Id = Guid.NewGuid(), At = now, ActorId = actor, Kind = ModerationKind.Removed, AboutUserId = found.SenderId, ConversationId = id, MessageId = messageId });
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
         }
 
         AttachmentFiles.Forget(blobs, files);
         if (pinsGone) await live.PinsChangedAsync(db, id);
-        var sender = new PersonDto(me, http.User.FindFirst(GomClaims.DisplayName)!.Value);
-        await live.PublishAsync(db, seq, "deleted", MessageDto.From(new Message { Id = messageId, ConversationId = id, Seq = found.Seq, SenderId = me, ClientId = found.ClientId, Body = "", CreatedAt = found.CreatedAt, DeletedAt = now }, sender));
+        var sender = new PersonDto(found.SenderId, senderName);
+        await live.PublishAsync(db, seq, "deleted", MessageDto.From(new Message { Id = messageId, ConversationId = id, Seq = found.Seq, SenderId = found.SenderId, ClientId = found.ClientId, Body = "", CreatedAt = found.CreatedAt, DeletedAt = now, RemovedBy = removedBy }, sender));
         // Devices that showed its words get their notification replaced, so the words do not stay on a lock screen.
-        push.Enqueue(new Push.PushJob(id, found.Seq, me, sender.DisplayName, 0, 0, MessageId: messageId, Recalled: true, Mentioned: found.Mentions));
-        return Results.NoContent();
+        push.Enqueue(new Push.PushJob(id, found.Seq, found.SenderId, senderName, 0, 0, MessageId: messageId, Recalled: true, Mentioned: found.Mentions, Removed: removedBy is not null));
     }
 
     // ---- pins

@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Gom.Web.Migrations
 {
     [DbContext(typeof(GomDbContext))]
-    [Migration("20261224161124_EncryptionRetire")]
-    partial class EncryptionRetire
+    [Migration("20261224115322_RemovedMessages")]
+    partial class RemovedMessages
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -36,12 +36,6 @@ namespace Gom.Web.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
-
-                    b.Property<int>("Generation")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
-                        .HasDefaultValue(1)
-                        .HasColumnName("generation");
 
                     b.Property<byte[]>("PublicKey")
                         .IsRequired()
@@ -94,7 +88,7 @@ namespace Gom.Web.Migrations
 
                     b.ToTable("account_notices", null, t =>
                         {
-                            t.HasCheckConstraint("ck_account_notices_kind", "kind BETWEEN 0 AND 8");
+                            t.HasCheckConstraint("ck_account_notices_kind", "kind BETWEEN 0 AND 5");
                         });
                 });
 
@@ -386,41 +380,6 @@ namespace Gom.Web.Migrations
                     b.ToTable("contact_messages", (string)null);
                 });
 
-            modelBuilder.Entity("Gom.Web.Data.ContentKey", b =>
-                {
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("user_id");
-
-                    b.Property<int>("Generation")
-                        .HasColumnType("integer")
-                        .HasColumnName("generation");
-
-                    b.Property<Guid>("ConversationId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("conversation_id");
-
-                    b.Property<int>("Number")
-                        .HasColumnType("integer")
-                        .HasColumnName("number");
-
-                    b.Property<byte[]>("Sealed")
-                        .IsRequired()
-                        .HasColumnType("bytea")
-                        .HasColumnName("sealed");
-
-                    b.HasKey("UserId", "Generation", "ConversationId", "Number")
-                        .HasName("pk_content_keys");
-
-                    b.HasIndex("ConversationId")
-                        .HasDatabaseName("ix_content_keys_conversation_id");
-
-                    b.ToTable("content_keys", null, t =>
-                        {
-                            t.HasCheckConstraint("ck_content_keys_sizes", "length(sealed) = 60 AND number > 0");
-                        });
-                });
-
             modelBuilder.Entity("Gom.Web.Data.Conversation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -673,12 +632,6 @@ namespace Gom.Web.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("position");
 
-                    b.Property<long>("Size")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint")
-                        .HasDefaultValue(0L)
-                        .HasColumnName("size");
-
                     b.HasKey("Id")
                         .HasName("pk_custom_stickers");
 
@@ -709,12 +662,6 @@ namespace Gom.Web.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
-                    b.Property<int>("Generation")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
-                        .HasDefaultValue(1)
-                        .HasColumnName("generation");
-
                     b.Property<byte[]>("PublicKey")
                         .IsRequired()
                         .HasColumnType("bytea")
@@ -723,10 +670,6 @@ namespace Gom.Web.Migrations
                     b.Property<DateTimeOffset?>("RemovedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("removed_at");
-
-                    b.Property<DateTimeOffset?>("RetiredAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("retired_at");
 
                     b.Property<Guid?>("SessionId")
                         .HasColumnType("uuid")
@@ -1053,6 +996,10 @@ namespace Gom.Web.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("notice_target_id");
 
+                    b.Property<Guid?>("RemovedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("removed_by");
+
                     b.Property<Guid?>("ReplyToId")
                         .HasColumnType("uuid")
                         .HasColumnName("reply_to_id");
@@ -1225,6 +1172,51 @@ namespace Gom.Web.Migrations
                     b.ToTable("message_reactions", (string)null);
                 });
 
+            modelBuilder.Entity("Gom.Web.Data.ModerationAction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AboutUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("about_user_id");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<Guid?>("ConversationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("conversation_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid?>("MessageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("message_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_moderation_actions");
+
+                    b.HasIndex("At")
+                        .HasDatabaseName("ix_moderation_actions_at");
+
+                    b.HasIndex("ActorId", "At")
+                        .HasDatabaseName("ix_moderation_actions_actor_id_at");
+
+                    b.ToTable("moderation_actions", (string)null);
+                });
+
             modelBuilder.Entity("Gom.Web.Data.OneTimeLink", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1368,38 +1360,6 @@ namespace Gom.Web.Migrations
                             t.HasCheckConstraint("ck_push_keys", "length(p256dh) = 65 AND length(auth) = 16");
 
                             t.HasCheckConstraint("ck_push_level", "level IN ('name', 'nothing', 'words')");
-                        });
-                });
-
-            modelBuilder.Entity("Gom.Web.Data.RetiredAccountKey", b =>
-                {
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("user_id");
-
-                    b.Property<int>("Generation")
-                        .HasColumnType("integer")
-                        .HasColumnName("generation");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
-
-                    b.Property<byte[]>("PublicKey")
-                        .IsRequired()
-                        .HasColumnType("bytea")
-                        .HasColumnName("public_key");
-
-                    b.Property<DateTimeOffset>("RetiredAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("retired_at");
-
-                    b.HasKey("UserId", "Generation")
-                        .HasName("pk_retired_account_keys");
-
-                    b.ToTable("retired_account_keys", null, t =>
-                        {
-                            t.HasCheckConstraint("ck_retired_account_keys_key", "length(public_key) = 32");
                         });
                 });
 
@@ -1870,23 +1830,6 @@ namespace Gom.Web.Migrations
                         .HasConstraintName("fk_call_parties_user_id");
                 });
 
-            modelBuilder.Entity("Gom.Web.Data.ContentKey", b =>
-                {
-                    b.HasOne("Gom.Web.Data.Conversation", null)
-                        .WithMany()
-                        .HasForeignKey("ConversationId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_content_keys_conversation_id");
-
-                    b.HasOne("Gom.Web.Data.User", null)
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_content_keys_user_id");
-                });
-
             modelBuilder.Entity("Gom.Web.Data.Conversation", b =>
                 {
                     b.HasOne("Gom.Web.Data.User", null)
@@ -2188,16 +2131,6 @@ namespace Gom.Web.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_push_subscriptions_session_id");
-                });
-
-            modelBuilder.Entity("Gom.Web.Data.RetiredAccountKey", b =>
-                {
-                    b.HasOne("Gom.Web.Data.User", null)
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_retired_account_keys_user_id");
                 });
 
             modelBuilder.Entity("Gom.Web.Data.Session", b =>

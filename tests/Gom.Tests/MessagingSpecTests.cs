@@ -173,8 +173,9 @@ public class MessagingSpecTests(AppFixture app) : IClassFixture<AppFixture>
         var (_, owner) = await app.Owner();
         foreach (var path in new[] { "/api/owner/trim/messages/preview", "/api/owner/trim/messages", "/api/owner/trim/files/preview", "/api/owner/trim/files" })
         {
-            using var r = await app.Call(HttpMethod.Post, path, new { before = app.Clock.Now, where = g.Group.ToString(), confirm = "Delete" }, owner);
+            using var r = await app.Call(HttpMethod.Post, path, new { before = app.Clock.Now, where = g.Group.ToString(), kind = "all", confirm = "Delete" }, owner);
             Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+            Assert.Equal("invalid_trim", (await AppFixture.Json(r)).GetProperty("error").GetString());
         }
     }
 }

@@ -86,11 +86,54 @@ public class FcmMessageTests(CallFixture app) : IClassFixture<CallFixture>
         var (_, owner) = await app.Owner();
         var phone = await app.App(owner);
         using (var open = await app.Call(HttpMethod.Put, "/api/sign-up-open", new { open = true }, owner)) Assert.Equal(HttpStatusCode.NoContent, open.StatusCode);
-        using (var r = await app.Call(HttpMethod.Post, "/api/sign-up", new { gomId = "bi_" + Guid.NewGuid().ToString("N")[..8], password = AppFixture.Password, displayName = "Bi", note = "Con của cô Lan" }))
+        using (var r = await app.Call(HttpMethod.Post, "/api/sign-up", new { gomId = "bi_" + Guid.NewGuid().ToString("N")[..8], password = AppFixture.Password, displayName = "Bi", note = "Con của cô Lan", acceptTerms = true, acceptTransfer = true }))
             Assert.Equal(HttpStatusCode.OK, r.StatusCode);
         var sent = await app.Fcm.Next(phone);
         Assert.Equal(new Dictionary<string, string> { ["t"] = "owner", ["kind"] = "join" }, sent.Data);
         Assert.False(sent.High);
+    }
+
+    [Theory]
+    [Trait("Requirement", "NOT-14")]
+    [InlineData(401)]
+    [InlineData(500)]
+    public async Task An_app_FCM_could_not_reach_for_another_reason_stays_registered(int status)
+    {
+        var p = await Pair();
+        var phone = await app.App(p.CA);
+        app.Fcm.Answers[phone] = () => new FcmResult(status, null);
+        var sender = app.Factory.Services.GetRequiredService<PushSender>();
+        await Say(p.CB, p.Chat);
+        await app.Fcm.Next(phone);
+        // Delivered by hand, so that whatever the answer led to is done when this returns.
+        await sender.DeliverAsync(new PushJob(p.Chat, 1, p.B.Id, "B", 0, 0), CancellationToken.None);
+
+        await using var db = app.Db.NewContext();
+        Assert.True(await db.FcmDevices.AnyAsync(d => d.Token == phone, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    [Trait("Requirement", "NOT-6")]
+    public async Task A_muted_member_of_the_announcement_channel_is_not_notified()
+    {
+        var (_, owner) = await app.Owner();
+        var (a, muted) = await app.Member();
+        var (b, listening) = await app.Member();
+        Guid channel;
+        await using (var db = app.Db.NewContext())
+        {
+            await Gom.Web.Chat.Announcements.EnsureAsync(db, app.Clock, default);
+            channel = await db.Conversations.Where(c => c.Kind == ConversationKind.Announce).Select(c => c.Id).SingleAsync(TestContext.Current.CancellationToken);
+        }
+        using (var r = await app.Call(HttpMethod.Put, $"/api/conversations/{channel}/mute", new { muted = true }, muted)) Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
+        var quiet = await app.App(muted);
+        var rings = await app.App(listening);
+
+        await Say(owner, channel, "họp mặt");
+
+        await app.Fcm.Next(rings);
+        await Task.Delay(300, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Empty(app.Fcm.To(quiet));
     }
 
     [Fact]

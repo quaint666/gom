@@ -13,9 +13,9 @@ afterEach(() => { document.body.dataset['limits'] = shipped; });
 
 const forms: [string, (api: Api, password: string) => Promise<unknown>][] = [
   ['sign-in', (api, p) => api.signIn('mom', p)],
-  ['join by invite', (api, p) => api.join('t', { gomId: 'mom', displayName: 'Mẹ', password: p })],
+  ['join by invite', (api, p) => api.join('t', { gomId: 'mom', displayName: 'Mẹ', password: p, acceptTerms: true, acceptTransfer: true })],
   ['reset', (api, p) => api.reset('t', p)],
-  ['ask to join', (api, p) => api.signUp({ gomId: 'mom', displayName: 'Mẹ', password: p, note: 'hi' })],
+  ['ask to join', (api, p) => api.signUp({ gomId: 'mom', displayName: 'Mẹ', password: p, note: 'hi', acceptTerms: true, acceptTransfer: true })],
   ['change password, the current one', (api, p) => api.changePassword(p, 'a new long password')],
   ['change password, the new one', (api, p) => api.changePassword('the old long password', p)],
   ['end a session', (api, p) => api.endSession('s', p)],

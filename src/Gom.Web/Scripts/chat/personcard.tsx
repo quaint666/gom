@@ -70,6 +70,8 @@ export function createPersonCard(page: Page, chat: PersonCardContext) {
                     <button class="btn secondary small danger-text" type="button" data-card-block="" onClick={() => { k.asking = 'block'; }}>{say.common.block}</button>
                   </>) : null}
               </div>)}
+            {page.deps.report === undefined || p.deleted ? null : <button class="linkish report-link" type="button" data-card-report=""
+              onClick={() => { card$.value = null; page.deps.report!({ name: p.displayName, userId: p.id, canBlock: p.friend === 'friends' }); }}>{say.common.report}</button>}
             {p.about ? <><h3>{say.common.about}</h3><p class="pf-about" data-card-about="">{p.about}</p></> : null}
             {p.commonGroups.length === 0 ? null : (
               <>

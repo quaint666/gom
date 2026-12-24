@@ -7,7 +7,7 @@ import { language, say, type Language } from './say.js';
 const SERVER_CODE_LIST = [
   'invalid_credentials', 'too_many_attempts', 'invalid_link', 'id_taken', 'invalid_gom_id', 'password_too_short',
   'password_too_long', 'password_too_common', 'password_has_name', 'password_short_for_two_step_off', 'password_too_short_two_step', 'sign_in_closed', 'invalid_display_name', 'missing_fields', 'bad_origin', 'wrong_password', 'cannot_disable_owner',
-  'confirm_mismatch', 'owner_cannot_delete', 'account_deleted', 'group_not_empty', 'invalid_trim', 'trim_not_confirmed',
+  'terms_required', 'invalid_report', 'report_limit', 'confirm_mismatch', 'owner_cannot_delete', 'account_deleted', 'group_not_empty', 'invalid_trim', 'trim_not_confirmed',
   'user_not_found', 'cannot_add_self', 'already_friends', 'you_blocked_them', 'not_friends', 'cannot_chat_self',
   'empty_message', 'message_too_long', 'invalid_message', 'too_many_messages', 'invalid_client_id', 'client_id_reused', 'invalid_seq',
   'owner_only', 'invalid_title', 'no_members', 'group_too_big', 'already_member', 'group_full', 'not_a_group', 'not_your_message',
@@ -34,7 +34,7 @@ export type Result<T> = { ok: true; data: T } | Failure;
 /** `avatar` is the id of the profile picture (at /api/avatars/{avatar}); none means the initials. `cover` likewise (/api/covers/{cover}). */
 /** `standing`: a member, or someone who asked to join and is waiting ("pending") or was refused. */
 export type Standing = 'member' | 'pending' | 'refused';
-export interface User { id: string; gomId: string; displayName: string; isOwner: boolean; readReceipts?: boolean; avatar?: string | null; cover?: string | null; about?: string | null; standing?: Standing; language?: Language; palette?: string; pattern?: string; appCalls?: boolean; twoStep?: boolean; signInClosed?: boolean }
+export interface User { id: string; gomId: string; displayName: string; isOwner: boolean; readReceipts?: boolean; avatar?: string | null; cover?: string | null; about?: string | null; standing?: Standing; language?: Language; palette?: string; pattern?: string; appCalls?: boolean; twoStep?: boolean; signInClosed?: boolean; termsNeeded?: boolean }
 /** Someone asking to join, as the owner sees them. */
 /** One of the owner's packs: in every picker, or only for the chosen people (Gom IDs) and conversations (sent to the owner only). */
 /** A sticker pack in your picker (Chat/StickerPacks.cs): one you made (`mine`), one you saved, or a standard one of the owner's (`hidden` when you hid it). `maker` is null for the owner's first ones. */
@@ -47,7 +47,7 @@ export interface TwoStepKey { key: string; uri: string; qr: string }
 export interface JoinRequest { gomId: string; displayName: string; note: string; requestedAt: string; refused: boolean }
 /** A message to the owner from the privacy page's form. */
 export interface ContactMessage { id: string; body: string; replyTo: string | null; createdAt: string }
-export interface SignUpBody { gomId: string; password: string; displayName: string; note: string }
+export interface SignUpBody { gomId: string; password: string; displayName: string; note: string; acceptTerms: boolean; acceptTransfer: boolean }
 /** A new backup code, shown once. */
 /** Something that happened to the person's own account, shown until answered. `device` is the new one's, for a sign-in. */
 export interface AccountNotice { id: string; kind: 'sign_in' | 'password_changed' | 'password_reset' | 'two_step_on' | 'two_step_off' | 'reset_link' | 'encryption_device' | 'keys_replaced' | 'recovery_key_changed'; device: string; at: string }
@@ -59,6 +59,15 @@ export interface Invite {
   status: 'active' | 'full' | 'revoked' | 'expired'; members: { gomId: string; displayName: string; usedAt: string }[];
   /** The group whoever joins is added to; null for none (or a group that is gone). */
   group?: { id: string; title: string | null } | null;
+}
+/** What a report is about, as the button that opens the sheet knows it. `canBlock`: a friend, so "also block" may be offered. */
+export interface ReportTarget { name: string; conversationId?: string; messageId?: string; userId?: string; canBlock: boolean }
+export interface ReportRequest { conversationId?: string; messageId?: string; userId?: string; note?: string; block?: boolean }
+export interface ReportLine { sender: string; at: string; body: string; sticker: boolean; pictures: number; videos: number; files: number; reported: boolean }
+export interface OwnerReport {
+  id: string; createdAt: string; kind: 'message' | 'person' | 'group'; note: string | null; group: string | null;
+  reporter: { gomId: string; displayName: string }; about: { gomId: string; displayName: string; isOwner: boolean; locked: boolean } | null;
+  canRemove: boolean; lines: ReportLine[];
 }
 export interface Member { gomId: string; displayName: string; isOwner: boolean; disabled: boolean; deleted?: boolean; createdAt: string }
 /** A count of pictures or files and the bytes they take. */
@@ -82,7 +91,7 @@ export interface TrimResult { pictures: Totals; videos: Totals; files: Totals; c
 /** What a message trim would remove or removed: the messages people wrote, and the pictures and files they carried. */
 export interface MessageTrimResult extends TrimResult { messages: number }
 export interface Issued { id?: string; token: string; path: string; expiresAt: string }
-export interface JoinBody { gomId: string; password: string; displayName: string }
+export interface JoinBody { gomId: string; password: string; displayName: string; acceptTerms: boolean; acceptTransfer: boolean }
 
 /** `id` is what their page (`person`) is opened by; the friends list carries it. */
 export interface Person { gomId: string; displayName: string; avatar?: string | null; id?: string }
@@ -122,7 +131,7 @@ export interface CallInfo {
 }
 export interface CallLine { callerId: string; outcome: 'completed' | 'missed' | 'declined' | 'busy' | 'failed'; startedAt: string; seconds: number; video: boolean }
 export interface Notice { type: 'added' | 'removed' | 'left' | 'renamed' | 'filesTrimmed' | 'messagesTrimmed' | 'restyled' | 'call' | 'disappearing' | 'pictured'; target?: Sender | null; title?: string | null; before?: string | null; call?: CallLine | null; seconds?: number | null }
-export interface ChatMessage { id: string; seq: number; conversationId: string; clientId: string; sender: Sender; body: string; createdAt: string; deleted?: boolean; reply?: Reply | null; reactions?: Reaction[] | null; editedAt?: string | null; attachments?: Attachment[] | null; notice?: Notice | null;
+export interface ChatMessage { id: string; seq: number; conversationId: string; clientId: string; sender: Sender; body: string; createdAt: string; deleted?: boolean; removed?: boolean; reply?: Reply | null; reactions?: Reaction[] | null; editedAt?: string | null; attachments?: Attachment[] | null; notice?: Notice | null;
   /** Set when the message is one sticker (its code): then it has no words and no files. */
   sticker?: string | null;
   /** Disappearing messages: when it is deleted for good (fixed when it was sent); absent or null: kept. */
@@ -132,7 +141,7 @@ export interface ChatMessage { id: string; seq: number; conversationId: string; 
 /** One step of a conversation's stream, as the server sends it (live or in a sync page). */
 export interface ChatEvent { seq: number; kind: 'created' | 'deleted' | 'updated'; message: ChatMessage }
 /** `attachment` is what the last message carries (its first one), so the list can say "Hình ảnh" when there are no words. */
-export interface LastMessage { seq: number; body: string; createdAt: string; sender: Sender; deleted?: boolean; attachment?: 'image' | 'video' | 'file' | null; sticker?: string | null; call?: CallLine | null }
+export interface LastMessage { seq: number; body: string; createdAt: string; sender: Sender; deleted?: boolean; removed?: boolean; attachment?: 'image' | 'video' | 'file' | null; sticker?: string | null; call?: CallLine | null }
 /** How much a notification on this device says: who and where, or only "Tin nhắn mới". */
 export type PushLevel = 'words' | 'name' | 'nothing';
 export interface PushState { key: string; subscribed: boolean; level: PushLevel }
@@ -228,6 +237,12 @@ export interface Api {
   contact(body: string, replyTo: string, website: string): Promise<Result<void>>;
   contactMessages(): Promise<Result<{ messages: ContactMessage[] }>>;
   deleteContact(id: string): Promise<Result<void>>;
+  /** Accepts the terms of this version, and separately data leaving Vietnam. */
+  acceptTerms(version: string): Promise<Result<void>>;
+  report(what: ReportRequest): Promise<Result<void>>;
+  reports(): Promise<Result<{ reports: OwnerReport[] }>>;
+  closeReport(id: string): Promise<Result<void>>;
+  removeReported(id: string): Promise<Result<void>>;
   setSignUpOpen(open: boolean): Promise<Result<void>>;
   approveJoin(gomId: string, group?: string): Promise<Result<void>>;
   refuseJoin(gomId: string): Promise<Result<void>>;
@@ -305,6 +320,8 @@ export interface Api {
   /** The newest page, or the page before `before`; with `to` as well, everything from that message up to `before` in one page (a jump back). */
   history(conversation: string, before?: number, to?: string): Promise<Result<{ messages: ChatMessage[]; hasMore: boolean; lastSeq: number }>>;
   recall(conversation: string, message: string): Promise<Result<void>>;
+  /** Someone else's message: a group's leader, or the owner. */
+  removeMessage(conversation: string, message: string): Promise<Result<void>>;
   /** The servers for a call's connection: before calling (the chat) or answering (the call), or again during a long call. */
   callServers(about: { conversationId: string } | { callId: string }): Promise<Result<CallServers>>;
   /** Calls the friend of a one-to-one chat with this offer; `clientId` makes a retry the same call. */
@@ -417,6 +434,8 @@ export const UPLOAD_STALL_MS = 60_000;
  */
 export interface ApiHooks {
   onPending?: () => void; onLanguage?: (chosen: Language) => void; onPalette?: (chosen: string) => void; onPattern?: (chosen: string) => void;
+  /** The signed-in person has not accepted the current terms. */
+  onTerms?: () => void;
   /** The server has moved past this page's code ("update_required"): it must reload before asking anything more. */
   onTooOld?: () => void;
 }
@@ -507,6 +526,7 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
       const result = await call<User>('GET', '/api/me');
       if (result.ok && result.data.language !== undefined && result.data.language !== language) hooks.onLanguage?.(result.data.language);
       if (result.ok && result.data.palette !== undefined) hooks.onPalette?.(result.data.palette);
+      if (result.ok && result.data.termsNeeded === true) hooks.onTerms?.();
       if (result.ok && result.data.pattern !== undefined) hooks.onPattern?.(result.data.pattern);
       return result;
     },
@@ -541,6 +561,11 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     contact: (body, replyTo, website) => call('POST', '/api/contact', { body, replyTo, website }),
     contactMessages: () => call('GET', '/api/contact'),
     deleteContact: (id) => call('DELETE', `/api/contact/${enc(id)}`),
+    acceptTerms: (version) => call('POST', '/api/me/terms', { version, acceptTerms: true, acceptTransfer: true }),
+    report: (what) => call('POST', '/api/reports', what),
+    reports: () => call('GET', '/api/owner/reports'),
+    closeReport: (id) => call('DELETE', `/api/owner/reports/${enc(id)}`),
+    removeReported: (id) => call('DELETE', `/api/owner/reports/${enc(id)}/message`),
     setSignUpOpen: (open) => call('PUT', '/api/sign-up-open', { open }),
     approveJoin: (gomId, group) => call('POST', `/api/join-requests/${enc(gomId)}/approve`, group === undefined ? undefined : { group }),
     refuseJoin: (gomId) => call('POST', `/api/join-requests/${enc(gomId)}/refuse`),
@@ -634,6 +659,7 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     setPalette: (chosen) => call('PUT', '/api/me/palette', { palette: chosen }),
     setPattern: (chosen) => call('PUT', '/api/me/pattern', { pattern: chosen }),
     recall: (conversation, message) => call('DELETE', `/api/conversations/${enc(conversation)}/messages/${enc(message)}`),
+    removeMessage: (conversation, message) => call('POST', `/api/conversations/${enc(conversation)}/messages/${enc(message)}/remove`),
     callServers: (about) => call('POST', '/api/calls/relay', about),
     startCall: (conversation, clientId, offer, video) => call('POST', '/api/calls', { conversationId: conversation, clientId, sdp: offer, v: CALL_PROTOCOL, video }),
     callCamera: (id, on) => call('POST', `/api/calls/${enc(id)}/camera`, { on }),

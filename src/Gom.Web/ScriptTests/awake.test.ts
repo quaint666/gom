@@ -31,6 +31,9 @@ describe('the screen kept on', () => {
     expect(locks.request).toHaveBeenCalledTimes(1);
     awake(false);
     expect(locks.given[0]!.release).toHaveBeenCalled();
+    document.dispatchEvent(new Event('visibilitychange'));   // coming back to the page takes none again
+    await flush();
+    expect(locks.request).toHaveBeenCalledTimes(1);
   });
 
   it('CAL-13: takes it again when the page comes back, the browser having let it go', async () => {

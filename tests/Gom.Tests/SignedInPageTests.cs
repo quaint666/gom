@@ -26,6 +26,8 @@ public class SignedInPageTests(AppFixture app) : IClassFixture<AppFixture>
     [InlineData("/sign-in?next=%2Fc%2Fabc", "/c/abc")]
     [InlineData("/sign-in?next=%2F%2Fevil.example", "/")]   // not another site
     [InlineData("/sign-in?next=https%3A%2F%2Fevil.example", "/")]
+    [InlineData("/sign-in?next=%2F%5Cevil.example", "/")]   // a browser reads /\ as //
+    [InlineData("/sign-in?next=%2Fa%5Cb", "/")]
     public async Task Someone_signed_in_is_taken_on_from_the_sign_in_page_to_a_place_on_this_site(string path, string to)
     {
         var (_, cookie) = await app.Member();

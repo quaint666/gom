@@ -248,7 +248,8 @@ describe('owner page', () => {
   it('INV-10: offers no group when the owner leads none', async () => {
     mountOwner(root, api(), vi.fn(), 'https://gom.test', 'invites');
     await flush();
-    expect(root.querySelector('select[name="invite-group"]')).toBeNull();
+    expect(root.querySelector('button[data-create-invite]')).not.toBeNull();   // the form is there
+    expect(root.querySelector('[data-picker="invite-group"]')).toBeNull();
   });
 
   it('OWN-1: says so when no link is working', async () => {
