@@ -65,7 +65,7 @@ function takenOffAfterTheTest(mount: () => void): void {
 }
 
 /** Draws the chat page into `root` against a made-up server and surroundings, and hands back what a test can watch and drive. */
-export function startChat(root: HTMLElement, opts: { lastSeq?: Record<string, number>; outbox?: Harness['outbox']['items']; path?: string; chats?: Conversation[]; history?: Record<string, ChatMessage[]>; hasMore?: boolean; api?: Record<string, unknown>; pusher?: Pusher; prepareVideo?: ChatDeps['prepareVideo']; recordVoice?: ChatDeps['recordVoice']; drafts?: Map<string, string>; secondTab?: boolean; keyboardImages?: ChatDeps['keyboardImages']; shares?: ChatDeps['shares']; calls?: ChatDeps['calls']; viewing?: ChatDeps['viewing']; desktop?: ChatDeps['desktop'] } = {}): Harness {
+export function startChat(root: HTMLElement, opts: { lastSeq?: Record<string, number>; outbox?: Harness['outbox']['items']; path?: string; chats?: Conversation[]; history?: Record<string, ChatMessage[]>; hasMore?: boolean; api?: Record<string, unknown>; pusher?: Pusher; prepareVideo?: ChatDeps['prepareVideo']; recordVoice?: ChatDeps['recordVoice']; drafts?: Map<string, string>; secondTab?: boolean; keyboardImages?: ChatDeps['keyboardImages']; shares?: ChatDeps['shares']; calls?: ChatDeps['calls']; viewing?: ChatDeps['viewing']; desktop?: ChatDeps['desktop']; keysMissing?: ChatDeps['keysMissing'] } = {}): Harness {
   const history = opts.history ?? {};
   later.ms = 0;
   const api = fakeApi({
@@ -130,6 +130,7 @@ export function startChat(root: HTMLElement, opts: { lastSeq?: Record<string, nu
     ...(opts.shares ? { shares: opts.shares } : {}),
     ...(opts.calls ? { calls: opts.calls } : {}),
     ...(opts.viewing ? { viewing: opts.viewing } : {}),
+    ...(opts.keysMissing === undefined ? {} : { keysMissing: opts.keysMissing }),
     ...(opts.desktop ? { desktop: opts.desktop } : {}),
   };
   takenOffAfterTheTest(() => mountChat(root, api, go, deps));

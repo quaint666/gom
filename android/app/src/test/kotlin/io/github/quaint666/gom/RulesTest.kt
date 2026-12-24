@@ -190,6 +190,15 @@ class PushTest {
         assertNull(Push.parse(data + ("n" to "$m&owner=join")))
     }
 
+    // Requirement: E2E-27
+    @Test fun news_of_encryption_keys_is_taken_and_worded_by_the_app() {
+        for (kind in listOf("encryption_device", "keys_replaced", "recovery_key_changed")) {
+            val push = Push.parse(mapOf("t" to "account", "kind" to kind, "n" to m, "at" to ""))
+            assertEquals(Push.Account(kind, m, ""), push)
+            assertEquals("", push!!.noticePath)
+        }
+    }
+
     // Requirement: ACC-25
     @Test fun a_notice_about_the_account_says_its_time_in_the_phones_zone() {
         val body = timed("New sign-in", "2026-12-24T07:05:00.0000000+00:00", java.time.ZoneId.of("Asia/Ho_Chi_Minh"), java.util.Locale.US)
