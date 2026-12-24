@@ -334,3 +334,12 @@ class NoticeLinesTest {
         assertEquals(listOf("b", "c"), lineIds(listOf("a", "b"), 1, "c"))
     }
 }
+
+class LaunchTest {
+    // no requirement: which intents load a page is the app's own matter
+    @Test fun the_launcher_icon_leaves_the_open_page_alone() {
+        assertFalse(loadsAgain(share = false, address = null))
+        assertTrue(loadsAgain(share = true, address = null))
+        assertTrue(loadsAgain(share = false, address = "https://gom.example/c/1"))
+    }
+}

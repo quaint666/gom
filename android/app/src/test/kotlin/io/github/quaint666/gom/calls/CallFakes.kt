@@ -11,6 +11,8 @@ internal class FakeServer : CallServer {
     val asked = mutableListOf<String>()
     var servers: Reply<Servers> = Reply.Ok(Servers(listOf(IceServer(listOf("stun:s.example"))), relay = false, seconds = 10_800))
     var start: Reply<CallInfo>? = null
+    /** How many of the next starts get no answer back (a lost reply). */
+    var startLost = 0
     /** Holds the start's answer until completed (a slow server). */
     var startGate: CompletableDeferred<Unit>? = null
     var get: Reply<CallInfo>? = null
@@ -21,7 +23,7 @@ internal class FakeServer : CallServer {
     var screenGate: CompletableDeferred<Unit>? = null
 
     override suspend fun servers(conversation: String?, call: String?): Reply<Servers> { asked += "servers ${conversation ?: call}"; return servers }
-    override suspend fun start(conversation: String, clientId: String, offer: String, video: Boolean): Reply<CallInfo> { asked += "start $conversation $offer${if (video) " video" else ""}"; startGate?.await(); return start!! }
+    override suspend fun start(conversation: String, clientId: String, offer: String, video: Boolean): Reply<CallInfo> { asked += "start $conversation $offer${if (video) " video" else ""}"; startGate?.await(); return if (startLost-- > 0) Reply.Failed(null) else start!! }
     /** How many of the next reads do not get through (no network). */
     var getFails = 0
     override suspend fun get(id: String): Reply<CallInfo> { asked += "get"; return if (getFails-- > 0) Reply.Failed(null) else get!! }

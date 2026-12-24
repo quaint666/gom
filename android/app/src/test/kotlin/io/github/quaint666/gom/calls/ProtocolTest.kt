@@ -42,6 +42,7 @@ class ProtocolTest {
         assertEquals(constant(page("api.ts"), "CALL_PROTOCOL"), CallProtocol.VERSION.toLong())
         assertEquals(constant(call, "GATHER_MS"), CallProtocol.GATHER_MS)
         assertEquals(constant(call, "ENDED_MS"), CallProtocol.ENDED_MS)
+        assertEquals(constant(call, "NOTE_MS"), CallProtocol.NOTE_MS)
         assertEquals(constant(call, "RECONNECT_AFTER_MS"), CallProtocol.RECONNECT_AFTER_MS)
         assertEquals(constant(call, "RECONNECT_EVERY_MS"), CallProtocol.RECONNECT_EVERY_MS)
         assertEquals(constant(call, "GIVE_UP_MS"), CallProtocol.GIVE_UP_MS)

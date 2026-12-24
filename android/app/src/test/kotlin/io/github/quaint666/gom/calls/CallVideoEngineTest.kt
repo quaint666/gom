@@ -2,6 +2,7 @@ package io.github.quaint666.gom.calls
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -202,5 +203,28 @@ class CallVideoEngineTest {
         runCurrent()
         assertFalse(s.view!!.cameraStopped)
         assertEquals("camera true", s.told.last())
+    }
+
+    // no requirement: CAL-12 names only the shared screen as claimed again; the camera needs the same
+    @Test
+    fun after_a_reconnect_the_server_is_told_the_camera_is_on_again() = runTest {
+        val s = calling(video = true)
+        answered(s)
+        s.server.get = Reply.Ok(info(state = "active"))
+        s.engine.resync()
+        runCurrent()
+        assertEquals(listOf("camera true", "camera true"), s.told)
+    }
+
+    // Requirement: CAL-14
+    @Test
+    fun what_is_said_of_a_camera_that_could_not_be_had_goes_by_itself() = runTest {
+        val s = calling(video = false)
+        answered(s)
+        s.connection.hasCamera = false
+        s.engine.camera(true)
+        runCurrent()
+        advanceTimeBy(CallProtocol.NOTE_MS + 1)
+        assertFalse(s.view!!.cameraRefused)
     }
 }

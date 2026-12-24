@@ -335,7 +335,8 @@ private class RtcConnection(
      */
     private suspend fun firstDescription(make: suspend (PeerConnection) -> String): String = withAddresses(ATTEMPTS, RETRY_MS,
         first = { pc?.let { make(it) }.orEmpty() },
-        again = { attempt ->
+        again = again@{ attempt ->
+            if (closed) return@again null   // no new connection from a factory already disposed
             Log.i(CallLog.TAG, "no addresses yet, trying again ($attempt of $ATTEMPTS)")
             val old = pc
             pc = newPc()
@@ -362,14 +363,19 @@ private class RtcConnection(
     // The microphone is emptied, not the track turned off: the phone's sound, mixed in after it, still goes while sharing.
     override fun mute(on: Boolean) { adm.setMicrophoneMute(on) }
 
+    private var closed = false
+
     override fun close() {
+        closed = true
         if (!connected) Log.i(CallLog.TAG, "closed before it connected")
         endShare()
         stopCamera()
         sender = null
         screenSender = null
         VideoFeeds.pictures.value = VideoFeeds.Pictures()
-        pc?.dispose()
+        val last = pc
+        pc = null
+        last?.dispose()
         track.dispose()
         source.dispose()
         factory.dispose()
@@ -382,6 +388,7 @@ private class RtcConnection(
         gathered = CompletableDeferred()
         set { pc.setLocalDescription(it, description) }
         val complete = withTimeoutOrNull(CallProtocol.GATHER_MS) { gathered.await() } != null
+        if (closed) return ""   // hung up while gathering: the connection is disposed, and reading it would crash
         val sdp = pc.localDescription?.description.orEmpty()
         Log.i(CallLog.TAG, "${description.type.canonicalForm()} here: ${CallLog.kinds(sdp)}${if (complete) "" else " (still gathering after ${CallProtocol.GATHER_MS} ms)"}")
         return sdp

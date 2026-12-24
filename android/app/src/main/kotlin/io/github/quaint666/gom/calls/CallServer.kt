@@ -16,7 +16,8 @@ import org.json.JSONObject
 /** A server's answer: what was asked for, or why not (its error code; null when there was no answer at all). */
 sealed interface Reply<out T> {
     data class Ok<T>(val data: T) : Reply<T>
-    data class Failed(val error: String?, val status: Int = 0) : Reply<Nothing>
+    /** [id]: with `call_waiting`, the call the other person is making to this one. */
+    data class Failed(val error: String?, val status: Int = 0, val id: String? = null) : Reply<Nothing>
 }
 
 /** The call steps, as the page's `api.ts` makes them (`/api/calls`). Tests put a fake in its place. */
@@ -80,7 +81,7 @@ class HttpCallServer(private val origin: String, private val client: OkHttpClien
 
     private fun <T> answer(r: Response, read: (String) -> T?): Reply<T> {
         val text = r.body.string()
-        if (!r.isSuccessful) return Reply.Failed(errorOf(text), r.code)
+        if (!r.isSuccessful) return Reply.Failed(errorOf(text), r.code, textOf(text, "id"))
         val data = (if (r.code == 204) read("{}") else read(text)) ?: return Reply.Failed(null, r.code)
         return Reply.Ok(data)
     }
@@ -89,7 +90,9 @@ class HttpCallServer(private val origin: String, private val client: OkHttpClien
         private val json = "application/json".toMediaType()
 
         /** The server's error code (`{"error": "…"}`); null for anything else. */
-        fun errorOf(text: String): String? = try { JSONObject(text).optString("error").ifEmpty { null } } catch (_: JSONException) { null }
+        fun errorOf(text: String): String? = textOf(text, "error")
+
+        private fun textOf(text: String, key: String): String? = try { JSONObject(text).optString(key).ifEmpty { null } } catch (_: JSONException) { null }
 
         /** One client for the app's calls: its connections are reused, and nothing waits for ever on a bad mobile line. */
         val shared: OkHttpClient by lazy {

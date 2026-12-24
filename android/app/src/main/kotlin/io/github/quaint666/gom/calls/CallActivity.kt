@@ -22,7 +22,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
@@ -49,6 +48,8 @@ class CallActivity : ComponentActivity() {
 
     /** Gom's own question before Android's, open (before Android 15). */
     private var warning by mutableStateOf(false)
+    /** The "listen with" sheet is open. */
+    private var choosing by mutableStateOf(false)
     /** Android's screen question is open: leaving the screen for it must not float the call. */
     private var asking = false
 
@@ -81,7 +82,7 @@ class CallActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() { if (warning) warning = false else minimise() }
+            override fun handleOnBackPressed() { if (warning) warning = false else if (choosing) choosing = false else minimise() }
         })
         val act = CallActions(
             answer = { answer() },
@@ -102,7 +103,6 @@ class CallActivity : ComponentActivity() {
             val view by CallService.view.collectAsState()
             val routes by CallService.sound.collectAsState()
             val hidden by CallService.lockedTitle.collectAsState()
-            var choosing by remember { mutableStateOf(false) }
             val shown = view ?: dialling?.let { CallView(null, "", Peer(it), mine = true, phase = Phase.OUTGOING) }
             val pictures by VideoFeeds.pictures.collectAsState()
             CallScreen(shown, routes, locked, hidden, act, choosing, pictures, floating) { choosing = it }
@@ -149,7 +149,12 @@ class CallActivity : ComponentActivity() {
     /** The ended call's "Call back": a new call in its place. */
     private fun callBack() {
         val v = CallService.view.value ?: return
-        withMic { CallService.dial(this, v.conversation, v.peer.name, v.peer.avatar, v.videoCall) }
+        val dial = { CallService.dial(this, v.conversation, v.peer.name, v.peer.avatar, v.videoCall) }
+        withMic {
+            // As the chat's video button asks: a refused camera still calls, with voice.
+            if (v.videoCall && !CallService.hasCamera(this)) { afterCamera = { dial() }; askCamera.launch(Manifest.permission.CAMERA) }
+            else dial()
+        }
     }
 
     /** Answers, asking for what the call needs first; a refused camera answers with voice. */
