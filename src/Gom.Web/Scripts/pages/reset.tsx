@@ -49,7 +49,10 @@ function Reset({ api, go, token }: { api: Api; go: (path: string) => void; token
         {state.twoStep ? <CodeField value={code} onInput={setCode} /> : null}
         <button class="btn" type="submit" disabled={busy}>{say.account.savePassword}</button>
       </form>
-      <div class="door-foot"><LanguageChoice /></div>
+      <div class="door-foot">
+        <LanguageChoice />
+        <p class="legal"><a href="/help" data-help-link="">{say.help.link}</a><span aria-hidden="true">·</span><a href="/privacy" data-policy-link="">{say.account.policy}</a></p>
+      </div>
     </div>
   );
 }

@@ -174,7 +174,7 @@ public static class FriendEndpoints
     private static async Task<IResult> Block(string gomId, HttpContext http, GomDbContext db, TimeProvider clock, FriendNotices notices, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
-        var other = await FindMember(db, gomId, ct);
+        var other = await FindToBlock(db, gomId, ct);
         if (other is null) return Results.NotFound();
         if (other == me) return Error(StatusCodes.Status400BadRequest, "cannot_add_self");
 
@@ -188,10 +188,18 @@ public static class FriendEndpoints
         return Results.NoContent();
     }
 
+    /// <summary>As <see cref="FindMember"/>, and a locked member too: whom you block does not depend on whether they can sign in.</summary>
+    private static Task<Guid?> FindToBlock(GomDbContext db, string gomId, CancellationToken ct)
+    {
+        var id = gomId.Trim().ToLowerInvariant();
+        if (!GomId.IsValid(id)) return Task.FromResult<Guid?>(null);
+        return db.Users.Where(u => u.GomId == id && u.RequestedAt == null && u.DeletedAt == null).Select(u => (Guid?)u.Id).SingleOrDefaultAsync(ct);
+    }
+
     private static async Task<IResult> Unblock(string gomId, HttpContext http, GomDbContext db, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
-        var other = await FindMember(db, gomId, ct);
+        var other = await FindToBlock(db, gomId, ct);
         if (other is null) return Results.NotFound();
         await db.Blocks.Where(b => b.BlockerId == me && b.BlockedId == other).ExecuteDeleteAsync(ct);
         return Results.NoContent();
