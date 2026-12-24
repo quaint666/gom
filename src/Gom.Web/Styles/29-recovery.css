@@ -5,3 +5,7 @@
 /* Settings' encryption boxes are sage, so they stand apart from the page (H 2026-12-23). */
 .tinted { display: flex; flex-direction: column; gap: 14px; }
 .tinted .card { background: var(--tint); border-color: transparent; }
+/* A linking code (view/qrcode.tsx): as wide as a phone allows, its white border part of it. */
+.qrcode { display: block; width: 100%; max-width: 280px; height: auto; margin: 0 auto; border-radius: 16px; }
+/* The camera while a code is scanned (settings/linkdevice.tsx). */
+.scanner { display: block; width: 100%; max-height: 60vh; border-radius: 16px; object-fit: cover; }

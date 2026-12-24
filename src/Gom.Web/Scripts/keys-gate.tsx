@@ -6,6 +6,7 @@ import { render } from 'preact';
 import { useState } from 'preact/hooks';
 import type { Api, Failure, User } from './api.js';
 import type * as Keys from './keys/index.js';
+import type * as Link from './link/index.js';
 import { isRecoveryKeyAsWritten } from './keys/recovery.js';
 import type { KeyStore } from './keys/store.js';
 import { say } from './say.js';
@@ -13,6 +14,7 @@ import { forgetTyped, unsentCount } from './typed.js';
 import { UnsentAsk } from './view/unsent.js';
 import { useBusy, useOnce } from './view/hooks.js';
 import { mountView } from './view/mount.js';
+import { ShowCode } from './view/linkshow.js';
 import { NewRecoveryKey } from './view/recovery.js';
 import { Brand, ErrorBox, Gate } from './view/ui.js';
 
@@ -20,7 +22,11 @@ import { Brand, ErrorBox, Gate } from './view/ui.js';
 export interface Encryption {
   store: KeyStore;
   load(): Promise<Omit<typeof Keys, 'createKeyStore'>>;
+  /** link.js, fetched when a code is to be shown or scanned. */
+  loadLink(): Promise<typeof Link>;
   inApp: boolean;
+  /** False in an app too old to give the page its camera; left out: it can. */
+  canScan?: () => boolean;
   showing?: ((on: boolean) => void) | undefined;
   /** Loads Chats anew, so the question about the keys is asked again. */
   open(): void;
@@ -58,6 +64,8 @@ type State =
   | { kind: 'unavailable' }
   | { kind: 'setup'; next: Keys.NewKey<[]> }
   | { kind: 'enter' }
+  /** Showing the code a device with the keys scans (docs/encryption.md §5). */
+  | { kind: 'show' }
   /** A key the person saved was not taken: said until they acknowledge it (E2E-24). */
   | { kind: 'unused' }
   /** Starting over: the password first; once there is a key to save, `password` holds it for the send. */
@@ -188,6 +196,9 @@ function KeyGate({ encryption, api, go, done }: { encryption: Encryption; api: A
         {state.failure === null ? <div class="alert" role="alert"><div>{say.keys.loadFailed}</div></div> : <ErrorBox failure={state.failure} />}
         <button class="btn" type="button" data-retry="" onClick={() => void check()}>{say.common.retry}</button>{leave}</>
       : state.kind === 'unavailable' ? <><div class="alert" role="alert"><div>{say.keys.unavailable}</div></div>{leave}</>
+      : state.kind === 'show' ? <>
+        <ShowCode encryption={encryption} api={api} userId={who!.id} done={() => { keepPutOff(who!.id, false); done(); }} />
+        <button class="btn secondary" type="button" data-show-back="" onClick={() => setState({ kind: 'enter' })}>{say.common.back}</button>{leave}</>
       : state.kind === 'unused' ? <>
         <div class="alert" role="alert"><div>{say.keys.unused}</div></div>
         <button class="btn" type="button" data-understood="" disabled={action.busy} onClick={() => void acknowledge()}>{say.keys.understood}</button>{leave}</>
@@ -204,6 +215,7 @@ function KeyGate({ encryption, api, go, done }: { encryption: Encryption; api: A
             <p class="hint">{say.keys.enterHint}</p></div>
           <button class="btn" type="submit" disabled={action.busy}>{say.keys.open}</button>
         </form>
+        <button class="btn secondary" type="button" data-from-device="" onClick={() => { setError(null); setState({ kind: 'show' }); }}>{say.link.get}</button>
         <button class="btn secondary" type="button" data-later="" onClick={() => goOnWithout(who!.id)}>{say.keys.later}</button>
         <button class="btn secondary" type="button" data-lost="" onClick={() => void lost()}>{say.keys.lost}</button>{leave}</>
       : state.next !== null && state.password !== null ? <>

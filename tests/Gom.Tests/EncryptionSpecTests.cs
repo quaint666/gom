@@ -331,6 +331,86 @@ public class EncryptionSpecTests(EncryptionAppFixture app) : IClassFixture<Encry
         Assert.Equal("Thiết bị vừa nhận khóa mã hóa: Chrome on Android", note.GetProperty("body").GetString());
     }
 
+    private static object Sealed(byte fill = 9) => new { @sealed = B64(112, fill) };
+
+    /// <summary>Someone with keys on one device and a second session asking for them.</summary>
+    private async Task<(User User, string Holder, string Asker, Guid Link)> Asking()
+    {
+        var (user, holder, _) = await Ready();
+        var asker = await app.SignIn(user.GomId);
+        using var r = await app.Call(HttpMethod.Post, "/api/keys/link", cookie: asker);
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        var opened = await AppFixture.Json(r);
+        Assert.Equal(120, opened.GetProperty("seconds").GetInt32());
+        return (user, holder, asker, opened.GetProperty("id").GetGuid());
+    }
+
+    private async Task<string?> Taken(string cookie, Guid link)
+    {
+        using var r = await app.Call(HttpMethod.Get, $"/api/keys/link/{link}", cookie: cookie);
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        return (await AppFixture.Json(r)).GetProperty("sealed").GetString();
+    }
+
+    private Task Gone(HttpMethod method, string path, string cookie, object? body = null) => Expect(HttpStatusCode.NotFound, "link_gone", method, path, body!, cookie);
+
+    [Fact]
+    [Trait("Requirement", "E2E-20")]
+    public async Task A_linking_request_takes_one_answer_and_hands_it_out_once_to_the_session_that_asked()
+    {
+        var (_, holder, asker, link) = await Asking();
+        Assert.Null(await Taken(asker, link));
+        await Expect(HttpStatusCode.NoContent, null, HttpMethod.Put, $"/api/keys/link/{link}", Sealed(), holder);
+        await Gone(HttpMethod.Put, $"/api/keys/link/{link}", holder, Sealed(8));
+        await Gone(HttpMethod.Get, $"/api/keys/link/{link}", holder);   // not the one that showed the code
+        Assert.Equal(B64(112, 9), await Taken(asker, link));
+        await Gone(HttpMethod.Get, $"/api/keys/link/{link}", asker);
+    }
+
+    [Fact]
+    [Trait("Requirement", "E2E-20")]
+    public async Task A_linking_request_runs_out_after_2_minutes()
+    {
+        var (_, holder, asker, link) = await Asking();
+        app.Clock.Advance(TimeSpan.FromSeconds(119));
+        Assert.Null(await Taken(asker, link));
+        app.Clock.Advance(TimeSpan.FromSeconds(1));
+        await Gone(HttpMethod.Put, $"/api/keys/link/{link}", holder, Sealed());
+        await Gone(HttpMethod.Get, $"/api/keys/link/{link}", asker);
+    }
+
+    [Fact]
+    [Trait("Requirement", "E2E-20")]
+    public async Task Another_person_can_neither_see_nor_answer_a_linking_request()
+    {
+        var (_, _, asker, link) = await Asking();
+        var (_, stranger, _) = await Ready();
+        await Gone(HttpMethod.Get, $"/api/keys/link/{link}/device", stranger);
+        await Gone(HttpMethod.Put, $"/api/keys/link/{link}", stranger, Sealed());
+        await Gone(HttpMethod.Get, $"/api/keys/link/{link}", stranger);
+        Assert.Null(await Taken(asker, link));
+    }
+
+    [Fact]
+    [Trait("Requirement", "E2E-21")]
+    public async Task The_scanning_device_is_told_the_name_of_the_one_asking()
+    {
+        var (_, holder, _, link) = await Asking();
+        using var r = await app.Call(HttpMethod.Get, $"/api/keys/link/{link}/device", cookie: holder);
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        Assert.False(string.IsNullOrEmpty((await AppFixture.Json(r)).GetProperty("device").GetString()));
+    }
+
+    // no requirement: only a device that holds keys has any to give, and only bytes of the right size are passed on
+    [Fact]
+    public async Task A_session_with_no_device_cannot_answer_and_a_wrong_size_is_refused()
+    {
+        var (user, holder, _, link) = await Asking();
+        var bare = await app.SignIn(user.GomId);
+        await Expect(HttpStatusCode.Conflict, "no_keys", HttpMethod.Put, $"/api/keys/link/{link}", Sealed(), bare);
+        await Expect(HttpStatusCode.BadRequest, "invalid_key_data", HttpMethod.Put, $"/api/keys/link/{link}", new { @sealed = B64(111, 1) }, holder);
+    }
+
     private static string State(JsonElement keys) => keys.GetProperty("device").GetString()!;
 
     [Fact]
@@ -433,7 +513,7 @@ public class EncryptionSpecTests(EncryptionAppFixture app) : IClassFixture<Encry
     {
         var keys = app.Factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             .Where(e => e.RoutePattern.RawText!.StartsWith("/api/keys", StringComparison.Ordinal)).ToList();
-        Assert.Equal(5, keys.Count);
+        Assert.Equal(9, keys.Count);
         Assert.All(keys, e => Assert.NotEmpty(e.Metadata.GetOrderedMetadata<IAuthorizeData>()));
     }
 

@@ -257,7 +257,9 @@ watchForget();
 const encryption: Encryption | undefined = limits().encryption ? {
   store: createKeyStore(),
   load: async () => await import(document.body.dataset['keysScript']!) as typeof import('./keys/index.js'),
+  loadLink: async () => await import(document.body.dataset['linkScript']!) as typeof import('./link/index.js'),
   inApp: port !== undefined,
+  canScan: () => appPusher === undefined || appPusher.scans(),
   showing: (on) => { keyShown = on; },
   open: () => location.assign('/'),
 } : undefined;

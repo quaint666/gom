@@ -9,6 +9,7 @@ import { useOnce } from '../view/hooks.js';
 import { NewRecoveryKey } from '../view/recovery.js';
 import { ErrorBox } from '../view/ui.js';
 import { useSettings } from './context.js';
+import { LinkDevice } from './linkdevice.js';
 
 export function EncryptionPart({ u }: { u: User }) {
   const { api, encryption, busy, start, stop } = useSettings();
@@ -103,6 +104,7 @@ export function EncryptionPart({ u }: { u: User }) {
           <button class="btn" type="button" data-enter-key="" onClick={() => askForKeys(encryption, u.id)}>{say.keys.enterNow}</button>
         </div>)}
       {since === undefined ? null : since === null ? <p class="hint">{say.keys.notYet}</p> : <>
+        {here ? <LinkDevice u={u} /> : null}
         <h2 class="section">{say.keys.recoveryKey}</h2>
         <form class="card" data-check-key="" onSubmit={check}>
           <input type="text" autocomplete="username" value={say.keys.managerName(u.gomId)} readOnly hidden />
