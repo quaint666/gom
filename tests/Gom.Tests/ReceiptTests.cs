@@ -174,8 +174,8 @@ public class ReceiptTests(AppFixture app) : IClassFixture<AppFixture>
         return (await AppFixture.Json(r)).EnumerateArray().Single(c => c.GetProperty("id").GetGuid() == chat).GetProperty("deliveredSeq").GetInt64();
     }
 
-    // no requirement: MSG-36 does not say whether someone who joined later counts towards the second check
     [Fact]
+    [Trait("Requirement", "MSG-36")]
     public async Task Someone_added_to_a_group_later_does_not_take_the_second_check_off_earlier_messages()
     {
         var (a, ca) = await app.Member(); var (b, _) = await app.Member(); var (c, _) = await app.Member();

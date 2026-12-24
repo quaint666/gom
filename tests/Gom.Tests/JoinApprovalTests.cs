@@ -289,7 +289,7 @@ public class JoinApprovalTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
-    [Trait("Requirement", "GRP-3")]
+    [Trait("Requirement", "GRP-20")]
     public async Task A_person_locked_after_they_were_asked_for_cannot_be_approved()
     {
         var t = await NewTeam();
