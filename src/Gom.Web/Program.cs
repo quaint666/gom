@@ -170,6 +170,7 @@ builder.Services.AddAuthorization(o =>
 });
 builder.Services.AddSingleton(sp => builder.Configuration.GetSection("Owner").Get<OwnerOptions>() ?? new OwnerOptions());
 builder.Services.AddSingleton<OwnerSeeder>();
+builder.Services.AddSingleton<Gom.Web.Auth.AuthLog>();
 // Two-step keys are kept sealed: the app does not start without TwoStep__EncryptionKey (Auth/TwoStepKeys.cs).
 builder.Services.AddSingleton(_ => TwoStepKeys.Parse(builder.Configuration["TwoStep:EncryptionKey"]));
 builder.Services.AddHostedService<TwoStepKeysStartup>();

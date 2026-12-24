@@ -70,7 +70,7 @@ public static class AuthEndpoints
 
     private static async Task<IResult> SignIn(
         SignInRequest request, HttpContext http, GomDbContext db, PasswordService passwords, SignInThrottle throttle, TwoStepKeys keys,
-        HashLimiter limiter, ConnectionRegistry sockets, TimeProvider clock, Microsoft.Extensions.Options.IOptions<AuthOptions> options, CancellationToken ct)
+        HashLimiter limiter, ConnectionRegistry sockets, AuthLog log, TimeProvider clock, Microsoft.Extensions.Options.IOptions<AuthOptions> options, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(request.GomId) || string.IsNullOrEmpty(request.Password))
             return Results.BadRequest(new { error = "missing_fields" });
@@ -80,7 +80,7 @@ public static class AuthEndpoints
         var user = GomId.IsValid(gomId) ? await db.Users.SingleOrDefaultAsync(u => u.GomId == gomId, ct) : null;
         var device = await DeviceCookie.KnownAs(http, db, user?.Id, ct);
         var (refused, attempt) = await SignInAttempts.Begin(http, db, throttle, clock, gomId, device, ct);
-        if (refused is not null) return refused;
+        if (refused is not null) { log.Write("sign_in", "held", user?.Id, "password"); return refused; }
 
         // A missing user is checked against a dummy hash, so the answer takes as long either way.
         var password = request.Password;
@@ -94,7 +94,10 @@ public static class AuthEndpoints
 
         // A wrong password was counted when the try began.
         if (user is null || user.DisabledAt is not null || check == PasswordCheck.Wrong)
+        {
+            log.Write("sign_in", check == PasswordCheck.Wrong ? "wrong_password" : "locked", user?.Id, "password");
             return Results.Json(new { error = "invalid_credentials" }, statusCode: StatusCodes.Status401Unauthorized);
+        }
 
         // Two-step sign-in: the right password asks for the code (not a failed try); a wrong code stays counted, as a wrong password does.
         string? backup = null;
@@ -102,7 +105,11 @@ public static class AuthEndpoints
         {
             if (string.IsNullOrWhiteSpace(request.Code)) { await attempt.Undo(ct); return Results.Json(new { error = "code_required" }, statusCode: StatusCodes.Status401Unauthorized); }
             var taken = await TwoStepEndpoints.Take(db, keys, user.Id, request.Code, clock.GetUtcNow(), ct);
-            if (!taken.Ok) return Results.Json(new { error = "invalid_code" }, statusCode: StatusCodes.Status401Unauthorized);
+            if (!taken.Ok)
+            {
+                log.Write("sign_in", "wrong_code", user.Id, AuthLog.With(request.Code));
+                return Results.Json(new { error = "invalid_code" }, statusCode: StatusCodes.Status401Unauthorized);
+            }
             backup = taken.NextBackup;
         }
 
@@ -118,14 +125,15 @@ public static class AuthEndpoints
         var now = clock.GetUtcNow();
         var started = NewSession.Start(http, db, user.Id, now, options.Value);
         await db.SaveChangesAsync(ct);
-        await NewSession.EndHeld(http, db, sockets, now, ct);
+        log.Write("sign_in", "ok", user.Id, user.TwoStepKey is null ? "password" : AuthLog.With(request.Code));
+        await NewSession.EndHeld(http, db, sockets, log, now, ct);
         await DeviceCookie.Remember(http, db, user.Id, now, ct);
 
         SessionCookie.Set(http.Response, started.Token, started.Expires);
         return Results.Ok(new { id = user.Id, gomId = user.GomId, displayName = user.DisplayName, isOwner = user.IsOwner, backupCode = backup });
     }
 
-    private static async Task<IResult> SignOut(HttpContext http, GomDbContext db, TimeProvider clock, ConnectionRegistry sockets, CancellationToken ct)
+    private static async Task<IResult> SignOut(HttpContext http, GomDbContext db, TimeProvider clock, ConnectionRegistry sockets, AuthLog log, CancellationToken ct)
     {
         var sid = GomClaims.Session(http.User);
         var now = clock.GetUtcNow();
@@ -139,6 +147,7 @@ public static class AuthEndpoints
         // Signed in until now, so known from now on: also for a session older than the device cookie.
         await DeviceCookie.Remember(http, db, GomClaims.User(http.User), now, ct);
         sockets.CloseSession(sid);
+        log.Write("session_ended", "sign_out", GomClaims.User(http.User));
         SessionCookie.Clear(http.Response);
         return Results.NoContent();
     }
@@ -166,7 +175,7 @@ public static class AuthEndpoints
     // session in use is signing out and needs none.
     private static async Task<IResult> EndSession(Guid id, [Microsoft.AspNetCore.Mvc.FromBody] EndSessionRequest? request, HttpContext http,
         GomDbContext db, PasswordService passwords, HashLimiter limiter, SignInThrottle throttle, TimeProvider clock, ConnectionRegistry sockets,
-        CancellationToken ct)
+        AuthLog log, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
         if (id != GomClaims.Session(http.User))
@@ -185,6 +194,7 @@ public static class AuthEndpoints
             await tx.CommitAsync(ct);
         }
         sockets.CloseSession(id);
+        log.Write("session_ended", "ended_in_settings", me);
         if (id == GomClaims.Session(http.User)) SessionCookie.Clear(http.Response);
         return Results.NoContent();
     }

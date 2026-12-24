@@ -22,7 +22,7 @@ public static class AccountDeletion
     public sealed record DeleteRequest(string? GomId, string? Password);
 
     internal static async Task<IResult> Delete([FromBody] DeleteRequest request, HttpContext http, GomDbContext db, PasswordService passwords,
-        HashLimiter limiter, SignInThrottle throttle, TimeProvider clock, LiveDelivery live, ConnectionRegistry sockets, IBlobStore blobs, Chat.CallRelay relay, CancellationToken ct)
+        HashLimiter limiter, SignInThrottle throttle, TimeProvider clock, LiveDelivery live, ConnectionRegistry sockets, IBlobStore blobs, Chat.CallRelay relay, AuthLog log, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
         var gomId = http.User.FindFirst(GomClaims.GomId)!.Value;
@@ -112,6 +112,7 @@ public static class AccountDeletion
         AttachmentFiles.Forget(blobs, files);
         AttachmentFiles.Forget(blobs, new[] { picture, cover }.OfType<Guid>());
         sockets.CloseUser(me);
+        log.Write("session_ended", "account_deleted", me);
         foreach (var call in unfinished)
         {
             relay.Forget(call.Id);

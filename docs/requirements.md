@@ -39,7 +39,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - ACC-23  A reset link's page MUST name whose password it is, and once saved MUST take them in. Where two-step stays on, saving MUST also need a code. (H 2026-12-18, 2026-12-24)
 - ACC-24  The pages before signing in MUST offer the other language at their foot. (H 2026-12-18)
 - ACC-25 [planned] After a new sign-in, the person's devices that were signed in before it MUST show a notice with the new device's name and time until it is answered, and send a notification where those are on. (H 2026-12-23, encryption.md §5)
-- ACC-26 [planned] "It was me" MUST clear the notice on every device; "Not me" MUST end the new session and lead to changing the password. A session MUST NOT be able to answer about itself or a session older than it. (H 2026-12-23)
+- ACC-26 [planned] "It was me" MUST clear the notice on every device; "Not me" MUST need the password, end the new session and lead to changing the password. A session MUST NOT be able to answer about itself or a session older than it. (H 2026-12-23, 2026-12-24)
 - ACC-27 Signing out or deleting the account MUST remove the unsent messages and drafts the browser holds for that person. With a message still unsent, signing out MUST say how many and ask first. A session ended any other way MUST keep them. (H 2026-12-23)
 - ACC-29  Turning two-step on MUST give one backup code of at least 112 random bits, shown once and stored only as a hash; a person with two-step already on MUST be able to make one with their password and a code. It MUST be accepted wherever the 6-digit code is, work once and be replaced by a new one, shown to them. Making a new one MUST end the old. Wrong ones MUST count as wrong codes do. (H 2026-12-24)
 
@@ -199,6 +199,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - SEC-22  Every answer MUST carry the content policy and `nosniff` and send no referrer; a page or an API answer MUST NOT be cached, except a picture or a video, which MAY be kept by that browser alone. (H 2026-12-17)
 - SEC-23  Forwarded address headers MUST be believed only from the configured number of proxies, none unless configured. (H 2026-12-17)
 - SEC-24  Message words MUST never be read as HTML. (H 2026-12-18)
+- SEC-25  Every sign-in, failed try, password or two-step change, reset link and ended session MUST be logged with the time, the account's internal id (none for an unknown Gom ID), the factor used and the outcome, and no password, code or token. (H 2026-12-24)
 
 ## UX — How every page behaves
 

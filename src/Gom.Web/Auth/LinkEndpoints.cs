@@ -131,7 +131,7 @@ public static class LinkEndpoints
             .Select(u => new { gomId = u.GomId, displayName = u.DisplayName, isOwner = u.IsOwner, disabled = u.DisabledAt != null, deleted = u.DeletedAt != null, createdAt = u.CreatedAt })
             .ToListAsync(ct));
 
-    private static async Task<IResult> CreateReset(string gomId, ResetLinkRequest? request, HttpContext http, GomDbContext db, TimeProvider clock, IOptions<AuthOptions> options, CancellationToken ct)
+    private static async Task<IResult> CreateReset(string gomId, ResetLinkRequest? request, HttpContext http, GomDbContext db, TimeProvider clock, IOptions<AuthOptions> options, AuthLog log, CancellationToken ct)
     {
         var id = gomId.Trim().ToLowerInvariant();
         var target = await db.Users.Usable().Where(u => u.GomId == id).Select(u => new { u.Id }).SingleOrDefaultAsync(ct);
@@ -151,6 +151,7 @@ public static class LinkEndpoints
         };
         db.Links.Add(link);
         await db.SaveChangesAsync(ct);
+        log.Write("reset_link_made", "ok", target.Id);
         return Results.Ok(new { token = issued.Token, path = "/reset/" + issued.Token, expiresAt = link.ExpiresAt });
     }
 
@@ -165,7 +166,7 @@ public static class LinkEndpoints
 
     private static async Task<IResult> Join(string token, JoinRequest request, HttpContext http, GomDbContext db, PasswordService passwords,
         HashLimiter limiter, TimeProvider clock, IOptions<AuthOptions> options, IOptions<ChatOptions> chat, LiveDelivery live,
-        ConnectionRegistry sockets, CancellationToken ct)
+        ConnectionRegistry sockets, AuthLog log, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
         var link = await Live(db, token, LinkKind.Invite, now).SingleOrDefaultAsync(ct);
@@ -212,7 +213,8 @@ public static class LinkEndpoints
         // The invite's group, if it still can take them; the account is made either way.
         var added = link.GroupId is { } group ? await Social.GroupAdmission.AdmitFromOwnerAsync(db, group, link.CreatedBy, user.Id, now, chat.Value.MaxGroupMembers, ct) : null;
         await tx.CommitAsync(ct);
-        await NewSession.EndHeld(http, db, sockets, now, ct);
+        log.Write("sign_in", "ok", user.Id, "invite");
+        await NewSession.EndHeld(http, db, sockets, log, now, ct);
         await DeviceCookie.Remember(http, db, user.Id, now, ct);
 
         SessionCookie.Set(http.Response, started.Token, started.Expires);
@@ -241,7 +243,7 @@ public static class LinkEndpoints
 
     private static async Task<IResult> Reset(string token, ResetRequest request, HttpContext http, GomDbContext db, PasswordService passwords,
         HashLimiter limiter, SignInThrottle throttle, ConnectionRegistry sockets, TwoStepKeys keys, TimeProvider clock, IOptions<AuthOptions> options,
-        CancellationToken ct)
+        AuthLog log, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
         var found = await FindReset(db, token, now).SingleOrDefaultAsync(ct);
@@ -261,7 +263,7 @@ public static class LinkEndpoints
         {
             if (string.IsNullOrWhiteSpace(request.Code)) return Results.BadRequest(new { error = "code_required" });
             var (refused, begun) = await SignInAttempts.Begin(http, db, throttle, clock, found.GomId, "reset:" + found.LinkId, ct);
-            if (refused is not null) return refused;
+            if (refused is not null) { log.Write("password_reset", "held", found.UserId, "reset_link"); return refused; }
             attempt = begun;
         }
 
@@ -272,7 +274,11 @@ public static class LinkEndpoints
         if (attempt is not null)
         {
             var taken = await TwoStepEndpoints.Take(db, keys, found.UserId, request.Code, now, ct);
-            if (!taken.Ok) return Results.BadRequest(new { error = "invalid_code" });   // nothing is committed: the link stays unused
+            if (!taken.Ok)
+            {
+                log.Write("password_reset", "wrong_code", found.UserId, "reset_link");
+                return Results.BadRequest(new { error = "invalid_code" });   // nothing is committed: the link stays unused
+            }
             backup = taken.NextBackup;
         }
         await db.Users.Where(u => u.Id == found.UserId).ExecuteUpdateAsync(s => s.SetProperty(u => u.PasswordHash, hash.Value.Hash), ct);
@@ -289,7 +295,9 @@ public static class LinkEndpoints
         await tx.CommitAsync(ct);
 
         sockets.CloseUser(found.UserId);
-        await NewSession.EndHeld(http, db, sockets, now, ct);   // the browser may have held someone else's
+        log.Write("password_reset", "ok", found.UserId, "reset_link");
+        log.Write("session_ended", "password_reset", found.UserId);
+        await NewSession.EndHeld(http, db, sockets, log, now, ct);   // the browser may have held someone else's
         throttle.Succeeded(found.GomId);
         await DeviceCookie.Remember(http, db, found.UserId, now, ct);
         SessionCookie.Set(http.Response, started.Token, started.Expires);
