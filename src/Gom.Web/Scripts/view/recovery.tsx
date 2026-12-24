@@ -10,6 +10,7 @@ import { ErrorBox } from './ui.js';
 export interface NewRecoveryKeyProps {
   gomId: string;
   recoveryKey: string;
+  made: Date;
   /** Inside the Android app, which cannot save a file the page makes. */
   inApp: boolean;
   /** Told while a key is on screen, so the page does not reload itself and lose it. */
@@ -19,12 +20,16 @@ export interface NewRecoveryKeyProps {
   onSaved: () => void;
 }
 
-export function NewRecoveryKey({ gomId, recoveryKey, inApp, showing, busy, failure, onSaved }: NewRecoveryKeyProps) {
+export function NewRecoveryKey({ gomId, recoveryKey, made, inApp, showing, busy, failure, onSaved }: NewRecoveryKeyProps) {
   const [proving, setProving] = useState(false);
   const [last, setLast] = useState('');
   const [wrong, setWrong] = useState(false);
   const [status, setStatus] = useState('');
   useLayoutEffect(() => { showing?.(true); return () => showing?.(false); }, []);
+  /** Its own name, so a password manager adds it and writes over no older one. */
+  const name = say.keys.managerName(gomId, made.toLocaleString(say.locale));
+  /** Only Chromium can save a password for the page; elsewhere a button would do nothing. */
+  const Credential = (window as unknown as { PasswordCredential?: new (data: { id: string; password: string }) => Credential }).PasswordCredential;
 
   function prove(event: Event): void {
     event.preventDefault();
@@ -40,8 +45,7 @@ export function NewRecoveryKey({ gomId, recoveryKey, inApp, showing, busy, failu
   /** The browser's own offer to save a password; it decides whether to ask. */
   function keep(event: Event): void {
     event.preventDefault();
-    const Credential = (window as unknown as { PasswordCredential?: new (data: { id: string; password: string }) => Credential }).PasswordCredential;
-    if (Credential !== undefined) void navigator.credentials.store(new Credential({ id: say.keys.managerName(gomId), password: recoveryKey })).catch(() => undefined);
+    void navigator.credentials.store(new Credential!({ id: name, password: recoveryKey })).catch(() => undefined);
     setStatus(say.keys.managerAsked);
   }
 
@@ -67,13 +71,14 @@ export function NewRecoveryKey({ gomId, recoveryKey, inApp, showing, busy, failu
         <p class="recovery">{recoveryKey.split('-').map((group, i) => <span key={i}>{group}</span>)}</p>
         <div class="actions">
           <button class="btn secondary" type="button" data-copy="" onClick={() => void copy()}>{say.keys.copy}</button>
-          {inApp ? null : <a class="btn secondary" data-download="" download={say.keys.fileName} href={`data:text/plain;charset=utf-8,${encodeURIComponent(`${say.keys.managerName(gomId)}\n${recoveryKey}\n`)}`}>{say.keys.download}</a>}
+          {inApp ? null : <a class="btn secondary" data-download="" download={say.keys.fileName} href={`data:text/plain;charset=utf-8,${encodeURIComponent(`${name}\n${recoveryKey}\n`)}`}>{say.keys.download}</a>}
         </div>
-        <form data-password-manager="" onSubmit={keep}>
-          <input type="text" autocomplete="username" value={say.keys.managerName(gomId)} readOnly hidden />
-          <input type="password" autocomplete="new-password" value={recoveryKey} readOnly hidden />
-          <button class="btn secondary" type="submit">{say.keys.manager}</button>
-        </form>
+        {Credential === undefined ? <p class="hint">{say.keys.managerByHand}</p> : (
+          <form data-password-manager="" onSubmit={keep}>
+            <input type="text" autocomplete="username" value={name} readOnly hidden />
+            <input type="password" autocomplete="new-password" value={recoveryKey} readOnly hidden />
+            <button class="btn secondary" type="submit">{say.keys.manager}</button>
+          </form>)}
         <p class="hint" role="status">{status}</p>
       </div>
       <p class="hint">{say.keys.neverAsks}</p>

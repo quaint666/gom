@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { beginReplaceKey, beginSetup, beginStartOver, checkKey, keyState, restore, type KeyDeps } from '../Scripts/keys/flow.js';
+import { beginReplaceKey, beginSetup, beginStartOver, checkKey, discard, keyState, restore, type KeyDeps } from '../Scripts/keys/flow.js';
 import { browser, on, server, set, user } from './keys-fake.js';
+
+async function startOver(deps: KeyDeps) {
+  const over = await beginStartOver(deps, user);
+  if (!('finish' in over)) throw new Error(over.error);
+  return over;
+}
 
 describe('the keys on a device', () => {
   it('E2E-13: a person without keys sets them up, and is then ready', async () => {
@@ -40,6 +46,17 @@ describe('the keys on a device', () => {
     const account = s.accountKey;
     expect(await two.finish()).toMatchObject({ ok: false, error: 'keys_exist' });
     expect(s.accountKey).toBe(account);
+  });
+
+  it('E2E-24: a setup that was not taken is still said after a reload, until acknowledged', async () => {
+    const s = server();
+    const [a, b] = [on(s), on(s)];
+    const [one, two] = [beginSetup(a, user), beginSetup(b, user)];
+    await one.finish();
+    await two.finish();
+    expect(await keyState(b, user)).toBe('unused');
+    expect(await keyState(b, user)).toBe('unused');
+    await discard(b, user);
     expect(b.kept.size).toBe(0);
     expect(await keyState(b, user)).toBe('enter');
   });
@@ -85,7 +102,7 @@ describe('the keys on a device', () => {
   // no requirement: said in words by the screen (the plan's Review Focus 5)
   it('says when this browser cannot store keys', async () => {
     const s = server();
-    const me: KeyDeps = { api: s.api, store: { load: () => Promise.reject(new Error('no IndexedDB')), save: () => Promise.reject(new Error('no')), wipe: () => Promise.resolve() } };
+    const me: KeyDeps = { api: s.api, store: { load: () => Promise.reject(new Error('no IndexedDB')), save: () => Promise.reject(new Error('no')), wipe: () => Promise.resolve(), wipeOthers: () => Promise.resolve() } };
     expect(await keyState(me, user)).toBe('unavailable');
   });
 
@@ -109,7 +126,7 @@ describe('the keys on a device', () => {
     const s = server();
     const { first } = await set(s);
     const lost = on(s);
-    const over = beginStartOver(lost, user);
+    const over = await startOver(lost);
     expect(await over.finish('wrong')).toMatchObject({ ok: false, error: 'wrong_password' });
     expect(lost.kept.size).toBe(0);
     expect((await over.finish('right')).ok).toBe(true);
@@ -146,6 +163,7 @@ describe('the keys on a device', () => {
     const replace = await beginReplaceKey(first, user);
     if ('finish' in replace) await replace.finish('right');
     const { identity } = first.kept.get(user)!;
+    await (await startOver(on(s))).finish('right');
     const everything = JSON.stringify(s.sent);
     const forms = (b: Uint8Array) => [btoa(String.fromCharCode(...b)), [...b].map((x) => x.toString(16).padStart(2, '0')).join(''), JSON.stringify([...b]).slice(1, -1)];
     for (const secret of [identity.accountSecret, identity.deviceSecret, identity.backupKey]) for (const form of forms(secret)) expect(everything).not.toContain(form);
@@ -157,7 +175,7 @@ describe('the keys on a device', () => {
     const s = server();
     const { first } = await set(s);
     const other = on(s);
-    const over = beginStartOver(other, user);
+    const over = await startOver(other);
     expect((await over.finish('right')).ok).toBe(true);
     const sent = s.sent.length;
     expect(await beginReplaceKey(first, user)).toMatchObject({ ok: false, error: 'keys_changed' });
@@ -170,7 +188,7 @@ describe('the keys on a device', () => {
     const { first } = await set(s);
     const replace = await beginReplaceKey(first, user);
     if (!('finish' in replace)) throw new Error('no keys here');
-    const over = beginStartOver(on(s), user);
+    const over = await startOver(on(s));
     await over.finish('right');
     expect(await replace.finish('right')).toMatchObject({ ok: false, error: 'keys_changed' });
     expect(await checkKey(first, user, over.recoveryKey)).toBe(true);
@@ -194,6 +212,7 @@ describe('the keys on a device', () => {
     const [one, two] = [beginSetup(a, user), beginSetup(b, user)];
     expect((await one.finish()).ok).toBe(true);
     expect(await two.finish()).toMatchObject({ ok: false, error: 'keys_exist' });
+    await discard(b, user);
     expect(await keyState(b, user)).toBe('ready');
   });
 
@@ -209,8 +228,56 @@ describe('the keys on a device', () => {
   // no requirement: a store that cannot be written is said, not left hanging
   it('says when this browser cannot write keys, before showing a recovery key', async () => {
     const s = server();
-    const me: KeyDeps = { api: s.api, store: { load: () => Promise.resolve(null), save: () => Promise.reject(new Error('full')), wipe: () => Promise.reject(new Error('full')) } };
+    const me: KeyDeps = { api: s.api, store: { load: () => Promise.resolve(null), save: () => Promise.reject(new Error('full')), wipe: () => Promise.reject(new Error('full')), wipeOthers: () => Promise.resolve() } };
     expect(await keyState(me, user)).toBe('unavailable');
   });
 
+  it('E2E-16: of two starting over from the same keys, the second is refused and the first\'s stay', async () => {
+    const s = server();
+    await set(s);
+    const [a, b] = [on(s), on(s)];
+    const [one, two] = [await startOver(a), await startOver(b)];
+    expect((await one.finish('right')).ok).toBe(true);
+    expect(await two.finish('right')).toMatchObject({ ok: false, error: 'keys_changed' });
+    expect(b.kept.size).toBe(0);
+    expect(await keyState(a, user)).toBe('ready');
+  });
+
+  it('E2E-25: a server that has lost the keys does not make a device throw its own away', async () => {
+    const s = server();
+    const { first } = await set(s);
+    const mine = first.kept.get(user)!.identity;
+    s.forget();
+    expect(await keyState(first, user)).toBe('setup');
+    expect(first.kept.get(user)!.identity).toEqual(mine);
+    const setup = beginSetup(first, user);
+    s.goDown(true);
+    await setup.finish();
+    expect(first.kept.get(user)!.old).toEqual(mine);
+    s.goDown(false);
+    expect((await setup.finish()).ok).toBe(true);
+    expect(first.kept.get(user)!.old).toBeUndefined();
+    expect(await keyState(first, user)).toBe('ready');
+  });
+
+  it('E2E-25: keys replaced elsewhere are kept, unused, until the new ones are typed in', async () => {
+    const s = server();
+    const { first } = await set(s);
+    const mine = first.kept.get(user)!.identity;
+    const over = await startOver(on(s));
+    await over.finish('right');
+    expect(await keyState(first, user)).toBe('enter');
+    expect(first.kept.get(user)!.identity).toEqual(mine);
+    expect(await beginReplaceKey(first, user)).toMatchObject({ ok: false, error: 'keys_changed' });
+    expect(await restore(first, user, over.recoveryKey)).toBe('done');
+    expect(first.kept.get(user)!.identity.accountSecret).not.toEqual(mine.accountSecret);
+  });
+
+  it('E2E-26: opening for one person wipes every other person\'s keys', async () => {
+    const s = server();
+    const { first } = await set(s);
+    first.kept.set('someone-else', { userId: 'someone-else', identity: first.kept.get(user)!.identity });
+    await keyState(first, user);
+    expect([...first.kept.keys()]).toEqual([user]);
+  });
 });

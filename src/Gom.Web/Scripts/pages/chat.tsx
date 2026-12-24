@@ -68,6 +68,8 @@ export interface ChatDeps {
   /** The desktop app, when this page is in one: notifications and the badge come from here, since a desktop window has no push service. */
   desktop?: Pick<Desktop, 'notify' | 'unread' | 'onOpen' | 'settings'>;
   timer: { set(fn: () => void, ms: number): number; clear(id: number): void };
+  /** Set while this device has no keys and the person has put the question off (E2E-23): goes back to it. */
+  keysMissing?: () => void;
   /** Messages written but not yet delivered, kept for this person across a reload. */
   outbox(gomId: string): OutboxStore;
   /** Words typed in a conversation's message field and not sent yet, kept across a reload of this tab (not after it is closed). */
@@ -596,6 +598,11 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
                 value={state.filter} onInput={(e) => { state.filter = e.currentTarget.value; loadFriends(); }}
                 onKeyDown={(e) => { if (e.key === 'Escape') { state.filter = ''; } }} /></div>)}
           {state.chats === null || state.chats.length === 0 || state.filter.trim() !== '' ? null : <div key="filter" class="list-filter">{listFilter.control()}</div>}
+          {deps.keysMissing === undefined ? null : (
+            <div class="pushbar" role="status" data-keys-bar="">
+              <span>{say.keys.missingBar}</span>
+              <button class="btn small" type="button" onClick={deps.keysMissing}>{say.keys.enterNow}</button>
+            </div>)}
           {accountNotices.view()}
           {pushOffer.view()}
           <ErrorBox failure={state.error} />
