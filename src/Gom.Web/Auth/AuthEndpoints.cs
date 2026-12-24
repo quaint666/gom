@@ -70,7 +70,7 @@ public static class AuthEndpoints
 
     private static async Task<IResult> SignIn(
         SignInRequest request, HttpContext http, GomDbContext db, PasswordService passwords, SignInThrottle throttle, TwoStepKeys keys,
-        HashLimiter limiter, ConnectionRegistry sockets, TimeProvider clock, Microsoft.Extensions.Options.IOptions<AuthOptions> options, CancellationToken ct)
+        HashLimiter limiter, ConnectionRegistry sockets, AuthLog log, AccountNotices notices, TimeProvider clock, Microsoft.Extensions.Options.IOptions<AuthOptions> options, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(request.GomId) || string.IsNullOrEmpty(request.Password))
             return Results.BadRequest(new { error = "missing_fields" });
@@ -80,7 +80,7 @@ public static class AuthEndpoints
         var user = GomId.IsValid(gomId) ? await db.Users.SingleOrDefaultAsync(u => u.GomId == gomId, ct) : null;
         var device = await DeviceCookie.KnownAs(http, db, user?.Id, ct);
         var (refused, attempt) = await SignInAttempts.Begin(http, db, throttle, clock, gomId, device, ct);
-        if (refused is not null) return refused;
+        if (refused is not null) { log.Write("sign_in", "held", user?.Id, "password"); return refused; }
 
         // A missing user is checked against a dummy hash, so the answer takes as long either way.
         var password = request.Password;
@@ -94,7 +94,10 @@ public static class AuthEndpoints
 
         // A wrong password was counted when the try began.
         if (user is null || user.DisabledAt is not null || check == PasswordCheck.Wrong)
+        {
+            log.Write("sign_in", check == PasswordCheck.Wrong ? "wrong_password" : "locked", user?.Id, "password");
             return Results.Json(new { error = "invalid_credentials" }, statusCode: StatusCodes.Status401Unauthorized);
+        }
 
         // Two-step sign-in: the right password asks for the code (not a failed try); a wrong code stays counted, as a wrong password does.
         string? backup = null;
@@ -102,30 +105,49 @@ public static class AuthEndpoints
         {
             if (string.IsNullOrWhiteSpace(request.Code)) { await attempt.Undo(ct); return Results.Json(new { error = "code_required" }, statusCode: StatusCodes.Status401Unauthorized); }
             var taken = await TwoStepEndpoints.Take(db, keys, user.Id, request.Code, clock.GetUtcNow(), ct);
-            if (!taken.Ok) return Results.Json(new { error = "invalid_code" }, statusCode: StatusCodes.Status401Unauthorized);
+            if (!taken.Ok)
+            {
+                log.Write("sign_in", "wrong_code", user.Id, AuthLog.With(request.Code));
+                return Results.Json(new { error = "invalid_code" }, statusCode: StatusCodes.Status401Unauthorized);
+            }
             backup = taken.NextBackup;
         }
 
+        var now = clock.GetUtcNow();
+        (string Token, DateTimeOffset Expires, Guid Id, string Device) started;
+        // What was checked above must still hold as the session is added, or a change made meanwhile would miss it.
+        await using (var tx = await db.Database.BeginTransactionAsync(ct))
+        {
+            await Locks.PersonUnchanged(db, user.Id, ct);
+            var held = await db.Users.Where(u => u.Id == user.Id).Select(u => new { u.PasswordHash, TwoStep = u.TwoStepKey != null, u.DisabledAt }).SingleAsync(ct);
+            if (held.PasswordHash != user.PasswordHash || held.TwoStep != (user.TwoStepKey is not null) || held.DisabledAt is not null)
+            {
+                log.Write("sign_in", "changed_meanwhile", user.Id, "password");
+                return Results.Json(new { error = "invalid_credentials" }, statusCode: StatusCodes.Status401Unauthorized);
+            }
+            started = NewSession.Start(http, db, user.Id, now, options.Value);
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+        }
         await attempt.Succeeded(ct);
 
         if (check == PasswordCheck.OkRehash)
         {
             var fresh = await limiter.RunAsync(() => (Hash: passwords.Hash(password), Ok: true));
-            if (fresh is not null)
-                await db.Users.Where(u => u.Id == user.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.PasswordHash, fresh.Value.Hash), ct);
+            if (fresh is not null)   // only over the one just checked: never over a password set meanwhile
+                await db.Users.Where(u => u.Id == user.Id && u.PasswordHash == user.PasswordHash)
+                    .ExecuteUpdateAsync(s => s.SetProperty(u => u.PasswordHash, fresh.Value.Hash), ct);
         }
-
-        var now = clock.GetUtcNow();
-        var started = NewSession.Start(http, db, user.Id, now, options.Value);
-        await db.SaveChangesAsync(ct);
-        await NewSession.EndHeld(http, db, sockets, now, ct);
+        log.Write("sign_in", "ok", user.Id, user.TwoStepKey is null ? "password" : AuthLog.With(request.Code));
+        await NewSession.EndHeld(http, db, sockets, log, now, ct);
+        await notices.SignedIn(user.Id, started.Id, started.Device, now, ct);
         await DeviceCookie.Remember(http, db, user.Id, now, ct);
 
         SessionCookie.Set(http.Response, started.Token, started.Expires);
         return Results.Ok(new { id = user.Id, gomId = user.GomId, displayName = user.DisplayName, isOwner = user.IsOwner, backupCode = backup });
     }
 
-    private static async Task<IResult> SignOut(HttpContext http, GomDbContext db, TimeProvider clock, ConnectionRegistry sockets, CancellationToken ct)
+    private static async Task<IResult> SignOut(HttpContext http, GomDbContext db, TimeProvider clock, ConnectionRegistry sockets, AuthLog log, CancellationToken ct)
     {
         var sid = GomClaims.Session(http.User);
         var now = clock.GetUtcNow();
@@ -139,6 +161,7 @@ public static class AuthEndpoints
         // Signed in until now, so known from now on: also for a session older than the device cookie.
         await DeviceCookie.Remember(http, db, GomClaims.User(http.User), now, ct);
         sockets.CloseSession(sid);
+        log.Write("session_ended", "sign_out", GomClaims.User(http.User));
         SessionCookie.Clear(http.Response);
         return Results.NoContent();
     }
@@ -160,13 +183,26 @@ public static class AuthEndpoints
         return Results.Ok(rows);
     }
 
+    /// <summary>Ends one of the person's sessions and removes its encryption device; false when it was not live.</summary>
+    internal static async Task<bool> End(GomDbContext db, Guid user, Guid session, DateTimeOffset now, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await Locks.Person(db, user, ct);
+        var ended = await db.Sessions.Where(s => s.Id == session && s.UserId == user && s.RevokedAt == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, now), ct);
+        if (ended == 0) return false;
+        await RemoveDevices(db, session, now, ct);
+        await tx.CommitAsync(ct);
+        return true;
+    }
+
     public sealed record EndSessionRequest(string? Password);
 
     // Ending another device needs the password, so a session left open or stolen cannot throw the person out of the rest. Ending the
     // session in use is signing out and needs none.
     private static async Task<IResult> EndSession(Guid id, [Microsoft.AspNetCore.Mvc.FromBody] EndSessionRequest? request, HttpContext http,
         GomDbContext db, PasswordService passwords, HashLimiter limiter, SignInThrottle throttle, TimeProvider clock, ConnectionRegistry sockets,
-        CancellationToken ct)
+        AuthLog log, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
         if (id != GomClaims.Session(http.User))
@@ -174,17 +210,9 @@ public static class AuthEndpoints
             if (string.IsNullOrEmpty(request?.Password)) return Results.BadRequest(new { error = "missing_fields" });
             if (await MyPassword.Check(http, db, passwords, limiter, throttle, clock, request.Password, ct) is { } refused) return refused;
         }
-        var now = clock.GetUtcNow();
-        await using (var tx = await db.Database.BeginTransactionAsync(ct))
-        {
-            await Locks.Person(db, me, ct);
-            var ended = await db.Sessions.Where(s => s.Id == id && s.UserId == me && s.RevokedAt == null)
-                .ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, now), ct);
-            if (ended == 0) return Results.NotFound();
-            await RemoveDevices(db, id, now, ct);
-            await tx.CommitAsync(ct);
-        }
+        if (!await End(db, me, id, clock.GetUtcNow(), ct)) return Results.NotFound();
         sockets.CloseSession(id);
+        log.Write("session_ended", "ended_in_settings", me);
         if (id == GomClaims.Session(http.User)) SessionCookie.Clear(http.Response);
         return Results.NoContent();
     }

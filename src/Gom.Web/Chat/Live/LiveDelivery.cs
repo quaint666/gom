@@ -17,6 +17,14 @@ public sealed class LiveDelivery(ConnectionRegistry registry, ILogger<LiveDelive
     }
 
     /// <summary>Tells these people's devices that their friend requests or friends changed.</summary>
+    /// <summary>The cards about the person's own account changed: their open pages look again (each is shown only its own).</summary>
+    public void AccountNoticesChanged(Guid person, Guid? except = null)
+    {
+        var frame = Frames.AccountNoticesChanged();
+        foreach (var connection in registry.For(person).Where(c => c.SessionId != except))
+            connection.TryEnqueue(frame);
+    }
+
     public void FriendsChanged(IEnumerable<Guid> people)
     {
         var frame = Frames.FriendsChanged();

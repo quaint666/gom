@@ -48,6 +48,47 @@ namespace Gom.Web.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Gom.Web.Data.AccountNotice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<string>("DeviceLabel")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("device_label");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid?>("SessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("session_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_account_notices");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_account_notices_user_id");
+
+                    b.ToTable("account_notices", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_account_notices_kind", "kind BETWEEN 0 AND 5");
+                        });
+                });
+
             modelBuilder.Entity("Gom.Web.Data.Attachment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1637,6 +1678,16 @@ namespace Gom.Web.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_account_keys_user_id");
+                });
+
+            modelBuilder.Entity("Gom.Web.Data.AccountNotice", b =>
+                {
+                    b.HasOne("Gom.Web.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_account_notices_user_id");
                 });
 
             modelBuilder.Entity("Gom.Web.Data.Attachment", b =>

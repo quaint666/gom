@@ -18,6 +18,9 @@ public static class EndedCleaner
         var ended = db.Links.Where(l => l.RevokedAt < cutoff || l.ExpiresAt < cutoff || l.ConsumedAt < cutoff);
         await db.InviteUses.Where(u => ended.Any(l => l.Id == u.LinkId)).ExecuteDeleteAsync(ct);
         var links = await ended.ExecuteDeleteAsync(ct);
+        // A new sign-in can only be answered by a session older than it: with none left, nobody ever will.
+        await db.AccountNotices.Where(n => n.Kind == AccountEvent.SignIn
+            && !db.Sessions.Any(s => s.UserId == n.UserId && s.CreatedAt < n.At && s.RevokedAt == null && s.ExpiresAt > now)).ExecuteDeleteAsync(ct);
         var forgotten = now.AddDays(-DeviceCookie.Days);
         await db.KnownDevices.Where(d => d.LastSeenAt < forgotten).ExecuteDeleteAsync(ct);
         // A count untouched for a year is forgotten, and an ended session's at once. A closed one stays closed. Whether an

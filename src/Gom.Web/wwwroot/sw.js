@@ -102,9 +102,12 @@ self.addEventListener('push', (event) => {
   try { note = event.data ? event.data.json() : {}; } catch { note = {}; }
   const conversation = typeof note.c === 'string' ? note.c : '';
   const message = typeof note.m === 'string' && /^[0-9a-f-]{36}$/i.test(note.m) ? note.m : '';
-  const tag = conversation || 'gom';
+  // A notice about the person's own account says when, in this device's time, and no later notification takes its place.
+  const at = typeof note.at === 'string' && !Number.isNaN(Date.parse(note.at)) ? note.at : '';
+  const tag = conversation || (at ? `account-${typeof note.n === 'string' ? note.n : at}` : 'gom');
   const title = typeof note.title === 'string' && note.title ? note.title : 'Gom';
-  const body = typeof note.body === 'string' && note.body ? note.body : 'Tin nhắn mới';
+  const words = typeof note.body === 'string' && note.body ? note.body : 'Tin nhắn mới';
+  const body = at ? `${words}, ${new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}` : words;
   // Only a conversation id, the owner's page (someone asked to join) or Contacts (a friend request) is ever made into an address.
   const url = /^[0-9a-f-]{36}$/i.test(conversation) ? `/c/${conversation}` : note.open === 'owner' ? '/settings/owner' : note.open === 'friends' ? '/friends' : '/';
   // A message taken back, or a mention added later: kept when the conversation is only read elsewhere (the page closes it on opening).

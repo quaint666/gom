@@ -37,19 +37,34 @@ object Notices {
     /** The conversation the open page shows and the person is looking at (the page says so, [FromPage.Viewing]); its messages are not announced. */
     @Volatile var viewing: String? = null
 
-    /** A message, an owner's notice or a friend request: worded by the server, or the app's own plain line when it cannot be (a 404, no network). */
+    /** A message, an owner's notice, a friend request or word about the account: worded by the server, or the app's own plain line when it cannot be (a 404, no network). */
     fun show(context: Context, push: Push) {
         if (push is Push.Message && push.conversation == viewing) return   // on screen: the page has it already
+        if (push is Push.Account) return account(context, push)
         val notice = words(push.noticePath) ?: when (push) {
             is Push.Message -> Notice("Gom", context.getString(R.string.new_message), "/c/${push.conversation}", push.conversation)
             is Push.Owner -> if (push.kind == "join") Notice("Gom", context.getString(R.string.new_notice), "/settings/requests", "join-requests")
                 else Notice("Gom", context.getString(R.string.new_notice), "/settings/contact", "contact")
             is Push.Friend -> Notice("Gom", context.getString(R.string.new_notice), "/friends", "friends")
-            is Push.Recall, is Push.Read -> return
+            is Push.Account, is Push.Recall, is Push.Read -> return
         }
         post(context, notice, if (push is Push.Owner || push is Push.Friend) OWNER else MESSAGES, (push as? Push.Message)?.message, silent = false, fresh = false,
             keep = (push as? Push.Message)?.keep == true)
         if (push is Push.Message && notice.seq != null) delivered(push.conversation, notice.seq)
+    }
+
+    /** Each on its own, so a later one never takes its place. A tap opens the chat list, where the card is. */
+    private fun account(context: Context, push: Push.Account) {
+        val said = push.noticePath.takeIf { it.isNotEmpty() }?.let { words(it) }?.body ?: context.getString(when (push.kind) {
+            "sign_in" -> R.string.account_sign_in
+            "password_changed" -> R.string.account_password_changed
+            "password_reset" -> R.string.account_password_reset
+            "two_step_on" -> R.string.account_two_step_on
+            "two_step_off" -> R.string.account_two_step_off
+            else -> R.string.account_reset_link
+        })
+        val body = timed(said, push.at, java.time.ZoneId.systemDefault(), context.resources.configuration.locales[0])
+        post(context, Notice("Gom", body, "/", "account-${push.notice}"), OWNER, null, silent = false, fresh = true)
     }
 
     /** Tells the server the message reached this phone (the sender's tick), though the page is not open. */

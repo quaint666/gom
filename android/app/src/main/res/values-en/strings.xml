@@ -4,6 +4,12 @@
     <string name="channel_owner">Notices</string>
     <string name="new_message">New message</string>
     <string name="new_notice">New notice</string>
+    <string name="account_sign_in">A new sign-in</string>
+    <string name="account_password_changed">Your password was changed</string>
+    <string name="account_password_reset">Your password was reset</string>
+    <string name="account_two_step_on">Two-step sign-in was turned on</string>
+    <string name="account_two_step_off">Two-step sign-in was turned off</string>
+    <string name="account_reset_link">A password reset link was made for you</string>
     <string name="not_configured">This build was made without a server address (gom.&lt;flavour&gt;.baseUrl).</string>
     <string name="channel_calls">Calls</string>
     <string name="channel_missed_calls">Missed calls</string>

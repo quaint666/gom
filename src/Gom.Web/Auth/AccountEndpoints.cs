@@ -77,7 +77,8 @@ public static class AccountEndpoints
     }
 
     private static async Task<IResult> ChangePassword(PasswordRequest request, HttpContext http, GomDbContext db, PasswordService passwords,
-        TwoStepKeys keys, HashLimiter limiter, SignInThrottle throttle, TimeProvider clock, ConnectionRegistry sockets, CancellationToken ct)
+        TwoStepKeys keys, HashLimiter limiter, SignInThrottle throttle, TimeProvider clock, ConnectionRegistry sockets,
+        AuthLog log, AccountNotices notices, CancellationToken ct)
     {
         if (string.IsNullOrEmpty(request.Current) || request.Password is null) return Results.BadRequest(new { error = "missing_fields" });
         var (refused, attempt) = await MyPassword.Begin(http, db, passwords, limiter, throttle, clock, request.Current, ct);
@@ -102,15 +103,17 @@ public static class AccountEndpoints
         if (hash is null) { await attempt.Undo(ct); return Results.StatusCode(StatusCodes.Status503ServiceUnavailable); }
 
         var taken = twoStep ? await TwoStepEndpoints.Take(db, keys, me, request.Code, clock.GetUtcNow(), ct) : new TwoStepEndpoints.Taken(true);
-        if (!taken.Ok) return Results.BadRequest(new { error = "invalid_code" });
+        if (!taken.Ok) { log.Write("code_check", "wrong_code", me, AuthLog.With(request.Code)); return Results.BadRequest(new { error = "invalid_code" }); }
         await attempt.Succeeded(ct);
 
-        await NewSession.ChangeSignIn(http, db, sockets, clock.GetUtcNow(),
-            () => db.Users.Where(u => u.Id == me).ExecuteUpdateAsync(s => s.SetProperty(u => u.PasswordHash, hash.Value.Hash), ct), ct);
+        if (!await NewSession.ChangeSignIn(http, db, sockets, log, notices, clock.GetUtcNow(), AccountEvent.PasswordChanged,
+            () => db.Users.Where(u => u.Id == me).ExecuteUpdateAsync(s => s.SetProperty(u => u.PasswordHash, hash.Value.Hash), ct), ct))
+            return Results.Unauthorized();
+        log.Write("password_changed", "ok", me, twoStep ? AuthLog.With(request.Code) : "password");
         return taken.NextBackup is { } backup ? Results.Ok(new { backupCode = backup }) : Results.NoContent();
     }
 
-    private static async Task<IResult> Disable(string gomId, GomDbContext db, TimeProvider clock, ConnectionRegistry sockets, CancellationToken ct)
+    private static async Task<IResult> Disable(string gomId, GomDbContext db, TimeProvider clock, ConnectionRegistry sockets, AuthLog log, CancellationToken ct)
     {
         var id = gomId.Trim().ToLowerInvariant();
         var target = await db.Users.Where(u => u.GomId == id).Select(u => new { u.Id, u.IsOwner }).SingleOrDefaultAsync(ct);
@@ -123,6 +126,7 @@ public static class AccountEndpoints
         await db.Sessions.Where(s => s.UserId == target.Id && s.RevokedAt == null).ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, now), ct);
         await tx.CommitAsync(ct);
         sockets.CloseUser(target.Id);
+        log.Write("session_ended", "locked", target.Id);
         return Results.NoContent();
     }
 

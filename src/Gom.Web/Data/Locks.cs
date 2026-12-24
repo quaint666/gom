@@ -12,6 +12,13 @@ public static class Locks
     public static Task<int> Person(GomDbContext db, Guid id, CancellationToken ct) =>
         db.Database.ExecuteSqlAsync($"SELECT 1 FROM users WHERE id = {id} FOR NO KEY UPDATE", ct);
 
+    /// <summary>
+    /// Holds one person's password and two-step as they are while a session is added for them: a change (<see cref="Person"/>)
+    /// waits, and then ends that session with the rest; one already under way is waited for.
+    /// </summary>
+    public static Task<int> PersonUnchanged(GomDbContext db, Guid id, CancellationToken ct) =>
+        db.Database.ExecuteSqlAsync($"SELECT 1 FROM users WHERE id = {id} FOR SHARE", ct);
+
     /// <summary>What one sticker pack holds (its count and its places). Its row, in the mode that lets rows pointing at it be written.</summary>
     public static Task<int> Pack(GomDbContext db, Guid id, CancellationToken ct) =>
         db.Database.ExecuteSqlAsync($"SELECT 1 FROM sticker_packs WHERE id = {id} FOR NO KEY UPDATE", ct);

@@ -46,6 +46,8 @@ export interface JoinRequest { gomId: string; displayName: string; note: string;
 export interface ContactMessage { id: string; body: string; replyTo: string | null; createdAt: string }
 export interface SignUpBody { gomId: string; password: string; displayName: string; note: string }
 /** A new backup code, shown once. */
+/** Something that happened to the person's own account, shown until answered. `device` is the new one's, for a sign-in. */
+export interface AccountNotice { id: string; kind: 'sign_in' | 'password_changed' | 'password_reset' | 'two_step_on' | 'two_step_off' | 'reset_link'; device: string; at: string }
 export interface NewBackupCode { backupCode: string }
 export interface SessionInfo { id: string; deviceLabel: string; createdAt: string; lastSeenAt: string; current: boolean }
 /** A link the owner gives out. It works for `maxUses` people (any number when null) until it expires or is revoked. */
@@ -194,6 +196,11 @@ export interface Api {
   peekReset(token: string): Promise<Result<{ gomId: string; displayName: string; twoStep?: boolean }>>;
   reset(token: string, password: string, code?: string): Promise<Result<User & { backupCode?: string | null }>>;
   sessions(): Promise<Result<SessionInfo[]>>;
+  accountNotices(): Promise<Result<AccountNotice[]>>;
+  /** "OK", or "It was me". */
+  dismissNotice(id: string): Promise<Result<void>>;
+  /** "Not me": ends the new sign-in the notice is about. */
+  notMe(id: string, password: string): Promise<Result<void>>;
   endSession(id: string, password: string): Promise<Result<void>>;
   /** `days` 1 to 30 and `uses` 1 to 100 (0 for any number); without them the server's defaults. */
   createInvite(options?: { days: number; uses: number; group?: string }): Promise<Result<Issued>>;
@@ -492,6 +499,9 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     peekReset: (token) => call('GET', `/api/reset/${enc(token)}`),
     reset: (token, password, code) => call('POST', `/api/reset/${enc(token)}`, { password, code }),
     sessions: () => call('GET', '/api/sessions'),
+    accountNotices: () => call('GET', '/api/me/notices'),
+    dismissNotice: (id) => call('POST', `/api/me/notices/${enc(id)}/ok`),
+    notMe: (id, password) => call('POST', `/api/me/notices/${enc(id)}/not-me`, { password }),
     endSession: (id, password) => call('DELETE', `/api/sessions/${enc(id)}`, { password }),
     createInvite: (options) => call('POST', '/api/invites', options),
     invites: () => call('GET', '/api/invites'),

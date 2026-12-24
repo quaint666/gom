@@ -31,6 +31,13 @@ public sealed class ServerText
     /// <summary>Someone accepted the request this person sent: with their name, and without.</summary>
     public required Func<string, string> FriendAccepted { get; init; }
     public required string FriendAcceptedUnnamed { get; init; }
+    /// <summary>About the person's own account: a new sign-in (with the device's label), and changes to how they sign in.</summary>
+    public required Func<string, string> NewSignIn { get; init; }
+    public required string PasswordChanged { get; init; }
+    public required string PasswordReset { get; init; }
+    public required string TwoStepOn { get; init; }
+    public required string TwoStepOff { get; init; }
+    public required string ResetLinkMade { get; init; }
     /// <summary>A call nobody answered (or that found them busy): the caller's name is the title, at the levels that name people.</summary>
     public required string MissedCall { get; init; }
     /// <summary>A call ringing on the Android app: the caller's name is the title, at the levels that name people.</summary>
@@ -63,6 +70,12 @@ public sealed class ServerText
         FriendAccepted = name => $"{name} đã chấp nhận lời mời của bạn",
         FriendAcceptedUnnamed = "Có người đã chấp nhận lời mời của bạn",
         ContactMessage = "Có thư liên hệ mới",
+        NewSignIn = device => $"Đăng nhập mới: {device}",
+        PasswordChanged = "Mật khẩu của bạn đã được đổi",
+        PasswordReset = "Mật khẩu của bạn đã được đặt lại",
+        TwoStepOn = "Đã bật xác minh hai bước",
+        TwoStepOff = "Đã tắt xác minh hai bước",
+        ResetLinkMade = "Có người vừa tạo liên kết đặt lại mật khẩu cho bạn",
         MissedCall = "Cuộc gọi nhỡ",
         IncomingCall = "Cuộc gọi đến",
         MissedVideoCall = "Cuộc gọi video nhỡ",
@@ -91,6 +104,12 @@ public sealed class ServerText
         FriendAccepted = name => $"{name} accepted your request",
         FriendAcceptedUnnamed = "Someone accepted your request",
         ContactMessage = "New message from the contact form",
+        NewSignIn = device => $"New sign-in: {device}",
+        PasswordChanged = "Your password was changed",
+        PasswordReset = "Your password was reset",
+        TwoStepOn = "Two-step sign-in was turned on",
+        TwoStepOff = "Two-step sign-in was turned off",
+        ResetLinkMade = "A password reset link was made for you",
         MissedCall = "Missed call",
         IncomingCall = "Incoming call",
         MissedVideoCall = "Missed video call",

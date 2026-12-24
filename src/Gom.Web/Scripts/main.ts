@@ -32,7 +32,7 @@ import { mountSignIn } from './pages/signin.js';
 import { mountSignUp } from './pages/signup.js';
 import { language, pageTitle, rememberLanguage } from './say.js';
 import { BLACK_STORAGE_KEY, PALETTE_STORAGE_KEY, applyBlack, applyPalette, applyScheme, isPalette, isPattern, rememberPattern, storedBlack, storedPalette, storedScheme, syncThemeColor } from './theme.js';
-import { showUpdateBar, versionOf, watchForUpdate } from './update.js';
+import { showUpdateBar, versionOf, watchForUpdate, shownOnce } from './update.js';
 import { recordVoice } from './voice.js';
 import { createShell, viewOf, type Shell } from './shell.js';
 import { watchOverlays } from './overlay.js';
@@ -98,7 +98,7 @@ const updates = watchForUpdate({
   onShown: (fn) => { document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') fn(); }); },
   onHidden: (fn) => { document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') fn(); }); },
   visible: () => document.visibilityState === 'visible',
-  busy: () => keyShown || pageBusy() || fieldInUse(),
+  busy: () => keyShown || shownOnce() || pageBusy() || fieldInUse(),
   announce: (must) => showUpdateBar(updateBar, () => location.reload(), must),
   reload: () => location.reload(),
   reloadedAt: {
@@ -272,7 +272,7 @@ const mountHome = (el: HTMLElement): void => {
   attachPull({
     area: el, host: pullHost,
     canStart: (target) => canPullList(target, el, (e) => getComputedStyle(e).display !== 'none'),
-    busy: () => keyShown || pageBusy(),
+    busy: () => keyShown || shownOnce() || pageBusy(),
     reload: () => location.reload(),
     later: (fn, ms) => { window.setTimeout(fn, ms); },
   });

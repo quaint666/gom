@@ -7,6 +7,7 @@ import { formatTime } from '../ui.js';
 import { noSpellcheck as noSpelling } from '../view/attrs.js';
 import { CodeField, ErrorBox, PasswordField } from '../view/ui.js';
 import { useSettings } from './context.js';
+import { NOT_ME } from '../chat/accountnotices.js';
 import { loadLists } from './store.js';
 import { BackupCodeCard, takeBackupCode } from './backup.js';
 
@@ -211,6 +212,15 @@ function DeleteCard({ u, shown, toggleShown }: { u: User } & Shown) {
   );
 }
 
+/** True once, right after "Not me" on the chat page. */
+function cameFromNotMe(): boolean {
+  try {
+    const was = sessionStorage.getItem(NOT_ME) === '1';
+    sessionStorage.removeItem(NOT_ME);
+    return was;
+  } catch { return false; }
+}
+
 export function AccountPart({ u }: { u: User }) {
   const { api, store, busy, start, stop } = useSettings();
   const [current, setCurrent] = useState('');
@@ -220,6 +230,7 @@ export function AccountPart({ u }: { u: User }) {
   const [status, setStatus] = useState('');
   const [ending, setEnding] = useState<string | null>(null);
   const [backup, setBackup] = useState(takeBackupCode);
+  const [notMe] = useState(cameFromNotMe);
   const toggleShown = () => setShown((on) => !on);
 
   async function savePassword(event: Event): Promise<void> {
@@ -237,6 +248,7 @@ export function AccountPart({ u }: { u: User }) {
   return (
     <>
       {u.signInClosed === true ? <SignInClosedCard u={u} shown={shown} toggleShown={toggleShown} /> : null}
+      {notMe ? <p class="note" role="status" data-not-me-note="">{say.accountNotices.ended}</p> : null}
       <h2 class="section">{say.settings.password}</h2>
       <form class="card" data-password="" onSubmit={savePassword}>
         <input class="sr-only" name="username" type="text" autocomplete="username" readOnly tabindex={-1} aria-hidden="true" value={u.gomId} />

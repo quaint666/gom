@@ -32,12 +32,15 @@ public static class MyPassword
         // Without the cookie this session is its own device, never the strangers': its tries must not close sign-in to anyone.
         if (device.Length == 0) device = "session:" + GomClaims.Session(http.User);
         var (refused, attempt) = await SignInAttempts.Begin(http, db, throttle, clock, gomId, device, ct);
-        if (refused is not null) return (refused, attempt);
+        // Asked of the request's own services, so that the callers need not pass it along.
+        var log = http.RequestServices.GetRequiredService<AuthLog>();
+        if (refused is not null) { log.Write("password_check", "held", me, "password"); return (refused, attempt); }
 
         var stored = await db.Users.Where(u => u.Id == me).Select(u => u.PasswordHash).SingleAsync(ct);
         var check = await limiter.RunAsync(() => passwords.Verify(stored, password));
         if (check is null) { await attempt.Undo(ct); return (Results.StatusCode(StatusCodes.Status503ServiceUnavailable), attempt); }
         // A wrong password was counted when the try began.
+        if (check == PasswordCheck.Wrong) log.Write("password_check", "wrong_password", me, "password");
         return (check == PasswordCheck.Wrong ? Results.BadRequest(new { error = "wrong_password" }) : null, attempt);
     }
 }

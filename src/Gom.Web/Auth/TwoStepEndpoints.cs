@@ -43,7 +43,7 @@ public static class TwoStepEndpoints
     }
 
     private static async Task<IResult> TurnOn(TurnOnRequest request, HttpContext http, GomDbContext db, PasswordService passwords, TwoStepKeys keys,
-        HashLimiter limiter, SignInThrottle throttle, TimeProvider clock, ConnectionRegistry sockets, CancellationToken ct)
+        HashLimiter limiter, SignInThrottle throttle, TimeProvider clock, ConnectionRegistry sockets, AuthLog log, AccountNotices notices, CancellationToken ct)
     {
         if (request.Key is null || request.Code is null || string.IsNullOrEmpty(request.Password)) return Results.BadRequest(new { error = "missing_fields" });
         var key = Totp.FromBase32(request.Key);
@@ -52,17 +52,18 @@ public static class TwoStepEndpoints
         var (refused, attempt) = await MyPassword.Begin(http, db, passwords, limiter, throttle, clock, request.Password, ct);
         if (refused is not null) return refused;
         if (await db.Users.AnyAsync(u => u.Id == me && u.TwoStepKey != null, ct)) { await attempt.Undo(ct); return Results.Conflict(new { error = "two_step_on" }); }
-        if (Totp.Match(key, request.Code, clock.GetUtcNow(), 0) is not { } step) return Results.BadRequest(new { error = "invalid_code" });
+        if (Totp.Match(key, request.Code, clock.GetUtcNow(), 0) is not { } step) { log.Write("code_check", "wrong_code", me, "password+code"); return Results.BadRequest(new { error = "invalid_code" }); }
         await attempt.Succeeded(ct);
         var backup = BackupCode.New();
-        await NewSession.ChangeSignIn(http, db, sockets, clock.GetUtcNow(),
+        if (!await NewSession.ChangeSignIn(http, db, sockets, log, notices, clock.GetUtcNow(), AccountEvent.TwoStepOn,
             () => db.Users.Where(u => u.Id == me).ExecuteUpdateAsync(s => s.SetProperty(u => u.TwoStepKey, keys.Seal(key, me))
-                .SetProperty(u => u.TwoStepLastStep, step).SetProperty(u => u.TwoStepBackupHash, BackupCode.Hash(backup)), ct), ct);
+                .SetProperty(u => u.TwoStepLastStep, step).SetProperty(u => u.TwoStepBackupHash, BackupCode.Hash(backup)), ct), ct)) return Results.Unauthorized();
+        log.Write("two_step_on", "ok", me, "password+code");
         return Results.Ok(new { backupCode = backup });
     }
 
     private static async Task<IResult> TurnOff(TurnOffRequest request, HttpContext http, GomDbContext db, PasswordService passwords, TwoStepKeys keys,
-        HashLimiter limiter, SignInThrottle throttle, TimeProvider clock, ConnectionRegistry sockets, CancellationToken ct)
+        HashLimiter limiter, SignInThrottle throttle, TimeProvider clock, ConnectionRegistry sockets, AuthLog log, AccountNotices notices, CancellationToken ct)
     {
         if (request.Code is null || string.IsNullOrEmpty(request.Password)) return Results.BadRequest(new { error = "missing_fields" });
         var me = GomClaims.User(http.User);
@@ -75,27 +76,29 @@ public static class TwoStepEndpoints
             await attempt.Undo(ct);   // the password was right: being told to change it is not a wrong try
             return Results.BadRequest(new { error = "password_short_for_two_step_off" });
         }
-        if (!(await Take(db, keys, me, request.Code, clock.GetUtcNow(), ct)).Ok) return Results.BadRequest(new { error = "invalid_code" });
+        if (!(await Take(db, keys, me, request.Code, clock.GetUtcNow(), ct)).Ok) { log.Write("code_check", "wrong_code", me, AuthLog.With(request.Code)); return Results.BadRequest(new { error = "invalid_code" }); }
         await attempt.Succeeded(ct);
-        await NewSession.ChangeSignIn(http, db, sockets, clock.GetUtcNow(),
+        if (!await NewSession.ChangeSignIn(http, db, sockets, log, notices, clock.GetUtcNow(), AccountEvent.TwoStepOff,
             () => db.Users.Where(u => u.Id == me).ExecuteUpdateAsync(s => s.SetProperty(u => u.TwoStepKey, (byte[]?)null)
-                .SetProperty(u => u.TwoStepLastStep, 0L).SetProperty(u => u.TwoStepBackupHash, (byte[]?)null), ct), ct);
+                .SetProperty(u => u.TwoStepLastStep, 0L).SetProperty(u => u.TwoStepBackupHash, (byte[]?)null), ct), ct)) return Results.Unauthorized();
+        log.Write("two_step_off", "ok", me, AuthLog.With(request.Code));
         return Results.NoContent();
     }
 
     /// <summary>A new backup code for someone with two-step on; the one before stops working.</summary>
     private static async Task<IResult> NewBackupCode(BackupCodeRequest request, HttpContext http, GomDbContext db, PasswordService passwords, TwoStepKeys keys,
-        HashLimiter limiter, SignInThrottle throttle, TimeProvider clock, CancellationToken ct)
+        HashLimiter limiter, SignInThrottle throttle, TimeProvider clock, AuthLog log, CancellationToken ct)
     {
         if (request.Code is null || string.IsNullOrEmpty(request.Password)) return Results.BadRequest(new { error = "missing_fields" });
         var me = GomClaims.User(http.User);
         var (refused, attempt) = await MyPassword.Begin(http, db, passwords, limiter, throttle, clock, request.Password, ct);
         if (refused is not null) return refused;
         if (!await db.Users.AnyAsync(u => u.Id == me && u.TwoStepKey != null, ct)) { await attempt.Undo(ct); return Results.Conflict(new { error = "two_step_off" }); }
-        if (!(await Take(db, keys, me, request.Code, clock.GetUtcNow(), ct)).Ok) return Results.BadRequest(new { error = "invalid_code" });
+        if (!(await Take(db, keys, me, request.Code, clock.GetUtcNow(), ct)).Ok) { log.Write("code_check", "wrong_code", me, AuthLog.With(request.Code)); return Results.BadRequest(new { error = "invalid_code" }); }
         await attempt.Succeeded(ct);
         var backup = BackupCode.New();
         await db.Users.Where(u => u.Id == me).ExecuteUpdateAsync(s => s.SetProperty(u => u.TwoStepBackupHash, BackupCode.Hash(backup)), ct);
+        log.Write("backup_code_made", "ok", me, AuthLog.With(request.Code));
         return Results.Ok(new { backupCode = backup });
     }
 
@@ -128,13 +131,21 @@ public static class TwoStepEndpoints
     }
 
     /// <summary>The server command for an owner who lost their phone: <c>--two-step-off gomId</c>. Returns what to print.</summary>
-    public static async Task<string> TurnOffFromCommand(GomDbContext db, string? gomId, CancellationToken ct)
+    public static async Task<string> TurnOffFromCommand(GomDbContext db, string? gomId, DateTimeOffset now, AuthLog log, CancellationToken ct)
     {
         var id = gomId?.Trim().ToLowerInvariant();
         if (!GomId.IsValid(id)) return "Usage: --two-step-off <gomId>";
         var changed = await db.Users.Where(u => u.GomId == id && u.TwoStepKey != null)
             .ExecuteUpdateAsync(s => s.SetProperty(u => u.TwoStepKey, (byte[]?)null).SetProperty(u => u.TwoStepLastStep, 0L)
                 .SetProperty(u => u.TwoStepBackupHash, (byte[]?)null), ct);
+        if (changed == 1)
+        {
+            // Told in Gom only: a command has nothing to send a notification with.
+            var user = await db.Users.Where(u => u.GomId == id).Select(u => u.Id).SingleAsync(ct);
+            db.AccountNotices.Add(new AccountNotice { Id = Guid.NewGuid(), UserId = user, Kind = AccountEvent.TwoStepOff, At = now });
+            await db.SaveChangesAsync(ct);
+            log.Write("two_step_off", "ok", user, "server_command");
+        }
         return changed == 1 ? $"Two-step sign-in is now off for {id}." : $"{id} has no two-step sign-in on (or no such account).";
     }
 }

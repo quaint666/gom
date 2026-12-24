@@ -6,6 +6,7 @@ namespace Gom.Web.Data;
 public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(options)
 {
     public DbSet<User> Users => Set<User>();
+    public DbSet<AccountNotice> AccountNotices => Set<AccountNotice>();
     public DbSet<Session> Sessions => Set<Session>();
     public DbSet<AccountKey> AccountKeys => Set<AccountKey>();
     public DbSet<Device> Devices => Set<Device>();
@@ -180,6 +181,15 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
             e.HasIndex(x => x.TokenHash).IsUnique();
             e.HasIndex(x => x.UserId);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.DeviceLabel).HasMaxLength(80);
+        });
+
+        b.Entity<AccountNotice>(e =>
+        {
+            e.ToTable("account_notices", t => t.HasCheckConstraint("ck_account_notices_kind", "kind BETWEEN 0 AND 5"));
+            e.HasIndex(x => x.UserId);
+            // Goes with the account: a request to join is deleted outright, also by a version from before this table.
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
             e.Property(x => x.DeviceLabel).HasMaxLength(80);
         });
 

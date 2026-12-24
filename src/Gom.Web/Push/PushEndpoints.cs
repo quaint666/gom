@@ -106,7 +106,7 @@ public static class PushEndpoints
     /// <c>Sender</c> and <c>Text</c> are the same news in two parts, for a notification that stacks a conversation's lines; <c>Seq</c> is
     /// the message's number, how far "mark as read" goes. All three are only for a message; at the level that names nobody, only the number.
     /// </remarks>
-    public sealed record NoticeDto(string Title, string Body, string Url, string Tag, string? Sender = null, string? Text = null, long? Seq = null);
+    public sealed record NoticeDto(string Title, string Body, string Url, string Tag, string? Sender = null, string? Text = null, long? Seq = null, DateTimeOffset? At = null);
 
     /// <summary>
     /// The words of a notification for the Android app (docs/voice-calls.md, decision 43): FCM brings it only ids, and it asks here, with
@@ -115,7 +115,7 @@ public static class PushEndpoints
     /// or the acceptance of one they sent (the newest); <c>call</c>: a call ringing for this person, or one they missed (decision 8: "nothing"
     /// names nobody, so the lock screen shows no name). Anything this person cannot see is a 404, and the app then shows its own plain line.
     /// </summary>
-    private static async Task<IResult> Notice(Guid? c, Guid? m, string? owner, string? friend, Guid? call, HttpContext http, GomDbContext db, FcmAccount fcm, CancellationToken ct)
+    private static async Task<IResult> Notice(Guid? c, Guid? m, string? owner, string? friend, Guid? call, Guid? account, HttpContext http, GomDbContext db, Auth.AccountNotices notices, FcmAccount fcm, CancellationToken ct)
     {
         if (!fcm.Enabled) return Results.NotFound();
         var me = GomClaims.User(http.User);
@@ -132,6 +132,13 @@ public static class PushEndpoints
             var newest = level == PushLevel.Nothing ? null : await db.Users.AsNoTracking().Where(u => u.RequestedAt != null && u.RefusedAt == null)
                 .OrderByDescending(u => u.RequestedAt).Select(u => u.DisplayName).FirstOrDefaultAsync(ct);
             return Results.Ok(new NoticeDto("Gom", newest is null ? say.JoinRequestUnnamed : say.JoinRequest(newest), "/settings/requests", "join-requests"));
+        }
+
+        if (account is { } noticeId)
+        {
+            var about = await notices.VisibleTo(me, session).AsNoTracking().SingleOrDefaultAsync(n => n.Id == noticeId, ct);
+            if (about is null) return Results.NotFound();
+            return Results.Ok(new NoticeDto("Gom", Auth.AccountNotices.Words(say, about.Kind, about.DeviceLabel), "/", "account-" + about.Id, At: about.At));
         }
 
         if (friend is not null)

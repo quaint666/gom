@@ -547,3 +547,14 @@ describe('the backup code', () => {
     expect(a.api.invites).not.toHaveBeenCalled();
   });
 });
+
+describe('after "Not me"', () => {
+  it('ACC-26: the account part says why the person is there, once', async () => {
+    sessionStorage.setItem('gom.not-me', '1');
+    mount('/settings/account');
+    await flush();
+
+    expect(text(root.querySelector('[data-part="account"]')!)).toContain(say.accountNotices.ended);
+    expect(sessionStorage.getItem('gom.not-me')).toBeNull();
+  });
+});

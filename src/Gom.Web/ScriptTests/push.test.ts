@@ -251,6 +251,21 @@ describe('service worker: notifications', () => {
     expect(w.shown).toEqual([{ title: 'Nhà mình', options: expect.objectContaining({ body: 'Minh: Đã gửi 2 ảnh', tag: C, renotify: true, data: { url: `/c/${C}` } }) }]);
   });
 
+  it('ACC-25: a notice about the account adds its time, stands on its own and opens the chat list', async () => {
+    const w = worker();
+    await w.fire('push', { data: { json: () => ({ c: '', title: 'Gom', body: 'New sign-in: Chrome on Android', at: '2026-12-10T07:05:00Z', n: 'abc', open: '' }) } });
+
+    const time = new Date('2026-12-10T07:05:00Z').toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+    expect(w.shown).toEqual([{ title: 'Gom', options: expect.objectContaining({ body: `New sign-in: Chrome on Android, ${time}`, tag: 'account-abc', data: { url: '/' } }) }]);
+  });
+
+  it('ACC-25: a time it cannot read is left off', async () => {
+    const w = worker();
+    await w.fire('push', { data: { json: () => ({ title: 'Gom', body: 'x', at: 'not a time' }) } });
+
+    expect(w.shown[0]!.options['body']).toBe('x');
+  });
+
   it('NOT-17: marks a taken-back message and a mention added later to stay when the chat is only read', async () => {
     const data = async (note: Record<string, unknown>) => {
       const w = worker();
