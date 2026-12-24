@@ -228,6 +228,9 @@ public class SecuritySpecTests(AppFixture app) : IClassFixture<AppFixture>
         await db.Database.ExecuteSqlAsync($"UPDATE conversations SET last_seq = 0 WHERE id = {h.Chat}", Ct);
         try
         {
+            // The announcement channel is made at start once there is an owner: made now, or whether starting changes the table
+            // would depend on which tests ran before.
+            await Gom.Web.Chat.Announcements.EnsureAsync(db, app.Clock, Ct);
             var before = await Everything();
             var capture = new Capture();
             await using var factory = Listened(capture);

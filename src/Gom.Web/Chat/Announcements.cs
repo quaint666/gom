@@ -15,9 +15,14 @@ public static class Announcements
     /// <summary>The error the server answers a person who is not the owner and tries to write in it.</summary>
     public const string OwnerOnly = "owner_only";
 
-    /// <summary>Whether this person may put something in a conversation of this kind: anyone, except in the announcements, where only the owner.</summary>
-    public static bool MayPost(ConversationKind kind, ClaimsPrincipal user) =>
-        kind != ConversationKind.Announce || user.FindFirst(GomClaims.IsOwner)?.Value == "true";
+    /// <summary>
+    /// Why this person may not post or pin in a conversation of this kind, or null when they may. Anyone may, except in the
+    /// announcements: only the owner, and only with two-step on, since what is put there reaches everyone (OWN-11).
+    /// </summary>
+    public static string? PostRefusal(ConversationKind kind, ClaimsPrincipal user) =>
+        kind != ConversationKind.Announce ? null
+        : user.FindFirst(GomClaims.IsOwner)?.Value != "true" ? OwnerOnly
+        : user.HasClaim(c => c.Type == GomClaims.TwoStep) ? null : "two_step_required";
 
     /// <summary>
     /// Makes the channel if there is an owner and none yet, and puts in it every member who is not (a person still waiting to be approved

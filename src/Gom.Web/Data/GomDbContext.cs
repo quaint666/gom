@@ -358,6 +358,8 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
                 t.HasCheckConstraint("ck_custom_stickers_type", "content_type IN ('image/webp', 'image/gif')");
             });
             e.Property(x => x.ContentType).HasMaxLength(20);
+            // The default is for the version before, which does not write it (OPS-10).
+            e.Property(x => x.Size).HasDefaultValue(0L);
             e.HasOne<StickerPack>().WithMany().HasForeignKey(x => x.PackId).OnDelete(DeleteBehavior.Restrict);
             // Taken as the next free place with the pack locked, so no two stickers share one.
             e.HasIndex(x => new { x.PackId, x.Position }).IsUnique();
@@ -427,7 +429,7 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
         {
             e.ToTable("attachments");
             e.HasKey(x => x.Id);
-            e.Property(x => x.Name).HasMaxLength(120);
+            e.Property(x => x.Name).HasMaxLength(Uploads.FileNames.MaxLength);
             e.Property(x => x.Position).HasDefaultValue(0);
             e.Property(x => x.Animated).HasDefaultValue(false);
             e.Property(x => x.Kind).HasConversion(Named<AttachmentKind>()).HasMaxLength(10);

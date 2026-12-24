@@ -1320,7 +1320,7 @@ export const en: Strings = {
         'Your account: your Gom ID, display name, password (stored only as a hash nobody can read back), profile picture, cover photo and "About" if you set them, the date it was made, your language, look and read receipts choice, and what you wrote if you asked to join (removed when you are approved).',
         'Your friends and friend requests, groups, the people you blocked, and how you arrange your conversations (muted, pinned).',
         'What you send: messages, pictures, videos, files, stickers, reactions and pins, and how far you have read and received in each conversation; the sticker packs you make or save.',
-        'Pictures have their location and camera data removed. Videos and files can keep what is inside them, including where they were made.',
+        'Pictures have their location and camera data removed. MP4 videos have their location removed. Other videos, sound and files can keep what is inside them, including where they were made, and so can videos sent before Gom began removing it.',
         'Sessions: the kind of device (for example "Chrome on Android") and when you signed in and last used it. Gom does not store IP addresses in its database; an IP address is held in the server\u2019s memory to stop password guessing and floods of join requests or messages.',
         'Cookies: one keeps you signed in, one marks a browser that has signed you in, so your tries are counted apart from a stranger\u2019s. The server keeps only their hashes. Gom has no tracking cookies.',
         'The number of wrong passwords in a row for each Gom ID and device, with the time.',

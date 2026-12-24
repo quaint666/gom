@@ -211,13 +211,28 @@ public class TwoStepTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-10")]
+    public async Task The_server_command_signs_the_account_out_everywhere_and_nobody_else()
+    {
+        var (user, cookie, _) = await WithTwoStep();
+        var (_, other) = await app.Member();
+        await using var db = app.Db.NewContext();
+
+        await TwoStepEndpoints.TurnOffFromCommand(db, user.GomId, app.Clock.Now, app.Factory.Services.GetRequiredService<AuthLog>(), CancellationToken.None);
+
+        using var out_ = await app.Call(HttpMethod.Get, "/api/me", cookie: cookie);
+        using var still = await app.Call(HttpMethod.Get, "/api/me", cookie: other);
+        Assert.Equal((HttpStatusCode.Unauthorized, HttpStatusCode.OK), (out_.StatusCode, still.StatusCode));
+    }
+
+    [Fact]
     [Trait("Requirement", "ACC-11")]
     public async Task The_server_command_turns_it_off_for_one_account_and_says_what_it_did()
     {
         var (user, _, _) = await WithTwoStep();
         await using var db = app.Db.NewContext();
 
-        Assert.Equal($"Two-step sign-in is now off for {user.GomId}.", await TwoStepEndpoints.TurnOffFromCommand(db, user.GomId.ToUpperInvariant(), app.Clock.Now, app.Factory.Services.GetRequiredService<AuthLog>(), CancellationToken.None));
+        Assert.Equal($"Two-step sign-in is now off for {user.GomId}. It is signed out everywhere.", await TwoStepEndpoints.TurnOffFromCommand(db, user.GomId.ToUpperInvariant(), app.Clock.Now, app.Factory.Services.GetRequiredService<AuthLog>(), CancellationToken.None));
         Assert.False(await IsOn(user.Id));
         Assert.Equal($"{user.GomId} has no two-step sign-in on (or no such account).", await TwoStepEndpoints.TurnOffFromCommand(db, user.GomId, app.Clock.Now, app.Factory.Services.GetRequiredService<AuthLog>(), CancellationToken.None));
         Assert.Equal("Usage: --two-step-off <gomId>", await TwoStepEndpoints.TurnOffFromCommand(db, null, app.Clock.Now, app.Factory.Services.GetRequiredService<AuthLog>(), CancellationToken.None));

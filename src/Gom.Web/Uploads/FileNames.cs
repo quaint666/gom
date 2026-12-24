@@ -6,6 +6,7 @@ namespace Gom.Web.Uploads;
 /// <summary>Makes the name a person gave a file safe to store, show and offer for saving.</summary>
 public static class FileNames
 {
+    /// <summary>Counted in code points, as PostgreSQL counts the column that holds it.</summary>
     public const int MaxLength = 120;
 
     public static string Clean(string? given, string fallback = "tệp")
@@ -27,16 +28,13 @@ public static class FileNames
 
         var clean = kept.ToString().Trim().Trim('.').Trim();
         if (clean == "") return fallback;
-        if (new StringInfo(clean).LengthInTextElements > MaxLength)
+        if (Points(clean) > MaxLength)
         {
-            // Cut by what a person sees as a letter, and keep the end, where the type is.
-            var elements = StringInfo.GetTextElementEnumerator(clean);
-            var all = new List<string>();
-            while (elements.MoveNext()) all.Add((string)elements.Current);
+            // Cut between what a person sees as letters, and keep the end, where the type is.
             var dot = clean.LastIndexOf('.');
             var ext = dot > 0 && clean.Length - dot <= 12 ? clean[dot..] : "";
-            var room = MaxLength - new StringInfo(ext).LengthInTextElements;
-            clean = string.Concat(all.Take(room)) + ext;
+            var stem = Cut(clean[..^ext.Length], MaxLength - Points(ext));
+            clean = (stem == "" ? fallback : stem) + ext;
         }
         return clean;
     }
@@ -46,6 +44,19 @@ public static class FileNames
     {
         var dot = clean.LastIndexOf('.');
         var stem = dot > 0 ? clean[..dot] : clean;
-        return stem + ".webp";
+        stem = Cut(stem, MaxLength - ".webp".Length);
+        return (stem == "" ? "tệp" : stem) + ".webp";
+    }
+
+    private static int Points(string text) => text.EnumerateRunes().Count();
+
+    /// <summary>The start of the text in at most this many code points, never ending inside a letter.</summary>
+    private static string Cut(string text, int most)
+    {
+        var kept = new StringBuilder();
+        var elements = StringInfo.GetTextElementEnumerator(text);
+        var points = 0;
+        while (elements.MoveNext() && (points += Points((string)elements.Current)) <= most) kept.Append((string)elements.Current);
+        return kept.ToString();
     }
 }

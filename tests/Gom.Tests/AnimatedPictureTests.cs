@@ -244,4 +244,48 @@ public class AnimatedPictureTests(AppFixture app) : IClassFixture<AppFixture>
     [Trait("Requirement", "MED-13")]
     public void A_moving_profile_picture_may_be_one_megabyte_unless_set_otherwise() =>
         Assert.Equal(1_048_576, new Gom.Web.Uploads.UploadOptions().MaxAnimatedAvatarBytes);
+
+    /// <summary>A GIF of full frames, every other one undone after it is shown, so each needs the one two before it.</summary>
+    private static byte[] UndoneGif(int edge, int frames)
+    {
+        var b = new List<byte>();
+        b.AddRange("GIF89a"u8.ToArray());
+        b.AddRange([(byte)edge, (byte)(edge >> 8), (byte)edge, (byte)(edge >> 8), 0x81, 0, 0]);
+        b.AddRange([0, 0, 0, 255, 255, 255, 255, 0, 0, 0, 0, 255]);   // four colours
+        // The pixels, as LZW codes of 3 bits: "clear" (4) before every two keeps them that wide.
+        var data = new List<byte>();
+        int held = 0, count = 0;
+        void Code(int code)
+        {
+            held |= code << count;
+            for (count += 3; count >= 8; count -= 8, held >>= 8) data.Add((byte)held);
+        }
+        for (var i = 0; i < edge * edge; i++) { if (i % 2 == 0) Code(4); Code(i % 3 == 0 ? 1 : 0); }
+        Code(5);   // the end
+        if (count > 0) data.Add((byte)held);
+        for (var i = 0; i < frames; i++)
+        {
+            b.AddRange([0x21, 0xF9, 4, (byte)((i % 2 == 0 ? 1 : 3) << 2 | 1), 10, 0, 3, 0]);   // keep, or restore to previous; colour 3 is clear
+            b.AddRange([0x2C, 0, 0, 0, 0, (byte)edge, (byte)(edge >> 8), (byte)edge, (byte)(edge >> 8), 0, 2]);
+            foreach (var part in data.Chunk(255)) { b.Add((byte)part.Length); b.AddRange(part); }
+            b.Add(0);
+        }
+        b.Add(0x3B);
+        return [.. b];
+    }
+
+    [Fact]
+    [Trait("Requirement", "MED-4")]
+    public async Task A_GIF_that_undoes_every_other_frame_is_checked_in_one_pass()
+    {
+        var gif = UndoneGif(200, 600);
+        var options = new Gom.Web.Uploads.UploadOptions();
+        var plan = Gom.Web.Uploads.ImageProcessor.PlanAnimated(gif, options).Plan!;
+
+        // One pass takes about a second; decoding each frame's whole chain again takes many times the limit.
+        var checking = Task.Run(() => Gom.Web.Uploads.ImageProcessor.CheckAnimated(gif, plan, options), TestContext.Current.CancellationToken);
+        var result = await checking.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
+
+        Assert.NotNull(result.Still);
+    }
 }
