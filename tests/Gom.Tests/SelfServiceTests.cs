@@ -1,3 +1,4 @@
+using Gom.Web.Auth;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -101,7 +102,7 @@ public class SelfServiceTests(AppFixture app) : IClassFixture<AppFixture>
         using var response = await app.Call(HttpMethod.Put, "/api/me/password", new { current = AppFixture.Password, password = NewPassword }, here);
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        using var stillHere = await app.Call(HttpMethod.Get, "/api/me", cookie: here);
+        using var stillHere = await app.Call(HttpMethod.Get, "/api/me", cookie: AppFixture.CookieValue(response));
         using var gone = await app.Call(HttpMethod.Get, "/api/me", cookie: elsewhere);
         Assert.Equal(HttpStatusCode.OK, stillHere.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, gone.StatusCode);
@@ -148,10 +149,10 @@ public class SelfServiceTests(AppFixture app) : IClassFixture<AppFixture>
         var guarded = await app.AddUser();
         var plainCookie = await app.SignIn(plain.GomId);
         var guardedCookie = await app.SignIn(guarded.GomId);
-        await app.TurnOnTwoStep(guarded);
+        var key = await app.TurnOnTwoStep(guarded);
 
         using var refused = await app.Call(HttpMethod.Put, "/api/me/password", new { current = AppFixture.Password, password = "vqzkwjxhfn" }, plainCookie);
-        using var taken = await app.Call(HttpMethod.Put, "/api/me/password", new { current = AppFixture.Password, password = "vqzkwjxhfn" }, guardedCookie);
+        using var taken = await app.Call(HttpMethod.Put, "/api/me/password", new { current = AppFixture.Password, password = "vqzkwjxhfn", code = Totp.Code(key, Totp.StepAt(app.Clock.Now)) }, guardedCookie);
 
         Assert.Equal("password_too_short", await ErrorOf(refused));
         Assert.Equal(HttpStatusCode.NoContent, taken.StatusCode);

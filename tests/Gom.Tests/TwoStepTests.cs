@@ -76,7 +76,7 @@ public class TwoStepTests(AppFixture app) : IClassFixture<AppFixture>
         using var on = await app.Call(HttpMethod.Put, "/api/me/two-step", new { key, code = CodeNow(bytes), password = AppFixture.Password }, cookie);
         Assert.Equal(HttpStatusCode.NoContent, on.StatusCode);
         app.Clock.Advance(TimeSpan.FromSeconds(30));
-        return (user, cookie, bytes);
+        return (user, AppFixture.CookieValue(on)!, bytes);
     }
 
     private Task<HttpResponseMessage> SignIn(string gomId, string? code = null, string password = AppFixture.Password) =>
@@ -100,6 +100,7 @@ public class TwoStepTests(AppFixture app) : IClassFixture<AppFixture>
         var (key, bytes) = await NewKey(cookie);
         using var on = await app.Call(HttpMethod.Put, "/api/me/two-step", new { key, code = CodeNow(bytes), password = "twelve chars" }, cookie);
         Assert.Equal(HttpStatusCode.NoContent, on.StatusCode);
+        cookie = AppFixture.CookieValue(on)!;
         app.Clock.Advance(TimeSpan.FromSeconds(30));
 
         using var off = await app.Call(HttpMethod.Post, "/api/me/two-step/off", new { code = CodeNow(bytes), password = "twelve chars" }, cookie);
@@ -123,7 +124,10 @@ public class TwoStepTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.False(await IsOn(user.Id));
 
         using (var on = await app.Call(HttpMethod.Put, "/api/me/two-step", new { key, code = CodeNow(bytes), password = AppFixture.Password }, cookie))
+        {
             Assert.Equal(HttpStatusCode.NoContent, on.StatusCode);
+            cookie = AppFixture.CookieValue(on)!;
+        }
         Assert.True(await IsOn(user.Id));
         using var me = await app.Call(HttpMethod.Get, "/api/me", cookie: cookie);
         Assert.True((await AppFixture.Json(me)).GetProperty("twoStep").GetBoolean());

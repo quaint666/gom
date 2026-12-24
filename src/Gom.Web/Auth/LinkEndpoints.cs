@@ -162,7 +162,8 @@ public static class LinkEndpoints
     }
 
     private static async Task<IResult> Join(string token, JoinRequest request, HttpContext http, GomDbContext db, PasswordService passwords,
-        HashLimiter limiter, TimeProvider clock, IOptions<AuthOptions> options, IOptions<ChatOptions> chat, LiveDelivery live, CancellationToken ct)
+        HashLimiter limiter, TimeProvider clock, IOptions<AuthOptions> options, IOptions<ChatOptions> chat, LiveDelivery live,
+        ConnectionRegistry sockets, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
         var link = await Live(db, token, LinkKind.Invite, now).SingleOrDefaultAsync(ct);
@@ -209,6 +210,7 @@ public static class LinkEndpoints
         // The invite's group, if it still can take them; the account is made either way.
         var added = link.GroupId is { } group ? await Social.GroupAdmission.AdmitFromOwnerAsync(db, group, link.CreatedBy, user.Id, now, chat.Value.MaxGroupMembers, ct) : null;
         await tx.CommitAsync(ct);
+        await NewSession.EndHeld(http, db, sockets, now, ct);
         await DeviceCookie.Remember(http, db, user.Id, now, ct);
 
         SessionCookie.Set(http.Response, started.Token, started.Expires);
@@ -265,6 +267,7 @@ public static class LinkEndpoints
         await tx.CommitAsync(ct);
 
         sockets.CloseUser(found.UserId);
+        await NewSession.EndHeld(http, db, sockets, now, ct);   // the browser may have held someone else's
         throttle.Succeeded(found.GomId);
         await DeviceCookie.Remember(http, db, found.UserId, now, ct);
         SessionCookie.Set(http.Response, started.Token, started.Expires);

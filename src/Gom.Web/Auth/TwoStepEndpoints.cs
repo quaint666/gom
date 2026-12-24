@@ -1,3 +1,4 @@
+using Gom.Web.Chat.Live;
 using Gom.Web.Data;
 using Microsoft.EntityFrameworkCore;
 using QRCoder;
@@ -37,7 +38,7 @@ public static class TwoStepEndpoints
     }
 
     private static async Task<IResult> TurnOn(TurnOnRequest request, HttpContext http, GomDbContext db, PasswordService passwords, TwoStepKeys keys,
-        HashLimiter limiter, SignInThrottle throttle, TimeProvider clock, CancellationToken ct)
+        HashLimiter limiter, SignInThrottle throttle, TimeProvider clock, ConnectionRegistry sockets, CancellationToken ct)
     {
         if (request.Key is null || request.Code is null || string.IsNullOrEmpty(request.Password)) return Results.BadRequest(new { error = "missing_fields" });
         var key = Totp.FromBase32(request.Key);
@@ -48,12 +49,13 @@ public static class TwoStepEndpoints
         if (await db.Users.AnyAsync(u => u.Id == me && u.TwoStepKey != null, ct)) { await attempt.Undo(ct); return Results.Conflict(new { error = "two_step_on" }); }
         if (Totp.Match(key, request.Code, clock.GetUtcNow(), 0) is not { } step) return Results.BadRequest(new { error = "invalid_code" });
         await attempt.Succeeded(ct);
-        await db.Users.Where(u => u.Id == me).ExecuteUpdateAsync(s => s.SetProperty(u => u.TwoStepKey, keys.Seal(key, me)).SetProperty(u => u.TwoStepLastStep, step), ct);
+        await NewSession.ChangeSignIn(http, db, sockets, clock.GetUtcNow(),
+            () => db.Users.Where(u => u.Id == me).ExecuteUpdateAsync(s => s.SetProperty(u => u.TwoStepKey, keys.Seal(key, me)).SetProperty(u => u.TwoStepLastStep, step), ct), ct);
         return Results.NoContent();
     }
 
     private static async Task<IResult> TurnOff(TurnOffRequest request, HttpContext http, GomDbContext db, PasswordService passwords, TwoStepKeys keys,
-        HashLimiter limiter, SignInThrottle throttle, TimeProvider clock, CancellationToken ct)
+        HashLimiter limiter, SignInThrottle throttle, TimeProvider clock, ConnectionRegistry sockets, CancellationToken ct)
     {
         if (request.Code is null || string.IsNullOrEmpty(request.Password)) return Results.BadRequest(new { error = "missing_fields" });
         var me = GomClaims.User(http.User);
@@ -69,7 +71,8 @@ public static class TwoStepEndpoints
         }
         if (keys.Open(row.TwoStepKey, me) is not { } key || !await Use(db, me, key, row.TwoStepLastStep, request.Code, clock.GetUtcNow(), ct)) return Results.BadRequest(new { error = "invalid_code" });
         await attempt.Succeeded(ct);
-        await db.Users.Where(u => u.Id == me).ExecuteUpdateAsync(s => s.SetProperty(u => u.TwoStepKey, (byte[]?)null).SetProperty(u => u.TwoStepLastStep, 0L), ct);
+        await NewSession.ChangeSignIn(http, db, sockets, clock.GetUtcNow(),
+            () => db.Users.Where(u => u.Id == me).ExecuteUpdateAsync(s => s.SetProperty(u => u.TwoStepKey, (byte[]?)null).SetProperty(u => u.TwoStepLastStep, 0L), ct), ct);
         return Results.NoContent();
     }
 

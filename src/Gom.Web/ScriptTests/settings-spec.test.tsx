@@ -14,8 +14,10 @@ let root: HTMLElement;
 beforeEach(() => { root = document.createElement('div'); document.body.replaceChildren(root); });
 afterEach(() => vi.restoreAllMocks());
 
+import { formatTime } from '../Scripts/ui.js';
+
 const me = { id: 'u1', gomId: 'mom', displayName: 'Mẹ', isOwner: false, readReceipts: true };
-const sessions = [{ id: 's1', deviceLabel: 'Chrome', current: true, lastSeenAt: '2026-11-26T08:00:00Z' }, { id: 's2', deviceLabel: 'Firefox', current: false, lastSeenAt: '2026-11-25T08:00:00Z' }];
+const sessions = [{ id: 's1', deviceLabel: 'Chrome', current: true, createdAt: '2026-11-01T08:00:00Z', lastSeenAt: '2026-11-26T08:00:00Z' }, { id: 's2', deviceLabel: 'Firefox', current: false, createdAt: '2026-11-02T08:00:00Z', lastSeenAt: '2026-11-25T08:00:00Z' }];
 
 function nav(start: string) {
   let pop: () => void = () => undefined;
@@ -215,6 +217,32 @@ describe('signing out and sessions', () => {
     expect(a.api.sessions.mock.calls.length).toBe(before + 1);
   });
 
+  it('ACC-21: with two-step on, the password form asks for the 6-digit code and sends it, then empties it', async () => {
+    const changePassword = vi.fn().mockResolvedValueOnce(fail('invalid_code', 400)).mockResolvedValueOnce(ok(undefined));
+    mount('/settings/account', { changePassword, me: vi.fn(async () => ok({ ...me, twoStep: true })) });
+    await flush();
+    fill(root, '#current', 'old password 1'); fill(root, '#password', 'new password 22'); fill(root, '#password-code', '123456');
+    submit('form[data-password]'); await flush();
+    expect(text(root.querySelector('[role="alert"]')!)).toContain(errorText(fail('invalid_code')));
+    expect(root.querySelector<HTMLInputElement>('#password-code')!.value).toBe('');   // a code is good once
+    fill(root, '#password-code', '654321');
+    submit('form[data-password]'); await flush();
+    expect(changePassword).toHaveBeenLastCalledWith('old password 1', 'new password 22', '654321');
+    expect(root.querySelector<HTMLInputElement>('#password-code')!.value).toBe('');
+  });
+
+  it('ACC-21: without two-step the password form asks for no code', async () => {
+    mount('/settings/account');
+    await flush();
+    expect(root.querySelector('#password-code')).toBeNull();
+  });
+
+  it('ACC-8: each device says when it signed in', async () => {
+    mount('/settings/account', { sessions: vi.fn(async () => ok([{ ...sessions[1], createdAt: '2026-11-20T08:00:00Z' }])) });
+    await flush();
+    expect(text(root.querySelector('[data-session="s2"]')!)).toContain(say.settings.signedInAt(formatTime('2026-11-20T08:00:00Z')));
+  });
+
   it('UX-2: two submits of the new password in the same instant send one', async () => {
     const changePassword = vi.fn(() => new Promise<never>(() => {}));
     mount('/settings/account', { changePassword });
@@ -238,6 +266,25 @@ describe('signing out and sessions', () => {
 
 describe('two-step sign-in', () => {
   const key = { key: 'ABCDEFGHIJKLMNOP', uri: 'otpauth://x', qr: '<svg></svg>' };
+
+  it('ACC-10: turning two-step on lists the devices again, since the others were signed out', async () => {
+    const a = mount('/settings/account', { twoStepNew: vi.fn(async () => ok(key)), twoStepOn: vi.fn(async () => ok(undefined)) });
+    await flush();
+    await tap('[data-two-step-start]');
+    const before = a.api.sessions.mock.calls.length;
+    fill(root, 'form[data-two-step="setup"] input[name="code"]', '123456'); fill(root, 'input[name="two-step-password"]', 'secret one');
+    submit('form[data-two-step="setup"]'); await flush();
+    expect(a.api.sessions.mock.calls.length).toBe(before + 1);
+  });
+
+  it('ACC-10: turning two-step off lists the devices again', async () => {
+    const a = mount('/settings/account', { me: vi.fn(async () => ok({ ...me, twoStep: true })), twoStepOff: vi.fn(async () => ok(undefined)) });
+    await flush();
+    const before = a.api.sessions.mock.calls.length;
+    fill(root, 'form[data-two-step="on"] input[name="code"]', '123456'); fill(root, 'input[name="two-step-password"]', 'secret one');
+    submit('form[data-two-step="on"]'); await flush();
+    expect(a.api.sessions.mock.calls.length).toBe(before + 1);
+  });
 
   it('ACC-11: a key that could not be made says why; one made shows in groups of four, and turning on sends the key, code and password', async () => {
     const twoStepNew = vi.fn().mockResolvedValueOnce(fail('server', 500)).mockResolvedValueOnce(ok(key));

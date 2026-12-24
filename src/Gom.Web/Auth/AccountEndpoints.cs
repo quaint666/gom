@@ -8,7 +8,7 @@ namespace Gom.Web.Auth;
 public static class AccountEndpoints
 {
     public sealed record NicknameRequest(string? DisplayName);
-    public sealed record PasswordRequest(string? Current, string? Password);
+    public sealed record PasswordRequest(string? Current, string? Password, string? Code = null);
     public sealed record LanguageRequest(string? Language);
     public sealed record PaletteRequest(string? Palette);
     public sealed record PatternRequest(string? Pattern);
@@ -77,32 +77,37 @@ public static class AccountEndpoints
     }
 
     private static async Task<IResult> ChangePassword(PasswordRequest request, HttpContext http, GomDbContext db, PasswordService passwords,
-        HashLimiter limiter, SignInThrottle throttle, TimeProvider clock, ConnectionRegistry sockets, CancellationToken ct)
+        TwoStepKeys keys, HashLimiter limiter, SignInThrottle throttle, TimeProvider clock, ConnectionRegistry sockets, CancellationToken ct)
     {
         if (string.IsNullOrEmpty(request.Current) || request.Password is null) return Results.BadRequest(new { error = "missing_fields" });
-        if (await MyPassword.Check(http, db, passwords, limiter, throttle, clock, request.Current, ct) is { } refused) return refused;
+        var (refused, attempt) = await MyPassword.Begin(http, db, passwords, limiter, throttle, clock, request.Current, ct);
+        if (refused is not null) return refused;
         var me = GomClaims.User(http.User);
+        var row = await db.Users.Where(u => u.Id == me).Select(u => new { u.TwoStepKey, u.TwoStepLastStep }).SingleAsync(ct);
+        var twoStep = row.TwoStepKey is not null;
 
-        var twoStep = await db.Users.AnyAsync(u => u.Id == me && u.TwoStepKey != null, ct);
+        // The rules before the code: a code is good once, and a password that is turned down must not use it up.
         var problem = PasswordPolicy.Check(request.Password, http.User.FindFirst(GomClaims.GomId)!.Value, twoStep);
-        // Said apart, so the page names the right length.
-        if (problem == PasswordProblem.TooShort && twoStep) return Results.BadRequest(new { error = "password_too_short_two_step" });
-        if (problem != PasswordProblem.None) return LinkEndpoints.Rejected(problem);
+        var codeMissing = twoStep && string.IsNullOrWhiteSpace(request.Code);
+        if (problem != PasswordProblem.None || codeMissing)
+        {
+            // The password was right. With two-step on it is not the whole proof, so it wipes out nothing counted before.
+            if (twoStep) await attempt.Undo(ct); else await attempt.Succeeded(ct);
+            // Said apart, so the page names the right length.
+            if (problem == PasswordProblem.TooShort && twoStep) return Results.BadRequest(new { error = "password_too_short_two_step" });
+            return problem != PasswordProblem.None ? LinkEndpoints.Rejected(problem) : Results.BadRequest(new { error = "code_required" });
+        }
+        if (row.TwoStepKey is { } stored
+            && (keys.Open(stored, me) is not { } key || !await TwoStepEndpoints.Use(db, me, key, row.TwoStepLastStep, request.Code, clock.GetUtcNow(), ct)))
+            return Results.BadRequest(new { error = "invalid_code" });
+        await attempt.Succeeded(ct);
 
         var password = request.Password;
         var hash = await limiter.RunAsync(() => (Hash: passwords.Hash(password), Ok: true));
         if (hash is null) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
 
-        var now = clock.GetUtcNow();
-        var here = GomClaims.Session(http.User);
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        await db.Users.Where(u => u.Id == me).ExecuteUpdateAsync(s => s.SetProperty(u => u.PasswordHash, hash.Value.Hash), ct);
-        // Whoever else holds the old password is signed out; this device stays.
-        await db.Sessions.Where(s => s.UserId == me && s.Id != here && s.RevokedAt == null)
-            .ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, now), ct);
-        await tx.CommitAsync(ct);
-
-        sockets.CloseUser(me, here);
+        await NewSession.ChangeSignIn(http, db, sockets, clock.GetUtcNow(),
+            () => db.Users.Where(u => u.Id == me).ExecuteUpdateAsync(s => s.SetProperty(u => u.PasswordHash, hash.Value.Hash), ct), ct);
         return Results.NoContent();
     }
 

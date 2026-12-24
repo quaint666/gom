@@ -248,6 +248,7 @@ export const vi = {
     schemeLight: 'Sáng',
     schemeDark: 'Tối',
     thisDevice: 'Thiết bị này',
+    signedInAt: (when: string) => `Đăng nhập lúc: ${when}`,
     lastSeen: (when: string) => `Hoạt động lần cuối: ${when}`,
     signOutDevice: 'Đăng xuất thiết bị',
     picture: 'Ảnh đại diện',

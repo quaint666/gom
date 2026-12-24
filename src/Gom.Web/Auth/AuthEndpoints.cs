@@ -70,7 +70,7 @@ public static class AuthEndpoints
 
     private static async Task<IResult> SignIn(
         SignInRequest request, HttpContext http, GomDbContext db, PasswordService passwords, SignInThrottle throttle, TwoStepKeys keys,
-        HashLimiter limiter, TimeProvider clock, Microsoft.Extensions.Options.IOptions<AuthOptions> options, CancellationToken ct)
+        HashLimiter limiter, ConnectionRegistry sockets, TimeProvider clock, Microsoft.Extensions.Options.IOptions<AuthOptions> options, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(request.GomId) || string.IsNullOrEmpty(request.Password))
             return Results.BadRequest(new { error = "missing_fields" });
@@ -116,6 +116,7 @@ public static class AuthEndpoints
         var now = clock.GetUtcNow();
         var started = NewSession.Start(http, db, user.Id, now, options.Value);
         await db.SaveChangesAsync(ct);
+        await NewSession.EndHeld(http, db, sockets, now, ct);
         await DeviceCookie.Remember(http, db, user.Id, now, ct);
 
         SessionCookie.Set(http.Response, started.Token, started.Expires);

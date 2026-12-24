@@ -33,6 +33,7 @@ function SessionRow({ u, s, open, setOpen, shown, toggleShown }: { u: User; s: S
     <li class="li" data-session={s.id}>
       <div class="t">
         <b>{s.deviceLabel}{s.current ? <span class="tag">{say.settings.thisDevice}</span> : null}</b>
+        <small>{say.settings.signedInAt(formatTime(s.createdAt))}</small>
         <small>{say.settings.lastSeen(formatTime(s.lastSeenAt))}</small>
       </div>
       {s.current || open ? null : <button class="btn secondary small" type="button" onClick={() => toggle(true)}>{say.settings.signOutDevice}</button>}
@@ -111,6 +112,7 @@ function TwoStepCard({ u, shown, toggleShown }: { u: User; shown: boolean; toggl
     stop(); setCode('');
     if (!result.ok) { setError(result); return; }
     store.user.value = { ...store.user.value!, twoStep: true }; setKey(null); setPassword(''); setStatus(say.settings.twoStepNowOn);
+    await loadLists(api, store);
   }
 
   async function turnOff(event: Event): Promise<void> {
@@ -121,6 +123,7 @@ function TwoStepCard({ u, shown, toggleShown }: { u: User; shown: boolean; toggl
     stop(); setCode('');
     if (!result.ok) { setError(result); return; }
     store.user.value = { ...store.user.value!, twoStep: false }; setPassword(''); setStatus(say.settings.twoStepNowOff);
+    await loadLists(api, store);
   }
 
   return (
@@ -129,7 +132,7 @@ function TwoStepCard({ u, shown, toggleShown }: { u: User; shown: boolean; toggl
       {u.twoStep === true ? (
         <form key="on" class="card" data-two-step="on" onSubmit={(e) => void turnOff(e)}>
           <ErrorBox failure={error} />
-          <p class="hint">{say.settings.twoStepOnNote}</p>
+          <p class="hint">{say.settings.twoStepOnNote} {say.settings.othersSignedOut}</p>
           {fields}
           <button class="btn secondary danger-text" type="submit" disabled={busy}>{say.settings.twoStepTurnOff}</button>
           <p class="hint" role="status" data-two-step-status="">{status}</p>
@@ -151,7 +154,7 @@ function TwoStepCard({ u, shown, toggleShown }: { u: User; shown: boolean; toggl
             <img class="qr" src={key.qr} alt={say.settings.twoStepQr} width={200} height={200} data-two-step-qr="" />
           </details>
           <p class="key"><small>{say.settings.twoStepKey}</small> <code data-two-step-key="">{key.key.replace(/(.{4})/g, '$1 ').trim()}</code></p>
-          <p class="hint">{say.settings.twoStepConfirm}</p>
+          <p class="hint">{say.settings.twoStepConfirm} {say.settings.othersSignedOut}</p>
           {fields}
           <button class="btn" type="submit" disabled={busy}>{say.settings.twoStepTurnOn}</button>
           <button class="btn secondary" type="button" data-two-step-cancel="" onClick={() => { setKey(null); setError(null); setCode(''); setPassword(''); }}>{say.common.cancel}</button>
@@ -200,6 +203,7 @@ export function AccountPart({ u }: { u: User }) {
   const { api, store, busy, start, stop } = useSettings();
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
+  const [code, setCode] = useState('');
   const [shown, setShown] = useState(false);
   const [status, setStatus] = useState('');
   const [ending, setEnding] = useState<string | null>(null);
@@ -209,8 +213,8 @@ export function AccountPart({ u }: { u: User }) {
     event.preventDefault();
     if (!start()) return;
     store.error.value = null; setStatus('');
-    const result = await api.changePassword(current, next);
-    stop();
+    const result = u.twoStep === true ? await api.changePassword(current, next, code) : await api.changePassword(current, next);
+    stop(); setCode('');
     if (!result.ok) { store.error.value = result; return; }
     setCurrent(''); setNext(''); setStatus(say.settings.passwordChanged);
     await loadLists(api, store);
@@ -225,6 +229,7 @@ export function AccountPart({ u }: { u: User }) {
         <PasswordField label={say.settings.currentPassword} name="current" autocomplete="current-password" value={current} shown={shown} onInput={setCurrent} onToggle={toggleShown} />
         <PasswordField label={say.settings.newPassword} name="password" autocomplete="new-password" value={next} shown={shown}
           hint={`${passwordHint(u.twoStep === true)} ${say.settings.othersSignedOut}`} onInput={setNext} onToggle={toggleShown} />
+        {u.twoStep === true ? <CodeField id="password-code" value={code} onInput={setCode} /> : null}
         <button class="btn" type="submit" disabled={busy}>{say.settings.changePassword}</button>
         <p class="hint" role="status" data-password-status="">{status}</p>
       </form>
