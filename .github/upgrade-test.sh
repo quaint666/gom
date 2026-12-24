@@ -60,7 +60,7 @@ sign_in_with_code() { next_code; sign_in; }
 join() {
   local token body
   token=$(api POST /api/invites '{"days":1,"uses":1}' | jq -er .token)
-  body="{\"gomId\":\"$1\",\"password\":\"$OWNER_PASSWORD\",\"displayName\":\"$1\"}"
+  body="{\"gomId\":\"$1\",\"password\":\"$OWNER_PASSWORD\",\"displayName\":\"$1\",\"acceptTerms\":true,\"acceptTransfer\":true}"
   if [ "$(req -o /dev/null -w '%{http_code}' -H "Gom-Link: $token" "http://$IP:8080/api/join")" = 200 ]; then
     req --fail-with-body -o /dev/null -X POST -H "Origin: $SITE" -H "Gom-Link: $token" -H 'Content-Type: application/json' -d "$body" "http://$IP:8080/api/join"
   else
