@@ -154,11 +154,12 @@ export function createPicker(page: Page, chat: PickerContext) {
     update();
   }
 
-  // A press anywhere outside the emoji and sticker panel (and its button, which toggles it) closes the panel.
+  // A press anywhere outside the emoji and sticker panel (and its button, which toggles it) closes the panel. Not on the composer or
+  // the bar over it: closing moves them down before the press ends, and the button pressed would never be clicked.
   document.addEventListener('pointerdown', (e) => {
     if (picker$.value === null) return;
     const target = e.target as Element | null;
-    if (target?.closest?.('[data-picker], [data-picker-toggle]')) return;
+    if (target?.closest?.('[data-picker], .composer, .replybar')) return;
     picker$.value = null;
     settle();
   }, true);

@@ -50,7 +50,7 @@ export function createComposer(page: Page, chat: ComposerContext) {
 
   const field = (): HTMLTextAreaElement | null => root.querySelector<HTMLTextAreaElement>('.composer textarea');
 
-  /** The send button takes no focus: a phone would close its keyboard. */
+  /** The send and "+" buttons take no focus: a phone would close its keyboard. */
   const keepFocus = (e: Event) => e.preventDefault();
 
   /** The microphone takes the send button's place as the words go; for a moment a tap there is the send's second tap, not a recording. */
@@ -194,7 +194,7 @@ export function createComposer(page: Page, chat: ComposerContext) {
             {t.editing === null ? (
               <>
                 <button class="ib attach" type="button" data-plus="" aria-label={say.chat.plus} aria-haspopup="menu" aria-expanded={attachOpen.value ? 'true' : 'false'}
-                  onClick={() => { attachOpen.value = !attachOpen.value; }}>{icons.plus()}</button>
+                  onMouseDown={keepFocus} onClick={() => { picker.close(); attachOpen.value = !attachOpen.value; }}>{icons.plus()}</button>
                 {attachOpen.value ? (
                   <>
                     <div class="scrim" data-attach-scrim="" onClick={closeAttach} />
@@ -215,7 +215,7 @@ export function createComposer(page: Page, chat: ComposerContext) {
                 onFocus={() => { if (picker.isOpen()) { picker.close(); } }} />
               {t.editing === null ? picker.button() : null}
             </div>
-            {voice.offered(t) ? <button key="voice" class="send" type="button" data-voice="" aria-label={say.chat.recordVoice} onClick={() => { if (micHeld === null) void voice.start(id); }}>{icons.mic()}</button>
+            {voice.offered(t) ? <button key="voice" class="send" type="button" data-voice="" aria-label={say.chat.recordVoice} onClick={() => { picker.close(); if (micHeld === null) void voice.start(id); }}>{icons.mic()}</button>
               : <button key="send" class="send" type="submit" aria-label={say.chat.send} onMouseDown={keepFocus} disabled={t.tray.some((i) => i.state !== 'done')}>{icons.send()}</button>}
           </form>)}
         {t.editing === null ? picker.panel(id) : null}
