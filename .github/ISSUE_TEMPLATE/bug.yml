@@ -31,6 +31,7 @@ body:
         - Android app
         - Phone browser
         - Computer browser
+        - Linux app
     validations:
       required: true
   - type: input

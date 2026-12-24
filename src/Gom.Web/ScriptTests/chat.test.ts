@@ -3688,6 +3688,20 @@ describe('chat: swipe to reply on a phone', () => {
     expect(rowOf('id1').classList.contains('swiping')).toBe(false);
   });
 
+  it('MSG-31: a drag that starts on a voice message\'s slider seeks, and starts no reply', async () => {
+    const voice = { id: 'v1', kind: 'file' as const, name: 'Ghi âm.wav', size: 4, width: null, height: null, audio: true };
+    const h = start({ path: `/c/${C1}`, chats: [chat(C1, 'Minh', { lastSeq: 2 })], history: { [C1]: [{ ...base[0]!, body: '', attachments: [voice] }, base[1]!] } });
+    h.coarse.value = true;
+    await flush();
+    const seek = root.querySelector('[data-msg="id1"] [data-audio-seek]')!;
+    seek.dispatchEvent(at('pointerdown', 200));
+    seek.dispatchEvent(at('pointermove', 290));
+    seek.dispatchEvent(at('pointerup', 290));
+    await flush();
+    expect(root.querySelector('[data-replybar]')).toBeNull();
+    expect(root.querySelector('.mrow.swiping')).toBeNull();
+  });
+
   it('MSG-31: is for a phone only: a mouse, or a screen with no touch, drags nothing', async () => {
     open();
     await flush();
@@ -3988,6 +4002,17 @@ describe('chat: reactions', () => {
       expect(link).not.toBeNull();
       tap(link); tap(link);
       tap(row('id1').querySelector('button[data-sender], .bub')!); // a plain tap after them is only a first tap
+      await flush();
+      expect(h.api.react).not.toHaveBeenCalled();
+    });
+
+    it('MSG-31: does not count on a voice message\'s name, time or slider', async () => {
+      const h = open({}, [{ ...base[0]!, body: '', attachments: [{ id: 'v1', kind: 'file', name: 'Ghi âm.wav', size: 4, width: null, height: null, audio: true }] }, base[1]!]);
+      await flush();
+      for (const part of ['b', 'small', 'input']) {
+        const target = row('id1').querySelector(`[data-audio] ${part}`)!;
+        tap(target); tap(target);
+      }
       await flush();
       expect(h.api.react).not.toHaveBeenCalled();
     });

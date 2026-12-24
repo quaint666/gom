@@ -89,7 +89,7 @@ button.gm-main { cursor: pointer; }
 .gd-foot { display: flex; justify-content: flex-end; gap: 8px; margin-block-start: 16px; }
 .gd-foot .btn { inline-size: auto; padding-inline: 18px; }
 .gdlg .hint { margin: 8px 0; }
-.gsearch { display: flex; align-items: center; gap: 8px; min-block-size: 44px; padding-inline: 12px; border: 1px solid var(--border); border-radius: 8px; color: var(--muted); }
+.gsearch { display: flex; align-items: center; gap: 8px; min-block-size: 44px; padding-inline: 12px; border: 1px solid var(--edge); border-radius: 8px; color: var(--muted); }
 .gsearch .i { inline-size: 18px; block-size: 18px; flex: none; }
 .gsearch input { flex: 1; min-inline-size: 0; border: 0; background: none; color: var(--text); font: inherit; outline: none; }
 .gpick { max-block-size: 40dvh; overflow-y: auto; margin-block-start: 8px; }

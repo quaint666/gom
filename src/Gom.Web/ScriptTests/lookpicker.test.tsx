@@ -2,6 +2,7 @@ import { render } from 'preact';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LookPicker, type LookPickerProps, type LookTab } from '../Scripts/view/lookpicker.js';
 import { PALETTES, PATTERNS } from '../Scripts/theme.js';
+import { say } from '../Scripts/say.js';
 
 const box = document.createElement('div');
 afterEach(() => { render(null, box); localStorage.clear(); });
@@ -32,6 +33,15 @@ describe('the colour and background picker', () => {
     expect(values('[data-look-patterns]')[0]).toBe('');
     draw({ tab: 'colour', each: false });
     expect(values('[data-look-colours]')).not.toContain('');
+  });
+
+  it('SET-7: does not say "only you see this" under a conversation\'s look, which may be for everyone', () => {
+    draw({ each: true, palette: null });
+    expect(box.textContent).not.toContain(say.settings.paletteNote);
+    draw({ each: true, tab: 'pattern', pattern: null });
+    expect(box.textContent).not.toContain(say.settings.patternNote);
+    draw({ each: false });
+    expect(box.textContent).toContain(say.settings.paletteNote);
   });
 
   it('SET-4: draws the choice in a preview and names it in a caption, but not on the dots and tiles', () => {

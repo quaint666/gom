@@ -240,7 +240,7 @@ describe('storage page', () => {
     const tick = () => el<HTMLInputElement>(`#${form}-announcements`);
 
     expect(tick().checked).toBe(false);
-    expect(text(el(`label[for="${form}-announcements"]`))).toBe('Dọn cả kênh Thông báo');
+    expect(text(el(`label[for="${form}-announcements"]`))).toBe('Dọn cả Bảng tin');
     await change(`#${form}-day`, '2026-01-01');
     await preview();
     expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ where: 'all', announcements: false }));
