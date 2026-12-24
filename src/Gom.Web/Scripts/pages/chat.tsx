@@ -39,7 +39,7 @@ import { createVoiceBar } from '../chat/voicebar.js';
 import type { Page } from '../chat/page.js';
 import { createPicker } from '../chat/picker.js';
 import { createPushOffer } from '../chat/pushoffer.js';
-import { noteText } from '../chat/desktopnotes.js';
+import { createDesktopNotes } from '../chat/desktopnotes.js';
 import type { Desktop } from '../desktop.js';
 import { dismissMenu, leaveInfo, leaveSheet, slideThread } from '../motion.js';
 import { outside } from '../ui.js';
@@ -75,6 +75,8 @@ export interface ChatDeps {
   /** Closes this device's notifications of a conversation once it is on screen. */
   /** `read`: closed because it was read, not opened here: a notice of a message taken back, or of a mention added later, stays. */
   clearNotifications?(conversation: string, read?: boolean): void;
+  /** Brings an address to the front when the page holds more than the chats (`shell.ts`); false: the chat page opens it itself. */
+  showChat?: (path: string) => boolean;
   /** The Android app is told which conversation is on screen and looked at (none: null), so it announces no message of it. */
   viewing?(conversation: string | null): void;
   /** This device's notifications, for the one-time "turn them on" banner. */
@@ -253,12 +255,30 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     return who + (last.body !== '' ? last.body : last.sticker ? say.chat.sentSticker : last.attachment === 'image' ? say.chat.sentPicture : last.attachment === 'video' ? say.chat.sentVideo : last.attachment === 'file' ? say.chat.sentFile : '');
   }
 
+  const desktopNotes = deps.desktop === undefined ? undefined : createDesktopNotes(deps.desktop);
+  const noteTitle = (c: Conversation): string => c.title ?? c.peer?.displayName ?? '';
+
   /** The desktop app announces a message that is new here, not read, and not from a muted conversation (`desktop.ts`). */
   function announce(c: Conversation): void {
     const last = c.lastMessage;
-    if (last === null || deps.desktop === undefined) return;
+    if (last === null) return;
     const line = last.call ? callPreview(last.call, state.me?.id ?? '') : lastLine(c, last);
-    deps.desktop.notify({ c: c.id, ...noteText(c.title ?? c.peer?.displayName ?? '', line, deps.desktop.settings().level, c.wordsHidden === true) });
+    desktopNotes?.announce(c.id, last.seq, noteTitle(c), line, c.wordsHidden === true);
+  }
+
+  function announceRecall(c: Conversation, seq: number): void {
+    desktopNotes?.recalled(c.id, seq, noteTitle(c), c.wordsHidden === true, seq > c.lastReadSeq);
+  }
+
+  /** What arrived while this page was not connected reaches it only as the list: `before` is each chat's newest message until then. */
+  function announceMissed(before: Map<string, number>): void {
+    for (const c of state.chats ?? []) {
+      const last = c.lastMessage;
+      if (last === null) continue;
+      if (last.deleted) { announceRecall(c, last.seq); continue; }
+      const toRead = last.call ? missedByMe(last.call, state.me?.id ?? '') : last.sender.id !== state.me?.id;
+      if (toRead && last.seq > (before.get(c.id) ?? 0) && c.unread > 0 && !reading(c.id) && !isMuted(c)) announce(c);
+    }
   }
 
   /** What the desktop app's badge counts: unread messages of conversations that are not muted, and each one marked unread. */
@@ -820,10 +840,12 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     const result = await api.conversations();
     if (!result.ok) { handleFailure(result); return; }
     const first = state.chats === null;
+    const before = new Map((state.chats ?? []).map((c) => [c.id, c.lastMessage?.seq ?? 0]));
     state.chats = result.data.map((c) => followed(named(c)));
     receipts.listed(state.chats);
     // Read on another device while this one was away: its notification may still be up here.
     for (const c of state.chats) if (c.unread === 0) deps.clearNotifications?.(c.id, true);
+    if (!first) announceMissed(before);
     state.error = null;
     // An address that opens the page on a conversation that is not here (a typo, an old link, one left long ago) is no place to stay: the list, and the address says so.
     // (One that goes while it is open says so instead, as a group that ended.)
@@ -881,7 +903,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     if (c === undefined) { if (state.chats !== null) void refreshList(); return; }
 
     // A message taken back leaves the viewer (if its picture was the one shown, the viewer is gone); the others keep their place.
-    if (event.kind === 'deleted') viewer.changed(conversation);
+    if (event.kind === 'deleted') { viewer.changed(conversation); announceRecall(c, message.seq); }
 
     details.follow(conversation, event);
 
@@ -1091,7 +1113,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   }
 
   deps.shares?.onShare((share) => forward.share(share));
-  deps.desktop?.onOpen((id) => { if (chatOf(id) !== undefined) open(id); });   // a notification was clicked
+  // A notification was clicked. From Contacts or Settings the chats come to the front first, or the chat would open unseen.
+  deps.desktop?.onOpen((id) => { if (chatOf(id) !== undefined && deps.showChat?.(`/c/${id}`) !== true) open(id); });
 
   // A keyboard's picture goes where a pasted one would: into the open conversation, only while its message box has the focus.
   deps.keyboardImages?.((file) => {

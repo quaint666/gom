@@ -20,7 +20,7 @@ export type CallAction = 'answer' | 'decline' | 'mute' | 'hangup';
 
 export type FromPage =
   | { t: 'hello'; v: number }
-  | { t: 'notify'; c: string; title: string; body: string }
+  | { t: 'notify'; c: string; title: string; body: string; quiet?: boolean }
   | { t: 'unread'; n: number }
   | { t: 'clear'; c: string }
   | { t: 'soundoff' }
@@ -50,7 +50,7 @@ export function parseFromPage(data: unknown): FromPage | null {
     case 'hello': return typeof m['v'] === 'number' && Number.isInteger(m['v']) ? { t: 'hello', v: m['v'] } : null;
     case 'notify':
       return isId(m['c']) && typeof m['title'] === 'string' && typeof m['body'] === 'string'
-        ? { t: 'notify', c: m['c'], title: m['title'].slice(0, MAX_TEXT), body: m['body'].slice(0, MAX_TEXT) } : null;
+        ? { t: 'notify', c: m['c'], title: m['title'].slice(0, MAX_TEXT), body: m['body'].slice(0, MAX_TEXT), ...(m['quiet'] === true ? { quiet: true } : {}) } : null;
     case 'unread':
       return typeof m['n'] === 'number' && Number.isInteger(m['n']) && m['n'] >= 0 ? { t: 'unread', n: Math.min(m['n'], MAX_BADGE) } : null;
     case 'clear': return isId(m['c']) ? { t: 'clear', c: m['c'] } : null;

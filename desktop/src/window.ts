@@ -10,7 +10,7 @@ export interface MainWindowDeps {
 
 /**
  * The window that shows the server's pages: sandboxed, without Node, and kept to the allowed origins. Web and mail links elsewhere
- * go to the system, a new window is never opened, and anything else is refused (`guard.ts`).
+ * go to the system, as does any link that asks for a new window (none is opened), and anything else is refused (`guard.ts`).
  */
 export function createMainWindow(deps: MainWindowDeps): BrowserWindow {
   const win = new BrowserWindow({
@@ -28,7 +28,8 @@ export function createMainWindow(deps: MainWindowDeps): BrowserWindow {
   web.on('will-navigate', (event) => route(event.url, () => event.preventDefault()));
   web.on('will-redirect', (event) => route(event.url, () => event.preventDefault()));
   web.setWindowOpenHandler(({ url }) => {
-    if (decideNavigation(url, deps.allowed()) === 'external') void shell.openExternal(url);
+    // A link in a message opens a new window, Gom's own links too (an invite, someone to add): the system's browser takes them all.
+    if (decideNavigation(url, deps.allowed()) !== 'deny') void shell.openExternal(url);
     return { action: 'deny' };
   });
   return win;
