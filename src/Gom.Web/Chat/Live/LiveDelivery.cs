@@ -123,6 +123,14 @@ public sealed class LiveDelivery(ConnectionRegistry registry, ILogger<LiveDelive
         }
     }
 
+    /// <summary>Tells these people's devices that a chat's keys moved a step.</summary>
+    public void ChatKeysChanged(IEnumerable<Guid> people, Guid conversation)
+    {
+        var frame = Frames.ChatKeys(conversation);
+        foreach (var person in people)
+            foreach (var connection in registry.For(person)) connection.TryEnqueue(frame);
+    }
+
     /// <summary>Tells one person's devices that they deleted a conversation for themself, up to this number.</summary>
     public void ConversationCleared(Guid person, Guid conversation, long seq)
     {

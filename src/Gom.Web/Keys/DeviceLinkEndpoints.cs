@@ -55,7 +55,7 @@ public static class DeviceLinkEndpoints
         // Only a device that holds the keys has any to give.
         var me = GomClaims.User(http.User);
         var session = GomClaims.Session(http.User);
-        if (!await db.Devices.AnyAsync(d => d.UserId == me && d.SessionId == session && d.RemovedAt == null, ct)) return Error(StatusCodes.Status409Conflict, "no_keys");
+        if (await KeyEndpoints.MyDevice(db, me, session, ct) is null) return Error(StatusCodes.Status409Conflict, "no_keys");
         return links.Answer(request, buffer[..written]) ? Results.NoContent() : Gone();
     }
 

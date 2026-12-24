@@ -189,6 +189,11 @@ public static class KeyEndpoints
         return await Save(db, tx, notices, new(me, AccountEvent.RecoveryKeyChanged, session, now), ct);
     }
 
+    /// <summary>The one device this session holds the keys on, or null.</summary>
+    internal static Task<Guid?> MyDevice(GomDbContext db, Guid me, Guid session, CancellationToken ct) =>
+        db.Devices.Where(d => d.UserId == me && d.SessionId == session && d.RemovedAt == null && d.RetiredAt == null)
+            .Select(d => (Guid?)d.Id).FirstOrDefaultAsync(ct);
+
     /// <summary>
     /// The transaction a key write runs in, holding the person's lock. Null when the session ended or the account was deleted while
     /// the request was on its way (or waiting for the lock): then nothing is written.
@@ -246,7 +251,7 @@ public static class KeyEndpoints
     internal static byte[]? Bytes(string? text, int length) => Bytes(text, length, length);
 
     /// <summary>Base64 of between <paramref name="min"/> and <paramref name="max"/> bytes, or null.</summary>
-    private static byte[]? Bytes(string? text, int min, int max)
+    internal static byte[]? Bytes(string? text, int min, int max)
     {
         if (text is null || text.Length > (max + 2) / 3 * 4) return null;
         var buffer = new byte[text.Length / 4 * 3 + 3];

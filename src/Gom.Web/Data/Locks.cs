@@ -19,6 +19,10 @@ public static class Locks
     public static Task<int> PersonUnchanged(GomDbContext db, Guid id, CancellationToken ct) =>
         db.Database.ExecuteSqlAsync($"SELECT 1 FROM users WHERE id = {id} FOR SHARE", ct);
 
+    /// <summary>A conversation's numbers, in the mode a send's counter takes: a key step and a send wait for each other.</summary>
+    public static Task<int> Conversation(GomDbContext db, Guid id, CancellationToken ct) =>
+        db.Database.ExecuteSqlAsync($"SELECT 1 FROM conversations WHERE id = {id} FOR NO KEY UPDATE", ct);
+
     /// <summary>What one sticker pack holds (its count and its places). Its row, in the mode that lets rows pointing at it be written.</summary>
     public static Task<int> Pack(GomDbContext db, Guid id, CancellationToken ct) =>
         db.Database.ExecuteSqlAsync($"SELECT 1 FROM sticker_packs WHERE id = {id} FOR NO KEY UPDATE", ct);

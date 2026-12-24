@@ -259,6 +259,7 @@ if (app.Services.GetRequiredService<IOptions<Gom.Web.Keys.EncryptionOptions>>().
 {
     Gom.Web.Keys.KeyEndpoints.MapKeys(app);
     Gom.Web.Keys.ContentKeyEndpoints.MapContentKeys(app);
+    Gom.Web.Keys.ChatKeyEndpoints.MapChatKeys(app);
     Gom.Web.Keys.DeviceLinkEndpoints.MapDeviceLinks(app);
 }
 app.MapDisappearing();
