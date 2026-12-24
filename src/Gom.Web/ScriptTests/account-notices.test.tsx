@@ -42,6 +42,30 @@ describe('account notices', () => {
     expect(cards()[0]!.querySelector('[data-notice-not-me]')).toBeNull();
   });
 
+  it.each(['encryption_device', 'keys_replaced', 'recovery_key_changed'] as const)('E2E-27: %s is said with the device and the time, and one OK', async (kind) => {
+    await start([{ ...signIn, kind }]);
+
+    expect(text(cards()[0]!)).toContain(`${say.accountNotices[kind]('Chrome on Android')}, ${formatTime(AT)}`);
+    expect(cards()[0]!.querySelector('[data-notice-ok]')!.textContent).toBe('OK');
+    expect(cards()[0]!.querySelector('[data-notice-not-me]')).toBeNull();
+  });
+
+  it('E2E-23: while the keys are put off, Chats keeps a bar that leads back to the question', async () => {
+    const keysMissing = vi.fn();
+    startChat(root, { keysMissing });
+    await flush();
+
+    expect(text(root.querySelector('[data-keys-bar]')!)).toContain(say.keys.missingBar);
+    await tap('[data-keys-bar] button');
+    expect(keysMissing).toHaveBeenCalled();
+  });
+
+  it('E2E-23: with the keys on the device there is no bar', async () => {
+    await start([]);
+
+    expect(root.querySelector('[data-keys-bar]')).toBeNull();
+  });
+
   it('ACC-26: "It was me" tells the server and takes the card away', async () => {
     const h = await start([signIn]);
 

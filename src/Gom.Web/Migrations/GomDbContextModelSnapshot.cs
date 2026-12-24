@@ -85,7 +85,7 @@ namespace Gom.Web.Migrations
 
                     b.ToTable("account_notices", null, t =>
                         {
-                            t.HasCheckConstraint("ck_account_notices_kind", "kind BETWEEN 0 AND 5");
+                            t.HasCheckConstraint("ck_account_notices_kind", "kind BETWEEN 0 AND 8");
                         });
                 });
 

@@ -20,9 +20,13 @@ A JPEG, PNG or WebP is made upright, scaled down (longer side at most 1600 px, p
 
 A profile or group picture is cut to the square the person chose and kept as a 256 px WebP with a larger one beside it (at most 1080 px, never enlarged). A moving one is kept as sent, uncut, with a still square of its first frame; it may be `MaxAnimatedAvatarBytes`, and a still one `MaxImageBytes`. A cover is a still picture cut to 8:3 and kept at most 1600×600; a moving one is refused. A picture set on 1.8.1 or earlier has only the 256 px square until it is set again.
 
+## Sessions and proxies
+
+A session lasts `Auth__SessionDays` (30) after its last use; `Auth__SessionMaxDays` (0, no limit) also ends it that long after sign-in. Ended sessions and used links are deleted `Auth__KeepEndedDays` (30) after they are over. Behind proxies, set `ForwardedHeaders__Hops` to their number (`docs/operations.md`): without it everyone shares the proxy's address for the sign-in limits.
+
 ## Sound files, voice messages, disappearing messages and sticker packs
 
-Sound files play in the message when the server finds them to be sound from their first bytes (MP3, AAC, OGG, WAV, FLAC, or an MP4 with only sound); anything sent before 1.2.0 stays a download. Voice messages are recorded in the browser and sent as WAV (one channel, 16 kHz, about 1.9 MB a minute, at most 5 minutes), so `Uploads__MaxFileBytes` must stay above 10 MB for them. Disappearing messages are deleted by the server every 30 seconds once due, with what they carried. In the owner's sticker packs, a picture is at most 1 MB and a pack holds 100.
+Sound files play in the message when the server finds them to be sound from their first bytes (MP3, AAC, OGG, WAV, FLAC, or an MP4 with only sound); anything sent before 1.2.0 stays a download. Voice messages are recorded in the browser and sent as WAV (one channel, 16 kHz, about 1.9 MB a minute, at most 5 minutes), so `Uploads__MaxFileBytes` must stay above 10 MB for them. Disappearing messages are deleted by the server every 30 seconds once due, with what they carried. In a sticker pack, which anyone can make, a picture is at most 1 MB and a pack holds 100.
 
 ## Notifications
 
@@ -40,7 +44,7 @@ End-to-end encryption is being built (`docs/encryption.md`). `Encryption__Enable
 
 A person can be called (`docs/voice-calls.md`) while one of their pages that takes calls is open (each browser can say it does not, in Settings › Thông báo; a phone's browser does not by default when its person has the app taking calls), or while they have the Android app signed in and woken (below). `Calls__RingSeconds` (45) is how long a call rings, `Calls__AliveSeconds` (30) how often a phone in a call says it is still there, `Calls__SilentSeconds` (90) how long a silent side is waited for, and `Calls__CallBurst` (3) and `Calls__SecondsBetweenCalls` (20) how fast one person may start calls.
 
-A call's relay is Cloudflare Realtime TURN: set `Turn__KeyId` and `Turn__ApiToken` to a TURN key's ID and secret (both or neither; with only one the app refuses to start). Without them a phone gets a direct connection only, which fails between some networks. `Turn__LoginHours` (3) is how long a relay login lasts before a long call asks for a fresh one.
+A call's relay is Cloudflare Realtime TURN: set `Turn__KeyId` and `Turn__ApiToken` to a TURN key's ID and secret (both or neither; with only one the app refuses to start). Without them a phone gets a direct connection only, which fails between some networks; it is still given a STUN server's address to learn its own, Cloudflare's unless `Turn__Stun` names another (that address is also used when Cloudflare gives no login). `Turn__LoginHours` (3) is how long a relay login lasts before a long call asks for a fresh one.
 
 ## Opening invite links in the Android app
 

@@ -90,12 +90,20 @@ export function createActions(api: Api, go: (path: string) => void, origin: stri
     } else s.error.value = g;
   }
 
-  async function act(run: () => Promise<Done>): Promise<void> {
+  /** The people and groups an act is under way for: a second tap sends nothing (UX-2). */
+  const underWay = new Set<string>();
+  async function once(who: string, run: () => Promise<void>): Promise<void> {
+    if (underWay.has(who)) return;
+    underWay.add(who);
+    try { await run(); } finally { underWay.delete(who); }
+  }
+
+  const act = (who: string, run: () => Promise<Done>) => once(who, async () => {
     const result = await run();
     if (!result.ok) { s.error.value = result; return; }
     s.error.value = null; s.status.value = '';
     await reload();
-  }
+  });
 
   async function message(gomId: string, then = ''): Promise<void> {
     const result = await api.openDirect(gomId);
@@ -120,20 +128,27 @@ export function createActions(api: Api, go: (path: string) => void, origin: stri
     s.request.value = result.ok ? { ...now, card: result.data } : { ...now, error: result };
   }
 
-  /** Answers the open request (accept, decline or block), then closes its card and loads the lists again. */
-  async function answer(run: () => Promise<Done>, accepted: Person | null = null): Promise<void> {
+  /**
+   * Answers a request (accept, decline or block), then closes its card and loads the lists again. A refusal is said on the open card;
+   * from a row there is none, so it is said on the page and the lists are loaded again (the request may be gone).
+   */
+  const answer = (who: string, run: () => Promise<Done>, accepted: Person | null = null) => once(who, async () => {
     const result = await run();
-    if (!result.ok) { if (s.request.value !== null) s.request.value = { ...s.request.value, error: result }; return; }
+    if (!result.ok) {
+      if (s.request.value !== null) s.request.value = { ...s.request.value, error: result };
+      else { s.error.value = result; await reload(); }
+      return;
+    }
     s.request.value = null;
     s.error.value = null;
     s.nowFriends.value = accepted;
     if (accepted !== null) window.setTimeout(() => { if (s.nowFriends.value === accepted) s.nowFriends.value = null; }, NOW_FRIENDS_MS);
     await reload();
-  }
+  });
 
   /** Sends a request to the person typed; false when nothing was sent. */
   async function ask(raw: string): Promise<void> {
-    const id = raw.trim();
+    const id = raw.trim().replace(/^@/, '');   // the ID is shown with one, so it gets typed with one
     s.error.value = null; s.status.value = '';
     const result = await api.askFriend(id);
     if (!result.ok) { s.error.value = result; return; }

@@ -58,7 +58,7 @@ function LeaveQuestion({ c }: { c: Conversation }) {
   return (
     <li class="card" role="group" aria-labelledby="leave-q" data-leave-ask={c.id}>
       <p id="leave-q"><b>{ask.handOver ? say.common.leaveGroup : say.chat.leaveQ}</b></p><p class="hint">{ask.note}</p>
-      {ask.handOver ? null : <button class="btn danger" type="button" data-confirm-leave="" onClick={() => { store.leaving.value = null; void d.act(() => api.leaveGroup(c.id)); }}>{say.common.leaveGroup}</button>}
+      {ask.handOver ? null : <button class="btn danger" type="button" data-confirm-leave="" onClick={() => { store.leaving.value = null; void d.act(c.id, () => api.leaveGroup(c.id)); }}>{say.common.leaveGroup}</button>}
       <button class="btn secondary" type="button" data-cancel-leave="" onClick={() => { store.leaving.value = null; }}>{ask.handOver ? say.common.close : say.chat.stay}</button>
     </li>
   );
@@ -79,7 +79,7 @@ export function Sure() {
       effect={unfriend ? say.common.unfriendNote : say.common.blockNote(name)}
       act={unfriend ? say.common.unfriend : say.common.block}
       danger
-      onYes={() => { store.sure.value = null; void d.act(() => unfriend ? api.unfriend(s.person.gomId) : api.block(s.person.gomId)); }}
+      onYes={() => { store.sure.value = null; void d.act(s.person.gomId, () => unfriend ? api.unfriend(s.person.gomId) : api.block(s.person.gomId)); }}
       onNo={() => { store.sure.value = null; }}
     />
   );

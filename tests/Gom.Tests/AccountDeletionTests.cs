@@ -193,8 +193,8 @@ public class AccountDeletionTests(AppFixture app) : IClassFixture<AppFixture>
             Assert.True(await db.Messages.AnyAsync(m => m.ConversationId == g && m.Notice == NoticeKind.Left && m.SenderId == a.Id, cancellationToken: TestContext.Current.CancellationToken));
     }
 
-    // no requirement: ACC-13 does not say who takes over a group when the next in line is locked
     [Fact]
+    [Trait("Requirement", "GRP-20")]
     public async Task The_role_never_passes_to_a_locked_member_while_another_can_take_it()
     {
         var (a, ca) = await app.Member(); var (b, _) = await app.Member(); var (c, _) = await app.Member();

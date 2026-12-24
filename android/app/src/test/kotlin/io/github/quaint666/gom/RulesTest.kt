@@ -190,6 +190,15 @@ class PushTest {
         assertNull(Push.parse(data + ("n" to "$m&owner=join")))
     }
 
+    // Requirement: E2E-27
+    @Test fun news_of_encryption_keys_is_taken_and_worded_by_the_app() {
+        for (kind in listOf("encryption_device", "keys_replaced", "recovery_key_changed")) {
+            val push = Push.parse(mapOf("t" to "account", "kind" to kind, "n" to m, "at" to ""))
+            assertEquals(Push.Account(kind, m, ""), push)
+            assertEquals("", push!!.noticePath)
+        }
+    }
+
     // Requirement: ACC-25
     @Test fun a_notice_about_the_account_says_its_time_in_the_phones_zone() {
         val body = timed("New sign-in", "2026-12-24T07:05:00.0000000+00:00", java.time.ZoneId.of("Asia/Ho_Chi_Minh"), java.util.Locale.US)
@@ -261,7 +270,7 @@ class KeyboardImageTest {
 class DownloadTest {
     private val url = "https://gom.example/api/attachments/6f1e2d3c-4b5a-4968-8776-655443322110"
 
-    // no requirement: no line says what name a downloaded file keeps
+    // Requirement: PLT-33
     @Test fun a_download_keeps_the_name_the_server_gives() {
         assertEquals("báo cáo.pdf", downloadName("attachment; filename=\"b_o c_o.pdf\"; filename*=UTF-8''b%C3%A1o%20c%C3%A1o.pdf", url))
         assertEquals("a+b.txt", downloadName("attachment; filename=a+b.txt; filename*=UTF-8''a+b.txt", url))
@@ -269,7 +278,7 @@ class DownloadTest {
         assertEquals("report.pdf", downloadName("attachment; filename=report.pdf", url))
     }
 
-    // no requirement: no line says what name a downloaded file keeps
+    // Requirement: PLT-33
     @Test fun a_download_s_name_is_never_a_path() {
         assertEquals("passwd", downloadName("attachment; filename*=UTF-8''..%2F..%2Fetc%2Fpasswd", url))
         assertEquals("x_.txt", downloadName("attachment; filename=\"..\\x?.txt\"", url))
@@ -277,7 +286,7 @@ class DownloadTest {
         assertEquals("6f1e2d3c-4b5a-4968-8776-655443322110", downloadName(null, "$url?x=1"))
     }
 
-    // no requirement: no line says what kind a downloaded file is saved as
+    // Requirement: PLT-33
     @Test fun a_download_s_kind_follows_its_name() {
         val table = { e: String -> if (e == "pdf") "application/pdf" else null }
         assertEquals("application/pdf", downloadType("A.PDF", "application/octet-stream", table))

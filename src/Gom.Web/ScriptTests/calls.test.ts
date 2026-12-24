@@ -287,8 +287,7 @@ describe('calls: a call coming in', () => {
     expect(t.text()).toContain('Đang đổ chuông…');
   });
 
-  // no requirement: CAL-2 says how long a call rings, not that the screen of an ended one must give way to it
-  it('rings for a new call while the screen of a failed one is still up', async () => {
+  it('CAL-36: rings for a new call while the screen of a failed one is still up', async () => {
     const t = setup({ mic: async () => { throw new DOMException('no', 'NotAllowedError'); } });
     await t.calls.start(CHAT, { name: 'Mẹ' });
     expect(t.text()).toContain('Gom cần micro để gọi');

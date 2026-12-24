@@ -46,7 +46,7 @@ describe('api', () => {
 
   it('UX-17: lets every code that has its own words through as itself, so the page never says only "something went wrong"', async () => {
     // Every case of errorText except the page's own codes and the default.
-    const own = new Set(['unauthorized', 'forbidden', 'network', 'server', 'unknown']);
+    const own = new Set(['unauthorized', 'forbidden', 'network', 'server', 'unknown', 'recovery_key']);
     const worded = [...textSource.matchAll(/case '([a-z_]+)'/g)].map((m) => m[1]!).filter((c) => !own.has(c));
     expect(worded).toContain('invalid_endpoint');
     for (const code of worded) {
@@ -174,6 +174,23 @@ describe('api: voice calls', () => {
     await api.hangUp('k1');
     const inits = (fetchFn.mock.calls as unknown as [string, RequestInit][]).map(([, init]) => init.keepalive);
     expect(inits).toEqual([true, undefined]);
+  });
+
+  // no requirement: a photo on a slow line takes longer than an ordinary request may
+  it('gives an upload of a picture, cover or sticker the long time limit', async () => {
+    const limits: number[] = [];
+    const real = AbortSignal.timeout.bind(AbortSignal);
+    const spy = vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms: number) => { limits.push(ms); return real(ms); });
+    try {
+      const api = createApi(async () => json({}));
+      const photo = new Blob(['x']);
+      const crop = { x: 0, y: 0, size: 1 } as never;
+      await api.setAvatar(photo, crop);
+      await api.setCover(photo, crop);
+      await api.setGroupAvatar('g1', photo, crop);
+      await api.addSticker('p1', photo);
+      expect(limits).toEqual([300_000, 300_000, 300_000, 300_000]);
+    } finally { spy.mockRestore(); }
   });
 
   it('UX-17: says in words why a call could not be made', () => {

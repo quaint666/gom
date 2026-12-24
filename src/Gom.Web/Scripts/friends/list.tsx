@@ -100,7 +100,7 @@ export function MenuColumn() {
     <div class="settings-menu contacts-menu">
       <AppBar title={say.friends.title} />
       <div class="page">
-        <ErrorBox failure={store.error.value} />
+        {store.detail.value === null ? <ErrorBox failure={store.error.value} /> : null}
         {store.user.value === null ? null : (
           <>
             <div class="contacts-find">
@@ -118,10 +118,10 @@ export function MenuColumn() {
               <>
                 <Folded title={say.friends.outgoing} mark="outgoing">{lists.outgoing.map((p) => (
                   <li key={p.gomId} class="li" data-outgoing={p.gomId}><Who p={p} extra={` · ${formatTime(p.createdAt)}`} />
-                    <SmallButton label={say.friends.withdraw} attr="cancel" run={() => void d.act(() => api.withdrawFriend(p.gomId))} /></li>))}</Folded>
+                    <SmallButton label={say.friends.withdraw} attr="cancel" run={() => void d.act(p.gomId, () => api.withdrawFriend(p.gomId))} /></li>))}</Folded>
                 <Folded title={say.friends.blocked} mark="blocked">{store.blocked.value.map((p) => (
                   <li key={p.gomId} class="li" data-blocked={p.gomId}><Who p={p} />
-                    <SmallButton label={say.friends.unblock} attr="unblock" run={() => void d.act(() => api.unblock(p.gomId))} /></li>))}</Folded>
+                    <SmallButton label={say.friends.unblock} attr="unblock" run={() => void d.act(p.gomId, () => api.unblock(p.gomId))} /></li>))}</Folded>
               </>) : null}
           </>)}
       </div>

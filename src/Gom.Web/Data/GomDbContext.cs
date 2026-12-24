@@ -186,7 +186,7 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
 
         b.Entity<AccountNotice>(e =>
         {
-            e.ToTable("account_notices", t => t.HasCheckConstraint("ck_account_notices_kind", "kind BETWEEN 0 AND 5"));
+            e.ToTable("account_notices", t => t.HasCheckConstraint("ck_account_notices_kind", "kind BETWEEN 0 AND 8"));
             e.HasIndex(x => x.UserId);
             // Goes with the account: a request to join is deleted outright, also by a version from before this table.
             e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);

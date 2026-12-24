@@ -38,6 +38,10 @@ public sealed class ServerText
     public required string TwoStepOn { get; init; }
     public required string TwoStepOff { get; init; }
     public required string ResetLinkMade { get; init; }
+    /// <summary>News of the person's encryption keys, each with the label of the device that did it.</summary>
+    public required Func<string, string> EncryptionDevice { get; init; }
+    public required Func<string, string> KeysReplaced { get; init; }
+    public required Func<string, string> RecoveryKeyChanged { get; init; }
     /// <summary>A call nobody answered (or that found them busy): the caller's name is the title, at the levels that name people.</summary>
     public required string MissedCall { get; init; }
     /// <summary>A call ringing on the Android app: the caller's name is the title, at the levels that name people.</summary>
@@ -57,7 +61,7 @@ public sealed class ServerText
     {
         NewMessage = "Tin nhắn mới",
         Group = "Nhóm",
-        Announcements = "Thông báo",
+        Announcements = "Bảng tin",
         Recalled = "Tin nhắn đã được thu hồi",
         SentSticker = "Đã gửi 1 nhãn dán",
         MentionedYou = (name, what) => $"{name} đã nhắc đến bạn: {what}",
@@ -76,13 +80,16 @@ public sealed class ServerText
         TwoStepOn = "Đã bật xác minh hai bước",
         TwoStepOff = "Đã tắt xác minh hai bước",
         ResetLinkMade = "Có người vừa tạo liên kết đặt lại mật khẩu cho bạn",
+        EncryptionDevice = device => $"Thiết bị vừa nhận khóa mã hóa: {device}",
+        KeysReplaced = device => $"Khóa mã hóa đã được tạo lại từ đầu: {device}",
+        RecoveryKeyChanged = device => $"Khóa khôi phục đã được đổi: {device}",
         MissedCall = "Cuộc gọi nhỡ",
         IncomingCall = "Cuộc gọi đến",
         MissedVideoCall = "Cuộc gọi video nhỡ",
         IncomingVideoCall = "Cuộc gọi video đến",
         SentPictures = n => $"Đã gửi {n} ảnh",
-        SentFiles = n => $"Đã gửi {n} file",
-        SentPicturesAndFiles = (pictures, files) => $"Đã gửi {pictures} ảnh và {files} file",
+        SentFiles = n => $"Đã gửi {n} tệp",
+        SentPicturesAndFiles = (pictures, files) => $"Đã gửi {pictures} ảnh và {files} tệp",
         SentVideos = n => $"Đã gửi {n} video",
         SentAttachments = n => $"Đã gửi {n} tệp đính kèm",
     };
@@ -91,7 +98,7 @@ public sealed class ServerText
     {
         NewMessage = "New message",
         Group = "Group",
-        Announcements = "Announcements",
+        Announcements = "Notice board",
         Recalled = "This message was taken back",
         SentSticker = "Sent a sticker",
         MentionedYou = (name, what) => $"{name} mentioned you: {what}",
@@ -110,6 +117,9 @@ public sealed class ServerText
         TwoStepOn = "Two-step sign-in was turned on",
         TwoStepOff = "Two-step sign-in was turned off",
         ResetLinkMade = "A password reset link was made for you",
+        EncryptionDevice = device => $"A device just received your encryption keys: {device}",
+        KeysReplaced = device => $"Your encryption keys were started over: {device}",
+        RecoveryKeyChanged = device => $"Your recovery key was changed: {device}",
         MissedCall = "Missed call",
         IncomingCall = "Incoming call",
         MissedVideoCall = "Missed video call",

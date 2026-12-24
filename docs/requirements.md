@@ -63,11 +63,11 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 
 ## FRD — Friends and blocking
 
-- FRD-1  A friend request MUST be made by exact Gom ID or by a link; there MUST be no list of matches and no lookup by phone number. (R1, D 2026-11-24)
+- FRD-1  A friend request MUST be made by exact Gom ID or by a link; there MUST be no list of matches and no lookup by phone number. A leading "@" typed with the ID MUST be forgiven. (R1, D 2026-11-24, H 2026-12-24)
 - FRD-2  A request MUST be accepted before it makes a friendship. The person asked MUST be told on every device and an open page, and MUST be able to accept, decline or block. Declining MUST be quiet; accepting MUST tell the asker. (R1)
 - FRD-3  Asking someone who already asked you MUST make you friends at once. A declined or cancelled request MUST leave no trace and MAY be made again. (D 2026-11-24)
 - FRD-4  Opening a friend link MUST NOT change anything: a button MUST be pressed first. Signed out, it MUST go to sign-in and come back. (D 2026-11-24)
-- FRD-5  Blocking MUST end any friendship or request between two people. The blocked person MUST NOT be able to tell: their request looks sent, and is stored and shown as waiting only to the one who blocked, if they unblock. (D 2026-11-24, D 2026-11-25)
+- FRD-5  Blocking MUST end any friendship or request between two people. The blocked person MUST NOT be able to tell: their request looks sent, and is stored and shown as waiting only to the one who blocked, if they unblock. A locked person MUST be able to be blocked and unblocked. (D 2026-11-24, D 2026-11-25, H 2026-12-24)
 - FRD-6  A person MUST NOT be able to ask someone they have blocked until they unblock them. (D 2026-11-24)
 - FRD-7  A locked member MUST drop out of every friend list. (D 2026-11-24)
 - FRD-8  A one-to-one conversation MUST be startable only between friends, and a pair MUST have only one. After an unfriend or a block it MUST stay in both lists with its history, and sending MUST stop. (D 2026-11-24)
@@ -98,6 +98,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - GRP-17  A person who joins later MUST be able to read what was announced before, none of it unread (an exception to GRP-5). Nobody MUST be able to hide, clear or restyle the announcement channel, or set it to disappear. (H 2026-12-18)
 - GRP-18  Making a group MUST let you search your friends, tick the friend you came from, say when none match or you have none, and send a signed-out visitor to sign in. A friend already picked MUST stay picked when the search hides them. (H 2026-12-18)
 - GRP-19  A group's name or picture MUST open its card: picture, name, size, first members and "Rời nhóm"; a leader or deputy also gets the picture, rename, add and management. (H 2026-12-18)
+- GRP-20  A locked person MUST NOT be approved into a group, and a leader's role MUST NOT pass to one while another member can take it. (H 2026-12-24)
 
 ## MSG — Messages
 
@@ -136,7 +137,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - MSG-33  Beside each reaction a card MUST name who chose it, with their pictures (a mouse on hover, the keyboard on focus, a finger on a tap; on a phone that tap MUST NOT react). Your own row MUST offer "Nhấp để gỡ" or "Chạm để gỡ" to take your reaction back. The card MUST stay whole inside the messages pane, opening to the chip's other side when its own side would be cut off by the pane's edge. (D 2026-12-01, D 2026-12-02, H 2026-12-21)
 - MSG-34  A message MUST keep one key in the thread from sending to sent, so that nothing in it (a sound's play button) is drawn again at the moment the server confirms it; a pending message whose confirmed copy is in the list MUST NOT be drawn twice. (D 2026-12-02)
 - MSG-35  A trim MUST take what was sent up to and including the chosen day; the server MUST never cut later than its own now and MUST answer the preview with where it cut. (D 2026-12-04)
-- MSG-36  A message MUST show one check when sent and two when delivered (any device of everyone else has received it); the read-receipts switch MUST NOT hide delivery. (D 2026-12-09)
+- MSG-36  A message MUST show one check when sent and two when delivered (any device of everyone else has received it); the read-receipts switch MUST NOT hide delivery. A member who joins later MUST NOT take the second check off earlier messages. (D 2026-12-09, H 2026-12-24)
 - MSG-37  "Seen" MUST be one line under the newest message of a conversation, shown only when that message is yours (not taken back, none of yours on its way after it), you share your reading and someone has read up to it: the reader's own picture in a chat of two, the first three readers' faces and "Đã xem bởi N" in a group. (D 2026-12-09)
 - MSG-38  Your own message MUST offer one "Gỡ", which then asks which of recalling it for everyone and deleting it for yourself, each saying what others will see. (D 2026-12-14)
 - MSG-39  A conversation open at the bottom MUST keep its newest 300 messages: once it holds more than 400 the oldest MUST be dropped and "Tải tin cũ hơn" MUST bring them back, but never while the person reads further up. (D 2026-12-15)
@@ -320,7 +321,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - OWN-10  Stored files that no database row names MUST be deleted at start and daily once a day old, but MUST NOT be deleted when they are more than 20 and more than half of all files (a wrong or empty database). (D 2026-12-03)
 - OWN-11  The owner's actions MUST be refused until the owner has two-step sign-in on, and Settings MUST say so. Posting, editing and pinning in the announcement channel are the owner's actions. Chatting MUST NOT be affected. (H 2026-12-24)
 
-## CAL — Calls (voice; video, screen sharing and rooms are not drafted yet)
+## CAL — Calls (voice, video and screen sharing; rooms are planned, under THR)
 
 - CAL-1  A call MUST be one to one, between friends, started from the phone button in a friend's chat header. (R16, D 2026-11-26)
 - CAL-2  A call MUST ring for 45 seconds. The first device to accept MUST win and the others MUST hear "answered elsewhere". The tab title MUST name the caller while it rings. (D 2026-11-26, H 2026-12-18)
@@ -357,6 +358,8 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - CAL-33  At a computer a call MAY move to a small window of its own, with mute, camera and hang up, and MUST come back when it is closed. (H 2026-12-18)
 - CAL-34  After its connection comes back a page MUST ask what its call missed; a call answered elsewhere or ended MUST stop ringing; one hung up before the server replied MUST be hung up once it has an id; another call's news MUST be ignored. (H 2026-12-18)
 - CAL-35  A call MUST be able to shrink to a bar with the name, time and mute state and the words "Quay lại cuộc gọi", which brings it back with one tap; the call is ended from the full screen, not from the bar. (H 2026-12-18, H 2026-12-21)
+- CAL-36  A new call MUST ring even while the screen of an ended or failed one is still showing. (H 2026-12-24)
+- CAL-37  Answer or Decline tapped before the ringing call has been read from the server MUST still take effect. (H 2026-12-24)
 
 ## PLT — Web, app and desktop
 
@@ -391,6 +394,8 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - PLT-29  The welcome page MUST offer the Linux app only to a Linux computer that is not already the app, and only where there is a source address. (H 2026-12-18)
 - PLT-30  The Android app's system bars MUST take the page's colours. (H 2026-12-18)
 - PLT-31  A help page, linked before signing in, from the waiting and welcome pages and from Settings, MUST put this device's part first and open, in both languages, and lead back where it was opened from. (H 2026-12-18)
+- PLT-32  Signing out of the Android app MUST drop anything shared into it while signed in and not yet sent; a share made while signed out MUST wait for the sign-in. (H 2026-12-24)
+- PLT-33  A file downloaded in the Android app MUST keep the name and type the server gives it, and the name MUST never be read as a path. (H 2026-12-24)
 
 ## OPS — Running Gom
 
@@ -414,7 +419,7 @@ These are decided but not built; no test is expected until they are, and the che
 - THR-3  [planned] An audio room MUST be peer to peer and hold at most 6 people. (D 2026-12-17, H 2026-12-23)
 - E2E-1  [planned] Every one-to-one chat and group MUST be encrypted, with no way to turn it off; the announcement channel MUST NOT be. Earlier messages MUST stay as they were, with a line marking the start. (H 2026-12-18, encryption.md §7)
 - E2E-2  [planned] An encrypted chat MUST be encrypted on the device with keys the server never holds; the server MUST NOT be able to add a person or a device to an encrypted chat by itself. (encryption.md §3, §4)
-- E2E-3  At their first sign-in a person MUST be shown their recovery key, offered to their password manager, and MUST type its last group to go on. The key is 64 characters, the server MUST NOT see it, and there MUST be no PIN. (H 2026-12-18, encryption.md §6)
+- E2E-3  At their first sign-in a person MUST be shown their recovery key, offered to their password manager, and MUST type its last group to go on. The key is 64 characters, the server MUST NOT see it, and there MUST be no PIN. The key MUST be saved to a password manager under a name with the date and time it was made, so it is added beside an older one and never over it; a browser that cannot save it for the page MUST say to copy it in by hand, and offer no button that does nothing. (H 2026-12-18, 2026-12-24, encryption.md §6)
 - E2E-4  [planned] A push for an encrypted message MUST carry no words: the device MUST open them itself, at the person's notification level, and MUST say "Tin nhắn mới" when it lacks the key. (H 2026-12-18, encryption.md §7)
 - E2E-5  [planned] A decrypted file MUST be shown only as a picture, video or sound of a fixed list, and anything else MUST be saved as a plain download, never opened as a page. A decrypted message MUST be read by a strict reader that drops what it does not know. (encryption.md §7)
 - E2E-6  [planned] Every message MUST be signed over its chat, sender, client id, kind, key number, revision and ciphertext. A removed device MUST end its session, and the next message MUST use a new key without it. (encryption.md §3, §6)
@@ -427,13 +432,19 @@ These are decided but not built; no test is expected until they are, and the che
 - E2E-13 A member without keys MUST be shown the recovery-key screen on opening Chats and MUST NOT get past it until it is done. (H 2026-12-23)
 - E2E-14 A device without its person's keys MUST ask for the recovery key; a wrong one MUST be said and change nothing; the right one MUST give the device the keys. (encryption.md §6)
 - E2E-15 Signing out, or ending a device's session from Settings, MUST make that device's record unusable, and the device MUST wipe its keys (one ended from elsewhere, when its person next signs in on it). A session that runs out, a password change, a reset or a lock MUST NOT. (H 2026-12-23)
-- E2E-16 A person who lost the recovery key MUST be able to start over with their password; the old account key, devices and backup MUST be gone. (H 2026-12-23)
+- E2E-16 A person who lost the recovery key MUST be able to start over with their password; the old account key, devices and backup MUST be gone. Starting over MUST name the keys it replaces, and MUST be refused when others have taken their place meanwhile. (H 2026-12-23, 2026-12-24)
 - E2E-17 Settings MUST show when recovery was set up, check a typed key without changing anything, and make a new one after the password; the old key MUST then stop working. (encryption.md §6)
-- E2E-18 The server MUST NOT be sent the recovery key, the backup key or a private key. (encryption.md §3)
+- E2E-18 The server MUST NOT be sent the recovery key, the backup key or a private key. A password field that holds a recovery key as Gom writes it (16 groups of 4 capitals and digits, with dashes) MUST NOT be sent, from any form, and the page MUST say it is the recovery key; any other password MUST be sent as it is. (H 2026-12-24, encryption.md §3)
 - E2E-19 Deleting an account MUST remove its public keys, devices and backup. (encryption.md §7)
+- E2E-23 The screen that asks for the recovery key MAY be put off: Chats MUST then open, stay open on the next visit, and keep a bar that leads back to that screen until the device has the keys. The screen for a person without keys MUST NOT be put off. (H 2026-12-24)
+- E2E-24 When a recovery key the person has just saved was not taken (keys were set up or replaced elsewhere, or the device was removed), the page MUST say that the key is not in use, until they acknowledge it. (H 2026-12-24)
+- E2E-25 A device whose keys the server no longer matches (it has none, or another account key) MUST NOT use them, and MUST keep them until new keys are in place; only a removed device wipes them (E2E-15). (H 2026-12-24)
+- E2E-26 A browser MUST hold one person's keys only: when Chats opens for a person, any other person's MUST be wiped. (H 2026-12-24)
+- E2E-27 After a new encryption device, a start-over or a new recovery key, the person's other devices signed in before it MUST show a notice saying which, with the acting device's name and time, until dismissed, and send a notification where those are on; a session signed in after it MUST NOT see or answer it. (H 2026-12-24)
 - E2E-20 [planned] A linking code MUST work once and for 2 minutes, only for the session that showed it, and only when scanned by a device of the same person. It MUST NOT be a web address, and scanning MUST be reached only from inside Settings. (H 2026-12-23, encryption.md §5)
 - E2E-21 [planned] Before sending keys, the scanning device MUST show the other device's name and a warning, and send nothing unless confirmed. (H 2026-12-23)
 - E2E-22 [planned] The keys MUST travel sealed to the public key in the code, which MUST NOT be sent to the server; the receiving device MUST refuse keys that do not match what the server holds for the person. (H 2026-12-23, encryption.md §5)
+- ~~THR-4  [planned] Big rooms (up to 12) MUST go through a self-hosted media server over IPv6 only.~~ Dropped: rooms are peer to peer only, at most 6 (H 2026-12-23).
 - THR-5  [planned] One-to-one chats and the announcement channel MUST have no threads. Every group member MUST be able to read and write in every thread; a thread follows its group's settings. (threads-and-rooms Threads 1, 5)
 - THR-6  [planned] A thread's notifications MUST go only to people who wrote in it or are mentioned; a group's mute MUST cover its threads. A thread ends when its starter, the leader or a deputy closes it: read-only, can be reopened, never by itself. (threads-and-rooms Settled)
 - THR-7  [planned] Any member MAY make an audio room; its maker, the leader or a deputy MAY rename or delete it, only while it is empty. A person MUST be in one room at a time, and a second device takes over. (threads-and-rooms Rooms 1, 2, 6)
@@ -443,4 +454,4 @@ These are decided but not built; no test is expected until they are, and the che
 
 ## Still to cross-check
 
-The decision log, the product rules, `CLAUDE.md` and these documents are read against this file: `docs/voice-calls.md`, `docs/encryption.md`, `docs/threads-and-rooms.md`, `docs/android.md`, `docs/desktop.md`, `docs/operations.md` and `docs/architecture.md`. Not yet: the tests' own names (about 2,600), which hold behaviour nobody wrote down. Tagging each test with an ID (the next step) is how that gets done: a test that fits no line shows a missing requirement.
+The decision log, the product rules, `CLAUDE.md` and these documents are read against this file: `docs/voice-calls.md`, `docs/encryption.md`, `docs/threads-and-rooms.md`, `docs/android.md`, `docs/desktop.md`, `docs/operations.md` and `docs/architecture.md`. The tests carry their IDs; `node tools/check-requirements.mjs` lists what has none.
