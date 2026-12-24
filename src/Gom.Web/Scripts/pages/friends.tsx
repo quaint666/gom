@@ -83,8 +83,8 @@ function GroupMenu() {
       <MenuItem attr="open-group" icon={icons.send()} label={say.chat.message} run={choose(() => go(`/c/${c.id}`))} />
       <MenuItem attr="group-info" icon={icons.info()} label={say.chat.groupInfo} run={choose(() => go(`/c/${c.id}?card=1`))} />
       {muted
-        ? <MenuItem attr="unmute-group" icon={icons.bell()} label={say.common.unmute} run={choose(() => void d.act(() => api.setMute(c.id, false)))} />
-        : <MenuItem attr="mute-group" icon={icons.bellOff()} label={say.common.mute} run={choose(() => void d.act(() => api.setMute(c.id, true)))} />}
+        ? <MenuItem attr="unmute-group" icon={icons.bell()} label={say.common.unmute} run={choose(() => void d.act(c.id, () => api.setMute(c.id, false)))} />
+        : <MenuItem attr="mute-group" icon={icons.bellOff()} label={say.common.mute} run={choose(() => void d.act(c.id, () => api.setMute(c.id, true)))} />}
       <MenuItem attr="leave-group" icon={icons.signOut()} label={say.common.leaveGroup} danger
         run={choose(() => { store.leaving.value = c; })} />
     </RowMenu>
