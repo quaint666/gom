@@ -539,3 +539,4 @@ One line each: the decision, then the reason.
 - 2026-12-24 (H): account deletion is explained on a public page (`/delete-account`); data export and further erasure are done by hand (`docs/runbook.md`).
 - 2026-12-24 (H): Gom keeps no IP address, in the database or its logs; the address is used in memory to slow tries, and no more.
 
+- 2026-12-24: the chat keys use `ts-mls` 2.0.1 with `@hpke/hybridkem-x-wing` 0.7.1, pinned; an npm override gives `ts-mls` Gom's `@noble/curves` 2.5.2 instead of the 2.5.1 it names; Ed25519 is replaced with `@noble/curves` in its provider, as Chrome 123 has none in Web Crypto.
