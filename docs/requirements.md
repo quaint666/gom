@@ -98,6 +98,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - GRP-17  A person who joins later MUST be able to read what was announced before, none of it unread (an exception to GRP-5). Nobody MUST be able to hide, clear or restyle the announcement channel, or set it to disappear. (H 2026-12-18)
 - GRP-18  Making a group MUST let you search your friends, tick the friend you came from, say when none match or you have none, and send a signed-out visitor to sign in. A friend already picked MUST stay picked when the search hides them. (H 2026-12-18)
 - GRP-19  A group's name or picture MUST open its card: picture, name, size, first members and "Rời nhóm"; a leader or deputy also gets the picture, rename, add and management. (H 2026-12-18)
+- GRP-20  A locked person MUST NOT be approved into a group, and a leader's role MUST NOT pass to one while another member can take it. (H 2026-12-24)
 
 ## MSG — Messages
 
@@ -136,7 +137,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - MSG-33  Beside each reaction a card MUST name who chose it, with their pictures (a mouse on hover, the keyboard on focus, a finger on a tap; on a phone that tap MUST NOT react). Your own row MUST offer "Nhấp để gỡ" or "Chạm để gỡ" to take your reaction back. The card MUST stay whole inside the messages pane, opening to the chip's other side when its own side would be cut off by the pane's edge. (D 2026-12-01, D 2026-12-02, H 2026-12-21)
 - MSG-34  A message MUST keep one key in the thread from sending to sent, so that nothing in it (a sound's play button) is drawn again at the moment the server confirms it; a pending message whose confirmed copy is in the list MUST NOT be drawn twice. (D 2026-12-02)
 - MSG-35  A trim MUST take what was sent up to and including the chosen day; the server MUST never cut later than its own now and MUST answer the preview with where it cut. (D 2026-12-04)
-- MSG-36  A message MUST show one check when sent and two when delivered (any device of everyone else has received it); the read-receipts switch MUST NOT hide delivery. (D 2026-12-09)
+- MSG-36  A message MUST show one check when sent and two when delivered (any device of everyone else has received it); the read-receipts switch MUST NOT hide delivery. A member who joins later MUST NOT take the second check off earlier messages. (D 2026-12-09, H 2026-12-24)
 - MSG-37  "Seen" MUST be one line under the newest message of a conversation, shown only when that message is yours (not taken back, none of yours on its way after it), you share your reading and someone has read up to it: the reader's own picture in a chat of two, the first three readers' faces and "Đã xem bởi N" in a group. (D 2026-12-09)
 - MSG-38  Your own message MUST offer one "Gỡ", which then asks which of recalling it for everyone and deleting it for yourself, each saying what others will see. (D 2026-12-14)
 - MSG-39  A conversation open at the bottom MUST keep its newest 300 messages: once it holds more than 400 the oldest MUST be dropped and "Tải tin cũ hơn" MUST bring them back, but never while the person reads further up. (D 2026-12-15)
@@ -355,6 +356,8 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - CAL-33  At a computer a call MAY move to a small window of its own, with mute, camera and hang up, and MUST come back when it is closed. (H 2026-12-18)
 - CAL-34  After its connection comes back a page MUST ask what its call missed; a call answered elsewhere or ended MUST stop ringing; one hung up before the server replied MUST be hung up once it has an id; another call's news MUST be ignored. (H 2026-12-18)
 - CAL-35  A call MUST be able to shrink to a bar with the name, time and mute state and the words "Quay lại cuộc gọi", which brings it back with one tap; the call is ended from the full screen, not from the bar. (H 2026-12-18, H 2026-12-21)
+- CAL-36  A new call MUST ring even while the screen of an ended or failed one is still showing. (H 2026-12-24)
+- CAL-37  Answer or Decline tapped before the ringing call has been read from the server MUST still take effect. (H 2026-12-24)
 
 ## PLT — Web, app and desktop
 
@@ -389,6 +392,8 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - PLT-29  The welcome page MUST offer the Linux app only to a Linux computer that is not already the app, and only where there is a source address. (H 2026-12-18)
 - PLT-30  The Android app's system bars MUST take the page's colours. (H 2026-12-18)
 - PLT-31  A help page, linked before signing in, from the waiting and welcome pages and from Settings, MUST put this device's part first and open, in both languages, and lead back where it was opened from. (H 2026-12-18)
+- PLT-32  Signing out of the Android app MUST drop anything shared into it while signed in and not yet sent; a share made while signed out MUST wait for the sign-in. (H 2026-12-24)
+- PLT-33  A file downloaded in the Android app MUST keep the name and type the server gives it, and the name MUST never be read as a path. (H 2026-12-24)
 
 ## OPS — Running Gom
 

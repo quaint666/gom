@@ -378,7 +378,7 @@ class CallEngineTest {
         assertNull(s.view)
     }
 
-    // no requirement: CAL-2 says how long a call rings, not that the screen of an ended one must give way to it
+    // Requirement: CAL-36
     @Test
     fun a_new_call_rings_while_the_screen_of_a_failed_one_is_still_up() = runTest {
         val s = Setup(this, mic = false)
@@ -390,7 +390,7 @@ class CallEngineTest {
         assertEquals(id, s.view!!.id)
     }
 
-    // no requirement: no line says what a tap does before the ringing call has been read from the server
+    // Requirement: CAL-37
     @Test
     fun a_tap_or_an_end_before_the_call_is_shown_is_kept() {
         val ring = PendingRing()
