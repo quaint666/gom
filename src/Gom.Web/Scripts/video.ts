@@ -10,11 +10,11 @@ import { videoPlan } from './videoPlan.js';
 const POSTER_EDGE = 640;
 
 /**
- * The video made ready within maxBytes, or null when this device cannot do it (no video encoder, a format it cannot read, or a track
- * it would have to drop) or the video is too long to fit: the caller then sends the original if it is small enough. The pictures
+ * The video made ready within maxBytes; 'too_long' when it could not fit at any size; null when this device cannot do it (no video
+ * encoder, a format it cannot read, or a track it would have to drop). Either way the caller sends the original if it is small enough. The pictures
  * are always encoded again, to the bitrate the plan chose.
  */
-export async function prepareVideo(file: File, onProgress: (fraction: number) => void, maxBytes: number): Promise<PreparedVideo | null> {
+export async function prepareVideo(file: File, onProgress: (fraction: number) => void, maxBytes: number): Promise<PreparedVideo | 'too_long' | null> {
   // What phones and cameras record: MP4, QuickTime (an iPhone's .mov), WebM and Matroska. Other formats go as they are.
   const input = new Input({ source: new BlobSource(file), formats: [MP4, QTFF, WEBM, MATROSKA] });
   try {
@@ -22,7 +22,7 @@ export async function prepareVideo(file: File, onProgress: (fraction: number) =>
     if (track === null) return null;
     const sound = await input.getPrimaryAudioTrack();
     const plan = videoPlan(track.displayWidth, track.displayHeight, await input.computeDuration(), maxBytes, sound !== null);
-    if (plan === null) return null;
+    if (plan === null) return 'too_long';
     const output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target: new BufferTarget() });
     const conversion = await Conversion.init({
       input, output, showWarnings: false,

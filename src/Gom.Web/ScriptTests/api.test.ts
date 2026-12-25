@@ -46,7 +46,7 @@ describe('api', () => {
 
   it('UX-17: lets every code that has its own words through as itself, so the page never says only "something went wrong"', async () => {
     // Every case of errorText except the page's own codes and the default.
-    const own = new Set(['unauthorized', 'forbidden', 'network', 'server', 'unknown', 'recovery_key']);
+    const own = new Set(['unauthorized', 'forbidden', 'network', 'server', 'unknown', 'recovery_key', 'video_cannot_shrink']);
     const worded = [...textSource.matchAll(/case '([a-z_]+)'/g)].map((m) => m[1]!).filter((c) => !own.has(c));
     expect(worded).toContain('invalid_endpoint');
     for (const code of worded) {

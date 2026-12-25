@@ -245,6 +245,36 @@ describe('live socket', () => {
     expect(timers).toEqual([]);
   });
 
+  it('DLV-4: a page nobody is looking at, displaced, tries again after some minutes and not before', () => {
+    const h = { ...handlers(), away: () => true };
+    createLive('ws://x/ws', h, deps()).start();
+    last().accept(); last().say({ t: 'ready' });
+    last().drop(1008);
+    expect(h.replaced).not.toHaveBeenCalled();
+    expect(timers.map((t) => t.ms)).toEqual([5 * 60_000]);
+    fireTimer();
+    expect(FakeSocket.all).toHaveLength(2);
+  });
+
+  it('DLV-4: a displaced page tries at once when it is looked at', () => {
+    const h = { ...handlers(), away: () => true };
+    const live = createLive('ws://x/ws', h, deps());
+    live.start();
+    last().accept(); last().say({ t: 'ready' });
+    last().drop(1008);
+    live.retryNow();
+    expect(FakeSocket.all).toHaveLength(2);
+    expect(timers).toEqual([]);
+  });
+
+  it('PLT-35: passes on that there is news for the owner', () => {
+    const h = { ...handlers(), owner: vi.fn() };
+    createLive('ws://x/ws', h, deps()).start();
+    last().accept();
+    last().say({ t: 'owner' });
+    expect(h.owner).toHaveBeenCalledOnce();
+  });
+
   it('DLV-6: ignores a late second close from a socket it already gave up on', () => {
     const h = handlers();
     createLive('ws://x/ws', h, deps()).start();

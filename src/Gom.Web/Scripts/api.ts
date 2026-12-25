@@ -24,7 +24,9 @@ const SERVER_CODE_LIST = [
 /** A server's code, or what the page says when there is none: no session, refused, no network, a server fault, anything else. */
 export type ErrorCode = (typeof SERVER_CODE_LIST)[number] | 'unauthorized' | 'forbidden' | 'network' | 'unknown'
   /** The page's own: a recovery key where a password belongs, so nothing was sent. */
-  | 'recovery_key';
+  | 'recovery_key'
+  /** The page's own: a video over the limit that this device could not make smaller. */
+  | 'video_cannot_shrink';
 
 const SERVER_CODES: ReadonlySet<string> = new Set<string>(SERVER_CODE_LIST);
 
