@@ -393,12 +393,13 @@ class MainActivity : ComponentActivity() {
             val name = downloadName(disposition, url)
             val type = downloadType(name, mime) { MimeTypeMap.getSingleton().getMimeTypeFromExtension(it) }
             val request = DownloadManager.Request(url.toUri())
-                .addRequestHeader("Cookie", CookieManager.getInstance().getCookie(url).orEmpty())
                 .addRequestHeader("User-Agent", userAgent)
                 .setMimeType(type)
                 .setTitle(name)
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                 .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
+            // The sign-in and the app's release, as on the app's other requests; [url] is Gom's own, checked above.
+            GomApp.http.headers().forEach { (header, value) -> request.addRequestHeader(header, value) }
             getSystemService(DownloadManager::class.java).enqueue(request)
         }
     }

@@ -1,6 +1,6 @@
 package io.github.quaint666.gom.calls
 
-import android.webkit.CookieManager
+import io.github.quaint666.gom.core.GomHttp
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
@@ -39,10 +39,12 @@ interface CallServer {
 }
 
 /**
- * The call steps over HTTPS with the web view's cookies (the session, and any sign-in in front of the server), so there is no second
- * sign-in (decision 32). Each state-changing request carries Gom's origin, as the page's would, for the server's Origin check.
+ * The call steps over HTTPS as the app's other requests go ([GomHttp]): with its sign-in, so there is no second one (decision 32),
+ * Gom's origin for the server's Origin check, and the app's release.
  */
-class HttpCallServer(private val origin: String, private val client: OkHttpClient = shared) : CallServer {
+class HttpCallServer(private val http: GomHttp) : CallServer {
+    private val client = client(http)
+
     override suspend fun servers(conversation: String?, call: String?): Reply<Servers> =
         post("/api/calls/relay", JSONObject().apply { conversation?.let { put("conversationId", it) }; call?.let { put("callId", it) } }) {
             Servers.parse(it)
@@ -51,7 +53,7 @@ class HttpCallServer(private val origin: String, private val client: OkHttpClien
     override suspend fun start(conversation: String, clientId: String, offer: String, video: Boolean): Reply<CallInfo> = post("/api/calls",
         JSONObject().put("conversationId", conversation).put("clientId", clientId).put("sdp", offer).put("v", CallProtocol.VERSION).put("video", video)) { CallInfo.parse(it) }
 
-    override suspend fun get(id: String): Reply<CallInfo> = send(request("/api/calls/$id").get().build()) { CallInfo.parse(it) }
+    override suspend fun get(id: String): Reply<CallInfo> = send({ http.request("/api/calls/$id").get().build() }) { CallInfo.parse(it) }
 
     override suspend fun accept(id: String, answer: String): Reply<CallInfo> =
         post("/api/calls/$id/accept", JSONObject().put("sdp", answer).put("v", CallProtocol.VERSION)) { CallInfo.parse(it) }
@@ -66,16 +68,13 @@ class HttpCallServer(private val origin: String, private val client: OkHttpClien
 
     override suspend fun alive(id: String): Reply<Unit> = post("/api/calls/$id/alive", null) { }
 
-    private fun request(path: String): Request.Builder = Request.Builder().url(origin + path)
-        .header("Accept", "application/json")
-        .apply { CookieManager.getInstance().getCookie(origin)?.let { header("Cookie", it) } }
-
     private suspend fun <T> post(path: String, body: JSONObject?, read: (String) -> T?): Reply<T> =
-        send(request(path).header("Origin", origin).post((body?.toString() ?: "").toRequestBody(json)).build(), read)
+        send({ http.request(path).post((body?.toString() ?: "").toRequestBody(json)).build() }, read)
 
-    private suspend fun <T> send(request: Request, read: (String) -> T?): Reply<T> = withContext(Dispatchers.IO) {
+    /** [request] is made off the main thread too: reading the sign-in may touch the disk. */
+    private suspend fun <T> send(request: () -> Request, read: (String) -> T?): Reply<T> = withContext(Dispatchers.IO) {
         try {
-            client.newCall(request).execute().use { r -> answer(r, read) }
+            http.execute(request(), client).use { r -> answer(r, read) }
         } catch (_: IOException) { Reply.Failed(null) }
     }
 
@@ -97,13 +96,10 @@ class HttpCallServer(private val origin: String, private val client: OkHttpClien
 
         private fun textOf(text: String, key: String): String? = try { JSONObject(text).optString(key).ifEmpty { null } } catch (_: JSONException) { null }
 
-        /** One client for the app's calls: its connections are reused, and nothing waits for ever on a bad mobile line. */
-        val shared: OkHttpClient by lazy {
-            OkHttpClient.Builder()
-                .connectTimeout(10, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS).writeTimeout(15, TimeUnit.SECONDS)
-                .followRedirects(false)
-                .pingInterval(20, TimeUnit.SECONDS)
-                .build()
-        }
+        /** A call's requests and socket: nothing waits for ever on a bad mobile line, and a dead socket is noticed. */
+        fun client(http: GomHttp): OkHttpClient = http.client.newBuilder()
+            .readTimeout(15, TimeUnit.SECONDS).writeTimeout(15, TimeUnit.SECONDS)
+            .pingInterval(20, TimeUnit.SECONDS)
+            .build()
     }
 }

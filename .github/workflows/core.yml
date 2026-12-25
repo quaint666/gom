@@ -8,6 +8,7 @@ on:
   pull_request:
     paths:
       - "android/core/**"
+      - "android/net/**"
       - "android/shared/**"
       - "android/gradle/**"
       - "android/*.kts"
@@ -24,6 +25,7 @@ on:
     branches: [main]
     paths:
       - "android/core/**"
+      - "android/net/**"
       - "android/shared/**"
       - "android/gradle/**"
       - "android/*.kts"

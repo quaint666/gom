@@ -66,9 +66,8 @@ class CallService : LifecycleService() {
     override fun onCreate() {
         super.onCreate()
         running = true
-        val origin = GomApp.origins.origin
-        engine = CallEngine(HttpCallServer(origin), WebRtcMedia(this), lifecycleScope, System::currentTimeMillis) { UUID.randomUUID().toString() }
-        socket = CallSocket(origin, lifecycleScope, engine::frame, engine::resync)
+        engine = CallEngine(HttpCallServer(GomApp.http), WebRtcMedia(this), lifecycleScope, System::currentTimeMillis) { UUID.randomUUID().toString() }
+        socket = CallSocket(GomApp.http, lifecycleScope, engine::frame, engine::resync)
         calls = CallsManager(this)
         try { calls.registerAppWithTelecom(CallsManager.CAPABILITY_SUPPORTS_VIDEO_CALLING) } catch (_: UnsupportedOperationException) { /* no Telecom: the call goes on without it */ }
         ringer = Ringer(this)
@@ -140,7 +139,7 @@ class CallService : LifecycleService() {
         show(ringing(unnamed), ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL)
         ringer.incoming()
         lifecycleScope.launch {
-            val info = HttpCallServer(GomApp.origins.origin).readRinging(id) { pending.id == id }
+            val info = HttpCallServer(GomApp.http).readRinging(id) { pending.id == id }
             val answerTapped = pending.take(id) ?: return@launch
             if (info == null || info.state != "ringing" ||
                 !engine.ringing(id, info.conversation, Peer(info.callerName, info.callerAvatar), info.ringSeconds, info.video)) { unring(); return@launch }
@@ -157,7 +156,7 @@ class CallService : LifecycleService() {
     private fun decline(id: String) {
         ringer.stop()
         lifecycleScope.launch {
-            HttpCallServer(GomApp.origins.origin).decline(id)
+            HttpCallServer(GomApp.http).decline(id)
             unring()
         }
     }

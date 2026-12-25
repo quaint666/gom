@@ -1,12 +1,10 @@
 package io.github.quaint666.gom.calls
 
-import android.webkit.CookieManager
+import io.github.quaint666.gom.core.GomHttp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import okhttp3.OkHttpClient
-import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
@@ -16,12 +14,12 @@ import okhttp3.WebSocketListener
  * the end). Each time it connects, the call asks the server what it missed meanwhile. Frames reach [onFrame] on [scope]'s thread.
  */
 class CallSocket(
-    private val origin: String,
+    private val http: GomHttp,
     private val scope: CoroutineScope,
     private val onFrame: (Frame) -> Unit,
     private val onOpen: () -> Unit,
-    private val client: OkHttpClient = HttpCallServer.shared,
 ) {
+    private val client = HttpCallServer.client(http)
     private var socket: WebSocket? = null
     private var retry: Job? = null
     private var wanted = false
@@ -41,14 +39,18 @@ class CallSocket(
 
     private fun connect() {
         if (!wanted) return
-        val address = origin.replaceFirst("https://", "wss://") + "/ws"
-        val request = Request.Builder().url(address).header("Origin", origin)
-            .apply { CookieManager.getInstance().getCookie(origin)?.let { header("Cookie", it) } }.build()
+        val request = http.socket() ?: return
         socket = client.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) { scope.launch { if (webSocket === socket) onOpen() } }
             override fun onMessage(webSocket: WebSocket, text: String) {
                 val frame = Frame.parse(text) ?: return
                 scope.launch { if (webSocket === socket) onFrame(frame) }
+            }
+            // This app release is too old (PLT-37): trying again would only be refused again.
+            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                if (code != TOO_OLD_CODE || reason != TOO_OLD_REASON) return
+                http.refusedAsTooOld()
+                webSocket.close(1000, null)
             }
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = lost(webSocket)
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = lost(webSocket)
@@ -66,5 +68,7 @@ class CallSocket(
 
     private companion object {
         const val RETRY_MS = 2_000L
+        const val TOO_OLD_CODE = 4426
+        const val TOO_OLD_REASON = "app_update_required"
     }
 }
