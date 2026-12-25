@@ -101,6 +101,8 @@ export const en: Strings = {
   },
   appUpdate: {
     title: 'Update Gom',
+    /** The Kotlin app's own screen (PLT-38); no page shows it. */
+    note: 'This version of Gom is too old. Update it from Google Play to go on. Unsent messages are kept.',
     webViewNote: 'This version of Gom is too old. Update it from Google Play to go on. Unsent messages and drafts in this version will be lost.',
     update: 'Update',
   },
