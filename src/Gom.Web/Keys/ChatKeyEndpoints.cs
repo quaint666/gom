@@ -20,7 +20,7 @@ public static class ChatKeyEndpoints
     private const int MaxCommit = 1 << 18, MaxWelcome = 1 << 18, MaxPackage = 1 << 14, MaxGroupInfo = 1 << 18, MaxDevices = 64, MaxSteps = 200, MaxSuite = 0xffff;
 
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-    public sealed record StepRequest(int Suite, string? Commit, string? GroupInfo, Guid[]? Devices, string? Welcome = null, Guid[]? Added = null);
+    public sealed record StepRequest(int Suite, string? Commit, string? GroupInfo, Guid[]? Devices, string? Welcome = null, Guid[]? Added = null, Guid[]? Unusable = null);
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     public sealed record PackageRequest(string? KeyPackage);
 
@@ -108,9 +108,11 @@ public static class ChatKeyEndpoints
         var commit = KeyEndpoints.Bytes(request.Commit, 1, MaxCommit);
         var welcomeBytes = KeyEndpoints.Bytes(request.Welcome, 1, MaxWelcome);
         var added = request.Added ?? [];
+        var unusable = request.Unusable ?? [];
         if (number < 1 || request.Suite is < 1 or > MaxSuite || groupInfo is null || (number == 1 ? request.Commit is not null : commit is null)
             || request.Devices is not { Length: > 0 and <= MaxDevices } listed || listed.Distinct().Count() != listed.Length
-            || (added.Length > 0) != (welcomeBytes is not null) || (request.Welcome is not null && welcomeBytes is null) || added.Except(listed).Any())
+            || (added.Length > 0) != (welcomeBytes is not null) || (request.Welcome is not null && welcomeBytes is null) || added.Except(listed).Any()
+            || unusable.Length > MaxDevices || unusable.Intersect(listed).Any())
             return Error("invalid_key_data");
         var me = GomClaims.User(http.User);
         var session = GomClaims.Session(http.User);
@@ -135,6 +137,9 @@ public static class ChatKeyEndpoints
             return Error("invalid_key_data");
         if (chat is null) db.ChatKeys.Add(chat = new ChatKeys { ConversationId = id, Suite = request.Suite });
         (chat.Number, chat.GroupInfo, chat.Devices) = (number, groupInfo, listed);
+        // A package the step could not use is dropped, or the keys would stay out of date for good; its device publishes another.
+        if (unusable.Length > 0)
+            await db.Devices.Where(d => unusable.Contains(d.Id) && members.Contains(d.UserId)).ExecuteUpdateAsync(s => s.SetProperty(d => d.KeyPackage, (byte[]?)null), ct);
         db.KeySteps.Add(new KeyStep { ConversationId = id, Number = number, Commit = commit, Welcome = welcomeBytes, Added = added, DeviceId = mine, CreatedAt = clock.GetUtcNow() });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);

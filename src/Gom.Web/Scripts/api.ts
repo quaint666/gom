@@ -237,7 +237,7 @@ export interface Api {
   openLink(): Promise<Result<{ id: string; seconds: number }>>;
   chatKeys(conversation: string, after: number): Promise<Result<ServerChatKeys>>;
   /** 409 `step_taken`: another device's step got this number first. */
-  chatStep(conversation: string, number: number, step: { suite: number; commit: string | null; groupInfo: string; devices: string[]; welcome?: string; added?: string[] }): Promise<Result<void>>;
+  chatStep(conversation: string, number: number, step: { suite: number; commit: string | null; groupInfo: string; devices: string[]; welcome?: string; added?: string[]; unusable?: string[] }): Promise<Result<void>>;
   /** Publishes this device's key package (MLS). */
   setKeyPackage(keyPackage: string): Promise<Result<void>>;
   /** This person's own content keys for a chat, each sealed under their backup key. */

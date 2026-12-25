@@ -70,12 +70,17 @@ async function context(accept: (leaf: Leaf) => boolean): Promise<MlsContext> {
   return { cipherSuite: await cipherSuite(), authService };
 }
 
+const DAY = 86_400n;
+
 async function keyPackage(self: Self) {
   const credential: Credential = { credentialType: defaultCredentialTypes.basic, identity: identity(self) };
   const defaults = defaultCapabilities();
   const capabilities = { ...defaults, ciphersuites: [...defaults.ciphersuites, SUITE] };
   // No GREASE in the package's own extensions: OpenMLS refuses a package with an extension its capabilities do not list.
+  // 83 days in all: OpenMLS allows no more than 84. It starts a day back, for a clock that is behind.
+  const now = BigInt(Math.floor(Date.now() / 1000));
   return generateKeyPackageWithKey({
+    lifetime: { notBefore: now - DAY, notAfter: now + 82n * DAY },
     extensions: [],
     capabilities, credential, signatureKeyPair: { signKey: self.deviceSecret, publicKey: self.devicePublic }, cipherSuite: await cipherSuite(),
   });
@@ -105,7 +110,11 @@ export async function join(self: Self, info: Bytes, accept: (leaf: Leaf) => bool
 }
 
 /** What this device publishes so others can add it while it is away, and the private half it keeps. */
-export interface Package { published: Bytes; secret: Bytes }
+export interface Package {
+  published: Bytes; secret: Bytes;
+  /** When it was made, and those it replaced that a welcome may still be for. */
+  made?: number; older?: Package[];
+}
 
 export async function newPackage(self: Self): Promise<Package> {
   const mine = await keyPackage(self);

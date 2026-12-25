@@ -6,7 +6,7 @@ import type { Api, Failure, Sealed } from '../api.js';
 import { fromBase64, toBase64, type Bytes, type Identity } from '../keys/crypto.js';
 import { certify } from '../keys/crypto.js';
 import type { Box } from '../keys/store.js';
-import { syncChat, Unanswered, type ChatStore, type Sync } from './chat.js';
+import { otherPerson, syncChat, Unanswered, type ChatStore, type Sync } from './chat.js';
 import { newPackage, type Package } from './mls.js';
 import { encryptionKey, givable, openKey, sealKey } from './handover.js';
 import { framed, messageKey, sealMessage, type Content } from './envelope.js';
@@ -23,6 +23,9 @@ export type Sealing =
   | { ok: false; why: 'blocked' | 'refused' };
 
 const NONCE = 12;
+const DAY = 24 * 60 * 60 * 1000;
+/** A new key package after this long, and how long the private half of a replaced one is kept: as long as it can be used. */
+const RENEW = 7 * DAY, USABLE = 83 * DAY;
 /** The most keys one request hands over, as the server takes them. */
 const AT_ONCE = 100;
 const absentName = (chat: string, person: string) => `absent:${chat}:${person}`;
@@ -66,13 +69,22 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
     },
     pin: (person) => pins.pin(person),
     savePin: (person, pin) => pins.save(person, pin),
+    peer: (chat) => pins.peer(chat),
+    savePeer: (chat, person) => pins.savePeer(chat, person),
   };
+
+  /** Kept only when it is a list this chat can have (E2E-70): the senders and keys of messages are looked up here. */
+  async function takePeople(chat: string, listed: Person[]): Promise<Person | null> {
+    const other = await otherPerson(store, chat, userId, listed);
+    if (other === null) people.delete(chat); else people.set(chat, listed);
+    return other;
+  }
 
   const server = {
     read: async (chat: string, after: number) => {
       const read = await api.chatKeys(chat, after);
       if (!read.ok) throw new Unreachable(read);
-      people.set(chat, read.data.people);
+      await takePeople(chat, read.data.people);
       return read.data;
     },
     step: async (chat: string, number: number, step: Parameters<SessionApi['chatStep']>[2]) => {
@@ -84,15 +96,23 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
   };
 
   let package_: Promise<Package> | undefined;
+  let renewAt = Infinity;
   /**
-   * This device's key package, made once and published: with it the other devices add this one while it is away. It is published
-   * again at each start, since the server may have lost it; a failure is tried again at the next one.
+   * This device's key package, published: with it the other devices add this one while it is away. It is published again at each
+   * start, since the server may have lost it, and replaced after a week, since it runs out (E2E-71); a failure is tried again at
+   * the next one.
    */
   function published(): Promise<Package> {
+    if (Date.now() > renewAt) [package_, renewAt] = [undefined, Infinity];
     return package_ ??= (async () => {
       const name = `package:${identity.deviceId}`;
       let mine = await box.get<Package>(name);
-      if (mine === undefined) await box.put(name, mine = await newPackage(self));
+      const now = Date.now();
+      if (mine === undefined || now - (mine.made ?? 0) > RENEW) {
+        const older = mine === undefined ? [] : [{ published: mine.published, secret: mine.secret, made: mine.made ?? now }, ...mine.older ?? []];
+        await box.put(name, mine = { ...await newPackage(self), made: now, older: older.filter((p) => now - p.made! < USABLE) });
+      }
+      renewAt = mine.made! + RENEW;
       const sent = await api.setKeyPackage(toBase64(mine.published));
       if (!sent.ok) throw new Unreachable(sent);
       return mine;
@@ -155,13 +175,12 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
     // No steps are wanted, only the people.
     const read = await api.chatKeys(chat, 0x7fffffff);
     if (!read.ok) return null;
-    people.set(chat, read.data.people);
     // A mark made on another device since shows here.
     await pins.follow();
-    const other = read.data.people.find((p) => p.id !== userId);
-    if (other === undefined) return null;
+    const other = await takePeople(chat, read.data.people);
+    if (other === null) return null;
     const seen = look(await store.pin(other.id), other.accountKey);
-    if (seen.pin !== undefined) await store.savePin(other.id, seen.pin);
+    if (seen.pin !== undefined) await store.savePin(other.id, { ...seen.pin, chat });
     // Seen here first, so the next catching up would find nothing new to say.
     if (seen.change === 'changed') deps.changed?.(chat, [other.id]);
     return { id: other.id, pin: seen.pin };

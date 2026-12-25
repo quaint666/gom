@@ -179,6 +179,26 @@ public class EncryptionChatKeyTests(EncryptionAppFixture app) : IClassFixture<En
         Assert.Equal(JsonValueKind.Null, (await a.ChatKeys(app, chat)).GetProperty("welcome").ValueKind);
     }
 
+    [Fact]
+    [Trait("Requirement", "E2E-71")]
+    public async Task A_step_drops_the_key_packages_it_could_not_use_so_they_no_longer_keep_the_keys_out_of_date()
+    {
+        var (a, b, chat) = await Keyed.Pair(app);
+        await Is(a.Step(app, chat, 1, [a.Device]), HttpStatusCode.NoContent);
+        await Is(app.Call(HttpMethod.Put, "/api/keys/package", new { keyPackage = Keyed.B64(90, 5) }, b.Cookie), HttpStatusCode.NoContent);
+        var other = await Keyed.Make(app);
+        await Is(app.Call(HttpMethod.Put, "/api/keys/package", new { keyPackage = Keyed.B64(90, 6) }, other.Cookie), HttpStatusCode.NoContent);
+
+        var body = new { suite = 7, commit = Keyed.B64(50, 2), groupInfo = Keyed.B64(80, 2), devices = new[] { a.Device }, unusable = new[] { b.Device, other.Device } };
+        await Is(app.Call(HttpMethod.Put, $"/api/keys/chats/{chat}/steps/2", body, a.Cookie), HttpStatusCode.NoContent);
+
+        Assert.False((await a.ChatKeys(app, chat)).GetProperty("stale").GetBoolean());
+        await using var db = app.Db.NewContext();
+        Assert.Null(await db.Devices.Where(d => d.Id == b.Device).Select(d => d.KeyPackage).SingleAsync(Ct));
+        // Someone outside the chat is not this chat's to touch.
+        Assert.NotNull(await db.Devices.Where(d => d.Id == other.Device).Select(d => d.KeyPackage).SingleAsync(Ct));
+    }
+
     // no requirement: sizes are checked before anything is kept
     [Fact]
     public async Task A_step_of_the_wrong_shape_is_refused()

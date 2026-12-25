@@ -513,6 +513,8 @@ These are decided but not built; no test is expected until they are, and the che
 - E2E-61 Search in an encrypted chat MUST follow MSG-17 and MSG-27, open messages newest first on the device, show matches as they come, say how far back it has looked, stop when closed, and store nothing. (H 2026-12-25)
 - E2E-62 A device MUST show an encrypted message's words in a notification only at the level "words", never for a chat whose words are hidden (MSG-51), and only after the same checks as the page; else "Tin nhắn mới". (H 2026-12-25)
 - E2E-63 A message whose sender's account key only the server vouches for MUST be shown marked as not checked. (H 2026-12-25)
+- E2E-70 A device MUST take exactly two people into a one-to-one chat's keys, itself and the one first seen for that chat, and MUST NOT add, pin or hand keys to anyone else the server lists. (H 2026-12-25)
+- E2E-71 A device MUST keep a key package that others can still use published, renewing it before it runs out, and one that does not check out MUST NOT stop a message from being sent. (H 2026-12-25)
 - ~~THR-4  [planned] Big rooms (up to 12) MUST go through a self-hosted media server over IPv6 only.~~ Dropped: rooms are peer to peer only, at most 6 (H 2026-12-23).
 - THR-5  [planned] One-to-one chats and the announcement channel MUST have no threads. Every group member MUST be able to read and write in every thread; a thread follows its group's settings. (threads-and-rooms Threads 1, 5)
 - THR-6  [planned] A thread's notifications MUST go only to people who wrote in it or are mentioned; a group's mute MUST cover its threads. A thread ends when its starter, the leader or a deputy closes it: read-only, can be reopened, never by itself. (threads-and-rooms Settled)

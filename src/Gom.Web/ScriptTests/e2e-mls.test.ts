@@ -31,6 +31,12 @@ describe('the MLS suite', () => {
     expect(Array.from(bytes.slice(0, 8), (b) => b.toString(16).padStart(2, '0')).join('')).toBe('7d9cbc1305c3b9e5');
   });
 
+  it('lets a key package live 83 days, within the 84 OpenMLS allows', async () => {
+    const message = (await published()).leafNode;
+    if (!('lifetime' in message)) throw new Error('not a key package leaf');
+    expect(message.lifetime.notAfter - message.lifetime.notBefore).toBe(83n * 86_400n);
+  });
+
   // ts-mls adds random GREASE values by default, so one package would often pass by luck.
   it('writes no extensions into a key package, which OpenMLS would refuse', async () => {
     for (let i = 0; i < 30; i++) expect((await published()).extensions).toEqual([]);
