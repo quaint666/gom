@@ -162,6 +162,7 @@ export const en: Strings = {
     twoStepOn: 'Two-step sign-in is already on.',
     invalidKeyData: 'The encryption keys sent are not valid.',
     linkGone: 'This code has run out or was used. Make a new one on the other device.',
+    stepTaken: 'Another device got there first. Try again.',
     keysExist: 'This account already has encryption keys. Enter your recovery key.',
     noKeys: 'This account has no encryption keys yet.',
     keysChanged: 'Your encryption keys were reset on another device. Enter the new recovery key.',
