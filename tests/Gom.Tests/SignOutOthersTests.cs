@@ -22,6 +22,15 @@ public class SignOutOthersTests(AppFixture app) : IClassFixture<AppFixture>
         return made.Select(d => d.Id).ToArray();
     }
 
+    private async Task<Guid> Add(User user, Guid? session, bool retired = false)
+    {
+        var device = new Device { Id = Guid.NewGuid(), UserId = user.Id, SessionId = session, PublicKey = new byte[32], Certificate = new byte[64], CreatedAt = app.Clock.Now, RetiredAt = retired ? app.Clock.Now : null };
+        await using var db = app.Db.NewContext();
+        db.Devices.Add(device);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        return device.Id;
+    }
+
     private async Task<bool> Removed(Guid device)
     {
         await using var db = app.Db.NewContext();
@@ -63,6 +72,52 @@ public class SignOutOthersTests(AppFixture app) : IClassFixture<AppFixture>
         using var again = await EndOthers(here);
         Assert.Equal(0, (await AppFixture.Json(again)).GetProperty("ended").GetInt32());
         Assert.Equal(HttpStatusCode.OK, (await Me(here)).Status);
+    }
+
+    [Fact]
+    [Trait("Requirement", "ACC-30")]
+    public async Task A_session_that_had_already_ended_another_way_loses_its_device_and_is_told_so()
+    {
+        var (user, ranOut) = await app.Member();
+        app.Clock.Advance(TimeSpan.FromDays(31));
+        var changedAway = await app.SignIn(user.GomId);
+        var here = await app.SignIn(user.GomId);
+        var devices = await Devices(user);
+        var rowGone = await Add(user, null);   // its session's row was cleared away long ago
+        using var change = await app.Call(HttpMethod.Put, "/api/me/password", new { current = AppFixture.Password, password = "another long passphrase" }, here);
+        Assert.Equal(HttpStatusCode.NoContent, change.StatusCode);
+
+        here = AppFixture.CookieValue(change) ?? here;   // the change hands this one a new cookie
+
+        using var r = await EndOthers(here, "another long passphrase");
+
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+
+        Assert.Equal(0, (await AppFixture.Json(r)).GetProperty("ended").GetInt32());
+        Assert.Equal(new[] { true, true, false }, new[] { await Removed(devices[0]), await Removed(devices[1]), await Removed(devices[2]) });
+        Assert.True(await Removed(rowGone));
+        foreach (var cookie in new[] { ranOut, changedAway })
+            Assert.Equal((HttpStatusCode.Unauthorized, "ended_by_you", user.Id.ToString()), await Me(cookie));
+        Assert.Equal(HttpStatusCode.OK, (await Me(here)).Status);
+    }
+
+    [Fact]
+    [Trait("Requirement", "ACC-30")]
+    public async Task The_device_the_page_names_as_its_own_stays_though_not_yet_on_this_session()
+    {
+        var (user, _) = await app.Member();
+        var here = await app.SignIn(user.GomId);
+        var mine = await Add(user, null);
+        var other = await Add(user, null);
+        var retired = await Add(user, null, retired: true);
+
+        using var r = await app.Call(HttpMethod.Post, "/api/sessions/end-others", new { password = AppFixture.Password, device = mine }, here);
+
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        Assert.False(await Removed(mine));
+        Assert.True(await Removed(other));
+        // Replaced already: it does nothing more, and is not told to wipe (E2E-25).
+        Assert.False(await Removed(retired));
     }
 
     [Fact]

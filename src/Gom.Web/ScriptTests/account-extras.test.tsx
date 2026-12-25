@@ -10,13 +10,13 @@ const me = { id: 'u1', gomId: 'mom', displayName: 'Mẹ', isOwner: false, readRe
 const here = { id: 's1', deviceLabel: 'Chrome on Android', current: true, createdAt: '2026-11-01T08:00:00Z', lastSeenAt: '2026-11-26T08:00:00Z' };
 const there = { ...here, id: 's2', deviceLabel: 'Firefox on Linux', current: false };
 
-async function page(over: Parameters<typeof fakeApi>[0] = {}, encrypted = false) {
+async function page(over: Parameters<typeof fakeApi>[0] = {}, encrypted = false, deviceId: string | null = null) {
   const root = document.createElement('div');
   document.body.replaceChildren(root);
   const api = fakeApi({ me: vi.fn(async () => ok(me)), sessions: vi.fn(async () => ok([here, there])), blocks: vi.fn(async () => ok([])),
     pushState: vi.fn(async () => fail('unknown', 404)), ...over });
   const n: SettingsNav = { path: () => '/settings/account', push: () => undefined, replace: () => undefined, onPop: () => undefined };
-  const encryption = { store: { load: async () => null }, inApp: false } as unknown as Encryption;
+  const encryption = { store: { load: async () => deviceId === null ? null : { userId: me.id, identity: { deviceId } } }, inApp: false } as unknown as Encryption;
   mountSettings(root, api, vi.fn(), undefined, undefined, n, undefined, false, undefined, encrypted ? encryption : undefined);
   await flush();
   return root;
@@ -39,7 +39,7 @@ describe('Settings: sign out all other devices', () => {
     sessions.mockImplementation(async () => ok([here]));
     await endThem(root);
 
-    expect(endOtherSessions).toHaveBeenCalledWith('my password');
+    expect(endOtherSessions).toHaveBeenCalledWith('my password', undefined);
     expect(text(q(root, '[data-others-ended]'))).toContain(say.settings.othersEnded(1));
     expect(root.querySelector('[data-session="s2"]')).toBeNull();
     // With encryption off there are no keys to speak of.
@@ -52,6 +52,13 @@ describe('Settings: sign out all other devices', () => {
     const root = await page({ endOtherSessions: vi.fn(async () => ok({ ended: 2 })) }, true);
     await endThem(root);
     expect(text(q(root, '[data-lost-device]'))).toBe(say.settings.lostDevice);
+  });
+
+  it('ACC-30: names this device, so the server leaves it', async () => {
+    const endOtherSessions = vi.fn(async () => ok({ ended: 1 }));
+    const root = await page({ endOtherSessions }, true, 'device-1');
+    await endThem(root);
+    expect(endOtherSessions).toHaveBeenCalledWith('my password', 'device-1');
   });
 
   it('ACC-30: says a wrong password and ends nothing, and a second tap sends nothing more', async () => {

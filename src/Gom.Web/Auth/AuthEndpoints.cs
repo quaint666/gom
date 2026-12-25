@@ -199,7 +199,8 @@ public static class AuthEndpoints
         return true;
     }
 
-    public sealed record EndSessionRequest(string? Password);
+    /// <summary><paramref name="Device"/>: the asking browser's own encryption device, which may not be on this session yet.</summary>
+    public sealed record EndSessionRequest(string? Password, Guid? Device = null);
 
     /// <summary>Signs out every other device at once (ACC-30): the password once, their encryption devices gone in the same step.</summary>
     private static async Task<IResult> EndOthers(EndSessionRequest request, HttpContext http, GomDbContext db, PasswordService passwords,
@@ -217,9 +218,13 @@ public static class AuthEndpoints
             // Ended meanwhile (another device did the same): it ends nobody.
             if (!await db.Sessions.AnyAsync(s => s.Id == current && s.RevokedAt == null, ct)) return Results.Unauthorized();
             others = await db.Sessions.Where(s => s.UserId == me && s.Id != current && s.RevokedAt == null && s.ExpiresAt > now).Select(s => s.Id).ToListAsync(ct);
-            await db.Sessions.Where(s => others.Contains(s.Id))
-                .ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, now).SetProperty(x => x.EndedByPerson, true), ct);
-            await RemoveDevices(db, others, now, ct);
+            // Also those a password change, a reset or time had ended: a lost device's next call is still told to wipe.
+            await db.Sessions.Where(s => s.UserId == me && s.Id != current && !s.EndedByPerson)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, x => x.RevokedAt ?? now).SetProperty(x => x.EndedByPerson, true), ct);
+            // By person, not by session: a device outlives the session it was last on. A replaced one is left as it is (E2E-25).
+            var keep = request.Device ?? Guid.Empty;
+            await db.Devices.Where(d => d.UserId == me && d.RemovedAt == null && d.RetiredAt == null && d.SessionId != current && d.Id != keep)
+                .ExecuteUpdateAsync(s => s.SetProperty(d => d.RemovedAt, (DateTimeOffset?)now), ct);
             await tx.CommitAsync(ct);
         }
         foreach (var session in others) sockets.CloseSession(session);
