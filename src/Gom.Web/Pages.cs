@@ -128,6 +128,7 @@ public static class Pages
         keepEndedDays = auth.KeepEndedDays,
         deviceDays = DeviceCookie.Days,
         signInCountDays = SignInAttempts.KeepDays,
+        signInTries = SignInAttempts.Most,
         disappearChoices = Chat.Disappearing.Choices,
         stickerPackChars = Chat.StickerPacks.NameChars,
         stickerPacksPerPerson = Chat.StickerPacks.PerPerson,

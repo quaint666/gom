@@ -16,9 +16,17 @@ export interface MenuDeps {
 
 /** The window's menu: Gom's own choices, then what the keyboard needs (copying, reloading, zooming, full screen). */
 export function buildAppMenu(deps: MenuDeps): Menu {
+  // A role does what the keyboard expects; its own label would be English whatever the computer speaks (PLT-27).
+  const s = deps.strings;
+  const edit: MenuItemConstructorOptions[] = [
+    { role: 'undo', label: s.menuUndo }, { role: 'redo', label: s.menuRedo }, { type: 'separator' },
+    { role: 'cut', label: s.menuCut }, { role: 'copy', label: s.menuCopy }, { role: 'paste', label: s.menuPaste }, { role: 'delete', label: s.menuDelete },
+    { type: 'separator' }, { role: 'selectAll', label: s.menuSelectAll },
+  ];
   const view: MenuItemConstructorOptions[] = [
-    { role: 'reload' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' },
-    ...(deps.devtools ? [{ type: 'separator' as const }, { role: 'toggleDevTools' as const }] : []),
+    { role: 'reload', label: s.menuReload }, { role: 'resetZoom', label: s.menuActualSize }, { role: 'zoomIn', label: s.menuZoomIn },
+    { role: 'zoomOut', label: s.menuZoomOut }, { type: 'separator' }, { role: 'togglefullscreen', label: s.menuFullScreen },
+    ...(deps.devtools ? [{ type: 'separator' as const }, { role: 'toggleDevTools' as const, label: 'DevTools' }] : []),
   ];
   return Menu.buildFromTemplate([
     { label: 'Gom', submenu: [
@@ -29,7 +37,7 @@ export function buildAppMenu(deps: MenuDeps): Menu {
       { type: 'separator' },
       { label: deps.strings.trayQuit, accelerator: 'CmdOrCtrl+Q', click: () => deps.quit() },
     ] },
-    { role: 'editMenu' },
-    { label: 'View', submenu: view },
+    { label: s.menuEdit, submenu: edit },
+    { label: s.menuView, submenu: view },
   ]);
 }

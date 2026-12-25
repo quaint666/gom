@@ -1,5 +1,5 @@
 import { watchFields } from './fields.js';
-import { fromAddress } from './linksecret.js';
+import { fromAddress, reloadOnNewLink } from './linksecret.js';
 import { inFront } from './ui.js';
 import { createApi, REQUEST_TIMEOUT_MS } from './api.js';
 import { mountAdd } from './pages/add.js';
@@ -70,6 +70,7 @@ let shell: Shell | undefined;
 const go = (path: string): void => { if (shell?.open(path) !== true) location.assign(path); };
 // /join/#<token> and /reset/#<token>; /add/<gomId>
 const token = fromAddress(location);
+reloadOnNewLink(document.body.dataset['page'] ?? '', window, () => location.reload());
 
 // Another tab changed the colour scheme: follow it.
 addEventListener('storage', (e) => {

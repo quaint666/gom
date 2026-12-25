@@ -57,6 +57,8 @@ export interface Limits {
   keepEndedDays: number;
   deviceDays: number;
   signInCountDays: number;
+  /** Wrong passwords from new devices after which the account takes none of them (ACC-6). */
+  signInTries: number;
   /** Disappearing messages: the lengths a conversation may choose, in seconds. */
   disappearChoices: number[];
   /** The name of one of the owner's sticker packs. */

@@ -302,3 +302,17 @@ fun <T> withReplaced(lines: List<T>, ids: List<String>, message: String, replace
 /** The ids of a notification's lines after one more: in step with the [lines] kept from before, then [added]. */
 fun lineIds(before: List<String>, lines: Int, added: String): List<String> =
     List(maxOf(0, lines - before.size)) { "" } + before.takeLast(lines) + added
+
+/**
+ * Whether an intent that reaches Gom while it is open loads a page: a share, or one that names an address. The launcher icon's names
+ * neither, and loading then would leave the open chat, with its picked photos, for the list.
+ */
+fun loadsAgain(share: Boolean, address: String?): Boolean = share || address != null
+
+/**
+ * A reply from a notification that did not go out: the typed words stay in it, marked with [note], as there is no queue to send them
+ * later. Where the notification cannot take a line, it is put back as it was.
+ */
+fun afterFailedReply(words: String, note: String, addLine: (String) -> Boolean, restore: () -> Unit) {
+    if (!addLine("$words ($note)")) restore()
+}

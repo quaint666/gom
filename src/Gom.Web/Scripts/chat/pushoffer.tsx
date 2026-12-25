@@ -7,6 +7,11 @@ import type { Page } from './page.js';
 /** Remembered per device (browser storage) once "Để sau" is tapped: the banner does not come back there. */
 const PUSH_LATER = 'gom-push-later';
 
+/** Notifications were turned on here after all: a subscription lost later is asked about again (NOT-1). */
+export function forgetLater(): void {
+  try { localStorage.removeItem(PUSH_LATER); } catch { /* no storage: nothing was kept */ }
+}
+
 /** The one-time banner that offers notifications on this device. */
 export function createPushOffer(page: Page) {
   const { api, deps } = page;
