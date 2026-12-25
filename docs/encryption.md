@@ -65,6 +65,8 @@ suite at step 1, and hands both members each other's public account keys and dev
 a step adds is really that person's is checked by the members' devices against the account key. Each step also says which devices
 are in the group; once one of them is removed or retired the keys are **out of date** until a step leaves it out.
 
+**Which group it is.** A group's id is its chat's: a welcome or group information made for another chat is refused.
+
 **Who is in it (2026-12-25).** A device takes the server's list only when it is two people, itself and the one first seen for that
 chat; otherwise nothing is added, pinned, handed or sealed. Who was first seen travels with that person's sealed pin, so the
 person's other devices know it; a server that also withholds the pins is believed once by a new device, as with a first account key.
