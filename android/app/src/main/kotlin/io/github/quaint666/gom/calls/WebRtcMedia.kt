@@ -120,7 +120,9 @@ private class RtcConnection(
     @Volatile private var theirScreen: VideoTrack? = null
 
     /** The connection; replaced only before anything is sent, when its first offer or answer had no addresses (see [firstDescription]). */
-    @Volatile private var pc: PeerConnection? = newPc()
+    private val held = Held<PeerConnection> { it.dispose() }
+    private val pc: PeerConnection? get() = held.now
+    init { held.start(newPc()) }
 
     /** A connection carrying the microphone, whose news counts only while it is the one in use. */
     private fun newPc(): PeerConnection? {
@@ -311,8 +313,9 @@ private class RtcConnection(
     override suspend fun answer(offer: String): String {
         if (!taken("offer", offer)) return ""
         Log.i(CallLog.TAG, "offer there: ${CallLog.kinds(offer)}")
-        val make: suspend (PeerConnection) -> String = { pc ->
+        val make: suspend (PeerConnection) -> String = make@{ pc ->
             set { pc.setRemoteDescription(it, SessionDescription(SessionDescription.Type.OFFER, offer)) }
+            if (!held.holds(pc)) return@make ""   // hung up meanwhile
             // The offer's video streams, in its order. Taken once for a connection: WebRTC's list, asked for again, disposes the
             // handles it gave before, the tracks on the screen with them.
             if (sender == null) {
@@ -337,11 +340,7 @@ private class RtcConnection(
         first = { pc?.let { make(it) }.orEmpty() },
         again = { attempt ->
             Log.i(CallLog.TAG, "no addresses yet, trying again ($attempt of $ATTEMPTS)")
-            val old = pc
-            pc = newPc()
-            val made = pc?.let { make(it) }
-            if (made != null) old?.dispose()
-            made
+            held.renew(::newPc, make)   // nothing once hung up: the factory is disposed by then
         })
 
     override suspend fun accept(answer: String) {
@@ -369,7 +368,7 @@ private class RtcConnection(
         sender = null
         screenSender = null
         VideoFeeds.pictures.value = VideoFeeds.Pictures()
-        pc?.dispose()
+        held.close()
         track.dispose()
         source.dispose()
         factory.dispose()
@@ -378,10 +377,11 @@ private class RtcConnection(
 
     /** Sets this side's offer or answer, then waits for every address, or [CallProtocol.GATHER_MS]; a gathering left from before does not count. */
     private suspend fun local(pc: PeerConnection, description: SessionDescription?): String {
-        if (description == null) return ""
+        if (description == null || !held.holds(pc)) return ""
         gathered = CompletableDeferred()
         set { pc.setLocalDescription(it, description) }
         val complete = withTimeoutOrNull(CallProtocol.GATHER_MS) { gathered.await() } != null
+        if (!held.holds(pc)) return ""   // hung up while gathering
         val sdp = pc.localDescription?.description.orEmpty()
         Log.i(CallLog.TAG, "${description.type.canonicalForm()} here: ${CallLog.kinds(sdp)}${if (complete) "" else " (still gathering after ${CallProtocol.GATHER_MS} ms)"}")
         return sdp

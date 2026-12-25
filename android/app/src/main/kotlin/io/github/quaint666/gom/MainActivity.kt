@@ -177,7 +177,7 @@ class MainActivity : ComponentActivity() {
         if (!origins.configured) return
         takeShare(intent)
         if (isShare(intent)) pageReady = false   // the page about to load is the one that is told
-        web.loadUrl(start(intent))
+        if (loadsAgain(isShare(intent), intent.data?.toString())) web.loadUrl(start(intent))
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

@@ -142,6 +142,8 @@ class CallEngine(
         var rev = 0
         /** When a restart's offer went out, [LOST] when it could not be sent; null before the first. */
         var offered: Long? = null
+        /** Takes the note about what did not work off the screen. */
+        var note: Job? = null
         /** Looks for a restart's answer until it is taken. */
         var chase: Job? = null
         var ringSeconds = 0L
@@ -169,6 +171,15 @@ class CallEngine(
 
     private fun later(c: Current, ms: Long, block: suspend () -> Unit) {
         c.jobs += scope.launch { delay(ms); if (c === cur) block() }
+    }
+
+    /** A note about what did not work goes by itself after [CallProtocol.NOTE_MS]; a new one starts the time again. */
+    private fun fades(c: Current) {
+        c.note?.cancel()
+        c.note = scope.launch {
+            delay(CallProtocol.NOTE_MS)
+            if (live(c)) show(c) { it.copy(cameraRefused = false, cameraStopped = false, screenProblem = null) }
+        }.also { c.jobs += it }
     }
 
     /** Lets go of the connection, the microphone and the timers. */
@@ -218,7 +229,7 @@ class CallEngine(
                 val want = c.view.camera && !c.paused
                 if (want != c.filming) {
                     c.filming = connection.camera(want) && want
-                    if (want && !c.filming) show(c) { it.copy(camera = false, cameraRefused = true) }
+                    if (want && !c.filming) { show(c) { it.copy(camera = false, cameraRefused = true) }; fades(c) }
                 }
                 val id = c.view.id
                 if (c.answered && id != null && c.filming != c.told && live(c)) { c.told = c.filming; server.camera(id, c.filming) }
@@ -244,6 +255,7 @@ class CallEngine(
     private fun lost(c: Current) {
         if (!live(c) || !c.view.camera) return
         show(c) { it.copy(camera = false, cameraStopped = true) }
+        fades(c)
         film(c)
     }
 
@@ -377,8 +389,15 @@ class CallEngine(
         val offer = connection.offer()
         if (!live(c)) return
         if (offer.isEmpty()) { finish(c, Ending.Failed); return }   // no addresses to offer (CAL-10)
-        val started = server.start(c.view.conversation, newId(), offer, c.view.videoCall && servers.data.video)
-        if (started !is Reply.Ok) { if (live(c)) finish(c, Ending.Refused((started as Reply.Failed).error)); return }
+        val clientId = newId()
+        suspend fun send() = server.start(c.view.conversation, clientId, offer, c.view.videoCall && servers.data.video)
+        var started = send()
+        // The reply may be what was lost: the same start again is the same call, so they are not left ringing for nobody.
+        if (unanswered(started)) started = send()
+        if (started !is Reply.Ok) {
+            if (live(c)) refused(c, started as Reply.Failed)
+            return
+        }
         val call = started.data
         if (c.cancelled || !live(c)) { server.hangUp(call.id); return }
         show(c) { it.copy(id = call.id) }
@@ -387,6 +406,20 @@ class CallEngine(
         if (call.state == "ended" || early != null) { finish(c, endingOf(c, call.outcome ?: early ?: "failed")); return }
         show(c) { it.copy(ringing = true) }
         keepAlive(c, call.aliveSeconds)
+    }
+
+    /** No answer at all came back: the request may or may not have arrived. */
+    private fun unanswered(r: Reply<*>): Boolean = r is Reply.Failed && r.error == null && r.status == 0
+
+    /** A start the server refused. When they were calling at the same moment, this call gives way and theirs rings here. */
+    private suspend fun refused(c: Current, why: Reply.Failed) {
+        val theirs = why.id.takeIf { why.error == "call_waiting" }
+        val info = theirs?.let { (server.get(it) as? Reply.Ok)?.data }
+        if (!live(c)) return
+        if (info == null || info.state != "ringing") { finish(c, Ending.Refused(why.error)); return }
+        release(c)
+        cur = null
+        ringing(info.id, info.conversation, Peer(info.callerName, info.callerAvatar), info.ringSeconds, info.video)
     }
 
     /**
@@ -433,7 +466,8 @@ class CallEngine(
         deadline(c)
         when (val accepted = server.accept(id, answer)) {
             is Reply.Ok -> { keepAlive(c, accepted.data.aliveSeconds); c.answered = true; film(c) }
-            is Reply.Failed -> if (live(c)) when (accepted.error) {
+            // The answer may have arrived with its reply lost: the caller would then be connecting to nobody.
+            is Reply.Failed -> if (unanswered(accepted)) { server.hangUp(id); finish(c, Ending.Refused(null)) } else if (live(c)) when (accepted.error) {
                 "call_answered" -> finish(c, Ending.AnsweredElsewhere)
                 "call_ended" -> finish(c, null)
                 else -> finish(c, Ending.Refused(accepted.error))
@@ -502,12 +536,14 @@ class CallEngine(
         if (!live(c) || !c.view.sharing) return   // stopped meanwhile: what stopped it tells the server next
         if (claim is Reply.Failed) {
             show(c) { it.copy(sharing = false, screenProblem = claim.error ?: "network") }
+            fades(c)
             // Unless the turn is someone else's, the server may have heard: give it back.
             if (claim.error != "screen_taken") server.screen(id, false)
             return
         }
         if (!connection.share(grant)) {
             show(c) { it.copy(sharing = false, screenProblem = "capture_failed") }
+            fades(c)
             server.screen(id, false)
         }
     }
@@ -534,6 +570,7 @@ class CallEngine(
                 if ((claim as? Reply.Failed)?.error != "screen_taken" || !live(c) || !c.view.sharing) return@withLock
                 stopShare()
                 show(c) { it.copy(screenProblem = "screen_taken") }
+                fades(c)
             }
         }
     }
@@ -590,7 +627,13 @@ class CallEngine(
             val info = (server.get(id) as? Reply.Ok)?.data ?: return@launch
             if (!live(c)) return@launch
             show(c) { it.copy(peerCamera = info.peerCamera, peerScreen = info.peerScreen) }
-            if (info.state != "ended") claimAgain(c)
+            if (info.state != "ended") {
+                claimAgain(c)
+                // The server keeps the camera in memory only, and a restart forgets it: said again.
+                if (c.told) { c.told = false; film(c) }
+            }
+            // No offer kept there: after a restart the server numbers them from 1 again, so the old count no longer says which is newer.
+            if (info.state == "active" && info.sdp == null) c.rev = 0
             when {
                 info.state == "ended" -> finish(c, endingOf(c, info.outcome ?: "completed"))
                 c.view.mine && c.view.phase == Phase.OUTGOING && info.answer != null -> frame(Frame.Accepted(id, info.answer))

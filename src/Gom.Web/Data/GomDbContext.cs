@@ -10,6 +10,8 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
     public DbSet<Session> Sessions => Set<Session>();
     public DbSet<AccountKey> AccountKeys => Set<AccountKey>();
     public DbSet<Device> Devices => Set<Device>();
+    public DbSet<RetiredAccountKey> RetiredAccountKeys => Set<RetiredAccountKey>();
+    public DbSet<ContentKey> ContentKeys => Set<ContentKey>();
     public DbSet<KeyBackup> KeyBackups => Set<KeyBackup>();
     public DbSet<SiteSettings> Site => Set<SiteSettings>();
     public DbSet<ContactMessage> ContactMessages => Set<ContactMessage>();
@@ -80,13 +82,31 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
             e.ToTable("account_keys", t => t.HasCheckConstraint("ck_account_keys_key", "length(public_key) = 32"));
             e.HasKey(x => x.UserId);
             e.Property(x => x.UserId).ValueGeneratedNever();
+            e.Property(x => x.Generation).HasDefaultValue(1);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<RetiredAccountKey>(e =>
+        {
+            e.ToTable("retired_account_keys", t => t.HasCheckConstraint("ck_retired_account_keys_key", "length(public_key) = 32"));
+            e.HasKey(x => new { x.UserId, x.Generation });
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<ContentKey>(e =>
+        {
+            e.ToTable("content_keys", t => t.HasCheckConstraint("ck_content_keys_sizes", "length(sealed) = 60 AND number > 0"));
+            e.HasKey(x => new { x.UserId, x.Generation, x.ConversationId, x.Number });
+            e.HasIndex(x => x.ConversationId);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Conversation>().WithMany().HasForeignKey(x => x.ConversationId).OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<Device>(e =>
         {
             e.ToTable("devices", t => t.HasCheckConstraint("ck_devices_sizes", "length(public_key) = 32 AND length(certificate) = 64"));
             e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Generation).HasDefaultValue(1);
             e.HasIndex(x => x.UserId);
             e.HasIndex(x => x.SessionId);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
