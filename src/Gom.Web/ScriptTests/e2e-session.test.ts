@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Sealing } from '../Scripts/e2e/session.js';
-import { CHAT, owner, Server, session, sessionApi } from './e2e-harness.js';
+import { CHAT, device, owner, Server, session, sessionApi } from './e2e-harness.js';
+import * as mls from '../Scripts/e2e/mls.js';
+import { fromBase64, toBase64 } from '../Scripts/keys/crypto.js';
 
 function two() {
   const server = new Server();
@@ -286,5 +288,40 @@ describe('key packages', () => {
     expect(await b.again().open(CHAT, by('alice', 'm1'), sent)).toEqual({ text: 'một' });
     // By the welcome: it made no step of its own.
     expect(server.steps.length).toBe(steps);
+  });
+});
+
+describe('a group offered for another chat', () => {
+  /** Bob's device, a group it made for some other chat, and the server holding that as this chat's. */
+  async function elsewhere(server: Server, bob: ReturnType<typeof owner>, add?: string) {
+    const other = device(server, bob);
+    const made = await mls.create(other.self, 'another-chat', () => true);
+    const next = add === undefined ? null : await mls.step(made, [], [fromBase64(add)], () => true);
+    const state = next?.state ?? made;
+    server.suite = mls.SUITE;
+    server.groupInfo = toBase64(await mls.groupInfo(state));
+    return { other, welcome: next?.welcome ?? null };
+  }
+
+  it('E2E-72: is not joined from its group information, and nothing is sealed into it', async () => {
+    const { server, alice, bob } = two();
+    const a = session(server, alice);
+    const { other } = await elsewhere(server, bob);
+    server.steps = [{ number: 1, suite: mls.SUITE, commit: null, groupInfo: server.groupInfo!, devices: [other.self.deviceId] }];
+
+    expect(await a.seal(CHAT, 'm1', { text: 'x' })).toEqual({ ok: false, why: 'refused' });
+    expect(server.steps).toHaveLength(1);
+  });
+
+  it('E2E-72: is not joined by its welcome either', async () => {
+    const { server, alice, bob } = two();
+    const a = session(server, alice);
+    await a.start();
+    const mine = server.people.get('alice')!.devices.find((d) => d.id === a.id)!.keyPackage!;
+    const { other, welcome } = await elsewhere(server, bob, mine);
+    server.steps = [{ number: 1, suite: mls.SUITE, commit: null, groupInfo: server.groupInfo!, devices: [other.self.deviceId, a.id], added: [a.id], welcome: toBase64(welcome!) }];
+
+    expect(await a.seal(CHAT, 'm1', { text: 'x' })).toEqual({ ok: false, why: 'refused' });
+    expect(server.steps).toHaveLength(1);
   });
 });

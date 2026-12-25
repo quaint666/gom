@@ -48,6 +48,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - ACC-32  A server command MUST print a password reset link for the owner's account and no other, to its own output and never to the log. The link MUST work once and for 30 minutes, leave two-step sign-in on, end older reset links of the owner and leave the account notice a reset link leaves. (H 2026-12-24)
 - ACC-33  Signing out, ending one's own session, deleting the account and withdrawing a request to join MUST tell the browser to drop its cached copies of the site (`Clear-Site-Data: "cache"`); it is best effort and MUST NOT ask it to drop cookies or stored data that way. (H 2026-12-24)
 - ACC-34  A password MUST be composed (Unicode NFC) when it is set and when it is checked, so that the same words typed on another device are the same password. A check that fails that way MUST be tried once as typed, so that a password set before keeps working, and a right one MUST then be a success like any other. One try MUST count once. (H 2026-12-25)
+- ACC-35  After an update from the web-view app, the Android app MUST stay signed in with the same session, known as the same device, and MUST then delete the web view's cookies and site data. While the server cannot be reached it MUST delete nothing; a session the server refuses MUST lead to sign-in (ACC-31 still holds). (H 2026-12-25)
 
 ## TRM — Terms, age and leaving
 
@@ -224,6 +225,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - SEC-26  No location MUST remain in a video: the page MUST leave the original's metadata out of what it converts, and the server MUST remove location from an MP4 sent as it is, which MUST still play; one it cannot be removed from MUST be refused. (H 2026-12-24)
 - SEC-27  Every removal of someone else's message MUST be recorded: when, by whom, whose message and in which chat, and MUST NOT record its words. (H 2026-12-24)
 - SEC-28  The server MUST NOT keep a visitor's IP address in its database or its logs. (H 2026-12-24)
+- SEC-29  The Android app MUST keep the session and device cookies encrypted under a key held by Android Keystore, send them only to Gom's own https origin, never along a redirect, never log them, and leave them out of backup. (H 2026-12-25)
 
 ## UX — How every page behaves
 
@@ -433,8 +435,10 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - PLT-35  While its window is not in front, the Linux app MUST notify the owner of a new request to join and of a new contact message, worded at that computer's level, never with the note or the words. What was already waiting when the page opened MUST NOT be announced. An owner without two-step sign-in, who may not read them (OWN-11), is not told there. (H 2026-12-25)
 - PLT-36  `GET /api/client` MUST answer anyone with what a client without a page needs: the limits every page carries (PLT-26), from the same values; the server's release; the lowest app release served; the source address; the reactions; and the terms' version with the words asked at it, in both languages. It MUST hold nothing about any person. (H 2026-12-25)
 - PLT-37  The Android app MUST name its release on every request and socket. One older than the lowest served MUST be refused (`app_update_required`; a socket closed with 4426), except `GET /api/client` and signing out; a client that names none, or nothing readable, MUST be let through. (H 2026-12-25)
+- PLT-38  An Android app older than the lowest release served MUST show an update screen that cannot be put aside, with the way to update and to sign out, MUST send nothing else, and MUST keep the sign-in, keys, drafts and unsent messages. (H 2026-12-25)
 - PLT-39  A page inside an Android app older than the lowest release served MUST show that screen in place of Gom. (H 2026-12-25)
 - PLT-40  The privacy, terms, help, what's new and account-deletion pages MUST take a language named in their address over the browser's, and links between them MUST keep it, so that the app shows them in the person's own. (H 2026-12-25)
+- PLT-41  The Android app MUST ignore a field, frame, kind or code it does not know, and MUST NOT need one that the server release before the current one does not send. (H 2026-12-25)
 
 ## OPS — Running Gom
 
@@ -526,6 +530,7 @@ These are decided but not built; no test is expected until they are, and the che
 - E2E-66 Replacing MUST change the password, end every other session of the person and remove every other encryption device of theirs, so that each wipes its keys when it next reaches the server. (H 2026-12-25)
 - E2E-67 After replacing, the person MUST open with the new keys every message they could open before from their backup or this device, and the server MUST refuse a replacement that leaves out a key their backup or a handover holds, unless the device says it cannot open it. (H 2026-12-25)
 - E2E-68 Pinned keys, verified marks and the person's own earlier account keys MUST follow a replacement to their other devices (E2E-60). (H 2026-12-25)
+- E2E-72 A device MUST refuse a group made for another chat: a welcome or group information whose group is not this chat's. (H 2026-12-25)
 - ~~THR-4  [planned] Big rooms (up to 12) MUST go through a self-hosted media server over IPv6 only.~~ Dropped: rooms are peer to peer only, at most 6 (H 2026-12-23).
 - THR-5  [planned] One-to-one chats and the announcement channel MUST have no threads. Every group member MUST be able to read and write in every thread; a thread follows its group's settings. (threads-and-rooms Threads 1, 5)
 - THR-6  [planned] A thread's notifications MUST go only to people who wrote in it or are mentioned; a group's mute MUST cover its threads. A thread ends when its starter, the leader or a deputy closes it: read-only, can be reopened, never by itself. (threads-and-rooms Settled)

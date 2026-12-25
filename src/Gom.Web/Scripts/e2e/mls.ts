@@ -86,6 +86,11 @@ async function keyPackage(self: Self) {
   });
 }
 
+/** The server could offer another chat's group as this one's: its id is the chat it was made for. */
+function ofChat(groupId: Uint8Array, chat: string): void {
+  if (new TextDecoder().decode(groupId) !== chat) throw new Error('another chat’s group');
+}
+
 /** A group of this device alone: step 1. */
 export async function create(self: Self, chat: string, accept: (leaf: Leaf) => boolean): Promise<ClientState> {
   const mine = await keyPackage(self);
@@ -99,9 +104,10 @@ export async function groupInfo(state: ClientState): Promise<Bytes> {
 }
 
 /** This device adds itself from what the server holds (an external commit). Throws when a device in it is not accepted. */
-export async function join(self: Self, info: Bytes, accept: (leaf: Leaf) => boolean): Promise<{ state: ClientState; commit: Bytes }> {
+export async function join(self: Self, chat: string, info: Bytes, accept: (leaf: Leaf) => boolean): Promise<{ state: ClientState; commit: Bytes }> {
   const message = decode(mlsMessageDecoder, info);
   if (message === undefined || message.wireformat !== wireformats.mls_group_info) throw new Error('not group information');
+  ofChat(message.groupInfo.groupContext.groupId, chat);
   const mine = await keyPackage(self);
   const { newState, commit } = await joinGroupExternal({
     context: await context(accept), groupInfo: message.groupInfo, keyPackage: mine.publicPackage, privateKeys: mine.privatePackage, resync: false,
@@ -159,11 +165,13 @@ export async function step(state: ClientState, remove: number[], add: Bytes[], a
 }
 
 /** Joins at the step that added this device. Throws when the welcome is not for this package or a device in it is not accepted. */
-export async function welcomed(welcome: Bytes, mine: Package, accept: (leaf: Leaf) => boolean): Promise<ClientState> {
+export async function welcomed(chat: string, welcome: Bytes, mine: Package, accept: (leaf: Leaf) => boolean): Promise<ClientState> {
   const message = decode(mlsMessageDecoder, welcome);
   const privateKeys = decode(privateKeyPackageDecoder, mine.secret);
   if (message === undefined || message.wireformat !== wireformats.mls_welcome || privateKeys === undefined) throw new Error('not a welcome');
-  return joinGroup({ context: await context(accept), welcome: message.welcome, keyPackage: publishedPackage(mine.published), privateKeys });
+  const state = await joinGroup({ context: await context(accept), welcome: message.welcome, keyPackage: publishedPackage(mine.published), privateKeys });
+  ofChat(state.groupContext.groupId, chat);
+  return state;
 }
 
 /** Another device's step. Throws when it does not follow this state or brings a device that is not accepted. */
