@@ -38,10 +38,13 @@ api() {
 announcements() { api GET /api/conversations | jq -er '[.. | objects | select(.kind? == "announce") | .id][0]'; }
 send() { api POST "/api/conversations/$CHANNEL/messages" "{\"clientId\":\"$(cat /proc/sys/kernel/random/uuid)\",\"body\":\"$1\"}" >/dev/null; }
 reads() { api GET "/api/conversations/$CHANNEL/messages" | jq -e --arg body "$1" 'any(.messages[]; .body == $body)' >/dev/null; }
+# An acceptance names the version of the terms that was shown (TRM-5), read as a page reads it. A build from before ignores it;
+# one with no terms yet gives none.
+terms() { req "http://$IP:8080/sign-in" | sed -n 's/.*&quot;termsVersion&quot;:&quot;\([0-9-]*\)&quot;.*/\1/p'; }
 # A visitor asks to join: what the newer build writes about that account is what a rollback has to live with.
 ask() {
   req --fail-with-body -o /dev/null -X POST -H "Origin: $SITE" -H 'Content-Type: application/json' \
-    -d "{\"gomId\":\"$1\",\"password\":\"$OWNER_PASSWORD\",\"note\":\"ci\",\"acceptTerms\":true,\"acceptTransfer\":true}" "http://$IP:8080/api/sign-up"
+    -d "{\"gomId\":\"$1\",\"password\":\"$OWNER_PASSWORD\",\"note\":\"ci\",\"acceptTerms\":true,\"acceptTransfer\":true,\"termsVersion\":\"$(terms)\"}" "http://$IP:8080/api/sign-up"
 }
 
 # The owner's actions need two-step sign-in (OWN-11): the check's owner turns it on with this made-up key (RFC 6238's own).
@@ -65,7 +68,7 @@ sign_in_with_code() { next_code; sign_in; }
 join() {
   local token body
   token=$(api POST /api/invites '{"days":1,"uses":1}' | jq -er .token)
-  body="{\"gomId\":\"$1\",\"password\":\"$OWNER_PASSWORD\",\"displayName\":\"$1\",\"acceptTerms\":true,\"acceptTransfer\":true}"
+  body="{\"gomId\":\"$1\",\"password\":\"$OWNER_PASSWORD\",\"displayName\":\"$1\",\"acceptTerms\":true,\"acceptTransfer\":true,\"termsVersion\":\"$(terms)\"}"
   if [ "$(req -o /dev/null -w '%{http_code}' -H "Gom-Link: $token" "http://$IP:8080/api/join")" = 200 ]; then
     req --fail-with-body -o /dev/null -X POST -H "Origin: $SITE" -H "Gom-Link: $token" -H 'Content-Type: application/json' -d "$body" "http://$IP:8080/api/join"
   else
