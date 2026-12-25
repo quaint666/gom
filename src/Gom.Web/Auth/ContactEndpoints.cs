@@ -51,7 +51,7 @@ public static class ContactEndpoints
     }
 
     private static async Task<IResult> Send(ContactRequest request, HttpContext http, GomDbContext db, SignInThrottle throttle, Push.PushQueue push,
-        TimeProvider clock, IOptions<ContactOptions> options, CancellationToken ct)
+        TimeProvider clock, IOptions<ContactOptions> options, Chat.Live.LiveDelivery live, CancellationToken ct)
     {
         // Slowed per address as sign-up is: every message counts.
         var ip = http.Connection.RemoteIpAddress?.ToString() ?? "unknown";
@@ -81,6 +81,7 @@ public static class ContactEndpoints
             await tx.CommitAsync(ct);
         }
         push.Enqueue(new Push.PushJob(Guid.Empty, 0, Guid.Empty, "", 0, 0, Contact: true));
+        await live.OwnerNewsAsync(db);
         return Results.NoContent();
     }
 

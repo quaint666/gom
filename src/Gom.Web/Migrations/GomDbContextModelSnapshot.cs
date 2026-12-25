@@ -71,8 +71,10 @@ namespace Gom.Web.Migrations
                         .HasColumnType("character varying(80)")
                         .HasColumnName("device_label");
 
-                    b.Property<int>("Kind")
-                        .HasColumnType("integer")
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
                         .HasColumnName("kind");
 
                     b.Property<Guid?>("SessionId")
@@ -91,7 +93,7 @@ namespace Gom.Web.Migrations
 
                     b.ToTable("account_notices", null, t =>
                         {
-                            t.HasCheckConstraint("ck_account_notices_kind", "kind BETWEEN 0 AND 8");
+                            t.HasCheckConstraint("ck_account_notices_kind", "kind IN ('sign_in', 'password_changed', 'password_reset', 'two_step_on', 'two_step_off', 'reset_link', 'encryption_device', 'keys_replaced', 'recovery_key_changed')");
                         });
                 });
 
