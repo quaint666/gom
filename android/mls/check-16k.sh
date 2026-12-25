@@ -1,6 +1,7 @@
 #!/bin/sh
 # Every native library the module puts into an app must load on 16 KB pages (Google Play, from February 2027): each of its
-# loadable parts aligned to 16 KB, and stored so in the APK. Run after `./gradlew :mls:assembleRelease :mls:pages16kDebugAndroidTest`.
+# loadable parts aligned to 16 KB, and stored so in the APK. Only 64-bit processors have such pages, so the 32-bit ARM library is
+# checked to be there, not for its alignment. Run after `./gradlew :mls:assembleRelease :mls:pages16kDebugAndroidTest`.
 set -eu
 : "${ANDROID_HOME:?}"
 build=$(cd "$(dirname "$0")" && pwd)/build
@@ -16,7 +17,11 @@ unzip -q "$aar" 'jni/*' -d "$work/aar"
 # The APK holds JNA's library too.
 unzip -q "$apk" 'lib/*' -d "$work/apk"
 
-for so in "$work"/aar/jni/*/*.so "$work"/apk/lib/arm64-v8a/*.so "$work"/apk/lib/x86_64/*.so; do
+for abi in arm64-v8a armeabi-v7a x86_64; do
+  [ -f "$work/aar/jni/$abi/libgom_mls.so" ] || { echo "no library for $abi" >&2; exit 1; }
+done
+
+for so in "$work"/aar/jni/arm64-v8a/*.so "$work"/aar/jni/x86_64/*.so "$work"/apk/lib/arm64-v8a/*.so "$work"/apk/lib/x86_64/*.so; do
   name=${so#"$work"/}
   echo "$name"
   "$readelf" -lW "$so" | awk '$1 == "LOAD" { print "  LOAD align " $NF; n++; if ($NF != "0x4000" && $NF != "0x10000") bad = 1 } END { exit bad || !n }' \

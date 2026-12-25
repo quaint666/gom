@@ -59,7 +59,7 @@ document.body.dataset['limits'] = JSON.stringify({
   messageChars: 4000, attachments: 10, imageBytes: 10 * 1024 * 1024, fileBytes: 25 * 1024 * 1024, videoBytes: 45 * 1024 * 1024, posterBytes: 1024 * 1024, pins: 3, nameChars: 60,
   passwordMin: 15, passwordMinTwoStep: 10, passwordMax: 128, gomIdMin: 3, gomIdMax: 20, searchChars: 100, searchResults: 30, quoteChars: 100, listPreviewChars: 200, noteChars: 200, aboutChars: 200, aboutLines: 5, coverWidth: 1600, coverHeight: 600,
   inviteDays: 30, inviteUses: 100, inviteDefaultDays: 7, inviteDefaultUses: 10, pageVersion: 1, termsVersion: '2026-12-24', minApp: '0.0.0', encryption: false,
-  reportNoteChars: 500, reportKeepDays: 180, contactChars: 2000, contactReplyChars: 200, contactKeepDays: 180,
+  reportNoteChars: 500, reportBefore: 5, reportKeepDays: 180, contactChars: 2000, contactReplyChars: 200, contactKeepDays: 180,
   pendingHours: 24, sessionDays: 30, keepEndedDays: 30, deviceDays: 400, signInCountDays: 365,
   disappearChoices: [900, 1800, 3600, 10800, 21600, 43200, 86400, 604800], stickerPackChars: 40, stickerPacksPerPerson: 10, stickersPerPack: 100, stickerBytes: 1048576, signInTries: 30,
 });

@@ -1,6 +1,7 @@
 import type { Attachment, Conversation, User } from '../api.js';
 import { takeShareFiles, type AppShare } from '../app.js';
 import * as icons from '../view/icons.js';
+import { Question } from '../view/ui.js';
 import { ChatAvatar } from './chatlist.js';
 import { limits } from '../limits.js';
 import { dismissDialog } from '../motion.js';
@@ -18,6 +19,9 @@ const FORWARD_MAX = 5;
 /** What passing on needs from the page around it. */
 export interface ForwardContext {
   me(): User | null;
+  openId(): string | null;
+  /** Whether the server cannot read this conversation (end to end encrypted). */
+  encrypted(conversation: string): boolean;
   /** The conversations in view, and every one the server listed (hidden ones too). */
   shownChats(): Conversation[];
   chats(): Conversation[];
@@ -40,8 +44,8 @@ export interface ForwardContext {
 export function createForward(page: Page, chat: ForwardContext) {
   const { root, api, deps, update } = page;
   type Passed = { kind: 'sent' | 'queued' } | { kind: 'failed'; why: string } | { kind: 'signed-out' };
-  /** What is being passed on, while the person picks where to (at most FORWARD_MAX), with the search over the list and a note to send after it. */
-  const forwarding$ = page.held<{ body: string; attachments: Attachment[]; sticker: string | null; picked: string[]; q: string; note: string; busy: boolean } | null>(null);
+  /** What is being passed on and the conversation it is from, while the person picks where to (at most FORWARD_MAX), with the search over the list and a note to send after it; `asking` while they are being warned (E2E-76). */
+  const forwarding$ = page.held<{ from: string | null; asking: boolean; body: string; attachments: Attachment[]; sticker: string | null; picked: string[]; q: string; note: string; busy: boolean } | null>(null);
 
   /** What another app shared into Gom, while the person picks the conversation for it (one only), with the search over the list. */
   const sharing$ = page.held<{ share: AppShare; q: string; busy: boolean } | null>(null);
@@ -96,6 +100,17 @@ export function createForward(page: Page, chat: ForwardContext) {
     );
   };
 
+  /** The picked conversations the server can read, when what is being passed on comes from one it cannot. */
+  const readableTargets = (f: NonNullable<typeof forwarding$.value>): string[] =>
+    f.from !== null && chat.encrypted(f.from) ? f.picked.filter((id) => !chat.encrypted(id)) : [];
+
+  /** Asked before anything leaves an encrypted chat for one that is not (E2E-76). "Huỷ" goes back to the list, with what was ticked. */
+  const readableWarning = (f: NonNullable<typeof forwarding$.value>) => {
+    const targets = readableTargets(f);
+    return <Question title={say.chat.forwardReadableQ} thing={<b>{targets.map((id) => chat.title(id)).join(', ')}</b>} effect={say.chat.forwardReadable(targets.length)}
+      act={say.chat.forward} stay={say.common.cancel} onYes={() => { f.asking = false; void sendForward(true); }} onNo={() => { f.asking = false; }} />;
+  };
+
   /**
    * Where to put what another app shared: your conversations (newest first, narrowed by what is typed). One tap opens it with the
    * words in its message field and the files in its tray; nothing is sent until the person sends it.
@@ -131,15 +146,16 @@ export function createForward(page: Page, chat: ForwardContext) {
   /** Opens the dialog for passing on these words, pictures and files, or a sticker (a whole message, or one picture from the viewer). */
   function startForward(body: string, attachments: Attachment[], sticker: string | null = null): void {
     chat.closeMenu();
-    forwarding$.value = { body, attachments, sticker, picked: [], q: '', note: '', busy: false };
+    forwarding$.value = { from: chat.openId(), asking: false, body, attachments, sticker, picked: [], q: '', note: '', busy: false };
     page.flush();
     root.querySelector<HTMLInputElement>('[data-forward-search]')?.focus();
   }
 
   /** Passes it on to each ticked conversation in turn, then says in one line how that went. */
-  async function sendForward(): Promise<void> {
+  async function sendForward(warned = false): Promise<void> {
     const f = forwarding$.value;
     if (f === null || f.busy || f.picked.length === 0 || chat.me() === null) return;
+    if (!warned && readableTargets(f).length > 0) { f.asking = true; return; }
     f.busy = true;
     chat.note(f.attachments.length > 0 ? say.chat.forwarding : '');
     const sent: string[] = [], queued: string[] = [], failed: { name: string; why: string }[] = [];
@@ -227,7 +243,7 @@ export function createForward(page: Page, chat: ForwardContext) {
     start: startForward,
     /** Something another app shared: the person picks where it goes. */
     share(share: AppShare): void { sharing$.value = { share, q: '', busy: false }; },
-    view: () => forwarding$.value === null ? null : forwarding$.value === null ? null : forwardPanel(forwarding$.value),
+    view: () => forwarding$.value === null ? null : <>{forwardPanel(forwarding$.value)}{forwarding$.value.asking ? readableWarning(forwarding$.value) : null}</>,
     shareView: () => sharing$.value === null ? null : sharing$.value === null ? null : sharePanel(sharing$.value),
   };
 }
