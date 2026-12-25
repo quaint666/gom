@@ -34,6 +34,7 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
     public DbSet<MessageHide> Hides => Set<MessageHide>();
     public DbSet<MessagePin> Pins => Set<MessagePin>();
     public DbSet<MessageReaction> Reactions => Set<MessageReaction>();
+    public DbSet<SealedReaction> SealedReactions => Set<SealedReaction>();
     public DbSet<JoinRequest> JoinRequests => Set<JoinRequest>();
     public DbSet<GroupBan> Bans => Set<GroupBan>();
     public DbSet<Attachment> Attachments => Set<Attachment>();
@@ -442,6 +443,7 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
             // Constant defaults, so adding the columns to a table of millions of messages changes no row.
             e.Property(x => x.Mentions).HasDefaultValueSql("'{}'");
             e.Property(x => x.MentionsAll).HasDefaultValue(false);
+            e.Property(x => x.Revision).HasDefaultValue(0);
             // Order inside a conversation, and "this device already sent this one".
             e.HasIndex(x => new { x.ConversationId, x.Seq }).IsUnique();
             // Disappearing messages: the job finds those that are due without a scan.
@@ -541,6 +543,17 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
             e.Property(x => x.Emoji).HasMaxLength(16);
             e.HasOne<Message>().WithMany().HasForeignKey(x => x.MessageId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<SealedReaction>(e =>
+        {
+            e.ToTable("sealed_reactions", t => t.HasCheckConstraint("ck_sealed_reactions_sizes",
+                $"length(sealed) = {Chat.Reactions.SealedBytes} AND length(signature) = {Chat.Reactions.SignatureBytes} AND key_number > 0"));
+            e.HasKey(x => new { x.MessageId, x.UserId });
+            // Cascade, unlike the tables beside it: the version before deletes messages without knowing of this one (OPS-10).
+            e.HasOne<Message>().WithMany().HasForeignKey(x => x.MessageId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => x.UserId);
         });
 
         b.Entity<JoinRequest>(e =>

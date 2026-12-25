@@ -89,7 +89,7 @@ public static class AttachmentEndpoints
         var rows = await visible.Where(x => page.Contains(x.Seq)).OrderByDescending(x => x.Seq).ThenBy(x => x.Attachment.Position).ThenBy(x => x.Attachment.CreatedAt).ToListAsync(ct);
         var encrypted = rows.Where(r => r.Attachment.Sealed).Select(r => r.Attachment.MessageId!.Value).Distinct().ToList();
         var messages = encrypted.Count == 0 ? null : (await db.Messages.AsNoTracking().Where(m => encrypted.Contains(m.Id) && m.Ciphertext != null).ToListAsync(ct))
-            .Select(m => new MediaMessage(m.Id, m.ClientId, SealedDto.From(m.KeyNumber, m.DeviceId, m.Ciphertext, m.Signature, m.ReplyToId)!));
+            .Select(m => new MediaMessage(m.Id, m.ClientId, SealedDto.From(m.KeyNumber, m.DeviceId, m.Ciphertext, m.Signature, m.ReplyToId, m.Revision)!));
         return Results.Ok(new { items = rows.Select(r => new MediaItem(AttachmentDto.From(r.Attachment), r.Attachment.MessageId!.Value, r.Seq, r.CreatedAt, new PersonDto(r.SenderId, r.DisplayName), r.Body)), hasMore, messages });
     }
 

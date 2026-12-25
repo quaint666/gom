@@ -194,6 +194,8 @@ public class Message
     /// <summary>What was said, sealed on the sender's device; then <see cref="Body"/> is empty. Erased when the message is taken back.</summary>
     public byte[]? Ciphertext { get; set; }
     public byte[]? Signature { get; set; }
+    /// <summary>How many times an encrypted message was edited: signed with it, so a device can tell an older one (E2E-41).</summary>
+    public int Revision { get; set; }
     /// <summary>Set when the message is one sticker (its code, from <see cref="Chat.Stickers"/>); then it has no words and no files.</summary>
     public string? Sticker { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
@@ -249,6 +251,22 @@ public class MessageReaction
     public Guid MessageId { get; set; }
     public Guid UserId { get; set; }
     public string Emoji { get; set; } = "";
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+/// <summary>
+/// One person's reaction in an encrypted chat: which emoji is sealed and signed on their device, so the server holds only that they
+/// reacted. It replaces their readable one, and the other way round never happens.
+/// </summary>
+public class SealedReaction
+{
+    public Guid MessageId { get; set; }
+    public Guid UserId { get; set; }
+    /// <summary>The encryption device that sealed and signed it, and under which key number.</summary>
+    public Guid DeviceId { get; set; }
+    public int KeyNumber { get; set; }
+    public byte[] Sealed { get; set; } = [];
+    public byte[] Signature { get; set; } = [];
     public DateTimeOffset CreatedAt { get; set; }
 }
 

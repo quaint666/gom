@@ -45,6 +45,19 @@ public static class ChatKeyEndpoints
         || await db.Devices.AnyAsync(d => d.KeyPackage != null && d.RemovedAt == null && d.RetiredAt == null && !keys.Devices.Contains(d.Id)
             && db.Members.Any(m => m.ConversationId == keys.ConversationId && m.UserId == d.UserId), ct);
 
+    /// <summary>
+    /// The caller's device, if it may seal something under <paramref name="keyNumber"/> in this chat now: the newest keys, which hold
+    /// it and are not out of date (E2E-39). Else null. Call it with the conversation locked, which a key step takes too, so the
+    /// number cannot move before the commit.
+    /// </summary>
+    internal static async Task<Guid?> MaySeal(GomDbContext db, Guid conversation, Guid me, Guid session, int keyNumber, CancellationToken ct)
+    {
+        var chat = await db.ChatKeys.AsNoTracking().SingleOrDefaultAsync(c => c.ConversationId == conversation, ct);
+        if (chat is null || keyNumber != chat.Number || await KeyEndpoints.MyDevice(db, me, session, ct) is not { } mine
+            || !chat.Devices.Contains(mine) || await Stale(db, chat, ct)) return null;
+        return mine;
+    }
+
     /// <summary>The key package of the caller's own device, replacing any before.</summary>
     private static async Task<IResult> Package(PackageRequest request, HttpContext http, GomDbContext db, CancellationToken ct)
     {

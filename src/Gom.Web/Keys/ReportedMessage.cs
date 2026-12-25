@@ -26,7 +26,7 @@ public static class ReportedMessage
         {
             using var aes = new AesGcm(key, Tag);
             aes.Decrypt(sealedBytes.AsSpan(0, Nonce), sealedBytes.AsSpan(Nonce, plain.Length), sealedBytes.AsSpan(sealedBytes.Length - Tag), plain,
-                Framed(m.ConversationId.ToString(), m.SenderId.ToString(), m.ClientId.ToString(), m.ReplyToId?.ToString() ?? "", m.KeyNumber!.Value.ToString(System.Globalization.CultureInfo.InvariantCulture), "0"));
+                Framed(m.ConversationId.ToString(), m.SenderId.ToString(), m.ClientId.ToString(), m.ReplyToId?.ToString() ?? "", m.KeyNumber!.Value.ToString(System.Globalization.CultureInfo.InvariantCulture), m.Revision.ToString(System.Globalization.CultureInfo.InvariantCulture)));
             using var content = JsonDocument.Parse(plain);
             if (content.RootElement.ValueKind != JsonValueKind.Object) return null;
             if (content.RootElement.TryGetProperty("text", out var text) && text.ValueKind == JsonValueKind.String) return new(text.GetString()!, false);

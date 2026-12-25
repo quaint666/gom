@@ -179,6 +179,7 @@ export const en: Strings = {
     keysStale: 'The chat’s keys changed. Try again.',
     chatBlocked: 'Not sent: a key or a device in this chat did not check out.',
     chatEncrypted: 'This chat is encrypted: that cannot be sent here yet.',
+    revisionTaken: 'This message was just edited on another device. Try again.',
     stepTaken: 'Another device got there first. Try again.',
     keysExist: 'This account already has encryption keys. Enter your recovery key.',
     noKeys: 'This account has no encryption keys yet.',
