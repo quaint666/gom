@@ -41,6 +41,7 @@ import type { Page } from '../chat/page.js';
 import { createPicker } from '../chat/picker.js';
 import { createPushOffer } from '../chat/pushoffer.js';
 import { ACCOUNT_NOTE, createDesktopNotes, REQUESTS_NOTE } from '../chat/desktopnotes.js';
+import { createOwnerNews, OWNER_NOTES } from '../chat/ownernews.js';
 import type { Desktop } from '../desktop.js';
 import { dismissMenu, leaveInfo, leaveSheet, slideThread } from '../motion.js';
 import { outside } from '../ui.js';
@@ -96,7 +97,7 @@ export interface ChatDeps {
    * Makes a picked video smaller on this device (`onProgress` from 0 to 1); null when this device cannot. Loaded only when a video
    * is picked. Without it every video goes as it is.
    */
-  prepareVideo?(file: File, onProgress: (fraction: number) => void, maxBytes: number): Promise<PreparedVideo | null>;
+  prepareVideo?(file: File, onProgress: (fraction: number) => void, maxBytes: number): Promise<PreparedVideo | 'too_long' | null>;
   /** In the Android app: what another app shared into Gom. `ready` is said once the list is drawn; `done` once the app may delete its copies. */
   shares?: { onShare(callback: (share: AppShare) => void): void; ready(): void; done(): void };
   /** Records a voice message from the microphone (`voice.ts`); without it there is no microphone button. */
@@ -269,6 +270,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   }
 
   const desktopNotes = deps.desktop === undefined ? undefined : createDesktopNotes(deps.desktop);
+  /** The owner's desktop app only, once the page knows who it is for. */
+  let ownerNews: ReturnType<typeof createOwnerNews> | undefined;
   const noteTitle = (c: Conversation): string => c.title ?? c.peer?.displayName ?? '';
   /** Whom you blocked (ids): the desktop app announces nothing of theirs (FRD-16). The server does so for pushes. */
   let blocked = new Set<string>();
@@ -1241,6 +1244,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   // A notification was clicked. From Contacts or Settings the chats come to the front first, or the chat would open unseen.
   deps.desktop?.onOpen((id) => {
     if (id === REQUESTS_NOTE) { go('/friends'); return; }
+    const owners = OWNER_NOTES[id];
+    if (owners !== undefined) { go(owners); return; }
     if (id === ACCOUNT_NOTE) { if (deps.showChat?.('/') !== true && state.openId !== null) { deps.nav.push('/'); toList(); } return; }
     if (chatOf(id) !== undefined && deps.showChat?.(`/c/${id}`) !== true) open(id);
   });
@@ -1302,6 +1307,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       outbox.retryAll();
       void notices.refresh(false);   // a request may have come while this page was away: the push told of it, the badge catches up
       void accountNotices.refresh();
+      void ownerNews?.refresh();
       void refreshList().then(() => {
         if (state.openId === null) return;
         if (threads.get(state.openId)?.loaded) catchUp(state.openId);
@@ -1315,6 +1321,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     typing: (conversation, userId, name) => typing.show(conversation, userId, name),
     friends: () => { void notices.refresh(true); void loadBlocked(); },
     notices: () => void accountNotices.refresh(),
+    owner: () => void ownerNews?.refresh(),
+    away: () => !deps.visible(),
     conversations() {
       void refreshList();
       peopleMayHaveChanged();
@@ -1374,7 +1382,11 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     if (state.openId !== null) { markRead(state.openId); deps.clearNotifications?.(state.openId); }
   });
   // The window comes to the front without having been hidden (another window was over it).
-  addEventListener('focus', () => { if (state.openId !== null && deps.visible()) { markRead(state.openId); deps.clearNotifications?.(state.openId); } });
+  addEventListener('focus', () => {
+    // A desktop window shown again from the tray was never hidden to the browser: the focus is what tells.
+    live?.retryNow();
+    if (state.openId !== null && deps.visible()) { markRead(state.openId); deps.clearNotifications?.(state.openId); }
+  });
 
   addEventListener('online', () => { update(); live?.retryNow(); outbox.retryAll(); });
   addEventListener('offline', () => update());
@@ -1400,6 +1412,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     live.start();
     void notices.refresh(false);   // the number on the contacts icon; what is already waiting is not announced
     void accountNotices.refresh();
+    if (deps.desktop !== undefined && state.me.isOwner) ownerNews = createOwnerNews(api, deps.desktop, () => deps.visible());
+    void ownerNews?.refresh();
     await refreshList();
     if (state.openId !== null) show(state.openId);
     deps.shares?.ready();

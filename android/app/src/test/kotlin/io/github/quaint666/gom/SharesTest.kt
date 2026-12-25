@@ -150,4 +150,16 @@ class SharesTest {
     }
 
     private fun assertNotNull(x: Any?) = org.junit.Assert.assertNotNull(x)
+
+    // Requirement: PLT-10
+    @Test fun coming_back_to_the_app_deletes_a_copy_that_is_too_old_though_nothing_asked_for_it() {
+        assertTrue(shares.receive("", listOf(source("anh.jpg", "JPEG"))).kept)
+        fun copies() = dir.walkTopDown().count { it.isFile }
+        clock += Shares.KEEP_MS
+        shares.sweep()
+        assertEquals(1, copies())   // not yet past its time
+        clock += 1
+        shares.sweep()
+        assertEquals(0, copies())
+    }
 }

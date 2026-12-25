@@ -205,7 +205,8 @@ What each part is for, and the file that shows it:
 - **Messages** (`Chat/MessageEndpoints.cs` sends, `MessageReading.cs` reads, `MessageActions.cs` changes). The send path is in section 5.1. History is paged by sequence number, not time.
   Search ignores capitals and accents through a trigram index on the messages (made by the `Initial` migration).
 - **Live delivery** (`Chat/Live/`). `SocketEndpoint` accepts the upgrade; `ConnectionRegistry` holds at most five sockets per
-  person (the oldest is closed with 1008 to make room) and ends a person's or a session's sockets with 4401 when a session
+  person (the oldest is closed with 1008 to make room; a page in view then stops and says so, a hidden one comes back after
+  some minutes, `Scripts/chat/live.ts`) and ends a person's or a session's sockets with 4401 when a session
   ends; each `Connection` is a bounded queue (64 frames) with one writer loop; `LiveDelivery` decides who is told, reading
   membership at that moment. Section 5.2 follows a socket.
 - **Uploads** (`Uploads/`). A picture is decoded within memory and pixel limits, turned upright, scaled down and stored as WebP,
@@ -468,6 +469,15 @@ and in the app `PushService.kt` and `Notices.kt`.
   itself). The message stays in the group.
 - A member who muted the conversation is not told, except for a message that names them (`@name`); `@all` never rings
   through a mute.
+- The Linux app gets no push. Its page announces what it hears on its socket; for the owner's news (a request to join, a
+  contact message) the server sends the owner's pages a frame with nothing in it, and the page asks (`chat/ownernews.ts`).
+- A disappearing message's notification is taken down by the Android app when its time runs out (NOT-20): the words it
+  fetches come with the seconds left, and it keeps a deadline for each line (`Expiry.kt`). `setTimeoutAfter` takes a whole
+  notification down; a line among others is taken out by an inexact alarm, so it may stay some minutes on a sleeping phone.
+  Every message notification gets a time, far off when a line stays, because before Android 15 an earlier alarm outlives
+  an update that sets none **[read in Android's `NotificationManagerService`, not tried on a phone]**. **Not covered:** a
+  browser's and the Linux app's notifications stay after the deadline; deleting a message for yourself leaves its
+  notification; and a recall by a person you blocked is not pushed to you, so its notification stays.
 - A device registered for FCM has its Web Push stopped for that session, so nothing arrives twice (`voice-calls.md`, 44).
 - A device whose push service says it is gone (404, 410) is forgotten. Any other failure is logged and that notification is
   lost. **Nothing is retried**, and a full queue drops the notification, never the send (section 7.15).

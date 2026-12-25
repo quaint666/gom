@@ -26,7 +26,9 @@ export type ErrorCode = (typeof SERVER_CODE_LIST)[number] | 'unauthorized' | 'fo
   /** The page's own: a recovery key where a password belongs, so nothing was sent. */
   | 'recovery_key'
   /** The page's own: nothing is sealed, as a key or a device does not check out (E2E-45). */
-  | 'chat_blocked';
+  | 'chat_blocked'
+  /** The page's own: a video over the limit that this device could not make smaller. */
+  | 'video_cannot_shrink';
 
 const SERVER_CODES: ReadonlySet<string> = new Set<string>(SERVER_CODE_LIST);
 

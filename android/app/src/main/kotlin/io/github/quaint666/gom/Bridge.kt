@@ -12,18 +12,18 @@ import androidx.webkit.WebViewFeature
  * pages of Gom's own origin, and each message is checked again for that origin and the top frame: no other page can reach it.
  * What it carries is protocol 1 (`Scripts/app.ts`, [FromPage], [ToPage]).
  */
-class Bridge(private val origin: String, private val handle: (FromPage, Bridge) -> Unit) : WebViewCompat.WebMessageListener {
+class Bridge(private val origins: Origins, private val handle: (FromPage, Bridge) -> Unit) : WebViewCompat.WebMessageListener {
     private var reply: JavaScriptReplyProxy? = null
 
     /** False on a web view too old for the listener: the page then runs as in a browser, without notifications. */
     fun attach(view: WebView): Boolean {
-        if (origin.isEmpty() || !WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return false
-        WebViewCompat.addWebMessageListener(view, NAME, setOf(origin), this)
+        if (!origins.configured || !WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return false
+        WebViewCompat.addWebMessageListener(view, NAME, setOf(origins.origin), this)
         return true
     }
 
     override fun onPostMessage(view: WebView, message: WebMessageCompat, sourceOrigin: Uri, isMainFrame: Boolean, replyProxy: JavaScriptReplyProxy) {
-        if (!isMainFrame || sourceOrigin.toString().trimEnd('/') != origin) return
+        if (!origins.mayUseBridge(sourceOrigin.toString(), isMainFrame)) return
         val text = message.data ?: return
         val parsed = FromPage.parse(text) ?: return
         reply = replyProxy   // the newest page's: a reload gets a new one with its hello

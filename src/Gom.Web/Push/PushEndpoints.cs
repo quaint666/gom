@@ -105,9 +105,11 @@ public static class PushEndpoints
     /// <remarks>
     /// <c>Sender</c> and <c>Text</c> are the same news in two parts, for a notification that stacks a conversation's lines; <c>Seq</c> is
     /// the message's number, how far "mark as read" goes. All three are only for a message; at the level that names nobody, only the number.
+    /// <c>ExpiresIn</c>: the seconds a disappearing message has left (NOT-20), so the app can take its line down; time left, not a
+    /// time of day, as a phone's clock may be wrong.
     /// </remarks>
     /// <param name="NoReply">The chat is encrypted: the app cannot encrypt a reply, so its notification offers none.</param>
-    public sealed record NoticeDto(string Title, string Body, string Url, string Tag, string? Sender = null, string? Text = null, long? Seq = null, DateTimeOffset? At = null, bool NoReply = false);
+    public sealed record NoticeDto(string Title, string Body, string Url, string Tag, string? Sender = null, string? Text = null, long? Seq = null, DateTimeOffset? At = null, long? ExpiresIn = null, bool NoReply = false);
 
     /// <summary>
     /// The words of a notification for the Android app (docs/voice-calls.md, decision 43): FCM brings it only ids, and it asks here, with
@@ -116,7 +118,7 @@ public static class PushEndpoints
     /// or the acceptance of one they sent (the newest); <c>call</c>: a call ringing for this person, or one they missed (decision 8: "nothing"
     /// names nobody, so the lock screen shows no name). Anything this person cannot see is a 404, and the app then shows its own plain line.
     /// </summary>
-    private static async Task<IResult> Notice(Guid? c, Guid? m, string? owner, string? friend, Guid? call, Guid? account, HttpContext http, GomDbContext db, Auth.AccountNotices notices, FcmAccount fcm, IOptions<Keys.EncryptionOptions> encryption, CancellationToken ct)
+    private static async Task<IResult> Notice(Guid? c, Guid? m, string? owner, string? friend, Guid? call, Guid? account, HttpContext http, GomDbContext db, Auth.AccountNotices notices, FcmAccount fcm, IOptions<Keys.EncryptionOptions> encryption, TimeProvider clock, CancellationToken ct)
     {
         if (!fcm.Enabled) return Results.NotFound();
         var me = GomClaims.User(http.User);
@@ -184,14 +186,15 @@ public static class PushEndpoints
         var job = PushJob.From(found.Message, found.DisplayName, files);
         var mention = job.MentionOf(me);
         var noReply = encryption.Value.Enabled && access.Kind == ConversationKind.Direct;
-        if (level == PushLevel.Nothing) return Results.Ok(new NoticeDto("Gom", PushSender.NamelessWords(say, mention), url, tag, Seq: found.Message.Seq, NoReply: noReply));
+        long? left = found.Message.ExpiresAt is { } due ? Math.Max(0, (long)Math.Ceiling((due - clock.GetUtcNow()).TotalSeconds)) : null;
+        if (level == PushLevel.Nothing) return Results.Ok(new NoticeDto("Gom", PushSender.NamelessWords(say, mention), url, tag, Seq: found.Message.Seq, ExpiresIn: left, NoReply: noReply));
         var spoken = level == PushLevel.Words && !await db.Members.AnyAsync(x => x.ConversationId == chat && x.UserId == me && x.WordsHidden, ct);
         var (title, body) = PushSender.Words(job, access.Kind, found.Title, say, words: spoken, mention);
         var recalled = found.Message.DeletedAt is not null;
         var gone = found.Message.RemovedBy is null ? say.Recalled : say.Removed;
         return Results.Ok(new NoticeDto(title, recalled ? gone : body, url, tag,
             access.Kind == ConversationKind.Announce ? say.Announcements : job.SenderName,   // the announcements name nobody in a notification
-            recalled ? gone : PushSender.What(job, say, spoken), found.Message.Seq, NoReply: noReply));
+            recalled ? gone : PushSender.What(job, say, spoken), found.Message.Seq, ExpiresIn: left, NoReply: noReply));
     }
 
     private static PushLevel? ParseLevel(string? level) => level switch

@@ -60,16 +60,41 @@ public class PasswordService
 
     public PasswordService(IOptions<AuthOptions> options) : this(options.Value.PasswordIterations) { }
 
-    public string Hash(string password) => _hasher.HashPassword(NoUser, password);
+    /// <summary>
+    /// The password as it is kept: composed (Unicode NFC), since one device types "ậ" as one character and another as three. Text that
+    /// is not valid Unicode cannot be composed and stays as it is.
+    /// </summary>
+    public static string Composed(string password)
+    {
+        try { return password.Normalize(System.Text.NormalizationForm.FormC); }
+        catch (ArgumentException) { return password; }
+    }
 
-    public PasswordCheck Verify(string hash, string password) =>
-        _hasher.VerifyHashedPassword(NoUser, hash, password) switch
+    /// <summary>What a password is checked as, in order: composed, then as typed where that differs (one set before they were composed).</summary>
+    public static IReadOnlyList<string> Forms(string password)
+    {
+        var composed = Composed(password);
+        return composed == password ? [composed] : [composed, password];
+    }
+
+    public string Hash(string password) => _hasher.HashPassword(NoUser, Composed(password));
+
+    public PasswordCheck Verify(string hash, string password)
+    {
+        var forms = Forms(password);
+        for (var i = 0; i < forms.Count; i++)
         {
-            PasswordVerificationResult.Success => PasswordCheck.Ok,
-            PasswordVerificationResult.SuccessRehashNeeded => PasswordCheck.OkRehash,
-            _ => PasswordCheck.Wrong,
-        };
+            var result = _hasher.VerifyHashedPassword(NoUser, hash, forms[i]);
+            if (result == PasswordVerificationResult.Failed) continue;
+            // Right only as typed: stored again, composed, at this sign-in.
+            return i > 0 || result == PasswordVerificationResult.SuccessRehashNeeded ? PasswordCheck.OkRehash : PasswordCheck.Ok;
+        }
+        return PasswordCheck.Wrong;
+    }
 
-    /// <summary>Does the same work as a real check, for a Gom ID that does not exist, so timing does not reveal it.</summary>
-    public virtual void BurnTime(string password) => _hasher.VerifyHashedPassword(NoUser, _dummy.Value, password);
+    /// <summary>Does the same work as a wrong password does, for a Gom ID that does not exist, so timing does not reveal it.</summary>
+    public virtual void BurnTime(string password)
+    {
+        foreach (var form in Forms(password)) _hasher.VerifyHashedPassword(NoUser, _dummy.Value, form);
+    }
 }
