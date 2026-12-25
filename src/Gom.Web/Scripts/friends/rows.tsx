@@ -76,7 +76,7 @@ export function Sure() {
       title={unfriend ? say.common.unfriendQ(name) : say.common.blockQ(name)}
       thing={<div class="question-who" data-sure={s.person.gomId}><Avatar name={name} picture={s.person.avatar} />
         <span class="t"><b>{name}</b><small>@{s.person.gomId}</small></span></div>}
-      effect={unfriend ? say.common.unfriendNote : say.common.blockNote(name)}
+      effect={unfriend ? say.common.unfriendNote : say.common.blockNote(name, true)}
       act={unfriend ? say.common.unfriend : say.common.block}
       danger
       onYes={() => { store.sure.value = null; void d.act(s.person.gomId, () => unfriend ? api.unfriend(s.person.gomId) : api.block(s.person.gomId)); }}

@@ -22,6 +22,8 @@ public static class FriendEndpoints
         api.MapGet("/blocks", ListBlocks);
         api.MapPost("/blocks/{gomId}", Block);
         api.MapDelete("/blocks/{gomId}", Unblock);
+        api.MapPost("/blocks/by-id/{userId:guid}", BlockById);
+        api.MapDelete("/blocks/by-id/{userId:guid}", UnblockById);
     }
 
     /// <summary>
@@ -167,8 +169,11 @@ public static class FriendEndpoints
     private static async Task<IResult> ListBlocks(HttpContext http, GomDbContext db, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
-        return Results.Ok(await db.Blocks.Where(b => b.BlockerId == me)
-            .Join(db.Users, b => b.BlockedId, u => u.Id, (b, u) => new { id = u.Id, gomId = u.GomId, displayName = u.DisplayName }).OrderBy(x => x.gomId).ToListAsync(ct));
+        // Names only: someone blocked from a group was never a friend, and a Gom ID is a friend's to see (FRD-15).
+        return Results.Ok(await (from b in db.Blocks where b.BlockerId == me
+                                 join u in db.Users on b.BlockedId equals u.Id
+                                 orderby u.DisplayName, u.Id
+                                 select new { id = u.Id, displayName = u.DisplayName }).ToListAsync(ct));
     }
 
     private static async Task<IResult> Block(string gomId, HttpContext http, GomDbContext db, TimeProvider clock, FriendNotices notices, CancellationToken ct)
@@ -176,12 +181,26 @@ public static class FriendEndpoints
         var me = GomClaims.User(http.User);
         var other = await FindToBlock(db, gomId, ct);
         if (other is null) return Results.NotFound();
+        return await BlockAsync(db, clock, notices, me, other.Value, ct);
+    }
+
+    /// <summary>Someone in a conversation with you, a friend or not, blocked by the id you see them by (FRD-14).</summary>
+    private static async Task<IResult> BlockById(Guid userId, HttpContext http, GomDbContext db, TimeProvider clock, FriendNotices notices, CancellationToken ct)
+    {
+        var me = GomClaims.User(http.User);
+        if (userId != me && !(await PeopleEndpoints.Shared(db, me, userId).AnyAsync(ct) && await db.Users.AnyAsync(u => u.Id == userId && u.DeletedAt == null, ct)))
+            return Results.NotFound();
+        return await BlockAsync(db, clock, notices, me, userId, ct);
+    }
+
+    private static async Task<IResult> BlockAsync(GomDbContext db, TimeProvider clock, FriendNotices notices, Guid me, Guid other, CancellationToken ct)
+    {
         if (other == me) return Error(StatusCodes.Status400BadRequest, "cannot_add_self");
 
         var now = clock.GetUtcNow();
-        var (low, high) = Friendship.Order(me, other.Value);
+        var (low, high) = Friendship.Order(me, other);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        await db.Database.ExecuteSqlAsync($"INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES ({me}, {other.Value}, {now}) ON CONFLICT DO NOTHING", ct);
+        await db.Database.ExecuteSqlAsync($"INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES ({me}, {other}, {now}) ON CONFLICT DO NOTHING", ct);
         await db.Friendships.Where(f => f.UserLow == low && f.UserHigh == high).ExecuteDeleteAsync(ct);
         await tx.CommitAsync(ct);
         notices.Changed(me);   // your other devices only: the one blocked is told nothing
@@ -202,6 +221,14 @@ public static class FriendEndpoints
         var other = await FindToBlock(db, gomId, ct);
         if (other is null) return Results.NotFound();
         await db.Blocks.Where(b => b.BlockerId == me && b.BlockedId == other).ExecuteDeleteAsync(ct);
+        return Results.NoContent();
+    }
+
+    /// <summary>Only ever your own block, so it says nothing about anyone: whoever was not blocked stays so.</summary>
+    private static async Task<IResult> UnblockById(Guid userId, HttpContext http, GomDbContext db, CancellationToken ct)
+    {
+        var me = GomClaims.User(http.User);
+        await db.Blocks.Where(b => b.BlockerId == me && b.BlockedId == userId).ExecuteDeleteAsync(ct);
         return Results.NoContent();
     }
 }
