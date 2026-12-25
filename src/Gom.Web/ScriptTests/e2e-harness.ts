@@ -1,8 +1,11 @@
 /** A server that keeps a chat's key steps as the real one does, and devices with real keys, for the tests of encrypted chats. */
-import { certify, newIdentity, toBase64 } from '../Scripts/keys/crypto.js';
+import { certify, fromBase64, newIdentity, toBase64 } from '../Scripts/keys/crypto.js';
 import { syncChat, type ChatServer, type ChatStore, type Deps, type NewStep, type ServerChat } from '../Scripts/e2e/chat.js';
 import type { Self } from '../Scripts/e2e/mls.js';
+import { createSession, type SessionApi } from '../Scripts/e2e/session.js';
 import type { Person, Pin } from '../Scripts/e2e/trust.js';
+import type { Box } from '../Scripts/keys/store.js';
+import type { Identity } from '../Scripts/keys/crypto.js';
 
 export const CHAT = 'chat-1';
 
@@ -12,9 +15,15 @@ export class Server implements ChatServer {
   groupInfo: string | null = null;
   steps: (NewStep & { number: number })[] = [];
 
-  async read(_chat: string, after: number): Promise<ServerChat> {
+  private welcomeFor(device: string | undefined): { number: number; welcome: string } | null {
+    const step = this.steps.findLast((s) => s.added?.includes(device ?? ''));
+    return step === undefined ? null : { number: step.number, welcome: step.welcome! };
+  }
+
+  /** `reader`: the device of the session asking, which the real server knows. */
+  async read(_chat: string, after: number, reader?: string): Promise<ServerChat> {
     return structuredClone({
-      suite: this.suite, number: this.steps.length, groupInfo: this.groupInfo,
+      suite: this.suite, number: this.steps.length, groupInfo: this.groupInfo, welcome: this.welcomeFor(reader),
       steps: this.steps.filter((s) => s.number > after), people: [...this.people.values()],
     });
   }
@@ -61,4 +70,48 @@ export function device(server: Server, person: { id: string; accountSecret: Uint
   };
   const deps: Deps = { server, store, self };
   return { deps, self, held, sync: () => syncChat(deps, CHAT) };
+}
+
+/** What the server holds of one person's backup, and the addresses their session uses. */
+export function sessionApi(server: Server, backup: Map<string, { number: number; sealed: string }[]>, holds: { device?: string; person?: string } = {}): SessionApi {
+  return {
+    chatKeys: async (chat, after) => ({ ok: true, data: await server.read(chat, after, holds.device) }),
+    setKeyPackage: async (keyPackage) => {
+      const mine = server.people.get(holds.person ?? '')?.devices.find((d) => d.id === holds.device);
+      if (mine !== undefined) mine.keyPackage = keyPackage;
+      return { ok: true, data: undefined };
+    },
+    chatStep: async (chat, number, step) => await server.step(chat, number, step) ? { ok: true, data: undefined } : { ok: false, status: 409, error: 'step_taken' },
+    contentKeys: async (chat) => ({ ok: true, data: { keys: backup.get(chat) ?? [] } }),
+    addContentKeys: async ({ keys }) => {
+      for (const { conversation, number, sealed } of keys) {
+        const rows = backup.get(conversation) ?? [];
+        if (!rows.some((r) => r.number === number)) backup.set(conversation, [...rows, { number, sealed }]);
+      }
+      return { ok: true, data: undefined };
+    },
+  };
+}
+
+/** A person as their devices know themselves: the keys every one of them holds. */
+export interface Owner { id: string; accountSecret: Uint8Array<ArrayBuffer>; accountKey: string; backupKey: Uint8Array<ArrayBuffer>; backup: Map<string, { number: number; sealed: string }[]> }
+
+export function owner(server: Server, id: string): Owner {
+  return { ...server.person(id), backupKey: newIdentity().backupKey, backup: new Map() };
+}
+
+export function box(): Box {
+  const held = new Map<string, unknown>();
+  return { get: async <T>(name: string) => held.get(name) as T | undefined, put: async (name, value) => { held.set(name, value); } };
+}
+
+/** A device of this person with a session of its own, as the page makes one. */
+export function session(server: Server, who: Owner, over: Partial<SessionApi> = {}) {
+  const fresh = newIdentity();
+  const identity: Identity = { ...fresh, accountSecret: who.accountSecret, accountPublic: fromBase64(who.accountKey), backupKey: who.backupKey };
+  const certificate = certify(who.accountSecret, who.id, identity.deviceId, identity.devicePublic);
+  server.people.get(who.id)!.devices.push({ id: identity.deviceId, publicKey: toBase64(identity.devicePublic), certificate: toBase64(certificate), live: true });
+  const changed: string[] = [];
+  const api = { ...sessionApi(server, who.backup, { device: identity.deviceId, person: who.id }), ...over };
+  return { id: identity.deviceId, changed, ...createSession({ api, identity, userId: who.id, box: box(), changed: (_chat, people) => changed.push(...people) }) };
 }

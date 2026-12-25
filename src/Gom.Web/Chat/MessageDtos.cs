@@ -9,10 +9,10 @@ public sealed record PersonDto(Guid Id, string DisplayName);
 /// <summary>
 /// An encrypted message as it was sent: only the devices in the chat can open it, and each checks the signature before showing it.
 /// </summary>
-public sealed record SealedDto(int KeyNumber, Guid Device, byte[] Ciphertext, byte[] Signature)
+public sealed record SealedDto(int KeyNumber, Guid Device, byte[] Ciphertext, byte[] Signature, Guid? ReplyTo = null)
 {
-    internal static SealedDto? From(int? keyNumber, Guid? device, byte[]? ciphertext, byte[]? signature) =>
-        ciphertext is null ? null : new(keyNumber!.Value, device!.Value, ciphertext, signature!);
+    internal static SealedDto? From(int? keyNumber, Guid? device, byte[]? ciphertext, byte[]? signature, Guid? replyTo) =>
+        ciphertext is null ? null : new(keyNumber!.Value, device!.Value, ciphertext, signature!, replyTo);
 }
 
 /// <summary>A message as the page and the app receive it.</summary>
@@ -22,5 +22,5 @@ public sealed record MessageDto(Guid Id, long Seq, Guid ConversationId, Guid Cli
         new(m.Id, m.Seq, m.ConversationId, m.ClientId, sender, m.Notice is null ? m.Body : "", m.CreatedAt, m.DeletedAt != null, reply, m.DeletedAt != null ? null : reactions, m.DeletedAt != null ? null : m.EditedAt,
             m.DeletedAt != null ? null : extras?.Attachments, extras?.Notice, m.DeletedAt != null ? null : m.Sticker, m.ExpiresAt,
             m.DeletedAt != null || m.Mentions.Length == 0 ? null : m.Mentions, m.DeletedAt == null && m.MentionsAll, m.RemovedBy != null,
-            m.DeletedAt != null ? null : SealedDto.From(m.KeyNumber, m.DeviceId, m.Ciphertext, m.Signature));
+            m.DeletedAt != null ? null : SealedDto.From(m.KeyNumber, m.DeviceId, m.Ciphertext, m.Signature, m.ReplyToId));
 }

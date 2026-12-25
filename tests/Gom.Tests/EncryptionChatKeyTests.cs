@@ -158,6 +158,27 @@ public class EncryptionChatKeyTests(EncryptionAppFixture app) : IClassFixture<En
         Assert.False((await a.ChatKeys(app, chat)).GetProperty("stale").GetBoolean());
     }
 
+    [Fact]
+    [Trait("Requirement", "E2E-37")]
+    [Trait("Requirement", "E2E-50")]
+    public async Task A_published_key_package_puts_the_keys_out_of_date_until_a_step_adds_its_device_and_only_it_is_handed_the_welcome()
+    {
+        var (a, b, chat) = await Keyed.Pair(app);
+        await Is(a.Step(app, chat, 1, [a.Device]), HttpStatusCode.NoContent);
+        await Is(app.Call(HttpMethod.Put, "/api/keys/package", new { keyPackage = Keyed.B64(90, 5) }, b.Cookie), HttpStatusCode.NoContent);
+        var keys = await a.ChatKeys(app, chat);
+        Assert.True(keys.GetProperty("stale").GetBoolean());
+        var theirs = keys.GetProperty("people").EnumerateArray().Single(p => p.GetProperty("id").GetGuid() == b.User.Id);
+        Assert.Equal(Keyed.B64(90, 5), theirs.GetProperty("devices")[0].GetProperty("keyPackage").GetString());
+
+        var body = new { suite = 7, commit = Keyed.B64(50, 2), groupInfo = Keyed.B64(80, 2), devices = new[] { a.Device, b.Device }, welcome = Keyed.B64(70, 9), added = new[] { b.Device } };
+        await Is(app.Call(HttpMethod.Put, $"/api/keys/chats/{chat}/steps/2", body, a.Cookie), HttpStatusCode.NoContent);
+        Assert.False((await a.ChatKeys(app, chat)).GetProperty("stale").GetBoolean());
+        var welcome = (await b.ChatKeys(app, chat)).GetProperty("welcome");
+        Assert.Equal((2, Keyed.B64(70, 9)), (welcome.GetProperty("number").GetInt32(), welcome.GetProperty("welcome").GetString()));
+        Assert.Equal(JsonValueKind.Null, (await a.ChatKeys(app, chat)).GetProperty("welcome").ValueKind);
+    }
+
     // no requirement: sizes are checked before anything is kept
     [Fact]
     public async Task A_step_of_the_wrong_shape_is_refused()

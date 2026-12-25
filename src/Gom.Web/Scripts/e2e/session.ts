@@ -1,0 +1,211 @@
+/**
+ * One device's encrypted one-to-one chats, for the page: seal a message under the newest keys, open one with whatever key it needs
+ * (kept here, in the person's backup, or by catching up), and keep the backup up to date (docs/encryption.md §3, §4).
+ */
+import type { Api, Failure, Sealed } from '../api.js';
+import { fromBase64, toBase64, type Bytes, type Identity } from '../keys/crypto.js';
+import { certify } from '../keys/crypto.js';
+import type { Box } from '../keys/store.js';
+import { syncChat, Unanswered, type ChatStore, type Sync } from './chat.js';
+import { newPackage, type Package } from './mls.js';
+import { framed, messageKey, openMessage, sealMessage, type Content, type Header } from './envelope.js';
+import { approve, vouchedBy, type Person, type Pin } from './trust.js';
+
+export type SessionApi = Pick<Api, 'chatKeys' | 'chatStep' | 'contentKeys' | 'addContentKeys' | 'setKeyPackage'>;
+/** What the signature covers that travels readably. */
+export interface Meta { sender: string; clientId: string }
+export type Sealing =
+  | { ok: true; sealed: { keyNumber: number; ciphertext: string; signature: string } }
+  | { ok: false; why: 'blocked' | 'refused' };
+
+const NONCE = 12;
+const contentName = (chat: string, number: number) => `key:${chat}:${number}`;
+/** A kept content key, and whether the person's backup has it. */
+interface Kept { key: Bytes; saved: boolean }
+
+export function createSession(deps: { api: SessionApi; identity: Identity; userId: string; box: Box; changed?: (chat: string, people: string[]) => void }) {
+  const { api, identity, userId, box } = deps;
+  const self = {
+    userId, deviceId: identity.deviceId, deviceSecret: identity.deviceSecret, devicePublic: identity.devicePublic,
+    certificate: certify(identity.accountSecret, userId, identity.deviceId, identity.devicePublic),
+  };
+  /** Each chat's people as last read, to check a message's sender against. */
+  const people = new Map<string, Person[]>();
+  const running = new Map<string, Promise<Sync>>();
+  const asked = new Map<string, Promise<void>>();
+
+  const backupKey = () => crypto.subtle.importKey('raw', identity.backupKey, 'AES-GCM', false, ['encrypt', 'decrypt']);
+  const rowFor = (chat: string, number: number) => framed('gom/content-key/v1', userId, chat, String(number));
+
+  /** Adds a key to the person's backup; one that could not be added is tried again at the next chance. */
+  async function save(chat: string, number: number): Promise<void> {
+    const kept = await box.get<Kept>(contentName(chat, number));
+    if (kept === undefined || kept.saved) return;
+    const nonce = crypto.getRandomValues(new Uint8Array(NONCE));
+    const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce, additionalData: rowFor(chat, number) }, await backupKey(), kept.key));
+    const sent = await api.addContentKeys({
+      accountKey: toBase64(identity.accountPublic),
+      keys: [{ conversation: chat, number, sealed: toBase64(new Uint8Array([...nonce, ...sealed])) }],
+    });
+    if (sent.ok) await box.put(contentName(chat, number), { key: kept.key, saved: true } satisfies Kept);
+  }
+
+  const store: ChatStore = {
+    // The group state is this device's own: another identity (the keys restored again) starts from nothing.
+    state: async (chat) => await box.get<Bytes>(`state:${identity.deviceId}:${chat}`) ?? null,
+    saveState: async (chat, state) => { await box.put(`state:${identity.deviceId}:${chat}`, state); },
+    keep: async (chat, number, key) => {
+      if (await box.get(contentName(chat, number)) === undefined) await box.put(contentName(chat, number), { key, saved: false } satisfies Kept);
+      await save(chat, number);
+    },
+    pin: (person) => box.get<Pin>(`pin:${person}`),
+    savePin: (person, pin) => box.put(`pin:${person}`, pin),
+  };
+
+  const server = {
+    read: async (chat: string, after: number) => {
+      const read = await api.chatKeys(chat, after);
+      if (!read.ok) throw new Unreachable(read);
+      people.set(chat, read.data.people);
+      return read.data;
+    },
+    step: async (chat: string, number: number, step: Parameters<SessionApi['chatStep']>[2]) => {
+      const sent = await api.chatStep(chat, number, step);
+      if (sent.ok) return true;
+      if (sent.error === 'step_taken') return false;
+      throw new Unreachable(sent);
+    },
+  };
+
+  let package_: Promise<Package> | undefined;
+  /**
+   * This device's key package, made once and published: with it the other devices add this one while it is away. It is published
+   * again at each start, since the server may have lost it; a failure is tried again at the next one.
+   */
+  function published(): Promise<Package> {
+    return package_ ??= (async () => {
+      const name = `package:${identity.deviceId}`;
+      let mine = await box.get<Package>(name);
+      if (mine === undefined) await box.put(name, mine = await newPackage(self));
+      const sent = await api.setKeyPackage(toBase64(mine.published));
+      if (!sent.ok) throw new Unreachable(sent);
+      return mine;
+    })().catch((e: unknown) => { package_ = undefined; throw e; });
+  }
+
+  /** Catches this device up with a chat, once at a time. */
+  function sync(chat: string): Promise<Sync> {
+    let now = running.get(chat);
+    if (now === undefined) {
+      now = published().then((mine) => syncChat({ server, store, self, mine }, chat)).then(async (result) => {
+        // Keys the backup did not take when they were made.
+        if (result.state === 'ready') for (let number = 1; number <= result.number; number++) await save(chat, number);
+        if (result.state === 'ready' && result.changed.length > 0) deps.changed?.(chat, result.changed);
+        return result;
+      }).finally(() => running.delete(chat));
+      running.set(chat, now);
+    }
+    return now;
+  }
+
+  /** The keys of this chat that the person's other devices have put in their backup. */
+  function fromBackup(chat: string): Promise<void> {
+    let now = asked.get(chat);
+    if (now === undefined) {
+      now = (async () => {
+        const rows = await api.contentKeys(chat);
+        if (!rows.ok) return;
+        const key = await backupKey();
+        for (const { number, sealed } of rows.data.keys) {
+          if (await box.get(contentName(chat, number)) !== undefined) continue;
+          const whole = fromBase64(sealed);
+          try {
+            const opened = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: whole.slice(0, NONCE), additionalData: rowFor(chat, number) }, key, whole.slice(NONCE));
+            await box.put(contentName(chat, number), { key: new Uint8Array(opened), saved: true } satisfies Kept);
+          } catch { /* not sealed under this key: passed over */ }
+        }
+      })().finally(() => asked.delete(chat));
+      asked.set(chat, now);
+    }
+    return now;
+  }
+
+  async function contentKeyFor(chat: string, number: number): Promise<Bytes | null> {
+    const read = async () => (await box.get<Kept>(contentName(chat, number)))?.key ?? null;
+    let key = await read();
+    if (key === null) { await fromBackup(chat); key = await read(); }
+    if (key === null) { await sync(chat); key = await read(); }
+    return key;
+  }
+
+  /** The sending device's key, when it is that person's: certified under an account key of theirs. */
+  async function deviceKey(chat: string, sender: string, device: string): Promise<Bytes | null> {
+    // Someone never met here is pinned first, by catching up.
+    if (await store.pin(sender) === undefined) await sync(chat);
+    for (let look = 0; look < 2; look++) {
+      const person = people.get(chat)?.find((p) => p.id === sender);
+      const found = person?.devices.find((d) => d.id === device);
+      if (person !== undefined && found !== undefined) {
+        const pin = await store.pin(sender);
+        const keys = [...(pin === undefined ? [] : [pin.key, ...pin.earlier]), ...person.retiredKeys.map((k) => k.publicKey)];
+        const leaf = { userId: sender, deviceId: device, publicKey: fromBase64(found.publicKey), certificate: fromBase64(found.certificate) };
+        return vouchedBy(leaf, keys) ? leaf.publicKey as Bytes : null;
+      }
+      if (look === 0) await server.read(chat, 0);
+    }
+    return null;
+  }
+
+  const header = (chat: string, meta: Meta, replyTo: string | null | undefined, keyNumber: number): Header =>
+    ({ chat, sender: meta.sender, clientId: meta.clientId, replyTo: replyTo ?? '', keyNumber, revision: 0 });
+
+  return {
+    sync,
+    /** Publishes the key package, so that others can add this device before it has opened any chat. */
+    start: async (): Promise<void> => { await published().catch(() => undefined); },
+
+    /** A Failure: the server or the network, to be tried again. */
+    async seal(chat: string, clientId: string, content: Content, replyTo?: string): Promise<Sealing | Failure> {
+      try {
+        const now = await sync(chat);
+        if (now.state !== 'ready') return { ok: false, why: now.state };
+        const sealed = await sealMessage(now.key, header(chat, { sender: userId, clientId }, replyTo, now.number), content, identity.deviceSecret);
+        return { ok: true, sealed: { keyNumber: now.number, ciphertext: toBase64(sealed.ciphertext), signature: toBase64(sealed.signature) } };
+      } catch (e) {
+        if (e instanceof Unreachable) return e.failure;
+        throw e;
+      }
+    },
+
+    /** Null when it cannot be opened: no key for it here, or it is not what its sender signed. */
+    async open(chat: string, meta: Meta, sealed: Sealed): Promise<Content | null> {
+      try {
+        const device = await deviceKey(chat, meta.sender, sealed.device);
+        const key = device === null ? null : await contentKeyFor(chat, sealed.keyNumber);
+        if (device === null || key === null) return null;
+        return await openMessage(key, header(chat, meta, sealed.replyTo, sealed.keyNumber),
+          { ciphertext: fromBase64(sealed.ciphertext), signature: fromBase64(sealed.signature) }, device);
+      } catch {
+        return null;
+      }
+    },
+
+    /** The key of one message, to report it with (E2E-47). */
+    async reportKey(chat: string, meta: Meta, sealed: Sealed): Promise<string | null> {
+      const key = await contentKeyFor(chat, sealed.keyNumber);
+      return key === null ? null : toBase64(await messageKey(key, meta.sender, meta.clientId));
+    },
+
+    async approve(person: string): Promise<void> {
+      const pin = await store.pin(person);
+      if (pin !== undefined) await store.savePin(person, approve(pin));
+    },
+  };
+}
+
+export type Session = ReturnType<typeof createSession>;
+
+/** The server or the network did not answer: nothing was judged. */
+class Unreachable extends Unanswered {
+  constructor(readonly failure: Failure) { super(failure.error); }
+}
