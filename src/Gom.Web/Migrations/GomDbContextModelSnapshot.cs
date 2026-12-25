@@ -745,6 +745,10 @@ namespace Gom.Web.Migrations
                         .HasDefaultValue(1)
                         .HasColumnName("generation");
 
+                    b.Property<byte[]>("KeyPackage")
+                        .HasColumnType("bytea")
+                        .HasColumnName("key_package");
+
                     b.Property<byte[]>("PublicKey")
                         .IsRequired()
                         .HasColumnType("bytea")
@@ -1008,6 +1012,13 @@ namespace Gom.Web.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("number");
 
+                    b.PrimitiveCollection<Guid[]>("Added")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("added")
+                        .HasDefaultValueSql("'{}'");
+
                     b.Property<byte[]>("Commit")
                         .HasColumnType("bytea")
                         .HasColumnName("commit");
@@ -1019,6 +1030,10 @@ namespace Gom.Web.Migrations
                     b.Property<Guid>("DeviceId")
                         .HasColumnType("uuid")
                         .HasColumnName("device_id");
+
+                    b.Property<byte[]>("Welcome")
+                        .HasColumnType("bytea")
+                        .HasColumnName("welcome");
 
                     b.HasKey("ConversationId", "Number")
                         .HasName("pk_key_steps");

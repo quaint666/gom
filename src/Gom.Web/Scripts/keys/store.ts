@@ -21,24 +21,38 @@ export interface KeyStore {
   wipeOthers(userId: string): Promise<void>;
 }
 
+/** What each person's encrypted chats keep (group state, content keys, pinned account keys); it is wiped with their keys. */
+export interface ChatBoxes { chats(userId: string): Box }
+
+/** Named values of one person. */
+export interface Box {
+  get<T>(name: string): Promise<T | undefined>;
+  put(name: string, value: unknown): Promise<void>;
+}
+
 const DATABASE = 'gom-keys';
 const PEOPLE = 'people';
+/** Keyed by [person, name], so that one person's can be dropped together. */
+const CHATS = 'chats';
 
-export function createKeyStore(factory: IDBFactory = indexedDB, database = DATABASE): KeyStore {
+export function createKeyStore(factory: IDBFactory = indexedDB, database = DATABASE): KeyStore & ChatBoxes {
   const open = () => new Promise<IDBDatabase>((resolve, reject) => {
-    const request = factory.open(database, 1);
-    request.onupgradeneeded = () => { request.result.createObjectStore(PEOPLE, { keyPath: 'userId' }); };
+    const request = factory.open(database, 2);
+    request.onupgradeneeded = (e) => {
+      if (e.oldVersion < 1) request.result.createObjectStore(PEOPLE, { keyPath: 'userId' });
+      request.result.createObjectStore(CHATS);
+    };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
 
   /** One transaction: resolved once it is written, not merely asked for. */
-  async function run<T>(mode: IDBTransactionMode, act: (people: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  async function run<T>(mode: IDBTransactionMode, act: (store: IDBObjectStore) => IDBRequest<T>, of = PEOPLE): Promise<T> {
     const db = await open();
     try {
       return await new Promise<T>((resolve, reject) => {
-        const tx = db.transaction(PEOPLE, mode);
-        const request = act(tx.objectStore(PEOPLE));
+        const tx = db.transaction(of, mode);
+        const request = act(tx.objectStore(of));
         tx.oncomplete = () => resolve(request.result);
         tx.onerror = tx.onabort = () => reject(tx.error);
       });
@@ -47,7 +61,12 @@ export function createKeyStore(factory: IDBFactory = indexedDB, database = DATAB
     }
   }
 
-  const wipe = async (userId: string) => { await run('readwrite', (p) => p.delete(userId)); };
+  /** Every [userId, name]: an array sorts after any string. */
+  const theirs = (userId: string) => IDBKeyRange.bound([userId], [userId, []]);
+  const wipe = async (userId: string) => {
+    await run('readwrite', (p) => p.delete(userId));
+    await run('readwrite', (c) => c.delete(theirs(userId)), CHATS);
+  };
 
   return {
     load: async (userId) => (await run('readonly', (p) => p.get(userId) as IDBRequest<Kept | undefined>)) ?? null,
@@ -55,6 +74,14 @@ export function createKeyStore(factory: IDBFactory = indexedDB, database = DATAB
     wipe,
     wipeOthers: async (userId) => {
       for (const other of await run('readonly', (p) => p.getAllKeys())) if (other !== userId) await wipe(other as string);
+      for (const key of await run('readonly', (c) => c.getAllKeys(), CHATS)) {
+        const [other] = key as [string, string];
+        if (other !== userId) await run('readwrite', (c) => c.delete(key), CHATS);
+      }
     },
+    chats: (userId) => ({
+      get: <T>(name: string) => run('readonly', (c) => c.get([userId, name]) as IDBRequest<T | undefined>, CHATS),
+      put: async (name, value) => { await run('readwrite', (c) => c.put(value, [userId, name]), CHATS); },
+    }),
   };
 }

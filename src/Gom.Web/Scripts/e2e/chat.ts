@@ -11,9 +11,11 @@ import { current, look, vouchedBy, type Leaf, type Person, type Pin } from './tr
 export interface ServerChat {
   suite: number | null; number: number; groupInfo: string | null;
   steps: { number: number; commit: string | null }[];
+  /** The newest step that added this device, where it joins when it is not in the group. */
+  welcome?: { number: number; welcome: string | null } | null;
   people: Person[];
 }
-export interface NewStep { suite: number; commit: string | null; groupInfo: string; devices: string[] }
+export interface NewStep { suite: number; commit: string | null; groupInfo: string; devices: string[]; welcome?: string; added?: string[] }
 export interface ChatServer {
   read(chat: string, after: number): Promise<ServerChat>;
   /** False: another device's step got there first. */
@@ -28,7 +30,7 @@ export interface ChatStore {
   pin(userId: string): Promise<Pin | undefined>;
   savePin(userId: string, pin: Pin): Promise<void>;
 }
-export interface Deps { server: ChatServer; store: ChatStore; self: mls.Self }
+export interface Deps { server: ChatServer; store: ChatStore; self: mls.Self; mine?: mls.Package }
 
 /**
  * `ready`: messages may be sealed with `key` under `number`. `blocked`: a verified person's key changed and waits for approval.
@@ -39,6 +41,9 @@ export type Sync =
   | { state: 'blocked'; people: string[] }
   | { state: 'refused'; changed: string[] };
 
+/** Thrown by a {@link ChatServer} when it got no answer to judge. */
+export class Unanswered extends Error {}
+
 /** Steps another device may win in a row before this one stops for now. */
 const TRIES = 4;
 
@@ -47,8 +52,10 @@ const alone = <T>(chat: string, run: () => Promise<T>): Promise<T> =>
 
 export const syncChat = (deps: Deps, chat: string): Promise<Sync> => alone(chat, () => sync(deps, chat));
 
-async function sync({ server, store, self }: Deps, chat: string): Promise<Sync> {
+async function sync({ server, store, self, mine }: Deps, chat: string): Promise<Sync> {
   const changed: string[] = [];
+  /** The welcome already tried and not for this package (made for one it has since replaced). */
+  let unusable = 0;
   for (let attempt = 0; attempt < TRIES; attempt++) {
     const saved = await store.state(chat);
     let state = saved === null ? null : mls.loadState(saved);
@@ -80,10 +87,10 @@ async function sync({ server, store, self }: Deps, chat: string): Promise<Sync> 
       await store.saveState(chat, mls.saveState(next));
     };
     /** Sends this device's step; kept only once the server has taken it. */
-    const publish = async (next: NonNullable<typeof state>, commit: Bytes | null) => {
+    const publish = async (next: NonNullable<typeof state>, commit: Bytes | null, welcome: Bytes | null = null, added: string[] = []) => {
       const step: NewStep = {
         suite: mls.SUITE, commit: commit === null ? null : toBase64(commit), groupInfo: toBase64(await mls.groupInfo(next)),
-        devices: mls.members(next).map((m) => m.deviceId),
+        devices: mls.members(next).map((m) => m.deviceId), ...(welcome === null ? {} : { welcome: toBase64(welcome), added }),
       };
       if (!await server.step(chat, mls.keyNumber(next), step)) return false;
       await keep(next);
@@ -94,15 +101,27 @@ async function sync({ server, store, self }: Deps, chat: string): Promise<Sync> 
       if (now.suite !== null && now.suite !== mls.SUITE) return { state: 'refused', changed };
       if (state !== null && mls.active(state)) {
         for (const { commit } of now.steps) {
-          // The commit's own new devices are checked as added ones: those not in the group before it.
+          // The commit's own new devices are checked as added ones: those not in the group before it. One since removed or
+          // replaced may be under an earlier key (catching up on an old step): it is taken out before anything is sealed.
+          const live = (leaf: Leaf) => person(leaf.userId)?.devices.some((d) => d.id === leaf.deviceId && d.live) === true;
           const before = new Set(mls.members(state).map((m) => m.deviceId));
-          state = await mls.apply(state, fromBase64(commit!), (leaf) => (before.has(leaf.deviceId) ? present(leaf) : added(leaf)));
+          state = await mls.apply(state, fromBase64(commit!), (leaf) => (before.has(leaf.deviceId) || !live(leaf) ? present(leaf) : added(leaf)));
           if (!mls.active(state)) break;
           await keep(state);
         }
       }
       // Not in the group, or taken out of it: add itself, or make it.
       if (state === null || !mls.active(state)) {
+        const offered = now.welcome;
+        if (mine !== undefined && offered != null && offered.welcome !== null && offered.number > unusable) {
+          try {
+            await keep(await mls.welcomed(fromBase64(offered.welcome), mine, present));
+            attempt--;
+          } catch {
+            unusable = offered.number;
+          }
+          continue;
+        }
         if (now.groupInfo === null) {
           if (!await publish(await mls.create(self, chat, added), null)) continue;
         } else {
@@ -114,15 +133,26 @@ async function sync({ server, store, self }: Deps, chat: string): Promise<Sync> 
       // Behind still (more steps than one answer holds).
       if (mls.keyNumber(state) < now.number) { attempt--; continue; }
 
-      const gone = mls.members(state).filter((m) => !current(m, person(m.userId), pins.get(m.userId)));
+      const inGroup = mls.members(state);
+      const gone = inGroup.filter((m) => !current(m, person(m.userId), pins.get(m.userId)));
       if (gone.some((m) => m.deviceId === self.deviceId)) return { state: 'refused', changed };
-      if (gone.length > 0) {
-        const next = await mls.step(state, gone.map((m) => m.index), present);
-        if (!await publish(next.state, next.commit)) continue;
+      // Devices that are away are added by their key packages, so they can read what is sealed from here on.
+      const missing = now.people.flatMap((p) => p.devices
+        .filter((d) => d.live && d.keyPackage != null && !inGroup.some((m) => m.deviceId === d.id))
+        .flatMap((d) => {
+          const published = fromBase64(d.keyPackage!);
+          const leaf = mls.packageLeaf(published);
+          return leaf !== null && leaf.userId === p.id && leaf.deviceId === d.id && current(leaf, p, pins.get(p.id)) ? [{ id: d.id, published }] : [];
+        }));
+      if (gone.length > 0 || missing.length > 0) {
+        const next = await mls.step(state, gone.map((m) => m.index), missing.map((m) => m.published), (leaf) => added(leaf) || present(leaf));
+        if (!await publish(next.state, next.commit, next.welcome, missing.map((m) => m.id))) continue;
         state = next.state;
       }
       return { state: 'ready', number: mls.keyNumber(state), key: await mls.contentKey(state, chat), changed: [...new Set(changed)] };
-    } catch {
+    } catch (e) {
+      // The server or the network not answering judges nothing: the caller tries again.
+      if (e instanceof Unanswered) throw e;
       // A step or group that does not check out: nothing of it is kept, and nothing is sealed.
       return { state: 'refused', changed };
     }
