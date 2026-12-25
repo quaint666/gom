@@ -1,5 +1,6 @@
 package io.github.quaint666.gom
 
+import io.github.quaint666.gom.core.SESSION_COOKIE
 import java.net.URI
 import java.time.OffsetDateTime
 import java.time.ZoneId
@@ -292,8 +293,6 @@ fun downloadType(name: String, sent: String?, ofExtension: (String) -> String?):
 /** Gom's session cookie (`SessionCookie.cs`) out of the web view's cookies for Gom; null when signed out. */
 fun sessionOf(cookies: String?): String? = cookies?.split(';')?.map { it.trim() }
     ?.firstOrNull { it.startsWith("$SESSION_COOKIE=") }?.substringAfter('=')?.takeIf { it.isNotEmpty() }
-
-const val SESSION_COOKIE = "__Host-gom"
 
 /**
  * A notification's [lines] with the one of [message] replaced, or null when it shows no line of it. [ids] names the message of each

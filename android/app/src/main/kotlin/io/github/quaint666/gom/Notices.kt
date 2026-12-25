@@ -6,15 +6,12 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.webkit.CookieManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.Person
 import androidx.core.app.RemoteInput
 import androidx.core.net.toUri
 import io.github.quaint666.gom.calls.CallService
-import java.net.HttpURLConnection
-import java.net.URL
 
 /**
  * The app's notifications, made as the page's service worker makes a browser's (`wwwroot/sw.js`): one per conversation, the words from
@@ -36,7 +33,6 @@ object Notices {
     private const val UNTIL = "gom.until"
     /** A notification of a message taken back or a mention added later: it stays when the chat is only read elsewhere. */
     private const val KEPT = "gom.keep"
-    private const val TIMEOUT_MS = 8_000
     /** How many messages one conversation's notification keeps. */
     private const val KEEP = 8
 
@@ -298,21 +294,9 @@ object Notices {
     private fun notify(manager: NotificationManagerCompat, tag: String, notification: Notification) =
         try { manager.notify(tag, ID, notification) } catch (_: SecurityException) { /* the permission went in between */ }
 
-    /** The words, asked for with the web view's cookies (the session, and any sign-in in front of the server). Blocks: not on the main thread. */
+    /** The words, asked for with the app's sign-in (and any sign-in in front of the server). Blocks: not on the main thread. */
     fun words(path: String): Notice? {
-        val origins = GomApp.origins
-        if (!origins.configured) return null
-        return try {
-            val connection = URL(origins.origin + path).openConnection() as HttpURLConnection
-            try {
-                connection.connectTimeout = TIMEOUT_MS
-                connection.readTimeout = TIMEOUT_MS
-                connection.instanceFollowRedirects = false
-                connection.setRequestProperty("Accept", "application/json")
-                CookieManager.getInstance().getCookie(origins.origin)?.let { connection.setRequestProperty("Cookie", it) }
-                if (connection.responseCode != 200) null
-                else Notice.parse(connection.inputStream.bufferedReader().use { it.readText() })
-            } finally { connection.disconnect() }
-        } catch (_: java.io.IOException) { null }
+        val answer = Requests.get(path)
+        return if (answer.status == 200) Notice.parse(answer.body) else null
     }
 }
