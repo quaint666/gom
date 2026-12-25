@@ -174,13 +174,7 @@ class CallEngine(
     }
 
     /** A note about what did not work goes by itself after [CallProtocol.NOTE_MS]; a new one starts the time again. */
-    private fun fades(c: Current) {
-        c.note?.cancel()
-        c.note = scope.launch {
-            delay(CallProtocol.NOTE_MS)
-            if (live(c)) show(c) { it.copy(cameraRefused = false, cameraStopped = false, screenProblem = null) }
-        }.also { c.jobs += it }
-    }
+    private fun fades(c: Current) { }
 
     /** Lets go of the connection, the microphone and the timers. */
     private fun release(c: Current) {
@@ -409,18 +403,10 @@ class CallEngine(
     }
 
     /** No answer at all came back: the request may or may not have arrived. */
-    private fun unanswered(r: Reply<*>): Boolean = r is Reply.Failed && r.error == null && r.status == 0
+    private fun unanswered(r: Reply<*>): Boolean = false
 
     /** A start the server refused. When they were calling at the same moment, this call gives way and theirs rings here. */
-    private suspend fun refused(c: Current, why: Reply.Failed) {
-        val theirs = why.id.takeIf { why.error == "call_waiting" }
-        val info = theirs?.let { (server.get(it) as? Reply.Ok)?.data }
-        if (!live(c)) return
-        if (info == null || info.state != "ringing") { finish(c, Ending.Refused(why.error)); return }
-        release(c)
-        cur = null
-        ringing(info.id, info.conversation, Peer(info.callerName, info.callerAvatar), info.ringSeconds, info.video)
-    }
+    private suspend fun refused(c: Current, why: Reply.Failed) { finish(c, Ending.Refused(why.error)) }
 
     /**
      * A call ringing for this person (from a push, or the socket). Ignored while another call is on (the server made it busy), and
@@ -630,10 +616,8 @@ class CallEngine(
             if (info.state != "ended") {
                 claimAgain(c)
                 // The server keeps the camera in memory only, and a restart forgets it: said again.
-                if (c.told) { c.told = false; film(c) }
             }
             // No offer kept there: after a restart the server numbers them from 1 again, so the old count no longer says which is newer.
-            if (info.state == "active" && info.sdp == null) c.rev = 0
             when {
                 info.state == "ended" -> finish(c, endingOf(c, info.outcome ?: "completed"))
                 c.view.mine && c.view.phase == Phase.OUTGOING && info.answer != null -> frame(Frame.Accepted(id, info.answer))

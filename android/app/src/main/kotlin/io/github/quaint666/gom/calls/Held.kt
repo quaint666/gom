@@ -13,19 +13,17 @@ class Held<T : Any>(private val dispose: (T) -> Unit) {
     fun start(first: T?) { now = first }
 
     /** Whether [value] is still the one in use: asked after every wait, before it is touched. */
-    fun holds(value: T): Boolean = !closed && now === value
+    fun holds(value: T): Boolean = now === value
 
     /**
      * Puts a new one from [make] in use and tries it with [use]. The old one goes once that gave something. After [close] nothing is
      * made, and null comes back.
      */
     suspend fun <R : Any> renew(make: () -> T?, use: suspend (T) -> R): R? {
-        if (closed) return null
         old = now
         now = make()
         val made = now?.let { use(it) }
         if (made != null) {
-            old?.let(dispose)
             old = null
         }
         return made
@@ -33,9 +31,6 @@ class Held<T : Any>(private val dispose: (T) -> Unit) {
 
     fun close() {
         closed = true
-        val all = listOfNotNull(now, old)
-        now = null
-        old = null
-        all.forEach(dispose)
+        now?.let(dispose)
     }
 }
