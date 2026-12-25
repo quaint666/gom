@@ -289,6 +289,19 @@ a message, a reaction, a key step or a handover leaves their public keys behind,
 write before the pages can give it keys. From then the server refuses there readable words, stickers, reactions (taking one away is
 still allowed), edits, readable files and copies.
 
+**A group's keys on the server (2026-12-26; no client makes them yet).** A step says who it is for (`people`); the server cannot read
+the signed list inside the group, so it holds what the step's maker says. It takes a group's step only from a member the step before
+listed (anyone for the first). A device in the keys may list any current members and their devices; a device joining by itself (one not
+in them) lists the same people and no device but those already there and its own. No step holds more than
+`Encryption__DevicesPerPerson` (5) devices in use of one person. Commit, welcome and group information are at most 1 MiB each.
+The keys are out of date, and a send is refused, from a removed or retired device in them, someone listed no longer being a member, or
+anyone coming or going since the last step; a device or person missing from them blocks nothing. A member is given the steps and
+welcomes made after they joined. Each of their devices is marked `wanted`: in use, its session used within
+`Encryption__UnusedDeviceDays` (30), at most 5 a person, those in the keys first and then the latest used; a key package is given only
+for a wanted device not yet in the keys. `stepAt` is when the newest step was made, for the refresh after 7 days. A sealed message's
+mentions and "@all" travel beside it, and its notification offers no Reply. Handing earlier keys over, former members' public keys,
+pages of key data and starting a stuck group again are not built yet.
+
 **Sealed files (server built 2026-12-26; no client seals one yet).** An upload says `sealed=true` and its kind, and is streamed to disk:
 no name, type, shape or length is kept, and the size may be the kind's limit plus one 16-byte tag for each 64 KiB begun. A sealed
 picture or video takes one sealed small version, stored unread. A sealed message names its sealed uploads, and its sealed words may be

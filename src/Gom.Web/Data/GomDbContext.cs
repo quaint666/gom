@@ -129,6 +129,8 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
             e.ToTable("chat_keys", t => t.HasCheckConstraint("ck_chat_keys_values", "suite > 0 AND number > 0 AND length(group_info) > 0"));
             e.HasKey(x => x.ConversationId);
             e.Property(x => x.ConversationId).ValueGeneratedNever();
+            e.Property(x => x.People).HasDefaultValueSql("'{}'");
+            e.Property(x => x.Renew).HasDefaultValue(false);
             e.HasOne<Conversation>().WithMany().HasForeignKey(x => x.ConversationId).OnDelete(DeleteBehavior.Cascade);
         });
 
@@ -372,6 +374,7 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
             });
             // Zero for everyone who was here before each column existed: the database says so, not only the C# default.
             e.Property(x => x.JoinedSeq).HasDefaultValue(0L);
+            e.Property(x => x.JoinedKey).HasDefaultValue(0);
             e.Property(x => x.ClearedSeq).HasDefaultValue(0L);
             e.Property(x => x.DeliveredSeq).HasDefaultValue(0L);
             e.Property(x => x.PinOrder).HasDefaultValue(0);

@@ -31,12 +31,7 @@ public class EncryptionGroupTests(EncryptionAppFixture app) : IClassFixture<Encr
         return (a, b, group, (await AppFixture.Json(sent)).GetProperty("id").GetGuid());
     }
 
-    private async Task GiveKeys(Guid group, Keyed maker)
-    {
-        await using var db = app.Db.NewContext();
-        db.ChatKeys.Add(new ChatKeys { ConversationId = group, Suite = 7, Number = 1, GroupInfo = [1], Devices = [maker.Device] });
-        await db.SaveChangesAsync(Ct);
-    }
+    private Task GiveKeys(Guid group, Keyed maker) => Is(maker.Step(app, group, 1, [maker.Device], people: [maker.User.Id]), HttpStatusCode.NoContent);
 
     private async Task<long> Numbered(Guid chat)
     {
