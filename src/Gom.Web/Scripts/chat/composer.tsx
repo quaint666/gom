@@ -19,6 +19,8 @@ const MIC_AFTER_SEND_MS = 500;
 export interface ComposerContext {
   me(): User | null;
   openId(): string | null;
+  /** An encrypted conversation: no files, no voice, no edits. */
+  sealedOnly(conversation: string): boolean;
   thread(conversation: string): Thread;
   /** A member's name, as a mention of them is written. */
   memberName(conversation: string, userId: string): string | undefined;
@@ -109,7 +111,7 @@ export function createComposer(page: Page, chat: ComposerContext) {
     // Up in an empty field, on a keyboard: change the last thing you wrote.
     if (e.key === 'ArrowUp' && !e.shiftKey && !deps.coarsePointer()) {
       const t = chat.thread(id);
-      const last = t.draft === '' && t.editing === null ? [...t.messages].reverse().find((m) => !m.notice && m.sender.id === chat.me()?.id) : undefined;
+      const last = t.draft === '' && t.editing === null && !chat.sealedOnly(id) ? [...t.messages].reverse().find((m) => !m.notice && m.sender.id === chat.me()?.id) : undefined;
       if (last !== undefined && last.deleted !== true && !last.sticker && last.body !== '') { e.preventDefault(); startEdit(last); }
       return;
     }
@@ -202,7 +204,7 @@ export function createComposer(page: Page, chat: ComposerContext) {
         {tray.view(t)}
         {recording !== null && recording.conversation === id ? voice.bar(recording) : (
           <form key="composer" class="composer" onSubmit={(e) => { e.preventDefault(); holdMic(); void send(id); }}>
-            {t.editing === null ? (
+            {t.editing === null && !chat.sealedOnly(id) ? (
               <>
                 <button class="ib attach" type="button" data-plus="" aria-label={say.chat.plus} aria-haspopup="menu" aria-expanded={attachOpen.value ? 'true' : 'false'}
                   onMouseDown={keepFocus} onClick={() => { picker.close(); attachOpen.value = !attachOpen.value; }}>{icons.plus()}</button>
@@ -226,7 +228,7 @@ export function createComposer(page: Page, chat: ComposerContext) {
                 onFocus={() => { if (picker.isOpen()) { picker.close(); } }} />
               {t.editing === null ? picker.button() : null}
             </div>
-            {voice.offered(t) ? <button key="voice" class="send" type="button" data-voice="" aria-label={say.chat.recordVoice} onClick={() => { picker.close(); if (micHeld === null) void voice.start(id); }}>{icons.mic()}</button>
+            {voice.offered(t) && !chat.sealedOnly(id) ? <button key="voice" class="send" type="button" data-voice="" aria-label={say.chat.recordVoice} onClick={() => { picker.close(); if (micHeld === null) void voice.start(id); }}>{icons.mic()}</button>
               : <button key="send" class="send" type="submit" aria-label={say.chat.send} onMouseDown={keepFocus} disabled={t.tray.some((i) => i.state !== 'done')}>{icons.send()}</button>}
           </form>)}
         {t.editing === null ? picker.panel(id) : null}

@@ -158,7 +158,7 @@ public static class MessageActions
     /// message shows that it was edited. The old words are not kept. Writing the same words again changes nothing.
     /// </summary>
     private static async Task<IResult> Edit(Guid id, Guid messageId, EditRequest request, HttpContext http, GomDbContext db, TimeProvider clock,
-        SendLimiter limiter, LiveDelivery live, Push.PushQueue push, IOptions<ChatOptions> options, CancellationToken ct)
+        SendLimiter limiter, LiveDelivery live, Push.PushQueue push, IOptions<ChatOptions> options, IOptions<Keys.EncryptionOptions> encryption, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
         var access = await Access.Of(db, id, me, ct);
@@ -170,7 +170,7 @@ public static class MessageActions
         if (Announcements.PostRefusal(access.Kind, http.User) is { } refusal) return Error(StatusCodes.Status403Forbidden, refusal);
         if (found.Sticker is not null) return Error(StatusCodes.Status400BadRequest, "not_editable");   // a sticker has no words to change
         // No edits in an encrypted chat, of an older readable message either: the new words would reach the server.
-        if (await Keys.ChatKeyEndpoints.Encrypted(db, id, ct)) return Error(StatusCodes.Status400BadRequest, "not_editable");
+        if (await Keys.ChatKeyEndpoints.Encrypted(db, encryption.Value, id, ct)) return Error(StatusCodes.Status400BadRequest, "not_editable");
         var (body, problem) = MessageEndpoints.Clean(request.Body, options.Value.MaxChars);
         if (body is null) return Error(StatusCodes.Status400BadRequest, problem!);
         if (access.Kind == ConversationKind.Direct && !await Friendships.StillFriends(db, id, me, ct)) return Error(StatusCodes.Status403Forbidden, "not_friends");

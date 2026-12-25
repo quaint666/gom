@@ -254,6 +254,13 @@ class PushTest {
             Notice.parse("""{"title":"Gom","body":"Tin nhắn mới","url":"/c/$c","tag":"$c","sender":null,"text":null,"seq":7}"""))
     }
 
+    // Requirement: E2E-53
+    @Test
+    fun aNotificationOfAnEncryptedChatOffersNoReply() {
+        val notice = Notice.parse("""{"title":"Mẹ","body":"Tin nhắn mới","url":"/c/1","tag":"1","noReply":true}""")
+        assertEquals(true, notice?.noReply)
+    }
+
     // Requirement: NOT-9
     @Test fun ids_are_checked_before_they_go_into_an_address() {
         assertTrue(Push.isId("0f8fad5b-d9cb-469f-a165-70867728950e"))

@@ -167,6 +167,7 @@ export const vi = {
     invalidKeyData: 'Khóa mã hóa gửi lên không hợp lệ.',
     linkGone: 'Mã này đã hết hạn hoặc đã được dùng. Hãy tạo mã mới trên thiết bị kia.',
     keysStale: 'Khóa của trò chuyện vừa đổi. Hãy thử lại.',
+    chatBlocked: 'Chưa gửi: một khóa hoặc thiết bị trong trò chuyện này không được xác nhận.',
     chatEncrypted: 'Trò chuyện này được mã hóa: chưa gửi được thứ này ở đây.',
     stepTaken: 'Thiết bị khác vừa làm trước. Hãy thử lại.',
     keysExist: 'Tài khoản này đã có khóa mã hóa. Hãy nhập khóa khôi phục.',
@@ -838,6 +839,8 @@ export const vi = {
     noPushService: 'Trình duyệt này không có dịch vụ thông báo đẩy, nên Gom không gửi thông báo đến đây được. Một số trình duyệt dựa trên Chromium (như Helium) đã bỏ dịch vụ này; Chrome, Edge và Firefox đều nhận được.',
   },
   chat: {
+    cannotOpen: 'Không mở được tin này trên thiết bị này.',
+    keyChanged: (name: string) => `Khóa mã hóa của ${name} đã thay đổi.`,
     // the list
     noMessagesYet: 'Chưa có tin nhắn',
     sentSticker: 'Đã gửi một nhãn dán',
