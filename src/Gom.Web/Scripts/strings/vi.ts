@@ -1041,6 +1041,8 @@ export const vi = {
     pinned: 'Tin đã ghim',
     pinCount: (n: number) => `${n} tin`,
     // forwarding
+    forwardReadableQ: 'Chuyển tiếp ra ngoài mã hóa?',
+    forwardReadable: (n: number) => `${n === 1 ? 'Cuộc' : 'Các cuộc'} trò chuyện đó không mã hóa: máy chủ sẽ đọc được.`,
     forwardMax: (n: number) => `Chọn tối đa ${n} cuộc trò chuyện mỗi lần.`,
     forwardNote: 'Lời nhắn kèm theo',
     forwardNotePlaceholder: 'Nhập lời nhắn (không bắt buộc)',

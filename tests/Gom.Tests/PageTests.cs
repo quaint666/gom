@@ -166,6 +166,8 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
         Assert.Equal(30, l.GetProperty("keepEndedDays").GetInt32());
         Assert.Equal(400, l.GetProperty("deviceDays").GetInt32());
         Assert.Equal(365, l.GetProperty("signInCountDays").GetInt32());
+        Assert.Equal(5, l.GetProperty("reportBefore").GetInt32());
+        Assert.Equal(180, l.GetProperty("reportKeepDays").GetInt32());
     }
 
     /// <summary>The privacy policy names who runs this Gom: from the configuration only (the repository is public), escaped.</summary>
