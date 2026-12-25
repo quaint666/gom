@@ -17,8 +17,8 @@ public static class MessageEndpoints
     public sealed record SendRequest(string? ClientId, string? Body, Guid? ReplyTo = null, List<Guid>? Attachments = null, string? Sticker = null, List<Guid>? Mentions = null, bool NoMentions = false, SealedRequest? Sealed = null);
     /// <summary>An encrypted message: the key number it was sealed under, and the sealed words and signature, base64.</summary>
     public sealed record SealedRequest(int KeyNumber, string? Ciphertext, string? Signature);
-    /// <summary>The longest sealed message: <see cref="MaxUnits"/> as UTF-8, and what is wrapped around them.</summary>
-    private const int MaxSealedBytes = MaxUnits * 3 + 1024;
+    /// <summary>The longest sealed message: <see cref="MaxUnits"/> as UTF-8, what is wrapped around them, and what each file adds.</summary>
+    private static int MaxSealedBytes(int files) => MaxUnits * 3 + 1024 + SealedUploads.MessageBytesPerFile * files;
     private const int SignatureBytes = 64;
     /// <summary>The hard stop in UTF-16 units (the column size). A single "character" can be an endless run of combining marks, so counting characters alone is not enough.</summary>
     /// <summary>The longest message in UTF-16 units: the check before the real count, and the column's length.</summary>
@@ -70,10 +70,10 @@ public static class MessageEndpoints
         byte[]? ciphertext = null, signature = null;
         if (request.Sealed is { } sealedSend)
         {
-            ciphertext = Keys.KeyEndpoints.Bytes(sealedSend.Ciphertext, 1, MaxSealedBytes);
+            ciphertext = Keys.KeyEndpoints.Bytes(sealedSend.Ciphertext, 1, MaxSealedBytes(Math.Max(1, uploads.Value.MaxPerMessage)));
             signature = Keys.KeyEndpoints.Bytes(sealedSend.Signature, SignatureBytes);
             if (!encryption.Value.Enabled || ciphertext is null || signature is null || !string.IsNullOrEmpty(request.Body) || request.Sticker is not null
-                || request.Attachments is { Count: > 0 } || request.Mentions is { Count: > 0 })
+                || request.Mentions is { Count: > 0 })
                 return Error(StatusCodes.Status400BadRequest, "invalid_message");
         }
 
@@ -86,8 +86,9 @@ public static class MessageEndpoints
         if (attached.Count > Math.Max(1, uploads.Value.MaxPerMessage)) return Error(StatusCodes.Status400BadRequest, "too_many_attachments");
         var (body, problem) = ciphertext is not null || ((attached.Count > 0 || request.Sticker is not null) && string.IsNullOrWhiteSpace(request.Body)) ? ("", null) : Clean(request.Body, options.Value.MaxChars);
         if (body is null) return Error(StatusCodes.Status400BadRequest, problem!);
-        // Only your own uploads to this conversation that no message has taken yet.
-        if (attached.Count > 0 && await db.Attachments.CountAsync(a => attached.Contains(a.Id) && a.ConversationId == id && a.UploaderId == me && a.MessageId == null, ct) != attached.Count)
+        // Only your own uploads to this conversation that no message has taken yet; sealed ones for an encrypted message and no other.
+        var sealedFiles = ciphertext is not null;
+        if (attached.Count > 0 && await db.Attachments.CountAsync(a => attached.Contains(a.Id) && a.ConversationId == id && a.UploaderId == me && a.MessageId == null && a.Sealed == sealedFiles, ct) != attached.Count)
             return Error(StatusCodes.Status400BadRequest, "invalid_attachment");
 
         // An answer must point at a message of this conversation that this person can see and that is still there.

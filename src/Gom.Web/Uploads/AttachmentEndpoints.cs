@@ -21,6 +21,12 @@ public static class AttachmentEndpoints
     /// </summary>
     public sealed record MediaItem(AttachmentDto Attachment, Guid MessageId, long Seq, DateTimeOffset CreatedAt, PersonDto Sender, string Body);
 
+    /// <summary>
+    /// An encrypted message that pictures or files in the list belong to: their keys and names are sealed inside it, so a device
+    /// needs all of it to open them. Once for each message, however many it carries.
+    /// </summary>
+    public sealed record MediaMessage(Guid Id, Guid ClientId, SealedDto Sealed);
+
     /// <summary>How many messages' worth of pictures (or files) one page of the media list holds.</summary>
     private const int MediaPage = 24;
 
@@ -81,7 +87,10 @@ public static class AttachmentEndpoints
             }
         }
         var rows = await visible.Where(x => page.Contains(x.Seq)).OrderByDescending(x => x.Seq).ThenBy(x => x.Attachment.Position).ThenBy(x => x.Attachment.CreatedAt).ToListAsync(ct);
-        return Results.Ok(new { items = rows.Select(r => new MediaItem(AttachmentDto.From(r.Attachment), r.Attachment.MessageId!.Value, r.Seq, r.CreatedAt, new PersonDto(r.SenderId, r.DisplayName), r.Body)), hasMore });
+        var encrypted = rows.Where(r => r.Attachment.Sealed).Select(r => r.Attachment.MessageId!.Value).Distinct().ToList();
+        var messages = encrypted.Count == 0 ? null : (await db.Messages.AsNoTracking().Where(m => encrypted.Contains(m.Id) && m.Ciphertext != null).ToListAsync(ct))
+            .Select(m => new MediaMessage(m.Id, m.ClientId, SealedDto.From(m.KeyNumber, m.DeviceId, m.Ciphertext, m.Signature, m.ReplyToId)!));
+        return Results.Ok(new { items = rows.Select(r => new MediaItem(AttachmentDto.From(r.Attachment), r.Attachment.MessageId!.Value, r.Seq, r.CreatedAt, new PersonDto(r.SenderId, r.DisplayName), r.Body)), hasMore, messages });
     }
 
     /// <summary>
@@ -112,6 +121,8 @@ public static class AttachmentEndpoints
         // Only what is in a message this person may fetch: "not yours to see" and "not there" look the same.
         var source = await db.Attachments.AsNoTracking().SingleOrDefaultAsync(x => x.Id == from, ct);
         if (source is null || source.MessageId is null || source.RemovedAt is not null || source.Kind is not (AttachmentKind.Image or AttachmentKind.File or AttachmentKind.Video) || !await MayFetch(db, source, me, ct)) return Results.NotFound();
+        // A sealed one opens only with what its own message holds: a device passing it on seals it again and uploads that.
+        if (source.Sealed) return Error(StatusCodes.Status400BadRequest, "invalid_attachment");
         if (await OverDaily(db, me, source.Size, options.Value, clock, ct)) return Error(StatusCodes.Status429TooManyRequests, "daily_upload_limit");
 
         var copy = new Attachment
@@ -152,7 +163,8 @@ public static class AttachmentEndpoints
             || await db.Messages.AnyAsync(m => m.Id == messageId && m.Seq > access.SeesAfter && !db.Hides.Any(h => h.UserId == me && h.MessageId == m.Id), ct);
     }
 
-    private static async Task<IResult> Upload(Guid id, string? name, HttpContext http, GomDbContext db, TimeProvider clock, IBlobStore store,
+    /// <param name="sealed">Sealed on the sender's device (<see cref="SealedUploads"/>), with its <paramref name="kind"/> and no name.</param>
+    private static async Task<IResult> Upload(Guid id, string? name, bool? @sealed, string? kind, HttpContext http, GomDbContext db, TimeProvider clock, IBlobStore store,
         IOptions<UploadOptions> options, UploadLimiter limiter, ImageLimiter images, UploadMemory memory, IOptions<Keys.EncryptionOptions> encryption, CancellationToken ct)
     {
         var o = options.Value;
@@ -163,8 +175,10 @@ public static class AttachmentEndpoints
         if (Announcements.PostRefusal(access.Kind, http.User) is { } refusal) return Error(StatusCodes.Status403Forbidden, refusal);
         if (access.Kind == ConversationKind.Direct && !await Friendships.StillFriends(db, id, me, ct)) return Error(StatusCodes.Status403Forbidden, "not_friends");
 
-        // Until a file can be encrypted on the device, none goes into an encrypted chat.
-        if (await Keys.ChatKeyEndpoints.Encrypted(db, encryption.Value, id, ct)) return Error(StatusCodes.Status409Conflict, "chat_encrypted");
+        // An encrypted chat takes only sealed uploads, and no other chat takes one.
+        var encrypted = await Keys.ChatKeyEndpoints.Encrypted(db, encryption.Value, id, ct);
+        if (encrypted && @sealed != true) return Error(StatusCodes.Status409Conflict, "chat_encrypted");
+        if (!encrypted && @sealed == true) return Error(StatusCodes.Status400BadRequest, "invalid_attachment");
 
         var slow = limiter.TryTake(me);
         if (slow is not null)
@@ -175,6 +189,8 @@ public static class AttachmentEndpoints
 
         // Already at the day's limit: turned away before a byte is read. Whether this upload fits is known once it is made smaller.
         if (await OverDaily(db, me, 1, o, clock, ct)) return Error(StatusCodes.Status429TooManyRequests, "daily_upload_limit");
+
+        if (encrypted) return await SealedUploads.Upload(id, me, kind, http, db, clock, store, o, ct);
 
         // Turned away before a byte is read when the size is announced, and cut off while reading when it is not.
         var most = Math.Max(o.MaxVideoBytes, Math.Max(o.MaxFileBytes, o.MaxImageBytes));
@@ -294,7 +310,7 @@ public static class AttachmentEndpoints
     /// Keeps the upload's row if it fits in the person's day, counted with them locked, so uploads finishing together cannot all fit
     /// into the same room. False when it does not fit; its files are then the caller's to delete.
     /// </summary>
-    private static async Task<bool> SaveWithinDaily(GomDbContext db, Attachment attachment, UploadOptions o, TimeProvider clock, CancellationToken ct)
+    internal static async Task<bool> SaveWithinDaily(GomDbContext db, Attachment attachment, UploadOptions o, TimeProvider clock, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await Locks.Person(db, attachment.UploaderId, ct);
@@ -359,19 +375,22 @@ public static class AttachmentEndpoints
     /// It is made into a small WebP like any picture's small version; sent again, it replaces the first.
     /// </summary>
     private static async Task<IResult> Poster(Guid id, HttpContext http, GomDbContext db, IBlobStore store, IOptions<UploadOptions> options,
-        UploadLimiter limiter, ImageLimiter images, UploadMemory memory, CancellationToken ct)
+        UploadLimiter limiter, ImageLimiter images, UploadMemory memory, TimeProvider clock, CancellationToken ct)
     {
         var o = options.Value;
         var me = GomClaims.User(http.User);
+        var upload = await db.Attachments.AsNoTracking().SingleOrDefaultAsync(a => a.Id == id, ct);
+        var mine = upload is not null && upload.UploaderId == me && upload.MessageId is null && upload.RemovedAt is null;
+        // A sealed one is kept as it is, and has a small version for a picture too.
+        if (mine && upload!.Sealed)
+            return upload.Kind == AttachmentKind.File ? Results.NotFound() : await SealedUploads.Poster(upload, http, db, store, o, clock, ct);
         // Decoded in the one picture slot like any photo, so it is slowed like any upload (MED-5).
         if (limiter.TryTake(me) is { } wait)
         {
             http.Response.Headers.RetryAfter = ((int)Math.Ceiling(wait.TotalSeconds)).ToString();
             return Error(StatusCodes.Status429TooManyRequests, "too_many_uploads");
         }
-        var video = await db.Attachments.AsNoTracking().SingleOrDefaultAsync(a => a.Id == id, ct);
-        if (video is null || video.UploaderId != me || video.Kind != AttachmentKind.Video || video.MessageId is not null || video.RemovedAt is not null)
-            return Results.NotFound();
+        if (!mine || upload!.Kind != AttachmentKind.Video) return Results.NotFound();
 
         if (http.Request.ContentLength > o.MaxPosterBytes) return Error(StatusCodes.Status413PayloadTooLarge, "too_large");
         http.Features.Get<IHttpMaxRequestBodySizeFeature>()?.MaxRequestBodySize = o.MaxPosterBytes;
@@ -420,11 +439,12 @@ public static class AttachmentEndpoints
         if (picture || video)
         {
             http.Response.Headers.CacheControl = "private, max-age=86400";
-            return Results.Stream(stream, thumb ? "image/webp" : a.ContentType, entityTag: new Microsoft.Net.Http.Headers.EntityTagHeaderValue($"\"{id}{(thumb ? "t" : "")}\""), enableRangeProcessing: true);
+            return Results.Stream(stream, thumb && !a.Sealed ? "image/webp" : a.ContentType, entityTag: new Microsoft.Net.Http.Headers.EntityTagHeaderValue($"\"{id}{(thumb ? "t" : "")}\""), enableRangeProcessing: true);
         }
         // Sound asked for to play (?play=true): its own type, not as a download, a piece at a time so the page can skip about. Otherwise,
         // sound or not, a file is a download.
         if (play && AttachmentDto.IsAudio(a)) return Results.Stream(stream, a.ContentType, enableRangeProcessing: true);
-        return Results.Stream(stream, AttachmentDto.IsAudio(a) ? "application/octet-stream" : a.ContentType, fileDownloadName: a.Name, enableRangeProcessing: true);
+        // A sealed file has no name here (the server was told none), and is a download all the same.
+        return Results.Stream(stream, AttachmentDto.IsAudio(a) ? "application/octet-stream" : a.ContentType, fileDownloadName: a.Sealed ? a.Id.ToString() : a.Name, enableRangeProcessing: true);
     }
 }
