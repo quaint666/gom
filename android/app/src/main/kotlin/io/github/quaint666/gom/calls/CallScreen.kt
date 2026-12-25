@@ -417,7 +417,7 @@ private fun Anonymous(c: Palette, short: Boolean) {
 /** The other person's picture, as Zalo shows it; their initial until it has come, or when they have none (CallPictures). */
 @Composable
 internal fun Avatar(name: String, avatar: String?, c: Palette, short: Boolean, size: Dp = if (short) 72.dp else 120.dp) {
-    val picture by produceState<ImageBitmap?>(null, avatar) { value = avatar?.let { CallPictures.load(GomApp.origins.origin, it) } }
+    val picture by produceState<ImageBitmap?>(null, avatar) { value = avatar?.let { CallPictures.load(GomApp.http, it) } }
     Box(Modifier.size(size).clip(CircleShape).background(c.tint), contentAlignment = Alignment.Center) {
         val shown = picture
         if (shown != null) Image(shown, contentDescription = null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
