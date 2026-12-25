@@ -16,6 +16,7 @@ on:
       - "src/Gom.Web/Scripts/theme.ts"
       - "src/Gom.Web/Scripts/emoji-data.ts"
       - "src/Gom.Web/Scripts/stickers.ts"
+      - "src/Gom.Web/Scripts/strings/**"
   push:
     branches: [main]
     paths:
@@ -29,6 +30,7 @@ on:
       - "src/Gom.Web/Scripts/theme.ts"
       - "src/Gom.Web/Scripts/emoji-data.ts"
       - "src/Gom.Web/Scripts/stickers.ts"
+      - "src/Gom.Web/Scripts/strings/**"
 
 permissions:
   contents: read
