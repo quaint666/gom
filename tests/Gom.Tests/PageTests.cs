@@ -310,7 +310,8 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
         Assert.Contains("script-src 'self'", csp);
         Assert.Contains("frame-ancestors 'none'", csp);
         Assert.Contains("base-uri 'none'", csp);
-        Assert.Contains("media-src 'self';", csp);   // videos play from this site only, never from a blob or another site
+        Assert.Contains("img-src 'self' data: blob:;", csp);
+        Assert.Contains("media-src 'self' blob:;", csp);   // videos play from this site, or from what the page itself opened (blob:), never another site
         Assert.DoesNotContain("unsafe", csp);
         Assert.Equal("nosniff", response.Headers.GetValues("X-Content-Type-Options").Single());
         Assert.Equal("no-referrer", response.Headers.GetValues("Referrer-Policy").Single());

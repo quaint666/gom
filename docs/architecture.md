@@ -224,9 +224,9 @@ What each part is for, and the file that shows it:
   request path. Section 5.3 follows one.
 - **Encryption's keys** (`Keys/`, off unless `Encryption__Enabled`; `encryption.md`). Its tables: `account_keys` (the public half
   of each person's account key), `devices` (each browser or app that holds the keys, its certificate and its session) and
-  `key_backups` (what a new device needs, sealed on the person's own devices; the server cannot open it). `content_keys` holds each chat's content keys as add-only sealed rows per person, generation, chat and key number (`ContentKeyEndpoints.cs`); `retired_account_keys` and `devices.retired_at` keep what a start-over or a replacement replaced, so old signatures can still be checked. `ReplaceEndpoints.cs` replaces a person's keys and password for a lost or stolen device in one transaction (`encryption.md` §6); the page's side is `Scripts/e2e/replace.ts`. `chat_keys` and `key_steps` hold each one-to-one chat's MLS steps in one order (`ChatKeyEndpoints.cs`). A step names the key packages it could not use (`unusable`), which the server drops. From a chat's first step the server takes only ciphertext there (`messages.ciphertext`, `key_number`, `device_id`, `signature`), no files and no edits; `EncryptionSwitchStartup` keeps the setting on once one is stored. On the page `Scripts/e2e/` (its own file, `e2e.js`, with the MLS library) seals and opens (files by `blob.ts`, their keys and names by `box.ts`, inside the message); `devices.key_package` and `key_steps.welcome` let a device be added while it is away. `account_keys.encryption_key` (certified by the account key) and the add-only `key_handovers` carry earlier keys to a friend who set up later (`HandoverEndpoints.cs`, `Scripts/e2e/handover.ts`). The safety number and the verified mark are the session's (`Scripts/e2e/safety.ts`), drawn by `Scripts/chat/safety.tsx`. `kept_pins` holds the pins and marks each person's devices share, sealed under the backup key (`PinEndpoints.cs`, `Scripts/e2e/pins.ts`). Search in an encrypted chat is `Scripts/e2e/search.ts`, over the ordinary history requests. The server checks sizes and
+  `key_backups` (what a new device needs, sealed on the person's own devices; the server cannot open it). `content_keys` holds each chat's content keys as add-only sealed rows per person, generation, chat and key number (`ContentKeyEndpoints.cs`); `retired_account_keys` and `devices.retired_at` keep what a start-over or a replacement replaced, so old signatures can still be checked. `ReplaceEndpoints.cs` replaces a person's keys and password for a lost or stolen device in one transaction (`encryption.md` §6); the page's side is `Scripts/e2e/replace.ts`. `chat_keys` and `key_steps` hold each one-to-one chat's MLS steps in one order (`ChatKeyEndpoints.cs`). A step names the key packages it could not use (`unusable`), which the server drops. With encryption on the server takes only ciphertext in a one-to-one chat (`messages.ciphertext`, `key_number`, `device_id`, `signature`), no edits, and only files sealed on the sender's device (`attachments.sealed`, `Uploads/SealedUploads.cs`, section 7.25); `EncryptionSwitchStartup` keeps the setting on once one is stored. On the page `Scripts/e2e/` (its own file, `e2e.js`, with the MLS library) seals and opens (files by `blob.ts`, their keys and names by `box.ts`, inside the message); `devices.key_package` and `key_steps.welcome` let a device be added while it is away. `account_keys.encryption_key` (certified by the account key) and the add-only `key_handovers` carry earlier keys to a friend who set up later (`HandoverEndpoints.cs`, `Scripts/e2e/handover.ts`). The safety number and the verified mark are the session's (`Scripts/e2e/safety.ts`), drawn by `Scripts/chat/safety.tsx`. `kept_pins` holds the pins and marks each person's devices share, sealed under the backup key (`PinEndpoints.cs`, `Scripts/e2e/pins.ts`). Search in an encrypted chat is `Scripts/e2e/search.ts`, over the ordinary history requests. The server checks sizes and
   whose they are, never signatures. Every write holds the person's lock and looks at the session again. Ending a session removes its
-  device; deleting an account removes all three. No message is encrypted yet. Section 5.5 follows the keys.
+  device; deleting an account removes all three. Section 5.5 follows the keys.
 - **Calls** (`Chat/Call*.cs`, `Chat/Turn.cs`, `Push/CallPusher.cs`). Section 5.4 follows one. Video: the server decides when a
   call may carry a picture and passes on each camera going on or off (`Chat/CallVideo.cs`); the page films and shows
   (`Scripts/calls/video.ts`), and so does the app (`calls/WebRtcMedia.kt`, `calls/CallScreen.kt`). Screen sharing: a second video
@@ -329,10 +329,14 @@ and `chat.ts` (E2E-44 to E2E-46), from the people and pinned keys the caller pas
 are not judged, as ts-mls does not. The saved state holds private keys; sealing it for the disk is the app's work, not yet built.
 `rust/tests/web-vectors.json` holds what the web's code made, which the library must still read and match.
 
-**The native app's core** (`android/core/`, a Gradle module the app does not use yet). `GomHttp` is the client: the server's own
-`Origin`, the app's release (`Gom-App-Version`) and a user agent that names the Android app, the two cookies, a renewed or removed
-cookie taken from the answer, and no redirect followed. `CookieStore` keeps only those two cookies, sealed with AES-GCM under a key
-in Android Keystore, in the folder that is never backed up (SEC-29). `CarryOver` is the first start after the web-view app
+**How the app asks Gom** (`android/net/`, a module of its own so that the released app needs no Node). `GomHttp` is the client:
+the server's own `Origin`, the app's release (`Gom-App-Version`, and `?app=` on a socket) and a user agent that names the Android
+app, the cookies of a `SessionCookies`, a renewed or removed cookie taken from the answer, and no redirect followed. The released
+app's calls, notifications, downloads and shares go through it with the web view's jar as that source (`WebViewCookies`), so the
+carry-over below, which deletes the jar, does not leave them without a sign-in: a native app gives them `CookieStore` instead.
+
+**The native app's core** (`android/core/`, a Gradle module the app does not use yet). `CookieStore` keeps only Gom's two cookies,
+sealed with AES-GCM under a key in Android Keystore, in the folder that is never backed up (SEC-29). `CarryOver` is the first start after the web-view app
 (ACC-35): it reads the web view's cookies, stores them and asks `GET /api/me`. Gom's answer deletes the web view's cookies and
 site data; no answer, or one that is not Gom's, deletes nothing and a later start tries again; a refused session leads to sign-in,
 and only one the person ended also deletes what the web view held, its keys with it (ACC-31).
@@ -342,7 +346,7 @@ socket's `Frame`s ignore a field they do not know, pass over a frame they do not
 tests decode every release folder of `tests/contract/`. Once the server's lowest release is above the app's, or a request is
 answered `app_update_required`, `GomHttp` sends only `GET /api/client` and the sign-out (PLT-38), and `UpdateGate` puts
 `UpdateScreen` in place of everything: Compose without Material, its words (`:shared`) in the account's language (ACC-14) and its
-colours in the account's pair. Nothing calls these yet; the app's screens and socket will.
+colours in the account's pair. Nothing calls the core yet; the app's screens and socket will.
 
 **The shared Kotlin** (`android/shared/`, a Gradle module the released app does not use yet; the core does). A native app has no page to take words, colours
 and lists from, so the build writes them as Kotlin from the pages' own sources: `src/Gom.Web/kotlin/` reads `Styles/00-tokens.css`
@@ -898,6 +902,17 @@ release, the AUR package built from the deb, and a build from source for anythin
 computers, and the app is the same pages in one window. An `apt` and `dnf` repository on GitHub Pages, signed with a key kept as a secret of an Actions environment that asks the owner (H, 2026-12-17), brings updates through the system's own
 update (`docs/desktop.md`); the AUR upload waits for AUR registration to reopen. Costs: about 89 MB a
 package and 268 MB installed (`docs/desktop.md`).
+
+### 7.25 A sealed file is bytes to the server
+Chosen (H, 2026-12-25): in an encrypted chat the sender's device prepares, strips and encrypts each file and its small version, and the
+server streams the bytes to disk. It is told the kind (picture, video or file), which limits, the storage page and trims go by, and it
+keeps no name, type, shape or length (`ContentType` is `application/octet-stream`, the name empty). The size bound is the kind's limit
+plus 16 bytes for each 64 KiB begun (`SealedUploads.Most`), one rule for every kind. The small version is kept unread, once, and its
+bytes are added to the upload's size, so a flood of them still meets the day's limit. An encrypted message takes only sealed uploads and
+any other message none; a sealed one is not copied, since its key is inside its own message. The media list answers with the encrypted
+messages its sealed files belong to, each once (`messages`), rather than repeating one on every file. The content policy lets a page show
+and play what it opened itself (`blob:`). Costs: the server cannot check what a file is, that it was stripped, or its pixels; a sealed
+moving picture's own lower limit is the sender's to keep.
 
 ## 8. What this design does not give
 
