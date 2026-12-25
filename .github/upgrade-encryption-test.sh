@@ -8,7 +8,7 @@
 set -euo pipefail
 . "$(dirname "$0")/upgrade-lib.sh"
 
-# The build from before encrypted messages (docs/releases.md, "cannot be put back"): while production is this one, what the
+# The build from before encrypted messages (docs/releases.md, the build that cannot be put back): while production is this one, what the
 # rollback breaks is checked as written there. Any later build must keep reading and refuse the switch turned off.
 BEFORE_ENCRYPTED_MESSAGES=f34314071a8a
 database=upgrade_e2e
