@@ -1,7 +1,8 @@
+import com.android.build.api.variant.HostTestBuilder
 import javax.inject.Inject
 
-// What the app will share with the pages, as Kotlin written by the build from their own sources (src/Gom.Web/kotlin): the colours
-// and the fixed lists. Needs Node and `npm ci` in src/Gom.Web. The app does not use it yet, so building the app needs neither.
+// What the app will share with the pages, as Kotlin written by the build from their own sources (src/Gom.Web/kotlin): the colours,
+// the fixed lists and the words. Needs Node and `npm ci` in src/Gom.Web. The app does not use it yet, so building the app needs neither.
 plugins {
     alias(libs.plugins.android.library)
 }
@@ -32,10 +33,14 @@ kotlin {
     }
 }
 
-/** The generator. It reads the pages' sources itself, so Gradle always runs it. */
+/** The generator: `main`, what the module compiles, or `test`, what its unit tests run. It reads the pages' sources itself, so Gradle
+ * always runs it. Each is a task of its own, so that each has a folder of its own. */
 abstract class GenerateKotlin @Inject constructor(private val exec: ExecOperations) : DefaultTask() {
     @get:Internal
     abstract val web: DirectoryProperty
+
+    @get:Input
+    abstract val kind: Property<String>
 
     @get:OutputDirectory
     abstract val out: DirectoryProperty
@@ -48,18 +53,23 @@ abstract class GenerateKotlin @Inject constructor(private val exec: ExecOperatio
     fun generate() {
         exec.exec {
             workingDir = web.get().asFile
-            commandLine("node", "kotlin/generate.mjs", out.get().asFile.path)
+            commandLine("node", "kotlin/generate.mjs", kind.get(), out.get().asFile.path)
         }
     }
 }
 
-val generateKotlin = tasks.register<GenerateKotlin>("generateKotlin") {
+fun generator(name: String, of: String) = tasks.register<GenerateKotlin>(name) {
     web = rootProject.layout.projectDirectory.dir("../src/Gom.Web")
+    kind = of
 }
+
+val generateKotlin = generator("generateKotlin", "main")
+val generateKotlinTests = generator("generateKotlinTests", "test")
 
 androidComponents {
     onVariants { variant ->
         variant.sources.java?.addGeneratedSourceDirectory(generateKotlin, GenerateKotlin::out)
+        variant.hostTests[HostTestBuilder.UNIT_TEST_TYPE]?.sources?.java?.addGeneratedSourceDirectory(generateKotlinTests, GenerateKotlin::out)
     }
 }
 

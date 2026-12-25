@@ -329,12 +329,19 @@ and `chat.ts` (E2E-44 to E2E-46), from the people and pinned keys the caller pas
 are not judged, as ts-mls does not. The saved state holds private keys; sealing it for the disk is the app's work, not yet built.
 `rust/tests/web-vectors.json` holds what the web's code made, which the library must still read and match.
 
-**The shared Kotlin** (`android/shared/`, a Gradle module the app does not use yet). A native app has no page to take colours and
-lists from, so the build writes them as Kotlin from the pages' own sources: `src/Gom.Web/kotlin/` reads `Styles/00-tokens.css`
+**The shared Kotlin** (`android/shared/`, a Gradle module the app does not use yet). A native app has no page to take words, colours
+and lists from, so the build writes them as Kotlin from the pages' own sources: `src/Gom.Web/kotlin/` reads `Styles/00-tokens.css`
 (every colour in light, dark and pure black, and which dark ones the depth slider mixes) and the modules that hold the colour pairs,
 backgrounds, emoji and stickers. Nothing generated is committed. It reads only the forms the stylesheet uses; anything else stops
 the build. `Tone.kt` works out a colour at run time, as the browser does. Limits and whatever the server's configuration decides are
 never generated: a client asks the server.
+
+The words come from `strings/vi.ts` and `en.ts`, read as a TypeScript syntax tree: an interface `Words` with an object for each
+language (the account's language, not the phone's, chooses, so they are not Android resources). A text is a value and a function is
+a function. A function may be only one expression: a text or template, a parameter, `?:`, `??`, `===`, `<`, `>`, `+` and `/` of
+numbers, a helper of the same file, `String()` and `.trim()`. Anything else stops the build, so a new form is taught to the
+generator before it can reach the app. The build also runs the TypeScript with sample arguments and writes Kotlin unit tests that
+expect the same outputs.
 
 A native app's requests are those of any client: it sends the server's own `Origin` and holds the two cookies, and the Origin
 check has no exemption for it (`tests/Gom.Tests/AppRequestTests.cs`). Its web view shows the public pages with no bridge, so the
