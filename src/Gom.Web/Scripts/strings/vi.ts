@@ -114,6 +114,7 @@ export const vi = {
     /** The Kotlin app's own screen (PLT-38); no page shows it. */
     note: 'Bản Gom này đã cũ. Cập nhật từ Google Play để dùng tiếp. Tin chưa gửi vẫn được giữ.',
     webViewNote: 'Bản Gom này đã cũ. Cập nhật từ Google Play để dùng tiếp. Tin chưa gửi và chữ đang soạn trong bản này sẽ mất.',
+    linuxNote: 'Bản Gom này đã cũ. Cập nhật bằng trình cập nhật phần mềm của máy tính để dùng tiếp. Tin chưa gửi và chữ đang soạn được giữ.',
     update: 'Cập nhật',
   },
   common: {
@@ -276,6 +277,7 @@ export const vi = {
     invalidPalette: 'Gom chưa có màu này.',
     invalidPattern: 'Gom chưa có hình nền này.',
     updateRequired: 'Gom vừa được cập nhật. Tải lại trang để dùng tiếp.',
+    appUpdateRequired: 'Bản Gom này đã cũ. Cập nhật để dùng tiếp.',
     tooManyAttachments: (max: number) => `Mỗi tin nhắn có tối đa ${max} tệp.`,
     cannotTakeCalls: 'Người này đang không mở Gom nên chưa nhận được cuộc gọi. Hãy thử lại sau.',
     inCall: 'Bạn đang trong một cuộc gọi khác.',

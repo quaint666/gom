@@ -477,6 +477,9 @@ Where: `Chat/Live/SocketEndpoint.cs`, `Connection.cs`, `LiveDelivery.cs`, `Conne
   only its page can stop it: it compares the release in the app's `hello` with `minApp` from `data-limits` and shows the update
   screen instead of Gom (`Scripts/appupdate.tsx`), with a link to the Google Play page of `AppLinks:AndroidPackage`. It waits
   at most 2 s for the `hello` before it opens Gom anyway.
+- **Pages the Linux app carries** (`Scripts/bundled.ts`): the same scripts, marked `data-bundled`. They register no service
+  worker, watch for no new version and send no page version; they do the server's signed-out redirect themselves; and a refusal as
+  too old shows the update screen (`appupdate.tsx`) with a link to the package page. A browser's page is unchanged.
 - **What an app may rely on** (`tests/contract/`): for each app release still served, what it sends and what it was answered.
   A test sends those requests again and fails when a recorded field is gone, is null or has another type. It covers what the
   recorded conversation touches: an address the app starts to use is added there.

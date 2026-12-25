@@ -123,6 +123,7 @@ export function errorText(failure: Failure): string {
     case 'invalid_palette': return say.errors.invalidPalette;
     case 'invalid_pattern': return say.errors.invalidPattern;
     case 'update_required': return say.errors.updateRequired;
+    case 'app_update_required': return say.errors.appUpdateRequired;
     case 'invalid_endpoint': return say.errors.invalidEndpoint;
     case 'invalid_keys': return say.errors.invalidKeys;
     case 'cannot_take_calls': return say.errors.cannotTakeCalls;

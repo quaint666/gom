@@ -2,7 +2,8 @@ import { useState } from 'preact/hooks';
 import type { Api, Failure, User } from './api.js';
 import type { AppPusher } from './app.js';
 import { say } from './say.js';
-import { forgetTyped, unsentCount } from './typed.js';
+import { linuxAppPage } from './pkgsite.js';
+import { forgetTyped, typedOwners, unsentCount } from './typed.js';
 import { useBusy } from './view/hooks.js';
 import * as icons from './view/icons.js';
 import { mountView } from './view/mount.js';
@@ -23,6 +24,11 @@ export interface UpdateScreenDeps {
   appPackage: string;
   forgetKeys(userId: string): Promise<void>;
   go(path: string): void;
+  /**
+   * The Linux app's own pages (PLT-45) instead: the source address its package page is found from, and how everyone's keys are
+   * forgotten, for the server will not say who is signed in to an app it no longer serves.
+   */
+  linux?: { source: string; forgetEveryKey(): Promise<void> };
 }
 
 /** Three numbers, as the server reads them (AppReleases.cs). */
@@ -50,16 +56,16 @@ export function openUnlessTooOld(app: AppPusher | undefined, lowest: string, ope
 }
 
 /** Everything else on the page goes; there is nothing to close or dismiss. */
-function showUpdateScreen(deps: UpdateScreenDeps): void {
+export function showUpdateScreen(deps: UpdateScreenDeps): void {
   const host = document.createElement('div');
   document.body.replaceChildren(host);
   mountView(host, <UpdateScreen {...deps} />);
 }
 
-function UpdateScreen({ api, appPackage, forgetKeys, go }: UpdateScreenDeps) {
+function UpdateScreen({ api, appPackage, forgetKeys, go, linux }: UpdateScreenDeps) {
   const [error, setError] = useState<Failure | null>(null);
   /** Who is signing out, while asked about the unsent messages that would be lost (ACC-27). */
-  const [asked, setAsked] = useState<{ who: User; count: number } | null>(null);
+  const [asked, setAsked] = useState<{ who: User | null; count: number } | null>(null);
   const { busy, start, stop } = useBusy();
 
   async function signOut(who: User | null): Promise<void> {
@@ -68,26 +74,31 @@ function UpdateScreen({ api, appPackage, forgetKeys, go }: UpdateScreenDeps) {
     stop();
     if (!result.ok && result.error !== 'unauthorized') { setError(result); return; }
     if (who !== null) { forgetTyped(who.gomId); await forgetKeys(who.id); }
+    else if (linux !== undefined) { for (const gomId of typedOwners()) forgetTyped(gomId); await linux.forgetEveryKey(); }
     go('/sign-in');
   }
 
   async function askSignOut(): Promise<void> {
     setError(null);
     const me = await api.me();
-    if (!me.ok && me.error !== 'unauthorized') { setError(me); return; }
+    if (!me.ok && me.error !== 'unauthorized' && !(linux !== undefined && me.error === 'app_update_required')) { setError(me); return; }
     const who = me.ok ? me.data : null;
-    const count = who === null ? 0 : unsentCount(who.gomId);
-    if (who !== null && count > 0) setAsked({ who, count }); else await signOut(who);
+    const owners = who !== null ? [who.gomId] : linux !== undefined ? typedOwners() : [];
+    const count = owners.reduce((sum, gomId) => sum + unsentCount(gomId), 0);
+    if (count > 0) setAsked({ who, count }); else await signOut(who);
   }
+
+  const get = linux !== undefined ? linuxAppPage(linux.source)
+    : appPackage === '' ? '' : `https://play.google.com/store/apps/details?id=${encodeURIComponent(appPackage)}`;
 
   return (
     <div class="page door" data-app-update="">
       <Gate /><Brand />
       <div class="big-icon">{icons.download()}</div>
       <h1>{say.appUpdate.title}</h1>
-      <p class="lead">{say.appUpdate.webViewNote}</p>
+      <p class="lead">{linux === undefined ? say.appUpdate.webViewNote : say.appUpdate.linuxNote}</p>
       <ErrorBox failure={error} />
-      {appPackage === '' ? null : <a class="btn" data-app-update-get="" href={`https://play.google.com/store/apps/details?id=${encodeURIComponent(appPackage)}`}>{say.appUpdate.update}</a>}
+      {get === '' ? null : <a class="btn" data-app-update-get="" href={get}>{say.appUpdate.update}</a>}
       {asked === null
         ? <button class="btn secondary" type="button" data-app-update-signout="" disabled={busy} onClick={() => void askSignOut()}>{say.common.signOut}</button>
         : <UnsentAsk count={asked.count} busy={busy} onYes={() => void signOut(asked.who)} onNo={() => setAsked(null)} />}
