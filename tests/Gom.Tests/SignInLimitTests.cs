@@ -320,11 +320,11 @@ public class SignInLimitTests(AppFixture app) : IClassFixture<AppFixture>
         await using var db = app.Db.NewContext();
         await EndedCleaner.RunOnce(db, app.Clock.Now, 30, CancellationToken.None);
 
-        Assert.False(await db.SignInCounts.AnyAsync(c => c.GomId == "someone_invented"));
-        Assert.False(await db.SignInCounts.AnyAsync(c => c.Device.StartsWith("session:")));
-        Assert.False(await db.KnownDevices.AnyAsync(d => d.UserId == user.Id));
-        Assert.True(await db.SignInCounts.AnyAsync(c => c.GomId == user.GomId && c.Device == ""));
-        Assert.True(await db.SignInCounts.AnyAsync(c => c.GomId == "closed_nobody"));   // as a real one is: the two cannot be told apart
+        Assert.False(await db.SignInCounts.AnyAsync(c => c.GomId == "someone_invented", TestContext.Current.CancellationToken));
+        Assert.False(await db.SignInCounts.AnyAsync(c => c.Device.StartsWith("session:"), TestContext.Current.CancellationToken));
+        Assert.False(await db.KnownDevices.AnyAsync(d => d.UserId == user.Id, TestContext.Current.CancellationToken));
+        Assert.True(await db.SignInCounts.AnyAsync(c => c.GomId == user.GomId && c.Device == "", TestContext.Current.CancellationToken));
+        Assert.True(await db.SignInCounts.AnyAsync(c => c.GomId == "closed_nobody", TestContext.Current.CancellationToken));   // as a real one is: the two cannot be told apart
     }
 
     [Fact]
@@ -445,7 +445,7 @@ public class SignInLimitTests(AppFixture app) : IClassFixture<AppFixture>
         }
         await using var db = app.Db.NewContext();
 
-        Assert.Equal(app.Clock.Now, await db.KnownDevices.Where(d => d.UserId == user.Id).Select(d => d.LastSeenAt).SingleAsync());
+        Assert.Equal(app.Clock.Now, await db.KnownDevices.Where(d => d.UserId == user.Id).Select(d => d.LastSeenAt).SingleAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -471,8 +471,8 @@ public class SignInLimitTests(AppFixture app) : IClassFixture<AppFixture>
 
         Assert.Equal(HttpStatusCode.NoContent, deleted.Status);
         await using var db = app.Db.NewContext();
-        Assert.False(await db.KnownDevices.AnyAsync(d => d.UserId == user.Id));
-        Assert.False(await db.SignInCounts.AnyAsync(c => c.GomId == user.GomId));
+        Assert.False(await db.KnownDevices.AnyAsync(d => d.UserId == user.Id, TestContext.Current.CancellationToken));
+        Assert.False(await db.SignInCounts.AnyAsync(c => c.GomId == user.GomId, TestContext.Current.CancellationToken));
     }
 
     [Fact]

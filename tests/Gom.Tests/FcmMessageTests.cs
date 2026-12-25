@@ -122,7 +122,7 @@ public class FcmMessageTests(CallFixture app) : IClassFixture<CallFixture>
         Guid channel;
         await using (var db = app.Db.NewContext())
         {
-            await Gom.Web.Chat.Announcements.EnsureAsync(db, app.Clock, default);
+            await Gom.Web.Chat.Announcements.EnsureAsync(db, app.Clock, TestContext.Current.CancellationToken);
             channel = await db.Conversations.Where(c => c.Kind == ConversationKind.Announce).Select(c => c.Id).SingleAsync(TestContext.Current.CancellationToken);
         }
         using (var r = await app.Call(HttpMethod.Put, $"/api/conversations/{channel}/mute", new { muted = true }, muted)) Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);

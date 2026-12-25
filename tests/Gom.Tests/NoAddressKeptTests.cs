@@ -24,13 +24,13 @@ public class NoAddressKeptTests(AppFixture app) : IClassFixture<AppFixture>
             Assert.Equal(HttpStatusCode.NoContent, wrote.StatusCode);
 
         await using var db = app.Db.NewContext();
-        var tables = await db.Database.SqlQuery<string>($"SELECT table_name AS \"Value\" FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'").ToListAsync();
+        var tables = await db.Database.SqlQuery<string>($"SELECT table_name AS \"Value\" FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'").ToListAsync(TestContext.Current.CancellationToken);
         foreach (var table in tables)
         {
             await using var connection = new NpgsqlConnection(app.Db.ConnectionString);
-            await connection.OpenAsync();
+            await connection.OpenAsync(TestContext.Current.CancellationToken);
             await using var command = new NpgsqlCommand($"SELECT count(*) FROM \"{table}\" t WHERE row_to_json(t)::text LIKE '%{address}%'", connection);
-            var found = (long)(await command.ExecuteScalarAsync())!;
+            var found = (long)(await command.ExecuteScalarAsync(TestContext.Current.CancellationToken))!;
             Assert.True(found == 0, table);
         }
     }
