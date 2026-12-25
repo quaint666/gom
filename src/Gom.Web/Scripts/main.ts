@@ -21,6 +21,7 @@ import { say } from './say.js';
 import { createKeyStore } from './keys/store.js';
 import { takesCallsHere } from './calls/here.js';
 import { appPort, createAppPusher, type AppPusher } from './app.js';
+import { openUnlessTooOld } from './appupdate.js';
 import { createDesktop, desktopPort } from './desktop.js';
 import { createCalls, type Calls, type PeerLike } from './calls/call.js';
 import type { FloatingWindows } from './calls/float.js';
@@ -315,32 +316,40 @@ const mountSettingsHere = (el: HTMLElement): void => {
   mountSettings(el, api, go, installer, pusher, { path: () => location.pathname, push: (path) => history.pushState(null, '', path), replace: (path) => history.replaceState(null, '', path), onPop: (callback) => addEventListener('popstate', callback) }, { version: document.body.dataset['version'] || null, appVersion: () => appPusher?.appVersion() ?? desktop?.appVersion() ?? null, source: document.body.dataset['source'] ?? '', ...(desktop !== undefined && document.body.dataset['source'] ? { releases: linuxAppPage(document.body.dataset['source']) } : {}), reload: () => { void reloadFresh(); } }, browserCanCall, desktop, encryption, (el2, changed) => void legal().then((l) => l.mountReports(el2, api, changed)));
 };
 
-if (root && SHELL_PAGES.includes(document.body.dataset['page'] ?? '')) {
-  shell = createShell({
-    root, start: viewOf(location.pathname), title: pageTitle,
-    still: () => matchMedia('(prefers-reduced-motion: reduce)').matches,
-    mount: { chats: mountHome, contacts: (el) => mountFriends(el, api, go, location.origin), settings: mountSettingsHere },
-  });
-} else if (root) {
-  switch (document.body.dataset['page']) {
-    case 'signin':
-      mountSignIn(root, api, (path) => location.replace(path), new URLSearchParams(location.search).get('next'));   // signed in, the sign-in page is not an entry to go back to
-      // A device signed out from elsewhere lands here without having asked anything: it asks now, to hear whether to wipe its keys.
-      if (encryption !== undefined) void api.me();
-      break;
-    case 'join': mountJoin(root, api, go, token); break;
-    case 'welcome': mountWelcome(root, api, go, new URLSearchParams(location.search).get('group'), document.body.dataset['source'] ?? '', desktopHere === undefined && helpDevice(port !== undefined) === 'linux'); break;
-    case 'signup': mountSignUp(root, api, go); break;
-    case 'reset': mountReset(root, api, go, token); break;
-    case 'add': mountAdd(root, api, go, token); break;
-    case 'newgroup': mountNewGroup(root, api, go, new URLSearchParams(location.search).get('with')); break;
-    case 'privacy': void legal().then((l) => l.mountPrivacy(root, document.body.dataset['operator'] ?? '', api, document.body.dataset['source'] ?? '', { proxy: document.body.dataset['proxy'] ?? '', backupDays: document.body.dataset['backupDays'] ?? '' })); break;
-    case 'terms': void legal().then((l) => l.mountTerms(root, document.body.dataset['operator'] ?? '')); break;
-    case 'deleteaccount': void legal().then((l) => l.mountDeleteAccount(root)); break;
-    case 'help': mountHelp(root, helpDevice(port !== undefined), document.body.dataset['source'] ?? ''); break;
-    case 'whatsnew': mountWhatsNew(root); break;
+/** Draws this page. */
+const open = (): void => {
+  if (root && SHELL_PAGES.includes(document.body.dataset['page'] ?? '')) {
+    shell = createShell({
+      root, start: viewOf(location.pathname), title: pageTitle,
+      still: () => matchMedia('(prefers-reduced-motion: reduce)').matches,
+      mount: { chats: mountHome, contacts: (el) => mountFriends(el, api, go, location.origin), settings: mountSettingsHere },
+    });
+  } else if (root) {
+    switch (document.body.dataset['page']) {
+      case 'signin':
+        mountSignIn(root, api, (path) => location.replace(path), new URLSearchParams(location.search).get('next'));   // signed in, the sign-in page is not an entry to go back to
+        // A device signed out from elsewhere lands here without having asked anything: it asks now, to hear whether to wipe its keys.
+        if (encryption !== undefined) void api.me();
+        break;
+      case 'join': mountJoin(root, api, go, token); break;
+      case 'welcome': mountWelcome(root, api, go, new URLSearchParams(location.search).get('group'), document.body.dataset['source'] ?? '', desktopHere === undefined && helpDevice(port !== undefined) === 'linux'); break;
+      case 'signup': mountSignUp(root, api, go); break;
+      case 'reset': mountReset(root, api, go, token); break;
+      case 'add': mountAdd(root, api, go, token); break;
+      case 'newgroup': mountNewGroup(root, api, go, new URLSearchParams(location.search).get('with')); break;
+      case 'privacy': void legal().then((l) => l.mountPrivacy(root, document.body.dataset['operator'] ?? '', api, document.body.dataset['source'] ?? '', { proxy: document.body.dataset['proxy'] ?? '', backupDays: document.body.dataset['backupDays'] ?? '' })); break;
+      case 'terms': void legal().then((l) => l.mountTerms(root, document.body.dataset['operator'] ?? '')); break;
+      case 'deleteaccount': void legal().then((l) => l.mountDeleteAccount(root)); break;
+      case 'help': mountHelp(root, helpDevice(port !== undefined), document.body.dataset['source'] ?? ''); break;
+      case 'whatsnew': mountWhatsNew(root); break;
+    }
   }
-}
+};
+// Inside an Android app too old for this server, the update screen is shown instead (PLT-39).
+openUnlessTooOld(appPusher, limits().minApp, open, {
+  api, appPackage: document.body.dataset['appPackage'] ?? '', go: (path) => location.assign(path),
+  forgetKeys: async (user) => { if (encryption !== undefined) await forgetKeys(encryption, user); },
+});
 
 // The app can be added to a home screen, and shows a "no connection" page instead of the browser's own. Browsers only allow this on https and on localhost.
 if ('serviceWorker' in navigator) {

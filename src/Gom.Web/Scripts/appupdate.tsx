@@ -1,0 +1,97 @@
+import { useState } from 'preact/hooks';
+import type { Api, Failure, User } from './api.js';
+import type { AppPusher } from './app.js';
+import { say } from './say.js';
+import { forgetTyped, unsentCount } from './typed.js';
+import { useBusy } from './view/hooks.js';
+import * as icons from './view/icons.js';
+import { mountView } from './view/mount.js';
+import { Brand, ErrorBox, Gate, LanguageChoice } from './view/ui.js';
+import { UnsentAsk } from './view/unsent.js';
+
+/**
+ * The page inside an Android app older than the lowest release the server serves (PLT-39): the app shows Gom in a web view and
+ * does not name its release on requests, so only its page can stop it. The release comes in the app's answer to the page's hello.
+ */
+
+/** How long Gom waits to hear the app's release before it opens anyway: an app that says nothing is let through (PLT-37). */
+export const HELLO_WAIT_MS = 2000;
+
+export interface UpdateScreenDeps {
+  api: Api;
+  /** The application id of the Android app that goes with this server (AppLinks:AndroidPackage), for its Google Play page; '' when not set. */
+  appPackage: string;
+  forgetKeys(userId: string): Promise<void>;
+  go(path: string): void;
+}
+
+/** Three numbers, as the server reads them (AppReleases.cs). */
+const RELEASE = /^([0-9]{1,9})\.([0-9]{1,9})\.([0-9]{1,9})$/;
+
+/** Whether `release` is a readable release older than `lowest`. */
+function older(release: string, lowest: string): boolean {
+  const [a, b] = [RELEASE.exec(release), RELEASE.exec(lowest)];
+  if (a === null || b === null) return false;
+  for (let i = 1; i <= 3; i++) if (Number(a[i]) !== Number(b[i])) return Number(a[i]) < Number(b[i]);
+  return false;
+}
+
+/** Opens Gom (`open`, once), or shows the update screen in its place; outside an app, opens at once. */
+export function openUnlessTooOld(app: AppPusher | undefined, lowest: string, open: () => void, deps: UpdateScreenDeps): void {
+  if (app === undefined) { open(); return; }
+  let decided = false;
+  const decide = (): void => { if (!decided) { decided = true; open(); } };
+  app.onHello((release) => {
+    if (!older(release, lowest)) { decide(); return; }
+    decided = true;
+    showUpdateScreen(deps);
+  });
+  setTimeout(decide, HELLO_WAIT_MS);
+}
+
+/** Everything else on the page goes; there is nothing to close or dismiss. */
+function showUpdateScreen(deps: UpdateScreenDeps): void {
+  const host = document.createElement('div');
+  document.body.replaceChildren(host);
+  mountView(host, <UpdateScreen {...deps} />);
+}
+
+function UpdateScreen({ api, appPackage, forgetKeys, go }: UpdateScreenDeps) {
+  const [error, setError] = useState<Failure | null>(null);
+  /** Who is signing out, while asked about the unsent messages that would be lost (ACC-27). */
+  const [asked, setAsked] = useState<{ who: User; count: number } | null>(null);
+  const { busy, start, stop } = useBusy();
+
+  async function signOut(who: User | null): Promise<void> {
+    if (!start()) return;
+    const result = await api.signOut();
+    stop();
+    if (!result.ok && result.error !== 'unauthorized') { setError(result); return; }
+    if (who !== null) { forgetTyped(who.gomId); await forgetKeys(who.id); }
+    go('/sign-in');
+  }
+
+  async function askSignOut(): Promise<void> {
+    setError(null);
+    const me = await api.me();
+    if (!me.ok && me.error !== 'unauthorized') { setError(me); return; }
+    const who = me.ok ? me.data : null;
+    const count = who === null ? 0 : unsentCount(who.gomId);
+    if (who !== null && count > 0) setAsked({ who, count }); else await signOut(who);
+  }
+
+  return (
+    <div class="page door" data-app-update="">
+      <Gate /><Brand />
+      <div class="big-icon">{icons.download()}</div>
+      <h1>{say.appUpdate.title}</h1>
+      <p class="lead">{say.appUpdate.webViewNote}</p>
+      <ErrorBox failure={error} />
+      {appPackage === '' ? null : <a class="btn" data-app-update-get="" href={`https://play.google.com/store/apps/details?id=${encodeURIComponent(appPackage)}`}>{say.appUpdate.update}</a>}
+      {asked === null
+        ? <button class="btn secondary" type="button" data-app-update-signout="" disabled={busy} onClick={() => void askSignOut()}>{say.common.signOut}</button>
+        : <UnsentAsk count={asked.count} busy={busy} onYes={() => void signOut(asked.who)} onNo={() => setAsked(null)} />}
+      <div class="door-foot"><LanguageChoice /></div>
+    </div>
+  );
+}

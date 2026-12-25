@@ -34,12 +34,12 @@ public static class SocketEndpoint
     /// Maps /ws. A socket is asked for with GET over HTTP/1.1 and with CONNECT over HTTP/2 (RFC 8441), so both are taken.
     /// <paramref name="version"/> is the pages' version (<see cref="Assets.Version"/>), told to each connection when it is ready.
     /// </summary>
-    public static void MapSocket(this IEndpointRouteBuilder app, string? version) =>
+    public static void MapSocket(this IEndpointRouteBuilder app, string? version, AppReleases releases) =>
         app.MapMethods("/ws", [HttpMethods.Get, HttpMethods.Connect], (HttpContext http, ConnectionRegistry registry, IServiceScopeFactory scopes, IOptions<ChatOptions> options,
-            TimeProvider clock, ILoggerFactory loggers, LiveDelivery live) => Handle(http, registry, scopes, options, clock, loggers, live, version)).RequireAuthorization();
+            TimeProvider clock, ILoggerFactory loggers, LiveDelivery live) => Handle(http, registry, scopes, options, clock, loggers, live, version, releases)).RequireAuthorization();
 
     private static async Task<IResult> Handle(HttpContext http, ConnectionRegistry registry, IServiceScopeFactory scopes,
-        IOptions<ChatOptions> options, TimeProvider clock, ILoggerFactory loggers, LiveDelivery live, string? version)
+        IOptions<ChatOptions> options, TimeProvider clock, ILoggerFactory loggers, LiveDelivery live, string? version, AppReleases releases)
     {
         if (!http.WebSockets.IsWebSocketRequest) return Results.BadRequest(new { error = "websocket_required" });
 
@@ -53,6 +53,12 @@ public static class SocketEndpoint
             return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
         }
         using var _ = socket;
+        // An app older than the lowest release served (PLT-37): the same code as a page too old, with a reason of its own.
+        if (releases.TooOld(http.Request.Query["app"]))
+        {
+            await socket.CloseOutputAsync((WebSocketCloseStatus)4426, AppReleases.Refusal, CancellationToken.None);
+            return Results.Empty;
+        }
         // A page too old for this server: 4426 tells it to stop trying and reload (a refused upgrade would only be retried).
         if (Pages.TooOld(http.Request.Query["page"]))
         {

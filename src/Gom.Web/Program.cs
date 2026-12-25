@@ -66,6 +66,7 @@ builder.Services.AddDbContext<GomDbContext>(options => options.UseNpgsql(connect
 
 builder.Services.Configure<AuthOptions>(builder.Configuration.GetSection("Auth"));
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton(new AppReleases(AppReleases.LowestServed));
 builder.Services.Configure<ChatOptions>(builder.Configuration.GetSection("Chat"));
 builder.Services.AddSingleton<ConnectionRegistry>();
 builder.Services.AddSingleton<LiveDelivery>();
@@ -248,6 +249,18 @@ app.Use(async (http, next) =>
         http.Response.Headers.Location = "/";
     }
 });
+var releases = app.Services.GetRequiredService<AppReleases>();
+// An Android app older than the lowest release served is refused (AppReleases); the socket checks its own.
+app.Use(async (http, next) =>
+{
+    if (http.Request.Path.StartsWithSegments("/api") && !AppReleases.AlwaysAnswered(http.Request) && releases.TooOld(http.Request.Headers[AppReleases.Header]))
+    {
+        http.Response.StatusCode = StatusCodes.Status409Conflict;
+        await http.Response.WriteAsJsonAsync(new { error = AppReleases.Refusal });
+        return;
+    }
+    await next(http);
+});
 // A page too old for this server (Pages.PageVersion) is told to reload instead of being answered; the socket checks its own.
 app.Use(async (http, next) =>
 {
@@ -297,7 +310,7 @@ app.MapReceipts();
 app.MapPush();
 // The fingerprinted names of the files pages load; the page script's fingerprint is the version the socket tells each page.
 var fingerprints = Assets.Load(app.Environment.WebRootFileProvider, app.Logger);
-app.MapSocket(Assets.Version(fingerprints));
+app.MapSocket(Assets.Version(fingerprints), releases);
 
 // Every page is one shell with its title, script and limits filled in (see Pages), made once at start-up.
 string shell;
@@ -308,12 +321,14 @@ var limits = Pages.Limits(
     app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<Gom.Web.Auth.AuthOptions>>().Value,
     app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<ContactOptions>>().Value,
     app.Services.GetRequiredService<IOptions<Gom.Web.Keys.EncryptionOptions>>().Value.Enabled,
-    app.Services.GetRequiredService<IOptions<ReportOptions>>().Value);
+    app.Services.GetRequiredService<IOptions<ReportOptions>>().Value,
+    releases.Lowest);
 var site = app.Configuration.GetSection("Site").Get<SiteOptions>() ?? new SiteOptions();
-app.MapClient(limits, site, app.Environment.WebRootFileProvider);
+var appPackage = app.Services.GetRequiredService<IOptions<AppLinksOptions>>().Value.AndroidPackage;
+app.MapClient(limits, site, releases, app.Environment.WebRootFileProvider);
 foreach (var page in Pages.All)
 {
-    var html = Assets.Apply(Pages.Render(shell, page, limits, site), fingerprints);
+    var html = Assets.Apply(Pages.Render(shell, page, limits, site, appPackage), fingerprints);
     // Chats, Contacts and Settings are for someone signed in: without a session the sign-in page comes at once (with the way back), rather than
     // the empty shell for a moment until the page's first request is refused.
     if (Pages.NeedsSignIn(page)) app.MapMethods(page.Route, ["GET", "HEAD"], (HttpContext http) => http.User.Identity?.IsAuthenticated == true

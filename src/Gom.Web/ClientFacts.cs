@@ -11,20 +11,17 @@ namespace Gom.Web;
 /// </summary>
 public static class ClientFacts
 {
-    /// <summary>The lowest Android app release this code serves. It states what the code can still answer, so it is not a setting.</summary>
-    public const string LowestApp = "0.0.0";
-
     /// <summary>The terms gate's words, written by the web build from the pages' own (build.mjs).</summary>
     private const string TermsWordsFile = "terms-words.json";
 
-    public static void MapClient(this IEndpointRouteBuilder app, string limits, SiteOptions site, IFileProvider webRoot)
+    public static void MapClient(this IEndpointRouteBuilder app, string limits, SiteOptions site, AppReleases releases, IFileProvider webRoot)
     {
         using var words = webRoot.GetFileInfo(TermsWordsFile).CreateReadStream();
         var said = JsonSerializer.Deserialize<JsonElement>(words);
         var answer = JsonSerializer.Serialize(new
         {
             release = Pages.Release,
-            minApp = LowestApp,
+            minApp = releases.Lowest,
             source = site.Source(),
             // The same text as every page's data-limits, so the two cannot differ.
             limits = JsonSerializer.Deserialize<JsonElement>(limits),

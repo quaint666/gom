@@ -135,6 +135,8 @@ export interface AppPusher extends Pusher {
   shares: { onShare(callback: (share: AppShare) => void): void; ready(): void; done(): void };
   /** Calls made by the app: the page's call buttons ask it, and offer a call only once the app has said it takes them. */
   calls: Calls;
+  /** Called with the app's version each time it says hello, at once when it already has. */
+  onHello(callback: (release: string) => void): void;
   /** The app's own version ("1.1.0"), once it has said hello; Settings shows it beside the server's. */
   appVersion(): string | null;
   /** Whether this app gives the page its camera; false for one from before that. */
@@ -154,6 +156,7 @@ export function createAppPusher(port: AppPort, w: Window & typeof globalThis = w
   const registered: Array<(s: DeviceSubscription) => void> = [];
   const images: Array<(f: File) => void> = [];
   const shared: Array<(s: AppShare) => void> = [];
+  const greeted: Array<(release: string) => void> = [];
   const device = (id: string): DeviceSubscription => ({ app: id, ...(hello?.video === true ? { video: true } : {}), ...(hello?.screen === true ? { screen: true } : {}) });
   const tell = (id: string): void => { for (const r of registered) r(device(id)); };
   const send = (m: object): void => { try { port.postMessage(JSON.stringify(m)); } catch { /* the app is going away */ } };
@@ -164,6 +167,7 @@ export function createAppPusher(port: AppPort, w: Window & typeof globalThis = w
     if (m.t === 'hello') {
       hello = m;
       fid = m.fid;
+      for (const g of greeted) g(m.app);
       if (fid) tell(fid);
     } else if (m.t === 'fid') {
       fid = m.fid;
@@ -188,6 +192,10 @@ export function createAppPusher(port: AppPort, w: Window & typeof globalThis = w
     support: () => (hello === null || hello.push ? 'ok' : 'unsupported'),
     permission: () => hello?.permission ?? 'default',
     appVersion: () => hello?.app ?? null,
+    onHello(callback) {
+      greeted.push(callback);
+      if (hello !== null) callback(hello.app);
+    },
     scans: () => hello?.scan === true,
     async subscribe() {
       const answer = await new Promise<FromApp | null>((resolve) => {

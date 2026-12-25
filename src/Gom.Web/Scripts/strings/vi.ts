@@ -102,6 +102,11 @@ export const vi = {
     transfer: 'Tôi đồng ý để dữ liệu của tôi được lưu và xử lý ngoài Việt Nam, bởi những dịch vụ Gom dùng (xem chính sách quyền riêng tư).',
     read: 'Đọc Điều khoản sử dụng',
   },
+  appUpdate: {
+    title: 'Hãy cập nhật Gom',
+    webViewNote: 'Bản Gom này đã cũ. Cập nhật từ Google Play để dùng tiếp. Tin chưa gửi và chữ đang soạn trong bản này sẽ mất.',
+    update: 'Cập nhật',
+  },
   common: {
     report: 'Báo cáo',
     backToSettings: 'Về Cài đặt',
