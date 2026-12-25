@@ -64,12 +64,12 @@ describe('moving out', () => {
 });
 
 describe('the information page closing on a phone', () => {
-  it('UX-5: slides out to the right, and goes at once on a wide screen', async () => {
+  it('UX-5: only fades, as it came in, and goes at once on a wide screen', async () => {
     media('(max-width: 1199.98px)');
     const page = animated();
     const done = vi.fn();
     leaveSheet(page.el, done);
-    expect(page.runs[0]!.frames[1]).toEqual({ transform: 'translateX(40%)', opacity: 0 });
+    expect(page.runs[0]!.frames).toEqual([{ opacity: 1 }, { opacity: 0 }]);
     await page.finish();
     expect(done).toHaveBeenCalledTimes(1);
     vi.restoreAllMocks(); media();
@@ -80,25 +80,35 @@ describe('the information page closing on a phone', () => {
 });
 
 describe('the information panel closing', () => {
-  it('UX-5: slides out to the right and fades on a wide screen, then closes', async () => {
+  /** The chat as it is with the panel beside the thread: three columns. */
+  const open = () => {
+    const chat = animated(); chat.el.className = 'chat';
+    chat.el.style.gridTemplateColumns = '360px 580px 340px';
+    const panel = document.createElement('aside'); chat.el.append(panel); document.body.append(chat.el);
+    return { chat, panel };
+  };
+
+  it('UX-5: goes out to the right on a wide screen, its column shrinking to nothing, then closes', async () => {
     media('(min-width: 1200px)');
-    const panel = animated();
+    const { chat, panel } = open();
     const done = vi.fn();
-    leaveInfo(panel.el, done);
-    expect(panel.runs[0]!.frames).toEqual([{ transform: 'none', opacity: 1 }, { transform: 'translateX(24px)', opacity: 0 }]);
-    expect(panel.runs[0]!.ms).toBe(160);
+    leaveInfo(panel, done);
+    expect(chat.runs[0]!.frames).toEqual([{ gridTemplateColumns: '360px 580px 340px' }, { gridTemplateColumns: '360px 920px 0px' }]);
+    expect(chat.runs[0]!.ms).toBe(180);
     expect(done).not.toHaveBeenCalled();
-    await panel.finish();
+    await chat.finish();
     expect(done).toHaveBeenCalledTimes(1);
+    chat.el.remove();
   });
 
   it('UX-5: closes at once where it is not a panel beside the conversation', () => {
     media();
-    const panel = animated();
+    const { chat, panel } = open();
     const done = vi.fn();
-    leaveInfo(panel.el, done);
-    expect(panel.runs).toHaveLength(0);
+    leaveInfo(panel, done);
+    expect(chat.runs).toHaveLength(0);
     expect(done).toHaveBeenCalledTimes(1);
+    chat.el.remove();
   });
 });
 

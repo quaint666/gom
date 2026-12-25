@@ -201,6 +201,25 @@ public class AuthLogTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "SEC-25")]
+    public async Task A_reset_that_turns_two_step_off_writes_that_too()
+    {
+        var (user, cookie) = await app.Member();
+        var (_, owner) = await app.Owner();
+        var key = Totp.NewKey();
+        using (await app.Call(Put, "/api/me/two-step", new { key = Totp.Base32(key), code = Totp.Code(key, Totp.StepAt(app.Clock.Now)), password = AppFixture.Password }, cookie)) { }
+
+        var lines = await Logged(async c =>
+        {
+            using var link = await AppFixture.Send(c, Post, $"/api/users/{user.GomId}/reset-link", new { turnOffTwoStep = true }, owner);
+            var token = (await AppFixture.Json(link)).GetProperty("token").GetString()!;
+            await Do(c, Post, $"/api/reset#{token}", new { password = NewPassword });
+        });
+
+        Assert.Contains($"two_step_off ok account={user.Id} factor=reset_link at={At}", lines);
+    }
+
+    [Fact]
     public async Task Turning_two_step_on_and_off_is_written()
     {
         var (user, cookie) = await app.Member();

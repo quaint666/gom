@@ -334,3 +334,25 @@ class NoticeLinesTest {
         assertEquals(listOf("b", "c"), lineIds(listOf("a", "b"), 1, "c"))
     }
 }
+
+class LaunchTest {
+    // no requirement: which intents load a page is the app's own matter
+    @Test fun the_launcher_icon_leaves_the_open_page_alone() {
+        assertFalse(loadsAgain(share = false, address = null))
+        assertTrue(loadsAgain(share = true, address = null))
+        assertTrue(loadsAgain(share = false, address = "https://gom.example/c/1"))
+    }
+}
+
+class FailedReplyTest {
+    // no requirement: no line says what becomes of a reply that could not be sent
+    @Test fun the_typed_words_stay_in_the_notification() {
+        val lines = mutableListOf<String>()
+        var restored = 0
+        afterFailedReply("on my way", "not sent", { lines += it; true }) { restored++ }
+        assertEquals(listOf("on my way (not sent)"), lines)
+        assertEquals(0, restored)
+        afterFailedReply("on my way", "not sent", { false }) { restored++ }
+        assertEquals(1, restored)
+    }
+}

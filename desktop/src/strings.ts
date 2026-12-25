@@ -24,6 +24,20 @@ export interface Strings {
   reportIssues: string;
   reportCancel: string;
   trayQuit: string;
+  menuEdit: string;
+  menuUndo: string;
+  menuRedo: string;
+  menuCut: string;
+  menuCopy: string;
+  menuPaste: string;
+  menuDelete: string;
+  menuSelectAll: string;
+  menuView: string;
+  menuReload: string;
+  menuActualSize: string;
+  menuZoomIn: string;
+  menuZoomOut: string;
+  menuFullScreen: string;
   setupTitle: string;
   setupLead: string;
   setupLabel: string;
@@ -72,6 +86,20 @@ export const STRINGS: Record<Language, Strings> = {
     reportIssues: 'Mở trang báo lỗi',
     reportCancel: 'Hủy',
     trayQuit: 'Thoát',
+    menuEdit: 'Sửa',
+    menuUndo: 'Hoàn tác',
+    menuRedo: 'Làm lại',
+    menuCut: 'Cắt',
+    menuCopy: 'Sao chép',
+    menuPaste: 'Dán',
+    menuDelete: 'Xóa',
+    menuSelectAll: 'Chọn tất cả',
+    menuView: 'Xem',
+    menuReload: 'Tải lại',
+    menuActualSize: 'Cỡ thật',
+    menuZoomIn: 'Phóng to',
+    menuZoomOut: 'Thu nhỏ',
+    menuFullScreen: 'Toàn màn hình',
     setupTitle: 'Gom · máy chủ',
     setupLead: 'Nhập địa chỉ máy chủ Gom của gia đình bạn.',
     setupLabel: 'Địa chỉ máy chủ',
@@ -117,6 +145,20 @@ export const STRINGS: Record<Language, Strings> = {
     reportIssues: 'Open the issues page',
     reportCancel: 'Cancel',
     trayQuit: 'Quit',
+    menuEdit: 'Edit',
+    menuUndo: 'Undo',
+    menuRedo: 'Redo',
+    menuCut: 'Cut',
+    menuCopy: 'Copy',
+    menuPaste: 'Paste',
+    menuDelete: 'Delete',
+    menuSelectAll: 'Select all',
+    menuView: 'View',
+    menuReload: 'Reload',
+    menuActualSize: 'Actual size',
+    menuZoomIn: 'Zoom in',
+    menuZoomOut: 'Zoom out',
+    menuFullScreen: 'Full screen',
     setupTitle: 'Gom · server',
     setupLead: 'Enter the address of your family\'s Gom server.',
     setupLabel: 'Server address',
