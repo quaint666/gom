@@ -90,6 +90,8 @@ publishes another at its next start.
 - Group state is saved only after the server has taken the step, under one Web Lock per chat.
 
 - The server orders MLS steps: exactly one is accepted for each step number. A message under an old key is refused.
+- A step is a commit. A device refuses a proposal sent on its own and keeps nothing of it: a library would hold it for that
+  device's next commit, which a device that never saw the proposal cannot follow (E2E-95).
 - A new **device** of a member is accepted when its certificate chains to the account key already known for that person.
 - A new **person** is added only by a member's device, after that member's own action, and every member sees a notice. An invite or a
   join approval cannot put someone into an encrypted group: they are added after they have set up.
