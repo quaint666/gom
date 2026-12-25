@@ -47,7 +47,8 @@ describe('pulling the list down', () => {
   it('PLT-24: reloads when let go far enough down (the finger moves twice the distance)', () => {
     drag(PULL_READY * 2);
     expect(reload).toHaveBeenCalledTimes(1);
-    expect(host.querySelector('[data-pull]')?.textContent).toContain('Đang tải lại');
+    expect(host.querySelector('[data-pull]')?.getAttribute('data-state')).toBe('reloading');
+    expect(host.querySelector('[data-pull]')?.textContent).toBe('');
   });
 
   it('PLT-24: does nothing when let go short of it, and the circle goes away', () => {
@@ -55,13 +56,30 @@ describe('pulling the list down', () => {
     expect(host.querySelector('[data-pull]')?.getAttribute('data-ready')).toBe('false');
     touch('touchend', 0);
     expect(reload).not.toHaveBeenCalled();
+    expect(host.querySelector('[data-pull]')?.getAttribute('data-state')).toBe('back');
+    pending.forEach((fn) => fn());
     expect(host.querySelector('[data-pull]')).toBeNull();
   });
 
-  it('PLT-24: says "release to reload" once far enough, before the finger is lifted', () => {
+  it('PLT-24: a new pull while the circle is gliding back is not taken away with it', () => {
+    drag(PULL_READY);
+    drag(PULL_READY, false);
+    pending.forEach((fn) => fn());
+    expect(host.querySelector('[data-pull]')?.getAttribute('data-state')).toBe('pulling');
+  });
+
+  it('PLT-24: shows it is far enough before the finger is lifted, with no words', () => {
     drag(PULL_READY * 2, false);
     expect(host.querySelector('[data-pull]')?.getAttribute('data-ready')).toBe('true');
-    expect(host.textContent).toContain('Thả để tải lại');
+    expect(host.textContent).toBe('');
+  });
+
+  it('PLT-24: the circle keeps coming down past that point, ever more slowly', () => {
+    const at = (by: number): number => { drag(by, false); return Number.parseInt(host.querySelector<HTMLElement>('[data-pull]')!.style.getPropertyValue('--pull-y'), 10); };
+    const [ready, further, far] = [at(PULL_READY * 2), at(PULL_READY * 3), at(PULL_READY * 4)];
+    expect(further).toBeGreaterThan(ready);
+    expect(far).toBeGreaterThan(further);
+    expect(far - further).toBeLessThan(further - ready);
   });
 
   it('PLT-24: keeps the page from scrolling while pulling', () => {

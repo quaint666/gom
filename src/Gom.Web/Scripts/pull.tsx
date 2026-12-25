@@ -1,16 +1,20 @@
 import { render } from 'preact';
-import { reload as reloadIcon } from './view/icons.js';
 import { say } from './say.js';
 
 /** How far the circle has to come down, in CSS pixels, before letting go reloads. */
 export const PULL_READY = 70;
 /** The circle moves half as far as the finger, so a pull feels held back, as in other apps. */
 const RESISTANCE = 0.5;
+/** How long the circle takes to glide back when let go too soon (20-shell.css). */
+const BACK_MS = 200;
 /** How long "not reloaded" stays on screen. */
 const REFUSAL_MS = 4000;
 
 /** How far the circle comes down for a finger that moved from `startY` to `y` (never above its start). */
 export const pulled = (startY: number, y: number): number => Math.max(0, (y - startY) * RESISTANCE);
+
+/** How low the circle is drawn: with the finger up to the trigger point, then ever more slowly instead of stopping dead. */
+const dropped = (distance: number): number => (distance <= PULL_READY ? distance : PULL_READY + 40 * (1 - Math.exp((PULL_READY - distance) / 60)));
 
 /**
  * Whether a touch on `target` may start a pull: inside the chat list, with the list alone on screen (a phone; on a wide screen the
@@ -47,24 +51,34 @@ export function attachPull(deps: PullDeps): void {
   let decided = false;
   let distance = 0;
   let refusals = 0;
+  let drawn = 0;
 
-  const draw = (state: 'idle' | 'pulling' | 'reloading' | 'refused'): void => {
-    const ready = distance >= PULL_READY || state === 'reloading';
+  const draw = (state: 'idle' | 'pulling' | 'back' | 'reloading' | 'refused'): void => {
+    drawn++;
+    const ready = state === 'reloading' || (state === 'pulling' && distance >= PULL_READY);
     render(state === 'idle' ? null : state === 'refused'
       ? <div class="toast" role="status" data-pull-refused=""><span>{say.chat.pullBusy}</span></div>
       : (
-        <div class="pull" data-pull="" data-ready={ready ? 'true' : 'false'} aria-hidden="true">
-          <span class="pull-dot">{reloadIcon()}</span>
-          {ready ? <span class="pull-label">{state === 'reloading' ? say.chat.pullReloading : say.chat.pullRelease}</span> : null}
+        <div class="pull" data-pull="" data-state={state} data-ready={ready ? 'true' : 'false'} aria-hidden="true">
+          <span class="pull-dot">
+            <svg viewBox="0 0 24 24"><circle class="pull-arc" cx="12" cy="12" r="8" pathLength="100" /><path class="pull-head" d="M20 15.6 16.4 11.4h7.2Z" /></svg>
+          </span>
         </div>
       ), deps.host);
-    // The page's policy allows no style attribute: where the circle is goes through custom properties set from script, as the
+    // The page's policy allows no style attribute: how the circle looks goes through custom properties set from script, as the
     // row menu's position does.
     const pull = deps.host.querySelector<HTMLElement>('.pull');
-    if (pull !== null) {
-      pull.style.setProperty('--pull-y', `${Math.round(state === 'reloading' ? PULL_READY : Math.min(distance, PULL_READY * 1.5))}px`);
-      pull.style.setProperty('--pull-turn', `${Math.round(Math.min(distance / PULL_READY, 1) * 270)}deg`);
-    }
+    if (pull === null || state === 'reloading') { pull?.style.setProperty('--pull-y', `${PULL_READY}px`); pull?.style.setProperty('--pull-shown', '1'); pull?.style.setProperty('--pull-size', '1'); return; }
+    const part = Math.min(distance / PULL_READY, 1);
+    const back = state === 'back';
+    const arc = Math.round(part * 78);   // of 100: never a full ring while pulling
+    pull.style.setProperty('--pull-y', `${back ? 0 : Math.round(dropped(distance))}px`);
+    pull.style.setProperty('--pull-shown', `${back ? 0 : Math.min(1, part * 1.6)}`);
+    pull.style.setProperty('--pull-size', `${back ? 0.6 : 0.6 + 0.4 * part}`);
+    pull.style.setProperty('--pull-turn', `${Math.round(distance * 2.6)}deg`);
+    pull.style.setProperty('--pull-arc', `${arc}`);
+    pull.style.setProperty('--pull-head-turn', `${Math.round(arc * 3.6 - 6)}deg`);
+    pull.style.setProperty('--pull-head-shown', `${part}`);
   };
 
   const stop = (): void => { start = null; decided = false; distance = 0; };
@@ -95,16 +109,26 @@ export function attachPull(deps: PullDeps): void {
 
   const end = (cancelled: boolean): void => {
     if (start === null) return;
+    const pulling = decided;
     const go = !cancelled && decided && distance >= PULL_READY;
-    stop();
-    if (!go) { draw('idle'); return; }
+    if (!go) {
+      if (pulling) {
+        draw('back');
+        const mine = drawn;
+        deps.later(() => { if (mine === drawn) draw('idle'); }, BACK_MS);
+      }
+      stop();
+      return;
+    }
     if (deps.busy()) {
+      stop();
       const mine = ++refusals;
       draw('refused');
       deps.later(() => { if (mine === refusals) draw('idle'); }, REFUSAL_MS);
       return;
     }
     draw('reloading');
+    stop();
     deps.reload();
   };
   deps.area.addEventListener('touchend', () => end(false));

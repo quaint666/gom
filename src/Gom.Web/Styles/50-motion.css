@@ -67,6 +67,13 @@
   /* The information page on a phone fades in, as the thread does. */
   @media (max-width: 1199.98px) { .info-sheet { animation: fade .15s var(--ease); } }
   [role="tabpanel"], .part:not([hidden]) { animation: fade .15s var(--ease); }
+  /* Pull to reload (20-shell.css): gliding back, and spinning until the page is replaced. Without motion the circle just moves. */
+  .pull[data-state="back"], .pull[data-state="reloading"] { transition: transform .18s ease-out; }
+  .pull[data-state="back"] .pull-dot { transition: opacity .18s ease-out, scale .18s ease-out; }
+  .pull[data-state="reloading"] svg { animation: pull-spin .9s linear infinite; }
+  .pull[data-state="reloading"] .pull-arc { animation: pull-breathe 1.3s ease-in-out infinite; }
+  @keyframes pull-spin { from { rotate: 0deg; } to { rotate: 360deg; } }
+  @keyframes pull-breathe { 0% { stroke-dasharray: 4 100; stroke-dashoffset: 0; } 50% { stroke-dasharray: 36 100; stroke-dashoffset: -8; } 100% { stroke-dasharray: 4 100; stroke-dashoffset: -50; } }
 }
 
 /* ticks on your own messages */
