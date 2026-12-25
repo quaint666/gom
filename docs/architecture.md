@@ -329,10 +329,14 @@ and `chat.ts` (E2E-44 to E2E-46), from the people and pinned keys the caller pas
 are not judged, as ts-mls does not. The saved state holds private keys; sealing it for the disk is the app's work, not yet built.
 `rust/tests/web-vectors.json` holds what the web's code made, which the library must still read and match.
 
-**The native app's core** (`android/core/`, a Gradle module the app does not use yet). `GomHttp` is the client: the server's own
-`Origin`, the app's release (`Gom-App-Version`) and a user agent that names the Android app, the two cookies, a renewed or removed
-cookie taken from the answer, and no redirect followed. `CookieStore` keeps only those two cookies, sealed with AES-GCM under a key
-in Android Keystore, in the folder that is never backed up (SEC-29). `CarryOver` is the first start after the web-view app
+**How the app asks Gom** (`android/net/`, a module of its own so that the released app needs no Node). `GomHttp` is the client:
+the server's own `Origin`, the app's release (`Gom-App-Version`, and `?app=` on a socket) and a user agent that names the Android
+app, the cookies of a `SessionCookies`, a renewed or removed cookie taken from the answer, and no redirect followed. The released
+app's calls, notifications, downloads and shares go through it with the web view's jar as that source (`WebViewCookies`), so the
+carry-over below, which deletes the jar, does not leave them without a sign-in: a native app gives them `CookieStore` instead.
+
+**The native app's core** (`android/core/`, a Gradle module the app does not use yet). `CookieStore` keeps only Gom's two cookies,
+sealed with AES-GCM under a key in Android Keystore, in the folder that is never backed up (SEC-29). `CarryOver` is the first start after the web-view app
 (ACC-35): it reads the web view's cookies, stores them and asks `GET /api/me`. Gom's answer deletes the web view's cookies and
 site data; no answer, or one that is not Gom's, deletes nothing and a later start tries again; a refused session leads to sign-in,
 and only one the person ended also deletes what the web view held, its keys with it (ACC-31).
@@ -342,7 +346,7 @@ socket's `Frame`s ignore a field they do not know, pass over a frame they do not
 tests decode every release folder of `tests/contract/`. Once the server's lowest release is above the app's, or a request is
 answered `app_update_required`, `GomHttp` sends only `GET /api/client` and the sign-out (PLT-38), and `UpdateGate` puts
 `UpdateScreen` in place of everything: Compose without Material, its words (`:shared`) in the account's language (ACC-14) and its
-colours in the account's pair. Nothing calls these yet; the app's screens and socket will.
+colours in the account's pair. Nothing calls the core yet; the app's screens and socket will.
 
 **The shared Kotlin** (`android/shared/`, a Gradle module the released app does not use yet; the core does). A native app has no page to take words, colours
 and lists from, so the build writes them as Kotlin from the pages' own sources: `src/Gom.Web/kotlin/` reads `Styles/00-tokens.css`

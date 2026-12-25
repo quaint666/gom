@@ -1,4 +1,4 @@
-// The native app's core: its requests to the server, its sealed sign-in, the carry-over from the web-view app, what it reads of the
+// The native app's core: its sealed sign-in (its requests are :net's), the carry-over from the web-view app, what it reads of the
 // server's answers and the update screen. The released app does not use it yet (docs/android.md). Its words and colours come from
 // :shared, so building it needs Node and `npm ci` in src/Gom.Web.
 plugins {
@@ -53,7 +53,8 @@ kotlin {
 }
 
 dependencies {
-    implementation(libs.okhttp)
+    // The requests and the cookies, shared with the released app.
+    api(project(":net"))
     implementation(libs.androidx.core)
     // Deleting all the web view's data after an upgrade from the web-view app.
     implementation(libs.androidx.webkit)

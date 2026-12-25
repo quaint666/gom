@@ -164,6 +164,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.service)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.okhttp)
+    // How the app asks Gom: the same headers and cookie rules as the native app.
+    implementation(project(":net"))
     implementation(libs.webrtc)
     // The call screens (6c): Compose without Material, drawn in Gom's own look.
     implementation(platform(libs.compose.bom))
@@ -182,4 +184,7 @@ dependencies {
     // Android's own org.json is only a stub in local unit tests.
     testImplementation(libs.json)
     testImplementation(libs.kotlinx.coroutines.test)
+    // A server on this machine, over https.
+    testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.okhttp.tls)
 }

@@ -1,5 +1,6 @@
 package io.github.quaint666.gom
 
+import io.github.quaint666.gom.core.SESSION_COOKIE
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
