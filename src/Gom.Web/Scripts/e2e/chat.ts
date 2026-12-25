@@ -140,7 +140,7 @@ async function sync({ server, store, self, mine }: Deps, chat: string): Promise<
           // Made for the package of the day, which may be one this device has since replaced.
           let joined: typeof state = null;
           for (const held of [mine, ...mine.older ?? []]) {
-            try { joined = await mls.welcomed(fromBase64(offered.welcome), held, present); break; } catch { /* not for this one */ }
+            try { joined = await mls.welcomed(chat, fromBase64(offered.welcome), held, present); break; } catch { /* not for this one */ }
           }
           if (joined === null) notMine = offered.number;
           else { await keep(joined); attempt--; }
@@ -149,7 +149,7 @@ async function sync({ server, store, self, mine }: Deps, chat: string): Promise<
         if (now.groupInfo === null) {
           if (!await publish(await mls.create(self, chat, added), null)) continue;
         } else {
-          const joined = await mls.join(self, fromBase64(now.groupInfo), present);
+          const joined = await mls.join(self, chat, fromBase64(now.groupInfo), present);
           if (!await publish(joined.state, joined.commit)) continue;
         }
         continue;
