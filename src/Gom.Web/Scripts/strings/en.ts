@@ -1029,6 +1029,8 @@ export const en: Strings = {
     foundGroups: 'Groups',
     pinned: 'Pinned messages',
     pinCount: (n: number) => `${n} ${n === 1 ? 'message' : 'messages'}`,
+    forwardReadableQ: 'Forward out of encryption?',
+    forwardReadable: (n: number) => n === 1 ? 'That chat isn’t encrypted: the server will be able to read this.' : 'Those chats aren’t encrypted: the server will be able to read this.',
     forwardMax: (n: number) => `Choose at most ${count(n, 'conversation', 'conversations')} at a time.`,
     forwardNote: 'Note to send with it',
     forwardNotePlaceholder: 'Add a note (optional)',

@@ -565,5 +565,14 @@ One line each: the decision, then the reason.
 - 2026-12-25 (H): an account key that had already been replaced, offered again, waits for approval as a verified person's does (E2E-69); a server restored from an old copy costs each friend one approval.
 - 2026-12-25 (H): the native app's foundations are a module the released app does not use (`android/core/`); the cookies are sealed with AES-GCM under an Android Keystore key, with no library for it, and the web view's data is deleted only after the server has answered for the session.
 - 2026-12-25 (H): an app older than the lowest release served sends only `GET /api/client` and the sign-out; its update screen follows the phone's light or dark and the account's last known language and colour pair.
+- 2026-12-26 (H): the native app supports 32-bit ARM phones: the MLS library is built for `armeabi-v7a` too. CI builds it and runs no test on that processor.
+- 2026-12-26 (H): a requirement line may name its clients (`[on: web, android]`); each named one needs a test of its own, so that one client's test no longer hides another's gap. Unnamed lines count as before, and a client is added to a line when the behaviour reaches it.
 - 2026-12-26 (H): the released app's own requests (calls, notifications, downloads, shares) and the native app's go through one client in its own module (`android/net/`), so the released app needs no Node; where the cookies come from is the one thing each gives it.
 - 2026-12-26 (H): CI also upgrades and rolls back with end-to-end encryption switched on (`.github/upgrade-encryption-test.sh`), since turning it on is one-way; the stored keys and encrypted messages are compared row by row.
+- 2026-12-26 (H): a Linux app with its own pages keeps working until the lowest release served is deliberately raised past it, and then shows "update the app".
+- 2026-12-26 (H): the Linux app is updated through system packages only; it has no updater of its own.
+- 2026-12-26 (H): drafts, unsent messages and device-only settings are not carried from the web-view app to the native app, and the release notes say so.
+- 2026-12-26 (H): the native Android app draws the sticker SVGs with a library.
+- 2026-12-26 (H): testers get a native build for staging once chat works in it.
+- 2026-12-26 (H): the extra sign-in host (the sign-in gateway setting) is not supported in the native app or in the Linux app's bundled pages.
+- 2026-12-26 (H): passing anything, words as well as files, from an encrypted chat into one that is not warns first and can be cancelled, since the server will read it there.

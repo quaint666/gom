@@ -53,7 +53,7 @@ describe('the privacy policy', () => {
 
   it('OPS-7: dates itself in the page language', () => {
     mount('');
-    expect(root.querySelector('[data-policy-date]')?.textContent).toBe('Cập nhật ngày 25 tháng 12, 2026');
+    expect(root.querySelector('[data-policy-date]')?.textContent).toBe('Cập nhật ngày 26 tháng 12, 2026');
   });
 
   // no requirement: these words are the owner's to approve, with the policy
@@ -66,10 +66,10 @@ describe('the privacy policy', () => {
   it('OPS-7: says who carries the traffic and how long backups keep deleted data, in their parts, as the server was configured', () => {
     mountPrivacy(root, '', { contact: contact as never }, '', { proxy: ' <b>Proxy Co</b> ', backupDays: '120' });
     const part = (heading: string) => [...root.querySelectorAll('section')].find((s) => s.querySelector('h2')?.textContent === heading)!;
-    expect(part('Ai thấy được').querySelector('[data-policy-proxy]')?.textContent).toBe('Mọi dữ liệu đi tới và đi từ Gom đều qua <b>Proxy Co</b>, và bên đó có thể đọc được.');
+    expect(part('Ai thấy được').querySelector('[data-policy-proxy]')?.textContent).toBe('Mọi dữ liệu đi tới và đi từ Gom đều qua <b>Proxy Co</b>; bên đó có thể đọc được, và thấy địa chỉ IP của bạn cùng thời điểm bạn kết nối.');
     expect(part('Lưu bao lâu và xóa thế nào').querySelector('[data-policy-backups]')?.textContent).toBe('Dữ liệu đã xóa có thể còn trong bản sao lưu tới 120 ngày.');
     expect(root.querySelector('[data-privacy] b b')).toBeNull();
-    expect(privacyIn.en.proxy('Proxy Co')).toBe('All traffic to and from Gom passes through Proxy Co, which can read it.');
+    expect(privacyIn.en.proxy('Proxy Co')).toBe('All traffic to and from Gom passes through Proxy Co, which can read it, and sees your IP address and when you connect.');
     expect(privacyIn.en.backups('120')).toBe('Deleted data can stay in backups for up to 120 days.');
   });
 
@@ -99,6 +99,29 @@ describe('the privacy policy', () => {
     expect(text).toContain('nhãn gộp các thông báo của cùng một cuộc trò chuyện');
     expect(text).toContain('Cloudflare thấy địa chỉ IP');
     expect(text).toContain('Những thứ còn lại sau khi xóa tài khoản');
+  });
+
+  const said = (encryption: boolean) => JSON.stringify(privacyIn.en.sections({ ...limits(), encryption, reportBefore: 7, reportKeepDays: 91 }));
+
+  it('OPS-7: says what a report copies and for how long it is kept, with the numbers the server holds', () => {
+    expect(said(false)).toContain('copies it and up to 7 messages before it');
+    expect(said(false)).toContain('at most 91 days');
+    expect(said(false)).toContain('for 91 days');
+    expect(said(false)).not.toContain('only the reported one is copied in readable form');
+    expect(said(true)).toContain('only the reported one is copied in readable form');
+  });
+
+  it('OPS-7: says that accepting the terms is kept, and stays after the account is deleted', () => {
+    expect(said(false)).toContain('Which version of the terms of use you accepted and when');
+    expect(said(false)).toContain('your acceptance of the terms; reports about you or by you');
+  });
+
+  it('OPS-7: says what encryption keeps and what of it stays after deletion, only where encryption is on', () => {
+    const lines = ['For end-to-end encryption the server also keeps', 'the server sees whom it is about', 'The backup of your keys', 'marked as retired'];
+    for (const line of lines) {
+      expect(said(true)).toContain(line);
+      expect(said(false)).not.toContain(line);
+    }
   });
 
   it('OPS-7: has every part, each a heading with its points', () => {
