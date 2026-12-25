@@ -68,7 +68,7 @@ describe('the page of an encrypted chat', () => {
     expect(read.ok && read.data.messages[0]!.attachments).toEqual([{ id: photo.id, kind: 'image', name: 'biển.webp', size: 16, width: 40, height: 30, durationMs: null, animated: false, sealed: photo }]);
   });
 
-  // no requirement yet: proposed to H, that a list which does not open leaves the words and no file openable
+  // no requirement: a line is proposed to H, that a list which does not describe a file leaves the words and that file unopenable
   it('shows the words, and nothing to open a file with, when the message does not describe it', async () => {
     const p = pages();
     await p.start();
