@@ -585,3 +585,4 @@ One line each: the decision, then the reason.
 - 2026-12-26 (H): testers get a native build for staging once chat works in it.
 - 2026-12-26 (H): the extra sign-in host (the sign-in gateway setting) is not supported in the native app or in the Linux app's bundled pages.
 - 2026-12-26 (H): passing anything, words as well as files, from an encrypted chat into one that is not warns first and can be cancelled, since the server will read it there.
+- 2026-12-26: a group counts as encrypted on the server once it has keys, so one without them stays readable until the pages can give every group keys; the refusals of readable words, stickers, reactions, edits, files and copies there ship with the same release, not as one of their own.

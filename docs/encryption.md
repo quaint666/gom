@@ -285,6 +285,10 @@ and refuses an edit of a message sent readable. A reaction is 44 sealed bytes, w
 person's readable one. Both are refused under old keys as a message is. A report opens with the stored revision. Someone who signed
 a message, a reaction, a key step or a handover leaves their public keys behind, retired, when their account is deleted.
 
+**Groups (server, 2026-12-26).** A group counts as encrypted once it has keys; until then it stays readable, so it is not left unable to
+write before the pages can give it keys. From then the server refuses there readable words, stickers, reactions (taking one away is
+still allowed), edits, readable files and copies.
+
 **Sealed files (server built 2026-12-26; no client seals one yet).** An upload says `sealed=true` and its kind, and is streamed to disk:
 no name, type, shape or length is kept, and the size may be the kind's limit plus one 16-byte tag for each 64 KiB begun. A sealed
 picture or video takes one sealed small version, stored unread. A sealed message names its sealed uploads, and its sealed words may be

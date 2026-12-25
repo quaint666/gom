@@ -32,9 +32,13 @@ public static class ChatKeyEndpoints
         app.MapPut("/api/keys/chats/{id:guid}/steps/{number:int}", Step).RequireAuthorization();
     }
 
-    /// <summary>Whether nothing readable is taken into this chat: every one-to-one chat, with encryption on, has keys or not.</summary>
+    /// <summary>
+    /// Whether nothing readable is taken into this chat, with encryption on: every one-to-one chat, has keys or not, and a group
+    /// once it has keys. A group without them stays readable until the pages can give every group keys.
+    /// </summary>
     internal static async Task<bool> Encrypted(GomDbContext db, EncryptionOptions options, Guid conversation, CancellationToken ct) =>
-        options.Enabled && await db.Conversations.AnyAsync(c => c.Id == conversation && c.Kind == ConversationKind.Direct, ct);
+        options.Enabled && await db.Conversations.AnyAsync(c => c.Id == conversation && (c.Kind == ConversationKind.Direct
+            || (c.Kind == ConversationKind.Group && db.ChatKeys.Any(k => k.ConversationId == c.Id))), ct);
 
     /// <summary>
     /// Whether the members' devices have changed since the last step: one in the group has been removed or retired, or one that can

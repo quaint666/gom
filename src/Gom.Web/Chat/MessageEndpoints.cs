@@ -134,7 +134,7 @@ public static class MessageEndpoints
                 device = kind == ConversationKind.Direct ? await Keys.ChatKeyEndpoints.MaySeal(db, id, me, GomClaims.Session(http.User), request.Sealed!.KeyNumber, ct) : null;
                 if (device is null) return Error(StatusCodes.Status409Conflict, "keys_stale");
             }
-            else if (encryption.Value.Enabled && kind == ConversationKind.Direct) return Error(StatusCodes.Status409Conflict, "chat_encrypted");
+            else if (await Keys.ChatKeyEndpoints.Encrypted(db, encryption.Value, id, ct)) return Error(StatusCodes.Status409Conflict, "chat_encrypted");
 
             // Disappearing messages: the deadline is fixed now, from the setting as it is at this moment (the row is locked by the UPDATE).
             var lasts = await db.Conversations.Where(c => c.Id == id).Select(c => c.DisappearSeconds).SingleAsync(ct);
