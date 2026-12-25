@@ -13,6 +13,11 @@ set -euo pipefail
 : "${PROD_TAG:?the repository variable PROD_TAG is not set}"
 : "${PROD_APP_DIGEST:?the repository variable PROD_APP_DIGEST is not set}"
 
+# The one exception (OPS-10, H 2026-12-25). account_notices.kind became names; the build below writes numbers, so put back on
+# this database it cannot write an account notice, and the one step of the rollback that makes it write one (the owner signing
+# in again) is skipped. Only while production is exactly this build: once PROD_TAG moves on, the step runs again by itself.
+NO_SIGN_IN_AFTER_ROLLBACK_TO=f34314071a8a
+
 new="$APP_IMAGE:$TAG"
 old="$APP_IMAGE:$PROD_TAG"
 database=upgrade
@@ -138,7 +143,11 @@ start_web "$old" "$database" "${server[@]}"
 [ "$(req -o /dev/null -w '%{http_code}' "http://$IP:8080/sign-in")" = 200 ]
 COOKIE=$new_cookie
 reads 'from the new version'   # someone signed in on the newer build stays signed in
-sign_in_with_code
+if [ "$PROD_TAG" = "$NO_SIGN_IN_AFTER_ROLLBACK_TO" ]; then
+  echo "::warning::upgrade test: SKIPPED signing in again after the rollback. $PROD_TAG cannot write account notices on this build's database (their kinds are names now; it writes numbers). OPS-10 exception, H 2026-12-25; docs/runbook.md."
+else
+  sign_in_with_code
+fi
 [ "$(websocket "$SITE")" = 101 ]
 send 'from after the rollback'
 reads 'from after the rollback'

@@ -55,6 +55,21 @@ another key. Staging APKs stay on the build machine.
 
 Between releases, staging may run newer code than its number says: the number moves only with step 2.
 
+## Build `f34314071a8a` cannot be put back
+
+Accepted on 2026-12-25 (OPS-10): do not roll back to it, or to anything older, once a build with account notice kinds stored as
+names has run. Roll forward instead. What breaks if it is put back (read from the code; CI saw only the sign-in fail):
+
+- **Account notices.** It writes and compares numbers where the database now holds names. Signing in while another device of the
+  person is signed in answers an error; so can changing the password, turning two-step sign-in on or off, and making or using a
+  reset link. The cards about the account do not load. The hourly clean-up stops at them, so old known devices and sign-in counts
+  stay.
+- **Encryption, if it was turned on.** It shows an encrypted message as empty. Editing one fails. Recalling one leaves its sealed
+  bytes stored. It deletes replaced keys and devices where newer builds retire them, and it starts without the check that
+  encryption was not turned off.
+
+The upgrade test skips only the signing-in step, only while `PROD_TAG` names this build (`.github/upgrade-test.sh`).
+
 ## What's new
 
 ### 3.7.0 (19 December 2026)
