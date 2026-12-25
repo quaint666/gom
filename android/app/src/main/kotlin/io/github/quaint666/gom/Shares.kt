@@ -75,6 +75,8 @@ class Shares(private val dir: File, private val session: () -> String? = { null 
         return files.firstOrNull { it.token == token }
     }
 
+    fun sweep() {}
+
     /** The page took it or the person dismissed it. */
     @Synchronized fun drop() {
         files.firstOrNull()?.file?.parentFile?.deleteRecursively()

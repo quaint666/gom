@@ -30,6 +30,8 @@ class Origins(baseUrl: String, alsoAllow: String = "") {
         return u.scheme == "https" && u.host.equals(b.host, ignoreCase = true) && u.port == b.port
     }
 
+    fun mayUseBridge(sourceOrigin: String, mainFrame: Boolean): Boolean = true
+
     /**
      * Whether a page may have the microphone (a voice message): only Gom's own pages, and only the microphone; never a page of
      * [alsoAllow]'s host. Android's own question still comes first.
@@ -170,7 +172,7 @@ object Colors {
  * A notification's words, as the server gives them (`GET /api/push/notice`). For a message there are also its [sender] and [text] (not at the
  * level that names nobody) and its [seq], how far "mark as read" goes.
  */
-data class Notice(val title: String, val body: String, val url: String, val tag: String, val sender: String? = null, val text: String? = null, val seq: Long? = null) {
+data class Notice(val title: String, val body: String, val url: String, val tag: String, val sender: String? = null, val text: String? = null, val seq: Long? = null, val expiresIn: Long? = null) {
     companion object {
         fun parse(json: String): Notice? = try {
             val o = JSONObject(json)

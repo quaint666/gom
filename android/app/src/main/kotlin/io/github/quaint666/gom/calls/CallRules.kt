@@ -22,3 +22,5 @@ fun backDoes(warning: Boolean, choosing: Boolean): Back = when {
 fun callingBack(video: Boolean, hasCamera: Boolean, askCamera: (then: () -> Unit) -> Unit, dial: () -> Unit) {
     if (video && !hasCamera) askCamera(dial) else dial()
 }
+
+fun ringingName(name: String, hidden: String?, phoneLocked: Boolean, unnamed: String): String = name
