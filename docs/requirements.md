@@ -48,6 +48,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - ACC-32  A server command MUST print a password reset link for the owner's account and no other, to its own output and never to the log. The link MUST work once and for 30 minutes, leave two-step sign-in on, end older reset links of the owner and leave the account notice a reset link leaves. (H 2026-12-24)
 - ACC-33  Signing out, ending one's own session, deleting the account and withdrawing a request to join MUST tell the browser to drop its cached copies of the site (`Clear-Site-Data: "cache"`); it is best effort and MUST NOT ask it to drop cookies or stored data that way. (H 2026-12-24)
 - ACC-34  A password MUST be composed (Unicode NFC) when it is set and when it is checked, so that the same words typed on another device are the same password. A check that fails that way MUST be tried once as typed, so that a password set before keeps working, and a right one MUST then be a success like any other. One try MUST count once. (H 2026-12-25)
+- ACC-35  After an update from the web-view app, the Android app MUST stay signed in with the same session, known as the same device, and MUST then delete the web view's cookies and site data. While the server cannot be reached it MUST delete nothing; a session the server refuses MUST lead to sign-in (ACC-31 still holds). (H 2026-12-25)
 
 ## TRM — Terms, age and leaving
 
@@ -224,6 +225,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - SEC-26  No location MUST remain in a video: the page MUST leave the original's metadata out of what it converts, and the server MUST remove location from an MP4 sent as it is, which MUST still play; one it cannot be removed from MUST be refused. (H 2026-12-24)
 - SEC-27  Every removal of someone else's message MUST be recorded: when, by whom, whose message and in which chat, and MUST NOT record its words. (H 2026-12-24)
 - SEC-28  The server MUST NOT keep a visitor's IP address in its database or its logs. (H 2026-12-24)
+- SEC-29  The Android app MUST keep the session and device cookies encrypted under a key held by Android Keystore, send them only to Gom's own https origin, never along a redirect, never log them, and leave them out of backup. (H 2026-12-25)
 
 ## UX — How every page behaves
 

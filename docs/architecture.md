@@ -329,6 +329,14 @@ and `chat.ts` (E2E-44 to E2E-46), from the people and pinned keys the caller pas
 are not judged, as ts-mls does not. The saved state holds private keys; sealing it for the disk is the app's work, not yet built.
 `rust/tests/web-vectors.json` holds what the web's code made, which the library must still read and match.
 
+**The native app's core** (`android/core/`, a Gradle module the app does not use yet). `GomHttp` is the client: the server's own
+`Origin`, the app's release (`Gom-App-Version`) and a user agent that names the Android app, the two cookies, a renewed or removed
+cookie taken from the answer, and no redirect followed. `CookieStore` keeps only those two cookies, sealed with AES-GCM under a key
+in Android Keystore, in the folder that is never backed up (SEC-29). `CarryOver` is the first start after the web-view app
+(ACC-35): it reads the web view's cookies, stores them and asks `GET /api/me`. Gom's answer deletes the web view's cookies and
+site data; no answer, or one that is not Gom's, deletes nothing and a later start tries again; a refused session leads to sign-in,
+and only one the person ended also deletes what the web view held, its keys with it (ACC-31).
+
 **The shared Kotlin** (`android/shared/`, a Gradle module the app does not use yet). A native app has no page to take words, colours
 and lists from, so the build writes them as Kotlin from the pages' own sources: `src/Gom.Web/kotlin/` reads `Styles/00-tokens.css`
 (every colour in light, dark and pure black, and which dark ones the depth slider mixes) and the modules that hold the colour pairs,
@@ -681,7 +689,7 @@ flowchart LR
   PostgreSQL 19; `images` builds the image, runs the bundle twice against a throwaway database, checks that the site refuses to
   start with no connection string, smoke-tests a page, sign-in and a WebSocket, checks that the version production runs keeps
   working on the new database (below), scans the image, and pushes it from `main` only; `android`
-  lints, unit-tests and builds both flavours' debug builds with no secrets; `mls` runs the MLS library's Rust tests, builds it for arm64 and x86_64,
+  lints, unit-tests and builds both flavours' debug builds with no secrets; `core` lints, tests and builds the native app's core, on this machine and on an emulator; `mls` runs the MLS library's Rust tests, builds it for arm64 and x86_64,
   runs its Kotlin tests on an emulator with 16 KB pages and checks the alignment; `shared` writes the shared Kotlin, then lints, tests
   and compiles it; `desktop` type-checks and tests the Linux app under a virtual
   display, builds its deb and rpm, installs each in clean Debian, Ubuntu and Fedora containers and the AUR package in Arch, and attaches them to a
