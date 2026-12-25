@@ -144,7 +144,7 @@ start_web "$old" "$database" "${server[@]}"
 COOKIE=$new_cookie
 reads 'from the new version'   # someone signed in on the newer build stays signed in
 if [ "$PROD_TAG" = "$NO_SIGN_IN_AFTER_ROLLBACK_TO" ]; then
-  echo "::warning::upgrade test: SKIPPED signing in again after the rollback. $PROD_TAG cannot write account notices on this build's database (their kinds are names now; it writes numbers). OPS-10 exception, H 2026-12-25; docs/runbook.md."
+  echo "::warning::upgrade test: SKIPPED signing in again after the rollback. $PROD_TAG cannot write account notices on this build's database (their kinds are names now; it writes numbers). OPS-10 exception, H 2026-12-25; docs/releases.md."
 else
   sign_in_with_code
 fi
