@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { newIdentity, toBase64, type Bytes } from '../Scripts/keys/crypto.js';
+import { fromBase64, newIdentity, toBase64, type Bytes } from '../Scripts/keys/crypto.js';
 import { messageKey, openMessage, openWithMessageKey, sealMessage, type Header } from '../Scripts/e2e/envelope.js';
 
 const key = new Uint8Array(32).fill(7) as Bytes;
@@ -23,6 +23,15 @@ describe('an encrypted message', () => {
     ciphertext[ciphertext.length - 1]! ^= 1;
     expect(await openMessage(key, header, { ...sealed, ciphertext }, me.devicePublic)).toBeNull();
     expect(await openMessage(key, header, sealed, newIdentity().devicePublic)).toBeNull();
+  });
+
+  // no requirement: the server opens a reported message from the same bytes (tests/Gom.Tests/EncryptedMessageTests.cs)
+  it('opens the fixed bytes the server’s test opens', async () => {
+    const fixed: Header = { chat: '11111111-1111-1111-1111-111111111111', sender: '22222222-2222-2222-2222-222222222222', clientId: '33333333-3333-3333-3333-333333333333', replyTo: '', keyNumber: 1, revision: 0 };
+    const words = fromBase64('vHfwbE9xVYYbPzQXT+jFFrnwC5qi2TvsOSv4N+l7NrpSU0oBIPHld3c1z6aqQbPE0Q0q3HeJcd8=');
+    const forIt = await messageKey(key, fixed.sender, fixed.clientId);
+    expect(toBase64(forIt)).toBe('dYYffnkrezy526Z7XyN+6w3XixDCfjhq8mnpqb7smBw=');
+    expect(await openWithMessageKey(forIt, fixed, words)).toEqual({ text: 'chào Bình' });
   });
 
   it('E2E-47: one message’s key opens that message and no other', async () => {

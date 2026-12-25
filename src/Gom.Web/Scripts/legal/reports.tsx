@@ -14,7 +14,7 @@ type Asking = { id: string; what: 'remove' | 'lock' | 'close' } | null;
 function said(l: ReportLine): string {
   const also = [l.sticker ? words.reports.sticker : '', l.pictures > 0 ? words.reports.pictures(l.pictures) : '', l.videos > 0 ? words.reports.videos(l.videos) : '',
     l.files > 0 ? words.reports.files(l.files) : ''].filter((x) => x !== '').map((x) => `[${x}]`);
-  return [l.body, ...also].filter((x) => x !== '').join(' ');
+  return [l.encrypted ? words.reports.encrypted : l.body, ...also].filter((x) => x !== '').join(' ');
 }
 
 function Reports({ api, changed }: { api: Api; changed: () => void }) {

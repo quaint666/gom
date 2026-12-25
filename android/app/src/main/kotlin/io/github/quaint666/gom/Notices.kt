@@ -155,17 +155,17 @@ object Notices {
     }
 
     /** Reply (the words go through [NoticeReceiver]) and "Đánh dấu đã đọc" (up to the newest message the notification shows). */
-    private fun actions(context: Context, conversation: String, seq: Long): List<NotificationCompat.Action> {
+    private fun actions(context: Context, conversation: String, seq: Long, reply: Boolean): List<NotificationCompat.Action> {
         fun intent(action: String) = Intent(context, NoticeReceiver::class.java).setAction(action)
             .putExtra(NoticeReceiver.CONVERSATION, conversation).putExtra(NoticeReceiver.SEQ, seq)
-        val reply = NotificationCompat.Action.Builder(R.drawable.ic_notification, context.getString(R.string.reply),
+        val answer = NotificationCompat.Action.Builder(R.drawable.ic_notification, context.getString(R.string.reply),
             PendingIntent.getBroadcast(context, conversation.hashCode(), intent(NoticeReceiver.REPLY), PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             .addRemoteInput(RemoteInput.Builder(NoticeReceiver.TEXT).setLabel(context.getString(R.string.reply)).build())
             .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY).setShowsUserInterface(false).setAllowGeneratedReplies(true).build()
         val read = NotificationCompat.Action.Builder(R.drawable.ic_notification, context.getString(R.string.mark_read),
             PendingIntent.getBroadcast(context, conversation.hashCode() + 1, intent(NoticeReceiver.READ), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ).setShowsUserInterface(false).build()
-        return listOf(reply, read)
+        return if (reply) listOf(answer, read) else listOf(read)
     }
 
     private fun post(context: Context, notice: Notice, channel: String, message: String?, silent: Boolean, fresh: Boolean, keep: Boolean = false) {
@@ -187,7 +187,7 @@ object Notices {
             .setAutoCancel(true)
             .setSilent(silent)
             .setContentIntent(tap)
-        if (channel == MESSAGES && notice.seq != null && Push.isId(notice.tag)) actions(context, notice.tag, notice.seq).forEach { builder.addAction(it) }
+        if (channel == MESSAGES && notice.seq != null && Push.isId(notice.tag)) actions(context, notice.tag, notice.seq, reply = !notice.noReply).forEach { builder.addAction(it) }
         builder.addExtras(android.os.Bundle().apply {
             if (message != null) putString(MESSAGE_ID, message)
             if (stacked) {

@@ -17,6 +17,7 @@ import { linuxAppPage } from './pkgsite.js';
 import { mountWhatsNew } from './pages/whatsnew.js';
 import { mountSettings } from './pages/settings.js';
 import { forgetKeys, gateChats, type Encryption } from './keys-gate.js';
+import { say } from './say.js';
 import { createKeyStore } from './keys/store.js';
 import { takesCallsHere } from './calls/here.js';
 import { appPort, createAppPusher, type AppPusher } from './app.js';
@@ -262,8 +263,9 @@ const chatDeps = (): ChatDeps => ({
 watchForget();
 
 /** Encryption's keys, only where it is switched on: keys.js is at the address on the page, as the video converter's is. */
+const keyStore = createKeyStore();
 const encryption: Encryption | undefined = limits().encryption ? {
-  store: createKeyStore(),
+  store: keyStore,
   load: async () => await import(document.body.dataset['keysScript']!) as typeof import('./keys/index.js'),
   loadLink: async () => await import(document.body.dataset['linkScript']!) as typeof import('./link/index.js'),
   inApp: port !== undefined,
@@ -272,8 +274,29 @@ const encryption: Encryption | undefined = limits().encryption ? {
   open: () => location.assign('/'),
 } : undefined;
 
+/** Chats, with encrypted chats opened and sealed where encryption is on (e2e.js). */
+async function mountChats(into: HTMLElement, keysMissing?: () => void): Promise<void> {
+  const deps: ChatDeps = { ...chatDeps(), ...(keysMissing === undefined ? {} : { keysMissing }) };
+  if (encryption === undefined) { mountChat(into, api, go, deps); return; }
+  let changed: (conversation: string) => void = () => undefined;
+  let encrypted;
+  try {
+    const e2e = await import(document.body.dataset['e2eScript']!) as typeof import('./e2e/page.js');
+    encrypted = await e2e.open(api, keyStore, { unreadable: say.chat.cannotOpen, changed: (conversation) => changed(conversation), locked: keysMissing !== undefined });
+  } catch {
+    // The file did not come: Chats still opens, and the server takes nothing readable into a one-to-one chat.
+    mountChat(into, api, go, { ...deps, encrypted: true });
+    return;
+  }
+  const { api: used, live } = encrypted;
+  mountChat(into, used, go, {
+    ...deps, encrypted: true, live: (handlers) => deps.live(live(handlers)), keyNews: (heard) => { changed = heard; },
+    report: (target) => void legal().then((l) => l.openReport(used, target)),
+  });
+}
+
 const mountHome = (el: HTMLElement): void => {
-  gateChats(el, encryption, api, go, (into, keysMissing) => mountChat(into, api, go, { ...chatDeps(), ...(keysMissing === undefined ? {} : { keysMissing }) }));
+  gateChats(el, encryption, api, go, (into, keysMissing) => void mountChats(into, keysMissing));
   // Pull the list down on a phone to reload. Only the chat page's own question decides (not a focused field: the search box
   // being filled in is no reason to refuse a pull the person asked for).
   const pullHost = document.createElement('div');

@@ -125,14 +125,14 @@ public static class MessageEndpoints
             // Looked at under the conversation's lock, which a key step takes too: the key number cannot move before the commit.
             // Leaving without a commit gives the number back.
             Guid? device = null;
-            if (await db.ChatKeys.AsNoTracking().SingleOrDefaultAsync(c => c.ConversationId == id, ct) is { } chat)
+            if (ciphertext is not null)
             {
-                if (ciphertext is null) return Error(StatusCodes.Status409Conflict, "chat_encrypted");
                 device = await Keys.KeyEndpoints.MyDevice(db, me, GomClaims.Session(http.User), ct);
-                if (request.Sealed!.KeyNumber != chat.Number || device is not { } mine || !chat.Devices.Contains(mine) || await Keys.ChatKeyEndpoints.Stale(db, chat, ct))
+                if (kind != ConversationKind.Direct || await db.ChatKeys.AsNoTracking().SingleOrDefaultAsync(c => c.ConversationId == id, ct) is not { } chat
+                    || request.Sealed!.KeyNumber != chat.Number || device is not { } mine || !chat.Devices.Contains(mine) || await Keys.ChatKeyEndpoints.Stale(db, chat, ct))
                     return Error(StatusCodes.Status409Conflict, "keys_stale");
             }
-            else if (ciphertext is not null) return Error(StatusCodes.Status409Conflict, "keys_stale");
+            else if (encryption.Value.Enabled && kind == ConversationKind.Direct) return Error(StatusCodes.Status409Conflict, "chat_encrypted");
 
             // Disappearing messages: the deadline is fixed now, from the setting as it is at this moment (the row is locked by the UPDATE).
             var lasts = await db.Conversations.Where(c => c.Id == id).Select(c => c.DisappearSeconds).SingleAsync(ct);

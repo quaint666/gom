@@ -89,7 +89,7 @@ public static class AttachmentEndpoints
     /// in a message). It is a real copy, not a shared file, so taking the original back, or ending its group, cannot take it away.
     /// </summary>
     private static async Task<IResult> Copy(Guid id, CopyRequest request, HttpContext http, GomDbContext db, TimeProvider clock, IBlobStore store,
-        IOptions<UploadOptions> options, UploadLimiter limiter, CancellationToken ct)
+        IOptions<UploadOptions> options, UploadLimiter limiter, IOptions<Keys.EncryptionOptions> encryption, CancellationToken ct)
     {
         if (request.From is not { } from) return Error(StatusCodes.Status400BadRequest, "invalid_attachment");
 
@@ -100,7 +100,7 @@ public static class AttachmentEndpoints
         if (access.Kind == ConversationKind.Direct && !await Friendships.StillFriends(db, id, me, ct)) return Error(StatusCodes.Status403Forbidden, "not_friends");
 
         // Until a file can be encrypted on the device, none goes into an encrypted chat.
-        if (await Keys.ChatKeyEndpoints.Encrypted(db, id, ct)) return Error(StatusCodes.Status409Conflict, "chat_encrypted");
+        if (await Keys.ChatKeyEndpoints.Encrypted(db, encryption.Value, id, ct)) return Error(StatusCodes.Status409Conflict, "chat_encrypted");
 
         var slow = limiter.TryTake(me);
         if (slow is not null)
@@ -153,7 +153,7 @@ public static class AttachmentEndpoints
     }
 
     private static async Task<IResult> Upload(Guid id, string? name, HttpContext http, GomDbContext db, TimeProvider clock, IBlobStore store,
-        IOptions<UploadOptions> options, UploadLimiter limiter, ImageLimiter images, UploadMemory memory, CancellationToken ct)
+        IOptions<UploadOptions> options, UploadLimiter limiter, ImageLimiter images, UploadMemory memory, IOptions<Keys.EncryptionOptions> encryption, CancellationToken ct)
     {
         var o = options.Value;
 
@@ -164,7 +164,7 @@ public static class AttachmentEndpoints
         if (access.Kind == ConversationKind.Direct && !await Friendships.StillFriends(db, id, me, ct)) return Error(StatusCodes.Status403Forbidden, "not_friends");
 
         // Until a file can be encrypted on the device, none goes into an encrypted chat.
-        if (await Keys.ChatKeyEndpoints.Encrypted(db, id, ct)) return Error(StatusCodes.Status409Conflict, "chat_encrypted");
+        if (await Keys.ChatKeyEndpoints.Encrypted(db, encryption.Value, id, ct)) return Error(StatusCodes.Status409Conflict, "chat_encrypted");
 
         var slow = limiter.TryTake(me);
         if (slow is not null)

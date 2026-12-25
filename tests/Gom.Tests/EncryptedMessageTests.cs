@@ -102,6 +102,27 @@ public class EncryptedMessageTests(EncryptionAppFixture app) : IClassFixture<Enc
     }
 
     [Fact]
+    [Trait("Requirement", "E2E-38")]
+    public async Task Readable_words_and_files_are_refused_in_a_one_to_one_chat_before_it_has_keys()
+    {
+        var (a, _, chat) = await Keyed.Pair(app);
+        await Is(Send(a, chat, null, "chào"), HttpStatusCode.Conflict, "chat_encrypted");
+        await Is(app.CallBytes(HttpMethod.Post, $"/api/conversations/{chat}/attachments?name=a.txt", [1], a.Cookie), HttpStatusCode.Conflict, "chat_encrypted");
+        Assert.Equal(0, await Numbered(chat));
+    }
+
+    /// <summary>A message sent in this chat before encryption was turned on.</summary>
+    private async Task<Guid> Older(Keyed who, Guid chat)
+    {
+        await using var db = app.Db.NewContext();
+        var message = new Message { Id = Guid.CreateVersion7(), ConversationId = chat, Seq = 1, SenderId = who.User.Id, ClientId = Guid.NewGuid(), Body = "trước", CreatedAt = app.Clock.Now };
+        db.Messages.Add(message);
+        await db.Conversations.Where(c => c.Id == chat).ExecuteUpdateAsync(s => s.SetProperty(c => c.LastSeq, 1), Ct);
+        await db.SaveChangesAsync(Ct);
+        return message.Id;
+    }
+
+    [Fact]
     [Trait("Requirement", "E2E-39")]
     public async Task A_sealed_message_into_a_chat_without_keys_is_refused()
     {
@@ -124,7 +145,7 @@ public class EncryptedMessageTests(EncryptionAppFixture app) : IClassFixture<Enc
     public async Task No_message_of_an_encrypted_chat_is_edited_and_taking_one_back_erases_it()
     {
         var (a, b, chat) = await Keyed.Pair(app);
-        var older = (await Ok(Send(a, chat, null, "trước"))).GetProperty("id").GetGuid();
+        var older = await Older(a, chat);
         await Is(a.Step(app, chat, 1, [a.Device, b.Device]), HttpStatusCode.NoContent);
         var newer = (await Ok(Send(a, chat, Sealed()))).GetProperty("id").GetGuid();
         foreach (var message in new[] { older, newer })
@@ -162,6 +183,66 @@ public class EncryptedMessageTests(EncryptionAppFixture app) : IClassFixture<Enc
         var note = browser.Read((await app.Push.Next(browser.Endpoint)).Body);
         Assert.Equal("Tin nhắn mới", note.GetProperty("body").GetString());
         Assert.DoesNotContain(Keyed.B64(48, 3), note.GetRawText());
+    }
+
+    private const string Words = "vHfwbE9xVYYbPzQXT+jFFrnwC5qi2TvsOSv4N+l7NrpSU0oBIPHld3c1z6aqQbPE0Q0q3HeJcd8=";
+    private const string Key = "dYYffnkrezy526Z7XyN+6w3XixDCfjhq8mnpqb7smBw=";
+    private static readonly Guid VectorChat = Guid.Parse("11111111-1111-1111-1111-111111111111");
+    private static readonly Guid VectorSender = Guid.Parse("22222222-2222-2222-2222-222222222222");
+    private static readonly Guid VectorClient = Guid.Parse("33333333-3333-3333-3333-333333333333");
+
+    // no requirement: the page's format and the server's reading of a reported message agree
+    [Fact]
+    public void A_message_the_page_sealed_opens_on_the_server_with_its_own_key_and_no_other()
+    {
+        var message = new Message { ConversationId = VectorChat, SenderId = VectorSender, ClientId = VectorClient, KeyNumber = 1, Ciphertext = Convert.FromBase64String(Words) };
+        Assert.Equal(new Opened("chào Bình", false), ReportedMessage.Open(message, Convert.FromBase64String(Key)));
+        Assert.Null(ReportedMessage.Open(message, new byte[32]));
+        message.ClientId = Guid.NewGuid();
+        Assert.Null(ReportedMessage.Open(message, Convert.FromBase64String(Key)));
+    }
+
+    [Fact]
+    [Trait("Requirement", "E2E-52")]
+    public async Task A_report_of_an_encrypted_message_needs_its_key_and_shows_the_owner_that_message_only()
+    {
+        var (a, b, chat) = await Encrypted();
+        await Ok(Send(a, chat, Sealed()));
+        var reported = (await Ok(Send(a, chat, Sealed(5)))).GetProperty("id").GetGuid();
+        await Is(app.Call(HttpMethod.Post, "/api/reports", new { conversationId = chat, messageId = reported }, b.Cookie), HttpStatusCode.BadRequest, "invalid_report");
+        await Is(app.Call(HttpMethod.Post, "/api/reports", new { conversationId = chat, messageId = reported, messageKey = Keyed.B64(32, 1) }, b.Cookie), HttpStatusCode.BadRequest, "invalid_report");
+        await using var db = app.Db.NewContext();
+        Assert.False(await db.Reports.AnyAsync(r => r.MessageId == reported, Ct));
+
+        // Bytes that do open: the page's own, put where this message is.
+        await db.Messages.Where(m => m.Id == reported).ExecuteUpdateAsync(s => s.SetProperty(m => m.Ciphertext, Convert.FromBase64String(Words)), Ct);
+        var key = KeyFor(await db.Messages.AsNoTracking().SingleAsync(m => m.Id == reported, Ct), out var sealedBytes);
+        await db.Messages.Where(m => m.Id == reported).ExecuteUpdateAsync(s => s.SetProperty(m => m.Ciphertext, sealedBytes), Ct);
+        await Is(app.Call(HttpMethod.Post, "/api/reports", new { conversationId = chat, messageId = reported, messageKey = key }, b.Cookie), HttpStatusCode.NoContent);
+
+        var copy = (await db.Reports.AsNoTracking().SingleAsync(r => r.MessageId == reported, Ct)).Copy;
+        var lines = JsonSerializer.Deserialize<List<Gom.Web.Social.ReportLine>>(copy)!;
+        Assert.Equal([("", false, true), ("đã báo cáo", true, false)], lines.Select(l => (l.Body, l.Reported, l.Encrypted)));
+    }
+
+    /// <summary>Seals "đã báo cáo" as the page would for this stored message, under a key of the test's own.</summary>
+    private static string KeyFor(Message m, out byte[] sealedBytes)
+    {
+        static byte[] Framed(params string[] parts) => parts.SelectMany(p =>
+        {
+            var bytes = System.Text.Encoding.UTF8.GetBytes(p);
+            var length = BitConverter.GetBytes(System.Net.IPAddress.HostToNetworkOrder(bytes.Length));
+            return length.Concat(bytes);
+        }).ToArray();
+        var key = Enumerable.Repeat((byte)8, 32).ToArray();
+        var plain = System.Text.Encoding.UTF8.GetBytes("{\"v\":1,\"text\":\"đã báo cáo\"}");
+        var nonce = new byte[12];
+        var cipher = new byte[plain.Length];
+        var tag = new byte[16];
+        using var aes = new System.Security.Cryptography.AesGcm(key, 16);
+        aes.Encrypt(nonce, plain, cipher, tag, Framed(m.ConversationId.ToString(), m.SenderId.ToString(), m.ClientId.ToString(), "", m.KeyNumber.ToString()!, "0"));
+        sealedBytes = [.. nonce, .. cipher, .. tag];
+        return Convert.ToBase64String(key);
     }
 
     [Fact]

@@ -163,6 +163,7 @@ export const en: Strings = {
     invalidKeyData: 'The encryption keys sent are not valid.',
     linkGone: 'This code has run out or was used. Make a new one on the other device.',
     keysStale: 'The chat’s keys changed. Try again.',
+    chatBlocked: 'Not sent: a key or a device in this chat did not check out.',
     chatEncrypted: 'This chat is encrypted: that cannot be sent here yet.',
     stepTaken: 'Another device got there first. Try again.',
     keysExist: 'This account already has encryption keys. Enter your recovery key.',
@@ -831,6 +832,8 @@ export const en: Strings = {
     noPushService: 'This browser has no push service, so Gom cannot send notifications here. Some Chromium-based browsers (such as Helium) removed it; Chrome, Edge and Firefox all have one.',
   },
   chat: {
+    cannotOpen: 'This message cannot be opened on this device.',
+    keyChanged: (name: string) => `${name}’s encryption key changed.`,
     noMessagesYet: 'No messages yet',
     sentSticker: 'Sent a sticker',
     sentPicture: 'Sent a picture',

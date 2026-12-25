@@ -485,7 +485,7 @@ These are decided but not built; no test is expected until they are, and the che
 - E2E-35 A key step MUST be refused unless a member of a one-to-one chat, still a friend, adds it from a session with an encryption device; one that names a device of anybody else, or leaves out its maker, MUST be refused. (H 2026-12-24)
 - E2E-36 Each member of a one-to-one chat MUST be given both people's public account keys and devices, those removed or retired marked, and nobody else MUST be. (H 2026-12-24)
 - E2E-37 From the removal or retiring of a device in a chat's keys until a step without it, or from a member's device publishing what it needs to be added until a step adds it, the chat's keys MUST be said to be out of date. (H 2026-12-24)
-- E2E-38 Once a one-to-one chat has keys, a message there MUST be stored as ciphertext with its key number, sending device and signature, and with no words; the server MUST refuse readable words or a sticker into it. (H 2026-12-24)
+- E2E-38 With encryption on, a message in a one-to-one chat MUST be stored as ciphertext with its key number, sending device and signature, and with no words; the server MUST refuse readable words or a sticker there, whether or not the chat has keys yet. (H 2026-12-25)
 - E2E-39 An encrypted message MUST be refused under any key number but the newest, from a device that is not in the chat's keys, while those keys are out of date, and with encryption off; a refused one MUST take no number. (H 2026-12-24)
 - E2E-40 Until a file can be encrypted on the device, the server MUST refuse every picture, video, voice message and file into an encrypted one-to-one chat, forwarded ones too. (H 2026-12-24)
 - E2E-41 In an encrypted chat the server MUST refuse every edit, and taking a message back MUST erase its ciphertext and signature. (H 2026-12-24)
@@ -498,6 +498,9 @@ These are decided but not built; no test is expected until they are, and the che
 - E2E-48 A message MUST open only when the signature of its sending device covers everything about it: chat, sender, client id, the message answered, key number, revision and ciphertext. (H 2026-12-24, encryption.md §3)
 - E2E-49 From a decrypted message only the words or the sticker MUST be read, within their limits, and anything else dropped. (encryption.md §7)
 - E2E-50 Before sealing, a device MUST add to the chat's keys every device of both people that has published what it needs to be added, so that one which has not opened the chat can read what is sealed from then on. (H 2026-12-25, encryption.md §4)
+- E2E-51 In an encrypted chat the page MUST offer no file, voice message or edit. (H 2026-12-25)
+- E2E-52 A report of an encrypted message MUST carry the key of that message alone; the server MUST refuse the report without a key that opens it, show the owner that message's words, and mark the others as encrypted. (H 2026-12-24, reporting)
+- E2E-53 The Android app MUST offer no Reply on a notification of an encrypted chat. (H 2026-12-24)
 - ~~THR-4  [planned] Big rooms (up to 12) MUST go through a self-hosted media server over IPv6 only.~~ Dropped: rooms are peer to peer only, at most 6 (H 2026-12-23).
 - THR-5  [planned] One-to-one chats and the announcement channel MUST have no threads. Every group member MUST be able to read and write in every thread; a thread follows its group's settings. (threads-and-rooms Threads 1, 5)
 - THR-6  [planned] A thread's notifications MUST go only to people who wrote in it or are mentioned; a group's mute MUST cover its threads. A thread ends when its starter, the leader or a deputy closes it: read-only, can be reopened, never by itself. (threads-and-rooms Settled)

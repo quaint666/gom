@@ -214,6 +214,12 @@ readable words, stickers and every file (until files are encrypted, phase 5), an
 A send names the key number it was sealed under; it is refused unless that is the newest, the sending device is in the keys and no
 listed device has since been removed or retired (the page then moves the keys on and sends again). Reactions stay readable for now.
 
+**What the page does (2026-12-25).** `e2e.js`, loaded only with encryption on, stands between the page and the server: the same
+calls and live events, opened on the way in and sealed on the way out, so lists, quotes, pins and forwarding work on words as
+before. A report of an encrypted message carries that message's key, with which the server opens it for the owner.
+**Not built yet:** passing earlier keys to a friend who sets up later (§7), the safety number and marking someone verified, search
+on the device, and opening a message for its notification (web and Android say only that there is a new one).
+
 ## 8. What changes
 
 - **Server:** tables for account keys, devices, key packages, MLS steps and group information, and wrapped backups; messages gain

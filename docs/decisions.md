@@ -543,3 +543,5 @@ One line each: the decision, then the reason.
 
 - 2026-12-24: the chat keys use `ts-mls` 2.0.1 with `@hpke/hybridkem-x-wing` 0.7.1, pinned; an npm override gives `ts-mls` Gom's `@noble/curves` 2.5.2 instead of the 2.5.1 it names; Ed25519 is replaced with `@noble/curves` in its provider, as Chrome 123 has none in Web Crypto.
 - 2026-12-24: The privacy page and its words are in legal.js, not the page script, which was at its size limit and is loaded by every page.
+- 2026-12-25: devices publish an MLS key package and the sender adds those missing before sealing (Add and Welcome); external commits alone left a friend's first message unreadable.
+- 2026-12-25: with encryption on, every one-to-one chat refuses readable words from the server's side at once; a report of an encrypted message sends that message's key.

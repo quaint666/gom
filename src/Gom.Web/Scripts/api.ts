@@ -24,7 +24,9 @@ const SERVER_CODE_LIST = [
 /** A server's code, or what the page says when there is none: no session, refused, no network, a server fault, anything else. */
 export type ErrorCode = (typeof SERVER_CODE_LIST)[number] | 'unauthorized' | 'forbidden' | 'network' | 'unknown'
   /** The page's own: a recovery key where a password belongs, so nothing was sent. */
-  | 'recovery_key';
+  | 'recovery_key'
+  /** The page's own: nothing is sealed, as a key or a device does not check out (E2E-45). */
+  | 'chat_blocked';
 
 const SERVER_CODES: ReadonlySet<string> = new Set<string>(SERVER_CODE_LIST);
 
@@ -64,8 +66,12 @@ export interface Invite {
 }
 /** What a report is about, as the button that opens the sheet knows it. `canBlock`: a friend, so "also block" may be offered. */
 export interface ReportTarget { name: string; conversationId?: string; messageId?: string; userId?: string; canBlock: boolean }
-export interface ReportRequest { conversationId?: string; messageId?: string; userId?: string; note?: string; block?: boolean }
-export interface ReportLine { sender: string; at: string; body: string; sticker: boolean; pictures: number; videos: number; files: number; reported: boolean }
+export interface ReportRequest { conversationId?: string; messageId?: string; userId?: string; note?: string; block?: boolean;
+  /** For an encrypted message: the key that opens it and no other. */
+  messageKey?: string }
+export interface ReportLine { sender: string; at: string; body: string; sticker: boolean; pictures: number; videos: number; files: number; reported: boolean;
+  /** An encrypted message that was not the reported one: the server cannot read it. */
+  encrypted?: boolean }
 export interface OwnerReport {
   id: string; createdAt: string; kind: 'message' | 'person' | 'group'; note: string | null; group: string | null;
   reporter: { gomId: string; displayName: string }; about: { gomId: string; displayName: string; isOwner: boolean; locked: boolean } | null;
