@@ -236,7 +236,7 @@ public class SessionRenewalTests(AppFixture app) : IClassFixture<AppFixture>
 
         Assert.Equal(HttpStatusCode.Unauthorized, late.StatusCode);
         await using var check = app.Db.NewContext();
-        Assert.Equal(reset, await check.Users.Where(u => u.Id == user.Id).Select(u => u.PasswordHash).SingleAsync());
+        Assert.Equal(reset, await check.Users.Where(u => u.Id == user.Id).Select(u => u.PasswordHash).SingleAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]

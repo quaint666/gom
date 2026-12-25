@@ -179,7 +179,7 @@ public class ReportTests(AppFixture app) : IClassFixture<AppFixture>
         var t = await NewTeam();
         Assert.Equal(HttpStatusCode.NoContent, await Sent(t.CA, new { userId = t.B.Id, block = true }));
         await using var db = app.Db.NewContext();
-        Assert.True(await db.Blocks.AnyAsync(b => b.BlockerId == t.A.Id && b.BlockedId == t.B.Id));
+        Assert.True(await db.Blocks.AnyAsync(b => b.BlockerId == t.A.Id && b.BlockedId == t.B.Id, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -190,7 +190,7 @@ public class ReportTests(AppFixture app) : IClassFixture<AppFixture>
         await Sent(t.CA, new { userId = t.B.Id });
         await Sent(t.CB, new { userId = t.C.Id, block = true });   // B and C are not friends
         await using var db = app.Db.NewContext();
-        Assert.False(await db.Blocks.AnyAsync(b => b.BlockerId == t.A.Id || b.BlockerId == t.B.Id));
+        Assert.False(await db.Blocks.AnyAsync(b => b.BlockerId == t.A.Id || b.BlockerId == t.B.Id, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -200,13 +200,13 @@ public class ReportTests(AppFixture app) : IClassFixture<AppFixture>
         var t = await NewTeam();
         var bad = await Say(t.CB, t.Chat, "không biết gì");
         long before;
-        await using (var db = app.Db.NewContext()) before = await db.Conversations.Where(c => c.Id == t.Chat).Select(c => c.LastSeq).SingleAsync();
+        await using (var db = app.Db.NewContext()) before = await db.Conversations.Where(c => c.Id == t.Chat).Select(c => c.LastSeq).SingleAsync(TestContext.Current.CancellationToken);
 
         await Sent(t.CA, new { conversationId = t.Chat, messageId = bad });
 
         await using var after = app.Db.NewContext();
-        Assert.Equal(before, await after.Conversations.Where(c => c.Id == t.Chat).Select(c => c.LastSeq).SingleAsync());
-        Assert.False(await after.AccountNotices.AnyAsync(n => n.UserId == t.B.Id && n.At == app.Clock.Now));
+        Assert.Equal(before, await after.Conversations.Where(c => c.Id == t.Chat).Select(c => c.LastSeq).SingleAsync(TestContext.Current.CancellationToken));
+        Assert.False(await after.AccountNotices.AnyAsync(n => n.UserId == t.B.Id && n.At == app.Clock.Now, TestContext.Current.CancellationToken));
     }
 
     [Theory]

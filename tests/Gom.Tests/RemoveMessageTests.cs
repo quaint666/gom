@@ -140,8 +140,8 @@ public class RemoveMessageTests(AppFixture app) : IClassFixture<AppFixture>
 
         Assert.Equal(HttpStatusCode.NoContent, again.StatusCode);
         await using var db = app.Db.NewContext();
-        Assert.False(await db.Pins.AnyAsync(p => p.MessageId == id));
-        Assert.Equal(1, await db.Events.CountAsync(e => e.MessageId == id && e.Kind == EventKind.Deleted));
+        Assert.False(await db.Pins.AnyAsync(p => p.MessageId == id, TestContext.Current.CancellationToken));
+        Assert.Equal(1, await db.Events.CountAsync(e => e.MessageId == id && e.Kind == EventKind.Deleted, TestContext.Current.CancellationToken));
         Assert.Single(await Recorded(id));
     }
 
@@ -170,7 +170,7 @@ public class RemoveMessageTests(AppFixture app) : IClassFixture<AppFixture>
         var action = Assert.Single(await Recorded(id));
         Assert.Equal((t.A.Id, t.C.Id, t.Chat, ModerationKind.Removed, app.Clock.Now), (action.ActorId, action.AboutUserId, action.ConversationId, action.Kind, action.At));
         await using var db = app.Db.NewContext();
-        var row = await db.Database.SqlQuery<string>($"SELECT row_to_json(a)::text AS \"Value\" FROM moderation_actions a WHERE message_id = {id}").SingleAsync();
+        var row = await db.Database.SqlQuery<string>($"SELECT row_to_json(a)::text AS \"Value\" FROM moderation_actions a WHERE message_id = {id}").SingleAsync(TestContext.Current.CancellationToken);
         Assert.DoesNotContain("lời không được lưu", row);
     }
 }

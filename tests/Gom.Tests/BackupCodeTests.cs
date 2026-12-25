@@ -284,7 +284,7 @@ public class OwnerPacksNeedTwoStepTests(AppFixture app) : IClassFixture<AppFixtu
         await using (var db = app.Db.NewContext())
         {
             db.StickerPacks.Add(new Gom.Web.Data.StickerPack { Id = pack, Name = "Cũ", CreatedAt = app.Clock.Now });
-            await db.SaveChangesAsync();
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         using var rename = await app.Call(HttpMethod.Put, $"/api/sticker-packs/{pack}", new { name = "Mới" }, cookie);
