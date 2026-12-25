@@ -561,6 +561,7 @@ export const vi = {
     copyFailed: 'Không sao chép được. Hãy chọn và chép liên kết bằng tay.',
     requestTitle: 'Lời mời kết bạn',
     wantsFriend: (name: string) => `${name} muốn kết bạn với bạn`,
+    someoneWantsFriend: 'Có người muốn kết bạn với bạn',
     see: 'Xem',
     nowFriends: (name: string) => `Bạn và ${name} đã là bạn bè`,
     foundByGomId: 'Tìm thấy bạn qua Gom ID hoặc liên kết kết bạn của bạn',
@@ -874,6 +875,9 @@ export const vi = {
     // a message
     recalledByYou: 'Bạn đã thu hồi một tin nhắn',
     recalled: 'Tin nhắn đã được thu hồi',
+    namedYou: (name: string, what: string) => `${name} đã nhắc đến bạn: ${what}`,
+    namedAll: (name: string, what: string) => `${name} nhắc mọi người: ${what}`,
+    namedYouUnnamed: 'Có người nhắc đến bạn',
     recalledBy: (name: string) => `${name} đã thu hồi một tin nhắn`,
     messageOptions: 'Tùy chọn tin nhắn',
     hideQ: 'Xóa tin nhắn này chỉ ở phía bạn? Người khác vẫn thấy nó.',

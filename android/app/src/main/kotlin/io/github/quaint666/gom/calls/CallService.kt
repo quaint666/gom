@@ -211,9 +211,7 @@ class CallService : LifecycleService() {
             if (!waiting) stop()
             return
         }
-        // Also a call that takes the place of an ending still shown, which may never have had an id.
-        val replaces = before != null && before.phase == Phase.ENDED && v.phase != Phase.ENDED
-        if (before == null || replaces || before.id != v.id && before.id != null) { speaker = PictureSpeaker(); telecom(v) }
+        if (needsTelecom(before, v)) { speaker = PictureSpeaker(); telecom(v) }
         // A picture (a camera's, or their screen) came or went: Android's call system is told, and the sound moves for it ([PictureSpeaker]).
         if (before != null && pictured(before) != pictured(v)) {
             val video = pictured(v)

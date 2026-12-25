@@ -38,7 +38,7 @@ export interface ShellOptions {
 
 export interface Shell {
   current(): View;
-  /** Opens an address inside the page if it is one of the three places or a chat; false: the caller loads it as a page. */
+  /** Opens an address inside the page if it is one of the three places, a part of Settings or a chat; false: the caller loads it as a page. */
   open(path: string): boolean;
   /** Takes its listeners off (for tests; the page keeps its shell as long as it lives). */
   stop(): void;
@@ -124,6 +124,7 @@ export function createShell(o: ShellOptions): Shell {
       const place = (Object.keys(PATHS) as View[]).find((v) => PATHS[v] === path);
       if (place !== undefined) { go(place); return true; }
       if (CHAT_PATH.test(path)) { go('chats', path); return true; }
+      if (path.startsWith('/settings/')) { go('settings', path); return true; }
       return false;
     },
   };

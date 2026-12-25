@@ -61,6 +61,10 @@ export interface CallVideo {
   pause(on: boolean): void;
   answered(): void;
   peerCamera(on: boolean): void;
+  /** Says again that your camera is on: the server keeps that in memory only, and a restart forgets it. */
+  tellAgain(): void;
+  /** The camera trouble has been said for long enough. */
+  forgetTrouble(): void;
   /** A lower limit for your picture for now; null: the usual one. */
   limit(bps: number | null): void;
   release(): void;
@@ -173,6 +177,8 @@ export function createCallVideo(deps: VideoDeps): CallVideo {
       queue = queue.then(async () => { await applyLimit(); report(); });
     },
     peerCamera(on) { peerOn = on; deps.changed(); },
+    tellAgain() { queue = queue.then(() => { told = false; report(); }); },
+    forgetTrouble() { if (!refused && !lost) return; refused = false; lost = false; deps.changed(); },
     limit(bps) { lowered = bps; queue = queue.then(applyLimit); },
     release() {
       released = true;
