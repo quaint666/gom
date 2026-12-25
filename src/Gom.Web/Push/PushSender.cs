@@ -127,11 +127,15 @@ public sealed class PushSender(PushQueue queue, IServiceScopeFactory scopes, IPu
             var say = ServerText.For(d.Language);
             var mention = job.MentionOf(d.Person);
             // Words the person hid are not given away, whatever their device's level (MSG-51).
-            var (title, body) = Words(job, chat.Kind, chat.Title, say, words: d.Level == PushLevel.Words && !d.WordsHidden, mention);
+            var shows = d.Level == PushLevel.Words && !d.WordsHidden;
+            var (title, body) = Words(job, chat.Kind, chat.Title, say, shows, mention);
+            // An encrypted message has no words here. A browser that may show them is told to fetch and open it (E2E-62), with how many
+            // characters to show and what to call a sticker; the push itself carries none (E2E-42).
+            var open = job.Sealed && shows ? new { chars = Chat.Replies.SnippetChars, sticker = say.SentSticker } : null;
             object payload = job.Recalled ? new { c = job.ConversationId, m = job.MessageId, title, body = job.Removed ? say.Removed : say.Recalled, recalled = true }
                 // `s` is the message's number: the browser tells the server it has it ("delivered").
                 : d.Level == PushLevel.Nothing ? new { c = job.ConversationId, m = job.MessageId, s = job.Seq, title = "Gom", body = NamelessWords(say, mention), recalled = false, keep = job.OnlyMentioned }
-                : new { c = job.ConversationId, m = job.MessageId, s = job.Seq, title, body, recalled = false, keep = job.OnlyMentioned };
+                : new { c = job.ConversationId, m = job.MessageId, s = job.Seq, title, body, recalled = false, keep = job.OnlyMentioned, @sealed = open };
             await SendAsync(sends, d.Id, d.Endpoint, d.P256dh, d.Auth, payload, job.Recalled ? "normal" : "high", topic, now, ct);
         }
     }

@@ -9,29 +9,23 @@ import type { Box } from '../keys/store.js';
 import { syncChat, Unanswered, type ChatStore, type Sync } from './chat.js';
 import { newPackage, type Package } from './mls.js';
 import { encryptionKey, givable, openKey, sealKey } from './handover.js';
-import { framed, messageKey, openMessage, sealMessage, type Content, type Header } from './envelope.js';
+import { framed, messageKey, sealMessage, type Content } from './envelope.js';
+import { contentName, header, openSealed, signerOf, type Kept, type Meta, type Opened, type Signer } from './opening.js';
 import { createPins } from './pins.js';
 import { safetyNumber, type Safety } from './safety.js';
-import { approve, look, vouchedBy, type Person, type Pin } from './trust.js';
+import { approve, look, type Person, type Pin } from './trust.js';
 
 export type SessionApi = Pick<Api, 'chatKeys' | 'chatStep' | 'contentKeys' | 'addContentKeys' | 'setKeyPackage'
   | 'setEncryptionKey' | 'handKeys' | 'handovers' | 'keptPins' | 'keepPin'>;
-/** What the signature covers that travels readably. */
-export interface Meta { sender: string; clientId: string }
-/** A message opened; `unchecked`: its sender is vouched for by the server alone (E2E-63). */
-export type Opened = Content & { unchecked?: true };
+export type { Meta, Opened } from './opening.js';
 export type Sealing =
   | { ok: true; sealed: { keyNumber: number; ciphertext: string; signature: string } }
   | { ok: false; why: 'blocked' | 'refused' };
 
 const NONCE = 12;
-const contentName = (chat: string, number: number) => `key:${chat}:${number}`;
 /** The most keys one request hands over, as the server takes them. */
 const AT_ONCE = 100;
 const absentName = (chat: string, person: string) => `absent:${chat}:${person}`;
-/** A kept content key, and whether the person's backup has it. */
-interface Kept { key: Bytes; saved: boolean }
-
 export function createSession(deps: { api: SessionApi; identity: Identity; userId: string; box: Box; changed?: (chat: string, people: string[]) => void;
   /** Earlier keys of this chat were handed to this person: the others are told (E2E-11). */
   given?: (chat: string, person: string) => void }) {
@@ -234,30 +228,17 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
     return key;
   }
 
-  /**
-   * The sending device's key, when it is that person's: certified under an account key of theirs. `unchecked`: under one only the
-   * server says they had, which none of this person's devices ever saw (E2E-63).
-   */
-  async function deviceKey(chat: string, sender: string, device: string): Promise<{ key: Bytes; unchecked: boolean } | null> {
+  /** The sending device's key, as `signerOf` judges it, once the person has been read and met. */
+  async function deviceKey(chat: string, sender: string, device: string): Promise<Signer | null> {
     // Someone never met here is pinned first, by catching up.
     if (await store.pin(sender) === undefined) await sync(chat);
     for (let look = 0; look < 2; look++) {
       const person = people.get(chat)?.find((p) => p.id === sender);
-      const found = person?.devices.find((d) => d.id === device);
-      if (person !== undefined && found !== undefined) {
-        const pin = await store.pin(sender);
-        const seen = [...(pin === undefined ? [] : [pin.key, ...pin.earlier]), ...(sender === userId ? [toBase64(identity.accountPublic)] : [])];
-        const leaf = { userId: sender, deviceId: device, publicKey: fromBase64(found.publicKey), certificate: fromBase64(found.certificate) };
-        if (vouchedBy(leaf, seen)) return { key: leaf.publicKey as Bytes, unchecked: false };
-        return vouchedBy(leaf, person.retiredKeys.map((k) => k.publicKey)) ? { key: leaf.publicKey as Bytes, unchecked: true } : null;
-      }
+      if (person?.devices.some((d) => d.id === device)) return signerOf(person, device, await store.pin(sender), sender === userId ? toBase64(identity.accountPublic) : null);
       if (look === 0) await server.read(chat, 0);
     }
     return null;
   }
-
-  const header = (chat: string, meta: Meta, replyTo: string | null | undefined, keyNumber: number): Header =>
-    ({ chat, sender: meta.sender, clientId: meta.clientId, replyTo: replyTo ?? '', keyNumber, revision: 0 });
 
   return {
     sync,
@@ -285,10 +266,7 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
       try {
         const device = await deviceKey(chat, meta.sender, sealed.device);
         const key = device === null ? null : await contentKeyFor(chat, sealed.keyNumber);
-        if (device === null || key === null) return null;
-        const content = await openMessage(key, header(chat, meta, sealed.replyTo, sealed.keyNumber),
-          { ciphertext: fromBase64(sealed.ciphertext), signature: fromBase64(sealed.signature) }, device.key);
-        return content !== null && device.unchecked ? { ...content, unchecked: true } : content;
+        return device === null || key === null ? null : await openSealed(key, device, chat, meta, sealed);
       } catch {
         return null;
       }

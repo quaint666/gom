@@ -172,17 +172,48 @@ public class EncryptedMessageTests(EncryptionAppFixture app) : IClassFixture<Enc
         Assert.Equal((clientId, Keyed.B64(48, 3)), (quote.GetProperty("clientId").GetGuid(), quote.GetProperty("sealed").GetProperty("ciphertext").GetString()));
     }
 
-    [Fact]
-    [Trait("Requirement", "E2E-42")]
-    public async Task A_notification_of_an_encrypted_message_says_only_that_there_is_one()
+    /// <summary>What one browser at <paramref name="level"/> is pushed for an encrypted message, after <paramref name="first"/>.</summary>
+    private async Task<JsonElement> Pushed(string level, Func<Keyed, Guid, Task>? first = null)
     {
         var (a, b, chat) = await Encrypted();
         using var browser = new FakeBrowser();
-        await Is(app.Call(HttpMethod.Put, "/api/push", browser.Subscription(), b.Cookie), HttpStatusCode.NoContent);
+        await Is(app.Call(HttpMethod.Put, "/api/push", browser.Subscription(level), b.Cookie), HttpStatusCode.NoContent);
+        if (first is not null) await first(b, chat);
         await Ok(Send(a, chat, Sealed()));
-        var note = browser.Read((await app.Push.Next(browser.Endpoint)).Body);
+        return browser.Read((await app.Push.Next(browser.Endpoint)).Body);
+    }
+
+    [Fact]
+    [Trait("Requirement", "E2E-42")]
+    public async Task The_push_of_an_encrypted_message_carries_no_words()
+    {
+        var note = await Pushed("words");
         Assert.Equal("Tin nhắn mới", note.GetProperty("body").GetString());
         Assert.DoesNotContain(Keyed.B64(48, 3), note.GetRawText());
+    }
+
+    [Fact]
+    [Trait("Requirement", "E2E-62")]
+    public async Task A_browser_at_words_is_asked_to_show_the_words_it_opens()
+    {
+        var open = (await Pushed("words")).GetProperty("sealed");
+        Assert.Equal((100, "Đã gửi 1 nhãn dán"), (open.GetProperty("chars").GetInt32(), open.GetProperty("sticker").GetString()));
+    }
+
+    [Theory]
+    [Trait("Requirement", "E2E-62")]
+    [InlineData("name")]
+    [InlineData("nothing")]
+    public async Task A_browser_below_words_is_not_asked_to(string level) => Assert.False(Asked(await Pushed(level)));
+
+    private static bool Asked(JsonElement note) => note.TryGetProperty("sealed", out var open) && open.ValueKind != JsonValueKind.Null;
+
+    [Fact]
+    [Trait("Requirement", "E2E-62")]
+    public async Task A_chat_whose_words_are_hidden_is_not_to_be_opened_for_a_notification()
+    {
+        var note = await Pushed("words", (b, chat) => Is(app.Call(HttpMethod.Put, $"/api/conversations/{chat}/words-hidden", new { on = true }, b.Cookie), HttpStatusCode.NoContent));
+        Assert.False(Asked(note));
     }
 
     private const string Words = "vHfwbE9xVYYbPzQXT+jFFrnwC5qi2TvsOSv4N+l7NrpSU0oBIPHld3c1z6aqQbPE0Q0q3HeJcd8=";

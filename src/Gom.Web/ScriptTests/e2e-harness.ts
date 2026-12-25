@@ -147,5 +147,6 @@ export function session(server: Server, who: Owner, over: Partial<SessionApi> = 
   const changed: string[] = [];
   const given: string[] = [];
   const api = { ...sessionApi(server, who.backup, { device: identity.deviceId, person: who.id }), ...over };
-  return { id: identity.deviceId, changed, given, ...createSession({ api, identity, userId: who.id, box: box(), changed: (_chat, people) => changed.push(...people), given: (_chat, person) => given.push(person) }) };
+  const kept = box();
+  return { id: identity.deviceId, identity, kept, changed, given, ...createSession({ api, identity, userId: who.id, box: kept, changed: (_chat, people) => changed.push(...people), given: (_chat, person) => given.push(person) }) };
 }

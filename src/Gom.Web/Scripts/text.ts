@@ -155,9 +155,6 @@ export function clip(text: string, chars: number): string {
   return parts.length > chars ? parts.slice(0, chars).join('') + '…' : text;
 }
 
-/** The first characters as a person counts them, with nothing added: what the server puts in a notification (NOT-2). */
-export const firstChars = (text: string, chars: number): string => [...graphemes.segment(text)].slice(0, chars).map((s) => s.segment).join('');
-
 /** A size in words: "1,2 MB". */
 export function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;

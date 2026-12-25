@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Api, ChatMessage, Conversation, ReportRequest, Sealed } from '../Scripts/api.js';
 import { wrap } from '../Scripts/e2e/page.js';
+import type { Noted } from '../Scripts/chat/model.js';
 import { C1, chat, msg, startChat } from './chat-harness.js';
 import { owner, Server, session } from './e2e-harness.js';
 import { flush, ok } from './helpers.js';
@@ -84,6 +85,27 @@ describe('the page of an encrypted chat', () => {
     const id = read.ok ? read.data.messages[0]!.id : '';
     await p.b.api.report({ conversationId: 'c', messageId: id });
     expect(p.reported[0]!.messageKey).toMatch(/^[A-Za-z0-9+/]{43}=$/);
+  });
+
+  it('E2E-62: says of each opened message which words a notification may show: none when it cannot be opened', async () => {
+    const p = pages();
+    await p.start();
+    await p.a.api.send('c', 'k1', 'đ'.repeat(101));
+    const words = async () => {
+      const [thread, chats] = [await p.b.api.history('c'), await p.b.api.conversations()];
+      return [thread.ok && thread.data.messages[0], chats.ok && chats.data[0]!.lastMessage] as Noted[];
+    };
+    expect((await words()).map((m) => m.noteWords)).toEqual(['đ'.repeat(100), 'đ'.repeat(100)]);
+    p.stored[0]!.clientId = 'another';
+    expect((await words()).map((m) => m.noteWords)).toEqual([null, null]);
+  });
+
+  it('E2E-63: lets no notification show the words of a sender only the server vouches for', async () => {
+    const sealed = { keyNumber: 1, device: 'd', ciphertext: '', signature: '' };
+    const plain = { history: async () => ok({ messages: [{ ...msg(1, 'mom', ''), sealed }], hasMore: false, lastSeq: 1 }) };
+    const session = { open: async () => ({ text: 'của ai', unchecked: true as const }), sync: async () => undefined };
+    const read = await wrap(plain as unknown as Api, session as never, UNREADABLE).api.history('c');
+    expect(read.ok && read.data.messages[0]).toMatchObject({ body: 'của ai', unchecked: true, noteWords: null });
   });
 
   it('E2E-38: live messages are handed on opened, in the order they came', async () => {

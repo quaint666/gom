@@ -4,7 +4,7 @@ import { createApi } from '../Scripts/api.js';
 import { mountSettings } from '../Scripts/pages/settings.js';
 import { createPusher, SUBSCRIBE_WAIT_MS, type Pusher, type PushSupport } from '../Scripts/push.js';
 import { fail, fakeApi, flush, ok, text } from './helpers.js';
-import swSource from '../wwwroot/sw.js?raw';
+import { worker } from './sw-harness.js';
 import offlineSource from '../wwwroot/offline.js?raw';
 import offlineHtml from '../wwwroot/offline.html?raw';
 import { chosenLanguage, LANGUAGES } from '../Scripts/say.js';
@@ -207,41 +207,6 @@ describe('the device: what it can do', () => {
     expect(createPusher(bare as unknown as Window & typeof globalThis).support()).toBe('unsupported');
   });
 });
-
-/** The service worker, run in a sandbox of its own with a pretend `self`. */
-function worker(windows: Array<{ url: string; focus: () => Promise<unknown>; navigate?: (u: string) => Promise<unknown>; focused?: boolean; visibilityState?: string; postMessage?: unknown }> = [], fetchFn: (r: unknown) => Promise<unknown> = async () => new Response(''), kept: string[] = []) {
-  const listeners: Record<string, (e: unknown) => void> = {};
-  const shown: Array<{ title: string; options: Record<string, unknown> }> = [];
-  const openWindow = vi.fn(async () => null);
-  const self = {
-    location: { origin: 'https://gom.test' },
-    addEventListener: (type: string, fn: (e: unknown) => void) => { listeners[type] = fn; },
-    registration: {
-      showNotification: async (title: string, options: Record<string, unknown>) => { shown.push({ title, options }); },
-      // What is still on screen: the last one shown for each tag.
-      getNotifications: async ({ tag }: { tag: string }) => shown.filter((s) => s.options['tag'] === tag).slice(-1)
-        .map((s) => ({ title: s.title, body: s.options['body'], data: s.options['data'], close: () => { shown.splice(0, shown.length, ...shown.filter((x) => x.options['tag'] !== tag)); } })),
-    },
-    clients: { matchAll: async () => windows, openWindow, claim: async () => undefined },
-  };
-  const caches = {
-    match: async (key: string | { url: string }) => (typeof key === 'string' ? `kept ${key}` : kept.includes(key.url) ? `kept ${key.url}` : undefined),
-    open: async () => ({ put: async () => undefined }),
-  };
-  new Function('self', 'caches', 'fetch', swSource)(self, caches, fetchFn);
-  const fire = async (type: string, event: Record<string, unknown>) => {
-    let done: Promise<unknown> = Promise.resolve();
-    listeners[type]!({ ...event, waitUntil: (p: Promise<unknown>) => { done = p; } });
-    await done;
-  };
-  /** A fetch event: what the worker answers with, or undefined when it leaves the request to the browser. */
-  const answer = (request: { url: string; mode: string; method?: string; headers?: Headers }) => {
-    let given: Promise<unknown> | undefined;
-    listeners['fetch']!({ request: { method: 'GET', headers: new Headers(), ...request }, respondWith: (p: Promise<unknown>) => { given = p; } });
-    return given;
-  };
-  return { fire, shown, openWindow, answer, registration: self.registration };
-}
 
 describe('service worker: notifications', () => {
   const C = '3f2b8c1e-0000-4000-8000-000000000001';

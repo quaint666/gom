@@ -20,7 +20,7 @@ namespace Gom.Web.Push;
 public sealed record PushJob(Guid ConversationId, long Seq, Guid SenderId, string SenderName, int Images, int Files, bool Sticker = false,
     string Text = "", Guid MessageId = default, bool Recalled = false, bool JoinRequest = false, int Videos = 0, bool Contact = false, bool MissedCall = false, bool VideoCall = false,
     IReadOnlyList<Guid>? Mentioned = null, bool MentionsAll = false, bool OnlyMentioned = false, FriendEvent Friend = FriendEvent.None, Guid Told = default, IReadOnlyList<Guid>? ReadOn = null,
-    AccountPush? Account = null, bool Removed = false)
+    AccountPush? Account = null, bool Removed = false, bool Sealed = false)
 {
     /// <summary>How this message names the person told: by name, by "@all", or not at all.</summary>
     public Mention MentionOf(Guid person) =>
@@ -35,7 +35,8 @@ public sealed record PushJob(Guid ConversationId, long Seq, Guid SenderId, strin
         var files = attachments ?? [];
         return new PushJob(message.ConversationId, message.Seq, message.SenderId, senderName, files.Count(a => a.Kind == "image"),
             files.Count(a => a.Kind == "file"), message.Sticker is not null, Chat.Replies.Snippet(message.Body), message.Id,
-            Videos: files.Count(a => a.Kind == "video"), Mentioned: message.Mentions, MentionsAll: message.MentionsAll);
+            Videos: files.Count(a => a.Kind == "video"), Mentioned: message.Mentions, MentionsAll: message.MentionsAll,
+            Sealed: message.Ciphertext is not null);
     }
 }
 
