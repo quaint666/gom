@@ -13,10 +13,22 @@ const val SESSION_COOKIE = "__Host-gom"
 const val DEVICE_COOKIE = "__Host-gom_device"
 
 /**
+ * Where a request finds the cookies it goes with, and leaves the renewed ones. The web-view app's is the web view's jar; the native
+ * app's is [CookieStore].
+ */
+interface SessionCookies {
+    /** The `Cookie` header, or null when there is nothing to send. */
+    fun header(): String?
+
+    /** Takes the answer's `Set-Cookie` lines. */
+    fun take(url: HttpUrl, setCookies: List<String>)
+}
+
+/**
  * Gom's two cookies, and no other, kept in [file] as [seal] writes them (SEC-29). It holds no expiry: the server refuses a session
  * that has run out. A file that cannot be opened holds nothing, which signs the phone out.
  */
-class CookieStore(private val file: File, private val seal: Seal) {
+class CookieStore(private val file: File, private val seal: Seal) : SessionCookies {
     private val names = listOf(SESSION_COOKIE, DEVICE_COOKIE)
 
     @Synchronized
@@ -31,15 +43,14 @@ class CookieStore(private val file: File, private val seal: Seal) {
         write(held)
     }
 
-    /** The `Cookie` header, or null when there is nothing to send. */
     @Synchronized
-    fun header(): String? {
+    override fun header(): String? {
         val held = read()
         return names.mapNotNull { name -> held[name]?.let { "$name=$it" } }.joinToString("; ").ifEmpty { null }
     }
 
-    /** Takes the answer's `Set-Cookie` lines: a renewed cookie replaces the old one, one the server takes back is dropped. */
-    fun take(url: HttpUrl, setCookies: List<String>) {
+    /** A renewed cookie replaces the old one, one the server takes back is dropped. */
+    override fun take(url: HttpUrl, setCookies: List<String>) {
         for (line in setCookies) {
             val cookie = Cookie.parse(url, line) ?: continue
             put(cookie.name, cookie.value.takeIf { cookie.expiresAt > System.currentTimeMillis() })

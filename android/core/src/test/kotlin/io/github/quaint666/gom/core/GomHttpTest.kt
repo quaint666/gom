@@ -141,6 +141,19 @@ class GomHttpTest {
         assertTrue(http.get("/api/me").appTooOld)
     }
 
+    // Requirement: PLT-38
+    @Test
+    fun once_refused_as_too_old_nothing_more_is_sent_and_no_socket_is_opened() {
+        server.answer(409, """{"error":"app_update_required"}""")
+
+        http.execute(http.request("/api/calls/c1").get().build()).close()
+        val next = http.execute(http.request("/api/me").get().build())
+
+        assertEquals(409, next.code)
+        assertEquals(1, server.requests)
+        assertNull(http.socket())
+    }
+
     // no requirement: a lost network is an answer, not a crash
     @Test
     fun a_server_that_cannot_be_reached_answers_with_status_0() {
