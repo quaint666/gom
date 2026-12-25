@@ -2,7 +2,9 @@ import type { CallLine, ChatMessage, Failure, MediaItem } from '../api.js';
 import { say } from '../say.js';
 
 /** A message as the thread shows it: stored, or still on its way (no sequence number yet). `noMentions`: words passed on, sent so that they mention nobody. */
-export type Shown = ChatMessage & { state?: 'sending' | 'queued' | 'failed'; error?: Failure; noMentions?: boolean };
+export type Shown = ChatMessage & { state?: 'sending' | 'queued' | 'failed'; error?: Failure; noMentions?: boolean;
+  /** Set by e2e.js on an opened message whose sender only the server vouches for (E2E-63). */
+  unchecked?: boolean };
 
 export type ThreadItem =
   | { kind: 'day'; key: string; label: string }

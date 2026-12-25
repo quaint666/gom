@@ -5,6 +5,7 @@
  */
 import type { Api, ChatEvent, ChatMessage, Conversation, Failure, Result } from '../api.js';
 import type { LiveHandlers } from '../chat/live.js';
+import type { Shown } from '../chat/model.js';
 import type { SafetyKeeper } from '../chat/safety.js';
 import { limits } from '../limits.js';
 import type { ChatBoxes, KeyStore } from '../keys/store.js';
@@ -62,7 +63,7 @@ export function wrap(api: Api, session: Session | null, unreadable: string, wait
 
   /** The message as it reads; one with nothing sealed in it is left alone. */
   async function message(m: ChatMessage): Promise<ChatMessage> {
-    let out = m;
+    let out: Shown = m;
     if (m.sealed && !m.deleted) {
       shown.set(m.id, m);
       const said = await content(m.conversationId, m.sender.id, m.clientId, m.sealed);

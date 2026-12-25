@@ -156,8 +156,6 @@ export interface CallInfo {
 export interface CallLine { callerId: string; outcome: 'completed' | 'missed' | 'declined' | 'busy' | 'failed'; startedAt: string; seconds: number; video: boolean }
 export interface Notice { type: 'added' | 'removed' | 'left' | 'renamed' | 'filesTrimmed' | 'messagesTrimmed' | 'restyled' | 'call' | 'disappearing' | 'pictured'; target?: Sender | null; title?: string | null; before?: string | null; call?: CallLine | null; seconds?: number | null }
 export interface ChatMessage { id: string; seq: number; conversationId: string; clientId: string; sender: Sender; body: string; createdAt: string; deleted?: boolean; removed?: boolean; reply?: Reply | null; reactions?: Reaction[] | null; editedAt?: string | null; attachments?: Attachment[] | null; notice?: Notice | null;
-  /** Set by e2e.js on an opened message whose sender only the server vouches for (E2E-63). */
-  unchecked?: boolean;
   /** Set when the message is one sticker (its code): then it has no words and no files. */
   sticker?: string | null;
   /** Disappearing messages: when it is deleted for good (fixed when it was sent); absent or null: kept. */

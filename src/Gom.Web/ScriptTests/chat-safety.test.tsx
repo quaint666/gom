@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Shown } from '../Scripts/chat/model.js';
 import type { Safety } from '../Scripts/e2e/safety.js';
 import { C1, chat, msg, startChat } from './chat-harness.js';
 import { flush, ok } from './helpers.js';
@@ -41,7 +42,7 @@ describe('the safety number on the chat page', () => {
   it('E2E-63: a message whose sender only the server vouches for says it is not checked, and others do not', async () => {
     const root = document.createElement('div');
     document.body.replaceChildren(root);
-    startChat(root, { path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [{ ...msg(1, 'minh', 'giả'), unchecked: true }, msg(2, 'minh', 'thật')] }, encrypted: true });
+    startChat(root, { path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [{ ...msg(1, 'minh', 'giả'), unchecked: true } as Shown, msg(2, 'minh', 'thật')] }, encrypted: true });
     await flush();
     const notes = [...root.querySelectorAll('[data-unchecked]')];
     expect(notes).toHaveLength(1);
