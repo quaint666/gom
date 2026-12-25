@@ -141,7 +141,9 @@ export function createTray(page: Page, chat: TrayContext) {
     change(t, key, { state: 'converting', progress: 0 });
     let ready: PreparedVideo | null = null;
     try { ready = await deps.prepareVideo?.(original, progressOf(t, key), limits().videoBytes) ?? null; } catch { ready = null; }
-    const file = ready === null ? original : new File([ready.video], mp4Name(original.name), { type: 'video/mp4' });
+    let file = ready === null ? original : new File([ready.video], mp4Name(original.name), { type: 'video/mp4' });
+    // Encoding can make a small video bigger: one that only fits as it was goes as it was.
+    if (file.size > limits().videoBytes && original.size <= limits().videoBytes) file = original;
     const preview = ready?.poster ? await asDataUrl(ready.poster) : undefined;
     if (file.size > limits().videoBytes) {
       // A retry tries the device again.

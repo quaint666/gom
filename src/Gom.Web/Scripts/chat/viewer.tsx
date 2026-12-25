@@ -83,6 +83,13 @@ export function createViewer(page: Page, chat: ViewerContext) {
     await chat.loadMedia(conversation, 'image', true, attachmentId);
   }
 
+  /** A video left behind would be heard over the next picture: every one but the current slide's is stopped. */
+  function pauseOthers(current: string): void {
+    for (const video of root.querySelectorAll<HTMLVideoElement>('[data-viewer] [data-viewer-slide] video')) {
+      if (video.closest<HTMLElement>('[data-viewer-slide]')!.dataset['viewerSlide'] !== current) video.pause();
+    }
+  }
+
   /** Moves the viewer one picture back (-1) or on (1). At the oldest picture with older ones on the server, they are asked for first. */
   async function stepViewer(by: -1 | 1): Promise<void> {
     if (viewer$.value === null) return;
@@ -100,6 +107,7 @@ export function createViewer(page: Page, chat: ViewerContext) {
     if (next === undefined) return;
     zoomer.reset();
     v.attachmentId = next.attachment.id;
+    pauseOthers(v.attachmentId);
     viewerSync = true;
   }
 
@@ -109,6 +117,7 @@ export function createViewer(page: Page, chat: ViewerContext) {
     if (v === null || v.attachmentId === attachmentId) return;
     zoomer.reset();
     v.attachmentId = attachmentId;
+    pauseOthers(attachmentId);
     viewerSync = true;
     const list = chat.media(v.conversation).image;
     const slides = slidesOf(v);
@@ -121,7 +130,7 @@ export function createViewer(page: Page, chat: ViewerContext) {
     if (v === null || track.clientWidth <= 0) return;
     const slides = slidesOf(v);
     const s = slides[Math.round(track.scrollLeft / track.clientWidth)];
-    if (s !== undefined && s.attachment.id !== v.attachmentId) { zoomer.reset(); v.attachmentId = s.attachment.id; }
+    if (s !== undefined && s.attachment.id !== v.attachmentId) { zoomer.reset(); v.attachmentId = s.attachment.id; pauseOthers(v.attachmentId); }
     const list = chat.media(v.conversation).image;
     if (v.local === null && slides[0]?.attachment.id === v.attachmentId && list.hasMore && slides.length === list.items.length) void chat.loadMedia(v.conversation, 'image', true);
   }

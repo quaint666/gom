@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import { forgetLater } from '../chat/pushoffer.js';
 import type { PushLevel, PushState } from '../api.js';
 import { chooseTakeCalls, takesCallsHere } from '../calls/here.js';
 import { NO_PUSH_SERVICE } from '../push.js';
@@ -27,7 +28,7 @@ function PushCard({ p }: { p: PushState }) {
       else if (sub === 'no-service') setStatus(NO_PUSH_SERVICE);
       else {
         const result = await api.setPush(sub, p.level);
-        if (result.ok) { store.push.value = { ...p, subscribed: true }; setStatus(say.settings.pushTurnedOn); }
+        if (result.ok) { forgetLater(); store.push.value = { ...p, subscribed: true }; setStatus(say.settings.pushTurnedOn); }
         else if (result.error === 'unauthorized') { signIn(); return; }
         else setStatus(errorText(result));
       }
