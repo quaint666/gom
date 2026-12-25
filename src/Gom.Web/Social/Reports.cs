@@ -22,7 +22,8 @@ public sealed class ReportOptions
 }
 
 /// <summary>One message as the reporter saw it when they reported. Files are not copied, only that there were some.</summary>
-public sealed record ReportLine(Guid SenderId, string Sender, DateTimeOffset At, string Body, bool Sticker, int Pictures, int Videos, int Files, bool Reported);
+/// <summary><paramref name="Encrypted"/>: an encrypted message the reporter did not report, whose words the server cannot read.</summary>
+public sealed record ReportLine(Guid SenderId, string Sender, DateTimeOffset At, string Body, bool Sticker, int Pictures, int Videos, int Files, bool Reported, bool Encrypted = false);
 
 /// <summary>
 /// "Report": a message, a person or a group, to the owner and nobody else (docs/requirements.md, RPT). The server copies what the
@@ -35,7 +36,8 @@ public static class Reports
     /// <summary>How many messages before the reported one go with it.</summary>
     public const int Before = 5;
 
-    public sealed record ReportRequest(Guid? ConversationId = null, Guid? MessageId = null, Guid? UserId = null, string? Note = null, bool Block = false);
+    /// <param name="MessageKey">For an encrypted message, the key that opens it and no other, base64.</param>
+    public sealed record ReportRequest(Guid? ConversationId = null, Guid? MessageId = null, Guid? UserId = null, string? Note = null, bool Block = false, string? MessageKey = null);
 
     public static void MapReports(this IEndpointRouteBuilder app)
     {
@@ -65,16 +67,24 @@ public static class Reports
             var found = await seen.Where(m => m.Id == message).SingleOrDefaultAsync(ct);
             if (found is null) return Results.NotFound();
             if (found.SenderId == me) return Error(StatusCodes.Status400BadRequest, "invalid_report");
+            // An encrypted message is reported with its own key: without one that opens it, the owner would be sent nothing to judge.
+            Keys.Opened? opened = null;
+            if (found.Ciphertext is not null && (opened = Keys.ReportedMessage.Open(found, Keys.KeyEndpoints.Bytes(request.MessageKey, 32))) is null)
+                return Error(StatusCodes.Status400BadRequest, "invalid_report");
             var copied = await (from m in seen.Where(m => m.Seq <= found.Seq).OrderByDescending(m => m.Seq).Take(Before + 1)
                                 join u in db.Users on m.SenderId equals u.Id
                                 orderby m.Seq
-                                select new { m.Id, m.SenderId, u.DisplayName, m.CreatedAt, m.Body, Sticker = m.Sticker != null }).ToListAsync(ct);
+                                select new { m.Id, m.SenderId, u.DisplayName, m.CreatedAt, m.Body, Sticker = m.Sticker != null, Sealed = m.Ciphertext != null }).ToListAsync(ct);
             var ids = copied.Select(c => c.Id).ToList();
             var files = await db.Attachments.AsNoTracking().Where(a => a.MessageId != null && ids.Contains(a.MessageId.Value))
                 .Select(a => new { Message = a.MessageId!.Value, a.Kind }).ToListAsync(ct);
             int Count(Guid id, AttachmentKind kind) => files.Count(f => f.Message == id && f.Kind == kind);
-            lines = copied.Select(c => new ReportLine(c.SenderId, c.DisplayName, c.CreatedAt, c.Body, c.Sticker,
-                Count(c.Id, AttachmentKind.Image), Count(c.Id, AttachmentKind.Video), Count(c.Id, AttachmentKind.File), c.Id == message)).ToList();
+            lines = copied.Select(c =>
+            {
+                var words = c.Id == message ? opened : null;
+                return new ReportLine(c.SenderId, c.DisplayName, c.CreatedAt, words?.Text ?? c.Body, words?.Sticker ?? c.Sticker,
+                    Count(c.Id, AttachmentKind.Image), Count(c.Id, AttachmentKind.Video), Count(c.Id, AttachmentKind.File), c.Id == message, c.Sealed && words is null);
+            }).ToList();
             (report.Kind, report.AboutUserId, report.ConversationId, report.MessageId) = (ReportKind.Message, found.SenderId, chat, message);
         }
         else if (request is { UserId: { } person, MessageId: null, ConversationId: null })
@@ -147,7 +157,7 @@ public static class Reports
                 reporter = new { gomId = people[r.ReporterId].GomId, displayName = people[r.ReporterId].DisplayName },
                 about = r.AboutUserId is { } a ? new { gomId = people[a].GomId, displayName = people[a].DisplayName, isOwner = people[a].IsOwner, locked = people[a].Locked } : null,
                 canRemove = r.MessageId is { } m && there.Contains(m),
-                lines = JsonSerializer.Deserialize<List<ReportLine>>(r.Copy)!.Select(l => new { sender = l.Sender, at = l.At, body = l.Body, sticker = l.Sticker, pictures = l.Pictures, videos = l.Videos, files = l.Files, reported = l.Reported }),
+                lines = JsonSerializer.Deserialize<List<ReportLine>>(r.Copy)!.Select(l => new { sender = l.Sender, at = l.At, body = l.Body, sticker = l.Sticker, pictures = l.Pictures, videos = l.Videos, files = l.Files, reported = l.Reported, encrypted = l.Encrypted }),
             }),
         });
     }

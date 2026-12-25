@@ -176,13 +176,15 @@ object Colors {
  * A notification's words, as the server gives them (`GET /api/push/notice`). For a message there are also its [sender] and [text] (not at the
  * level that names nobody) and its [seq], how far "mark as read" goes. [expiresIn]: the seconds a disappearing message has left.
  */
-data class Notice(val title: String, val body: String, val url: String, val tag: String, val sender: String? = null, val text: String? = null, val seq: Long? = null, val expiresIn: Long? = null) {
+data class Notice(val title: String, val body: String, val url: String, val tag: String, val sender: String? = null, val text: String? = null, val seq: Long? = null, val expiresIn: Long? = null,
+    /** The chat is encrypted: the app cannot encrypt a reply, so the notification offers none. */
+    val noReply: Boolean = false) {
     companion object {
         fun parse(json: String): Notice? = try {
             val o = JSONObject(json)
             fun text(key: String): String? = if (o.isNull(key)) null else o.getString(key).takeIf { it.isNotEmpty() }
             Notice(o.getString("title"), o.getString("body"), o.getString("url"), o.getString("tag"), text("sender"), text("text"), if (o.isNull("seq")) null else o.getLong("seq"),
-                if (o.isNull("expiresIn")) null else o.getLong("expiresIn"))
+                if (o.isNull("expiresIn")) null else o.getLong("expiresIn"), o.optBoolean("noReply"))
                 .takeIf { it.title.isNotEmpty() && it.body.isNotEmpty() && it.url.startsWith("/") && it.tag.isNotEmpty() }
         } catch (_: JSONException) { null }
     }

@@ -72,6 +72,10 @@ export interface ChatDeps {
   timer: { set(fn: () => void, ms: number): number; clear(id: number): void };
   /** Set while this device has no keys and the person has put the question off (E2E-23): goes back to it. */
   keysMissing?: () => void;
+  /** One-to-one chats are encrypted: no files, voice or edits are offered there (E2E-40, E2E-41). */
+  encrypted?: boolean;
+  /** Hears whose account key changed, in which conversation (E2E-45). */
+  keyNews?: (heard: (conversation: string) => void) => void;
   /** Messages written but not yet delivered, kept for this person across a reload. */
   outbox(gomId: string): OutboxStore;
   /** Words typed in a conversation's message field and not sent yet, kept across a reload of this tab (not after it is closed). */
@@ -213,7 +217,11 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     loadMedia: (id, kind, older, to) => details.load(id, kind, older, to), forward: (a) => forward.start('', [a]),
     reveal: (message, conversation) => void search.reveal({ id: message, conversationId: conversation }), words: (body) => messages.words(body),
   });
+  /** A conversation whose messages are words and stickers only, written once. */
+  const sealedOnly = (id: string): boolean => deps.encrypted === true && chatOf(id)?.kind === 'direct';
+  deps.keyNews?.((id) => { state.notice = say.chat.keyChanged(chatOf(id)?.title ?? ''); });
   const composer = createComposer(page, {
+    sealedOnly,
     me: () => state.me, openId: () => state.openId, thread: (id) => threadOf(id), memberName: (conversation, userId) => state.people.get(conversation)?.find((p) => p.id === userId)?.displayName,
     closeMenu: () => { state.menu = null; }, error: (failure) => { state.error = failure; }, keep: (id, words) => drafts?.save(id, words), kept: (id) => drafts?.load(id) ?? '',
     post: (id, what) => outbox.post(id, what), quoted: (reply) => messages.quoted(reply), mentions, picker, tray, typing, voice,
@@ -434,7 +442,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
                   : <MenuItem attr="pin" icon={icons.pin()} label={say.chat.pin} run={() => void setPin(m, true)} />}
                 {m.body === '' && !m.sticker && kept.length === 0 ? null : <MenuItem attr="forward" icon={icons.forward()} label={say.chat.forward} run={() => { state.menu = null; forward.start(m.body, kept, m.sticker ?? null); }} />}
                 {m.attachments?.length === 1 && kept.length === 1 ? saveItem(kept[0]!) : null}
-                {mine && !m.sticker ? <MenuItem attr="edit" icon={icons.pencil()} label={say.chat.edit} run={() => composer.startEdit(m)} /> : null}
+                {mine && !m.sticker && !sealedOnly(m.conversationId) ? <MenuItem attr="edit" icon={icons.pencil()} label={say.chat.edit} run={() => composer.startEdit(m)} /> : null}
                 {mine ? <MenuItem attr="recall" icon={icons.undo()} label={say.chat.removeMessage} run={() => { state.menu = { id: m.id, confirming: true }; }} danger />
                   : <MenuItem attr="hide" icon={icons.trash()} label={say.chat.deleteForMe} run={() => { state.menu = { id: m.id, confirming: false, hide: true }; }} />}
                 {!mine && deps.report !== undefined && chatIn !== undefined && chatIn.kind !== 'announce' ? <MenuItem attr="report" icon={icons.alert()} label={say.common.report} run={() => { state.menu = null; deps.report!({ name: m.sender.displayName, conversationId: m.conversationId, messageId: m.id,

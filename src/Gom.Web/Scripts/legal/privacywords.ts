@@ -33,7 +33,10 @@ const vi = {
     { heading: 'Ai thấy được', about: 'access', items: [
       'Trong Gom, tin nhắn chỉ những người trong cuộc trò chuyện thấy (kênh thông báo thì mọi thành viên đều thấy). Người được thêm vào nhóm sau chỉ thấy tin từ lúc vào. Người thấy được tin có thể sao chép, chuyển tiếp hay chụp màn hình. Họ biết tin đã tới máy bạn chưa, và bạn đã đọc tới đâu nếu bạn không tắt xác nhận đã đọc.',
       'Ảnh đại diện, ảnh bìa và phần giới thiệu: bạn bè, người cùng cuộc trò chuyện và người bạn đã gửi lời mời kết bạn thấy được. Ai biết Gom ID của bạn và gửi lời mời kết bạn sẽ thấy tên hiển thị của bạn.',
-      'Người vận hành quản lý máy chủ, nên về kỹ thuật có thể truy cập mọi dữ liệu lưu trên đó. Tin nhắn được mã hóa trên đường truyền (HTTPS) nhưng không được mã hóa đầu cuối. Người vận hành không đọc tin nhắn của bạn, trừ khi cần để sửa lỗi hoặc khi pháp luật buộc.',
+      'Người vận hành quản lý máy chủ, nên về kỹ thuật có thể truy cập mọi dữ liệu lưu trên đó. ' + (n.encryption
+        ? 'Tin nhắn riêng giữa hai người được mã hóa đầu cuối từ khi tính năng này được bật: máy chủ chỉ giữ bản đã mã hóa. Tin trong nhóm, trong kênh thông báo và tin gửi trước đó thì không. Khi bạn báo cáo một tin, người vận hành đọc được tin đó. Bản sao lưu cũ của máy chủ, cùng với khóa của một người trong cuộc, vẫn đọc được tin đã xóa trong thời gian còn giữ sao lưu. Phần mã hóa chưa được ai bên ngoài kiểm tra. '
+        : 'Tin nhắn được mã hóa trên đường truyền (HTTPS) nhưng không được mã hóa đầu cuối. ')
+        + 'Người vận hành không đọc tin nhắn của bạn, trừ khi cần để sửa lỗi hoặc khi pháp luật buộc.',
       'Trang quản trị của người vận hành cho thấy danh sách thành viên, các lời mời và ai đã vào bằng lời mời nào, lời giới thiệu của người xin tham gia, dung lượng theo nhóm hay theo người gửi, và thư gửi người vận hành; không cho thấy ai nhắn riêng với ai.',
       'Người vận hành có thể tạo liên kết đặt lại mật khẩu cho một tài khoản; ai giữ liên kết đó đặt được mật khẩu mới và vào tài khoản. Bạn được báo trên các thiết bị đang đăng nhập.',
       'Nhãn dán do thành viên làm: người vận hành xem được mọi bộ nhãn dán và ai làm ra từng bộ; trang quản trị không cho biết ai đã lưu hay đã gửi. Ảnh nhãn dán không được mã hóa riêng.',
@@ -116,7 +119,10 @@ const en: typeof vi = {
     { heading: 'Who can see it', about: 'access', items: [
       'In Gom, messages are seen only by the people in the conversation (the announcement channel is seen by every member). Someone added to a group later sees only what comes after. Whoever sees a message can copy, forward or screenshot it. They see whether it has reached you, and how far you have read unless you turned read receipts off.',
       'Your profile picture, cover photo and "About" can be seen by your friends, people in a conversation with you and people you sent a friend request to. Anyone who knows your Gom ID and sends you a friend request sees your display name.',
-      'The operator runs the server, so they can technically reach all the data stored on it. Messages are encrypted in transit (HTTPS) but not end to end. The operator does not read your messages, except when needed to fix a problem or when the law requires it.',
+      'The operator runs the server, so they can technically reach all the data stored on it. ' + (n.encryption
+        ? 'Private messages between two people are end-to-end encrypted from when this was turned on: the server keeps only the encrypted form. Messages in groups, in the announcements and sent before that are not. When you report a message, the operator can read that message. An old backup of the server, with the keys of one of the two, can still read deleted messages for as long as the backup is kept. Nobody outside has reviewed the encryption. '
+        : 'Messages are encrypted in transit (HTTPS) but not end to end. ')
+        + 'The operator does not read your messages, except when needed to fix a problem or when the law requires it.',
       'The operator\u2019s pages show the list of members, the invites and who joined through each, what people who asked to join wrote, storage by group or by sender, and messages sent to the operator; they do not show who talks privately with whom.',
       'The operator can make a password reset link for an account; whoever holds it can set a new password and get into the account. You are told on your signed-in devices.',
       'Stickers members make: the operator can see every sticker pack and who made it; the operator\u2019s pages do not show who saved or sent one. A sticker\u2019s picture is not encrypted separately.',

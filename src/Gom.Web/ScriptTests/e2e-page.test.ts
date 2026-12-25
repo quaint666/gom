@@ -1,0 +1,112 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Api, ChatMessage, Conversation, ReportRequest, Sealed } from '../Scripts/api.js';
+import { wrap } from '../Scripts/e2e/page.js';
+import { C1, chat, msg, startChat } from './chat-harness.js';
+import { owner, Server, session } from './e2e-harness.js';
+import { flush, ok } from './helpers.js';
+
+const UNREADABLE = 'không mở được';
+
+/** Alice's and Bob's pages over one server, which keeps the messages of one chat as it is sent them. */
+function pages() {
+  const server = new Server();
+  const [alice, bob] = [owner(server, 'alice'), owner(server, 'bob')];
+  const stored: ChatMessage[] = [];
+  const reported: ReportRequest[] = [];
+  const list = (): Conversation[] => {
+    const last = stored.at(-1);
+    return [chat('c', 'Kia', last === undefined ? {} : { lastMessage: { seq: last.seq, body: '', createdAt: last.createdAt, sender: last.sender, clientId: last.clientId, sealed: last.sealed! } })];
+  };
+  const page = (id: string, device: ReturnType<typeof session>) => {
+    const plain = {
+      conversations: vi.fn(async () => ok(list())),
+      history: vi.fn(async () => ok({ messages: structuredClone(stored), hasMore: false, lastSeq: stored.length })),
+      send: vi.fn(),
+      sendSealed: vi.fn(async (_c: string, clientId: string, sent: Omit<Sealed, 'device'>, replyTo?: string) => {
+        const message: ChatMessage = { ...msg(stored.length + 1, 'mom', '', undefined, 'c'), clientId, sender: { id, displayName: id }, sealed: { ...sent, device: device.id, replyTo: replyTo ?? null } };
+        stored.push(message);
+        return ok(structuredClone(message));
+      }),
+      report: vi.fn(async (what: ReportRequest) => { reported.push(what); return ok(undefined); }),
+    };
+    return { plain, ...wrap(plain as unknown as Api, device, UNREADABLE) };
+  };
+  const [a, b] = [session(server, alice), session(server, bob)];
+  return { server, stored, reported, a: page('alice', a), b: page('bob', b), start: () => b.start() };
+}
+
+describe('the page of an encrypted chat', () => {
+  it('E2E-38: sends nothing readable, and the other side reads the words in the thread and the list', async () => {
+    const p = pages();
+    await p.start();
+    const sent = await p.a.api.send('c', 'k1', 'chào Bình');
+    expect(sent.ok && sent.data.body).toBe('chào Bình');
+    expect(p.a.plain.send).not.toHaveBeenCalled();
+    expect(JSON.stringify(p.stored)).not.toContain('chào');
+    const read = await p.b.api.history('c');
+    expect(read.ok && read.data.messages.map((m) => m.body)).toEqual(['chào Bình']);
+    const chats = await p.b.api.conversations();
+    expect(chats.ok && chats.data[0]!.lastMessage!.body).toBe('chào Bình');
+  });
+
+  it('E2E-48: says a message that was altered on the way cannot be opened', async () => {
+    const p = pages();
+    await p.start();
+    await p.a.api.send('c', 'k1', 'đúng');
+    p.stored[0]!.clientId = 'another';
+    const read = await p.b.api.history('c');
+    expect(read.ok && read.data.messages[0]!.body).toBe(UNREADABLE);
+  });
+
+  it('E2E-40: refuses a file into it before anything is sent', async () => {
+    const p = pages();
+    expect(await p.a.api.send('c', 'k1', '', undefined, ['file-1'])).toMatchObject({ ok: false, error: 'chat_encrypted' });
+    expect(p.a.plain.send).not.toHaveBeenCalled();
+    expect(p.stored).toEqual([]);
+  });
+
+  it('E2E-52: a report of a message carries the key that opens it', async () => {
+    const p = pages();
+    await p.start();
+    await p.a.api.send('c', 'k1', 'xấu');
+    const read = await p.b.api.history('c');
+    const id = read.ok ? read.data.messages[0]!.id : '';
+    await p.b.api.report({ conversationId: 'c', messageId: id });
+    expect(p.reported[0]!.messageKey).toMatch(/^[A-Za-z0-9+/]{43}=$/);
+  });
+
+  it('E2E-38: live messages are handed on opened, in the order they came', async () => {
+    const p = pages();
+    await p.start();
+    await p.a.api.send('c', 'k1', 'một');
+    await p.a.api.send('c', 'k2', 'hai');
+    const heard: string[] = [];
+    const live = p.b.live({ event: (_c: string, e: { message: ChatMessage }) => heard.push(e.message.body) } as never);
+    for (const m of p.stored) live.event('c', { seq: m.seq, kind: 'created', message: structuredClone(m) });
+    await vi.waitFor(() => expect(heard).toEqual(['một', 'hai']));
+  });
+});
+
+describe('what an encrypted chat offers', () => {
+  let root: HTMLElement;
+  beforeEach(() => { root = document.createElement('div'); document.body.replaceChildren(root); });
+  const recordVoice = vi.fn();
+  const open = async (encrypted: boolean) => {
+    startChat(root, { path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [msg(1, 'mom', 'chào')] }, encrypted, recordVoice });
+    await flush();
+    root.querySelector<HTMLButtonElement>('[data-msg="id1"] button[data-menu]')!.click();
+    await flush();
+  };
+
+  it('E2E-51: no file, voice message or edit is offered in one', async () => {
+    await open(true);
+    for (const control of ['[data-plus]', '[data-voice]', 'input[type="file"]', 'button[data-edit]']) expect(root.querySelector(control), control).toBeNull();
+    expect(root.querySelector('button[data-recall]')).not.toBeNull();
+  });
+
+  // no requirement: the control for the test above, that these are there without encryption
+  it('are all offered without encryption', async () => {
+    await open(false);
+    for (const control of ['[data-plus]', 'input[type="file"]', 'button[data-edit]']) expect(root.querySelector(control), control).not.toBeNull();
+  });
+});

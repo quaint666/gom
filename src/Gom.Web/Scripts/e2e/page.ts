@@ -1,0 +1,128 @@
+/**
+ * Encrypted chats as the page sees them (e2e.js, loaded only with encryption on): the same `Api` and live events, with what is
+ * sealed opened on the way in and what goes into a one-to-one chat sealed on the way out, so that the rest of the page draws and
+ * sends words as it always has (docs/encryption.md §7).
+ */
+import type { Api, ChatEvent, ChatMessage, Conversation, Failure, Result } from '../api.js';
+import type { LiveHandlers } from '../chat/live.js';
+import { limits } from '../limits.js';
+import type { ChatBoxes, KeyStore } from '../keys/store.js';
+import { createSession, type Session } from './session.js';
+
+export interface Hooks {
+  /** What stands where an encrypted message cannot be opened on this device. */
+  unreadable: string;
+  /** The other person's account key changed (E2E-45). */
+  changed(conversation: string): void;
+  /** The person is without their keys for now: nothing is opened or sent. */
+  locked?: boolean;
+}
+export interface Encrypted { api: Api; live(handlers: LiveHandlers): LiveHandlers }
+
+export async function open(api: Api, store: KeyStore & ChatBoxes, hooks: Hooks): Promise<Encrypted> {
+  const me = await api.me();
+  let session: Session | null = null;
+  if (me.ok && !hooks.locked) {
+    const kept = await store.load(me.data.id);
+    if (kept !== null && kept.aside !== true && kept.pending === undefined) {
+      session = createSession({ api, identity: kept.identity, userId: me.data.id, box: store.chats(me.data.id), changed: (chat) => hooks.changed(chat) });
+      void session.start();
+    }
+  }
+  return wrap(api, session, hooks.unreadable);
+}
+
+const refused = (error: 'chat_encrypted' | 'chat_blocked'): Failure => ({ ok: false, status: 409, error });
+const map = <T, U>(result: Result<T>, to: (data: T) => Promise<U>): Promise<Result<U>> =>
+  result.ok ? to(result.data).then((data) => ({ ok: true as const, data })) : Promise.resolve(result);
+
+export function wrap(api: Api, session: Session | null, unreadable: string): Encrypted {
+  /** Whether each conversation is one-to-one, as the list last said. */
+  const direct = new Map<string, boolean>();
+  /** The sealed messages shown, for reporting one. */
+  const shown = new Map<string, ChatMessage>();
+
+  async function isDirect(conversation: string): Promise<boolean> {
+    if (!direct.has(conversation)) await conversations();
+    return direct.get(conversation) === true;
+  }
+
+  const content = async (chat: string, sender: string, clientId: string, sealed: NonNullable<ChatMessage['sealed']>) =>
+    session === null ? null : session.open(chat, { sender, clientId }, sealed);
+
+  /** The message as it reads; one with nothing sealed in it is left alone. */
+  async function message(m: ChatMessage): Promise<ChatMessage> {
+    let out = m;
+    if (m.sealed && !m.deleted) {
+      shown.set(m.id, m);
+      const said = await content(m.conversationId, m.sender.id, m.clientId, m.sealed);
+      out = said !== null && 'sticker' in said ? { ...out, body: '', sticker: said.sticker } : { ...out, body: said?.text ?? unreadable };
+    }
+    const reply = m.reply;
+    if (reply?.sealed && reply.sender && reply.clientId) {
+      const said = await content(m.conversationId, reply.sender.id, reply.clientId, reply.sealed);
+      out = {
+        ...out,
+        reply: said !== null && 'sticker' in said ? { ...reply, snippet: '', sticker: said.sticker }
+          : { ...reply, snippet: said === null ? unreadable : [...said.text].slice(0, limits().quoteChars).join('') },
+      };
+    }
+    return out;
+  }
+  const messages = (all: ChatMessage[]) => Promise.all(all.map(message));
+
+  async function conversations(): Promise<Result<Conversation[]>> {
+    return map(await api.conversations(), (chats) => Promise.all(chats.map(async (c) => {
+      direct.set(c.id, c.kind === 'direct');
+      const last = c.lastMessage;
+      if (!last?.sealed || !last.clientId) return c;
+      const said = await content(c.id, last.sender.id, last.clientId, last.sealed);
+      return { ...c, lastMessage: said !== null && 'sticker' in said ? { ...last, sticker: said.sticker } : { ...last, body: said?.text ?? unreadable } };
+    })));
+  }
+
+  async function sealed(conversation: string, clientId: string, said: { text: string } | { sticker: string }, replyTo?: string): Promise<Result<ChatMessage>> {
+    if (session === null) return refused('chat_encrypted');
+    const out = await session.seal(conversation, clientId, said, replyTo);
+    if (!out.ok) return 'why' in out ? refused('chat_blocked') : out;
+    return map(await api.sendSealed(conversation, clientId, out.sealed, replyTo), message);
+  }
+
+  const wrapped: Api = {
+    ...api,
+    conversations,
+    history: async (conversation, before, to) => map(await api.history(conversation, before, to), async (d) => ({ ...d, messages: await messages(d.messages) })),
+    pins: async (conversation) => map(await api.pins(conversation), async (d) => ({ pins: await messages(d.pins) })),
+    send: async (conversation, clientId, body, replyTo, attachments, mentions, noMentions) => {
+      if (!await isDirect(conversation)) return api.send(conversation, clientId, body, replyTo, attachments, mentions, noMentions);
+      return attachments && attachments.length > 0 ? refused('chat_encrypted') : sealed(conversation, clientId, { text: body }, replyTo);
+    },
+    sendSticker: async (conversation, clientId, sticker, replyTo) =>
+      await isDirect(conversation) ? sealed(conversation, clientId, { sticker }, replyTo) : api.sendSticker(conversation, clientId, sticker, replyTo),
+    report: async (what) => {
+      const m = what.messageId === undefined ? undefined : shown.get(what.messageId);
+      if (m === undefined || session === null) return api.report(what);
+      const messageKey = await session.reportKey(m.conversationId, { sender: m.sender.id, clientId: m.clientId }, m.sealed!);
+      return api.report(messageKey === null ? what : { ...what, messageKey });
+    },
+  };
+
+  return {
+    api: wrapped,
+    live(handlers) {
+      /** Opening takes a while: what changes a thread is handed on in the order it came. */
+      let turn: Promise<unknown> = Promise.resolve();
+      const then = (run: () => Promise<void> | void) => { turn = turn.then(run).catch(() => undefined); };
+      return {
+        ...handlers,
+        event: (conversation, event) => then(async () => handlers.event(conversation, { ...event, message: await message(event.message) })),
+        events: (conversation, events, hasMore) => then(async () => {
+          const opened: ChatEvent[] = await Promise.all(events.map(async (e) => ({ ...e, message: await message(e.message) })));
+          handlers.events(conversation, opened, hasMore);
+        }),
+        hidden: (conversation, id) => then(() => handlers.hidden(conversation, id)),
+        cleared: (conversation, seq) => then(() => handlers.cleared(conversation, seq)),
+      };
+    },
+  };
+}
