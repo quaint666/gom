@@ -3,7 +3,7 @@
  * sealed opened on the way in and what goes into a one-to-one chat sealed on the way out, so that the rest of the page draws and
  * sends words as it always has (docs/encryption.md §7).
  */
-import type { Api, Attachment, ChatEvent, ChatMessage, Conversation, Failure, Result } from '../api.js';
+import type { Api, Attachment, ChatEvent, ChatMessage, Conversation, Failure, HeldAttachment, Result } from '../api.js';
 import type { LiveHandlers } from '../chat/live.js';
 import type { Shown } from '../chat/model.js';
 import type { SafetyKeeper } from '../chat/safety.js';
@@ -59,7 +59,7 @@ const map = <T, U>(result: Result<T>, to: (data: T) => Promise<U>): Promise<Resu
  * What the server lists of a sealed message's files, filled in from what the message says of them: the server holds no name or
  * shape. One the message does not describe stays without them, and nothing opens it.
  */
-const described = (listed: Attachment[], files: FileRef[] | null | undefined): Attachment[] => listed.map((a) => {
+const described = (listed: Attachment[], files: FileRef[] | null | undefined): HeldAttachment[] => listed.map((a) => {
   const file = files?.find((f) => f.id === a.id && f.kind === a.kind);
   return file === undefined ? a
     : { ...a, name: file.name, size: file.n, width: file.w ?? null, height: file.h ?? null, durationMs: file.ms ?? null, animated: file.anim === true, sealed: file };

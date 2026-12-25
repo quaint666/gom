@@ -134,9 +134,9 @@ export interface ServerChatKeys {
  * `removed`: the owner trimmed it; only a placeholder is shown, and it cannot be opened, saved or forwarded.
  */
 /** `durationMs`: how long a video plays. A video's `/thumb` is its still picture, when its sender's browser made one. */
-export interface Attachment { id: string; kind: 'image' | 'video' | 'file'; name: string; size: number; width: number | null; height: number | null; removed?: boolean; animated?: boolean; durationMs?: number | null; audio?: boolean;
-  /** Never from the server: what opens a file of an encrypted chat (e2e/box.ts), kept with a message still waiting to be sent. */
-  sealed?: FileRef }
+export interface Attachment { id: string; kind: 'image' | 'video' | 'file'; name: string; size: number; width: number | null; height: number | null; removed?: boolean; animated?: boolean; durationMs?: number | null; audio?: boolean }
+/** A file as the page holds it. `sealed` is never the server's: what opens a file of an encrypted chat (e2e/box.ts), kept with a message still waiting to be sent. */
+export interface HeldAttachment extends Attachment { sealed?: FileRef }
 /** A picture, video or file of a conversation, with the message it came in: who sent it and its words (the viewer shows them under the picture). */
 export interface MediaItem { attachment: Attachment; messageId: string; seq: number; createdAt: string; sender: Sender; body: string }
 /**

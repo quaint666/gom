@@ -42,7 +42,7 @@ describe('unsent messages when a step goes wrong', () => {
     const attachment = { id: 'f1', kind: 'file' as const, name: 'a.pdf', size: 3, width: null, height: null, sealed };
     const first = open(root, { outbox: [{ ...item('old-1', 'tệp đây'), attachments: [attachment] }], api: { sendFiles: down(), send: down() } });
     await flush();
-    expect(first.outbox.items[0]!.attachments![0]!.sealed).toEqual(sealed);
+    expect(first.outbox.items[0]!.attachments![0]).toMatchObject({ sealed });
 
     const sendFiles = vi.fn(async (_c: string, clientId: string, body: string) => ok(mine(body, clientId)));
     const send = vi.fn(async () => fail('network', 0));
