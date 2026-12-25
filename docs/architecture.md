@@ -329,6 +329,18 @@ and `chat.ts` (E2E-44 to E2E-46), from the people and pinned keys the caller pas
 are not judged, as ts-mls does not. The saved state holds private keys; sealing it for the disk is the app's work, not yet built.
 `rust/tests/web-vectors.json` holds what the web's code made, which the library must still read and match.
 
+**The shared Kotlin** (`android/shared/`, a Gradle module the app does not use yet). A native app has no page to take colours and
+lists from, so the build writes them as Kotlin from the pages' own sources: `src/Gom.Web/kotlin/` reads `Styles/00-tokens.css`
+(every colour in light, dark and pure black, and which dark ones the depth slider mixes) and the modules that hold the colour pairs,
+backgrounds, emoji and stickers. Nothing generated is committed. It reads only the forms the stylesheet uses; anything else stops
+the build. `Tone.kt` works out a colour at run time, as the browser does. Limits and whatever the server's configuration decides are
+never generated: a client asks the server.
+
+A native app's requests are those of any client: it sends the server's own `Origin` and holds the two cookies, and the Origin
+check has no exemption for it (`tests/Gom.Tests/AppRequestTests.cs`). Its web view shows the public pages with no bridge, so the
+help page also knows the app by its user agent, and `?lang=vi|en` on the privacy, terms, account-deletion, help and what's new pages names the
+person's language there (`say.ts`); a choice made on the page itself takes the name out of the address again.
+
 ## 5. Four journeys
 
 ### 5.1 Sending a message
@@ -654,7 +666,8 @@ flowchart LR
   start with no connection string, smoke-tests a page, sign-in and a WebSocket, checks that the version production runs keeps
   working on the new database (below), scans the image, and pushes it from `main` only; `android`
   lints, unit-tests and builds both flavours' debug builds with no secrets; `mls` runs the MLS library's Rust tests, builds it for arm64 and x86_64,
-  runs its Kotlin tests on an emulator with 16 KB pages and checks the alignment; `desktop` type-checks and tests the Linux app under a virtual
+  runs its Kotlin tests on an emulator with 16 KB pages and checks the alignment; `shared` writes the shared Kotlin, then lints, tests
+  and compiles it; `desktop` type-checks and tests the Linux app under a virtual
   display, builds its deb and rpm, installs each in clean Debian, Ubuntu and Fedora containers and the AUR package in Arch, and attaches them to a
   published release; `codeql` scans. Dependabot proposes updates weekly. A pull request cannot merge into `main` until the
   `test` job of `tests` passes.

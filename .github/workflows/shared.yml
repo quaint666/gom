@@ -1,0 +1,57 @@
+# Gom's shared Kotlin (android/shared/): written by the build from the pages' own sources, then linted, compiled and tested here.
+# The app does not use it yet. No secrets. The generator's own tests run with the script tests (test.yml).
+
+name: shared
+
+on:
+  pull_request:
+    paths:
+      - "android/shared/**"
+      - "android/gradle/**"
+      - "android/*.kts"
+      - ".github/workflows/shared.yml"
+      - "src/Gom.Web/kotlin/**"
+      - "src/Gom.Web/package-lock.json"
+      - "src/Gom.Web/Styles/00-tokens.css"
+      - "src/Gom.Web/Scripts/theme.ts"
+      - "src/Gom.Web/Scripts/emoji-data.ts"
+      - "src/Gom.Web/Scripts/stickers.ts"
+  push:
+    branches: [main]
+    paths:
+      - "android/shared/**"
+      - "android/gradle/**"
+      - "android/*.kts"
+      - ".github/workflows/shared.yml"
+      - "src/Gom.Web/kotlin/**"
+      - "src/Gom.Web/package-lock.json"
+      - "src/Gom.Web/Styles/00-tokens.css"
+      - "src/Gom.Web/Scripts/theme.ts"
+      - "src/Gom.Web/Scripts/emoji-data.ts"
+      - "src/Gom.Web/Scripts/stickers.ts"
+
+permissions:
+  contents: read
+
+jobs:
+  kotlin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: echo "NODE_VERSION=$(.github/pin.sh node)" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: src/Gom.Web/package-lock.json
+      - run: npm ci --ignore-scripts
+        working-directory: src/Gom.Web
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - name: Generate, lint, test and compile
+        working-directory: android
+        run: ./gradlew --no-daemon :shared:lintDebug :shared:testDebugUnitTest :shared:assembleRelease
