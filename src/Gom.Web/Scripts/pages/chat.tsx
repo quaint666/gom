@@ -47,7 +47,7 @@ import type { Desktop } from '../desktop.js';
 import { dismissMenu, leaveInfo, leaveSheet, slideThread } from '../motion.js';
 import { outside } from '../ui.js';
 import { matches } from '../search.js';
-import { clip } from '../text.js';
+import { clip, firstChars } from '../text.js';
 import { storedPattern } from '../theme.js';
 import { limits } from '../limits.js';
 import { say } from '../say.js';
@@ -274,6 +274,9 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     return who + (last.body !== '' ? last.body : last.sticker ? say.chat.sentSticker : last.attachment === 'image' ? say.chat.sentPicture : last.attachment === 'video' ? say.chat.sentVideo : last.attachment === 'file' ? say.chat.sentFile : '');
   }
 
+  /** A message with its words cut to what a notification carries, here as from the server (NOT-2). */
+  const noted = <T extends { body: string }>(m: T): T => ({ ...m, body: firstChars(m.body, limits().quoteChars) });
+
   const desktopNotes = deps.desktop === undefined ? undefined : createDesktopNotes(deps.desktop);
   /** The owner's desktop app only, once the page knows who it is for. */
   let ownerNews: ReturnType<typeof createOwnerNews> | undefined;
@@ -290,13 +293,13 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   function announce(c: Conversation): void {
     const last = c.lastMessage;
     if (last === null || blocked.has(last.sender.id)) return;
-    const line = last.call ? callPreview(last.call, state.me?.id ?? '') : lastLine(c, last);
+    const line = last.call ? callPreview(last.call, state.me?.id ?? '') : lastLine(c, noted(last));
     desktopNotes?.announce(c.id, last.seq, noteTitle(c), line, c.wordsHidden === true);
   }
 
   /** A group's message that names you, or everyone, is announced saying so. */
   function announceNamed(c: Conversation, m: ChatMessage): void {
-    desktopNotes?.announce(c.id, m.seq, noteTitle(c), lastLine({ ...c, kind: 'direct' }, { ...m, body: m.body.slice(0, limits().listPreviewChars), attachment: m.attachments?.[0]?.kind ?? null }),
+    desktopNotes?.announce(c.id, m.seq, noteTitle(c), lastLine({ ...c, kind: 'direct' }, noted({ ...m, attachment: m.attachments?.[0]?.kind ?? null })),
       c.wordsHidden === true, { you: namesMe(m), by: m.sender.displayName });
   }
 

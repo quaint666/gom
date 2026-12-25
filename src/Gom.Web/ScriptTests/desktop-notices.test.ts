@@ -25,6 +25,30 @@ const root = () => { const el = document.createElement('div'); document.body.rep
 const family = (extra = {}) => chat(C1, 'Gia đình', { kind: 'group', title: 'Gia đình', peer: null, muted: true, ...extra });
 const named = (seq: number, extra = {}) => ({ ...msg(seq, 'minh', 'xuống ăn cơm'), mentions: ['u-mom'], ...extra });
 
+describe('chat: how much of a message a desktop notification carries', () => {
+  // An emoji of several code points counts as one character, as a person counts.
+  const long = `${'👨‍👩‍👧'.repeat(99)}ab${'c'.repeat(80)}`;
+  const first100 = `${'👨‍👩‍👧'.repeat(99)}a`;
+
+  it('NOT-2: the first 100 characters of a new message', async () => {
+    const d = fakeDesktop();
+    const h = startChat(root(), { chats: [chat(C1, 'Minh')], desktop: d.desktop });
+    await flush();
+    h.handlers().event(C1, created(msg(1, 'minh', long)));
+    await flush();
+    expect(d.notes.map((n) => n.body)).toEqual([first100]);
+  });
+
+  it('NOT-2: the first 100 characters of one that names you in a muted group', async () => {
+    const d = fakeDesktop();
+    const h = startChat(root(), { chats: [family()], desktop: d.desktop, api: { blocks: vi.fn(async () => ok([])) } });
+    await flush();
+    h.handlers().event(C1, created({ ...msg(1, 'minh', long), mentions: ['u-mom'] }));
+    await flush();
+    expect(d.notes.map((n) => n.body)).toEqual([`Minh đã nhắc đến bạn: ${first100}`]);
+  });
+});
+
 describe('chat: a mention through a muted chat on the desktop', () => {
   async function arrive(message: ReturnType<typeof named>, level: Level = 'words', blocks: unknown[] = []) {
     const d = fakeDesktop(level);
