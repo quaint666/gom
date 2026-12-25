@@ -34,7 +34,7 @@ public class PasswordFormTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
-    [Trait("Requirement", "ACC-33")]
+    [Trait("Requirement", "ACC-34")]
     public async Task A_password_set_in_one_form_signs_in_typed_in_the_other()
     {
         var one = await app.AddUser(password: Decomposed);
@@ -47,7 +47,7 @@ public class PasswordFormTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
-    [Trait("Requirement", "ACC-33")]
+    [Trait("Requirement", "ACC-34")]
     public async Task A_password_set_before_keeps_working_and_from_then_on_in_either_form()
     {
         var user = await app.AddUser();
@@ -60,7 +60,7 @@ public class PasswordFormTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
-    [Trait("Requirement", "ACC-33")]
+    [Trait("Requirement", "ACC-34")]
     public async Task Changing_the_password_takes_the_current_one_in_either_form_also_one_set_before()
     {
         var (user, cookie) = await app.Member();
@@ -75,7 +75,7 @@ public class PasswordFormTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
-    [Trait("Requirement", "ACC-33")]
+    [Trait("Requirement", "ACC-34")]
     public async Task Turning_two_step_on_signing_in_with_it_and_deleting_the_account_take_either_form()
     {
         var (user, cookie) = await app.Member();
@@ -94,7 +94,7 @@ public class PasswordFormTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
-    [Trait("Requirement", "ACC-33")]
+    [Trait("Requirement", "ACC-34")]
     public async Task A_wrong_password_checked_in_both_forms_is_one_wrong_try()
     {
         var user = await app.AddUser();

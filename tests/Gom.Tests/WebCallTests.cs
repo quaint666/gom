@@ -88,4 +88,25 @@ public class WebCallTests(CallFixture app) : IClassFixture<CallFixture>
         }
         Assert.Equal(HttpStatusCode.Conflict, status);
     }
+
+    [Fact]
+    [Trait("Requirement", "MSG-46")]
+    public async Task A_calls_line_in_a_chat_whose_messages_disappear_stays()
+    {
+        var p = await Friends();
+        using (var set = await app.Call(HttpMethod.Put, $"/api/conversations/{p.Chat}/disappear", new { seconds = 900 }, p.CA))
+            Assert.Equal(HttpStatusCode.NoContent, set.StatusCode);
+        using var page = await Page(p.CB, "?calls=1");
+        Guid call;
+        using (var started = await Start(p.CA, p.Chat))
+            call = (await AppFixture.Json(started)).GetProperty("id").GetGuid();
+        using (var hungUp = await app.Call(HttpMethod.Post, $"/api/calls/{call}/hangup", cookie: p.CA))
+            Assert.Equal(HttpStatusCode.NoContent, hungUp.StatusCode);
+
+        using var history = await app.Call(HttpMethod.Get, $"/api/conversations/{p.Chat}/messages", cookie: p.CA);
+        var line = (await AppFixture.Json(history)).GetProperty("messages").EnumerateArray().Single(m => m.GetProperty("notice").ValueKind == JsonValueKind.Object
+            && m.GetProperty("notice").GetProperty("type").GetString() == "call");
+
+        Assert.Equal(JsonValueKind.Null, line.GetProperty("expiresAt").ValueKind);
+    }
 }
