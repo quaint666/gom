@@ -1,5 +1,5 @@
 import { signal, type Signal } from '@preact/signals';
-import type { Api, Failure, Person, PushState, SessionInfo, User } from '../api.js';
+import type { Api, Blocked, Failure, PushState, SessionInfo, User } from '../api.js';
 import type { OwnerCounts } from '../pages/owner.js';
 import { chosenScheme, storedBlack, storedLift, storedPalette, storedPattern, type Choice, type Palette, type Pattern } from '../theme.js';
 import { sectionOf, type Section } from './sections.js';
@@ -14,7 +14,7 @@ export interface SettingsStore {
   /** The last refusal: said at the top of the open part, or in the menu while none is open. */
   error: Signal<Failure | null>;
   sessions: Signal<SessionInfo[]>;
-  blocked: Signal<Person[]>;
+  blocked: Signal<Blocked[]>;
   receipts: Signal<boolean>;
   /** Notifications on this server (null: off, or not known yet). */
   push: Signal<PushState | null>;

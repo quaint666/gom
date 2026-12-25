@@ -25,11 +25,11 @@ describe('api: friends, blocks and conversations', () => {
     const fetchFn = vi.fn(async () => new Response(null, { status: 204 }));
     const api = createApi(fetchFn);
     await api.friends(); await api.askFriend('minh'); await api.acceptFriend('minh'); await api.withdrawFriend('minh'); await api.unfriend('minh');
-    await api.blocks(); await api.block('minh'); await api.unblock('minh'); await api.conversations(); await api.openDirect('minh');
+    await api.blocks(); await api.block('minh'); await api.blockById('u1'); await api.unblock('u1'); await api.conversations(); await api.openDirect('minh');
     expect(calls(fetchFn)).toEqual([
       ['/api/friends', 'GET'], ['/api/friends/requests', 'POST'], ['/api/friends/requests/minh/accept', 'POST'],
       ['/api/friends/requests/minh', 'DELETE'], ['/api/friends/minh', 'DELETE'], ['/api/blocks', 'GET'], ['/api/blocks/minh', 'POST'],
-      ['/api/blocks/minh', 'DELETE'], ['/api/conversations', 'GET'], ['/api/conversations/direct', 'POST'],
+      ['/api/blocks/by-id/u1', 'POST'], ['/api/blocks/by-id/u1', 'DELETE'], ['/api/conversations', 'GET'], ['/api/conversations/direct', 'POST'],
     ]);
   });
 
@@ -104,7 +104,7 @@ describe('friends page', () => {
     incoming: [{ id: 'u-lan', gomId: 'lan', displayName: 'Lan', createdAt: '2026-12-01T09:00:00Z' }],
     outgoing: [{ gomId: 'hoa', displayName: 'Hoa', createdAt: '2026-12-01T09:00:00Z' }],
   };
-  const blocked = [{ gomId: 'bad', displayName: 'Bad' }];
+  const blocked = [{ id: 'bad', displayName: 'Bad' }];
   const chatsList = [
     { id: 'g1', kind: 'group', title: 'Gia đình', peer: null, lastSeq: 0, lastReadSeq: 0, unread: 0, lastMessage: null, memberCount: 4 },
     { id: 'd1', kind: 'direct', title: 'Minh', peer: { gomId: 'minh', displayName: 'Minh' }, lastSeq: 0, lastReadSeq: 0, unread: 0, lastMessage: null },

@@ -199,6 +199,17 @@ if (args.Contains("--two-step-off"))
     return;
 }
 
+// "--owner-reset-link": for an owner who forgot the password. Prints a link to the output, never to the log, and stops.
+if (args.Contains("--owner-reset-link"))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var services = scope.ServiceProvider;
+    Console.WriteLine(await LinkEndpoints.OwnerResetFromCommand(services.GetRequiredService<GomDbContext>(), services.GetRequiredService<AccountNotices>(),
+        services.GetRequiredService<IOptions<AuthOptions>>().Value, services.GetRequiredService<TimeProvider>().GetUtcNow(), services.GetRequiredService<AuthLog>(), CancellationToken.None));
+    await app.DisposeAsync();
+    return;
+}
+
 // "--sign-in-reopen <gomId>": for an owner closed out by wrong tries with no device signed in (a member gets the owner's reset link).
 if (args.Contains("--sign-in-reopen"))
 {
