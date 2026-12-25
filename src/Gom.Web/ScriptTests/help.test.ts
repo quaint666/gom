@@ -50,6 +50,10 @@ describe('the setup guide', () => {
     expect(root.querySelector('[data-help-part="web"]')?.textContent).toContain('Micrô');
   });
 
+  it('PLT-31: knows the Android app by its name in the user agent, in a web view with no bridge', () => {
+    expect(helpDevice(false, nav('Mozilla/5.0 (Linux; Android 16; wv) Chrome/140 Mobile Safari/537.36 GomAndroid'))).toBe('android');
+  });
+
   // no requirement: a helper whose result other tests check
   it('knows the app, an iPhone, an iPad that says it is a Mac, and any other browser', () => {
     expect(helpDevice(true, nav('Mozilla/5.0 (Linux; Android 15)'))).toBe('android');
