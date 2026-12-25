@@ -21,6 +21,8 @@ export interface ComposerContext {
   openId(): string | null;
   /** An encrypted conversation: no files, no voice, no edits. */
   sealedOnly(conversation: string): boolean;
+  /** A verified person's changed key waits there: nothing is sent (E2E-59). */
+  blocked(conversation: string): boolean;
   thread(conversation: string): Thread;
   /** A member's name, as a mention of them is written. */
   memberName(conversation: string, userId: string): string | undefined;
@@ -167,6 +169,7 @@ export function createComposer(page: Page, chat: ComposerContext) {
   async function send(id: string): Promise<void> {
     const t = chat.thread(id);
     if (t.editing !== null) { await saveEdit(id); return; }
+    if (chat.blocked(id)) return;   // what was typed stays in the field (E2E-59)
     const body = t.draft.trim();
     const ready = t.tray.filter((i) => i.state === 'done' && i.attachment !== undefined).map((i) => i.attachment!);
     if ((body === '' && ready.length === 0) || chat.me() === null) return;
@@ -180,7 +183,7 @@ export function createComposer(page: Page, chat: ComposerContext) {
 
   /** Sends a sticker at once (as the answer, if one is being written). Like words, it waits behind anything still on its way. */
   async function sendSticker(id: string, code: string): Promise<void> {
-    if (chat.me() === null || chat.thread(id).editing !== null) return;
+    if (chat.me() === null || chat.thread(id).editing !== null || chat.blocked(id)) return;
     rememberSticker(code);
     await chat.post(id, { body: '', sticker: code });
   }

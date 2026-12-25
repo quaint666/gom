@@ -833,6 +833,16 @@ export const en: Strings = {
     reload: 'Reload',
     noPushService: 'This browser has no push service, so Gom cannot send notifications here. Some Chromium-based browsers (such as Helium) removed it; Chrome, Edge and Firefox all have one.',
   },
+  safety: {
+    title: 'Safety number',
+    verified: 'Verified',
+    note: (name: string) => `Compare this with the number on ${name}’s device, in person or on a call. If they match, these are really your two keys.`,
+    none: (name: string) => `${name} has not set up encryption yet.`,
+    verify: 'Mark as verified',
+    unverify: 'Remove the mark',
+    waiting: (name: string) => `${name}’s encryption key changed. Compare the new number, then accept it to go on writing.`,
+    approve: 'Accept the new key',
+  },
   chat: {
     cannotOpen: 'This message cannot be opened on this device.',
     keyChanged: (name: string) => `${name}’s encryption key changed.`,

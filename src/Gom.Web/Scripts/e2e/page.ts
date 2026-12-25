@@ -5,6 +5,7 @@
  */
 import type { Api, ChatEvent, ChatMessage, Conversation, Failure, Result } from '../api.js';
 import type { LiveHandlers } from '../chat/live.js';
+import type { SafetyKeeper } from '../chat/safety.js';
 import { limits } from '../limits.js';
 import type { ChatBoxes, KeyStore } from '../keys/store.js';
 import { createSession, type Session } from './session.js';
@@ -19,7 +20,11 @@ export interface Hooks {
   /** The person is without their keys for now: nothing is opened or sent. */
   locked?: boolean;
 }
-export interface Encrypted { api: Api; live(handlers: LiveHandlers): LiveHandlers }
+export interface Encrypted {
+  api: Api; live(handlers: LiveHandlers): LiveHandlers;
+  /** Absent while the person is without their keys. */
+  safety?: SafetyKeeper;
+}
 
 export async function open(api: Api, store: KeyStore & ChatBoxes, hooks: Hooks): Promise<Encrypted> {
   const me = await api.me();
@@ -31,14 +36,17 @@ export async function open(api: Api, store: KeyStore & ChatBoxes, hooks: Hooks):
       void session.start();
     }
   }
-  return wrap(api, session, hooks.unreadable);
+  const safety: SafetyKeeper | undefined = session === null ? undefined : {
+    read: (chat) => session.safety(chat), verify: (chat, number) => session.verify(chat, number), approve: (chat, number) => session.approve(chat, number),
+  };
+  return { ...wrap(api, session, hooks.unreadable, hooks.changed), ...(safety === undefined ? {} : { safety }) };
 }
 
 const refused = (error: 'chat_encrypted' | 'chat_blocked'): Failure => ({ ok: false, status: 409, error });
 const map = <T, U>(result: Result<T>, to: (data: T) => Promise<U>): Promise<Result<U>> =>
   result.ok ? to(result.data).then((data) => ({ ok: true as const, data })) : Promise.resolve(result);
 
-export function wrap(api: Api, session: Session | null, unreadable: string): Encrypted {
+export function wrap(api: Api, session: Session | null, unreadable: string, waits: (conversation: string) => void = () => undefined): Encrypted {
   /** Whether each conversation is one-to-one, as the list last said. */
   const direct = new Map<string, boolean>();
   /** The sealed messages shown, for reporting one. */
@@ -86,6 +94,8 @@ export function wrap(api: Api, session: Session | null, unreadable: string): Enc
   async function sealed(conversation: string, clientId: string, said: { text: string } | { sticker: string }, replyTo?: string): Promise<Result<ChatMessage>> {
     if (session === null) return refused('chat_encrypted');
     const out = await session.seal(conversation, clientId, said, replyTo);
+    // A verified person's key changed since the chat was opened: the page is told, to show what waits.
+    if (!out.ok && 'why' in out && out.why === 'blocked') waits(conversation);
     if (!out.ok) return 'why' in out ? refused('chat_blocked') : out;
     return map(await api.sendSealed(conversation, clientId, out.sealed, replyTo), message);
   }

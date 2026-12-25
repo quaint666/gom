@@ -549,3 +549,4 @@ One line each: the decision, then the reason.
 - 2026-12-25: devices publish an MLS key package and the sender adds those missing before sealing (Add and Welcome); external commits alone left a friend's first message unreadable.
 - 2026-12-25: with encryption on, every one-to-one chat refuses readable words from the server's side at once; a report of an encrypted message sends that message's key.
 - 2026-12-25: a friend who set up later is handed earlier keys by the other's device, sealed to a certified account encryption key, never after a start-over; new keys are not also sealed to both accounts, so a lost phone's account secret opens nothing new.
+- 2026-12-25: the safety number is digits only for now (SHA-512 over both ids and account keys, 12 groups of 5), in the chat's information; a QR code later. Verifying and approving are tied to the number shown, so a key that changed meanwhile is neither marked nor taken.

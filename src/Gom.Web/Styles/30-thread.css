@@ -213,6 +213,9 @@ label.btn.busy { opacity: .6; pointer-events: none; }
 .stk-pick:active { background: var(--press); }
 .stk-pick img { inline-size: 48px; block-size: 48px; }
 .stickers .credit { margin: 10px 4px 0; font-size: 13px; color: var(--muted); }
+.safety-waiting { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 10px 12px; background: var(--surface); border-block-start: 1px solid var(--border); font-size: 13px; }
+.safety-waiting p { margin: 0; }
+.safety-number { display: grid; grid-template-columns: repeat(4, auto); justify-content: start; gap: 4px 14px; margin: 0; font-family: ui-monospace, monospace; font-size: 15px; user-select: all; }
 .replybar { display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: var(--surface); border-block-start: 1px solid var(--border); font-size: 13px; }
 .replybar .rb-text { flex: 1; min-inline-size: 0; display: flex; flex-direction: column; border-inline-start: 3px solid var(--btn); padding-inline-start: 8px; }
 .replybar .rb-text span { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

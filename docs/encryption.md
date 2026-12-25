@@ -224,7 +224,11 @@ listed device has since been removed or retired (the page then moves the keys on
 **What the page does (2026-12-25).** `e2e.js`, loaded only with encryption on, stands between the page and the server: the same
 calls and live events, opened on the way in and sealed on the way out, so lists, quotes, pins and forwarding work on words as
 before. A report of an encrypted message carries that message's key, with which the server opens it for the owner.
-**Not built yet:** the safety number and marking someone verified, search
+**The safety number (2026-12-25)** is SHA-512 over both people's ids and account public keys, in the ids' order, shown as twelve groups
+of five digits in the chat's information. Marking the other verified is kept on that device only for now. While a verified person's
+new key waits, a bar above the message field shows the number with it, and nothing is sent until it is accepted, which takes the mark
+away. A QR code for the number is not built.
+**Not built yet:** search
 on the device, and opening a message for its notification (web and Android say only that there is a new one).
 
 ## 8. What changes

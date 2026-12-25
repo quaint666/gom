@@ -506,6 +506,9 @@ These are decided but not built; no test is expected until they are, and the che
 - E2E-53 The Android app MUST offer no Reply on a notification of an encrypted chat. (H 2026-12-24)
 - E2E-54 Each account MUST publish an encryption key certified by its account key, and a device MUST seal content keys only to one certified under that person's pinned account key. (H 2026-12-25)
 - E2E-56 A member who sets up keys after messages were sealed MUST be given their keys by another member's device (E2E-11), never to an account key that replaced one that device had seen. (H 2026-12-25)
+- E2E-57 Each one-to-one chat MUST show a safety number made from both people's account keys, the same on both sides, which changes when either key does. (H 2026-12-25)
+- E2E-58 Only the person, on one of their own devices, MUST be able to mark the other verified or take the mark away. (H 2026-12-25)
+- E2E-59 While a verified person's changed key waits (E2E-45), the chat MUST say so where messages are written, show the new number and offer to approve; what was typed MUST be kept and not sent. (H 2026-12-25)
 - ~~THR-4  [planned] Big rooms (up to 12) MUST go through a self-hosted media server over IPv6 only.~~ Dropped: rooms are peer to peer only, at most 6 (H 2026-12-23).
 - THR-5  [planned] One-to-one chats and the announcement channel MUST have no threads. Every group member MUST be able to read and write in every thread; a thread follows its group's settings. (threads-and-rooms Threads 1, 5)
 - THR-6  [planned] A thread's notifications MUST go only to people who wrote in it or are mentioned; a group's mute MUST cover its threads. A thread ends when its starter, the leader or a deputy closes it: read-only, can be reopened, never by itself. (threads-and-rooms Settled)

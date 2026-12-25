@@ -17,6 +17,7 @@ import { ChatAvatar, ChatList, type ListContext, type ListShown } from '../chat/
 import { createViewer } from '../chat/viewer.js';
 import { createReceipts } from '../chat/receipts.js';
 import { createDetails } from '../chat/details.js';
+import { createSafety, type SafetyKeeper } from '../chat/safety.js';
 import { createMessages } from '../chat/messages.js';
 import { createChoices } from '../chat/choices.js';
 import { createGestures } from '../chat/gestures.js';
@@ -76,6 +77,8 @@ export interface ChatDeps {
   encrypted?: boolean;
   /** Hears, by conversation, whose account key changed (E2E-45) or who was given the keys of earlier messages (E2E-56). */
   keyNews?: (heard: (conversation: string, news: 'changed' | 'given') => void) => void;
+  /** The safety number of a one-to-one chat, where encryption is on (E2E-57). */
+  safety?: SafetyKeeper;
   /** Messages written but not yet delivered, kept for this person across a reload. */
   outbox(gomId: string): OutboxStore;
   /** Words typed in a conversation's message field and not sent yet, kept across a reload of this tab (not after it is closed). */
@@ -206,7 +209,9 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     retry: (conversation, clientId) => outbox.retry(conversation, clientId), discard: (conversation, clientId) => outbox.discard(conversation, clientId),
     chips: (m) => reactions.chips(m), openOn: (id) => reactions.openOn(id), gestures,
   });
+  const safety = createSafety(page);
   const details = createDetails(page, {
+    safety,
     myId: () => state.me?.id, members: (id) => state.people.get(id), isMuted: (c) => isMuted(c), bell: (c) => choices.bell(c), look: (c) => choices.look(c),
     search: () => search.start(), reveal: (m) => void search.reveal(m), view: (id, attachment) => viewer.open(id, attachment, null),
     picturesChanged: (id) => viewer.changed(id), pane: (c) => infoPane.view(c), closeInfoPage: () => closeInfoPage(), back: () => backFromInfoPage(), note: (words) => { state.notice = words; },
@@ -219,9 +224,9 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   });
   /** A conversation whose messages are words and stickers only, written once. */
   const sealedOnly = (id: string): boolean => deps.encrypted === true && chatOf(id)?.kind === 'direct';
-  deps.keyNews?.((id, news) => { state.notice = (news === 'changed' ? say.chat.keyChanged : say.chat.keysGiven)(chatOf(id)?.title ?? ''); });
+  deps.keyNews?.((id, news) => { void safety.load(id); state.notice = (news === 'changed' ? say.chat.keyChanged : say.chat.keysGiven)(chatOf(id)?.title ?? ''); });
   const composer = createComposer(page, {
-    sealedOnly,
+    sealedOnly, blocked: (id) => safety.blocked(id),
     me: () => state.me, openId: () => state.openId, thread: (id) => threadOf(id), memberName: (conversation, userId) => state.people.get(conversation)?.find((p) => p.id === userId)?.displayName,
     closeMenu: () => { state.menu = null; }, error: (failure) => { state.error = failure; }, keep: (id, words) => drafts?.save(id, words), kept: (id) => drafts?.load(id) ?? '',
     post: (id, what) => outbox.post(id, what), quoted: (reply) => messages.quoted(reply), mentions, picker, tray, typing, voice,
@@ -550,6 +555,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     refreshList: () => refreshList(), showInfo, ...(deps.report === undefined ? {} : { report: (c: Conversation) => deps.report!({ name: c.title ?? '', conversationId: c.id, canBlock: false }) }), block: (c) => personCard.askBlock(c.peer!.id), leave: (id) => leaveGroup(id), outside: (close) => outside(close),
     picture: (c) => <ChatAvatar c={c} big />, subline: (c) => c.kind === 'announce' ? say.chat.announcementsSub : details.peerLine(c),
     actions: (c) => details.actions(c), pins: () => details.pins(), media: (c) => details.media(c.id), disappear: (c) => details.disappear(c),
+    safety: (c) => details.safety(c), safetyLabel: (c) => deps.safety !== undefined && sealedOnly(c.id) ? details.safetyLabel(c) : undefined,
     disband: (id) => disbandGroup(id),
   });
 
@@ -612,7 +618,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
         {stickerPack.view()}
         {mentions.view()}
         {c?.peer?.deleted ? <p class="closed-note" role="status" data-peer-deleted="">{say.chat.peerDeletedNote}</p>
-          : c?.kind === 'announce' && state.me?.isOwner !== true ? <p class="closed-note" role="status" data-owner-only="">{say.chat.ownerOnlyPost}</p> : composer.view(state.openId)}
+          : c?.kind === 'announce' && state.me?.isOwner !== true ? <p class="closed-note" role="status" data-owner-only="">{say.chat.ownerOnlyPost}</p> : <>{c && sealedOnly(c.id) ? safety.bar(c) : null}{composer.view(state.openId)}</>}
       </section>
     );
   }
@@ -874,6 +880,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     // A 1:1 conversation's info panel lists the groups you share: that comes from the person's card, asked for as it opens.
     if (c?.peer && !personCard.has(c.peer.id)) void personCard.load(c.peer.id);
     markRead(id);
+    if (sealedOnly(id)) void safety.load(id);
     if (state.infoOpen) { void details.load(id, 'image'); void details.load(id, 'file'); }
     // A group's members are asked for when it opens: the side panel lists them, and the thread shows their pictures.
     void loadPeople(id);
