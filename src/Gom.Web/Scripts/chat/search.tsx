@@ -25,7 +25,8 @@ export interface SearchContext {
 /** Searching the open conversation, and going to a message: one found, pinned, quoted or pictured. */
 export function createSearch(page: Page, chat: SearchContext) {
   const { root, api, deps, fail } = page;
-  const searching$ = page.held<{ q: string; results: ChatMessage[] | null; asked: string; ticket: number } | null>(null);
+  /** `looking` and `reached` are an encrypted chat's: it is read back on the device, and says how far it has got (E2E-61). */
+  const searching$ = page.held<{ q: string; results: ChatMessage[] | null; asked: string; ticket: number; looking?: boolean; reached?: string | null } | null>(null);
 
   const found$ = page.held<string | null>(null);
 
@@ -42,7 +43,10 @@ export function createSearch(page: Page, chat: SearchContext) {
           <button class="clear" type="button" data-close-search="" aria-label={say.chat.closeSearch} onClick={() => { searching$.value = null; }}>{icons.close()}</button>
         </div>
       </form>
-      {s.results === null ? null : s.results.length === 0
+      {s.reached === undefined || s.results === null ? null : (
+        <p class="hint" role="status" data-search-reached="">{s.reached === null ? say.chat.searchedAll
+          : s.looking ? say.chat.searching(listTime(s.reached, deps.now())) : say.chat.searchedTo(listTime(s.reached, deps.now()))}</p>)}
+      {s.results === null || (s.results.length === 0 && s.looking) ? null : s.results.length === 0
         ? <p class="hint" data-no-results="">{say.chat.noMessagesFound}</p>
         : <ul class="results">{s.results.map((r) => (
           <li key={r.id}><button type="button" class="result" data-result={r.id} onClick={() => void reveal(r)}>
@@ -59,7 +63,7 @@ export function createSearch(page: Page, chat: SearchContext) {
     if (threadSearchTimer !== null) deps.timer.clear(threadSearchTimer);
     threadSearchTimer = null;
     const q = s.q.trim();
-    if (q === '') { s.ticket++; s.results = null; s.asked = ''; return; }
+    if (q === '') { s.ticket++; s.results = null; s.asked = ''; delete s.reached; return; }
     if ([...q].length < SEARCH_AS_YOU_TYPE_CHARS) return;
     threadSearchTimer = deps.timer.set(() => { threadSearchTimer = null; void runSearch(); }, SEARCH_WAIT_MS);
   }
@@ -79,10 +83,20 @@ export function createSearch(page: Page, chat: SearchContext) {
     // Only the newest question may fill the list: an older, slower answer is dropped.
     const ticket = ++s.ticket;
     s.asked = q;
-    const result = await api.search(open, q);
-    if (searching$.value !== s || s.ticket !== ticket) return;
-    if (!result.ok) { fail(result); return; }
+    const wanted = () => searching$.value === s && s.ticket === ticket;
+    delete s.reached;
+    const result = await api.search(open, q, (sofar) => {
+      if (!wanted()) return false;
+      Object.assign(s, { results: sofar.results, reached: sofar.reached, looking: true });
+      page.update();
+      return true;
+    });
+    if (!wanted()) return;
+    s.looking = false;
+    if (!result.ok) { page.update(); fail(result); return; }
     s.results = result.data.results;
+    if (result.data.reached !== undefined) s.reached = result.data.reached;
+    page.update();
     chat.clearError();
   }
 

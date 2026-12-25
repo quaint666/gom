@@ -852,6 +852,9 @@ export const vi = {
     cannotOpen: 'Không mở được tin này trên thiết bị này.',
     keyChanged: (name: string) => `Khóa mã hóa của ${name} đã thay đổi.`,
     unchecked: 'Chưa kiểm tra được người gửi',
+    searching: (when: string) => `Đang tìm… đã đến ${when}`,
+    searchedTo: (when: string) => `Đã tìm đến ${when}`,
+    searchedAll: 'Đã tìm hết cuộc trò chuyện',
     keysGiven: (name: string) => `Đã chuyển cho ${name} khóa của các tin nhắn trước.`,
     // the list
     noMessagesYet: 'Chưa có tin nhắn',
