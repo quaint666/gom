@@ -1,7 +1,8 @@
 /**
  * Whose a device is (docs/encryption.md §4). The server says who has which keys, and it is not believed by itself: the first account
  * key seen for a person is pinned, a device counts only with that person's certificate, and a changed key is taken with a notice,
- * unless the person was marked verified, when it waits for approval (as Signal does).
+ * unless the person was marked verified, when it waits for approval (as Signal does). A key that had already been replaced waits
+ * for approval for anybody (E2E-69): whoever held it, as a lost device does, is not to be switched back to by the server.
  */
 import { certified, fromBase64 } from '../keys/crypto.js';
 
@@ -31,13 +32,13 @@ export function look(pin: Pin | undefined, accountKey: string | null): { pin: Pi
   if (pin === undefined) return { pin: { key: accountKey, verified: false, earlier: [] }, change: 'first' };
   const { waiting: _, ...kept } = pin;
   if (accountKey === pin.key) return { pin: kept, change: 'same' };
-  if (pin.verified) return { pin: { ...pin, waiting: accountKey }, change: 'blocked' };
+  if (pin.verified || pin.earlier.includes(accountKey)) return { pin: { ...pin, waiting: accountKey }, change: 'blocked' };
   return { pin: { ...kept, key: accountKey, verified: false, earlier: [...pin.earlier, pin.key] }, change: 'changed' };
 }
 
 /** The person has compared nothing new yet: the waiting key is taken, and they are no longer marked verified. */
 export const approve = ({ waiting, ...pin }: Pin): Pin =>
-  waiting === undefined ? pin : { ...pin, key: waiting, verified: false, earlier: [...pin.earlier, pin.key], mark: (pin.mark ?? 0) + 1 };
+  waiting === undefined ? pin : { ...pin, key: waiting, verified: false, earlier: [...pin.earlier, pin.key].filter((key) => key !== waiting), mark: (pin.mark ?? 0) + 1 };
 
 export interface Leaf { userId: string; deviceId: string; publicKey: Uint8Array; certificate: Uint8Array }
 

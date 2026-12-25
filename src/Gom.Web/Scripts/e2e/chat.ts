@@ -6,7 +6,7 @@
 import type { Bytes } from '../keys/crypto.js';
 import { fromBase64, toBase64 } from '../keys/crypto.js';
 import * as mls from './mls.js';
-import { current, look, vouchedBy, type Leaf, type Person, type Pin } from './trust.js';
+import { approve, current, look, vouchedBy, type Leaf, type Person, type Pin } from './trust.js';
 
 export interface ServerChat {
   suite: number | null; number: number; groupInfo: string | null;
@@ -86,7 +86,13 @@ async function sync({ server, store, self, mine }: Deps, chat: string): Promise<
     const pins = new Map<string, Pin>();
     const blocked: string[] = [];
     for (const person of now.people) {
-      const seen = look(await store.pin(person.id), person.accountKey);
+      let seen = look(await store.pin(person.id), person.accountKey);
+      // One's own key is not the server's to vouch for or a pin to approve: it is the one this device holds.
+      if (seen.change === 'blocked' && person.id === self.userId) {
+        const own = { userId: self.userId, deviceId: self.deviceId, publicKey: self.devicePublic, certificate: self.certificate };
+        if (!vouchedBy(own, [person.accountKey!])) return { state: 'refused', changed };
+        seen = { pin: approve(seen.pin!), change: 'changed' };
+      }
       if (seen.pin !== undefined) {
         pins.set(person.id, seen.pin);
         await store.savePin(person.id, person.id === self.userId ? seen.pin : { ...seen.pin, chat });
