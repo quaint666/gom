@@ -338,7 +338,7 @@ never generated: a client asks the server.
 
 A native app's requests are those of any client: it sends the server's own `Origin` and holds the two cookies, and the Origin
 check has no exemption for it (`tests/Gom.Tests/AppRequestTests.cs`). Its web view shows the public pages with no bridge, so the
-help page also knows the app by its user agent, and `?lang=vi|en` on the privacy, terms, help and what's new pages names the
+help page also knows the app by its user agent, and `?lang=vi|en` on the privacy, terms, account-deletion, help and what's new pages names the
 person's language there (`say.ts`); a choice made on the page itself takes the name out of the address again.
 
 ## 5. Four journeys

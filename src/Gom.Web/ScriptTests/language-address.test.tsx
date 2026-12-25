@@ -29,7 +29,30 @@ describe('a language named in the address', () => {
     expect((await at('terms', '/terms?lang=fr')).language).toBe('vi');
   });
 
-  it('PLT-40: only on those four pages', async () => {
+  it('PLT-40: the account-deletion page takes it too', async () => {
+    expect((await at('deleteaccount', '/delete-account?lang=vi')).language).toBe('vi');
+  });
+
+  it.each([['en', 'vi-VN'], ['vi', 'en-US']])('PLT-40: the link to the privacy page keeps %s', async (lang, browser) => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue(browser);
+    await at('deleteaccount', `/delete-account?lang=${lang}`);
+    const { mountDeleteAccount } = await import('../Scripts/legal/terms.js');
+    const root = document.createElement('div');
+    document.body.replaceChildren(root);
+    mountDeleteAccount(root);
+    expect(root.querySelector('[data-policy-link]')!.getAttribute('href')).toBe(`/privacy?lang=${lang}`);
+  });
+
+  it('PLT-40: a link carries no language when the address named none', async () => {
+    await at('deleteaccount', '/delete-account');
+    const { mountDeleteAccount } = await import('../Scripts/legal/terms.js');
+    const root = document.createElement('div');
+    document.body.replaceChildren(root);
+    mountDeleteAccount(root);
+    expect(root.querySelector('[data-policy-link]')!.getAttribute('href')).toBe('/privacy');
+  });
+
+  it('PLT-40: only on those five pages', async () => {
     localStorage.setItem('gom-language', 'vi');
     expect((await at('signin', '/sign-in?lang=en')).language).toBe('vi');
   });
