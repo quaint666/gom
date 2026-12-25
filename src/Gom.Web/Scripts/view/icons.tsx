@@ -25,7 +25,9 @@ export const chevron = icon('M9 5l7 7-7 7');
 export const chevronDown = icon('M6 9l6 6 6-6');
 export const clock = icon('M12 3a9 9 0 100 18 9 9 0 000-18z', 'M12 7v5l3 2');
 export const close = icon('M6 6l12 12', 'M18 6L6 18');
+export const code = icon('M8 7l-5 5 5 5', 'M16 7l5 5-5 5');
 export const copy = icon('M9 9h10v10H9z', 'M5 15V5h10');
+export const database = icon('M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3z', 'M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6', 'M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3');
 export const disk = icon('M12 3a9 9 0 100 18 9 9 0 000-18z', 'M12 3v9l6.4 6.4');
 export const down = icon('M12 5v14', 'M6 13l6 6 6-6');
 export const download = icon('M12 4v11', 'M7.5 11l4.5 4.5 4.5-4.5', 'M5 20h14');
@@ -50,6 +52,7 @@ export const lock = icon('M6 11h12v9H6z', 'M8.5 11V8a3.5 3.5 0 017 0v3');
 const LOGO_PATH = 'M24 18h52a12 12 0 0 1 12 12v32a12 12 0 0 1-12 12H46L30 86V74h-6a12 12 0 0 1-12-12V30a12 12 0 0 1 12-12zM24 47a9 9 0 1 0 18 0a9 9 0 1 0-18 0zM46.5 48a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0-15 0zM65 49a6 6 0 1 0 12 0a6 6 0 1 0-12 0z';
 export const logo = () => <svg class="i logo-mark" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><path d={LOGO_PATH} /></svg>;
 /** A megaphone: the announcement channel. */
+export const mail = icon('M3 6h18v12H3z', 'M3 7l9 7 9-7');
 export const megaphone = icon('M4 10v4h3l7 4V6L7 10z', 'M17.5 9a4 4 0 010 6');
 export const mic = icon('M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3z', 'M5 11a7 7 0 0014 0', 'M12 18v3');
 export const micOff = icon('M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3z', 'M5 11a7 7 0 0014 0', 'M12 18v3', 'M3 3l18 18');
