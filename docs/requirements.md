@@ -519,6 +519,7 @@ These are decided but not built; no test is expected until they are, and the che
 - E2E-61 Search in an encrypted chat MUST follow MSG-17 and MSG-27, open messages newest first on the device, show matches as they come, say how far back it has looked, stop when closed, and store nothing. (H 2026-12-25)
 - E2E-62 A device MUST show an encrypted message's words in a notification only at the level "words", never for a chat whose words are hidden (MSG-51), and only after the same checks as the page; else "Tin nhắn mới". (H 2026-12-25)
 - E2E-63 A message whose sender's account key only the server vouches for MUST be shown marked as not checked. (H 2026-12-25)
+- E2E-69 A device MUST NOT take without the person's approval an account key that an earlier one of the same person already replaced. (H 2026-12-25)
 - E2E-70 A device MUST take exactly two people into a one-to-one chat's keys, itself and the one first seen for that chat, and MUST NOT add, pin or hand keys to anyone else the server lists. (H 2026-12-25)
 - E2E-71 A device MUST keep a key package that others can still use published, renewing it before it runs out, and one that does not check out MUST NOT stop a message from being sent. (H 2026-12-25)
 - E2E-64 A device that holds its person's keys MUST offer in Settings to replace them for a lost or stolen device, asking the password, a new password and, with two-step on, its code, and saying what this cannot do: what that device already holds it keeps. (H 2026-12-25)

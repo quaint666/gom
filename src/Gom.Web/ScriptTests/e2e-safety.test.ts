@@ -79,3 +79,51 @@ describe('the safety number of a chat', () => {
     expect((await a.seal(CHAT, 'm2', { text: 'x' })).ok).toBe(true);
   });
 });
+
+describe('a key that was already replaced, offered again', () => {
+  /** Bob starts over, then the server offers his earlier key once more. */
+  async function back() {
+    const all = await two();
+    await all.a.safety(CHAT);
+    const before = structuredClone(all.server.people.get('bob')!);
+    await startsOver(all.server, 'bob');
+    await all.a.safety(CHAT);
+    const offer = () => { all.server.people.set('bob', before); };
+    return { ...all, offer, before };
+  }
+
+  it('E2E-69: waits for approval like a verified person’s, though nobody marked them verified', async () => {
+    const { a, offer } = await back();
+    const now = (await a.safety(CHAT))!;
+    offer();
+    const shown = (await a.safety(CHAT))!;
+    expect(shown.number).toBe(now.number);
+    expect(shown.waiting).not.toBeNull();
+    expect(await a.seal(CHAT, 'm1', { text: 'x' })).toEqual({ ok: false, why: 'blocked' });
+    await a.approve(CHAT, shown.waiting!);
+    expect(await a.safety(CHAT)).toEqual({ number: shown.waiting, verified: false, waiting: null });
+  });
+
+  it('E2E-69: once approved it is not asked about again', async () => {
+    const { a, offer } = await back();
+    offer();
+    await a.approve(CHAT, (await a.safety(CHAT))!.waiting!);
+    const pin = (await a.kept.get<{ earlier: string[]; key: string }>('pin:bob'))!;
+    expect(pin.earlier).not.toContain(pin.key);
+    expect((await a.safety(CHAT))!.waiting).toBeNull();
+  });
+
+  it('E2E-69: the person’s other device, which never saw the change itself, holds it back too', async () => {
+    const { server, alice, a, offer } = await back();
+    await a.safety(CHAT);
+    const other = session(server, alice);
+    offer();
+    expect((await other.safety(CHAT))!.waiting).not.toBeNull();
+  });
+
+  it('E2E-69: the key this device itself holds is its person’s, whatever was pinned before', async () => {
+    const { alice, a } = await two();
+    await a.kept.put('pin:alice', { key: 'another', verified: false, earlier: [alice.accountKey] });
+    expect((await a.seal(CHAT, 'm1', { text: 'x' })).ok).toBe(true);
+  });
+});

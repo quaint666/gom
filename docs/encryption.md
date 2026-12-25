@@ -79,7 +79,8 @@ publishes another at its next start.
 - A device's MLS credential names its person, its id and its account key's certificate; its MLS signature key is its device key.
   A device a step brings in must be certified under the person's account key **as pinned on this device**; one already in a group may
   be under an earlier one, and is taken out before anything is sealed. A changed key is taken with a notice, or, for a person marked
-  verified, waits for approval.
+  verified, waits for approval. So does a key that had already been replaced, offered again, for anybody (E2E-69): a server restored
+  from an old copy costs each friend one approval.
 - The key number is the MLS epoch plus one, the server's step number. The content key is the MLS exporter's output for the chat.
 - A message is sealed with AES-256-GCM under HKDF of the content key, the sender and the client id, so one reported message can be
   opened by its own key. The device key signs, length before each part: chat, sender, client id, the message answered, key number,
