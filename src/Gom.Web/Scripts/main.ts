@@ -263,8 +263,9 @@ const chatDeps = (): ChatDeps => ({
 watchForget();
 
 /** Encryption's keys, only where it is switched on: keys.js is at the address on the page, as the video converter's is. */
-const keyStore = createKeyStore();
-const encryption: Encryption | undefined = limits().encryption ? {
+/** Made only where encryption is on: a browser without IndexedDB must not fail here with it off. */
+const keyStore = limits().encryption ? createKeyStore() : undefined;
+const encryption: Encryption | undefined = keyStore !== undefined ? {
   store: keyStore,
   load: async () => await import(document.body.dataset['keysScript']!) as typeof import('./keys/index.js'),
   loadLink: async () => await import(document.body.dataset['linkScript']!) as typeof import('./link/index.js'),
@@ -277,7 +278,7 @@ const encryption: Encryption | undefined = limits().encryption ? {
 /** Chats, with encrypted chats opened and sealed where encryption is on (e2e.js). */
 async function mountChats(into: HTMLElement, keysMissing?: () => void): Promise<void> {
   const deps: ChatDeps = { ...chatDeps(), ...(keysMissing === undefined ? {} : { keysMissing }) };
-  if (encryption === undefined) { mountChat(into, api, go, deps); return; }
+  if (keyStore === undefined) { mountChat(into, api, go, deps); return; }
   let changed: (conversation: string) => void = () => undefined;
   let encrypted;
   try {
