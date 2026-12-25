@@ -20,3 +20,5 @@ include(":app")
 include(":mls")
 // Kotlin written from the pages' sources (colours, lists, words). The app does not use it yet, so building the app needs no Node.
 include(":shared")
+// The native app's core (requests, sealed sign-in, carry-over). The app does not use it yet.
+include(":core")

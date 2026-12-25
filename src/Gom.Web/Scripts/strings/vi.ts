@@ -111,6 +111,8 @@ export const vi = {
   },
   appUpdate: {
     title: 'Hãy cập nhật Gom',
+    /** The Kotlin app's own screen (PLT-38); no page shows it. */
+    note: 'Bản Gom này đã cũ. Cập nhật từ Google Play để dùng tiếp. Tin chưa gửi vẫn được giữ.',
     webViewNote: 'Bản Gom này đã cũ. Cập nhật từ Google Play để dùng tiếp. Tin chưa gửi và chữ đang soạn trong bản này sẽ mất.',
     update: 'Cập nhật',
   },

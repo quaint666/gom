@@ -10,7 +10,7 @@
 // How a test carries its requirement:
 //   browser, desktop   it('ACC-6: ...'), or it('ACC-6, ACC-7: ...')
 //   server             [Trait("Requirement", "ACC-6")] (one per requirement) on the test or its class
-//   Android            // Requirement: ACC-6   above the test or its class (the app's, the shared module's, the MLS library's and its Rust tests)
+//   Android            // Requirement: ACC-6   above the test or its class (the app's, the core's, the shared module's, the MLS library's and its Rust tests)
 //   shell check        # Requirement: ACC-6    anywhere in the script
 // A test no requirement describes says so: "// no requirement: why" above it or its class, or, at the left margin,
 // "// no requirements in this file: why" ("#" in a shell script).
@@ -120,6 +120,8 @@ each('tests', (n) => n.endsWith('.cs'), (file, source) => {
 const kotlinIds = new RegExp(`// Requirement: ((?:${ID})(?:,\\s*${ID})*)`, 'g');
 for (const [set, dir, end, isTest] of [
   ['android', 'android/app/src/test', '.kt', /@Test\b/],
+  ['android', 'android/core/src/test', '.kt', /@Test\b/],
+  ['android', 'android/core/src/androidTest', '.kt', /@Test\b/],
   ['android', 'android/mls/src/androidTest', '.kt', /@Test\b/],
   ['android', 'android/shared/src/test', '.kt', /@Test\b/],
   ['rust', 'android/mls/rust/tests', '.rs', /#\[test\]/],
