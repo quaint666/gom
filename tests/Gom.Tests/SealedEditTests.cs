@@ -190,7 +190,7 @@ public class SealedEditTests(EncryptionAppFixture app) : IClassFixture<Encryptio
     }
 
     [Fact]
-    [Trait("Requirement", "E2E-95")]
+    [Trait("Requirement", "E2E-96")]
     public async Task A_sealed_reaction_is_refused_under_old_keys_in_another_size_and_in_a_readable_chat()
     {
         var (a, b, chat) = await Encrypted();
