@@ -3,7 +3,7 @@
 
 use base64::{Engine, engine::general_purpose::STANDARD};
 use gom_mls::*;
-use openmls::prelude::tls_codec::Serialize as _;
+use openmls::prelude::tls_codec::{Deserialize as _, Serialize as _};
 use openmls::prelude::*;
 use openmls_basic_credential::SignatureKeyPair;
 use openmls_rust_crypto::OpenMlsRustCrypto;
@@ -315,6 +315,25 @@ fn a_step_is_not_applied_twice() {
     let commit = step(an(), a, vec![], vec![], people()).unwrap().commit;
     let once = apply(b, commit.clone(), people()).unwrap();
     assert!(apply(once.state, commit, people()).is_err());
+}
+
+// no requirement: the web's lifetime (its E2E-71 is not in main yet); OpenMLS takes no more than 84 days
+#[test]
+fn a_package_lasts_83_days_from_a_day_ago() {
+    let published = new_package(binh()).unwrap().published;
+    let MlsMessageBodyIn::KeyPackage(package) = MlsMessageIn::tls_deserialize_exact(&published).unwrap().extract() else {
+        panic!()
+    };
+    let package = package
+        .validate(OpenMlsRustCrypto::default().crypto(), ProtocolVersion::Mls10)
+        .unwrap();
+    let (from, to) = (package.life_time().not_before(), package.life_time().not_after());
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    assert_eq!(to - from, 83 * 86_400);
+    assert!(from <= now - 86_400 && from > now - 86_400 - 60);
 }
 
 // no requirement: what the app publishes, read back

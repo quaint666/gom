@@ -1,6 +1,6 @@
-//! Against what the web's own code made (`web-vectors.json`): Gom's `mls.ts` on ts-mls 2.0.1 with the proof's change to suite
-//! 0x0010, at main `ba2fa78`, over test keys that are a byte repeated 32 times. Its key packages are dated 400 days before it was
-//! made, so they have run out. `savedState` and `packageSecret` are this library's own, saved by its first version.
+//! Against what the web's own code made (`web-vectors.json`): Gom's `mls.ts` on ts-mls 2.0.1 as it is on suite 0x0010 (the web's
+//! pull request 681, commit f78141f), over test keys that are a byte repeated 32 times. Its key packages are dated 400 days
+//! before it was made, so they have run out. `savedState` and `packageSecret` are this library's own, saved by its first version.
 
 use base64::{Engine, engine::general_purpose::STANDARD as BASE64};
 use gom_mls::*;

@@ -14,6 +14,7 @@ use openmls::prelude::*;
 use openmls_basic_credential::SignatureKeyPair;
 use openmls_traits::OpenMlsProvider;
 use state::Provider;
+use std::time::{SystemTime, UNIX_EPOCH};
 pub use trust::{Leaf, Member, Person};
 
 uniffi::setup_scaffolding!();
@@ -129,6 +130,14 @@ fn capabilities() -> Capabilities {
     Capabilities::new(None, Some(&[SUITE]), None, None, Some(&[CredentialType::Basic]))
 }
 
+/// How long a key package of this device lasts, as the web's: 83 days in all (OpenMLS's limit is 84), starting a day back for a
+/// clock that is behind.
+fn lifetime() -> Lifetime {
+    const DAY: u64 = 24 * 60 * 60;
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_secs());
+    Lifetime::init(now.saturating_sub(DAY), now + 82 * DAY)
+}
+
 fn join_config() -> MlsGroupJoinConfig {
     MlsGroupJoinConfig::builder()
         .wire_format_policy(PURE_PLAINTEXT_WIRE_FORMAT_POLICY)
@@ -170,6 +179,7 @@ pub fn create(me: Me, chat: String, people: Vec<Person>) -> Result<Vec<u8>> {
         .wire_format_policy(PURE_PLAINTEXT_WIRE_FORMAT_POLICY)
         .use_ratchet_tree_extension(true)
         .capabilities(capabilities())
+        .lifetime(lifetime())
         .build();
     let id = GroupId::from_slice(chat.as_bytes());
     let group = MlsGroup::new_with_group_id(&provider, &me.signer(), &config, id, me.credential()).map_err(invalid)?;
@@ -213,13 +223,13 @@ pub fn join(me: Me, chat: String, info: Vec<u8>, people: Vec<Person>) -> Result<
     })
 }
 
-/// What this device publishes so that others can add it while it is away. Valid for 84 days (OpenMLS's default, within the four
-/// months the web takes); `package_leaf` gives nothing for one that has run out, and a new one is then made.
+/// What this device publishes so that others can add it while it is away. It runs out (`lifetime`): the app renews it.
 #[uniffi::export]
 pub fn new_package(me: Me) -> Result<Package> {
     let provider = Provider::default();
     let bundle = KeyPackage::builder()
         .leaf_node_capabilities(capabilities())
+        .key_package_lifetime(lifetime())
         .build(SUITE, &provider, &me.signer(), me.credential())
         .map_err(invalid)?;
     let published = write(&MlsMessageOut::from(bundle.key_package().clone()))?;
