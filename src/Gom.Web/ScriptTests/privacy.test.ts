@@ -53,7 +53,14 @@ describe('the privacy policy', () => {
 
   it('OPS-7: dates itself in the page language', () => {
     mount('');
-    expect(root.querySelector('[data-policy-date]')?.textContent).toBe('Cập nhật ngày 24 tháng 12, 2026');
+    expect(root.querySelector('[data-policy-date]')?.textContent).toBe('Cập nhật ngày 25 tháng 12, 2026');
+  });
+
+  // no requirement: these words are the owner's to approve, with the policy
+  it('says what replacing the keys for a lost device leaves, only where encryption is on', () => {
+    const said = 'If you replace your keys because a device was lost, the server keeps the old sealed copies but gives them to nobody; that device keeps what it already had, and with a copy of the server’s data it can still open messages sent before the replacement.';
+    expect(JSON.stringify(privacyIn.en.sections({ ...limits(), encryption: true }))).toContain(said);
+    expect(JSON.stringify(privacyIn.en.sections({ ...limits(), encryption: false }))).not.toContain(said);
   });
 
   it('OPS-7: says who carries the traffic and how long backups keep deleted data, in their parts, as the server was configured', () => {
