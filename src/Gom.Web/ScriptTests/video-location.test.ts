@@ -28,6 +28,6 @@ it('SEC-26: a video made ready on the device does not say where it was taken', a
 
   const made = await prepareVideo(original, () => {}, 45 * 1024 * 1024);
 
-  expect(made).not.toBeNull();
-  expect(await says(made!.video)).toBe(false);
+  if (made === null || made === 'too_long') throw new Error(`not made: ${made}`);
+  expect(await says(made.video)).toBe(false);
 });

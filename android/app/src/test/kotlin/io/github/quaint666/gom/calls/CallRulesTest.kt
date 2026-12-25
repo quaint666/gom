@@ -42,4 +42,12 @@ class CallRulesTest {
         back(video = false, hasCamera = false)
         assertEquals(listOf("dial", "dial"), did)
     }
+
+    // Requirement: CAL-16
+    @Test fun the_ringing_notification_names_nobody_at_the_level_nothing_or_on_a_locked_phone() {
+        assertEquals("Lan", ringingName("Lan", hidden = null, phoneLocked = false, unnamed = "Cuộc gọi"))
+        assertEquals("Gom", ringingName("Lan", hidden = "Gom", phoneLocked = false, unnamed = "Cuộc gọi"))
+        assertEquals("Cuộc gọi", ringingName("Lan", hidden = null, phoneLocked = true, unnamed = "Cuộc gọi"))
+        assertEquals("Gom", ringingName("Lan", hidden = "Gom", phoneLocked = true, unnamed = "Cuộc gọi"))
+    }
 }

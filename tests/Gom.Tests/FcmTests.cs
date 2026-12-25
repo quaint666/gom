@@ -187,6 +187,38 @@ public class FcmTests(CallFixture app) : IClassFixture<CallFixture>
     private static byte[] Decode(string part) => System.Buffers.Text.Base64Url.DecodeFromChars(part);
 
     /// <summary>Google, as far as the token address and FCM go: keeps each request and answers the next status it is given.</summary>
+    [Fact]
+    [Trait("Requirement", "NOT-20")]
+    public async Task The_words_of_a_disappearing_message_come_with_the_time_it_has_left_and_the_push_does_not()
+    {
+        var (a, ca) = await app.Member();
+        var (b, cb) = await app.Member();
+        await app.Befriend(a, b);
+        var chat = await app.OpenChat(ca, b.GomId);
+        var phone = await app.App(cb, "nothing");
+        async Task<Guid> Send()
+        {
+            using var sent = await app.Call(HttpMethod.Post, $"/api/conversations/{chat}/messages", new { clientId = Guid.NewGuid(), body = "hẹn 7 giờ" }, ca);
+            return (await AppFixture.Json(sent)).GetProperty("id").GetGuid();
+        }
+        async Task<JsonElement> Words(Guid message)
+        {
+            using var r = await app.Call(HttpMethod.Get, $"/api/push/notice?c={chat}&m={message}", cookie: cb);
+            return await AppFixture.Json(r);
+        }
+
+        var kept = await Send();
+        using (var set = await app.Call(HttpMethod.Put, $"/api/conversations/{chat}/disappear", new { seconds = 900 }, ca))
+            Assert.Equal(HttpStatusCode.NoContent, set.StatusCode);
+        var passing = await Send();
+        var pushed = (await app.Fcm.Next(phone, 1)).Data;
+        app.Clock.Advance(TimeSpan.FromMinutes(5));
+
+        Assert.Equal(["c", "m", "t"], pushed.Keys.Order());
+        Assert.Equal(600, (await Words(passing)).GetProperty("expiresIn").GetInt64());
+        Assert.Equal(JsonValueKind.Null, (await Words(kept)).GetProperty("expiresIn").ValueKind);
+    }
+
     private sealed class FakeGoogle : HttpMessageHandler, IHttpClientFactory
     {
         public List<(HttpRequestMessage Request, string Body)> Seen { get; } = [];

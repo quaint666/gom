@@ -759,6 +759,21 @@ describe('chat: live updates', () => {
     expect(text(root.querySelector('[role="status"]')!)).toContain('mở ở nơi khác');
   });
 
+  it('DLV-4: tells the connection whether anyone is looking at the page', async () => {
+    const h = start();
+    await flush();
+    expect(h.handlers().away!()).toBe(false);
+    h.visible.value = false;
+    expect(h.handlers().away!()).toBe(true);
+  });
+
+  it('DLV-4: tries again right away when the window comes to the front', async () => {
+    const h = start();
+    await flush();
+    dispatchEvent(new Event('focus'));
+    expect(h.live.retryNow).toHaveBeenCalled();
+  });
+
   it('DLV-6: tries the connection again right away when the network comes back', async () => {
     const h = start();
     await flush();
@@ -4773,9 +4788,20 @@ describe('chat: videos', () => {
     expect(h.api.upload).toHaveBeenCalledOnce();
   });
 
-  it('MED-9: sends the video as it is when the device cannot make it smaller, and refuses one over the limit before any upload', async () => {
+  it('MED-9: says a video over the limit that this device cannot shrink cannot be shrunk, not that it is too long', async () => {
     const upload = vi.fn(async (_c: string, _f: File) => ok(video('v1')));
     open({ api: { upload }, prepareVideo: vi.fn(async () => null) });
+    await flush();
+    const big = clip('b.mp4');
+    Object.defineProperty(big, 'size', { value: 45 * 1024 * 1024 + 1 });
+    await pickGallery([big]);
+    expect(upload).not.toHaveBeenCalled();
+    expect(text(root.querySelector('[data-tray-item].failed [role="alert"]')!)).toContain('Máy này không thu nhỏ được video này.');
+  });
+
+  it('MED-9: sends the video as it is when the device cannot make it smaller, and refuses one over the limit before any upload', async () => {
+    const upload = vi.fn(async (_c: string, _f: File) => ok(video('v1')));
+    open({ api: { upload }, prepareVideo: vi.fn(async () => 'too_long' as const) });
     await flush();
     const small = clip('a.mp4', 10);
     await pickGallery([small]);

@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { AccountNotice, FriendLists } from '../Scripts/api.js';
 import type { ChatDeps } from '../Scripts/pages/chat.js';
-import { at, C1, chat, created, msg, startChat, withLast } from './chat-harness.js';
+import { at, C1, chat, created, me, msg, startChat, withLast } from './chat-harness.js';
 import { flush, ok } from './helpers.js';
 
 type Note = { c: string; title: string; body: string };
@@ -142,5 +142,70 @@ describe('chat: account news and friend requests on the desktop', () => {
     const { d, h } = await start();
     d.click('requests');
     expect(h.go).toHaveBeenCalledWith('/friends');
+  });
+});
+
+describe('chat: the owner\'s news on the desktop', () => {
+  const asks = (gomId: string, refused = false) => ({ gomId, displayName: `Cô ${gomId}`, note: 'bí mật', requestedAt: at(9), refused });
+  const letter = (id: string) => ({ id, body: 'chữ riêng', replyTo: null, createdAt: at(9) });
+
+  async function start(level: Level = 'words', isOwner = true) {
+    const d = fakeDesktop(level);
+    const state = { requests: [asks('cu')], messages: [letter('m1')] };
+    const h = startChat(root(), {
+      desktop: d.desktop,
+      api: {
+        me: vi.fn(async () => ok({ ...me, isOwner })),
+        signUpRequests: vi.fn(async () => ok({ open: true, requests: structuredClone(state.requests) })),
+        contactMessages: vi.fn(async () => ok({ messages: structuredClone(state.messages) })),
+      },
+    });
+    h.visible.value = false;
+    await flush();
+    return { d, h, state };
+  }
+
+  it('PLT-35: announces a new request to join once, with the name and never the note, and not what was waiting', async () => {
+    const { d, h, state } = await start();
+    expect(d.notes).toEqual([]);
+    state.requests = [asks('moi'), ...state.requests];
+    h.handlers().owner!();
+    await flush();
+    h.handlers().owner!();
+    await flush();
+    expect(d.notes).toEqual([{ c: 'join-requests', title: 'Gom', body: 'Cô moi xin tham gia Gom' }]);
+  });
+
+  it('PLT-35: announces a contact message without its words, also one that came while the page was away', async () => {
+    const { d, h, state } = await start();
+    state.messages = [letter('m2'), ...state.messages];
+    h.handlers().state(true);
+    await flush();
+    expect(d.notes).toEqual([{ c: 'contact', title: 'Gom', body: 'Có thư liên hệ mới' }]);
+  });
+
+  it('PLT-35: names nobody at the "nothing" level, and says nothing of a request already refused', async () => {
+    const { d, h, state } = await start('nothing');
+    state.requests = [asks('moi'), asks('bo', true), ...state.requests];
+    h.handlers().owner!();
+    await flush();
+    expect(d.notes).toEqual([{ c: 'join-requests', title: 'Gom', body: 'Có người xin tham gia Gom' }]);
+  });
+
+  it('PLT-35: tells nobody but the owner, and asks for nothing of the owner\'s for anyone else', async () => {
+    const { d, h, state } = await start('words', false);
+    state.requests = [asks('moi')];
+    h.handlers().owner!();
+    await flush();
+    expect(d.notes).toEqual([]);
+    expect(h.api.signUpRequests).not.toHaveBeenCalled();
+  });
+
+  it('PLT-35: a clicked notice opens the owner\'s page for it', async () => {
+    const { d, h } = await start();
+    d.click('join-requests');
+    expect(h.go).toHaveBeenLastCalledWith('/settings/requests');
+    d.click('contact');
+    expect(h.go).toHaveBeenLastCalledWith('/settings/contact');
   });
 });

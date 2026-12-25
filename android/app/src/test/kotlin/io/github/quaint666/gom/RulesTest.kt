@@ -11,6 +11,17 @@ class OriginsTest {
     private val gom = Origins("https://gom.example", alsoAllow = "team.login.example")
 
     // Requirement: PLT-7
+    @Test fun the_bridge_answers_goms_own_top_frame_only_never_the_sign_in_host_loaded_inside() {
+        assertTrue(gom.mayUseBridge("https://gom.example", mainFrame = true))
+        assertTrue(gom.mayUseBridge("https://gom.example/", mainFrame = true))
+        assertTrue(gom.loadsInside("https://team.login.example/"))
+        assertFalse(gom.mayUseBridge("https://team.login.example", mainFrame = true))
+        assertFalse(gom.mayUseBridge("https://gom.example", mainFrame = false))
+        assertFalse(gom.mayUseBridge("null", mainFrame = true))
+        assertFalse(Origins("").mayUseBridge("", mainFrame = true))
+    }
+
+    // Requirement: PLT-7
     @Test fun only_gom_over_https_is_gom() {
         assertTrue(gom.isGom("https://gom.example/c/abc"))
         assertTrue(gom.isGom("https://GOM.example/"))
@@ -354,5 +365,14 @@ class FailedReplyTest {
         assertEquals(0, restored)
         afterFailedReply("on my way", "not sent", { false }) { restored++ }
         assertEquals(1, restored)
+    }
+}
+
+class NoticeExpiryParseTest {
+    // Requirement: NOT-20
+    @Test fun the_time_a_disappearing_message_has_left_comes_with_its_words() {
+        val json = """{"title":"Lan","body":"chào","url":"/c/1","tag":"1","expiresIn":900}"""
+        assertEquals(900L, Notice.parse(json)!!.expiresIn)
+        assertNull(Notice.parse("""{"title":"Lan","body":"chào","url":"/c/1","tag":"1","expiresIn":null}""")!!.expiresIn)
     }
 }

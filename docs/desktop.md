@@ -34,14 +34,15 @@ user's config folder (`~/.config/Gom/`). Nothing is built in. For a run that mus
 - **Notifications.** There is no push service in a desktop window, so the page, which holds the live connection, tells the app to show
   a notification (`Scripts/desktop.ts`, the `gomDesktop` object). The page decides which: a new message from someone else, not being
   read, in a conversation that is not muted, or naming the person through the mute. It also announces what a browser gets by push: a
-  new sign-in, a change to the account and a new friend request, while the window is not in front. What it says (words, name, nothing), and whether there are any, is the person's choice on
+  new sign-in, a change to the account and a new friend request, while the window is not in front; for the owner, also a
+  request to join and a contact message, without their words. A disappearing message's notification is not taken down when its time runs out. What it says (words, name, nothing), and whether there are any, is the person's choice on
   that computer. One notification per conversation; the unread count is in the tray's tooltip and the window's title. Once the app is
   quit there is nothing to announce; what came while the connection was down is announced when it returns.
 - **A call that rings, and Mute and Hang up.** The page tells the app how the call stands (`{t:'call', s, name, video, muted}`, each time
   it changes: ringing for you, on, over). While one rings and the window is not in front, the app shows a notification that stays until
   the call is answered, declined or over (critical, never timing out, silent because the page rings by itself) with Answer and Decline;
   the buttons ask the page to do what its own do (`{t:'call', do}`), Answer brings the window forward, and so does a click on the alert.
-  It follows the notifications choice and the level (at "nothing" it says "Incoming call" with no name), and there is none when the
+  It follows the notifications choice and the level (at "nothing" it says "Incoming call" with no name; a locked screen cannot be told on Linux, so at the other levels the name is shown), and there is none when the
   window is already in front. While a call is on, the tray menu has Mute (a checkbox that follows the page) and Hang up. A key bound to `gom-desktop --toggle-mute` (set in the desktop's own keyboard settings; the app has no global shortcut of its own, since Wayland has no portable way to grab one) mutes or unmutes the call: the running app takes the second start's word, presses the page's Mute, shows no window, and the second start ends. With no call on, or no Gom running, it does nothing (`src/command.ts`). Seen working on
   GNOME 46 (Wayland): the alert stays on screen, its buttons deliver, a click brings a hidden or hidden-behind window forward, and the
   ring plays from a window closed to the tray. A desktop whose notification area does not advertise `actions` shows the alert without
@@ -165,7 +166,7 @@ with `pacman-key`, add a `[gom]` section to `/etc/pacman.conf`, then `pacman -Sy
   is also how long a person can pin an older version (`apt install gom-desktop=VERSION`, `dnf install gom-desktop-VERSION`).
 - **The key** is made for this alone (RSA 4096, no passphrase, no expiry set yet) and lives as the secret `GOM_REPO_SIGNING_KEY` of the
   `repo-publish` environment, which asks the owner before `repo.yml` runs; the owner keeps a backup, as GitHub never shows a secret again. The public
-  key is on the site. Losing the key means everyone adds a new one.
+  key is on the site. Losing the key means everyone adds a new one; rotating it: `docs/runbook.md`.
 - **When:** `repo.yml` runs after the `desktop` workflow has attached a published release's packages, from the newest three releases that carry them,
   each checked against its `SHA256SUMS` (the repository keeps no state; the releases are the store), and by hand (Actions > repo > Run workflow).
 - **Tried on every change to `desktop/`** (`desktop.yml`, job `repo`) with a key made for the run: add the repository the way the page says in a clean
