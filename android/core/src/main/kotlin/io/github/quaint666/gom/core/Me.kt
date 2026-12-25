@@ -3,13 +3,13 @@ package io.github.quaint666.gom.core
 import org.json.JSONException
 import org.json.JSONObject
 
-/** The person signed in, as `GET /api/me` says. */
-data class Me(val id: String, val gomId: String, val displayName: String) {
+/** The person signed in, as `GET /api/me` says: with their language and colour pair, which are the account's (ACC-14, SET-4). */
+data class Me(val id: String, val gomId: String, val displayName: String, val language: String? = null, val palette: String? = null) {
     companion object {
         /** Null when [body] is not that answer. */
         fun parse(body: String): Me? = try {
             val me = JSONObject(body)
-            Me(me.getString("id"), me.getString("gomId"), me.getString("displayName"))
+            Me(me.getString("id"), me.getString("gomId"), me.getString("displayName"), me.text("language"), me.text("palette"))
         } catch (_: JSONException) {
             null
         }

@@ -1,7 +1,9 @@
-// The native app's core: its requests to the server, its sealed sign-in and the carry-over from the web-view app. The released
-// app does not use it yet (docs/android.md).
+// The native app's core: its requests to the server, its sealed sign-in, the carry-over from the web-view app, what it reads of the
+// server's answers and the update screen. The released app does not use it yet (docs/android.md). Its words and colours come from
+// :shared, so building it needs Node and `npm ci` in src/Gom.Web.
 plugins {
     alias(libs.plugins.android.library)
+    alias(libs.plugins.kotlin.compose)
 }
 
 android {
@@ -11,6 +13,10 @@ android {
     defaultConfig {
         minSdk = libs.versions.minSdk.get().toInt()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    buildFeatures {
+        compose = true
     }
 
     compileOptions {
@@ -48,8 +54,15 @@ kotlin {
 
 dependencies {
     implementation(libs.okhttp)
+    implementation(libs.androidx.core)
     // Deleting all the web view's data after an upgrade from the web-view app.
     implementation(libs.androidx.webkit)
+    // The words and colours, written from the pages' own.
+    api(project(":shared"))
+    // As the call screens: Compose without Material, drawn in Gom's own look.
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.foundation)
+    implementation(libs.compose.ui)
 
     testImplementation(libs.junit)
     // Android's own org.json is only a stub in local unit tests.
@@ -60,4 +73,9 @@ dependencies {
 
     androidTestImplementation(libs.junit)
     androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.ui.test)
+    // The empty activity a screen is tested in.
+    debugImplementation(platform(libs.compose.bom))
+    debugImplementation(libs.compose.ui.test.manifest)
 }

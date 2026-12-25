@@ -24,7 +24,7 @@ class CarryOverTest {
     private val cookies by lazy { server.cookies(folder.root) }
     private val web = WebView("__Host-gom=s1; other=1; __Host-gom_device=d1")
 
-    private fun run() = CarryOver(server.origin, web, cookies, server.http(cookies)).run()
+    private fun run() = CarryOver(server.origin, web, cookies, server.http(cookies), server.kept(folder.root)).run()
 
     @After
     fun stop() = server.close()
@@ -74,7 +74,7 @@ class CarryOverTest {
         val http = server.http(cookies)
         server.stop()
 
-        assertEquals(CarryOver.Result.Retry, CarryOver(server.origin, web, cookies, http).run())
+        assertEquals(CarryOver.Result.Retry, CarryOver(server.origin, web, cookies, http, server.kept(folder.root)).run())
         assertEquals(0, web.deleted)
     }
 
@@ -99,7 +99,7 @@ class CarryOverTest {
         assertEquals(1, web.deleted)
     }
 
-    // Requirement: PLT-37
+    // Requirement: PLT-37, PLT-38
     @Test
     fun an_app_too_old_keeps_everything() {
         server.answer(409, """{"error":"app_update_required"}""")
