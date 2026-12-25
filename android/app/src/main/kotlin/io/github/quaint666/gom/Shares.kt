@@ -20,7 +20,7 @@ data class Received(val kept: Boolean, val leftOut: Int)
  * What another app shared into Gom ("Share" in Gallery, a browser, Files), held until the person has chosen a conversation for it.
  * Android lets the app read a shared file only for a while, so each file is copied into the app's cache at once; the page then reads
  * its copy at `/app-share/<token>`, which only the app answers ([Origins.shareToken]; MainActivity). A copy goes when the page says it
- * is done, when another share replaces it, after [KEEP_MS], and with the app's process (a new one empties the folder). One shared
+ * is done, when another share replaces it, after [KEEP_MS] (seen when something asks, or the app comes to the front), and with the app's process (a new one empties the folder). One shared
  * while signed in is that sign-in's only ([session], its cookie): after a sign-out it is not offered to whoever signs in next.
  */
 class Shares(private val dir: File, private val session: () -> String? = { null }, private val now: () -> Long = System::currentTimeMillis) {
@@ -75,7 +75,8 @@ class Shares(private val dir: File, private val session: () -> String? = { null 
         return files.firstOrNull { it.token == token }
     }
 
-    fun sweep() {}
+    /** A share that is too old, or another sign-in's, goes now (the app came to the front). */
+    @Synchronized fun sweep() { if (gone()) drop() }
 
     /** The page took it or the person dismissed it. */
     @Synchronized fun drop() {

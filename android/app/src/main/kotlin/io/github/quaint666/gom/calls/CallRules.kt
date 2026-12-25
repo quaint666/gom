@@ -23,4 +23,8 @@ fun callingBack(video: Boolean, hasCamera: Boolean, askCamera: (then: () -> Unit
     if (video && !hasCamera) askCamera(dial) else dial()
 }
 
-fun ringingName(name: String, hidden: String?, phoneLocked: Boolean, unnamed: String): String = name
+/**
+ * The name the ringing notification shows (CAL-16): none at the level "nothing" ([hidden], what the server says instead of it, also
+ * stands until it has said), and none on a locked phone ([unnamed] then).
+ */
+fun ringingName(name: String, hidden: String?, phoneLocked: Boolean, unnamed: String): String = hidden ?: if (phoneLocked) unnamed else name

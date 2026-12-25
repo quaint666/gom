@@ -1,5 +1,6 @@
 package io.github.quaint666.gom
 
+import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -19,7 +20,8 @@ import java.net.URL
  * The app's notifications, made as the page's service worker makes a browser's (`wwwroot/sw.js`): one per conversation, the words from
  * the server, and a tap that opens the conversation. A conversation's messages stack in one notification (a messaging style: who said
  * what, the person's own words as "Bạn"), with Reply and "Đánh dấu đã đọc" ([NoticeReceiver]); each new message sounds. The server is told
- * a message was delivered as soon as its notification is up, so the sender's tick does not wait for the page.
+ * a message was delivered as soon as its notification is up, so the sender's tick does not wait for the page. A disappearing message's
+ * line goes when its time runs out ([Expiry]): Android takes a whole notification down, an alarm has single lines taken out.
  */
 object Notices {
     const val MESSAGES = "messages"
@@ -30,6 +32,8 @@ object Notices {
     private const val SEQ = "gom.seq"
     /** The message of each of the newest lines of a stacked notification (empty for the person's own reply). */
     private const val LINES = "gom.lines"
+    /** When each line runs out, in step with the style's lines (one alone for a notification that is no stack). */
+    private const val UNTIL = "gom.until"
     /** A notification of a message taken back or a mention added later: it stays when the chat is only read elsewhere. */
     private const val KEPT = "gom.keep"
     private const val TIMEOUT_MS = 8_000
@@ -96,14 +100,58 @@ object Notices {
             if (newest) post(context, notice, MESSAGES, push.message, silent = true, fresh = true, keep = true)
             return
         }
-        val redrawn = NotificationCompat.MessagingStyle(style.user)
-        redrawn.conversationTitle = style.conversationTitle
-        redrawn.isGroupConversation = style.isGroupConversation
-        lines.forEach { redrawn.addMessage(it) }
-        val builder = NotificationCompat.Builder(context, shown.notification).setStyle(redrawn).setSilent(true).setOnlyAlertOnce(true)
+        val builder = NotificationCompat.Builder(context, shown.notification).setStyle(restyled(style, lines)).setSilent(true).setOnlyAlertOnce(true)
             .setContentText(lines.last().text)
         if (newest) builder.addExtras(android.os.Bundle().apply { putBoolean(KEPT, true) })
+        runOut(context, push.conversation, builder, untilOf(shown.notification, lines.size))
         notify(NotificationManagerCompat.from(context), push.conversation, builder.build())
+    }
+
+    /** A line's time has come: it leaves the notification, silently; with no line left, the notification goes. */
+    fun expire(context: Context, conversation: String) {
+        val shown = active(context, conversation)?.notification ?: return
+        val style = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(shown)
+        val until = untilOf(shown, style?.messages?.size ?: 1)
+        val left = Expiry.shown(until, System.currentTimeMillis())
+        if (left.isEmpty()) { clear(context, conversation); return }
+        if (style == null || left.size == until.size) return
+        val lines = left.map { style.messages[it] }
+        val all = Expiry.aligned(shown.extras.getStringArray(LINES)?.toList().orEmpty(), style.messages.size, "")
+        val ids = left.map { all[it] }
+        val kept = left.map { until[it] }
+        val builder = NotificationCompat.Builder(context, shown).setStyle(restyled(style, lines)).setSilent(true).setOnlyAlertOnce(true)
+            .setContentText(lines.last().text)
+            .addExtras(android.os.Bundle().apply {
+                putStringArray(LINES, ids.toTypedArray())
+                // The newest line went: what is left is an ordinary notification of an older one.
+                if (until.lastIndex !in left) { putString(MESSAGE_ID, ids.last()); putBoolean(KEPT, false) }
+            })
+        runOut(context, conversation, builder, kept)
+        notify(NotificationManagerCompat.from(context), conversation, builder.build())
+    }
+
+    private fun restyled(style: NotificationCompat.MessagingStyle, lines: List<NotificationCompat.MessagingStyle.Message>) =
+        NotificationCompat.MessagingStyle(style.user).also { redrawn ->
+            redrawn.conversationTitle = style.conversationTitle
+            redrawn.isGroupConversation = style.isGroupConversation
+            lines.forEach { redrawn.addMessage(it) }
+        }
+
+    private fun untilOf(notification: Notification, lines: Int): List<Long> =
+        Expiry.aligned(notification.extras.getLongArray(UNTIL)?.toList().orEmpty(), lines, Expiry.STAYS)
+
+    /** Notes each line's time on the notification, has Android take it down after the last, and sets an alarm for an earlier one. */
+    private fun runOut(context: Context, conversation: String, builder: NotificationCompat.Builder, until: List<Long>) {
+        val now = System.currentTimeMillis()
+        builder.addExtras(android.os.Bundle().apply { putLongArray(UNTIL, until.toLongArray()) })
+        // Only a conversation's notification is ever posted again under the same tag.
+        if (!Push.isId(conversation)) return
+        builder.setTimeoutAfter(Expiry.timeout(until, now))
+        val at = Expiry.redrawAt(until, now) ?: return
+        val alarm = PendingIntent.getBroadcast(context, 0, Intent(context, NoticeReceiver::class.java).setAction(NoticeReceiver.EXPIRE)
+            .setData("gom-expire:$conversation".toUri()).putExtra(NoticeReceiver.CONVERSATION, conversation), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        // Not exact, which needs a permission of its own: a line may stay some minutes past its time on a sleeping phone.
+        context.getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, alarm)
     }
 
     /** Closes a conversation's notification: it was opened, or ([read]) only read, which leaves a kept one up. */
@@ -144,13 +192,11 @@ object Notices {
 
     private fun person(name: String): Person = Person.Builder().setName(name).build()
 
-    /** The conversation's stack: what it showed (the last few), and this message at the end; fresh starts over (a message taken back). */
-    private fun messaging(context: Context, notice: Notice, fresh: Boolean): NotificationCompat.MessagingStyle {
+    /** A conversation's stack of [lines], oldest first. */
+    private fun messaging(context: Context, notice: Notice, lines: List<NotificationCompat.MessagingStyle.Message>): NotificationCompat.MessagingStyle {
         val style = NotificationCompat.MessagingStyle(person(context.getString(R.string.you)))
         if (notice.title != notice.sender) { style.conversationTitle = notice.title; style.isGroupConversation = true }
-        if (!fresh) active(context, notice.tag)?.notification?.let { NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(it) }
-            ?.messages?.takeLast(KEEP - 1)?.forEach { style.addMessage(it) }
-        style.addMessage(notice.text.orEmpty(), System.currentTimeMillis(), person(notice.sender.orEmpty()))
+        lines.forEach { style.addMessage(it) }
         return style
     }
 
@@ -176,12 +222,34 @@ object Notices {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val tap = PendingIntent.getActivity(context, notice.tag.hashCode(), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val stacked = channel == MESSAGES && notice.sender != null && notice.text != null
+        val now = System.currentTimeMillis()
+        val shown = active(context, notice.tag)?.notification
+        val own = Expiry.deadline(notice.expiresIn, now)
+        // A stack keeps what it showed (the last few, less what has run out) and takes this message at the end; [fresh] starts over.
+        val before = if (!stacked || fresh || shown == null) emptyList()
+            else NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(shown)?.messages?.takeLast(KEEP - 1).orEmpty()
+        var lines = emptyList<NotificationCompat.MessagingStyle.Message>()
+        var ids = emptyList<String>()
+        val until: List<Long>
+        if (stacked) {
+            val all = before + NotificationCompat.MessagingStyle.Message(notice.text.orEmpty(), now, person(notice.sender.orEmpty()))
+            val allIds = lineIds(if (fresh) emptyList() else linesOf(context, notice.tag), before.size, message.orEmpty())
+            val allUntil = (if (before.isEmpty() || shown == null) emptyList() else untilOf(shown, before.size)) + own
+            val left = Expiry.shown(allUntil, now)
+            lines = left.map { all[it] }
+            ids = left.map { allIds[it] }
+            until = left.map { allUntil[it] }
+        } else {
+            // One that stands for an earlier message too stays as long as the longer of the two.
+            val earlier = if (fresh || shown == null) null else shown.extras.getLongArray(UNTIL)?.toList()?.reduceOrNull(Expiry::together) ?: Expiry.STAYS
+            until = listOf(if (earlier == null) own else Expiry.together(earlier, own))
+        }
         val builder = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(context.getColor(R.color.gom))
             .setContentTitle(notice.title)
             .setContentText(notice.text ?: notice.body)
-            .setStyle(if (stacked) messaging(context, notice, fresh) else NotificationCompat.BigTextStyle().bigText(notice.body))
+            .setStyle(if (stacked) messaging(context, notice, lines) else NotificationCompat.BigTextStyle().bigText(notice.body))
             .setCategory(if (channel == MESSAGES) NotificationCompat.CATEGORY_MESSAGE else NotificationCompat.CATEGORY_SOCIAL)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setAutoCancel(true)
@@ -190,39 +258,40 @@ object Notices {
         if (channel == MESSAGES && notice.seq != null && Push.isId(notice.tag)) actions(context, notice.tag, notice.seq).forEach { builder.addAction(it) }
         builder.addExtras(android.os.Bundle().apply {
             if (message != null) putString(MESSAGE_ID, message)
-            if (stacked) {
-                val before = if (fresh) emptyList() else linesOf(context, notice.tag)
-                val kept = if (fresh) 0 else active(context, notice.tag)?.notification
-                    ?.let { NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(it) }?.messages?.takeLast(KEEP - 1)?.size ?: 0
-                putStringArray(LINES, lineIds(before, kept, message.orEmpty()).toTypedArray())
-            }
+            if (stacked) putStringArray(LINES, ids.toTypedArray())
             if (notice.seq != null) putLong(SEQ, notice.seq)
             if (keep) putBoolean(KEPT, true)
         })
+        runOut(context, notice.tag, builder, until)
         notify(manager, notice.tag, builder.build())
     }
 
     /**
      * The person's own reply, added to the conversation's notification as a line of theirs, silent. Reply's progress goes away with it. False
-     * when the notification is not there any more (the person swiped it).
+     * when the notification is not there any more (the person swiped it). [secondsLeft]: how long a disappearing reply lives.
      */
-    fun addOwnLine(context: Context, conversation: String, text: String): Boolean {
+    fun addOwnLine(context: Context, conversation: String, text: String, secondsLeft: Long? = null): Boolean {
         val shown = active(context, conversation) ?: return false
         val style = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(shown.notification) ?: return false
         val none: Person? = null
         val ids = lineIds(linesOf(context, conversation), style.messages.size, "")
+        val until = untilOf(shown.notification, style.messages.size) + Expiry.deadline(secondsLeft, System.currentTimeMillis())
         style.addMessage(text, System.currentTimeMillis(), none)
-        notify(NotificationManagerCompat.from(context), conversation,
-            NotificationCompat.Builder(context, shown.notification).setStyle(style).setSilent(true).setOnlyAlertOnce(true)
-                .addExtras(android.os.Bundle().apply { putStringArray(LINES, ids.toTypedArray()) }).build())
+        val builder = NotificationCompat.Builder(context, shown.notification).setStyle(style).setSilent(true).setOnlyAlertOnce(true)
+            .addExtras(android.os.Bundle().apply { putStringArray(LINES, ids.toTypedArray()) })
+        runOut(context, conversation, builder, until)
+        notify(NotificationManagerCompat.from(context), conversation, builder.build())
         return true
     }
 
     /** The notification as it was, quietly again: a reply that failed leaves Reply ready to try once more. */
     fun restore(context: Context, conversation: String) {
         val shown = active(context, conversation) ?: return
-        notify(NotificationManagerCompat.from(context), conversation,
-            NotificationCompat.Builder(context, shown.notification).setSilent(true).setOnlyAlertOnce(true).build())
+        val builder = NotificationCompat.Builder(context, shown.notification).setSilent(true).setOnlyAlertOnce(true)
+        // Posted again, a time set before would start over: it is set from what is left.
+        val lines = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(shown.notification)?.messages?.size ?: 1
+        runOut(context, conversation, builder, untilOf(shown.notification, lines))
+        notify(NotificationManagerCompat.from(context), conversation, builder.build())
     }
 
     @Suppress("MissingPermission")   // checked just before: areNotificationsEnabled covers POST_NOTIFICATIONS
