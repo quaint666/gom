@@ -177,6 +177,7 @@ builder.Services.AddScoped<Gom.Web.Auth.AccountNotices>();
 // Two-step keys are kept sealed: the app does not start without TwoStep__EncryptionKey (Auth/TwoStepKeys.cs).
 builder.Services.AddSingleton(_ => TwoStepKeys.Parse(builder.Configuration["TwoStep:EncryptionKey"], builder.Configuration["TwoStep:PreviousEncryptionKey"]));
 builder.Services.AddHostedService<TwoStepKeysStartup>();
+builder.Services.AddHostedService<Gom.Web.Keys.EncryptionSwitchStartup>();
 builder.Services.AddSingleton<Gom.Web.Keys.LinkRequests>();
 builder.Services.AddHostedService<OwnerSeedingService>();
 builder.Services.AddHostedService<Gom.Web.Chat.AnnouncementsSeedingService>();   // after the owner exists

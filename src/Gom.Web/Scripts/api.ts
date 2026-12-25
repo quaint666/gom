@@ -18,7 +18,7 @@ const SERVER_CODE_LIST = [
   'invalid_note', 'sign_up_closed', 'sign_up_full', 'pending_approval', 'not_a_request', 'invalid_language', 'invalid_palette', 'invalid_pattern',
   'update_required', 'invalid_contact', 'contact_full', 'pack_full', 'too_many_packs',
   'cannot_take_calls', 'in_call', 'call_waiting', 'too_many_calls', 'call_ended', 'call_answered', 'not_in_call', 'invalid_call', 'invalid_sdp', 'no_video', 'screen_taken', 'no_screen',
-  'unsupported_version', 'code_required', 'invalid_code', 'two_step_on', 'two_step_off', 'two_step_required', 'invalid_key_data', 'keys_exist', 'no_keys', 'keys_changed', 'device_removed', 'backup_changed', 'link_gone', 'step_taken', 'server',
+  'unsupported_version', 'code_required', 'invalid_code', 'two_step_on', 'two_step_off', 'two_step_required', 'invalid_key_data', 'keys_exist', 'no_keys', 'keys_changed', 'device_removed', 'backup_changed', 'link_gone', 'keys_stale', 'chat_encrypted', 'step_taken', 'server',
 ] as const;
 
 /** A server's code, or what the page says when there is none: no session, refused, no network, a server fault, anything else. */
@@ -108,7 +108,11 @@ export interface Sender { id: string; displayName: string }
 /** One emoji on a message and the members who chose it. */
 export interface Reaction { emoji: string; users: Sender[] }
 /** The quote above an answer. With no sender and no snippet, the quoted message is not there for this reader. A quoted sticker comes as its code. */
-export interface Reply { id: string; sender: Sender | null; snippet: string | null; sticker?: string | null; attachment?: Attachment['kind'] | null }
+export interface Reply { id: string; sender: Sender | null; snippet: string | null; sticker?: string | null; attachment?: Attachment['kind'] | null;
+  /** For an encrypted message, which has no `snippet`: what is needed to open it. */
+  clientId?: string | null; sealed?: Sealed | null }
+/** An encrypted message as it was sent; the bytes in base64. `device` sent and signed it. */
+export interface Sealed { keyNumber: number; device: string; ciphertext: string; signature: string }
 /**
  * A picture or a file in a message. Fetch it at /api/attachments/{id}; a picture also has a small version at /api/attachments/{id}/thumb.
  * `removed`: the owner trimmed it; only a placeholder is shown, and it cannot be opened, saved or forwarded.
@@ -142,11 +146,13 @@ export interface ChatMessage { id: string; seq: number; conversationId: string; 
   /** Disappearing messages: when it is deleted for good (fixed when it was sent); absent or null: kept. */
   expiresAt?: string | null;
   /** The members it names (ids), and whether it says "@all"; the words carry "@" and each one's name. Absent: none. */
-  mentions?: string[] | null; mentionsAll?: boolean }
+  mentions?: string[] | null; mentionsAll?: boolean;
+  /** Encrypted: then `body` is empty. */
+  sealed?: Sealed | null }
 /** One step of a conversation's stream, as the server sends it (live or in a sync page). */
 export interface ChatEvent { seq: number; kind: 'created' | 'deleted' | 'updated'; message: ChatMessage }
 /** `attachment` is what the last message carries (its first one), so the list can say "Hình ảnh" when there are no words. */
-export interface LastMessage { seq: number; body: string; createdAt: string; sender: Sender; deleted?: boolean; removed?: boolean; attachment?: 'image' | 'video' | 'file' | null; sticker?: string | null; call?: CallLine | null }
+export interface LastMessage { seq: number; body: string; createdAt: string; sender: Sender; deleted?: boolean; removed?: boolean; attachment?: 'image' | 'video' | 'file' | null; sticker?: string | null; call?: CallLine | null; clientId?: string | null; sealed?: Sealed | null }
 /** How much a notification on this device says: who and where, or only "Tin nhắn mới". */
 export type PushLevel = 'words' | 'name' | 'nothing';
 export interface PushState { key: string; subscribed: boolean; level: PushLevel }

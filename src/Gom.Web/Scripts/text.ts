@@ -44,6 +44,8 @@ export function errorText(failure: Failure): string {
     case 'device_removed': return say.errors.deviceRemoved;
     case 'backup_changed': return say.errors.backupChanged;
     case 'link_gone': return say.errors.linkGone;
+    case 'keys_stale': return say.errors.keysStale;
+    case 'chat_encrypted': return say.errors.chatEncrypted;
     case 'step_taken': return say.errors.stepTaken;
     case 'cannot_disable_owner': return say.errors.cannotDisableOwner;
     case 'confirm_mismatch': return say.errors.confirmMismatch;

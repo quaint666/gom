@@ -104,7 +104,7 @@ public sealed class TwoStepKeysStartup(IServiceScopeFactory scopes, TwoStepKeys 
     }
 
     /// <summary>The database said no: its own error, or EF's retry wrapper around one.</summary>
-    private static bool IsDatabaseTrouble(Exception e)
+    internal static bool IsDatabaseTrouble(Exception e)
     {
         for (var x = e; x is not null; x = x.InnerException) if (x is System.Data.Common.DbException) return true;
         return false;

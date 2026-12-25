@@ -413,6 +413,7 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
                 t.HasCheckConstraint("ck_messages_notice", "notice IS NULL OR notice IN ('added', 'removed', 'left', 'renamed', 'files_trimmed', 'messages_trimmed', 'restyled', 'call', 'disappearing', 'pictured')");
                 t.HasCheckConstraint("ck_messages_notice_target", "(notice IS NOT NULL AND notice IN ('added', 'removed')) = (notice_target_id IS NOT NULL)");
                 t.HasCheckConstraint("ck_messages_sticker", "sticker IS NULL OR (body = '' AND notice IS NULL)");
+                t.HasCheckConstraint("ck_messages_sealed", "(key_number IS NULL) = (device_id IS NULL) AND (ciphertext IS NULL) = (signature IS NULL) AND (ciphertext IS NULL OR (key_number IS NOT NULL AND body = '' AND sticker IS NULL AND notice IS NULL))");
                 t.HasCheckConstraint("ck_messages_times", "(edited_at IS NULL OR edited_at >= created_at) AND (deleted_at IS NULL OR deleted_at >= created_at) AND (expires_at IS NULL OR expires_at > created_at)");
             });
             e.Property(x => x.Body).HasMaxLength(Chat.MessageEndpoints.MaxUnits);

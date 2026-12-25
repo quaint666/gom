@@ -86,7 +86,8 @@ public static class MessageActions
             // Erase first, and only if it is still there: of several at once exactly one gets 1 here.
             var erased = await db.Messages.Where(m => m.Id == messageId && m.DeletedAt == null)
                 .ExecuteUpdateAsync(s => s.SetProperty(m => m.DeletedAt, (DateTimeOffset?)now).SetProperty(m => m.RemovedBy, removedBy)
-                    .SetProperty(m => m.Body, "").SetProperty(m => m.Sticker, (string?)null), ct);
+                    .SetProperty(m => m.Body, "").SetProperty(m => m.Sticker, (string?)null)
+                    .SetProperty(m => m.Ciphertext, (byte[]?)null).SetProperty(m => m.Signature, (byte[]?)null), ct);
             if (erased == 0) return;
             // A message taken back is no longer there to stay at the top.
             pinsGone = await db.Pins.Where(p => p.MessageId == messageId).ExecuteDeleteAsync(ct) > 0;
@@ -168,6 +169,8 @@ public static class MessageActions
         // New words in the announcements are a new post.
         if (Announcements.PostRefusal(access.Kind, http.User) is { } refusal) return Error(StatusCodes.Status403Forbidden, refusal);
         if (found.Sticker is not null) return Error(StatusCodes.Status400BadRequest, "not_editable");   // a sticker has no words to change
+        // No edits in an encrypted chat, of an older readable message either: the new words would reach the server.
+        if (await Keys.ChatKeyEndpoints.Encrypted(db, id, ct)) return Error(StatusCodes.Status400BadRequest, "not_editable");
         var (body, problem) = MessageEndpoints.Clean(request.Body, options.Value.MaxChars);
         if (body is null) return Error(StatusCodes.Status400BadRequest, problem!);
         if (access.Kind == ConversationKind.Direct && !await Friendships.StillFriends(db, id, me, ct)) return Error(StatusCodes.Status403Forbidden, "not_friends");

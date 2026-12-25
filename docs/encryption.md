@@ -63,6 +63,18 @@ suite at step 1, and hands both members each other's public account keys and dev
 a step adds is really that person's is checked by the members' devices against the account key. Each step also says which devices
 are in the group; once one of them is removed or retired the keys are **out of date** until a step leaves it out.
 
+**On the device (`Scripts/e2e/`, 2026-12-24).**
+
+- A device's MLS credential names its person, its id and its account key's certificate; its MLS signature key is its device key.
+  A device a step brings in must be certified under the person's account key **as pinned on this device**; one already in a group may
+  be under an earlier one, and is taken out before anything is sealed. A changed key is taken with a notice, or, for a person marked
+  verified, waits for approval.
+- The key number is the MLS epoch plus one, the server's step number. The content key is the MLS exporter's output for the chat.
+- A message is sealed with AES-256-GCM under HKDF of the content key, the sender and the client id, so one reported message can be
+  opened by its own key. The device key signs, length before each part: chat, sender, client id, the message answered, key number,
+  revision and ciphertext.
+- Group state is saved only after the server has taken the step, under one Web Lock per chat.
+
 - The server orders MLS steps: exactly one is accepted for each step number. A message under an old key is refused.
 - A new **device** of a member is accepted when its certificate chains to the account key already known for that person.
 - A new **person** is added only by a member's device, after that member's own action, and every member sees a notice. An invite or a
@@ -195,6 +207,11 @@ message is read by a strict reader that drops what it does not know.
 
 **The server could still** hold back, reorder or delete messages, or show an older edit. Signatures stop it writing or altering them.
 
+**What the server refuses in an encrypted chat (H, 2026-12-24).** A chat is encrypted from the first step of its keys. From then:
+readable words, stickers and every file (until files are encrypted, phase 5), and every edit, of an older readable message too.
+A send names the key number it was sealed under; it is refused unless that is the newest, the sending device is in the keys and no
+listed device has since been removed or retired (the page then moves the keys on and sends again). Reactions stay readable for now.
+
 ## 8. What changes
 
 - **Server:** tables for account keys, devices, key packages, MLS steps and group information, and wrapped backups; messages gain
@@ -251,7 +268,7 @@ find, so the app and `/privacy` say it has not been independently reviewed.
 
 ## 10. The library, and what its youth costs (2026-12-06)
 
-**Chosen (H): ts-mls 2.0.0**, pinned to that exact version. Prototype results, all **[verified]** in Chrome 158, Firefox 159 and WebKit 27.2
+**Chosen (H): ts-mls 2.0.0**, pinned to that exact version (2.0.1 since 2026-12-24; its optional `@noble/curves` 2.5.1 peer is overridden to Gom's 2.5.2). Prototype results, all **[verified]** in Chrome 158, Firefox 159 and WebKit 27.2
 with the strict content policy (no `eval`, no WebAssembly): a group of several members, add, remove, an update, a new device joining by
 external commit, two devices sending at once, and content keys from the exporter. About 349 KB (104 KB compressed) with the
 post-quantum suites; saved state 8 KB (30 KB with the hybrid key). OpenMLS has no official JavaScript package, its experiment is a

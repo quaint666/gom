@@ -99,6 +99,9 @@ public static class AttachmentEndpoints
         if (Announcements.PostRefusal(access.Kind, http.User) is { } refusal) return Error(StatusCodes.Status403Forbidden, refusal);
         if (access.Kind == ConversationKind.Direct && !await Friendships.StillFriends(db, id, me, ct)) return Error(StatusCodes.Status403Forbidden, "not_friends");
 
+        // Until a file can be encrypted on the device, none goes into an encrypted chat.
+        if (await Keys.ChatKeyEndpoints.Encrypted(db, id, ct)) return Error(StatusCodes.Status409Conflict, "chat_encrypted");
+
         var slow = limiter.TryTake(me);
         if (slow is not null)
         {
@@ -159,6 +162,9 @@ public static class AttachmentEndpoints
         if (access is null) return Results.NotFound();
         if (Announcements.PostRefusal(access.Kind, http.User) is { } refusal) return Error(StatusCodes.Status403Forbidden, refusal);
         if (access.Kind == ConversationKind.Direct && !await Friendships.StillFriends(db, id, me, ct)) return Error(StatusCodes.Status403Forbidden, "not_friends");
+
+        // Until a file can be encrypted on the device, none goes into an encrypted chat.
+        if (await Keys.ChatKeyEndpoints.Encrypted(db, id, ct)) return Error(StatusCodes.Status409Conflict, "chat_encrypted");
 
         var slow = limiter.TryTake(me);
         if (slow is not null)

@@ -1070,6 +1070,10 @@ namespace Gom.Web.Migrations
                         .HasColumnType("character varying(16000)")
                         .HasColumnName("body");
 
+                    b.Property<byte[]>("Ciphertext")
+                        .HasColumnType("bytea")
+                        .HasColumnName("ciphertext");
+
                     b.Property<Guid>("ClientId")
                         .HasColumnType("uuid")
                         .HasColumnName("client_id");
@@ -1086,6 +1090,10 @@ namespace Gom.Web.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
 
+                    b.Property<Guid?>("DeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("device_id");
+
                     b.Property<DateTimeOffset?>("EditedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("edited_at");
@@ -1093,6 +1101,10 @@ namespace Gom.Web.Migrations
                     b.Property<DateTimeOffset?>("ExpiresAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("expires_at");
+
+                    b.Property<int?>("KeyNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("key_number");
 
                     b.PrimitiveCollection<Guid[]>("Mentions")
                         .IsRequired()
@@ -1132,6 +1144,10 @@ namespace Gom.Web.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("seq");
 
+                    b.Property<byte[]>("Signature")
+                        .HasColumnType("bytea")
+                        .HasColumnName("signature");
+
                     b.Property<string>("Sticker")
                         .HasMaxLength(48)
                         .HasColumnType("character varying(48)")
@@ -1163,6 +1179,8 @@ namespace Gom.Web.Migrations
                             t.HasCheckConstraint("ck_messages_notice", "notice IS NULL OR notice IN ('added', 'removed', 'left', 'renamed', 'files_trimmed', 'messages_trimmed', 'restyled', 'call', 'disappearing', 'pictured')");
 
                             t.HasCheckConstraint("ck_messages_notice_target", "(notice IS NOT NULL AND notice IN ('added', 'removed')) = (notice_target_id IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_messages_sealed", "(key_number IS NULL) = (device_id IS NULL) AND (ciphertext IS NULL) = (signature IS NULL) AND (ciphertext IS NULL OR (key_number IS NOT NULL AND body = '' AND sticker IS NULL AND notice IS NULL))");
 
                             t.HasCheckConstraint("ck_messages_seq", "seq > 0");
 
