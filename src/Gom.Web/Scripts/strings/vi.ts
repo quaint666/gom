@@ -166,6 +166,8 @@ export const vi = {
     twoStepOn: 'Xác minh hai bước đã bật rồi.',
     invalidKeyData: 'Khóa mã hóa gửi lên không hợp lệ.',
     linkGone: 'Mã này đã hết hạn hoặc đã được dùng. Hãy tạo mã mới trên thiết bị kia.',
+    keysStale: 'Khóa của trò chuyện vừa đổi. Hãy thử lại.',
+    chatEncrypted: 'Trò chuyện này được mã hóa: chưa gửi được thứ này ở đây.',
     stepTaken: 'Thiết bị khác vừa làm trước. Hãy thử lại.',
     keysExist: 'Tài khoản này đã có khóa mã hóa. Hãy nhập khóa khôi phục.',
     noKeys: 'Tài khoản này chưa có khóa mã hóa.',

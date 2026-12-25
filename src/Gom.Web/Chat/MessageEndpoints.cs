@@ -14,7 +14,12 @@ namespace Gom.Web.Chat;
 /// <summary>Sending a message, and what a message may contain. The database is the truth; nothing here depends on a live connection.</summary>
 public static class MessageEndpoints
 {
-    public sealed record SendRequest(string? ClientId, string? Body, Guid? ReplyTo = null, List<Guid>? Attachments = null, string? Sticker = null, List<Guid>? Mentions = null, bool NoMentions = false);
+    public sealed record SendRequest(string? ClientId, string? Body, Guid? ReplyTo = null, List<Guid>? Attachments = null, string? Sticker = null, List<Guid>? Mentions = null, bool NoMentions = false, SealedRequest? Sealed = null);
+    /// <summary>An encrypted message: the key number it was sealed under, and the sealed words and signature, base64.</summary>
+    public sealed record SealedRequest(int KeyNumber, string? Ciphertext, string? Signature);
+    /// <summary>The longest sealed message: <see cref="MaxUnits"/> as UTF-8, and what is wrapped around them.</summary>
+    private const int MaxSealedBytes = MaxUnits * 3 + 1024;
+    private const int SignatureBytes = 64;
     /// <summary>The hard stop in UTF-16 units (the column size). A single "character" can be an endless run of combining marks, so counting characters alone is not enough.</summary>
     /// <summary>The longest message in UTF-16 units: the check before the real count, and the column's length.</summary>
     public const int MaxUnits = 16000;
@@ -45,7 +50,7 @@ public static class MessageEndpoints
     // ---- sending
 
     private static async Task<IResult> Send(Guid id, SendRequest request, HttpContext http, GomDbContext db, TimeProvider clock,
-        SendLimiter limiter, LiveDelivery live, Push.PushQueue push, IOptions<ChatOptions> options, IOptions<UploadOptions> uploads, CancellationToken ct)
+        SendLimiter limiter, LiveDelivery live, Push.PushQueue push, IOptions<ChatOptions> options, IOptions<UploadOptions> uploads, IOptions<Keys.EncryptionOptions> encryption, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
         var access = await Access.Of(db, id, me, ct);
@@ -61,6 +66,17 @@ public static class MessageEndpoints
         var existing = await FindExisting(db, me, clientId, ct);
         if (existing is not null) return await Same(db, existing, id, sender, access.SeesAfter, ct);
 
+        // An encrypted message is its sealed words and nothing readable beside them.
+        byte[]? ciphertext = null, signature = null;
+        if (request.Sealed is { } sealedSend)
+        {
+            ciphertext = Keys.KeyEndpoints.Bytes(sealedSend.Ciphertext, 1, MaxSealedBytes);
+            signature = Keys.KeyEndpoints.Bytes(sealedSend.Signature, SignatureBytes);
+            if (!encryption.Value.Enabled || ciphertext is null || signature is null || !string.IsNullOrEmpty(request.Body) || request.Sticker is not null
+                || request.Attachments is { Count: > 0 } || request.Mentions is { Count: > 0 })
+                return Error(StatusCodes.Status400BadRequest, "invalid_message");
+        }
+
         // A sticker is the whole message: no words and no files with it.
         if (request.Sticker is not null && (!await StickerPacks.MaySend(db, request.Sticker, me, http.User.FindFirst(GomClaims.IsOwner)?.Value == "true", ct) || !string.IsNullOrWhiteSpace(request.Body) || request.Attachments is { Count: > 0 }))
             return Error(StatusCodes.Status400BadRequest, "invalid_sticker");
@@ -68,7 +84,7 @@ public static class MessageEndpoints
         var attached = request.Attachments?.Distinct().ToList() ?? [];
         if (request.Attachments is not null && attached.Count != request.Attachments.Count) return Error(StatusCodes.Status400BadRequest, "invalid_attachment");
         if (attached.Count > Math.Max(1, uploads.Value.MaxPerMessage)) return Error(StatusCodes.Status400BadRequest, "too_many_attachments");
-        var (body, problem) = (attached.Count > 0 || request.Sticker is not null) && string.IsNullOrWhiteSpace(request.Body) ? ("", null) : Clean(request.Body, options.Value.MaxChars);
+        var (body, problem) = ciphertext is not null || ((attached.Count > 0 || request.Sticker is not null) && string.IsNullOrWhiteSpace(request.Body)) ? ("", null) : Clean(request.Body, options.Value.MaxChars);
         if (body is null) return Error(StatusCodes.Status400BadRequest, problem!);
         // Only your own uploads to this conversation that no message has taken yet.
         if (attached.Count > 0 && await db.Attachments.CountAsync(a => attached.Contains(a.Id) && a.ConversationId == id && a.UploaderId == me && a.MessageId == null, ct) != attached.Count)
@@ -106,10 +122,23 @@ public static class MessageEndpoints
             if (numbered.Count == 0) return Results.NotFound();
             var seq = numbered[0];
 
+            // Looked at under the conversation's lock, which a key step takes too: the key number cannot move before the commit.
+            // Leaving without a commit gives the number back.
+            Guid? device = null;
+            if (await db.ChatKeys.AsNoTracking().SingleOrDefaultAsync(c => c.ConversationId == id, ct) is { } chat)
+            {
+                if (ciphertext is null) return Error(StatusCodes.Status409Conflict, "chat_encrypted");
+                device = await Keys.KeyEndpoints.MyDevice(db, me, GomClaims.Session(http.User), ct);
+                if (request.Sealed!.KeyNumber != chat.Number || device is not { } mine || !chat.Devices.Contains(mine) || await Keys.ChatKeyEndpoints.Stale(db, chat, ct))
+                    return Error(StatusCodes.Status409Conflict, "keys_stale");
+            }
+            else if (ciphertext is not null) return Error(StatusCodes.Status409Conflict, "keys_stale");
+
             // Disappearing messages: the deadline is fixed now, from the setting as it is at this moment (the row is locked by the UPDATE).
             var lasts = await db.Conversations.Where(c => c.Id == id).Select(c => c.DisappearSeconds).SingleAsync(ct);
             message = new Message { Id = Guid.CreateVersion7(), ConversationId = id, Seq = seq, SenderId = me, ClientId = clientId, Body = body, Sticker = request.Sticker, CreatedAt = now, ReplyToId = request.ReplyTo,
-                Mentions = mentioned, MentionsAll = mentionsAll, ExpiresAt = lasts is { } s ? now.AddSeconds(s) : null };
+                Mentions = mentioned, MentionsAll = mentionsAll, ExpiresAt = lasts is { } s ? now.AddSeconds(s) : null,
+                KeyNumber = request.Sealed?.KeyNumber, DeviceId = device, Ciphertext = ciphertext, Signature = signature };
             db.Messages.Add(message);
             db.Events.Add(new MessageEvent { ConversationId = id, Seq = seq, Kind = EventKind.Created, MessageId = message.Id, CreatedAt = now });
             try

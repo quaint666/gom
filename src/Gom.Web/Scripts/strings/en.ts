@@ -162,6 +162,8 @@ export const en: Strings = {
     twoStepOn: 'Two-step sign-in is already on.',
     invalidKeyData: 'The encryption keys sent are not valid.',
     linkGone: 'This code has run out or was used. Make a new one on the other device.',
+    keysStale: 'The chat’s keys changed. Try again.',
+    chatEncrypted: 'This chat is encrypted: that cannot be sent here yet.',
     stepTaken: 'Another device got there first. Try again.',
     keysExist: 'This account already has encryption keys. Enter your recovery key.',
     noKeys: 'This account has no encryption keys yet.',

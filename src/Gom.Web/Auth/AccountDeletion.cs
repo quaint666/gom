@@ -103,13 +103,24 @@ public static class AccountDeletion
             await db.Attachments.Where(a => a.UploaderId == me && a.MessageId == null).ExecuteDeleteAsync(ct);
             await db.Links.Where(l => (l.CreatedBy == me || l.TargetUserId == me) && l.ConsumedAt == null && l.RevokedAt == null)
                 .ExecuteUpdateAsync(s => s.SetProperty(l => l.RevokedAt, (DateTimeOffset?)now), ct);
-            await db.Devices.Where(d => d.UserId == me).ExecuteDeleteAsync(ct);
+            // Someone whose encrypted messages stay keeps the public halves, retired, so those can still be checked; else they go too.
+            var signed = await db.Messages.AnyAsync(m => m.SenderId == me && m.KeyNumber != null, ct);
+            if (signed)
+            {
+                await db.Database.ExecuteSqlAsync($"INSERT INTO retired_account_keys (user_id, generation, public_key, created_at, retired_at) SELECT user_id, generation, public_key, created_at, {now} FROM account_keys WHERE user_id = {me}", ct);
+                await db.Devices.Where(d => d.UserId == me && d.RetiredAt == null)
+                    .ExecuteUpdateAsync(s => s.SetProperty(d => d.RetiredAt, (DateTimeOffset?)now).SetProperty(d => d.SessionId, (Guid?)null), ct);
+            }
+            else
+            {
+                await db.Devices.Where(d => d.UserId == me).ExecuteDeleteAsync(ct);
+                await db.RetiredAccountKeys.Where(k => k.UserId == me).ExecuteDeleteAsync(ct);
+            }
             await db.AccountNotices.Where(n => n.UserId == me).ExecuteDeleteAsync(ct);
             await db.KnownDevices.Where(d => d.UserId == me).ExecuteDeleteAsync(ct);
             await db.SignInCounts.Where(c => c.GomId == gomId).ExecuteDeleteAsync(ct);
             await db.KeyBackups.Where(b => b.UserId == me).ExecuteDeleteAsync(ct);
             await db.AccountKeys.Where(k => k.UserId == me).ExecuteDeleteAsync(ct);
-            await db.RetiredAccountKeys.Where(k => k.UserId == me).ExecuteDeleteAsync(ct);
             await db.ContentKeys.Where(k => k.UserId == me).ExecuteDeleteAsync(ct);
             await db.PushSubscriptions.Where(p => db.Sessions.Any(s => s.Id == p.SessionId && s.UserId == me)).ExecuteDeleteAsync(ct);
             await db.FcmDevices.Where(d => db.Sessions.Any(s => s.Id == d.SessionId && s.UserId == me)).ExecuteDeleteAsync(ct);

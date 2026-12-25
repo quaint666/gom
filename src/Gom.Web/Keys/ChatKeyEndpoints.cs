@@ -28,6 +28,10 @@ public static class ChatKeyEndpoints
         app.MapPut("/api/keys/chats/{id:guid}/steps/{number:int}", Step).RequireAuthorization();
     }
 
+    /// <summary>Whether this chat has keys: from its first step on, nothing readable is taken into it.</summary>
+    internal static Task<bool> Encrypted(GomDbContext db, Guid conversation, CancellationToken ct) =>
+        db.ChatKeys.AnyAsync(c => c.ConversationId == conversation, ct);
+
     /// <summary>Whether a device listed in the group has been removed or retired since: nothing may be sent under its keys.</summary>
     internal static async Task<bool> Stale(GomDbContext db, ChatKeys keys, CancellationToken ct) =>
         await db.Devices.CountAsync(d => keys.Devices.Contains(d.Id) && d.RemovedAt == null && d.RetiredAt == null, ct) != keys.Devices.Length;
