@@ -32,7 +32,7 @@ function Join({ api, go, token }: { api: Api; go: (path: string) => void; token:
     event.preventDefault();
     if (!start()) return;
     setError(null);
-    const result = await api.join(token, { gomId, password, displayName, acceptTerms, acceptTransfer });
+    const result = await api.join(token, { gomId, password, displayName, acceptTerms, acceptTransfer, termsVersion: limits().termsVersion });
     // A new account sees the welcome page once, with the group the invite put them in.
     if (result.ok) { go(result.data.group ? `/welcome?group=${encodeURIComponent(result.data.group)}` : '/welcome'); return; }
     stop();

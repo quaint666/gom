@@ -422,7 +422,7 @@ public class SignInLimitTests(AppFixture app) : IClassFixture<AppFixture>
         await Close(id);
         using var invite = await app.Call(HttpMethod.Post, "/api/invites", new { uses = 1 }, cookie: await OwnerNow());
         var token = (await AppFixture.Json(invite)).GetProperty("token").GetString();
-        using (var joined = await app.Call(HttpMethod.Post, $"/api/join#{token}", new { gomId = id, password = Right, acceptTerms = true, acceptTransfer = true })) Assert.Equal(HttpStatusCode.OK, joined.StatusCode);
+        using (var joined = await app.Call(HttpMethod.Post, $"/api/join#{token}", new { gomId = id, password = Right, acceptTerms = true, acceptTransfer = true, termsVersion = Terms.Version })) Assert.Equal(HttpStatusCode.OK, joined.StatusCode);
         app.Clock.Advance(TimeSpan.FromSeconds(61));
 
         var answer = await SignIn(id, ip: "192.0.2.50");

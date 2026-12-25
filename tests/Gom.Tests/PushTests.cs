@@ -1,3 +1,4 @@
+using Gom.Web.Auth;
 using System.Buffers.Binary;
 using System.Buffers.Text;
 using System.Collections.Concurrent;
@@ -876,7 +877,7 @@ public class PushTests(PushFixture app) : IClassFixture<PushFixture>
         using var phone = new FakeBrowser();
         await Subscribe(owner, phone, "name");
         using (var open = await app.Call(HttpMethod.Put, "/api/sign-up-open", new { open = true }, owner)) Assert.Equal(HttpStatusCode.NoContent, open.StatusCode);
-        using var r = await app.Call(HttpMethod.Post, "/api/sign-up", new { gomId = "bi_" + Guid.NewGuid().ToString("N")[..8], password = AppFixture.Password, displayName = "Bi", note = "Con của cô Lan", acceptTerms = true, acceptTransfer = true });
+        using var r = await app.Call(HttpMethod.Post, "/api/sign-up", new { gomId = "bi_" + Guid.NewGuid().ToString("N")[..8], password = AppFixture.Password, displayName = "Bi", note = "Con của cô Lan", acceptTerms = true, acceptTransfer = true, termsVersion = Terms.Version });
         Assert.Equal(HttpStatusCode.OK, r.StatusCode);
         var note = phone.Read((await app.Push.Next(phone.Endpoint)).Body);
         Assert.Equal("Bi xin tham gia Gom", note.GetProperty("body").GetString());

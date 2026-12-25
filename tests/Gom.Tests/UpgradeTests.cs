@@ -1,3 +1,4 @@
+using Gom.Web.Auth;
 using System.Net;
 using Gom.Web.Data;
 using Microsoft.EntityFrameworkCore;
@@ -86,7 +87,7 @@ public sealed class UpgradeTests(AppFixture app) : IClassFixture<AppFixture>
         var (_, owner) = await app.Owner();
         using (var r = await app.Call(HttpMethod.Put, "/api/sign-up-open", new { open = true }, owner))
             Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
-        using (var r = await app.Call(HttpMethod.Post, "/api/sign-up", new { gomId = "rolled_back", password = AppFixture.Password, note = "Con của cô Lan", acceptTerms = true, acceptTransfer = true }))
+        using (var r = await app.Call(HttpMethod.Post, "/api/sign-up", new { gomId = "rolled_back", password = AppFixture.Password, note = "Con của cô Lan", acceptTerms = true, acceptTransfer = true, termsVersion = Terms.Version }))
             Assert.Equal(HttpStatusCode.OK, r.StatusCode);
 
         await using var db = app.Db.NewContext();

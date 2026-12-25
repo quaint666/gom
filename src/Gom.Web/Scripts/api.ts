@@ -53,7 +53,7 @@ export interface TwoStepKey { key: string; uri: string; qr: string }
 export interface JoinRequest { gomId: string; displayName: string; note: string; requestedAt: string; refused: boolean }
 /** A message to the owner from the privacy page's form. */
 export interface ContactMessage { id: string; body: string; replyTo: string | null; createdAt: string }
-export interface SignUpBody { gomId: string; password: string; displayName: string; note: string; acceptTerms: boolean; acceptTransfer: boolean }
+export interface SignUpBody { gomId: string; password: string; displayName: string; note: string; acceptTerms: boolean; acceptTransfer: boolean; termsVersion: string }
 /** A new backup code, shown once. */
 /** Something that happened to the person's own account, shown until answered. `device` is the new one's, for a sign-in. */
 export interface AccountNotice { id: string; kind: 'sign_in' | 'password_changed' | 'password_reset' | 'two_step_on' | 'two_step_off' | 'reset_link' | 'encryption_device' | 'keys_replaced' | 'recovery_key_changed'; device: string; at: string }
@@ -101,7 +101,7 @@ export interface TrimResult { pictures: Totals; videos: Totals; files: Totals; c
 /** What a message trim would remove or removed: the messages people wrote, and the pictures and files they carried. */
 export interface MessageTrimResult extends TrimResult { messages: number }
 export interface Issued { id?: string; token: string; path: string; expiresAt: string }
-export interface JoinBody { gomId: string; password: string; displayName: string; acceptTerms: boolean; acceptTransfer: boolean }
+export interface JoinBody { gomId: string; password: string; displayName: string; acceptTerms: boolean; acceptTransfer: boolean; termsVersion: string }
 
 /** `id` is what their page (`person`) is opened by; the friends list carries it. */
 export interface Blocked { id: string; displayName: string }

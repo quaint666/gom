@@ -120,7 +120,7 @@ public class AccountSpecTests(AppFixture app) : IClassFixture<AppFixture>
         using (var deleted = await app.Call(HttpMethod.Delete, "/api/me", new { gomId = gone.GomId, password = AppFixture.Password }, cookie)) Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
         var token = await app.NewInviteToken();
 
-        using var again = await app.Call(HttpMethod.Post, $"/api/join#{token}", new { gomId = gone.GomId.ToUpperInvariant(), password = AppFixture.Password, acceptTerms = true, acceptTransfer = true });
+        using var again = await app.Call(HttpMethod.Post, $"/api/join#{token}", new { gomId = gone.GomId.ToUpperInvariant(), password = AppFixture.Password, acceptTerms = true, acceptTransfer = true, termsVersion = Terms.Version });
 
         Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
     }

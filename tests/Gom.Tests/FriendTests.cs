@@ -1,3 +1,4 @@
+using Gom.Web.Auth;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -313,7 +314,7 @@ public class FriendTests(AppFixture app) : IClassFixture<AppFixture>
         var (owner, ownerCookie) = await app.Owner();
         var token = await app.NewInviteToken();
 
-        using var join = await app.Call(Post, $"/api/join#{token}", new { gomId = "newcomer_1", password = AppFixture.Password, displayName = "", acceptTerms = true, acceptTransfer = true });
+        using var join = await app.Call(Post, $"/api/join#{token}", new { gomId = "newcomer_1", password = AppFixture.Password, displayName = "", acceptTerms = true, acceptTransfer = true, termsVersion = Terms.Version });
 
         Assert.Equal(HttpStatusCode.OK, join.StatusCode);
         Assert.Equal(["newcomer_1"], Ids((await Lists(ownerCookie)).GetProperty("friends")));

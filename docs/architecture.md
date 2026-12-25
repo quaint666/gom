@@ -443,6 +443,13 @@ Where: `Chat/Live/SocketEndpoint.cs`, `Connection.cs`, `LiveDelivery.cs`, `Conne
 - **Terms** (`Auth/Terms.cs`): joining and asking to join need two ticks, and the account keeps the version and the times.
   Someone from before is asked by the page: `GET /api/me` says `termsNeeded` and `legal.js` lays a dialog over whatever is
   open. The API does not block them, so no client from before breaks. `/terms` and `/delete-account` are public pages.
+  Every acceptance, a join's too, names the version that was shown; another one, or none, is refused with "update_required",
+  so a page left open across a change of the words reloads instead of recording words nobody saw.
+- **A client without a page** (`ClientFacts.cs`): `GET /api/client` gives anyone what a page reads from its HTML: the same
+  `data-limits` text, the release, the lowest Android app release served, the source address, the reactions, and the terms'
+  version with the gate's words in both languages. The web build writes those words from the pages' TypeScript to
+  `terms-words.json` (`Scripts/legal/gatewords.ts`), which the server reads at start, so it does not start without a
+  web build. So a change of the terms needs no app update, and nothing about a person is in the answer.
 - A device's **cursor** is the last step of the stream it knows. A recall or an edit takes a number but adds no message, so the
   cursor counts steps, not messages. When the server stops it closes every socket with 1012 ("restarting") before it waits for
   requests to finish, so a page reconnects and shows its bar at once and not 30 seconds later (`ConnectionRegistry.CloseAll`).

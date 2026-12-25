@@ -1,3 +1,4 @@
+using Gom.Web.Auth;
 using System.Net;
 using System.Net.Http.Json;
 using Gom.Web.Data;
@@ -85,7 +86,7 @@ public class CountedLimitTests(AppFixture app) : IClassFixture<AppFixture>
         using (var open = await app.Call(HttpMethod.Put, "/api/sign-up-open", new { open = true }, owner)) Assert.Equal(HttpStatusCode.NoContent, open.StatusCode);
         using var client = ClientWith("Auth:MaxWaitingRequests", "3");
         var answers = await AtOnce(client, i => Request(HttpMethod.Post, "/api/sign-up",
-            JsonContent.Create(new { gomId = $"cung_luc_{i}", password = AppFixture.Password, displayName = "x", note = "xin vào", acceptTerms = true, acceptTransfer = true }), ip: $"198.51.100.{i + 1}"));
+            JsonContent.Create(new { gomId = $"cung_luc_{i}", password = AppFixture.Password, displayName = "x", note = "xin vào", acceptTerms = true, acceptTransfer = true, termsVersion = Terms.Version }), ip: $"198.51.100.{i + 1}"));
         Assert.Equal(3, answers.Count(s => s == HttpStatusCode.OK));
         await using var db = app.Db.NewContext();
         Assert.Equal(3, await db.Users.CountAsync(u => u.RequestedAt != null && u.RefusedAt == null, TestContext.Current.CancellationToken));

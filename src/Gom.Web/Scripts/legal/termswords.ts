@@ -130,4 +130,7 @@ const en: typeof vi = {
   },
 };
 
+/** Both, for the file a client without a page is given (gatewords.ts); a page takes its own, below. */
+export const words = { vi, en };
+
 export const legal: typeof vi = language === 'en' ? en : vi;

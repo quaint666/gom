@@ -33,7 +33,7 @@ function SignUp({ api, go }: { api: Api; go: (path: string) => void }) {
     event.preventDefault();
     if (!start()) return;
     setError(null);
-    const result = await api.signUp({ gomId, password, displayName, note, acceptTerms, acceptTransfer });
+    const result = await api.signUp({ gomId, password, displayName, note, acceptTerms, acceptTransfer, termsVersion: limits().termsVersion });
     if (result.ok) { go('/'); return; }
     stop();
     if (result.error === 'sign_up_closed') setState('closed'); else setError(result);
