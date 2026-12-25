@@ -51,6 +51,53 @@ function SessionRow({ u, s, open, setOpen, shown, toggleShown }: { u: User; s: S
   );
 }
 
+/** Every other device at once, with the password once; then what is still worth doing (ACC-30). */
+function OthersCard({ u, others, shown, toggleShown }: { u: User; others: boolean } & Shown) {
+  const { api, store, busy, start, stop, encryption } = useSettings();
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState('');
+  const [ended, setEnded] = useState<number | null>(null);
+  const [error, setError] = useState<Failure | null>(null);
+  const toggle = (on: boolean) => { setPassword(''); setError(null); setOpen(on); };
+
+  async function end(event: Event): Promise<void> {
+    event.preventDefault();
+    if (!start()) return;
+    setError(null);
+    const result = await api.endOtherSessions(password);
+    stop();
+    if (!result.ok) { setError(result); return; }
+    toggle(false); setEnded(result.data.ended);
+    await loadLists(api, store);
+  }
+
+  /** To the password form above, ready to type. */
+  function toPassword(event: Event): void {
+    const field = (event.currentTarget as HTMLElement).closest('.part')?.querySelector<HTMLInputElement>('[data-password] input[name="current"]');
+    field?.focus();
+    field?.scrollIntoView?.({ block: 'center' });
+  }
+
+  if (ended !== null) {
+    return (
+      <div class="card" data-others-ended="">
+        <p class="hint" role="status">{say.settings.othersEnded(ended)} {say.settings.othersEndedNote}</p>
+        {encryption === undefined ? null : <p class="hint" data-lost-device="">{say.settings.lostDevice}</p>}
+        <button class="btn secondary" type="button" data-change-password="" onClick={toPassword}>{say.settings.changePasswordNow}</button>
+      </div>);
+  }
+  if (!others) return null;
+  return open ? (
+    <form class="card" data-end-others="" onSubmit={(e) => void end(e)}>
+      <ErrorBox failure={error} />
+      <input class="sr-only" name="username" type="text" autocomplete="username" readOnly tabindex={-1} aria-hidden="true" value={u.gomId} />
+      <PasswordField label={say.account.password} name="end-others-password" autocomplete="current-password" value={password} shown={shown} onInput={setPassword} onToggle={toggleShown} />
+      <button class="btn secondary danger-text" type="submit" disabled={busy}>{say.settings.signOutOthers}</button>
+      <button class="btn secondary" type="button" data-end-others-cancel="" onClick={() => toggle(false)}>{say.common.cancel}</button>
+    </form>
+  ) : <button class="btn secondary" type="button" data-sign-out-others="" onClick={() => toggle(true)}>{say.settings.signOutOthers}</button>;
+}
+
 /** Shown only while too many wrong tries keep new devices out: what happened, and the button that lets them try again. */
 function SignInClosedCard({ u, shown, toggleShown }: { u: User; shown: boolean; toggleShown: () => void }) {
   const { api, store, busy, start, stop } = useSettings();
@@ -261,6 +308,7 @@ export function AccountPart({ u }: { u: User }) {
       </form>
       <h2 class="section">{say.settings.devices}</h2>
       <ul class="list">{store.sessions.value.map((s) => <SessionRow key={s.id} u={u} s={s} open={ending === s.id} setOpen={setEnding} shown={shown} toggleShown={toggleShown} />)}</ul>
+      <OthersCard u={u} others={store.sessions.value.some((s) => !s.current)} shown={shown} toggleShown={toggleShown} />
       <TwoStepCard u={u} shown={shown} toggleShown={toggleShown} backup={backup} setBackup={setBackup} />
       {u.isOwner ? null : <DeleteCard u={u} shown={shown} toggleShown={toggleShown} />}
     </>

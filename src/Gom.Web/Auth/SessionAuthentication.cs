@@ -32,6 +32,16 @@ public sealed class SessionAuthenticationHandler(
     GomDbContext db, TimeProvider clock, IOptions<AuthOptions> auth)
     : AuthenticationHandler<AuthenticationSchemeOptions>(schemeOptions, logger, encoder)
 {
+    /// <summary>Whose session the cookie held, when they ended it themselves.</summary>
+    private Guid? _endedByPerson;
+
+    /// <summary>A device signed out by its person is told so, apart from a session that ran out: it wipes its keys (ACC-31).</summary>
+    protected override async Task HandleChallengeAsync(AuthenticationProperties properties)
+    {
+        await base.HandleChallengeAsync(properties);
+        if (_endedByPerson is { } user) await Response.WriteAsJsonAsync(new { error = "ended_by_you", user });
+    }
+
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
         if (!Request.Cookies.TryGetValue(SessionCookie.Name, out var token) || string.IsNullOrEmpty(token))
@@ -44,7 +54,11 @@ public sealed class SessionAuthenticationHandler(
             join u in db.Users.Unlocked() on s.UserId equals u.Id
             where s.TokenHash == hash && s.RevokedAt == null && s.ExpiresAt > now
             select new { Session = s, User = u }).SingleOrDefaultAsync(Context.RequestAborted);
-        if (found is null) return AuthenticateResult.Fail("No live session.");
+        if (found is null)
+        {
+            _endedByPerson = await db.Sessions.Where(s => s.TokenHash == hash && s.EndedByPerson).Select(s => (Guid?)s.UserId).SingleOrDefaultAsync(Context.RequestAborted);
+            return AuthenticateResult.Fail("No live session.");
+        }
 
         var session = found.Session;
         if (now - session.LastSeenAt >= TimeSpan.FromDays(1))
