@@ -48,7 +48,8 @@ class NoticeReceiver : BroadcastReceiver() {
         val sent = Requests.post("/api/conversations/$conversation/messages", body).ok || Requests.post("/api/conversations/$conversation/messages", body).ok
         if (!sent) {
             Handler(Looper.getMainLooper()).post { Toast.makeText(context, R.string.reply_failed, Toast.LENGTH_LONG).show() }
-            Notices.restore(context, conversation)
+            // The typed words stay, marked as not sent: there is no queue here to send them later.
+            afterFailedReply(words, context.getString(R.string.reply_failed), { Notices.addOwnLine(context, conversation, it) }) { Notices.restore(context, conversation) }
             return
         }
         markRead(conversation, seq)

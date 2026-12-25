@@ -35,6 +35,13 @@ class ProtocolTest {
         return m.groupValues[1].replace("_", "").toLong()
     }
 
+    // no requirement: how the app reads what the server answers
+    @Test
+    fun a_refusal_carries_the_other_calls_id() {
+        assertEquals(Reply.Failed("call_waiting", 409, "abc"), HttpCallServer.refusal("""{"error":"call_waiting","id":"abc"}""", 409))
+        assertEquals(Reply.Failed(null, 502), HttpCallServer.refusal("<html>", 502))
+    }
+
     // no requirement: the app keeping the page's timings and limits
     @Test
     fun the_version_and_timings_are_the_pages() {
@@ -42,6 +49,7 @@ class ProtocolTest {
         assertEquals(constant(page("api.ts"), "CALL_PROTOCOL"), CallProtocol.VERSION.toLong())
         assertEquals(constant(call, "GATHER_MS"), CallProtocol.GATHER_MS)
         assertEquals(constant(call, "ENDED_MS"), CallProtocol.ENDED_MS)
+        assertEquals(constant(call, "NOTE_MS"), CallProtocol.NOTE_MS)
         assertEquals(constant(call, "RECONNECT_AFTER_MS"), CallProtocol.RECONNECT_AFTER_MS)
         assertEquals(constant(call, "RECONNECT_EVERY_MS"), CallProtocol.RECONNECT_EVERY_MS)
         assertEquals(constant(call, "GIVE_UP_MS"), CallProtocol.GIVE_UP_MS)

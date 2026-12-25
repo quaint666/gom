@@ -542,3 +542,4 @@ One line each: the decision, then the reason.
 - 2026-12-24: the main script's limit is 194,000 bytes compressed (was 192,000): `main` stood at 191,701, and sign-out of other devices and blocking a group member, with their words in two languages, took it to 192,848.
 
 - 2026-12-24: The privacy page and its words are in legal.js, not the page script, which was at its size limit and is loaded by every page.
+- 2026-12-24 (H): in `desktop/`, the 9.x and 10.x copies of `minimatch` are forced to 11.0.8 or later (two Dependabot alerts, build-time only; neither line has a fix). Their callers use the named export, which 11 keeps. The 3.x and 5.x copies are not in the alerts and stay.

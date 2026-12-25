@@ -490,7 +490,14 @@ export function createInfoPane(ctx: InfoPaneContext) {
     </>
   );
 
+  /** The group changed elsewhere: who waits and who may not come back are asked for again. */
+  function stale(): void {
+    const id = loadedFor;
+    if (id !== '' && mayEdit(id)) void loadManage(id);
+  }
+
   return {
+    stale,
     /** Whether a part of the panel (members, pictures, disappearing messages) is open instead of the rows. */
     inSub: (): boolean => sub$.value !== null,
     /** Opens the pictures and files part of the panel (Contacts' "Ảnh, video và tệp"). */

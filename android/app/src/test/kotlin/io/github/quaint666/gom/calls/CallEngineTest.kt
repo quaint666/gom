@@ -192,6 +192,56 @@ class CallEngineTest {
         assertTrue("hangup $id" !in s.server.asked)
     }
 
+    // no requirement: the server keeps one call per start (CAL-28); no line says the app asks again
+    @Test
+    fun a_start_whose_reply_is_lost_is_sent_once_more() = runTest {
+        val s = Setup(this)
+        s.server.start = Reply.Ok(info())
+        s.server.startLost = 1
+        s.engine.start(chat, Peer("Minh"))
+        runCurrent()
+        assertEquals(2, s.server.asked.count { it.startsWith("start ") })
+        assertTrue(s.view!!.ringing)
+    }
+
+    // no requirement: no line says what the app does when its answer may not have arrived
+    @Test
+    fun an_answer_whose_reply_is_lost_hangs_up() = runTest {
+        val s = Setup(this)
+        s.server.get = Reply.Ok(info())
+        s.server.accept = Reply.Failed(null)
+        s.engine.ringing(id, chat, Peer("Minh"), 45)
+        s.engine.answer()
+        runCurrent()
+        assertTrue("hangup $id" in s.server.asked)
+    }
+
+    // no requirement: CAL-3 gives the second the first call's id; no line says what the app does with it
+    @Test
+    fun calling_someone_who_is_calling_shows_their_call_ringing() = runTest {
+        val s = Setup(this)
+        s.server.start = Reply.Failed("call_waiting", 409, id)
+        s.server.get = Reply.Ok(info())
+        s.engine.start(chat, Peer("Minh"))
+        runCurrent()
+        assertEquals(Phase.INCOMING, s.view!!.phase)
+        assertEquals(id, s.view!!.id)
+    }
+
+    // no requirement: the server counts mid-call offers in memory, from 1 again after a restart
+    @Test
+    fun after_a_restart_a_lower_numbered_offer_is_still_answered() = runTest {
+        val s = inCall(mine = false)
+        s.engine.frame(Frame.Sdp(id, Description("offer", "v=0 second", 2)))
+        runCurrent()
+        s.server.get = Reply.Ok(info(state = "active"))
+        s.engine.resync()
+        runCurrent()
+        s.engine.frame(Frame.Sdp(id, Description("offer", "v=0 first again", 1)))
+        runCurrent()
+        assertEquals("answer to v=0 first again", s.connection.did.last())
+    }
+
     /** A call in progress: [mine] says who called. */
     private suspend fun TestScope.inCall(mine: Boolean): Setup {
         val s = Setup(this)
