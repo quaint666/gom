@@ -9,7 +9,7 @@ import type { Shown } from '../chat/model.js';
 import type { SafetyKeeper } from '../chat/safety.js';
 import { limits } from '../limits.js';
 import type { ChatBoxes, KeyStore } from '../keys/store.js';
-import { firstChars } from './opening.js';
+import { firstChars } from '../chars.js';
 import { searchOpened } from './search.js';
 import { createSession, type Opened, type Session } from './session.js';
 

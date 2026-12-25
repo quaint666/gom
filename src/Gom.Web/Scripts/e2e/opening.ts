@@ -43,7 +43,3 @@ export async function openSealed(contentKey: Bytes, signer: Signer, chat: string
     { ciphertext: fromBase64(sealed.ciphertext), signature: fromBase64(sealed.signature) }, signer.key);
   return content !== null && signer.unchecked ? { ...content, unchecked: true } : content;
 }
-
-const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
-/** The first characters as a person counts them, as the server cuts a notification's words (NOT-2). */
-export const firstChars = (text: string, chars: number): string => [...graphemes.segment(text)].slice(0, chars).map((s) => s.segment).join('');

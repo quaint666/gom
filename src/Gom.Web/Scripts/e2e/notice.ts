@@ -6,7 +6,8 @@
 import type { ChatMessage, ServerChatKeys } from '../api.js';
 import { toBase64 } from '../keys/crypto.js';
 import type { ChatBoxes, KeyStore } from '../keys/store.js';
-import { contentName, firstChars, openSealed, pinName, signerOf, type Kept } from './opening.js';
+import { firstChars } from '../chars.js';
+import { contentName, openSealed, pinName, signerOf, type Kept } from './opening.js';
 import type { Pin } from './trust.js';
 
 /** What the push says of a message it may show: where it is, how many characters, and what to call a sticker. */
