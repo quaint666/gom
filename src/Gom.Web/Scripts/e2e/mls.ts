@@ -6,7 +6,7 @@
 import { ed25519 } from '@noble/curves/ed25519.js';
 import {
   ciphersuites, clientStateDecoder, clientStateEncoder, createCommit, createGroup, createGroupInfoWithExternalPubAndRatchetTree, decode,
-  defaultCredentialTypes, defaultCryptoProvider, defaultProposalTypes, encode, generateKeyPackageWithKey, joinGroup, joinGroupExternal,
+  defaultCapabilities, defaultCredentialTypes, defaultCryptoProvider, defaultProposalTypes, encode, generateKeyPackageWithKey, joinGroup, joinGroupExternal,
   mlsExporter, mlsMessageDecoder, mlsMessageEncoder, nodeTypes, privateKeyPackageDecoder, privateKeyPackageEncoder, processPublicMessage,
   protocolVersions, wireformats,
   type AuthenticationService, type CiphersuiteImpl, type ClientState, type Credential, type MlsContext,
@@ -14,17 +14,25 @@ import {
 import { fromBase64, toBase64, type Bytes } from '../keys/crypto.js';
 import type { Leaf } from './trust.js';
 
-/** X-Wing (ML-KEM-768 with X25519), AES-256-GCM, SHA-512, Ed25519. Recorded with each chat. */
-export const SUITE = ciphersuites.MLS_256_XWING_AES256GCM_SHA512_Ed25519;
+/** MLS_128_MLKEM768X25519_AES128GCM_SHA256_Ed25519 (draft-ietf-mls-pq-ciphersuites-09). Recorded with each chat. */
+export const SUITE = 0x0010;
+/** ts-mls's private suite with the same algorithms; only its number and its DeriveKeyPair differ from the draft's. */
+const SAME_ALGORITHMS = ciphersuites.MLS_256_XWING_AES128GCM_SHA256_Ed25519;
+/** draft-ietf-hpke-pq: SHAKE256(ikm || "HPKE-v1" || "KEM" 0x647a || len "DeriveKeyPair" || 32); ts-mls's X-Wing hashes ikm alone. */
+const DERIVE_SUFFIX = new Uint8Array([
+  ...new TextEncoder().encode('HPKE-v1KEM'), 0x64, 0x7a, 0, 13, ...new TextEncoder().encode('DeriveKeyPair'), 0, 32,
+]);
 
 export interface Self { userId: string; deviceId: string; deviceSecret: Bytes; devicePublic: Bytes; certificate: Bytes }
 /** A device in the group: what its credential says, and its place in the tree. */
 export interface Member extends Leaf { index: number }
 
 let suite: Promise<CiphersuiteImpl> | undefined;
-function cipherSuite(): Promise<CiphersuiteImpl> {
-  return suite ??= defaultCryptoProvider.getCiphersuiteImpl(SUITE).then((impl) => ({
+export function cipherSuite(): Promise<CiphersuiteImpl> {
+  return suite ??= defaultCryptoProvider.getCiphersuiteImpl(SAME_ALGORITHMS).then((impl) => ({
     ...impl,
+    id: SUITE as CiphersuiteImpl['id'],
+    hpke: { ...impl.hpke, deriveKeyPair: (ikm: Uint8Array) => impl.hpke.deriveKeyPair(new Uint8Array([...ikm, ...DERIVE_SUFFIX])) },
     signature: {
       sign: async (key: Uint8Array, message: Uint8Array) => ed25519.sign(message, key),
       verify: async (key: Uint8Array, message: Uint8Array, signature: Uint8Array) => ed25519.verify(signature, message, key),
@@ -64,7 +72,13 @@ async function context(accept: (leaf: Leaf) => boolean): Promise<MlsContext> {
 
 async function keyPackage(self: Self) {
   const credential: Credential = { credentialType: defaultCredentialTypes.basic, identity: identity(self) };
-  return generateKeyPackageWithKey({ credential, signatureKeyPair: { signKey: self.deviceSecret, publicKey: self.devicePublic }, cipherSuite: await cipherSuite() });
+  const defaults = defaultCapabilities();
+  const capabilities = { ...defaults, ciphersuites: [...defaults.ciphersuites, SUITE] };
+  // No GREASE in the package's own extensions: OpenMLS refuses a package with an extension its capabilities do not list.
+  return generateKeyPackageWithKey({
+    extensions: [],
+    capabilities, credential, signatureKeyPair: { signKey: self.deviceSecret, publicKey: self.devicePublic }, cipherSuite: await cipherSuite(),
+  });
 }
 
 /** A group of this device alone: step 1. */

@@ -308,13 +308,15 @@ external commit, two devices sending at once, and content keys from the exporter
 post-quantum suites; saved state 8 KB (30 KB with the hybrid key). OpenMLS has no official JavaScript package, its experiment is a
 1.4 MB WebAssembly file needing `'wasm-unsafe-eval'`, and it could not process another member's step, so groups beyond two did not work.
 
-- **Suite:** `MLS_256_XWING_AES256GCM_SHA512_Ed25519` (X-Wing: ML-KEM-768 with X25519). It needs no Web Crypto X25519 or Ed25519, so
-  Chrome 123 works. The Ed25519 signature is a short shim of ours over `@noble/curves`.
-- **Not final:** the standard numbers for the post-quantum suites are in an IETF draft still on its way to an RFC (draft-ietf-mls-pq-ciphersuites,
-  version 08, read 2026-12-18: moved from the IESG's meeting of 2026-12-17 to 2027-01-07 with two objections open, IANA has not agreed,
-  no RFC number). ts-mls uses temporary private numbers (0xf007 to 0xf018) and nothing there follows the draft's. The draft's hybrid is
-  MLKEM768X25519, which ts-mls 2.0.0 does not have, so moving off X-Wing is a real move (point 2) **[inferred]**. The signatures are Ed25519, which a quantum computer would break; only recorded traffic is
-  protected. ts-mls also has ML-DSA suites for later.
+- **Suite:** `MLS_128_MLKEM768X25519_AES128GCM_SHA256_Ed25519`, number 0x0010 (hybrid ML-KEM-768 with X25519), since 2026-12-25
+  (H), so the Android app's library (OpenMLS) can share a chat with the web's: proved in Node with OpenMLS 0.10.0 before the switch.
+  Messages and files are still sealed with AES-256-GCM under the content keys; the suite's own AEAD and hash went from AES-256 and
+  SHA-512 to AES-128 and SHA-256. It needs no Web Crypto X25519 or Ed25519, so Chrome 123 works. Three short shims of ours over
+  ts-mls (`Scripts/e2e/mls.ts`): the draft's number and its DeriveKeyPair input over ts-mls's private suite with the same
+  algorithms, Ed25519 over `@noble/curves`, and key packages without extensions (OpenMLS refuses the random ones ts-mls adds).
+- **Not final:** the number is from an IETF draft still on its way to an RFC (draft-ietf-mls-pq-ciphersuites, version 09, read
+  2026-12-25: in IESG evaluation, no RFC number). A change there would mean another move (point 2). The signatures are Ed25519,
+  which a quantum computer would break; only recorded traffic is protected.
 - **Young:** one main maintainer, no audit, nine advisories in 2026 (two high: a removed member could read on, and old keys were kept),
   all fixed in 2.0.0, still the newest on 2026-12-23 **[stated by its advisories; code not re-read]**. Phase 8 does not replace an audit.
 
@@ -323,7 +325,8 @@ What this changes in the design:
 1. **The suite is recorded with every encrypted chat** (a number beside its group), so a chat is never read with the wrong suite.
 2. **A "move to the standard suite" operation is designed before it is needed.** A group cannot change suite; the move makes a new group
    under the new suite and carries the kept content keys over, so history stays readable. Members are told with a notice. Until the
-   operation exists, no suite is changed.
+   operation exists, no suite is changed. Set aside once (H, 2026-12-25) for the switch to 0x0010: production had encryption
+   off, and staging's encrypted data was test data and is wiped.
 3. **Pinned, and updated on purpose.** An update runs our tests first: the prototype's checks become permanent tests, plus one that loads
    saved group state written by the previous version with the new one **[not yet written]**. Its advisories are read at every release.
 4. **History does not depend on the library.** Content keys are kept in each person's backup (section 3). If a bad update breaks a
