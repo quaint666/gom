@@ -65,7 +65,9 @@ function OthersCard({ u, others, shown, toggleShown }: { u: User; others: boolea
     event.preventDefault();
     if (!start()) return;
     setError(null);
-    const result = await api.endOtherSessions(password);
+    // Named, so the server leaves it even before Chats has tied it to this session.
+    const own = await encryption?.store.load(u.id).catch(() => null);
+    const result = await api.endOtherSessions(password, own?.identity.deviceId);
     stop();
     if (!result.ok) { setError(result); return; }
     toggle(false); setEnded(result.data.ended);

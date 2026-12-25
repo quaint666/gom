@@ -270,7 +270,7 @@ export interface Api {
   notMe(id: string, password: string): Promise<Result<void>>;
   endSession(id: string, password: string): Promise<Result<void>>;
   /** Signs out every other device at once. */
-  endOtherSessions(password: string): Promise<Result<{ ended: number }>>;
+  endOtherSessions(password: string, device?: string): Promise<Result<{ ended: number }>>;
   /** `days` 1 to 30 and `uses` 1 to 100 (0 for any number); without them the server's defaults. */
   createInvite(options?: { days: number; uses: number; group?: string }): Promise<Result<Issued>>;
   invites(): Promise<Result<Invite[]>>;
@@ -618,7 +618,7 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     dismissNotice: (id) => call('POST', `/api/me/notices/${enc(id)}/ok`),
     notMe: (id, password) => call('POST', `/api/me/notices/${enc(id)}/not-me`, { password }),
     endSession: (id, password) => call('DELETE', `/api/sessions/${enc(id)}`, { password }),
-    endOtherSessions: (password) => call('POST', '/api/sessions/end-others', { password }),
+    endOtherSessions: (password, device) => call('POST', '/api/sessions/end-others', { password, device }),
     createInvite: (options) => call('POST', '/api/invites', options),
     invites: () => call('GET', '/api/invites'),
     revokeInvite: (id) => call('DELETE', `/api/invites/${enc(id)}`),

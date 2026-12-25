@@ -177,7 +177,8 @@ What each part is for, and the file that shows it:
   The person signs out one device or all others in Settings (`AuthEndpoints.cs`): the sessions are marked as ended by
   them (`sessions.ended_by_person`) and their encryption devices removed in one transaction. A later request with such a
   cookie gets 401 `ended_by_you` with the account's id (`SessionAuthentication.cs`), and the page wipes that account's keys
-  before going on (`Scripts/api.ts`); the sign-in page asks `GET /api/me` for this, since a device sent there may have asked
+  before going on (`Scripts/api.ts`); "all others" also marks sessions that had already ended another way and removes
+  every other device of the person by account, not by session, keeping the one the page names as its own; the sign-in page asks `GET /api/me` for this, since a device sent there may have asked
   nothing. Signing out, ending one's own session, deleting the account and withdrawing a request send
   `Clear-Site-Data: "cache"` (`SessionCookie.Clear`); a browser may ignore it.
   The owner who forgot the password runs `--owner-reset-link` on the server: a 30-minute reset link on the command's output.
