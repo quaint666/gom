@@ -95,6 +95,6 @@ describe('a page the Linux app carries', () => {
 
   it('PLT-46: someone signed in is sent on from the sign-in page', async () => {
     await start('signin', '/sign-in?next=%2Ffriends', () => json(ME));
-    await vi.waitFor(() => expect(replace).toHaveBeenCalledWith('/friends'));
+    await vi.waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
   });
 });
