@@ -1,3 +1,4 @@
+import { listenForTaps } from '../Scripts/taps.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApi } from '../Scripts/api.js';
 import { mountSettings } from '../Scripts/pages/settings.js';
@@ -208,7 +209,7 @@ describe('the device: what it can do', () => {
 });
 
 /** The service worker, run in a sandbox of its own with a pretend `self`. */
-function worker(windows: Array<{ url: string; focus: () => Promise<unknown>; navigate?: (u: string) => Promise<unknown>; focused?: boolean; visibilityState?: string }> = [], fetchFn: (r: unknown) => Promise<unknown> = async () => new Response(''), kept: string[] = []) {
+function worker(windows: Array<{ url: string; focus: () => Promise<unknown>; navigate?: (u: string) => Promise<unknown>; focused?: boolean; visibilityState?: string; postMessage?: unknown }> = [], fetchFn: (r: unknown) => Promise<unknown> = async () => new Response(''), kept: string[] = []) {
   const listeners: Record<string, (e: unknown) => void> = {};
   const shown: Array<{ title: string; options: Record<string, unknown> }> = [];
   const openWindow = vi.fn(async () => null);
@@ -332,6 +333,60 @@ describe('service worker: notifications', () => {
     const none = worker([]);
     await none.fire('notificationclick', { notification: { close: vi.fn(), data: { url: `/c/${C}` } } });
     expect(none.openWindow).toHaveBeenCalledWith(`https://gom.test/c/${C}`);
+  });
+});
+
+describe('service worker: a tap with Gom open', () => {
+  const C = '3f2b8c1e-0000-4000-8000-000000000001';
+  const tap = (w: ReturnType<typeof worker>) => w.fire('notificationclick', { notification: { close: vi.fn(), data: { url: `/c/${C}` } } });
+
+  function open(answer: boolean) {
+    const navigate = vi.fn(async (u: string) => ({ url: u }));
+    const postMessage = vi.fn((_data: unknown, ports: MessagePort[]) => { ports[0]!.postMessage(answer); });
+    const win = { url: 'https://gom.test/', focus: vi.fn(async () => win), navigate, postMessage };
+    return { navigate, postMessage, w: worker([win]) };
+  }
+
+  it('NOT-9: asks the open window to show the conversation, without loading it again', async () => {
+    const t = open(true);
+    await tap(t.w);
+    expect(t.postMessage.mock.calls[0]![0]).toEqual({ open: `/c/${C}` });
+    expect(t.navigate).not.toHaveBeenCalled();
+  });
+
+  it('NOT-9: loads the conversation in a window that cannot show it', async () => {
+    const t = open(false);
+    await tap(t.w);
+    expect(t.navigate).toHaveBeenCalledWith(`https://gom.test/c/${C}`);
+  });
+});
+
+describe('page: a notification was tapped', () => {
+  const C = '3f2b8c1e-0000-4000-8000-000000000001';
+
+  function page(shows: boolean) {
+    let listener: (event: MessageEvent) => void = () => undefined;
+    const show = vi.fn(() => shows);
+    listenForTaps({ addEventListener: (_type: string, fn: unknown) => { listener = fn as typeof listener; }, startMessages: () => undefined } as unknown as ServiceWorkerContainer, show);
+    const answer = vi.fn();
+    const send = (data: unknown) => listener({ data, ports: [{ postMessage: answer }] } as unknown as MessageEvent);
+    return { show, answer, send };
+  }
+
+  it('NOT-9: shows the place and says so', () => {
+    const p = page(true);
+    p.send({ open: `/c/${C}` });
+    expect(p.show).toHaveBeenCalledWith(`/c/${C}`);
+    expect(p.answer).toHaveBeenCalledWith(true);
+  });
+
+  it('NOT-9: says when it cannot, and takes no other address', () => {
+    const p = page(false);
+    p.send({ open: '/friends' });
+    expect(p.answer).toHaveBeenCalledWith(false);
+    p.send({ open: 'https://elsewhere.test/' });
+    p.send({ open: '/c/not-an-id' });
+    expect(p.show).toHaveBeenCalledTimes(1);
   });
 });
 
