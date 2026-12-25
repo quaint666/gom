@@ -61,6 +61,10 @@ public class KeyStep
     public Guid ConversationId { get; set; }
     public int Number { get; set; }
     public byte[]? Commit { get; set; }
+    /// <summary>What the devices this step adds need to join at it (MLS Welcome).</summary>
+    public byte[]? Welcome { get; set; }
+    /// <summary>The devices it adds that way.</summary>
+    public Guid[] Added { get; set; } = [];
     public Guid DeviceId { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
 }
@@ -80,6 +84,8 @@ public class Device
     public DateTimeOffset? RemovedAt { get; set; }
     /// <summary>Started over, or replaced on its own session: never taken again, but it keeps what it holds (E2E-25).</summary>
     public DateTimeOffset? RetiredAt { get; set; }
+    /// <summary>Its MLS key package: with it another device adds this one to a chat's keys while it is away.</summary>
+    public byte[]? KeyPackage { get; set; }
     /// <summary>The <see cref="AccountKey.Generation"/> its certificate chains to.</summary>
     public int Generation { get; set; } = 1;
 }

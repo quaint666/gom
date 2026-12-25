@@ -6,8 +6,9 @@
 import { ed25519 } from '@noble/curves/ed25519.js';
 import {
   ciphersuites, clientStateDecoder, clientStateEncoder, createCommit, createGroup, createGroupInfoWithExternalPubAndRatchetTree, decode,
-  defaultCredentialTypes, defaultCryptoProvider, defaultProposalTypes, encode, generateKeyPackageWithKey, joinGroupExternal, mlsExporter,
-  mlsMessageDecoder, mlsMessageEncoder, nodeTypes, processPublicMessage, protocolVersions, wireformats,
+  defaultCredentialTypes, defaultCryptoProvider, defaultProposalTypes, encode, generateKeyPackageWithKey, joinGroup, joinGroupExternal,
+  mlsExporter, mlsMessageDecoder, mlsMessageEncoder, nodeTypes, privateKeyPackageDecoder, privateKeyPackageEncoder, processPublicMessage,
+  protocolVersions, wireformats,
   type AuthenticationService, type CiphersuiteImpl, type ClientState, type Credential, type MlsContext,
 } from 'ts-mls';
 import { fromBase64, toBase64, type Bytes } from '../keys/crypto.js';
@@ -89,13 +90,57 @@ export async function join(self: Self, info: Bytes, accept: (leaf: Leaf) => bool
   return { state: newState, commit: encode(mlsMessageEncoder, commit) as Bytes };
 }
 
-/** A step of a device already in the group: new keys, without the devices at `remove`. */
-export async function step(state: ClientState, remove: number[], accept: (leaf: Leaf) => boolean): Promise<{ state: ClientState; commit: Bytes }> {
-  const { newState, commit } = await createCommit({
-    context: await context(accept), state, wireAsPublicMessage: true,
-    extraProposals: remove.map((removed) => ({ proposalType: defaultProposalTypes.remove, remove: { removed } })),
+/** What this device publishes so others can add it while it is away, and the private half it keeps. */
+export interface Package { published: Bytes; secret: Bytes }
+
+export async function newPackage(self: Self): Promise<Package> {
+  const mine = await keyPackage(self);
+  return {
+    published: encode(mlsMessageEncoder, { version: protocolVersions.mls10, wireformat: wireformats.mls_key_package, keyPackage: mine.publicPackage }) as Bytes,
+    secret: encode(privateKeyPackageEncoder, mine.privatePackage) as Bytes,
+  };
+}
+
+function publishedPackage(bytes: Bytes) {
+  const message = decode(mlsMessageDecoder, bytes);
+  if (message === undefined || message.wireformat !== wireformats.mls_key_package) throw new Error('not a key package');
+  return message.keyPackage;
+}
+
+/** Whose a published package says it is; null when it is not one Gom wrote. */
+export function packageLeaf(published: Bytes): Leaf | null {
+  try {
+    const { leafNode } = publishedPackage(published);
+    return leafOf(leafNode.credential, leafNode.signaturePublicKey);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A step of a device already in the group: new keys, without the devices at `remove` and with those of the packages in `add`.
+ * `welcome` is what the added ones join with.
+ */
+export async function step(state: ClientState, remove: number[], add: Bytes[], accept: (leaf: Leaf) => boolean): Promise<{ state: ClientState; commit: Bytes; welcome: Bytes | null }> {
+  const { newState, commit, welcome } = await createCommit({
+    context: await context(accept), state, wireAsPublicMessage: true, ratchetTreeExtension: true,
+    extraProposals: [
+      ...remove.map((removed) => ({ proposalType: defaultProposalTypes.remove, remove: { removed } }) as const),
+      ...add.map((published) => ({ proposalType: defaultProposalTypes.add, add: { keyPackage: publishedPackage(published) } }) as const),
+    ],
   });
-  return { state: newState, commit: encode(mlsMessageEncoder, commit) as Bytes };
+  return {
+    state: newState, commit: encode(mlsMessageEncoder, commit) as Bytes,
+    welcome: add.length === 0 || welcome === undefined ? null : encode(mlsMessageEncoder, welcome) as Bytes,
+  };
+}
+
+/** Joins at the step that added this device. Throws when the welcome is not for this package or a device in it is not accepted. */
+export async function welcomed(welcome: Bytes, mine: Package, accept: (leaf: Leaf) => boolean): Promise<ClientState> {
+  const message = decode(mlsMessageDecoder, welcome);
+  const privateKeys = decode(privateKeyPackageDecoder, mine.secret);
+  if (message === undefined || message.wireformat !== wireformats.mls_welcome || privateKeys === undefined) throw new Error('not a welcome');
+  return joinGroup({ context: await context(accept), welcome: message.welcome, keyPackage: publishedPackage(mine.published), privateKeys });
 }
 
 /** Another device's step. Throws when it does not follow this state or brings a device that is not accepted. */

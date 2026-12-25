@@ -5,7 +5,7 @@
  */
 import { certified, fromBase64 } from '../keys/crypto.js';
 
-export interface PublicDevice { id: string; publicKey: string; certificate: string; live: boolean }
+export interface PublicDevice { id: string; publicKey: string; certificate: string; live: boolean; keyPackage?: string | null }
 /** A member of a chat as the server describes them. */
 export interface Person { id: string; accountKey: string | null; retiredKeys: { publicKey: string }[]; devices: PublicDevice[] }
 

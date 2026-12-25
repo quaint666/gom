@@ -116,6 +116,7 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
         {
             e.ToTable("key_steps", t => t.HasCheckConstraint("ck_key_steps_commit", "number > 0 AND (number = 1) = (commit IS NULL)"));
             e.HasKey(x => new { x.ConversationId, x.Number });
+            e.Property(x => x.Added).HasDefaultValueSql("'{}'");
             e.HasOne<ChatKeys>().WithMany().HasForeignKey(x => x.ConversationId).OnDelete(DeleteBehavior.Cascade);
         });
 

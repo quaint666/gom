@@ -57,8 +57,10 @@ Not goals: hiding who talks to whom; protecting an unlocked or infected device; 
 ## 4. Who may be added
 
 **Key steps of a one-to-one chat (2026-12-24).** A chat's keys are made by the first device that needs them (step 1). Every other
-device, of either person, **adds itself** by an MLS external commit from the group information the server holds: there are no key
-packages or welcomes. The server keeps the steps (`PUT /api/keys/chats/{id}/steps/{n}`), takes exactly one per number, records the
+device publishes one **key package** (`PUT /api/keys/package`), and whoever is about to send **adds** the devices not yet in the
+group with an MLS Add and Welcome, so that they can read what is sealed from then on even while away (corrected 2026-12-25: with
+external commits alone a friend could not read a first message). A device nobody has added yet adds itself by an external commit
+from the group information the server holds. What was sealed before a device was in the group it has only from its person's backup. The server keeps the steps (`PUT /api/keys/chats/{id}/steps/{n}`), takes exactly one per number, records the
 suite at step 1, and hands both members each other's public account keys and devices. It cannot read a step; whether the device
 a step adds is really that person's is checked by the members' devices against the account key. Each step also says which devices
 are in the group; once one of them is removed or retired the keys are **out of date** until a step leaves it out.

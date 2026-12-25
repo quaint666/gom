@@ -110,7 +110,16 @@ export interface Reply { id: string; sender: Sender | null; snippet: string | nu
   /** For an encrypted message, which has no `snippet`: what is needed to open it. */
   clientId?: string | null; sealed?: Sealed | null }
 /** An encrypted message as it was sent; the bytes in base64. `device` sent and signed it. */
-export interface Sealed { keyNumber: number; device: string; ciphertext: string; signature: string }
+export interface Sealed { keyNumber: number; device: string; ciphertext: string; signature: string;
+  /** The message it answers, which the signature covers (also where the quote itself is not given). */
+  replyTo?: string | null }
+/** A chat's keys as the server holds them (docs/encryption.md §4); the bytes in base64. */
+export interface ServerChatKeys {
+  suite: number | null; number: number; groupInfo: string | null;
+  steps: { number: number; commit: string | null }[];
+  welcome?: { number: number; welcome: string | null } | null;
+  people: { id: string; accountKey: string | null; retiredKeys: { publicKey: string }[]; devices: { id: string; publicKey: string; certificate: string; live: boolean; keyPackage?: string | null }[] }[];
+}
 /**
  * A picture or a file in a message. Fetch it at /api/attachments/{id}; a picture also has a small version at /api/attachments/{id}/thumb.
  * `removed`: the owner trimmed it; only a placeholder is shown, and it cannot be opened, saved or forwarded.
@@ -216,6 +225,15 @@ export interface Api {
   newBackup(body: { password: string; accountKey: string; wrappedKey: string; data: string; version: number }): Promise<Result<void>>;
   /** Linking by QR code (docs/encryption.md §5): a request to be given keys, open for `seconds`. */
   openLink(): Promise<Result<{ id: string; seconds: number }>>;
+  chatKeys(conversation: string, after: number): Promise<Result<ServerChatKeys>>;
+  /** 409 `step_taken`: another device's step got this number first. */
+  chatStep(conversation: string, number: number, step: { suite: number; commit: string | null; groupInfo: string; devices: string[]; welcome?: string; added?: string[] }): Promise<Result<void>>;
+  /** Publishes this device's key package (MLS). */
+  setKeyPackage(keyPackage: string): Promise<Result<void>>;
+  /** This person's own content keys for a chat, each sealed under their backup key. */
+  contentKeys(conversation: string): Promise<Result<{ keys: { number: number; sealed: string }[] }>>;
+  addContentKeys(body: { accountKey: string; keys: { conversation: string; number: number; sealed: string }[] }): Promise<Result<void>>;
+  sendSealed(conversation: string, clientId: string, sealed: { keyNumber: number; ciphertext: string; signature: string }, replyTo?: string): Promise<Result<ChatMessage>>;
   /** For the session that asked: the sealed keys, once; null while there are none. */
   takeLink(id: string): Promise<Result<{ sealed: string | null }>>;
   /** For the device that scanned: what the one asking is called. */
@@ -558,6 +576,12 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     startOverKeys: (body) => call('POST', '/api/keys/reset', body),
     newBackup: (body) => call('PUT', '/api/keys/backup', body),
     openLink: () => call('POST', '/api/keys/link'),
+    chatKeys: (conversation, after) => call('GET', `/api/keys/chats/${enc(conversation)}?after=${after}`),
+    chatStep: (conversation, number, step) => call('PUT', `/api/keys/chats/${enc(conversation)}/steps/${number}`, step),
+    setKeyPackage: (keyPackage) => call('PUT', '/api/keys/package', { keyPackage }),
+    contentKeys: (conversation) => call('GET', `/api/keys/content/${enc(conversation)}`),
+    addContentKeys: (body) => call('POST', '/api/keys/content', body),
+    sendSealed: (conversation, clientId, sealed, replyTo) => call('POST', `/api/conversations/${enc(conversation)}/messages`, { clientId, sealed, replyTo }),
     takeLink: (id) => call('GET', `/api/keys/link/${enc(id)}`),
     linkDevice: (id) => call('GET', `/api/keys/link/${enc(id)}/device`),
     answerLink: (id, sealed) => call('PUT', `/api/keys/link/${enc(id)}`, { sealed }),
