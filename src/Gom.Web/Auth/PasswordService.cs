@@ -39,6 +39,8 @@ public sealed class AuthOptions
 
     /// <summary>How long a password-reset link works.</summary>
     public int ResetHours { get; set; } = 24;
+    /// <summary>How long the link the server command prints for the owner works (ACC-32).</summary>
+    public int OwnerResetMinutes { get; set; } = 30;
 }
 
 /// <summary>Hashes and checks passwords with ASP.NET's PBKDF2 hasher, using the iteration count from configuration.</summary>
