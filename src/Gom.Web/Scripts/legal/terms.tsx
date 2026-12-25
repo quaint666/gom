@@ -3,7 +3,7 @@ import { useState } from 'preact/hooks';
 import type { Api, Failure } from '../api.js';
 import { limits } from '../limits.js';
 import { returnTo } from '../returnto.js';
-import { say } from '../say.js';
+import { say, keepLanguage } from '../say.js';
 import { privacy } from './privacywords.js';
 import { useBusy } from '../view/hooks.js';
 import * as icons from '../view/icons.js';
@@ -54,7 +54,7 @@ export function mountDeleteAccount(root: HTMLElement): void {
     <Document title={legal.removal.title}>
       <p class="lead">{legal.removal.intro}</p>
       <Sections of={legal.removal.sections} />
-      <p><a href="/privacy" data-policy-link="">{legal.removal.policy}</a></p>
+      <p><a href={keepLanguage('/privacy')} data-policy-link="">{legal.removal.policy}</a></p>
     </Document>
   ));
 }
@@ -90,7 +90,7 @@ function TermsGate({ api, done, signedOut }: { api: Api; done: () => void; signe
         <AcceptTicks terms={terms} transfer={transfer} setTerms={setTerms} setTransfer={setTransfer} />
         <button class="btn" type="submit" data-terms-accept="" disabled={busy || !terms || !transfer}>{legal.terms.accept}</button>
       </form>
-      <p><a href="/delete-account">{legal.terms.deleteInstead}</a></p>
+      <p><a href={keepLanguage('/delete-account')}>{legal.terms.deleteInstead}</a></p>
       <button class="btn secondary small" type="button" data-terms-signout="" onClick={() => void signOut()}>{say.common.signOut}</button>
     </dialog>
   );

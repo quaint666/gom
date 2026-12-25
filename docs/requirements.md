@@ -434,6 +434,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - PLT-36  `GET /api/client` MUST answer anyone with what a client without a page needs: the limits every page carries (PLT-26), from the same values; the server's release; the lowest app release served; the source address; the reactions; and the terms' version with the words asked at it, in both languages. It MUST hold nothing about any person. (H 2026-12-25)
 - PLT-37  The Android app MUST name its release on every request and socket. One older than the lowest served MUST be refused (`app_update_required`; a socket closed with 4426), except `GET /api/client` and signing out; a client that names none, or nothing readable, MUST be let through. (H 2026-12-25)
 - PLT-39  A page inside an Android app older than the lowest release served MUST show that screen in place of Gom. (H 2026-12-25)
+- PLT-40  The privacy, terms, help, what's new and account-deletion pages MUST take a language named in their address over the browser's, and links between them MUST keep it, so that the app shows them in the person's own. (H 2026-12-25)
 
 ## OPS — Running Gom
 

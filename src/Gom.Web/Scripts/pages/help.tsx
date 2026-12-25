@@ -10,7 +10,8 @@ export type HelpDevice = 'android' | 'iphone' | 'linux' | 'web';
 
 /** Which part comes first: the app's own, an Apple device's, a Linux computer's (where the desktop app is got), else the browser's (iPadOS says it is a Mac, but has a touch screen). */
 export function helpDevice(inApp: boolean, nav: Pick<Navigator, 'userAgent' | 'platform' | 'maxTouchPoints'> = navigator): HelpDevice {
-  if (inApp) return 'android';
+  // The app's web view may have no bridge: its user agent still names it, as the server reads it (ACC-8).
+  if (inApp || nav.userAgent.includes('GomAndroid')) return 'android';
   if (/iPhone|iPad|iPod/.test(nav.userAgent) || (nav.platform === 'MacIntel' && nav.maxTouchPoints > 1)) return 'iphone';
   return /Linux/.test(nav.userAgent) && !/Android/.test(nav.userAgent) ? 'linux' : 'web';
 }
