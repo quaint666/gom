@@ -303,8 +303,7 @@ describe('a group offered for another chat', () => {
     return { other, welcome: next?.welcome ?? null };
   }
 
-  // no requirement: a group's id is checked on every way into it; the group lines (not yet in the file) will say so
-  it('is not joined from its group information, and nothing is sealed into it', async () => {
+  it('E2E-72: is not joined from its group information, and nothing is sealed into it', async () => {
     const { server, alice, bob } = two();
     const a = session(server, alice);
     const { other } = await elsewhere(server, bob);
@@ -314,8 +313,7 @@ describe('a group offered for another chat', () => {
     expect(server.steps).toHaveLength(1);
   });
 
-  // no requirement: a group's id is checked on every way into it; the group lines (not yet in the file) will say so
-  it('is not joined by its welcome either', async () => {
+  it('E2E-72: is not joined by its welcome either', async () => {
     const { server, alice, bob } = two();
     const a = session(server, alice);
     await a.start();
