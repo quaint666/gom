@@ -19,6 +19,8 @@ public static class Frames
     /// <summary>"Your friend requests or friends changed" (someone asked, accepted, withdrew): ask for them again.</summary>
     public static byte[] AccountNoticesChanged() => Json(new { t = "notices" });
     public static byte[] FriendsChanged() => Json(new { t = "friends" });
+    /// <summary>To the owner: someone asked to join or wrote to them.</summary>
+    public static byte[] OwnerNews() => Json(new { t = "owner" });
     /// <summary>"This person has now read up to here": for the thread's "seen" line.</summary>
     public static byte[] Read(Guid conversation, Guid reader, long seq) => Json(new { t = "read", c = conversation, u = reader, seq });
     /// <summary>A member's device has the conversation up to here.</summary>

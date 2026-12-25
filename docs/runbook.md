@@ -1,4 +1,4 @@
-# Runbook: reports, illegal material, authority requests, breaches, data requests
+# Runbook: reports, illegal material, authority requests, breaches, data requests, the package signing key
 
 For the person who runs a Gom. Not legal advice: the law where you and your members live decides what you must do and by when.
 
@@ -54,3 +54,34 @@ Done by hand. Requests come through the form on the privacy page or in a chat wi
 3. Erasure (within 20 days where it applies): they can delete the account themselves (`/delete-account`). If they also want
    what they said removed, delete or blank their messages and files by hand, on a backup-tested copy of the statement first.
 4. Note the date of the request and of the answer.
+
+## Rotating the Linux package signing key
+
+When the key leaked, was lost, or is to be replaced. What it signs and where it lives: `docs/desktop.md`, "Updates through the
+system". The scripts publish **one** key (the first secret key in the file), so there is no period where the old and the new one
+both work: every computer that added the old one refuses updates until it adds the new one. **None of this has been tried as a
+rotation.**
+
+1. If it leaked: remove the `GOM_REPO_SIGNING_KEY` secret of the `repo-publish` environment first. Whoever has the old key can
+   sign what a computer will take only if they can also serve it from the repository's address.
+2. On a trusted computer, make the new key in a keyring of its own, with no passphrase (the scripts give none):
+
+   ```bash
+   export GNUPGHOME="$(mktemp -d)"
+   gpg --batch --passphrase '' --quick-generate-key 'Gom packages' rsa4096 sign never
+   gpg --batch --armor --export-secret-keys > "$GNUPGHOME/new.asc"
+   gpg --batch --list-keys --with-colons | awk -F: '$1 == "fpr" { print $10; exit }'   # note the fingerprint
+   ```
+
+3. Store it: `gh secret set GOM_REPO_SIGNING_KEY --env repo-publish < "$GNUPGHOME/new.asc"`. Back it up where the old one was
+   kept, then `rm -rf "$GNUPGHOME"` and `unset GNUPGHOME`.
+4. Publish: `gh workflow run repo`, and approve the run. It signs the newest three releases again and writes the new fingerprint
+   into `install.sh` and the install page.
+5. Check: `gom.asc` at the repository's address has the new fingerprint.
+6. Tell everyone who installed from the repository, with the new fingerprint, through Gom itself (not only the page a thief
+   could have changed):
+   - Debian, Ubuntu, Arch: run the install page's one line again. It fetches the new key and, on Arch, trusts it. On Arch, also
+     drop the old one: `sudo pacman-key --delete <old fingerprint>`.
+   - Fedora: remove the old key (`rpm -qa 'gpg-pubkey*'` lists them, `sudo rpm -e <name>`), then `sudo dnf clean all` and
+     `sudo dnf upgrade --refresh`, and accept the new key when asked, after comparing the fingerprint.
+

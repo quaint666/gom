@@ -53,7 +53,7 @@ public static class SignUpEndpoints
     }
 
     private static async Task<IResult> SignUp(SignUpRequest request, HttpContext http, GomDbContext db, PasswordService passwords, HashLimiter limiter,
-        SignInThrottle throttle, Push.PushQueue push, TimeProvider clock, IOptions<AuthOptions> options, ConnectionRegistry sockets, AuthLog log, CancellationToken ct)
+        SignInThrottle throttle, Push.PushQueue push, TimeProvider clock, IOptions<AuthOptions> options, ConnectionRegistry sockets, AuthLog log, LiveDelivery live, CancellationToken ct)
     {
         if (!await Open(db, ct)) return Error(StatusCodes.Status403Forbidden, "sign_up_closed");
 
@@ -111,6 +111,7 @@ public static class SignUpEndpoints
 
         SessionCookie.Set(http.Response, started.Token, started.Expires);
         push.Enqueue(new Push.PushJob(Guid.Empty, 0, user.Id, displayName, 0, 0, JoinRequest: true));
+        await live.OwnerNewsAsync(db);
         return Results.Ok(new { id = user.Id, gomId = user.GomId, displayName = user.DisplayName, standing = GomClaims.Pending });
     }
 

@@ -133,21 +133,23 @@ export function createTray(page: Page, chat: TrayContext) {
   /**
    * Makes a picked video smaller on this device, once, to fit the limit. When this device cannot, or the video is too long to fit, it
    * goes as it is if it is within the limit (the server keeps it as a video when it is an MP4, as a file when not); over the limit it
-   * fails here, before any upload.
+   * fails here, before any upload, saying which of the two it was.
    * False when it failed.
    */
   async function prepare(t: Thread, key: number): Promise<boolean> {
     const original = held(t, key)!.file!;
     change(t, key, { state: 'converting', progress: 0 });
-    let ready: PreparedVideo | null = null;
+    let ready: PreparedVideo | 'too_long' | null = null;
     try { ready = await deps.prepareVideo?.(original, progressOf(t, key), limits().videoBytes) ?? null; } catch { ready = null; }
+    const tooLong = ready === 'too_long';
+    if (ready === 'too_long') ready = null;
     let file = ready === null ? original : new File([ready.video], mp4Name(original.name), { type: 'video/mp4' });
     // Encoding can make a small video bigger: one that only fits as it was goes as it was.
     if (file.size > limits().videoBytes && original.size <= limits().videoBytes) file = original;
     const preview = ready?.poster ? await asDataUrl(ready.poster) : undefined;
     if (file.size > limits().videoBytes) {
       // A retry tries the device again.
-      change(t, key, { state: 'failed', error: { ok: false, status: 413, error: 'video_too_large' }, file: original, prepared: false, ...(preview === undefined ? {} : { preview }) });
+      change(t, key, { state: 'failed', error: { ok: false, status: 413, error: tooLong ? 'video_too_large' : 'video_cannot_shrink' }, file: original, prepared: false, ...(preview === undefined ? {} : { preview }) });
       return false;
     }
     change(t, key, { prepared: true, file, poster: ready?.poster ?? null, ...(preview === undefined ? {} : { preview }) });

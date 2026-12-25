@@ -16,7 +16,6 @@ public sealed class LiveDelivery(ConnectionRegistry registry, ILogger<LiveDelive
                 connection.TryEnqueue(frame);
     }
 
-    /// <summary>Tells these people's devices that their friend requests or friends changed.</summary>
     /// <summary>The cards about the person's own account changed: their open pages look again (each is shown only its own).</summary>
     public void AccountNoticesChanged(Guid person, Guid? except = null)
     {
@@ -25,6 +24,7 @@ public sealed class LiveDelivery(ConnectionRegistry registry, ILogger<LiveDelive
             connection.TryEnqueue(frame);
     }
 
+    /// <summary>Tells these people's devices that their friend requests or friends changed.</summary>
     public void FriendsChanged(IEnumerable<Guid> people)
     {
         var frame = Frames.FriendsChanged();
@@ -120,6 +120,24 @@ public sealed class LiveDelivery(ConnectionRegistry registry, ILogger<LiveDelive
         catch (Exception e)
         {
             logger.LogWarning(e, "pin notification failed; devices will see it the next time they look");
+        }
+    }
+
+    /// <summary>
+    /// Tells the owner's open pages that someone asked to join or wrote to them, with nothing of it: the page asks. After the commit;
+    /// a failure is only logged, as the push tells too.
+    /// </summary>
+    public async Task OwnerNewsAsync(GomDbContext db)
+    {
+        try
+        {
+            var frame = Frames.OwnerNews();
+            foreach (var owner in await db.Users.AsNoTracking().Where(u => u.IsOwner).Select(u => u.Id).ToListAsync())
+                foreach (var connection in registry.For(owner)) connection.TryEnqueue(frame);
+        }
+        catch (Exception e)
+        {
+            logger.LogWarning(e, "owner notification failed; the page will see it the next time it looks");
         }
     }
 

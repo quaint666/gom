@@ -1,6 +1,7 @@
 package io.github.quaint666.gom.calls
 
 import android.Manifest
+import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -350,19 +351,21 @@ class CallService : LifecycleService() {
     private fun person(peer: Peer): Person = Person.Builder().setName(peer.name).setImportant(true).build()
 
     /**
-     * Ringing: the name once unlocked; on the lock screen only what the person's notification level allows (decision 8), which is
-     * the server's title ("Gom" at "nothing").
+     * Ringing. The notification names nobody at the level "nothing" (the server's title, "Gom", stands in) or on a locked phone
+     * ([ringingName]). The call screen over the lock screen follows the level alone (decision 8).
      */
     private fun ringing(peer: Peer): Notification {
         val hidden = locked.value
+        val phoneLocked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
+        val name = ringingName(peer.name, hidden, phoneLocked, getString(R.string.call_voice))
         val public = NotificationCompat.Builder(this, CALLS).setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(hidden ?: getString(R.string.call_voice)).setContentText(getString(R.string.call_incoming)).build()
         return NotificationCompat.Builder(this, CALLS)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(getColor(R.color.gom))
-            .setContentTitle(peer.name)
+            .setContentTitle(name)
             .setContentText(getString(if (engine.view.value?.videoCall == true) R.string.call_incoming_video else R.string.call_incoming))
-            .setStyle(NotificationCompat.CallStyle.forIncomingCall(person(peer), pending(HANG_UP), screen(CallActivity.ANSWER)))
+            .setStyle(NotificationCompat.CallStyle.forIncomingCall(person(Peer(name)), pending(HANG_UP), screen(CallActivity.ANSWER)))
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setOngoing(true)

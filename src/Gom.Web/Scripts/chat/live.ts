@@ -64,8 +64,12 @@ export interface LiveHandlers {
   slow(conversation: string): void;
   /** The session ended: stop trying and go to sign-in. */
   ended(): void;
-  /** Another window took this one's place: stop trying (or two windows would take turns forever). */
+  /** Another window took this one's place while it was being looked at: stop trying (or two windows would take turns forever). */
   replaced(): void;
+  /** Whether nobody is looking at this page: displaced, it then comes back after a long wait instead of stopping. */
+  away?(): boolean;
+  /** Someone asked to join, or wrote to the owner (sent to the owner's pages only). */
+  owner?(): void;
   /** The version of the pages the server hands out, told on every connect (after a deploy, the first reconnect tells the new one). */
   version?(version: string): void;
   /** The server no longer works with this page's code (closed with 4426): stop trying, the page must reload. */
@@ -104,6 +108,8 @@ const realDeps: LiveDeps = {
 };
 
 const MAX_WAIT_MS = 30_000;
+/** How long a displaced page nobody is looking at waits: long enough that devices do not take turns at each other's places. */
+const DISPLACED_WAIT_MS = 5 * 60_000;
 /** The server sends "still here" every 25 s. This long with nothing at all means the line is dead even if the browser does not know it. */
 const SILENT_MS = 60_000;
 /** How often the page checks for that. */
@@ -150,6 +156,7 @@ export function createLive(url: string, handlers: LiveHandlers, deps: LiveDeps =
       else if (frame.t === 'conversations') handlers.conversations();
       else if (frame.t === 'friends') handlers.friends?.();
       else if (frame.t === 'notices') handlers.notices?.();
+      else if (frame.t === 'owner') handlers.owner?.();
       else if (frame.t === 'read' && typeof frame.c === 'string' && typeof frame.u === 'string' && typeof frame.seq === 'number') handlers.read(frame.c, frame.u, frame.seq);
       else if (frame.t === 'delivered' && typeof frame.c === 'string' && typeof frame.u === 'string' && typeof frame.seq === 'number') handlers.delivered?.(frame.c, frame.u, frame.seq);
       else if (frame.t === 'readMine' && typeof frame.c === 'string' && typeof frame.seq === 'number') handlers.readElsewhere?.(frame.c, frame.seq);
@@ -168,11 +175,12 @@ export function createLive(url: string, handlers: LiveHandlers, deps: LiveDeps =
       handlers.state(false);
       if (stopped) return;
       if (e.code === 4401) { stopped = true; handlers.ended(); return; }
-      if (e.code === 1008) { stopped = true; handlers.replaced(); return; }
+      const displaced = e.code === 1008;
+      if (displaced && handlers.away?.() !== true) { stopped = true; handlers.replaced(); return; }
       if (e.code === 4426) { stopped = true; handlers.tooOld?.(); return; }
       // Wait 1 s, 2 s, 4 s ... up to 30 s, with a random share taken off so devices do not all come back together.
-      const wait = Math.min(MAX_WAIT_MS, 1000 * 2 ** attempt) * (0.5 + deps.random() * 0.5);
-      attempt++;
+      const wait = displaced ? DISPLACED_WAIT_MS * (0.5 + deps.random() * 0.5) : Math.min(MAX_WAIT_MS, 1000 * 2 ** attempt) * (0.5 + deps.random() * 0.5);
+      if (!displaced) attempt++;
       timer = deps.timer.set(() => { timer = null; connect(); }, wait);
     };
   }

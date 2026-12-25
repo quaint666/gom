@@ -154,7 +154,7 @@ class MainActivity : ComponentActivity() {
         }
 
         setUp()
-        bridge = Bridge(origins.origin) { message, from -> onPage(message, from) }
+        bridge = Bridge(origins) { message, from -> onPage(message, from) }
         bridge.attach(web)
         Registration.listener = { fid -> bridge.send(ToPage.fid(fid)) }
 
@@ -189,6 +189,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         if (!origins.configured) return
         offline.resume()   // a screen that was showing tries again, from the first step
+        shares.sweep()   // a shared copy past its time does not wait for something to ask for it
         // What could stop calls ringing here, said once each (calls/Readiness.kt).
         Readiness.next(this)?.let { Readiness.show(this, it) }
     }

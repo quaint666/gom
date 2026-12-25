@@ -24,6 +24,7 @@ public static class PasswordPolicy
 
     public static PasswordProblem Check(string password, string gomId, bool twoStep)
     {
+        password = PasswordService.Composed(password);
         var length = Length(password);
         if (length < (twoStep ? MinLengthTwoStep : MinLength)) return PasswordProblem.TooShort;
         if (length > MaxLength) return PasswordProblem.TooLong;
