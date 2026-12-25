@@ -292,7 +292,7 @@ async function mountChats(into: HTMLElement, keysMissing?: () => void): Promise<
   }
   const { api: used, live } = encrypted;
   mountChat(into, used, go, {
-    ...deps, encrypted: true, live: (handlers) => deps.live(live(handlers)), keyNews: (heard) => { news = heard; },
+    ...deps, encrypted: true, live: (handlers) => deps.live(live(handlers)), keyNews: (heard) => { news = heard; }, ...(encrypted.safety === undefined ? {} : { safety: encrypted.safety }),
     report: (target) => void legal().then((l) => l.openReport(used, target)),
   });
 }

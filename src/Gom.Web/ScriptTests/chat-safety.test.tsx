@@ -1,0 +1,88 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Safety } from '../Scripts/e2e/safety.js';
+import { C1, chat, msg, startChat } from './chat-harness.js';
+import { flush, ok } from './helpers.js';
+
+const NUMBER = '11111 22222 33333 44444 55555 66666 77777 88888 99999 00000 12345 67890';
+const NEW = '99999 88888 77777 66666 55555 44444 33333 22222 11111 00000 54321 09876';
+
+/** The chat page over a made-up keeper of the other person's key. */
+function start(first: Partial<Safety> = {}) {
+  const root = document.createElement('div');
+  document.body.replaceChildren(root);
+  let now: Safety = { number: NUMBER, verified: false, waiting: null, ...first };
+  const safety = {
+    read: vi.fn(async () => ({ ...now })),
+    verify: vi.fn(async (_c: string, number: string | null) => { now = { ...now, verified: number !== null }; }),
+    approve: vi.fn(async (_c: string, number: string) => { now = { number, verified: false, waiting: null }; }),
+  };
+  const send = vi.fn(async (_c: string, clientId: string) => ok({ ...msg(2, 'mom', 'chào'), clientId }));
+  const page = startChat(root, { path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [msg(1, 'minh')] }, encrypted: true, safety, api: { send } });
+  return { root, safety, send, page };
+}
+
+const open = async (root: HTMLElement) => {
+  root.querySelector<HTMLButtonElement>('[data-info]')!.click(); await flush();
+  root.querySelector<HTMLButtonElement>('[data-group-row="safety"]')!.click(); await flush();
+};
+const shown = (root: HTMLElement, what: string) => root.querySelector(what)?.textContent?.replace(/\s+/g, ' ').trim();
+const type = async (root: HTMLElement, words: string) => {
+  const field = root.querySelector<HTMLTextAreaElement>('textarea[name="message"]')!;
+  field.value = words;
+  field.dispatchEvent(new Event('input', { bubbles: true }));
+  root.querySelector<HTMLFormElement>('form.composer')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  await flush();
+  return field;
+};
+
+beforeEach(() => { localStorage.clear(); vi.stubGlobal('matchMedia', () => ({ matches: true })); });
+
+describe('the safety number on the chat page', () => {
+  it('E2E-57: is shown in the chat’s information', async () => {
+    const { root } = start();
+    await flush();
+    await open(root);
+    expect(shown(root, '[data-safety-number]')).toBe(NUMBER);
+  });
+
+  it('E2E-57: says so while the other has no keys, and offers no mark', async () => {
+    const { root } = start({ number: null });
+    await flush();
+    await open(root);
+    expect(shown(root, '[data-safety]')).toContain('Minh chưa thiết lập mã hóa.');
+    expect(root.querySelector('[data-safety-verify]')).toBeNull();
+  });
+
+  it('E2E-58: marks the other verified for the number shown, and takes the mark away', async () => {
+    const { root, safety } = start();
+    await flush();
+    await open(root);
+    root.querySelector<HTMLButtonElement>('[data-safety-verify]')!.click(); await flush();
+    expect(safety.verify).toHaveBeenLastCalledWith(C1, NUMBER);
+    expect(shown(root, '[data-safety]')).toContain('Đã xác minh');
+    root.querySelector<HTMLButtonElement>('[data-safety-unverify]')!.click(); await flush();
+    expect(safety.verify).toHaveBeenLastCalledWith(C1, null);
+    expect(root.querySelector('[data-safety-verify]')).not.toBeNull();
+  });
+
+  it('E2E-59: a waiting key is said above the message field, with the new number; what is typed stays and is not sent', async () => {
+    const { root, send } = start({ verified: true, waiting: NEW });
+    await flush();
+    expect(shown(root, '[data-safety-waiting]')).toContain('Khóa mã hóa của Minh đã thay đổi.');
+    expect(shown(root, '[data-safety-waiting]')).toContain(NEW);
+    const field = await type(root, 'chào');
+    expect(send).not.toHaveBeenCalled();
+    expect(field.value).toBe('chào');
+  });
+
+  it('E2E-59: approving the new key lets what was typed be sent', async () => {
+    const { root, safety, send } = start({ verified: true, waiting: NEW });
+    await flush();
+    await type(root, 'chào');
+    root.querySelector<HTMLButtonElement>('[data-safety-approve]')!.click(); await flush();
+    expect(safety.approve).toHaveBeenCalledWith(C1, NEW);
+    expect(root.querySelector('[data-safety-waiting]')).toBeNull();
+    await type(root, 'chào');
+    expect(send).toHaveBeenCalledOnce();
+  });
+});

@@ -10,7 +10,8 @@ import { syncChat, Unanswered, type ChatStore, type Sync } from './chat.js';
 import { newPackage, type Package } from './mls.js';
 import { encryptionKey, givable, openKey, sealKey } from './handover.js';
 import { framed, messageKey, openMessage, sealMessage, type Content, type Header } from './envelope.js';
-import { approve, vouchedBy, type Person, type Pin } from './trust.js';
+import { safetyNumber, type Safety } from './safety.js';
+import { approve, look, vouchedBy, type Person, type Pin } from './trust.js';
 
 export type SessionApi = Pick<Api, 'chatKeys' | 'chatStep' | 'contentKeys' | 'addContentKeys' | 'setKeyPackage'
   | 'setEncryptionKey' | 'handKeys' | 'handovers'>;
@@ -151,6 +152,34 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
     }
   }
 
+  /** The other person of a chat as the server describes them now, with what this device has pinned of them; null: no answer. */
+  async function otherOf(chat: string): Promise<{ id: string; pin: Pin | undefined } | null> {
+    // No steps are wanted, only the people.
+    const read = await api.chatKeys(chat, 0x7fffffff);
+    if (!read.ok) return null;
+    people.set(chat, read.data.people);
+    const other = read.data.people.find((p) => p.id !== userId);
+    if (other === undefined) return null;
+    const seen = look(await store.pin(other.id), other.accountKey);
+    if (seen.pin !== undefined) await store.savePin(other.id, seen.pin);
+    // Seen here first, so the next catching up would find nothing new to say.
+    if (seen.change === 'changed') deps.changed?.(chat, [other.id]);
+    return { id: other.id, pin: seen.pin };
+  }
+
+  const numberWith = (id: string, key: string) => safetyNumber({ id: userId, key: toBase64(identity.accountPublic) }, { id, key });
+
+  async function safety(chat: string): Promise<Safety | null> {
+    const other = await otherOf(chat);
+    if (other === null) return null;
+    const { id, pin } = other;
+    return {
+      number: pin === undefined ? null : await numberWith(id, pin.key),
+      verified: pin?.verified === true,
+      waiting: pin?.waiting === undefined ? null : await numberWith(id, pin.waiting),
+    };
+  }
+
   /** Catches this device up with a chat, once at a time. */
   function sync(chat: string): Promise<Sync> {
     let now = running.get(chat);
@@ -260,9 +289,21 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
       return key === null ? null : toBase64(await messageKey(key, meta.sender, meta.clientId));
     },
 
-    async approve(person: string): Promise<void> {
-      const pin = await store.pin(person);
-      if (pin !== undefined) await store.savePin(person, approve(pin));
+    safety,
+
+    /** Marks the other verified, for the number the person compared; null takes the mark away (E2E-58). */
+    async verify(chat: string, number: string | null): Promise<void> {
+      const other = await otherOf(chat);
+      if (other?.pin === undefined) return;
+      const { id, pin } = other;
+      if (number === null) await store.savePin(id, { ...pin, verified: false });
+      else if (pin.waiting === undefined && await numberWith(id, pin.key) === number) await store.savePin(id, { ...pin, verified: true });
+    },
+
+    /** Takes a verified person's changed key, the one whose number was shown (E2E-59). */
+    async approve(chat: string, number: string): Promise<void> {
+      const other = await otherOf(chat);
+      if (other?.pin?.waiting !== undefined && await numberWith(other.id, other.pin.waiting) === number) await store.savePin(other.id, approve(other.pin));
     },
   };
 }

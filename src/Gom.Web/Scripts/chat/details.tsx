@@ -6,6 +6,7 @@ import { say } from '../say.js';
 import { clip, errorText, formatSize } from '../text.js';
 import { CLIP, clock, listTime, mergeMedia, playLength } from './model.js';
 import type { Page } from './page.js';
+import type { SafetyPart } from './safety.js';
 import type { Thread } from './store.js';
 
 /** Which list of the side panel an attachment is in: videos are with the pictures, as in a phone's gallery. */
@@ -26,6 +27,7 @@ export interface DetailsContext {
   /** What is inside the panel (`infopane.tsx`). */
   pane(c: Conversation): ComponentChildren;
   closeInfoPage(): void;
+  safety: Pick<SafetyPart, 'view' | 'label'>;
   back(): void;
   note(words: string): void;
 }
@@ -188,6 +190,8 @@ export function createDetails(page: Page, chat: DetailsContext) {
     pins: infoPins,
     media,
     disappear: disappearRow,
+    safety: (c: Conversation) => chat.safety.view(c),
+    safetyLabel: (c: Conversation) => chat.safety.label(c.id),
     peerLine,
     lists: mediaOf,
     load: loadMedia,

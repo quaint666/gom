@@ -838,6 +838,16 @@ export const vi = {
     reload: 'Tải lại',
     noPushService: 'Trình duyệt này không có dịch vụ thông báo đẩy, nên Gom không gửi thông báo đến đây được. Một số trình duyệt dựa trên Chromium (như Helium) đã bỏ dịch vụ này; Chrome, Edge và Firefox đều nhận được.',
   },
+  safety: {
+    title: 'Số an toàn',
+    verified: 'Đã xác minh',
+    note: (name: string) => `So số này với số trên máy của ${name}, khi gặp mặt hoặc qua cuộc gọi. Giống nhau thì đó đúng là khóa của hai người.`,
+    none: (name: string) => `${name} chưa thiết lập mã hóa.`,
+    verify: 'Đánh dấu đã xác minh',
+    unverify: 'Bỏ đánh dấu',
+    waiting: (name: string) => `Khóa mã hóa của ${name} đã thay đổi. So số mới rồi chấp nhận để nhắn tiếp.`,
+    approve: 'Chấp nhận khóa mới',
+  },
   chat: {
     cannotOpen: 'Không mở được tin này trên thiết bị này.',
     keyChanged: (name: string) => `Khóa mã hóa của ${name} đã thay đổi.`,

@@ -43,11 +43,14 @@ export interface InfoPaneContext {
   pins(c: Conversation): ComponentChildren;
   media(c: Conversation): ComponentChildren;
   disappear(c: Conversation): ComponentChildren;
+  safety(c: Conversation): ComponentChildren;
+  /** Null: nothing beside the row. Undefined: no row (encryption is off, or not one-to-one). */
+  safetyLabel(c: Conversation): string | null | undefined;
   /** Ends the group for everyone (the server first, then the list and the page). */
   disband(conversation: string): Promise<void>;
 }
 
-type Sub = 'members' | 'media' | 'disappear' | 'manage';
+type Sub = 'members' | 'media' | 'disappear' | 'safety' | 'manage';
 type Dialog =
   | { kind: 'rename'; draft: string }
   | { kind: 'add'; picked: Set<string>; query: string }
@@ -196,6 +199,7 @@ export function createInfoPane(ctx: InfoPaneContext) {
       {ctx.pins(c)}
       <ul class="nav gnav" data-group-rows="">
         {row('media', icons.image(), say.chat.mediaRow, null, () => { sub$.value = 'media'; })}
+        {ctx.safetyLabel(c) === undefined ? null : row('safety', icons.shield(), say.safety.title, ctx.safetyLabel(c)!, () => { sub$.value = 'safety'; })}
         {c.kind === 'announce' ? null : row('disappear', icons.clock(), say.chat.disappear, c.disappearSeconds == null ? say.chat.disappearOffChoice : say.chat.lasts(c.disappearSeconds), () => { sub$.value = 'disappear'; })}
         {c.kind === 'direct' && c.peer !== null && !c.peer.deleted ? <li><button class="danger" type="button" data-info-block="" onClick={() => ctx.block(c)}>
           <span class="lead-i">{icons.block()}</span><span class="t"><b>{say.common.block}</b></span><span class="chev">{icons.chevron()}</span></button></li> : null}
@@ -478,8 +482,8 @@ export function createInfoPane(ctx: InfoPaneContext) {
   const subHead = (label: string) => (
     <div class="gsub"><button class="ib" type="button" data-group-sub-back="" aria-label={say.common.back} onClick={() => { sub$.value = null; menuFor$.value = null; }}>{icons.back()}</button><b>{label}</b></div>
   );
-  const SUB_TITLES = { members: say.chat.membersHeading, media: say.chat.mediaRow, manage: say.chat.manageGroup, disappear: say.chat.disappear };
-  const subView = (c: Conversation, part: Sub) => part === 'members' ? membersView(c) : part === 'media' ? ctx.media(c) : part === 'manage' ? manageView(c) : ctx.disappear(c);
+  const SUB_TITLES = { members: say.chat.membersHeading, media: say.chat.mediaRow, manage: say.chat.manageGroup, disappear: say.chat.disappear, safety: say.safety.title };
+  const subView = (c: Conversation, part: Sub) => part === 'members' ? membersView(c) : part === 'media' ? ctx.media(c) : part === 'manage' ? manageView(c) : part === 'safety' ? ctx.safety(c) : ctx.disappear(c);
 
   const overlayViews = (c: Conversation) => (
     <>

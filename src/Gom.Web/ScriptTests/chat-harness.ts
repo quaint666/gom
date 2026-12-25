@@ -65,7 +65,7 @@ function takenOffAfterTheTest(mount: () => void): void {
 }
 
 /** Draws the chat page into `root` against a made-up server and surroundings, and hands back what a test can watch and drive. */
-export function startChat(root: HTMLElement, opts: { lastSeq?: Record<string, number>; outbox?: Harness['outbox']['items']; path?: string; chats?: Conversation[]; history?: Record<string, ChatMessage[]>; hasMore?: boolean; api?: Record<string, unknown>; pusher?: Pusher; prepareVideo?: ChatDeps['prepareVideo']; recordVoice?: ChatDeps['recordVoice']; drafts?: Map<string, string>; secondTab?: boolean; keyboardImages?: ChatDeps['keyboardImages']; shares?: ChatDeps['shares']; calls?: ChatDeps['calls']; viewing?: ChatDeps['viewing']; desktop?: ChatDeps['desktop']; report?: ChatDeps['report']; keysMissing?: ChatDeps['keysMissing']; encrypted?: boolean } = {}): Harness {
+export function startChat(root: HTMLElement, opts: { lastSeq?: Record<string, number>; outbox?: Harness['outbox']['items']; path?: string; chats?: Conversation[]; history?: Record<string, ChatMessage[]>; hasMore?: boolean; api?: Record<string, unknown>; pusher?: Pusher; prepareVideo?: ChatDeps['prepareVideo']; recordVoice?: ChatDeps['recordVoice']; drafts?: Map<string, string>; secondTab?: boolean; keyboardImages?: ChatDeps['keyboardImages']; shares?: ChatDeps['shares']; calls?: ChatDeps['calls']; viewing?: ChatDeps['viewing']; desktop?: ChatDeps['desktop']; report?: ChatDeps['report']; keysMissing?: ChatDeps['keysMissing']; encrypted?: boolean; safety?: ChatDeps['safety'] } = {}): Harness {
   const history = opts.history ?? {};
   later.ms = 0;
   const api = fakeApi({
@@ -134,6 +134,7 @@ export function startChat(root: HTMLElement, opts: { lastSeq?: Record<string, nu
     ...(opts.desktop ? { desktop: opts.desktop } : {}),
     ...(opts.report ? { report: opts.report } : {}),
     ...(opts.encrypted ? { encrypted: true } : {}),
+    ...(opts.safety ? { safety: opts.safety } : {}),
   };
   takenOffAfterTheTest(() => mountChat(root, api, go, deps));
   return { api, handlers: () => captured!, live, nav, go, visible, coarse, timers, outbox, notes, drafts, busy: () => busy() };
