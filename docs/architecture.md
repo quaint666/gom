@@ -173,6 +173,13 @@ What each part is for, and the file that shows it:
   new at each sign-in, its hash in `known_devices` (`DeviceCookie.cs`): its tries are counted apart, so a stranger cannot close
   the owner out. It signs nobody in. A new or reset password forgets all of the account's but the browser doing it. An ID that does not exist is counted and answered the same way. Hashing runs in a bounded
   number of slots (`HashLimiter.cs`).
+  The person signs out one device or all others in Settings (`AuthEndpoints.cs`): the sessions are marked as ended by
+  them (`sessions.ended_by_person`) and their encryption devices removed in one transaction. A later request with such a
+  cookie gets 401 `ended_by_you` with the account's id (`SessionAuthentication.cs`), and the page wipes that account's keys
+  before going on (`Scripts/api.ts`); the sign-in page asks `GET /api/me` for this, since a device sent there may have asked
+  nothing. Signing out, ending one's own session, deleting the account and withdrawing a request send
+  `Clear-Site-Data: "cache"` (`SessionCookie.Clear`); a browser may ignore it.
+  The owner who forgot the password runs `--owner-reset-link` on the server: a 30-minute reset link on the command's output.
   The secret of an invite or reset link comes after `#` (`/join/#…`), which a browser never sends; the page reads it there and
   sends it in a `Gom-Link` header, so no server or proxy log holds it. A link made before has it in the path until it expires.
   A two-step code is taken for its 30 seconds and one step either side (a phone's clock is rarely exact), and once only.
@@ -193,6 +200,8 @@ What each part is for, and the file that shows it:
   (`FriendNotices`: a `friends` frame to open pages and a push to every device, none when they blocked the asker) and the asker
   is told when it is accepted. Accepting also makes their one-to-one conversation, so each is in the other's list at once.
   Declining is quiet. Joining by an invite link and the owner's own sign-up are the only friendships made without an answer.
+  A block is one row, `(blocker, blocked)`. Someone who is not a friend is blocked by account id, only while the two share a
+  conversation (not the announcements), and the list of blocked people gives names and ids, never Gom IDs.
 - **Messages** (`Chat/MessageEndpoints.cs` sends, `MessageReading.cs` reads, `MessageActions.cs` changes). The send path is in section 5.1. History is paged by sequence number, not time.
   Search ignores capitals and accents through a trigram index on the messages (made by the `Initial` migration).
 - **Live delivery** (`Chat/Live/`). `SocketEndpoint` accepts the upgrade; `ConnectionRegistry` holds at most five sockets per
@@ -455,8 +464,10 @@ and in the app `PushService.kt` and `Notices.kt`.
 - The job goes on the queue after the commit; the sender works through it off the request path, one job at a time.
 - A friend request, or its acceptance, is a job of its own (no conversation): the person told hears it on every device, at their
   level ("nothing" names nobody), muted chats having nothing to do with it; a tap opens Contacts. The app asks `GET /api/push/notice?friend=request|accepted` for the words.
-- A member who muted the conversation is not told, except for a message that names them (`@name`), unless they blocked the
-  writer; `@all` never rings through a mute.
+- Nobody is told of a message by someone they blocked (their browsers and apps; the desktop app's page leaves it out
+  itself). The message stays in the group.
+- A member who muted the conversation is not told, except for a message that names them (`@name`); `@all` never rings
+  through a mute.
 - A device registered for FCM has its Web Push stopped for that session, so nothing arrives twice (`voice-calls.md`, 44).
 - A device whose push service says it is gone (404, 410) is forgotten. Any other failure is logged and that notification is
   lost. **Nothing is retried**, and a full queue drops the notification, never the send (section 7.15).

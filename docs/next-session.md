@@ -8,6 +8,10 @@ has seen yet. Claims are marked **[verified]** (seen in the code or real output)
 
 ## 1. Where things stand
 
+- **Account extras** (2026-12-24, ACC-30 to ACC-33, FRD-14 to FRD-16): sign out all other devices, `--owner-reset-link`,
+  `Clear-Site-Data` on sign-out, and blocking a group member who is not a friend. The command and the sign-out header were run
+  against a local server, Chromium dropping its cache without holding up sign-out (about 0.3 s, a small cache) **[verified]**.
+  **Not seen:** the new screens in a real browser or on a phone, and a large browser cache.
 - **Accounts were hardened** (2026-12-24, #628, #629 and the two pull requests after them): sessions replaced on a change, a
   backup code, two-step required of the owner, new-sign-in and account notices, a sign-in log, a previous two-step key, and link
   secrets after `#`. Why is in `docs/decisions.md`. **Not seen:** the new screens in a real browser or on a phone, the Android

@@ -34,7 +34,7 @@ export function RequestCard() {
       <p class="hint request-note">{say.friends.acceptNote(name)}</p>
       {k.asking ? (
         <div class="ask" role="group" aria-labelledby="request-q" data-request-ask="">
-          <p id="request-q"><b>{say.common.blockQ(name)}</b><br /><span class="hint">{say.common.blockNote(name)}</span></p>
+          <p id="request-q"><b>{say.common.blockQ(name)}</b><br /><span class="hint">{say.common.blockNote(name, false)}</span></p>
           <button class="btn small" type="button" data-request-block-yes="" onClick={() => void d.answer(p.gomId, () => api.block(p.gomId))}>{say.common.block}</button>
           <button class="btn secondary small" type="button" data-request-block-no="" onClick={() => { store.request.value = { ...k, asking: false }; }}>{say.common.no}</button>
         </div>) : (
