@@ -28,7 +28,7 @@ export type ErrorCode = (typeof SERVER_CODE_LIST)[number] | 'unauthorized' | 'fo
 
 const SERVER_CODES: ReadonlySet<string> = new Set<string>(SERVER_CODE_LIST);
 
-export interface Failure { ok: false; status: number; error: ErrorCode; retryAfter?: number;
+export interface Failure { ok: false; status: number; error: ErrorCode; retryAfter?: number; id?: string;
   /** Set when the person signed this device out from another one (ACC-31): whose session it was. */
   endedByYou?: string }
 export type Result<T> = { ok: true; data: T } | Failure;
@@ -704,8 +704,13 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
 
 async function failure(response: Response): Promise<Failure> {
   let code: string | undefined;
+  let id: unknown;
   let user: unknown;
-  try { ({ error: code, user } = (await response.json()) as { error?: string; user?: unknown }); } catch { /* no JSON body */ }
+  try {
+    const body = (await response.json()) as { error?: unknown; id?: unknown; user?: unknown };
+    code = body.error as string | undefined;
+    ({ id, user } = body);
+  } catch { /* no JSON body */ }
 
   const error: ErrorCode =
     code !== undefined && SERVER_CODES.has(code) ? (code as ErrorCode) :
@@ -716,7 +721,5 @@ async function failure(response: Response): Promise<Failure> {
   // To the pages it is "unauthorized" like any session that is over.
   if (response.status === 401 && code === 'ended_by_you' && typeof user === 'string') return { ok: false, status: 401, error, endedByYou: user };
   const retry = Number.parseInt(response.headers.get('Retry-After') ?? '', 10);
-  return Number.isFinite(retry)
-    ? { ok: false, status: response.status, error, retryAfter: retry }
-    : { ok: false, status: response.status, error };
+  return { ok: false, status: response.status, error, ...(Number.isFinite(retry) ? { retryAfter: retry } : {}), ...(typeof id === 'string' ? { id } : {}) };
 }

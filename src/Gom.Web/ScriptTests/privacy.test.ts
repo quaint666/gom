@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi as mock } from 'vitest';
 import { limits } from '../Scripts/limits.js';
 import { mountPrivacy } from '../Scripts/pages/privacy.js';
+import { privacyIn } from '../Scripts/legal/privacywords.js';
 import { en } from '../Scripts/strings/en.js';
-import { vi } from '../Scripts/strings/vi.js';
 import { fail, fill, flush, ok } from './helpers.js';
 
 let root: HTMLElement;
@@ -62,8 +62,8 @@ describe('the privacy policy', () => {
     expect(part('Ai thấy được').querySelector('[data-policy-proxy]')?.textContent).toBe('Mọi dữ liệu đi tới và đi từ Gom đều qua <b>Proxy Co</b>, và bên đó có thể đọc được.');
     expect(part('Lưu bao lâu và xóa thế nào').querySelector('[data-policy-backups]')?.textContent).toBe('Dữ liệu đã xóa có thể còn trong bản sao lưu tới 120 ngày.');
     expect(root.querySelector('[data-privacy] b b')).toBeNull();
-    expect(en.privacy.proxy('Proxy Co')).toBe('All traffic to and from Gom passes through Proxy Co, which can read it.');
-    expect(en.privacy.backups('120')).toBe('Deleted data can stay in backups for up to 120 days.');
+    expect(privacyIn.en.proxy('Proxy Co')).toBe('All traffic to and from Gom passes through Proxy Co, which can read it.');
+    expect(privacyIn.en.backups('120')).toBe('Deleted data can stay in backups for up to 120 days.');
   });
 
   it('OPS-7: says nothing of a proxy or of backup days when neither is configured', () => {
@@ -99,7 +99,7 @@ describe('the privacy policy', () => {
     expect([...root.querySelectorAll('section h2')].map((h) => h.textContent)).toEqual([
       'Gom lưu những gì', 'Ai thấy được', 'Dịch vụ bên ngoài', 'Giữ an toàn', 'Lưu bao lâu và xóa thế nào', 'Quyền của bạn', 'Khi chính sách thay đổi', 'Liên hệ',
     ]);
-    expect(root.querySelectorAll('section li').length).toBe(vi.privacy.sections(limits()).flatMap((s) => s.items).length);
+    expect(root.querySelectorAll('section li').length).toBe(privacyIn.vi.sections(limits()).flatMap((s) => s.items).length);
   });
 
   it('OPS-7: leads back to Settings when it was opened from there', () => {
@@ -123,12 +123,12 @@ describe('the privacy policy', () => {
     expect(root.querySelector('[data-privacy]')!.firstElementChild!.classList.contains('gate')).toBe(true);   // the gate across the very top
     expect(root.querySelector('[data-privacy]')!.children[1]).toBe(top);
     expect(root.querySelector('[data-contact]')!.compareDocumentPosition(foot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(en.privacy.home).toBe('Return to Gom');
+    expect(privacyIn.en.home).toBe('Return to Gom');
     expect(en.account.toHome).toBe('Return to Gom');
   });
 
   it('OPS-7: says the same number of things in English, part by part', () => {
-    expect(en.privacy.sections(limits()).map((s) => s.items.length)).toEqual(vi.privacy.sections(limits()).map((s) => s.items.length));
+    expect(privacyIn.en.sections(limits()).map((s) => s.items.length)).toEqual(privacyIn.vi.sections(limits()).map((s) => s.items.length));
   });
 });
 

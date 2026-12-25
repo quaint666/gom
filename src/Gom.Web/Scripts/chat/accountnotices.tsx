@@ -22,8 +22,7 @@ function Card({ page, notice, dismiss, ended }: CardProps) {
   const [shown, setShown] = useState(false);
   const [error, setError] = useState<Failure | null>(null);
   const [busy, setBusy] = useState(false);
-  const said = say.accountNotices[notice.kind];
-  const words = typeof said === 'function' ? said(notice.device) : said;
+  const words = wordsOf(notice);
 
   async function notMe(event: Event): Promise<void> {
     event.preventDefault();
@@ -56,15 +55,29 @@ function Card({ page, notice, dismiss, ended }: CardProps) {
   );
 }
 
-/** The cards about the person's own account at the top of the chat list (ACC-25, ACC-26, ACC-28). */
-export function createAccountNotices(page: Page, chat: { changePassword: () => void }) {
+/** What one notice says, in this page's language. */
+const wordsOf = (notice: AccountNotice): string => {
+  const said = say.accountNotices[notice.kind];
+  return typeof said === 'function' ? said(notice.device) : said;
+};
+
+/**
+ * The cards about the person's own account at the top of the chat list (ACC-25, ACC-26, ACC-28). `arrived` is told of each one
+ * that was not there at an earlier look.
+ */
+export function createAccountNotices(page: Page, chat: { changePassword: () => void; arrived?: (words: string) => void }) {
   const { api } = page;
   const notices$ = page.held<AccountNotice[]>([]);
+  /** The notices of the last look; null until the first, so opening the page announces nothing that was waiting. */
+  let seen: Set<string> | null = null;
 
   /** Looks again. A failure is ignored: the cards come with the next look. */
   async function refresh(): Promise<void> {
     const result = await api.accountNotices();
-    if (result.ok) notices$.value = result.data;
+    if (!result.ok) return;
+    for (const n of result.data) if (seen !== null && !seen.has(n.id)) chat.arrived?.(wordsOf(n));
+    seen = new Set(result.data.map((n) => n.id));
+    notices$.value = result.data;
   }
 
   const drop = (id: string) => { notices$.value = notices$.value.filter((n) => n.id !== id); };
