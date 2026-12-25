@@ -696,7 +696,7 @@ flowchart LR
   PostgreSQL 19; `images` builds the image, runs the bundle twice against a throwaway database, checks that the site refuses to
   start with no connection string, smoke-tests a page, sign-in and a WebSocket, checks that the version production runs keeps
   working on the new database (below), scans the image, and pushes it from `main` only; `android`
-  lints, unit-tests and builds both flavours' debug builds with no secrets; `core` lints, tests and builds the native app's core, on this machine and on an emulator; `mls` runs the MLS library's Rust tests, builds it for arm64 and x86_64,
+  lints, unit-tests and builds both flavours' debug builds with no secrets; `core` lints, tests and builds the native app's core, on this machine and on an emulator; `mls` runs the MLS library's Rust tests, builds it for arm64, 32-bit ARM and x86_64,
   runs its Kotlin tests on an emulator with 16 KB pages and checks the alignment; `shared` writes the shared Kotlin, then lints, tests
   and compiles it; `desktop` type-checks and tests the Linux app under a virtual
   display, builds its deb and rpm, installs each in clean Debian, Ubuntu and Fedora containers and the AUR package in Arch, and attaches them to a
