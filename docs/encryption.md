@@ -239,8 +239,11 @@ shows nobody verified. A start-over changes the backup key, so pins and marks be
 A message signed under a key that only the server says its sender had is shown as not checked (E2E-63). While a verified person's
 new key waits, a bar above the message field shows the number with it, and nothing is sent until it is accepted, which takes the mark
 away. A QR code for the number is not built.
-**Not built yet:** search
-on the device, and opening a message for its notification in the Android app.
+**Search (2026-12-25)** reads the history back 100 messages at a time, newest first, opens each on the device and matches it as the
+server's search does, stopping at 30 matches or when the field is closed. The server's search is not asked. A message that cannot be
+opened is found by nothing; nothing opened is kept. Going to a result uses the same jump as before, which reaches 2,000 messages
+back (MSG-29).
+**Not built yet:** opening a message for its notification in the Android app.
 
 ## 8. What changes
 

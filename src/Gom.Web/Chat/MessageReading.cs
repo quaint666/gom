@@ -25,7 +25,7 @@ public static class MessageReading
     // ---- search
 
     /// <summary>Most results one search returns; the newest come first.</summary>
-    private const int SearchLimit = 30;
+    public const int SearchLimit = 30;
 
     /// <summary>The most messages one jump back loads at once (what 40 pages of 50 reached before).</summary>
     private const int JumpMost = 2000;

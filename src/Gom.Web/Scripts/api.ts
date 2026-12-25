@@ -155,6 +155,8 @@ export interface CallInfo {
 }
 export interface CallLine { callerId: string; outcome: 'completed' | 'missed' | 'declined' | 'busy' | 'failed'; startedAt: string; seconds: number; video: boolean }
 export interface Notice { type: 'added' | 'removed' | 'left' | 'renamed' | 'filesTrimmed' | 'messagesTrimmed' | 'restyled' | 'call' | 'disappearing' | 'pictured'; target?: Sender | null; title?: string | null; before?: string | null; call?: CallLine | null; seconds?: number | null }
+/** What an on-device search has found, and how far back it has looked: the oldest message read; null: the whole chat. */
+export interface SearchSoFar { results: ChatMessage[]; reached: string | null }
 export interface ChatMessage { id: string; seq: number; conversationId: string; clientId: string; sender: Sender; body: string; createdAt: string; deleted?: boolean; removed?: boolean; reply?: Reply | null; reactions?: Reaction[] | null; editedAt?: string | null; attachments?: Attachment[] | null; notice?: Notice | null;
   /** Set when the message is one sticker (its code): then it has no words and no files. */
   sticker?: string | null;
@@ -368,7 +370,7 @@ export interface Api {
   conversations(): Promise<Result<Conversation[]>>;
   openDirect(gomId: string): Promise<Result<{ id: string }>>;
   /** The newest page, or the page before `before`; with `to` as well, everything from that message up to `before` in one page (a jump back). */
-  history(conversation: string, before?: number, to?: string): Promise<Result<{ messages: ChatMessage[]; hasMore: boolean; lastSeq: number }>>;
+  history(conversation: string, before?: number, to?: string, limit?: number): Promise<Result<{ messages: ChatMessage[]; hasMore: boolean; lastSeq: number }>>;
   recall(conversation: string, message: string): Promise<Result<void>>;
   /** Someone else's message: a group's leader, or the owner. */
   removeMessage(conversation: string, message: string): Promise<Result<void>>;
@@ -416,7 +418,8 @@ export interface Api {
   edit(conversation: string, message: string, body: string, mentions?: string[]): Promise<Result<void>>;
   react(conversation: string, message: string, emoji: string): Promise<Result<void>>;
   unreact(conversation: string, message: string): Promise<Result<void>>;
-  search(conversation: string, query: string): Promise<Result<{ results: ChatMessage[] }>>;
+  /** In an encrypted chat e2e.js searches on the device, handing on what it has as it goes; `progress` false: stop. */
+  search(conversation: string, query: string, progress?: (sofar: SearchSoFar) => boolean): Promise<Result<{ results: ChatMessage[]; reached?: string | null }>>;
   pins(conversation: string): Promise<Result<{ pins: ChatMessage[] }>>;
   pin(conversation: string, message: string): Promise<Result<void>>;
   unpin(conversation: string, message: string): Promise<Result<void>>;
@@ -690,7 +693,11 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     unblock: (userId) => call('DELETE', `/api/blocks/by-id/${enc(userId)}`),
     conversations: () => call('GET', '/api/conversations'),
     openDirect: (gomId) => call('POST', '/api/conversations/direct', { gomId }),
-    history: (conversation, before, to) => call('GET', `/api/conversations/${enc(conversation)}/messages${before === undefined ? '' : `?before=${before}`}${before === undefined || to === undefined ? '' : `&to=${enc(to)}`}`),
+    history: (conversation, before, to, limit) => {
+      const query = new URLSearchParams({ ...(before === undefined ? {} : { before: String(before) }), ...(before === undefined || to === undefined ? {} : { to }),
+        ...(limit === undefined ? {} : { limit: String(limit) }) }).toString();
+      return call('GET', `/api/conversations/${enc(conversation)}/messages${query === '' ? '' : `?${query}`}`);
+    },
     send: (conversation, clientId, body, replyTo, attachments, mentions, noMentions) => call('POST', `/api/conversations/${enc(conversation)}/messages`, { clientId, body, replyTo, ...(attachments && attachments.length > 0 ? { attachments } : {}), ...(mentions && mentions.length > 0 ? { mentions } : {}), ...(noMentions ? { noMentions } : {}) }),
     sendSticker: (conversation, clientId, sticker, replyTo) => call('POST', `/api/conversations/${enc(conversation)}/messages`, { clientId, sticker, replyTo }),
     createGroup: (title, members) => call('POST', '/api/conversations/group', { title, members }),

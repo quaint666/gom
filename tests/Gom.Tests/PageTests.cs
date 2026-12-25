@@ -148,6 +148,7 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
         Assert.Equal(3, l.GetProperty("gomIdMin").GetInt32());
         Assert.Equal(20, l.GetProperty("gomIdMax").GetInt32());
         Assert.Equal(100, l.GetProperty("searchChars").GetInt32());
+        Assert.Equal(30, l.GetProperty("searchResults").GetInt32());
         Assert.Equal(100, l.GetProperty("quoteChars").GetInt32());
         Assert.Equal(200, l.GetProperty("listPreviewChars").GetInt32());
         Assert.Equal(30, l.GetProperty("inviteDays").GetInt32());

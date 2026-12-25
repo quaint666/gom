@@ -3026,7 +3026,7 @@ describe('chat: searching a conversation', () => {
     await flush();
     await toggle();
     await ask('  phở ');
-    expect(search).toHaveBeenCalledWith(C1, 'phở');
+    expect(search).toHaveBeenCalledWith(C1, 'phở', expect.any(Function));
     const row = root.querySelector('[data-result="id1"]')!;
     expect(text(row)).toContain('Minh');
     expect(text(row)).toContain('Tối nay ăn phở');
@@ -3104,10 +3104,10 @@ describe('chat: searching a conversation', () => {
     expect(h.api.search).not.toHaveBeenCalled();
     waits[0]!.fn();
     await flush();
-    expect(h.api.search).toHaveBeenCalledWith(C1, 'phở');
+    expect(h.api.search).toHaveBeenCalledWith(C1, 'phở', expect.any(Function));
     expect(root.querySelector('[data-result="id1"]')).not.toBeNull();
     await ask('ă');
-    expect(h.api.search).toHaveBeenLastCalledWith(C1, 'ă');
+    expect(h.api.search).toHaveBeenLastCalledWith(C1, 'ă', expect.any(Function));
   });
 
   it('MSG-27: takes the results away when the field is emptied, and an answer still on its way is dropped', async () => {

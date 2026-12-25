@@ -26,6 +26,8 @@ export interface Limits {
   gomIdMax: number;
   /** Words searched for in one conversation. */
   searchChars: number;
+  /** The most messages one search finds (MSG-17). */
+  searchResults: number;
   /** How much of an answered message its quote keeps. */
   quoteChars: number;
   /** How much of the last message the conversation list keeps. */
