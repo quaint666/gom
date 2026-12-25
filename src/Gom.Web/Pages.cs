@@ -120,6 +120,7 @@ public static class Pages
         // A page inside an older Android app shows the update screen in place of Gom (PLT-39).
         minApp,
         reportNoteChars = Reports.NoteMaxChars,
+        reportBefore = Reports.Before,
         reportKeepDays = (reports ?? new ReportOptions()).KeepDays,
         contactChars = ContactEndpoints.MaxChars,
         contactReplyChars = ContactEndpoints.ReplyMaxChars,
