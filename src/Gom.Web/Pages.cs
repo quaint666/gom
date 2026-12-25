@@ -142,10 +142,10 @@ public static class Pages
     public static string Render(string shell, Page page, string limits, SiteOptions site, string appPackage) => shell
         .Replace("{page}", Escape(page.Name), StringComparison.Ordinal)
         .Replace("{limits}", Escape(limits), StringComparison.Ordinal)
-        .Replace("{operator}", Escape(site.Operator.Trim()), StringComparison.Ordinal)
+        .Replace("{operator}", Escape(site.OperatorName()), StringComparison.Ordinal)
         .Replace("{source}", Escape(site.Source()), StringComparison.Ordinal)
-        .Replace("{proxy}", Escape(site.Proxy.Trim()), StringComparison.Ordinal)
-        .Replace("{backupDays}", site.BackupKeepDays > 0 ? site.BackupKeepDays.ToString(CultureInfo.InvariantCulture) : "", StringComparison.Ordinal)
+        .Replace("{proxy}", Escape(site.ProxyName()), StringComparison.Ordinal)
+        .Replace("{backupDays}", site.BackupDays(), StringComparison.Ordinal)
         .Replace("{version}", Escape(Release), StringComparison.Ordinal)
         .Replace("{appPackage}", Escape(appPackage), StringComparison.Ordinal);
 
@@ -178,6 +178,13 @@ public sealed class SiteOptions
 
     /// <summary>The most days deleted data stays in this server's backups, said in the privacy policy. 0: the policy gives no number.</summary>
     public int BackupKeepDays { get; set; }
+
+    // What a page and GET /api/client both say (PLT-42), from here only.
+    public string OperatorName() => Operator.Trim();
+
+    public string ProxyName() => Proxy.Trim();
+
+    public string BackupDays() => BackupKeepDays > 0 ? BackupKeepDays.ToString(CultureInfo.InvariantCulture) : "";
 
     /// <summary>The address to show, or empty when there is none or it is not https.</summary>
     public string Source() => Uri.TryCreate(SourceUrl.Trim(), UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps ? u.AbsoluteUri : "";
