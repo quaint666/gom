@@ -19,7 +19,7 @@ namespace Gom.Web.Keys;
 public static class KeyEndpoints
 {
     internal const int KeyBytes = 32;
-    private const int CertificateBytes = 64, WrappedKeyBytes = 60, MinData = 28, MaxData = 1 << 20;
+    internal const int CertificateBytes = 64, WrappedKeyBytes = 60, MinData = 28, MaxData = 1 << 20;
 
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     public sealed record DeviceRequest(Guid Id, string? PublicKey, string? Certificate);

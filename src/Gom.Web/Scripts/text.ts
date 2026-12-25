@@ -42,6 +42,7 @@ export function errorText(failure: Failure): string {
     case 'keys_exist': return say.errors.keysExist;
     case 'no_keys': return say.errors.noKeys;
     case 'keys_changed': return say.errors.keysChanged;
+    case 'keys_behind': return say.errors.keysBehind;
     case 'device_removed': return say.errors.deviceRemoved;
     case 'backup_changed': return say.errors.backupChanged;
     case 'link_gone': return say.errors.linkGone;

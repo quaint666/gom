@@ -13,7 +13,7 @@ namespace Gom.Web.Keys;
 public static class PinEndpoints
 {
     /// <summary>A nonce and a tag with something between them, and room for the earlier keys of many start-overs.</summary>
-    private const int MinSealed = 29, MaxSealed = 4096;
+    internal const int MinSealed = 29, MaxSealed = 4096;
 
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     public sealed record KeepRequest(string? AccountKey, string? Sealed);
@@ -45,8 +45,8 @@ public static class PinEndpoints
         var held = await db.AccountKeys.Where(k => k.UserId == me).Select(k => new { k.PublicKey, k.Generation }).SingleOrDefaultAsync(ct);
         if (held is null || !held.PublicKey.SequenceEqual(account)) return Error(StatusCodes.Status409Conflict, "keys_changed");
         if (await KeyEndpoints.MyDevice(db, me, session, ct) is null) return Error(StatusCodes.Status409Conflict, "no_keys");
-        // Only about somebody the person has a one-to-one chat with: that is all there is to pin.
-        if (about == me || !await db.Conversations.AnyAsync(c => c.Kind == ConversationKind.Direct
+        // Only about somebody the person has a one-to-one chat with, and themselves (their own earlier keys, E2E-68).
+        if (about != me && !await db.Conversations.AnyAsync(c => c.Kind == ConversationKind.Direct
                 && db.Members.Any(m => m.ConversationId == c.Id && m.UserId == me) && db.Members.Any(m => m.ConversationId == c.Id && m.UserId == about), ct))
             return Results.NotFound();
         await db.Database.ExecuteSqlAsync($"INSERT INTO kept_pins (user_id, generation, about_id, sealed) VALUES ({me}, {held.Generation}, {about}, {box}) ON CONFLICT (user_id, generation, about_id) DO UPDATE SET sealed = EXCLUDED.sealed", ct);

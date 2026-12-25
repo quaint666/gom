@@ -50,10 +50,11 @@ public static class NewSession
     /// <summary>
     /// Makes a change to how the signed-in person signs in (<paramref name="change"/>, in one transaction with the rest): whoever
     /// else is signed in as them is signed out, and this device stays, under a new token. The person is told (ACC-28), the devices
-    /// being signed out too. False when this session was ended meanwhile: nothing is changed.
+    /// being signed out too. Null when done. When this session was ended meanwhile, or <paramref name="change"/> refuses, that answer
+    /// is given and nothing is changed.
     /// </summary>
-    internal static async Task<bool> ChangeSignIn(HttpContext http, GomDbContext db, ConnectionRegistry sockets, AuthLog log, AccountNotices notices,
-        DateTimeOffset now, AccountEvent what, Func<Task> change, CancellationToken ct)
+    internal static async Task<IResult?> ChangeSignIn(HttpContext http, GomDbContext db, ConnectionRegistry sockets, AuthLog log, AccountNotices notices,
+        DateTimeOffset now, AccountEvent what, Func<Task<IResult?>> change, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
         var here = GomClaims.Session(http.User);
@@ -64,8 +65,8 @@ public static class NewSession
         // ended this session, and then nothing of this one is written.
         await Locks.Person(db, me, ct);
         var kept = await db.Sessions.Where(s => s.Id == here && s.RevokedAt == null).ExecuteUpdateAsync(s => s.SetProperty(x => x.TokenHash, issued.Hash), ct);
-        if (kept == 0) return false;
-        await change();
+        if (kept == 0) return Results.Unauthorized();
+        if (await change() is { } refused) return refused;
         var ended = await db.Sessions.Where(s => s.UserId == me && s.Id != here && s.RevokedAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, now), ct);
         var expires = await db.Sessions.Where(s => s.Id == here).Select(s => s.ExpiresAt).SingleAsync(ct);
@@ -76,6 +77,6 @@ public static class NewSession
         sockets.CloseUser(me, here);
         if (ended > 0) log.Write("session_ended", "sign_in_changed", me);
         SessionCookie.Set(http.Response, issued.Token, expires);
-        return true;
+        return null;
     }
 }

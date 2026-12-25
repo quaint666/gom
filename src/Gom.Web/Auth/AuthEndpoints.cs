@@ -217,19 +217,29 @@ public static class AuthEndpoints
             await Locks.Person(db, me, ct);
             // Ended meanwhile (another device did the same): it ends nobody.
             if (!await db.Sessions.AnyAsync(s => s.Id == current && s.RevokedAt == null, ct)) return Results.Unauthorized();
-            others = await db.Sessions.Where(s => s.UserId == me && s.Id != current && s.RevokedAt == null && s.ExpiresAt > now).Select(s => s.Id).ToListAsync(ct);
-            // Also those a password change, a reset or time had ended: a lost device's next call is still told to wipe.
-            await db.Sessions.Where(s => s.UserId == me && s.Id != current && !s.EndedByPerson)
-                .ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, x => x.RevokedAt ?? now).SetProperty(x => x.EndedByPerson, true), ct);
-            // By person, not by session: a device outlives the session it was last on. A replaced one is left as it is (E2E-25).
-            var keep = request.Device ?? Guid.Empty;
-            await db.Devices.Where(d => d.UserId == me && d.RemovedAt == null && d.RetiredAt == null && d.SessionId != current && d.Id != keep)
-                .ExecuteUpdateAsync(s => s.SetProperty(d => d.RemovedAt, (DateTimeOffset?)now), ct);
+            others = await SignOutOthers(db, me, current, request.Device, now, ct);
             await tx.CommitAsync(ct);
         }
         foreach (var session in others) sockets.CloseSession(session);
         if (others.Count > 0) log.Write("session_ended", "ended_others", me);
         return Results.Ok(new { ended = others.Count });
+    }
+
+    /// <summary>
+    /// Ends every session of the person but <paramref name="current"/> as ended by them, and removes their other encryption devices;
+    /// gives the sessions that were still live. Run inside the caller's transaction, under the person's lock.
+    /// </summary>
+    internal static async Task<List<Guid>> SignOutOthers(GomDbContext db, Guid me, Guid current, Guid? keepDevice, DateTimeOffset now, CancellationToken ct)
+    {
+        var others = await db.Sessions.Where(s => s.UserId == me && s.Id != current && s.RevokedAt == null && s.ExpiresAt > now).Select(s => s.Id).ToListAsync(ct);
+        // Also those a password change, a reset or time had ended: a lost device's next call is still told to wipe.
+        await db.Sessions.Where(s => s.UserId == me && s.Id != current && !s.EndedByPerson)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, x => x.RevokedAt ?? now).SetProperty(x => x.EndedByPerson, true), ct);
+        // By person, not by session: a device outlives the session it was last on. A replaced one is left as it is (E2E-25).
+        var keep = keepDevice ?? Guid.Empty;
+        await db.Devices.Where(d => d.UserId == me && d.RemovedAt == null && d.RetiredAt == null && d.SessionId != current && d.Id != keep)
+            .ExecuteUpdateAsync(s => s.SetProperty(d => d.RemovedAt, (DateTimeOffset?)now), ct);
+        return others;
     }
 
     // Ending another device needs the password, so a session left open or stolen cannot throw the person out of the rest. Ending the

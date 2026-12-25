@@ -17,7 +17,8 @@ namespace Gom.Web.Keys;
 /// </summary>
 public static class ChatKeyEndpoints
 {
-    private const int MaxCommit = 1 << 18, MaxWelcome = 1 << 18, MaxPackage = 1 << 14, MaxGroupInfo = 1 << 18, MaxDevices = 64, MaxSteps = 200, MaxSuite = 0xffff;
+    internal const int MaxPackage = 1 << 14;
+    private const int MaxCommit = 1 << 18, MaxWelcome = 1 << 18, MaxGroupInfo = 1 << 18, MaxDevices = 64, MaxSteps = 200, MaxSuite = 0xffff;
 
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     public sealed record StepRequest(int Suite, string? Commit, string? GroupInfo, Guid[]? Devices, string? Welcome = null, Guid[]? Added = null, Guid[]? Unusable = null);

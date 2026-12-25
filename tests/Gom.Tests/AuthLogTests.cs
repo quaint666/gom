@@ -96,6 +96,29 @@ public class AuthLogTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    public async Task Replacing_the_keys_is_written_with_the_new_password_it_brought()
+    {
+        var (user, cookie) = await app.Member();
+        static string B64(int length) => Convert.ToBase64String(new byte[length]);
+
+        using var factory = app.Factory.WithWebHostBuilder(b => b.UseSetting("Encryption:Enabled", "true"));
+        var capture = new Capture();
+        using var logged = factory.WithWebHostBuilder(b => b.ConfigureLogging(l => l.AddProvider(capture)));
+        using var client = logged.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false, BaseAddress = new Uri(AppFixture.Origin) });
+        await Do(client, Put, "/api/keys", new { accountKey = B64(32), wrappedKey = B64(60), data = B64(40), device = new { id = Guid.NewGuid(), publicKey = B64(32), certificate = B64(64) } }, cookie);
+        await Do(client, Post, "/api/keys/replace", new
+        {
+            password = AppFixture.Password, newPassword = NewPassword, replaces = B64(32), accountKey = B64(32), wrappedKey = B64(60), data = B64(40),
+            encryptionKey = B64(32), encryptionCertificate = B64(64), device = new { id = Guid.NewGuid(), publicKey = B64(32), certificate = B64(64), keyPackage = B64(9) },
+            keys = Array.Empty<object>(), unreadable = Array.Empty<object>(), pins = Array.Empty<object>(),
+        }, cookie);
+
+        Assert.Contains($"keys_replaced ok account={user.Id} factor=password at={At}", capture.Lines);
+        Assert.Contains($"password_changed ok account={user.Id} factor=password at={At}", capture.Lines);
+        Assert.DoesNotContain(capture.Lines, l => l.Contains(NewPassword, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task A_wrong_password_asked_again_in_Settings_is_written()
     {
         var (user, cookie) = await app.Member();
