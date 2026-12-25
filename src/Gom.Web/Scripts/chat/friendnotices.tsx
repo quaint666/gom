@@ -6,6 +6,8 @@ export interface FriendNoticesContext {
   /** Opens the one-to-one chat with this friend. */
   writeTo(gomId: string): Promise<void>;
   openFriends(): void;
+  /** Someone asked who had not at an earlier look, however this page heard of it. */
+  asked?: (name: string) => void;
 }
 
 /** Friend requests: the number on the contacts icon, and the notice that someone asked or became a friend. */
@@ -37,6 +39,7 @@ export function createFriendNotices(page: Page, chat: FriendNoticesContext) {
     const was = waiting$.value, wasFriends = friendIds$.value;
     waiting$.value = new Map(result.data.incoming.map((p) => [p.gomId, p.displayName]));
     friendIds$.value = new Set(result.data.friends.map((p) => p.gomId));
+    if (was !== null) for (const p of result.data.incoming) if (!was.has(p.gomId)) chat.asked?.(p.displayName);
     if (tell && was !== null && wasFriends !== null) {
       const asker = result.data.incoming.filter((p) => !was.has(p.gomId)).at(-1);
       const friend = result.data.friends.find((p) => !wasFriends.has(p.gomId));

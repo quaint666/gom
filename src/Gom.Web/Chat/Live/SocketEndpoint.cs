@@ -77,6 +77,7 @@ public static class SocketEndpoint
         try
         {
             connection.TryEnqueue(Frames.Ready(version));
+            if (connection.TakesCalls) await CallRinging.TellIfRinging(connection, scopes, clock, http.RequestAborted);
             await ReceiveLoop(socket, connection, scopes, o, new SyncBucket(clock, o.SyncBurst, o.SyncPerSecond), new SyncBucket(clock, o.TypingBurst, o.TypingPerSecond), live, http.RequestAborted);
         }
         catch (WebSocketException) { lost = "line lost, no close frame"; }

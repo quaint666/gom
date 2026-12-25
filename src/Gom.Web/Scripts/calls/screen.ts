@@ -224,8 +224,9 @@ export function createCallScreenShare(deps: ScreenDeps): CallScreenShare {
     },
     stop,
     forgetNothing() {
-      if (!nothingShared) return;
+      if (!nothingShared && problem === null) return;
       nothingShared = false;
+      problem = null;
       deps.changed();
     },
     peerScreen(on) {

@@ -16,10 +16,10 @@ export function PrivacyPart() {
     if (result.ok) setStatus(say.settings.saved); else { store.receipts.value = !enabled; store.error.value = result; }
   }
 
-  async function unblock(gomId: string): Promise<void> {
-    const result = await api.unblock(gomId);
+  async function unblock(id: string): Promise<void> {
+    const result = await api.unblock(id);
     if (!result.ok) { if (result.error === 'unauthorized') { signIn(); return; } store.error.value = result; return; }
-    store.blocked.value = blocked.filter((p) => p.gomId !== gomId);
+    store.blocked.value = blocked.filter((p) => p.id !== id);
   }
 
   return (
@@ -34,9 +34,9 @@ export function PrivacyPart() {
       <h2 class="section">{say.settings.blocked}</h2>
       {blocked.length === 0 ? <p class="hint" data-blocked-none="">{say.settings.blockedNone}</p> : (
         <ul class="list">{blocked.map((p) => (
-          <li key={p.gomId} class="li" data-blocked={p.gomId}><Avatar name={p.displayName} picture={p.avatar} />
-            <div class="t"><b>{p.displayName}</b><small>@{p.gomId}</small></div>
-            <button class="btn secondary small" type="button" onClick={() => void unblock(p.gomId)}>{say.friends.unblock}</button></li>
+          <li key={p.id} class="li" data-blocked={p.id}><Avatar name={p.displayName} />
+            <div class="t"><b>{p.displayName}</b></div>
+            <button class="btn secondary small" type="button" onClick={() => void unblock(p.id)}>{say.friends.unblock}</button></li>
         ))}</ul>)}
       <p class="hint">{say.settings.blockedNote}</p>
     </>

@@ -120,8 +120,8 @@ export function MenuColumn() {
                   <li key={p.gomId} class="li" data-outgoing={p.gomId}><Who p={p} extra={` · ${formatTime(p.createdAt)}`} />
                     <SmallButton label={say.friends.withdraw} attr="cancel" run={() => void d.act(p.gomId, () => api.withdrawFriend(p.gomId))} /></li>))}</Folded>
                 <Folded title={say.friends.blocked} mark="blocked">{store.blocked.value.map((p) => (
-                  <li key={p.gomId} class="li" data-blocked={p.gomId}><Who p={p} />
-                    <SmallButton label={say.friends.unblock} attr="unblock" run={() => void d.act(p.gomId, () => api.unblock(p.gomId))} /></li>))}</Folded>
+                  <li key={p.id} class="li" data-blocked={p.id}><div class="t"><b>{p.displayName}</b></div>
+                    <SmallButton label={say.friends.unblock} attr="unblock" run={() => void d.act(p.id, () => api.unblock(p.id))} /></li>))}</Folded>
               </>) : null}
           </>)}
       </div>
