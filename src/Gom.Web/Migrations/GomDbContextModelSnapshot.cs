@@ -979,6 +979,37 @@ namespace Gom.Web.Migrations
                     b.ToTable("join_requests", (string)null);
                 });
 
+            modelBuilder.Entity("Gom.Web.Data.KeptPin", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<int>("Generation")
+                        .HasColumnType("integer")
+                        .HasColumnName("generation");
+
+                    b.Property<Guid>("AboutId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("about_id");
+
+                    b.Property<byte[]>("Sealed")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("sealed");
+
+                    b.HasKey("UserId", "Generation", "AboutId")
+                        .HasName("pk_kept_pins");
+
+                    b.HasIndex("AboutId")
+                        .HasDatabaseName("ix_kept_pins_about_id");
+
+                    b.ToTable("kept_pins", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_kept_pins_sizes", "length(sealed) BETWEEN 29 AND 4096");
+                        });
+                });
+
             modelBuilder.Entity("Gom.Web.Data.KeyBackup", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -2322,6 +2353,23 @@ namespace Gom.Web.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_join_requests_user_id");
+                });
+
+            modelBuilder.Entity("Gom.Web.Data.KeptPin", b =>
+                {
+                    b.HasOne("Gom.Web.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("AboutId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_kept_pins_about_id");
+
+                    b.HasOne("Gom.Web.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_kept_pins_user_id");
                 });
 
             modelBuilder.Entity("Gom.Web.Data.KeyBackup", b =>

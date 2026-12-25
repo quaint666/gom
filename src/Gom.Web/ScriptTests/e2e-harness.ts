@@ -24,6 +24,9 @@ export class Server implements ChatServer {
   handed: { to: string; from: string; device: string; number: number; sealed: string; signature: string }[] = [];
   backups = new Map<string, Owner['backup']>();
 
+  /** What each person's devices keep about others' keys, sealed, as the server stores it. */
+  pins = new Map<string, Map<string, string>>();
+
   private lacks(person: string): number[] {
     const has = new Set([...this.backups.get(person)?.get(CHAT)?.map((r) => r.number) ?? [], ...this.handed.filter((h) => h.to === person).map((h) => h.number)]);
     return this.steps.map((s) => s.number).filter((n) => !has.has(n));
@@ -112,6 +115,12 @@ export function sessionApi(server: Server, backup: Map<string, { number: number;
       return { ok: true, data: undefined };
     },
     handovers: async () => ({ ok: true, data: { keys: server.handed.filter((h) => h.to === holds.person) } }),
+    keptPins: async () => ({ ok: true, data: { pins: [...server.pins.get(holds.person ?? '') ?? []].map(([about, sealed]) => ({ about, sealed })) } }),
+    keepPin: async (about, { sealed }) => {
+      const mine = server.pins.get(holds.person!) ?? new Map<string, string>();
+      server.pins.set(holds.person!, mine.set(about, sealed));
+      return { ok: true, data: undefined };
+    },
   };
 }
 

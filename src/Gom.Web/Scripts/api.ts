@@ -246,6 +246,9 @@ export interface Api {
   /** Earlier content keys of a chat, sealed to the other person (E2E-56). */
   handKeys(conversation: string, body: { to: string; accountKey: string; keys: { number: number; sealed: string; signature: string }[] }): Promise<Result<void>>;
   handovers(conversation: string): Promise<Result<{ keys: { from: string; device: string; number: number; sealed: string; signature: string }[] }>>;
+  /** What the person's devices keep about others' keys, each row sealed under the backup key (E2E-60). */
+  keptPins(): Promise<Result<{ pins: { about: string; sealed: string }[] }>>;
+  keepPin(about: string, body: { accountKey: string; sealed: string }): Promise<Result<void>>;
   sendSealed(conversation: string, clientId: string, sealed: { keyNumber: number; ciphertext: string; signature: string }, replyTo?: string): Promise<Result<ChatMessage>>;
   /** For the session that asked: the sealed keys, once; null while there are none. */
   takeLink(id: string): Promise<Result<{ sealed: string | null }>>;
@@ -597,6 +600,8 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     setEncryptionKey: (body) => call('PUT', '/api/keys/encryption', body),
     handKeys: (conversation, body) => call('POST', `/api/keys/handover/${enc(conversation)}`, body),
     handovers: (conversation) => call('GET', `/api/keys/handover/${enc(conversation)}`),
+    keptPins: () => call('GET', '/api/keys/pins'),
+    keepPin: (about, body) => call('PUT', `/api/keys/pins/${enc(about)}`, body),
     sendSealed: (conversation, clientId, sealed, replyTo) => call('POST', `/api/conversations/${enc(conversation)}/messages`, { clientId, sealed, replyTo }),
     takeLink: (id) => call('GET', `/api/keys/link/${enc(id)}`),
     linkDevice: (id) => call('GET', `/api/keys/link/${enc(id)}/device`),

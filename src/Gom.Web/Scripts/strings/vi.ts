@@ -851,6 +851,7 @@ export const vi = {
   chat: {
     cannotOpen: 'Không mở được tin này trên thiết bị này.',
     keyChanged: (name: string) => `Khóa mã hóa của ${name} đã thay đổi.`,
+    unchecked: 'Chưa kiểm tra được người gửi',
     keysGiven: (name: string) => `Đã chuyển cho ${name} khóa của các tin nhắn trước.`,
     // the list
     noMessagesYet: 'Chưa có tin nhắn',

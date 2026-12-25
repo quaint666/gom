@@ -255,6 +255,7 @@ export function createMessages(page: Page, chat: MessagesContext) {
                   {m.sticker ? stickerOf(m, m.sticker) : null}
                   {attachmentsOf(m)}
                   {m.body === '' ? null : <span class="txt">{words(m.body, m)}</span>}
+                  {m.unchecked ? <span class="unchecked" data-unchecked="">{say.chat.unchecked}</span> : null}
                 </>)}
               {showTime ? (
                 <span class="ts">{m.editedAt && !m.deleted ? <span class="edited">{say.chat.edited}</span> : null}{sending ? <span class="sending" role="img" aria-label={m.state === 'sending' ? say.chat.sending : say.chat.waiting}>{icons.clock()}</span> : clock(m.createdAt)}{tick === null ? null : <> <span class={`tick t-${tick}`} role="img" aria-label={tick === 'delivered' ? say.chat.delivered : say.chat.sent}>{tick === 'sent' ? icons.check() : icons.checks()}</span></>}</span>

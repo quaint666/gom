@@ -10,13 +10,16 @@ import { syncChat, Unanswered, type ChatStore, type Sync } from './chat.js';
 import { newPackage, type Package } from './mls.js';
 import { encryptionKey, givable, openKey, sealKey } from './handover.js';
 import { framed, messageKey, openMessage, sealMessage, type Content, type Header } from './envelope.js';
+import { createPins } from './pins.js';
 import { safetyNumber, type Safety } from './safety.js';
 import { approve, look, vouchedBy, type Person, type Pin } from './trust.js';
 
 export type SessionApi = Pick<Api, 'chatKeys' | 'chatStep' | 'contentKeys' | 'addContentKeys' | 'setKeyPackage'
-  | 'setEncryptionKey' | 'handKeys' | 'handovers'>;
+  | 'setEncryptionKey' | 'handKeys' | 'handovers' | 'keptPins' | 'keepPin'>;
 /** What the signature covers that travels readably. */
 export interface Meta { sender: string; clientId: string }
+/** A message opened; `unchecked`: its sender is vouched for by the server alone (E2E-63). */
+export type Opened = Content & { unchecked?: true };
 export type Sealing =
   | { ok: true; sealed: { keyNumber: number; ciphertext: string; signature: string } }
   | { ok: false; why: 'blocked' | 'refused' };
@@ -39,6 +42,7 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
   };
   /** Each chat's people as last read, to check a message's sender against. */
   const people = new Map<string, Person[]>();
+  const pins = createPins({ api, identity, userId, box });
   const running = new Map<string, Promise<Sync>>();
   const asked = new Map<string, Promise<void>>();
 
@@ -66,8 +70,8 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
       if (await box.get(contentName(chat, number)) === undefined) await box.put(contentName(chat, number), { key, saved: false } satisfies Kept);
       await save(chat, number);
     },
-    pin: (person) => box.get<Pin>(`pin:${person}`),
-    savePin: (person, pin) => box.put(`pin:${person}`, pin),
+    pin: (person) => pins.pin(person),
+    savePin: (person, pin) => pins.save(person, pin),
   };
 
   const server = {
@@ -145,7 +149,7 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
     if (!rows.ok) return;
     for (const { from, device, number, sealed, signature } of rows.data.keys) {
       if (await box.get(contentName(chat, number)) !== undefined) continue;
-      const signer = await deviceKey(chat, from, device);
+      const signer = (await deviceKey(chat, from, device))?.key ?? null;
       if (signer === null) continue;
       const key = await openKey(identity.accountSecret, { chat, to: userId, number }, fromBase64(sealed), fromBase64(signature), signer);
       if (key !== null) await store.keep(chat, number, key);
@@ -158,6 +162,8 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
     const read = await api.chatKeys(chat, 0x7fffffff);
     if (!read.ok) return null;
     people.set(chat, read.data.people);
+    // A mark made on another device since shows here.
+    await pins.follow();
     const other = read.data.people.find((p) => p.id !== userId);
     if (other === undefined) return null;
     const seen = look(await store.pin(other.id), other.accountKey);
@@ -228,8 +234,11 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
     return key;
   }
 
-  /** The sending device's key, when it is that person's: certified under an account key of theirs. */
-  async function deviceKey(chat: string, sender: string, device: string): Promise<Bytes | null> {
+  /**
+   * The sending device's key, when it is that person's: certified under an account key of theirs. `unchecked`: under one only the
+   * server says they had, which none of this person's devices ever saw (E2E-63).
+   */
+  async function deviceKey(chat: string, sender: string, device: string): Promise<{ key: Bytes; unchecked: boolean } | null> {
     // Someone never met here is pinned first, by catching up.
     if (await store.pin(sender) === undefined) await sync(chat);
     for (let look = 0; look < 2; look++) {
@@ -237,9 +246,10 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
       const found = person?.devices.find((d) => d.id === device);
       if (person !== undefined && found !== undefined) {
         const pin = await store.pin(sender);
-        const keys = [...(pin === undefined ? [] : [pin.key, ...pin.earlier]), ...person.retiredKeys.map((k) => k.publicKey)];
+        const seen = [...(pin === undefined ? [] : [pin.key, ...pin.earlier]), ...(sender === userId ? [toBase64(identity.accountPublic)] : [])];
         const leaf = { userId: sender, deviceId: device, publicKey: fromBase64(found.publicKey), certificate: fromBase64(found.certificate) };
-        return vouchedBy(leaf, keys) ? leaf.publicKey as Bytes : null;
+        if (vouchedBy(leaf, seen)) return { key: leaf.publicKey as Bytes, unchecked: false };
+        return vouchedBy(leaf, person.retiredKeys.map((k) => k.publicKey)) ? { key: leaf.publicKey as Bytes, unchecked: true } : null;
       }
       if (look === 0) await server.read(chat, 0);
     }
@@ -271,13 +281,14 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
     },
 
     /** Null when it cannot be opened: no key for it here, or it is not what its sender signed. */
-    async open(chat: string, meta: Meta, sealed: Sealed): Promise<Content | null> {
+    async open(chat: string, meta: Meta, sealed: Sealed): Promise<Opened | null> {
       try {
         const device = await deviceKey(chat, meta.sender, sealed.device);
         const key = device === null ? null : await contentKeyFor(chat, sealed.keyNumber);
         if (device === null || key === null) return null;
-        return await openMessage(key, header(chat, meta, sealed.replyTo, sealed.keyNumber),
-          { ciphertext: fromBase64(sealed.ciphertext), signature: fromBase64(sealed.signature) }, device);
+        const content = await openMessage(key, header(chat, meta, sealed.replyTo, sealed.keyNumber),
+          { ciphertext: fromBase64(sealed.ciphertext), signature: fromBase64(sealed.signature) }, device.key);
+        return content !== null && device.unchecked ? { ...content, unchecked: true } : content;
       } catch {
         return null;
       }
@@ -296,8 +307,8 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
       const other = await otherOf(chat);
       if (other?.pin === undefined) return;
       const { id, pin } = other;
-      if (number === null) await store.savePin(id, { ...pin, verified: false });
-      else if (pin.waiting === undefined && await numberWith(id, pin.key) === number) await store.savePin(id, { ...pin, verified: true });
+      if (number === null) await store.savePin(id, { ...pin, verified: false, mark: (pin.mark ?? 0) + 1 });
+      else if (pin.waiting === undefined && await numberWith(id, pin.key) === number) await store.savePin(id, { ...pin, verified: true, mark: (pin.mark ?? 0) + 1 });
     },
 
     /** Takes a verified person's changed key, the one whose number was shown (E2E-59). */

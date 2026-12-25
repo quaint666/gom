@@ -123,6 +123,7 @@ public static class AccountDeletion
             await db.AccountKeys.Where(k => k.UserId == me).ExecuteDeleteAsync(ct);
             await db.ContentKeys.Where(k => k.UserId == me).ExecuteDeleteAsync(ct);
             await db.KeyHandovers.Where(k => k.UserId == me).ExecuteDeleteAsync(ct);
+            await db.KeptPins.Where(k => k.UserId == me).ExecuteDeleteAsync(ct);
             await db.PushSubscriptions.Where(p => db.Sessions.Any(s => s.Id == p.SessionId && s.UserId == me)).ExecuteDeleteAsync(ct);
             await db.FcmDevices.Where(d => db.Sessions.Any(s => s.Id == d.SessionId && s.UserId == me)).ExecuteDeleteAsync(ct);
             await db.Sessions.Where(s => s.UserId == me && s.RevokedAt == null).ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, (DateTimeOffset?)now), ct);

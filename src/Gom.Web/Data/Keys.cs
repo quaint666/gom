@@ -58,6 +58,19 @@ public class KeyHandover
 }
 
 /// <summary>
+/// What a person's devices keep about one other person's account key, sealed under their backup key (E2E-60). The newest replaces
+/// the one before: the devices merge, so an older row does no harm.
+/// </summary>
+public class KeptPin
+{
+    public Guid UserId { get; set; }
+    /// <summary>The <see cref="AccountKey.Generation"/> whose backup key sealed it.</summary>
+    public int Generation { get; set; }
+    public Guid AboutId { get; set; }
+    public byte[] Sealed { get; set; } = [];
+}
+
+/// <summary>
 /// The keys a chat agrees on by MLS (docs/encryption.md §3, §4), as far as the server holds them: it cannot read or check any of
 /// it, it only keeps the steps in one order.
 /// </summary>

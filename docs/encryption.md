@@ -225,7 +225,12 @@ listed device has since been removed or retired (the page then moves the keys on
 calls and live events, opened on the way in and sealed on the way out, so lists, quotes, pins and forwarding work on words as
 before. A report of an encrypted message carries that message's key, with which the server opens it for the owner.
 **The safety number (2026-12-25)** is SHA-512 over both people's ids and account public keys, in the ids' order, shown as twelve groups
-of five digits in the chat's information. Marking the other verified is kept on that device only for now. While a verified person's
+of five digits in the chat's information. Pins and marks follow the person (E2E-60): one row for each other person, sealed
+under the backup key, which the server keeps and replaces but cannot read (`/api/keys/pins`). Devices merge rows, never just take
+them: each mark, unmark and approval counts up, the higher count wins, and earlier keys add up. A device reads them before it first
+uses a pin, so a new one does not trust the server's key first. The server can still keep a new device from seeing any: it then
+shows nobody verified. A start-over changes the backup key, so pins and marks begin again.
+A message signed under a key that only the server says its sender had is shown as not checked (E2E-63). While a verified person's
 new key waits, a bar above the message field shows the number with it, and nothing is sent until it is accepted, which takes the mark
 away. A QR code for the number is not built.
 **Not built yet:** search
