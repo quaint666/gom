@@ -1,6 +1,6 @@
 namespace Gom.Web.Data;
 
-/// <summary>What happened to an account. Stored as its name ("sign_in").</summary>
+/// <summary>What happened to an account. Stored as its number: only ever add at the end.</summary>
 public enum AccountEvent { SignIn, PasswordChanged, PasswordReset, TwoStepOn, TwoStepOff, ResetLink, EncryptionDevice, KeysReplaced, RecoveryKeyChanged }
 
 /// <summary>Something a person is shown about their own account until they answer or dismiss it (ACC-25, ACC-26, ACC-28).</summary>
