@@ -44,10 +44,16 @@ export function dismissDialog(dialog: Element | null, done: () => void): void {
   leave(el, sheet ? [{ transform: 'none' }, { transform: 'translateY(100%)' }] : [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.96)' }], ms, done);
 }
 
-/** The information panel beside a conversation, closed on a wide screen: it slides out to the right and fades, as it slid in. */
+/**
+ * The information panel beside a conversation, closed on a wide screen: it goes out to the right as it came in, its column shrinking
+ * to nothing while the thread takes the room (the other half of `info-open`, Styles/50-motion.css).
+ */
 export function leaveInfo(panel: Element | null, done: () => void): void {
-  if (typeof matchMedia !== 'function' || !matchMedia('(min-width: 1200px)').matches) { done(); return; }
-  leave(panel, [{ transform: 'none', opacity: 1 }, { transform: 'translateX(24px)', opacity: 0 }], 160, done);
+  const chat = typeof matchMedia === 'function' && matchMedia('(min-width: 1200px)').matches ? panel?.closest<HTMLElement>('.chat') ?? null : null;
+  const columns = chat === null ? [] : getComputedStyle(chat).gridTemplateColumns.split(' ');
+  if (columns.length !== 3) { done(); return; }
+  const [list, thread, info] = columns.map(Number.parseFloat) as [number, number, number];
+  leave(chat, [{ gridTemplateColumns: columns.join(' ') }, { gridTemplateColumns: `${list}px ${thread + info}px 0px` }], 180, done);
 }
 
 /**
@@ -67,8 +73,8 @@ export function slideThread(direction: 'in' | 'out', change: () => void): void {
   transition.finished.then(clear, clear);
 }
 
-/** The information page on a phone going back to the thread: it slides out to the right, as it slid in. On a wide screen there is none. */
+/** The information page on a phone going back to the thread: it only fades, as it came in. On a wide screen there is none. */
 export function leaveSheet(page: Element | null, done: () => void): void {
   if (typeof matchMedia !== 'function' || !matchMedia('(max-width: 1199.98px)').matches) { done(); return; }
-  leave(page, [{ transform: 'none', opacity: 1 }, { transform: 'translateX(40%)', opacity: 0 }], 200, done);
+  leave(page, [{ opacity: 1 }, { opacity: 0 }], 150, done);
 }
