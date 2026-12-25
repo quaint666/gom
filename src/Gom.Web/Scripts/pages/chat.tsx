@@ -39,7 +39,7 @@ import { createVoiceBar } from '../chat/voicebar.js';
 import type { Page } from '../chat/page.js';
 import { createPicker } from '../chat/picker.js';
 import { createPushOffer } from '../chat/pushoffer.js';
-import { createDesktopNotes } from '../chat/desktopnotes.js';
+import { ACCOUNT_NOTE, createDesktopNotes, REQUESTS_NOTE } from '../chat/desktopnotes.js';
 import type { Desktop } from '../desktop.js';
 import { dismissMenu, leaveInfo, leaveSheet, slideThread } from '../motion.js';
 import { outside } from '../ui.js';
@@ -148,7 +148,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   const page: Page = { root, api, deps, held, update: () => update(), flush: () => draw(), fail: (failure) => handleFailure(failure) };
   const picker = createPicker(page, { openId: () => state.openId, setDraft: (id, text) => composer.setDraft(id, text), sendSticker: (id, code) => void composer.sendSticker(id, code), manage: () => go('/settings/mystickers'), edit: (pack) => go(`/settings/mystickers?pack=${encodeURIComponent(pack)}`) });
   const pushOffer = createPushOffer(page);
-  const accountNotices = createAccountNotices(page, { changePassword: () => go('/settings/account') });
+  const accountNotices = createAccountNotices(page, { changePassword: () => go('/settings/account'), arrived: (words) => { if (!deps.visible()) desktopNotes?.account(words); } });
   const voice = createVoiceBar(page, {
     thread: (id) => threadOf(id), closePanels: () => picker.close(), note: (words) => { state.notice = words; },
     send: (conversation, name, file) => tray.voice(conversation, name, file),
@@ -216,7 +216,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     closeMenu: () => { state.menu = null; }, error: (failure) => { state.error = failure; }, keep: (id, words) => drafts?.save(id, words), kept: (id) => drafts?.load(id) ?? '',
     post: (id, what) => outbox.post(id, what), quoted: (reply) => messages.quoted(reply), mentions, picker, tray, typing, voice,
   });
-  const notices = createFriendNotices(page, { writeTo: (gomId) => writeTo(gomId), openFriends: () => go('/friends') });
+  const notices = createFriendNotices(page, { writeTo: (gomId) => writeTo(gomId), openFriends: () => go('/friends'), asked: (name) => { if (!deps.visible()) desktopNotes?.friendRequest(name); } });
 
   function idFromPath(): string | null { return CONVERSATION_PATH.exec(deps.nav.path())?.[1]?.toLowerCase() ?? null; }
   const chatOf = (id: string | null): Conversation | undefined => (id === null ? undefined : state.chats?.find((c) => c.id === id));
@@ -261,13 +261,51 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
 
   const desktopNotes = deps.desktop === undefined ? undefined : createDesktopNotes(deps.desktop);
   const noteTitle = (c: Conversation): string => c.title ?? c.peer?.displayName ?? '';
+  /** Whom you blocked (ids): the desktop app announces nothing of theirs (FRD-16). The server does so for pushes. */
+  let blocked = new Set<string>();
+  async function loadBlocked(): Promise<void> {
+    if (desktopNotes === undefined) return;
+    const result = await api.blocks();
+    if (result.ok) blocked = new Set(result.data.map((p) => p.id));
+  }
 
   /** The desktop app announces a message that is new here, not read, and not from a muted conversation (`desktop.ts`). */
   function announce(c: Conversation): void {
     const last = c.lastMessage;
-    if (last === null) return;
+    if (last === null || blocked.has(last.sender.id)) return;
     const line = last.call ? callPreview(last.call, state.me?.id ?? '') : lastLine(c, last);
     desktopNotes?.announce(c.id, last.seq, noteTitle(c), line, c.wordsHidden === true);
+  }
+
+  /** A group's message that names you, or everyone, is announced saying so. */
+  function announceNamed(c: Conversation, m: ChatMessage): void {
+    desktopNotes?.announce(c.id, m.seq, noteTitle(c), lastLine({ ...c, kind: 'direct' }, { ...m, body: m.body.slice(0, limits().listPreviewChars), attachment: m.attachments?.[0]?.kind ?? null }),
+      c.wordsHidden === true, { you: namesMe(m), by: m.sender.displayName });
+  }
+
+  const namesMe = (m: ChatMessage): boolean => m.sender.id !== state.me?.id && m.deleted !== true && m.mentions?.includes(state.me?.id ?? '') === true;
+
+  /** A new message's notification: through a mute only for one that names you, and never from someone you blocked (MSG-24). */
+  async function announceNew(c: Conversation, m: ChatMessage): Promise<void> {
+    const mentions = c.kind === 'group' && mentionsMe(m);
+    if (!isMuted(c)) { if (mentions) announceNamed(c, m); else announce(c); return; }
+    if (deps.desktop === undefined || !mentions || !namesMe(m)) return;
+    const blocked = await api.blocks();
+    if (blocked.ok && blocked.data.some((p) => p.id === m.sender.id)) return;
+    announceNamed(c, m);
+  }
+
+  /** The messages announced for an edit that added your name, so a later change to one says nothing. */
+  const editsTold = new Set<string>();
+
+  /** An edit that names you where nothing unread did before: only you are told, and only of the mention (MSG-24). */
+  function announceEdit(c: Conversation, m: ChatMessage): void {
+    if (c.kind !== 'group' || m.editedAt == null || !namesMe(m) || m.seq <= c.lastReadSeq || c.mentioned === true || editsTold.has(m.id) || reading(c.id)) return;
+    editsTold.add(m.id);
+    c.mentioned = true;
+    c.firstMentionSeq = m.seq;
+    c.firstMentionId = m.id;
+    void announceNew(c, m);
   }
 
   function announceRecall(c: Conversation, seq: number, removed: boolean): void {
@@ -281,8 +319,17 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       if (last === null) continue;
       if (last.deleted) { announceRecall(c, last.seq, last.removed === true); continue; }
       const toRead = last.call ? missedByMe(last.call, state.me?.id ?? '') : last.sender.id !== state.me?.id;
-      if (toRead && last.seq > (before.get(c.id) ?? 0) && c.unread > 0 && !reading(c.id) && !isMuted(c)) announce(c);
+      if (last.seq <= (before.get(c.id) ?? 0) || c.unread === 0 || reading(c.id)) continue;
+      if (!isMuted(c)) { if (toRead) announce(c); } else if (c.mentioned === true) void announceMissedMention(c, before.get(c.id) ?? 0);
     }
+  }
+
+  /** The list does not say who was named: a muted chat with an unread mention is asked for its newest messages. */
+  async function announceMissedMention(c: Conversation, after: number): Promise<void> {
+    if (deps.desktop === undefined || c.kind !== 'group') return;
+    const page = await api.history(c.id, undefined);
+    const named = page.ok ? page.data.messages.find((m) => m.seq > Math.max(after, c.lastReadSeq) && namesMe(m)) : undefined;
+    if (named !== undefined) await announceNew(c, named);
   }
 
   /** What the desktop app's badge counts: unread messages of conversations that are not muted, and each one marked unread. */
@@ -985,6 +1032,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
         if (c.lastMessage?.seq === message.seq) c.lastMessage = { ...c.lastMessage, body: '', deleted: true, ...(message.removed ? { removed: true } : {}) };
         if (message.seq > c.lastReadSeq && message.sender.id !== state.me?.id && c.unread > 0) c.unread--;
       } else if (event.kind === 'updated') {
+        announceEdit(c, message);
         // The same message changed (its reactions, its words): the preview follows its words, nothing else about the list moves.
         if (c.lastMessage?.seq === message.seq) c.lastMessage = { ...c.lastMessage, body: message.body.slice(0, limits().listPreviewChars) };
       } else if (!message.notice || message.notice.call) {   // a notice says what happened; it is not what was last said, and nothing to read (a call is both)
@@ -996,7 +1044,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
         const toRead = call ? missedByMe(call, state.me?.id ?? '') : message.sender.id !== state.me?.id && message.deleted !== true;
         const seen = reading(conversation);
         if (toRead && !seen) c.unread++;
-        if (toRead && !seen && !isMuted(c)) announce(c);
+        if (toRead && !seen) void announceNew(c, message);
         // Its notification may be on screen already: it is being read here.
         if (toRead && seen) deps.clearNotifications?.(conversation);
         if (toRead && mentionsMe(message)) {
@@ -1171,7 +1219,11 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
 
   deps.shares?.onShare((share) => forward.share(share));
   // A notification was clicked. From Contacts or Settings the chats come to the front first, or the chat would open unseen.
-  deps.desktop?.onOpen((id) => { if (chatOf(id) !== undefined && deps.showChat?.(`/c/${id}`) !== true) open(id); });
+  deps.desktop?.onOpen((id) => {
+    if (id === REQUESTS_NOTE) { go('/friends'); return; }
+    if (id === ACCOUNT_NOTE) { if (deps.showChat?.('/') !== true && state.openId !== null) { deps.nav.push('/'); toList(); } return; }
+    if (chatOf(id) !== undefined && deps.showChat?.(`/c/${id}`) !== true) open(id);
+  });
 
   // A keyboard's picture goes where a pasted one would: into the open conversation, only while its message box has the focus.
   deps.keyboardImages?.((file) => {
@@ -1236,7 +1288,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       apply(conversation, event);
     },
     typing: (conversation, userId, name) => typing.show(conversation, userId, name),
-    friends: () => void notices.refresh(true),
+    friends: () => { void notices.refresh(true); void loadBlocked(); },
     notices: () => void accountNotices.refresh(),
     conversations() {
       void refreshList();
@@ -1313,6 +1365,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     state.me = result.data;
     rememberAppCalls(state.me.appCalls === true);
     outbox.use(state.me.gomId);
+    void loadBlocked();
     drafts = deps.drafts?.(state.me.gomId) ?? null;
     for (const [id, t] of threads) if (t.draft === '' && t.editing === null) t.draft = drafts?.load(id) ?? '';
     // A reload loses files picked but not sent, and a change being made to a sent message; typed words are kept (drafts).

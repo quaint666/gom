@@ -12,12 +12,11 @@ import { limits } from './limits.js';
 import { mountJoin } from './pages/join.js';
 import { mountWelcome } from './pages/welcome.js';
 import { mountReset } from './pages/reset.js';
-import { mountPrivacy } from './pages/privacy.js';
 import { helpDevice, mountHelp } from './pages/help.js';
 import { linuxAppPage } from './pkgsite.js';
 import { mountWhatsNew } from './pages/whatsnew.js';
 import { mountSettings } from './pages/settings.js';
-import { gateChats, type Encryption } from './keys-gate.js';
+import { forgetKeys, gateChats, type Encryption } from './keys-gate.js';
 import { createKeyStore } from './keys/store.js';
 import { takesCallsHere } from './calls/here.js';
 import { appPort, createAppPusher, type AppPusher } from './app.js';
@@ -39,6 +38,7 @@ import { recordVoice } from './voice.js';
 import { createShell, viewOf, type Shell } from './shell.js';
 import { watchOverlays } from './overlay.js';
 import { draftStore, outboxStore, watchForget } from './typed.js';
+import { listenForTaps } from './taps.js';
 
 const root = document.getElementById('app');
 // Back (the browser's, a phone's, Android's) closes an open dialog or menu before it leaves the page.
@@ -54,6 +54,8 @@ const api = createApi(undefined, undefined, {
   onPattern: (chosen) => { if (isPattern(chosen)) rememberPattern(chosen); },
   // The server has moved past this page's code: reload, at once if that loses nothing (the watcher, set up below, decides).
   onTooOld: () => updates.tooOld(),
+  // Signed out from another device by the person: this browser's keys go (ACC-31).
+  onEndedByYou: async (user) => { if (encryption !== undefined) await forgetKeys(encryption, user); },
   // Asked once, over whatever page this is (TRM-2); not over the two pages it sends people to read.
   onTerms: () => { if (!['terms', 'deleteaccount', 'privacy'].includes(document.body.dataset['page'] ?? '')) void legal().then((l) => l.showTermsGate(api, () => location.assign('/sign-in'))); },
 });
@@ -296,14 +298,18 @@ if (root && SHELL_PAGES.includes(document.body.dataset['page'] ?? '')) {
   });
 } else if (root) {
   switch (document.body.dataset['page']) {
-    case 'signin': mountSignIn(root, api, (path) => location.replace(path), new URLSearchParams(location.search).get('next')); break;   // signed in, the sign-in page is not an entry to go back to
+    case 'signin':
+      mountSignIn(root, api, (path) => location.replace(path), new URLSearchParams(location.search).get('next'));   // signed in, the sign-in page is not an entry to go back to
+      // A device signed out from elsewhere lands here without having asked anything: it asks now, to hear whether to wipe its keys.
+      if (encryption !== undefined) void api.me();
+      break;
     case 'join': mountJoin(root, api, go, token); break;
     case 'welcome': mountWelcome(root, api, go, new URLSearchParams(location.search).get('group'), document.body.dataset['source'] ?? '', desktopHere === undefined && helpDevice(port !== undefined) === 'linux'); break;
     case 'signup': mountSignUp(root, api, go); break;
     case 'reset': mountReset(root, api, go, token); break;
     case 'add': mountAdd(root, api, go, token); break;
     case 'newgroup': mountNewGroup(root, api, go, new URLSearchParams(location.search).get('with')); break;
-    case 'privacy': mountPrivacy(root, document.body.dataset['operator'] ?? '', api, document.body.dataset['source'] ?? '', { proxy: document.body.dataset['proxy'] ?? '', backupDays: document.body.dataset['backupDays'] ?? '' }); break;
+    case 'privacy': void legal().then((l) => l.mountPrivacy(root, document.body.dataset['operator'] ?? '', api, document.body.dataset['source'] ?? '', { proxy: document.body.dataset['proxy'] ?? '', backupDays: document.body.dataset['backupDays'] ?? '' })); break;
     case 'terms': void legal().then((l) => l.mountTerms(root, document.body.dataset['operator'] ?? '')); break;
     case 'deleteaccount': void legal().then((l) => l.mountDeleteAccount(root)); break;
     case 'help': mountHelp(root, helpDevice(port !== undefined), document.body.dataset['source'] ?? ''); break;
@@ -312,4 +318,7 @@ if (root && SHELL_PAGES.includes(document.body.dataset['page'] ?? '')) {
 }
 
 // The app can be added to a home screen, and shows a "no connection" page instead of the browser's own. Browsers only allow this on https and on localhost.
-if ('serviceWorker' in navigator) void navigator.serviceWorker.register('/sw.js').catch(() => undefined);
+if ('serviceWorker' in navigator) {
+  void navigator.serviceWorker.register('/sw.js').catch(() => undefined);
+  listenForTaps(navigator.serviceWorker, (path) => shell?.open(path) === true);
+}
