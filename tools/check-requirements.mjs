@@ -7,6 +7,8 @@
 //
 // A requirement is a line "- AREA-n  text" in docs/requirements.md; a line starting "[planned]" is not built and needs no test,
 // and one starting "[no test: why]" cannot be shown by a test run.
+// A line starting "[on: android, server]" needs a test from each client it names (web, server, android, desktop): one's test does
+// not cover another. A line that names none needs a test from any. A client still without one is listed as "AREA-n:client".
 // How a test carries its requirement:
 //   browser, desktop   it('ACC-6: ...'), or it('ACC-6, ACC-7: ...')
 //   server             [Trait("Requirement", "ACC-6")] (one per requirement) on the test or its class
@@ -23,6 +25,8 @@ import { fileURLToPath } from 'node:url';
 const root = join(fileURLToPath(new URL('.', import.meta.url)), '..');
 const strict = process.argv.includes('--strict');
 const ID = '[A-Z][A-Z0-9]{1,3}-\\d+';
+/** Who can be asked for a test, and the folder its tests are in. */
+const CLIENTS = { web: 'src/Gom.Web/ScriptTests/', server: 'tests/', android: 'android/', desktop: 'desktop/' };
 
 function walk(dir, keep, out = []) {
   for (const name of readdirSync(dir)) {
@@ -39,7 +43,11 @@ readFileSync(join(root, 'docs/requirements.md'), 'utf8').split('\n').forEach((te
   const m = new RegExp(`^- (${ID})\\s+(.*)$`).exec(text);
   if (m === null) return;
   if (requirements.has(m[1])) problems.push(`docs/requirements.md:${i + 1}: ${m[1]} is written twice (first at line ${requirements.get(m[1]).line})`);
-  else requirements.set(m[1], { planned: m[2].startsWith('[planned]'), noTest: /^\[no test: [^\]\s][^\]]*\]/.test(m[2]), line: i + 1 });
+  else {
+    const on = /^\[on: ([^\]]*)\]/.exec(m[2])?.[1].split(/,\s*/) ?? [];
+    for (const client of on) if (!Object.hasOwn(CLIENTS, client)) problems.push(`docs/requirements.md:${i + 1}: ${m[1]} names no such client: "${client}" (${Object.keys(CLIENTS).join(', ')})`);
+    requirements.set(m[1], { planned: m[2].startsWith('[planned]'), noTest: /^\[no test: [^\]\s][^\]]*\]/.test(m[2]), on, line: i + 1 });
+  }
 });
 
 /** id -> files that test it. */
@@ -148,8 +156,13 @@ for (const [id, r] of requirements) {
   a.total++;
   if (r.planned) a.planned++;
   else if (r.noTest) a.noTest++;
-  else if (tested.has(id)) a.tested++;
-  else a.missing.push(id);
+  else {
+    const files = [...(tested.get(id) ?? [])];
+    const without = r.on.filter((client) => Object.hasOwn(CLIENTS, client) && !files.some((f) => f.startsWith(CLIENTS[client])));
+    if (without.length > 0) a.missing.push(...without.map((client) => `${id}:${client}`));
+    else if (files.length === 0) a.missing.push(id);
+    else a.tested++;
+  }
   areas.set(area, a);
 }
 let missing = 0;
@@ -159,7 +172,7 @@ for (const [area, a] of areas) {
   missing += a.missing.length;
   console.log(`${area.padEnd(5)} ${String(built).padStart(5)} ${String(a.tested).padStart(7)} ${String(a.missing.length).padStart(9)} ${String(a.noTest).padStart(8)} ${String(a.planned).padStart(8)}`);
 }
-console.log(`\n${requirements.size} requirements, ${missing} built ones without a test.`);
+console.log(`\n${requirements.size} requirements, ${missing} tests missing from built ones (a line counts once for each client it names).`);
 console.log('\ntests    total  tagged  excused  untagged');
 for (const [set, c] of Object.entries(counts)) {
   console.log(`${set.padEnd(7)} ${String(c.tests).padStart(6)} ${String(c.tagged).padStart(7)} ${String(c.excepted).padStart(8)} ${String(c.tests - c.tagged - c.excepted).padStart(9)}`);
