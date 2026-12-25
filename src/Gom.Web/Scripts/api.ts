@@ -241,6 +241,11 @@ export interface Api {
   /** This person's own content keys for a chat, each sealed under their backup key. */
   contentKeys(conversation: string): Promise<Result<{ keys: { number: number; sealed: string }[] }>>;
   addContentKeys(body: { accountKey: string; keys: { conversation: string; number: number; sealed: string }[] }): Promise<Result<void>>;
+  /** The account's encryption key, certified by the account key, for others to hand earlier keys to (E2E-54). */
+  setEncryptionKey(body: { accountKey: string; publicKey: string; certificate: string }): Promise<Result<void>>;
+  /** Earlier content keys of a chat, sealed to the other person (E2E-56). */
+  handKeys(conversation: string, body: { to: string; accountKey: string; keys: { number: number; sealed: string; signature: string }[] }): Promise<Result<void>>;
+  handovers(conversation: string): Promise<Result<{ keys: { from: string; device: string; number: number; sealed: string; signature: string }[] }>>;
   sendSealed(conversation: string, clientId: string, sealed: { keyNumber: number; ciphertext: string; signature: string }, replyTo?: string): Promise<Result<ChatMessage>>;
   /** For the session that asked: the sealed keys, once; null while there are none. */
   takeLink(id: string): Promise<Result<{ sealed: string | null }>>;
@@ -589,6 +594,9 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     setKeyPackage: (keyPackage) => call('PUT', '/api/keys/package', { keyPackage }),
     contentKeys: (conversation) => call('GET', `/api/keys/content/${enc(conversation)}`),
     addContentKeys: (body) => call('POST', '/api/keys/content', body),
+    setEncryptionKey: (body) => call('PUT', '/api/keys/encryption', body),
+    handKeys: (conversation, body) => call('POST', `/api/keys/handover/${enc(conversation)}`, body),
+    handovers: (conversation) => call('GET', `/api/keys/handover/${enc(conversation)}`),
     sendSealed: (conversation, clientId, sealed, replyTo) => call('POST', `/api/conversations/${enc(conversation)}/messages`, { clientId, sealed, replyTo }),
     takeLink: (id) => call('GET', `/api/keys/link/${enc(id)}`),
     linkDevice: (id) => call('GET', `/api/keys/link/${enc(id)}/device`),

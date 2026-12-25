@@ -12,6 +12,7 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
     public DbSet<Device> Devices => Set<Device>();
     public DbSet<RetiredAccountKey> RetiredAccountKeys => Set<RetiredAccountKey>();
     public DbSet<ContentKey> ContentKeys => Set<ContentKey>();
+    public DbSet<KeyHandover> KeyHandovers => Set<KeyHandover>();
     public DbSet<ChatKeys> ChatKeys => Set<ChatKeys>();
     public DbSet<KeyStep> KeySteps => Set<KeyStep>();
     public DbSet<KeyBackup> KeyBackups => Set<KeyBackup>();
@@ -98,6 +99,15 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
         b.Entity<ContentKey>(e =>
         {
             e.ToTable("content_keys", t => t.HasCheckConstraint("ck_content_keys_sizes", "length(sealed) = 60 AND number > 0"));
+            e.HasKey(x => new { x.UserId, x.Generation, x.ConversationId, x.Number });
+            e.HasIndex(x => x.ConversationId);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Conversation>().WithMany().HasForeignKey(x => x.ConversationId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<KeyHandover>(e =>
+        {
+            e.ToTable("key_handovers", t => t.HasCheckConstraint("ck_key_handovers_sizes", "length(sealed) = 80 AND length(signature) = 64 AND number > 0"));
             e.HasKey(x => new { x.UserId, x.Generation, x.ConversationId, x.Number });
             e.HasIndex(x => x.ConversationId);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);

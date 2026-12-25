@@ -836,6 +836,7 @@ export const en: Strings = {
   chat: {
     cannotOpen: 'This message cannot be opened on this device.',
     keyChanged: (name: string) => `${name}’s encryption key changed.`,
+    keysGiven: (name: string) => `${name} was given the keys of earlier messages.`,
     noMessagesYet: 'No messages yet',
     sentSticker: 'Sent a sticker',
     sentPicture: 'Sent a picture',
