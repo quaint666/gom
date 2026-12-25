@@ -7,10 +7,10 @@ import type { Api } from '../api.js';
 import { fromBase64, toBase64, type Identity } from '../keys/crypto.js';
 import type { Box } from '../keys/store.js';
 import { framed } from './envelope.js';
+import { pinName as name } from './opening.js';
 import type { Pin } from './trust.js';
 
 const NONCE = 12;
-const name = (person: string) => `pin:${person}`;
 /** What is shared: a waiting key is each device's to find again. */
 const shared = ({ key, verified, earlier, mark = 0 }: Pin) => JSON.stringify({ key, verified, earlier, mark });
 

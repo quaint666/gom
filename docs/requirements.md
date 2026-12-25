@@ -492,7 +492,7 @@ These are decided but not built; no test is expected until they are, and the che
 - E2E-39 An encrypted message MUST be refused under any key number but the newest, from a device that is not in the chat's keys, while those keys are out of date, and with encryption off; a refused one MUST take no number. (H 2026-12-24)
 - E2E-40 Until a file can be encrypted on the device, the server MUST refuse every picture, video, voice message and file into an encrypted one-to-one chat, forwarded ones too. (H 2026-12-24)
 - E2E-41 In an encrypted chat the server MUST refuse every edit, and taking a message back MUST erase its ciphertext and signature. (H 2026-12-24)
-- E2E-42 The chat list and a quote MUST carry an encrypted message whole, for the device to open and check, and a notification of one MUST say only that there is a new message. (H 2026-12-24)
+- E2E-42 The chat list and a quote MUST carry an encrypted message whole, for the device to open and check, and its push MUST carry no words. (H 2026-12-24, H 2026-12-25)
 - E2E-43 Once an encrypted message is stored, the server MUST NOT start with encryption off. (H 2026-12-24, encryption.md §9)
 - E2E-44 A device MUST take into a chat's keys only devices certified by their person's account key, and MUST refuse a step or group that brings any other, so a server cannot add a device by itself; one since removed or replaced MAY be under an earlier key of theirs, and is taken out first (E2E-46). (H 2026-12-24, encryption.md §4)
 - E2E-45 A changed account key MUST be taken and said in the chat, except for a person marked verified: then nothing MUST be sent until the change is approved. (H 2026-12-24)
@@ -510,6 +510,7 @@ These are decided but not built; no test is expected until they are, and the che
 - E2E-58 Only the person, on one of their own devices, MUST be able to mark the other verified or take the mark away. (H 2026-12-25)
 - E2E-59 While a verified person's changed key waits (E2E-45), the chat MUST say so where messages are written, show the new number and offer to approve; what was typed MUST be kept and not sent. (H 2026-12-25)
 - E2E-60 Pinned keys, earlier ones included, and verified marks MUST follow the person to their other devices, sealed so the server cannot read or alter them; a device that has a mark MUST NOT drop it because the server returns an older copy or none. (H 2026-12-25)
+- E2E-62 A device MUST show an encrypted message's words in a notification only at the level "words", never for a chat whose words are hidden (MSG-51), and only after the same checks as the page; else "Tin nhắn mới". (H 2026-12-25)
 - E2E-63 A message whose sender's account key only the server vouches for MUST be shown marked as not checked. (H 2026-12-25)
 - ~~THR-4  [planned] Big rooms (up to 12) MUST go through a self-hosted media server over IPv6 only.~~ Dropped: rooms are peer to peer only, at most 6 (H 2026-12-23).
 - THR-5  [planned] One-to-one chats and the announcement channel MUST have no threads. Every group member MUST be able to read and write in every thread; a thread follows its group's settings. (threads-and-rooms Threads 1, 5)

@@ -8752,6 +8752,32 @@ describe('chat: the desktop app announces new messages', () => {
     expect(hidden.notes).toEqual([{ c: C1, title: 'Minh', body: 'Tin nhắn mới' }]);
   });
 
+  it('E2E-62: notifies an encrypted message with the words it may show, and "Tin nhắn mới" for one it may not', async () => {
+    const d = fakeDesktop('words');
+    const h = start({ path: '/', chats: [chat(C1, 'Minh')], desktop: d.desktop });
+    await flush();
+    const sealed = { keyNumber: 1, device: 'd', ciphertext: '', signature: '' };
+    const opened = (seq: number, body: string, noteWords: string | null | undefined) => created({ ...msg(seq, 'minh', body), sealed, ...(noteWords === undefined ? {} : { noteWords }) } as ChatMessage);
+    h.handlers().event(C1, opened(1, 'dài hơn một trăm', 'dài hơn'));
+    h.handlers().event(C1, opened(2, 'không mở được', null));
+    h.handlers().event(C1, opened(3, '', undefined));
+    await flush();
+    expect(d.notes.map((n) => n.body)).toEqual(['dài hơn', 'Tin nhắn mới', 'Tin nhắn mới']);
+  });
+
+  it('E2E-62: says the same for one that arrived while the page was not connected', async () => {
+    const d = fakeDesktop('words');
+    const last = (seq: number, body: string) => ({ seq, body, createdAt: '2026-12-25T10:00:00Z', sender: { id: 'u-minh', displayName: 'Minh' } });
+    const missed = { ...last(2, 'không mở được'), noteWords: null };
+    let chats = [chat(C1, 'Minh', { lastMessage: last(1, 'x') })];
+    const h = start({ path: '/', chats, desktop: d.desktop, api: { conversations: vi.fn(async () => ok(structuredClone(chats))) } });
+    await flush();
+    chats = [chat(C1, 'Minh', { unread: 1, lastSeq: 2, lastMessage: missed })];
+    h.handlers().state(true);
+    await flush();
+    expect(d.notes.map((n) => n.body)).toEqual(['Tin nhắn mới']);
+  });
+
   it('NOT-6: counts the unread messages of conversations that are not muted for the badge', async () => {
     const d = fakeDesktop();
     const h = start({ path: '/', chats: [chat(C1, 'Minh', { unread: 3 }), chat(C2, 'Bố', { unread: 5, muted: true })], desktop: d.desktop });

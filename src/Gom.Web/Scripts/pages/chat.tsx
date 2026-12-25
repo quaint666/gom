@@ -2,7 +2,7 @@ import { render } from 'preact';
 import { SHOWN } from '../shell.js';
 import type { Pusher } from '../push.js';
 import type { Api, Attachment, ChatEvent, ChatMessage, Conversation, Failure, Reply, ReportTarget } from '../api.js';
-import { CLIP, buildThread, callPreview, listTime, mergeChange, mergeMessages, missedByMe, playLength, type Shown } from '../chat/model.js';
+import { CLIP, buildThread, callPreview, listTime, mergeChange, mergeMessages, missedByMe, playLength, type Shown, type Noted } from '../chat/model.js';
 import type { LiveControl, LiveHandlers } from '../chat/live.js';
 import * as icons from '../view/icons.js';
 import { MenuItem } from '../view/menu.js';
@@ -286,11 +286,17 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     if (result.ok) blocked = new Set(result.data.map((p) => p.id));
   }
 
+  /** The line a notification may show: of an encrypted message only what e2e.js allows (E2E-62). */
+  function noteLine(c: Conversation, last: NonNullable<Conversation['lastMessage']> & Noted): string {
+    if (last.noteWords === null || (last.noteWords === undefined && last.sealed)) return say.settings.pushPreview.nothing[1];
+    return lastLine(c, last.noteWords ? { ...last, body: last.noteWords } : last);
+  }
+
   /** The desktop app announces a message that is new here, not read, and not from a muted conversation (`desktop.ts`). */
   function announce(c: Conversation): void {
     const last = c.lastMessage;
     if (last === null || blocked.has(last.sender.id)) return;
-    const line = last.call ? callPreview(last.call, state.me?.id ?? '') : lastLine(c, last);
+    const line = last.call ? callPreview(last.call, state.me?.id ?? '') : noteLine(c, last);
     desktopNotes?.announce(c.id, last.seq, noteTitle(c), line, c.wordsHidden === true);
   }
 
@@ -1064,7 +1070,9 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
         if (c.lastMessage?.seq === message.seq) c.lastMessage = { ...c.lastMessage, body: message.body.slice(0, limits().listPreviewChars) };
       } else if (!message.notice || message.notice.call) {   // a notice says what happened; it is not what was last said, and nothing to read (a call is both)
         const call = message.notice?.call ?? null;
+        const { sealed, noteWords } = message as Shown;
         c.lastMessage = {
+          ...(sealed ? { sealed } : {}), ...(noteWords === undefined ? {} : { noteWords }),
           seq: message.seq, body: message.body.slice(0, limits().listPreviewChars),
           createdAt: message.createdAt, sender: message.sender, deleted: message.deleted === true, removed: message.removed === true, attachment: message.attachments?.[0]?.kind ?? null, sticker: message.sticker ?? null, call,
         };

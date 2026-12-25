@@ -106,7 +106,8 @@ flowchart TB
   `Scripts/main.ts`, `build.mjs`). A service worker (`wwwroot/sw.js`) keeps the static files, shows
   the "no connection" page (`offline.html`, in the language the pages' own rule picks, with a button for the other, and trying again
   after 1, 5, 15 and then every 60 s) when a page cannot be fetched or the server answers 502, 503, 504 or 530, and shows
-  notifications; it never touches `/api` or the socket and never stores a page. Chats, Contacts and Settings are one page
+  notifications (to show an encrypted message's words it loads `notice.js` and reads `/api`, section 5.3); its cache never takes `/api`,
+  the socket or a page. Chats, Contacts and Settings are one page
   once loaded (`Scripts/shell.ts`): the three screens sit side by side in the document and the tab bar shows one, so changing place
   loads nothing, the socket and the lists stay, and the address (`/`, `/friends`, `/settings`) still moves so a reload, a link and
   Back work; every other route is its own page as before.
@@ -469,6 +470,11 @@ and in the app `PushService.kt` and `Notices.kt`.
   itself). The message stays in the group.
 - A member who muted the conversation is not told, except for a message that names them (`@name`); `@all` never rings
   through a mute.
+- An encrypted message's push carries no words (E2E-42). For a browser that may show them (level "words", words not hidden) it says so,
+  and the service worker reads the message and the chat's people with the session and opens it with the content key and pinned keys
+  already in IndexedDB (`Scripts/e2e/notice.ts`, built as `notice.js`; the checks are the page's, `Scripts/e2e/opening.ts`). It carries
+  no MLS and writes nothing, so what needs catching up says "Tin nhắn mới", as does no answer in 5 s. Pushes of one conversation are
+  shown in turn, so a recall is not overtaken by the words. The Android app does not open messages yet.
 - The Linux app gets no push. Its page announces what it hears on its socket; for the owner's news (a request to join, a
   contact message) the server sends the owner's pages a frame with nothing in it, and the page asks (`chat/ownernews.ts`).
 - A disappearing message's notification is taken down by the Android app when its time runs out (NOT-20): the words it

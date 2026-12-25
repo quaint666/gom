@@ -199,12 +199,18 @@ both accounts: a lost phone holds its account secret, and would then read on fro
 | Password reset, owner's lock | sign-in only; neither gives or recovers keys |
 | Account deletion | removes backups and device keys |
 
-**Notifications.** Opening a message needs only its step's content key and AES-GCM, not MLS. A push carries no words.
+**Notifications.** Opening a message needs only its step's content key and AES-GCM, not MLS. A push carries no words. A notification
+shows them only at the level "words", never for a chat whose words are hidden, and only after the page's own checks
+(`Scripts/e2e/opening.ts`, used by both): else "Tin nhắn mới" (E2E-62).
 
-- An open page, and the Linux app: the page opens the message and notifies, as now.
-- A browser with Gom closed: the service worker reads the key from browser storage.
-- The Android app: the push still carries ids only; the app fetches the message and opens it with a key the page handed it earlier,
-  kept under the Android Keystore **[open: not tried]**. Without the newest key it says "Tin nhắn mới".
+- An open page, and the Linux app: the page opens the message and notifies.
+- A browser (built 2026-12-25): where the device may show words, the push says so (`sealed`: how many characters, and what to call a
+  sticker). The service worker loads `notice.js`, reads the message and the chat's people with the session, and opens it with the
+  content key and the pinned keys already in browser storage. It writes nothing and carries no MLS, so it does not fetch a missing key
+  or meet a new person or a changed key: until a page has done that, the notification says "Tin nhắn mới". So does one that is not
+  answered in 5 seconds.
+- The Android app is **not built**: it says "Tin nhắn mới". The plan: the push still carries ids only; the app fetches the message and
+  opens it with a key the page handed it earlier, kept under the Android Keystore **[open: not tried]**.
 - Reply from a notification waits: the app would have to encrypt and sign too.
 
 **Cost of search, measured on the laptop in Node 26 [verified 2026-12-18]:** 100,000 messages of 234 bytes opened and matched in
@@ -234,7 +240,7 @@ A message signed under a key that only the server says its sender had is shown a
 new key waits, a bar above the message field shows the number with it, and nothing is sent until it is accepted, which takes the mark
 away. A QR code for the number is not built.
 **Not built yet:** search
-on the device, and opening a message for its notification (web and Android say only that there is a new one).
+on the device, and opening a message for its notification in the Android app.
 
 ## 8. What changes
 
