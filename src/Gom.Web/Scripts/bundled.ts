@@ -1,5 +1,4 @@
 import type { Api } from './api.js';
-import { safeNext } from './pages/signin.js';
 
 /**
  * A page the Linux app carries itself (`desktop/`, which marks it `data-bundled`): it did not come from the server, so it does not
@@ -17,6 +16,7 @@ export async function openBundled(api: Api, page: string, needsSignIn: boolean, 
   const me = await api.me();
   if (!me.ok && (me.error === 'app_update_required' || me.error === 'update_required')) return;
   if (needsSignIn && !me.ok && me.error === 'unauthorized') replace(`/sign-in?next=${encodeURIComponent(location.pathname + location.search)}`);
-  else if (page === 'signin' && me.ok) replace(safeNext(new URLSearchParams(location.search).get('next')));
+  // To the start, not to "next": the only way here signed in is back into the sign-in page, and no address is taken from the address.
+  else if (page === 'signin' && me.ok) replace('/');
   else open();
 }
