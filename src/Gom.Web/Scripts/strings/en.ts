@@ -856,8 +856,6 @@ export const en: Strings = {
     hide: 'Hide conversation',
     unhide: 'Unhide conversation',
     hiddenToast: 'Conversation hidden',
-    pullRelease: 'Release to reload',
-    pullReloading: 'Reloading…',
     pullBusy: 'Not reloaded: files are waiting to be sent, or a message is being edited.',
     clear: 'Delete conversation',
     clearQ: 'Delete every message in this conversation for you? Others still see them.',
