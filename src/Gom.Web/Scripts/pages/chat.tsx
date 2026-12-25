@@ -173,7 +173,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     peopleChanged: () => { state.people = new Map(); if (state.openId !== null) void loadPeople(state.openId); void refreshList(); }, signIn: () => go('/sign-in'),
   });
   const forward = createForward(page, {
-    me: () => state.me, shownChats: () => shownChats(), chats: () => state.chats ?? [], hiddenMatches: (words) => hiddenMatches(words),
+    me: () => state.me, openId: () => state.openId, encrypted: (id) => sealedOnly(id), shownChats: () => shownChats(), chats: () => state.chats ?? [], hiddenMatches: (words) => hiddenMatches(words),
     title: (id) => chatOf(id)?.title ?? '', thread: (id) => threadOf(id), hold: (id, clientId) => outbox.hold(id, clientId), discard: (id, clientId) => outbox.discard(id, clientId), flush: (id) => outbox.flush(id),
     open: (id) => open(id), setDraft: (id, text) => composer.setDraft(id, text), addFiles: (id, files) => tray.add(id, files),
     closeMenu: () => { state.menu = null; }, note: (words) => { state.notice = words; }, signIn: () => go('/sign-in'),

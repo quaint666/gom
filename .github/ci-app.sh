@@ -1,4 +1,4 @@
-# What images.yml and upgrade-test.sh share for running the image in CI. Sourced, not run. Wants CI_NAME, PG_PASSWORD and
+# What images.yml and the upgrade tests share for running the image in CI. Sourced, not run. Wants CI_NAME, PG_PASSWORD and
 # RUNNER_TEMP. The settings are the ones staging uses, with made-up names and passwords.
 
 SITE=https://gom-staging.example
@@ -28,20 +28,25 @@ migrate() {
   docker run --rm --network "$CI_NAME" --entrypoint /app/efbundle -e ConnectionStrings__Default="$(connection "$2")" "$1"
 }
 
+# web_settings DATABASE: sets WEB, the docker run options the site needs there.
+web_settings() {
+  WEB=(--network "$CI_NAME"
+    --memory=256m --memory-swap=256m
+    -e ConnectionStrings__Default="$(connection "$1")"
+    -e ForwardedHeaders__Hops=2 -e "AllowedHosts=${SITE#https://};localhost"
+    -e Auth__AllowedOrigins__0="$SITE"
+    -e Owner__GomId="$OWNER_ID" -e Owner__Password="$OWNER_PASSWORD"
+    -e TwoStep__EncryptionKey=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=
+    -e Uploads__Path=/tmp/uploads)
+}
+
 # start_web IMAGE DATABASE [docker run options]: the site in $CI_NAME-web, returning once it is healthy. Sets IP.
 start_web() {
   local image=$1 database=$2
   shift 2
   docker rm -f "$CI_NAME-web" >/dev/null 2>&1 || true
-  docker run -d --name "$CI_NAME-web" --network "$CI_NAME" \
-    --memory=256m --memory-swap=256m \
-    -e ConnectionStrings__Default="$(connection "$database")" \
-    -e ForwardedHeaders__Hops=2 -e "AllowedHosts=${SITE#https://};localhost" \
-    -e Auth__AllowedOrigins__0="$SITE" \
-    -e Owner__GomId="$OWNER_ID" -e Owner__Password="$OWNER_PASSWORD" \
-    -e TwoStep__EncryptionKey=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8= \
-    -e Uploads__Path=/tmp/uploads \
-    "$@" "$image"
+  web_settings "$database"
+  docker run -d --name "$CI_NAME-web" "${WEB[@]}" "$@" "$image"
   for i in $(seq 1 30); do
     docker exec "$CI_NAME-web" wget -qO- http://localhost:8080/healthz >/dev/null 2>&1 && break
     sleep 1
@@ -59,9 +64,12 @@ sign_in() {
     -H "Origin: $SITE" -H 'Content-Type: application/json' \
     -d "{\"gomId\":\"$OWNER_ID\",\"password\":\"$OWNER_PASSWORD\"${CODE:+,\"code\":\"$CODE\"}}"
   head -1 "$RUNNER_TEMP/s" | grep -q ' 200'
-  COOKIE=$(grep -i '^set-cookie: __Host-gom=' "$RUNNER_TEMP/s" | sed 's/^[^=]*=\([^;]*\);.*/\1/' | tr -d '\r')
+  COOKIE=$(cookie_of "$RUNNER_TEMP/s")
   [ -n "$COOKIE" ]
 }
+
+# cookie_of HEADERS: the session cookie that answer set.
+cookie_of() { grep -i '^set-cookie: __Host-gom=' "$1" | sed 's/^[^=]*=\([^;]*\);.*/\1/' | tr -d '\r'; }
 
 # websocket ORIGIN: the status the upgrade of /ws answers with.
 websocket() {

@@ -5,7 +5,7 @@
  */
 import { ed25519 } from '@noble/curves/ed25519.js';
 import {
-  ciphersuites, clientStateDecoder, clientStateEncoder, createCommit, createGroup, createGroupInfoWithExternalPubAndRatchetTree, decode,
+  ciphersuites, clientStateDecoder, clientStateEncoder, contentTypes, createCommit, createGroup, createGroupInfoWithExternalPubAndRatchetTree, decode,
   defaultCapabilities, defaultCredentialTypes, defaultCryptoProvider, defaultProposalTypes, encode, generateKeyPackageWithKey, joinGroup, joinGroupExternal,
   mlsExporter, mlsMessageDecoder, mlsMessageEncoder, nodeTypes, privateKeyPackageDecoder, privateKeyPackageEncoder, processPublicMessage,
   protocolVersions, wireformats,
@@ -174,10 +174,14 @@ export async function welcomed(chat: string, welcome: Bytes, mine: Package, acce
   return state;
 }
 
-/** Another device's step. Throws when it does not follow this state or brings a device that is not accepted. */
+/**
+ * Another device's step. Throws when it is not a commit, does not follow this state or brings a device that is not accepted.
+ * ts-mls would keep a proposal for this device's next step to carry, which a device that never saw it cannot follow.
+ */
 export async function apply(state: ClientState, commit: Bytes, accept: (leaf: Leaf) => boolean): Promise<ClientState> {
   const message = decode(mlsMessageDecoder, commit);
-  if (message === undefined || message.wireformat !== wireformats.mls_public_message) throw new Error('not a step');
+  if (message === undefined || message.wireformat !== wireformats.mls_public_message
+    || message.publicMessage.content.contentType !== contentTypes.commit) throw new Error('not a step');
   return (await processPublicMessage({ context: await context(accept), state, publicMessage: message.publicMessage })).newState;
 }
 
