@@ -566,3 +566,9 @@ One line each: the decision, then the reason.
 - 2026-12-25 (H): the native app's foundations are a module the released app does not use (`android/core/`); the cookies are sealed with AES-GCM under an Android Keystore key, with no library for it, and the web view's data is deleted only after the server has answered for the session.
 - 2026-12-25 (H): an app older than the lowest release served sends only `GET /api/client` and the sign-out; its update screen follows the phone's light or dark and the account's last known language and colour pair.
 - 2026-12-26 (H): the released app's own requests (calls, notifications, downloads, shares) and the native app's go through one client in its own module (`android/net/`), so the released app needs no Node; where the cookies come from is the one thing each gives it.
+- 2026-12-26 (H): a Linux app with its own pages keeps working until the lowest release served is deliberately raised past it, and then shows "update the app".
+- 2026-12-26 (H): the Linux app is updated through system packages only; it has no updater of its own.
+- 2026-12-26 (H): drafts, unsent messages and device-only settings are not carried from the web-view app to the native app, and the release notes say so.
+- 2026-12-26 (H): the native Android app draws the sticker SVGs with a library.
+- 2026-12-26 (H): testers get a native build for staging once chat works in it.
+- 2026-12-26 (H): the extra sign-in host (the sign-in gateway setting) is not supported in the native app or in the Linux app's bundled pages.
