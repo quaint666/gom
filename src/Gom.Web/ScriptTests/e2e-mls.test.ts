@@ -16,6 +16,7 @@ async function published() {
   return message.keyPackage;
 }
 
+// no requirements in this file: the suite and shims other MLS libraries must agree with (docs/encryption.md §10); no line names them
 describe('the MLS suite', () => {
   it('is the draft standard one, MLS_128_MLKEM768X25519_AES128GCM_SHA256_Ed25519', async () => {
     expect(mls.SUITE).toBe(0x0010);
