@@ -35,3 +35,4 @@ tools/review/
 
 # What electron-builder makes (desktop/package.mjs)
 desktop/release/
+android/mls/rust/target/
