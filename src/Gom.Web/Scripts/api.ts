@@ -120,7 +120,11 @@ export interface Reply { id: string; sender: Sender | null; snippet: string | nu
 /** An encrypted message as it was sent; the bytes in base64. `device` sent and signed it. */
 export interface Sealed { keyNumber: number; device: string; ciphertext: string; signature: string;
   /** The message it answers, which the signature covers (also where the quote itself is not given). */
-  replyTo?: string | null }
+  replyTo?: string | null;
+  /** How many times it was edited; the signature covers it. */
+  revision?: number }
+/** One person's reaction in an encrypted chat: which emoji is sealed and signed on their device. */
+export interface SealedReaction { user: Sender; keyNumber: number; device: string; sealed: string; signature: string }
 /** A chat's keys as the server holds them (docs/encryption.md §4); the bytes in base64. */
 export interface ServerChatKeys {
   suite: number | null; number: number; groupInfo: string | null;
@@ -165,7 +169,9 @@ export interface ChatMessage { id: string; seq: number; conversationId: string; 
   /** The members it names (ids), and whether it says "@all"; the words carry "@" and each one's name. Absent: none. */
   mentions?: string[] | null; mentionsAll?: boolean;
   /** Encrypted: then `body` is empty. */
-  sealed?: Sealed | null }
+  sealed?: Sealed | null;
+  /** The reactions of an encrypted chat, one for each person who reacted; `reactions` holds only readable ones. */
+  sealedReactions?: SealedReaction[] | null }
 /** One step of a conversation's stream, as the server sends it (live or in a sync page). */
 export interface ChatEvent { seq: number; kind: 'created' | 'deleted' | 'updated'; message: ChatMessage }
 /** `attachment` is what the last message carries (its first one), so the list can say "Hình ảnh" when there are no words. */
