@@ -74,6 +74,7 @@ public static class ChatKeyEndpoints
         var accounts = await db.AccountKeys.Where(k => members.Contains(k.UserId)).ToListAsync(ct);
         var retired = await db.RetiredAccountKeys.Where(k => members.Contains(k.UserId)).OrderBy(k => k.Generation).ToListAsync(ct);
         var devices = await db.Devices.Where(d => members.Contains(d.UserId)).OrderBy(d => d.CreatedAt).ToListAsync(ct);
+        var lacks = await HandoverEndpoints.Lacking(db, id, chat?.Number ?? 0, accounts, ct);
         return Results.Ok(new
         {
             suite = chat?.Suite,
@@ -87,6 +88,9 @@ public static class ChatKeyEndpoints
                 id = person,
                 accountKey = accounts.SingleOrDefault(k => k.UserId == person)?.PublicKey,
                 generation = accounts.SingleOrDefault(k => k.UserId == person)?.Generation,
+                encryptionKey = accounts.SingleOrDefault(k => k.UserId == person)?.EncryptionKey,
+                encryptionCertificate = accounts.SingleOrDefault(k => k.UserId == person)?.EncryptionCertificate,
+                lacks = lacks.GetValueOrDefault(person, []),
                 retiredKeys = retired.Where(k => k.UserId == person).Select(k => new { generation = k.Generation, publicKey = k.PublicKey }),
                 devices = devices.Where(d => d.UserId == person).Select(d => new
                 {

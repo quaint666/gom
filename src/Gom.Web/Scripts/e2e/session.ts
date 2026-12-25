@@ -8,10 +8,12 @@ import { certify } from '../keys/crypto.js';
 import type { Box } from '../keys/store.js';
 import { syncChat, Unanswered, type ChatStore, type Sync } from './chat.js';
 import { newPackage, type Package } from './mls.js';
+import { encryptionKey, givable, openKey, sealKey } from './handover.js';
 import { framed, messageKey, openMessage, sealMessage, type Content, type Header } from './envelope.js';
 import { approve, vouchedBy, type Person, type Pin } from './trust.js';
 
-export type SessionApi = Pick<Api, 'chatKeys' | 'chatStep' | 'contentKeys' | 'addContentKeys' | 'setKeyPackage'>;
+export type SessionApi = Pick<Api, 'chatKeys' | 'chatStep' | 'contentKeys' | 'addContentKeys' | 'setKeyPackage'
+  | 'setEncryptionKey' | 'handKeys' | 'handovers'>;
 /** What the signature covers that travels readably. */
 export interface Meta { sender: string; clientId: string }
 export type Sealing =
@@ -20,10 +22,15 @@ export type Sealing =
 
 const NONCE = 12;
 const contentName = (chat: string, number: number) => `key:${chat}:${number}`;
+/** The most keys one request hands over, as the server takes them. */
+const AT_ONCE = 100;
+const absentName = (chat: string, person: string) => `absent:${chat}:${person}`;
 /** A kept content key, and whether the person's backup has it. */
 interface Kept { key: Bytes; saved: boolean }
 
-export function createSession(deps: { api: SessionApi; identity: Identity; userId: string; box: Box; changed?: (chat: string, people: string[]) => void }) {
+export function createSession(deps: { api: SessionApi; identity: Identity; userId: string; box: Box; changed?: (chat: string, people: string[]) => void;
+  /** Earlier keys of this chat were handed to this person: the others are told (E2E-11). */
+  given?: (chat: string, person: string) => void }) {
   const { api, identity, userId, box } = deps;
   const self = {
     userId, deviceId: identity.deviceId, deviceSecret: identity.deviceSecret, devicePublic: identity.devicePublic,
@@ -93,6 +100,57 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
     })().catch((e: unknown) => { package_ = undefined; throw e; });
   }
 
+  let publishedKey: Promise<void> | undefined;
+  /** The account's encryption key, so others can hand this person earlier keys. Tried again at the next chance if it fails. */
+  function publishedEncryptionKey(): Promise<void> {
+    return publishedKey ??= (async () => {
+      const mine = await encryptionKey(identity.accountSecret, userId);
+      const sent = await api.setEncryptionKey({ accountKey: toBase64(identity.accountPublic), ...mine });
+      if (!sent.ok) throw new Unreachable(sent);
+    })().catch((e: unknown) => { publishedKey = undefined; throw e; });
+  }
+
+  /** Gives the other person the keys of this chat they have no other way to (E2E-56). One not sent is tried again next time. */
+  async function handOver(chat: string): Promise<void> {
+    for (const person of people.get(chat) ?? []) {
+      if (person.id === userId) continue;
+      // Remembered, to say so once they have come and been given the keys.
+      if (!person.accountKey) { await box.put(absentName(chat, person.id), true); continue; }
+      if (!person.lacks?.length) continue;
+      const recipient = givable(person, await store.pin(person.id), fromBase64);
+      if (recipient === null) continue;
+      // A device that joined since holds only the newer ones itself: the rest are in the person's backup.
+      for (const number of person.lacks) if (await box.get(contentName(chat, number)) === undefined) { await fromBackup(chat); break; }
+      const keys: { number: number; sealed: string; signature: string }[] = [];
+      for (const number of person.lacks) {
+        const kept = await box.get<Kept>(contentName(chat, number));
+        if (kept === undefined) continue;
+        const out = await sealKey(recipient, { chat, to: person.id, number }, kept.key, identity.deviceSecret);
+        keys.push({ number, sealed: toBase64(out.sealed), signature: toBase64(out.signature) });
+        if (keys.length === AT_ONCE) break;
+      }
+      if (keys.length === 0) continue;
+      const sent = await api.handKeys(chat, { to: person.id, accountKey: person.accountKey, keys });
+      if (sent.ok && await box.get<boolean>(absentName(chat, person.id)) === true) {
+        await box.put(absentName(chat, person.id), false);
+        deps.given?.(chat, person.id);
+      }
+    }
+  }
+
+  /** The keys of this chat that the other person's devices handed to this one's (checked, then kept in the backup too). */
+  async function fromHandover(chat: string): Promise<void> {
+    const rows = await api.handovers(chat);
+    if (!rows.ok) return;
+    for (const { from, device, number, sealed, signature } of rows.data.keys) {
+      if (await box.get(contentName(chat, number)) !== undefined) continue;
+      const signer = await deviceKey(chat, from, device);
+      if (signer === null) continue;
+      const key = await openKey(identity.accountSecret, { chat, to: userId, number }, fromBase64(sealed), fromBase64(signature), signer);
+      if (key !== null) await store.keep(chat, number, key);
+    }
+  }
+
   /** Catches this device up with a chat, once at a time. */
   function sync(chat: string): Promise<Sync> {
     let now = running.get(chat);
@@ -101,6 +159,8 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
         // Keys the backup did not take when they were made.
         if (result.state === 'ready') for (let number = 1; number <= result.number; number++) await save(chat, number);
         if (result.state === 'ready' && result.changed.length > 0) deps.changed?.(chat, result.changed);
+        // Not being able to hand keys over never stands in the way of sending.
+        if (result.state === 'ready') await handOver(chat).catch(() => undefined);
         return result;
       }).finally(() => running.delete(chat));
       running.set(chat, now);
@@ -134,6 +194,7 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
     const read = async () => (await box.get<Kept>(contentName(chat, number)))?.key ?? null;
     let key = await read();
     if (key === null) { await fromBackup(chat); key = await read(); }
+    if (key === null) { await fromHandover(chat); key = await read(); }
     if (key === null) { await sync(chat); key = await read(); }
     return key;
   }
@@ -162,7 +223,10 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
   return {
     sync,
     /** Publishes the key package, so that others can add this device before it has opened any chat. */
-    start: async (): Promise<void> => { await published().catch(() => undefined); },
+    start: async (): Promise<void> => {
+      await publishedEncryptionKey().catch(() => undefined);
+      await published().catch(() => undefined);
+    },
 
     /** A Failure: the server or the network, to be tried again. */
     async seal(chat: string, clientId: string, content: Content, replyTo?: string): Promise<Sealing | Failure> {

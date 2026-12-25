@@ -74,8 +74,8 @@ export interface ChatDeps {
   keysMissing?: () => void;
   /** One-to-one chats are encrypted: no files, voice or edits are offered there (E2E-40, E2E-41). */
   encrypted?: boolean;
-  /** Hears whose account key changed, in which conversation (E2E-45). */
-  keyNews?: (heard: (conversation: string) => void) => void;
+  /** Hears, by conversation, whose account key changed (E2E-45) or who was given the keys of earlier messages (E2E-56). */
+  keyNews?: (heard: (conversation: string, news: 'changed' | 'given') => void) => void;
   /** Messages written but not yet delivered, kept for this person across a reload. */
   outbox(gomId: string): OutboxStore;
   /** Words typed in a conversation's message field and not sent yet, kept across a reload of this tab (not after it is closed). */
@@ -219,7 +219,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   });
   /** A conversation whose messages are words and stickers only, written once. */
   const sealedOnly = (id: string): boolean => deps.encrypted === true && chatOf(id)?.kind === 'direct';
-  deps.keyNews?.((id) => { state.notice = say.chat.keyChanged(chatOf(id)?.title ?? ''); });
+  deps.keyNews?.((id, news) => { state.notice = (news === 'changed' ? say.chat.keyChanged : say.chat.keysGiven)(chatOf(id)?.title ?? ''); });
   const composer = createComposer(page, {
     sealedOnly,
     me: () => state.me, openId: () => state.openId, thread: (id) => threadOf(id), memberName: (conversation, userId) => state.people.get(conversation)?.find((p) => p.id === userId)?.displayName,

@@ -34,6 +34,14 @@ namespace Gom.Web.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<byte[]>("EncryptionCertificate")
+                        .HasColumnType("bytea")
+                        .HasColumnName("encryption_certificate");
+
+                    b.Property<byte[]>("EncryptionKey")
+                        .HasColumnType("bytea")
+                        .HasColumnName("encryption_key");
+
                     b.Property<int>("Generation")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
@@ -1001,6 +1009,50 @@ namespace Gom.Web.Migrations
                     b.ToTable("key_backups", null, t =>
                         {
                             t.HasCheckConstraint("ck_key_backups_sizes", "length(wrapped_key) = 60 AND length(data) BETWEEN 28 AND 1048576");
+                        });
+                });
+
+            modelBuilder.Entity("Gom.Web.Data.KeyHandover", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<int>("Generation")
+                        .HasColumnType("integer")
+                        .HasColumnName("generation");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("conversation_id");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer")
+                        .HasColumnName("number");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("device_id");
+
+                    b.Property<byte[]>("Sealed")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("sealed");
+
+                    b.Property<byte[]>("Signature")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("signature");
+
+                    b.HasKey("UserId", "Generation", "ConversationId", "Number")
+                        .HasName("pk_key_handovers");
+
+                    b.HasIndex("ConversationId")
+                        .HasDatabaseName("ix_key_handovers_conversation_id");
+
+                    b.ToTable("key_handovers", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_key_handovers_sizes", "length(sealed) = 80 AND length(signature) = 64 AND number > 0");
                         });
                 });
 
@@ -2280,6 +2332,23 @@ namespace Gom.Web.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_key_backups_user_id");
+                });
+
+            modelBuilder.Entity("Gom.Web.Data.KeyHandover", b =>
+                {
+                    b.HasOne("Gom.Web.Data.Conversation", null)
+                        .WithMany()
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_key_handovers_conversation_id");
+
+                    b.HasOne("Gom.Web.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_key_handovers_user_id");
                 });
 
             modelBuilder.Entity("Gom.Web.Data.KeyStep", b =>

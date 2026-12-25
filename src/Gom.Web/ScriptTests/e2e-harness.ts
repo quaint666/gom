@@ -20,11 +20,20 @@ export class Server implements ChatServer {
     return step === undefined ? null : { number: step.number, welcome: step.welcome! };
   }
 
+  /** Keys handed to a person, as the server stores them, and each person's backup, to say what they lack. */
+  handed: { to: string; from: string; device: string; number: number; sealed: string; signature: string }[] = [];
+  backups = new Map<string, Owner['backup']>();
+
+  private lacks(person: string): number[] {
+    const has = new Set([...this.backups.get(person)?.get(CHAT)?.map((r) => r.number) ?? [], ...this.handed.filter((h) => h.to === person).map((h) => h.number)]);
+    return this.steps.map((s) => s.number).filter((n) => !has.has(n));
+  }
+
   /** `reader`: the device of the session asking, which the real server knows. */
   async read(_chat: string, after: number, reader?: string): Promise<ServerChat> {
     return structuredClone({
       suite: this.suite, number: this.steps.length, groupInfo: this.groupInfo, welcome: this.welcomeFor(reader),
-      steps: this.steps.filter((s) => s.number > after), people: [...this.people.values()],
+      steps: this.steps.filter((s) => s.number > after), people: [...this.people.values()].map((p) => ({ ...p, lacks: this.lacks(p.id) })),
     });
   }
 
@@ -41,9 +50,11 @@ export class Server implements ChatServer {
     const identity = newIdentity();
     const accountKey = toBase64(identity.accountPublic);
     const old = this.people.get(id);
+    // Keys handed under an earlier generation are not given out again.
+    if (old?.accountKey) this.handed = this.handed.filter((h) => h.to !== id);
     this.people.set(id, {
       id, accountKey,
-      retiredKeys: old === undefined ? [] : [...old.retiredKeys, { publicKey: old.accountKey! }],
+      retiredKeys: !old?.accountKey ? (old?.retiredKeys ?? []) : [...old.retiredKeys, { publicKey: old.accountKey! }],
       devices: (old?.devices ?? []).map((d) => ({ ...d, live: false })),
     });
     return { id, accountSecret: identity.accountSecret, accountKey };
@@ -90,6 +101,17 @@ export function sessionApi(server: Server, backup: Map<string, { number: number;
       }
       return { ok: true, data: undefined };
     },
+    setEncryptionKey: async ({ publicKey, certificate }) => {
+      const me = server.people.get(holds.person ?? '');
+      if (me !== undefined) Object.assign(me, { encryptionKey: publicKey, encryptionCertificate: certificate });
+      return { ok: true, data: undefined };
+    },
+    handKeys: async (_chat, { to, keys }) => {
+      for (const key of keys)
+        if (!server.handed.some((h) => h.to === to && h.number === key.number)) server.handed.push({ to, from: holds.person!, device: holds.device!, ...key });
+      return { ok: true, data: undefined };
+    },
+    handovers: async () => ({ ok: true, data: { keys: server.handed.filter((h) => h.to === holds.person) } }),
   };
 }
 
@@ -97,7 +119,9 @@ export function sessionApi(server: Server, backup: Map<string, { number: number;
 export interface Owner { id: string; accountSecret: Uint8Array<ArrayBuffer>; accountKey: string; backupKey: Uint8Array<ArrayBuffer>; backup: Map<string, { number: number; sealed: string }[]> }
 
 export function owner(server: Server, id: string): Owner {
-  return { ...server.person(id), backupKey: newIdentity().backupKey, backup: new Map() };
+  const who = { ...server.person(id), backupKey: newIdentity().backupKey, backup: new Map() };
+  server.backups.set(id, who.backup);
+  return who;
 }
 
 export function box(): Box {
@@ -112,6 +136,7 @@ export function session(server: Server, who: Owner, over: Partial<SessionApi> = 
   const certificate = certify(who.accountSecret, who.id, identity.deviceId, identity.devicePublic);
   server.people.get(who.id)!.devices.push({ id: identity.deviceId, publicKey: toBase64(identity.devicePublic), certificate: toBase64(certificate), live: true });
   const changed: string[] = [];
+  const given: string[] = [];
   const api = { ...sessionApi(server, who.backup, { device: identity.deviceId, person: who.id }), ...over };
-  return { id: identity.deviceId, changed, ...createSession({ api, identity, userId: who.id, box: box(), changed: (_chat, people) => changed.push(...people) }) };
+  return { id: identity.deviceId, changed, given, ...createSession({ api, identity, userId: who.id, box: box(), changed: (_chat, people) => changed.push(...people), given: (_chat, person) => given.push(person) }) };
 }

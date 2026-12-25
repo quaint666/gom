@@ -99,6 +99,85 @@ describe('a device’s encrypted chats', () => {
     expect(a.changed).toContain('bob');
   });
 
+  /** Alice has written; only then does Bob set up his keys, and open nothing but his own session. */
+  async function bobComesLate() {
+    const server = new Server();
+    const alice = owner(server, 'alice');
+    // Bob is a friend with no keys yet.
+    server.people.set('bob', { id: 'bob', accountKey: null, retiredKeys: [], devices: [] });
+    const a = session(server, alice);
+    const early = await send(a, 'm1', 'trước');
+    const bob = owner(server, 'bob');
+    const b = session(server, bob);
+    await b.start();
+    return { server, alice, bob, a, b, early };
+  }
+
+  it('E2E-56: a friend who sets up keys later is given the earlier ones by the other’s device', async () => {
+    const { server, bob, a, b, early } = await bobComesLate();
+    expect(await b.open(CHAT, by('alice', 'm1'), early)).toBeNull();
+    await a.sync(CHAT);
+    expect(await b.open(CHAT, by('alice', 'm1'), early)).toEqual({ text: 'trước' });
+    // Kept in Bob's own backup, so his next device needs nobody.
+    expect(bob.backup.get(CHAT)!.map((r) => r.number)).toContain(1);
+    expect(JSON.stringify(server.handed)).not.toContain('trước');
+  });
+
+  it('E2E-56: a device of the other’s that joined since hands them over too, and says to whom', async () => {
+    const { server, alice, b, early } = await bobComesLate();
+    const newer = session(server, alice);
+    await newer.sync(CHAT);
+    expect(await b.open(CHAT, by('alice', 'm1'), early)).toEqual({ text: 'trước' });
+  });
+
+  it('E2E-56: the other is told once that a friend who came late was given the earlier keys', async () => {
+    const { a } = await bobComesLate();
+    await a.sync(CHAT);
+    await a.sync(CHAT);
+    expect(a.given).toEqual(['bob']);
+  });
+
+  it('E2E-56: nothing is said of a friend who had keys all along and has only not looked yet', async () => {
+    const { server, alice, bob } = two();
+    const [a, b] = [session(server, alice), session(server, bob)];
+    await b.start();
+    await send(a, 'm1', 'x');
+    await send(a, 'm2', 'y');
+    expect(a.given).toEqual([]);
+  });
+
+  it('E2E-56: a friend who started over is given nothing from before', async () => {
+    const { server, alice, bob } = two();
+    const [a, b] = [session(server, alice), session(server, bob)];
+    await b.start();
+    const early = await send(a, 'm1', 'trước');
+    const again = session(server, owner(server, 'bob'));
+    await again.start();
+    await a.sync(CHAT);
+    // Nor by a device of Alice's that never saw the old key.
+    await session(server, alice).sync(CHAT);
+    expect(server.handed).toEqual([]);
+    expect(await again.open(CHAT, by('alice', 'm1'), early)).toBeNull();
+  });
+
+  it('E2E-54: an encryption key the friend’s account key did not certify is handed nothing', async () => {
+    const { server, a } = await bobComesLate();
+    const forger = new Server();
+    await session(forger, owner(forger, 'bob')).start();
+    const { encryptionKey, encryptionCertificate } = forger.people.get('bob')!;
+    Object.assign(server.people.get('bob')!, { encryptionKey, encryptionCertificate });
+    await a.sync(CHAT);
+    expect(server.handed).toEqual([]);
+  });
+
+  it('E2E-56: a handed key that was changed on the way is not taken', async () => {
+    const { server, a, b, early } = await bobComesLate();
+    await a.sync(CHAT);
+    const signature = server.handed[0]!.signature;
+    server.handed[0]!.signature = `${signature.startsWith('A') ? 'B' : 'A'}${signature.slice(1)}`;
+    expect(await b.open(CHAT, by('alice', 'm1'), early)).toBeNull();
+  });
+
   // no requirement: MSG-7 is the outbox's, which tries again what this hands back
   it('a server that does not answer is a failure to try again, not a refusal', async () => {
     const { server, alice } = two();

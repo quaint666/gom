@@ -1,6 +1,6 @@
 # End-to-end encryption and QR sign-in: the design
 
-Written 2026-12-05, before any code; section 10 added 2026-12-06 after the prototype. **Built so far: the keys, the recovery screens and linking by QR code (§3, §5, §6), behind the setting; no message is encrypted.** On 2026-12-06 H held
+Written 2026-12-05, before any code; section 10 added 2026-12-06 after the prototype. **Built so far, behind the setting: the keys, the recovery screens, linking by QR code (§3, §5, §6), encrypted one-to-one text (§4, §7) and handing earlier keys to a friend who set up later (§7).** On 2026-12-06 H held
 phases 3 to 8 for one encryption session and one release after it; 2.0.0 is what was already on `main` (it has no encryption and no QR; H chose that number the same day). The
 QR scan was deferred to that session (section 5). On 2026-12-18 H changed the design: every chat is encrypted, with no switch. On 2026-12-23: threads use their group's keys, the work is merged behind a
 server setting, the Linux app carries its own pages too, and the review is our own. Claims are **[verified]** (seen in real output that day), **[inferred]**
@@ -177,6 +177,13 @@ study of 109 websites' QR sign-in found flaws in 43%, most often a code not tied
   tampered server could set one up in that member's name and be handed those keys, and only the safety number would show it
   **[inferred]**.
 
+**Handing over (2026-12-25, one-to-one chats).** Each account publishes an **encryption key** (X25519, made from the account secret, so all
+its devices have it) with the account key's signature. A device of the other member seals each content key the friend has no copy of
+to it (HPKE, bound to the chat, the person and the key number), signs that with its device key, and the friend's device checks both,
+keeps the key and adds it to its own backup. Keys are handed only to the first account key a person has had: after a start-over
+nothing more is handed to them. It happens when the other member opens or writes in the chat. New keys are **not** also sealed to
+both accounts: a lost phone holds its account secret, and would then read on from a copy of the database (H, 2026-12-25).
+
 | Feature | In an encrypted chat |
 |---|---|
 | Text, edits, reactions, stickers, quotes | encrypted; the server keeps its rules (one reaction each, who may edit or take back) |
@@ -217,7 +224,7 @@ listed device has since been removed or retired (the page then moves the keys on
 **What the page does (2026-12-25).** `e2e.js`, loaded only with encryption on, stands between the page and the server: the same
 calls and live events, opened on the way in and sealed on the way out, so lists, quotes, pins and forwarding work on words as
 before. A report of an encrypted message carries that message's key, with which the server opens it for the owner.
-**Not built yet:** passing earlier keys to a friend who sets up later (§7), the safety number and marking someone verified, search
+**Not built yet:** the safety number and marking someone verified, search
 on the device, and opening a message for its notification (web and Android say only that there is a new one).
 
 ## 8. What changes

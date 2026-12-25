@@ -14,6 +14,8 @@ export interface Hooks {
   unreadable: string;
   /** The other person's account key changed (E2E-45). */
   changed(conversation: string): void;
+  /** The other person was given the keys of earlier messages (E2E-11, E2E-56). */
+  given?(conversation: string): void;
   /** The person is without their keys for now: nothing is opened or sent. */
   locked?: boolean;
 }
@@ -25,7 +27,7 @@ export async function open(api: Api, store: KeyStore & ChatBoxes, hooks: Hooks):
   if (me.ok && !hooks.locked) {
     const kept = await store.load(me.data.id);
     if (kept !== null && kept.aside !== true && kept.pending === undefined) {
-      session = createSession({ api, identity: kept.identity, userId: me.data.id, box: store.chats(me.data.id), changed: (chat) => hooks.changed(chat) });
+      session = createSession({ api, identity: kept.identity, userId: me.data.id, box: store.chats(me.data.id), changed: (chat) => hooks.changed(chat), given: (chat) => hooks.given?.(chat) });
       void session.start();
     }
   }
@@ -91,7 +93,12 @@ export function wrap(api: Api, session: Session | null, unreadable: string): Enc
   const wrapped: Api = {
     ...api,
     conversations,
-    history: async (conversation, before, to) => map(await api.history(conversation, before, to), async (d) => ({ ...d, messages: await messages(d.messages) })),
+    history: async (conversation, before, to) => map(await api.history(conversation, before, to), async (d) => {
+      const opened = await messages(d.messages);
+      // Opening the chat is a chance to hand the other person what they lack (E2E-56); the thread does not wait for it.
+      if (d.messages.some((m) => m.sealed)) void session?.sync(conversation).catch(() => undefined);
+      return { ...d, messages: opened };
+    }),
     pins: async (conversation) => map(await api.pins(conversation), async (d) => ({ pins: await messages(d.pins) })),
     send: async (conversation, clientId, body, replyTo, attachments, mentions, noMentions) => {
       if (!await isDirect(conversation)) return api.send(conversation, clientId, body, replyTo, attachments, mentions, noMentions);

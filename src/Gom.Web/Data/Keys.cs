@@ -11,6 +11,9 @@ public class AccountKey
     /// <summary>1 for the first keys, one more after each start-over.</summary>
     public int Generation { get; set; } = 1;
     public DateTimeOffset CreatedAt { get; set; }
+    /// <summary>What others seal to when handing this person earlier keys, and the account key's signature over it (E2E-54).</summary>
+    public byte[]? EncryptionKey { get; set; }
+    public byte[]? EncryptionCertificate { get; set; }
 }
 
 /// <summary>An account key that was started over: it does nothing any more, and stays so what it vouched for can still be checked.</summary>
@@ -36,6 +39,22 @@ public class ContentKey
     /// <summary>The chat's key number.</summary>
     public int Number { get; set; }
     public byte[] Sealed { get; set; } = [];
+}
+
+/// <summary>
+/// One content key another member's device sealed to a person who had no other way to it, and signed. Added, never changed.
+/// </summary>
+public class KeyHandover
+{
+    public Guid UserId { get; set; }
+    /// <summary>The <see cref="AccountKey.Generation"/> it was sealed for.</summary>
+    public int Generation { get; set; }
+    public Guid ConversationId { get; set; }
+    public int Number { get; set; }
+    /// <summary>The device that sealed and signed it.</summary>
+    public Guid DeviceId { get; set; }
+    public byte[] Sealed { get; set; } = [];
+    public byte[] Signature { get; set; } = [];
 }
 
 /// <summary>

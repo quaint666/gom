@@ -32,7 +32,9 @@ function pages() {
     return { plain, ...wrap(plain as unknown as Api, device, UNREADABLE) };
   };
   const [a, b] = [session(server, alice), session(server, bob)];
-  return { server, stored, reported, a: page('alice', a), b: page('bob', b), start: () => b.start() };
+  /** Bob sets up only now, with a device that publishes what it needs. */
+  const comeLate = async () => { await session(server, owner(server, 'bob')).start(); };
+  return { server, stored, reported, a: page('alice', a), b: page('bob', b), start: () => b.start(), comeLate };
 }
 
 describe('the page of an encrypted chat', () => {
@@ -56,6 +58,15 @@ describe('the page of an encrypted chat', () => {
     p.stored[0]!.clientId = 'another';
     const read = await p.b.api.history('c');
     expect(read.ok && read.data.messages[0]!.body).toBe(UNREADABLE);
+  });
+
+  it('E2E-56: only opening the chat hands a friend who came late the earlier keys', async () => {
+    const p = pages();
+    p.server.people.set('bob', { id: 'bob', accountKey: null, retiredKeys: [], devices: [] });
+    await p.a.api.send('c', 'k1', 'trước');
+    await p.comeLate();
+    await p.a.api.history('c');
+    await vi.waitFor(() => expect(p.server.handed.map((h) => h.to)).toContain('bob'));
   });
 
   it('E2E-40: refuses a file into it before anything is sent', async () => {

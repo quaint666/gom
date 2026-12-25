@@ -7,7 +7,13 @@ import { certified, fromBase64 } from '../keys/crypto.js';
 
 export interface PublicDevice { id: string; publicKey: string; certificate: string; live: boolean; keyPackage?: string | null }
 /** A member of a chat as the server describes them. */
-export interface Person { id: string; accountKey: string | null; retiredKeys: { publicKey: string }[]; devices: PublicDevice[] }
+export interface Person {
+  id: string; accountKey: string | null; retiredKeys: { publicKey: string }[]; devices: PublicDevice[];
+  /** The account's encryption key and the account key's signature over it, once published (E2E-54). */
+  encryptionKey?: string | null; encryptionCertificate?: string | null;
+  /** The chat's key numbers neither their backup nor anyone's handover has for them. */
+  lacks?: number[];
+}
 
 /** What this device remembers of a person's account keys. `waiting`: a changed key of a verified person, not yet approved. */
 export interface Pin { key: string; verified: boolean; earlier: string[]; waiting?: string }
