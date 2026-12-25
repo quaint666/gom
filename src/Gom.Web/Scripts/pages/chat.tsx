@@ -1064,11 +1064,11 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       } else if (event.kind === 'updated') {
         announceEdit(c, message);
         // The same message changed (its reactions, its words): the preview follows its words, nothing else about the list moves.
-        if (c.lastMessage?.seq === message.seq) c.lastMessage = { ...c.lastMessage, body: message.body.slice(0, limits().listPreviewChars) };
+        if (c.lastMessage?.seq === message.seq) c.lastMessage = { ...c.lastMessage, body: firstChars(message.body, limits().listPreviewChars) };
       } else if (!message.notice || message.notice.call) {   // a notice says what happened; it is not what was last said, and nothing to read (a call is both)
         const call = message.notice?.call ?? null;
         c.lastMessage = {
-          seq: message.seq, body: message.body.slice(0, limits().listPreviewChars),
+          seq: message.seq, body: firstChars(message.body, limits().listPreviewChars),
           createdAt: message.createdAt, sender: message.sender, deleted: message.deleted === true, removed: message.removed === true, attachment: message.attachments?.[0]?.kind ?? null, sticker: message.sticker ?? null, call,
         };
         const toRead = call ? missedByMe(call, state.me?.id ?? '') : message.sender.id !== state.me?.id && message.deleted !== true;
