@@ -38,6 +38,7 @@ import { recordVoice } from './voice.js';
 import { createShell, viewOf, type Shell } from './shell.js';
 import { watchOverlays } from './overlay.js';
 import { draftStore, outboxStore, watchForget } from './typed.js';
+import { listenForTaps } from './taps.js';
 
 const root = document.getElementById('app');
 // Back (the browser's, a phone's, Android's) closes an open dialog or menu before it leaves the page.
@@ -317,4 +318,7 @@ if (root && SHELL_PAGES.includes(document.body.dataset['page'] ?? '')) {
 }
 
 // The app can be added to a home screen, and shows a "no connection" page instead of the browser's own. Browsers only allow this on https and on localhost.
-if ('serviceWorker' in navigator) void navigator.serviceWorker.register('/sw.js').catch(() => undefined);
+if ('serviceWorker' in navigator) {
+  void navigator.serviceWorker.register('/sw.js').catch(() => undefined);
+  listenForTaps(navigator.serviceWorker, (path) => shell?.open(path) === true);
+}
