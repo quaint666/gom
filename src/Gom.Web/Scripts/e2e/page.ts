@@ -9,6 +9,7 @@ import type { Shown } from '../chat/model.js';
 import type { SafetyKeeper } from '../chat/safety.js';
 import { limits } from '../limits.js';
 import type { ChatBoxes, KeyStore } from '../keys/store.js';
+import { searchOpened } from './search.js';
 import { createSession, type Session } from './session.js';
 
 export interface Hooks {
@@ -112,6 +113,18 @@ export function wrap(api: Api, session: Session | null, unreadable: string, wait
       return { ...d, messages: opened };
     }),
     pins: async (conversation) => map(await api.pins(conversation), async (d) => ({ pins: await messages(d.pins) })),
+    search: async (conversation, query, progress) => {
+      if (!await isDirect(conversation)) return api.search(conversation, query);
+      // Never to the server: the words stay here (E2E-8). One that does not open is found by nothing.
+      return searchOpened({
+        history: api.history,
+        words: async (m) => {
+          if (!m.sealed) return m.body;
+          const said = await content(conversation, m.sender.id, m.clientId, m.sealed);
+          return said !== null && 'text' in said ? said.text : null;
+        },
+      }, conversation, query, progress);
+    },
     send: async (conversation, clientId, body, replyTo, attachments, mentions, noMentions) => {
       if (!await isDirect(conversation)) return api.send(conversation, clientId, body, replyTo, attachments, mentions, noMentions);
       return attachments && attachments.length > 0 ? refused('chat_encrypted') : sealed(conversation, clientId, { text: body }, replyTo);
