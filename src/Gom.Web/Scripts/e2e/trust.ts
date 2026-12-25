@@ -20,6 +20,8 @@ export interface Pin {
   key: string; verified: boolean; earlier: string[]; waiting?: string;
   /** Counts the person's own marks, unmarks and approvals, so that a newer one is told from an older copy (E2E-60). */
   mark?: number;
+  /** The one-to-one chat this person was first seen as the other one of (E2E-70). */
+  chat?: string;
 }
 /** `changed`: taken, and the chat says so. `blocked`: not taken; nothing is sent until it is approved. */
 export type Change = 'same' | 'first' | 'changed' | 'blocked';

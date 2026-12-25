@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Sealing } from '../Scripts/e2e/session.js';
 import { CHAT, owner, Server, session, sessionApi } from './e2e-harness.js';
 
@@ -184,5 +184,107 @@ describe('a device’s encrypted chats', () => {
     const away = { ok: false as const, status: 0, error: 'network' as const };
     const a = session(server, alice, { chatKeys: async () => away });
     expect(await a.seal(CHAT, 'm1', { text: 'x' })).toEqual(away);
+  });
+});
+
+/** A third person the server slips into Alice and Bob's chat, with a device of their own that is ready to be added. */
+async function intruder(server: Server) {
+  const mallory = session(server, owner(server, 'mallory'));
+  await mallory.start();
+  return mallory;
+}
+
+describe('a one-to-one chat takes two people', () => {
+  it('E2E-70: a third person the server lists is not added, pinned or handed keys, and nothing is sealed', async () => {
+    const { server, alice, bob } = two();
+    const [a, b] = [session(server, alice), session(server, bob)];
+    await b.start();
+    await send(a, 'm1', 'trước');
+    const mallory = await intruder(server);
+    const steps = server.steps.length;
+
+    expect(await a.seal(CHAT, 'm2', { text: 'sau' })).toEqual({ ok: false, why: 'refused' });
+    expect(server.steps.length).toBe(steps);
+    expect(server.steps.at(-1)!.devices).not.toContain(mallory.id);
+    expect(server.handed.filter((h) => h.to === 'mallory')).toEqual([]);
+    expect(await a.kept.get('pin:mallory')).toBeUndefined();
+  });
+
+  it('E2E-70: another person listed in the place of the one first seen is refused', async () => {
+    const { server, alice, bob } = two();
+    const [a, b] = [session(server, alice), session(server, bob)];
+    await b.start();
+    await send(a, 'm1', 'trước');
+    await intruder(server);
+    server.people.delete('bob');
+
+    expect(await a.seal(CHAT, 'm2', { text: 'sau' })).toEqual({ ok: false, why: 'refused' });
+    expect(server.handed.filter((h) => h.to === 'mallory')).toEqual([]);
+  });
+
+  it('E2E-70: a further device of the person knows who the other one is', async () => {
+    const { server, alice, bob } = two();
+    const [a, b] = [session(server, alice), session(server, bob)];
+    await b.start();
+    await send(a, 'm1', 'trước');
+    const later = session(server, alice);
+    await intruder(server);
+    server.people.delete('bob');
+    // And the old group is withheld too, which would otherwise give the swap away.
+    [server.steps, server.groupInfo, server.suite] = [[], null, null];
+
+    expect(await later.seal(CHAT, 'm2', { text: 'sau' })).toEqual({ ok: false, why: 'refused' });
+    expect(server.handed.filter((h) => h.to === 'mallory')).toEqual([]);
+  });
+});
+
+describe('key packages', () => {
+  afterEach(() => { vi.useRealTimers(); });
+  const DAY = 24 * 60 * 60 * 1000;
+  const published = (server: Server, id: string) => server.people.get('bob')!.devices.find((d) => d.id === id)?.keyPackage;
+  function clock() {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2027-01-01T00:00:00Z'));
+    return (days: number) => vi.setSystemTime(Date.now() + days * DAY);
+  }
+
+  it('E2E-71: a device away for weeks can still be added', async () => {
+    const later = clock();
+    const { server, alice, bob } = two();
+    const [a, b] = [session(server, alice), session(server, bob)];
+    await b.start();
+    later(60);
+    const sent = await send(a, 'm1', 'một');
+    expect(server.steps.at(-1)!.devices).toContain(b.id);
+    expect(await b.open(CHAT, by('alice', 'm1'), sent)).toEqual({ text: 'một' });
+  });
+
+  it('E2E-71: a package that has run out is passed over, and the message still goes', async () => {
+    const later = clock();
+    const { server, alice, bob } = two();
+    const [a, b] = [session(server, alice), session(server, bob)];
+    await b.start();
+    later(120);
+    await send(a, 'm1', 'một');
+    expect(server.steps.at(-1)!.devices).toContain(a.id);
+    expect(server.steps.at(-1)!.devices).not.toContain(b.id);
+    // Dropped by the server too, or it would go on saying the chat's keys are out of date.
+    expect(published(server, b.id)).toBeUndefined();
+  });
+
+  it('E2E-71: a new package is published after a week, and one made for the old one still opens', async () => {
+    const later = clock();
+    const { server, alice, bob } = two();
+    const [a, b] = [session(server, alice), session(server, bob)];
+    await b.start();
+    const old = published(server, b.id);
+    const sent = await send(a, 'm1', 'một');   // Bob is added by the old one
+    later(8);
+    await b.again().start();
+    expect(published(server, b.id)).not.toBe(old);
+    const steps = server.steps.length;
+    expect(await b.again().open(CHAT, by('alice', 'm1'), sent)).toEqual({ text: 'một' });
+    // By the welcome: it made no step of its own.
+    expect(server.steps.length).toBe(steps);
   });
 });

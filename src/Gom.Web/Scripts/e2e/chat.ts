@@ -15,7 +15,11 @@ export interface ServerChat {
   welcome?: { number: number; welcome: string | null } | null;
   people: Person[];
 }
-export interface NewStep { suite: number; commit: string | null; groupInfo: string; devices: string[]; welcome?: string; added?: string[] }
+export interface NewStep {
+  suite: number; commit: string | null; groupInfo: string; devices: string[]; welcome?: string; added?: string[];
+  /** Devices whose key package could not be used: the server drops it, or would go on calling the keys out of date (E2E-71). */
+  unusable?: string[];
+}
 export interface ChatServer {
   read(chat: string, after: number): Promise<ServerChat>;
   /** False: another device's step got there first. */
@@ -29,6 +33,9 @@ export interface ChatStore {
   keep(chat: string, number: number, key: Bytes): Promise<void>;
   pin(userId: string): Promise<Pin | undefined>;
   savePin(userId: string, pin: Pin): Promise<void>;
+  /** Who the other one of a one-to-one chat was first seen to be. */
+  peer(chat: string): Promise<string | undefined>;
+  savePeer(chat: string, userId: string): Promise<void>;
 }
 export interface Deps { server: ChatServer; store: ChatStore; self: mls.Self; mine?: mls.Package }
 
@@ -50,16 +57,31 @@ const TRIES = 4;
 const alone = <T>(chat: string, run: () => Promise<T>): Promise<T> =>
   navigator.locks === undefined ? run() : navigator.locks.request(`gom-chat-${chat}`, run) as Promise<T>;
 
+/**
+ * The other person of a one-to-one chat, or null when the server's list is not to be believed: it is exactly this person and one
+ * other, the one first seen for this chat (E2E-70). Nobody else is added, pinned or handed keys.
+ */
+export async function otherPerson(store: Pick<ChatStore, 'peer' | 'savePeer'>, chat: string, me: string, people: Person[]): Promise<Person | null> {
+  const others = people.filter((p) => p.id !== me);
+  const [other] = others;
+  if (people.length !== 2 || others.length !== 1 || other === undefined) return null;
+  const first = await store.peer(chat);
+  if (first === undefined) await store.savePeer(chat, other.id);
+  else if (first !== other.id) return null;
+  return other;
+}
+
 export const syncChat = (deps: Deps, chat: string): Promise<Sync> => alone(chat, () => sync(deps, chat));
 
 async function sync({ server, store, self, mine }: Deps, chat: string): Promise<Sync> {
   const changed: string[] = [];
   /** The welcome already tried and not for this package (made for one it has since replaced). */
-  let unusable = 0;
+  let notMine = 0;
   for (let attempt = 0; attempt < TRIES; attempt++) {
     const saved = await store.state(chat);
     let state = saved === null ? null : mls.loadState(saved);
     const now = await server.read(chat, state === null ? 0 : mls.keyNumber(state));
+    if (await otherPerson(store, chat, self.userId, now.people) === null) return { state: 'refused', changed };
 
     const pins = new Map<string, Pin>();
     const blocked: string[] = [];
@@ -67,7 +89,7 @@ async function sync({ server, store, self, mine }: Deps, chat: string): Promise<
       const seen = look(await store.pin(person.id), person.accountKey);
       if (seen.pin !== undefined) {
         pins.set(person.id, seen.pin);
-        await store.savePin(person.id, seen.pin);
+        await store.savePin(person.id, person.id === self.userId ? seen.pin : { ...seen.pin, chat });
       }
       if (seen.change === 'blocked') blocked.push(person.id);
       else if (seen.change === 'changed') changed.push(person.id);
@@ -87,10 +109,11 @@ async function sync({ server, store, self, mine }: Deps, chat: string): Promise<
       await store.saveState(chat, mls.saveState(next));
     };
     /** Sends this device's step; kept only once the server has taken it. */
-    const publish = async (next: NonNullable<typeof state>, commit: Bytes | null, welcome: Bytes | null = null, added: string[] = []) => {
+    const publish = async (next: NonNullable<typeof state>, commit: Bytes | null, welcome: Bytes | null = null, added: string[] = [], unusable: string[] = []) => {
       const step: NewStep = {
         suite: mls.SUITE, commit: commit === null ? null : toBase64(commit), groupInfo: toBase64(await mls.groupInfo(next)),
         devices: mls.members(next).map((m) => m.deviceId), ...(welcome === null ? {} : { welcome: toBase64(welcome), added }),
+        ...(unusable.length === 0 ? {} : { unusable }),
       };
       if (!await server.step(chat, mls.keyNumber(next), step)) return false;
       await keep(next);
@@ -113,13 +136,14 @@ async function sync({ server, store, self, mine }: Deps, chat: string): Promise<
       // Not in the group, or taken out of it: add itself, or make it.
       if (state === null || !mls.active(state)) {
         const offered = now.welcome;
-        if (mine !== undefined && offered != null && offered.welcome !== null && offered.number > unusable) {
-          try {
-            await keep(await mls.welcomed(fromBase64(offered.welcome), mine, present));
-            attempt--;
-          } catch {
-            unusable = offered.number;
+        if (mine !== undefined && offered != null && offered.welcome !== null && offered.number > notMine) {
+          // Made for the package of the day, which may be one this device has since replaced.
+          let joined: typeof state = null;
+          for (const held of [mine, ...mine.older ?? []]) {
+            try { joined = await mls.welcomed(fromBase64(offered.welcome), held, present); break; } catch { /* not for this one */ }
           }
+          if (joined === null) notMine = offered.number;
+          else { await keep(joined); attempt--; }
           continue;
         }
         if (now.groupInfo === null) {
@@ -137,16 +161,29 @@ async function sync({ server, store, self, mine }: Deps, chat: string): Promise<
       const gone = inGroup.filter((m) => !current(m, person(m.userId), pins.get(m.userId)));
       if (gone.some((m) => m.deviceId === self.deviceId)) return { state: 'refused', changed };
       // Devices that are away are added by their key packages, so they can read what is sealed from here on.
-      const missing = now.people.flatMap((p) => p.devices
+      const away = now.people.flatMap((p) => p.devices
         .filter((d) => d.live && d.keyPackage != null && !inGroup.some((m) => m.deviceId === d.id))
-        .flatMap((d) => {
-          const published = fromBase64(d.keyPackage!);
-          const leaf = mls.packageLeaf(published);
-          return leaf !== null && leaf.userId === p.id && leaf.deviceId === d.id && current(leaf, p, pins.get(p.id)) ? [{ id: d.id, published }] : [];
-        }));
-      if (gone.length > 0 || missing.length > 0) {
-        const next = await mls.step(state, gone.map((m) => m.index), missing.map((m) => m.published), (leaf) => added(leaf) || present(leaf));
-        if (!await publish(next.state, next.commit, next.welcome, missing.map((m) => m.id))) continue;
+        .map((d) => ({ id: d.id, person: p, keyPackage: d.keyPackage! })));
+      let missing = away.flatMap(({ id, person: p, keyPackage }) => {
+        const published = fromBase64(keyPackage);
+        const leaf = mls.packageLeaf(published);
+        return leaf !== null && leaf.userId === p.id && leaf.deviceId === id && current(leaf, p, pins.get(p.id)) ? [{ id, published }] : [];
+      });
+      if (gone.length > 0 || away.length > 0) {
+        const held = state;
+        const take = (add: typeof missing) => mls.step(held, gone.map((m) => m.index), add.map((m) => m.published), (leaf) => added(leaf) || present(leaf));
+        let next;
+        try {
+          next = await take(missing);
+        } catch {
+          // One that has run out, or is otherwise no good, is passed over rather than stopping the message (E2E-71).
+          const good: typeof missing = [];
+          for (const one of missing) try { await take([one]); good.push(one); } catch { /* left out */ }
+          missing = good;
+          next = await take(missing);
+        }
+        const unusable = away.map((d) => d.id).filter((id) => !missing.some((m) => m.id === id));
+        if (!await publish(next.state, next.commit, next.welcome, missing.map((m) => m.id), unusable)) continue;
         state = next.state;
       }
       return { state: 'ready', number: mls.keyNumber(state), key: await mls.contentKey(state, chat), changed: [...new Set(changed)] };

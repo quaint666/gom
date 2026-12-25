@@ -65,6 +65,15 @@ suite at step 1, and hands both members each other's public account keys and dev
 a step adds is really that person's is checked by the members' devices against the account key. Each step also says which devices
 are in the group; once one of them is removed or retired the keys are **out of date** until a step leaves it out.
 
+**Who is in it (2026-12-25).** A device takes the server's list only when it is two people, itself and the one first seen for that
+chat; otherwise nothing is added, pinned, handed or sealed. Who was first seen travels with that person's sealed pin, so the
+person's other devices know it; a server that also withholds the pins is believed once by a new device, as with a first account key.
+
+**Key packages run out (2026-12-25).** One lives 83 days (OpenMLS allows no more than 84). A device makes a new one after a week,
+keeping the replaced private halves as long as a welcome may still be for one. A package the sender cannot use is left out of its
+step and named in it (`unusable`), and the server drops it, since it would otherwise call the keys out of date for good; its device
+publishes another at its next start.
+
 **On the device (`Scripts/e2e/`, 2026-12-24).**
 
 - A device's MLS credential names its person, its id and its account key's certificate; its MLS signature key is its device key.

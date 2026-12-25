@@ -42,6 +42,8 @@ export class Server implements ChatServer {
 
   async step(_chat: string, number: number, step: NewStep): Promise<boolean> {
     if (number !== this.steps.length + 1) return false;
+    for (const person of this.people.values())
+      for (const d of person.devices) if (step.unusable?.includes(d.id)) delete d.keyPackage;
     this.steps.push({ ...step, number });
     this.suite = step.suite;
     this.groupInfo = step.groupInfo;
@@ -75,12 +77,15 @@ export function device(server: Server, person: { id: string; accountSecret: Uint
   server.people.get(person.id)!.devices.push({ id: keys.deviceId, publicKey: toBase64(keys.devicePublic), certificate: toBase64(certificate), live: true });
   const self: Self = { userId: person.id, deviceId: keys.deviceId, deviceSecret: keys.deviceSecret, devicePublic: keys.devicePublic, certificate };
   const held: Held = { states: new Map(), keys: new Map(), pins: new Map() };
+  const peers = new Map<string, string>();
   const store: ChatStore = {
     state: async (chat) => held.states.get(chat) ?? null,
     saveState: async (chat, state) => { held.states.set(chat, state); },
     keep: async (_chat, number, key) => { if (!held.keys.has(number)) held.keys.set(number, toBase64(key)); },
     pin: async (id) => held.pins.get(id),
     savePin: async (id, pin) => { held.pins.set(id, pin); },
+    peer: async (chat) => peers.get(chat),
+    savePeer: async (chat, id) => { peers.set(chat, id); },
   };
   const deps: Deps = { server, store, self };
   return { deps, self, held, sync: () => syncChat(deps, CHAT) };
@@ -148,5 +153,7 @@ export function session(server: Server, who: Owner, over: Partial<SessionApi> = 
   const given: string[] = [];
   const api = { ...sessionApi(server, who.backup, { device: identity.deviceId, person: who.id }), ...over };
   const kept = box();
-  return { id: identity.deviceId, identity, kept, changed, given, ...createSession({ api, identity, userId: who.id, box: kept, changed: (_chat, people) => changed.push(...people), given: (_chat, person) => given.push(person) }) };
+  const open = () => createSession({ api, identity, userId: who.id, box: kept, changed: (_chat, people) => changed.push(...people), given: (_chat, person) => given.push(person) });
+  /** `again`: the same device with its page opened anew. */
+  return { id: identity.deviceId, identity, kept, changed, given, again: open, ...open() };
 }

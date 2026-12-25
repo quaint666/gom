@@ -11,15 +11,17 @@ import { pinName as name } from './opening.js';
 import type { Pin } from './trust.js';
 
 const NONCE = 12;
+const peerName = (chat: string) => `peer:${chat}`;
 /** What is shared: a waiting key is each device's to find again. */
-const shared = ({ key, verified, earlier, mark = 0 }: Pin) => JSON.stringify({ key, verified, earlier, mark });
+const shared = ({ key, verified, earlier, mark = 0, chat }: Pin) => JSON.stringify({ key, verified, earlier, mark, chat });
 
 export function merge(local: Pin | undefined, remote: Pin): Pin {
   if (local === undefined) return remote;
   const [mine, theirs] = [local.mark ?? 0, remote.mark ?? 0];
   const newer = theirs > mine || (theirs === mine && remote.earlier.includes(local.key)) ? remote : local;
   const earlier = [...new Set([...local.earlier, ...remote.earlier, local.key, remote.key])].filter((key) => key !== newer.key);
-  return { ...newer, earlier };
+  const chat = local.chat ?? remote.chat;
+  return { ...newer, earlier, ...(chat === undefined ? {} : { chat }) };
 }
 
 export function createPins(deps: { api: Pick<Api, 'keptPins' | 'keepPin'>; identity: Identity; userId: string; box: Box }) {
@@ -54,17 +56,26 @@ export function createPins(deps: { api: Pick<Api, 'keptPins' | 'keepPin'>; ident
         const remote = JSON.parse(new TextDecoder().decode(opened)) as Pin;
         there.set(about, shared(remote));
         await box.put(name(about), merge(await box.get<Pin>(name(about)), remote));
+        // Who the other one of that chat is, as another of the person's devices first saw it (E2E-70).
+        if (remote.chat !== undefined && await box.get(peerName(remote.chat)) === undefined) await box.put(peerName(remote.chat), about);
       } catch { /* changed, or not sealed under this key: passed over */ }
     }
   }
 
+  /** The others' rows are read before the first one is used, so a new device does not trust the server first. */
+  const ready = () => first ??= follow().catch(() => { first = undefined; });
+
   return {
     follow,
-    /** The others' rows are read before the first pin is used, so a new device does not trust the server's key first. */
     async pin(person: string): Promise<Pin | undefined> {
-      await (first ??= follow().catch(() => { first = undefined; }));
+      await ready();
       return box.get<Pin>(name(person));
     },
+    async peer(chat: string): Promise<string | undefined> {
+      await ready();
+      return box.get<string>(peerName(chat));
+    },
+    savePeer: (chat: string, person: string): Promise<void> => box.put(peerName(chat), person),
     async save(person: string, pin: Pin): Promise<void> {
       await box.put(name(person), pin);
       await send(person, pin).catch(() => undefined);
