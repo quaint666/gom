@@ -132,13 +132,13 @@ class GomHttpTest {
     // Requirement: PLT-37
     @Test
     fun a_refusal_of_an_old_app_is_known_apart_from_a_pages_update() {
-        server.answer(409, """{"error":"app_update_required"}""")
         server.answer(409, """{"error":"update_required"}""")
+        server.answer(409, """{"error":"app_update_required"}""")
 
-        assertTrue(http.get("/api/me").appTooOld)
         val page = http.get("/api/me")
         assertEquals("update_required", page.error)
         assertTrue(!page.appTooOld)
+        assertTrue(http.get("/api/me").appTooOld)
     }
 
     // no requirement: a lost network is an answer, not a crash

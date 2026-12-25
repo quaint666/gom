@@ -45,5 +45,7 @@ class Server : AutoCloseable {
 
     fun cookies(folder: File, seal: Seal = testSeal()) = CookieStore(File(folder, "session.sealed"), seal)
 
+    fun kept(folder: File) = Kept(folder)
+
     fun http(cookies: CookieStore) = GomHttp(origin, "4.0.0", "16", cookies, client)
 }

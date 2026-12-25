@@ -29,11 +29,27 @@ class GomHttp(origin: String, private val release: String, private val androidVe
         .cookieJar(CookieJar.NO_COOKIES)
         .build()
 
+    /**
+     * This app is older than the lowest release the server serves: from here on only [served]'s address is asked and the person
+     * may sign out; nothing else is sent (PLT-38).
+     */
+    @Volatile
+    var tooOld: Boolean = false
+        private set
+
+    /** The server says, in `GET /api/client`, the lowest release it serves. */
+    fun served(minApp: String?) {
+        tooOld = older(release, minApp)
+    }
+
     fun get(path: String): Answer = send("GET", path, null)
 
     /** [path] is a path on Gom, such as `/api/me`; [json] the body, where there is one. */
     fun send(method: String, path: String, json: String?): Answer {
         require(path.startsWith("/")) { "not a path on Gom" }
+        if (tooOld && !(method == "GET" && path == "/api/client") && !(method == "DELETE" && path == "/api/session")) {
+            return Answer(409, """{"error":"app_update_required"}""")
+        }
         val url = (origin + path).toHttpUrl()
         val request = Request.Builder().url(url)
             .header("Origin", origin)
@@ -45,7 +61,7 @@ class GomHttp(origin: String, private val release: String, private val androidVe
         return try {
             client.newCall(request.build()).execute().use { response ->
                 cookies.take(url, response.headers("Set-Cookie"))
-                Answer(response.code, response.body.string())
+                Answer(response.code, response.body.string()).also { if (it.appTooOld) tooOld = true }
             }
         } catch (_: IOException) {
             Answer(0, "")
@@ -53,6 +69,17 @@ class GomHttp(origin: String, private val release: String, private val androidVe
     }
 
     private companion object {
+        /** Three numbers, as the server reads them (`AppReleases.cs`). */
+        val RELEASE = Regex("""^([0-9]{1,9})\.([0-9]{1,9})\.([0-9]{1,9})$""")
+
+        /** Whether [release] is older than [lowest]; false when either cannot be read. */
+        fun older(release: String, lowest: String?): Boolean {
+            val mine = RELEASE.find(release)?.destructured?.toList()?.map(String::toLong) ?: return false
+            val theirs = lowest?.let(RELEASE::find)?.destructured?.toList()?.map(String::toLong) ?: return false
+            val (a, b) = mine.zip(theirs).firstOrNull { (a, b) -> a != b } ?: return false
+            return a < b
+        }
+
         val JSON = "application/json; charset=utf-8".toMediaType()
         val EMPTY = ByteArray(0).toRequestBody()
     }

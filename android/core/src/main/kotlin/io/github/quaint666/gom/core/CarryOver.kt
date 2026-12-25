@@ -13,7 +13,8 @@ interface WebViewData {
  * session still holds, and only then is the web view's data deleted. Run at every start: with nothing left it asks nothing, and
  * after a start that could not finish it goes on. Blocks: never on the main thread.
  */
-class CarryOver(private val origin: String, private val web: WebViewData, private val cookies: CookieStore, private val http: GomHttp) {
+class CarryOver(private val origin: String, private val web: WebViewData, private val cookies: CookieStore, private val http: GomHttp,
+    private val kept: Kept) {
     sealed interface Result {
         /** The web view holds no sign-in: the app goes on with what it has. */
         data object Nothing : Result
@@ -48,6 +49,8 @@ class CarryOver(private val origin: String, private val web: WebViewData, privat
                 // A page that is not Gom's answer (a network that wants a sign-in of its own) deletes nothing.
                 val me = if (answer.ok) Me.parse(answer.body) else null
                 if (me == null) return Result.Retry
+                kept.language = me.language
+                kept.palette = me.palette
                 web.delete()
                 Result.SignedIn(me)
             }

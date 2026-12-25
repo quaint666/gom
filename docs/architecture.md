@@ -337,7 +337,14 @@ in Android Keystore, in the folder that is never backed up (SEC-29). `CarryOver`
 site data; no answer, or one that is not Gom's, deletes nothing and a later start tries again; a refused session leads to sign-in,
 and only one the person ended also deletes what the web view held, its keys with it (ACC-31).
 
-**The shared Kotlin** (`android/shared/`, a Gradle module the app does not use yet). A native app has no page to take words, colours
+The core reads the server's answers forgivingly (PLT-41): `ClientAddress` (`GET /api/client`, the last answer kept), `Me` and the
+socket's `Frame`s ignore a field they do not know, pass over a frame they do not know and keep an unknown event's number. Its
+tests decode every release folder of `tests/contract/`. Once the server's lowest release is above the app's, or a request is
+answered `app_update_required`, `GomHttp` sends only `GET /api/client` and the sign-out (PLT-38), and `UpdateGate` puts
+`UpdateScreen` in place of everything: Compose without Material, its words (`:shared`) in the account's language (ACC-14) and its
+colours in the account's pair. Nothing calls these yet; the app's screens and socket will.
+
+**The shared Kotlin** (`android/shared/`, a Gradle module the released app does not use yet; the core does). A native app has no page to take words, colours
 and lists from, so the build writes them as Kotlin from the pages' own sources: `src/Gom.Web/kotlin/` reads `Styles/00-tokens.css`
 (every colour in light, dark and pure black, and which dark ones the depth slider mixes) and the modules that hold the colour pairs,
 backgrounds, emoji and stickers. Nothing generated is committed. It reads only the forms the stylesheet uses; anything else stops

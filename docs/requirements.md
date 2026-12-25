@@ -435,8 +435,10 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - PLT-35  While its window is not in front, the Linux app MUST notify the owner of a new request to join and of a new contact message, worded at that computer's level, never with the note or the words. What was already waiting when the page opened MUST NOT be announced. An owner without two-step sign-in, who may not read them (OWN-11), is not told there. (H 2026-12-25)
 - PLT-36  `GET /api/client` MUST answer anyone with what a client without a page needs: the limits every page carries (PLT-26), from the same values; the server's release; the lowest app release served; the source address; the reactions; and the terms' version with the words asked at it, in both languages. It MUST hold nothing about any person. (H 2026-12-25)
 - PLT-37  The Android app MUST name its release on every request and socket. One older than the lowest served MUST be refused (`app_update_required`; a socket closed with 4426), except `GET /api/client` and signing out; a client that names none, or nothing readable, MUST be let through. (H 2026-12-25)
+- PLT-38  An Android app older than the lowest release served MUST show an update screen that cannot be put aside, with the way to update and to sign out, MUST send nothing else, and MUST keep the sign-in, keys, drafts and unsent messages. (H 2026-12-25)
 - PLT-39  A page inside an Android app older than the lowest release served MUST show that screen in place of Gom. (H 2026-12-25)
 - PLT-40  The privacy, terms, help, what's new and account-deletion pages MUST take a language named in their address over the browser's, and links between them MUST keep it, so that the app shows them in the person's own. (H 2026-12-25)
+- PLT-41  The Android app MUST ignore a field, frame, kind or code it does not know, and MUST NOT need one that the server release before the current one does not send. (H 2026-12-25)
 
 ## OPS — Running Gom
 
