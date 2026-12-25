@@ -67,6 +67,7 @@ export function wrap(api: Api, session: Session | null, unreadable: string, wait
       shown.set(m.id, m);
       const said = await content(m.conversationId, m.sender.id, m.clientId, m.sealed);
       out = said !== null && 'sticker' in said ? { ...out, body: '', sticker: said.sticker } : { ...out, body: said?.text ?? unreadable };
+      if (said?.unchecked) out = { ...out, unchecked: true };
     }
     const reply = m.reply;
     if (reply?.sealed && reply.sender && reply.clientId) {

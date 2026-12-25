@@ -156,6 +156,8 @@ export interface CallInfo {
 export interface CallLine { callerId: string; outcome: 'completed' | 'missed' | 'declined' | 'busy' | 'failed'; startedAt: string; seconds: number; video: boolean }
 export interface Notice { type: 'added' | 'removed' | 'left' | 'renamed' | 'filesTrimmed' | 'messagesTrimmed' | 'restyled' | 'call' | 'disappearing' | 'pictured'; target?: Sender | null; title?: string | null; before?: string | null; call?: CallLine | null; seconds?: number | null }
 export interface ChatMessage { id: string; seq: number; conversationId: string; clientId: string; sender: Sender; body: string; createdAt: string; deleted?: boolean; removed?: boolean; reply?: Reply | null; reactions?: Reaction[] | null; editedAt?: string | null; attachments?: Attachment[] | null; notice?: Notice | null;
+  /** Set by e2e.js on an opened message whose sender only the server vouches for (E2E-63). */
+  unchecked?: boolean;
   /** Set when the message is one sticker (its code): then it has no words and no files. */
   sticker?: string | null;
   /** Disappearing messages: when it is deleted for good (fixed when it was sent); absent or null: kept. */
@@ -246,6 +248,9 @@ export interface Api {
   /** Earlier content keys of a chat, sealed to the other person (E2E-56). */
   handKeys(conversation: string, body: { to: string; accountKey: string; keys: { number: number; sealed: string; signature: string }[] }): Promise<Result<void>>;
   handovers(conversation: string): Promise<Result<{ keys: { from: string; device: string; number: number; sealed: string; signature: string }[] }>>;
+  /** What the person's devices keep about others' keys, each row sealed under the backup key (E2E-60). */
+  keptPins(): Promise<Result<{ pins: { about: string; sealed: string }[] }>>;
+  keepPin(about: string, body: { accountKey: string; sealed: string }): Promise<Result<void>>;
   sendSealed(conversation: string, clientId: string, sealed: { keyNumber: number; ciphertext: string; signature: string }, replyTo?: string): Promise<Result<ChatMessage>>;
   /** For the session that asked: the sealed keys, once; null while there are none. */
   takeLink(id: string): Promise<Result<{ sealed: string | null }>>;
@@ -597,6 +602,8 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     setEncryptionKey: (body) => call('PUT', '/api/keys/encryption', body),
     handKeys: (conversation, body) => call('POST', `/api/keys/handover/${enc(conversation)}`, body),
     handovers: (conversation) => call('GET', `/api/keys/handover/${enc(conversation)}`),
+    keptPins: () => call('GET', '/api/keys/pins'),
+    keepPin: (about, body) => call('PUT', `/api/keys/pins/${enc(about)}`, body),
     sendSealed: (conversation, clientId, sealed, replyTo) => call('POST', `/api/conversations/${enc(conversation)}/messages`, { clientId, sealed, replyTo }),
     takeLink: (id) => call('GET', `/api/keys/link/${enc(id)}`),
     linkDevice: (id) => call('GET', `/api/keys/link/${enc(id)}/device`),

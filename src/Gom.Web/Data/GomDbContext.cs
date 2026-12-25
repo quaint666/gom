@@ -13,6 +13,7 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
     public DbSet<RetiredAccountKey> RetiredAccountKeys => Set<RetiredAccountKey>();
     public DbSet<ContentKey> ContentKeys => Set<ContentKey>();
     public DbSet<KeyHandover> KeyHandovers => Set<KeyHandover>();
+    public DbSet<KeptPin> KeptPins => Set<KeptPin>();
     public DbSet<ChatKeys> ChatKeys => Set<ChatKeys>();
     public DbSet<KeyStep> KeySteps => Set<KeyStep>();
     public DbSet<KeyBackup> KeyBackups => Set<KeyBackup>();
@@ -112,6 +113,14 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
             e.HasIndex(x => x.ConversationId);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Conversation>().WithMany().HasForeignKey(x => x.ConversationId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<KeptPin>(e =>
+        {
+            e.ToTable("kept_pins", t => t.HasCheckConstraint("ck_kept_pins_sizes", "length(sealed) BETWEEN 29 AND 4096"));
+            e.HasKey(x => new { x.UserId, x.Generation, x.AboutId });
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.AboutId).OnDelete(DeleteBehavior.Restrict);
         });
 
         b.Entity<ChatKeys>(e =>

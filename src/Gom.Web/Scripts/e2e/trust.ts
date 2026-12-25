@@ -16,21 +16,26 @@ export interface Person {
 }
 
 /** What this device remembers of a person's account keys. `waiting`: a changed key of a verified person, not yet approved. */
-export interface Pin { key: string; verified: boolean; earlier: string[]; waiting?: string }
+export interface Pin {
+  key: string; verified: boolean; earlier: string[]; waiting?: string;
+  /** Counts the person's own marks, unmarks and approvals, so that a newer one is told from an older copy (E2E-60). */
+  mark?: number;
+}
 /** `changed`: taken, and the chat says so. `blocked`: not taken; nothing is sent until it is approved. */
 export type Change = 'same' | 'first' | 'changed' | 'blocked';
 
 export function look(pin: Pin | undefined, accountKey: string | null): { pin: Pin | undefined; change: Change } {
   if (accountKey === null) return { pin, change: 'same' };
   if (pin === undefined) return { pin: { key: accountKey, verified: false, earlier: [] }, change: 'first' };
-  if (accountKey === pin.key) return { pin: { key: pin.key, verified: pin.verified, earlier: pin.earlier }, change: 'same' };
+  const { waiting: _, ...kept } = pin;
+  if (accountKey === pin.key) return { pin: kept, change: 'same' };
   if (pin.verified) return { pin: { ...pin, waiting: accountKey }, change: 'blocked' };
-  return { pin: { key: accountKey, verified: false, earlier: [...pin.earlier, pin.key] }, change: 'changed' };
+  return { pin: { ...kept, key: accountKey, verified: false, earlier: [...pin.earlier, pin.key] }, change: 'changed' };
 }
 
 /** The person has compared nothing new yet: the waiting key is taken, and they are no longer marked verified. */
-export const approve = (pin: Pin): Pin =>
-  pin.waiting === undefined ? pin : { key: pin.waiting, verified: false, earlier: [...pin.earlier, pin.key] };
+export const approve = ({ waiting, ...pin }: Pin): Pin =>
+  waiting === undefined ? pin : { ...pin, key: waiting, verified: false, earlier: [...pin.earlier, pin.key], mark: (pin.mark ?? 0) + 1 };
 
 export interface Leaf { userId: string; deviceId: string; publicKey: Uint8Array; certificate: Uint8Array }
 

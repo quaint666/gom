@@ -1,0 +1,73 @@
+/**
+ * Pinned keys and verified marks that follow the person (E2E-60): kept on this device, and on the server sealed under the backup
+ * key, one row for each other person. The server can hold back or return an older row, so rows are merged and never just taken:
+ * each mark, unmark and approval counts up, and the higher count wins.
+ */
+import type { Api } from '../api.js';
+import { fromBase64, toBase64, type Identity } from '../keys/crypto.js';
+import type { Box } from '../keys/store.js';
+import { framed } from './envelope.js';
+import type { Pin } from './trust.js';
+
+const NONCE = 12;
+const name = (person: string) => `pin:${person}`;
+/** What is shared: a waiting key is each device's to find again. */
+const shared = ({ key, verified, earlier, mark = 0 }: Pin) => JSON.stringify({ key, verified, earlier, mark });
+
+export function merge(local: Pin | undefined, remote: Pin): Pin {
+  if (local === undefined) return remote;
+  const [mine, theirs] = [local.mark ?? 0, remote.mark ?? 0];
+  const newer = theirs > mine || (theirs === mine && remote.earlier.includes(local.key)) ? remote : local;
+  const earlier = [...new Set([...local.earlier, ...remote.earlier, local.key, remote.key])].filter((key) => key !== newer.key);
+  return { ...newer, earlier };
+}
+
+export function createPins(deps: { api: Pick<Api, 'keptPins' | 'keepPin'>; identity: Identity; userId: string; box: Box }) {
+  const { api, identity, userId, box } = deps;
+  /** Each row as the server last had it, as far as this device knows. */
+  const there = new Map<string, string>();
+  let first: Promise<void> | undefined;
+
+  const backupKey = () => crypto.subtle.importKey('raw', identity.backupKey, 'AES-GCM', false, ['encrypt', 'decrypt']);
+  const bound = (person: string) => framed('gom/pin/v1', userId, person);
+
+  /** Sends what the server does not have yet; one not sent is tried again at the next chance. */
+  async function send(person: string, pin: Pin): Promise<void> {
+    const plain = shared(pin);
+    if (person === userId || there.get(person) === plain) return;
+    const nonce = crypto.getRandomValues(new Uint8Array(NONCE));
+    const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce, additionalData: bound(person) }, await backupKey(), new TextEncoder().encode(plain)));
+    const sent = await api.keepPin(person, { accountKey: toBase64(identity.accountPublic), sealed: toBase64(new Uint8Array([...nonce, ...sealed])) });
+    if (sent.ok) there.set(person, plain);
+  }
+
+  /** Takes in what the person's other devices have kept. */
+  async function follow(): Promise<void> {
+    const rows = await api.keptPins();
+    if (!rows.ok) return;
+    const key = await backupKey();
+    there.clear();
+    for (const { about, sealed } of rows.data.pins) {
+      const whole = fromBase64(sealed);
+      try {
+        const opened = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: whole.slice(0, NONCE), additionalData: bound(about) }, key, whole.slice(NONCE));
+        const remote = JSON.parse(new TextDecoder().decode(opened)) as Pin;
+        there.set(about, shared(remote));
+        await box.put(name(about), merge(await box.get<Pin>(name(about)), remote));
+      } catch { /* changed, or not sealed under this key: passed over */ }
+    }
+  }
+
+  return {
+    follow,
+    /** The others' rows are read before the first pin is used, so a new device does not trust the server's key first. */
+    async pin(person: string): Promise<Pin | undefined> {
+      await (first ??= follow().catch(() => { first = undefined; }));
+      return box.get<Pin>(name(person));
+    },
+    async save(person: string, pin: Pin): Promise<void> {
+      await box.put(name(person), pin);
+      await send(person, pin).catch(() => undefined);
+    },
+  };
+}
