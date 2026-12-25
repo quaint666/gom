@@ -3,6 +3,7 @@ package io.github.quaint666.gom.calls
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -222,5 +223,40 @@ class CallScreenEngineTest {
         assertFalse(s.view!!.sharing)
         assertEquals("screen_taken", s.view!!.screenProblem)
         assertEquals(listOf("share", "unshare"), s.sent)
+    }
+
+    // Requirement: CAL-14
+    @Test
+    fun why_a_share_got_no_answer_goes_by_itself() = runTest {
+        val s = connected()
+        s.server.screen = Reply.Failed(null)
+        s.engine.share(grant)
+        runCurrent()
+        advanceTimeBy(8_001)
+        assertNull(s.view!!.screenProblem)
+    }
+
+    // Requirement: CAL-14
+    @Test
+    fun why_a_capture_failed_goes_by_itself() = runTest {
+        val s = connected()
+        s.connection.canShare = false
+        s.engine.share(grant)
+        runCurrent()
+        advanceTimeBy(8_001)
+        assertNull(s.view!!.screenProblem)
+    }
+
+    // Requirement: CAL-14
+    @Test
+    fun the_turn_lost_after_a_reconnect_is_said_and_then_goes() = runTest {
+        val s = sharing()
+        s.server.get = Reply.Ok(info(state = "active"))
+        s.server.screen = Reply.Failed("screen_taken", 409)
+        s.engine.resync()
+        runCurrent()
+        assertEquals("screen_taken", s.view!!.screenProblem)
+        advanceTimeBy(8_001)
+        assertNull(s.view!!.screenProblem)
     }
 }

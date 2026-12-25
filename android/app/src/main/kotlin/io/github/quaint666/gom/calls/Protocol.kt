@@ -40,6 +40,8 @@ object CallProtocol {
     const val SCREEN_ZOOM_MAX = 4
     /** How long the "ended" screen stays (`ENDED_MS`). */
     const val ENDED_MS = 2_500L
+    /** How long a note about what did not work stays on the screen (CAL-14). */
+    const val NOTE_MS = 8_000L
     /** A connection down this long is restarted by the caller, then again this often (`RECONNECT_AFTER_MS`, `RECONNECT_EVERY_MS`). */
     const val RECONNECT_AFTER_MS = 2_000L
     const val RECONNECT_EVERY_MS = 5_000L
