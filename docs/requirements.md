@@ -491,6 +491,12 @@ These are decided but not built; no test is expected until they are, and the che
 - E2E-41 In an encrypted chat the server MUST refuse every edit, and taking a message back MUST erase its ciphertext and signature. (H 2026-12-24)
 - E2E-42 The chat list and a quote MUST carry an encrypted message whole, for the device to open and check, and a notification of one MUST say only that there is a new message. (H 2026-12-24)
 - E2E-43 Once an encrypted message is stored, the server MUST NOT start with encryption off. (H 2026-12-24, encryption.md §9)
+- E2E-44 A device MUST take into a chat's keys only devices certified by their person's account key, and MUST refuse a step or group that brings any other, so a server cannot add a device by itself. (H 2026-12-24, encryption.md §4)
+- E2E-45 A changed account key MUST be taken and said in the chat, except for a person marked verified: then nothing MUST be sent until the change is approved. (H 2026-12-24)
+- E2E-46 Nothing MUST be sealed while the chat's keys hold a removed or retired device, or one not certified under its person's account key as it is now: a step without it MUST come first. (H 2026-12-24)
+- E2E-47 Each message MUST be sealed with a key derived for it alone from the content key, which opens that message and no other. (H 2026-12-24)
+- E2E-48 A message MUST open only when the signature of its sending device covers everything about it: chat, sender, client id, the message answered, key number, revision and ciphertext. (H 2026-12-24, encryption.md §3)
+- E2E-49 From a decrypted message only the words or the sticker MUST be read, within their limits, and anything else dropped. (encryption.md §7)
 - ~~THR-4  [planned] Big rooms (up to 12) MUST go through a self-hosted media server over IPv6 only.~~ Dropped: rooms are peer to peer only, at most 6 (H 2026-12-23).
 - THR-5  [planned] One-to-one chats and the announcement channel MUST have no threads. Every group member MUST be able to read and write in every thread; a thread follows its group's settings. (threads-and-rooms Threads 1, 5)
 - THR-6  [planned] A thread's notifications MUST go only to people who wrote in it or are mentioned; a group's mute MUST cover its threads. A thread ends when its starter, the leader or a deputy closes it: read-only, can be reopened, never by itself. (threads-and-rooms Settled)

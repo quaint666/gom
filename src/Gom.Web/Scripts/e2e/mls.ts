@@ -1,0 +1,134 @@
+/**
+ * The MLS steps of a chat's keys, with ts-mls pinned (docs/encryption.md §10). Signing is Ed25519 from @noble/curves, as Gom's
+ * oldest browsers lack it in Web Crypto. A device's credential carries its account key's certificate, and `accept` decides for
+ * every device a step or a group brings whether it may be there.
+ */
+import { ed25519 } from '@noble/curves/ed25519.js';
+import {
+  ciphersuites, clientStateDecoder, clientStateEncoder, createCommit, createGroup, createGroupInfoWithExternalPubAndRatchetTree, decode,
+  defaultCredentialTypes, defaultCryptoProvider, defaultProposalTypes, encode, generateKeyPackageWithKey, joinGroupExternal, mlsExporter,
+  mlsMessageDecoder, mlsMessageEncoder, nodeTypes, processPublicMessage, protocolVersions, wireformats,
+  type AuthenticationService, type CiphersuiteImpl, type ClientState, type Credential, type MlsContext,
+} from 'ts-mls';
+import { fromBase64, toBase64, type Bytes } from '../keys/crypto.js';
+import type { Leaf } from './trust.js';
+
+/** X-Wing (ML-KEM-768 with X25519), AES-256-GCM, SHA-512, Ed25519. Recorded with each chat. */
+export const SUITE = ciphersuites.MLS_256_XWING_AES256GCM_SHA512_Ed25519;
+
+export interface Self { userId: string; deviceId: string; deviceSecret: Bytes; devicePublic: Bytes; certificate: Bytes }
+/** A device in the group: what its credential says, and its place in the tree. */
+export interface Member extends Leaf { index: number }
+
+let suite: Promise<CiphersuiteImpl> | undefined;
+function cipherSuite(): Promise<CiphersuiteImpl> {
+  return suite ??= defaultCryptoProvider.getCiphersuiteImpl(SUITE).then((impl) => ({
+    ...impl,
+    signature: {
+      sign: async (key: Uint8Array, message: Uint8Array) => ed25519.sign(message, key),
+      verify: async (key: Uint8Array, message: Uint8Array, signature: Uint8Array) => ed25519.verify(signature, message, key),
+      keygen: async () => { const signKey = ed25519.utils.randomSecretKey(); return { signKey, publicKey: ed25519.getPublicKey(signKey) }; },
+    },
+  }));
+}
+
+const identity = (self: Self): Uint8Array =>
+  new TextEncoder().encode(JSON.stringify({ u: self.userId, d: self.deviceId, c: toBase64(self.certificate) }));
+
+/** Null for a credential Gom did not write. */
+function leafOf(credential: Credential, publicKey: Uint8Array): Leaf | null {
+  try {
+    if (!('identity' in credential)) return null;
+    const { u, d, c } = JSON.parse(new TextDecoder().decode(credential.identity)) as { u: unknown; d: unknown; c: unknown };
+    if (typeof u !== 'string' || typeof d !== 'string' || typeof c !== 'string') return null;
+    return { userId: u, deviceId: d, publicKey, certificate: fromBase64(c) };
+  } catch {
+    return null;
+  }
+}
+
+async function context(accept: (leaf: Leaf) => boolean): Promise<MlsContext> {
+  const authService: AuthenticationService = {
+    batchSize: 32,
+    validateCredentialBatch: async (batches) => {
+      const ok = batches.flat().every(({ credential, signaturePublicKey }) => {
+        const leaf = leafOf(credential, signaturePublicKey);
+        return leaf !== null && accept(leaf);
+      });
+      return ok ? { kind: 'ok' } : { kind: 'error', error: 'a device that is not its person’s' };
+    },
+  };
+  return { cipherSuite: await cipherSuite(), authService };
+}
+
+async function keyPackage(self: Self) {
+  const credential: Credential = { credentialType: defaultCredentialTypes.basic, identity: identity(self) };
+  return generateKeyPackageWithKey({ credential, signatureKeyPair: { signKey: self.deviceSecret, publicKey: self.devicePublic }, cipherSuite: await cipherSuite() });
+}
+
+/** A group of this device alone: step 1. */
+export async function create(self: Self, chat: string, accept: (leaf: Leaf) => boolean): Promise<ClientState> {
+  const mine = await keyPackage(self);
+  return createGroup({ context: await context(accept), groupId: new TextEncoder().encode(chat), keyPackage: mine.publicPackage, privateKeyPackage: mine.privatePackage });
+}
+
+/** What another device needs to add itself. */
+export async function groupInfo(state: ClientState): Promise<Bytes> {
+  const info = await createGroupInfoWithExternalPubAndRatchetTree(state, [], await cipherSuite());
+  return encode(mlsMessageEncoder, { version: protocolVersions.mls10, wireformat: wireformats.mls_group_info, groupInfo: info }) as Bytes;
+}
+
+/** This device adds itself from what the server holds (an external commit). Throws when a device in it is not accepted. */
+export async function join(self: Self, info: Bytes, accept: (leaf: Leaf) => boolean): Promise<{ state: ClientState; commit: Bytes }> {
+  const message = decode(mlsMessageDecoder, info);
+  if (message === undefined || message.wireformat !== wireformats.mls_group_info) throw new Error('not group information');
+  const mine = await keyPackage(self);
+  const { newState, commit } = await joinGroupExternal({
+    context: await context(accept), groupInfo: message.groupInfo, keyPackage: mine.publicPackage, privateKeys: mine.privatePackage, resync: false,
+  });
+  return { state: newState, commit: encode(mlsMessageEncoder, commit) as Bytes };
+}
+
+/** A step of a device already in the group: new keys, without the devices at `remove`. */
+export async function step(state: ClientState, remove: number[], accept: (leaf: Leaf) => boolean): Promise<{ state: ClientState; commit: Bytes }> {
+  const { newState, commit } = await createCommit({
+    context: await context(accept), state, wireAsPublicMessage: true,
+    extraProposals: remove.map((removed) => ({ proposalType: defaultProposalTypes.remove, remove: { removed } })),
+  });
+  return { state: newState, commit: encode(mlsMessageEncoder, commit) as Bytes };
+}
+
+/** Another device's step. Throws when it does not follow this state or brings a device that is not accepted. */
+export async function apply(state: ClientState, commit: Bytes, accept: (leaf: Leaf) => boolean): Promise<ClientState> {
+  const message = decode(mlsMessageDecoder, commit);
+  if (message === undefined || message.wireformat !== wireformats.mls_public_message) throw new Error('not a step');
+  return (await processPublicMessage({ context: await context(accept), state, publicMessage: message.publicMessage })).newState;
+}
+
+/** The devices in the group. */
+export function members(state: ClientState): Member[] {
+  return state.ratchetTree.flatMap((node, at) => {
+    if (node === undefined || node.nodeType !== nodeTypes.leaf) return [];
+    const leaf = leafOf(node.leaf.credential, node.leaf.signaturePublicKey);
+    // A leaf sits at every second place of the tree.
+    return leaf === null ? [] : [{ ...leaf, index: at / 2 }];
+  });
+}
+
+/** Still in the group: a step may take this device out. */
+export const active = (state: ClientState): boolean => state.groupActiveState.kind === 'active';
+
+/** The number messages are sealed under: the server's step number, the first being 1. */
+export const keyNumber = (state: ClientState): number => Number(state.groupContext.epoch) + 1;
+
+export async function contentKey(state: ClientState, chat: string): Promise<Bytes> {
+  return await mlsExporter(state.keySchedule.exporterSecret, 'gom content key', new TextEncoder().encode(chat), 32, await cipherSuite()) as Bytes;
+}
+
+export const saveState = (state: ClientState): Bytes => encode(clientStateEncoder, state) as Bytes;
+
+export function loadState(saved: Bytes): ClientState {
+  const state = decode(clientStateDecoder, saved);
+  if (state === undefined) throw new Error('the saved group cannot be read');
+  return state;
+}
