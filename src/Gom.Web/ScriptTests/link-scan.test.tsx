@@ -47,7 +47,7 @@ async function page(over: Record<string, unknown> = {}, encryptionOver: Partial<
   const answerLink = vi.fn(async (_id: string, _sealed: string) => ok(undefined));
   const api = fakeApi({ ...s.api, linkDevice, answerLink, me: vi.fn(async () => ok(me)), sessions: vi.fn(async () => ok([])), blocks: vi.fn(async () => ok([])), pushState: vi.fn(async () => fail('unknown', 404)), ...over } as unknown as Parameters<typeof fakeApi>[0]);
   const n: SettingsNav = { path: () => '/settings/encryption', push: () => undefined, replace: () => undefined, onPop: () => undefined };
-  const encryption: Encryption = { store: first.store, load: () => Promise.resolve(flow), loadLink: () => Promise.resolve(link), inApp: false, open: () => undefined, ...encryptionOver };
+  const encryption: Encryption = { store: first.store, load: () => Promise.resolve(flow), replace: () => Promise.reject(new Error('unused')), loadLink: () => Promise.resolve(link), inApp: false, open: () => undefined, ...encryptionOver };
   mountSettings(root, api, vi.fn(), undefined, undefined, n, undefined, false, undefined, encryption);
   await flush();
   await vi.waitFor(() => expect(root.querySelector('[data-scan]')).not.toBeNull());

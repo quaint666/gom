@@ -174,9 +174,12 @@ study of 109 websites' QR sign-in found flaws in 43%, most often a code not tied
 - Signing a device out from Settings, one or all others, removes its record; the device wipes its keys when it next reaches
   the server, which tells it the person ended it (`ended_by_you`). "All others" does this also for devices whose session had
   already ended (a password change, a reset, run out). A device that never comes back keeps them, so a lost or
-  stolen one still calls for new keys: today by signing out, signing in again and starting over.
+  stolen one still calls for new keys: Settings › Encryption › "A device was lost or stolen" (below).
 - Removing a device ends its session, and the next message uses a new key without it. **Lost or stolen** also makes a new account key
   and recovery key, because that device held the old ones.
+- The screen (`Scripts/settings/replacekeys.tsx`) says what replacing cannot do, asks the password, a new one and the two-step code,
+  and sends nothing until the new recovery key is saved and its last group typed. A phone's code may have run out by then: it is
+  asked again, and the same saved key is sent with it.
 
 **Replacing the keys (H, 2026-12-25; E2E-64 to E2E-69).** `POST /api/keys/replace`, one request taken whole or not at all, so there
 is never half a replacement, and a thief with the old password cannot sign back in between steps. Under the person's lock and their

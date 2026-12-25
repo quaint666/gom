@@ -469,7 +469,7 @@ export interface Api {
   askMember(conversation: string, userId: string): Promise<Result<{ status: 'pending' | 'friends' }>>;
 }
 
-const PASSWORD_FIELDS = ['password', 'current'];
+const PASSWORD_FIELDS = ['password', 'current', 'newPassword'];
 const carriesRecoveryKey = (body: unknown): boolean => typeof body === 'object' && body !== null && PASSWORD_FIELDS.some((field) => {
   const value = (body as Record<string, unknown>)[field];
   return typeof value === 'string' && isRecoveryKeyAsWritten(value);

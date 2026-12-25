@@ -54,6 +54,13 @@ describe('Settings: sign out all other devices', () => {
     expect(text(q(root, '[data-lost-device]'))).toBe(say.settings.lostDevice);
   });
 
+  it('ACC-30: offers to replace the keys there, and the way leads to them', async () => {
+    const root = await page({ endOtherSessions: vi.fn(async () => ok({ ended: 2 })) }, true);
+    await endThem(root);
+    const offer = q<HTMLAnchorElement>(root, '[data-replace-keys]');
+    expect([offer.textContent, offer.getAttribute('href')]).toEqual([say.keys.lostButton, '/settings/encryption']);
+  });
+
   it('ACC-30: names this device, so the server leaves it', async () => {
     const endOtherSessions = vi.fn(async () => ok({ ended: 1 }));
     const root = await page({ endOtherSessions }, true, 'device-1');

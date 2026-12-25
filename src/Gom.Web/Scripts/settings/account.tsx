@@ -85,7 +85,10 @@ function OthersCard({ u, others, shown, toggleShown }: { u: User; others: boolea
     return (
       <div class="card" data-others-ended="">
         <p class="hint" role="status">{say.settings.othersEnded(ended)} {say.settings.othersEndedNote}</p>
-        {encryption === undefined ? null : <p class="hint" data-lost-device="">{say.settings.lostDevice}</p>}
+        {encryption === undefined ? null : <>
+          <p class="hint" data-lost-device="">{say.settings.lostDevice}</p>
+          <a class="btn secondary" href="/settings/encryption" data-replace-keys="">{say.keys.lostButton}</a>
+        </>}
         <button class="btn secondary" type="button" data-change-password="" onClick={toPassword}>{say.settings.changePasswordNow}</button>
       </div>);
   }

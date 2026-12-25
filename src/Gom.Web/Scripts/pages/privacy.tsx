@@ -10,7 +10,7 @@ import { mountView } from '../view/mount.js';
 import { Brand, ErrorBox, Gate } from '../view/ui.js';
 
 /** When the policy's words last changed: shown at the top, in the page's language. Change it with the words. */
-export const POLICY_DATE = '2026-12-24';
+export const POLICY_DATE = '2026-12-25';
 
 /**
  * The privacy policy, in the page's language (a signed-in person's choice as this device knows it, else the browser's), and a form

@@ -10,6 +10,7 @@ import { NewRecoveryKey } from '../view/recovery.js';
 import { ErrorBox } from '../view/ui.js';
 import { useSettings } from './context.js';
 import { LinkDevice } from './linkdevice.js';
+import { ReplaceKeys } from './replacekeys.js';
 
 export function EncryptionPart({ u }: { u: User }) {
   const { api, encryption, busy, start, stop } = useSettings();
@@ -24,6 +25,9 @@ export function EncryptionPart({ u }: { u: User }) {
   const [notPassword, setNotPassword] = useState(false);
   /** Whether this device holds the keys; a person may have put the question off (E2E-23). */
   const [here, setHere] = useState(true);
+  /** Whether it has keys to replace a lost device's from: the person's own, or ones set aside (E2E-64). */
+  const [holds, setHolds] = useState(false);
+  const [replacing, setReplacing] = useState(false);
   /** A new key was saved and not taken: said until acknowledged (E2E-24). */
   const [unused, setUnused] = useState(false);
   /** A new key already shown and saved, not yet taken: it is the one offered again, as it may be in the password manager now. */
@@ -34,6 +38,7 @@ export function EncryptionPart({ u }: { u: User }) {
     if (!result.ok) { setError(result); return; }
     const kept = await encryption!.store.load(u.id).catch(() => null);
     setHere(kept !== null && kept.aside !== true && kept.pending === undefined);
+    setHolds(kept !== null && kept.pending === undefined);
     setSince(result.data.backup === null ? null : new Date(result.data.backup.updatedAt).toLocaleDateString(say.locale));
   }
   useOnce(() => void load());
@@ -82,6 +87,7 @@ export function EncryptionPart({ u }: { u: User }) {
     setNext(null); setPassword('');
   });
 
+  if (replacing) return <ReplaceKeys u={u} close={() => { setReplacing(false); void load(); }} />;
   if (next !== null) {
     return (
       <div class="tinted">
@@ -123,6 +129,7 @@ export function EncryptionPart({ u }: { u: User }) {
           <button class="btn secondary" type="submit" disabled={busy}>{say.keys.makeNew}</button>
           <p class="hint" role="status">{status}</p>
         </form></> : null}
+        {holds ? <button class="btn secondary danger-text" type="button" data-lost-keys="" onClick={() => setReplacing(true)}>{say.keys.lostButton}</button> : null}
       </>}
     </div>
   );
