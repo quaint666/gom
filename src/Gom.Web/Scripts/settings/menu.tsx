@@ -25,7 +25,7 @@ const newerApp = (app: AppReload): boolean => !!app.releases && !!app.version &&
 
 const ICONS: Record<Section, () => VNode> = {
   profile: icons.users, notifications: icons.bell, appearance: icons.palette, mystickers: icons.smile, privacy: icons.lock, account: icons.shield, encryption: icons.key,
-  invites: icons.copy, requests: icons.users, members: icons.users, stickers: icons.smile, contact: icons.info, reports: icons.alert, storage: icons.disk,
+  invites: icons.copy, requests: icons.users, members: icons.users, stickers: icons.smile, contact: icons.mail, reports: icons.alert, storage: icons.database,
 };
 
 /** What kind of thing a row is, for the colour of its icon (the same in every mode). */
@@ -117,8 +117,7 @@ export function Menu({ u, open, openPart, app, installStatus, installApp, signOu
           <span class="chev">{icons.chevron()}</span></a></li>
         <li><a href={`/terms?${FROM_SETTINGS}`} data-terms-page=""><span class="lead-i" data-kind="app">{icons.file()}</span><span class="t"><b>{say.terms.link}</b></span>
           <span class="chev">{icons.chevron()}</span></a></li>
-        {app?.source ? <li><a href={app.source} target="_blank" rel="noopener" data-source-link=""><span class="lead-i" data-kind="app">{icons.file()}</span>
-          <span class="t"><b>{say.settings.sourceRow}</b><small>{say.settings.sourceSummary}</small></span><span class="chev">{icons.chevron()}</span></a></li> : null}</ul>
+        {app?.source ? <li><a href={app.source} target="_blank" rel="noopener" data-source-link=""><span class="lead-i" data-kind="app">{icons.code()}</span><span class="t"><b>{say.settings.sourceRow}</b></span><span class="chev">{icons.chevron()}</span></a></li> : null}</ul>
       {losing > 0 ? <UnsentAsk count={losing} onYes={signOutAnyway} onNo={stay} />
         : <button class="btn secondary signout" type="button" data-signout="" onClick={signOut}>{icons.signOut()}{say.common.signOut}</button>}
     </>

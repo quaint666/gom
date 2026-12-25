@@ -25,7 +25,6 @@
   dialog.pcard[open]::backdrop, dialog.fwd[open]::backdrop { animation: fade .15s var(--ease); }
   @media (max-width: 640px) { dialog.pcard[open], dialog.fwd[open] { animation: sheet .2s var(--ease); } }
   .info-view { animation: fade .15s var(--ease); }
-  @keyframes slide-in { from { transform: translateX(24px); opacity: 0; } }
   .mrow.fresh { animation: rise .18s var(--ease); }
   .chip { animation: pop .15s var(--ease); }
   .typing .dots i { animation: typing-dot 1.2s ease-in-out infinite; }
@@ -62,8 +61,13 @@
   html[data-shift="tabs"]::view-transition-new(right-col) { animation: fade-in-snap .15s var(--ease) both; }
   @view-transition { navigation: auto; }
   ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .2s; }
-  /* The info panel beside the thread slides in from the right; a tab's content and a Settings part fade in. */
-  @media (min-width: 1200px) { .chat[data-infostate="open"] .info { animation: slide-in .18s var(--ease); } }
+  /* The info panel beside the thread comes in sideways from the right: its column grows from nothing while the thread gives way, the
+     panel keeping its width, so the bar along the top stays one line. A tab's content and a Settings part fade in. */
+  @keyframes info-open { from { grid-template-columns: var(--column) minmax(0, 1fr) 0px; } }
+  @media (min-width: 1200px) {
+    .chat[data-infostate="open"] { animation: info-open .18s var(--ease); }
+    .chat .info-view { animation: none; }   /* what is in it comes in with it, not faded as well */
+  }
   /* The information page on a phone fades in, as the thread does. */
   @media (max-width: 1199.98px) { .info-sheet { animation: fade .15s var(--ease); } }
   [role="tabpanel"], .part:not([hidden]) { animation: fade .15s var(--ease); }
