@@ -228,6 +228,20 @@ class CallEngineTest {
         assertEquals(id, s.view!!.id)
     }
 
+    // no requirement: the server counts mid-call offers in memory, from 1 again after a restart
+    @Test
+    fun after_a_restart_a_lower_numbered_offer_is_still_answered() = runTest {
+        val s = inCall(mine = false)
+        s.engine.frame(Frame.Sdp(id, Description("offer", "v=0 second", 2)))
+        runCurrent()
+        s.server.get = Reply.Ok(info(state = "active"))
+        s.engine.resync()
+        runCurrent()
+        s.engine.frame(Frame.Sdp(id, Description("offer", "v=0 first again", 1)))
+        runCurrent()
+        assertEquals("answer to v=0 first again", s.connection.did.last())
+    }
+
     /** A call in progress: [mine] says who called. */
     private suspend fun TestScope.inCall(mine: Boolean): Setup {
         val s = Setup(this)

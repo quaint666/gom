@@ -343,3 +343,16 @@ class LaunchTest {
         assertTrue(loadsAgain(share = false, address = "https://gom.example/c/1"))
     }
 }
+
+class FailedReplyTest {
+    // no requirement: no line says what becomes of a reply that could not be sent
+    @Test fun the_typed_words_stay_in_the_notification() {
+        val lines = mutableListOf<String>()
+        var restored = 0
+        afterFailedReply("on my way", "not sent", { lines += it; true }) { restored++ }
+        assertEquals(listOf("on my way (not sent)"), lines)
+        assertEquals(0, restored)
+        afterFailedReply("on my way", "not sent", { false }) { restored++ }
+        assertEquals(1, restored)
+    }
+}

@@ -81,7 +81,7 @@ class HttpCallServer(private val origin: String, private val client: OkHttpClien
 
     private fun <T> answer(r: Response, read: (String) -> T?): Reply<T> {
         val text = r.body.string()
-        if (!r.isSuccessful) return Reply.Failed(errorOf(text), r.code, textOf(text, "id"))
+        if (!r.isSuccessful) return refusal(text, r.code)
         val data = (if (r.code == 204) read("{}") else read(text)) ?: return Reply.Failed(null, r.code)
         return Reply.Ok(data)
     }
@@ -91,6 +91,9 @@ class HttpCallServer(private val origin: String, private val client: OkHttpClien
 
         /** The server's error code (`{"error": "…"}`); null for anything else. */
         fun errorOf(text: String): String? = textOf(text, "error")
+
+        /** A refused request's answer: its error code, and with `call_waiting` the other call's id. */
+        fun refusal(text: String, status: Int): Reply.Failed = Reply.Failed(errorOf(text), status, textOf(text, "id"))
 
         private fun textOf(text: String, key: String): String? = try { JSONObject(text).optString(key).ifEmpty { null } } catch (_: JSONException) { null }
 

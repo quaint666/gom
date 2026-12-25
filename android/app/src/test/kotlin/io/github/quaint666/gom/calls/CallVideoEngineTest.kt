@@ -224,7 +224,20 @@ class CallVideoEngineTest {
         s.connection.hasCamera = false
         s.engine.camera(true)
         runCurrent()
-        advanceTimeBy(CallProtocol.NOTE_MS + 1)
+        advanceTimeBy(7_999)
+        assertTrue(s.view!!.cameraRefused)
+        advanceTimeBy(2)
         assertFalse(s.view!!.cameraRefused)
+    }
+
+    // Requirement: CAL-14
+    @Test
+    fun what_is_said_of_a_camera_that_stopped_goes_by_itself() = runTest {
+        val s = calling(video = true)
+        answered(s)
+        s.connection.onCameraLost()
+        runCurrent()
+        advanceTimeBy(8_001)
+        assertFalse(s.view!!.cameraStopped)
     }
 }

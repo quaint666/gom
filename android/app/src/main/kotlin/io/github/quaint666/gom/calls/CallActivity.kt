@@ -82,7 +82,13 @@ class CallActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() { if (warning) warning = false else if (choosing) choosing = false else minimise() }
+            override fun handleOnBackPressed() {
+                when (backDoes(warning, choosing)) {
+                    Back.CLOSE_WARNING -> warning = false
+                    Back.CLOSE_SHEET -> choosing = false
+                    Back.MINIMISE -> minimise()
+                }
+            }
         })
         val act = CallActions(
             answer = { answer() },
@@ -151,9 +157,10 @@ class CallActivity : ComponentActivity() {
         val v = CallService.view.value ?: return
         val dial = { CallService.dial(this, v.conversation, v.peer.name, v.peer.avatar, v.videoCall) }
         withMic {
-            // As the chat's video button asks: a refused camera still calls, with voice.
-            if (v.videoCall && !CallService.hasCamera(this)) { afterCamera = { dial() }; askCamera.launch(Manifest.permission.CAMERA) }
-            else dial()
+            callingBack(v.videoCall, CallService.hasCamera(this), askCamera = { then ->
+                afterCamera = { then() }
+                askCamera.launch(Manifest.permission.CAMERA)
+            }, dial = { dial() })
         }
     }
 
