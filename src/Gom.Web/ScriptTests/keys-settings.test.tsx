@@ -18,7 +18,7 @@ async function page(at: string, on = true, over: Record<string, unknown> = {}, k
   const n: SettingsNav & { at: string } = { at, path: () => n.at, push: (p) => { n.at = p; }, replace: (p) => { n.at = p; }, onPop: () => undefined };
   if (keyless) first.kept.clear();
   const openChats = vi.fn();
-  const encryption: Encryption = { store: first.store, load: () => Promise.resolve(flow), inApp: false, loadLink: () => Promise.reject(new Error('unused')), open: openChats };
+  const encryption: Encryption = { store: first.store, load: () => Promise.resolve(flow), inApp: false, replace: () => Promise.reject(new Error('unused')), loadLink: () => Promise.reject(new Error('unused')), open: openChats };
   mountSettings(root, api, go, undefined, undefined, n, undefined, false, undefined, on ? encryption : undefined);
   await flush();
   return { root, go, s, kept: first.kept, recoveryKey, nav: n, openChats };

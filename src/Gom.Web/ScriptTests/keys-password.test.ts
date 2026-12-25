@@ -11,6 +11,7 @@ beforeEach(() => {
 });
 afterEach(() => { document.body.dataset['limits'] = shipped; });
 
+const noKeys = { replaces: '', accountKey: '', wrappedKey: '', data: '', encryptionKey: '', encryptionCertificate: '', device: { id: '', publicKey: '', certificate: '', keyPackage: '' }, keys: [], unreadable: [], pins: [] };
 const forms: [string, (api: Api, password: string) => Promise<unknown>][] = [
   ['sign-in', (api, p) => api.signIn('mom', p)],
   ['join by invite', (api, p) => api.join('t', { gomId: 'mom', displayName: 'Mẹ', password: p, acceptTerms: true, acceptTransfer: true, termsVersion: '2026-12-24' })],
@@ -27,6 +28,8 @@ const forms: [string, (api: Api, password: string) => Promise<unknown>][] = [
   ['delete account', (api, p) => api.deleteAccount('mom', p)],
   ['start over', (api, p) => api.startOverKeys({ password: p, replaces: null, accountKey: '', wrappedKey: '', data: '', device: { id: '', publicKey: '', certificate: '' } })],
   ['new recovery key', (api, p) => api.newBackup({ password: p, accountKey: '', wrappedKey: '', data: '', version: 1 })],
+  ['replace the keys, the password now', (api, p) => api.replaceKeys({ password: p, newPassword: 'x', ...noKeys })],
+  ['replace the keys, the new password', (api, p) => api.replaceKeys({ password: 'x', newPassword: p, ...noKeys })],
 ];
 
 describe('a recovery key where a password belongs', () => {

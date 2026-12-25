@@ -7,6 +7,7 @@ import { useState } from 'preact/hooks';
 import type { Api, Failure, User } from './api.js';
 import type * as Keys from './keys/index.js';
 import type * as Link from './link/index.js';
+import type { Replacement } from './e2e/replace.js';
 import { isRecoveryKeyAsWritten } from './keys/recovery.js';
 import type { KeyStore } from './keys/store.js';
 import { say } from './say.js';
@@ -22,6 +23,8 @@ import { Brand, ErrorBox, Gate } from './view/ui.js';
 export interface Encryption {
   store: KeyStore;
   load(): Promise<Omit<typeof Keys, 'createKeyStore'>>;
+  /** New keys for a lost or stolen device, made from this browser's (e2e.js, fetched then). */
+  replace(userId: string): Promise<Replacement | Failure>;
   /** link.js, fetched when a code is to be shown or scanned. */
   loadLink(): Promise<typeof Link>;
   inApp: boolean;

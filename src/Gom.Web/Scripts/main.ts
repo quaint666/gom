@@ -270,6 +270,7 @@ const keyStore = limits().encryption ? createKeyStore() : undefined;
 const encryption: Encryption | undefined = keyStore !== undefined ? {
   store: keyStore,
   load: async () => await import(document.body.dataset['keysScript']!) as typeof import('./keys/index.js'),
+  replace: async (userId) => (await import(document.body.dataset['e2eScript']!) as typeof import('./e2e/page.js')).beginReplace({ api, store: keyStore }, userId),
   loadLink: async () => await import(document.body.dataset['linkScript']!) as typeof import('./link/index.js'),
   inApp: port !== undefined,
   canScan: () => appPusher === undefined || appPusher.scans(),

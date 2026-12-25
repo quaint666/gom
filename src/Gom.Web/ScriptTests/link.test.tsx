@@ -31,7 +31,7 @@ async function setup() {
   const root = document.createElement('div');
   document.body.append(root);
   const mount = vi.fn();
-  gateChats(root, { store: second.store, load: () => Promise.resolve(flow), loadLink: () => Promise.resolve(link), inApp: false, open: () => undefined }, api, vi.fn(), mount);
+  gateChats(root, { store: second.store, load: () => Promise.resolve(flow), replace: () => Promise.reject(new Error('unused')), loadLink: () => Promise.resolve(link), inApp: false, open: () => undefined }, api, vi.fn(), mount);
   const identity = first.kept.get(user)!.identity;
   const code = () => root.querySelector('.qrcode')!.getAttribute('data-code')!;
   return {
