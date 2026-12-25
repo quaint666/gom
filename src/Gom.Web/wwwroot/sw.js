@@ -3,6 +3,9 @@
 // so nothing of what people wrote is kept here. Pages load fingerprinted copies of the script and the styles (a new version has a
 // new name); fonts, icons and the plain names are not fingerprinted. Either way a file is fetched from the network first and the
 // stored copy is only the fallback: an update arrives as soon as there is a connection.
+// Opens an encrypted message for its notification (`Scripts/e2e/notice.ts`). A worker that could not load it still does everything
+// else, and says "Tin nhắn mới".
+try { importScripts('/js/notice.js'); } catch { /* not there: nothing is opened */ }
 const STATIC = 'gom-static-v1';
 const OFFLINE = '/offline.html';
 const KEPT = [OFFLINE, '/offline.js', '/css/gom.css', '/icon.svg'];
@@ -97,6 +100,19 @@ self.addEventListener('message', (event) => {
 // cannot be read still says "Tin nhắn mới". One conversation keeps one notification: a new one replaces it (tag) and makes a
 // sound again (renotify).
 const ICON = '/icons/icon-192.png';
+// Opening a message takes a while: the pushes of one conversation are shown in the order they came, so that one taken back stays so.
+const turns = new Map();
+function inTurn(tag, run) {
+  const next = (turns.get(tag) ?? Promise.resolve()).catch(() => undefined).then(run);
+  turns.set(tag, next);
+  return next;
+}
+// How long the words of an encrypted message are waited for before the notification says "Tin nhắn mới" instead.
+const OPEN_WAIT_MS = 5000;
+async function opened(asked) {
+  if (!self.gomNotice) return null;
+  return Promise.race([self.gomNotice(asked), giveUp(OPEN_WAIT_MS)]).catch(() => null);
+}
 self.addEventListener('push', (event) => {
   let note = {};
   try { note = event.data ? event.data.json() : {}; } catch { note = {}; }
@@ -116,13 +132,13 @@ self.addEventListener('push', (event) => {
   if (note.recalled === true) {
     // A message was taken back. Its notification, if still shown, now says so, without a sound. A newer notification of the
     // conversation stays as it is (shown again, unchanged and silent, since every push must show something); with none, the quiet line.
-    event.waitUntil((async () => {
+    event.waitUntil(inTurn(tag, async () => {
       const shown = (await self.registration.getNotifications({ tag }))[0];
       if (shown && shown.data?.m !== message) {
         return self.registration.showNotification(shown.title, { body: shown.body, tag, renotify: false, silent: true, icon: ICON, data: shown.data });
       }
       return self.registration.showNotification(title, { body, tag, renotify: false, silent: true, icon: ICON, data });
-    })());
+    }));
     return;
   }
   // This browser has the message: the sender's one check becomes two. The notification does not wait for it, and a failure is let go
@@ -130,15 +146,19 @@ self.addEventListener('push', (event) => {
   const delivered = /^[0-9a-f-]{36}$/i.test(conversation) && Number.isSafeInteger(note.s)
     ? fetch(`/api/conversations/${conversation}/delivered`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ seq: note.s }) }).catch(() => undefined)
     : null;
-  event.waitUntil((async () => {
+  // An encrypted message carries no words; where this browser may show them, the server says so.
+  const sealed = note.sealed && message && Number.isSafeInteger(note.s) && Number.isSafeInteger(note.sealed.chars) ? note.sealed : null;
+  event.waitUntil(inTurn(tag, async () => {
     // The conversation on the screen in front of you needs no notification. Every push must still show something (Safari takes the
     // permission away otherwise), so it is shown without a sound and closed at once.
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const looking = conversation !== '' && windows.some((w) => w.focused && w.visibilityState === 'visible' && new URL(w.url).pathname === `/c/${conversation}`);
-    await self.registration.showNotification(title, { body, tag, renotify: !looking, silent: looking, icon: ICON, data });
+    const words = sealed && !looking
+      ? await opened({ conversation, seq: note.s, message, chars: sealed.chars, sticker: String(sealed.sticker) }) : null;
+    await self.registration.showNotification(title, { body: words || body, tag, renotify: !looking, silent: looking, icon: ICON, data });
     if (looking) for (const n of await self.registration.getNotifications({ tag })) n.close();
     await delivered;
-  })());
+  }));
 });
 
 // Asks an open window to show the place itself (`Scripts/taps.ts`); false when it cannot, or says nothing for a second.

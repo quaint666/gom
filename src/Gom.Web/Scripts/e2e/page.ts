@@ -9,8 +9,9 @@ import type { Shown } from '../chat/model.js';
 import type { SafetyKeeper } from '../chat/safety.js';
 import { limits } from '../limits.js';
 import type { ChatBoxes, KeyStore } from '../keys/store.js';
+import { firstChars } from './opening.js';
 import { searchOpened } from './search.js';
-import { createSession, type Session } from './session.js';
+import { createSession, type Opened, type Session } from './session.js';
 
 export interface Hooks {
   /** What stands where an encrypted message cannot be opened on this device. */
@@ -44,6 +45,9 @@ export async function open(api: Api, store: KeyStore & ChatBoxes, hooks: Hooks):
   return { ...wrap(api, session, hooks.unreadable, hooks.changed), ...(safety === undefined ? {} : { safety }) };
 }
 
+/** What a notification may show of it (E2E-62): a sticker's kind is the list's line; null: only that there is a new message. */
+const noteWords = (said: Opened | null): string | null =>
+  said === null || said.unchecked ? null : 'sticker' in said ? '' : firstChars(said.text, limits().quoteChars);
 const refused = (error: 'chat_encrypted' | 'chat_blocked'): Failure => ({ ok: false, status: 409, error });
 const map = <T, U>(result: Result<T>, to: (data: T) => Promise<U>): Promise<Result<U>> =>
   result.ok ? to(result.data).then((data) => ({ ok: true as const, data })) : Promise.resolve(result);
@@ -70,6 +74,7 @@ export function wrap(api: Api, session: Session | null, unreadable: string, wait
       const said = await content(m.conversationId, m.sender.id, m.clientId, m.sealed);
       out = said !== null && 'sticker' in said ? { ...out, body: '', sticker: said.sticker } : { ...out, body: said?.text ?? unreadable };
       if (said?.unchecked) out = { ...out, unchecked: true };
+      out = { ...out, noteWords: noteWords(said) };
     }
     const reply = m.reply;
     if (reply?.sealed && reply.sender && reply.clientId) {
@@ -90,7 +95,8 @@ export function wrap(api: Api, session: Session | null, unreadable: string, wait
       const last = c.lastMessage;
       if (!last?.sealed || !last.clientId) return c;
       const said = await content(c.id, last.sender.id, last.clientId, last.sealed);
-      return { ...c, lastMessage: said !== null && 'sticker' in said ? { ...last, sticker: said.sticker } : { ...last, body: said?.text ?? unreadable } };
+      const read = said !== null && 'sticker' in said ? { ...last, sticker: said.sticker } : { ...last, body: said?.text ?? unreadable };
+      return { ...c, lastMessage: { ...read, noteWords: noteWords(said) } };
     })));
   }
 
