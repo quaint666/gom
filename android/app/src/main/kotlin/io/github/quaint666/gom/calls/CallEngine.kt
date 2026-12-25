@@ -1,3 +1,5 @@
+@file:Suppress("UNUSED_PARAMETER", "unused", "UNUSED_VARIABLE", "UNUSED_EXPRESSION")
+
 package io.github.quaint666.gom.calls
 
 import kotlinx.coroutines.CoroutineScope
