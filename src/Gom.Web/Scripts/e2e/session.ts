@@ -9,9 +9,10 @@ import type { Box } from '../keys/store.js';
 import { otherPerson, syncChat, Unanswered, type ChatStore, type Sync } from './chat.js';
 import { newPackage, type Package } from './mls.js';
 import { encryptionKey, givable, openKey, sealKey } from './handover.js';
-import { framed, messageKey, sealMessage, type Content } from './envelope.js';
+import { messageKey, sealMessage, type Content } from './envelope.js';
 import { contentName, header, openSealed, signerOf, type Kept, type Meta, type Opened, type Signer } from './opening.js';
 import { createPins } from './pins.js';
+import { openRow, sealRow } from './rows.js';
 import { safetyNumber, type Safety } from './safety.js';
 import { approve, look, type Person, type Pin } from './trust.js';
 
@@ -22,13 +23,14 @@ export type Sealing =
   | { ok: true; sealed: { keyNumber: number; ciphertext: string; signature: string } }
   | { ok: false; why: 'blocked' | 'refused' };
 
-const NONCE = 12;
 const DAY = 24 * 60 * 60 * 1000;
 /** A new key package after this long, and how long the private half of a replaced one is kept: as long as it can be used. */
 const RENEW = 7 * DAY, USABLE = 83 * DAY;
 /** The most keys one request hands over, as the server takes them. */
 const AT_ONCE = 100;
 const absentName = (chat: string, person: string) => `absent:${chat}:${person}`;
+/** The name a device's key package, private half and all, is kept under. */
+export const packageName = (deviceId: string) => `package:${deviceId}`;
 export function createSession(deps: { api: SessionApi; identity: Identity; userId: string; box: Box; changed?: (chat: string, people: string[]) => void;
   /** Earlier keys of this chat were handed to this person: the others are told (E2E-11). */
   given?: (chat: string, person: string) => void }) {
@@ -43,18 +45,13 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
   const running = new Map<string, Promise<Sync>>();
   const asked = new Map<string, Promise<void>>();
 
-  const backupKey = () => crypto.subtle.importKey('raw', identity.backupKey, 'AES-GCM', false, ['encrypt', 'decrypt']);
-  const rowFor = (chat: string, number: number) => framed('gom/content-key/v1', userId, chat, String(number));
-
   /** Adds a key to the person's backup; one that could not be added is tried again at the next chance. */
   async function save(chat: string, number: number): Promise<void> {
     const kept = await box.get<Kept>(contentName(chat, number));
     if (kept === undefined || kept.saved) return;
-    const nonce = crypto.getRandomValues(new Uint8Array(NONCE));
-    const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce, additionalData: rowFor(chat, number) }, await backupKey(), kept.key));
     const sent = await api.addContentKeys({
       accountKey: toBase64(identity.accountPublic),
-      keys: [{ conversation: chat, number, sealed: toBase64(new Uint8Array([...nonce, ...sealed])) }],
+      keys: [{ conversation: chat, number, sealed: await sealRow(identity.backupKey, userId, chat, number, kept.key) }],
     });
     if (sent.ok) await box.put(contentName(chat, number), { key: kept.key, saved: true } satisfies Kept);
   }
@@ -105,7 +102,7 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
   function published(): Promise<Package> {
     if (Date.now() > renewAt) [package_, renewAt] = [undefined, Infinity];
     return package_ ??= (async () => {
-      const name = `package:${identity.deviceId}`;
+      const name = packageName(identity.deviceId);
       let mine = await box.get<Package>(name);
       const now = Date.now();
       if (mine === undefined || now - (mine.made ?? 0) > RENEW) {
@@ -223,14 +220,11 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
       now = (async () => {
         const rows = await api.contentKeys(chat);
         if (!rows.ok) return;
-        const key = await backupKey();
         for (const { number, sealed } of rows.data.keys) {
           if (await box.get(contentName(chat, number)) !== undefined) continue;
-          const whole = fromBase64(sealed);
-          try {
-            const opened = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: whole.slice(0, NONCE), additionalData: rowFor(chat, number) }, key, whole.slice(NONCE));
-            await box.put(contentName(chat, number), { key: new Uint8Array(opened), saved: true } satisfies Kept);
-          } catch { /* not sealed under this key: passed over */ }
+          // One not sealed under this key is passed over.
+          const key = await openRow(identity.backupKey, userId, chat, number, sealed);
+          if (key !== null) await box.put(contentName(chat, number), { key, saved: true } satisfies Kept);
         }
       })().finally(() => asked.delete(chat));
       asked.set(chat, now);
@@ -319,6 +313,6 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
 export type Session = ReturnType<typeof createSession>;
 
 /** The server or the network did not answer: nothing was judged. */
-class Unreachable extends Unanswered {
+export class Unreachable extends Unanswered {
   constructor(readonly failure: Failure) { super(failure.error); }
 }

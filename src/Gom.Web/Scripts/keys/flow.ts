@@ -36,7 +36,8 @@ const deviceOf = (userId: string, me: Identity) => ({
   certificate: toBase64(certify(me.accountSecret, userId, me.deviceId, me.devicePublic)),
 });
 
-async function body(userId: string, me: Identity, recoveryKey: string): Promise<SetUpBody> {
+/** What the server is given of new keys: public halves, and the rest sealed under the recovery key. */
+export async function setUpBody(userId: string, me: Identity, recoveryKey: string): Promise<SetUpBody> {
   const sealed = await seal(parseRecoveryKey(recoveryKey)!, userId, me.backupKey, me.accountSecret);
   return {
     accountKey: toBase64(me.accountPublic), wrappedKey: toBase64(sealed.wrappedKey), data: toBase64(sealed.data),
@@ -51,7 +52,16 @@ export function keyState(deps: KeyDeps, userId: string): Promise<KeyState> {
 
 async function stateOf({ api, store }: KeyDeps, userId: string): Promise<KeyState> {
   await store.wipeOthers(userId);
-  const kept = await store.load(userId);
+  let kept = await store.load(userId);
+
+  if (kept?.next !== undefined) {
+    // A replacement whose answer never came: the server says which keys are the person's.
+    const now = await api.keys(kept.next.deviceId);
+    if (!now.ok) return now;
+    if (now.data.accountKey !== toBase64(kept.next.accountPublic)) return 'unused';
+    kept = { userId, identity: kept.next };
+    await store.save(kept);
+  }
 
   if (kept?.pending !== undefined) {
     const sent = await api.setUpKeys(kept.pending);
@@ -89,6 +99,10 @@ async function setAside(store: KeyStore, kept: Kept | null): Promise<void> {
 export function discard({ store }: KeyDeps, userId: string): Promise<void> {
   return alone(async () => {
     const kept = await store.load(userId);
+    if (kept?.next !== undefined) {
+      const { next: _, ...before } = kept;
+      await store.save(before);
+    }
     if (kept?.pending === undefined) return;
     if (kept.old === undefined) await store.wipe(userId);
     else await store.save({ userId, identity: kept.old, aside: true });
@@ -107,7 +121,7 @@ export function beginSetup({ api, store }: KeyDeps, userId: string): NewKey<[]> 
       const kept = await store.load(userId);
       if (kept !== null && kept.aside !== true && kept.identity.deviceId !== identity.deviceId) return { ok: false, status: 409, error: 'keys_exist' };
       const old = kept?.aside === true ? kept.identity : kept?.old;
-      pending ??= await body(userId, identity, recoveryKey);
+      pending ??= await setUpBody(userId, identity, recoveryKey);
       await store.save({ userId, identity, pending, ...(old === undefined ? {} : { old }) });
       const sent = await api.setUpKeys(pending);
       if (sent.ok) await store.save({ userId, identity });
@@ -131,7 +145,7 @@ export async function beginStartOver({ api, store }: KeyDeps, userId: string): P
     recoveryKey,
     made: new Date(),
     async finish(password) {
-      fresh ??= await body(userId, identity, recoveryKey);
+      fresh ??= await setUpBody(userId, identity, recoveryKey);
       const sent = await api.startOverKeys({ password, replaces, ...fresh });
       if (sent.ok) await store.save({ userId, identity });
       return sent;

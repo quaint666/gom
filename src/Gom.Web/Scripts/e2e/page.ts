@@ -13,6 +13,8 @@ import { firstChars } from '../chars.js';
 import { searchOpened } from './search.js';
 import { createSession, type Opened, type Session } from './session.js';
 
+export { beginReplace, type Replacement } from './replace.js';
+
 export interface Hooks {
   /** What stands where an encrypted message cannot be opened on this device. */
   unreadable: string;

@@ -248,6 +248,12 @@ export interface Api {
   /** Earlier content keys of a chat, sealed to the other person (E2E-56). */
   handKeys(conversation: string, body: { to: string; accountKey: string; keys: { number: number; sealed: string; signature: string }[] }): Promise<Result<void>>;
   handovers(conversation: string): Promise<Result<{ keys: { from: string; device: string; number: number; sealed: string; signature: string }[] }>>;
+  /** All of this person's content keys, a page at a time: `after` is the last row of the page before. */
+  allContentKeys(after?: { conversation: string; number: number }): Promise<Result<{ keys: { conversation: string; number: number; sealed: string }[]; more: boolean }>>;
+  /** All that was handed to this person, a page at a time. */
+  allHandovers(after?: { conversation: string; number: number }): Promise<Result<{ keys: { conversation: string; from: string; device: string; number: number; sealed: string; signature: string }[]; more: boolean }>>;
+  /** Replaces the keys and the password in one step (E2E-65); with a backup code used, the next one is given. */
+  replaceKeys(body: ReplaceKeys): Promise<Result<{ backupCode?: string } | undefined>>;
   /** What the person's devices keep about others' keys, each row sealed under the backup key (E2E-60). */
   keptPins(): Promise<Result<{ pins: { about: string; sealed: string }[] }>>;
   keepPin(about: string, body: { accountKey: string; sealed: string }): Promise<Result<void>>;
@@ -497,6 +503,16 @@ export interface ApiHooks {
 
 /** A first setup: all base64. */
 export interface NewKeys { accountKey: string; wrappedKey: string; data: string; device: { id: string; publicKey: string; certificate: string } }
+/** Everything a replacement of keys sends (docs/encryption.md §6). */
+export interface ReplaceKeys {
+  password: string; newPassword: string; code?: string;
+  replaces: string; accountKey: string; wrappedKey: string; data: string; encryptionKey: string; encryptionCertificate: string;
+  device: { id: string; publicKey: string; certificate: string; keyPackage: string };
+  keys: { conversation: string; number: number; sealed: string }[];
+  unreadable: { conversation: string; number: number }[];
+  pins: { about: string; sealed: string }[];
+}
+
 export interface ServerKeys {
   accountKey: string | null;
   backup: { wrappedKey: string; data: string; version: number; updatedAt: string } | null;
@@ -546,6 +562,7 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     return failed;
   }
 
+  const from = (after?: { conversation: string; number: number }) => (after === undefined ? '' : `?after=${enc(after.conversation)}&number=${after.number}`);
   const linked = <T>(method: string, path: string, link: string, body?: unknown) => call<T>(method, path, body, REQUEST_TIMEOUT_MS, false, link);
 
   /** fetch cannot tell how much of an upload has gone, so uploads use XMLHttpRequest. */
@@ -603,6 +620,9 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     setEncryptionKey: (body) => call('PUT', '/api/keys/encryption', body),
     handKeys: (conversation, body) => call('POST', `/api/keys/handover/${enc(conversation)}`, body),
     handovers: (conversation) => call('GET', `/api/keys/handover/${enc(conversation)}`),
+    allContentKeys: (after) => call('GET', `/api/keys/content${from(after)}`),
+    allHandovers: (after) => call('GET', `/api/keys/handover${from(after)}`),
+    replaceKeys: (body) => call('POST', '/api/keys/replace', body),
     keptPins: () => call('GET', '/api/keys/pins'),
     keepPin: (about, body) => call('PUT', `/api/keys/pins/${enc(about)}`, body),
     sendSealed: (conversation, clientId, sealed, replyTo) => call('POST', `/api/conversations/${enc(conversation)}/messages`, { clientId, sealed, replyTo }),

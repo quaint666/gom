@@ -203,6 +203,13 @@ The old generation's rows stay (E2E-32) and are given out no more; so a later co
 opens them. A friend's device hands nothing to the new key (E2E-56, unchanged): a message sealed afterwards while this person has no
 device in the chat stays unreadable to them.
 
+**On the page (`Scripts/e2e/replace.ts`).** Before sending, the device catches up every one-to-one chat, then gathers each content
+key from its own storage, the backup and the handovers, seals each under the new backup key, and seals its pins again, with a row
+about the person that lists their earlier account keys. A device whose keys were set aside (replaced elsewhere) may do the same: it
+sends what it holds and names the rest as unreadable. The new keys are kept beside the old ones (`next`) until the server answers.
+A lost answer also loses the new session cookie: the person signs in with the new password, and the next start asks the server
+which keys are theirs; if not the new ones, the saved recovery key is said to be not in use (E2E-24). A refusal keeps nothing.
+
 ## 7. Encrypted chats
 
 - Every one-to-one chat and group, with no switch. The announcement channel is not encrypted.
