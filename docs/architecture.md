@@ -489,7 +489,7 @@ sequenceDiagram
     A->>S: POST /api/calls {conversation, offer (sdp), version}
     S->>S: friends? not blocked? callee reachable? one call each? rate limit
     S->>R: keep the offer (memory only)
-    S->>B: socket frame: incoming (to pages that take calls)
+    S->>B: socket frame: incoming (to pages that take calls, again to one that connects while it rings)
     S->>F: ring, if apps take calls (expires with the ring)
     B->>S: GET /api/calls/{id} (carries the offer)
     B->>S: POST /api/calls/relay, then POST /api/calls/{id}/accept {answer}

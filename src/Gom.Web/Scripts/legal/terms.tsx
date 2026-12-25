@@ -4,6 +4,7 @@ import type { Api, Failure } from '../api.js';
 import { limits } from '../limits.js';
 import { returnTo } from '../returnto.js';
 import { say } from '../say.js';
+import { privacy } from './privacywords.js';
 import { useBusy } from '../view/hooks.js';
 import * as icons from '../view/icons.js';
 import { mountView } from '../view/mount.js';
@@ -29,7 +30,7 @@ function Document({ title, children }: { title: string; children: preact.Compone
       {children}
       <div class="door-foot">
         <LanguageChoice />
-        <a class="btn secondary" href={back.href} data-legal-back="">{icons.back()}{back.label(say.privacy.home)}</a>
+        <a class="btn secondary" href={back.href} data-legal-back="">{icons.back()}{back.label(privacy.home)}</a>
       </div>
     </div>
   );
@@ -41,7 +42,7 @@ export function mountTerms(root: HTMLElement, operator: string): void {
   mountView(root, (
     <Document title={legal.terms.title}>
       <p class="hint">{legal.terms.version(date)}</p>
-      <p class="lead">{legal.terms.intro(operator.trim() === '' ? say.privacy.operatorFallback : operator.trim())}</p>
+      <p class="lead">{legal.terms.intro(operator.trim() === '' ? privacy.operatorFallback : operator.trim())}</p>
       <Sections of={legal.terms.sections} />
     </Document>
   ));
