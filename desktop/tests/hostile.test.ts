@@ -89,7 +89,8 @@ describe.skipIf(!haveXvfb)('the app against a server that has been taken over', 
         case '/api/refresh': return answer(200, { 'content-type': 'text/plain', refresh: '0;url=/api/html' }, 'x');
         case '/api/refresh-html': return answer(200, { ...html, refresh: '0;url=/evil' }, page('api-refresh'));
         default:
-          return path.endsWith('.js') ? answer(200, { 'content-type': 'text/javascript', 'cache-control': 'max-age=31536000' }, ran(`file ${path}`)) : answer(200, html, page(`page ${path}`));
+          // Fixed words: what was asked for is not put into what is answered (the test keeps the addresses in `paths`).
+          return path.endsWith('.js') ? answer(200, { 'content-type': 'text/javascript', 'cache-control': 'max-age=31536000' }, ran('file')) : answer(200, html, page('page'));
       }
     });
     server.on('upgrade', (request, upgraded) => { names.set('/ws', request.headers['gom-linux-version'] as string | undefined); upgraded.destroy(); });
@@ -131,7 +132,8 @@ describe.skipIf(!haveXvfb)('the app against a server that has been taken over', 
     });
     socket!.onmessage = (message) => {
       const m = JSON.parse(String(message.data)) as { id?: number; method?: string; result?: unknown; params?: { args?: { value?: unknown }[] } };
-      if (m.id !== undefined) waiting.get(m.id)?.(m.result);
+      const answered = m.id === undefined ? undefined : waiting.get(m.id);
+      if (typeof answered === 'function') answered(m.result);
       else if (m.method === 'Runtime.consoleAPICalled') said.push((m.params?.args ?? []).map((a) => String(a.value)).join(' '));
     };
     await send('Runtime.enable');

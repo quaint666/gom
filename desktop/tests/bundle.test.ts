@@ -43,7 +43,7 @@ describe('the pages and addresses, which the server has too', () => {
   const sections = /SettingsSections = \[([^\]]*)\]/.exec(pagesCs)![1]!.match(/[a-z]+/g)!;
 
   it('PLT-47: has every page of the server\'s, with the same script', () => {
-    const listed = [...pagesCs.matchAll(/new\(\$?"([^"]*(?:\{[^}]*\}[^"]*)*)", "([a-z]+)"\)/g)].map(([, route, page]) => ({ route: route!, page: page! }));
+    const listed = [...pagesCs.matchAll(/new\(\$?"([^"]*)", "([a-z]+)"\)/g)].map(([, route, page]) => ({ route: route!, page: page! }));
     expect(listed.length).toBeGreaterThan(15);
     for (const { route, page } of listed) {
       const examples = route.includes('section') ? sections.map((s) => `/settings/${s}`) : [route.replace(/\{[^}]*\}/g, 'x')];
