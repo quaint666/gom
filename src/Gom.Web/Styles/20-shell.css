@@ -60,14 +60,7 @@ button.item { inline-size: 100%; border-block: 0; border-inline-end: 0; backgrou
 .pull-arc { stroke-dasharray: var(--pull-arc, 0) 100; }
 .pull-head { fill: currentColor; stroke: none; opacity: var(--pull-head-shown, 0); rotate: var(--pull-head-turn, 0deg); transform-origin: 12px 12px; }
 .pull[data-ready="true"] .pull-dot { color: var(--btn); }
-.pull[data-state="back"], .pull[data-state="reloading"] { transition: transform .22s ease-out; }
-.pull[data-state="back"] .pull-dot { transition: opacity .22s ease-out, scale .22s ease-out; }
-.pull[data-state="reloading"] svg { animation: pull-spin .9s linear infinite; }
-.pull[data-state="reloading"] .pull-arc { animation: pull-breathe 1.3s ease-in-out infinite; }
 .pull[data-state="reloading"] .pull-head { display: none; }
-@keyframes pull-spin { from { rotate: 0deg; } to { rotate: 360deg; } }
-@keyframes pull-breathe { 0% { stroke-dasharray: 4 100; stroke-dashoffset: 0; } 50% { stroke-dasharray: 36 100; stroke-dashoffset: -8; } 100% { stroke-dasharray: 4 100; stroke-dashoffset: -50; } }
-@media (prefers-reduced-motion: reduce) { .pull, .pull-dot { transition: none !important; } .pull-arc { animation: none !important; } }
 .hidden-label { margin: 12px 16px 4px; font-size: 13px; font-weight: 600; color: var(--muted); }   /* "Đã ẩn": hidden ones a search found */
 .row-more { position: absolute; inset-inline-end: 6px; inset-block-start: 4px; inline-size: 36px; block-size: 36px; opacity: 0; background: var(--surface); }
 .row:has(.item.active) .row-more, .row-more:focus-visible, .row-more[aria-expanded="true"] { opacity: 1; }

@@ -6,7 +6,7 @@ export const PULL_READY = 70;
 /** The circle moves half as far as the finger, so a pull feels held back, as in other apps. */
 const RESISTANCE = 0.5;
 /** How long the circle takes to glide back when let go too soon (20-shell.css). */
-const BACK_MS = 220;
+const BACK_MS = 200;
 /** How long "not reloaded" stays on screen. */
 const REFUSAL_MS = 4000;
 
