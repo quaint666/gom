@@ -444,6 +444,9 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - PLT-44  A page the Linux app carries itself MUST NOT register the service worker, MUST NOT offer to reload for a newer version, and MUST send no page version. (H 2026-12-26)
 - PLT-45  Such a page, refused as too old, MUST show in place of Gom a screen to update the app, which cannot be put aside, with the way to the update and to sign out; drafts and unsent messages MUST be kept until the person signs out. (H 2026-12-26)
 - PLT-46  Such a page MUST send a signed-out visitor to Chats, Contacts or Settings to sign in and back to the same address afterwards, and someone signed in on from the sign-in page. (H 2026-12-26)
+- PLT-47  The Linux app MUST run only the pages, scripts and styles it was installed with: nothing from the server MUST run as a page or a script, also not what an earlier version of the app kept (sign-in and keys are kept). Only `/api` and the socket MUST reach the server. (H 2026-12-26)
+- PLT-48  In the Linux app encryption MUST be on whatever the server says, and the terms accepted MUST be the ones whose words the app shows. (H 2026-12-26)
+- PLT-49  The Linux app MUST name its release on every request and socket. (H 2026-12-26)
 
 ## OPS — Running Gom
 

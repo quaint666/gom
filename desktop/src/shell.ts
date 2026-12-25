@@ -8,6 +8,7 @@ import { isToggleMute } from './command.js';
 import { HIDDEN_FLAG, autostartPath, setAutostart } from './autostart.js';
 import { handleFromPage, type Bridge } from './bridge.js';
 import { createCallAlert } from './callalert.js';
+import { clearServerCode, guardSession, installPages, loadBundle } from './intercept.js';
 import { allowedOrigins, withEnvironment, type Config } from './config.js';
 import { isSignInPage, mayUseBridge, needsRootWhenHidden } from './guard.js';
 import { createLog } from './log.js';
@@ -37,7 +38,7 @@ const DISMISSED = 2;
 /**
  * Starts the app: one window onto the server's pages, a tray icon, notifications the page asks for, and the server screen when no
  * server is known. The state lives here, in one place: the config as the file holds it (`stored`) and as this run uses it
- * (`effective`, with `GOM_SERVER` and `GOM_ALSO_ALLOW` over it, which are never written to the file).
+ * (`effective`, with `GOM_SERVER` over it, which is never written to the file). The window's pages are the app's own (`intercept.ts`).
  */
 export function startShell(): void {
   if (!app.requestSingleInstanceLock()) { app.quit(); return; }
@@ -52,6 +53,8 @@ export function startShell(): void {
   const setupUrl = pathToFileURL(setupFile).href;
   const pickerFile = join(here, 'picker.html');
   const configFile = join(app.getPath('userData'), 'config.json');
+  // The pages the app carries. A run from source may name another folder (the tests do); the installed program never does.
+  const bundle = loadBundle((app.isPackaged ? undefined : process.env['GOM_BUNDLE']) ?? join(here, 'web'));
 
   // The app's own log, in a folder that "Report a problem" opens (`log.ts`). Chromium's own log is not written: its lines carry
   // the server's address and conversation ids. The one an older version left is removed.
@@ -193,7 +196,7 @@ export function startShell(): void {
       if (!effective.closeToTray) { quit(); return; }
       win.hide();
       // Only the chats, contacts and settings hold the live connection that announces messages and rings calls.
-      if (needsRootWhenHidden(win.webContents.getURL(), effective.server)) void win.loadURL(effective.server!).catch(() => undefined);
+      if (needsRootWhenHidden(win.webContents.getURL(), effective.server)) go(win);
     } finally { leaving = false; }
   }
 
@@ -203,50 +206,98 @@ export function startShell(): void {
   /** Where the first load goes after the server's address, when it was pasted as an invite (`/join/...`); forgotten once a page has loaded. */
   let landing = '';
 
+  /** The window's interception is on: nothing of the server's is loaded before. */
+  let guarded: Promise<boolean> = Promise.resolve(false);
+  /** The page's process ended, or interception did: the next load is in a new window, as a reload in this one can hang. */
+  let spoiled = false;
+
+  /** Loads the server's page in the window, once the window answers its requests itself. */
+  function go(target: BrowserWindow): void {
+    void guarded.then((ok) => {
+      if (ok && effective.server !== null && !target.isDestroyed()) void target.loadURL(effective.server + landing).catch(() => undefined);
+    });
+  }
+
+  /** Takes the window away without that counting as closing it. */
+  function discard(): boolean {
+    if (win === null) return false;
+    const old = win;
+    const visible = old.isVisible();
+    old.removeAllListeners('closed');
+    old.destroy();
+    win = null;
+    forgetPage();
+    return visible;
+  }
+
+  /** What the page that is gone had going. */
+  const forgetPage = (): void => { void shareSound.stop(); bridge.call({ s: 'none', name: '', video: false, muted: false }); };
+
+  function createWindow(server: string): BrowserWindow {
+    const created = createMainWindow({ preload: join(here, 'preload.cjs'), icon, allowed: () => allowedOrigins(effective) });
+    win = created;
+    spoiled = false;
+    created.once('ready-to-show', () => { if (!hideNow) created.show(); });
+    // The window fills again by itself when its page's process dies or the server cannot be reached (`recovery.ts`).
+    const web = created.webContents;
+    const mine = recovery ??= createRecovery({
+      load: () => {
+        if (win === null || win.isDestroyed()) return;
+        if (!spoiled) { go(win); return; }
+        const visible = discard();
+        if (effective.server !== null) { go(createWindow(effective.server)); if (visible) showMain(); }
+      },
+      showOffline: (waitMs) => {
+        if (effective.server !== null && win !== null && !win.isDestroyed()) {
+          void win.loadURL(offlinePage({
+            lang: language, title: strings.offlineTitle, networkTitle: strings.offlineNetworkTitle, networkLead: strings.offlineNetworkLead,
+            serverTitle: strings.offlineServerTitle, serverLead: strings.offlineServerLead, retry: strings.offlineRetry,
+            changeServer: strings.trayChangeServer, waiting: strings.offlineWaiting, trying: strings.offlineTrying,
+          }, effective.server, waitMs / 1000)).catch(() => undefined);
+        }
+      },
+    });
+    web.on('render-process-gone', (_event, details) => { log.write(`page process ended: ${details.reason}`); spoiled ||= details.reason !== 'clean-exit'; mine.renderGone(details.reason); });
+    web.on('did-fail-load', (_event, code, _description, _url, isMainFrame) => { if (isMainFrame && code !== -3) log.write(`page did not load: error ${String(code)}`); mine.loadFailed(code, isMainFrame); });
+    // An answer that says the server is away (Cloudflare's 530 with the tunnel down, 502 with the app down) loads fine, so it is told apart here.
+    web.on('did-frame-navigate', (_event, url, status, _text, isMainFrame) => {
+      if (!isMainFrame || effective.server === null || !url.startsWith(effective.server)) return;
+      if (AWAY_STATUSES.includes(status)) log.write(`the server answered ${String(status)}`);
+      mine.answered(status);
+    });
+    // A call's page objects to being left, which would otherwise cancel Quit without a word.
+    web.on('will-prevent-unload', (event) => { if (quitting) event.preventDefault(); });
+    // Signed out (here or from another device): the count and the notifications, with their words, are the last person's.
+    web.on('did-navigate', (_event, url) => { if (isSignInPage(url, effective.server)) { bridge.unread(0); notifier.clearAll(); } });
+    // Only the server's own page counts as loaded: the app's "cannot connect" page loads fine, and must not reset the waits.
+    web.on('did-finish-load', () => { if (effective.server !== null && web.getURL().startsWith(effective.server)) { landing = ''; mine.loaded(); } });
+    created.on('close', (event) => { if (!quitting) { event.preventDefault(); void leave(); } });
+    created.on('closed', () => { win = null; recovery?.stop(); recovery = null; forgetPage(); });
+    // A page that loads again (a reload, another address) has ended its share, and with it the sound made for it.
+    created.webContents.on('did-start-navigation', (_event, _url, inPlace, isMainFrame) => { if (isMainFrame && !inPlace) forgetPage(); });
+    created.on('page-title-updated', (event, title) => { event.preventDefault(); pageTitle = title; retitle(); });
+
+    const pages = created.webContents.session;
+    guarded = clearServerCode(pages, server)
+      .then(() => installPages(created, {
+        server, bundle, fetch: (url, init) => pages.fetch(url, init), log: (line) => log.write(line),
+        onLost: () => { if (quitting || win !== created) return; log.write('the pages are no longer answered by the app'); spoiled = true; mine.renderGone('lost'); },
+      }))
+      // Nothing is loaded into a window that cannot be guarded: the "cannot connect" page shows, and a new window is tried.
+      .then(() => true, (error: unknown) => {
+        log.write(`could not guard the window: ${error instanceof Error ? error.name : 'error'}`);
+        spoiled = true;
+        if (win === created) mine.loadFailed(-2, true);
+        return false;
+      });
+    return created;
+  }
+
   function openMain(): void {
     if (effective.server === null) return;
     hideNow = firstOpen && process.argv.includes(HIDDEN_FLAG) && effective.closeToTray;
     firstOpen = false;
-    if (win === null) {
-      const created = createMainWindow({ preload: join(here, 'preload.cjs'), icon, allowed: () => allowedOrigins(effective) });
-      win = created;
-      created.once('ready-to-show', () => { if (!hideNow) created.show(); });
-      // The window fills again by itself when its page's process dies or the server cannot be reached (`recovery.ts`).
-      const web = created.webContents;
-      const mine = createRecovery({
-        load: () => { if (effective.server !== null && !created.isDestroyed()) void created.loadURL(effective.server + landing).catch(() => undefined); },
-        showOffline: (waitMs) => {
-          if (effective.server !== null && !created.isDestroyed()) {
-            void created.loadURL(offlinePage({
-              lang: language, title: strings.offlineTitle, networkTitle: strings.offlineNetworkTitle, networkLead: strings.offlineNetworkLead,
-              serverTitle: strings.offlineServerTitle, serverLead: strings.offlineServerLead, retry: strings.offlineRetry,
-              changeServer: strings.trayChangeServer, waiting: strings.offlineWaiting, trying: strings.offlineTrying,
-            }, effective.server, waitMs / 1000)).catch(() => undefined);
-          }
-        },
-      });
-      recovery = mine;
-      web.on('render-process-gone', (_event, details) => { log.write(`page process ended: ${details.reason}`); mine.renderGone(details.reason); });
-      web.on('did-fail-load', (_event, code, _description, _url, isMainFrame) => { if (isMainFrame && code !== -3) log.write(`page did not load: error ${String(code)}`); mine.loadFailed(code, isMainFrame); });
-      // An answer that says the server is away (Cloudflare's 530 with the tunnel down, 502 with the app down) loads fine, so it is told apart here.
-      web.on('did-frame-navigate', (_event, url, status, _text, isMainFrame) => {
-        if (!isMainFrame || effective.server === null || !url.startsWith(effective.server)) return;
-        if (AWAY_STATUSES.includes(status)) log.write(`the server answered ${String(status)}`);
-        mine.answered(status);
-      });
-      // A call's page objects to being left, which would otherwise cancel Quit without a word.
-      web.on('will-prevent-unload', (event) => { if (quitting) event.preventDefault(); });
-      // Signed out (here or from another device): the count and the notifications, with their words, are the last person's.
-      web.on('did-navigate', (_event, url) => { if (isSignInPage(url, effective.server)) { bridge.unread(0); notifier.clearAll(); } });
-      // Only the server's own page counts as loaded: the app's "cannot connect" page loads fine, and must not reset the waits.
-      web.on('did-finish-load', () => { if (effective.server !== null && web.getURL().startsWith(effective.server)) { landing = ''; mine.loaded(); } });
-      created.on('close', (event) => { if (!quitting) { event.preventDefault(); void leave(); } });
-      created.on('closed', () => { win = null; recovery?.stop(); recovery = null; void shareSound.stop(); bridge.call({ s: 'none', name: '', video: false, muted: false }); });
-      // A page that loads again (a reload, another address) has ended its share, and with it the sound made for it.
-      created.webContents.on('did-start-navigation', (_event, _url, inPlace, isMainFrame) => { if (isMainFrame && !inPlace) { void shareSound.stop(); bridge.call({ s: 'none', name: '', video: false, muted: false }); } });
-      created.on('page-title-updated', (event, title) => { event.preventDefault(); pageTitle = title; retitle(); });
-    }
-    void win.loadURL(effective.server + landing).catch(() => undefined);
+    go(win ?? createWindow(effective.server));
     if (!hideNow) showMain();
   }
 
@@ -266,6 +317,8 @@ export function startShell(): void {
     if (!fromSetup(event)) return { ok: false, reason: 'invalid' };
     const address = parseAddress(typeof input === 'string' ? input : '');
     if (!address.ok) return address;
+    // Another server needs a window of its own: what answers its pages is set up for one origin.
+    if (address.origin !== effective.server) { recovery?.stop(); recovery = null; discard(); }
     keep({ server: address.origin });
     landing = address.invite ?? '';
     setup?.close();
@@ -295,6 +348,7 @@ export function startShell(): void {
     void shareSound.clean();
     if (effective.startAtLogin) applyAutostart();   // follows the program if it was moved or updated
     lockPermissions(session.defaultSession, () => effective.server, share);
+    guardSession(session.defaultSession, { server: () => effective.server, version: app.getVersion(), log: (line) => log.write(line) });
     Menu.setApplicationMenu(menu());
     tray = createTray({
       icon, strings, open: showMain, changeServer: openSetup, report, quit, callAction: (action) => send(callMessage(action)),
