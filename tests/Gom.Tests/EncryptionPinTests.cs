@@ -42,16 +42,25 @@ public class EncryptionPinTests(EncryptionAppFixture app) : IClassFixture<Encryp
 
     [Fact]
     [Trait("Requirement", "E2E-60")]
-    public async Task A_row_is_refused_about_a_stranger_or_oneself_under_old_keys_or_out_of_size()
+    public async Task A_row_is_refused_about_a_stranger_under_old_keys_or_out_of_size()
     {
         var (a, b, _) = await Pair(app);
         var stranger = await Make(app);
         await Is(Keep(a, stranger.User.Id), HttpStatusCode.NotFound);
-        await Is(Keep(a, a.User.Id), HttpStatusCode.NotFound);
         await Is(Keep(a, b.User.Id, account: 2), HttpStatusCode.Conflict, "keys_changed");
         await Is(Keep(a, b.User.Id, size: 28), HttpStatusCode.BadRequest, "invalid_key_data");
         await Is(Keep(a, b.User.Id, size: 4097), HttpStatusCode.BadRequest, "invalid_key_data");
         Assert.Empty(await Kept(a));
+    }
+
+    /// <summary>The person's own earlier account keys travel to their other devices in a row about themselves.</summary>
+    [Fact]
+    [Trait("Requirement", "E2E-68")]
+    public async Task A_row_about_oneself_is_kept_for_the_persons_other_devices()
+    {
+        var (a, _, _) = await Pair(app);
+        await Is(Keep(a, a.User.Id), HttpStatusCode.NoContent);
+        Assert.Equal(a.User.Id, Assert.Single(await Kept(await a.Another(app))).GetProperty("about").GetGuid());
     }
 
     [Fact]

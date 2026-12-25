@@ -30,6 +30,7 @@ public static class HandoverEndpoints
     {
         app.MapPut("/api/keys/encryption", Publish).RequireAuthorization();
         app.MapGet("/api/keys/handover/{id:guid}", Read).RequireAuthorization();
+        app.MapGet("/api/keys/handover", ReadAll).RequireAuthorization();
         app.MapPost("/api/keys/handover/{id:guid}", Hand).RequireAuthorization();
     }
 
@@ -75,6 +76,23 @@ public static class HandoverEndpoints
         return Results.Ok(new { keys = rows.OrderBy(r => r.number) });
     }
 
+    /// <summary>The same for every chat, a page at a time (as <see cref="ContentKeyEndpoints"/> pages them).</summary>
+    private static async Task<IResult> ReadAll(Guid? after, int? number, HttpContext http, GomDbContext db, CancellationToken ct)
+    {
+        var me = GomClaims.User(http.User);
+        var mine = db.KeyHandovers.Where(k => k.UserId == me && db.AccountKeys.Any(a => a.UserId == me && a.Generation == k.Generation));
+        if (after is { } chat)
+        {
+            var last = number ?? 0;
+            mine = mine.Where(k => EF.Functions.GreaterThan(ValueTuple.Create(k.ConversationId, k.Number), ValueTuple.Create(chat, last)));
+        }
+        const int size = ContentKeyEndpoints.PageSize;
+        var rows = await mine.OrderBy(k => k.ConversationId).ThenBy(k => k.Number).Take(size + 1)
+            .Join(db.Devices, k => k.DeviceId, d => d.Id, (k, d) => new { conversation = k.ConversationId, from = d.UserId, device = k.DeviceId, number = k.Number, @sealed = k.Sealed, signature = k.Signature })
+            .ToListAsync(ct);
+        return Results.Ok(new { keys = rows.OrderBy(r => r.conversation).ThenBy(r => r.number).Take(size), more = rows.Count > size });
+    }
+
     private static async Task<IResult> Hand(Guid id, HandRequest request, HttpContext http, GomDbContext db, LiveDelivery live, CancellationToken ct)
     {
         if (KeyEndpoints.Bytes(request.AccountKey, KeyEndpoints.KeyBytes) is not { } account || request.Keys is not { Length: > 0 and <= MaxAtOnce } keys)
@@ -90,6 +108,8 @@ public static class HandoverEndpoints
         if (request.To == me || !await db.Members.AnyAsync(m => m.ConversationId == id && m.UserId == request.To, ct)) return Results.NotFound();
         if (!await Friendships.StillFriends(db, id, me, ct)) return Error(StatusCodes.Status403Forbidden, "not_friends");
         if (await KeyEndpoints.MyDevice(db, me, session, ct) is not { } mine) return Error(StatusCodes.Status409Conflict, "no_keys");
+        // A replacement of the other's keys holds the chat too: what is handed is for keys that are still theirs (E2E-67).
+        await Locks.Conversation(db, id, ct);
         var theirs = await db.AccountKeys.Where(k => k.UserId == request.To).Select(k => new { k.PublicKey, k.Generation, k.EncryptionKey }).SingleOrDefaultAsync(ct);
         // Sealed for keys they no longer have, or never published: nothing would open it.
         if (theirs?.EncryptionKey is null || !theirs.PublicKey.SequenceEqual(account)) return Error(StatusCodes.Status409Conflict, "keys_changed");

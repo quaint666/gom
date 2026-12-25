@@ -286,6 +286,7 @@ app.MapAccountNotices();
 if (app.Services.GetRequiredService<IOptions<Gom.Web.Keys.EncryptionOptions>>().Value.Enabled)
 {
     Gom.Web.Keys.KeyEndpoints.MapKeys(app);
+    Gom.Web.Keys.ReplaceEndpoints.MapReplace(app);
     Gom.Web.Keys.ContentKeyEndpoints.MapContentKeys(app);
     Gom.Web.Keys.HandoverEndpoints.MapHandovers(app);
     Gom.Web.Keys.PinEndpoints.MapPins(app);

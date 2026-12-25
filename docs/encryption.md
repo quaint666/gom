@@ -178,6 +178,33 @@ study of 109 websites' QR sign-in found flaws in 43%, most often a code not tied
 - Removing a device ends its session, and the next message uses a new key without it. **Lost or stolen** also makes a new account key
   and recovery key, because that device held the old ones.
 
+**Replacing the keys (H, 2026-12-25; E2E-64 to E2E-69).** `POST /api/keys/replace`, one request taken whole or not at all, so there
+is never half a replacement, and a thief with the old password cannot sign back in between steps. Under the person's lock and their
+one-to-one chats' locks (a handover to them takes the chat's lock too) the server checks the password, the two-step code and
+`replaces`, retires the old account key, stores the new keys as the next generation, ends every other session as ended by the person,
+removes every other device (this browser's old one is retired), changes the password, forgets the other known browsers, and tells the
+friends' pages. The new device and its key package are in the request, so there is never a moment without a device of theirs to add.
+
+| Field | Bytes, base64 |
+|---|---|
+| `password`, `newPassword`, `code` | text; `code` with two-step on |
+| `replaces`, `accountKey` | 32 each: the account public key now held, and the new one |
+| `wrappedKey`, `data` | as at setup |
+| `encryptionKey`, `encryptionCertificate` | 32 and 64, as `PUT /api/keys/encryption` |
+| `device` | `id`, `publicKey` 32, `certificate` 64, `keyPackage` |
+| `keys[]` | `conversation`, `number`, `sealed` 60: nonce and AES-256-GCM under the new backup key, bound as every content key |
+| `unreadable[]` | `conversation`, `number`: held by the server, and this device cannot open it |
+| `pins[]` | `about` (a friend's id, or the person's own for their earlier keys), `sealed` |
+
+Answers: 204, or `{backupCode}` when the backup code was used; `keys_changed` (the keys named are not the ones held),
+`keys_behind` (the backup or a handover holds a key named in neither list: gather again), and the password change's refusals. The
+same request again is answered 204. `GET /api/keys/content` and `GET /api/keys/handover` give all the caller's rows of every chat, 500
+at a time (`{keys, more}`; the next page with `?after=<conversation>&number=<n>` of the last row).
+
+The old generation's rows stay (E2E-32) and are given out no more; so a later copy of the database with the old backup key still
+opens them. A friend's device hands nothing to the new key (E2E-56, unchanged): a message sealed afterwards while this person has no
+device in the chat stays unreadable to them.
+
 ## 7. Encrypted chats
 
 - Every one-to-one chat and group, with no switch. The announcement channel is not encrypted.

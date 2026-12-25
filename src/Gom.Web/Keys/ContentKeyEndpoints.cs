@@ -14,7 +14,9 @@ namespace Gom.Web.Keys;
 public static class ContentKeyEndpoints
 {
     /// <summary>A nonce, a 32 byte key sealed with AES-256-GCM, and its tag.</summary>
-    private const int SealedBytes = 60;
+    internal const int SealedBytes = 60;
+    /// <summary>The most one page of all a person's rows holds.</summary>
+    internal const int PageSize = 500;
     /// <summary>The most one request may add.</summary>
     private const int MaxAdded = 100;
 
@@ -26,6 +28,7 @@ public static class ContentKeyEndpoints
     public static void MapContentKeys(this IEndpointRouteBuilder app)
     {
         app.MapGet("/api/keys/content/{conversation:guid}", Read).RequireAuthorization();
+        app.MapGet("/api/keys/content", ReadAll).RequireAuthorization();
         app.MapPost("/api/keys/content", Add).RequireAuthorization();
     }
 
@@ -37,6 +40,24 @@ public static class ContentKeyEndpoints
             .Where(k => k.UserId == me && k.ConversationId == conversation && db.AccountKeys.Any(a => a.UserId == me && a.Generation == k.Generation))
             .OrderBy(k => k.Number).Select(k => new { number = k.Number, @sealed = k.Sealed }).ToListAsync(ct);
         return Results.Ok(new { keys = rows });
+    }
+
+    /// <summary>
+    /// The same for every chat, a page at a time (<paramref name="after"/> and <paramref name="number"/>: the last row of the page
+    /// before), for the device that replaces the keys (E2E-67).
+    /// </summary>
+    private static async Task<IResult> ReadAll(Guid? after, int? number, HttpContext http, GomDbContext db, CancellationToken ct)
+    {
+        var me = GomClaims.User(http.User);
+        var mine = db.ContentKeys.Where(k => k.UserId == me && db.AccountKeys.Any(a => a.UserId == me && a.Generation == k.Generation));
+        if (after is { } chat)
+        {
+            var last = number ?? 0;
+            mine = mine.Where(k => EF.Functions.GreaterThan(ValueTuple.Create(k.ConversationId, k.Number), ValueTuple.Create(chat, last)));
+        }
+        var rows = await mine.OrderBy(k => k.ConversationId).ThenBy(k => k.Number).Take(PageSize + 1)
+            .Select(k => new { conversation = k.ConversationId, number = k.Number, @sealed = k.Sealed }).ToListAsync(ct);
+        return Results.Ok(new { keys = rows.Take(PageSize), more = rows.Count > PageSize });
     }
 
     private static async Task<IResult> Add(AddRequest request, HttpContext http, GomDbContext db, CancellationToken ct)

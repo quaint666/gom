@@ -81,40 +81,22 @@ public static class AccountEndpoints
         AuthLog log, AccountNotices notices, CancellationToken ct)
     {
         if (string.IsNullOrEmpty(request.Current) || request.Password is null) return Results.BadRequest(new { error = "missing_fields" });
-        var (refused, attempt) = await MyPassword.Begin(http, db, passwords, limiter, throttle, clock, request.Current, ct);
-        if (refused is not null) return refused;
+        var (refused, proof) = await NewPassword.Prove(http, db, passwords, limiter, throttle, clock, request.Current, request.Password, request.Code, ct);
+        if (proof is null) return refused!;
         var me = GomClaims.User(http.User);
-        var twoStep = await db.Users.AnyAsync(u => u.Id == me && u.TwoStepKey != null, ct);
+        var (wrong, nextBackup) = await proof.TakeCode(http, db, keys, log, clock.GetUtcNow(), ct);
+        if (wrong is not null) return wrong;
 
-        // The rules before the code: a code is good once, and a password that is turned down must not use it up.
-        var problem = PasswordPolicy.Check(request.Password, http.User.FindFirst(GomClaims.GomId)!.Value, twoStep);
-        var codeMissing = twoStep && string.IsNullOrWhiteSpace(request.Code);
-        if (problem != PasswordProblem.None || codeMissing)
-        {
-            // The password was right. With two-step on it is not the whole proof, so it wipes out nothing counted before.
-            if (twoStep) await attempt.Undo(ct); else await attempt.Succeeded(ct);
-            // Said apart, so the page names the right length.
-            if (problem == PasswordProblem.TooShort && twoStep) return Results.BadRequest(new { error = "password_too_short_two_step" });
-            return problem != PasswordProblem.None ? LinkEndpoints.Rejected(problem) : Results.BadRequest(new { error = "code_required" });
-        }
-        // Hashed before the code is taken: a server too busy to hash must not have used up the backup code.
-        var password = request.Password;
-        var hash = await limiter.RunAsync(() => (Hash: passwords.Hash(password), Ok: true));
-        if (hash is null) { await attempt.Undo(ct); return Results.StatusCode(StatusCodes.Status503ServiceUnavailable); }
-
-        var taken = twoStep ? await TwoStepEndpoints.Take(db, keys, me, request.Code, clock.GetUtcNow(), ct) : new TwoStepEndpoints.Taken(true);
-        if (!taken.Ok) { log.Write("code_check", "wrong_code", me, AuthLog.With(request.Code)); return Results.BadRequest(new { error = "invalid_code" }); }
-        await attempt.Succeeded(ct);
-
-        if (!await NewSession.ChangeSignIn(http, db, sockets, log, notices, clock.GetUtcNow(), AccountEvent.PasswordChanged,
+        if (await NewSession.ChangeSignIn(http, db, sockets, log, notices, clock.GetUtcNow(), AccountEvent.PasswordChanged,
             async () =>
             {
-                await db.Users.Where(u => u.Id == me).ExecuteUpdateAsync(s => s.SetProperty(u => u.PasswordHash, hash.Value.Hash), ct);
+                await db.Users.Where(u => u.Id == me).ExecuteUpdateAsync(s => s.SetProperty(u => u.PasswordHash, proof.Hash), ct);
                 await DeviceCookie.ForgetOthers(http, db, me, ct);
-            }, ct))
-            return Results.Unauthorized();
-        log.Write("password_changed", "ok", me, twoStep ? AuthLog.With(request.Code) : "password");
-        return taken.NextBackup is { } backup ? Results.Ok(new { backupCode = backup }) : Results.NoContent();
+                return null;
+            }, ct) is { } ended)
+            return ended;
+        log.Write("password_changed", "ok", me, proof.Factor);
+        return nextBackup is { } backup ? Results.Ok(new { backupCode = backup }) : Results.NoContent();
     }
 
     private static async Task<IResult> Disable(string gomId, GomDbContext db, TimeProvider clock, ConnectionRegistry sockets, AuthLog log, CancellationToken ct)

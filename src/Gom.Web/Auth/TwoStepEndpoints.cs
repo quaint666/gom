@@ -55,9 +55,13 @@ public static class TwoStepEndpoints
         if (Totp.Match(key, request.Code, clock.GetUtcNow(), 0) is not { } step) { log.Write("code_check", "wrong_code", me, "password+code"); return Results.BadRequest(new { error = "invalid_code" }); }
         await attempt.Succeeded(ct);
         var backup = BackupCode.New();
-        if (!await NewSession.ChangeSignIn(http, db, sockets, log, notices, clock.GetUtcNow(), AccountEvent.TwoStepOn,
-            () => db.Users.Where(u => u.Id == me).ExecuteUpdateAsync(s => s.SetProperty(u => u.TwoStepKey, keys.Seal(key, me))
-                .SetProperty(u => u.TwoStepLastStep, step).SetProperty(u => u.TwoStepBackupHash, BackupCode.Hash(backup)), ct), ct)) return Results.Unauthorized();
+        if (await NewSession.ChangeSignIn(http, db, sockets, log, notices, clock.GetUtcNow(), AccountEvent.TwoStepOn,
+            async () =>
+            {
+                await db.Users.Where(u => u.Id == me).ExecuteUpdateAsync(s => s.SetProperty(u => u.TwoStepKey, keys.Seal(key, me))
+                    .SetProperty(u => u.TwoStepLastStep, step).SetProperty(u => u.TwoStepBackupHash, BackupCode.Hash(backup)), ct);
+                return null;
+            }, ct) is { } ended) return ended;
         log.Write("two_step_on", "ok", me, "password+code");
         return Results.Ok(new { backupCode = backup });
     }
@@ -78,9 +82,13 @@ public static class TwoStepEndpoints
         }
         if (!(await Take(db, keys, me, request.Code, clock.GetUtcNow(), ct)).Ok) { log.Write("code_check", "wrong_code", me, AuthLog.With(request.Code)); return Results.BadRequest(new { error = "invalid_code" }); }
         await attempt.Succeeded(ct);
-        if (!await NewSession.ChangeSignIn(http, db, sockets, log, notices, clock.GetUtcNow(), AccountEvent.TwoStepOff,
-            () => db.Users.Where(u => u.Id == me).ExecuteUpdateAsync(s => s.SetProperty(u => u.TwoStepKey, (byte[]?)null)
-                .SetProperty(u => u.TwoStepLastStep, 0L).SetProperty(u => u.TwoStepBackupHash, (byte[]?)null), ct), ct)) return Results.Unauthorized();
+        if (await NewSession.ChangeSignIn(http, db, sockets, log, notices, clock.GetUtcNow(), AccountEvent.TwoStepOff,
+            async () =>
+            {
+                await db.Users.Where(u => u.Id == me).ExecuteUpdateAsync(s => s.SetProperty(u => u.TwoStepKey, (byte[]?)null)
+                    .SetProperty(u => u.TwoStepLastStep, 0L).SetProperty(u => u.TwoStepBackupHash, (byte[]?)null), ct);
+                return null;
+            }, ct) is { } ended) return ended;
         log.Write("two_step_off", "ok", me, AuthLog.With(request.Code));
         return Results.NoContent();
     }
