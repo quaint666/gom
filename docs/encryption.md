@@ -293,7 +293,14 @@ away. A QR code for the number is not built.
 server's search does, stopping at 30 matches or when the field is closed. The server's search is not asked. A message that cannot be
 opened is found by nothing; nothing opened is kept. Going to a result uses the same jump as before, which reaches 2,000 messages
 back (MSG-29).
-**Not built yet:** opening a message for its notification in the Android app.
+**A sealed file (the formats, 2026-12-26; no screen sends or shows one yet).** A blob is the file in 64 KiB chunks, each AES-256-GCM
+under a key of that blob alone, with no header; the chunk's place and whether it is the last are its nonce, so one cut, moved or
+added fails (`Scripts/e2e/blob.ts`). What opens a message's files travels inside its signed words as a second sealed list, under a
+key made from the content key that the message's own key does not give, so a report opens the words and no file
+(`Scripts/e2e/box.ts`; the reader drops what it does not know, holds each file to the server's limits and cleans its name). A
+message still waiting to be sent keeps its file keys in the browser's outbox, and goes only sealed. Both clients make the same
+bytes: `tests/vectors/encrypted-files.json`.
+**Not built yet:** preparing, showing and saving files in an encrypted chat; opening a message for its notification in the Android app.
 
 ## 8. What changes
 

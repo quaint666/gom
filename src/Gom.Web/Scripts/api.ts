@@ -3,6 +3,7 @@ import type { DeviceSubscription } from './push.js';
 import { isRecoveryKeyAsWritten } from './keys/recovery.js';
 import { limits } from './limits.js';
 import { language, say, type Language } from './say.js';
+import type { FileRef } from './e2e/box.js';
 /** The error codes the server sends, each once. A code missing here would reach the page as 'unknown' and lose its own words. */
 const SERVER_CODE_LIST = [
   'invalid_credentials', 'too_many_attempts', 'invalid_link', 'id_taken', 'invalid_gom_id', 'password_too_short',
@@ -133,7 +134,9 @@ export interface ServerChatKeys {
  * `removed`: the owner trimmed it; only a placeholder is shown, and it cannot be opened, saved or forwarded.
  */
 /** `durationMs`: how long a video plays. A video's `/thumb` is its still picture, when its sender's browser made one. */
-export interface Attachment { id: string; kind: 'image' | 'video' | 'file'; name: string; size: number; width: number | null; height: number | null; removed?: boolean; animated?: boolean; durationMs?: number | null; audio?: boolean }
+export interface Attachment { id: string; kind: 'image' | 'video' | 'file'; name: string; size: number; width: number | null; height: number | null; removed?: boolean; animated?: boolean; durationMs?: number | null; audio?: boolean;
+  /** Never from the server: what opens a file of an encrypted chat (e2e/box.ts), kept with a message still waiting to be sent. */
+  sealed?: FileRef }
 /** A picture, video or file of a conversation, with the message it came in: who sent it and its words (the viewer shows them under the picture). */
 export interface MediaItem { attachment: Attachment; messageId: string; seq: number; createdAt: string; sender: Sender; body: string }
 /**
@@ -257,7 +260,7 @@ export interface Api {
   /** What the person's devices keep about others' keys, each row sealed under the backup key (E2E-60). */
   keptPins(): Promise<Result<{ pins: { about: string; sealed: string }[] }>>;
   keepPin(about: string, body: { accountKey: string; sealed: string }): Promise<Result<void>>;
-  sendSealed(conversation: string, clientId: string, sealed: { keyNumber: number; ciphertext: string; signature: string }, replyTo?: string): Promise<Result<ChatMessage>>;
+  sendSealed(conversation: string, clientId: string, sealed: { keyNumber: number; ciphertext: string; signature: string }, replyTo?: string, attachments?: string[]): Promise<Result<ChatMessage>>;
   /** For the session that asked: the sealed keys, once; null while there are none. */
   takeLink(id: string): Promise<Result<{ sealed: string | null }>>;
   /** For the device that scanned: what the one asking is called. */
@@ -407,6 +410,8 @@ export interface Api {
   /** The background behind the person's messages, for every device. */
   setPattern(pattern: string): Promise<Result<void>>;
   send(conversation: string, clientId: string, body: string, replyTo?: string, attachments?: string[], mentions?: string[], noMentions?: boolean): Promise<Result<ChatMessage>>;
+  /** Sends a message whose files were sealed on this device; e2e.js seals their keys into it. Refused without it: never sent readable. */
+  sendFiles(conversation: string, clientId: string, body: string, files: FileRef[], replyTo?: string): Promise<Result<ChatMessage>>;
   /** Sends one sticker, the whole message (no words, no files). */
   sendSticker(conversation: string, clientId: string, sticker: string, replyTo?: string): Promise<Result<ChatMessage>>;
   /** The pictures ("image") or files ("file") of a conversation, newest first; `before` is the seq of the last item of the page you have. */
@@ -625,7 +630,7 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     replaceKeys: (body) => call('POST', '/api/keys/replace', body),
     keptPins: () => call('GET', '/api/keys/pins'),
     keepPin: (about, body) => call('PUT', `/api/keys/pins/${enc(about)}`, body),
-    sendSealed: (conversation, clientId, sealed, replyTo) => call('POST', `/api/conversations/${enc(conversation)}/messages`, { clientId, sealed, replyTo }),
+    sendSealed: (conversation, clientId, sealed, replyTo, attachments) => call('POST', `/api/conversations/${enc(conversation)}/messages`, { clientId, sealed, replyTo, attachments }),
     takeLink: (id) => call('GET', `/api/keys/link/${enc(id)}`),
     linkDevice: (id) => call('GET', `/api/keys/link/${enc(id)}/device`),
     answerLink: (id, sealed) => call('PUT', `/api/keys/link/${enc(id)}`, { sealed }),
@@ -719,6 +724,7 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
       return call('GET', `/api/conversations/${enc(conversation)}/messages${query === '' ? '' : `?${query}`}`);
     },
     send: (conversation, clientId, body, replyTo, attachments, mentions, noMentions) => call('POST', `/api/conversations/${enc(conversation)}/messages`, { clientId, body, replyTo, ...(attachments && attachments.length > 0 ? { attachments } : {}), ...(mentions && mentions.length > 0 ? { mentions } : {}), ...(noMentions ? { noMentions } : {}) }),
+    sendFiles: async () => ({ ok: false, status: 409, error: 'chat_encrypted' }),
     sendSticker: (conversation, clientId, sticker, replyTo) => call('POST', `/api/conversations/${enc(conversation)}/messages`, { clientId, sticker, replyTo }),
     createGroup: (title, members) => call('POST', '/api/conversations/group', { title, members }),
     groupMembers: (conversation) => call('GET', `/api/conversations/${enc(conversation)}/members`),

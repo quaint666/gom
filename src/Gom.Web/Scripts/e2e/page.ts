@@ -3,13 +3,14 @@
  * sealed opened on the way in and what goes into a one-to-one chat sealed on the way out, so that the rest of the page draws and
  * sends words as it always has (docs/encryption.md §7).
  */
-import type { Api, ChatEvent, ChatMessage, Conversation, Failure, Result } from '../api.js';
+import type { Api, Attachment, ChatEvent, ChatMessage, Conversation, Failure, Result } from '../api.js';
 import type { LiveHandlers } from '../chat/live.js';
 import type { Shown } from '../chat/model.js';
 import type { SafetyKeeper } from '../chat/safety.js';
 import { limits } from '../limits.js';
 import type { ChatBoxes, KeyStore } from '../keys/store.js';
 import { firstChars } from '../chars.js';
+import type { FileRef } from './box.js';
 import { searchOpened } from './search.js';
 import { createSession, type Opened, type Session } from './session.js';
 
@@ -54,6 +55,16 @@ const refused = (error: 'chat_encrypted' | 'chat_blocked'): Failure => ({ ok: fa
 const map = <T, U>(result: Result<T>, to: (data: T) => Promise<U>): Promise<Result<U>> =>
   result.ok ? to(result.data).then((data) => ({ ok: true as const, data })) : Promise.resolve(result);
 
+/**
+ * What the server lists of a sealed message's files, filled in from what the message says of them: the server holds no name or
+ * shape. One the message does not describe stays without them, and nothing opens it.
+ */
+const described = (listed: Attachment[], files: FileRef[] | null | undefined): Attachment[] => listed.map((a) => {
+  const file = files?.find((f) => f.id === a.id && f.kind === a.kind);
+  return file === undefined ? a
+    : { ...a, name: file.name, size: file.n, width: file.w ?? null, height: file.h ?? null, durationMs: file.ms ?? null, animated: file.anim === true, sealed: file };
+});
+
 export function wrap(api: Api, session: Session | null, unreadable: string, waits: (conversation: string) => void = () => undefined): Encrypted {
   /** Whether each conversation is one-to-one, as the list last said. */
   const direct = new Map<string, boolean>();
@@ -76,6 +87,7 @@ export function wrap(api: Api, session: Session | null, unreadable: string, wait
       const said = await content(m.conversationId, m.sender.id, m.clientId, m.sealed);
       out = said !== null && 'sticker' in said ? { ...out, body: '', sticker: said.sticker } : { ...out, body: said?.text ?? unreadable };
       if (said?.unchecked) out = { ...out, unchecked: true };
+      if (m.attachments) out = { ...out, attachments: described(m.attachments, said?.files) };
       out = { ...out, noteWords: noteWords(said) };
     }
     const reply = m.reply;
@@ -102,13 +114,13 @@ export function wrap(api: Api, session: Session | null, unreadable: string, wait
     })));
   }
 
-  async function sealed(conversation: string, clientId: string, said: { text: string } | { sticker: string }, replyTo?: string): Promise<Result<ChatMessage>> {
+  async function sealed(conversation: string, clientId: string, said: { text: string } | { sticker: string }, replyTo?: string, files?: FileRef[]): Promise<Result<ChatMessage>> {
     if (session === null) return refused('chat_encrypted');
-    const out = await session.seal(conversation, clientId, said, replyTo);
+    const out = await session.seal(conversation, clientId, said, replyTo, files);
     // A verified person's key changed since the chat was opened: the page is told, to show what waits.
     if (!out.ok && 'why' in out && out.why === 'blocked') waits(conversation);
     if (!out.ok) return 'why' in out ? refused('chat_blocked') : out;
-    return map(await api.sendSealed(conversation, clientId, out.sealed, replyTo), message);
+    return map(await api.sendSealed(conversation, clientId, out.sealed, replyTo, files?.map((f) => f.id)), message);
   }
 
   const wrapped: Api = {
@@ -137,6 +149,9 @@ export function wrap(api: Api, session: Session | null, unreadable: string, wait
       if (!await isDirect(conversation)) return api.send(conversation, clientId, body, replyTo, attachments, mentions, noMentions);
       return attachments && attachments.length > 0 ? refused('chat_encrypted') : sealed(conversation, clientId, { text: body }, replyTo);
     },
+    // Files sealed for an encrypted chat go nowhere else: elsewhere nothing could open them.
+    sendFiles: async (conversation, clientId, body, files, replyTo) =>
+      await isDirect(conversation) ? sealed(conversation, clientId, { text: body }, replyTo, files) : refused('chat_encrypted'),
     sendSticker: async (conversation, clientId, sticker, replyTo) =>
       await isDirect(conversation) ? sealed(conversation, clientId, { sticker }, replyTo) : api.sendSticker(conversation, clientId, sticker, replyTo),
     report: async (what) => {
