@@ -9,6 +9,8 @@ export interface Kept {
   pending?: SetUpBody;
   /** While `pending`: the keys held before, not thrown away until the new ones are in place. */
   old?: Identity;
+  /** Keys made to replace these, sent and not yet known to be taken. */
+  next?: Identity;
   /** The server no longer holds these keys' account key: kept, and used for nothing (E2E-25). */
   aside?: boolean;
 }
