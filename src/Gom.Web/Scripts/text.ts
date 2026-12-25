@@ -112,8 +112,8 @@ export function errorText(failure: Failure): string {
     case 'sign_up_full': return say.errors.signUpFull;
     case 'invalid_contact': return say.errors.invalidContact(l.contactChars, l.contactReplyChars);
     case 'contact_full': return say.errors.contactFull;
-    case 'pack_full': return say.errors.packFull;
-    case 'too_many_packs': return say.errors.tooManyPacks;
+    case 'pack_full': return say.errors.packFull(limits().stickersPerPack);
+    case 'too_many_packs': return say.errors.tooManyPacks(limits().stickerPacksPerPerson);
     case 'pending_approval': return say.errors.pendingApproval;
     case 'not_a_request': return say.errors.notARequest;
     case 'invalid_language': return say.errors.invalidLanguage;

@@ -17,7 +17,9 @@ elif command -v pacman >/dev/null 2>&1; then
   pacman -Syu --noconfirm --needed python curl >/tmp/tools.log 2>&1 || { cat /tmp/tools.log; exit 1; }
   pacman-key --init >/dev/null 2>&1   # the image ships without pacman's own signing key
 else
-  dnf install -y python3 curl >/dev/null 2>&1   # Fedora's image has no Python, and the test server is one
+  # Fedora's image has no Python, and the test server is one. Its mirrors fail for a while too: tried again as for apt, and said so.
+  tools() { dnf install -y python3 curl >/tmp/tools.log 2>&1; }
+  tools || { sleep 30; tools; } || { sleep 60; tools; } || { tail -20 /tmp/tools.log; echo "the tools could not be installed"; exit 1; }
 fi
 step "tools installed"
 ln -sfn /site-old /www

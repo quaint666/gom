@@ -94,7 +94,7 @@ public static class Mp4
                 var body = at + 8;
                 if (size == 1) { size = BinaryPrimitives.ReadInt64BigEndian(ReadAt(at + 8, 8)); body = at + 16; }   // a 64-bit size follows
                 else if (size == 0) size = to - at;   // runs to the end
-                if (size < body - at || at + size > to) throw new InvalidDataException("A box runs past its parent.");
+                if (size < body - at || size > to - at) throw new InvalidDataException("A box runs past its parent.");
                 yield return new Box(type, at, body, at + size);
                 at += size;
             }
