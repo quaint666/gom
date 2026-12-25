@@ -34,6 +34,9 @@ public static class Frames
     /// <summary>"Still here", sent every few seconds. The page closes and reconnects if nothing at all arrives for a minute.</summary>
     public static byte[] Heartbeat() => Json(new { t = "hb" });
     /// <summary>"The pinned messages of this conversation changed": ask for them again.</summary>
+    /// <summary>A chat's keys moved a step: fetch them.</summary>
+    public static byte[] ChatKeys(Guid conversation) => Json(new { t = "keys", c = conversation });
+
     public static byte[] Pins(Guid conversation) => Json(new { t = "pins", c = conversation });
     /// <summary>"Connected", with the version of the pages this server hands out (null without one): an older page knows to reload.</summary>
     public static byte[] Ready(string? version) => Json(new { t = "ready", v = version });

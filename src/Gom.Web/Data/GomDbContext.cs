@@ -12,6 +12,8 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
     public DbSet<Device> Devices => Set<Device>();
     public DbSet<RetiredAccountKey> RetiredAccountKeys => Set<RetiredAccountKey>();
     public DbSet<ContentKey> ContentKeys => Set<ContentKey>();
+    public DbSet<ChatKeys> ChatKeys => Set<ChatKeys>();
+    public DbSet<KeyStep> KeySteps => Set<KeyStep>();
     public DbSet<KeyBackup> KeyBackups => Set<KeyBackup>();
     public DbSet<SiteSettings> Site => Set<SiteSettings>();
     public DbSet<ContactMessage> ContactMessages => Set<ContactMessage>();
@@ -100,6 +102,21 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
             e.HasIndex(x => x.ConversationId);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Conversation>().WithMany().HasForeignKey(x => x.ConversationId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<ChatKeys>(e =>
+        {
+            e.ToTable("chat_keys", t => t.HasCheckConstraint("ck_chat_keys_values", "suite > 0 AND number > 0 AND length(group_info) > 0"));
+            e.HasKey(x => x.ConversationId);
+            e.Property(x => x.ConversationId).ValueGeneratedNever();
+            e.HasOne<Conversation>().WithMany().HasForeignKey(x => x.ConversationId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<KeyStep>(e =>
+        {
+            e.ToTable("key_steps", t => t.HasCheckConstraint("ck_key_steps_commit", "number > 0 AND (number = 1) = (commit IS NULL)"));
+            e.HasKey(x => new { x.ConversationId, x.Number });
+            e.HasOne<ChatKeys>().WithMany().HasForeignKey(x => x.ConversationId).OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<Device>(e =>

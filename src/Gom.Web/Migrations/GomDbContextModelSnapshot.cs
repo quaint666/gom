@@ -352,6 +352,39 @@ namespace Gom.Web.Migrations
                     b.ToTable("call_parties", (string)null);
                 });
 
+            modelBuilder.Entity("Gom.Web.Data.ChatKeys", b =>
+                {
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("conversation_id");
+
+                    b.PrimitiveCollection<Guid[]>("Devices")
+                        .IsRequired()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("devices");
+
+                    b.Property<byte[]>("GroupInfo")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("group_info");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer")
+                        .HasColumnName("number");
+
+                    b.Property<int>("Suite")
+                        .HasColumnType("integer")
+                        .HasColumnName("suite");
+
+                    b.HasKey("ConversationId")
+                        .HasName("pk_chat_keys");
+
+                    b.ToTable("chat_keys", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_chat_keys_values", "suite > 0 AND number > 0 AND length(group_info) > 0");
+                        });
+                });
+
             modelBuilder.Entity("Gom.Web.Data.ContactMessage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -962,6 +995,37 @@ namespace Gom.Web.Migrations
                     b.ToTable("key_backups", null, t =>
                         {
                             t.HasCheckConstraint("ck_key_backups_sizes", "length(wrapped_key) = 60 AND length(data) BETWEEN 28 AND 1048576");
+                        });
+                });
+
+            modelBuilder.Entity("Gom.Web.Data.KeyStep", b =>
+                {
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("conversation_id");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer")
+                        .HasColumnName("number");
+
+                    b.Property<byte[]>("Commit")
+                        .HasColumnType("bytea")
+                        .HasColumnName("commit");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("device_id");
+
+                    b.HasKey("ConversationId", "Number")
+                        .HasName("pk_key_steps");
+
+                    b.ToTable("key_steps", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_key_steps_commit", "number > 0 AND (number = 1) = (commit IS NULL)");
                         });
                 });
 
@@ -1994,6 +2058,16 @@ namespace Gom.Web.Migrations
                         .HasConstraintName("fk_call_parties_user_id");
                 });
 
+            modelBuilder.Entity("Gom.Web.Data.ChatKeys", b =>
+                {
+                    b.HasOne("Gom.Web.Data.Conversation", null)
+                        .WithMany()
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_chat_keys_conversation_id");
+                });
+
             modelBuilder.Entity("Gom.Web.Data.ContentKey", b =>
                 {
                     b.HasOne("Gom.Web.Data.Conversation", null)
@@ -2171,6 +2245,16 @@ namespace Gom.Web.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_key_backups_user_id");
+                });
+
+            modelBuilder.Entity("Gom.Web.Data.KeyStep", b =>
+                {
+                    b.HasOne("Gom.Web.Data.ChatKeys", null)
+                        .WithMany()
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_key_steps_conversation_id");
                 });
 
             modelBuilder.Entity("Gom.Web.Data.KnownDevice", b =>

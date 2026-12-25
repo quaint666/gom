@@ -52,8 +52,7 @@ public static class ContentKeyEndpoints
         var held = await db.AccountKeys.Where(k => k.UserId == me).Select(k => new { k.PublicKey, k.Generation }).SingleOrDefaultAsync(ct);
         // Sealed under keys that have been replaced since: nothing would open it.
         if (held is null || !held.PublicKey.SequenceEqual(account)) return Error(StatusCodes.Status409Conflict, "keys_changed");
-        if (!await db.Devices.AnyAsync(d => d.UserId == me && d.SessionId == session && d.RemovedAt == null && d.RetiredAt == null, ct))
-            return Error(StatusCodes.Status409Conflict, "no_keys");
+        if (await KeyEndpoints.MyDevice(db, me, session, ct) is null) return Error(StatusCodes.Status409Conflict, "no_keys");
         var chats = keys.Select(k => k.Conversation).Distinct().ToArray();
         if (await db.Members.CountAsync(m => m.UserId == me && chats.Contains(m.ConversationId), ct) != chats.Length) return Results.NotFound();
         foreach (var (key, bytes) in keys.Zip(sealedRows))

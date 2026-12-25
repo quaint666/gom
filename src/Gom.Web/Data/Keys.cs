@@ -38,6 +38,33 @@ public class ContentKey
     public byte[] Sealed { get; set; } = [];
 }
 
+/// <summary>
+/// The keys a chat agrees on by MLS (docs/encryption.md §3, §4), as far as the server holds them: it cannot read or check any of
+/// it, it only keeps the steps in one order.
+/// </summary>
+public class ChatKeys
+{
+    public Guid ConversationId { get; set; }
+    /// <summary>The MLS suite, fixed when the chat's keys are made.</summary>
+    public int Suite { get; set; }
+    /// <summary>The number of the last step, which is the key number messages are sealed under.</summary>
+    public int Number { get; set; }
+    /// <summary>What a device needs to add itself (MLS GroupInfo with the tree).</summary>
+    public byte[] GroupInfo { get; set; } = [];
+    /// <summary>The devices in the group, as the device that made the last step says.</summary>
+    public Guid[] Devices { get; set; } = [];
+}
+
+/// <summary>One step of a chat's keys. The first makes the group and carries no commit.</summary>
+public class KeyStep
+{
+    public Guid ConversationId { get; set; }
+    public int Number { get; set; }
+    public byte[]? Commit { get; set; }
+    public Guid DeviceId { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
 /// <summary>One browser or app that holds a person's keys, under an id it chose itself and keeps.</summary>
 public class Device
 {

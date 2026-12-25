@@ -221,7 +221,7 @@ What each part is for, and the file that shows it:
   request path. Section 5.3 follows one.
 - **Encryption's keys** (`Keys/`, off unless `Encryption__Enabled`; `encryption.md`). Its tables: `account_keys` (the public half
   of each person's account key), `devices` (each browser or app that holds the keys, its certificate and its session) and
-  `key_backups` (what a new device needs, sealed on the person's own devices; the server cannot open it). `content_keys` holds each chat's content keys as add-only sealed rows per person, generation, chat and key number (`ContentKeyEndpoints.cs`); `retired_account_keys` and `devices.retired_at` keep what a start-over replaced, so old signatures can still be checked. The server checks sizes and
+  `key_backups` (what a new device needs, sealed on the person's own devices; the server cannot open it). `content_keys` holds each chat's content keys as add-only sealed rows per person, generation, chat and key number (`ContentKeyEndpoints.cs`); `retired_account_keys` and `devices.retired_at` keep what a start-over replaced, so old signatures can still be checked. `chat_keys` and `key_steps` hold each one-to-one chat's MLS steps in one order (`ChatKeyEndpoints.cs`). The server checks sizes and
   whose they are, never signatures. Every write holds the person's lock and looks at the session again. Ending a session removes its
   device; deleting an account removes all three. No message is encrypted yet. Section 5.5 follows the keys.
 - **Calls** (`Chat/Call*.cs`, `Chat/Turn.cs`, `Push/CallPusher.cs`). Section 5.4 follows one. Video: the server decides when a
