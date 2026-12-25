@@ -16,7 +16,7 @@ import { helpDevice, mountHelp } from './pages/help.js';
 import { linuxAppPage } from './pkgsite.js';
 import { mountWhatsNew } from './pages/whatsnew.js';
 import { mountSettings } from './pages/settings.js';
-import { gateChats, type Encryption } from './keys-gate.js';
+import { forgetKeys, gateChats, type Encryption } from './keys-gate.js';
 import { createKeyStore } from './keys/store.js';
 import { takesCallsHere } from './calls/here.js';
 import { appPort, createAppPusher, type AppPusher } from './app.js';
@@ -53,6 +53,8 @@ const api = createApi(undefined, undefined, {
   onPattern: (chosen) => { if (isPattern(chosen)) rememberPattern(chosen); },
   // The server has moved past this page's code: reload, at once if that loses nothing (the watcher, set up below, decides).
   onTooOld: () => updates.tooOld(),
+  // Signed out from another device by the person: this browser's keys go (ACC-31).
+  onEndedByYou: async (user) => { if (encryption !== undefined) await forgetKeys(encryption, user); },
   // Asked once, over whatever page this is (TRM-2); not over the two pages it sends people to read.
   onTerms: () => { if (!['terms', 'deleteaccount', 'privacy'].includes(document.body.dataset['page'] ?? '')) void legal().then((l) => l.showTermsGate(api, () => location.assign('/sign-in'))); },
 });
@@ -296,7 +298,11 @@ if (root && SHELL_PAGES.includes(document.body.dataset['page'] ?? '')) {
   });
 } else if (root) {
   switch (document.body.dataset['page']) {
-    case 'signin': mountSignIn(root, api, (path) => location.replace(path), new URLSearchParams(location.search).get('next')); break;   // signed in, the sign-in page is not an entry to go back to
+    case 'signin':
+      mountSignIn(root, api, (path) => location.replace(path), new URLSearchParams(location.search).get('next'));   // signed in, the sign-in page is not an entry to go back to
+      // A device signed out from elsewhere lands here without having asked anything: it asks now, to hear whether to wipe its keys.
+      if (encryption !== undefined) void api.me();
+      break;
     case 'join': mountJoin(root, api, go, token); break;
     case 'welcome': mountWelcome(root, api, go, new URLSearchParams(location.search).get('group'), document.body.dataset['source'] ?? '', desktopHere === undefined && helpDevice(port !== undefined) === 'linux'); break;
     case 'signup': mountSignUp(root, api, go); break;

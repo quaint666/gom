@@ -25,7 +25,7 @@ const LIST = 'wwwroot/assets.json';
 /** The same length as the server checks for (Assets.cs). */
 const HASH_LENGTH = 10;
 /** The most the page script may weigh compressed. Over it the build fails: see what grew, and raise it only on purpose. */
-const MAX_MAIN_GZIP_BYTES = 192_000;
+const MAX_MAIN_GZIP_BYTES = 194_000;
 
 /** Writes the stylesheet: the parts one after the other; minified for the image (`--release`), for the oldest browsers Gom supports. */
 async function sheet(minify) {

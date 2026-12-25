@@ -51,24 +51,25 @@ export function createPersonCard(page: Page, chat: PersonCardContext) {
               <div class="pf-name"><h2 id="pcard-name">{name}</h2>{p.gomId === null ? null : <small>@{p.gomId}</small>}</div>
             </div>
             {k.error === null ? null : <ErrorBox failure={k.error} />}
-            {p.deleted ? <p class="hint" data-card-deleted="">{say.common.accountDeleted}</p> : k.asking !== null ? (
+            {p.deleted ? <p class="hint" data-card-deleted="">{say.common.accountDeleted}</p> : k.asking !== null && !(k.asking === 'block' && p.blocked) ? (
               <div class="ask" role="group" aria-labelledby="card-q" data-card-ask="">
                 <p id="card-q"><b>{k.asking === 'unfriend' ? say.common.unfriendQ(name) : say.common.blockQ(name)}</b><br />
-                  <span class="hint">{k.asking === 'unfriend' ? say.common.unfriendNote : say.common.blockNote(name)}</span></p>
-                <button class="btn small" type="button" data-card-yes="" disabled={k.busy} onClick={() => void cardAction(k.asking === 'unfriend' ? () => api.unfriend(p.gomId!) : () => api.block(p.gomId!))}>{k.asking === 'unfriend' ? say.common.unfriend : say.common.block}</button>
+                  <span class="hint">{k.asking === 'unfriend' ? say.common.unfriendNote : say.common.blockNote(name, p.friend === 'friends')}</span></p>
+                <button class="btn small" type="button" data-card-yes="" disabled={k.busy} onClick={() => void cardAction(k.asking === 'unfriend' ? () => api.unfriend(p.gomId!) : () => block(p))}>{k.asking === 'unfriend' ? say.common.unfriend : say.common.block}</button>
                 <button class="btn secondary small" type="button" data-card-no="" onClick={() => { k.asking = null; }}>{say.common.no}</button>
               </div>
             ) : (
               <div class="pcard-actions">
+                {p.blocked ? <button class="btn secondary small" type="button" data-card-unblock="" disabled={k.busy} onClick={() => void cardAction(() => api.unblock(p.id))}>{say.friends.unblock}</button> : null}
                 {p.friend === 'friends' && p.gomId !== null ? <button class="btn small" type="button" data-card-message="" disabled={k.busy} onClick={() => void messageFrom(p.gomId!)}>{say.chat.message}</button> : null}
                 {p.friend === 'sent' ? <span class="tag" data-card-sent="">{say.common.requestSent}</span> : null}
-                {(p.friend === 'none' || p.friend === 'received') && via !== null ? <button class="btn small" type="button" data-card-befriend="" disabled={k.busy}
+                {!p.blocked && (p.friend === 'none' || p.friend === 'received') && via !== null ? <button class="btn small" type="button" data-card-befriend="" disabled={k.busy}
                   onClick={() => void cardAction(() => api.askMember(via, p.id))}>{p.friend === 'received' ? say.common.acceptFriend : say.common.befriend}</button> : null}
                 {p.friend === 'friends' && p.gomId !== null ? (
                   <>
                     <button class="btn secondary small" type="button" data-card-unfriend="" onClick={() => { k.asking = 'unfriend'; }}>{say.common.unfriend}</button>
-                    <button class="btn secondary small danger-text" type="button" data-card-block="" onClick={() => { k.asking = 'block'; }}>{say.common.block}</button>
                   </>) : null}
+                {p.blocked ? null : <button class="btn secondary small danger-text" type="button" data-card-block="" onClick={() => { k.asking = 'block'; }}>{say.common.block}</button>}
               </div>)}
             {page.deps.report === undefined || p.deleted ? null : <button class="linkish report-link" type="button" data-card-report=""
               onClick={() => { card$.value = null; page.deps.report!({ name: p.displayName, userId: p.id, canBlock: p.friend === 'friends' }); }}>{say.common.report}</button>}
@@ -102,6 +103,9 @@ export function createPersonCard(page: Page, chat: PersonCardContext) {
     } else if (result.error === 'unauthorized') { chat.signIn(); return; }
     else if (card$.value?.userId === userId) card$.value.error = result;
   }
+
+  /** By their Gom ID where you may see it (a friend, or someone asking to be one); else by the id of someone you share a chat with. */
+  const block = (p: PersonCard) => p.gomId !== null ? api.block(p.gomId) : api.blockById(p.id);
 
   /** A friend request, unfriending or blocking from the card: then the card, the group's members and the list are asked again. */
   async function cardAction(call: () => Promise<{ ok: true } | Failure>): Promise<void> {

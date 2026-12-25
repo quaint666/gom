@@ -262,11 +262,18 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
 
   const desktopNotes = deps.desktop === undefined ? undefined : createDesktopNotes(deps.desktop);
   const noteTitle = (c: Conversation): string => c.title ?? c.peer?.displayName ?? '';
+  /** Whom you blocked (ids): the desktop app announces nothing of theirs (FRD-16). The server does so for pushes. */
+  let blocked = new Set<string>();
+  async function loadBlocked(): Promise<void> {
+    if (desktopNotes === undefined) return;
+    const result = await api.blocks();
+    if (result.ok) blocked = new Set(result.data.map((p) => p.id));
+  }
 
   /** The desktop app announces a message that is new here, not read, and not from a muted conversation (`desktop.ts`). */
   function announce(c: Conversation): void {
     const last = c.lastMessage;
-    if (last === null) return;
+    if (last === null || blocked.has(last.sender.id)) return;
     const line = last.call ? callPreview(last.call, state.me?.id ?? '') : lastLine(c, last);
     desktopNotes?.announce(c.id, last.seq, noteTitle(c), line, c.wordsHidden === true);
   }
@@ -1253,7 +1260,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       apply(conversation, event);
     },
     typing: (conversation, userId, name) => typing.show(conversation, userId, name),
-    friends: () => void notices.refresh(true),
+    friends: () => { void notices.refresh(true); void loadBlocked(); },
     notices: () => void accountNotices.refresh(),
     conversations() {
       void refreshList();
@@ -1331,6 +1338,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     state.me = result.data;
     rememberAppCalls(state.me.appCalls === true);
     outbox.use(state.me.gomId);
+    void loadBlocked();
     drafts = deps.drafts?.(state.me.gomId) ?? null;
     for (const [id, t] of threads) if (t.draft === '' && t.editing === null) t.draft = drafts?.load(id) ?? '';
     // A reload loses files picked but not sent, and a change being made to a sent message; typed words are kept (drafts).

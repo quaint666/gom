@@ -129,6 +129,9 @@ study of 109 websites' QR sign-in found flaws in 43%, most often a code not tied
   without visiting it. The recovery key brings them back. Signing out wipes them, for shared computers.
 - Gom never asks for the recovery key in a chat or a message, and the screen that shows the key says so: people are talked out of
   such keys by someone posing as support (section 11).
+- Signing a device out from Settings, one or all others, removes its record; the device wipes its keys when it next reaches
+  the server, which tells it the person ended it (`ended_by_you`). A device that never comes back keeps them, so a lost or
+  stolen one still calls for new keys: today by signing out, signing in again and starting over.
 - Removing a device ends its session, and the next message uses a new key without it. **Lost or stolen** also makes a new account key
   and recovery key, because that device held the old ones.
 
