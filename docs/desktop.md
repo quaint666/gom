@@ -33,9 +33,10 @@ user's config folder (`~/.config/Gom/`). Nothing is built in. For a run that mus
   in Gom's Settings, the tray menu and the window's menu. Minimising is only minimising.
 - **Notifications.** There is no push service in a desktop window, so the page, which holds the live connection, tells the app to show
   a notification (`Scripts/desktop.ts`, the `gomDesktop` object). The page decides which: a new message from someone else, not being
-  read, in a conversation that is not muted. What it says (words, name, nothing), and whether there are any, is the person's choice on
+  read, in a conversation that is not muted, or naming the person through the mute. It also announces what a browser gets by push: a
+  new sign-in, a change to the account and a new friend request, while the window is not in front. What it says (words, name, nothing), and whether there are any, is the person's choice on
   that computer. One notification per conversation; the unread count is in the tray's tooltip and the window's title. Once the app is
-  quit there is nothing to announce, and a message that came while the connection was down is not announced when it returns.
+  quit there is nothing to announce; what came while the connection was down is announced when it returns.
 - **A call that rings, and Mute and Hang up.** The page tells the app how the call stands (`{t:'call', s, name, video, muted}`, each time
   it changes: ringing for you, on, over). While one rings and the window is not in front, the app shows a notification that stays until
   the call is answered, declined or over (critical, never timing out, silent because the page rings by itself) with Answer and Decline;

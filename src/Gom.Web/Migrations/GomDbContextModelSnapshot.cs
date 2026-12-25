@@ -1444,6 +1444,10 @@ namespace Gom.Web.Migrations
                         .HasColumnType("character varying(80)")
                         .HasColumnName("device_label");
 
+                    b.Property<bool>("EndedByPerson")
+                        .HasColumnType("boolean")
+                        .HasColumnName("ended_by_person");
+
                     b.Property<DateTimeOffset>("ExpiresAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("expires_at");

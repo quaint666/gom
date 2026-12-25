@@ -141,6 +141,18 @@ self.addEventListener('push', (event) => {
   })());
 });
 
+// Asks an open window to show the place itself (`Scripts/taps.ts`); false when it cannot, or says nothing for a second.
+function shownByPage(client, path) {
+  if (!('postMessage' in client)) return Promise.resolve(false);
+  return new Promise((done) => {
+    const channel = new MessageChannel();
+    const finish = (yes) => { clearTimeout(waiting); channel.port1.close(); done(yes); };
+    const waiting = setTimeout(() => finish(false), 1000);
+    channel.port1.onmessage = (event) => finish(event.data === true);
+    client.postMessage({ open: path }, [channel.port2]);
+  });
+}
+
 // A tap opens its conversation: in a Gom window already open (brought to the front), or a new one.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
@@ -150,7 +162,7 @@ self.addEventListener('notificationclick', (event) => {
     const open = windows.find((w) => new URL(w.url).origin === self.location.origin);
     if (open) {
       const shown = await open.focus();
-      if (shown.url !== url && 'navigate' in shown) { try { await shown.navigate(url); } catch { /* not controlled yet: stays where it is */ } }
+      if (shown.url !== url && !(await shownByPage(shown, new URL(url).pathname)) && 'navigate' in shown) { try { await shown.navigate(url); } catch { /* not controlled yet: stays where it is */ } }
       return;
     }
     await self.clients.openWindow(url);

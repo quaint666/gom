@@ -86,6 +86,8 @@ public class Session
     public DateTimeOffset LastSeenAt { get; set; }
     public DateTimeOffset ExpiresAt { get; set; }
     public DateTimeOffset? RevokedAt { get; set; }
+    /// <summary>The person ended it from another of their devices (ACC-31): the device is told so, and wipes its keys.</summary>
+    public bool EndedByPerson { get; set; }
 }
 
 public enum LinkKind { Invite, Reset }

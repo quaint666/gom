@@ -412,7 +412,7 @@ describe('settings: colours', () => {
 describe('settings: inside the parts', () => {
   it('SET-8: lists blocked people under Quyền riêng tư, and unblocks one', async () => {
     const unblock = vi.fn(async () => ok(undefined));
-    mountSettings(root, api({ blocks: vi.fn(async () => ok([{ gomId: 'ba', displayName: 'Chú Ba' }])), unblock }), vi.fn(), undefined, undefined, fakeNav('/settings/privacy'));
+    mountSettings(root, api({ blocks: vi.fn(async () => ok([{ id: 'ba', displayName: 'Chú Ba' }])), unblock }), vi.fn(), undefined, undefined, fakeNav('/settings/privacy'));
     await flush();
     const row = root.querySelector('[data-part="privacy"] [data-blocked="ba"]')!;
     expect(text(row)).toContain('Chú Ba');
