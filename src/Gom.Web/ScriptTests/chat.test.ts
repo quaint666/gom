@@ -5796,6 +5796,40 @@ describe("chat: someone's card", () => {
     } finally { localStorage.removeItem('gom-info'); }
   });
 
+  it('FRD-14: blocks a group member who is not a friend, by their id, after a question that says what stays', async () => {
+    const person = vi.fn(async () => ok(cardOf()));
+    const blockById = vi.fn(async () => ok(undefined));
+    const block = vi.fn(async () => ok(undefined));
+    inGroup({ person, blockById, block });
+    await flush();
+    await click('[data-sender="u-minh"]');
+    await click('[data-card-block]');
+    expect(blockById).not.toHaveBeenCalled();
+    const asked = text(card()!.querySelector('[data-card-ask]')!);
+    // FRD-16: it says so before the act.
+    expect(asked).toContain('không nhận thông báo');
+    expect(asked).toContain('vẫn hiện');
+    expect(asked).not.toContain('không còn là bạn');
+    person.mockImplementation(async () => ok(cardOf({ blocked: true })));
+    await click('[data-card-yes]');
+    expect(blockById).toHaveBeenCalledTimes(1);
+    expect(blockById).toHaveBeenCalledWith('u-minh');
+    expect(block).not.toHaveBeenCalled();
+    expect(card()!.querySelector('[data-card-block]')).toBeNull();
+    expect(card()!.querySelector('[data-card-unblock]')).not.toBeNull();
+  });
+
+  it('FRD-15: a blocked person\'s card offers to unblock by id, and neither to block again nor to befriend', async () => {
+    const unblock = vi.fn(async () => ok(undefined));
+    inGroup({ person: vi.fn(async () => ok(cardOf({ blocked: true }))), unblock });
+    await flush();
+    await click('[data-sender="u-minh"]');
+    expect(card()!.querySelector('[data-card-befriend]')).toBeNull();
+    expect(card()!.querySelector('[data-card-block]')).toBeNull();
+    await click('[data-card-unblock]');
+    expect(unblock).toHaveBeenCalledWith('u-minh');
+  });
+
   it("CON-10: a friend's card has their Gom ID, and \"Nhắn tin\" opens your 1:1 conversation", async () => {
     const h = inGroup({ person: vi.fn(async () => ok(cardOf({ gomId: 'minh', friend: 'friends' }))), openDirect: vi.fn(async () => ok({ id: C2 })) });
     await flush();
@@ -5830,12 +5864,11 @@ describe("chat: someone's card", () => {
     expect(h.api.block).toHaveBeenCalledWith('minh');
   });
 
-  it('CON-10: offers no unfriending or blocking to someone who is not a friend', async () => {
+  it('CON-10: offers no unfriending or "Nhắn tin" to someone who is not a friend', async () => {
     inGroup({ person: vi.fn(async () => ok(cardOf())) });
     await flush();
     await click('[data-sender="u-minh"]');
     expect(card()!.querySelector('[data-card-unfriend]')).toBeNull();
-    expect(card()!.querySelector('[data-card-block]')).toBeNull();
     expect(card()!.querySelector('[data-card-message]')).toBeNull();
   });
 
@@ -8609,6 +8642,16 @@ describe('chat: the desktop app announces new messages', () => {
     return { desktop, notes, badges, click: (c: string) => opened(c) };
   }
   const here = { path: '/' };
+
+  it('FRD-16: announces nothing from someone you blocked', async () => {
+    const d = fakeDesktop();
+    const group = chat(C1, 'Gia đình', { kind: 'group', title: 'Gia đình', peer: null });
+    const h = start({ path: '/', chats: [group], desktop: d.desktop, api: { blocks: vi.fn(async () => ok([{ id: 'u-minh', displayName: 'Minh' }])) } });
+    await flush();
+    h.handlers().event(C1, created(msg(1, 'minh', 'chào')));
+    await flush();
+    expect(d.notes).toEqual([]);
+  });
 
   it('PLT-12: announces a message from someone else that is not being read: the name over the words', async () => {
     const d = fakeDesktop();
