@@ -15,7 +15,7 @@ public class ReusableInviteTests(AppFixture app) : IClassFixture<AppFixture>
     private const string Password = "a fine long password";
 
     private Task<HttpResponseMessage> Join(string token, string? id = null) =>
-        app.Call(HttpMethod.Post, $"/api/join#{token}", new { gomId = id ?? NewId(), password = Password, acceptTerms = true, acceptTransfer = true });
+        app.Call(HttpMethod.Post, $"/api/join#{token}", new { gomId = id ?? NewId(), password = Password, acceptTerms = true, acceptTransfer = true, termsVersion = Terms.Version });
 
     private async Task<(string Token, Guid Id)> Make(object? body = null)
     {

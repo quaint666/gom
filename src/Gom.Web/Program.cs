@@ -310,6 +310,7 @@ var limits = Pages.Limits(
     app.Services.GetRequiredService<IOptions<Gom.Web.Keys.EncryptionOptions>>().Value.Enabled,
     app.Services.GetRequiredService<IOptions<ReportOptions>>().Value);
 var site = app.Configuration.GetSection("Site").Get<SiteOptions>() ?? new SiteOptions();
+app.MapClient(limits, site, app.Environment.WebRootFileProvider);
 foreach (var page in Pages.All)
 {
     var html = Assets.Apply(Pages.Render(shell, page, limits, site), fingerprints);

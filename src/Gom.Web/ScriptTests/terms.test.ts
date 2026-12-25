@@ -30,6 +30,20 @@ describe('the two ticks at joining', () => {
     expect((send.mock.calls[0] as unknown[]).at(-1)).toMatchObject({ acceptTerms: true, acceptTransfer: true });
     expect(q('a[data-terms-link]')!.getAttribute('href')).toBe('/terms');
   });
+
+  it.each(['join', 'sign-up'])('TRM-5: %s names the version of the terms that was shown', async (how) => {
+    const send = vi.fn(async () => ok({}));
+    const api = fakeApi({ peekInvite: vi.fn(async () => ok({ invitedBy: 'Cô Lan' })), join: send, signUp: send, signUpOpen: vi.fn(async () => ok({ open: true })) });
+    if (how === 'join') mountJoin(root(), api, vi.fn(), 'tok'); else mountSignUp(root(), api, vi.fn());
+    await flush();
+    fill(root(), '#gom-id', 'minh_tam');
+    fill(root(), 'input[autocomplete="new-password"]', 'a long enough password');
+    if (how === 'sign-up') fill(root(), '#note', 'Con của cô Lan');
+    await click('[name="acceptTerms"]');
+    await click('[name="acceptTransfer"]');
+    await click('button[type="submit"]');
+    expect((send.mock.calls[0] as unknown[]).at(-1)).toMatchObject({ termsVersion: '2026-12-24' });
+  });
 });
 
 describe('asking someone already here', () => {

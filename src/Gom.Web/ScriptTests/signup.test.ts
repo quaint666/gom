@@ -56,7 +56,7 @@ describe('sign-up page', () => {
     fill(root, 'textarea[name="note"]', 'Con của cô Lan');
     submit(root);
     await flush();
-    expect(signUp).toHaveBeenCalledWith({ gomId: 'bi', password: 'correct horse battery', displayName: 'Bi', note: 'Con của cô Lan', acceptTerms: false, acceptTransfer: false });
+    expect(signUp).toHaveBeenCalledWith({ gomId: 'bi', password: 'correct horse battery', displayName: 'Bi', note: 'Con của cô Lan', acceptTerms: false, acceptTransfer: false, termsVersion: '2026-12-24' });
     expect(go).toHaveBeenCalledWith('/');
   });
 

@@ -20,7 +20,7 @@ public static class SignUpEndpoints
     /// <summary>The most the database keeps: a character a reader sees may be several there.</summary>
     public const int NoteMaxUnits = NoteMaxLength * 4;
 
-    public sealed record SignUpRequest(string? GomId, string? Password, string? DisplayName, string? Note, bool AcceptTerms = false, bool AcceptTransfer = false);
+    public sealed record SignUpRequest(string? GomId, string? Password, string? DisplayName, string? Note, bool AcceptTerms = false, bool AcceptTransfer = false, string? TermsVersion = null);
     public sealed record OpenRequest(bool Open);
     /// <summary>Approving: optionally, a group of the owner's to add the new member to as well.</summary>
     public sealed record ApproveRequest(Guid? Group = null);
@@ -75,7 +75,7 @@ public static class SignUpEndpoints
         if (displayName is null) return Error(StatusCodes.Status400BadRequest, "invalid_display_name");
         if (CleanNote(request.Note) is not { } note) return Error(StatusCodes.Status400BadRequest, "invalid_note");
 
-        if (Terms.Refused(request.AcceptTerms, request.AcceptTransfer) is { } unticked) return unticked;
+        if (Terms.Refused(request.AcceptTerms, request.AcceptTransfer, request.TermsVersion) is { } unticked) return unticked;
 
         var now = clock.GetUtcNow();
         // A full list is said before the password is hashed; the count that decides is taken again below, with the list locked.

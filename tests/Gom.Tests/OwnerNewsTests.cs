@@ -1,3 +1,4 @@
+using Gom.Web.Auth;
 using System.Net;
 
 namespace Gom.Tests;
@@ -20,7 +21,7 @@ public class OwnerNewsTests(CallFixture app) : IClassFixture<CallFixture>
 
         using (var open = await app.Call(HttpMethod.Put, "/api/sign-up-open", new { open = true }, owner))
             Assert.Equal(HttpStatusCode.NoContent, open.StatusCode);
-        using (var asked = await app.Call(HttpMethod.Post, "/api/sign-up", new { gomId = "xin_vao", password = AppFixture.Password, note = "cô Lan", acceptTerms = true, acceptTransfer = true }))
+        using (var asked = await app.Call(HttpMethod.Post, "/api/sign-up", new { gomId = "xin_vao", password = AppFixture.Password, note = "cô Lan", acceptTerms = true, acceptTransfer = true, termsVersion = Terms.Version }))
             Assert.Equal(HttpStatusCode.OK, asked.StatusCode);
         Assert.Equal("""{"t":"owner"}""", (await CallFixture.Next(mine)).GetRawText());
 

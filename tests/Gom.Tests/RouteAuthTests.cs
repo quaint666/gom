@@ -10,7 +10,10 @@ namespace Gom.Tests;
 /// </summary>
 public class RouteAuthTests(AppFixture app) : IClassFixture<AppFixture>
 {
-    /// <summary>What a visitor may call: signing in, an invite, asking to join, a password reset, and writing to the owner. Each checks its own token or limit.</summary>
+    /// <summary>
+    /// What a visitor may call: signing in, an invite, asking to join, a password reset, writing to the owner (each checks its own
+    /// token or limit), and what a client needs before signing in (PLT-36: nothing about any person).
+    /// </summary>
     private static readonly HashSet<string> Open =
     [
         "POST /api/session",
@@ -18,6 +21,7 @@ public class RouteAuthTests(AppFixture app) : IClassFixture<AppFixture>
         "GET /api/sign-up", "POST /api/sign-up",
         "GET /api/reset", "POST /api/reset",
         "POST /api/contact",
+        "GET /api/client",
     ];
 
     [Fact]

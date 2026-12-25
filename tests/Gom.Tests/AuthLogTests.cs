@@ -164,7 +164,7 @@ public class AuthLogTests(AppFixture app) : IClassFixture<AppFixture>
             default:
                 using (var open = await app.Call(Put, "/api/sign-up-open", new { open = true }, owner)) Assert.True(open.IsSuccessStatusCode);
                 var gomId = "log_" + Guid.NewGuid().ToString("N")[..8];
-                using (var asked = await app.Call(Post, "/api/sign-up", new { gomId, password = AppFixture.Password, displayName = "Bi", note = "Bi", acceptTerms = true, acceptTransfer = true }))
+                using (var asked = await app.Call(Post, "/api/sign-up", new { gomId, password = AppFixture.Password, displayName = "Bi", note = "Bi", acceptTerms = true, acceptTransfer = true, termsVersion = Terms.Version }))
                 {
                     var waiting = AppFixture.CookieValue(asked);
                     id = (await AppFixture.Json(asked)).GetProperty("id").GetGuid();

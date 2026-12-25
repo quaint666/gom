@@ -55,6 +55,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - TRM-2  Someone who has not accepted the current terms MUST be asked, on whatever page they open, and MUST NOT get past without both ticks; they MAY sign out or read how to delete the account. Accepted once, they are not asked again for those terms. (H 2026-12-24)
 - TRM-3  The terms (`/terms`) and a page saying how an account is deleted, what goes and what stays (`/delete-account`) MUST open signed out, in Vietnamese and English. (H 2026-12-24)
 - TRM-4  The terms MUST say that senders are responsible for what they send, list what is not allowed, and say the age rule; they MUST NOT claim the operator has no legal duties. (H 2026-12-24)
+- TRM-5  An acceptance of the terms, at joining, asking to join or later, MUST name the version that was shown; one naming another version, or none, MUST be refused, with no account made and no invite used. (H 2026-12-25)
 
 ## INV — Invites and joining
 
@@ -214,7 +215,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - SEC-17  The database MUST hold the rules the code keeps (token sizes, names not blank, a message not edited or deleted before it was sent, a pin or upload pointing only at a message of its own conversation, limits on palette, pattern and sizes). (D 2026-12-09, D 2026-12-10)
 - SEC-18  A daily data check MUST count conversations that break a rule no constraint can state (a number past the conversation's counter, a direct chat without exactly two people, an open group without exactly one leader) and MUST only log a warning, never repair. (D 2026-12-10)
 - SEC-19  Logs MUST NOT hold message words, names or addresses; EF statements MUST NOT be logged; the start MUST be logged as `Gom <release> (<commit>) starting`. (D 2026-11-24, D 2026-12-05, D 2026-12-15)
-- SEC-20  Every API address and the live socket MUST need a signed-in person, except signing in, an invite, asking to join, a password reset and writing to the owner. (H 2026-12-17)
+- SEC-20  Every API address and the live socket MUST need a signed-in person, except signing in, an invite, asking to join, a password reset, writing to the owner and what a client needs before signing in (PLT-36). (H 2026-12-17, 2026-12-25)
 - SEC-21  Every address of the owner's MUST refuse a member. (H 2026-12-17)
 - SEC-22  Every answer MUST carry the content policy and `nosniff` and send no referrer; a page or an API answer MUST NOT be cached, except a picture or a video, which MAY be kept by that browser alone. (H 2026-12-17)
 - SEC-23  Forwarded address headers MUST be believed only from the configured number of proxies, none unless configured. (H 2026-12-17)
@@ -430,6 +431,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - PLT-33  A file downloaded in the Android app MUST keep the name and type the server gives it, and the name MUST never be read as a path. (H 2026-12-24)
 - PLT-34  While the window is not in front, the Linux app MUST raise a desktop notification for a new sign-in and a change to the account (ACC-25, ACC-28) and for a new friend request (FRD-10), worded at that computer's level as a browser's push is; what was already waiting when the page opened MUST NOT be announced. A change that signs the app out cannot be told there. (H 2026-12-24)
 - PLT-35  While its window is not in front, the Linux app MUST notify the owner of a new request to join and of a new contact message, worded at that computer's level, never with the note or the words. What was already waiting when the page opened MUST NOT be announced. An owner without two-step sign-in, who may not read them (OWN-11), is not told there. (H 2026-12-25)
+- PLT-36  `GET /api/client` MUST answer anyone with what a client without a page needs: the limits every page carries (PLT-26), from the same values; the server's release; the lowest app release served; the source address; the reactions; and the terms' version with the words asked at it, in both languages. It MUST hold nothing about any person. (H 2026-12-25)
 
 ## OPS — Running Gom
 

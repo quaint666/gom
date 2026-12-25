@@ -28,6 +28,9 @@ public class TermsTests(AppFixture app) : IClassFixture<AppFixture>
 
     private static object Both => new { version = Terms.Version, acceptTerms = true, acceptTransfer = true };
 
+    private static object Joining(string id, string? termsVersion) =>
+        new { gomId = id, password = AppFixture.Password, note = "Con của cô Lan", acceptTerms = true, acceptTransfer = true, termsVersion };
+
     [Fact]
     [Trait("Requirement", "TRM-1")]
     public async Task Joining_keeps_the_version_and_the_time_of_both_ticks()
@@ -35,7 +38,7 @@ public class TermsTests(AppFixture app) : IClassFixture<AppFixture>
         var id = NewId();
         var token = await app.NewInviteToken();
 
-        using var r = await app.Call(Post, $"/api/join#{token}", new { gomId = id, password = AppFixture.Password, acceptTerms = true, acceptTransfer = true });
+        using var r = await app.Call(Post, $"/api/join#{token}", new { gomId = id, password = AppFixture.Password, acceptTerms = true, acceptTransfer = true, termsVersion = Terms.Version });
 
         Assert.Equal(HttpStatusCode.OK, r.StatusCode);
         var user = (await Find(id))!;
@@ -57,7 +60,7 @@ public class TermsTests(AppFixture app) : IClassFixture<AppFixture>
         var token = await app.NewInviteToken();
         var path = how == "join" ? $"/api/join#{token}" : "/api/sign-up";
 
-        using var r = await app.Call(Post, path, new { gomId = id, password = AppFixture.Password, note = "Con của cô Lan", acceptTerms = terms, acceptTransfer = transfer });
+        using var r = await app.Call(Post, path, new { gomId = id, password = AppFixture.Password, note = "Con của cô Lan", acceptTerms = terms, acceptTransfer = transfer, termsVersion = Terms.Version });
 
         Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
         Assert.Equal("terms_required", (await AppFixture.Json(r)).GetProperty("error").GetString());
@@ -67,6 +70,43 @@ public class TermsTests(AppFixture app) : IClassFixture<AppFixture>
             using var peek = await app.Call(Get, $"/api/join#{token}");
             Assert.Equal(HttpStatusCode.OK, peek.StatusCode);
         }
+    }
+
+    [Theory]
+    [Trait("Requirement", "TRM-5")]
+    [InlineData("join", "2000-01-01")]
+    [InlineData("join", null)]
+    [InlineData("sign-up", "2000-01-01")]
+    [InlineData("sign-up", null)]
+    public async Task A_join_naming_other_words_or_none_makes_no_account_and_uses_no_invite(string how, string? version)
+    {
+        var (_, owner) = await app.Owner();
+        using (var open = await app.Call(HttpMethod.Put, "/api/sign-up-open", new { open = true }, owner)) Assert.Equal(HttpStatusCode.NoContent, open.StatusCode);
+        var id = NewId();
+        var path = how == "join" ? $"/api/join#{await app.NewInviteToken()}" : "/api/sign-up";
+
+        using var r = await app.Call(Post, path, Joining(id, version));
+
+        Assert.Equal(HttpStatusCode.Conflict, r.StatusCode);
+        Assert.Equal("update_required", (await AppFixture.Json(r)).GetProperty("error").GetString());
+        Assert.Null(await Find(id));
+        // The invite, which lets one person in, is still there for the words as they are now.
+        using var again = await app.Call(Post, path, Joining(id, Terms.Version));
+        Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+    }
+
+    [Theory]
+    [Trait("Requirement", "TRM-5")]
+    [InlineData("2000-01-01")]
+    [InlineData(null)]
+    public async Task A_later_acceptance_naming_other_words_or_none_is_refused(string? version)
+    {
+        var (user, cookie) = await app.Member();
+
+        using var r = await Accept(cookie, new { version, acceptTerms = true, acceptTransfer = true });
+
+        Assert.Equal(HttpStatusCode.Conflict, r.StatusCode);
+        Assert.Null((await Find(user.GomId))!.TermsVersion);
     }
 
     [Fact]
