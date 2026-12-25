@@ -66,3 +66,11 @@ updates:
     labels: [ci]
     groups:
       gradle: { update-types: [minor, patch] }
+
+  # The MLS library's crates, pinned exactly; an update runs its tests first (E2E-7).
+  - package-ecosystem: cargo
+    directory: /android/mls/rust
+    schedule: { interval: weekly }
+    labels: [enhancement]
+    groups:
+      cargo: { update-types: [minor, patch] }

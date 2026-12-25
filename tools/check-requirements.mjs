@@ -10,7 +10,7 @@
 // How a test carries its requirement:
 //   browser, desktop   it('ACC-6: ...'), or it('ACC-6, ACC-7: ...')
 //   server             [Trait("Requirement", "ACC-6")] (one per requirement) on the test or its class
-//   Android            // Requirement: ACC-6   above the test or its class
+//   Android            // Requirement: ACC-6   above the test or its class (the app's, the MLS library's and its Rust tests)
 //   shell check        # Requirement: ACC-6    anywhere in the script
 // A test no requirement describes says so: "// no requirement: why" above it or its class, or, at the left margin,
 // "// no requirements in this file: why" ("#" in a shell script).
@@ -97,9 +97,9 @@ function marked(set, file, source, { isTest, namedIn }) {
     const line = text.trim();
     const bare = line.replace(/"(?:\\.|[^"\\])*"/g, '""');
     const isComment = line.startsWith('//') || line.startsWith('/*') || line.startsWith('*');
-    const opens = /^[[@]/.test(line);
+    const opens = /^(?:#\[|[[@])/.test(line);
     const code = bare.replace(/^(?:\[.*?\]\s*|@[\w.]+(?:\([^)]*\))?\s*)+/, '');
-    const declares = !isComment && depth === 0 && /^(?:[a-z]+\s+)*(?:class|record|struct|fun|async|void|Task|ValueTask)\b/.test(code);
+    const declares = !isComment && depth === 0 && /^(?:[a-z]+\s+)*(?:class|record|struct|fn|fun|async|void|Task|ValueTask)\b/.test(code);
     if (declares) {
       const block = [...above, line].join('\n');
       const here = { ids: namedIn(block), excepted: oneReason.test(block) };
@@ -118,10 +118,16 @@ each('tests', (n) => n.endsWith('.cs'), (file, source) => {
   marked('server', file, source, { isTest: /\[(?:Fact|Theory)\b/, namedIn: (block) => block.search(trait) >= 0 });
 });
 const kotlinIds = new RegExp(`// Requirement: ((?:${ID})(?:,\\s*${ID})*)`, 'g');
-each('android/app/src/test', (n) => n.endsWith('.kt'), (file, source) => {
-  for (const m of source.matchAll(kotlinIds)) for (const id of m[1].split(/,\s*/)) note(id, file, lineOf(source, m.index));
-  marked('android', file, source, { isTest: /@Test\b/, namedIn: (block) => block.search(kotlinIds) >= 0 });
-});
+for (const [set, dir, end, isTest] of [
+  ['android', 'android/app/src/test', '.kt', /@Test\b/],
+  ['android', 'android/mls/src/androidTest', '.kt', /@Test\b/],
+  ['rust', 'android/mls/rust/tests', '.rs', /#\[test\]/],
+]) {
+  each(dir, (n) => n.endsWith(end), (file, source) => {
+    for (const m of source.matchAll(kotlinIds)) for (const id of m[1].split(/,\s*/)) note(id, file, lineOf(source, m.index));
+    marked(set, file, source, { isTest, namedIn: (block) => block.search(kotlinIds) >= 0 });
+  });
+}
 
 // Shell checks: one script is one test.
 const shellIds = new RegExp(`^# Requirement: ((?:${ID})(?:,\\s*${ID})*)`, 'gm');

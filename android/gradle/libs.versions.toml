@@ -1,4 +1,13 @@
 [versions]
+# Both modules build with these (app/ and mls/). 37.1: Compose 1.13 asks for it.
+compileSdk = "37"
+compileSdkMinor = "1"
+minSdk = "31"
+# The NDK that links the Rust library (mls/); r30 is the current long-term release, and links for 16 KB pages.
+ndk = "30.0.16248370"
+# What UniFFI's Kotlin bindings call the library through; its own native part is aligned for 16 KB pages.
+jna = "5.19.1"
+androidxTestRunner = "1.7.0"
 agp = "9.5.3"
 activity = "1.13.0"
 core = "1.20.0"
@@ -43,7 +52,11 @@ androidx-activity-compose = { module = "androidx.activity:activity-compose", ver
 junit = { module = "junit:junit", version.ref = "junit" }
 json = { module = "org.json:json", version.ref = "json" }
 
+jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
+androidx-test-runner = { module = "androidx.test:runner", version.ref = "androidxTestRunner" }
+
 [plugins]
+android-library = { id = "com.android.library", version.ref = "agp" }
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 play-publisher = { id = "com.github.triplet.play", version.ref = "playPublisher" }

@@ -33,12 +33,12 @@ fun literal(value: String): String = "\"" + value.replace("\\", "\\\\").replace(
 
 android {
     namespace = "io.github.quaint666.gom"
-    // 37.1: Compose 1.13 asks for it. targetSdk, not this, decides how the app behaves.
-    compileSdk { version = release(37) { minorApiLevel = 1 } }
+    // targetSdk, not this, decides how the app behaves.
+    compileSdk { version = release(libs.versions.compileSdk.get().toInt()) { minorApiLevel = libs.versions.compileSdkMinor.get().toInt() } }
 
     defaultConfig {
         applicationId = "io.github.quaint666.gom"
-        minSdk = 31
+        minSdk = libs.versions.minSdk.get().toInt()
         // What Google Play requires since 31 August 2026; 37 waits until Play asks for it (docs/decisions.md).
         targetSdk = 36
         versionCode = releaseCode

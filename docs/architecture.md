@@ -320,6 +320,15 @@ flowchart TB
 - A page on a phone held sideways shows their shared screen at full height with a panel beside it (`Scripts/calls/sidepanel.tsx`);
   upright, a button turns the phone where the browser can lock the orientation (`turn.ts`).
 
+**The MLS library** (`android/mls/`, a Gradle module the app does not use yet; its first piece towards a Kotlin app with encryption).
+`rust/` wraps OpenMLS with a UniFFI interface that offers Kotlin what `Scripts/e2e/mls.ts` offers the page, on suite 0x0010
+(X-Wing, AES-128-GCM, SHA-256, Ed25519), with the RustCrypto provider. A group's state is a value: each call takes the saved bytes
+and gives new ones, so a refused or untaken step leaves nothing behind. OpenMLS has no callback that judges a credential, so the
+library does it itself on every call that takes a group, a welcome or a step, and on every one that sends: the rules of `trust.ts`
+and `chat.ts` (E2E-44 to E2E-46), from the people and pinned keys the caller passes in. Lifetimes of key packages already in a group
+are not judged, as ts-mls does not. The saved state holds private keys; sealing it for the disk is the app's work, not yet built.
+`rust/tests/web-vectors.json` holds what the web's code made, which the library must still read and match.
+
 ## 5. Four journeys
 
 ### 5.1 Sending a message
@@ -637,7 +646,8 @@ flowchart LR
   PostgreSQL 19; `images` builds the image, runs the bundle twice against a throwaway database, checks that the site refuses to
   start with no connection string, smoke-tests a page, sign-in and a WebSocket, checks that the version production runs keeps
   working on the new database (below), scans the image, and pushes it from `main` only; `android`
-  lints, unit-tests and builds both flavours' debug builds with no secrets; `desktop` type-checks and tests the Linux app under a virtual
+  lints, unit-tests and builds both flavours' debug builds with no secrets; `mls` runs the MLS library's Rust tests, builds it for arm64 and x86_64,
+  runs its Kotlin tests on an emulator with 16 KB pages and checks the alignment; `desktop` type-checks and tests the Linux app under a virtual
   display, builds its deb and rpm, installs each in clean Debian, Ubuntu and Fedora containers and the AUR package in Arch, and attaches them to a
   published release; `codeql` scans. Dependabot proposes updates weekly. A pull request cannot merge into `main` until the
   `test` job of `tests` passes.
