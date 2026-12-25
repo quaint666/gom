@@ -430,6 +430,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - PLT-33  A file downloaded in the Android app MUST keep the name and type the server gives it, and the name MUST never be read as a path. (H 2026-12-24)
 - PLT-34  While the window is not in front, the Linux app MUST raise a desktop notification for a new sign-in and a change to the account (ACC-25, ACC-28) and for a new friend request (FRD-10), worded at that computer's level as a browser's push is; what was already waiting when the page opened MUST NOT be announced. A change that signs the app out cannot be told there. (H 2026-12-24)
 - PLT-35  While its window is not in front, the Linux app MUST notify the owner of a new request to join and of a new contact message, worded at that computer's level, never with the note or the words. What was already waiting when the page opened MUST NOT be announced. An owner without two-step sign-in, who may not read them (OWN-11), is not told there. (H 2026-12-25)
+- PLT-40  The privacy, terms, help and what's new pages MUST take a language named in their address over the browser's, so that the app shows them in the person's own. (H 2026-12-25)
 
 ## OPS — Running Gom
 
