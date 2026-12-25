@@ -12,12 +12,14 @@ namespace Gom.Web.Keys;
 /// The server's share of a person's keys (docs/encryption.md §3 to §6): public keys, devices, and a backup it cannot open. It checks
 /// sizes and whose they are, never the signatures: that is the devices' work, since a server that could be trusted to check them would
 /// need no checking. A request with a field named nowhere here is refused, so nothing secret can arrive unnoticed.
+/// Keys and devices that are replaced are retired, not deleted: what they signed can still be checked. A session has one device.
 /// Each write holds the person's lock and looks again at their session (<see cref="Begin"/>), so two setups, resets or devices at
 /// once, or a sign-out or account deletion in between, cannot leave keys or a device behind.
 /// </summary>
 public static class KeyEndpoints
 {
-    private const int KeyBytes = 32, CertificateBytes = 64, WrappedKeyBytes = 60, MinData = 28, MaxData = 1 << 20;
+    internal const int KeyBytes = 32;
+    private const int CertificateBytes = 64, WrappedKeyBytes = 60, MinData = 28, MaxData = 1 << 20;
 
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     public sealed record DeviceRequest(Guid Id, string? PublicKey, string? Certificate);
@@ -48,7 +50,7 @@ public static class KeyEndpoints
         var accountKey = await db.AccountKeys.Where(k => k.UserId == me).Select(k => k.PublicKey).SingleOrDefaultAsync(ct);
         var backup = await db.KeyBackups.Where(b => b.UserId == me)
             .Select(b => new { wrappedKey = b.WrappedKey, data = b.Data, version = b.Version, updatedAt = b.UpdatedAt }).SingleOrDefaultAsync(ct);
-        var mine = await db.Devices.Where(d => d.Id == device && d.UserId == me).Select(d => new { d.RemovedAt, d.SessionId }).SingleOrDefaultAsync(ct);
+        var mine = await db.Devices.Where(d => d.Id == device && d.UserId == me && d.RetiredAt == null).Select(d => new { d.RemovedAt, d.SessionId }).SingleOrDefaultAsync(ct);
         // "unbound": this session has to take it (Join), or ending the session would not remove it.
         var state = mine is null ? "unknown" : mine.RemovedAt is not null ? "removed" : mine.SessionId == GomClaims.Session(http.User) ? "known" : "unbound";
         return Results.Ok(new { accountKey, backup, device = state });
@@ -63,13 +65,13 @@ public static class KeyEndpoints
         if (tx is null) return Results.Unauthorized();
         if (await db.AccountKeys.AnyAsync(k => k.UserId == me, ct))
         {
-            var again = await Again(db, me, session, fresh, ct);
+            var again = await Again(db, me, session, fresh, clock, ct);
             await tx.CommitAsync(ct);
             return again;
         }
         if (await db.Devices.AnyAsync(d => d.Id == fresh.DeviceId, ct)) return Results.NotFound();
         var now = clock.GetUtcNow();
-        Add(db, me, session, fresh, 1, now);
+        Add(db, me, session, fresh, 1, 1, now);
         return await Save(db, tx, notices, new(me, AccountEvent.EncryptionDevice, session, now), ct);
     }
 
@@ -77,10 +79,13 @@ public static class KeyEndpoints
     /// The answer when the person has keys already: fine if this is that same setup, every byte of it (an answer lost on the way),
     /// with its device still in use; else no, so nobody keeps a recovery key that opens nothing.
     /// </summary>
-    private static async Task<IResult> Again(GomDbContext db, Guid me, Guid session, Fresh fresh, CancellationToken ct)
+    private static async Task<IResult> Again(GomDbContext db, Guid me, Guid session, Fresh fresh, TimeProvider clock, CancellationToken ct)
     {
         if (await Held(db, me, fresh, ct) is not { } device) return Error(StatusCodes.Status409Conflict, "keys_exist");
         if (device.RemovedAt is not null) return Error(StatusCodes.Status409Conflict, "device_removed");
+        if (device.RetiredAt is not null) return Error(StatusCodes.Status409Conflict, "keys_changed");
+        var now = clock.GetUtcNow();
+        await RetireOthers(db, me, session, device.Id, now, ct);
         device.SessionId = session;
         await db.SaveChangesAsync(ct);
         return Results.NoContent();
@@ -112,15 +117,19 @@ public static class KeyEndpoints
         if (tx is null) return Results.Unauthorized();
         if (await db.Devices.AnyAsync(d => d.Id == fresh.DeviceId && d.UserId != me, ct)) return Results.NotFound();
         // Only the keys the person was looking at are replaced, so one start-over cannot undo another unseen.
-        var current = await db.AccountKeys.Where(k => k.UserId == me).Select(k => k.PublicKey).SingleOrDefaultAsync(ct);
-        if (!(current ?? []).SequenceEqual(replaces ?? []))
+        var current = await db.AccountKeys.Where(k => k.UserId == me).Select(k => new { k.PublicKey, k.Generation, k.CreatedAt }).SingleOrDefaultAsync(ct);
+        if (!(current?.PublicKey ?? []).SequenceEqual(replaces ?? []))
             return await Held(db, me, fresh, ct) is null ? Error(StatusCodes.Status409Conflict, "keys_changed") : Results.NoContent();
         var version = await db.KeyBackups.Where(b => b.UserId == me).Select(b => b.Version).SingleOrDefaultAsync(ct);
-        await db.Devices.Where(d => d.UserId == me).ExecuteDeleteAsync(ct);
+        var now = clock.GetUtcNow();
+        // A removed device stays removed, so it still wipes its keys (E2E-15).
+        await db.Devices.Where(d => d.UserId == me && d.RemovedAt == null && d.RetiredAt == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(d => d.RetiredAt, now).SetProperty(d => d.SessionId, (Guid?)null), ct);
         await db.KeyBackups.Where(b => b.UserId == me).ExecuteDeleteAsync(ct);
         await db.AccountKeys.Where(k => k.UserId == me).ExecuteDeleteAsync(ct);
-        var now = clock.GetUtcNow();
-        Add(db, me, session, fresh, version + 1, now);
+        if (current is not null)
+            db.RetiredAccountKeys.Add(new RetiredAccountKey { UserId = me, Generation = current.Generation, PublicKey = current.PublicKey, CreatedAt = current.CreatedAt, RetiredAt = now });
+        Add(db, me, session, fresh, version + 1, (current?.Generation ?? 0) + 1, now);
         return await Save(db, tx, notices, new(me, AccountEvent.KeysReplaced, session, now), ct);
     }
 
@@ -131,21 +140,27 @@ public static class KeyEndpoints
         var session = GomClaims.Session(http.User);
         await using var tx = await Begin(db, me, session, ct);
         if (tx is null) return Results.Unauthorized();
-        var held = await db.AccountKeys.Where(k => k.UserId == me).Select(k => k.PublicKey).SingleOrDefaultAsync(ct);
+        var held = await db.AccountKeys.Where(k => k.UserId == me).Select(k => new { k.PublicKey, k.Generation }).SingleOrDefaultAsync(ct);
         if (held is null) return Error(StatusCodes.Status409Conflict, "no_keys");
         // Certified under keys that have been replaced since: the certificate would lead nowhere.
-        if (!held.SequenceEqual(account)) return Error(StatusCodes.Status409Conflict, "keys_changed");
+        if (!held.PublicKey.SequenceEqual(account)) return Error(StatusCodes.Status409Conflict, "keys_changed");
         var now = clock.GetUtcNow();
         var device = await db.Devices.SingleOrDefaultAsync(d => d.Id == id, ct);
         News? news = null;
         if (device is null)
         {
-            db.Devices.Add(new Device { Id = id, UserId = me, SessionId = session, PublicKey = key, Certificate = certificate, CreatedAt = now });
+            await RetireOthers(db, me, session, id, now, ct);
+            db.Devices.Add(new Device { Id = id, UserId = me, SessionId = session, PublicKey = key, Certificate = certificate, Generation = held.Generation, CreatedAt = now });
             news = new(me, AccountEvent.EncryptionDevice, session, now);
         }
         else if (device.UserId != me) return Results.NotFound();
         else if (device.RemovedAt is not null) return Error(StatusCodes.Status409Conflict, "device_removed");
-        else (device.SessionId, device.PublicKey, device.Certificate) = (session, key, certificate);
+        else if (device.RetiredAt is not null) return Error(StatusCodes.Status409Conflict, "keys_changed");
+        else
+        {
+            await RetireOthers(db, me, session, id, now, ct);
+            (device.SessionId, device.PublicKey, device.Certificate) = (session, key, certificate);
+        }
         return await Save(db, tx, notices, news, ct);
     }
 
@@ -178,7 +193,7 @@ public static class KeyEndpoints
     /// The transaction a key write runs in, holding the person's lock. Null when the session ended or the account was deleted while
     /// the request was on its way (or waiting for the lock): then nothing is written.
     /// </summary>
-    private static async Task<IDbContextTransaction?> Begin(GomDbContext db, Guid me, Guid session, CancellationToken ct)
+    internal static async Task<IDbContextTransaction?> Begin(GomDbContext db, Guid me, Guid session, CancellationToken ct)
     {
         var tx = await db.Database.BeginTransactionAsync(ct);
         await Locks.Person(db, me, ct);
@@ -210,11 +225,16 @@ public static class KeyEndpoints
         return Results.NoContent();
     }
 
-    private static void Add(GomDbContext db, Guid me, Guid session, Fresh fresh, int version, DateTimeOffset now)
+    /// <summary>A session has one device: a browser whose storage was cleared makes another, and the old one goes.</summary>
+    private static Task RetireOthers(GomDbContext db, Guid me, Guid session, Guid keep, DateTimeOffset now, CancellationToken ct) =>
+        db.Devices.Where(d => d.UserId == me && d.SessionId == session && d.Id != keep && d.RemovedAt == null && d.RetiredAt == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(d => d.RetiredAt, now).SetProperty(d => d.SessionId, (Guid?)null), ct);
+
+    private static void Add(GomDbContext db, Guid me, Guid session, Fresh fresh, int version, int generation, DateTimeOffset now)
     {
-        db.AccountKeys.Add(new AccountKey { UserId = me, PublicKey = fresh.AccountKey, CreatedAt = now });
+        db.AccountKeys.Add(new AccountKey { UserId = me, PublicKey = fresh.AccountKey, Generation = generation, CreatedAt = now });
         db.KeyBackups.Add(new KeyBackup { UserId = me, WrappedKey = fresh.WrappedKey, Data = fresh.Data, Version = version, UpdatedAt = now });
-        db.Devices.Add(new Device { Id = fresh.DeviceId, UserId = me, SessionId = session, PublicKey = fresh.DeviceKey, Certificate = fresh.Certificate, CreatedAt = now });
+        db.Devices.Add(new Device { Id = fresh.DeviceId, UserId = me, SessionId = session, PublicKey = fresh.DeviceKey, Certificate = fresh.Certificate, Generation = generation, CreatedAt = now });
     }
 
     private static Fresh? Parse(string? accountKey, string? wrappedKey, string? data, DeviceRequest? device) =>
@@ -223,7 +243,7 @@ public static class KeyEndpoints
             ? new Fresh(account, wrapped, sealedData, device.Id, key, certificate)
             : null;
 
-    private static byte[]? Bytes(string? text, int length) => Bytes(text, length, length);
+    internal static byte[]? Bytes(string? text, int length) => Bytes(text, length, length);
 
     /// <summary>Base64 of between <paramref name="min"/> and <paramref name="max"/> bytes, or null.</summary>
     private static byte[]? Bytes(string? text, int min, int max)
