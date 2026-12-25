@@ -25,11 +25,18 @@ public static class PeopleEndpoints
         var (low, high) = Friendship.Order(me, userId);
         return await db.Friendships.AnyAsync(f => f.UserLow == low && f.UserHigh == high && (f.Status == FriendStatus.Accepted
                    || (f.Status == FriendStatus.Pending && f.RequestedBy == userId && !db.Blocks.Any(b => b.BlockerId == me && b.BlockedId == userId))), ct)
-            || await (from mine in db.Members where mine.UserId == me
-                      join theirs in db.Members on mine.ConversationId equals theirs.ConversationId
-                      where theirs.UserId == userId && db.Conversations.Any(c => c.Id == mine.ConversationId && c.Kind != ConversationKind.Announce)
-                      select mine).AnyAsync(ct);
+            || await Shared(db, me, userId).AnyAsync(ct);
     }
+
+    /// <summary>The conversations two people are both in now; the announcement channel does not count.</summary>
+    internal static IQueryable<Conversation> Shared(GomDbContext db, Guid me, Guid userId) =>
+        from mine in db.Members
+        where mine.UserId == me
+        join theirs in db.Members on mine.ConversationId equals theirs.ConversationId
+        where theirs.UserId == userId
+        join c in db.Conversations on mine.ConversationId equals c.Id
+        where c.Kind != ConversationKind.Announce
+        select c;
 
     /// <summary>
     /// Someone you are friends with or share a conversation with now (not the announcement channel), or who asked to be your friend: their name, picture, cover and "Giới thiệu", their Gom ID if they are your friend, where a friend
@@ -46,17 +53,11 @@ public static class PeopleEndpoints
         var (low, high) = Friendship.Order(me, userId);
         var row = await db.Friendships.AsNoTracking().SingleOrDefaultAsync(f => f.UserLow == low && f.UserHigh == high, ct);
         var friends = row?.Status == FriendStatus.Accepted;
+        var blocked = await db.Blocks.AnyAsync(b => b.BlockerId == me && b.BlockedId == userId, ct);
         // Someone who asked to be your friend may be looked at before you answer (a request from someone you blocked is not shown to you).
-        var asked = row is { Status: FriendStatus.Pending } && row.RequestedBy == userId && !await db.Blocks.AnyAsync(b => b.BlockerId == me && b.BlockedId == userId, ct);
+        var asked = row is { Status: FriendStatus.Pending } && row.RequestedBy == userId && !blocked;
 
-        var shared =
-            from mine in db.Members
-            where mine.UserId == me
-            join theirs in db.Members on mine.ConversationId equals theirs.ConversationId
-            where theirs.UserId == userId
-            join c in db.Conversations on mine.ConversationId equals c.Id
-            where c.Kind != ConversationKind.Announce
-            select c;
+        var shared = Shared(db, me, userId);
         if (!friends && !asked && !await shared.AnyAsync(ct)) return Results.NotFound();
 
         var groups = await shared.Where(c => c.Kind == ConversationKind.Group)
@@ -74,8 +75,8 @@ public static class PeopleEndpoints
             // A Gom ID is shown to friends only, as in a group's member list, and to someone who asked you (their request in Contacts names it).
             gomId = friends || asked ? them.GomId : null,
             // A request from someone I blocked is not shown to me.
-            friend = friends ? "friends" : row is { Status: FriendStatus.Pending } ? (row.RequestedBy == me ? "sent"
-                : await db.Blocks.AnyAsync(b => b.BlockerId == me && b.BlockedId == userId, ct) ? "none" : "received") : "none",
+            friend = friends ? "friends" : row is { Status: FriendStatus.Pending } ? (row.RequestedBy == me ? "sent" : blocked ? "none" : "received") : "none",
+            blocked,
             commonGroups = groups,
             deleted = them.Deleted,
         });
