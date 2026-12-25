@@ -36,6 +36,20 @@ app takes it as its version name.
 6. The tag is built and sent to Google Play's internal testing by the build machine (`publishProdReleaseBundle`, `docs/android.md`):
    testers' phones update from Play by themselves. What Play shows them is `android/app/src/main/play/release-notes/en-US/default.txt`,
    which the release pull request changes too (at most 500 characters).
+7. A release of an Android app that reads or sends the API keeps its contract: copy `requests.json` from the newest folder of
+   `tests/contract/` to `tests/contract/<release>/`, change it to what that app sends, and write its `answers.json` with
+   `GOM_CONTRACT_RECORD=1 dotnet test --project tests/Gom.Tests --filter-class Gom.Tests.ContractTests`.
+
+## The lowest app release served
+
+`AppReleases.LowestServed` is the oldest Android app the server answers (PLT-37); an older one is told to update. A change
+that such an app cannot work with (OPS-11) either keeps the old way beside the new one for a release, or raises this number.
+Raise it **only in a deploy made after that app release is installable from Google Play**: `main` reaches staging by itself and
+Play takes time, so a number raised earlier locks people out of an app they cannot yet update. The folders of
+`tests/contract/` below the number may then be deleted. No test checks the timing.
+
+A server that takes a new field in a request must be out before the app that sends it: some addresses refuse a field they
+do not know, so after a rollback (OPS-10) a newer app would be refused.
 
 ## Which versions are current
 

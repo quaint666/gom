@@ -10,9 +10,10 @@ public class ErrorCodeTests
 {
     /// <summary>
     /// Codes the server sends that no page words: a request no page makes that way, and "ended_by_you", which api.ts acts on itself
-    /// and hands to the pages as "unauthorized".
+    /// and hands to the pages as "unauthorized". "app_update_required" answers only an Android app that names its release, which no
+    /// page does.
     /// </summary>
-    private static readonly HashSet<string> NotForPages = ["bad_request", "websocket_required", "invalid_token", "invalid_notice", "owner_two_step", "ended_by_you"];
+    private static readonly HashSet<string> NotForPages = ["bad_request", "websocket_required", "invalid_token", "invalid_notice", "owner_two_step", "ended_by_you", "app_update_required"];
 
     private static string Web()
     {

@@ -99,6 +99,11 @@ export const en: Strings = {
     transfer: 'I agree that my data is stored and processed outside Vietnam, by the services Gom uses (see the privacy policy).',
     read: 'Read the Terms of use',
   },
+  appUpdate: {
+    title: 'Update Gom',
+    webViewNote: 'This version of Gom is too old. Update it from Google Play to go on. Unsent messages and drafts in this version will be lost.',
+    update: 'Update',
+  },
   common: {
     report: 'Report',
     backToSettings: 'Back to Settings',

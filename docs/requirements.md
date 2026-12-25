@@ -397,7 +397,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 ## PLT — Web, app and desktop
 
 - PLT-1  Gom MUST work in Chrome and the Android WebView 123, Firefox 125 and Safari 17.5 or later and MUST NOT promise older ones: an older browser gets no notice and no fallback. (D 2026-11-29)
-- PLT-2  The web MUST always be the newest release; the Android app MAY be a release or two behind. Settings in the app MUST show both numbers. (D 2026-11-28)
+- PLT-2  The web MUST always be the newest release; the Android app MAY be behind, down to the lowest release the server serves (PLT-37). Settings in the app MUST show both numbers. (D 2026-11-28, H 2026-12-25)
 - PLT-3  Chats, Contacts and Settings MUST be one page, so that changing place never reloads; the address MUST still move so that reload, links and Back work. A click with a modifier key MUST be left to the browser, and the tab already shown MUST do nothing. (D 2026-12-09, H 2026-12-18)
 - PLT-4  The service worker MUST show a "no connection" page and keep only scripts, styles, fonts and icons; it MUST NOT intercept or store `/api`, touch the socket or store a page. It MUST take 502, 503, 504 and 530 as the server being away, and MUST leave a prefetch to the browser. A page answered "away" MUST be tried twice and given up after 8 seconds; a stored file MUST be used after 3. (D 2026-11-24, D 2026-12-16, D 2026-12-17, H 2026-12-18, H 2026-12-25)
 - PLT-5  When the connection is gone, one bar across the whole window MUST say so with "Thử lại"; the "no connection" page MUST tell no network from the server not answering, and MUST try again by itself after 1, 5, 15, then every 60 seconds. This MUST be the same in the web page, the Android app and the Linux app. The "no connection" page MUST be in the person's language, with a switch. (D 2026-12-16, H 2026-12-18)
@@ -432,6 +432,8 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - PLT-34  While the window is not in front, the Linux app MUST raise a desktop notification for a new sign-in and a change to the account (ACC-25, ACC-28) and for a new friend request (FRD-10), worded at that computer's level as a browser's push is; what was already waiting when the page opened MUST NOT be announced. A change that signs the app out cannot be told there. (H 2026-12-24)
 - PLT-35  While its window is not in front, the Linux app MUST notify the owner of a new request to join and of a new contact message, worded at that computer's level, never with the note or the words. What was already waiting when the page opened MUST NOT be announced. An owner without two-step sign-in, who may not read them (OWN-11), is not told there. (H 2026-12-25)
 - PLT-36  `GET /api/client` MUST answer anyone with what a client without a page needs: the limits every page carries (PLT-26), from the same values; the server's release; the lowest app release served; the source address; the reactions; and the terms' version with the words asked at it, in both languages. It MUST hold nothing about any person. (H 2026-12-25)
+- PLT-37  The Android app MUST name its release on every request and socket. One older than the lowest served MUST be refused (`app_update_required`; a socket closed with 4426), except `GET /api/client` and signing out; a client that names none, or nothing readable, MUST be let through. (H 2026-12-25)
+- PLT-39  A page inside an Android app older than the lowest release served MUST show that screen in place of Gom. (H 2026-12-25)
 
 ## OPS — Running Gom
 
@@ -445,6 +447,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - OPS-8  Upgrading MUST keep every person, conversation and message. (H 2026-12-17)
 - OPS-9  Every page MUST link the source code at the configured address, https only, or none. (H 2026-12-18)
 - OPS-10  The version running before an upgrade MUST keep working on the upgraded database. One exception: build `f34314071a8a` on a database where account notice kinds are names; it cannot write or read them. CI MUST waive only the step that fails for it, only while production runs exactly that build, and MUST say so. (H 2026-12-23, H 2026-12-25)
+- OPS-11  The server MUST keep serving every app release it has not refused (PLT-37): nothing such an app reads or sends MAY be removed, renamed, change its type or become required. (H 2026-12-25)
 
 ## THR — Planned, not built
 

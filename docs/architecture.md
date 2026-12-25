@@ -431,6 +431,15 @@ Where: `Chat/Live/SocketEndpoint.cs`, `Connection.cs`, `LiveDelivery.cs`, `Conne
   version with the gate's words in both languages. The web build writes those words from the pages' TypeScript to
   `terms-words.json` (`Scripts/legal/gatewords.ts`), which the server reads at start, so it does not start without a
   web build. So a change of the terms needs no app update, and nothing about a person is in the answer.
+- **Old apps** (`AppReleases.cs`): the Android app names its release (`Gom-App-Version`, `/ws?app=`), and one older than
+  `LowestServed` (`minApp`, now 0.0.0, so none) gets 409 `app_update_required`, or 4426 on the socket; `GET /api/client` and
+  signing out still answer. Naming nothing is let through, so this is no security control. The web-view app names nothing, so
+  only its page can stop it: it compares the release in the app's `hello` with `minApp` from `data-limits` and shows the update
+  screen instead of Gom (`Scripts/appupdate.tsx`), with a link to the Google Play page of `AppLinks:AndroidPackage`. It waits
+  at most 2 s for the `hello` before it opens Gom anyway.
+- **What an app may rely on** (`tests/contract/`): for each app release still served, what it sends and what it was answered.
+  A test sends those requests again and fails when a recorded field is gone, is null or has another type. It covers what the
+  recorded conversation touches: an address the app starts to use is added there.
 - A device's **cursor** is the last step of the stream it knows. A recall or an edit takes a number but adds no message, so the
   cursor counts steps, not messages. When the server stops it closes every socket with 1012 ("restarting") before it waits for
   requests to finish, so a page reconnects and shows its bar at once and not 30 seconds later (`ConnectionRegistry.CloseAll`).

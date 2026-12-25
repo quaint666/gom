@@ -46,7 +46,7 @@ export interface Limits {
   inviteDefaultDays: number;
   inviteDefaultUses: number;
   /** The pages' code number (Pages.PageVersion), sent with every request so a server that has moved past it can say "reload". */
-  termsVersion: string; pageVersion: number;
+  termsVersion: string; pageVersion: number; minApp: string;
   /** End-to-end encryption is switched on (Encryption:Enabled), while it is being built. */
   encryption: boolean;
   /** The privacy page's form: the message, the way to reach the writer, and how many days the owner keeps it. */

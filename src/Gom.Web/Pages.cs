@@ -84,7 +84,7 @@ public static class Pages
     /// The limits a page shows or enforces before asking (a field's maxlength, "at most 60 characters"), as JSON. Some can be
     /// changed in the configuration, so they are read from it, never copied.
     /// </summary>
-    public static string Limits(ChatOptions chat, UploadOptions uploads, AuthOptions auth, ContactOptions contact, bool encryption = false, ReportOptions? reports = null) => JsonSerializer.Serialize(new
+    public static string Limits(ChatOptions chat, UploadOptions uploads, AuthOptions auth, ContactOptions contact, bool encryption = false, ReportOptions? reports = null, string minApp = AppReleases.LowestServed) => JsonSerializer.Serialize(new
     {
         encryption,
         messageChars = chat.MaxChars,
@@ -117,6 +117,8 @@ public static class Pages
         inviteDefaultUses = auth.InviteMaxUses,
         pageVersion = PageVersion,
         termsVersion = Terms.Version,
+        // A page inside an older Android app shows the update screen in place of Gom (PLT-39).
+        minApp,
         reportNoteChars = Reports.NoteMaxChars,
         reportKeepDays = (reports ?? new ReportOptions()).KeepDays,
         contactChars = ContactEndpoints.MaxChars,
@@ -137,14 +139,15 @@ public static class Pages
     });
 
     /// <summary>The shell made into one page, each value escaped for HTML text or a quoted attribute.</summary>
-    public static string Render(string shell, Page page, string limits, SiteOptions site) => shell
+    public static string Render(string shell, Page page, string limits, SiteOptions site, string appPackage) => shell
         .Replace("{page}", Escape(page.Name), StringComparison.Ordinal)
         .Replace("{limits}", Escape(limits), StringComparison.Ordinal)
         .Replace("{operator}", Escape(site.Operator.Trim()), StringComparison.Ordinal)
         .Replace("{source}", Escape(site.Source()), StringComparison.Ordinal)
         .Replace("{proxy}", Escape(site.Proxy.Trim()), StringComparison.Ordinal)
         .Replace("{backupDays}", site.BackupKeepDays > 0 ? site.BackupKeepDays.ToString(CultureInfo.InvariantCulture) : "", StringComparison.Ordinal)
-        .Replace("{version}", Escape(Release), StringComparison.Ordinal);
+        .Replace("{version}", Escape(Release), StringComparison.Ordinal)
+        .Replace("{appPackage}", Escape(appPackage), StringComparison.Ordinal);
 
     // Only what HTML needs (WebUtility.HtmlEncode would also write "·" as "&#183;").
     private static string Escape(string text) =>
