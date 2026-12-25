@@ -1,4 +1,5 @@
 using System.Net;
+using Gom.Web.Data;
 using Microsoft.EntityFrameworkCore;
 
 namespace Gom.Tests;
@@ -44,6 +45,33 @@ public sealed class UpgradeTests(AppFixture app) : IClassFixture<AppFixture>
         var conversation = await db.Conversations.SingleAsync(TestContext.Current.CancellationToken);
         Assert.Equal(1L, conversation.LastSeq);
         Assert.Equal([0L, 1L], await db.Members.OrderBy(m => m.LastReadSeq).Select(m => m.LastReadSeq).ToListAsync(TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>The last schema that stored an account notice's kind as its number.</summary>
+    private const string NumberedNotices = "20261225005132_KeyPackages";
+
+    [Fact]
+    [Trait("Requirement", "OPS-8")]
+    public async Task Account_notices_already_there_keep_what_they_say_when_their_kinds_become_names()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var database = new TestDatabase { MigrateTo = NumberedNotices };
+        await database.InitializeAsync();
+        await using (var old = database.NewContext())
+            await old.Database.ExecuteSqlRawAsync("""
+                INSERT INTO users (id, gom_id, display_name, password_hash, is_owner, created_at) VALUES
+                    ('00000000-0000-0000-0000-000000000001', 'mom', 'Mẹ', 'hash', true, '2026-12-10T00:00:00Z');
+                INSERT INTO account_notices (id, user_id, kind, device_label, at)
+                    SELECT gen_random_uuid(), '00000000-0000-0000-0000-000000000001', n, '', timestamptz '2026-12-24T00:00:00Z' + n * interval '1 minute'
+                    FROM generate_series(0, 8) AS n;
+                """, ct);
+
+        await using var db = database.NewContext();
+        await db.Database.MigrateAsync(ct);
+
+        Assert.Equal(["sign_in", "password_changed", "password_reset", "two_step_on", "two_step_off", "reset_link", "encryption_device", "keys_replaced", "recovery_key_changed"],
+            await db.Database.SqlQueryRaw<string>("SELECT kind AS \"Value\" FROM account_notices ORDER BY at").ToListAsync(ct));
+        Assert.Equal(AccountEvent.RecoveryKeyChanged, (await db.AccountNotices.OrderByDescending(n => n.At).FirstAsync(ct)).Kind);
     }
 
     /// <summary>
