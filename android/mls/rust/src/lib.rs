@@ -11,8 +11,8 @@ mod state;
 mod trust;
 
 use ed25519_dalek::{Signer, SigningKey};
-use list::LIST;
 pub use link::{LinkPair, link_open, link_pair, link_seal};
+use list::LIST;
 pub use list::{Listed, MemberList, decode_list, encode_list};
 use openmls::group::LeafNodeLifetimePolicy;
 use openmls::prelude::tls_codec::{Deserialize as _, Serialize as _};
