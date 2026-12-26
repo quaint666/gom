@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -39,10 +40,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LifecycleStartEffect
 import io.github.quaint666.gom.core.Failure
 import io.github.quaint666.gom.core.Gom
 import io.github.quaint666.gom.core.Me
 import io.github.quaint666.gom.core.chats.ChatList
+import io.github.quaint666.gom.core.live.Live
+import io.github.quaint666.gom.core.live.LiveListener
+import io.github.quaint666.gom.core.live.PhoneTimers
+import io.github.quaint666.gom.core.live.dial
+import io.github.quaint666.gom.core.live.watchNetwork
+import io.github.quaint666.gom.core.number
 import io.github.quaint666.gom.core.say
 import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
@@ -59,15 +67,45 @@ private const val GEAR = "M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1 -2.8 2.8l
 /** How often the times of the rows are looked at again, and a mute that has run out ends. */
 private const val CLOCK_MS = 30_000L
 
+/** The socket and the list it feeds, one pair for as long as the person's chats are on screen. */
+private class Chats(gom: Gom, me: Me) : AutoCloseable {
+    private val timers = PhoneTimers()
+    val list: ChatList = ChatList(me.id, gom.chats, { gom.http.get("/api/conversations") }, timers, { live.send(it) },
+        { gom.client.kept()?.limits?.number("listPreviewChars") ?: 0 })
+    val live: Live = Live(gom.http.dial(), timers, object : LiveListener {
+        override fun ready() {
+            // The server may have been restarted with other limits, or serve this app no longer.
+            gom.client.read()
+            list.connected()
+        }
+
+        override fun frame(text: String) = list.frame(text)
+
+        override fun lost() = list.lost()
+
+        override fun ended(tooOld: Boolean) {
+            if (tooOld) gom.http.refusedAsTooOld()
+            list.ended()
+        }
+    })
+
+    override fun close() {
+        list.close()
+        live.stop()
+        timers.close()
+    }
+}
+
 /**
  * What a signed-in member sees: their chats, a conversation opened from them, and Settings, which has only signing out until it
- * is built. [ended]: the server no longer takes the sign-in.
+ * is built. [ended]: the server no longer takes the sign-in, or this app.
  */
 @Composable
 fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, ended: () -> Unit) {
     val words = LocalWords.current
     val scope = rememberCoroutineScope()
-    val list = remember(me.id) { ChatList(me.id, gom.chats) { gom.http.get("/api/conversations") } }
+    val chats = remember(me.id) { Chats(gom, me) }
+    val list = chats.list
     var state by remember(list) { mutableStateOf(ChatList.State()) }
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     var refreshing by remember { mutableStateOf(false) }
@@ -75,9 +113,23 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     val scroll = rememberLazyListState()
 
-    DisposableEffect(list) {
+    DisposableEffect(chats) {
         list.listen { state = it }
-        onDispose { list.close() }
+        onDispose { chats.close() }
+    }
+    // The socket is held while the app is in front (DLV-12), and replaced when the phone's network changes (DLV-13).
+    val app = LocalContext.current.applicationContext
+    LifecycleStartEffect(chats) {
+        val started = scope.launch(Dispatchers.IO) {
+            list.restore()
+            chats.live.start()
+        }
+        val network = watchNetwork(app) { chats.live.networkChanged() }
+        onStopOrDispose {
+            started.cancel()
+            network.close()
+            chats.live.stop()
+        }
     }
     // On coming back the list is asked for again, after what was kept is on screen.
     LifecycleResumeEffect(list) {
@@ -95,7 +147,7 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
     }
     LaunchedEffect(state) {
         now = System.currentTimeMillis()
-        if (state.ended) ended()
+        if (state.ended || state.failure?.code == "app_update_required") ended()
     }
 
     val context = RowContext(me.id, now, ZoneId.systemDefault(), gom.pictures) { open = it.id }

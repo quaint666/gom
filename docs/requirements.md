@@ -184,14 +184,14 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - MSG-58  A chat's information MUST open in a panel with its actions, members or friend, pins, pictures and files, and be remembered open. (H 2026-12-18)
 - MSG-59  Every row of the chat list MUST offer a menu (button, right-click, finger held half a second) for that conversation alone, grouped, with only what it can do. (H 2026-12-18)
 - MSG-60  A group's leader, and the owner (with two-step sign-in on) in a group they are in, MUST be able to remove another person's message, after being asked; nobody else may: not a deputy, a member, or anyone in a one-to-one chat. (H 2026-12-24)
-- MSG-61  A removed message MUST lose its words, sticker, files and pin for everyone, on every device and in the chat list, and MUST leave a line saying it was removed, not that its sender took it back. A notification that showed its words MUST be replaced. Removing it again changes nothing. (H 2026-12-24)
+- MSG-61  [on: server, web, android] A removed message MUST lose its words, sticker, files and pin for everyone, on every device and in the chat list, and MUST leave a line saying it was removed, not that its sender took it back. A notification that showed its words MUST be replaced. Removing it again changes nothing. (H 2026-12-24)
 - MSG-62  [on: android] The app MUST show the chat list it last had at once, also with no connection, and MUST say when it is not connected (PLT-17 then applies only when there is nothing kept to show). (H 2026-12-26)
 - MSG-63  [on: android] The list MUST keep its place when the person comes back from a conversation, and a new message MUST move its conversation up without moving what a person further down is reading. (H 2026-12-26)
 - MSG-64  [on: android] Pulling the list down MUST fetch it again (PLT-24's circle; nothing typed is lost). (H 2026-12-26)
 
 ## DLV — Live delivery
 
-- DLV-1  The database MUST be the truth; live delivery is a convenience. A device that missed anything MUST get it by asking from its last known number. An event MUST count once, and one that skips a number MUST make the page ask for what it missed. (CLAUDE.md, D 2026-11-24, H 2026-12-18)
+- DLV-1  [on: server, web, android] The database MUST be the truth; live delivery is a convenience. A device that missed anything MUST get it by asking from its last known number. An event MUST count once, and one that skips a number MUST make the page ask for what it missed. (CLAUDE.md, D 2026-11-24, H 2026-12-18)
 - DLV-2  An event MUST be acknowledged and fanned out only after the database commit. A slow or failed delivery MUST NOT fail a send. (CLAUDE.md, D 2026-11-24)
 - DLV-3  Each socket MUST have one bounded queue (64 frames); a client that falls behind, or whose frame takes more than 10 seconds to leave, MUST be closed (1013) and catch up from its cursor. (CLAUDE.md, D 2026-11-24)
 - DLV-4  A person MAY hold 5 sockets; the oldest MUST be closed to make room. A device told its session ended (4401) MUST go to sign-in; one displaced by another window (1008) while it is being looked at MUST stop and say so; one nobody is looking at MUST try again after some minutes, and at once when it is looked at. (D 2026-11-24, H 2026-12-25)
@@ -201,7 +201,9 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - DLV-8  A page too old MUST be closed with 4426 and reload; the server MUST re-check every five minutes that a socket's session is live; on a stop it MUST close sockets with 1012 before waiting for requests. (architecture §5.2)
 - DLV-9  A message MUST be kept in the browser's outbox until the server answers and MUST be sent again with the same client id, so that a discarded tab loses nothing and a retry cannot duplicate; signing out removes it (ACC-27). (architecture §5.1, D 2026-11-24, H 2026-12-23)
 - DLV-10  A message MUST count as read only when its conversation is open, the window in front and the newest message on screen; the server MUST then tell the reader's other devices so they drop the badge and the notification. A device MUST report what it has received, and others MUST see it as delivered, whatever the read-receipts switch says. (architecture §5.2)
-- DLV-11  Making a group, or adding someone to one, MUST tell each affected person's open pages to reload their list, and nobody else's. (H 2026-12-18)
+- DLV-11  [on: server, web, android] Making a group, or adding someone to one, MUST tell each affected person's open pages to reload their list, and nobody else's. (H 2026-12-18)
+- DLV-12  [on: android] The app MUST hold its socket while it is in front and close it after leaving; a call keeps its own. On coming back it MUST reconnect at once and ask for everything after its last number. (H 2026-12-26)
+- DLV-13  [on: android] With silence for 60 seconds, or the network changing, the app MUST reconnect, after 1, 2, 4 … up to 30 seconds; told its session ended (4401) it MUST go to sign-in; too old (4426) it MUST show the update screen (PLT-38). (H 2026-12-26)
 
 ## SEC — Security and privacy
 
