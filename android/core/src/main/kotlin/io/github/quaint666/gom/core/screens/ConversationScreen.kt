@@ -62,6 +62,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.quaint666.gom.core.Failure
 import io.github.quaint666.gom.core.Gom
@@ -349,7 +350,8 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     val look = chat.palette?.let { lookFor(it) } ?: LocalLook.current
     val pattern = chat.ownPattern ?: chat.sharedPattern ?: LocalAppearance.current.pattern ?: Lists.patterns.first()
     CompositionLocalProvider(LocalLook provides look) {
-        Column(Modifier.fillMaxSize().background(look.colour(look.pair.bg)).safeDrawingPadding()) {
+        // Under what is asked before this: an app file's question (MED-7) stands in a sheet, over the thread.
+        Column(Modifier.zIndex(-1f).fillMaxSize().background(look.colour(look.pair.bg)).safeDrawingPadding()) {
             // A press on the messages or the name puts the panel away (MED-24).
             Box(Modifier.closing(panel)) {
                 // An encrypted chat is searched on the phone (E2E-61): without this person's keys there is nothing to search.
