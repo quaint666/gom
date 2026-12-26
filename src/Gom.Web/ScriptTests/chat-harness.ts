@@ -65,7 +65,7 @@ function takenOffAfterTheTest(mount: () => void): void {
 }
 
 /** Draws the chat page into `root` against a made-up server and surroundings, and hands back what a test can watch and drive. */
-export function startChat(root: HTMLElement, opts: { lastSeq?: Record<string, number>; outbox?: Harness['outbox']['items']; path?: string; chats?: Conversation[]; history?: Record<string, ChatMessage[]>; hasMore?: boolean; api?: Record<string, unknown>; pusher?: Pusher; prepareVideo?: ChatDeps['prepareVideo']; recordVoice?: ChatDeps['recordVoice']; drafts?: Map<string, string>; secondTab?: boolean; keyboardImages?: ChatDeps['keyboardImages']; shares?: ChatDeps['shares']; calls?: ChatDeps['calls']; viewing?: ChatDeps['viewing']; desktop?: ChatDeps['desktop']; report?: ChatDeps['report']; keysMissing?: ChatDeps['keysMissing']; encrypted?: boolean; files?: ChatDeps['files']; safety?: ChatDeps['safety'] } = {}): Harness {
+export function startChat(root: HTMLElement, opts: { lastSeq?: Record<string, number>; outbox?: Harness['outbox']['items']; path?: string; chats?: Conversation[]; history?: Record<string, ChatMessage[]>; hasMore?: boolean; api?: Record<string, unknown>; pusher?: Pusher; prepareVideo?: ChatDeps['prepareVideo']; recordVoice?: ChatDeps['recordVoice']; drafts?: Map<string, string>; secondTab?: boolean; keyboardImages?: ChatDeps['keyboardImages']; shares?: ChatDeps['shares']; calls?: ChatDeps['calls']; viewing?: ChatDeps['viewing']; desktop?: ChatDeps['desktop']; report?: ChatDeps['report']; keysMissing?: ChatDeps['keysMissing']; encrypted?: boolean; files?: ChatDeps['files']; safety?: ChatDeps['safety']; pullFetch?: ChatDeps['pullFetch'] } = {}): Harness {
   const history = opts.history ?? {};
   later.ms = 0;
   const api = fakeApi({
@@ -107,6 +107,7 @@ export function startChat(root: HTMLElement, opts: { lastSeq?: Record<string, nu
       save: (c, words) => { if (words === '') drafts.delete(`${gomId}:${c}`); else drafts.set(`${gomId}:${c}`, words); },
     }),
     holdReload: (check) => { busy = check; },
+    ...(opts.pullFetch === undefined ? {} : { pullFetch: opts.pullFetch }),
     timer: {
       set: (fn, ms) => {
         const entry = { ms, live: true, fn: () => { if (!entry.live) return; entry.live = false; fn(); } };

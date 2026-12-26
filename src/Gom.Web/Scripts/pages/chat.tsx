@@ -2,6 +2,7 @@ import { render } from 'preact';
 import { SHOWN } from '../shell.js';
 import type { Pusher } from '../push.js';
 import type { Api, Attachment, ChatEvent, ChatMessage, Conversation, Failure, Reply, ReportTarget } from '../api.js';
+import { createOfflineBar } from '../chat/offline.js';
 import { CLIP, buildThread, callPreview, listTime, mergeChange, mergeMessages, missedByMe, playLength, type Shown, type Noted } from '../chat/model.js';
 import type { LiveControl, LiveHandlers } from '../chat/live.js';
 import * as icons from '../view/icons.js';
@@ -90,6 +91,8 @@ export interface ChatDeps {
   drafts?(gomId: string): { load(conversation: string): string; save(conversation: string, text: string): void };
   /** Hands over a question the update watcher asks before reloading by itself: true while a reload would lose something. */
   holdReload?(busy: () => boolean): void;
+  /** Hands over what a pull of the list does: fetch it again, in the page (PLT-24). */
+  pullFetch?(fetch: () => Promise<void>): void;
   /** Closes this device's notifications of a conversation once it is on screen. */
   /** `read`: closed because it was read, not opened here: a notice of a message taken back, or of a mention added later, stays. */
   clearNotifications?(conversation: string, read?: boolean): void;
@@ -390,7 +393,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   /** The browser can say it is offline long before the socket notices (up to a minute and a half): either one shows the bar. */
   const isOffline = (): boolean => state.offline || !navigator.onLine;
   /** One bar across the whole window, above both panes, with a way to try again now. */
-  const banner = () => isOffline()
+  const offlineBar = createOfflineBar(deps.timer, isOffline, () => update());
+  const banner = () => offlineBar.due()
     ? <div class="warn" role="status">{icons.wifiOff()}<span>{say.chat.offline}</span><button class="linkish" type="button" data-retry="" onClick={() => live?.retryNow()}>{say.common.retry}</button></div>
     : null;
 
@@ -1420,6 +1424,8 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   document.addEventListener('visibilitychange', () => {
     told = undefined; tellViewing();
     if (!deps.visible()) return;
+    offlineBar.again();
+    update();
     live?.retryNow();
     outbox.retryAll();
     if (state.openId !== null) { markRead(state.openId); deps.clearNotifications?.(state.openId); }
@@ -1436,7 +1442,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
 
   
   update();
-  void api.me().then(async (result) => {
+  const begin = () => api.me().then(async (result) => {
     if (!result.ok) { handleFailure(result); return; }
     // Someone who asked to join and is not yet a member sees only the waiting screen: no list, no socket.
     if ((result.data.standing ?? 'member') !== 'member') {
@@ -1462,4 +1468,17 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     deps.shares?.ready();
     void pushOffer.offer();
   });
+
+  let starting: Promise<void> | null = null;
+  /** Once at a time: a pull while the page is still starting must not start a second socket. */
+  const start = (): Promise<void> => starting ??= begin().finally(() => { starting = null; });
+  deps.pullFetch?.(async () => {
+    // Not loaded yet (no connection at first): there is no list to fetch again, so the page starts over, still without a reload.
+    if (state.me === null) { await start(); return; }
+    live?.retryNow();
+    void notices.refresh(false);
+    void accountNotices.refresh();
+    await refreshList();
+  });
+  void start();
 }

@@ -47,12 +47,12 @@ const AUTO_GAP_MS = 5 * 60 * 1000;
  * Once it knows, it reloads while the tab is hidden, or as the tab is shown again, unless something would be lost (`busy`); a
  * tab in view shows the bar instead, and the bar comes back each time the tab is shown until the reload happens.
  */
-export function watchForUpdate(deps: UpdateDeps): { check(): Promise<void>; heard(version: string): void; tooOld(): void } {
+export function watchForUpdate(deps: UpdateDeps): { check(): Promise<void>; newer(): Promise<boolean>; heard(version: string): void; tooOld(): void } {
   let baseline: string | null | undefined;
   let lastAt = Number.NEGATIVE_INFINITY;
   let stale = false;
   let must = false;
-  let asking = false;
+  let asking: Promise<void> | null = null;
 
   /** Reloads if that loses nothing and this tab has not just done so; says whether it did. */
   function reloadQuietly(): boolean {
@@ -70,20 +70,20 @@ export function watchForUpdate(deps: UpdateDeps): { check(): Promise<void>; hear
     if (deps.visible() || !reloadQuietly()) deps.announce(must);
   }
 
-  async function check(): Promise<void> {
-    if (stale || asking) return;
-    asking = true;
+  async function ask(): Promise<void> {
     lastAt = deps.now();
-    try {
-      const answer = await deps.probe();
-      if (answer === null) return;
-      if (answer.status === 404) { found(); return; }
-      if (answer.status < 200 || answer.status >= 300) return;
-      if (baseline === undefined) { baseline = answer.etag; return; }
-      if (baseline !== null && answer.etag !== null && answer.etag !== baseline) found();
-    } finally {
-      asking = false;
-    }
+    const answer = await deps.probe();
+    if (answer === null) return;
+    if (answer.status === 404) { found(); return; }
+    if (answer.status < 200 || answer.status >= 300) return;
+    if (baseline === undefined) { baseline = answer.etag; return; }
+    if (baseline !== null && answer.etag !== null && answer.etag !== baseline) found();
+  }
+
+  /** One question at a time: asked again while one is on its way, it is that one's answer that is waited for. */
+  function check(): Promise<void> {
+    if (stale) return Promise.resolve();
+    return asking ??= ask().finally(() => { asking = null; });
   }
 
   void check();
@@ -95,6 +95,8 @@ export function watchForUpdate(deps: UpdateDeps): { check(): Promise<void>; hear
   });
   return {
     check,
+    /** Asks now and says whether this page is behind the server (PLT-24). */
+    async newer() { await check(); return stale; },
     heard(version) { if (deps.own !== null && version !== deps.own) found(); },
     /** The server refused this page as too old: the same moves, and the bar without "later" (shown again if it was the gentle one). */
     tooOld() {

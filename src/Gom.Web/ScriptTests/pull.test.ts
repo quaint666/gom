@@ -5,6 +5,11 @@ let area: HTMLElement;
 let host: HTMLElement;
 let reload: ReturnType<typeof vi.fn>;
 let busy: boolean;
+let newer: boolean;
+let refresh: ReturnType<typeof vi.fn>;
+/** Finishes the fetch a pull started. */
+let fetched: () => void;
+const settle = async (): Promise<void> => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
 let allowed: boolean;
 let pending: Array<() => void>;
 
@@ -31,9 +36,11 @@ beforeEach(() => {
   host = document.getElementById('host')!;
   reload = vi.fn();
   busy = false;
+  newer = false;
+  refresh = vi.fn(() => new Promise<void>((done) => { fetched = done; }));
   allowed = true;
   pending = [];
-  attachPull({ area, host, canStart: () => allowed, busy: () => busy, reload: reload as never, later: (fn) => { pending.push(fn); } });
+  attachPull({ area, host, canStart: () => allowed, busy: () => busy, newer: async () => newer, refresh: refresh as never, reload: reload as never, later: (fn) => { pending.push(fn); } });
 });
 
 describe('how far a pull goes', () => {
@@ -44,18 +51,39 @@ describe('how far a pull goes', () => {
 });
 
 describe('pulling the list down', () => {
-  it('PLT-24: reloads when let go far enough down (the finger moves twice the distance)', () => {
+  it('PLT-24: fetches the list again when let go far enough down (the finger moves twice the distance), without reloading', async () => {
     drag(PULL_READY * 2);
-    expect(reload).toHaveBeenCalledTimes(1);
+    await settle();
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(reload).not.toHaveBeenCalled();
     expect(host.querySelector('[data-pull]')?.getAttribute('data-state')).toBe('reloading');
     expect(host.querySelector('[data-pull]')?.textContent).toBe('');
+    fetched();
+    await settle();
+    expect(host.querySelector('[data-pull]')).toBeNull();
+  });
+
+  it('PLT-24: reloads when a newer version exists', async () => {
+    newer = true;
+    drag(PULL_READY * 2);
+    await settle();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('PLT-24: a second pull keeps its circle when the first fetch ends', async () => {
+    drag(PULL_READY * 2);
+    const first = fetched;
+    drag(PULL_READY, false);
+    first();
+    await settle();
+    expect(host.querySelector('[data-pull]')?.getAttribute('data-state')).toBe('pulling');
   });
 
   it('PLT-24: does nothing when let go short of it, and the circle goes away', () => {
     drag(PULL_READY * 2 - 2, false);
     expect(host.querySelector('[data-pull]')?.getAttribute('data-ready')).toBe('false');
     touch('touchend', 0);
-    expect(reload).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
     expect(host.querySelector('[data-pull]')?.getAttribute('data-state')).toBe('back');
     pending.forEach((fn) => fn());
     expect(host.querySelector('[data-pull]')).toBeNull();
@@ -92,7 +120,7 @@ describe('pulling the list down', () => {
     touch('touchstart', 100);
     expect(touch('touchmove', 300).defaultPrevented).toBe(false);
     touch('touchend', 0);
-    expect(reload).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
   });
 
   it('PLT-24: is scrolling, not pulling, when the finger first goes up, even if it comes back down', () => {
@@ -100,7 +128,7 @@ describe('pulling the list down', () => {
     expect(touch('touchmove', 80).defaultPrevented).toBe(false);
     touch('touchmove', 400);
     touch('touchend', 0);
-    expect(reload).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
   });
 
   it('PLT-24: is not a pull when the finger first goes sideways', () => {
@@ -108,24 +136,37 @@ describe('pulling the list down', () => {
     touch('touchmove', 110, 140);
     touch('touchmove', 400, 140);
     touch('touchend', 0);
-    expect(reload).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
   });
 
   it('PLT-24: does not reload when the touch is cancelled', () => {
     drag(PULL_READY * 2, false);
     touch('touchcancel', 0);
-    expect(reload).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
   });
 });
 
 describe('when a reload would lose something', () => {
-  it('UX-7, PLT-24: says so instead, then the line goes away', () => {
+  it('UX-7, PLT-24: with a newer version, says so instead of reloading, still fetches, and the line goes away', async () => {
     busy = true;
+    newer = true;
     drag(PULL_READY * 2);
+    fetched();
+    await settle();
     expect(reload).not.toHaveBeenCalled();
+    expect(refresh).toHaveBeenCalledTimes(1);
     expect(host.querySelector('[data-pull-refused]')?.textContent).toContain('Chưa tải lại');
     pending.forEach((fn) => fn());
     expect(host.querySelector('[data-pull-refused]')).toBeNull();
+  });
+
+  it('PLT-24: with no newer version, fetches and says nothing', async () => {
+    busy = true;
+    drag(PULL_READY * 2);
+    fetched();
+    await settle();
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(host.textContent).toBe('');
   });
 });
 

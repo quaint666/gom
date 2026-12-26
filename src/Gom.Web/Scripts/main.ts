@@ -87,6 +87,8 @@ document.body.append(updateBar);
 const ownScript = new URL(import.meta.url).pathname;
 /** True while a reload would lose something on this page; the chat page hands over its own question (holdReload). */
 let pageBusy = (): boolean => false;
+/** What a pull of the list does; the chat page hands it over (pullFetch). */
+let fetchList = async (): Promise<void> => undefined;
 /** True while a new recovery key is on screen: a reload would replace it. */
 let keyShown = false;
 const fieldInUse = watchFields(document);
@@ -101,7 +103,7 @@ const appTooOld = (): void => {
     linux: { source: document.body.dataset['source'] ?? '', forgetEveryKey: async () => { await keyStore?.wipeOthers(''); } },
   });
 };
-const updates = isBundled() ? { heard: () => undefined, tooOld: appTooOld } : watchForUpdate({
+const updates = isBundled() ? { newer: async () => false, heard: () => undefined, tooOld: appTooOld } : watchForUpdate({
   probe: async () => {
     try {
       const response = await fetch(ownScript, { method: 'HEAD', cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
@@ -277,6 +279,7 @@ const chatDeps = (): ChatDeps => ({
   outbox: outboxStore,
   drafts: draftStore,
   holdReload: (busy) => { pageBusy = busy; },
+  pullFetch: (fetch) => { fetchList = fetch; },
 });
 
 watchForget();
@@ -318,7 +321,7 @@ async function mountChats(into: HTMLElement, keysMissing?: () => void): Promise<
 
 const mountHome = (el: HTMLElement): void => {
   gateChats(el, encryption, api, go, (into, keysMissing) => void mountChats(into, keysMissing));
-  // Pull the list down on a phone to reload. Only the chat page's own question decides (not a focused field: the search box
+  // Pull the list down on a phone to fetch it again (PLT-24). Only the chat page's own question decides (not a focused field: the search box
   // being filled in is no reason to refuse a pull the person asked for).
   const pullHost = document.createElement('div');
   document.body.append(pullHost);
@@ -326,6 +329,8 @@ const mountHome = (el: HTMLElement): void => {
     area: el, host: pullHost,
     canStart: (target) => canPullList(target, el, (e) => getComputedStyle(e).display !== 'none'),
     busy: () => keyShown || shownOnce() || pageBusy(),
+    newer: () => updates.newer(),
+    refresh: () => fetchList(),
     reload: () => location.reload(),
     later: (fn, ms) => { window.setTimeout(fn, ms); },
   });
