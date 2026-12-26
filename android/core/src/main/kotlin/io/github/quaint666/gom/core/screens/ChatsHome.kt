@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -54,6 +55,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONException
+import org.json.JSONObject
 
 private const val GEAR = "M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1 -2.8 2.8l-.1-.1a1.7 1.7 0 0 0 -1.8 -.3 1.7 1.7 0 0 0 -1 1.5V21" +
     "a2 2 0 1 1 -4 0v-.1a1.7 1.7 0 0 0 -1.1 -1.5 1.7 1.7 0 0 0 -1.8 .3l-.1.1a2 2 0 1 1 -2.8 -2.8l.1-.1a1.7 1.7 0 0 0 .3 -1.8 1.7 1.7 0 0 0 -1.5 -1H3" +
@@ -78,9 +81,19 @@ internal fun lasting(on: Boolean): Boolean {
 /** How often the times of the rows are looked at again, and a mute that has run out ends. */
 private const val CLOCK_MS = 30_000L
 
+/** Whether a frame says that the cards about the account are to be looked at again. */
+private fun isAccountNews(text: String): Boolean = try {
+    JSONObject(text).opt("t") == "notices"
+} catch (_: JSONException) {
+    false
+}
+
 /** The socket and the list it feeds, one pair for as long as the person's chats are on screen. */
 private class Chats(gom: Gom, me: Me) : AutoCloseable {
     private val timers = PhoneTimers()
+    /** How often the server has said there is news of the account. */
+    var news by mutableIntStateOf(0)
+        private set
     val list: ChatList = ChatList(me.id, gom.chats, { gom.http.get("/api/conversations") }, timers, { live.send(it) },
         { gom.client.kept()?.limits?.number("listPreviewChars") ?: 0 })
     val live: Live = Live(gom.http.dial(), timers, object : LiveListener {
@@ -90,7 +103,10 @@ private class Chats(gom: Gom, me: Me) : AutoCloseable {
             list.connected()
         }
 
-        override fun frame(text: String) = list.frame(text)
+        override fun frame(text: String) {
+            if (isAccountNews(text)) news++
+            list.frame(text)
+        }
 
         override fun lost() = list.lost()
 
@@ -119,6 +135,8 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
     var state by remember(list) { mutableStateOf(ChatList.State()) }
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     var settings by rememberSaveable { mutableStateOf(false) }
+    // Set when a new sign-in was answered "Not me": Settings then opens at the password.
+    var notMe by rememberSaveable { mutableStateOf(false) }
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     val tab = rememberListTab()
 
@@ -170,13 +188,16 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (settings) {
-                    BackHandler { settings = false }
-                    SettingsScreen(gom, me, signOut, signedOut)
+                    BackHandler { settings = false; notMe = false }
+                    SettingsScreen(gom, me, signOut, signedOut, start = if (notMe) ACCOUNT else null, notMe = notMe)
                 } else {
-                    ListTab(tab, gom, me, list, state.copy(offline = offline), now) { open = it }
+                    Column {
+                        AccountNotices(gom, chats.news) { notMe = true; settings = true }
+                        ListTab(tab, gom, me, list, state.copy(offline = offline), now) { open = it }
+                    }
                 }
             }
-            Tabs(settings) { settings = it }
+            Tabs(settings) { settings = it; notMe = false }
         }
         if (chat == null && !settings) ListMenu(tab, gom, list, state, now)
     }

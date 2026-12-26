@@ -18,6 +18,7 @@ import io.github.quaint666.gom.core.Me
 import io.github.quaint666.gom.core.say
 import io.github.quaint666.gom.core.settings.Blocked
 import io.github.quaint666.gom.core.settings.Profile
+import io.github.quaint666.gom.core.settings.Session
 import io.github.quaint666.gom.core.settings.SettingsApi
 import io.github.quaint666.gom.shared.Words
 import kotlinx.coroutines.Dispatchers
@@ -27,17 +28,24 @@ import kotlinx.coroutines.withContext
 private const val PROFILE = "profile"
 private const val APPEARANCE = "appearance"
 private const val PRIVACY = "privacy"
+internal const val ACCOUNT = "account"
 
 /** What Settings has read of the server, asked again each time it comes to the front, so that each row says how it is set now. */
 @Stable
 internal class SettingsData(val api: SettingsApi) {
     var profile by mutableStateOf<Profile?>(null)
     var blocked by mutableStateOf<List<Blocked>?>(null)
+    var sessions by mutableStateOf<List<Session>?>(null)
     /** The server's release and where its source is, each empty when not said (SET-11). */
     var release by mutableStateOf<String?>(null)
     var source by mutableStateOf<String?>(null)
     /** The server's limits, as last heard. */
     var limits by mutableStateOf<Map<String, Any>>(emptyMap())
+
+    /** The devices signed in, asked again after one is ended or the password changes (ACC-21). */
+    suspend fun loadSessions() {
+        withContext(Dispatchers.IO) { api.sessions() }?.let { sessions = it }
+    }
 
     suspend fun load(gom: Gom, appearance: Appearance) {
         val facts = withContext(Dispatchers.IO) { gom.client.read() }
@@ -50,19 +58,21 @@ internal class SettingsData(val api: SettingsApi) {
             appearance.background(it.pattern)
         }
         withContext(Dispatchers.IO) { api.blocked() }?.let { blocked = it }
+        loadSessions()
     }
 }
 
 /**
  * Settings: a list of parts, each a screen of its own with a way back, each row saying how that part is set now (SET-14). The
- * owner's parts are the web's, opened in the browser, and only the owner is shown them (SET-3).
+ * owner's parts are the web's, opened in the browser, and only the owner is shown them (SET-3). [start] is the part to open at;
+ * [notMe] says that a sign-in was just answered with "Not me", which leads to the password (ACC-26).
  */
 @Composable
-fun SettingsScreen(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit) {
+fun SettingsScreen(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, start: String? = null, notMe: Boolean = false) {
     val words = LocalWords.current
     val appearance = LocalAppearance.current
     val data = remember(me.id) { SettingsData(SettingsApi(gom.http)) }
-    var part by rememberSaveable { mutableStateOf<String?>(null) }
+    var part by rememberSaveable { mutableStateOf(start) }
     var page by rememberSaveable { mutableStateOf<String?>(null) }
     val kept = rememberSaveableStateHolder()
     val scope = rememberCoroutineScope()
@@ -84,6 +94,7 @@ fun SettingsScreen(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> U
             PROFILE -> ProfilePart(gom, data, back)
             APPEARANCE -> AppearancePart(data, back)
             PRIVACY -> PrivacyPart(data, back)
+            ACCOUNT -> AccountPart(gom, me, data, notMe, back, signedOut)
             else -> SettingsPage(words.common.settings, back = null) {
                 Menu(gom, me, data, signOut, signedOut, choose = { part = it }, read = { page = it })
             }
@@ -110,6 +121,7 @@ private fun Menu(gom: Gom, me: Me, data: SettingsData, signOut: () -> Failure?, 
         if (LocalLanguage.current == "en") "English" else "Tiếng Việt",
     ).joinToString(" · ")) { choose(APPEARANCE) }
     SettingsRow(words.settings.privacy, profile?.let { words.settings.receiptsSummary(it.receipts) }) { choose(PRIVACY) }
+    SettingsRow(words.settings.account, data.sessions?.let { words.settings.accountSummary(it.size) }) { choose(ACCOUNT) }
     if (profile?.owner == true) {
         SectionTitle(words.settings.ownerHeading)
         for ((section, title) in listOf(

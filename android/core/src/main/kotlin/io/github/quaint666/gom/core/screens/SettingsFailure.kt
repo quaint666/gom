@@ -8,6 +8,12 @@ import java.util.Locale
 
 /** What the pages say for the codes Settings can get (`Scripts/text.ts`), on top of [say]'s. */
 internal fun Words.saySettings(failure: Failure, limits: Map<String, Any> = emptyMap()): String = when (failure.code) {
+    "wrong_password" -> errors.wrongPassword
+    "password_short_for_two_step_off" -> errors.passwordShortForTwoStepOff(limits.number("passwordMin"))
+    "two_step_on" -> errors.twoStepOn
+    "two_step_off" -> errors.twoStepOff
+    "confirm_mismatch" -> errors.confirmMismatch
+    "owner_cannot_delete" -> errors.ownerCannotDelete
     "invalid_about" -> errors.invalidAbout(limits.number("aboutChars"), limits.number("aboutLines"))
     "too_large" -> errors.tooLarge(size(limits.number("imageBytes")), size(limits.number("fileBytes")))
     "animated_avatar_too_large" -> errors.animatedAvatarTooLarge(size(limits.number("avatarAnimatedBytes")))
