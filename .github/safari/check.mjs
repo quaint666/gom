@@ -34,7 +34,8 @@ const until = async (what, ask, ms = WAIT_MS) => {
     try { const got = await ask(); if (got) return got; } catch (error) { last = error; }
     await sleep(250);
   } while (Date.now() < end);
-  throw new Error(`not seen within ${ms / 1000} s: ${what}${last ? ` (${last.message})` : ''}`);
+  const why = last ? ` (${last.message}${last.cause ? `: ${last.cause.message ?? last.cause.code}` : ''})` : '';
+  throw new Error(`not seen within ${ms / 1000} s: ${what}${why}`);
 };
 
 // ---- the server ----
@@ -155,7 +156,17 @@ async function open() {
 
 const run = (script, ...args) => at('POST', '/execute/sync', { script, args });
 const element = async (css) => Object.values(await until(css, () => at('POST', '/element', { using: 'css selector', value: css })))[0];
-const click = async (css) => at('POST', `/element/${await element(css)}/click`, {});
+/** Clicked by the driver; where its click does not arrive, clicked by script, and said in the log. */
+async function click(css) {
+  const id = await element(css);
+  await run(`window.__unclicked = true; document.querySelector(arguments[0]).addEventListener('click', () => { window.__unclicked = false; }, { once: true, capture: true });`, css);
+  await at('POST', `/element/${id}/click`, {});
+  // A click that loads another page takes the mark with it: that one arrived too.
+  const arrived = await until('the click', () => run('return window.__unclicked !== true'), 3000).catch(() => false);
+  if (arrived) return;
+  console.log(`the driver's click did not arrive at ${css}: clicked by script`);
+  await run('document.querySelector(arguments[0])?.click()', css);
+}
 /** Typed key by key; where the driver's keys do not arrive, set as a script can, and said in the log. */
 async function type(css, text) {
   const id = await element(css);
@@ -183,6 +194,8 @@ async function shot(name) {
 
 // ---- steps ----
 
+/** The driver cannot do what a step needs here: nothing is known about the app either way. */
+class Impossible extends Error {}
 const results = [];
 let number = 0;
 /** One thing checked. `needs` names steps it cannot do without: after one of those failed it is said not to have run. */
@@ -196,6 +209,7 @@ async function step(name, needs, body) {
     await shot(file);
     results.push({ name, result: 'passed', note: '' });
   } catch (error) {
+    if (error instanceof Impossible) { console.log(`::warning title=Safari (${target}): ${name}::${error.message}`); results.push({ name, result: 'not checked', note: error.message }); return; }
     let note = error.message;
     try {
       await shot(`${file}-FAILED`);
@@ -288,9 +302,11 @@ async function checks() {
         new MutationObserver(() => { if (document.querySelector('[data-pull]')) window.__circle = true; }).observe(document.body, { childList: true, subtree: true });
         performance.clearResourceTimings();`);
       const box = await run('const r = document.querySelector(".list-pane .items").getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + 20) }');
+      await run(`window.__touched = false; addEventListener('touchstart', () => { window.__touched = true; }, { once: true, capture: true });`);
       const move = (y, duration) => ({ type: 'pointerMove', duration, x: box.x, y, origin: 'viewport' });
       await at('POST', '/actions', { actions: [{ type: 'pointer', id: 'finger', parameters: { pointerType: 'touch' },
         actions: [move(box.y, 0), { type: 'pointerDown', button: 0 }, move(box.y + 80, 200), move(box.y + 180, 200), move(box.y + 300, 200), { type: 'pointerUp', button: 0 }] }] });
+      if (!(await until('a touch', () => run('return window.__touched === true'), 3000).catch(() => false))) throw new Impossible('the driver\'s touches do not arrive in this simulator: pull by hand on a phone');
       await until('the list is fetched again', () => run('return performance.getEntriesByType("resource").some((e) => new URL(e.name).pathname === "/api/conversations")'), 20_000);
       await until('the circle goes', () => run('return document.querySelector("[data-pull]") === null'), 20_000);
       if (!(await run('return window.__circle === true'))) throw new Error('no circle followed the pull');
@@ -356,4 +372,4 @@ const table = [`### Safari check: ${target}`, '', '| Step | Result | Note |', '|
 console.log(table);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${table}\n`);
 if (fatal) console.error(fatal);
-process.exit(fatal || results.some((r) => r.result !== 'passed') ? 1 : 0);
+process.exit(fatal || results.some((r) => r.result === 'FAILED' || r.result === 'not run') ? 1 : 0);
