@@ -292,16 +292,16 @@ class Tray(private val http: GomHttp, private val folder: File, private val vide
     /** Sends one. Null when it is settled; otherwise it waits, and whether trying again by itself can help. */
     private fun send(key: String): Boolean? {
         val entry = synchronized(this) { entries.firstOrNull { it.item.key == key } } ?: return null
-        val way = judge(entry.item.chat)
         // A chat that nothing can be sealed for is said so before a video is made ready for it.
-        if (way == Readable.NO) seals(entry.owner, entry.item.chat)?.let {
+        if (judge(entry.item.chat) == Readable.NO) seals(entry.owner, entry.item.chat)?.let {
             return if (it == "network") settle(key, Answer(0, ""), null) else failed(key, it)
         }
         if (!prepare(key)) return null
         val item = synchronized(this) { entries.firstOrNull { it.item.key == key }?.item } ?: return null
         val chat = item.chat.filter { it.isLetterOrDigit() || it == '-' }
         val path = "/api/conversations/$chat/attachments"
-        return when (way) {
+        // Asked again: making a video ready takes long enough for a chat to have become encrypted meanwhile (E2E-38).
+        return when (judge(item.chat)) {
             // Not known yet: it waits, as with no connection.
             Readable.UNKNOWN -> settle(key, Answer(0, ""), null)
             Readable.YES -> {
