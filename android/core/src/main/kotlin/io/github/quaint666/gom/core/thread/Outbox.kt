@@ -1,0 +1,208 @@
+package io.github.quaint666.gom.core.thread
+
+import io.github.quaint666.gom.core.Answer
+import io.github.quaint666.gom.core.OutboxStore
+import io.github.quaint666.gom.core.live.Timers
+import io.github.quaint666.gom.core.text
+import java.util.UUID
+import org.json.JSONException
+import org.json.JSONObject
+
+/** A busy or failing server is tried this many times before a message is called failed; no connection is waited out. */
+private const val MOST_SERVER_TRIES = 5
+private const val MOST_WAIT_MS = 30_000L
+/** A proxy answering for a server that is away: waited out like no connection. */
+private val AWAY = setOf(502, 503, 504, 530)
+
+/**
+ * Messages on their way (`chat/outbox.ts`): one at a time for each conversation in the order written, kept on the phone until the
+ * server answers, sent again with the same id (MSG-2, 7, 9, DLV-14). Nothing goes out while [pause]d, which is while the app is not
+ * in front. [send] posts a body to a conversation's messages; [sent] takes the server's answer; [changed] hears which conversation's
+ * waiting messages are different. Blocks: never on the main thread.
+ */
+class Outbox(private val me: String, private val name: String, private val store: OutboxStore, private val timers: Timers,
+    private val send: (String, String) -> Answer, private val sent: (String, JSONObject) -> Unit, private val changed: (String) -> Unit,
+    private val newId: () -> String = { UUID.randomUUID().toString() }, private val now: () -> Long = System::currentTimeMillis) {
+
+    private class Waiting(val chat: String, val item: JSONObject) {
+        val clientId: String = item.getString("clientId")
+        var state = if (item.has("failed")) SendState.FAILED else SendState.QUEUED
+        var error: String? = item.text("failed")
+        /** How often the server, not the connection, has turned it away. */
+        var tries = 0
+    }
+
+    private val waiting = mutableListOf<Waiting>()
+    private val flushing = mutableSetOf<String>()
+    private val retries = mutableMapOf<String, AutoCloseable>()
+    private val failures = mutableMapOf<String, Int>()
+    private var paused = true
+    private var restored = false
+
+    /** Puts back what was waiting when the app last ended (MSG-9). */
+    fun restore() {
+        val chats = synchronized(this) {
+            if (restored) return
+            restored = true
+            for ((chat, item) in store.outbox()) if (item.has("clientId")) waiting.add(Waiting(chat, item))
+            waiting.map { it.chat }.distinct()
+        }
+        chats.forEach(changed)
+    }
+
+    /** What is waiting in [chat], as the thread draws it. */
+    @Synchronized
+    fun pending(chat: String): List<ThreadMessage> = waiting.filter { it.chat == chat }.map { message(it) }
+
+    @Synchronized
+    fun count(): Int = waiting.size
+
+    /** Puts a message of yours in [chat] and sends it. */
+    fun post(chat: String, body: String, reply: Quote? = null) = hold(chat, body, reply)()
+
+    /**
+     * Keeps a message of yours for [chat], as the answer to [reply] where one is being written. What it gives back sends it: kept
+     * in one step and sent in another, so that a slow send does not hold back the next one written.
+     */
+    fun hold(chat: String, body: String, reply: Quote? = null): () -> Unit {
+        val item = JSONObject().put("clientId", newId()).put("body", body).put("createdAt", now())
+        if (reply != null) item.put("reply", quoteJson(reply))
+        synchronized(this) {
+            store.hold(chat, item.getString("clientId"), item)
+            waiting.add(Waiting(chat, item))
+        }
+        changed(chat)
+        return { flush(chat) }
+    }
+
+    /** "Send again" (MSG-8): the same id, so that it cannot be there twice. */
+    fun retry(clientId: String) {
+        val found = synchronized(this) {
+            val found = waiting.firstOrNull { it.clientId == clientId } ?: return
+            found.state = SendState.QUEUED
+            found.tries = 0
+            found.error = null
+            found.item.remove("failed")
+            store.note(clientId, found.item)
+            found
+        }
+        changed(found.chat)
+        flush(found.chat)
+    }
+
+    /** "Delete" of a failed message, and what the server is heard to have already. */
+    fun drop(clientId: String) {
+        val chat = synchronized(this) {
+            val found = waiting.firstOrNull { it.clientId == clientId } ?: return
+            waiting.remove(found)
+            store.drop(clientId)
+            found.chat
+        }
+        changed(chat)
+    }
+
+    /** The app is in front and the connection is there: everything waiting is tried now. */
+    fun resume() {
+        val chats = synchronized(this) {
+            paused = false
+            retries.values.forEach(AutoCloseable::close)
+            retries.clear()
+            waiting.map { it.chat }.distinct()
+        }
+        chats.forEach(::flush)
+    }
+
+    @Synchronized
+    fun pause() {
+        paused = true
+        retries.values.forEach(AutoCloseable::close)
+        retries.clear()
+    }
+
+    /** Sends the waiting messages of one conversation until they are gone, or the connection or server says wait. */
+    fun flush(chat: String) {
+        synchronized(this) { if (!flushing.add(chat)) return }
+        try {
+            while (true) {
+                val next = synchronized(this) {
+                    if (paused) null else waiting.firstOrNull { it.chat == chat && it.state != SendState.FAILED }
+                        ?.also { it.state = SendState.SENDING }
+                } ?: return
+                changed(chat)
+                val body = JSONObject().put("clientId", next.clientId).put("body", next.item.text("body").orEmpty())
+                next.item.optJSONObject("reply")?.let { body.put("replyTo", it.text("id")) }
+                if (!settle(next, send(chat, body.toString()))) return
+            }
+        } finally {
+            synchronized(this) { flushing.remove(chat) }
+        }
+    }
+
+    /** Takes the server's answer to [item]; false when the conversation has to wait. */
+    private fun settle(item: Waiting, answer: Answer): Boolean {
+        val chat = item.chat
+        if (answer.ok) {
+            val message = try { JSONObject(answer.body) } catch (_: JSONException) { null }
+            if (message != null) sent(chat, message)
+            synchronized(this) { failures.remove(chat) }
+            drop(item.clientId)
+            return true
+        }
+        val code = when {
+            answer.status == 0 -> "network"
+            else -> answer.error ?: if (answer.status == 401) "unauthorized" else if (answer.status >= 500) "server" else "unknown"
+        }
+        val goesOn = synchronized(this) {
+            val transient = code == "network" || code == "server" || code == "too_many_messages"
+            if (code != "network" && answer.status !in AWAY) item.tries++
+            when {
+                // The sign-in is over, or this app is too old: it waits, kept, for what comes after.
+                code == "unauthorized" || code == "ended_by_you" || code == "app_update_required" || code == "update_required" -> {
+                    item.state = SendState.QUEUED
+                    false
+                }
+                transient && item.tries < MOST_SERVER_TRIES -> {
+                    item.state = SendState.QUEUED
+                    item.error = code
+                    later(chat, answer.retryAfter.takeIf { code == "too_many_messages" })
+                    false
+                }
+                // Turned away for good: it stays, with the reason, and the ones behind it go on (MSG-7).
+                else -> {
+                    item.state = SendState.FAILED
+                    item.error = code
+                    item.item.put("failed", code)
+                    store.note(item.clientId, item.item)
+                    true
+                }
+            }
+        }
+        changed(chat)
+        return goesOn
+    }
+
+    private fun later(chat: String, asked: Int?) {
+        retries.remove(chat)?.close()
+        val failed = failures[chat] ?: 0
+        val wait = if (asked != null) maxOf(1, asked) * 1000L else minOf(MOST_WAIT_MS, 1000L shl minOf(failed, 5))
+        failures[chat] = failed + 1
+        retries[chat] = timers.later(wait) {
+            synchronized(this) { retries.remove(chat) }
+            flush(chat)
+        }
+    }
+
+    private fun message(waiting: Waiting): ThreadMessage {
+        val item = waiting.item
+        return ThreadMessage(id = waiting.clientId, seq = 0, clientId = waiting.clientId, senderId = me, senderName = name,
+            body = item.text("body").orEmpty(), createdAt = item.optLong("createdAt"), reply = item.optJSONObject("reply")?.let(::quoteOf),
+            state = waiting.state, error = waiting.error)
+    }
+
+    private fun quoteJson(quote: Quote) = JSONObject().put("id", quote.id).put("senderId", quote.senderId).put("senderName", quote.senderName)
+        .put("snippet", quote.snippet).put("sticker", quote.sticker).put("attachment", quote.attachment)
+
+    private fun quoteOf(json: JSONObject): Quote? = json.text("id")?.let {
+        Quote(it, json.text("senderId"), json.text("senderName"), json.text("snippet"), json.opt("sticker") == true, json.text("attachment"))
+    }
+}

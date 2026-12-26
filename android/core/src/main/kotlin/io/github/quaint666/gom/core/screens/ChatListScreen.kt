@@ -180,7 +180,7 @@ private fun Empty(modifier: Modifier, title: String, lead: String) {
 
 /** There is no connection: what is shown is what the phone kept (MSG-62). */
 @Composable
-private fun Offline(said: String) {
+internal fun Offline(said: String) {
     val look = LocalLook.current
     Row(Modifier.fillMaxWidth().background(look.colour(Colours.warnBg)).padding(horizontal = 14.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
