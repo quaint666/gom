@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -45,6 +46,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.quaint666.gom.core.send.Tray
 import io.github.quaint666.gom.core.send.TrayItem
@@ -58,7 +60,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-// The pictures chosen for the next message: picked with Android's photo picker, waiting above the field as they go up
+// The pictures and files chosen for the next message: picked with Android's own pickers, waiting above the field as they go up
 // (MED-22, MED-31, MED-33).
 
 private val PLUS = arrayOf("M12 5v14M5 12h14")
@@ -99,8 +101,19 @@ internal fun rememberPicturePicker(picked: (List<Uri>) -> Unit): () -> Unit {
     return { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
 }
 
-/** Copies what was picked into the tray, while the app may still read it. [most] is in bytes. Blocks: never on the main thread. */
-internal fun Tray.addPicked(context: Context, owner: String, chat: String, uris: List<Uri>, most: Long, unnamed: String) {
+/** Opens Android's file picker, which likewise gives the app only what is chosen. */
+@Composable
+internal fun rememberFilePicker(picked: (List<Uri>) -> Unit): () -> Unit {
+    val given by rememberUpdatedState(picked)
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { if (it.isNotEmpty()) given(it) }
+    return { picker.launch(arrayOf("*/*")) }
+}
+
+/**
+ * Copies what was picked into the tray, while the app may still read it. [most] gives the limit in bytes of one of a type.
+ * Blocks: never on the main thread.
+ */
+internal fun Tray.addPicked(context: Context, owner: String, chat: String, uris: List<Uri>, most: (String) -> Long, unnamed: String) {
     val resolver = context.contentResolver
     for (uri in uris) {
         var name = unnamed
@@ -108,11 +121,17 @@ internal fun Tray.addPicked(context: Context, owner: String, chat: String, uris:
             resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { row ->
                 if (row.moveToFirst() && !row.isNull(0)) name = row.getString(0)
             }
-            val redraw = resolver.getType(uri) in REDRAWN
-            val source: InputStream = if (redraw) ByteArrayInputStream(asJpeg(context, uri)) else
+            val type = resolver.getType(uri).orEmpty()
+            val redrawn = if (type !in REDRAWN) null else try {
+                asJpeg(context, uri)
+            } catch (e: IOException) {
+                // A TIFF this phone cannot read goes as a file (MED-27); the others cannot be sent.
+                if (type != "image/tiff") throw e else null
+            }
+            val source: InputStream = if (redrawn != null) ByteArrayInputStream(redrawn) else
                 resolver.openInputStream(uri) ?: throw IOException("not opened")
-            if (redraw) name = name.substringBeforeLast('.') + ".jpg"
-            source.use { add(owner, chat, name, most, it) }
+            if (redrawn != null) name = name.substringBeforeLast('.') + ".jpg"
+            source.use { add(owner, chat, name, most(if (redrawn != null) "image/jpeg" else type), it) }
         } catch (_: IOException) {
             fail(owner, chat, name, "invalid_image")
         } catch (_: SecurityException) {
@@ -155,6 +174,9 @@ internal fun TrayStrip(items: List<TrayItem>, tray: Tray, why: (String) -> Strin
                     val shown by produceState<Bitmap?>(null, item.key) { value = withContext(Dispatchers.IO) { preview(tray.file(item.key)) } }
                     Box(Modifier.size(TILE).clip(RoundedCornerShape(10.dp)).background(look.colour(look.pair.tint))) {
                         shown?.let { Image(it.asImageBitmap(), item.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                        // A file has no picture to show: its name.
+                        if (shown == null) BasicText(item.name, Modifier.align(Alignment.Center).padding(4.dp),
+                            style = style(look.pair.tintText, 12), maxLines = 3, overflow = TextOverflow.Ellipsis)
                         if (item.state == Upload.WAITING || item.state == Upload.SENDING) {
                             val said = words.chat.uploading(item.name)
                             Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(6.dp).background(look.colour(look.pair.border))
@@ -181,13 +203,13 @@ internal fun TrayStrip(items: List<TrayItem>, tray: Tray, why: (String) -> Strin
     }
 }
 
-/** The "+" before the field. */
+/** The "+" before the field: pictures, or files (MED-22). */
 @Composable
 internal fun AddPictures(pick: () -> Unit) {
     val words = LocalWords.current
     val look = LocalLook.current
     Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = pick)
-        .semantics { contentDescription = words.stickers.addPictures }, contentAlignment = Alignment.Center) {
+        .semantics { contentDescription = words.chat.attach }, contentAlignment = Alignment.Center) {
         Icon(look.colour(look.pair.link), *PLUS)
     }
 }

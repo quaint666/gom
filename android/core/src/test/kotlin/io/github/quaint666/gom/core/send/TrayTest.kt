@@ -151,4 +151,22 @@ class TrayTest {
 
         assertEquals(emptyList<String>(), server.sent(UP))
     }
+
+    // Requirement: MSG-48
+    @Test
+    fun a_voice_message_goes_by_itself_once_and_does_not_hold_back_the_next_message() {
+        server.route(UP, 201, """{"id":"v1","kind":"file","name":"v.wav","size":6,"audio":true}""")
+        val tray = tray()
+        tray.add("u1", "c", "v.wav", 1_000, "sounds".byteInputStream(), voice = true)
+
+        // Still on its way: what is typed now does not wait for it.
+        assertEquals(emptyList<String?>(), tray.ready("u1", "c")?.map { it.id })
+        assertEquals(emptyList<String?>(), tray.takeVoices("u1") { _, file -> file.id })
+        tray.upload()
+
+        assertEquals(emptyList<String?>(), tray.ready("u1", "c")?.map { it.id })
+        assertEquals(listOf("v1"), tray.takeVoices("u1") { _, file -> file.id })
+        assertEquals(emptyList<String?>(), tray.takeVoices("u1") { _, file -> file.id })
+        assertEquals(emptyList<Upload>(), tray().states())
+    }
 }

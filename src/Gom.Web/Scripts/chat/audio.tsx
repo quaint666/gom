@@ -2,6 +2,7 @@ import type { Attachment } from '../api.js';
 import * as icons from '../view/icons.js';
 import { formatSize } from '../text.js';
 import { say } from '../say.js';
+import { SOUND_SPEEDS } from '../voice.js';
 
 /**
  * A sound file in a message (an attachment the server found to be sound: `audio`): a play button, how far it has played, and a way to
@@ -43,13 +44,10 @@ function seekTo(e: Event): void {
   if (Number.isFinite(sound.duration) && sound.duration > 0) sound.currentTime = (Number(seek.value) / 1000) * sound.duration;
 }
 
-/** The speeds a sound goes round: a long voice message is heard faster. */
-const SPEEDS = [1, 1.5, 2];
-
 /** The card's speed button: the next speed, for this sound. Kept as the default too, which the browser goes back to when it loads. */
 function faster(e: Event): void {
   const { sound } = parts(e);
-  const next = SPEEDS[(SPEEDS.indexOf(sound.defaultPlaybackRate) + 1) % SPEEDS.length]!;
+  const next = SOUND_SPEEDS[(SOUND_SPEEDS.indexOf(sound.defaultPlaybackRate) + 1) % SOUND_SPEEDS.length]!;
   sound.defaultPlaybackRate = next;
   sound.playbackRate = next;
   // Its words are written here and not by the template, so a page drawn again leaves them.

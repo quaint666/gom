@@ -76,7 +76,7 @@ enum class Tick { SENT, DELIVERED }
 class RowsContext(val me: String, val group: Boolean, val zone: ZoneId, val pictures: Pictures, val attached: AttachmentPictures,
     val avatarOf: (String) -> String?,
     val tick: (ThreadMessage) -> Tick?, val retry: (String) -> Unit, val discard: (String) -> Unit, val why: (String) -> String,
-    val asks: MessageAsks)
+    val asks: MessageAsks, val files: Files)
 
 /** What a message on screen can ask of the conversation; [answerable] where messages can be answered here. */
 class MessageAsks(val answerable: Boolean, val menu: (ThreadMessage) -> Unit, val reply: (ThreadMessage) -> Unit,
@@ -128,8 +128,8 @@ private fun carried(message: ThreadMessage, words: Words): List<String> = buildL
     for (attached in message.attachments) {
         add(when (attached.kind) {
             "image" -> if (attached.removed) words.chat.pictureGone else words.common.picture
-            "video" -> words.common.video
-            else -> listOfNotNull(words.common.file, attached.name).joinToString(": ")
+            "video" -> if (attached.removed) words.chat.videoGone else words.common.video
+            else -> if (attached.removed) words.chat.fileGone else listOfNotNull(words.common.file, attached.name).joinToString(": ")
         })
     }
 }
@@ -262,7 +262,9 @@ private fun Bubble(row: ThreadRow.Said, context: RowsContext, tick: Tick?) {
                 if (drawn.isNotEmpty()) {
                     PictureGrid(drawn, context.attached, context.asks.view) { if (message.state == null) context.asks.menu(message) }
                 }
-                for (line in carried(message.copy(attachments = message.attachments - drawn.toSet()), words)) {
+                val cards = message.attachments.filter { it.carded() }
+                if (cards.isNotEmpty()) FileCards(cards, context.files, sent = message.state == null, ink)
+                for (line in carried(message.copy(attachments = message.attachments - drawn.toSet() - cards.toSet()), words)) {
                     BasicText(line, style = style(ink, 15, FontWeight.SemiBold))
                 }
                 if (message.body.isNotEmpty()) BasicText(linked(message.body), style = style(ink, 15))
