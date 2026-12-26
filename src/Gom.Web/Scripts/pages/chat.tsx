@@ -17,6 +17,8 @@ import { createTyping } from '../chat/typing.js';
 import { ChatAvatar, ChatList, type ListContext, type ListShown } from '../chat/chatlist.js';
 import { createViewer } from '../chat/viewer.js';
 import type { SealedFiles } from '../e2e/files.js';
+import { isAppFile } from '../appfiles.js';
+import { saveSealed } from '../chat/sealedmedia.js';
 import { isSealed, pictureSrc } from '../chat/picture.js';
 import { createReceipts } from '../chat/receipts.js';
 import { createDetails } from '../chat/details.js';
@@ -77,7 +79,7 @@ export interface ChatDeps {
   timer: { set(fn: () => void, ms: number): number; clear(id: number): void };
   /** Set while this device has no keys and the person has put the question off (E2E-23): goes back to it. */
   keysMissing?: () => void;
-  /** One-to-one chats are encrypted: no files, voice or edits are offered there (E2E-40, E2E-41). */
+  /** One-to-one chats are encrypted: what is sent there is sealed on this device, and no edit is offered yet. */
   encrypted?: boolean;
   /** The opened pictures of encrypted chats, where encryption is on. */
   files?: SealedFiles;
@@ -222,12 +224,12 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   const details = createDetails(page, {
     safety,
     myId: () => state.me?.id, members: (id) => state.people.get(id), isMuted: (c) => isMuted(c), bell: (c) => choices.bell(c), look: (c) => choices.look(c),
-    search: () => search.start(), reveal: (m) => void search.reveal(m), view: (id, attachment) => viewer.open(id, attachment, null),
+    search: () => search.start(), reveal: (m) => void search.reveal(m), view: (id, attachment) => viewer.open(id, attachment, null), appFile: (a) => choices.askAppFile(a),
     picturesChanged: (id) => viewer.changed(id), pane: (c) => infoPane.view(c), closeInfoPage: () => closeInfoPage(), back: () => backFromInfoPage(), note: (words) => { state.notice = words; },
   });
   const receipts = createReceipts(page, { held: (id) => threads.get(id), thread: (id) => threadOf(id) });
   const viewer = createViewer(page, {
-    openId: () => state.openId, myId: () => state.me?.id, thread: (id) => threadOf(id), media: (id) => details.lists(id),
+    openId: () => state.openId, myId: () => state.me?.id, thread: (id) => threadOf(id), media: (id) => details.lists(id), appFile: (a) => choices.askAppFile(a),
     loadMedia: (id, kind, older, to) => details.load(id, kind, older, to), forward: (a) => forward.start('', [a]),
     reveal: (message, conversation) => void search.reveal({ id: message, conversationId: conversation }), words: (body) => messages.words(body),
   });
@@ -486,7 +488,11 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
    * the file cards: browsers ask before letting a page download more than one file.
    */
   const saveItem = (a: Attachment) => {
-    // A sealed one is saved from what this device opened.
+    // A sealed one is saved from what this device opened; a video or file is opened first.
+    if (isSealed(a) && a.kind !== 'image') return (
+      <button class="mi" type="button" role="menuitem" data-save=""
+        onClick={() => { state.menu = null; if (isAppFile(a.name)) choices.askAppFile(a); else if (deps.files !== undefined) void saveSealed(deps.files, a); }}>{icons.download()}<span>{say.chat.save}</span></button>
+    );
     const href = isSealed(a) ? pictureSrc(deps.files, a, false) : `/api/attachments/${a.id}`;
     return typeof href !== 'string' ? null : (
       <a class="mi" role="menuitem" href={href} download={a.name} data-save=""
@@ -807,7 +813,9 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     if (deps.files === undefined) return;
     const held = new Set<string>();
     const add = (all: readonly (Attachment | undefined)[] | null | undefined) => { for (const a of all ?? []) if (a !== undefined && a.removed !== true) held.add(a.id); };
-    for (const t of threads.values()) {
+    for (const [id, t] of threads) {
+      // A chat this person is no longer in: nothing of it stays (E2E-80).
+      if (state.chats !== null && chatOf(id) === undefined) continue;
       for (const m of [...t.messages, ...t.pending]) if (m.deleted !== true) add(m.attachments);
       add(t.tray.map((i) => i.attachment));
     }

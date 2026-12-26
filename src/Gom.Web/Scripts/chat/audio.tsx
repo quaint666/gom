@@ -60,7 +60,8 @@ const playing = (on: boolean) => (e: Event) => { parts(e).card.toggleAttribute('
 
 // Where it has got to and its speed are written on the elements by the handlers above, so the markup gives only what they start at
 // (`defaultValue`, not `value`): a page drawn again leaves them.
-export const AudioCard = ({ a }: { a: Attachment }) => (
+/** `src`: what this device opened, of an encrypted chat; `ready` is told of its player. */
+export const AudioCard = ({ a, src, ready }: { a: Attachment; src?: string; ready?(el: HTMLAudioElement | null): void }) => (
   <div class="audiocard" data-audio={a.id}>
     <button class="pb" type="button" data-audio-play="" aria-label={say.chat.playSound(a.name)} onClick={toggle}>
       <span class="when-paused">{icons.play()}</span><span class="when-playing">{icons.pause()}</span></button>
@@ -70,8 +71,8 @@ export const AudioCard = ({ a }: { a: Attachment }) => (
       <small data-audio-time="">{formatSize(a.size)}</small>
     </div>
     <button class="speed" type="button" data-audio-speed="" title={say.chat.soundSpeed} onClick={faster}>1×</button>
-    <a class="ib small" href={`/api/attachments/${a.id}`} download={a.name} aria-label={say.chat.save} data-file={a.id}>{icons.download()}</a>
-    <audio preload="none" src={`/api/attachments/${a.id}?play=true`}
+    <a class="ib small" href={src ?? `/api/attachments/${a.id}`} download={a.name} aria-label={say.chat.save} data-file={a.id}>{icons.download()}</a>
+    <audio preload="none" src={src ?? `/api/attachments/${a.id}?play=true`} ref={ready}
       onLoadedMetadata={show} onTimeUpdate={show} onPlay={playing(true)} onPause={playing(false)} onEnded={playing(false)} />
   </div>
 );

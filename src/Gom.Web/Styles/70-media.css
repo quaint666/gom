@@ -26,7 +26,7 @@
 /* A video in its message: the browser's player at the video's own shape, at most as wide as pictures and not taller than most of
    the screen, with how long it is in a corner until it plays. */
 .vid { position: relative; inline-size: fit-content; max-inline-size: min(var(--media-w), 100%); margin: 0 0 4px; border-radius: 8px; overflow: hidden; background: var(--black); }
-.vid video { display: block; inline-size: min(var(--w), var(--media-w), calc(60vh * var(--r))); max-inline-size: 100%; block-size: auto; max-block-size: 60vh; }
+.vid video, .vid .pic-open img { display: block; inline-size: min(var(--w), var(--media-w), calc(60vh * var(--r))); max-inline-size: 100%; block-size: auto; max-block-size: 60vh; }
 .vid-len { position: absolute; inset-block-start: 6px; inset-inline-end: 6px; padding: 2px 6px; border-radius: 8px; background: var(--scrim); color: var(--on-btn); font-size: 13px; font-weight: 600; pointer-events: none; }
 .vid:has(video:playing) .vid-len { display: none; }   /* where :playing is known; elsewhere the length stays */
 .pic.removed.vid { inline-size: 200px; }
@@ -38,12 +38,17 @@
 /* A sealed picture on its way holds its place, at its own shape, with the words over it. */
 .pic:has(> .opening-words), .pic-open:has(> .opening-words), .vslide:has(> .opening-words) { position: relative; }
 .opening-words { position: absolute; inset: 0; display: grid; place-items: center; padding: 4px; font-size: 13px; color: var(--muted); text-align: center; pointer-events: none; }
-.pics.n1 .pic img.opening, .vimg.opening { aspect-ratio: var(--r, 1); }
+.pics.n1 .pic img.opening, .vid img.opening, .vimg.opening { aspect-ratio: var(--r, 1); }
 .tray-sealing { position: absolute; inset: 0; display: grid; place-items: center; padding: 4px; font-size: 13px; text-align: center; background: var(--border); }
 /* One picture at its own shape (--w, --r), so it has its place before it loads; without them, auto. */
 .pics.n1 .pic img { max-block-size: var(--pic-h); inline-size: min(var(--w), var(--media-w), calc(var(--pic-h) * var(--r))); max-inline-size: 100%; }
 .filecard { display: flex; align-items: center; gap: 10px; min-inline-size: 200px; padding: 8px 10px; margin-block: 2px; border-radius: 8px; background: color-mix(in srgb, var(--surface) 70%, transparent); color: var(--text); text-decoration: none; }
 .filecard:hover { background: var(--hover); }
+/* A file of an encrypted chat is opened by a button, drawn as the link is; a video there is its still picture until asked for. */
+button.filecard { inline-size: 100%; border: 0; font: inherit; text-align: start; cursor: pointer; }
+.vid .pic-open { position: relative; cursor: pointer; }
+.vslide-media { display: contents; }
+.vslide-media .pic-open { position: relative; display: grid; place-items: center; cursor: pointer; }
 /* A sound file (chat/audio.tsx): play or pause, how far it has played, and a save button; in your own colour, on your own messages. */
 .audiocard { display: flex; align-items: center; gap: 10px; min-inline-size: 240px; max-inline-size: 320px; padding: 6px 4px 6px 6px; margin-block: 2px; }
 .audiocard .pb { display: grid; place-items: center; flex: none; inline-size: 40px; block-size: 40px; padding: 0; border: 0; border-radius: 50%; background: var(--btn); color: var(--on-btn); cursor: pointer; }
