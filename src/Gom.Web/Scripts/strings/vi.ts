@@ -446,8 +446,6 @@ export const vi = {
     reloadRow: 'Tải lại Gom',
     policyRow: 'Chính sách quyền riêng tư',
     appVersion: (version: string) => `ứng dụng ${version}`,
-    /** Under an owner's row of the Android app's Settings whose part is the web's. */
-    opensInBrowser: 'Mở trong trình duyệt',
     appUpdateRow: 'Có bản ứng dụng Gom mới',
     appUpdateSummary: (version: string) => `Đã có phiên bản ${version} · mở trang tải về`,
     sourceRow: 'Mã nguồn và báo lỗi',

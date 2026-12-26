@@ -442,8 +442,6 @@ export const en: Strings = {
     reloadRow: 'Reload Gom',
     policyRow: 'Privacy policy',
     appVersion: (version: string) => `app ${version}`,
-    /** Under an owner's row of the Android app's Settings whose part is the web's. */
-    opensInBrowser: 'Opens in the browser',
     appUpdateRow: 'A newer Gom app is available',
     appUpdateSummary: (version: string) => `Version ${version} is out · opens the download page`,
     sourceRow: 'Source code and bug reports',
