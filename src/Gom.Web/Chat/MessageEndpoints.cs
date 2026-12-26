@@ -32,6 +32,10 @@ public static class MessageEndpoints
 
     // ---- what a message may contain
 
+    /// <summary>The sealed words and signature of a send or an edit; null where one is not base64 of a size it may be.</summary>
+    internal static (byte[]? Ciphertext, byte[]? Signature) SealedBytes(string? ciphertext, string? signature, UploadOptions uploads) =>
+        (Keys.KeyEndpoints.Bytes(ciphertext, 1, MaxSealedBytes(Math.Max(1, uploads.MaxPerMessage))), Keys.KeyEndpoints.Bytes(signature, SignatureBytes));
+
     /// <summary>The cleaned body, or the error code. Line breaks become \n; the ends are trimmed; control characters are refused (a half emoji never gets here: the JSON reader replaces it).</summary>
     internal static (string? Body, string? Error) Clean(string? input, int maxChars)
     {
@@ -70,15 +74,14 @@ public static class MessageEndpoints
         byte[]? ciphertext = null, signature = null;
         if (request.Sealed is { } sealedSend)
         {
-            ciphertext = Keys.KeyEndpoints.Bytes(sealedSend.Ciphertext, 1, MaxSealedBytes(Math.Max(1, uploads.Value.MaxPerMessage)));
-            signature = Keys.KeyEndpoints.Bytes(sealedSend.Signature, SignatureBytes);
+            (ciphertext, signature) = SealedBytes(sealedSend.Ciphertext, sealedSend.Signature, uploads.Value);
             if (!encryption.Value.Enabled || ciphertext is null || signature is null || !string.IsNullOrEmpty(request.Body) || request.Sticker is not null
                 || request.Mentions is { Count: > 0 })
                 return Error(StatusCodes.Status400BadRequest, "invalid_message");
         }
 
         // A sticker is the whole message: no words and no files with it.
-        if (request.Sticker is not null && (!await StickerPacks.MaySend(db, request.Sticker, me, http.User.FindFirst(GomClaims.IsOwner)?.Value == "true", ct) || !string.IsNullOrWhiteSpace(request.Body) || request.Attachments is { Count: > 0 }))
+        if (request.Sticker is not null && (!await StickerPacks.MaySend(db, request.Sticker, ct) || !string.IsNullOrWhiteSpace(request.Body) || request.Attachments is { Count: > 0 }))
             return Error(StatusCodes.Status400BadRequest, "invalid_sticker");
         // A message may be only pictures and files; then its words may be empty. Otherwise it needs words.
         var attached = request.Attachments?.Distinct().ToList() ?? [];
@@ -128,10 +131,8 @@ public static class MessageEndpoints
             Guid? device = null;
             if (ciphertext is not null)
             {
-                device = await Keys.KeyEndpoints.MyDevice(db, me, GomClaims.Session(http.User), ct);
-                if (kind != ConversationKind.Direct || await db.ChatKeys.AsNoTracking().SingleOrDefaultAsync(c => c.ConversationId == id, ct) is not { } chat
-                    || request.Sealed!.KeyNumber != chat.Number || device is not { } mine || !chat.Devices.Contains(mine) || await Keys.ChatKeyEndpoints.Stale(db, chat, ct))
-                    return Error(StatusCodes.Status409Conflict, "keys_stale");
+                device = kind == ConversationKind.Direct ? await Keys.ChatKeyEndpoints.MaySeal(db, id, me, GomClaims.Session(http.User), request.Sealed!.KeyNumber, ct) : null;
+                if (device is null) return Error(StatusCodes.Status409Conflict, "keys_stale");
             }
             else if (encryption.Value.Enabled && kind == ConversationKind.Direct) return Error(StatusCodes.Status409Conflict, "chat_encrypted");
 

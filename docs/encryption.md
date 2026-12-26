@@ -275,9 +275,15 @@ message is read by a strict reader that drops what it does not know.
 **The server could still** hold back, reorder or delete messages, or show an older edit. Signatures stop it writing or altering them.
 
 **What the server refuses in an encrypted chat (H, 2026-12-24).** A chat is encrypted from the first step of its keys. From then:
-readable words, stickers and every readable file, and every edit, of an older readable message too.
+readable words, stickers, reactions and every readable file, and every readable edit, of an older readable message too.
 A send names the key number it was sealed under; it is refused unless that is the newest, the sending device is in the keys and no
-listed device has since been removed or retired (the page then moves the keys on and sends again). Reactions stay readable for now.
+listed device has since been removed or retired (the page then moves the keys on and sends again).
+
+**Edits and reactions (server built 2026-12-26; the page still sends neither).** An edit is sealed and signed again under the newest key
+with the next revision number, which is part of what is sealed and signed; the server takes only that number, keeps only the newest,
+and refuses an edit of a message sent readable. A reaction is 44 sealed bytes, whichever emoji, with a signature; it replaces that
+person's readable one. Both are refused under old keys as a message is. A report opens with the stored revision. Someone who signed
+a message, a reaction, a key step or a handover leaves their public keys behind, retired, when their account is deleted.
 
 **Sealed files (server built 2026-12-26; no client seals one yet).** An upload says `sealed=true` and its kind, and is streamed to disk:
 no name, type, shape or length is kept, and the size may be the kind's limit plus one 16-byte tag for each 64 KiB begun. A sealed
