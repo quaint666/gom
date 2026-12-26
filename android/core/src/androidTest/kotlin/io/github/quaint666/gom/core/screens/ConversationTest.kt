@@ -83,7 +83,7 @@ class ConversationTest {
         checkNotNull(sockets.peek() ?: sockets.poll(10, TimeUnit.SECONDS)) { "no socket" }.send(event(number, message, kind))
     }
 
-    private fun said(words: String) = SemanticsMatcher("said $words") { node ->
+    private fun reads(words: String) = SemanticsMatcher("said $words") { node ->
         node.config.getOrElseNullable(SemanticsProperties.ContentDescription) { null }?.any { words in it } == true
     }
 
@@ -110,7 +110,7 @@ class ConversationTest {
 
         assertTrue(top("01/12/2026") < top("first words"))
         assertTrue(top("first words") < top("second words"))
-        screen.onNode(said("Lan. first words")).assertIsDisplayed()
+        screen.onNode(reads("Lan. first words")).assertIsDisplayed()
     }
 
     // Requirement: MSG-41
@@ -208,10 +208,10 @@ class ConversationTest {
         server.route(MESSAGES, 200, history(message(1, "mine", from = "u1", name = "Minh Tâm")))
         open(last = 1)
         screen.await("mine")
-        screen.waitUntil(10_000) { screen.onAllNodes(said("Sent")).fetchSemanticsNodes().isNotEmpty() }
+        screen.waitUntil(10_000) { screen.onAllNodes(reads("Sent")).fetchSemanticsNodes().isNotEmpty() }
 
         sockets.peek()!!.send("""{"t":"delivered","c":"c","u":"p-c","seq":1}""")
 
-        screen.waitUntil(10_000) { screen.onAllNodes(said("Delivered")).fetchSemanticsNodes().isNotEmpty() }
+        screen.waitUntil(10_000) { screen.onAllNodes(reads("Delivered")).fetchSemanticsNodes().isNotEmpty() }
     }
 }
