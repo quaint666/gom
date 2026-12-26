@@ -1,11 +1,44 @@
 # Next session: where things stand and what comes next
 
-Last checked 2026-12-26 (the encryption lines; the rest 2026-12-24). `VERSION` says 3.7.0, the newest published on GitHub. Partly built: encryption (`docs/encryption.md`, section 9;
-keys, linking by QR code, encrypted one-to-one and group text, files, edits and reactions, the safety number, search and browser notifications are on `main`, off behind
-`Encryption__Enabled`; groups' handover and rejoining and the Android app's notification words are not built). Designed and not built: threads and audio rooms
-(`docs/threads-and-rooms.md`). They go together in one later round (H, 2026-12-18). What each release brought is in
-`docs/releases.md`, and the reasons are in `docs/decisions.md`. This file is only the present: where things stand, what is next, what is limited and what nobody
+Last checked 2026-12-26 (the release being built; older parts of this file 2026-12-24). `VERSION` says 3.7.0, the newest published on GitHub.
+A large release is being built, not yet published (section 0). Designed and not built: threads and audio rooms (`docs/threads-and-rooms.md`).
+What each release brought is in `docs/releases.md`, and the reasons are in `docs/decisions.md`. This file is only the present: where things stand, what is next, what is limited and what nobody
 has seen yet. Claims are marked **[verified]** (seen in the code or real output), **[stated]** (someone said so; who is given), or **[inferred]** (reasoned, not tried).
+
+## 0. The release being built
+
+One release holds three things (H, 2026-12-26): encrypted files and groups, a native Android app, and a Linux app that carries its own
+pages. Encryption stays off in production until then; the order of the release is in `docs/operations.md`.
+
+**On `main`** **[verified: the pull requests are merged; CI ran on each]**:
+
+- Server: sealed uploads, edits and reactions, group keys, handover, restart.
+- Web: sealed files, pictures, video and voice; edits, reactions and forwarding; AVIF, HEIC and TIFF redrawn and other videos copied
+  into a clean MP4; group keys, "Cho vào", the weekly key refresh and a group's safety numbers.
+- Android, the native app (`android/native/`, under its own id, never published): sign-in and the screens before it, the phone's store,
+  the chat list with live delivery, reading, sending, replying and reacting in unencrypted chats, Settings and account; the Kotlin file
+  formats and the MLS library's group rules. The released web-view app is still the one people have.
+- Linux: the app carries its own pages, with encryption always on.
+- CI: the web in real Safari on macOS and an iPhone simulator; an upgrade and a rollback with encryption on.
+
+**Left to build:**
+
+- Web: group handover and former members (W7), rejoining and restart on the page (W8). In a one-to-one chat neither the web nor Android
+  refuses a device that joins by itself and removes the other person's device **[inferred: read, not tried]**.
+- Native app: encrypted chats, contacts, groups, media, stickers, QR and recovery-key screens, notifications with Reply, calls, sharing
+  into the app, the owner's two screens, the upgrade from the web-view app. The requirement lines for these are approved (H, 2026-12-26)
+  and join `docs/requirements.md` as each screen is built.
+- Then: the privacy text checked again, an upgrade test with sealed files, a benchmark of the old app against the native one, one
+  consistency check, and a security check that attacks the server from outside and with an account (tell H first: H clears the messages
+  and leaves some as targets).
+
+**Seen on test machines, 2026-12-26** **[verified: virtual machines]**: the Linux app upgraded from 3.7.0 keeps its sign-in, and encrypted
+messages, pictures, a video, notifications, a voice call and screen share worked; the native app's sign-in and chat list worked, and it
+came back from the background with no blank frame. **Not seen:** anything on a real phone or iPhone, Android notification Reply and
+incoming calls (they need Firebase), the Linux app's crash report when it is stopped by the system (open), a group with keys used by
+several real devices.
+
+**Watch:** the Safari job has failed from a slow or missing macOS runner, not from the code, and passed on a rerun.
 
 ## 1. Where things stand
 
@@ -95,11 +128,8 @@ shortcut per chat, `BubbleMetadata` on the message notification (`Notices.kt` al
    something); which phones were told of a chat is kept in memory, so after a restart they clear when Gom is opened; not tried on a device: a mention added by an
    edit, the app's recovery after FCM drops messages, the 5-second wait; not seen: the window-focus rule in Firefox and Safari, and the closed-at-once notification
    in Safari on an iPhone. Contacts and Settings are still built when the page is idle and fetch then (about 20 requests on opening); H has not said to change it.
-3. **The encryption session** (H, 2026-12-06): `docs/encryption.md` phases 3 to 8 at once, part of the big round above (H, 2026-12-18; its number chosen then).
-   Built so far, behind a setting: phases 3 and 4 (`docs/encryption.md`, section 9). Not built: files, groups, the native Android app,
-   the Linux app's own pages, our review, and QR codes for friend and invite links. Calls tied to chat keys are not in this release
-   (H, 2026-12-26). Library: ts-mls pinned to one exact version (section 10). Unmeasured: a real phone's camera, the app's web view,
-   Firefox 125 and Safari 17.5.
+3. **Encryption, the native app and the Linux app's own pages:** being built, section 0. Calls tied to chat keys are not in this release
+   (H, 2026-12-26). Unmeasured: a real phone's camera, the app's web view, Firefox 125 and Safari 17.5.
 4. **Going public on Play** is on hold (H, 2026-12-01). If it resumes: 12 testers for 14 days on the closed track (`docs/testers.md`),
    then the production application.
 5. **The Linux desktop app**, in this order (H, 2026-12-15), each part discussed first and shown as a diff. (a) Done: the page's side, the rules, the
