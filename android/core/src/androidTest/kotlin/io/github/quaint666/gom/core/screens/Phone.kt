@@ -1,5 +1,6 @@
 package io.github.quaint666.gom.core.screens
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.performClick
@@ -9,6 +10,8 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.quaint666.gom.core.Account
 import io.github.quaint666.gom.core.BackupCodes
@@ -52,7 +55,14 @@ fun ComposeContentTestRule.words(words: String): SemanticsNodeInteraction = onNo
 /** The field with this label. */
 fun ComposeContentTestRule.field(label: String): SemanticsNodeInteraction = onNode(hasText(label) and hasSetTextAction())
 
-/** What the field with this label holds, as it is drawn. */
+/** What the field with this label draws: a hidden password's dots, not its letters. */
+fun SemanticsNodeInteraction.drawn(): String {
+    val layouts = mutableListOf<TextLayoutResult>()
+    performSemanticsAction(SemanticsActions.GetTextLayoutResult) { check(it(layouts)) }
+    return layouts.single().layoutInput.text.text
+}
+
+/** What the field with this label holds. */
 fun SemanticsNodeInteraction.holds(): String = fetchSemanticsNode().config[SemanticsProperties.EditableText].text
 
 /** Taps the button or link that reads [words]. */

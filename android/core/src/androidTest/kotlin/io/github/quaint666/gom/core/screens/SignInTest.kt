@@ -220,11 +220,11 @@ class SignInTest {
 
         screen.field("Gom ID").assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentType, ContentType.Username))
         screen.field("Password").assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentType, ContentType.Password))
-        assertEquals("••••••", screen.field("Password").holds())
+        assertEquals("••••••", screen.field("Password").drawn())
         screen.onNodeWithContentDescription("Show password").assertIsOff().performClick().assertIsOn()
-        assertEquals("secret", screen.field("Password").holds())
+        assertEquals("secret", screen.field("Password").drawn())
         screen.onNodeWithContentDescription("Show password").performClick()
-        assertEquals("••••••", screen.field("Password").holds())
+        assertEquals("••••••", screen.field("Password").drawn())
     }
 
     // Requirement: ACC-9
