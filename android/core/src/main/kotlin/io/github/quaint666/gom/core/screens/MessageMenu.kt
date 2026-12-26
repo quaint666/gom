@@ -1,0 +1,114 @@
+package io.github.quaint666.gom.core.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import io.github.quaint666.gom.core.thread.ThreadMessage
+import io.github.quaint666.gom.shared.Colours
+
+/** What a message's menu asks for. */
+sealed interface Choose {
+    /** [emoji] in place of yours, or with null yours taken back. */
+    data class React(val emoji: String?) : Choose
+    data object Reply : Choose
+    data object Copy : Choose
+    data object Edit : Choose
+    data object Recall : Choose
+    data object Hide : Choose
+    data object Remove : Choose
+}
+
+/** What this person may do with the message, beside copying it. */
+class May(val answer: Boolean, val edit: Boolean, val remove: Boolean)
+
+private enum class Asks { CHOICES, OWN, HIDE, REMOVE }
+
+/** The menu of one message (MSG-13, 15, 38, 56, 57, 60). [reactions] are the ones the server takes. */
+@Composable
+fun MessageMenu(message: ThreadMessage, me: String, reactions: List<String>, may: May, chosen: (Choose) -> Unit, close: () -> Unit) {
+    val words = LocalWords.current
+    val said = words.chat
+    var asks by remember { mutableStateOf(Asks.CHOICES) }
+    val mine = message.senderId == me
+    Sheet(said.messageOptions, close) {
+        when (asks) {
+            Asks.CHOICES -> {
+                val yours = message.reactions.firstOrNull { reaction -> reaction.users.any { it.first == me } }?.emoji
+                Emojis(reactions, yours) { chosen(Choose.React(if (it == yours) null else it)) }
+                if (may.answer) Choice(said.reply) { chosen(Choose.Reply) }
+                if (message.body.isNotEmpty()) Choice(said.copy) { chosen(Choose.Copy) }
+                if (may.edit) Choice(said.edit) { chosen(Choose.Edit) }
+                if (mine) Choice(said.removeMessage, Colours.errText) { asks = Asks.OWN }
+                else Choice(said.deleteForMe, Colours.errText) { asks = Asks.HIDE }
+                if (may.remove) Choice(said.removeForAll, Colours.errText) { asks = Asks.REMOVE }
+                Divider()
+                Choice(words.common.close, close)
+            }
+            // Your own offers one "Remove", which then asks which of the two (MSG-38).
+            Asks.OWN -> {
+                Question(said.removeQ, said.recallAll + ": " + said.recallAllNote + ". " + said.deleteForMe + ": " + said.deleteForMeNote + ".",
+                    said.recallAll, said.deleteForMe, { chosen(Choose.Hide) }) { chosen(Choose.Recall) }
+                Choice(words.common.cancel, close)
+            }
+            Asks.HIDE -> Question(said.hideQ, null, said.deleteForMe, words.common.cancel, close) { chosen(Choose.Hide) }
+            Asks.REMOVE -> Question(said.removeQ, said.removeOtherNote, said.removeForAll, words.common.cancel, close) { chosen(Choose.Remove) }
+        }
+    }
+}
+
+@Composable
+private fun Emojis(reactions: List<String>, yours: String?, choose: (String) -> Unit) {
+    val words = LocalWords.current
+    val look = LocalLook.current
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+        for (emoji in reactions) {
+            val label = words.chat.reactWith(emoji)
+            Box(
+                Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).clip(CircleShape)
+                    .background(if (emoji == yours) look.colour(look.pair.tint) else Color.Transparent)
+                    .selectable(selected = emoji == yours, role = Role.Button) { choose(emoji) }.semantics { contentDescription = label },
+                contentAlignment = Alignment.Center,
+            ) { BasicText(emoji, style = style(look.pair.text, 26)) }
+        }
+    }
+}
+
+/** Who chose what on a message; your own row takes yours back (MSG-33). */
+@Composable
+fun Reactors(message: ThreadMessage, me: String, remove: () -> Unit, close: () -> Unit) {
+    val words = LocalWords.current
+    Sheet(words.chat.react, close) {
+        for (reaction in message.reactions) {
+            BasicText("${reaction.emoji} ${reaction.users.size}", Modifier.padding(8.dp).semantics { heading() },
+                style = style(LocalLook.current.pair.text, 18))
+            for ((id, name) in reaction.users) {
+                if (id == me) Choice("${words.common.you} · ${words.chat.tapToRemove}", remove)
+                else BasicText(name, Modifier.padding(8.dp), style = style(LocalLook.current.pair.text, 16))
+            }
+        }
+        Divider()
+        Choice(words.common.close, close)
+    }
+}
