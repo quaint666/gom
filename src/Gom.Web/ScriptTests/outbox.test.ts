@@ -37,6 +37,24 @@ describe('unsent messages when a step goes wrong', () => {
     expect(stored(h)).toEqual([]);
   });
 
+  it('DLV-9: one with sealed files keeps their keys across a reload, and is sent only as sealed', async () => {
+    const sealed = { id: 'f1', k: 'k', sha: 's', n: 3, kind: 'file' as const, name: 'a.pdf' };
+    const attachment = { id: 'f1', kind: 'file' as const, name: 'a.pdf', size: 3, width: null, height: null, sealed };
+    const first = open(root, { outbox: [{ ...item('old-1', 'tệp đây'), attachments: [attachment] }], api: { sendFiles: down(), send: down() } });
+    await flush();
+    expect(first.outbox.items[0]!.attachments![0]).toMatchObject({ sealed });
+
+    const sendFiles = vi.fn(async (_c: string, clientId: string, body: string) => ok(mine(body, clientId)));
+    const send = vi.fn(async () => fail('network', 0));
+    const again = document.createElement('div');
+    document.body.append(again);
+    const second = open(again, { outbox: first.outbox.items, api: { sendFiles, send } });
+    await flush();
+    expect(sendFiles).toHaveBeenCalledWith(C1, 'old-1', 'tệp đây', [sealed], undefined);
+    expect(send).not.toHaveBeenCalled();
+    expect(second.outbox.items).toEqual([]);
+  });
+
   it('DLV-9: a second tab adds its message beside the first tab\'s, not in its place', async () => {
     const h = open(root, { api: { send: down() } });
     await flush();

@@ -166,6 +166,8 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
         Assert.Equal(30, l.GetProperty("keepEndedDays").GetInt32());
         Assert.Equal(400, l.GetProperty("deviceDays").GetInt32());
         Assert.Equal(365, l.GetProperty("signInCountDays").GetInt32());
+        Assert.Equal(5, l.GetProperty("reportBefore").GetInt32());
+        Assert.Equal(180, l.GetProperty("reportKeepDays").GetInt32());
     }
 
     /// <summary>The privacy policy names who runs this Gom: from the configuration only (the repository is public), escaped.</summary>
@@ -310,7 +312,8 @@ public class PageTests(WebApplicationFactory<Program> factory) : IClassFixture<W
         Assert.Contains("script-src 'self'", csp);
         Assert.Contains("frame-ancestors 'none'", csp);
         Assert.Contains("base-uri 'none'", csp);
-        Assert.Contains("media-src 'self';", csp);   // videos play from this site only, never from a blob or another site
+        Assert.Contains("img-src 'self' data: blob:;", csp);
+        Assert.Contains("media-src 'self' blob:;", csp);   // videos play from this site, or from what the page itself opened (blob:), never another site
         Assert.DoesNotContain("unsafe", csp);
         Assert.Equal("nosniff", response.Headers.GetValues("X-Content-Type-Options").Single());
         Assert.Equal("no-referrer", response.Headers.GetValues("Referrer-Policy").Single());

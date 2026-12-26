@@ -8,7 +8,8 @@ import type { Bytes } from '../keys/crypto.js';
 
 /** What travels readably beside the sealed words; all of it is signed. `replyTo` is '' for a message that answers none. */
 export interface Header { chat: string; sender: string; clientId: string; replyTo: string; keyNumber: number; revision: number }
-export type Content = { text: string } | { sticker: string };
+/** `box`: the sealed list of the message's files (box.ts). */
+export type Content = { text: string; box?: string } | { sticker: string };
 export interface Envelope { ciphertext: Bytes; signature: Bytes }
 
 const NONCE = 12;
@@ -30,7 +31,7 @@ export function framed(...parts: (string | Uint8Array)[]): Bytes {
   return whole;
 }
 
-const bound = (h: Header): Bytes => framed(h.chat, h.sender, h.clientId, h.replyTo, String(h.keyNumber), String(h.revision));
+export const bound = (h: Header): Bytes => framed(h.chat, h.sender, h.clientId, h.replyTo, String(h.keyNumber), String(h.revision));
 const signed = (h: Header, ciphertext: Uint8Array): Bytes => framed('gom/signature/v1', 'message', bound(h), ciphertext);
 
 export async function messageKey(contentKey: Bytes, sender: string, clientId: string): Promise<Bytes> {
@@ -53,9 +54,12 @@ export async function sealMessage(contentKey: Bytes, header: Header, content: Co
 
 /** A decrypted message is another person's input: only what Gom knows is read from it, and anything else is dropped (E2E-5). */
 function read(plain: string): Content | null {
-  const value = JSON.parse(plain) as { v?: unknown; text?: unknown; sticker?: unknown } | null;
+  const value = JSON.parse(plain) as { v?: unknown; text?: unknown; sticker?: unknown; box?: unknown } | null;
   if (value === null || value.v !== 1) return null;
-  if (typeof value.text === 'string') return value.text.length <= MAX_TEXT && value.sticker === undefined ? { text: value.text } : null;
+  if (typeof value.text === 'string') {
+    if (value.text.length > MAX_TEXT || value.sticker !== undefined) return null;
+    return { text: value.text, ...(typeof value.box === 'string' ? { box: value.box } : {}) };
+  }
   return typeof value.sticker === 'string' && value.sticker.length <= 64 ? { sticker: value.sticker } : null;
 }
 

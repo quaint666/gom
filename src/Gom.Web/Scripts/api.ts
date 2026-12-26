@@ -3,6 +3,7 @@ import type { DeviceSubscription } from './push.js';
 import { isRecoveryKeyAsWritten } from './keys/recovery.js';
 import { limits } from './limits.js';
 import { language, say, type Language } from './say.js';
+import type { FileRef } from './e2e/box.js';
 /** The error codes the server sends, each once. A code missing here would reach the page as 'unknown' and lose its own words. */
 const SERVER_CODE_LIST = [
   'invalid_credentials', 'too_many_attempts', 'invalid_link', 'id_taken', 'invalid_gom_id', 'password_too_short',
@@ -18,7 +19,7 @@ const SERVER_CODE_LIST = [
   'invalid_note', 'sign_up_closed', 'sign_up_full', 'pending_approval', 'not_a_request', 'invalid_language', 'invalid_palette', 'invalid_pattern',
   'update_required', 'invalid_contact', 'contact_full', 'pack_full', 'too_many_packs',
   'cannot_take_calls', 'in_call', 'call_waiting', 'too_many_calls', 'call_ended', 'call_answered', 'not_in_call', 'invalid_call', 'invalid_sdp', 'no_video', 'screen_taken', 'no_screen',
-  'unsupported_version', 'code_required', 'invalid_code', 'two_step_on', 'two_step_off', 'two_step_required', 'invalid_key_data', 'keys_exist', 'no_keys', 'keys_changed', 'keys_behind', 'device_removed', 'backup_changed', 'link_gone', 'keys_stale', 'chat_encrypted', 'step_taken', 'server',
+  'unsupported_version', 'code_required', 'invalid_code', 'two_step_on', 'two_step_off', 'two_step_required', 'invalid_key_data', 'keys_exist', 'no_keys', 'keys_changed', 'keys_behind', 'device_removed', 'backup_changed', 'link_gone', 'keys_stale', 'chat_encrypted', 'step_taken', 'revision_taken', 'server',
 ] as const;
 
 /** A server's code, or what the page says when there is none: no session, refused, no network, a server fault, anything else. */
@@ -120,7 +121,11 @@ export interface Reply { id: string; sender: Sender | null; snippet: string | nu
 /** An encrypted message as it was sent; the bytes in base64. `device` sent and signed it. */
 export interface Sealed { keyNumber: number; device: string; ciphertext: string; signature: string;
   /** The message it answers, which the signature covers (also where the quote itself is not given). */
-  replyTo?: string | null }
+  replyTo?: string | null;
+  /** How many times it was edited; the signature covers it. */
+  revision?: number }
+/** One person's reaction in an encrypted chat: which emoji is sealed and signed on their device. */
+export interface SealedReaction { user: Sender; keyNumber: number; device: string; sealed: string; signature: string }
 /** A chat's keys as the server holds them (docs/encryption.md §4); the bytes in base64. */
 export interface ServerChatKeys {
   suite: number | null; number: number; groupInfo: string | null;
@@ -134,6 +139,8 @@ export interface ServerChatKeys {
  */
 /** `durationMs`: how long a video plays. A video's `/thumb` is its still picture, when its sender's browser made one. */
 export interface Attachment { id: string; kind: 'image' | 'video' | 'file'; name: string; size: number; width: number | null; height: number | null; removed?: boolean; animated?: boolean; durationMs?: number | null; audio?: boolean }
+/** A file as the page holds it. `sealed` is never the server's: what opens a file of an encrypted chat (e2e/box.ts), kept with a message still waiting to be sent. */
+export interface HeldAttachment extends Attachment { sealed?: FileRef }
 /** A picture, video or file of a conversation, with the message it came in: who sent it and its words (the viewer shows them under the picture). */
 export interface MediaItem { attachment: Attachment; messageId: string; seq: number; createdAt: string; sender: Sender; body: string }
 /**
@@ -165,7 +172,9 @@ export interface ChatMessage { id: string; seq: number; conversationId: string; 
   /** The members it names (ids), and whether it says "@all"; the words carry "@" and each one's name. Absent: none. */
   mentions?: string[] | null; mentionsAll?: boolean;
   /** Encrypted: then `body` is empty. */
-  sealed?: Sealed | null }
+  sealed?: Sealed | null;
+  /** The reactions of an encrypted chat, one for each person who reacted; `reactions` holds only readable ones. */
+  sealedReactions?: SealedReaction[] | null }
 /** One step of a conversation's stream, as the server sends it (live or in a sync page). */
 export interface ChatEvent { seq: number; kind: 'created' | 'deleted' | 'updated'; message: ChatMessage }
 /** `attachment` is what the last message carries (its first one), so the list can say "Hình ảnh" when there are no words. */
@@ -257,7 +266,7 @@ export interface Api {
   /** What the person's devices keep about others' keys, each row sealed under the backup key (E2E-60). */
   keptPins(): Promise<Result<{ pins: { about: string; sealed: string }[] }>>;
   keepPin(about: string, body: { accountKey: string; sealed: string }): Promise<Result<void>>;
-  sendSealed(conversation: string, clientId: string, sealed: { keyNumber: number; ciphertext: string; signature: string }, replyTo?: string): Promise<Result<ChatMessage>>;
+  sendSealed(conversation: string, clientId: string, sealed: { keyNumber: number; ciphertext: string; signature: string }, replyTo?: string, attachments?: string[]): Promise<Result<ChatMessage>>;
   /** For the session that asked: the sealed keys, once; null while there are none. */
   takeLink(id: string): Promise<Result<{ sealed: string | null }>>;
   /** For the device that scanned: what the one asking is called. */
@@ -407,6 +416,8 @@ export interface Api {
   /** The background behind the person's messages, for every device. */
   setPattern(pattern: string): Promise<Result<void>>;
   send(conversation: string, clientId: string, body: string, replyTo?: string, attachments?: string[], mentions?: string[], noMentions?: boolean): Promise<Result<ChatMessage>>;
+  /** Sends a message whose files were sealed on this device; e2e.js seals their keys into it. Refused without it: never sent readable. */
+  sendFiles(conversation: string, clientId: string, body: string, files: FileRef[], replyTo?: string): Promise<Result<ChatMessage>>;
   /** Sends one sticker, the whole message (no words, no files). */
   sendSticker(conversation: string, clientId: string, sticker: string, replyTo?: string): Promise<Result<ChatMessage>>;
   /** The pictures ("image") or files ("file") of a conversation, newest first; `before` is the seq of the last item of the page you have. */
@@ -625,7 +636,7 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     replaceKeys: (body) => call('POST', '/api/keys/replace', body),
     keptPins: () => call('GET', '/api/keys/pins'),
     keepPin: (about, body) => call('PUT', `/api/keys/pins/${enc(about)}`, body),
-    sendSealed: (conversation, clientId, sealed, replyTo) => call('POST', `/api/conversations/${enc(conversation)}/messages`, { clientId, sealed, replyTo }),
+    sendSealed: (conversation, clientId, sealed, replyTo, attachments) => call('POST', `/api/conversations/${enc(conversation)}/messages`, { clientId, sealed, replyTo, attachments }),
     takeLink: (id) => call('GET', `/api/keys/link/${enc(id)}`),
     linkDevice: (id) => call('GET', `/api/keys/link/${enc(id)}/device`),
     answerLink: (id, sealed) => call('PUT', `/api/keys/link/${enc(id)}`, { sealed }),
@@ -719,6 +730,7 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
       return call('GET', `/api/conversations/${enc(conversation)}/messages${query === '' ? '' : `?${query}`}`);
     },
     send: (conversation, clientId, body, replyTo, attachments, mentions, noMentions) => call('POST', `/api/conversations/${enc(conversation)}/messages`, { clientId, body, replyTo, ...(attachments && attachments.length > 0 ? { attachments } : {}), ...(mentions && mentions.length > 0 ? { mentions } : {}), ...(noMentions ? { noMentions } : {}) }),
+    sendFiles: async () => ({ ok: false, status: 409, error: 'chat_encrypted' }),
     sendSticker: (conversation, clientId, sticker, replyTo) => call('POST', `/api/conversations/${enc(conversation)}/messages`, { clientId, sticker, replyTo }),
     createGroup: (title, members) => call('POST', '/api/conversations/group', { title, members }),
     groupMembers: (conversation) => call('GET', `/api/conversations/${enc(conversation)}/members`),
