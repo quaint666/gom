@@ -67,8 +67,11 @@ class ChatThread(val chat: String, private val store: ThreadStore, private val a
         }
     }
 
-    /** One step further back (MSG-45): from the server, or with no connection from what the phone holds. */
-    fun older() {
+    /**
+     * One step further back (MSG-45): from the server, or with no connection from what the phone holds. With [to], everything
+     * back to that message in one step (MSG-29).
+     */
+    fun older(to: String? = null) {
         val before = synchronized(this) {
             val oldest = state.messages?.firstOrNull()?.seq ?: return
             if (state.loadingOlder || !state.hasOlder) return
@@ -76,7 +79,7 @@ class ChatThread(val chat: String, private val store: ThreadStore, private val a
             oldest
         }
         val asOf = store.cursor(chat)
-        val answer = ask("/api/conversations/${safe(chat)}/messages?before=$before")
+        val answer = ask("/api/conversations/${safe(chat)}/messages?before=$before" + (to?.let { "&to=${safe(it)}" } ?: ""))
         synchronized(this) {
             val page = take(answer, asOf, before)
             if (page != null) {

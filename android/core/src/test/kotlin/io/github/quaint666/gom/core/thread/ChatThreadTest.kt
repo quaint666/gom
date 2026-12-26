@@ -20,6 +20,7 @@ class ChatThreadTest {
         override fun cursor(chat: String) = at ?: 0
         override fun begin(chat: String, at: Long) { this.at = this.at ?: at }
         override fun apply(chat: String, events: List<JSONObject>) {}
+        override fun sent(chat: String, message: JSONObject) {}
         override fun page(chat: String, messages: List<JSONObject>, asOf: Long, before: Long?, hasMore: Boolean) {
             for (message in messages) held[message.getLong("seq")] = message
         }

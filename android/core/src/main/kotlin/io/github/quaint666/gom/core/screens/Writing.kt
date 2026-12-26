@@ -1,0 +1,79 @@
+package io.github.quaint666.gom.core.screens
+
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.setValue
+import io.github.quaint666.gom.core.thread.Quote
+import io.github.quaint666.gom.core.thread.ThreadMessage
+
+/**
+ * What is being written in one chat: the words, the message they answer, or the one of yours being changed, whose words took the
+ * field's place for a while (`chat/composer.tsx`).
+ */
+@Stable
+class Writing(text: String = "", reply: Quote? = null, editing: String? = null, private var stash: String = "") {
+    val draft = TextFieldState(text)
+    var reply by mutableStateOf(reply)
+        private set
+    var editing by mutableStateOf(editing)
+        private set
+
+    /** The next message answers [message]; [chars] is how much of it the quote carries. */
+    fun answer(message: ThreadMessage, chars: Int) {
+        cancelEdit()
+        val body = message.body
+        val cut = if (chars > 0 && body.length > chars) body.substring(0, if (body[chars - 1].isHighSurrogate()) chars - 1 else chars) else body
+        reply = Quote(message.id, message.senderId, message.senderName, cut, message.sticker != null, message.attachments.firstOrNull()?.kind)
+    }
+
+    /** Puts [message]'s words in the field, to change them (MSG-11). */
+    fun edit(message: ThreadMessage) {
+        if (editing == null) stash = draft.text.toString()
+        editing = message.id
+        reply = null
+        draft.setTextAndPlaceCursorAtEnd(message.body)
+    }
+
+    private fun cancelEdit() {
+        if (editing == null) return
+        editing = null
+        draft.setTextAndPlaceCursorAtEnd(stash)
+    }
+
+    /** Lets go of the change or the answer: a change's words go with it, an answer's stay. */
+    fun cancel() {
+        if (editing != null) cancelEdit() else reply = null
+    }
+
+    /** The words have gone, with what they answered. */
+    fun sent() {
+        draft.setTextAndPlaceCursorAtEnd("")
+        reply = null
+    }
+
+    /** [message] was taken back: there is nothing left to answer or change. */
+    fun gone(message: String) {
+        if (editing == message) cancelEdit()
+        if (reply?.id == message) reply = null
+    }
+
+    private fun saved(chat: String): ArrayList<String?> = arrayListOf(chat, draft.text.toString(), editing, stash, reply?.id,
+        reply?.senderId, reply?.senderName, reply?.snippet, reply?.attachment, reply?.sticker?.toString())
+
+    companion object {
+        /** Every chat's, kept while the app is, also when Android ends it (MSG-67). */
+        val SAVER: Saver<MutableMap<String, Writing>, ArrayList<ArrayList<String?>>> = Saver(
+            save = { all -> ArrayList(all.map { (chat, writing) -> writing.saved(chat) }) },
+            restore = { saved ->
+                saved.associateTo(mutableMapOf()) { of ->
+                    val reply = of[4]?.let { Quote(it, of[5], of[6], of[7], of[9].toBoolean(), of[8]) }
+                    of[0].orEmpty() to Writing(of[1].orEmpty(), reply, of[2], of[3].orEmpty())
+                }
+            },
+        )
+    }
+}

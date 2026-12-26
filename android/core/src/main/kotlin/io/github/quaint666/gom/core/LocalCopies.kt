@@ -42,6 +42,22 @@ interface ChatStore : Copies {
     fun forget(chat: String)
 }
 
+/** The messages written and not yet taken by the server (MSG-9). */
+interface OutboxStore {
+    /** What is waiting, in the order written: the conversation and what was kept of the message. */
+    fun outbox(): List<Pair<String, JSONObject>>
+
+    fun hold(chat: String, clientId: String, item: JSONObject)
+
+    /** Writes how a waiting one now stands; one that has gone is not brought back. */
+    fun note(clientId: String, item: JSONObject)
+
+    fun drop(clientId: String)
+}
+
+/** Everything the phone keeps of the chats. */
+interface PhoneStore : ThreadStore, OutboxStore
+
 /** The copies an open conversation reads and keeps. */
 interface ThreadStore : ChatStore {
     /** The number of the last event taken of [chat]: a catch-up asks for what comes after it. */
@@ -55,6 +71,9 @@ interface ThreadStore : ChatStore {
      * [hasMore] still older than them. What is held in the page's reach and is not in it has been taken away.
      */
     fun page(chat: String, messages: List<JSONObject>, asOf: Long, before: Long?, hasMore: Boolean)
+
+    /** A message of yours as the server answered its sending. It does not move the chat's number: the stream does that. */
+    fun sent(chat: String, message: JSONObject)
 
     /** [chat]'s messages from number [from] on, oldest first. */
     fun messages(chat: String, from: Long = 0): List<JSONObject>
@@ -70,7 +89,7 @@ interface ThreadStore : ChatStore {
  * Blocks: never on the main thread.
  */
 class LocalCopies(context: Context, name: String = "chats.db", private val now: () -> Long = System::currentTimeMillis) :
-    SQLiteOpenHelper(context, context.noBackupFilesDir.resolve(name).path, null, 2), ThreadStore {
+    SQLiteOpenHelper(context, context.noBackupFilesDir.resolve(name).path, null, 3), PhoneStore {
 
     override fun onConfigure(db: SQLiteDatabase) {
         // No second file that keeps old pages.
@@ -85,9 +104,15 @@ class LocalCopies(context: Context, name: String = "chats.db", private val now: 
             "expires INTEGER, json TEXT NOT NULL, PRIMARY KEY (chat, id))")
         db.execSQL("CREATE TABLE cursors (chat TEXT PRIMARY KEY, seq INTEGER NOT NULL)")
         createHome(db)
+        createOutbox(db)
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = createHome(db)
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) createHome(db)
+        if (oldVersion < 3) createOutbox(db)
+    }
+
+    private fun createOutbox(db: SQLiteDatabase) = db.execSQL("CREATE TABLE outbox (client TEXT PRIMARY KEY, chat TEXT NOT NULL, json TEXT NOT NULL)")
 
     /** What the first screen shows: who is signed in, and their list of chats. */
     private fun createHome(db: SQLiteDatabase) = db.execSQL("CREATE TABLE home (name TEXT PRIMARY KEY, json TEXT NOT NULL)")
@@ -117,7 +142,7 @@ class LocalCopies(context: Context, name: String = "chats.db", private val now: 
         .use { if (it.moveToFirst()) it.getString(0) else null }
 
     private fun empty(db: SQLiteDatabase) {
-        for (table in listOf("owner", "messages", "cursors", "home")) db.delete(table, null, null)
+        for (table in listOf("owner", "messages", "cursors", "home", "outbox")) db.delete(table, null, null)
     }
 
     /**
@@ -209,6 +234,24 @@ class LocalCopies(context: Context, name: String = "chats.db", private val now: 
     override fun forget(chat: String) = write { db ->
         db.delete("messages", "chat = ?", arrayOf(chat))
         db.delete("cursors", "chat = ?", arrayOf(chat))
+        db.delete("outbox", "chat = ?", arrayOf(chat))
+    }
+
+    override fun sent(chat: String, message: JSONObject) = write { db -> keep(db, chat, message, message.number("seq") ?: 0, deleted = false) }
+
+    override fun outbox(): List<Pair<String, JSONObject>> = readableDatabase.rawQuery("SELECT chat, json FROM outbox ORDER BY rowid", null)
+        .use { rows -> buildList { while (rows.moveToNext()) add(rows.getString(0) to JSONObject(rows.getString(1))) } }
+
+    override fun hold(chat: String, clientId: String, item: JSONObject) = write { db ->
+        db.execSQL("INSERT OR IGNORE INTO outbox (client, chat, json) VALUES (?, ?, ?)", arrayOf(clientId, chat, item.toString()))
+    }
+
+    override fun note(clientId: String, item: JSONObject) = write { db ->
+        db.execSQL("UPDATE outbox SET json = ? WHERE client = ?", arrayOf(item.toString(), clientId))
+    }
+
+    override fun drop(clientId: String) = write { db ->
+        db.delete("outbox", "client = ?", arrayOf(clientId))
     }
 
     /** Removes what has run out; done on every read, and by whoever keeps time while a chat is shown. */

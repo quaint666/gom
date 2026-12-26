@@ -1,6 +1,33 @@
 package io.github.quaint666.gom.core.screens
 
 import androidx.compose.foundation.background
+import kotlin.math.roundToInt
+import kotlin.math.abs
+import io.github.quaint666.gom.core.thread.links
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.ViewConfiguration
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,6 +56,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.quaint666.gom.core.Pictures
 import io.github.quaint666.gom.core.thread.Quote
+import io.github.quaint666.gom.core.thread.SendState
 import io.github.quaint666.gom.core.thread.ThreadMessage
 import io.github.quaint666.gom.core.thread.ThreadRow
 import io.github.quaint666.gom.core.thread.clock
@@ -45,7 +73,48 @@ enum class Tick { SENT, DELIVERED }
 
 /** What the rows need beside their own message. */
 class RowsContext(val me: String, val group: Boolean, val zone: ZoneId, val pictures: Pictures, val avatarOf: (String) -> String?,
-    val tick: (ThreadMessage) -> Tick?)
+    val tick: (ThreadMessage) -> Tick?, val retry: (String) -> Unit, val discard: (String) -> Unit, val why: (String) -> String,
+    val asks: MessageAsks)
+
+/** What a message on screen can ask of the conversation; [answerable] where messages can be answered here. */
+class MessageAsks(val answerable: Boolean, val menu: (ThreadMessage) -> Unit, val reply: (ThreadMessage) -> Unit,
+    val heart: (ThreadMessage) -> Unit, val quote: (String) -> Unit, val reactors: (ThreadMessage) -> Unit)
+
+/** How long a finger is held for a message's menu (MSG-56), and how far a drag goes before it answers (MSG-31). */
+private const val HOLD_MS = 450L
+private val SWIPE = 60.dp
+private val REPLY_ARROW = arrayOf("M10 8L5 12l5 4", "M5 12h9a5 5 0 0 1 5 5v2")
+
+/**
+ * A finger held opens the message's menu, a double tap adds a heart, and a drag towards the middle of the screen answers it
+ * (MSG-31, 56). A link, a quote and a button take their own taps.
+ */
+@Composable
+private fun Modifier.gestures(message: ThreadMessage, mine: Boolean, asks: MessageAsks): Modifier {
+    val now by rememberUpdatedState(message)
+    val does by rememberUpdatedState(asks)
+    var dragged by remember { mutableFloatStateOf(0f) }
+    val far = with(LocalDensity.current) { SWIPE.toPx() }
+    // The bubble moves inside what is listened to: moving that too would take the finger's travel away from it.
+    return pointerInput(message.key) {
+            detectTapGestures(onDoubleTap = { does.heart(now) }, onLongPress = { does.menu(now) })
+        }
+        .pointerInput(message.key) {
+            if (!does.answerable) return@pointerInput
+            detectHorizontalDragGestures(
+                onDragEnd = {
+                    if (abs(dragged) >= far) does.reply(now)
+                    dragged = 0f
+                },
+                onDragCancel = { dragged = 0f },
+            ) { change, amount ->
+                // Your own goes left, someone else's right, and no further than a little past where it counts.
+                dragged = if (mine) (dragged + amount).coerceIn(-far * 1.3f, 0f) else (dragged + amount).coerceIn(0f, far * 1.3f)
+                change.consume()
+            }
+        }
+        .offset { IntOffset(dragged.roundToInt(), 0) }
+}
 
 private val CHECK = arrayOf("M5 12.5l4.5 4.5L19 7.5")
 private val CHECKS = arrayOf("M2 12.5l4.5 4.5L16 7.5", "M12.5 16.5l.5.5 9.5-9.5")
@@ -135,8 +204,16 @@ private fun Said(row: ThreadRow.Said, context: RowsContext) {
     val others = context.group && !row.mine
     val tick = context.tick(message)
     val spoken = spoken(row, context, words, tick)
+    // Only a message that has arrived and is still there has a menu.
+    val live = message.state == null && !message.deleted
+    val options = words.chat.messageOptions
+    val device = LocalViewConfiguration.current
+    val held = remember(device) { object : ViewConfiguration by device { override val longPressTimeoutMillis = HOLD_MS } }
     BoxWithConstraints(
-        Modifier.fillMaxWidth().padding(top = if (row.first) 8.dp else 0.dp).semantics(mergeDescendants = true) { contentDescription = spoken },
+        Modifier.fillMaxWidth().padding(top = if (row.first) 8.dp else 0.dp).semantics(mergeDescendants = true) {
+            contentDescription = spoken
+            if (live) onLongClick(options) { context.asks.menu(message); true }
+        },
     ) {
         val most = minOf(maxWidth * 0.78f, 560.dp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, if (row.mine) Alignment.End else Alignment.Start),
@@ -145,8 +222,11 @@ private fun Said(row: ThreadRow.Said, context: RowsContext) {
                 if (row.last) Avatar(message.senderName, context.avatarOf(message.senderId), context.pictures, 32.dp) else Spacer(Modifier.width(32.dp))
             }
             Column(Modifier.widthIn(max = most), horizontalAlignment = if (row.mine) Alignment.End else Alignment.Start) {
-                Bubble(row, context, tick)
-                if (message.reactions.isNotEmpty()) Reactions(message)
+                CompositionLocalProvider(LocalViewConfiguration provides held) {
+                    Box(if (live) Modifier.gestures(message, row.mine, context.asks) else Modifier) { Bubble(row, context, tick) }
+                }
+                if (message.reactions.isNotEmpty()) Reactions(message, context)
+                Waiting(message, context)
             }
         }
     }
@@ -175,9 +255,9 @@ private fun Bubble(row: ThreadRow.Said, context: RowsContext, tick: Tick?) {
             message.deleted -> BasicText(goneLine(row, context.group, words), style = style(ink, 15).copy(fontStyle = FontStyle.Italic))
             message.sealed -> BasicText(words.chat.cannotOpen, style = style(ink, 15).copy(fontStyle = FontStyle.Italic))
             else -> {
-                message.reply?.let { QuoteBox(it, row.mine, context.me) }
+                message.reply?.let { QuoteBox(it, row.mine, context.me, context.asks.quote) }
                 for (line in carried(message, words)) BasicText(line, style = style(ink, 15, FontWeight.SemiBold))
-                if (message.body.isNotEmpty()) BasicText(message.body, style = style(ink, 15))
+                if (message.body.isNotEmpty()) BasicText(linked(message.body), style = style(ink, 15))
             }
         }
         val edited = message.editedAt != null && !message.deleted
@@ -195,13 +275,15 @@ private fun Bubble(row: ThreadRow.Said, context: RowsContext, tick: Tick?) {
 }
 
 @Composable
-private fun QuoteBox(quote: Quote, mine: Boolean, me: String) {
+private fun QuoteBox(quote: Quote, mine: Boolean, me: String, go: (String) -> Unit) {
     val words = LocalWords.current
     val look = LocalLook.current
     val ink = if (mine) Colours.onBtn else look.pair.text
     val faint = if (mine) Colours.glass else look.pair.muted
     val fill = look.colour(if (mine) Colours.shadeSoft else look.pair.tint)
-    Column(Modifier.clip(RoundedCornerShape(8.dp)).background(fill).fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp)) {
+    val there = quote.senderId != null && quote.snippet != null
+    val goes = if (there) Modifier.clickable(onClickLabel = words.chat.goToMessage, role = Role.Button) { go(quote.id) } else Modifier
+    Column(Modifier.clip(RoundedCornerShape(8.dp)).background(fill).fillMaxWidth().then(goes).padding(horizontal = 10.dp, vertical = 4.dp)) {
         // With no sender or words the quoted message is not there for this person (MSG-12).
         if (quote.senderId == null || quote.snippet == null) {
             BasicText(words.chat.quoteGone, style = style(faint, 13).copy(fontStyle = FontStyle.Italic))
@@ -214,17 +296,50 @@ private fun QuoteBox(quote: Quote, mine: Boolean, me: String) {
     }
 }
 
-/** How many chose each emoji, under the bubble's corner (MSG-32). */
+/** A message's words with their addresses made links, which open outside the app (MSG-19). */
+private fun linked(body: String): AnnotatedString = buildAnnotatedString {
+    append(body)
+    for (link in links(body)) {
+        addLink(LinkAnnotation.Url(link.url, TextLinkStyles(SpanStyle(textDecoration = TextDecoration.Underline))), link.start, link.end)
+    }
+}
+
+/** How many chose each emoji, under the bubble's corner, yours marked (MSG-32); a tap names them (MSG-33). */
 @Composable
-private fun Reactions(message: ThreadMessage) {
+private fun Reactions(message: ThreadMessage, context: RowsContext) {
+    val words = LocalWords.current
     val look = LocalLook.current
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         for (reaction in message.reactions) {
             val shape = RoundedCornerShape(16.dp)
-            BasicText("${reaction.emoji} ${reaction.users.size}",
-                Modifier.clip(shape).background(look.colour(look.pair.surface)).border(1.dp, look.colour(look.pair.border), shape)
-                    .padding(horizontal = 8.dp, vertical = 2.dp),
-                style = style(look.pair.text, 13))
+            val mine = reaction.users.any { it.first == context.me }
+            val names = reaction.users.joinToString(", ") { if (it.first == context.me) words.common.you else it.second }
+            Box(
+                Modifier.heightIn(min = 32.dp).widthIn(min = 44.dp).clip(shape)
+                    .background(look.colour(if (mine) look.pair.tint else look.pair.surface)).border(1.dp, look.colour(look.pair.border), shape)
+                    .clickable(role = Role.Button) { context.asks.reactors(message) }
+                    .semantics { contentDescription = "${reaction.emoji}: $names" }.padding(horizontal = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) { BasicText("${reaction.emoji} ${reaction.users.size}", style = style(look.pair.text, 13)) }
         }
+    }
+}
+
+/** Under a message that has not gone: that it waits, or why it failed, with the two ways on (MSG-7, 8). */
+@Composable
+private fun Waiting(message: ThreadMessage, context: RowsContext) {
+    val words = LocalWords.current
+    val look = LocalLook.current
+    when (message.state) {
+        SendState.QUEUED -> BasicText(if (message.error == null || message.error == "network") words.chat.willSendOnline else words.chat.willRetry,
+            style = style(look.pair.muted, 13))
+        SendState.FAILED -> Column(horizontalAlignment = Alignment.End) {
+            ErrorBox(message.error?.let(context.why) ?: words.chat.notSent)
+            Row {
+                LinkWords(words.chat.resend) { context.retry(message.clientId) }
+                LinkWords(words.chat.discard) { context.discard(message.clientId) }
+            }
+        }
+        else -> {}
     }
 }
