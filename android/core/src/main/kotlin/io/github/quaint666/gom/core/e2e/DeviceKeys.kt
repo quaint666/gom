@@ -55,6 +55,17 @@ class DeviceKeys(private val keys: PhoneKeys, private val crypto: DeviceCrypto,
         return join(identity)
     }
 
+    /** A device of this phone's for new keys, not yet kept: the setup sends it with them. */
+    fun newDevice(userId: String, accountSecret: ByteArray, backupKey: ByteArray): Identity = make(userId, accountSecret, backupKey)
+
+    /** Keeps the device the server has just taken with new keys. What was kept of other keys goes. */
+    fun keep(identity: Identity) {
+        keys.belongTo(identity.userId)
+        keys.wipe()
+        keys.belongTo(identity.userId)
+        keys.saveIdentity(identity)
+    }
+
     /** Tells the server of this device; also when its sign-in is new. A removed device wipes its keys (E2E-15). */
     fun join(identity: Identity): Answer {
         val body = JSONObject().put("accountKey", encode(crypto.publicKey(identity.accountSecret)))

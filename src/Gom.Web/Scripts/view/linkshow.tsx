@@ -2,13 +2,13 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Api, Failure } from '../api.js';
 import type { Encryption } from '../keys-gate.js';
+import { LINK_POLL_MS } from '../link/code.js';
 import type { Receiving } from '../link/receive.js';
 import { say } from '../say.js';
 import { QrCode } from './qrcode.js';
 import { ErrorBox } from './ui.js';
 
-/** How often the server is asked whether the other device has answered. */
-export const LINK_POLL_MS = 2000;
+export { LINK_POLL_MS };
 
 type State = { kind: 'loading' } | { kind: 'code'; link: Receiving } | { kind: 'expired' } | { kind: 'mismatch' };
 

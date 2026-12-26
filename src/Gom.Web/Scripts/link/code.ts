@@ -4,7 +4,9 @@
  */
 export interface LinkCode { id: string; publicKey: Uint8Array<ArrayBuffer> }
 
-const PREFIX = 'GOM LINK 1';
+export const PREFIX = 'GOM LINK 1';
+/** How often the device showing a code asks whether the other has answered. */
+export const LINK_POLL_MS = 2000;
 const FORM = new RegExp(`^${PREFIX} ([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}) ([A-Za-z0-9_-]{43})$`);
 
 export const linkCode = (id: string, publicKey: Uint8Array): string =>

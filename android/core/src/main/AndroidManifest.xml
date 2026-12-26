@@ -7,6 +7,10 @@
     <!-- Voice messages: asked for at the first recording (MED-34). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
+    <!-- Scanning a linking code: asked for only when the person presses "Scan" (E2E-117). -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+
     <application>
         <!-- Sends up the pictures chosen, also after the app is left (MED-33). Only Android may start it. -->
         <service
