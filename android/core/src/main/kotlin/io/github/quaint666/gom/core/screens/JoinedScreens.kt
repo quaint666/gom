@@ -9,6 +9,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.text.input.KeyboardType
 import io.github.quaint666.gom.core.Doors
@@ -47,7 +49,7 @@ fun SignUpScreen(gom: Gom, sent: () -> Unit, back: () -> Unit, read: (String) ->
     } else if (facts == null || terms == null) {
         Unanswered({ tries++ }, foot)
     } else {
-        Door(foot = { LinkWords(words.account.signIn, strong = true, act = back); foot() }) {
+        Door(foot = { LinkWords(words.account.signIn, Modifier.align(Alignment.CenterHorizontally), strong = true, back); foot() }) {
             Title(words.signUp.title)
             Lead(words.signUp.lead)
             ErrorBox(sending.failure?.let { words.say(it, facts.limits) })
@@ -118,7 +120,7 @@ fun WaitingScreen(
         Button(words.common.signOut, secondary = true, enabled = !sending.busy) {
             sending.send({ gom.account.signOut()?.let { Doors.Answered.Refused(it) } ?: Doors.Answered.Ok(org.json.JSONObject()) }) { gone() }
         }
-        LinkWords(words.help.link) { open("help") }
+        LinkWords(words.help.link, Modifier.align(Alignment.CenterHorizontally)) { open("help") }
     }
 }
 

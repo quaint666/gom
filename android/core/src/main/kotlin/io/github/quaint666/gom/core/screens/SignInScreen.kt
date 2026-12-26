@@ -29,10 +29,10 @@ import kotlinx.coroutines.withContext
 /**
  * Sign-in and its second step. What was typed, the step and a use of the backup code survive the phone turning and Android ending
  * the app in the background: they are the screen's saved state, which is held in memory and never written to disk (ACC-37).
- * [foot] is what stands under the form: the language choice and the links.
+ * [foot] stands under both steps, the language choice; [ways] under the first alone, the other ways in and the public pages.
  */
 @Composable
-fun SignInScreen(signIn: (gomId: String, password: String, code: String?) -> Account.SignIn, done: () -> Unit, foot: @Composable () -> Unit) {
+fun SignInScreen(signIn: (gomId: String, password: String, code: String?) -> Account.SignIn, done: () -> Unit, foot: @Composable () -> Unit, ways: @Composable () -> Unit) {
     val words = LocalWords.current
     val gomId = rememberTextFieldState()
     val password = rememberTextFieldState()
@@ -92,7 +92,7 @@ fun SignInScreen(signIn: (gomId: String, password: String, code: String?) -> Acc
         return
     }
 
-    Door(foot = { foot() }) {
+    Door(foot = { foot(); ways() }) {
         Title(words.account.signIn)
         ErrorBox(failure?.let { words.say(it) })
         IdField(gomId)

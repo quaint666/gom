@@ -2,7 +2,7 @@ package io.github.quaint666.gom.core.screens
 
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -146,6 +146,7 @@ fun GomScreens(gom: Gom, browse: (Uri) -> Unit, update: () -> Unit, link: DoorLi
                                 kept.removeState("sign-in")
                                 scope.launch { refresh() }
                             },
+                            foot = { LanguageChoice(LocalLanguage.current) { gom.kept.language = it; language = it } },
                         ) {
                             if (open) {
                                 Hint(words.account.noAccount, centred = true)
@@ -153,7 +154,7 @@ fun GomScreens(gom: Gom, browse: (Uri) -> Unit, update: () -> Unit, link: DoorLi
                             } else {
                                 Hint(words.account.invitedOnly, centred = true)
                             }
-                            foot()
+                            PublicLinks { page = it }
                         }
                     }
                 }
@@ -187,7 +188,8 @@ fun GomScreens(gom: Gom, browse: (Uri) -> Unit, update: () -> Unit, link: DoorLi
 @Composable
 private fun PublicLinks(open: (String) -> Unit) {
     val words = LocalWords.current
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+    // As the pages': a link that does not fit goes to the next line whole.
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
         LinkWords(words.help.link) { open("help") }
         LinkWords(words.account.policy) { open("privacy") }
         LinkWords(words.terms.link) { open("terms") }
