@@ -11,7 +11,6 @@ import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.edit
 import androidx.core.net.toUri
-import io.github.quaint666.gom.R
 
 /**
  * What can stop a call ringing on this phone, said once each (docs/voice-calls.md, decision 35 and section 7): Android turned
@@ -30,10 +29,15 @@ object Readiness {
         val said = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val fullScreenOff = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
             !context.getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
-        if (fullScreenOff && !said.getBoolean(FULL_SCREEN, false)) return Need.FullScreen
         val sleeps = context.getSystemService(ActivityManager::class.java).isBackgroundRestricted || Build.MANUFACTURER.equals("samsung", ignoreCase = true)
-        if (sleeps && !said.getBoolean(SLEEP, false)) return Need.Sleep
-        return null
+        return need(fullScreenOff, sleeps) { said.getBoolean(it.key, false) }
+    }
+
+    /** The first thing that stands in the way and has not been said yet. */
+    internal fun need(fullScreenOff: Boolean, sleeps: Boolean, said: (Need) -> Boolean): Need? = when {
+        fullScreenOff && !said(Need.FullScreen) -> Need.FullScreen
+        sleeps && !said(Need.Sleep) -> Need.Sleep
+        else -> null
     }
 
     enum class Need(val title: Int, val text: Int, val key: String) {

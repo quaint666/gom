@@ -7,6 +7,7 @@ name: core
 on:
   pull_request:
     paths:
+      - "android/calls/**"
       - "android/core/**"
       - "android/native/**"
       - "android/mls/**"
@@ -33,6 +34,7 @@ on:
   push:
     branches: [main]
     paths:
+      - "android/calls/**"
       - "android/core/**"
       - "android/native/**"
       - "android/mls/**"

@@ -31,14 +31,14 @@ import androidx.compose.ui.unit.dp
 
 private val SEARCH_ICON = arrayOf("M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0 -14z", "M20 20l-4-4")
 
-/** The search above the list. */
+/** The search above a list, named [label] for TalkBack. */
 @Composable
-fun SearchBox(typed: TextFieldState) {
+fun SearchBox(typed: TextFieldState, label: String = LocalWords.current.common.searchChats) {
     val words = LocalWords.current
     val look = LocalLook.current
     val shape = RoundedCornerShape(8.dp)
     BasicTextField(
-        typed, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).semantics { contentDescription = words.common.searchChats },
+        typed, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).semantics { contentDescription = label },
         textStyle = style(look.pair.text, 16), lineLimits = TextFieldLineLimits.SingleLine, cursorBrush = SolidColor(look.colour(look.pair.text)),
         decorator = TextFieldDecorator { input ->
             Row(

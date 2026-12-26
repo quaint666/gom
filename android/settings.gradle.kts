@@ -24,6 +24,8 @@ include(":shared")
 include(":net")
 // The notifications: made from a push, with Reply and "Mark as read": both apps are built on it (it needs no Node).
 include(":notices")
+// Calls: the ringing, the call screen and the protocol, moved out of the released app; both apps are built on it (no Node).
+include(":calls")
 // The native app's core (sealed sign-in, carry-over, update screen). The app does not use it yet.
 include(":core")
 // The native app as far as it is built, under its own id: never published.

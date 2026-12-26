@@ -49,7 +49,6 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import io.github.quaint666.gom.R
 import org.webrtc.VideoTrack
 
 /** The panel's own dark colours, light or dark as the phone is: it stands beside a picture. */

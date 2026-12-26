@@ -44,6 +44,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import io.github.quaint666.gom.calls.CallService
+import io.github.quaint666.gom.calls.R as CallsR
 import io.github.quaint666.gom.calls.Readiness
 import java.io.FileInputStream
 import java.io.IOException
@@ -99,7 +100,7 @@ class MainActivity : ComponentActivity() {
         dialling = null
         if (granted && call != null) call(call)
         // Refused (or refused for good, when Android no longer asks): said, as the page says it in a browser.
-        else if (call != null) android.widget.Toast.makeText(this, R.string.call_need_mic, android.widget.Toast.LENGTH_LONG).show()
+        else if (call != null) android.widget.Toast.makeText(this, CallsR.string.call_need_mic, android.widget.Toast.LENGTH_LONG).show()
     }
 
     /** The page's request for the microphone (a voice message), waiting for Android's question. */
@@ -141,7 +142,7 @@ class MainActivity : ComponentActivity() {
         offline = OfflineScreen(this, tryAgain = { reloadPage() }, hasNetwork = { hasNetwork() })
         root.addView(offline.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         setContentView(root)
-        paint(getColor(R.color.gom), getColor(R.color.page))
+        paint(getColor(CallsR.color.gom), getColor(CallsR.color.page))
 
         // The page sits between the system bars and above the keyboard; the strip under the status bar takes the page's colour.
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
@@ -422,7 +423,7 @@ class MainActivity : ComponentActivity() {
             FromPage.ShareDone -> shares.drop()
             is FromPage.Clear -> Notices.clear(this, message.conversation, message.read)
             is FromPage.Viewing -> Notices.viewing = message.conversation
-            is FromPage.Theme -> paint(message.bar ?: getColor(R.color.gom), message.page ?: getColor(R.color.page))
+            is FromPage.Theme -> paint(message.bar ?: getColor(CallsR.color.gom), message.page ?: getColor(CallsR.color.page))
             is FromPage.Call -> call(message)
         }
     }

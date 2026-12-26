@@ -60,6 +60,8 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.quaint666.gom.core.Failure
 import io.github.quaint666.gom.core.Gom
 import io.github.quaint666.gom.core.Me
+import io.github.quaint666.gom.core.calls.call
+import io.github.quaint666.gom.core.calls.offers
 import io.github.quaint666.gom.core.chats.Conversation
 import io.github.quaint666.gom.core.e2e.Readable
 import io.github.quaint666.gom.core.e2e.ReadableWords
@@ -94,7 +96,9 @@ private const val NOTE_MS = 4_000L
 fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, readableWords: ReadableWords,
     reporting: Reporting, offline: Boolean, now: Long,
     writing: Writing, back: () -> Unit, retry: (String) -> Unit, discard: (String) -> Unit, reconnect: () -> Unit,
-    sticker: (String, Quote?) -> Unit, send: (String, Quote?) -> Unit) {
+    sticker: (String, Quote?) -> Unit,
+    /** [person] opens someone's card (CON-10); [report] the report of a message (RPT-1). */
+    person: (String) -> Unit = {}, report: (ThreadMessage) -> Unit = {}, send: (String, Quote?) -> Unit) {
     val words = LocalWords.current
     val scope = rememberCoroutineScope()
     val state = open.state
@@ -140,6 +144,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
         },
         reactors = { named = it.id },
         view = { viewing = it },
+        person = person,
     )
     val panel = rememberPanel(gom, me.id, chat.id)
     // The custom sticker whose pack is open.
@@ -239,7 +244,9 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
 
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         // A press on the messages or the name puts the panel away (MED-24).
-        Box(Modifier.closing(panel)) { Header(chat, gom, back) }
+        Box(Modifier.closing(panel)) {
+            Header(chat, gom, back, person, call = { gom.calls.call(chat) }.takeIf { gom.calls.offers(chat) })
+        }
         if (offline) Offline(words.chat.offline, reconnect)
         val messages = state.messages
         Column(Modifier.padding(horizontal = 12.dp)) {
@@ -252,7 +259,8 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
                     avatarOf = { id -> if (id == chat.peerId) chat.avatar else open.avatars[id] },
                     tick = tickOf(open, chat, me.id), retry = retry, discard = discard,
                     why = { words.saySettings(Failure(it), limits) }, asks = asks, files = files, stickers = gom.stickers,
-                    pack = { panel.close(); pack = it })
+                    pack = { panel.close(); pack = it },
+                    callBack = { video: Boolean -> gom.calls.call(chat, video) }.takeIf { gom.calls.offers(chat) })
                 val pending = open.pending
                 val rows = remember(messages, pending, words, now / 60_000) {
                     threadRows(messages, pending, if (chat.announcements) "" else me.id, lastRead, unread, now, context.zone, words)
@@ -285,7 +293,9 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
         val may = May(answer = !chat.announcements, edit = editable(message),
             remove = message.senderId != me.id && chat.group && (chat.role == "leader" || (me.owner && me.twoStep)),
             // A message with one picture or file offers to save it (MED-3).
-            save = message.state == null && message.attachments.singleOrNull()?.let { it.id != null && !it.removed } == true)
+            save = message.state == null && message.attachments.singleOrNull()?.let { it.id != null && !it.removed } == true,
+            // Nothing of your own, nor of the announcements; an encrypted one needs a key this app does not hold (RPT-2).
+            report = message.senderId != me.id && !chat.announcements && message.notice == null && !message.sealed)
         MessageMenu(message, me.id, reactions, may, close = { menu = null }, chosen = { choice ->
             menu = null
             when (choice) {
@@ -300,6 +310,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
                 Choose.Recall -> ask { actions.recall(message.id) }
                 Choose.Hide -> ask { actions.hide(message.id) }
                 Choose.Remove -> ask { actions.remove(message.id) }
+                Choose.Report -> report(message)
             }
         })
     }
@@ -350,7 +361,7 @@ private fun tickOf(open: OpenThread, chat: Conversation, me: String): (ThreadMes
 }
 
 @Composable
-private fun Header(chat: Conversation, gom: Gom, back: () -> Unit) {
+private fun Header(chat: Conversation, gom: Gom, back: () -> Unit, person: (String) -> Unit, call: (() -> Unit)?) {
     val words = LocalWords.current
     val look = LocalLook.current
     Row(Modifier.fillMaxWidth().background(look.colour(look.pair.surface)).padding(4.dp), verticalAlignment = Alignment.CenterVertically,
@@ -359,11 +370,22 @@ private fun Header(chat: Conversation, gom: Gom, back: () -> Unit) {
             Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = back).semantics { contentDescription = words.common.back },
             contentAlignment = Alignment.Center,
         ) { Icon(look.colour(look.pair.text), BACK) }
-        Avatar(chat, gom.pictures, 36.dp, square = chat.group)
         val name = titleOf(chat)
-        // A group is named with its size (MSG-54).
-        BasicText(if (chat.group) "$name (${chat.memberCount})" else name, Modifier.weight(1f).semantics { heading() },
-            style = style(look.pair.text, 18, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // In a one-to-one chat the name and picture open the other person's card (CON-10).
+        val peer = chat.peerId.takeIf { chat.kind == "direct" }
+        Row(Modifier.weight(1f).heightIn(min = 48.dp).then(if (peer == null) Modifier else Modifier.clickable(role = Role.Button) { person(peer) }),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Avatar(chat, gom.pictures, 36.dp, square = chat.group)
+            // A group is named with its size (MSG-54).
+            BasicText(if (chat.group) "$name (${chat.memberCount})" else name, Modifier.weight(1f).semantics { heading() },
+                style = style(look.pair.text, 18, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        call?.let {
+            Box(
+                Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = it).semantics { contentDescription = words.calls.call },
+                contentAlignment = Alignment.Center,
+            ) { Icon(look.colour(look.pair.text), PHONE) }
+        }
     }
 }
 

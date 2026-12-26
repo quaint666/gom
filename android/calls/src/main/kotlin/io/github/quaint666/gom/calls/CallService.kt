@@ -26,9 +26,8 @@ import androidx.core.telecom.CallException
 import androidx.core.telecom.CallsManager
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
-import io.github.quaint666.gom.GomApp
 import io.github.quaint666.gom.Notices
-import io.github.quaint666.gom.R
+import io.github.quaint666.gom.core.GomHttp
 import io.github.quaint666.gom.notices.R as NoticesR
 import java.util.UUID
 import kotlinx.coroutines.Job
@@ -67,8 +66,8 @@ class CallService : LifecycleService() {
     override fun onCreate() {
         super.onCreate()
         running = true
-        engine = CallEngine(HttpCallServer(GomApp.http), WebRtcMedia(this), lifecycleScope, System::currentTimeMillis) { UUID.randomUUID().toString() }
-        socket = CallSocket(GomApp.http, lifecycleScope, engine::frame, engine::resync)
+        engine = CallEngine(HttpCallServer(http()), WebRtcMedia(this), lifecycleScope, System::currentTimeMillis) { UUID.randomUUID().toString() }
+        socket = CallSocket(http(), lifecycleScope, engine::frame, engine::resync)
         calls = CallsManager(this)
         try { calls.registerAppWithTelecom(CallsManager.CAPABILITY_SUPPORTS_VIDEO_CALLING) } catch (_: UnsupportedOperationException) { /* no Telecom: the call goes on without it */ }
         ringer = Ringer(this)
@@ -140,7 +139,7 @@ class CallService : LifecycleService() {
         show(ringing(unnamed), ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL)
         ringer.incoming()
         lifecycleScope.launch {
-            val info = HttpCallServer(GomApp.http).readRinging(id) { pending.id == id }
+            val info = HttpCallServer(http()).readRinging(id) { pending.id == id }
             val answerTapped = pending.take(id) ?: return@launch
             if (info == null || info.state != "ringing" ||
                 !engine.ringing(id, info.conversation, Peer(info.callerName, info.callerAvatar), info.ringSeconds, info.video)) { unring(); return@launch }
@@ -157,7 +156,7 @@ class CallService : LifecycleService() {
     private fun decline(id: String) {
         ringer.stop()
         lifecycleScope.launch {
-            HttpCallServer(GomApp.http).decline(id)
+            HttpCallServer(http()).decline(id)
             unring()
         }
     }
@@ -517,6 +516,9 @@ class CallService : LifecycleService() {
         private const val EXTRA_ON = "on"
         private const val EXTRA_VIDEO = "video"
 
+        /** How the app around the calls asks Gom; each app sets it in `Application.onCreate`, before any push or tap. */
+        lateinit var http: () -> GomHttp
+
         /** Whether this build makes and takes calls; the page offers calls only then (its hello says so). */
         const val AVAILABLE = true
 
@@ -571,6 +573,23 @@ class CallService : LifecycleService() {
             // The call screen comes up with it, as the page's does when it calls.
             context.startActivity(Intent(context, CallActivity::class.java).setAction(CallActivity.DIALLING)
                 .putExtra(CallActivity.EXTRA_NAME, name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+
+        /**
+         * A push as each app's push service hands it over: true when it was a call's. A ring starts the service, only when FCM
+         * delivered it as high priority (Android lets the service start only then; a lowered one rings nowhere). An end stops the
+         * ringing, and a call nobody answered here is then shown like a message.
+         */
+        fun push(context: Context, data: Map<String, String>, highPriority: Boolean): Boolean {
+            when (val call = CallPush.parse(data)) {
+                is CallPush.Ring -> if (highPriority) ring(context, call.id)
+                is CallPush.End -> {
+                    ended(context, call.id, call.outcome)
+                    if (call.outcome == "missed" || call.outcome == "busy") Notices.missedCall(context, call.id)
+                }
+                null -> return false
+            }
+            return true
         }
 
         /** FCM says a call rings (a high-priority push lets the app start a foreground service from the background). */

@@ -58,6 +58,8 @@ import io.github.quaint666.gom.core.AttachmentPictures
 import io.github.quaint666.gom.core.Pictures
 import io.github.quaint666.gom.core.stickers.StickerArt
 import io.github.quaint666.gom.core.stickers.stickerName
+import io.github.quaint666.gom.core.chats.CallLine
+import io.github.quaint666.gom.core.chats.missedBy
 import io.github.quaint666.gom.core.thread.Quote
 import io.github.quaint666.gom.core.thread.SendState
 import io.github.quaint666.gom.core.thread.ThreadMessage
@@ -78,11 +80,15 @@ enum class Tick { SENT, DELIVERED }
 class RowsContext(val me: String, val group: Boolean, val zone: ZoneId, val pictures: Pictures, val attached: AttachmentPictures,
     val avatarOf: (String) -> String?,
     val tick: (ThreadMessage) -> Tick?, val retry: (String) -> Unit, val discard: (String) -> Unit, val why: (String) -> String,
-    val asks: MessageAsks, val files: Files, val stickers: StickerArt, val pack: (String) -> Unit)
+    val asks: MessageAsks, val files: Files, val stickers: StickerArt, val pack: (String) -> Unit,
+    /** Calls them back, as a video call if that was one; null where they cannot be called (CAL-39). */
+    val callBack: ((video: Boolean) -> Unit)? = null)
 
 /** What a message on screen can ask of the conversation; [answerable] where messages can be answered here. */
 class MessageAsks(val answerable: Boolean, val menu: (ThreadMessage) -> Unit, val reply: (ThreadMessage) -> Unit,
-    val heart: (ThreadMessage) -> Unit, val quote: (String) -> Unit, val reactors: (ThreadMessage) -> Unit, val view: (String) -> Unit)
+    val heart: (ThreadMessage) -> Unit, val quote: (String) -> Unit, val reactors: (ThreadMessage) -> Unit, val view: (String) -> Unit,
+    /** Someone's card, by their id (CON-10). */
+    val person: (String) -> Unit = {})
 
 /** How long a finger is held for a message's menu (MSG-56), and how far a drag goes before it answers (MSG-31). */
 private const val HOLD_MS = 450L
@@ -178,8 +184,17 @@ fun ThreadRowView(row: ThreadRow, context: RowsContext) {
     when (row) {
         is ThreadRow.Day -> Pill(row.label, LocalLook.current.pair.surface, LocalLook.current.pair.muted)
         is ThreadRow.New -> Pill(words.chat.newMessages(row.count), LocalLook.current.pair.tint, LocalLook.current.pair.tintText)
-        is ThreadRow.Notice -> Pill(noticeText(row.message, context.me, context.zone, words), LocalLook.current.pair.bg,
-            LocalLook.current.pair.muted)
+        is ThreadRow.Notice -> {
+            Pill(noticeText(row.message, context.me, context.zone, words), LocalLook.current.pair.bg, LocalLook.current.pair.muted)
+            // Only a missed call offers to call back, and only to the one who missed it (CAL-7).
+            val call = row.message.notice?.call
+            val back = context.callBack
+            if (call != null && back != null && missedBy(context.me, CallLine(call.callerId, call.outcome, call.video, call.seconds))) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    LinkWords(words.calls.callBack, strong = true) { back(call.video) }
+                }
+            }
+        }
         is ThreadRow.Said -> Said(row, context)
     }
 }
@@ -223,7 +238,10 @@ private fun Said(row: ThreadRow.Said, context: RowsContext) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, if (row.mine) Alignment.End else Alignment.Start),
             verticalAlignment = Alignment.Bottom) {
             if (others) {
-                if (row.last) Avatar(message.senderName, context.avatarOf(message.senderId), context.pictures, 32.dp) else Spacer(Modifier.width(32.dp))
+                if (row.last) Box(Modifier.clickable(role = Role.Button) { context.asks.person(message.senderId) }
+                    .semantics { contentDescription = message.senderName }) {
+                    Avatar(message.senderName, context.avatarOf(message.senderId), context.pictures, 32.dp)
+                } else Spacer(Modifier.width(32.dp))
             }
             Column(Modifier.widthIn(max = most), horizontalAlignment = if (row.mine) Alignment.End else Alignment.Start) {
                 CompositionLocalProvider(LocalViewConfiguration provides held) {
@@ -256,7 +274,8 @@ private fun Bubble(row: ThreadRow.Said, context: RowsContext, tick: Tick?) {
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         if (context.group && !row.mine && row.first) {
-            BasicText(message.senderName, style = style(look.pair.tintText, 13, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(message.senderName, Modifier.clickable(role = Role.Button) { context.asks.person(message.senderId) },
+                style = style(look.pair.tintText, 13, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         when {
             message.deleted -> BasicText(goneLine(row, context.group, words), style = style(ink, 15).copy(fontStyle = FontStyle.Italic))

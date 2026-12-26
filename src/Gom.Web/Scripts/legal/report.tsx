@@ -8,7 +8,6 @@ import { outside } from '../ui.js';
 import { useBusy } from '../view/hooks.js';
 import * as icons from '../view/icons.js';
 import { ErrorBox } from '../view/ui.js';
-import { words } from './words.js';
 
 function ReportDialog({ api, target, done }: { api: Api; target: ReportTarget; done: () => void }) {
   const [note, setNote] = useState('');
@@ -31,26 +30,26 @@ function ReportDialog({ api, target, done }: { api: Api; target: ReportTarget; d
   return (
     <dialog class="pcard gdlg" aria-labelledby="report-title" data-report="" data-modal="" onClose={done} onClick={outside(close)}
       onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); close(); } }}>
-      <div class="pcard-head gd-head"><h2 id="report-title">{words.report.title(target.name)}</h2>
+      <div class="pcard-head gd-head"><h2 id="report-title">{say.report.title(target.name)}</h2>
         <button class="ib" type="button" data-report-close="" aria-label={say.common.close} onClick={close}>{icons.close()}</button></div>
       <ErrorBox failure={error} />
       {sent ? (
         <>
-          <p role="status" data-report-sent="">{words.report.sent}</p>
+          <p role="status" data-report-sent="">{say.report.sent}</p>
           <div class="gd-foot"><button class="btn" type="button" data-report-ok="" onClick={close}>{say.common.close}</button></div>
         </>
       ) : (
         <form onSubmit={onSubmit}>
-          <p class="hint">{words.report.note}</p>
-          {target.messageId === undefined ? null : <p class="hint">{target.sealed ? words.report.wordsOnly : words.report.copyNote}</p>}
+          <p class="hint">{say.report.note}</p>
+          {target.messageId === undefined ? null : <p class="hint">{target.sealed ? say.report.wordsOnly : say.report.copyNote}</p>}
           <div class="field">
-            <label for="report-note">{words.report.what}</label>
+            <label for="report-note">{say.report.what}</label>
             <div class="input"><textarea id="report-note" rows={3} maxlength={limits().reportNoteChars} value={note} onInput={(e) => setNote(e.currentTarget.value)} /></div>
           </div>
-          {target.canBlock ? <label class="tick-row"><input type="checkbox" data-report-block="" checked={block} onChange={(e) => setBlock(e.currentTarget.checked)} /><span>{words.report.block(target.name)}</span></label> : null}
+          {target.canBlock ? <label class="tick-row"><input type="checkbox" data-report-block="" checked={block} onChange={(e) => setBlock(e.currentTarget.checked)} /><span>{say.report.block(target.name)}</span></label> : null}
           <div class="gd-foot">
             <button class="btn secondary" type="button" data-report-cancel="" onClick={close}>{say.common.cancel}</button>
-            <button class="btn" type="submit" data-report-send="" disabled={busy}>{words.report.send}</button>
+            <button class="btn" type="submit" data-report-send="" disabled={busy}>{say.report.send}</button>
           </div>
         </form>)}
     </dialog>
