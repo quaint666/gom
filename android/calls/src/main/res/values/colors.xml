@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Only what shows before the page draws (it then sends its own colours over the bridge, so a palette change needs nothing
-     here): Gom's green (Ngọc's deep colour), and the page background, from gom.css's page background (bg). -->
+<!-- Gom's green (Ngọc's deep colour) and the page background, from gom.css's page background (bg): what shows before the released
+     app's page draws, and behind the call screens. -->
 <resources>
     <color name="gom">#2F6F66</color>
     <color name="page">#F5ECDC</color>
     <!-- The call screens' colours: gom.css's tokens of the same names (call_ and the token), light here and dark in values-night;
-         a unit test (ColorsTest) keeps them the same. Gom's green (gom) is the answer button, page is the background. -->
+         a unit test (CallColorsTest) keeps them the same. Gom's green (gom) is the answer button, page is the background. -->
     <color name="call_surface">#FDF9F1</color>
     <color name="call_text">#26231F</color>
     <color name="call_muted">#5E574D</color>

@@ -10,6 +10,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.quaint666.gom.Registration
+import io.github.quaint666.gom.calls.Readiness
 import io.github.quaint666.gom.core.DoorLink
 import io.github.quaint666.gom.core.playStore
 import io.github.quaint666.gom.core.screens.GomScreens
@@ -38,6 +40,13 @@ class MainActivity : ComponentActivity() {
                 tapped = tapped, tappedDone = { tapped = null },
             )
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // What could stop calls ringing here, said once each, only with notifications on (CAL-41).
+        val gom = (application as NativeApp).gom
+        if (gom.account.signedIn && Registration.fid(this) != null) Readiness.next(this)?.let { Readiness.show(this, it) }
     }
 
     override fun onNewIntent(intent: Intent) {

@@ -303,6 +303,15 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
         withContext(Dispatchers.IO) { list.refresh() }
         open = id
     }
+    /** A friend's chat, opened, and a call to them from it. */
+    val call: ((String) -> Unit)? = { gomId: String ->
+        contacts.message(gomId) { id ->
+            val friend = contacts.lists?.friends?.firstOrNull { it.gomId == gomId }
+            withContext(Dispatchers.IO) { list.refresh() }
+            open = id
+            gom.calls.call(id, friend?.name.orEmpty(), friend?.avatar, video = false)
+        }
+    }.takeIf { gom.calls.available }
     /** Contacts at one of its pages, from wherever the person is. */
     fun contactsAt(page: String) {
         open = null
@@ -311,7 +320,7 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
         contacts.groups = false
         contacts.open(page)
     }
-    val around = ContactsAround(open = { open = it }, message = { message(it) }, chatsChanged = { left ->
+    val around = ContactsAround(open = { open = it }, message = { message(it) }, call = call, chatsChanged = { left ->
         scope.launch(Dispatchers.IO) {
             // Left: what the phone holds of its messages goes too (MSG-65).
             left?.let(gom.chats::forget)
@@ -354,7 +363,7 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
         }
         if (chat == null && !settings && !people) ListMenu(tab, gom, list, state, now)
         ContactOverlays(gom, contacts, state.chats.orEmpty().map { it.id to it.memberCount }, open = { open = it },
-            message = { message(it) }, requests = { contactsAt(ContactsPages.REQUESTS) })
+            message = { message(it) }, requests = { contactsAt(ContactsPages.REQUESTS) }, call = call)
     }
 }
 

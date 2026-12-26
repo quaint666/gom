@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.Build
 import androidx.core.net.toUri
 import io.github.quaint666.gom.calls.CallService
+import io.github.quaint666.gom.calls.R as CallsR
 import io.github.quaint666.gom.core.GomHttp
 import java.io.File
 
@@ -21,8 +22,9 @@ class GomApp : Application() {
                 .setAction(Intent.ACTION_VIEW).setData(origins.page(path).toUri())
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             override val receiver = NoticeReceiver::class.java
-            override fun colour(context: Context) = context.getColor(R.color.gom)
+            override fun colour(context: Context) = context.getColor(CallsR.color.gom)
         }
+        CallService.http = { http }
         Notices.channels(this)
         CallService.channels(this)
         Registration.start(this, BuildConfig.FIREBASE_PROJECT_ID, BuildConfig.FIREBASE_APP_ID, BuildConfig.FIREBASE_API_KEY,

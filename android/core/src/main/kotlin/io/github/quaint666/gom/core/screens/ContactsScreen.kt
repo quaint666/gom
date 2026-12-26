@@ -58,6 +58,8 @@ class ContactsAround(
     val chatsChanged: (left: String?) -> Unit,
     val newGroup: ((with: String?) -> Unit)? = null,
     val groupInfo: ((String) -> Unit)? = null,
+    /** Calls a friend from their chat; null in a build with no calls (CAL-39). */
+    val call: ((gomId: String) -> Unit)? = null,
 )
 
 private const val PLUS = "M12 5v14M5 12h14"
@@ -292,6 +294,7 @@ private fun Menus(gom: Gom, contacts: ContactsHolder, open: OpenMenu, chats: Lis
             val friend = contacts.lists?.friends?.firstOrNull { it.gomId == open.gomId } ?: return
             Sheet(words.friends.optionsFor(friend.name), close) {
                 Choice(words.chat.message, chosen { around.message(friend.gomId) })
+                around.call?.let { call -> Choice(words.calls.callShort, chosen { call(friend.gomId) }) }
                 around.newGroup?.let { make -> Choice(words.chat.groupWith(friend.name), chosen { make(friend.gomId) }) }
                 Divider()
                 Choice(words.common.unfriend, Colours.errText, chosen { contacts.sure = Sure(friend, block = false) })

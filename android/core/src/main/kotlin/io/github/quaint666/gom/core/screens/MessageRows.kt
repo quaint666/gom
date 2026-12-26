@@ -55,6 +55,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.quaint666.gom.core.Pictures
+import io.github.quaint666.gom.core.chats.CallLine
+import io.github.quaint666.gom.core.chats.missedBy
 import io.github.quaint666.gom.core.thread.Quote
 import io.github.quaint666.gom.core.thread.SendState
 import io.github.quaint666.gom.core.thread.ThreadMessage
@@ -74,7 +76,9 @@ enum class Tick { SENT, DELIVERED }
 /** What the rows need beside their own message. */
 class RowsContext(val me: String, val group: Boolean, val zone: ZoneId, val pictures: Pictures, val avatarOf: (String) -> String?,
     val tick: (ThreadMessage) -> Tick?, val retry: (String) -> Unit, val discard: (String) -> Unit, val why: (String) -> String,
-    val asks: MessageAsks)
+    val asks: MessageAsks,
+    /** Calls them back, as a video call if that was one; null where they cannot be called (CAL-39). */
+    val callBack: ((video: Boolean) -> Unit)? = null)
 
 /** What a message on screen can ask of the conversation; [answerable] where messages can be answered here. */
 class MessageAsks(val answerable: Boolean, val menu: (ThreadMessage) -> Unit, val reply: (ThreadMessage) -> Unit,
@@ -176,8 +180,17 @@ fun ThreadRowView(row: ThreadRow, context: RowsContext) {
     when (row) {
         is ThreadRow.Day -> Pill(row.label, LocalLook.current.pair.surface, LocalLook.current.pair.muted)
         is ThreadRow.New -> Pill(words.chat.newMessages(row.count), LocalLook.current.pair.tint, LocalLook.current.pair.tintText)
-        is ThreadRow.Notice -> Pill(noticeText(row.message, context.me, context.zone, words), LocalLook.current.pair.bg,
-            LocalLook.current.pair.muted)
+        is ThreadRow.Notice -> {
+            Pill(noticeText(row.message, context.me, context.zone, words), LocalLook.current.pair.bg, LocalLook.current.pair.muted)
+            // Only a missed call offers to call back, and only to the one who missed it (CAL-7).
+            val call = row.message.notice?.call
+            val back = context.callBack
+            if (call != null && back != null && missedBy(context.me, CallLine(call.callerId, call.outcome, call.video, call.seconds))) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    LinkWords(words.calls.callBack, strong = true) { back(call.video) }
+                }
+            }
+        }
         is ThreadRow.Said -> Said(row, context)
     }
 }

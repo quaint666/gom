@@ -3,8 +3,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
         <activity
-            android:name=".calls.CallPreviewActivity"
+            android:name=".CallPreviewActivity"
             android:exported="true"
-            android:theme="@style/Theme.Gom" />
+            android:theme="@style/Theme.GomCall" />
     </application>
 </manifest>

@@ -1,7 +1,6 @@
 package io.github.quaint666.gom.nativeapp
 
 import android.Manifest
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
@@ -16,7 +15,6 @@ import io.github.quaint666.gom.Registration
 import io.github.quaint666.gom.core.Gom
 import io.github.quaint666.gom.core.notify.PhoneNotices
 import io.github.quaint666.gom.core.notify.mayReply as replyAllowed
-import io.github.quaint666.gom.notices.R
 import io.github.quaint666.gom.shared.Colours
 import io.github.quaint666.gom.shared.Lists
 
@@ -29,12 +27,8 @@ private const val GOOGLE_SERVICES = "com.google.android.gms"
 
 /** The native app's side of the notifications: what the shared ones ask of it, and what the screens ask of the phone. */
 class NativeNotices(private val context: Context, private val gom: () -> Gom) : PhoneNotices, NoticeHost {
-    /** The channels, made before anything can post to one. */
-    fun channels() {
-        Notices.channels(context)
-        context.getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(
-            Notices.MISSED_CALLS, context.getString(R.string.channel_missed_calls), NotificationManager.IMPORTANCE_HIGH))
-    }
+    /** The message and owner channels, made before anything can post to one; the calls make their own. */
+    fun channels() = Notices.channels(context)
 
     override val available = listOf(BuildConfig.FIREBASE_PROJECT_ID, BuildConfig.FIREBASE_APP_ID, BuildConfig.FIREBASE_API_KEY,
         BuildConfig.FIREBASE_SENDER_ID).all { it.isNotEmpty() }

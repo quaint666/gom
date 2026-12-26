@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.KeyguardManager
 import android.app.PictureInPictureParams
 import android.app.RemoteAction
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
@@ -23,11 +24,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
-import io.github.quaint666.gom.GomApp
-import io.github.quaint666.gom.MainActivity
-import io.github.quaint666.gom.R
+import io.github.quaint666.gom.Notices
 import kotlinx.coroutines.launch
 
 /**
@@ -75,6 +73,7 @@ class CallActivity : ComponentActivity() {
         else {
             if (CallService.view.value?.phase == Phase.INCOMING) CallService.hangUp(this)
             android.widget.Toast.makeText(this, R.string.call_need_mic, android.widget.Toast.LENGTH_LONG).show()
+            if (!CallService.running) finish()   // a call asked for by [calling] that does not start
         }
     }
 
@@ -128,7 +127,7 @@ class CallActivity : ComponentActivity() {
         lifecycleScope.launch {
             VideoFeeds.pictures.collect { CallService.view.value?.let { setPictureInPictureParams(floatingParams(it)) } }
         }
-        handle(intent)
+        handle(intent, fresh = savedInstanceState == null)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -142,9 +141,15 @@ class CallActivity : ComponentActivity() {
         if (!CallService.running && dialling == null) finish()   // the call ended while the screen was away
     }
 
-    private fun handle(intent: Intent?) {
-        if (intent?.action == ANSWER) answer()
-        dialling = if (intent?.action == DIALLING) intent.getStringExtra(EXTRA_NAME).orEmpty() else null
+    /** [fresh]: not a screen made again, which would call a second time. */
+    private fun handle(intent: Intent?, fresh: Boolean = true) {
+        dialling = null
+        if (intent == null) return
+        if (intent.action == ANSWER) answer()
+        val asked = intent.action == CALL && fresh
+        if (asked || intent.action == DIALLING) dialling = intent.getStringExtra(EXTRA_NAME).orEmpty()
+        if (asked) place(intent.getStringExtra(EXTRA_CONVERSATION).orEmpty(), dialling.orEmpty(), intent.getStringExtra(EXTRA_AVATAR),
+            intent.getBooleanExtra(EXTRA_VIDEO, false))
     }
 
     private fun withMic(then: () -> Unit) {
@@ -155,13 +160,15 @@ class CallActivity : ComponentActivity() {
     /** The ended call's "Call back": a new call in its place. */
     private fun callBack() {
         val v = CallService.view.value ?: return
-        val dial = { CallService.dial(this, v.conversation, v.peer.name, v.peer.avatar, v.videoCall) }
-        withMic {
-            callingBack(v.videoCall, CallService.hasCamera(this), askCamera = { then ->
-                afterCamera = { then() }
-                askCamera.launch(Manifest.permission.CAMERA)
-            }, dial = { dial() })
-        }
+        place(v.conversation, v.peer.name, v.peer.avatar, v.videoCall)
+    }
+
+    /** Calls, asking for the microphone, and for a video call the camera, first. */
+    private fun place(conversation: String, name: String, avatar: String?, video: Boolean) = withMic {
+        callingBack(video, CallService.hasCamera(this), askCamera = { then ->
+            afterCamera = { then() }
+            askCamera.launch(Manifest.permission.CAMERA)
+        }, dial = { CallService.dial(this, conversation, name, avatar, video) })
     }
 
     /** Answers, asking for what the call needs first; a refused camera answers with voice. */
@@ -270,8 +277,8 @@ class CallActivity : ComponentActivity() {
 
     private fun openChat() {
         val conversation = CallService.view.value?.conversation ?: return
-        startActivity(Intent(this, MainActivity::class.java).setAction(Intent.ACTION_VIEW)
-            .setData(GomApp.origins.page("/c/$conversation").toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+        // As a tapped notification of that chat opens it.
+        startActivity(Notices.host.open(this, "/c/$conversation"))
     }
 
     companion object {
@@ -280,5 +287,18 @@ class CallActivity : ComponentActivity() {
         /** Open as a call starts from here, with [EXTRA_NAME], the one called. */
         const val DIALLING = "io.github.quaint666.gom.call.SCREEN_DIALLING"
         const val EXTRA_NAME = "name"
+        private const val CALL = "io.github.quaint666.gom.call.SCREEN_CALL"
+        private const val EXTRA_CONVERSATION = "conversation"
+        private const val EXTRA_AVATAR = "avatar"
+        private const val EXTRA_VIDEO = "video"
+
+        /**
+         * The screen that places a call for a screen of the app that has no microphone question of its own: it asks for the
+         * microphone, then dials.
+         */
+        fun calling(context: Context, conversation: String, name: String, avatar: String?, video: Boolean): Intent =
+            Intent(context, CallActivity::class.java).setAction(CALL).putExtra(EXTRA_CONVERSATION, conversation)
+                .putExtra(EXTRA_NAME, name).putExtra(EXTRA_AVATAR, avatar).putExtra(EXTRA_VIDEO, video)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 }

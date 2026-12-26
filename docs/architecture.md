@@ -263,6 +263,8 @@ shell with its own page name.
 
 ## 4. The Android app's components
 
+The call components (`CallService` to `CallActivity` below) are the module `android/calls/`, shared with the native app.
+
 ```mermaid
 flowchart TB
     fcm["<b>Firebase Cloud Messaging</b><br/>[External system]"]:::ext
@@ -387,7 +389,15 @@ requests, what a tap starts, the icon's colour) and its own reply. In the releas
 The native app (`native/`) keeps a reply with the unsent messages first, so it goes when the app is next in front (NOT-24), and
 offers Reply only at the level "words" for a chat whose words are not hidden (NOT-25), which it asks the chat list for. A tap
 opens the activity with the path the server named. The screens reach the phone through `PhoneNotices` (`android/core/src/main/kotlin/io/github/quaint666/gom/core/notify/`), so the
-core knows nothing of Firebase; Settings' part is `NotificationsSettings.kt`. It takes no calls yet: a ring is ignored.
+core knows nothing of Firebase; Settings' part is `NotificationsSettings.kt`.
+
+**Calls** (`android/calls/`, a module both apps are built on, needing no Node): the code of section 4's call components, moved
+out of the released app. Each app gives it its requests (`CallService.http`); a ring or an end comes in by `CallService.push`,
+and "the chat" opens as a tapped notification does (`Notices.host`). The native screens reach it through `PhoneCalls`
+(`android/core/src/main/kotlin/io/github/quaint666/gom/core/calls/`), so the core knows nothing of WebRTC: the call button shows
+only for a friend (CAL-39), `CallActivity.calling` asks for the microphone before it dials, and a call whose screen is away has a
+bar above every screen (CAL-40). The call's words and the "keep Gom ringing" dialogs follow the phone's language, not the
+person's choice.
 
 **Contacts and cards** (`core/contacts/`, `screens/Contact*.kt`). `ContactsApi` sends what the pages send; `ContactsHolder` keeps
 the friend lists as last read and reads them again after each act, on the socket's `friends` frame and on every connect, which is
@@ -650,7 +660,7 @@ as the call allows (SEC-12), checked by the server and again by the
 Android app before its WebRTC reads it: the app's WebRTC build lags Chrome's fixes, and has no browser sandbox around it.
 
 Where: `Chat/CallEndpoints.cs`, `CallRecords.cs`, `CallRelay.cs`, `CallSweeper.cs`, `Chat/Turn.cs`, `Push/CallPusher.cs`, `Scripts/calls/`,
-`android/app/src/main/kotlin/io/github/quaint666/gom/calls/`.
+`android/calls/`.
 - Every step is a REST request (the same rule as sending), and reaches the other side as a socket frame. The server decides
   which answer wins. Each offer and answer carries all its addresses (no trickle ICE), so a device gets its relay login before it
   builds either.

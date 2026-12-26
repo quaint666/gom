@@ -59,6 +59,8 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.quaint666.gom.core.Failure
 import io.github.quaint666.gom.core.Gom
 import io.github.quaint666.gom.core.Me
+import io.github.quaint666.gom.core.calls.call
+import io.github.quaint666.gom.core.calls.offers
 import io.github.quaint666.gom.core.chats.Conversation
 import io.github.quaint666.gom.core.say
 import io.github.quaint666.gom.core.thread.Reporting
@@ -171,7 +173,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     }
 
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-        Header(chat, gom, back, person)
+        Header(chat, gom, back, person, call = { gom.calls.call(chat) }.takeIf { gom.calls.offers(chat) })
         if (offline) Offline(words.chat.offline, reconnect)
         val messages = state.messages
         Column(Modifier.padding(horizontal = 12.dp)) {
@@ -183,7 +185,8 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
                 val context = RowsContext(me.id, chat.group, ZoneId.systemDefault(), gom.pictures,
                     avatarOf = { id -> if (id == chat.peerId) chat.avatar else open.avatars[id] },
                     tick = tickOf(open, chat, me.id), retry = retry, discard = discard,
-                    why = { words.say(Failure(it), limits) }, asks = asks)
+                    why = { words.say(Failure(it), limits) }, asks = asks,
+                    callBack = { video: Boolean -> gom.calls.call(chat, video) }.takeIf { gom.calls.offers(chat) })
                 val pending = open.pending
                 val rows = remember(messages, pending, words, now / 60_000) {
                     threadRows(messages, pending, if (chat.announcements) "" else me.id, lastRead, unread, now, context.zone, words)
@@ -257,7 +260,7 @@ private fun tickOf(open: OpenThread, chat: Conversation, me: String): (ThreadMes
 }
 
 @Composable
-private fun Header(chat: Conversation, gom: Gom, back: () -> Unit, person: (String) -> Unit) {
+private fun Header(chat: Conversation, gom: Gom, back: () -> Unit, person: (String) -> Unit, call: (() -> Unit)?) {
     val words = LocalWords.current
     val look = LocalLook.current
     Row(Modifier.fillMaxWidth().background(look.colour(look.pair.surface)).padding(4.dp), verticalAlignment = Alignment.CenterVertically,
@@ -275,6 +278,12 @@ private fun Header(chat: Conversation, gom: Gom, back: () -> Unit, person: (Stri
             // A group is named with its size (MSG-54).
             BasicText(if (chat.group) "$name (${chat.memberCount})" else name, Modifier.weight(1f).semantics { heading() },
                 style = style(look.pair.text, 18, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        call?.let {
+            Box(
+                Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = it).semantics { contentDescription = words.calls.call },
+                contentAlignment = Alignment.Center,
+            ) { Icon(look.colour(look.pair.text), PHONE) }
         }
     }
 }

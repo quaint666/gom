@@ -35,6 +35,13 @@ android {
         buildConfigField("String", "FIREBASE_SENDER_ID", "\"${firebase("senderId")}\"")
     }
 
+    // WebRTC brings native code for four kinds of processor: a debug build keeps the phones' and the emulator's, as the released app's.
+    buildTypes {
+        debug {
+            ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        }
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true
@@ -62,6 +69,8 @@ kotlin {
 dependencies {
     implementation(project(":core"))
     implementation(project(":notices"))
+    // Calls, the same as the released app's.
+    implementation(project(":calls"))
     // The colour of the notification's icon.
     implementation(project(":shared"))
     implementation(libs.androidx.core)

@@ -73,8 +73,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import io.github.quaint666.gom.GomApp
-import io.github.quaint666.gom.R
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -417,7 +415,7 @@ private fun Anonymous(c: Palette, short: Boolean) {
 /** The other person's picture, as Zalo shows it; their initial until it has come, or when they have none (CallPictures). */
 @Composable
 internal fun Avatar(name: String, avatar: String?, c: Palette, short: Boolean, size: Dp = if (short) 72.dp else 120.dp) {
-    val picture by produceState<ImageBitmap?>(null, avatar) { value = avatar?.let { CallPictures.load(GomApp.http, it) } }
+    val picture by produceState<ImageBitmap?>(null, avatar) { value = avatar?.let { CallPictures.load(CallService.http(), it) } }
     Box(Modifier.size(size).clip(CircleShape).background(c.tint), contentAlignment = Alignment.Center) {
         val shown = picture
         if (shown != null) Image(shown, contentDescription = null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)

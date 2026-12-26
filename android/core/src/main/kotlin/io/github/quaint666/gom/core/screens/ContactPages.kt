@@ -139,6 +139,7 @@ private fun FriendPage(gom: Gom, contacts: ContactsHolder, friend: Person, aroun
     PersonHead(gom, friend.name, card?.avatar ?: friend.avatar, card?.cover, "@${friend.gomId}")
     card?.about?.let { Lead(it, centred = true) }
     Button(words.chat.message) { around.message(friend.gomId) }
+    around.call?.let { call -> Button(words.calls.callShort, secondary = true) { call(friend.gomId) } }
     Divider()
     Button(words.common.unfriend, secondary = true) { contacts.sure = Sure(friend, block = false) }
     Button(words.common.block, secondary = true) { contacts.sure = Sure(friend, block = true) }

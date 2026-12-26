@@ -50,10 +50,10 @@ import kotlinx.coroutines.withContext
  */
 @Composable
 fun ContactOverlays(gom: Gom, contacts: ContactsHolder, version: Any, open: (String) -> Unit, message: (String) -> Unit,
-    requests: () -> Unit) {
+    requests: () -> Unit, call: ((String) -> Unit)? = null) {
     Box(Modifier.fillMaxWidth().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) { NoticeOfFriend(contacts, message, requests) }
     contacts.request?.let { key(it.gomId) { RequestSheet(gom, contacts, it) } }
-    contacts.card?.let { key(it) { CardSheet(gom, contacts, it, version, open, message) } }
+    contacts.card?.let { key(it) { CardSheet(gom, contacts, it, version, open, message, call) } }
     contacts.sure?.let { sure ->
         val words = LocalWords.current
         val name = sure.friend.name
@@ -136,7 +136,8 @@ private enum class CardAsks { NOTHING, UNFRIEND, BLOCK }
 
 /** Someone's card: who they are to you, what you can do, and the groups you are both in (CON-10). */
 @Composable
-private fun CardSheet(gom: Gom, contacts: ContactsHolder, userId: String, version: Any, open: (String) -> Unit, message: (String) -> Unit) {
+private fun CardSheet(gom: Gom, contacts: ContactsHolder, userId: String, version: Any, open: (String) -> Unit, message: (String) -> Unit,
+    call: ((String) -> Unit)?) {
     val words = LocalWords.current
     var card by remember { mutableStateOf<Card?>(null) }
     var failure by remember { mutableStateOf<Failure?>(null) }
@@ -172,6 +173,10 @@ private fun CardSheet(gom: Gom, contacts: ContactsHolder, userId: String, versio
                 else -> {
                     if (shown.blocked) Button(words.friends.unblock, secondary = true) { done { contacts.api.unblock(shown.id) } }
                     if (friends && shown.gomId != null) Button(words.chat.message) { message(shown.gomId) }
+                    if (friends && shown.gomId != null && call != null) Button(words.calls.callShort, secondary = true) {
+                        close()
+                        call(shown.gomId)
+                    }
                     if (shown.friend == "sent") Hint(words.common.requestSent)
                     // Someone who is not a friend is asked through a group you are both in: an id alone finds nobody.
                     val via = shown.groups.firstOrNull()?.id

@@ -387,7 +387,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 
 ## CAL — Calls (voice, video and screen sharing; rooms are planned, under THR)
 
-- CAL-1  A call MUST be one to one, between friends, started from the phone button in a friend's chat header. (R16, D 2026-11-26)
+- CAL-1  [on: android, web] A call MUST be one to one, between friends, started from the phone button in a friend's chat header. (R16, D 2026-11-26)
 - CAL-2  A call MUST ring for 45 seconds. The first device to accept MUST win and the others MUST hear "answered elsewhere". The tab title MUST name the caller while it rings. (D 2026-11-26, H 2026-12-18)
 - CAL-3  A person in a call MUST NOT be able to start or be put into a second one: calling someone in a call MUST end as a missed call for them; two people calling each other at once MUST leave the second with the first call's id. (D 2026-11-26)
 - CAL-4  Starting a call, asking for the relay login to start one, and answering MUST check the two are still friends (a block ends that). A call ringing or in progress MUST end within seconds if they stop being friends, one is blocked or locked, or a device in it is signed out. A call that is silent on one side for 90 seconds MUST end. A page in a call MUST keep saying it is still there. (D 2026-11-26, H 2026-12-18)
@@ -411,20 +411,23 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - CAL-22  The screen MUST be sent at up to 2.5 Mbit/s and the sharer's camera MUST drop to 0.5 Mbit/s meanwhile; sharp text comes first; the sound is sent at up to 96 kbit/s and muting the microphone MUST leave it playing. A second sharer MUST be refused and told who is sharing. (voice-calls §2e rules 2, 6, 8)
 - CAL-23  [on: android] The Android app's screen share MUST: ask first before Android 15 ("Thông báo hiện trên màn hình cũng được chia sẻ"); stay on the call screen; show no floating window while sharing; have a notification of its own with "Dừng chia sẻ"; stop from the button, that notification, Android's status chip, a locked screen or the end of the call, each telling the server; send only what Android lets another app capture and never a call's voice. The phone's screen MUST be sent at most 1920 on its longer side. (voice-calls §2f, H 2026-12-18)
 - CAL-24  While the other side shares and the call is minimised, the bar (browser) or the call's notification (app) MUST say so and let the person open the call. A phone held sideways MUST show a shared screen at full height with a panel of buttons on the right. A shared screen MUST zoom from whole to four times, keeping what is under the fingers, and drag no further than its edges. A turn button MUST be offered only where the browser can lock the direction, and the turn let go when the screen goes; the side panel MUST mute, turn upright, minimise and hang up. (voice-calls §2f, H 2026-12-18)
-- CAL-25  A call's microphone refused MUST show "Gom cần micro để gọi" with how to allow it, and the call MUST NOT start (a ringing one is declined). (voice-calls §2b rule 10)
+- CAL-25  [on: android, web] A call's microphone refused MUST show "Gom cần micro để gọi" with how to allow it, and the call MUST NOT start (a ringing one is declined). (voice-calls §2b rule 10)
 - CAL-26  On a computer, a shared screen MUST take the call box, 16:9 kept, with the name and buttons fading after 3 seconds without the pointer or a key. Both cameras MUST show in small tiles beside a shared screen, with no empty tile. (voice-calls §2g, H 2026-12-18)
 - CAL-27  A call MUST be named a video call while it rings and in its line when a camera was ever on; a shared screen alone MUST NOT make it one. (H 2026-12-18)
 - CAL-28  Only the person called MAY answer or decline. The same start sent again MUST be the same call. An offer or answer over 40,000 characters MUST be refused. (H 2026-12-18)
 - CAL-29  A new offer or answer mid-call MUST go only to the other side's device in the call, and MUST be readable by one that missed it. (H 2026-12-18)
 - CAL-30  The app MUST keep a call in step with the server: ring until answered, send its answer to a call, hang up one given up before the server replied, keep an end heard early, end when the server says it is over, and ask what it missed when back online. (H 2026-12-18)
-- CAL-31  Mute MUST mute the microphone. An ended call MUST give way to calling back, and a call in progress MUST NOT be replaced. (H 2026-12-18)
+- CAL-31  [on: android, web] Mute MUST mute the microphone. An ended call MUST give way to calling back, and a call in progress MUST NOT be replaced. (H 2026-12-18)
 - CAL-32  A picture MUST move the sound from the earpiece to the loudspeaker and back, leaving a route the person chose. The speaker button MUST switch between the two, and offer a choice when there is a headset. (H 2026-12-18)
 - CAL-33  At a computer a call MAY move to a small window of its own, with mute, camera and hang up, and MUST come back when it is closed. (H 2026-12-18)
 - CAL-34  After its connection comes back a page MUST ask what its call missed; a call answered elsewhere or ended MUST stop ringing; one hung up before the server replied MUST be hung up once it has an id; another call's news MUST be ignored. (H 2026-12-18)
-- CAL-35  A call MUST be able to shrink to a bar with the name, time and mute state and the words "Quay lại cuộc gọi", which brings it back with one tap; the call is ended from the full screen, not from the bar. (H 2026-12-18, H 2026-12-21)
+- CAL-35  [on: android, web] A call MUST be able to shrink to a bar with the name, time and mute state and the words "Quay lại cuộc gọi", which brings it back with one tap; the call is ended from the full screen, not from the bar. (H 2026-12-18, H 2026-12-21)
 - CAL-36  A new call MUST ring even while the screen of an ended or failed one is still showing. (H 2026-12-24)
 - CAL-37  Answer or Decline tapped before the ringing call has been read from the server MUST still take effect. (H 2026-12-24)
 - CAL-38  A page that takes calls and opens or reconnects while a call to its person still rings MUST ring. (H 2026-12-24)
+- CAL-39  [on: android] The app MUST offer the call button (chat header, friend's card, Contacts, "Gọi lại") only to a friend and only in a build that can take calls. (H 2026-12-26)
+- CAL-40  [on: android] While a call is shrunk, every screen of the app MUST show the bar of CAL-35. (H 2026-12-26)
+- CAL-41  [on: android] With notifications on, the app MUST say once each what would stop a call ringing (full-screen ringing off, battery restriction), with a way to that setting; "Để sau" MUST put it away. (H 2026-12-26)
 
 ## PLT — Web, app and desktop
 

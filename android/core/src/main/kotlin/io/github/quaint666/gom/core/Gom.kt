@@ -2,6 +2,8 @@ package io.github.quaint666.gom.core
 
 import android.content.Context
 import android.os.Build
+import io.github.quaint666.gom.core.calls.NoCalls
+import io.github.quaint666.gom.core.calls.PhoneCalls
 import io.github.quaint666.gom.core.notify.NoNotices
 import io.github.quaint666.gom.core.notify.PhoneNotices
 
@@ -12,11 +14,14 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
     val pictures = Pictures(http)
     /** The phone's notifications, as the app around the screens has them. */
     var notices: PhoneNotices = NoNotices
+    /** The phone's calls, likewise. */
+    var calls: PhoneCalls = NoCalls
 
     init {
         account.onWiped = {
             pictures.forget()
             notices.wipe()
+            calls.end()
         }
     }
 

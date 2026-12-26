@@ -17,11 +17,13 @@ gom.prod.firebase.apiKey=…
 gom.prod.firebase.senderId=…
 ```
 
-and the same with `gom.staging.`. Then `cd android && ./gradlew assembleStagingDebug` builds `app/build/outputs/apk/staging/debug/app-staging-debug.apk`. `./gradlew lintProdDebug testProdDebugUnitTest` is what CI runs (with a placeholder address and no Firebase values).
+and the same with `gom.staging.`. Then `cd android && ./gradlew assembleStagingDebug` builds `app/build/outputs/apk/staging/debug/app-staging-debug.apk`. `./gradlew lintProdDebug testProdDebugUnitTest :calls:testDebugUnitTest` is what CI runs (with a placeholder address and no Firebase values).
 
 **The MLS library** (`mls/`, not used by the app yet) is Rust: building it needs rustup (`mls/rust/rust-toolchain.toml` names the version) and the NDK `gradle/libs.versions.toml` names, on Linux. `./gradlew :mls:assembleRelease :mls:pages16kDebugAndroidTest` builds it and tests it on an emulator with 16 KB pages, `mls/check-16k.sh` then checks the alignment, and `cargo test` in `mls/rust/` runs its rules without Android.
 
 **The requests** (`net/`) are what the app and the core both ask Gom with. **The native app** is being built beside the released one: `core/` holds the sealed sign-in, the carry-over from the web view, the reading of the server's answers and the screens (the chat list, a conversation: reading, writing, replies, reactions and the message menu, and contacts: friends, requests, cards and reports), and `native/` is the app around them, with its own id (`io.github.quaint666.gom.next`), never published. `./gradlew :native:assembleDebug -Pgom.native.baseUrl=https://…` builds it. Its words and colours come from `shared/`, so it needs Node too. `./gradlew :core:lintDebug :core:testDebugUnitTest` checks it on this machine; `./gradlew :core:phoneDebugAndroidTest` runs what needs a phone (Android Keystore, the web view's data, the screen) on an emulator Gradle makes.
+
+**Calls** are `calls/`, shared with the released app: the service, the call screen and the protocol, with their tests. A call rings in the native app only in a build with the four Firebase values.
 
 **Notifications in the native app.** The code that makes them is `notices/`, shared with the released app. A build gets push only
 when given the four values as `gom.native.firebase.projectId`, `appId`, `apiKey` and `senderId` (in `~/.gradle/gradle.properties`
@@ -46,7 +48,7 @@ gom.upload.keyPassword=…
 
 `./gradlew bundleProdRelease` then builds `app/build/outputs/bundle/prodRelease/app-prod-release.aab`; without all four, a release build stops at once. Its version name is `VERSION`, and its version code the same number written as one (1.2.3 is 10203).
 
-A release is shrunk by R8, and `app/proguard-rules.pro` keeps what native code finds by name. CI cannot make a call: after changing
+A release is shrunk by R8, and `app/proguard-rules.pro` and `calls/consumer-rules.pro` keep what native code finds by name. CI cannot make a call: after changing
 those rules, WebRTC or the build tools, try one on a shrunk build.
 
 `./gradlew publishProdReleaseBundle` uploads it to Play's internal testing, rolled out to every tester at once (Gradle Play Publisher). It signs in to Play as a Google Cloud service account allowed to release to testing tracks of this app only, never production; its key is a JSON file named by one more property on the machine that builds it:
