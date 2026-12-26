@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Failure, Result, Sealed } from '../Scripts/api.js';
 import { beginReplace, type ReplaceApi } from '../Scripts/e2e/replace.js';
-import { newIdentity, toBase64 } from '../Scripts/keys/crypto.js';
+import { givable, sealKey } from '../Scripts/e2e/handover.js';
+import { fromBase64, newIdentity, toBase64 } from '../Scripts/keys/crypto.js';
 import { createSession } from '../Scripts/e2e/session.js';
 import { discard, keyState } from '../Scripts/keys/flow.js';
 import { CHAT, owner, Server, session, sessionApi, type Owner } from './e2e-harness.js';
@@ -32,7 +33,7 @@ function take(server: Server, who: Owner, body: Body): Result<{ backupCode?: str
 }
 
 /** One person's browser with its keys, as Settings has it when "A device was lost or stolen" is chosen. */
-async function browserOf(server: Server, who: Owner, device: Device) {
+async function browserOf(server: Server, who: Owner, device: Device, stored: Said[] = []) {
   const kept = browser();
   const store = { ...kept.store, chats: () => device.kept };
   await store.save({ userId: who.id, identity: device.identity });
@@ -50,6 +51,10 @@ async function browserOf(server: Server, who: Owner, device: Device) {
     startOverKeys: async () => no('keys_changed'),
     newBackup: async () => no('keys_changed'),
     conversations: async () => ok([{ id: CHAT, kind: 'direct' } as never]),
+    history: async () => ok({
+      messages: stored.map((m, i) => ({ id: `id-${i}`, seq: i + 1, clientId: m.meta.clientId, sender: { id: m.meta.sender }, sealed: { ...m.sealed, replyTo: null } }) as never),
+      hasMore: false, lastSeq: stored.length,
+    }),
     // A page of one, so that more than one page is read.
     allContentKeys: async (after) => {
       const rows = [...who.backup].flatMap(([conversation, keys]) => keys.map((k) => ({ conversation, ...k }))).sort((a, b) => a.number - b.number);
@@ -59,7 +64,9 @@ async function browserOf(server: Server, who: Owner, device: Device) {
     allHandovers: async (after) => {
       const rows = server.handed.filter((h) => h.to === who.id && h.number > (after?.number ?? 0)).sort((a, b) => a.number - b.number)
         .map(({ to: _, ...h }) => ({ conversation: CHAT, ...h }));
-      return ok({ keys: rows.slice(0, 1), more: rows.length > 1 });
+      // As the server pages them: never between two rows of one number.
+      const page = rows.filter((r) => r.number === rows[0]?.number);
+      return ok({ keys: page, more: rows.length > page.length });
     },
     replaceKeys: async (body) => {
       sent.push(structuredClone(body));
@@ -148,6 +155,27 @@ describe('replacing the keys for a lost or stolen device', () => {
     expect(server.handed.length).toBeGreaterThan(0);
     // Her device never opens the message: the handover is all there is of its key.
     const page = await browserOf(server, alice, a);
+    expect((await page.replace()).ok).toBe(true);
+
+    expect(await read(await page.another(), his)).toEqual({ text: 'before you came' });
+  });
+
+  it('E2E-86: of two keys handed for a number, only the one that opens a message of it is sealed into the backup', async () => {
+    const server = new Server();
+    const [alice, bob] = [owner(server, 'alice'), owner(server, 'bob')];
+    const b = session(server, bob);
+    await b.start();
+    const his = await say(b, 'bob', 'before you came');
+    const a = session(server, alice);
+    await a.start();
+    await b.sync(CHAT);
+    // Before it, one signed as it should be and sealed to her, of a key that opens nothing.
+    const real = server.handed.find((h) => h.number === his.sealed.keyNumber)!;
+    const pin = { key: alice.accountKey, verified: false, earlier: [] };
+    const row = { chat: CHAT, to: 'alice', number: real.number };
+    const wrong = await sealKey(givable(server.people.get('alice')!, pin, fromBase64)!, row, new Uint8Array(32), b.identity.deviceSecret);
+    server.handed.unshift({ ...real, sealed: toBase64(wrong.sealed), signature: toBase64(wrong.signature) });
+    const page = await browserOf(server, alice, a, [his]);
     expect((await page.replace()).ok).toBe(true);
 
     expect(await read(await page.another(), his)).toEqual({ text: 'before you came' });

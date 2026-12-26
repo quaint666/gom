@@ -9,6 +9,7 @@ import { limits } from '../limits.js';
 import type { Box } from '../keys/store.js';
 import { otherPerson, syncChat, Unanswered, type ChatStore, type Sync } from './chat.js';
 import { syncGroup, type GroupServer, type GroupSync, type Note } from './group.js';
+import { restartDirect, restartGroup } from './restart.js';
 import { fitsGroups, newPackage, type Package } from './mls.js';
 import { createFormer } from './former.js';
 import { createHanding } from './handing.js';
@@ -36,6 +37,8 @@ export interface GroupPort {
   is(chat: string): Promise<boolean>;
   synced(chat: string, result: GroupSync, people: Person[]): Promise<void>;
   note(chat: string, note: Note): Promise<void>;
+  /** A one-to-one chat's keys could not be followed (`stuck`), or can again. */
+  direct?(chat: string, stuck: boolean): void;
 }
 /** What is shown of one person's key: the safety number with it, and with the one waiting to be approved. */
 export type About = Safety;
@@ -219,10 +222,26 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
     // Keys the backup did not take when they were made.
     if (result.state === 'ready') for (let number = 1; number <= result.number; number++) await save(chat, number);
     if (groups !== undefined) await groups.synced(chat, result as GroupSync, people.get(chat) ?? []);
-    else if (result.state === 'ready' && result.changed.length > 0) deps.changed?.(chat, result.changed);
+    else {
+      deps.groups?.direct?.(chat, result.state === 'refused');
+      if (result.state === 'ready' && result.changed.length > 0) deps.changed?.(chat, result.changed);
+    }
     // Not being able to hand keys over never stands in the way of sending.
     if (result.state === 'ready') await handing.give(chat, people.get(chat) ?? [], groups === undefined ? undefined : (result as Extract<GroupSync, { state: 'ready' }>).list).catch(() => undefined);
     return result;
+  }
+
+  /** Starts a stuck chat's keys again (E2E-89). One that is stuck no longer, or may not be started from here, is left alone. */
+  async function restart(chat: string): Promise<void> {
+    const before = await sync(chat);
+    if (await deps.groups?.is(chat)) {
+      if (!('again' in before) || before.again === undefined) return;
+      await restartGroup({ server: groupServer, store, self, note: (note) => deps.groups!.note(chat, note) }, chat);
+    } else {
+      if (before.state !== 'refused') return;
+      await restartDirect({ server, store, self }, chat);
+    }
+    await sync(chat);
   }
 
   /** The keys of this chat that the person's other devices have put in their backup. */
@@ -286,6 +305,7 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
 
   return {
     sync,
+    restart,
     /** Publishes the key package, so that others can add this device before it has opened any chat. */
     start: async (): Promise<void> => {
       await publishedEncryptionKey().catch(() => undefined);

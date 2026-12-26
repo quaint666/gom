@@ -1,4 +1,4 @@
-/** What the chat page is handed of encrypted chats' keys where encryption is on (e2e.js; e2e/groups.ts). */
+/** What the chat page is handed of encrypted chats’ keys where encryption is on (e2e.js; e2e/groups.ts): a group’s, and what a stuck one-to-one chat offers. */
 import type { ChatMessage } from '../api.js';
 
 export interface SealedChats {

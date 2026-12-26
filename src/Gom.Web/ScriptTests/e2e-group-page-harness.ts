@@ -89,7 +89,7 @@ export function world() {
       addMember: async (_c: string, gomId: string) => { group.join(gomId); return ok(undefined); },
     };
     const kept = box();
-    const words = { safety: say.safety, keyChanged: say.chat.keyChanged };
+    const words = { safety: say.safety, keyChanged: say.chat.keyChanged, cancel: say.common.cancel };
     const groups = createGroups({ api: api as unknown as Api, box: kept, userId: id, deviceId: identity.deviceId, words });
     const given: (string | undefined)[] = [];
     const session = createSession({ api: api as unknown as SessionApi, identity, userId: id, box: kept, groups: groups.port, now: () => NOW,

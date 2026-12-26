@@ -15,7 +15,7 @@ pages. Encryption stays off in production until then; the order of the release i
 - Server: sealed uploads, edits and reactions, group keys, handover, restart.
 - Web: sealed files, pictures, video and voice; edits, reactions and forwarding; AVIF, HEIC and TIFF redrawn and other videos copied
   into a clean MP4; group keys, "Cho vào", the weekly key refresh, a group's safety numbers, earlier keys handed on in a group, former members' messages and
-  group mentions.
+  group mentions; joining again and starting stuck keys again.
 - Android, the native app (`android/native/`, under its own id, never published): sign-in and the screens before it, the phone's store,
   the chat list with live delivery, reading, sending, replying and reacting in unencrypted chats, Settings and account; the Kotlin file
   formats and the MLS library's group rules. The released web-view app is still the one people have.
@@ -24,8 +24,8 @@ pages. Encryption stays off in production until then; the order of the release i
 
 **Left to build:**
 
-- Web: rejoining and restart on the page (W8). In a one-to-one chat neither the web nor Android
-  refuses a device that joins by itself and removes the other person's device **[inferred: read, not tried]**.
+- Android: a one-to-one chat does not refuse a device that joins by itself and removes the other person's device (the web does), and
+  the app neither joins again after a step it cannot follow nor starts keys again **[inferred: read, not tried]**.
 - Native app: encrypted chats, contacts, groups, media, stickers, QR and recovery-key screens, notifications with Reply, calls, sharing
   into the app, the owner's two screens, the upgrade from the web-view app. The requirement lines for these are approved (H, 2026-12-26)
   and join `docs/requirements.md` as each screen is built.

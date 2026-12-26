@@ -619,3 +619,4 @@ One line each: the decision, then the reason.
 - 2026-12-26 (H): words only the Android app shows are in `strings/app.ts`, so no browser downloads them, and the main script's limit is 200,000 bytes.
 - 2026-12-26: a key handed to a device is kept only once it opens something of its number, in one-to-one chats as in groups; keys handed by someone who has left are not taken, since other members hand the same numbers.
 - 2026-12-26: the push of a group's encrypted message carries the words to stand before the opened ones ("An: ", and that you are named), so a browser notification still says who wrote and claims a mention only when the words hold it.
+- 2026-12-26: a device that cannot follow a chat's keys joins again by what it last held and offers "Tạo lại khóa" only where that fails; keys handed for a number that differ are carried into a replacement only if one opens a message of that number.

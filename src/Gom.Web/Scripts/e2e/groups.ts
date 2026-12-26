@@ -9,6 +9,7 @@ import { limits } from '../limits.js';
 import type { Box } from '../keys/store.js';
 import { groupWords } from '../strings/groups.js';
 import type { GroupSync, Note } from './group.js';
+import type { Again } from './restart.js';
 import { drawBar, drawMembers, type Words } from './groupviews.js';
 import type { About, GroupPort, Session } from './session.js';
 import type { Person } from './trust.js';
@@ -16,9 +17,14 @@ import type { Person } from './trust.js';
 export interface Member { id: string; name: string; friend: boolean }
 export type Row = Member & About;
 /** `people`: those the keys are for, beside this person; while a changed key waits, whose. */
-export interface GroupView { standing: 'ready' | 'unlisted' | 'devices' | 'blocked' | 'stuck'; waiting: Member[]; people: Row[] }
+export interface GroupView {
+  standing: 'ready' | 'unlisted' | 'devices' | 'blocked' | 'stuck'; waiting: Member[]; people: Row[];
+  /** The keys can be started again from here; `direct`: a one-to-one chat's. */
+  again?: Again; direct?: true;
+}
 /** A line of a thread, from key number `number` on. */
-type Line = { number: number } & ({ by: string; added: string[] } | { madeFor: string[] } | { changed: string });
+type Line = { number: number } & ({ by: string; added: string[] } | { madeFor: string[] } | { changed: string }
+  | { restartedBy: string } | { leftOut: string[] });
 
 /** The groups this device has keys of, or has seen to have them. */
 const SEALED = 'groups';
@@ -86,6 +92,11 @@ export function createGroups(deps: {
       await seal(chat);
       const name = await named(chat);
       const names = note.added.map((id) => name(id).name);
+      if (note.left !== undefined) {
+        await add(chat, { number: note.number, restartedBy: name(note.by).name });
+        if (note.left.length > 0) await add(chat, { number: note.number, leftOut: note.left.map((id) => name(id).name) });
+        return;
+      }
       await add(chat, note.first ? { number: note.number, madeFor: names } : { number: note.number, by: name(note.by).name, added: names });
     },
     async synced(chat, result: GroupSync, people: Person[]) {
@@ -100,7 +111,12 @@ export function createGroups(deps: {
           people: await rows(others.filter((p) => result.list.people.has(p.id)).map((p) => p.id)),
         });
       } else if (result.state === 'blocked') views.set(chat, { standing: 'blocked', waiting: [], people: await rows(result.people) });
-      else views.set(chat, { standing: result.state === 'refused' ? 'stuck' : result.why, waiting: [], people: [] });
+      else views.set(chat, { standing: result.state === 'refused' ? 'stuck' : result.why, waiting: [], people: [], ...(result.again === undefined ? {} : { again: result.again }) });
+      changed();
+    },
+    direct(chat, stuck) {
+      if (stuck) views.set(chat, { standing: 'stuck', waiting: [], people: [], again: 'listed', direct: true });
+      else if (!views.delete(chat)) return;
       changed();
     },
   };
@@ -118,7 +134,7 @@ export function createGroups(deps: {
   async function refresh(chat: string): Promise<void> {
     await load(chat);
     changed();
-    if (await port.is(chat) && await keyed(chat) !== null) await session.sync(chat);
+    if (await port.is(chat) ? await keyed(chat) !== null : views.has(chat)) await session.sync(chat);
   }
   const later = (run: Promise<unknown>) => void run.catch(() => undefined);
 
@@ -146,6 +162,7 @@ export function createGroups(deps: {
 
   const act = (chat: string) => ({
     letIn: async (id: string) => { await session.sync(chat, [id]); },
+    restart: async () => { await session.restart(chat); },
     verify: async (id: string, number: string | null) => { await session.mark(id, number); await session.sync(chat); },
     approve: async (id: string, number: string) => { await session.take(id, number); await session.sync(chat); },
   });
@@ -169,7 +186,8 @@ export function createGroups(deps: {
       for (const line of [...lines.get(chat) ?? []].sort((a, b) => a.number - b.number)) {
         const at = startsAt(line.number);
         if (at !== null) before(at, 'madeFor' in line ? words.keysFor(line.madeFor.join(', '))
-          : 'changed' in line ? deps.words.keyChanged(line.changed) : words.added(line.by, line.added.join(', ')));
+          : 'changed' in line ? deps.words.keyChanged(line.changed) : 'restartedBy' in line ? words.keysRestarted(line.restartedBy)
+          : 'leftOut' in line ? words.keysLeftOut(line.leftOut.join(', ')) : words.added(line.by, line.added.join(', ')));
       }
       return out;
     },
@@ -178,7 +196,7 @@ export function createGroups(deps: {
       const does = act(chat);
       (part === 'bar' ? drawBar : drawMembers)(into, view, {
         words: deps.words, most: limits().devicesPerPerson,
-        letIn: (id) => later(does.letIn(id)), verify: (id, number) => later(does.verify(id, number)), approve: (id, number) => later(does.approve(id, number)),
+        letIn: (id) => later(does.letIn(id)), restart: () => later(does.restart()), verify: (id, number) => later(does.verify(id, number)), approve: (id, number) => later(does.approve(id, number)),
       });
     },
   };

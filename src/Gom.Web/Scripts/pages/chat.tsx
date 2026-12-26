@@ -657,7 +657,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
         {stickerPack.view()}
         {mentions.view()}
         {c?.peer?.deleted ? <p class="closed-note" role="status" data-peer-deleted="">{say.chat.peerDeletedNote}</p>
-          : c?.kind === 'announce' && state.me?.isOwner !== true ? <p class="closed-note" role="status" data-owner-only="">{say.chat.ownerOnlyPost}</p> : <>{c?.kind === 'group' ? keysOf(c.id, 'bar') : c && sealedOnly(c.id) ? safety.bar(c) : null}{composer.view(state.openId)}</>}
+          : c?.kind === 'announce' && state.me?.isOwner !== true ? <p class="closed-note" role="status" data-owner-only="">{say.chat.ownerOnlyPost}</p> : <>{c?.kind === 'group' ? keysOf(c.id, 'bar') : c && sealedOnly(c.id) ? <>{keysOf(c.id, 'bar')}{safety.bar(c)}</> : null}{composer.view(state.openId)}</>}
       </section>
     );
   }

@@ -18,7 +18,8 @@ export class Server implements ChatServer {
   steps: (NewStep & { number: number })[] = [];
 
   private welcomeFor(device: string | undefined): { number: number; welcome: string } | null {
-    const step = this.steps.findLast((s) => s.added?.includes(device ?? ''));
+    const since = this.steps.findLast((s) => s.restart)?.number ?? 0;
+    const step = this.steps.findLast((s) => s.number > since && s.added?.includes(device ?? ''));
     return step === undefined ? null : { number: step.number, welcome: step.welcome! };
   }
 
@@ -34,10 +35,13 @@ export class Server implements ChatServer {
     return this.steps.map((s) => s.number).filter((n) => !has.has(n));
   }
 
+  /** Who sent each new start, as the real server gives it. */
+  restarts: { number: number; device: string }[] = [];
+
   /** `reader`: the device of the session asking, which the real server knows. */
   async read(_chat: string, after: number, reader?: string): Promise<ServerChat> {
     return structuredClone({
-      suite: this.suite, number: this.steps.length, groupInfo: this.groupInfo, stepAt: this.stepAt, welcome: this.welcomeFor(reader),
+      suite: this.suite, number: this.steps.length, groupInfo: this.groupInfo, stepAt: this.stepAt, welcome: this.welcomeFor(reader), restart: this.restarts.at(-1) ?? null,
       steps: this.steps.filter((s) => s.number > after), people: [...this.people.values()].map((p) => ({ ...p, lacks: this.lacks(p.id) })),
     });
   }
@@ -47,6 +51,8 @@ export class Server implements ChatServer {
     for (const person of this.people.values())
       for (const d of person.devices) if (step.unusable?.includes(d.id)) delete d.keyPackage;
     this.steps.push({ ...step, number });
+    // A new start holds its maker's device alone.
+    if (step.restart) this.restarts.push({ number, device: step.devices[0]! });
     this.suite = step.suite;
     this.groupInfo = step.groupInfo;
     return true;

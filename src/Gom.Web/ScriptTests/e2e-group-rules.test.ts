@@ -143,27 +143,31 @@ describe('a group’s steps', () => {
     expect(mls.active(await takenBy(bob, await listStep(alice, honest, [indexOf(alice, BOB)])))).toBe(false);
   });
 
-  it('E2E-81: a device adding itself cannot take out another person’s device', async () => {
-    const { alice, bob } = await three();
-    const info = decode(mlsMessageDecoder, await mls.groupInfo(alice))!;
+  /** `joiner` adding itself to `alice`'s group, taking out the place of `gone`'s device. */
+  async function removing(state: ClientState, joiner: mls.Self, gone: string): Promise<Bytes> {
+    const info = decode(mlsMessageDecoder, await mls.groupInfo(state))!;
     if (info.wireformat !== wireformats.mls_group_info) throw new Error('not group information');
-    const joiner = self(BOB);
     const credential = { credentialType: defaultCredentialTypes.basic, identity: new TextEncoder().encode(JSON.stringify({ u: joiner.userId, d: joiner.deviceId, c: toBase64(joiner.certificate) })) };
     const defaults = defaultCapabilities();
     const mine = await generateKeyPackageWithKey({
       credential, signatureKeyPair: { signKey: joiner.deviceSecret, publicKey: joiner.devicePublic }, cipherSuite: await mls.cipherSuite(),
       capabilities: { ...defaults, ciphersuites: [mls.SUITE as never], extensions: [LIST as never] },
     });
-    // The library's resync takes out whichever place it is told is this device's: here, Carol's.
-    const carols = (leaf: { credential: { identity?: Uint8Array } }) => new TextDecoder().decode(leaf.credential.identity).includes(CAROL);
+    // The library's resync takes out whichever place it is told is this device's.
+    const theirs = (leaf: { credential: { identity?: Uint8Array } }) => new TextDecoder().decode(leaf.credential.identity).includes(gone);
     const config = {
-      keyPackageEqualityConfig: { compareKeyPackages: () => false, compareKeyPackageToLeafNode: (_: unknown, leaf: never) => carols(leaf) },
+      keyPackageEqualityConfig: { compareKeyPackages: () => false, compareKeyPackageToLeafNode: (_: unknown, leaf: never) => theirs(leaf) },
       keyRetentionConfig: defaultKeyRetentionConfig, lifetimeConfig: defaultLifetimeConfig, paddingConfig: defaultPaddingConfig,
     };
     const { commit } = await joinGroupExternal({
       context: await context(config), groupInfo: info.groupInfo, keyPackage: mine.publicPackage, privateKeys: mine.privatePackage, resync: true,
     });
-    await expect(takenBy(bob, encode(mlsMessageEncoder, commit) as Bytes)).rejects.toThrow(/removed another’s/);
+    return encode(mlsMessageEncoder, commit) as Bytes;
+  }
+
+  it('E2E-81: a device adding itself cannot take out another person’s device', async () => {
+    const { alice, bob } = await three();
+    await expect(takenBy(bob, await removing(alice, self(BOB), CAROL))).rejects.toThrow(/removed another’s/);
   });
 
   it('E2E-84: a device the group information does not list is refused by its own check of what it joined', async () => {
@@ -179,6 +183,14 @@ describe('a group’s steps', () => {
     expect(mls.members(taken).map((m) => m.index)).toEqual(mls.members(alice).map((m) => m.index));
     const first = await mls.join(self(BOB), CHAT, await mls.groupInfo(taken), any, rules);
     expect(first.resync).toBe(false);
+  });
+
+  it('E2E-89: in a one-to-one chat too, a device adding itself cannot take out the other person’s device', async () => {
+    const [a, b] = [self(ALICE), self(BOB)];
+    const made = await mls.create(a, CHAT, any);
+    const joined = await mls.join(b, CHAT, await mls.groupInfo(made), any);
+    const alice = await mls.apply(made, joined.commit, any);
+    await expect(takenBy(joined.state, await removing(alice, self(BOB), ALICE), direct)).rejects.toThrow(/removed another’s/);
   });
 
   it('E2E-101: a one-to-one chat’s group takes nothing into its context', async () => {

@@ -23,11 +23,62 @@ export interface Rules {
   step(change: Change): void;
 }
 
-/** A one-to-one chat's group holds nothing beside its members. */
-const bare = (view: View): void => {
-  if (view.extensions.length !== 0) throw new Error('a one-to-one chat’s group holds no extensions');
+/** What the epochs of a group's keys count on from: 0 until they have been started again. */
+const baseOf = (extensions: GroupContextExtension[]): number => extensions.length === 0 ? 0 : listOf(extensions).base;
+
+/**
+ * A one-to-one chat's group holds nothing beside its members, or, once its keys have been started again, a list that names nobody
+ * and only says what its numbers continue from (E2E-101).
+ */
+const bare = ({ extensions }: View): void => {
+  if (extensions.length === 0) return;
+  const list = listOf(extensions);
+  if (list.people.size > 0 || list.base === 0) throw new Error('a one-to-one chat’s group holds nothing but what its numbers continue from');
 };
-export const direct: Rules = { offered: bare, step: ({ after }) => bare(after) };
+
+/** A device joining by itself takes out at most its own old place. */
+function ownPlaceOnly({ external, joiner, removed }: Change): void {
+  if (external && (joiner === null || removed.length > 1 || removed.some((leaf) => leaf.userId !== joiner.userId)))
+    throw new Error('a device joining by itself removed another’s');
+}
+
+export const direct: Rules = {
+  offered: bare,
+  step(change) {
+    bare(change.after);
+    if (baseOf(change.after.extensions) !== baseOf(change.before.extensions)) throw new Error('a one-to-one chat’s number base changed');
+    ownPlaceOnly(change);
+  },
+};
+
+/** The keys a device last held, by which it judges a group offered to it in their place. */
+export interface Before { extensions: GroupContextExtension[]; number: number }
+/** A start again the server tells of, newer than what was held: its number, and whose device made it where that is known. */
+export interface Restarted { number: number; by: string | undefined }
+
+/**
+ * `rules` for a group or welcome taken in place of keys this device held (E2E-89): joined again, or started again by `restart`.
+ * The numbers carry on, and, in a group (`listed`), nobody gets to read more than the list held said, apart from those listed
+ * since. A new start must be by someone that list held and bring nobody new. A device that held no keys takes one as it takes any
+ * first group, which is how a start with nobody listed left is taken: a list held always holds this device's own person.
+ */
+export function inPlaceOf(rules: Rules, before: Before, restart: Restarted | undefined, listed = false): Rules {
+  return {
+    step: (change) => rules.step(change),
+    offered(view) {
+      rules.offered(view);
+      const base = baseOf(view.extensions);
+      if (restart === undefined ? base !== baseOf(before.extensions) : base < before.number) throw new Error('the number base changed');
+      if (!listed) return;
+      const was = listOf(before.extensions).people;
+      if (restart?.by !== undefined && !was.has(restart.by)) throw new Error('started again by someone not listed');
+      // Up to here this device saw every change itself; only a later step may have listed someone anew.
+      const since = restart?.number === before.number + 1 ? restart.number : before.number;
+      for (const [id, { first }] of listOf(view.extensions).people)
+        if (first !== was.get(id)?.first && first <= since) throw new Error('someone new, or what a person may read changed');
+    },
+  };
+}
 
 /** The group's list, when its context holds exactly `required_capabilities`, naming the list alone, and the list. */
 export function listOf(extensions: GroupContextExtension[]): MemberList {
@@ -71,16 +122,15 @@ export function group(known: Known): Rules {
       for (const [id, { key }] of list.people) if (key !== null) given(id, key, known);
       certified(view, list, known, () => false);
     },
-    step({ before, after, external, joiner, proposals, removed }) {
+    step(change) {
+      const { before, after, external, proposals } = change;
       const old = listOf(before.extensions), now = listOf(after.extensions);
       const may: number[] = external
         ? [defaultProposalTypes.external_init, defaultProposalTypes.remove]
         : [defaultProposalTypes.add, defaultProposalTypes.remove, defaultProposalTypes.group_context_extensions];
       // A device joining by itself cannot bring a proposal that changes an extension, the list among them.
       if (proposals.some((type) => !may.includes(type))) throw new Error('a step does nothing but add, remove and replace the list');
-      // It takes out at most its own old place.
-      if (external && (joiner === null || removed.length > 1 || removed.some((leaf) => leaf.userId !== joiner.userId)))
-        throw new Error('a device joining by itself removed another’s');
+      ownPlaceOnly(change);
       if (now.base !== old.base) throw new Error('the number base changed');
       for (const [id, entry] of now.people) {
         const was = old.people.get(id);

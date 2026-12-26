@@ -10,13 +10,13 @@ import { newRecoveryKey } from '../keys/recovery.js';
 import type { Box, ChatBoxes, KeyStore } from '../keys/store.js';
 import { encryptionKey, openKey } from './handover.js';
 import { newPackage } from './mls.js';
-import { contentName, pinName, signerOf, type Kept } from './opening.js';
+import { contentName, openSealed, pinName, signerOf, type Kept } from './opening.js';
 import { createPins } from './pins.js';
 import { openRow, sealRow } from './rows.js';
 import { createSession, packageName, Unreachable, type SessionApi } from './session.js';
 import type { Pin } from './trust.js';
 
-export type ReplaceApi = SessionApi & KeysApi & Pick<Api, 'conversations' | 'allContentKeys' | 'allHandovers' | 'replaceKeys'>;
+export type ReplaceApi = SessionApi & KeysApi & Pick<Api, 'conversations' | 'history' | 'allContentKeys' | 'allHandovers' | 'replaceKeys'>;
 export interface ReplaceDeps { api: ReplaceApi; store: KeyStore & ChatBoxes }
 /** With a backup code used, the one that takes its place. */
 export type Replaced = { backupCode?: string } | undefined;
@@ -57,6 +57,23 @@ interface Gathered {
   self: Pin;
 }
 
+/** The one of these keys that opens a message of this number; null where none does, or no message of it is left. */
+async function opening(api: ReplaceApi, pins: ReturnType<typeof createPins>, chat: string, number: number, keys: Bytes[]): Promise<Bytes | null> {
+  const people = got(await api.chatKeys(chat, NO_STEPS)).people;
+  for (let before: number | undefined; ;) {
+    const { messages, hasMore } = got(await api.history(chat, before));
+    for (const m of messages) {
+      if (m.sealed?.keyNumber !== number) continue;
+      const sender = people.find((p) => p.id === m.sender.id);
+      const signer = sender === undefined ? null : signerOf(sender, m.sealed.device, await pins.pin(m.sender.id), null);
+      if (signer === null) continue;
+      for (const key of keys) if (await openSealed(key, signer, chat, { sender: m.sender.id, clientId: m.clientId }, m.sealed) !== null) return key;
+    }
+    if (!hasMore || messages.length === 0) return null;
+    before = messages[0]!.seq;
+  }
+}
+
 /**
  * Everything the person can open, sealed again for <paramref name="next"/>. `current`: this device's keys are still the person's,
  * so it can catch up first and read what the backup keeps.
@@ -89,14 +106,24 @@ async function gather({ api }: ReplaceDeps, userId: string, old: Identity, curre
 
   const pins = createPins({ api, identity: old, userId, box });
   const about = new Set(await pins.follow());
+  // A handed key is a claim: every one for a number that nothing above has.
+  const handed = new Map<string, { conversation: string; number: number; keys: Map<string, Bytes> }>();
   for (const row of await every(api.allHandovers)) {
-    await take(row.conversation, row.number, async () => {
-      const sender = got(await api.chatKeys(row.conversation, NO_STEPS)).people.find((p) => p.id === row.from);
-      const signer = sender === undefined ? null : signerOf(sender, row.device, await pins.pin(row.from), null);
-      return signer === null ? null
-        : openKey(old.accountSecret, { chat: row.conversation, to: userId, number: row.number }, fromBase64(row.sealed), fromBase64(row.signature), signer.key);
-    });
+    await take(row.conversation, row.number, async () => null);
+    const name = `${row.conversation}:${row.number}`;
+    if (found.get(name)!.key !== null) continue;
+    const sender = got(await api.chatKeys(row.conversation, NO_STEPS)).people.find((p) => p.id === row.from);
+    const signer = sender === undefined ? null : signerOf(sender, row.device, await pins.pin(row.from), null);
+    const key = signer === null ? null
+      : await openKey(old.accountSecret, { chat: row.conversation, to: userId, number: row.number }, fromBase64(row.sealed), fromBase64(row.signature), signer.key);
+    if (key === null) continue;
+    let claims = handed.get(name);
+    if (claims === undefined) handed.set(name, claims = { conversation: row.conversation, number: row.number, keys: new Map() });
+    claims.keys.set(toBase64(key), key);
   }
+  // Where they differ, only one that opens something of its number is carried (E2E-86): the backup keeps the first for good.
+  for (const [name, { conversation, number, keys }] of handed)
+    found.get(name)!.key = keys.size === 1 ? [...keys.values()][0]! : await opening(api, pins, conversation, number, [...keys.values()]);
 
   // What this device holds and neither of those has.
   for (const chat of chats) {
