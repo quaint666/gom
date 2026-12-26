@@ -854,13 +854,6 @@ export const en: Strings = {
     reloadToGoOn: 'Reload to carry on. What you are typing is kept.',
     reload: 'Reload',
     noPushService: 'This browser has no push service, so Gom cannot send notifications here. Some Chromium-based browsers (such as Helium) removed it; Chrome, Edge and Firefox all have one.',
-    phoneUnsupported: 'This phone cannot receive notifications.',
-    phoneNoService: 'This phone has no push service, so Gom cannot send notifications here.',
-    phoneBlocked: 'Notifications from Gom are blocked on this phone. Allow them in Android’s settings, then come back here.',
-    phoneChannelOff: 'One kind of Gom’s notifications is turned off in Android’s settings.',
-    phoneSettings: 'Open Android’s settings',
-    phoneFailed: 'Could not turn notifications on. Try again.',
-    replyWaits: 'not sent, Gom sends it when you open the app',
   },
   safety: {
     title: 'Safety number',

@@ -1,0 +1,27 @@
+/**
+ * The words only the Android app shows, so that no browser downloads them (build.mjs, the main script's limit). They are written into
+ * the app's Kotlin beside vi.ts and en.ts (kotlin/words.ts): a section of a name those have takes these lines too.
+ */
+export const vi = {
+  app: {
+    phoneUnsupported: 'Điện thoại này không nhận được thông báo.',
+    phoneNoService: 'Điện thoại này không có dịch vụ thông báo đẩy, nên Gom không gửi thông báo đến đây được.',
+    phoneBlocked: 'Thông báo của Gom đang bị chặn trên điện thoại này. Hãy cho phép thông báo trong cài đặt của Android, rồi quay lại đây.',
+    phoneChannelOff: 'Một loại thông báo của Gom đang bị tắt trong cài đặt của Android.',
+    phoneSettings: 'Mở cài đặt của Android',
+    phoneFailed: 'Không bật được thông báo. Hãy thử lại.',
+    replyWaits: 'chưa gửi, Gom sẽ gửi khi bạn mở lại',
+  },
+};
+
+export const en: typeof vi = {
+  app: {
+    phoneUnsupported: 'This phone cannot receive notifications.',
+    phoneNoService: 'This phone has no push service, so Gom cannot send notifications here.',
+    phoneBlocked: 'Notifications from Gom are blocked on this phone. Allow them in Android’s settings, then come back here.',
+    phoneChannelOff: 'One kind of Gom’s notifications is turned off in Android’s settings.',
+    phoneSettings: 'Open Android’s settings',
+    phoneFailed: 'Could not turn notifications on. Try again.',
+    replyWaits: 'not sent, Gom sends it when you open the app',
+  },
+};

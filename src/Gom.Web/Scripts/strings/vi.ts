@@ -859,13 +859,6 @@ export const vi = {
     reloadToGoOn: 'Tải lại để dùng tiếp. Chữ bạn đang gõ vẫn được giữ.',
     reload: 'Tải lại',
     noPushService: 'Trình duyệt này không có dịch vụ thông báo đẩy, nên Gom không gửi thông báo đến đây được. Một số trình duyệt dựa trên Chromium (như Helium) đã bỏ dịch vụ này; Chrome, Edge và Firefox đều nhận được.',
-    phoneUnsupported: 'Điện thoại này không nhận được thông báo.',
-    phoneNoService: 'Điện thoại này không có dịch vụ thông báo đẩy, nên Gom không gửi thông báo đến đây được.',
-    phoneBlocked: 'Thông báo của Gom đang bị chặn trên điện thoại này. Hãy cho phép thông báo trong cài đặt của Android, rồi quay lại đây.',
-    phoneChannelOff: 'Một loại thông báo của Gom đang bị tắt trong cài đặt của Android.',
-    phoneSettings: 'Mở cài đặt của Android',
-    phoneFailed: 'Không bật được thông báo. Hãy thử lại.',
-    replyWaits: 'chưa gửi, Gom sẽ gửi khi bạn mở lại',
   },
   safety: {
     title: 'Số an toàn',

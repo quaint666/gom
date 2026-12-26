@@ -412,6 +412,7 @@ a function. A function may be only one expression: a text or template, a paramet
 numbers, a helper of the same file, `String()` and `.trim()`. Anything else stops the build, so a new form is taught to the
 generator before it can reach the app. The build also runs the TypeScript with sample arguments and writes Kotlin unit tests that
 expect the same outputs.
+Words only the app shows are in `strings/app.ts`, which no page loads; the generator puts them into the sections of the same name.
 
 A native app's requests are those of any client: it sends the server's own `Origin` and holds the two cookies, and the Origin
 check has no exemption for it (`tests/Gom.Tests/AppRequestTests.cs`). Its web view shows the public pages with no bridge, so the
