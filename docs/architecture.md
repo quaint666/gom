@@ -335,6 +335,12 @@ library does it itself on every call that takes a group, a welcome or a step, an
 and `chat.ts` (E2E-44 to E2E-46), from the people and pinned keys the caller passes in. Lifetimes of key packages already in a group
 are not judged, as ts-mls does not. The saved state holds private keys; sealing it for the disk is the app's work, not yet built.
 `rust/tests/web-vectors.json` holds what the web's code made, which the library must still read and match.
+A group's calls also take the member list's rules (`rules.rs`, the web's `rules.ts`; `list.rs`, `list.ts`): the list is group
+context extension `0xF0A0`, which every key package of the library says it has, and every step, welcome and group information
+is judged by it before it is kept, its own steps too. The caller says whether the chat is a group (`Chat`), so a server cannot
+offer a group without a list; a device joins nothing at a key number it has passed (`floor`). To read a group before joining it,
+a throwaway key joins it and nothing of that is kept, as OpenMLS shows the tree only to one inside. Taking a new start of a
+chat's keys is not built. `tests/vectors/group-keys.json` is the web's and the library's.
 
 **How the app asks Gom** (`android/net/`, a module of its own so that the released app needs no Node). `GomHttp` is the client:
 the server's own `Origin`, the app's release (`Gom-App-Version`, and `?app=` on a socket) and a user agent that names the Android
@@ -739,7 +745,9 @@ flowchart LR
   service worker, the Linux app, the Android app); the service worker asks once more after 0.4 s for a page that failed or was answered "away" before it shows the "no connection" page, so one dropped request is not seen, and that page says in the console why it was shown. A first visit with no page cached yet gets the proxy's own page: nothing of Gom's can show
   before something of Gom's has loaded.
 - **CI** (`.github/workflows/`): `tests` runs the TypeScript check, the page tests (again in three real browsers for what needs a layout), the bundle and `dotnet test` against
-  PostgreSQL 19; `images` builds the image, runs the bundle twice against a throwaway database, checks that the site refuses to
+  PostgreSQL 19; `safari` runs the site on a macOS runner (PostgreSQL from Homebrew, https by a certificate authority made for the run) and drives real Safari,
+  on macOS and on an iPhone simulator, through sign-in, live messages, pictures and encryption (`.github/safari/`), when web or server files change;
+  `images` builds the image, runs the bundle twice against a throwaway database, checks that the site refuses to
   start with no connection string, smoke-tests a page, sign-in and a WebSocket, checks that the version production runs keeps
   working on the new database (below), scans the image, and pushes it from `main` only; `android`
   lints, unit-tests and builds both flavours' debug builds with no secrets; `core` lints, tests and builds the native app and its core, on this machine and on an emulator; `mls` runs the MLS library's Rust tests, builds it for arm64, 32-bit ARM and x86_64,

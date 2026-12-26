@@ -10,8 +10,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-// no requirement: the storage of the phone's copies (MSG-65 and MSG-66 of the native plan), which go into the requirements with the
-// chat screen that shows them
+// Requirement: MSG-65
 class LocalCopiesTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val name = "test-${UUID.randomUUID()}.db"
@@ -117,5 +116,52 @@ class LocalCopiesTest {
         assertEquals(7L, copies.cursor("c"))
         assertEquals(emptyList<String>(), bodies())
         assertTrue(file.exists())
+    }
+
+    private fun row(seq: Long, body: String) =
+        JSONObject().put("id", "m$seq").put("seq", seq).put("conversationId", "c").put("body", body)
+
+    // Requirement: MSG-65
+    @Test
+    fun a_page_from_the_server_takes_away_what_it_no_longer_holds() {
+        copies.page("c", listOf(row(1, "first"), row(2, "secretwordsone"), row(3, "third")), 3, null, false)
+
+        copies.page("c", listOf(row(1, "first"), row(3, "third")), 3, null, false)
+
+        assertEquals(listOf("first", "third"), bodies())
+        assertFalse(onDisk("secretwordsone"))
+    }
+
+    // Requirement: MSG-65
+    @Test
+    fun a_newest_page_that_joins_nothing_held_drops_what_is_older_and_one_that_does_keeps_it() {
+        copies.page("c", listOf(row(1, "first"), row(2, "second")), 2, null, false)
+
+        copies.page("c", listOf(row(2, "second"), row(3, "third")), 3, null, true)
+        assertEquals(listOf("first", "second", "third"), bodies())
+
+        copies.page("c", listOf(row(80, "far later")), 80, null, true)
+        assertEquals(listOf("far later"), bodies())
+    }
+
+    // Requirement: MSG-65
+    @Test
+    fun a_page_older_than_an_event_does_not_undo_it() {
+        copies.begin("c", 1)
+        copies.apply("c", listOf(event(2, "created", "m2", "came meanwhile")))
+
+        copies.page("c", listOf(row(1, "first")), 1, null, false)
+
+        assertEquals(listOf("first", "came meanwhile"), bodies())
+    }
+
+    @Test
+    fun a_change_to_a_message_older_than_all_held_is_not_kept_alone() {
+        copies.page("c", listOf(row(50, "fifty")), 50, null, true)
+
+        copies.apply("c", listOf(event(51, "updated", "m3", "old one")))
+
+        assertEquals(listOf("fifty"), bodies())
+        assertEquals(51L, copies.cursor("c"))
     }
 }
