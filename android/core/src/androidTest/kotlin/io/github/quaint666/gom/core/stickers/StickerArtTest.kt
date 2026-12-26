@@ -32,10 +32,11 @@ class StickerArtTest {
     // Requirement: MED-40
     @Test
     fun goms_own_are_drawn_from_the_app_with_no_request() {
-        // Drawn from the app's own SVG, one with entities of its own among them.
+        // Read from what the build drew: a face with blended colours and a flag among them.
         for (code in listOf("1f600", "1f47b", "1f1fb_1f1f3")) {
             val drawn = art().load(code, 120) as Art.Still
 
+            assertEquals(code, 120, drawn.bitmap.width)
             val pixels = IntArray(120 * 120).also { drawn.bitmap.getPixels(it, 0, 120, 0, 0, 120, 120) }
             assertTrue(code, pixels.any { it != 0 })
         }

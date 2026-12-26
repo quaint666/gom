@@ -407,8 +407,8 @@ the outbox once it is up, without waiting for the words being typed.
 
 **Stickers in the app** (unencrypted chats; `android/core/src/main/kotlin/io/github/quaint666/gom/core/stickers/`,
 `android/core/src/main/kotlin/io/github/quaint666/gom/core/screens/StickerPanel.kt` and `PackSheet.kt`). Gom's own are
-the pages' SVG files, copied into the app's assets by its build and drawn by AndroidSVG, so they need no connection; the library
-only ever reads these. Anyone else's picture (WebP or GIF) is asked of the server and kept in private storage that is never backed
+the pages' SVG files, drawn as WebP (384 px) into the app's assets by its build (`src/Gom.Web/kotlin/stickers.mjs`, with sharp; the
+pictures are not committed), so the app needs no SVG library and they need no connection. Anyone else's picture (WebP or GIF) is asked of the server and kept in private storage that is never backed
 up, so that one once shown still draws with no connection; once a run the app asks again, and drops one whose pack was removed.
 What was used lately is a small file beside it. Both go at sign-out. Making and editing packs is not in the app.
 

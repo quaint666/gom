@@ -48,7 +48,7 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
             val gom = Gom(origin.removeSuffix("/"), http, kept, account, chats)
             val app = context.applicationContext
             gom.tray.kick = { scheduleUploads(app) }
-            gom.stickers.bundled = { code -> app.assets.open("stickers/$code.svg") }
+            gom.stickers.bundled = { code -> app.assets.open("stickers/$code.webp") }
             gom.player.speaker = { AndroidSpeaker(app) }
             gom.voice.mic = AndroidMic(app, Lists.VOICE_RATE)
             return gom

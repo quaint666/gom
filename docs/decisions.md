@@ -581,7 +581,7 @@ One line each: the decision, then the reason.
 - 2026-12-26 (H): a Linux app with its own pages keeps working until the lowest release served is deliberately raised past it, and then shows "update the app".
 - 2026-12-26 (H): the Linux app is updated through system packages only; it has no updater of its own.
 - 2026-12-26 (H): drafts, unsent messages and device-only settings are not carried from the web-view app to the native app, and the release notes say so.
-- 2026-12-26 (H): the native Android app draws the sticker SVGs with a library.
+- 2026-12-26 (H): no SVG library in the native app: its build draws Gom's own stickers from the pages' SVG files as 384 px WebP (about 15 MB in the app, nothing committed) with sharp, a build-time tool; resvg was tried and aborts on two of the files.
 - 2026-12-26 (H): testers get a native build for staging once chat works in it.
 - 2026-12-26 (H): the extra sign-in host (the sign-in gateway setting) is not supported in the native app or in the Linux app's bundled pages.
 - 2026-12-26 (H): passing anything, words as well as files, from an encrypted chat into one that is not warns first and can be cancelled, since the server will read it there.
@@ -617,5 +617,4 @@ One line each: the decision, then the reason.
 - 2026-12-26: the main script's limit is 196,000 bytes compressed (was 195,000): only the places an encrypted group's keys are drawn at are in it, 194,974 to about 195,500; the rest, words included, is in `e2e.js`.
 - 2026-12-26: a group gets its keys at the first send from a device with its person's keys, not by being opened; the server's refusal of readable things starts there.
 - 2026-12-26: the native app sends pictures up with Android's own `JobScheduler`, not WorkManager (no new library); Send waits until all are up, as on the web, and the message then goes by the outbox; received pictures are held in memory only, so none is shown with no connection.
-- 2026-12-26: the native app draws Gom's own stickers from the pages' SVG files, built into the app (about 9 MB), with AndroidSVG 1.4 (Apache 2.0; last released 2019, but it reads only the app's own files).
 - 2026-12-26: the native app records voice messages with `AudioRecord` into the pages' 16 kHz WAV, not `MediaRecorder`'s M4A, which the server can take for a video; playing uses `MediaPlayer` from memory (no new library). A voice message whose upload ends with the app closed goes at the next open.

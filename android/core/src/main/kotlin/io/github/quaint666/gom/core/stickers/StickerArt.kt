@@ -2,15 +2,12 @@ package io.github.quaint666.gom.core.stickers
 
 import android.animation.ValueAnimator
 import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.graphics.ImageDecoder
 import android.graphics.drawable.AnimatedImageDrawable
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.util.LruCache
-import androidx.core.graphics.createBitmap
-import com.caverock.androidsvg.SVG
-import com.caverock.androidsvg.SVGParseException
+import androidx.core.graphics.decodeBitmap
 import io.github.quaint666.gom.core.GomHttp
 import io.github.quaint666.gom.shared.Lists
 import java.io.File
@@ -58,7 +55,8 @@ fun play(drawable: Drawable?, animate: Boolean = ValueAnimator.areAnimatorsEnabl
 }
 
 /**
- * The pictures of stickers. Gom's own are SVG files built into the app ([bundled]); anyone else's is asked of the server and kept
+ * The pictures of stickers. Gom's own are built into the app ([bundled]), WebP drawn from the pages' SVG files by the build
+ * (`kotlin/stickers.mjs`); anyone else's is asked of the server and kept
  * in [folder], the app's private storage, so that one once shown is drawn with no connection (MED-40). Blocks: never on the main
  * thread.
  */
@@ -74,7 +72,7 @@ class StickerArt(private val http: GomHttp, private val folder: File) {
     }
     private val checked = ConcurrentHashMap.newKeySet<String>()
 
-    /** [px] is how large it is shown: an SVG is drawn at that size. */
+    /** [px] is how large it is shown: one of Gom's own is read at no more than that. */
     fun held(code: String, px: Int): Art? = cache.get(key(code, px))
 
     /** Null when it cannot be had now. */
@@ -115,17 +113,14 @@ class StickerArt(private val http: GomHttp, private val folder: File) {
     private fun key(code: String, px: Int) = if (isCustomSticker(code)) code else "$code@$px"
 
     private fun own(code: String, px: Int): Art? = try {
-        bundled(code).use { input ->
-            val svg = SVG.getFromInputStream(input)
-            svg.setDocumentWidth(px.toFloat())
-            svg.setDocumentHeight(px.toFloat())
-            val bitmap = createBitmap(px, px)
-            svg.renderToCanvas(Canvas(bitmap))
-            Art.Still(bitmap)
-        }
+        val bytes = bundled(code).use { it.readBytes() }
+        Art.Still(ImageDecoder.createSource(ByteBuffer.wrap(bytes)).decodeBitmap { info, _ ->
+            val longer = maxOf(info.size.width, info.size.height)
+            if (px < longer) setTargetSize(info.size.width * px / longer, info.size.height * px / longer)
+            // Its pixels can then be read, as a test does.
+            allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        })
     } catch (_: IOException) {
-        null
-    } catch (_: SVGParseException) {
         null
     }
 

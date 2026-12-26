@@ -54,32 +54,39 @@ android {
     }
 }
 
-/** Gom's own stickers and their licences, into the app's assets: the pages' pictures, so that there is no second copy. */
-abstract class CopyStickers @Inject constructor(private val files: FileSystemOperations) : DefaultTask() {
+/** Gom's own stickers as WebP, with their licences, for the app's assets: drawn from the pages' SVG files, so that there is no second
+ * copy of them and the app needs no SVG library. Needs Node and `npm ci` in src/Gom.Web. */
+abstract class DrawStickers @Inject constructor(private val exec: ExecOperations) : DefaultTask() {
+    @get:Internal
+    abstract val web: DirectoryProperty
+
     @get:InputDirectory
     abstract val pictures: DirectoryProperty
+
+    /** The script, and the versions of what it draws with: drawn again only when one of these changes. */
+    @get:InputFiles
+    abstract val made: ConfigurableFileCollection
 
     @get:OutputDirectory
     abstract val out: DirectoryProperty
 
     @TaskAction
-    fun copy() {
-        files.sync {
-            from(pictures) {
-                include("*.svg", "LICENSE*.txt")
-                into("stickers")
-            }
-            into(out)
+    fun draw() {
+        exec.exec {
+            workingDir = web.get().asFile
+            commandLine("node", "kotlin/stickers.mjs", out.get().asFile.path)
         }
     }
 }
 
-val copyStickers = tasks.register<CopyStickers>("copyStickers") {
-    pictures = rootProject.layout.projectDirectory.dir("../src/Gom.Web/wwwroot/stickers")
+val drawStickers = tasks.register<DrawStickers>("drawStickers") {
+    web = rootProject.layout.projectDirectory.dir("../src/Gom.Web")
+    pictures = web.dir("wwwroot/stickers")
+    made.from(web.file("kotlin/stickers.mjs"), web.file("package-lock.json"))
 }
 
 androidComponents {
-    onVariants { variant -> variant.sources.assets?.addGeneratedSourceDirectory(copyStickers, CopyStickers::out) }
+    onVariants { variant -> variant.sources.assets?.addGeneratedSourceDirectory(drawStickers, DrawStickers::out) }
 }
 
 kotlin {
@@ -96,8 +103,6 @@ dependencies {
     implementation(libs.androidx.webkit)
     // The words and colours, written from the pages' own.
     api(project(":shared"))
-    // Drawing Gom's own stickers, which are SVG.
-    implementation(libs.androidsvg)
     // As the call screens: Compose without Material, drawn in Gom's own look.
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.foundation)
