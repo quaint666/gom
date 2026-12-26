@@ -291,7 +291,14 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
     if (await store.pin(sender) === undefined && !former.has(chat, sender)) await sync(chat);
     for (let look = 0; look < 2; look++) {
       const person = member();
-      if (person?.devices.some((d) => d.id === device)) return signerOf(person, device, await store.pin(sender), own);
+      if (person?.devices.some((d) => d.id === device)) {
+        const pin = await store.pin(sender);
+        const signer = signerOf(person, device, pin, own);
+        // Their keys were replaced and this device has not caught up (E2E-45): catching up takes the new one, or has it wait.
+        if (signer !== null || person.accountKey === null || person.accountKey === pin?.key || person.accountKey === pin?.waiting) return signer;
+        await sync(chat);
+        return signerOf(person, device, await store.pin(sender), own);
+      }
       if (look === 0) await server.read(chat, 0);
     }
     if (!left || member() !== undefined || !await deps.groups?.is(chat)) return null;
