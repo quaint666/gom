@@ -3,6 +3,7 @@ package io.github.quaint666.gom.core.thread
 import io.github.quaint666.gom.core.Answer
 import io.github.quaint666.gom.core.Failure
 import io.github.quaint666.gom.core.OutboxStore
+import io.github.quaint666.gom.core.e2e.Envelope64
 import io.github.quaint666.gom.core.e2e.Readable
 import io.github.quaint666.gom.core.live.FakeTimers
 import org.json.JSONObject
@@ -34,9 +35,29 @@ class ForwardTest {
     private val forwarder = Forwarder(outbox, { target, from ->
         copied.add("$target $from")
         copy
-    }, { "f${++ids}" })
+    }, { if (it == "secret") Readable.NO else Readable.YES }, { "f${++ids}" })
 
     private val picture = Attached("image", "a.webp", "old")
+
+    // Requirement: E2E-38
+    @Test
+    fun a_picture_is_not_copied_into_a_chat_that_takes_nothing_readable() {
+        assertEquals(Passed.Failed(Failure("chat_encrypted")), forwarder.send(Passing("look", listOf(picture), null), "secret", ""))
+
+        assertEquals(emptyList<String>(), copied)
+        assertEquals(0, posted.size)
+    }
+
+    // no requirement: E2E-76's warning is not in the app, so what came sealed is not offered for passing on
+    @Test
+    fun a_message_that_came_sealed_is_not_passed_on_opened_or_not() {
+        val said = ThreadMessage("m", 1, "c", "u2", "Lan", "secret words", 1_000L)
+        val envelope = Envelope64(1, "d", "c2VhbGVk", "c2ln", null, 0)
+
+        assertEquals(true, forwardable(said))
+        assertEquals(false, forwardable(said.copy(envelope = envelope)))
+        assertEquals(false, forwardable(said.copy(sealed = true)))
+    }
 
     // Requirement: MSG-16
     @Test

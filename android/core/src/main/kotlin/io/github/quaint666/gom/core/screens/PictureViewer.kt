@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import io.github.quaint666.gom.core.AttachmentPictures
 import io.github.quaint666.gom.core.thread.Attached
 import io.github.quaint666.gom.core.thread.ThreadMessage
+import io.github.quaint666.gom.core.thread.forwardable
 import io.github.quaint666.gom.core.thread.clock
 import io.github.quaint666.gom.core.thread.dayLabel
 import io.github.quaint666.gom.shared.Colours
@@ -127,7 +128,7 @@ internal fun PictureViewer(shown: List<Viewed>, at: String, moved: (String) -> U
                     }
                 }
             }
-            if (current.message.state == null) forward?.let { pass -> ViewerButton(words.chat.forwardPicture, FORWARD) { pass(current) } }
+            if (forwardable(current.message)) forward?.let { pass -> ViewerButton(words.chat.forwardPicture, FORWARD) { pass(current) } }
             if (current.message.state == null) ViewerButton(words.chat.goToMessage, GO_TO) { goTo(current.message) }
             ViewerButton(words.common.close, CLOSE_ICON, act = close)
         }

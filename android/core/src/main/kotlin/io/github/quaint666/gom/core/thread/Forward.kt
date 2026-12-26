@@ -2,6 +2,7 @@ package io.github.quaint666.gom.core.thread
 
 import io.github.quaint666.gom.core.Answer
 import io.github.quaint666.gom.core.Failure
+import io.github.quaint666.gom.core.e2e.Readable
 import java.util.UUID
 import org.json.JSONException
 import org.json.JSONObject
@@ -11,6 +12,14 @@ const val FORWARD_MOST = 5
 
 /** What is being passed on: a message's words, pictures and files, or its sticker. */
 data class Passing(val body: String, val attachments: List<Attached>, val sticker: String?)
+
+/**
+ * Whether [message] may be passed on. One that came sealed may not: the app has no warning before words leave an encrypted chat
+ * (E2E-76), so none of them leave it.
+ */
+fun forwardable(message: ThreadMessage): Boolean =
+    message.state == null && !message.sealed && message.envelope == null && message.notice == null &&
+        (message.body.isNotEmpty() || message.sticker != null || message.attachments.any { it.id != null && !it.removed && !it.shut })
 
 /** How passing on to one conversation went. */
 sealed interface Passed {
@@ -27,10 +36,17 @@ sealed interface Passed {
  * conversation. Blocks: never on the main thread.
  */
 class Forwarder(private val outbox: Outbox, private val copy: (String, String) -> Answer,
+    /** Whether a chat takes readable things: a copy of a picture or file is one (E2E-38). */
+    private val readable: (String) -> Readable,
     private val newId: () -> String = { UUID.randomUUID().toString() }) {
 
     /** To one conversation, and then [note] after it, unless what it is about was refused. */
     fun send(what: Passing, target: String, note: String): Passed {
+        // What came sealed is not copied anywhere, and nothing is copied for a chat that is not known to take readable things.
+        if (what.attachments.isNotEmpty()) {
+            val judged = if (what.attachments.any { it.sealed != null }) Readable.NO else readable(target)
+            if (judged != Readable.YES) return Passed.Failed(Failure(if (judged == Readable.NO) "chat_encrypted" else "network"))
+        }
         val copies = mutableListOf<Attached>()
         for (attached in what.attachments) {
             val answer = copy(target, attached.id ?: continue)

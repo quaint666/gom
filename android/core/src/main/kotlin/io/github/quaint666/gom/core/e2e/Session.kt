@@ -119,20 +119,44 @@ internal class Session(val identity: Identity, private val keys: PhoneKeys,
 
     fun news(chat: String) = ChatNews(changed.remove(chat).orEmpty().toList(), given.remove(chat).orEmpty().toList())
 
-    fun seal(chat: String, clientId: String, content: Content, replyTo: String?): Sealing {
-        val ready = when (val result = sync(chat)) {
-            is Sync.Ready -> result
-            Sync.NoAnswer -> return Sealing.Refused("network")
-            is Sync.Blocked, Sync.Refused -> return Sealing.Refused("chat_blocked")
-        }
-        val header = Header(chat, userId, clientId, replyTo.orEmpty(), ready.number, 0)
-        val sealed = sealMessage(ready.key, header, content, crypto.sign(identity.deviceSecret))
+    /** The newest keys, after catching up; else why nothing may be sealed. */
+    private fun newest(chat: String, sealWith: (Sync.Ready) -> Sealing): Sealing = when (val result = sync(chat)) {
+        is Sync.Ready -> sealWith(result)
+        Sync.NoAnswer -> Sealing.Refused("network")
+        is Sync.Blocked, Sync.Refused -> Sealing.Refused("chat_blocked")
+    }
+
+    /** [files] are sealed into the message's box; [revision] is how many times its words have been changed (E2E-41). */
+    fun seal(chat: String, clientId: String, content: Content, replyTo: String?, files: List<FileRef> = emptyList(),
+        revision: Int = 0): Sealing = newest(chat) { ready ->
+        val header = Header(chat, userId, clientId, replyTo.orEmpty(), ready.number, revision)
+        val said = if (files.isEmpty() || content !is Content.Words) content
+            else content.copy(box = sealFiles(ready.key, header, files))
+        val sealed = sealMessage(ready.key, header, said, crypto.sign(identity.deviceSecret))
         val ciphertext = base64(sealed.ciphertext)
         val signature = base64(sealed.signature)
         // Known already, so that the sent message is shown at once.
-        opened[Said(chat, userId, clientId, Envelope64(ready.number, identity.deviceId, ciphertext, signature, replyTo, 0))] =
-            Opened(content, false)
-        return Sealing.Done(ready.number, ciphertext, signature)
+        opened[Said(chat, userId, clientId, Envelope64(ready.number, identity.deviceId, ciphertext, signature, replyTo, revision))] =
+            Opened(said, false, files.ifEmpty { null })
+        Sealing.Done(ready.number, ciphertext, signature)
+    }
+
+    /** This person's reaction to a message, under the newest keys (E2E-78); [Sealing.Done.ciphertext] is the sealed emoji. */
+    fun sealReaction(chat: String, messageId: String, emoji: String): Sealing = newest(chat) { ready ->
+        val sealed = sealReaction(ready.key, ReactionHeader(chat, messageId, userId, ready.number), emoji,
+            crypto.sign(identity.deviceSecret))
+        Sealing.Done(ready.number, base64(sealed.sealed), base64(sealed.signature))
+    }
+
+    /** Null when it cannot be opened, is not what [reactor]'s device signed, or is none of [allowed]. */
+    fun openReaction(chat: String, messageId: String, reactor: String, keyNumber: Long, device: String, sealed: String,
+        signature: String, allowed: List<String>): String? {
+        val signer = deviceKey(chat, reactor, device) ?: return null
+        val reaction = SealedReaction(unbase64(sealed) ?: return null, unbase64(signature) ?: return null)
+        val header = ReactionHeader(chat, messageId, reactor, keyNumber)
+        val open = { key: ByteArray -> openReaction(key, header, reaction, signer.key, crypto.verify, allowed) }
+        val key = contentKey(chat, keyNumber) { open(it) != null } ?: return null
+        return open(key)
     }
 
     /** What is already known of a message, with no request and no disk: null when it has to be opened. */

@@ -1,6 +1,9 @@
 package io.github.quaint666.gom.core.thread
 
 import io.github.quaint666.gom.core.e2e.Envelope64
+import io.github.quaint666.gom.core.e2e.FileRef
+import io.github.quaint666.gom.core.e2e.fileOf
+import io.github.quaint666.gom.core.e2e.fileText
 import io.github.quaint666.gom.core.items
 import io.github.quaint666.gom.core.millis
 import io.github.quaint666.gom.core.number
@@ -18,23 +21,31 @@ data class Quote(val id: String, val senderId: String?, val senderName: String?,
 /** One emoji on a message and who chose it, in the order they did. */
 data class Reaction(val emoji: String, val users: List<Pair<String, String>>)
 
+/** One person's reaction in an encrypted chat as the server holds it; the bytes in base64. */
+data class SealedBy(val userId: String, val name: String, val keyNumber: Long, val device: String, val sealed: String,
+    val signature: String)
+
 /** A picture, video or file of a message. [audio]: a file the server found to be sound. */
 data class Attached(val kind: String, val name: String?, val id: String? = null, val width: Int? = null, val height: Int? = null,
     val removed: Boolean = false, val size: Long? = null, val audio: Boolean = false,
     /** How long a video plays. */
     val durationMs: Long? = null,
     /** A picture that moves: the whole one plays, its small version is still (MED-8). */
-    val animated: Boolean = false) {
+    val animated: Boolean = false,
+    /** What opens a sealed one, from inside its message; never from the server. */
+    val sealed: FileRef? = null,
+    /** Sealed, and its message's list does not describe it: it cannot be opened (E2E-98). */
+    val shut: Boolean = false) {
 
     /** As the server writes one, for what is kept on the phone until it is sent. */
     fun json(): JSONObject = JSONObject().put("id", id).put("kind", kind).put("name", name).put("width", width).put("height", height)
-        .put("size", size).put("audio", audio).put("animated", animated).put("durationMs", durationMs)
+        .put("size", size).put("audio", audio).put("animated", animated).put("durationMs", durationMs).put("opens", sealed?.let(::fileText))
 
     companion object {
         fun of(json: JSONObject): Attached? = json.text("kind")?.let {
             Attached(it, json.text("name"), json.text("id"), json.number("width")?.toInt(), json.number("height")?.toInt(),
                 json.opt("removed") == true, json.number("size"), json.opt("audio") == true, json.number("durationMs"),
-                json.opt("animated") == true)
+                json.opt("animated") == true, json.text("opens")?.let(::fileOf))
         }
     }
 }
@@ -56,6 +67,8 @@ data class ThreadMessage(
     val sealed: Boolean = false,
     /** For an encrypted message, what the server holds of it; kept when it is opened. */
     val envelope: Envelope64? = null,
+    /** Reactions still sealed; those that open are put with [reactions]. */
+    val sealedReactions: List<SealedBy> = emptyList(),
     /** Opened, from a sender only the server vouches for (E2E-63). */
     val unchecked: Boolean = false,
     val state: SendState? = null,
@@ -83,6 +96,8 @@ data class ThreadMessage(
                 editedAt = json.text("editedAt")?.let(::millis),
                 reply = json.optJSONObject("reply")?.let(::quoteOf),
                 reactions = json.optJSONArray("reactions")?.items()?.filterIsInstance<JSONObject>()?.mapNotNull(::reactionOf).orEmpty(),
+                sealedReactions = json.optJSONArray("sealedReactions")?.items()?.filterIsInstance<JSONObject>()
+                    ?.mapNotNull(::sealedByOf).orEmpty(),
                 attachments = json.optJSONArray("attachments")?.items()?.filterIsInstance<JSONObject>()
                     ?.mapNotNull(Attached::of).orEmpty(),
                 notice = json.optJSONObject("notice")?.let(::noticeOf),
@@ -106,6 +121,13 @@ data class ThreadMessage(
             val users = reaction.optJSONArray("users")?.items()?.filterIsInstance<JSONObject>()
                 ?.mapNotNull { user -> user.text("id")?.let { it to user.text("displayName").orEmpty() } }.orEmpty()
             return reaction.text("emoji")?.takeIf { users.isNotEmpty() }?.let { Reaction(it, users) }
+        }
+
+        private fun sealedByOf(reaction: JSONObject): SealedBy? {
+            val user = reaction.optJSONObject("user") ?: return null
+            return SealedBy(user.text("id") ?: return null, user.text("displayName").orEmpty(),
+                reaction.number("keyNumber") ?: return null, reaction.text("device") ?: return null,
+                reaction.text("sealed") ?: return null, reaction.text("signature") ?: return null)
         }
 
         private fun noticeOf(notice: JSONObject): Notice? {

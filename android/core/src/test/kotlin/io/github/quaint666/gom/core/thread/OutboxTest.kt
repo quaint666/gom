@@ -3,6 +3,9 @@ package io.github.quaint666.gom.core.thread
 import io.github.quaint666.gom.core.Answer
 import io.github.quaint666.gom.core.OutboxStore
 import io.github.quaint666.gom.core.e2e.Readable
+import io.github.quaint666.gom.core.e2e.FileKind
+import io.github.quaint666.gom.core.e2e.FileRef
+import io.github.quaint666.gom.core.e2e.SealedPart
 import io.github.quaint666.gom.core.e2e.Sealing
 import io.github.quaint666.gom.core.live.FakeTimers
 import org.json.JSONObject
@@ -244,7 +247,7 @@ class OutboxTest {
         val sends = Outbox("u1", "Minh", store, timers, { _, json ->
             bodies.add(json)
             Answer(200, "{}")
-        }, { _, _ -> }, {}, { "k1" }, { 1_000L }, { judged }) { _, _, _, _ -> Sealing.Done(3, "c2VhbGVk", "c2ln") }
+        }, { _, _ -> }, {}, { "k1" }, { 1_000L }, { judged }) { _, _, _, _, _ -> Sealing.Done(3, "c2VhbGVk", "c2ln") }
         sends.resume()
 
         sends.post("c", "dinner at seven")
@@ -258,7 +261,7 @@ class OutboxTest {
     fun a_message_nothing_may_be_sealed_for_is_not_sent_and_stays_as_failed() {
         judged = Readable.NO
         val sends = Outbox("u1", "Minh", store, timers, { _, _ -> error("sent") }, { _, _ -> }, {}, { "k1" }, { 1_000L }, { judged }) {
-            _, _, _, _ -> Sealing.Refused("chat_blocked")
+            _, _, _, _, _ -> Sealing.Refused("chat_blocked")
         }
         sends.resume()
 
@@ -274,7 +277,7 @@ class OutboxTest {
         fun sealing() = Outbox("u1", "Minh", store, timers, { chat, json ->
             posted.add("$chat $json")
             ok("")
-        }, { _, _ -> }, {}, { "k1" }, { 1_000L }, { judged }, { _, _, _, _ -> Sealing.Refused("chat_blocked") })
+        }, { _, _ -> }, {}, { "k1" }, { 1_000L }, { judged }, { _, _, _, _, _ -> Sealing.Refused("chat_blocked") })
 
         assertEquals(Posted.IN_FIELD, sealing().postOnce("c", "on my way"))
         // The app's next start leaves it alone.
@@ -283,5 +286,41 @@ class OutboxTest {
         assertEquals(emptyList<String>(), posted)
         assertEquals("on my way", takeForField(store, "c"))
         assertNull(takeForField(store, "c"))
+    }
+
+    private val ref = FileRef("44444444-4444-4444-8444-444444444444", SealedPart("k", "s", 5), FileKind.Image, "cat.webp")
+
+    // Requirement: E2E-73
+    @Test
+    fun a_sealed_picture_goes_named_by_its_id_alone_with_what_opens_it_sealed_in_the_message() {
+        judged = Readable.NO
+        val bodies = mutableListOf<String>()
+        var sealed = emptyList<FileRef>()
+        val sends = Outbox("u1", "Minh", store, timers, { _, json ->
+            bodies.add(json)
+            Answer(200, "{}")
+        }, { _, _ -> }, {}, { "k1" }, { 1_000L }, { judged }) { _, _, _, _, files ->
+            sealed = files
+            Sealing.Done(3, "c2VhbGVk", "c2ln")
+        }
+        sends.resume()
+
+        sends.hold("c", "", files = listOf(Attached("image", "cat.webp", ref.id, sealed = ref)))()
+
+        assertEquals(listOf(ref), sealed)
+        assertEquals(ref.id, JSONObject(bodies.single()).getJSONArray("attachments").getString(0))
+        assertEquals(false, "cat.webp" in bodies.single())
+    }
+
+    // Requirement: E2E-40
+    @Test
+    fun a_file_that_went_up_readable_is_not_put_in_an_encrypted_message() {
+        judged = Readable.NO
+        val sends = Outbox("u1", "Minh", store, timers, { _, _ -> error("sent") }, { _, _ -> }, {}, { "k1" }, { 1_000L }, { judged })
+        sends.resume()
+
+        sends.hold("c", "", files = listOf(Attached("image", "cat.webp", "a1")))()
+
+        assertEquals("chat_encrypted", sends.pending("c").single().error)
     }
 }

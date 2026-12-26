@@ -57,7 +57,7 @@ private val TILE = 110.dp
 private val GAP = 4.dp
 
 /** Whether this one is drawn as a picture, a video by its still one: the others are said in words. */
-internal fun Attached.drawn(): Boolean = (kind == "image" || kind == "video") && !removed && id != null
+internal fun Attached.drawn(): Boolean = (kind == "image" || (kind == "video" && sealed == null)) && !removed && !shut && id != null
 
 /** How long a video plays, as a player says it; nothing when it is not known. */
 internal fun playLength(ms: Long?): String = if (ms == null || ms <= 0) "" else timeOf(((ms + 500) / 1000).toInt())

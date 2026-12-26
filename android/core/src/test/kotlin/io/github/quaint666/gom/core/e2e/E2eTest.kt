@@ -1,6 +1,10 @@
 package io.github.quaint666.gom.core.e2e
 
 import io.github.quaint666.gom.core.Answer
+import io.github.quaint666.gom.core.Kept
+import io.github.quaint666.gom.core.thread.Changes
+import io.github.quaint666.gom.core.thread.MessageActions
+import io.github.quaint666.gom.core.thread.ThreadMessage
 import io.github.quaint666.gom.core.testSeal
 import java.io.File
 import java.util.Base64
@@ -120,6 +124,65 @@ class E2eTest {
         // A new start of the app, with nothing opened yet in memory.
         val opened = phone().open("me", "c", "me", "client-1", envelope(sealed))
         assertEquals(Content.Words("dinner at seven"), opened?.content)
+    }
+
+    private val photo = FileRef("44444444-4444-4444-8444-444444444444", SealedPart(b64(ByteArray(32)), b64(ByteArray(32)), 5),
+        FileKind.Image, "cat.webp", w = 4, h = 3)
+
+    private val asked = mutableListOf<String>()
+
+    private fun changes(e2e: E2e) = Changes("me", "c", true,
+        MessageActions("c") { method, path, body -> Answer(200, "{}").also { asked.add("$method $path $body") } },
+        ReadableWords(Kept(folder.newFolder()).also { it.keepSealed("c") }, { true }, { null }, { Answer(0, "") }), e2e)
+
+    private fun mine(sealed: Envelope64) = ThreadMessage("m1", 1, "client-1", "me", "Me", "", 0, envelope = sealed)
+
+    // Requirement: E2E-41
+    @Test
+    fun new_words_go_sealed_under_the_next_revision_with_the_same_files_and_an_older_one_is_then_refused() {
+        val phone = phone()
+        val first = phone.seal("me", "c", "client-1", Content.Words("at seven"), null, listOf(photo)) as Sealing.Done
+
+        assertNull(changes(phone).edit(mine(envelope(first)), "at eight"))
+
+        val (method, path, json) = asked.single().split(' ', limit = 3)
+        assertEquals("PATCH /api/conversations/c/messages/m1", "$method $path")
+        assertTrue("eight" !in json)
+        val sent = JSONObject(json).getJSONObject("sealed")
+        assertEquals(1, sent.getInt("revision"))
+        val edited = Envelope64(sent.getLong("keyNumber"), "d-me", sent.getString("ciphertext"), sent.getString("signature"), null, 1)
+        val later = phone()
+        val opened = later.open("me", "c", "me", "client-1", edited)
+        assertEquals("at eight", (opened?.content as Content.Words).text)
+        assertEquals(listOf(photo), opened.files)
+        assertNull(later.open("me", "c", "me", "client-1", envelope(first)))
+    }
+
+    // Requirement: E2E-78
+    @Test
+    fun a_reaction_leaves_sealed_and_opens_for_its_message_alone() {
+        val phone = phone()
+
+        assertNull(changes(phone).react("m1", "like"))
+
+        val json = asked.single().substringAfter("reaction ")
+        val sent = JSONObject(json)
+        assertTrue(!sent.has("emoji") && "like" !in json)
+        fun open(message: String, allowed: List<String>) = phone().openReaction("me", "c", message, "me", sent.getLong("keyNumber"),
+            "d-me", sent.getString("sealed"), sent.getString("signature"), allowed)
+        assertEquals("like", open("m1", listOf("like")))
+        assertNull(open("m2", listOf("like")))
+        assertNull(open("m1", listOf("love")))
+    }
+
+    // Requirement: E2E-45
+    @Test
+    fun no_reaction_is_sent_while_a_verified_persons_changed_key_waits() {
+        keys.savePin("lan", Pin(herAccount, verified = true))
+        herAccount = b64("another account".encodeToByteArray())
+
+        assertEquals("chat_blocked", changes(phone()).react("m1", "like")?.code)
+        assertTrue(asked.isEmpty())
     }
 
     // Requirement: E2E-48

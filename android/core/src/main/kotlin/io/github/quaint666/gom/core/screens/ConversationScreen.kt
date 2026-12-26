@@ -33,6 +33,7 @@ import io.github.quaint666.gom.core.thread.mentionedIds
 import io.github.quaint666.gom.core.thread.seen
 import io.github.quaint666.gom.shared.Colours
 import io.github.quaint666.gom.shared.Words
+import io.github.quaint666.gom.core.thread.Changes
 import io.github.quaint666.gom.core.number
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -76,6 +77,7 @@ import io.github.quaint666.gom.core.say
 import io.github.quaint666.gom.shared.Lists
 import io.github.quaint666.gom.core.thread.Passed
 import io.github.quaint666.gom.core.thread.Passing
+import io.github.quaint666.gom.core.thread.forwardable
 import io.github.quaint666.gom.core.thread.Reporting
 import io.github.quaint666.gom.core.thread.SendState
 import io.github.quaint666.gom.core.thread.ThreadMessage
@@ -144,8 +146,6 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     var passing by rememberSaveable(chat.id) { mutableStateOf<String?>(null) }
     var passingPicture by rememberSaveable(chat.id) { mutableStateOf<String?>(null) }
     var passingNow by remember(chat.id) { mutableStateOf(false) }
-    // Asked before anything leaves an encrypted chat for chats the server can read (E2E-76).
-    var leaving by remember(chat.id) { mutableStateOf<Leaving?>(null) }
     // Starts with what there is to tell about a share just put here.
     var note by remember(chat.id) { mutableStateOf(gom.sharing.takeNote()) }
     val limits = remember(open) { gom.client.kept()?.limits.orEmpty() }
@@ -157,10 +157,8 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     }
     // Null until it has been looked at; the outbox asks again for itself before anything goes.
     var readable by remember(chat.id) { mutableStateOf<Readable?>(null) }
-    // A readable reaction would reach the server too; taking one back says nothing new.
-    fun react(message: String, emoji: String?) = ask { emoji?.let { readableWords.refusal(chat.id) } ?: actions.react(message, emoji) }
-    fun editable(message: ThreadMessage) = readable != Readable.NO && message.envelope == null && message.senderId == me.id &&
-        message.state == null && !message.deleted && message.notice == null && message.sticker == null && message.body.isNotEmpty() && (!chat.announcements || me.owner)
+    val changes = remember(open) { Changes(me.id, chat.id, chat.kind == "direct", actions, readableWords, gom.e2e) }
+    fun react(message: String, emoji: String?) = ask { changes.react(message, emoji) }
     val asks = MessageAsks(
         answerable = !chat.announcements,
         menu = { menu = it.id },
@@ -213,6 +211,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
         }
     }
     val pickPictures = rememberPicturePicker(videos = true, picked = ::add)
+    val pickStill = rememberPicturePicker(picked = ::add)
     val pickFiles = rememberFilePicker(::add)
     val attach = Attach(tray, { adding = true }, given = ::add) { TrayStrip(tray, gom.tray) { words.saySettings(Failure(it), limits) } }
     // A conversation that is no longer the person's takes what was chosen for it (MED-39).
@@ -237,8 +236,11 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
             writing.sent()
         } else {
             // What was typed stays when the server says no, so that it can be tried again.
+            val target = state.messages?.firstOrNull { it.id == editing }
             scope.launch {
-                val refused = withContext(Dispatchers.IO) { readableWords.refusal(chat.id) ?: actions.edit(editing, body, mentions) }
+                val refused = withContext(Dispatchers.IO) {
+                    if (target == null) Failure("not_editable") else changes.edit(target, body, mentions)
+                }
                 if (refused == null) writing.cancel() else note = words.say(refused, limits)
             }
         }
@@ -283,6 +285,16 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     var holds by remember(chat.id) { mutableStateOf(false) }
     var safety by remember(chat.id) { mutableStateOf<Safety?>(null) }
     val sealable = secret && holds && chat.kind == "direct" && chat.peerId != null
+    // One sent sealed is changed only where this app seals, and one sent readable only where the chat takes readable words.
+    fun editable(message: ThreadMessage) = message.senderId == me.id && message.state == null && !message.deleted &&
+        message.notice == null && message.sticker == null && message.body.isNotEmpty() && (!chat.announcements || me.owner) &&
+        (if (message.envelope == null) readable != Readable.NO else sealable && !message.sealed && message.attachments.none { it.shut })
+    // What opens a sealed file is held only while its message is on screen or waiting to go (E2E-80).
+    for (waits in open.pending) waits.attachments.forEach(gom.attachments::hold)
+    val held = if (state.gone) emptySet() else drawn?.let { all ->
+        (all + open.pending).filterNot { it.deleted }.flatMap { m -> m.attachments.mapNotNull { it.sealed?.id } }.toSet()
+    }
+    LaunchedEffect(held) { held?.let(gom.attachments::keepSealed) }
     val failed = open.pending.count { it.state == SendState.FAILED }
     LaunchedEffect(chat.id, secret, sealedSeen, offline, failed) {
         val e2e = gom.e2e ?: return@LaunchedEffect
@@ -384,9 +396,9 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
                     // A one-to-one chat has no mentions (MSG-23).
                     val mentioning = if (chat.group) rememberMentioning(writing, open.members) else null
                     mentioning?.let { MentionList(it, gom.pictures) }
-                    // Files and voice are not sealed by this app yet; while a changed key waits, what was typed stays (E2E-59).
-                    Composer(writing, me.id, upLast = { state.messages?.lastOrNull(::editable) }, send = ::submit,
-                        attach = attach.takeUnless { secret }, recorder = recorder.takeUnless { secret }, smile = panel.smile(),
+                    // Voice is not sealed by this app yet; while a changed key waits, what was typed stays (E2E-59).
+                    Composer(writing, me.id, upLast = { drawn?.lastOrNull(::editable) }, send = ::submit,
+                        attach = attach, recorder = recorder.takeUnless { secret }, smile = panel.smile(),
                         mentioning = mentioning, held = waiting != null)
                 }
             }
@@ -402,13 +414,13 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
         val may = May(answer = !chat.announcements, edit = editable(message),
             remove = message.senderId != me.id && chat.group && (chat.role == "leader" || (me.owner && me.twoStep)),
             // A message with one picture or file offers to save it (MED-3).
-            save = message.state == null && message.attachments.singleOrNull()?.let { it.id != null && !it.removed } == true,
+            save = message.state == null &&
+                message.attachments.singleOrNull()?.let { it.id != null && !it.removed && !it.shut } == true,
             // Nothing of your own, nor of the announcements; an encrypted one only once it has opened here (RPT-2, E2E-52).
             report = message.senderId != me.id && !chat.announcements && message.notice == null && !message.sealed,
             // In the announcements only the owner pins, as only the owner posts.
             pinned = open.pins.any { it.id == message.id }.takeIf { message.state == null && message.notice == null && (!chat.announcements || me.owner) },
-            forward = forwards != null && message.state == null && !message.sealed &&
-                (message.body.isNotEmpty() || message.sticker != null || message.attachments.any { it.id != null && !it.removed }))
+            forward = forwards != null && forwardable(message))
         MessageMenu(message, me.id, reactions, may, close = { menu = null }, chosen = { choice ->
             menu = null
             when (choice) {
@@ -434,8 +446,12 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
         })
     }
     if (adding) Sheet(words.chat.attach, { adding = false }) {
-        Choice(words.chat.picturesAndVideos) { adding = false; pickPictures() }
-        Choice(words.common.file) { adding = false; pickFiles() }
+        // An encrypted chat takes pictures only, for now.
+        if (secret) Choice(words.stickers.addPictures) { adding = false; pickStill() }
+        else {
+            Choice(words.chat.picturesAndVideos) { adding = false; pickPictures() }
+            Choice(words.common.file) { adding = false; pickFiles() }
+        }
     }
     pack?.let { code ->
         PackSheet(gom, code, limits, canSend = !chat.announcements || me.owner, send = { stick(it); pack = null }, edit = myStickers,
@@ -461,10 +477,11 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
         }
     }
     val passed = message(passing)
-    if (forwards != null && passed != null) {
+    if (forwards != null && passed != null && forwardable(passed)) {
         val kept = passed.attachments.filter { it.id != null && !it.removed }
         val what = passingPicture?.let { id -> Passing("", kept.filter { it.id == id }, null) } ?: Passing(passed.body, kept, passed.sticker)
-        fun pass(targets: List<Pair<String, String>>, added: String) {
+        ForwardSheet(gom, what, forwards.chats, me.owner, limits, passingNow, close = { passing = null }) { targets, added ->
+            if (passingNow) return@ForwardSheet
             passingNow = true
             note = null
             scope.launch {
@@ -482,32 +499,9 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
                 note = forwardReport(results, words, limits).ifEmpty { null }
             }
         }
-        val fromSecret = secret || passed.envelope != null
-        ForwardSheet(gom, what, forwards.chats, me.owner, limits, passingNow, close = { passing = null }) { targets, added ->
-            if (passingNow) return@ForwardSheet
-            if (!fromSecret) return@ForwardSheet pass(targets, added)
-            passingNow = true
-            scope.launch {
-                // One that cannot be told is taken for readable.
-                val read = withContext(Dispatchers.IO) { targets.filter { readableWords.judge(it.first) != Readable.NO } }
-                passingNow = false
-                if (read.isEmpty()) pass(targets, added) else leaving = Leaving(read.map { it.second }) { pass(targets, added) }
-            }
-        }
-        leaving?.let { asked ->
-            Sheet(words.chat.forwardReadableQ, close = { leaving = null }) {
-                Question(words.chat.forwardReadableQ, asked.names.joinToString(", ") + ". " + words.chat.forwardReadable(asked.names.size),
-                    words.chat.forward, words.common.cancel, close = { leaving = null }) {
-                    leaving = null
-                    asked.go()
-                }
-            }
-        }
     }
 }
 
-/** A passing on that waits for a yes: the chats among the chosen ones that the server can read. */
-private class Leaving(val names: List<String>, val go: () -> Unit)
 /**
  * Where [chat] is searched, judged afresh each time: the words go to the server only for a chat known to take readable ones
  * (E2E-8). Blocks.

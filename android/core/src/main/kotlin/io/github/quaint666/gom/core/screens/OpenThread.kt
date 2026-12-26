@@ -21,7 +21,7 @@ import org.json.JSONObject
 class OpenThread(private val gom: Gom, val chat: String, me: String) {
     val thread = ChatThread(chat, gom.chats) { gom.http.get(it) }
     /** What its encrypted messages say. */
-    val words = OpenedWords(gom.e2e, me, chat)
+    val words = OpenedWords(gom.e2e, me, chat, gom.attachments) { gom.client.kept()?.reactions.orEmpty() }
 
     var state by mutableStateOf(ChatThread.State())
         private set
