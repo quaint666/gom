@@ -76,7 +76,7 @@ private val NEAR_END = 80.dp
  */
 @Composable
 fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, reporting: Reporting, offline: Boolean, now: Long,
-    back: () -> Unit) {
+    retry: () -> Unit, back: () -> Unit) {
     val words = LocalWords.current
     val scope = rememberCoroutineScope()
     val state = open.state
@@ -104,7 +104,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
 
     Column(Modifier.fillMaxSize()) {
         Header(chat, gom, back)
-        if (offline) Offline(words.chat.offline)
+        if (offline) Offline(words.chat.offline, retry)
         val messages = state.messages
         Column(Modifier.padding(horizontal = 12.dp)) {
             ErrorBox(state.failure?.takeIf { messages.isNullOrEmpty() }?.let { words.say(it) })

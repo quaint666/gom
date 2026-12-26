@@ -1,6 +1,7 @@
 package io.github.quaint666.gom.core.screens
 
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -132,10 +133,13 @@ fun GomScreens(gom: Gom, browse: (Uri) -> Unit, update: () -> Unit, link: DoorLi
             if (me != null && me.standing != "member") {
                 WaitingScreen(gom, me, check = { check() }, gone = ::signedOut) { page = it }
             } else if (link is DoorLink.Join) {
+                // Signed in, Back leaves the link's screen for the chats, not the app (ACC-38).
+                BackHandler(enabled = me != null, onBack = ::closeLink)
                 kept.SaveableStateProvider(link.toString()) {
                     JoinScreen(gom, link.token, joined = { entered(it, isNew = true) }, signIn = ::closeLink, read = { page = it }, foot = foot)
                 }
             } else if (link is DoorLink.Reset) {
+                BackHandler(enabled = me != null, onBack = ::closeLink)
                 kept.SaveableStateProvider(link.toString()) {
                     ResetScreen(gom, link.token, saved = { entered(null, isNew = false) }, signIn = ::closeLink, foot = foot)
                 }
@@ -189,6 +193,7 @@ fun GomScreens(gom: Gom, browse: (Uri) -> Unit, update: () -> Unit, link: DoorLi
                     } else if (into != null) {
                         WelcomeScreen(gom, state.me.displayName, into, help = { page = "help" }) { welcome = null }
                     } else if (link is DoorLink.Add) {
+                        BackHandler(onBack = ::closeLink)
                         kept.SaveableStateProvider(link.toString()) { AddScreen(gom, link.gomId, leave = ::closeLink) }
                     } else {
                         ChatsHome(gom, state.me, gom.account::signOut, ::signedOut) { scope.launch { check() } }

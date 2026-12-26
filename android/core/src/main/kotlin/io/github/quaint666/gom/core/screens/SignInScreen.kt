@@ -84,7 +84,7 @@ fun SignInScreen(signIn: (gomId: String, password: String, code: String?) -> Acc
         Door(foot = { Hint(words.account.twoStepLost, centred = true); foot() }) {
             Title(words.account.twoStepTitle)
             ErrorBox(failure?.let { words.say(it) })
-            Lead(words.account.twoStepAsk)
+            Lead(if (backup) words.account.twoStepAskBackup else words.account.twoStepAsk)
             CodeField(code, backup, { backup = it }, onDone = ::submit, focus = codeFocus)
             Button(words.account.next, enabled = !busy, act = ::submit)
             Button(words.account.back, secondary = true, enabled = !busy, act = ::back)

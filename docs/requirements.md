@@ -51,8 +51,8 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - ACC-35  [on: android] After an update from the web-view app, the Android app MUST stay signed in with the same session, known as the same device, and MUST then delete the web view's cookies and site data. While the server cannot be reached it MUST delete nothing; a session the server refuses MUST lead to sign-in (ACC-31 still holds). (H 2026-12-25)
 - ACC-36  [on: android] A signed-out person MUST see the sign-in screen and nothing of anyone's: no chat, name or picture kept from before, in the app, its recent-apps picture or its notifications. (H 2026-12-26)
 - ACC-37  [on: android] A sign-in under way MUST survive the screen turning and the person leaving for another app (to copy a password or a code): what was typed and the code step MUST stay. The password and code MUST NOT be written to the disk. (H 2026-12-26)
-- ACC-38  [on: android] Invite, friend and reset links MUST open their screen in the app, signed in or out as the link needs, and the secret after `#` MUST NOT be sent in any address or logged. (H 2026-12-26)
-- ACC-39  [on: android] The privacy, terms, help and account-deletion links of the sign-in screens MUST open those pages in the person's language (PLT-40), and Back MUST return to the screen with what was typed. (H 2026-12-26)
+- ACC-38  [on: android] Invite, friend and reset links MUST open their screen in the app, signed in or out as the link needs, and the secret after `#` MUST NOT be sent in any address or logged. Back from such a screen, opened while signed in, MUST return to the chats. (H 2026-12-26)
+- ACC-39  [on: android] The privacy, terms, help and account-deletion links of the sign-in screens MUST open those pages in the person's language (PLT-40), and Back, or the page's own way back, MUST return to the screen with what was typed. (H 2026-12-26)
 - ACC-40  [on: android, server] A backup code used at sign-in MUST lead straight to the new one, shown until the person says it is saved, also if the app is ended meanwhile. (H 2026-12-26)
 
 ## TRM — Terms, age and leaving

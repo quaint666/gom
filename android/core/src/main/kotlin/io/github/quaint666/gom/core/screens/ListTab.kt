@@ -63,7 +63,8 @@ fun rememberListTab(): ListTabState {
 
 /** The Chats tab: the list, its search and filter. [open] opens a conversation. */
 @Composable
-fun ListTab(tab: ListTabState, gom: Gom, me: Me, list: ChatList, state: ChatList.State, now: Long, open: (String) -> Unit) {
+fun ListTab(tab: ListTabState, gom: Gom, me: Me, list: ChatList, state: ChatList.State, now: Long, retry: () -> Unit,
+    open: (String) -> Unit) {
     val words = LocalWords.current
     val query = tab.typed.text.toString()
     val searching = query.isNotBlank()
@@ -120,7 +121,7 @@ fun ListTab(tab: ListTabState, gom: Gom, me: Me, list: ChatList, state: ChatList
                     }
                 }
             },
-            filter = { tab.unread = it }, start = ::start, note = tab.note,
+            filter = { tab.unread = it }, start = ::start, note = tab.note, retry = retry,
         )
         tab.hidden?.let { id ->
             HiddenToast(Modifier.align(Alignment.BottomCenter)) {
