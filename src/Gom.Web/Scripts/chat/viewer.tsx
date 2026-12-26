@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import type { Attachment, MediaItem } from '../api.js';
 import * as icons from '../view/icons.js';
+import { cannotOpen, isSealed, openingWords, pictureProps, pictureSrc } from './picture.js';
 import { say } from '../say.js';
 import { createZoomer, ZoomControls } from '../zoom.js';
 import { clock, listTime, playLength, type Shown } from './model.js';
@@ -143,6 +144,12 @@ export function createViewer(page: Page, chat: ViewerContext) {
     settleTimer = deps.timer.set(() => { settleTimer = null; onViewerSettle(track); }, 150);
   }
 
+  /** A small picture in the strip; one that cannot be shown leaves its place empty. */
+  const thumb = (a: Attachment) => {
+    const src = pictureSrc(deps.files, a, true);
+    return src === false ? icons.file() : <img {...pictureProps(src, '')} alt="" loading="lazy" decoding="async" />;
+  };
+
   /** The time a picture was sent, as the viewer says it: "22:22" today, "22:22 Hôm qua" or "22:22 3/12" before. */
   const sentAt = (iso: string): string => { const day = listTime(iso, deps.now()); return day === clock(iso) ? day : `${clock(iso)} ${day}`; };
 
@@ -160,6 +167,18 @@ export function createViewer(page: Page, chat: ViewerContext) {
     if (current === undefined) return null;   // its message was taken back or deleted for you
     const list = chat.media(v.conversation).image;
     const older = v.local === null && list.hasMore && slides.length === list.items.length;
+    const save = isSealed(current.attachment) ? pictureSrc(deps.files, current.attachment, false) : `/api/attachments/${current.attachment.id}`;
+    // Only the pictures at hand are asked for: a sealed one is opened whole, in memory.
+    const full = (s: Slide, k: number) => {
+      if (isSealed(s.attachment) && (s.attachment.kind !== 'image' || Math.abs(k - i) > 1)) return s.attachment.kind === 'image' ? null : false;
+      return pictureSrc(deps.files, s.attachment, false);
+    };
+    const still = (s: Slide, k: number) => {
+      const src = full(s, k);
+      if (src === false) return cannotOpen(s.attachment);
+      return <><img {...pictureProps(src, s.attachment.name, 'vimg')} loading="lazy" decoding="async"
+        width={s.attachment.width ?? undefined} height={s.attachment.height ?? undefined} draggable={false} />{openingWords(src)}</>;
+    };
     const who = current.sender.id === chat.myId() ? say.common.you : current.sender.displayName;
     return (
       <dialog class="viewer" aria-label={say.chat.viewer} data-viewer="" data-modal=""
@@ -172,10 +191,10 @@ export function createViewer(page: Page, chat: ViewerContext) {
         }}>
         <div class="viewer-bar">
           <span data-viewer-count="" aria-live="polite">{i + 1} / {slides.length}{older ? '+' : ''}</span>
-          <a class="ib" href={`/api/attachments/${current.attachment.id}`} download={current.attachment.name} aria-label={say.chat.save} data-viewer-download="">{icons.download()}</a>
+          {typeof save === 'string' ? <a class="ib" href={save} download={current.attachment.name} aria-label={say.chat.save} data-viewer-download="">{icons.download()}</a> : null}
           {current.sent ? (
             <>
-              <button class="ib" type="button" data-viewer-forward="" aria-label={say.chat.forwardPicture} onClick={() => { closeViewer(); chat.forward(current.attachment); }}>{icons.forward()}</button>
+              {isSealed(current.attachment) ? null : <button class="ib" type="button" data-viewer-forward="" aria-label={say.chat.forwardPicture} onClick={() => { closeViewer(); chat.forward(current.attachment); }}>{icons.forward()}</button>}
               <button class="ib" type="button" data-viewer-goto="" aria-label={say.chat.goToMessage} onClick={() => { closeViewer(); chat.reveal(current.messageId, v.conversation); }}>{icons.reply()}</button>
             </>) : null}
           <button class="ib" type="button" data-viewer-close="" aria-label={say.common.close} onClick={closeViewer}>{icons.close()}</button>
@@ -190,11 +209,10 @@ export function createViewer(page: Page, chat: ViewerContext) {
           onClick={(e) => { if ((e.target as Element).classList.contains('vslide') && !zoomer.zoomed() && !zoomer.dragged()) closeViewer(); }}>
           {slides.map((s, k) => (
             <div key={s.attachment.id} class="vslide" role="group" aria-roledescription={say.chat.pictureRole} aria-label={`${k + 1} / ${slides.length}`} data-viewer-slide={s.attachment.id}>
-              {s.attachment.kind === 'video'
+              {s.attachment.kind === 'video' && !isSealed(s.attachment)
                 ? <video class="vimg" controls playsinline preload="none" src={`/api/attachments/${s.attachment.id}`} poster={`/api/attachments/${s.attachment.id}/thumb`}
                     width={s.attachment.width ?? undefined} height={s.attachment.height ?? undefined} aria-label={say.chat.videoLabel(s.attachment.name, playLength(s.attachment.durationMs))} />
-                : <img class="vimg" src={`/api/attachments/${s.attachment.id}`} alt={s.attachment.name} loading="lazy" decoding="async"
-                    width={s.attachment.width ?? undefined} height={s.attachment.height ?? undefined} draggable={false} />}</div>))}
+                : still(s, k)}</div>))}
         </div>
         {current.attachment.kind === 'video' ? null : <ZoomControls key="zoom" zoomer={zoomer} />}
         <div key="foot" class="viewer-foot" data-viewer-foot="">
@@ -205,7 +223,7 @@ export function createViewer(page: Page, chat: ViewerContext) {
           <div key="thumbs" class="vthumbs" data-viewer-thumbs="" role="group" aria-label={say.chat.pictures}>
             {slides.map((s, k) => (
               <button key={s.attachment.id} class="vthumb" type="button" data-viewer-thumb={s.attachment.id} aria-label={`${k + 1} / ${slides.length}`} aria-current={k === i ? 'true' : undefined}
-                onClick={() => jumpViewer(s.attachment.id)}><img src={`/api/attachments/${s.attachment.id}/thumb`} alt="" loading="lazy" decoding="async" />
+                onClick={() => jumpViewer(s.attachment.id)}>{thumb(s.attachment)}
                 {s.attachment.kind === 'video' ? <span class="tray-play" aria-hidden="true">{icons.play()}</span> : null}</button>))}
           </div>)}
       </dialog>

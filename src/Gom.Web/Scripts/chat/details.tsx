@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import type { Attachment, ChatEvent, ChatMessage, Conversation, GroupMember, MediaItem } from '../api.js';
 import * as icons from '../view/icons.js';
+import { cannotOpen, isSealed, pictureProps, pictureSrc } from './picture.js';
 import { limits } from '../limits.js';
 import { say } from '../say.js';
 import { clip, errorText, formatSize } from '../text.js';
@@ -63,6 +64,11 @@ export function createDetails(page: Page, chat: DetailsContext) {
     }
   }
 
+  const thumb = (a: Attachment) => {
+    const src = pictureSrc(page.deps.files, a, true);
+    return src === false ? icons.file() : <img {...pictureProps(src, '')} alt="" loading="lazy" />;
+  };
+
   /** The pictures and files of the open conversation, in the side panel. A new page comes with "Xem thêm". */
   const media = (id: string) => {
     const { image, file } = mediaOf(id);
@@ -75,13 +81,13 @@ export function createDetails(page: Page, chat: DetailsContext) {
             <h3>{say.chat.picturesHeading}</h3>
             <div class="info-media" data-info-media="">{image.items.map(({ attachment: a }) => (
               <button key={a.id} class={`pic ${a.kind === 'video' ? 'vtile' : ''}`} type="button" data-info-pic={a.id} aria-label={a.kind === 'video' ? say.chat.videoLabel(a.name, playLength(a.durationMs)) : a.name} onClick={() => chat.view(id, a.id)}>
-                <img src={`/api/attachments/${a.id}/thumb`} alt="" loading="lazy" />{a.kind === 'video' ? <span class="tray-play" aria-hidden="true">{icons.play()}</span> : null}</button>))}</div>
+                {thumb(a)}{a.kind === 'video' ? <span class="tray-play" aria-hidden="true">{icons.play()}</span> : null}</button>))}</div>
             {more('image', image)}
           </>)}
         {file.items.length === 0 ? null : (
           <>
             <h3>{say.chat.filesHeading}</h3>
-            <ul class="info-list" data-info-files="">{file.items.map(({ attachment: a }) => <li key={a.id}><a class="filecard" href={`/api/attachments/${a.id}`} download={a.name}>{icons.file()}<span class="fi"><b>{a.name}</b><small>{formatSize(a.size)}</small></span></a></li>)}</ul>
+            <ul class="info-list" data-info-files="">{file.items.map(({ attachment: a }) => <li key={a.id}>{isSealed(a) ? cannotOpen(a) : <a class="filecard" href={`/api/attachments/${a.id}`} download={a.name}>{icons.file()}<span class="fi"><b>{a.name}</b><small>{formatSize(a.size)}</small></span></a>}</li>)}</ul>
             {more('file', file)}
           </>)}
       </>
@@ -194,6 +200,8 @@ export function createDetails(page: Page, chat: DetailsContext) {
     safetyLabel: (c: Conversation) => chat.safety.label(c.id),
     peerLine,
     lists: mediaOf,
+    /** Every upload the panel's lists hold, in any conversation. */
+    held: () => [...mediaLists.values()].flatMap((m) => [...m.image.items, ...m.file.items].map((i) => i.attachment)),
     load: loadMedia,
     follow,
     removed(conversation: string, message: string): void {

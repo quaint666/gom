@@ -15,6 +15,8 @@ import { createMentions } from '../chat/mentions.js';
 import { createTyping } from '../chat/typing.js';
 import { ChatAvatar, ChatList, type ListContext, type ListShown } from '../chat/chatlist.js';
 import { createViewer } from '../chat/viewer.js';
+import type { SealedFiles } from '../e2e/files.js';
+import { isSealed, pictureSrc } from '../chat/picture.js';
 import { createReceipts } from '../chat/receipts.js';
 import { createDetails } from '../chat/details.js';
 import { createSafety, type SafetyKeeper } from '../chat/safety.js';
@@ -76,6 +78,8 @@ export interface ChatDeps {
   keysMissing?: () => void;
   /** One-to-one chats are encrypted: no files, voice or edits are offered there (E2E-40, E2E-41). */
   encrypted?: boolean;
+  /** The opened pictures of encrypted chats, where encryption is on. */
+  files?: SealedFiles;
   /** Hears, by conversation, whose account key changed (E2E-45) or who was given the keys of earlier messages (E2E-56). */
   keyNews?: (heard: (conversation: string, news: 'changed' | 'given') => void) => void;
   /** The safety number of a one-to-one chat, where encryption is on (E2E-57). */
@@ -156,6 +160,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   /** Loaded threads that were not on screen when the line came back: they catch up when next opened. */
   const behind = new Set<string>();
   const page: Page = { root, api, deps, held, update: () => update(), flush: () => draw(), fail: (failure) => handleFailure(failure) };
+  deps.files?.listen(() => update());
   const picker = createPicker(page, { openId: () => state.openId, setDraft: (id, text) => composer.setDraft(id, text), sendSticker: (id, code) => void composer.sendSticker(id, code), manage: () => go('/settings/mystickers'), edit: (pack) => go(`/settings/mystickers?pack=${encodeURIComponent(pack)}`) });
   const pushOffer = createPushOffer(page);
   const accountNotices = createAccountNotices(page, { changePassword: () => go('/settings/account'), arrived: (words) => { if (!deps.visible()) desktopNotes?.account(words); } });
@@ -182,7 +187,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
     openId: () => state.openId, myId: () => state.me?.id, thread: (id) => threadOf(id), loadHistory: (id) => loadHistory(id), loadOlder: (id, to) => loadOlder(id, to),
     closeInfoPage: () => closeInfoPage(), scrollWithin: (box, el, where) => scroller.within(box, el, where), clearError: () => { state.error = null; },
   });
-  const tray = createTray(page, { openId: () => state.openId, thread: (id) => threadOf(id), note: (words) => { state.notice = words; }, post: (id, what) => outbox.post(id, what), signIn: () => go('/sign-in') });
+  const tray = createTray(page, { openId: () => state.openId, sealed: (id) => sealedOnly(id), thread: (id) => threadOf(id), note: (words) => { state.notice = words; }, post: (id, what) => outbox.post(id, what), signIn: () => go('/sign-in') });
   const outbox = createOutbox(page, { me: () => state.me, threads, thread: (id) => threadOf(id), has: (id) => chatOf(id) !== undefined, apply: (id, event) => apply(id, event), signIn: () => go('/sign-in') });
   const listFilter = createListFilter(page, { chats: () => shownChats(), openId: () => state.openId });
   const listMenu = createListMenu(page, {
@@ -455,7 +460,7 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
                 {chatOf(m.conversationId)?.kind === 'announce' && state.me?.isOwner !== true ? null : pinned
                   ? <MenuItem attr="unpin" icon={icons.pin()} label={say.chat.unpin} run={() => void setPin(m, false)} />
                   : <MenuItem attr="pin" icon={icons.pin()} label={say.chat.pin} run={() => void setPin(m, true)} />}
-                {m.body === '' && !m.sticker && kept.length === 0 ? null : <MenuItem attr="forward" icon={icons.forward()} label={say.chat.forward} run={() => { state.menu = null; forward.start(m.body, kept, m.sticker ?? null); }} />}
+                {m.body === '' && !m.sticker && kept.length === 0 || kept.some(isSealed) ? null : <MenuItem attr="forward" icon={icons.forward()} label={say.chat.forward} run={() => { state.menu = null; forward.start(m.body, kept, m.sticker ?? null); }} />}
                 {m.attachments?.length === 1 && kept.length === 1 ? saveItem(kept[0]!) : null}
                 {mine && !m.sticker && !sealedOnly(m.conversationId) ? <MenuItem attr="edit" icon={icons.pencil()} label={say.chat.edit} run={() => composer.startEdit(m)} /> : null}
                 {mine ? <MenuItem attr="recall" icon={icons.undo()} label={say.chat.removeMessage} run={() => { state.menu = { id: m.id, confirming: true }; }} danger />
@@ -476,10 +481,14 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
    * has started the download (taking the link away during the click could stop it). Several at once are left to the viewer and
    * the file cards: browsers ask before letting a page download more than one file.
    */
-  const saveItem = (a: Attachment) => (
-    <a class="mi" role="menuitem" href={`/api/attachments/${a.id}`} download={a.name} data-save=""
-      onClick={() => { window.setTimeout(() => { state.menu = null; }, 0); }}>{icons.download()}<span>{say.chat.save}</span></a>
-  );
+  const saveItem = (a: Attachment) => {
+    // A sealed one is saved from what this device opened.
+    const href = isSealed(a) ? pictureSrc(deps.files, a, false) : `/api/attachments/${a.id}`;
+    return typeof href !== 'string' ? null : (
+      <a class="mi" role="menuitem" href={href} download={a.name} data-save=""
+        onClick={() => { window.setTimeout(() => { state.menu = null; }, 0); }}>{icons.download()}<span>{say.chat.save}</span></a>
+    );
+  };
 
   /** Whether a message from someone else names you, or says "@all". */
   const mentionsMe = (m: ChatMessage): boolean => m.sender.id !== state.me?.id && m.deleted !== true && (m.mentionsAll === true || m.mentions?.includes(state.me?.id ?? '') === true);
@@ -786,6 +795,20 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
       if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', '');
     }
     viewer.place();
+    letGoOfPictures();
+  }
+
+  /** Lets go of the opened pictures that no message, list or chosen file here holds any more (E2E-80). */
+  function letGoOfPictures(): void {
+    if (deps.files === undefined) return;
+    const held = new Set<string>();
+    const add = (all: readonly (Attachment | undefined)[] | null | undefined) => { for (const a of all ?? []) if (a !== undefined && a.removed !== true) held.add(a.id); };
+    for (const t of threads.values()) {
+      for (const m of [...t.messages, ...t.pending]) if (m.deleted !== true) add(m.attachments);
+      add(t.tray.map((i) => i.attachment));
+    }
+    add(details.held());
+    deps.files.keep(held);
   }
 
   // ---- the person's actions
@@ -1283,9 +1306,10 @@ export function mountChat(root: HTMLElement, api: Api, go: (path: string) => voi
   function dropExpired(): void {
     const now = deps.now().getTime();
     const gone = (m: { expiresAt?: string | null }) => m.expiresAt != null && Date.parse(m.expiresAt) <= now;
-    for (const t of threads.values()) {
+    for (const [conversation, t] of threads) {
       const dropped = new Set(t.messages.filter(gone).map((m) => m.id));
       if (dropped.size > 0) {
+        for (const id of dropped) details.removed(conversation, id);
         // An answer outlives what it quotes: the quoted words go with their message (MSG-12, MSG-46).
         t.messages = t.messages.filter((m) => !gone(m)).map((m) => (m.reply && dropped.has(m.reply.id) ? { ...m, reply: { id: m.reply.id, sender: null, snippet: null } } : m));
         if (t.replying !== null && dropped.has(t.replying.id)) t.replying = null;

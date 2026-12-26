@@ -13,4 +13,10 @@ public sealed class EncryptionOptions
 
     /// <summary>A device whose session has not been used for this long is not wanted in a group's keys (E2E-87).</summary>
     public int UnusedDeviceDays { get; set; } = 30;
+
+    /// <summary>
+    /// A step's welcome is deleted this long after it (E2E-92): as long as a key package is good for, so none made then can still
+    /// be joined with.
+    /// </summary>
+    public int WelcomeDays { get; set; } = 83;
 }

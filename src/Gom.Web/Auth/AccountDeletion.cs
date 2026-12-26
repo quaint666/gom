@@ -110,7 +110,8 @@ public static class AccountDeletion
             var signed = await db.Messages.AnyAsync(m => m.SenderId == me && m.KeyNumber != null, ct)
                 || await db.SealedReactions.AnyAsync(r => r.UserId == me, ct)
                 || await db.KeySteps.AnyAsync(s => devices.Contains(s.DeviceId), ct)
-                || await db.KeyHandovers.AnyAsync(h => h.UserId != me && devices.Contains(h.DeviceId), ct);
+                || await db.KeyHandovers.AnyAsync(h => h.UserId != me && devices.Contains(h.DeviceId), ct)
+                || await db.GroupHandovers.AnyAsync(h => h.UserId != me && devices.Contains(h.DeviceId), ct);
             if (signed)
             {
                 await db.Database.ExecuteSqlAsync($"INSERT INTO retired_account_keys (user_id, generation, public_key, created_at, retired_at) SELECT user_id, generation, public_key, created_at, {now} FROM account_keys WHERE user_id = {me}", ct);
@@ -129,6 +130,7 @@ public static class AccountDeletion
             await db.AccountKeys.Where(k => k.UserId == me).ExecuteDeleteAsync(ct);
             await db.ContentKeys.Where(k => k.UserId == me).ExecuteDeleteAsync(ct);
             await db.KeyHandovers.Where(k => k.UserId == me).ExecuteDeleteAsync(ct);
+            await db.GroupHandovers.Where(k => k.UserId == me).ExecuteDeleteAsync(ct);
             await db.KeptPins.Where(k => k.UserId == me).ExecuteDeleteAsync(ct);
             await db.PushSubscriptions.Where(p => db.Sessions.Any(s => s.Id == p.SessionId && s.UserId == me)).ExecuteDeleteAsync(ct);
             await db.FcmDevices.Where(d => db.Sessions.Any(s => s.Id == d.SessionId && s.UserId == me)).ExecuteDeleteAsync(ct);
