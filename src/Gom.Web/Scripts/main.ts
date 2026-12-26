@@ -304,7 +304,7 @@ async function mountChats(into: HTMLElement, keysMissing?: () => void): Promise<
   let encrypted;
   try {
     const e2e = await import(document.body.dataset['e2eScript']!) as typeof import('./e2e/page.js');
-    encrypted = await e2e.open(api, keyStore, { unreadable: say.chat.cannotOpen, changed: (conversation) => news(conversation, 'changed'), given: (conversation, name) => news(conversation, 'given', name), locked: keysMissing !== undefined, words: { safety: say.safety, keyChanged: say.chat.keyChanged } });
+    encrypted = await e2e.open(api, keyStore, { unreadable: say.chat.cannotOpen, changed: (conversation) => news(conversation, 'changed'), given: (conversation, name) => news(conversation, 'given', name), locked: keysMissing !== undefined, words: { safety: say.safety, keyChanged: say.chat.keyChanged, cancel: say.common.cancel } });
   } catch {
     // The file did not come: Chats still opens, and the server takes nothing readable into a one-to-one chat.
     mountChat(into, api, go, { ...deps, encrypted: true });

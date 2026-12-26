@@ -4,6 +4,7 @@
  * safety number.
  */
 import { Fragment, render } from 'preact';
+import { useState } from 'preact/hooks';
 import { groupWords } from '../strings/groups.js';
 import type { GroupView, Row } from './groups.js';
 
@@ -14,6 +15,7 @@ export interface Words {
     none(name: string): string; note(name: string): string; waiting(name: string): string;
   };
   keyChanged(name: string): string;
+  cancel: string;
 }
 export interface Acts {
   words: Words; most: number;
@@ -39,17 +41,31 @@ const waiting = (p: Row, acts: Acts) => (
   </div>
 );
 
+/** Starting the keys again changes them for everyone and cannot be undone, so it asks first (E2E-89). */
+function StartAgain({ trusting, acts }: { trusting: boolean; acts: Acts }) {
+  const words = groupWords();
+  const [asked, ask] = useState(false);
+  return (
+    <div class="safety-waiting" data-group-again={trusting ? 'trusting' : 'again'}>
+      {trusting ? <p>{words.restartTrusts}</p> : null}
+      {asked ? (
+        <>
+          <p role="alert">{words.restartSure}</p>
+          <button class="btn small" type="button" data-restart-yes="" onClick={() => acts.restart()}>{words.restartKeys}</button>
+          <button class="btn small secondary" type="button" data-restart-no="" onClick={() => ask(false)}>{acts.words.cancel}</button>
+        </>
+      ) : <button class="btn small" type="button" data-restart="" onClick={() => ask(true)}>{words.restartKeys}</button>}
+    </div>
+  );
+}
+
 export function drawBar(into: Element, view: GroupView | undefined, acts: Acts): void {
   const words = groupWords();
   const why = view === undefined ? null : standing(view, acts.most);
   render(view === undefined ? null : (
     <>
       {why === null ? null : <p class="closed-note" role="status" data-group-standing={view.standing}>{why}</p>}
-      {view.again === undefined ? null : (
-        <div class="safety-waiting" data-group-again={view.again}>
-          {view.again === 'trusting' ? <p>{words.restartTrusts}</p> : null}
-          <button class="btn small" type="button" data-restart="" onClick={() => acts.restart()}>{words.restartKeys}</button>
-        </div>)}
+      {view.again === undefined ? null : <StartAgain trusting={view.again === 'trusting'} acts={acts} />}
       {view.standing === 'blocked' ? view.people.filter((p) => p.waiting !== null).map((p) => waiting(p, acts)) : null}
       {view.waiting.map((p) => (
         <div class="safety-waiting" role="status" data-group-waiting={p.id} key={p.id}>

@@ -116,15 +116,22 @@ describe('a group’s keys on the page', () => {
     w.group.chat!.groupInfo = junk;
   }
 
-  it('E2E-89: a stuck group offers to start the keys again; one tap does it, a second adds nothing, and both write on', async () => {
+  it('E2E-89: a stuck group offers to start the keys again; it asks first, a second yes adds nothing, and both write on', async () => {
     const w = await two();
     const { group, a, b } = w;
     await spoiled(w);
     await b.open();
     expect(b.bar.textContent).toBe('Khóa của nhóm bị kẹt, nên chưa gửi được.Tạo lại khóa');
-    const button = b.bar.querySelector<HTMLButtonElement>('[data-restart]')!;
-    button.click();
-    button.click();
+    b.bar.querySelector<HTMLButtonElement>('[data-restart]')!.click();
+    await vi.waitFor(() => expect(b.bar.textContent).toContain('Tạo lại khóa cho mọi người? Không hoàn tác được.'));
+    b.bar.querySelector<HTMLButtonElement>('[data-restart-no]')!.click();
+    await vi.waitFor(() => expect(b.bar.textContent).toBe('Khóa của nhóm bị kẹt, nên chưa gửi được.Tạo lại khóa'));
+    expect(group.steps.filter((s) => s.restart)).toHaveLength(0);
+    b.bar.querySelector<HTMLButtonElement>('[data-restart]')!.click();
+    await vi.waitFor(() => expect(b.bar.querySelector('[data-restart-yes]')).not.toBeNull());
+    const yes = b.bar.querySelector<HTMLButtonElement>('[data-restart-yes]')!;
+    yes.click();
+    yes.click();
     await vi.waitFor(() => expect(b.bar.textContent).toBe(''));
     await a.open();
     expect(group.steps.filter((s) => s.restart)).toHaveLength(1);
@@ -141,6 +148,8 @@ describe('a group’s keys on the page', () => {
     await c.open();
     expect(c.bar.textContent).toContain('Không còn ai trong danh sách ở trong nhóm. Tạo lại khóa sẽ tin danh sách thành viên của máy chủ.');
     c.tap(c.bar, '[data-restart]');
+    await vi.waitFor(() => expect(c.bar.querySelector('[data-restart-yes]')).not.toBeNull());
+    c.tap(c.bar, '[data-restart-yes]');
     await vi.waitFor(() => expect(c.bar.textContent).toBe(''));
     expect(group.chat!.people).toEqual([CAROL]);
   });
@@ -154,7 +163,7 @@ describe('a group’s keys on the page', () => {
       conversations: async () => ok([{ ...chat(CHAT, 'Bình'), kind: 'direct' as const }]),
       chatKeys: async (_c: string, after: number) => ok(await server.read(CHAT, after)),
     };
-    const groups = createGroups({ api: api as unknown as Api, box: box(), userId: ALICE, deviceId: 'a', words: { safety: say.safety, keyChanged: say.chat.keyChanged } });
+    const groups = createGroups({ api: api as unknown as Api, box: box(), userId: ALICE, deviceId: 'a', words: { safety: say.safety, keyChanged: say.chat.keyChanged, cancel: say.common.cancel } });
     const a = session(server, alice);
     const page = createSession({ api: sessionApi(server, alice.backup, { device: a.id, person: ALICE }), identity: a.identity, userId: ALICE, box: a.kept, groups: groups.port });
     groups.use(page);
@@ -170,6 +179,8 @@ describe('a group’s keys on the page', () => {
     expect(bar.textContent).toBe('Khóa của cuộc trò chuyện bị kẹt, nên chưa gửi được.Tạo lại khóa');
     expect(groups.chats.blocked(CHAT)).toBe(true);
     bar.querySelector<HTMLButtonElement>('[data-restart]')!.click();
+    await vi.waitFor(() => expect(bar.querySelector('[data-restart-yes]')).not.toBeNull());
+    bar.querySelector<HTMLButtonElement>('[data-restart-yes]')!.click();
     await vi.waitFor(() => expect(bar.textContent).toBe(''));
     expect((await page.seal(CHAT, 'y', { text: 'được rồi' })).ok).toBe(true);
     expect(groups.chats.blocked(CHAT)).toBe(false);
