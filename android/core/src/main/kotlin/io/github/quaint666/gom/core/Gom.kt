@@ -11,6 +11,8 @@ import io.github.quaint666.gom.core.notify.NoNotices
 import io.github.quaint666.gom.core.notify.PhoneNotices
 import io.github.quaint666.gom.core.send.Tray
 import io.github.quaint666.gom.core.send.scheduleUploads
+import io.github.quaint666.gom.core.screens.KeyScreens
+import io.github.quaint666.gom.Shares
 import io.github.quaint666.gom.core.share.NoShortcuts
 import io.github.quaint666.gom.core.share.PhoneShortcuts
 import io.github.quaint666.gom.core.share.Sharing
@@ -47,6 +49,8 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
         E2e(it, send = { method, path, json -> http.send(method, path, json) },
             refreshDays = { client.kept()?.limits?.get("keyRefreshDays") as? Long })
     }
+    /** What the recovery-key screens hold while the app runs, and never on the disk (E2E-114). */
+    val keyScreens = KeyScreens()
 
     /** The phone's notifications, as the app around the screens has them. */
     var notices: PhoneNotices = NoNotices
@@ -74,6 +78,8 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
             calls.end()
             e2e?.forget()
             keys?.wipe()
+            keyScreens.clear()
+            kept.keysPutOff = null
             sharing.cancel()
             shortcuts.clear()
         }

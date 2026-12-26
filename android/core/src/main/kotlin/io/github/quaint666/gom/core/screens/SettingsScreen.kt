@@ -31,6 +31,7 @@ private const val PROFILE = "profile"
 private const val APPEARANCE = "appearance"
 private const val PRIVACY = "privacy"
 private const val NOTIFICATIONS = "notifications"
+private const val KEYS = "keys"
 internal const val ACCOUNT = "account"
 
 /** What Settings has read of the server, asked again each time it comes to the front, so that each row says how it is set now. */
@@ -115,6 +116,7 @@ fun SettingsScreen(gom: Gom, me: Me, unsent: () -> Int, signOut: () -> Failure?,
             MY_STICKERS -> MyStickersScreen(gom, null, words.common.backToSettings, back, counted = { data.myPacks = it })
             PRIVACY -> PrivacyPart(data, back)
             NOTIFICATIONS -> NotificationsPart(gom, back)
+            KEYS -> EncryptionPart(gom, me, back)
             ACCOUNT -> AccountPart(gom, me, data, notMe, back, signedOut)
             REQUESTS, CONTACT -> OwnerPart(shown.orEmpty(), data, owner, back, account = { part = ACCOUNT })
             else -> SettingsPage(words.common.settings, back = null) {
@@ -146,6 +148,8 @@ private fun Menu(gom: Gom, me: Me, data: SettingsData, owner: OwnerData, unsent:
     SettingsRow(words.settings.privacy, profile?.let { words.settings.receiptsSummary(it.receipts) }) { choose(PRIVACY) }
     NotificationsRow(gom) { choose(NOTIFICATIONS) }
     SettingsRow(words.settings.account, data.sessions?.let { words.settings.accountSummary(it.size) }) { choose(ACCOUNT) }
+    // With encryption off nothing about keys is shown (E2E-12).
+    if (gom.keys != null && data.limits["encryption"] == true) SettingsRow(words.keys.title, words.keys.summary) { choose(KEYS) }
     if (profile?.owner == true) {
         SectionTitle(words.settings.ownerHeading)
         if (!profile.twoStep) Hint(words.settings.ownerNeedsTwoStep)

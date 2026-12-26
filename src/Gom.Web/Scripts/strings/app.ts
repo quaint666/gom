@@ -11,6 +11,7 @@ export const vi = {
     phoneSettings: 'Mở cài đặt của Android',
     phoneFailed: 'Không bật được thông báo. Hãy thử lại.',
     replyWaits: 'chưa gửi, Gom sẽ gửi khi bạn mở lại',
+    keyByHand: 'Sao chép khóa rồi tự dán vào trình quản lý mật khẩu của bạn, hoặc chép ra giấy.',
   },
   settings: {
     /** Under an owner's row of the Android app's Settings whose part is the web's. */
@@ -27,6 +28,7 @@ export const en: typeof vi = {
     phoneSettings: 'Open Android’s settings',
     phoneFailed: 'Could not turn notifications on. Try again.',
     replyWaits: 'not sent, Gom sends it when you open the app',
+    keyByHand: 'Copy the key and paste it into your password manager yourself, or write it down.',
   },
   settings: {
     /** Under an owner's row of the Android app's Settings whose part is the web's. */
