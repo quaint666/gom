@@ -174,6 +174,7 @@ describe('a group’s keys on the page', () => {
     expect(sixth.bar.textContent).toBe('Bạn đã dùng 5 thiết bị, nên thiết bị này chưa đọc được tin mới của nhóm. Hãy đăng xuất một thiết bị trong Cài đặt.');
   });
 
+  // no requirement: joining again and starting the keys over (E2E-89) are not built; this is only the words a stuck group shows
   it('a group whose keys this device cannot follow says so, and takes nothing typed', async () => {
     const { group, a, b } = await two();
     group.lie = { number: 0, groupInfo: null, steps: [], welcome: null };
