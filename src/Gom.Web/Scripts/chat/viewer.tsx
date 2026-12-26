@@ -3,6 +3,7 @@ import type { Attachment, MediaItem } from '../api.js';
 import * as icons from '../view/icons.js';
 import { cannotOpen, isSealed, openingWords, pictureProps, pictureSrc } from './picture.js';
 import { sealedVideo } from './sealedmedia.js';
+import { Playable, unplayableLink } from './playable.js';
 import { say } from '../say.js';
 import { createZoomer, ZoomControls } from '../zoom.js';
 import { clock, listTime, playLength, type Shown } from './model.js';
@@ -215,8 +216,9 @@ export function createViewer(page: Page, chat: ViewerContext) {
           {slides.map((s, k) => (
             <div key={s.attachment.id} class="vslide" role="group" aria-roledescription={say.chat.pictureRole} aria-label={`${k + 1} / ${slides.length}`} data-viewer-slide={s.attachment.id}>
               {s.attachment.kind === 'video' && !isSealed(s.attachment)
-                ? <video class="vimg" controls playsinline preload="none" src={`/api/attachments/${s.attachment.id}`} poster={`/api/attachments/${s.attachment.id}/thumb`}
-                    width={s.attachment.width ?? undefined} height={s.attachment.height ?? undefined} aria-label={say.chat.videoLabel(s.attachment.name, playLength(s.attachment.durationMs))} />
+                ? <Playable instead={() => unplayableLink(s.attachment)}>{(watch) => (
+                    <video class="vimg" controls playsinline preload="none" src={`/api/attachments/${s.attachment.id}`} poster={`/api/attachments/${s.attachment.id}/thumb`}
+                      width={s.attachment.width ?? undefined} height={s.attachment.height ?? undefined} aria-label={say.chat.videoLabel(s.attachment.name, playLength(s.attachment.durationMs))} {...watch} />)}</Playable>
                 : still(s, k)}</div>))}
         </div>
         {current.attachment.kind === 'video' ? null : <ZoomControls key="zoom" zoomer={zoomer} />}

@@ -59,6 +59,18 @@ describe('chat: where the conversation is scrolled to', () => {
     expect(inView(row(160))).toBe(true);
   });
 
+  it('MSG-43: a short chat with unread messages, all of it in view, offers no way down and counts nothing as below', async () => {
+    const h = startChat(root, { path: `/c/${C1}`, chats: [chat(C1, 'Minh', { lastReadSeq: 1, lastSeq: 3, unread: 1 })], history: { [C1]: many(1, 3) } });
+    await vi.waitFor(() => expect(row(3)).not.toBeNull());
+    await settle();
+    expect(list().scrollHeight).toBe(list().clientHeight);
+    h.handlers().event(C1, created(msg(4, 'minh', 'tin nữa', at(11))));
+    await vi.waitFor(() => expect(row(4)).not.toBeNull());
+    await settle();
+    expect(root.querySelector('[data-to-end]')).toBeNull();
+    expect(root.querySelector('[data-jump-bottom]')).toBeNull();
+  });
+
   it('MSG-42: a new message comes into view while the newest was in view', async () => {
     const h = await open();
     h.handlers().event(C1, created(msg(61, 'minh', 'một tin\ndài\nnhiều dòng', at(11))));

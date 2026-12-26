@@ -57,6 +57,10 @@ export interface Limits {
   termsVersion: string; pageVersion: number; minApp: string;
   /** End-to-end encryption is switched on (Encryption:Enabled), while it is being built. */
   encryption: boolean;
+  /** A chat's keys older than this many days are replaced before anything is sealed (E2E-88). */
+  keyRefreshDays: number;
+  /** The most devices of one person a group's keys hold (E2E-87). */
+  devicesPerPerson: number;
   /** The privacy page's form: the message, the way to reach the writer, and how many days the owner keeps it. */
   reportNoteChars: number; reportBefore: number; reportKeepDays: number; contactChars: number;
   contactReplyChars: number;

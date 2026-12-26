@@ -47,6 +47,7 @@
 /* A file of an encrypted chat is opened by a button, drawn as the link is; a video there is its still picture until asked for. */
 button.filecard { inline-size: 100%; border: 0; font: inherit; text-align: start; cursor: pointer; }
 .vid .pic-open { position: relative; cursor: pointer; }
+.vid .pic-open:not(:has(img)) { display: grid; place-items: center; min-inline-size: 200px; min-block-size: 120px; color: var(--on-btn); }
 .vslide-media { display: contents; }
 .vslide-media .pic-open { position: relative; display: grid; place-items: center; cursor: pointer; }
 /* A sound file (chat/audio.tsx): play or pause, how far it has played, and a save button; in your own colour, on your own messages. */

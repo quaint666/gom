@@ -19,4 +19,7 @@ public sealed class EncryptionOptions
     /// be joined with.
     /// </summary>
     public int WelcomeDays { get; set; } = 83;
+
+    /// <summary>A device makes a new key step before sealing when the newest is older than this (E2E-88).</summary>
+    public int KeyRefreshDays { get; set; } = 7;
 }

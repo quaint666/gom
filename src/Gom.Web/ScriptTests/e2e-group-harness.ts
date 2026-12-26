@@ -22,6 +22,8 @@ export class Group {
   unused = new Set<string>();
   /** Set to have the server say a step is needed whatever it holds. */
   stale = false;
+  /** When the newest step was made, as the server says; null: not said. */
+  stepAt: string | null = null;
   /** What the server answers with in place of the truth, for a server that lies. */
   lie: Partial<ServerGroup> = {};
 
@@ -59,6 +61,7 @@ export class Group {
     const chat = this.chat;
     return structuredClone({
       suite: chat?.suite ?? null, number: chat?.number ?? 0, groupInfo: chat?.groupInfo ?? null, from: joined + 1,
+      stepAt: this.stepAt,
       stale: this.stale || (chat !== null && (chat.renew || chat.devices.some((d) => !this.live(d) || !this.members.has(this.of(d).id))
         || chat.people.some((p) => !this.members.has(p)))),
       steps: this.steps.filter((s) => s.number > Math.max(after, joined)),

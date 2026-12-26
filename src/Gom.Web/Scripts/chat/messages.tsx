@@ -5,6 +5,7 @@ import { onlyEmoji } from '../emoji.js';
 import * as icons from '../view/icons.js';
 import { cannotOpen, isSealed, openingWords, pictureProps, pictureSrc } from './picture.js';
 import { sealedFile, sealedVideo } from './sealedmedia.js';
+import { Playable, unplayableLink } from './playable.js';
 import { Avatar } from '../view/ui.js';
 import { Kept } from '../view/kept.js';
 import { linkify } from '../linkify.js';
@@ -158,22 +159,19 @@ export function createMessages(page: Page, chat: MessagesContext) {
     );
   };
 
-  /** Videos that this browser could not play: shown as a card to download instead. */
-  const unplayable = page.held.set<string>();
-
   /**
    * A video in its message: the browser's own player, with its still picture (when its sender's device made one) and how long it is.
    * Only its first moments are fetched before it is played, which also gives a picture to one without a still. One this browser
    * cannot play becomes a download.
    */
-  const videoView = (a: Attachment) => isSealed(a) ? page.deps.files === undefined ? cannotOpen(a) : sealedVideo(page.deps.files, a, chat.appFile, (el) => reserve(el, a)) : unplayable.has(a.id)
-    ? <a key={a.id} class="filecard" href={`/api/attachments/${a.id}`} download={a.name} data-video-download={a.id}>{icons.film()}
-        <span class="fi"><b>{a.name}</b><small>{say.chat.videoCannotPlay}</small></span>{icons.download()}</a>
-    : <div key={a.id} class="vid" data-video={a.id}>
+  const videoView = (a: Attachment) => isSealed(a) ? page.deps.files === undefined ? cannotOpen(a) : sealedVideo(page.deps.files, a, chat.appFile, (el) => reserve(el, a)) : (
+    <Playable key={a.id} instead={() => unplayableLink(a)}>{(watch) => (
+      <div class="vid" data-video={a.id}>
         <video controls playsinline preload="metadata" src={`/api/attachments/${a.id}`} poster={`/api/attachments/${a.id}/thumb`}
           width={a.width ?? undefined} height={a.height ?? undefined} aria-label={say.chat.videoLabel(a.name, playLength(a.durationMs))} ref={(el) => reserve(el, a)}
-          onError={() => { unplayable.add(a.id); }} />
-        {a.durationMs ? <span class="vid-len" aria-hidden="true">{playLength(a.durationMs)}</span> : null}</div>;
+          {...watch} />
+        {a.durationMs ? <span class="vid-len" aria-hidden="true">{playLength(a.durationMs)}</span> : null}</div>)}</Playable>
+  );
 
   /**
    * The sticker of a message: Gom's own is a picture; one made by someone is a button that opens its pack, and where its pack was removed
@@ -327,8 +325,8 @@ export function createMessages(page: Page, chat: MessagesContext) {
       me, c?.kind, c?.peer?.avatar, chat.members(m.conversationId),
       chat.marked(m.id), chat.fresh(m.id), chat.menuIsFor(m.id), chat.openOn(m.id), deps.coarsePointer(),
       m.sticker ? chat.stickerGone(m.sticker) : false,
-      // Which of its pictures move, and which of its videos would not play.
-      (m.attachments ?? []).map((a) => a.animated ? String(isMoving(a.id)) : String(unplayable.has(a.id))).join(),
+      // Which of its pictures move.
+      (m.attachments ?? []).map((a) => a.animated && String(isMoving(a.id))).join(),
       // And what each sealed picture is shown from, once it has come.
       (m.attachments ?? []).map((a) => (isSealed(a) && !a.removed ? `${pictureSrc(page.deps.files, a, !(a.animated && isMoving(a.id)))} ${page.deps.files?.opened(a)}` : '')).join(),
     ];
@@ -343,12 +341,18 @@ export function createMessages(page: Page, chat: MessagesContext) {
     return <Kept key={item.key} inputs={shownBy(item, group, seen, mark)} draw={() => bubble(item, group, seen, mark)} />;
   };
 
+  /** What encrypted chats say of their keys at this place in the thread. */
+  const keyLines = (lines: ReadonlyMap<string, readonly string[]> | undefined, at: string | undefined) =>
+    (at === undefined ? [] : lines?.get(at) ?? []).map((line, i) => <div key={`keys:${at}:${i}`} class="notice-row" data-key-line="" role="status"><span>{line}</span></div>);
+
   /** What the thread's scroller holds: what stands above the messages, then each of them. */
-  const content = (items: ThreadItem[], head: ThreadHead, group: boolean, seenText: (msg: Shown) => SeenMark | null, tick: (msg: Shown) => Tick) => (
+  const content = (items: ThreadItem[], head: ThreadHead, group: boolean, seenText: (msg: Shown) => SeenMark | null, tick: (msg: Shown) => Tick,
+    lines?: ReadonlyMap<string, readonly string[]>) => (
     <>
       {head.toMention === null ? null : <button key="to-mention" class="tomention" type="button" data-to-mention="" aria-label={say.chat.toMention} onClick={head.toMention}>@</button>}
       {head.older === null ? null : <button key="older" class="btn secondary small more" type="button" data-older="" disabled={head.older.loading} onClick={head.older.load}>{say.chat.older}</button>}
-      {items.map((i) => threadItem(i, group, seenText, tick))}
+      {items.flatMap((i) => [...keyLines(lines, 'msg' in i ? i.msg.id : undefined), threadItem(i, group, seenText, tick)])}
+      {keyLines(lines, '')}
     </>
   );
 

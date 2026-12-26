@@ -122,6 +122,12 @@ describe('the picture chooser', () => {
     expect(await accept('Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X)')).toBe('image/jpeg,image/png,image/gif,image/webp,video/*');
   });
 
+  it('MED-28: names the HEIC and video files a Linux file chooser would hide', async () => {
+    const offered = (await accept('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/152.0 Safari/537.36')).split(',');
+    expect(offered.slice(0, 2)).toEqual(['image/*', 'video/*']);
+    expect(offered).toEqual(expect.arrayContaining(['.heic', '.heif', '.mov']));
+  });
+
   it('MED-28: offers every picture elsewhere, the Android app included', async () => {
     expect(await accept('Mozilla/5.0 (Linux; Android 16; wv)')).toBe('image/*,video/*');
   });

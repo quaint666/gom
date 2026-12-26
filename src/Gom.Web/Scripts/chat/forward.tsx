@@ -22,6 +22,8 @@ export interface ForwardContext {
   openId(): string | null;
   /** Whether the server cannot read this conversation (end to end encrypted). */
   encrypted(conversation: string): boolean;
+  /** Whether what is sent there is sealed: an encrypted conversation, or a group whose first send makes its keys. */
+  seals(conversation: string): boolean;
   /** The conversations in view, and every one the server listed (hidden ones too). */
   shownChats(): Conversation[];
   chats(): Conversation[];
@@ -102,7 +104,7 @@ export function createForward(page: Page, chat: ForwardContext) {
 
   /** The picked conversations the server can read, when what is being passed on comes from one it cannot. */
   const readableTargets = (f: NonNullable<typeof forwarding$.value>): string[] =>
-    f.from !== null && chat.encrypted(f.from) ? f.picked.filter((id) => !chat.encrypted(id)) : [];
+    f.from !== null && chat.encrypted(f.from) ? f.picked.filter((id) => !chat.seals(id)) : [];
 
   /** Asked before anything leaves an encrypted chat for one that is not (E2E-76). "Huỷ" goes back to the list, with what was ticked. */
   const readableWarning = (f: NonNullable<typeof forwarding$.value>) => {

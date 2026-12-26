@@ -349,6 +349,17 @@ describe('live socket: pinned messages', () => {
   });
 });
 
+describe('live socket: a chat’s keys', () => {
+  it('E2E-83: tells the page which conversation’s keys moved a step', () => {
+    const h = { ...handlers(), keys: vi.fn() };
+    createLive('ws://x/ws', h, deps()).start();
+    last().accept(); last().say({ t: 'ready' });
+    last().say({ t: 'keys', c: 'c1' });
+    last().say({ t: 'keys' });
+    expect(h.keys.mock.calls).toEqual([['c1']]);
+  });
+});
+
 describe('live socket: voice calls', () => {
   // no requirement: how the page reads and writes what goes to the server or an app
   it('hands each call frame on with its parts, and drops one missing a part', () => {

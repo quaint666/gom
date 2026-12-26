@@ -136,6 +136,15 @@ describe('the recovery key before the chats', () => {
     expect(stored[0]!.id).toContain('2026');
   });
 
+  it('E2E-3: in the Linux app, which has no password manager, there is no button to save to one', async () => {
+    withManager();
+    vi.stubGlobal('gomDesktop', { postMessage: () => undefined });
+    const { root } = open();
+    await shown(root, '.recovery');
+    expect(root.querySelector('[data-password-manager]')).toBeNull();
+    expect(root.textContent).toContain(say.keys.managerByHand);
+  });
+
   it('E2E-3: a browser that cannot save it shows no button and says to copy it in by hand', async () => {
     const { root } = open();
     await shown(root, '.recovery');

@@ -7,6 +7,9 @@ import type { Api, Attachment, ChatEvent, ChatMessage, Conversation, ErrorCode, 
 import type { LiveHandlers } from '../chat/live.js';
 import type { Shown } from '../chat/model.js';
 import type { SafetyKeeper } from '../chat/safety.js';
+import type { SealedChats } from '../chat/sealed.js';
+import { createGroups, type Groups } from './groups.js';
+import type { Words } from './groupviews.js';
 import { limits } from '../limits.js';
 import type { ChatBoxes, KeyStore } from '../keys/store.js';
 import { firstChars } from '../chars.js';
@@ -33,6 +36,8 @@ export interface Hooks {
   given?(conversation: string): void;
   /** The person is without their keys for now: nothing is opened or sent. */
   locked?: boolean;
+  /** The page's words that a group's keys show too. */
+  words: Words;
 }
 export interface Encrypted {
   api: Api; live(handlers: LiveHandlers): LiveHandlers;
@@ -40,22 +45,28 @@ export interface Encrypted {
   files: SealedFiles;
   /** Absent while the person is without their keys. */
   safety?: SafetyKeeper;
+  /** The same: a group's keys, as the page shows them. */
+  groups?: SealedChats;
 }
 
 export async function open(api: Api, store: KeyStore & ChatBoxes, hooks: Hooks): Promise<Encrypted> {
   const me = await api.me();
   let session: Session | null = null;
+  let groups: Groups | undefined;
   if (me.ok && !hooks.locked) {
     const kept = await store.load(me.data.id);
     if (kept !== null && kept.aside !== true && kept.pending === undefined) {
-      session = createSession({ api, identity: kept.identity, userId: me.data.id, box: store.chats(me.data.id), changed: (chat) => hooks.changed(chat), given: (chat) => hooks.given?.(chat) });
+      const box = store.chats(me.data.id);
+      groups = createGroups({ api, box, userId: me.data.id, deviceId: kept.identity.deviceId, words: hooks.words });
+      session = createSession({ api, identity: kept.identity, userId: me.data.id, box, groups: groups.port, changed: (chat) => hooks.changed(chat), given: (chat) => hooks.given?.(chat) });
+      groups.use(session);
       void session.start();
     }
   }
   const safety: SafetyKeeper | undefined = session === null ? undefined : {
     read: (chat) => session.safety(chat), verify: (chat, number) => session.verify(chat, number), approve: (chat, number) => session.approve(chat, number),
   };
-  return { ...wrap(api, session, hooks.unreadable, hooks.changed), ...(safety === undefined ? {} : { safety }) };
+  return { ...wrap(api, session, hooks.unreadable, hooks.changed, canvasDraw, groups), ...(safety === undefined ? {} : { safety }) };
 }
 
 /** What a notification may show of it (E2E-62): a sticker's kind is the list's line; null: only that there is a new message. */
@@ -75,7 +86,8 @@ const described = (listed: Attachment[], files: FileRef[] | null | undefined): H
     : { ...a, name: file.name, size: file.n, width: file.w ?? null, height: file.h ?? null, durationMs: file.ms ?? null, animated: file.anim === true, sealed: file };
 });
 
-export function wrap(api: Api, session: Session | null, unreadable: string, waits: (conversation: string) => void = () => undefined, draw: Draw = canvasDraw): Encrypted {
+export function wrap(api: Api, session: Session | null, unreadable: string, waits: (conversation: string) => void = () => undefined, draw: Draw = canvasDraw,
+  groups?: Groups): Encrypted {
   const files = createFiles({ fetch: (id, small) => api.sealedBytes(id, small) });
   /** Whether each conversation is one-to-one, as the list last said. */
   const direct = new Map<string, boolean>();
@@ -86,6 +98,8 @@ export function wrap(api: Api, session: Session | null, unreadable: string, wait
     if (!direct.has(conversation)) await conversations();
     return direct.get(conversation) === true;
   }
+  /** What is written here is sealed: a one-to-one chat, and, with this device's keys, a group, whose first send makes its keys. */
+  const isSealed = async (conversation: string) => await isDirect(conversation) || (groups !== undefined && await groups.port.is(conversation));
 
   const content = async (chat: string, sender: string, clientId: string, sealed: NonNullable<ChatMessage['sealed']>) =>
     session === null ? null : session.open(chat, { sender, clientId }, sealed);
@@ -116,7 +130,9 @@ export function wrap(api: Api, session: Session | null, unreadable: string, wait
   const messages = (all: ChatMessage[]) => Promise.all(all.map(message));
 
   async function conversations(): Promise<Result<Conversation[]>> {
-    return map(await api.conversations(), (chats) => Promise.all(chats.map(async (c) => {
+    const listed = await api.conversations();
+    if (listed.ok) await groups?.listed(listed.data).catch(() => undefined);
+    return map(listed, (chats) => Promise.all(chats.map(async (c) => {
       direct.set(c.id, c.kind === 'direct');
       const last = c.lastMessage;
       if (!last?.sealed || !last.clientId) return c;
@@ -169,8 +185,9 @@ export function wrap(api: Api, session: Session | null, unreadable: string, wait
     return map(await api.sendSealed(conversation, clientId, out.sealed, replyTo, files?.map((f) => f.id)), message);
   }
 
-  const changes = createChanges({ api, session, isDirect, content, shown: (id) => shown.get(id), waits });
-  const pass = createPass({ api, isDirect, upload: (to, file, poster) => wrapped.upload(to, file, () => undefined, poster) });
+  const hasKeys = async (conversation: string) => groups !== undefined && await groups.port.is(conversation) && await groups.hasKeys(conversation);
+  const changes = createChanges({ api, session, isDirect, hasKeys, content, shown: (id) => shown.get(id), waits });
+  const pass = createPass({ api, isSealed, upload: (to, file, poster) => wrapped.upload(to, file, () => undefined, poster) });
 
   const wrapped: Api = {
     ...api,
@@ -179,8 +196,14 @@ export function wrap(api: Api, session: Session | null, unreadable: string, wait
     copyAttachment: pass.copy,
     conversations,
     upload: async (conversation, file, onProgress, poster) => {
-      if (!await isDirect(conversation)) return api.upload(conversation, file, onProgress);
-      return session === null ? refused('chat_encrypted') : sendFile(conversation, file as File, onProgress, poster ?? null);
+      if (!await isSealed(conversation)) return api.upload(conversation, file, onProgress);
+      if (session === null) return refused('chat_encrypted');
+      // The server takes a sealed file only where there are keys: a group's are made now, if this is the first thing said.
+      if (!await isDirect(conversation)) {
+        const now = await session.sync(conversation).catch(() => null);
+        if (now?.state !== 'ready') return refused('chat_blocked');
+      }
+      return sendFile(conversation, file as File, onProgress, poster ?? null);
     },
     media: async (conversation, kind, before, to) => map(await api.media(conversation, kind, before, to), async (d) => {
       const opened = new Map((await Promise.all((d.messages ?? []).map(async (m) => {
@@ -203,7 +226,7 @@ export function wrap(api: Api, session: Session | null, unreadable: string, wait
     }),
     pins: async (conversation) => map(await api.pins(conversation), async (d) => ({ pins: await messages(d.pins) })),
     search: async (conversation, query, progress) => {
-      if (!await isDirect(conversation)) return api.search(conversation, query);
+      if (!await isDirect(conversation) && groups?.chats.isSealed(conversation) !== true) return api.search(conversation, query);
       // Never to the server: the words stay here (E2E-8). One that does not open is found by nothing.
       return searchOpened({
         history: api.history,
@@ -215,14 +238,16 @@ export function wrap(api: Api, session: Session | null, unreadable: string, wait
       }, conversation, query, progress);
     },
     send: async (conversation, clientId, body, replyTo, attachments, mentions, noMentions) => {
-      if (!await isDirect(conversation)) return api.send(conversation, clientId, body, replyTo, attachments, mentions, noMentions);
+      if (!await isSealed(conversation)) return api.send(conversation, clientId, body, replyTo, attachments, mentions, noMentions);
       return attachments && attachments.length > 0 ? refused('chat_encrypted') : sealed(conversation, clientId, { text: body }, replyTo);
     },
     // Files sealed for an encrypted chat go nowhere else: elsewhere nothing could open them.
     sendFiles: async (conversation, clientId, body, files, replyTo) =>
-      await isDirect(conversation) ? sealed(conversation, clientId, { text: body }, replyTo, files) : refused('chat_encrypted'),
+      await isSealed(conversation) ? sealed(conversation, clientId, { text: body }, replyTo, files) : refused('chat_encrypted'),
     sendSticker: async (conversation, clientId, sticker, replyTo) =>
-      await isDirect(conversation) ? sealed(conversation, clientId, { sticker }, replyTo) : api.sendSticker(conversation, clientId, sticker, replyTo),
+      await isSealed(conversation) ? sealed(conversation, clientId, { sticker }, replyTo) : api.sendSticker(conversation, clientId, sticker, replyTo),
+    addMember: (conversation, gomId) => groups === undefined ? api.addMember(conversation, gomId) : groups.acting(conversation, () => api.addMember(conversation, gomId)),
+    approveRequest: (conversation, request) => groups === undefined ? api.approveRequest(conversation, request) : groups.acting(conversation, () => api.approveRequest(conversation, request)),
     report: async (what) => {
       const m = what.messageId === undefined ? undefined : shown.get(what.messageId);
       if (m === undefined || session === null) return api.report(what);
@@ -234,12 +259,16 @@ export function wrap(api: Api, session: Session | null, unreadable: string, wait
   return {
     api: wrapped,
     files,
+    ...(groups === undefined ? {} : { groups: groups.chats }),
     live(handlers) {
       /** Opening takes a while: what changes a thread is handed on in the order it came. */
       let turn: Promise<unknown> = Promise.resolve();
       const then = (run: () => Promise<void> | void) => { turn = turn.then(run).catch(() => undefined); };
       return {
         ...handlers,
+        state: (connected) => { handlers.state(connected); if (connected) groups?.again(); },
+        conversations: () => { handlers.conversations(); groups?.again(); },
+        keys: (conversation) => groups?.again(conversation),
         event: (conversation, event) => then(async () => handlers.event(conversation, { ...event, message: await message(event.message) })),
         events: (conversation, events, hasMore) => then(async () => {
           const opened: ChatEvent[] = await Promise.all(events.map(async (e) => ({ ...e, message: await message(e.message) })));

@@ -41,6 +41,24 @@ describe('a device’s encrypted chats', () => {
     expect(server.steps.at(-1)!.added).toEqual([b.id]);
   });
 
+  it('E2E-88: a one-to-one chat’s step older than seven days is replaced before the next words are sealed', async () => {
+    const { server, alice, bob } = two();
+    const [a, b] = [session(server, alice), session(server, bob)];
+    await b.start();
+    await send(a, 'm1', 'một');
+    const steps = server.steps.length;
+    server.stepAt = new Date(Date.now() - 6 * 24 * 60 * 60 * 1000).toISOString();
+    await send(a, 'm2', 'hai');
+    expect(server.steps).toHaveLength(steps);
+    server.stepAt = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000).toISOString();
+    const step = server.step.bind(server);
+    vi.spyOn(server, 'step').mockImplementation(async (chat, number, sent) => { const taken = await step(chat, number, sent); server.stepAt = null; return taken; });
+    const third = await send(a, 'm3', 'ba');
+    expect(server.steps).toHaveLength(steps + 1);
+    expect(third.keyNumber).toBe(steps + 1);
+    expect(await b.open(CHAT, by('alice', 'm3'), third)).toEqual({ text: 'ba' });
+  });
+
   it('E2E-44: a key package the server made up for a friend is not added', async () => {
     const { server, alice, bob } = two();
     const [a, b] = [session(server, alice), session(server, bob)];
