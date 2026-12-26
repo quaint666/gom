@@ -15,6 +15,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.quaint666.gom.core.Account
 import io.github.quaint666.gom.core.BackupCodes
 import io.github.quaint666.gom.core.CookieStore
+import io.github.quaint666.gom.core.Copies
 import io.github.quaint666.gom.core.Gom
 import io.github.quaint666.gom.core.Kept
 import io.github.quaint666.gom.core.Server
@@ -37,7 +38,11 @@ class Phone(val server: Server = Server()) : AutoCloseable {
             override fun cookies(origin: String): String? = null
             override fun delete() {}
         }
-        return Gom(server.origin, http, kept, Account(http, cookies, kept, web, BackupCodes(File(folder, "code"), seal)))
+        val copies = object : Copies {
+            override fun belongTo(user: String) {}
+            override fun wipe() {}
+        }
+        return Gom(server.origin, http, kept, Account(http, cookies, kept, web, BackupCodes(File(folder, "code"), seal), copies))
     }
 
     override fun close() {

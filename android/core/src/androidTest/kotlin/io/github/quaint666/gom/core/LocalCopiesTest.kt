@@ -1,0 +1,121 @@
+package io.github.quaint666.gom.core
+
+import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+import java.util.UUID
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+// no requirement: the storage of the phone's copies (MSG-65 and MSG-66 of the native plan), which go into the requirements with the
+// chat screen that shows them
+class LocalCopiesTest {
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val name = "test-${UUID.randomUUID()}.db"
+    private var time = 1_000L
+    private val copies = LocalCopies(context, name) { time }
+    private val file = File(context.noBackupFilesDir, name)
+
+    @After
+    fun remove() {
+        copies.close()
+        context.noBackupFilesDir.listFiles { found -> found.name.startsWith(name) }?.forEach(File::delete)
+    }
+
+    private fun event(number: Long, kind: String, id: String, body: String = "", more: JSONObject.() -> Unit = {}) =
+        JSONObject().put("seq", number).put("kind", kind).put("message",
+            JSONObject().put("id", id).put("seq", id.drop(1).toLong()).put("conversationId", "c").put("body", body).apply(more))
+
+    private fun bodies() = copies.messages("c").map { it.optString("body") }
+
+    private fun onDisk(words: String) = context.noBackupFilesDir.listFiles { found -> found.name.startsWith(name) }!!
+        .any { words in it.readBytes().decodeToString() }
+
+    @Test
+    fun messages_are_found_again_after_a_restart_oldest_first_and_never_twice() {
+        copies.apply("c", listOf(event(2, "created", "m2", "second"), event(1, "created", "m1", "first")))
+        copies.apply("c", listOf(event(2, "created", "m2", "second")))
+        copies.close()
+
+        val again = LocalCopies(context, name) { time }
+        assertEquals(listOf("first", "second"), again.messages("c").map { it.getString("body") })
+        assertEquals(2L, again.cursor("c"))
+        again.close()
+    }
+
+    @Test
+    fun a_message_taken_back_leaves_no_words_in_the_file_also_where_it_was_quoted() {
+        copies.apply("c", listOf(
+            event(1, "created", "m1", "secretwordsone"),
+            event(2, "created", "m2", "an answer") { put("reply", JSONObject().put("id", "m1").put("snippet", "secretwordsone")) },
+        ))
+
+        // Words that came with the notice of it are not kept either.
+        copies.apply("c", listOf(event(3, "deleted", "m1", "secretwordsthree") { put("deleted", true) }))
+
+        assertEquals(listOf("", "an answer"), bodies())
+        assertFalse(onDisk("secretwordsthree"))
+        assertFalse(onDisk("secretwordsone"))
+        assertTrue(onDisk("an answer"))
+    }
+
+    @Test
+    fun an_older_event_does_not_bring_taken_back_words_again() {
+        copies.apply("c", listOf(event(3, "deleted", "m1") { put("deleted", true) }))
+
+        copies.apply("c", listOf(event(1, "created", "m1", "secretwordsone")))
+
+        assertEquals(listOf(""), bodies())
+        assertEquals(3L, copies.cursor("c"))
+    }
+
+    @Test
+    fun a_message_that_ran_out_leaves_the_file() {
+        copies.apply("c", listOf(event(1, "created", "m1", "secretwordsone") { put("expiresAt", "1970-01-01T00:00:02Z") }))
+        assertEquals(listOf("secretwordsone"), bodies())
+
+        time = 2_000
+
+        assertEquals(emptyList<String>(), bodies())
+        assertFalse(onDisk("secretwordsone"))
+    }
+
+    @Test
+    fun a_chat_left_and_a_sign_out_leave_nothing() {
+        copies.belongTo("u1")
+        copies.apply("c", listOf(event(1, "created", "m1", "secretwordsone")))
+        copies.apply("d", listOf(event(1, "created", "m1", "secretwordstwo")))
+
+        copies.forget("c")
+        assertFalse(onDisk("secretwordsone"))
+        copies.wipe()
+
+        assertFalse(onDisk("secretwordstwo"))
+        assertEquals(0L, copies.cursor("d"))
+    }
+
+    @Test
+    fun another_person_signing_in_finds_nothing_and_the_same_one_everything() {
+        copies.belongTo("u1")
+        copies.apply("c", listOf(event(1, "created", "m1", "secretwordsone")))
+
+        copies.belongTo("u1")
+        assertEquals(listOf("secretwordsone"), bodies())
+        copies.belongTo("u2")
+
+        assertEquals(emptyList<String>(), bodies())
+        assertFalse(onDisk("secretwordsone"))
+    }
+
+    @Test
+    fun an_event_of_a_kind_not_known_still_counts() {
+        copies.apply("c", listOf(JSONObject().put("seq", 7).put("kind", "something-new")))
+
+        assertEquals(7L, copies.cursor("c"))
+        assertEquals(emptyList<String>(), bodies())
+        assertTrue(file.exists())
+    }
+}

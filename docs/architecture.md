@@ -364,6 +364,12 @@ terms' words and version are the server's (`/api/client`), so an acceptance name
 of its own (`io.github.quaint666.gom.next`), so it installs beside the released app; it is never published, and at the release the
 screens take the released app's id and signing key.
 
+**The phone's copies** (`LocalCopies`, SQLite in the folder that is never backed up). Messages are kept as the server holds
+them, by the events of each chat, with the number of the last one taken; an encrypted message stays encrypted, and there is no way
+to put its words here. A message taken back, removed or run out keeps only who and when, and its words also leave the quotes of it;
+deleted content is overwritten in the file and no write-ahead log keeps old pages. Sign-out and a session the person ended remove
+everything; another person signing in does too. No screen reads the copies yet.
+
 **The shared Kotlin** (`android/shared/`, a Gradle module the released app does not use yet; the core does). A native app has no page to take words, colours
 and lists from, so the build writes them as Kotlin from the pages' own sources: `src/Gom.Web/kotlin/` reads `Styles/00-tokens.css`
 (every colour in light, dark and pure black, and which dark ones the depth slider mixes) and the modules that hold the colour pairs,
