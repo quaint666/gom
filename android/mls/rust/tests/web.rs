@@ -33,7 +33,7 @@ fn people() -> Vec<Person> {
         account_key: key(account),
         earlier_keys: vec![],
         live_devices: live.iter().map(|d| d.to_string()).collect(),
-        waiting: false,
+        waiting_key: None,
     };
     vec![
         person("1", 1, &["an-web", "an-web-2", "an-web-3", "an-phone"]),
@@ -41,12 +41,20 @@ fn people() -> Vec<Person> {
     ]
 }
 
+fn chat() -> Chat {
+    Chat {
+        id: CHAT.into(),
+        group: false,
+        people: people(),
+    }
+}
+
 fn welcomed_from_web() -> Vec<u8> {
     let package = Package {
         published: vector("package"),
         secret: vector("packageSecret"),
     };
-    welcomed(CHAT.into(), vector("welcome"), package, people()).unwrap()
+    welcomed(chat(), vector("welcome"), package, 0).unwrap()
 }
 
 // no requirement: the two clients must sign the same bytes
@@ -67,14 +75,14 @@ fn a_web_welcome_gives_the_webs_key() {
 // no requirement: interop with the web
 #[test]
 fn a_web_step_gives_the_webs_key() {
-    let next = apply(welcomed_from_web(), vector("commit"), people()).unwrap();
+    let next = apply(welcomed_from_web(), chat(), vector("commit")).unwrap();
     assert_eq!(content_key(next.state).unwrap(), vector("commitKey"));
 }
 
 // no requirement: interop with the web
 #[test]
 fn a_web_group_is_joined() {
-    let joined = join(me("1", "an-phone", 15, 1), CHAT.into(), vector("groupInfo"), people()).unwrap();
+    let joined = join(me("1", "an-phone", 15, 1), chat(), vector("groupInfo"), 0).unwrap();
     assert_eq!(members(joined.state).unwrap().len(), 3);
 }
 

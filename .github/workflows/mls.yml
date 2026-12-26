@@ -8,6 +8,7 @@ on:
   pull_request:
     paths:
       - "android/mls/**"
+      - "tests/vectors/group-keys.json"
       - "android/gradle/**"
       - "android/*.kts"
       - ".github/workflows/mls.yml"
@@ -15,6 +16,7 @@ on:
     branches: [main]
     paths:
       - "android/mls/**"
+      - "tests/vectors/group-keys.json"
       - "android/gradle/**"
       - "android/*.kts"
       - ".github/workflows/mls.yml"
