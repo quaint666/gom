@@ -585,4 +585,7 @@ One line each: the decision, then the reason.
 - 2026-12-26 (H): testers get a native build for staging once chat works in it.
 - 2026-12-26 (H): the extra sign-in host (the sign-in gateway setting) is not supported in the native app or in the Linux app's bundled pages.
 - 2026-12-26 (H): passing anything, words as well as files, from an encrypted chat into one that is not warns first and can be cancelled, since the server will read it there.
+- 2026-12-26 (H): the server can refuse an old Linux app by a minimum of its own (`AppReleases.LowestLinuxServed`, 0.0.0), and `GET /api/client` gives what the app needs to fill the pages it will carry.
+- 2026-12-26 (H): a page the Linux app carries (`data-bundled`) does what the server did for it (the signed-out redirect), leaves out what belongs to a page from the server (the service worker, the version watch, the page version), and answers a refusal as too old with "update the app".
+- 2026-12-26 (H): the Linux app carries its own pages at the server's origin (DevTools `Fetch` plus a response check, not `protocol.handle`), with encryption on whatever the server says; updates by system packages only; a sign-in gateway in front of the server is not supported, and `alsoAllow`/`GOM_ALSO_ALLOW` leave the Linux app.
 - 2026-12-26 (H): the release with the Linux app's own pages goes out in this order: the new build to production with encryption off, checked, then encryption switched on, and only then the GitHub release, which publishes the Linux packages: that app cannot use a server with encryption off.

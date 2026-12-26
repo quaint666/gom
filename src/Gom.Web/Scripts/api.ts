@@ -1,6 +1,7 @@
 import type { Crop } from './crop.js';
 import type { DeviceSubscription } from './push.js';
 import { isRecoveryKeyAsWritten } from './keys/recovery.js';
+import { isBundled } from './bundled.js';
 import { limits } from './limits.js';
 import { language, say, type Language } from './say.js';
 import type { FileRef } from './e2e/box.js';
@@ -17,7 +18,7 @@ const SERVER_CODE_LIST = [
   'invalid_invite', 'too_large', 'animated_too_large', 'animated_avatar_too_large', 'invalid_crop', 'animated_cover', 'invalid_about', 'video_too_large', 'image_dimensions', 'invalid_image', 'busy', 'too_many_uploads', 'daily_upload_limit', 'empty_upload', 'invalid_attachment', 'too_many_attachments',
   'invalid_endpoint', 'invalid_keys', 'invalid_level', 'not_editable', 'invalid_sticker', 'invalid_mute', 'invalid_kind',
   'invalid_note', 'sign_up_closed', 'sign_up_full', 'pending_approval', 'not_a_request', 'invalid_language', 'invalid_palette', 'invalid_pattern',
-  'update_required', 'invalid_contact', 'contact_full', 'pack_full', 'too_many_packs',
+  'update_required', 'app_update_required', 'invalid_contact', 'contact_full', 'pack_full', 'too_many_packs',
   'cannot_take_calls', 'in_call', 'call_waiting', 'too_many_calls', 'call_ended', 'call_answered', 'not_in_call', 'invalid_call', 'invalid_sdp', 'no_video', 'screen_taken', 'no_screen',
   'unsupported_version', 'code_required', 'invalid_code', 'two_step_on', 'two_step_off', 'two_step_required', 'invalid_key_data', 'keys_exist', 'no_keys', 'keys_changed', 'keys_behind', 'device_removed', 'backup_changed', 'link_gone', 'keys_stale', 'chat_encrypted', 'step_taken', 'revision_taken', 'server',
 ] as const;
@@ -506,7 +507,10 @@ export interface ApiHooks {
   onPending?: () => void; onLanguage?: (chosen: Language) => void; onPalette?: (chosen: string) => void; onPattern?: (chosen: string) => void;
   /** The signed-in person has not accepted the current terms. */
   onTerms?: () => void;
-  /** The server has moved past this page's code ("update_required"): it must reload before asking anything more. */
+  /**
+   * The server has moved past this page's code ("update_required"), or past the app that carries it ("app_update_required"): it
+   * must be reloaded, or the app updated, before asking anything more.
+   */
   onTooOld?: () => void;
   /** The person signed this device out from another one: what it keeps for them is wiped (ACC-31). */
   onEndedByYou?: (user: string) => Promise<void> | void;
@@ -536,7 +540,9 @@ export const CALL_PROTOCOL = 1;
 
 /** Every request says which code number the page runs (the server's Pages.PageVersionHeader; a test checks the two match). */
 const PAGE_VERSION_HEADER = 'Gom-Page-Version';
-const pageVersion = (): string => String(limits().pageVersion);
+/** A page the app carries itself says none: what holds it back is the app's own release (PLT-44). */
+const versionHeaders = (): Record<string, string> => (isBundled() ? {} : { [PAGE_VERSION_HEADER]: String(limits().pageVersion) });
+const TOO_OLD: ReadonlySet<string> = new Set(['update_required', 'app_update_required']);
 
 /** The square of a chosen picture to keep; nothing: the server takes the middle. */
 const cropQuery = (crop?: Crop): string => crop === undefined ? '' : `?x=${crop.x}&y=${crop.y}&size=${crop.size}`;
@@ -544,7 +550,7 @@ const cropQuery = (crop?: Crop): string => crop === undefined ? '' : `?x=${crop.
 export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, init), makeXhr: () => XMLHttpRequest = () => new XMLHttpRequest(), hooks: ApiHooks = {}): Api {
   async function call<T>(method: string, path: string, body?: unknown, timeoutMs = REQUEST_TIMEOUT_MS, keepalive = false, link?: string): Promise<Result<T>> {
     // An invite or reset link's secret goes in a header, never in an address (INV-14).
-    const headers = { [PAGE_VERSION_HEADER]: pageVersion(), ...(link === undefined ? {} : { 'Gom-Link': link }) };
+    const headers = { ...versionHeaders(), ...(link === undefined ? {} : { 'Gom-Link': link }) };
     // The one place every password goes through: a password manager may fill the recovery key into any of those fields (E2E-18).
     if (limits().encryption && carriesRecoveryKey(body)) return { ok: false, status: 0, error: 'recovery_key' };
     let response: Response;
@@ -569,7 +575,7 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     if (failed.error === 'pending_approval') hooks.onPending?.();
     // Before the answer goes on: a page leaves for sign-in on it, and the keys must be gone first.
     if (failed.endedByYou !== undefined) await hooks.onEndedByYou?.(failed.endedByYou);
-    if (failed.error === 'update_required') hooks.onTooOld?.();
+    if (TOO_OLD.has(failed.error)) hooks.onTooOld?.();
     return failed;
   }
 
@@ -583,7 +589,7 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
       xhr.open('POST', `/api/conversations/${encodeURIComponent(conversation)}/attachments?name=${encodeURIComponent(file.name ?? say.chat.fileFallbackName)}`);
       xhr.withCredentials = true;
       xhr.setRequestHeader('Content-Type', 'application/octet-stream');
-      xhr.setRequestHeader(PAGE_VERSION_HEADER, pageVersion());
+      for (const [name, value] of Object.entries(versionHeaders())) xhr.setRequestHeader(name, value);
       // Given up when nothing has moved for a while; every bit of progress starts the wait again.
       let stall = 0;
       const watch = () => { clearTimeout(stall); stall = setTimeout(() => xhr.abort(), UPLOAD_STALL_MS) as unknown as number; };
@@ -597,6 +603,7 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
         const code = typeof json === 'object' && json !== null ? (json as { error?: unknown }).error : undefined;
         const error: ErrorCode = typeof code === 'string' && SERVER_CODES.has(code) ? (code as ErrorCode)
           : xhr.status === 413 ? 'too_large' : xhr.status === 401 ? 'unauthorized' : xhr.status >= 500 ? 'server' : 'unknown';
+        if (TOO_OLD.has(error)) hooks.onTooOld?.();
         resolve({ ok: false, status: xhr.status, error });
       };
       xhr.send(file);

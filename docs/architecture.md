@@ -115,12 +115,12 @@ flowchart TB
   voice calls with Android's own call system (`docs/voice-calls.md`, section 1), its own "can't reach Gom" screen over the page, and
   https App Links for invite links (the server vouches for the app in `/.well-known/assetlinks.json`, from settings). The web view loads
   only Gom's own origin.
-- **The desktop app** (`desktop/`, for Linux) is the same pages in an Electron window, plus a tray icon and desktop notifications, an alert for
+- **The desktop app** (`desktop/`, for Linux) is the same pages, carried in the app, in an Electron window, plus a tray icon and desktop notifications, an alert for
   a ringing call with Mute and Hang up in the tray (and `gom-desktop --toggle-mute` for a key the person binds), its own "cannot connect"
   page and a page that loads again by itself when its process dies, and a pasted invite that lands on the join page. A
   desktop window has no push service, so the page, which holds the live connection, asks the app to show each notification through a
-  small bridge (`Scripts/desktop.ts` is its side, `desktop/src/protocol.ts` the app's). The window loads only the server's own origin
-  and, if a sign-in in front of it needs one, one more; `docs/desktop.md` says how it works and what it does not do.
+  small bridge (`Scripts/desktop.ts` is its side, `desktop/src/protocol.ts` the app's). The window shows only the server's own origin, and
+  the app answers its pages and files from its own copy, so only `/api` and the socket reach the server; `docs/desktop.md` says how it works and what it does not do.
 
 ## 3. The server's components
 
@@ -468,15 +468,20 @@ Where: `Chat/Live/SocketEndpoint.cs`, `Connection.cs`, `LiveDelivery.cs`, `Conne
   so a page left open across a change of the words reloads instead of recording words nobody saw.
 - **A client without a page** (`ClientFacts.cs`): `GET /api/client` gives anyone what a page reads from its HTML: the same
   `data-limits` text, the release, the lowest Android app release served, the source address, the reactions, and the terms'
-  version with the gate's words in both languages. The web build writes those words from the pages' TypeScript to
+  version with the gate's words in both languages, and, for the Linux app's own copy of the pages, the lowest Linux release
+  served, the operator, the proxy, the backup days and the Android app's package. The web build writes those words from the pages' TypeScript to
   `terms-words.json` (`Scripts/legal/gatewords.ts`), which the server reads at start, so it does not start without a
   web build. So a change of the terms needs no app update, and nothing about a person is in the answer.
 - **Old apps** (`AppReleases.cs`): the Android app names its release (`Gom-App-Version`, `/ws?app=`), and one older than
   `LowestServed` (`minApp`, now 0.0.0, so none) gets 409 `app_update_required`, or 4426 on the socket; `GET /api/client` and
-  signing out still answer. Naming nothing is let through, so this is no security control. The web-view app names nothing, so
+  signing out still answer. The Linux app has a minimum of its own (`LowestLinuxServed`), named in `Gom-Linux-Version` on
+  requests and the socket. Naming nothing is let through, so this is no security control. The web-view app names nothing, so
   only its page can stop it: it compares the release in the app's `hello` with `minApp` from `data-limits` and shows the update
   screen instead of Gom (`Scripts/appupdate.tsx`), with a link to the Google Play page of `AppLinks:AndroidPackage`. It waits
   at most 2 s for the `hello` before it opens Gom anyway.
+- **Pages the Linux app carries** (`Scripts/bundled.ts`): the same scripts, marked `data-bundled`. They register no service
+  worker, watch for no new version and send no page version; they do the server's signed-out redirect themselves; and a refusal as
+  too old shows the update screen (`appupdate.tsx`) with a link to the package page. A browser's page is unchanged.
 - **What an app may rely on** (`tests/contract/`): for each app release still served, what it sends and what it was answered.
   A test sends those requests again and fails when a recorded field is gone, is null or has another type. It covers what the
   recorded conversation touches: an address the app starts to use is added there.
@@ -904,8 +909,14 @@ outage, with nothing of Gom's loaded yet, still shows Cloudflare's own page (sec
 Chosen (H, 2026-12-15): Electron, not Tauri (WebKitGTK has no `RTCPeerConnection`, so no calls), as a deb and an rpm attached to each GitHub
 release, the AUR package built from the deb, and a build from source for anything else. Why: the complaint was a browser's memory on weak
 computers, and the app is the same pages in one window. An `apt` and `dnf` repository on GitHub Pages, signed with a key kept as a secret of an Actions environment that asks the owner (H, 2026-12-17), brings updates through the system's own
-update (`docs/desktop.md`); the AUR upload waits for AUR registration to reopen. Costs: about 89 MB a
-package and 268 MB installed (`docs/desktop.md`).
+update (`docs/desktop.md`); the AUR upload waits for AUR registration to reopen. Costs: about 97 MB a
+package and 288 MB installed (`docs/desktop.md`).
+
+The app carries the pages (H, 2026-12-23, built 2026-12-26) and answers the server origin's requests for them through the DevTools
+protocol's `Fetch` domain, with a second check on every response: a server taken over cannot change the code, which a page from the
+server could not promise. `protocol.handle('https')` was tried first and drops `Origin`, cookies and upload progress. Costs: the pages
+change only with an app update, so the server must keep answering older releases or raise the Linux minimum; a gate in front of the
+server is not supported.
 
 ### 7.25 A sealed file is bytes to the server
 Chosen (H, 2026-12-25): in an encrypted chat the sender's device prepares, strips and encrypts each file and its small version, and the

@@ -1,8 +1,8 @@
 # The Linux desktop app
 
-`desktop/` is Gom for a Linux desktop: the server's own pages in an Electron window of their own, with a tray icon and desktop
-notifications. It is not a second client: the page is served by the server, so a new version of the web reaches the app at once. The app
-itself changes when Electron's security updates, or what only an app can do, change.
+`desktop/` is Gom for a Linux desktop: Gom's pages in an Electron window of their own, with a tray icon and desktop notifications. It is
+not a second client: the pages are the web's own, but the app **carries them itself** ("The app's own pages" below), so a new version of
+the web reaches it with the next update of the app, not at once.
 
 ## Getting it
 
@@ -12,19 +12,42 @@ itself changes when Electron's security updates, or what only an app can do, cha
   `sudo dnf install ./gom-desktop-*.rpm`. Nothing updates a file installed this way: a newer release is downloaded and installed over the old one the same way, or the package source above is added once. Settings tells the person when the server's release is newer than the app (see "A newer app").
   Gom's setup guide has these steps, with a button to the install page, first on a Linux computer, and the welcome page offers the same link
   there; both build the address from `Site:SourceUrl` (`Scripts/pkgsite.ts`; a source that is not on GitHub gets its `/releases/latest` page instead).
-- **Build it yourself.** `git clone` the repository, then in `desktop/`: `npm ci` and `npm run package` write the deb and the rpm into
-  `release/` (the rpm tools are needed: `rpm` on Debian and Ubuntu); install them as above. `npm ci && npm run build && npx electron .` runs it
+- **Build it yourself.** `git clone` the repository, then in `desktop/`: `npm ci --prefix ../src/Gom.Web`, `npm ci` and `npm run package` write the deb and the rpm into
+  `release/` (the rpm tools are needed: `rpm` on Debian and Ubuntu); install them as above. the same two `npm ci`, then `npm run build && npx electron .`, runs it
   from the source without installing. On Arch, `aur/` holds the package definition: `makepkg -si` there builds it from a release's deb.
 
 ## Running it
 
-    cd desktop && npm ci && npm run build && npx electron .
+    npm ci --prefix src/Gom.Web && cd desktop && npm ci && npm run build && npx electron .
 
 The first run shows a screen for the server's address (https; http only for this computer), and keeps it in `config.json` in the
-user's config folder (`~/.config/Gom/`). Nothing is built in. For a run that must not touch the file: `GOM_SERVER` and
-`GOM_ALSO_ALLOW` (comma-separated: another origin a sign-in in front of the server needs) win over it and are never written.
+user's config folder (`~/.config/Gom/`). Nothing is built in. For a run that must not touch the file: `GOM_SERVER`
+wins over it and is never written. A sign-in or challenge page in front of the server (the Android app's `alsoAllow`) is **not
+supported**: the app never loads a page from the network, so such a gate cannot show.
 `GOM_LANGUAGE` (`vi` or `en`) overrides the computer's language, and `GOM_DEVTOOLS=1` puts the developer tools in the View menu.
 "Change server" is in the tray menu and the window's menu. Someone who installs the app after being sent an invite can paste the invite's link there: only the server is kept, and the first load goes to that invite's page (`/join/` and a 43-character token, nothing else of a pasted path), after which a reload goes to the server's start page again.
+
+## The app's own pages
+
+So that a server (or a proxy in front of it) that has been taken over cannot change the code that holds a person's keys, the app
+answers the server origin's pages, scripts, styles, fonts and pictures from its own copy (built into the package by `web.mjs`). The
+address stays the server's `https` origin, so cookies, the `Origin` header, the socket and stored keys are as before.
+
+- **What reaches the server:** `/api/` and the socket, nothing else. Another address is answered "not found" by the app without asking.
+  An `/api` answer can never be shown as a page or follow a redirect, whatever it says about itself.
+- **How** (`src/intercept.ts`, rules in `src/bundle.ts`): every request of the window is paused through the DevTools protocol's `Fetch`
+  domain and answered or let through; apart from that, no page, script or style from the origin is accepted unless the app made it,
+  so if the first ever stops, a load fails instead of running the server's. `protocol.handle('https')` was tried and loses `Origin`,
+  cookies and upload progress. A page whose process died is loaded again in a new window.
+- **The server's facts.** Each page's shell is filled from `GET /api/client` (limits, operator, source address, release). Encryption is
+  on in the app whatever the server says, so a server with encryption off cannot be used by it; the terms' version is that of the words
+  bundled.
+- **An install from before** had the server's service worker: the app removes it and its cached files at start and keeps cookies, stored
+  data and keys.
+- **Old apps.** An app keeps working until the server raises its lowest Linux release (`AppReleases.LowestLinuxServed`); it then shows
+  "update Gom". It names its release in `Gom-Linux-Version`. Updates come only through the system's packages: the app never updates
+  itself. A change of the terms' words also asks an older app to be updated by whoever has not yet accepted them.
+- **Run the hostile test again with every Electron release** (`tests/hostile.test.ts`): the behaviour is Chromium's, not a promise.
 
 ## What it does
 
@@ -122,10 +145,11 @@ in `src/recovery.ts`, `src/offline.ts`, `src/store.ts` and `src/soundrig.ts`.
 
 ## How it is kept safe
 
-The window is sandboxed, has no Node, and shows only the server's origin (and what `GOM_ALSO_ALLOW` names); other web and mail links go
+The window is sandboxed, has no Node, and shows only the server's origin, with the app's own pages ("The app's own pages"); other web
+and mail links go
 to the system's browser, as does a link that asks for a new window (a link to Gom in a message too; the app opens none), and anything else is refused (`src/guard.ts`, compared as parsed, never by how an address starts). The camera,
-microphone, notifications, copying and full screen are answered yes only to the server's own pages. Only the server's own page may use
-the bridge: another allowed origin is shown but not heard. What the page sends is read only if complete and of the right kind
+microphone, notifications, copying and full screen are answered yes only to the server's own pages. Only a page of the server's origin may use
+the bridge. What the page sends is read only if complete and of the right kind
 (`src/protocol.ts`). A notification's body is escaped and cut (`src/notifytext.ts`): Electron on Linux hands the text to the notification
 service as it is, and a service shows bold text and links from it, so a message written as a link would be one.
 
@@ -135,8 +159,8 @@ service as it is, and a service shows bold text and links from it, so a message 
 (`electron-builder.yml`; pinned in `package.json`, as Electron is). Both carry the release number from the repository's `VERSION` file
 (`package.mjs` refuses anything but one number), install the program in `/opt/Gom`, put `gom-desktop` on the PATH, and add a launcher
 (category Network, InstantMessaging, Chat) and an icon. The installer chooses the sandbox for the system: a setuid `chrome-sandbox`
-only where the kernel has no user namespaces, and on Ubuntu 24 and later an AppArmor profile that allows them. The deb is about 89 MB
-(268 MB installed), the rpm about the same: the deb is compressed at xz level 9 as the rpm is, and only the English and Vietnamese locales of Chromium are kept (`electron-builder.yml`); the program itself, 235 MB before compressing, is Electron's and does not shrink further. The package names the libraries it needs (electron-builder's lists, with the sound library added: a clean install test showed the deb could not start without it).
+only where the kernel has no user namespaces, and on Ubuntu 24 and later an AppArmor profile that allows them. The deb is about 97 MB
+(288 MB installed, the web pages and their stickers included), the rpm about the same: the deb is compressed at xz level 9 as the rpm is, and only the English and Vietnamese locales of Chromium are kept (`electron-builder.yml`); the program itself, 235 MB before compressing, is Electron's and does not shrink further. The package names the libraries it needs (electron-builder's lists, with the sound library added: a clean install test showed the deb could not start without it).
 
 `.github/workflows/desktop.yml` type-checks and tests the app under a virtual display, builds both packages, and installs each in a clean
 Debian 13, Ubuntu 24.04, Ubuntu 26.04, Fedora 44 and Fedora 45 container (`packaging/check.sh`, which runs `packaging/inside.sh`: the version is
@@ -197,8 +221,9 @@ Seen on a real desktop (Ubuntu 24.04, GNOME 46, Wayland, in a virtual machine): 
 ## Files
 
 `repo/` and `.github/workflows/repo.yml` make the apt, dnf and pacman repository ("Updates through the system").
+`src/bundle.ts` and `src/intercept.ts` answer the server's origin from the app's copy of the pages, which `web.mjs` builds;
 `src/shell.ts` ties it together (config, window, tray, close, bridge, server screen, recovery); `window.ts`, `permissions.ts`, `tray.ts`,
 `menu.ts`, `notify.ts`, `setup.ts`, `picker.ts` and `sources.ts` are Electron's parts; `package.mjs`, `electron-builder.yml`, `packaging/` and `aur/` make and check the packages; `address.ts`, `autostart.ts`, `command.ts`, `config.ts`, `guard.ts`, `log.ts`, `offline.ts`, `protocol.ts`, `bridge.ts`,
-`callalert.ts`, `notes.ts`, `notifytext.ts`, `recovery.ts`, `report.ts`, `screen.ts`, `store.ts` and `strings.ts` need no window and are tested alone (`npm test`). `tests/launch.test.ts` starts the
+`callalert.ts`, `notes.ts`, `notifytext.ts`, `recovery.ts`, `report.ts`, `screen.ts`, `store.ts` and `strings.ts` need no window and are tested alone (`npm test`). `tests/launch.test.ts` and `tests/hostile.test.ts` start the
 real app under a virtual display (`xvfb-run`) against a stand-in server, with a stand-in `xdg-open`, and needs a network the first time (Electron
 fetches its program then). The launch test also clicks the real picker, through Chromium's debugging port. `build.mjs` bundles the main process and the three preloads.

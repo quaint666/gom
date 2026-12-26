@@ -250,10 +250,10 @@ app.Use(async (http, next) =>
     }
 });
 var releases = app.Services.GetRequiredService<AppReleases>();
-// An Android app older than the lowest release served is refused (AppReleases); the socket checks its own.
+// An Android or Linux app older than the lowest release served is refused (AppReleases); the socket checks its own.
 app.Use(async (http, next) =>
 {
-    if (http.Request.Path.StartsWithSegments("/api") && !AppReleases.AlwaysAnswered(http.Request) && releases.TooOld(http.Request.Headers[AppReleases.Header]))
+    if (http.Request.Path.StartsWithSegments("/api") && !AppReleases.AlwaysAnswered(http.Request) && releases.Refuses(http.Request.Headers))
     {
         http.Response.StatusCode = StatusCodes.Status409Conflict;
         await http.Response.WriteAsJsonAsync(new { error = AppReleases.Refusal });
@@ -326,7 +326,7 @@ var limits = Pages.Limits(
     releases.Lowest);
 var site = app.Configuration.GetSection("Site").Get<SiteOptions>() ?? new SiteOptions();
 var appPackage = app.Services.GetRequiredService<IOptions<AppLinksOptions>>().Value.AndroidPackage;
-app.MapClient(limits, site, releases, app.Environment.WebRootFileProvider);
+app.MapClient(limits, site, releases, app.Environment.WebRootFileProvider, appPackage);
 foreach (var page in Pages.All)
 {
     var html = Assets.Apply(Pages.Render(shell, page, limits, site, appPackage), fingerprints);
