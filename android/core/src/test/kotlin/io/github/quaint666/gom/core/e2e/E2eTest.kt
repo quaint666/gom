@@ -76,7 +76,7 @@ class E2eTest {
 
     private fun person(user: String, key: String) = JSONObject().put("id", user).put("accountKey", key).put("retiredKeys", JSONArray())
         .put("devices", JSONArray().put(JSONObject().put("id", "d-$user").put("publicKey", b64(leaf(user).publicKey))
-            .put("certificate", b64(leaf(user).certificate)).put("live", true).put("keyPackage", b64(user.encodeToByteArray()))))
+            .put("certificate", b64(vouch(Base64.getDecoder().decode(key), user, "d-$user", leaf(user).publicKey))).put("live", true).put("keyPackage", b64(user.encodeToByteArray()))))
 
     private fun server(method: String, path: String, json: String?): Answer {
         val body = when {
@@ -152,12 +152,30 @@ class E2eTest {
         assertNull(keys.identity())
     }
 
+    // Requirement: E2E-45
+    @Test
+    fun a_message_from_keys_replaced_before_this_phone_caught_up_opens_and_the_new_key_is_taken() {
+        send("first")
+        herAccount = b64("another account".encodeToByteArray())
+        val sealed = sealMessage(keys.contentKey("c", 1)!!, Header("c", "lan", "client-2", "", 1, 0), Content.Words("new phone"),
+            crypto.sign("key of lan".encodeToByteArray()))
+
+        val opened = phone().open("me", "c", "lan", "client-2",
+            Envelope64(1, "d-lan", b64(sealed.ciphertext), b64(sealed.signature), null, 0))
+
+        assertEquals(Content.Words("new phone"), opened?.content)
+        assertEquals(herAccount, keys.pin("lan")?.key)
+    }
+
     // Requirement: E2E-25
     @Test
     fun keys_the_server_no_longer_matches_are_kept_and_not_used() {
+        val before = send("dinner") as Sealing.Done
+        number = 0
         accountKey = b64("replaced".encodeToByteArray())
 
         assertTrue(send("words") is Sealing.Refused)
+        assertNull(phone().open("me", "c", "me", "client-1", envelope(before)))
         assertEquals(0L, number)
         assertNotNull(keys.identity())
     }
