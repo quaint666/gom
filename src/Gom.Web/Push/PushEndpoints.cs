@@ -185,7 +185,7 @@ public static class PushEndpoints
         var files = found.Message.DeletedAt is null ? (await MessageAttachments.For(db, [id], ct)).GetValueOrDefault(id)?.Attachments : null;
         var job = PushJob.From(found.Message, found.DisplayName, files);
         var mention = job.MentionOf(me);
-        var noReply = encryption.Value.Enabled && access.Kind == ConversationKind.Direct;
+        var noReply = await Keys.ChatKeyEndpoints.Encrypted(db, encryption.Value, chat, ct);
         long? left = found.Message.ExpiresAt is { } due ? Math.Max(0, (long)Math.Ceiling((due - clock.GetUtcNow()).TotalSeconds)) : null;
         if (level == PushLevel.Nothing) return Results.Ok(new NoticeDto("Gom", PushSender.NamelessWords(say, mention), url, tag, Seq: found.Message.Seq, ExpiresIn: left, NoReply: noReply));
         var spoken = level == PushLevel.Words && !await db.Members.AnyAsync(x => x.ConversationId == chat && x.UserId == me && x.WordsHidden, ct);

@@ -5,6 +5,7 @@ using Gom.Web.Chat.Live;
 using Gom.Web.Data;
 using Gom.Web.Social;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using static Gom.Web.ApiErrors;
 
 namespace Gom.Web.Keys;
@@ -13,15 +14,18 @@ namespace Gom.Web.Keys;
 /// The server's share of a chat's keys (docs/encryption.md §4): it keeps the MLS steps in one order, exactly one for each number,
 /// with what a device needs to add itself, and hands members each other's public keys. It reads none of it: whether a device may be
 /// in the group is for the members' devices to check against the account keys, since a server that could be trusted to check would
-/// need no checking. One-to-one chats only.
+/// need no checking. One-to-one chats and groups. In a group it also holds who the last step lists (as its maker says), from which
+/// key number each member may read the steps, and which devices a step should hold (docs/encryption.md §4).
 /// </summary>
 public static class ChatKeyEndpoints
 {
     internal const int MaxPackage = 1 << 14;
-    private const int MaxCommit = 1 << 18, MaxWelcome = 1 << 18, MaxGroupInfo = 1 << 18, MaxDevices = 64, MaxSteps = 200, MaxSuite = 0xffff;
+    internal const int MaxCommit = 1 << 20, MaxWelcome = 1 << 20, MaxGroupInfo = 1 << 20;
+    /// <summary><see cref="MaxDirectDevices"/> is a one-to-one chat's; a group's is its member limit times the devices of each.</summary>
+    private const int MaxDirectDevices = 64, MaxSteps = 200, MaxSuite = 0xffff;
 
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-    public sealed record StepRequest(int Suite, string? Commit, string? GroupInfo, Guid[]? Devices, string? Welcome = null, Guid[]? Added = null, Guid[]? Unusable = null);
+    public sealed record StepRequest(int Suite, string? Commit, string? GroupInfo, Guid[]? Devices, string? Welcome = null, Guid[]? Added = null, Guid[]? Unusable = null, Guid[]? People = null);
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     public sealed record PackageRequest(string? KeyPackage);
 
@@ -32,18 +36,55 @@ public static class ChatKeyEndpoints
         app.MapPut("/api/keys/chats/{id:guid}/steps/{number:int}", Step).RequireAuthorization();
     }
 
-    /// <summary>Whether nothing readable is taken into this chat: every one-to-one chat, with encryption on, has keys or not.</summary>
+    /// <summary>
+    /// Whether nothing readable is taken into this chat, with encryption on: every one-to-one chat, has keys or not, and a group
+    /// once it has keys. A group without them stays readable until the pages can give every group keys.
+    /// </summary>
     internal static async Task<bool> Encrypted(GomDbContext db, EncryptionOptions options, Guid conversation, CancellationToken ct) =>
-        options.Enabled && await db.Conversations.AnyAsync(c => c.Id == conversation && c.Kind == ConversationKind.Direct, ct);
+        options.Enabled && await db.Conversations.AnyAsync(c => c.Id == conversation && (c.Kind == ConversationKind.Direct
+            || (c.Kind == ConversationKind.Group && db.ChatKeys.Any(k => k.ConversationId == c.Id))), ct);
 
     /// <summary>
-    /// Whether the members' devices have changed since the last step: one in the group has been removed or retired, or one that can
-    /// be added (it has a key package) is not in it. Nothing may be sent until a step follows.
+    /// Whether the keys are no longer safe to seal under: a device in them has been removed or retired, or its person is no longer
+    /// in the chat. In a one-to-one chat also when a device that can be added (it has a key package) is not in them. In a group a
+    /// device that is missing blocks nothing, but someone the last step lists having gone, or anyone having come or gone since it,
+    /// does. Nothing may be sent until a step follows.
     /// </summary>
-    internal static async Task<bool> Stale(GomDbContext db, ChatKeys keys, CancellationToken ct) =>
-        await db.Devices.CountAsync(d => keys.Devices.Contains(d.Id) && d.RemovedAt == null && d.RetiredAt == null, ct) != keys.Devices.Length
-        || await db.Devices.AnyAsync(d => d.KeyPackage != null && d.RemovedAt == null && d.RetiredAt == null && !keys.Devices.Contains(d.Id)
+    internal static async Task<bool> Stale(GomDbContext db, ConversationKind kind, ChatKeys keys, CancellationToken ct)
+    {
+        if (await db.Devices.CountAsync(d => keys.Devices.Contains(d.Id) && d.RemovedAt == null && d.RetiredAt == null
+                && db.Members.Any(m => m.ConversationId == keys.ConversationId && m.UserId == d.UserId), ct) != keys.Devices.Length)
+            return true;
+        if (kind == ConversationKind.Group)
+            return keys.Renew || await db.Members.CountAsync(m => m.ConversationId == keys.ConversationId && keys.People.Contains(m.UserId), ct) != keys.People.Length;
+        return await db.Devices.AnyAsync(d => d.KeyPackage != null && d.RemovedAt == null && d.RetiredAt == null && !keys.Devices.Contains(d.Id)
             && db.Members.Any(m => m.ConversationId == keys.ConversationId && m.UserId == d.UserId), ct);
+    }
+
+    /// <summary>
+    /// Someone has come into the chat or gone from it: its next message needs a new key. Call it inside the transaction of that
+    /// change, with the conversation locked, so no step or message is between the two.
+    /// </summary>
+    internal static Task Renew(GomDbContext db, Guid conversation, CancellationToken ct) =>
+        db.ChatKeys.Where(c => c.ConversationId == conversation).ExecuteUpdateAsync(s => s.SetProperty(c => c.Renew, true), ct);
+
+    /// <summary>
+    /// The devices a group's keys should hold (E2E-87): in use, of these members, used lately, and at most so many of each person,
+    /// those already in the keys first, then the latest used. A session that only ended counts its last use; one whose row is gone
+    /// was longer ago.
+    /// </summary>
+    private static async Task<HashSet<Guid>> Wanted(GomDbContext db, IReadOnlyList<Device> devices, Guid[] inKeys, EncryptionOptions options,
+        DateTimeOffset now, CancellationToken ct)
+    {
+        var sessions = devices.Where(d => d.SessionId is not null).Select(d => d.SessionId!.Value).ToList();
+        var since = now.AddDays(-options.UnusedDeviceDays);
+        var used = await db.Sessions.Where(s => sessions.Contains(s.Id) && s.LastSeenAt >= since).ToDictionaryAsync(s => s.Id, s => s.LastSeenAt, ct);
+        return devices.Where(d => d.RemovedAt is null && d.RetiredAt is null && d.SessionId is { } s && used.ContainsKey(s))
+            .GroupBy(d => d.UserId)
+            .SelectMany(own => own.OrderByDescending(d => inKeys.Contains(d.Id)).ThenByDescending(d => used[d.SessionId!.Value]).ThenBy(d => d.Id)
+                .Take(options.DevicesPerPerson))
+            .Select(d => d.Id).ToHashSet();
+    }
 
     /// <summary>
     /// The caller's device, if it may seal something under <paramref name="keyNumber"/> in this chat now: the newest keys, which hold
@@ -53,9 +94,9 @@ public static class ChatKeyEndpoints
     internal static async Task<Guid?> MaySeal(GomDbContext db, Guid conversation, Guid me, Guid session, int keyNumber, CancellationToken ct)
     {
         var chat = await db.ChatKeys.AsNoTracking().SingleOrDefaultAsync(c => c.ConversationId == conversation, ct);
-        if (chat is null || keyNumber != chat.Number || await KeyEndpoints.MyDevice(db, me, session, ct) is not { } mine
-            || !chat.Devices.Contains(mine) || await Stale(db, chat, ct)) return null;
-        return mine;
+        if (chat is null || keyNumber != chat.Number || await KeyEndpoints.MyDevice(db, me, session, ct) is not { } mine || !chat.Devices.Contains(mine)) return null;
+        var kind = await db.Conversations.Where(c => c.Id == conversation).Select(c => c.Kind).SingleAsync(ct);
+        return await Stale(db, kind, chat, ct) ? null : mine;
     }
 
     /// <summary>The key package of the caller's own device, replacing any before.</summary>
@@ -72,29 +113,42 @@ public static class ChatKeyEndpoints
         return Results.NoContent();
     }
 
-    private static async Task<IResult> Read(Guid id, int? after, HttpContext http, GomDbContext db, CancellationToken ct)
+    private static async Task<IResult> Read(Guid id, int? after, HttpContext http, GomDbContext db, IOptions<EncryptionOptions> options,
+        TimeProvider clock, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
-        if (await Access.Of(db, id, me, ct) is not { Kind: ConversationKind.Direct }) return Results.NotFound();
+        if (await Access.Of(db, id, me, ct) is not { Kind: ConversationKind.Direct or ConversationKind.Group } access) return Results.NotFound();
+        var group = access.Kind == ConversationKind.Group;
         var chat = await db.ChatKeys.AsNoTracking().SingleOrDefaultAsync(c => c.ConversationId == id, ct);
-        var from = after ?? 0;
+        // The key number there was when the caller came in (0 in a one-to-one chat): nothing before it is theirs (E2E-91).
+        var joined = await db.Members.Where(m => m.ConversationId == id && m.UserId == me).Select(m => m.JoinedKey).SingleOrDefaultAsync(ct);
+        var from = Math.Max(after ?? 0, joined);
         var steps = await db.KeySteps.Where(s => s.ConversationId == id && s.Number > from).OrderBy(s => s.Number).Take(MaxSteps)
             .Select(s => new { number = s.Number, commit = s.Commit }).ToListAsync(ct);
         // The newest step that added the caller's own device: where it joins, if it is not in the group yet.
         var mine = await KeyEndpoints.MyDevice(db, me, GomClaims.Session(http.User), ct) ?? Guid.Empty;
-        var welcome = await db.KeySteps.Where(s => s.ConversationId == id && s.Added.Contains(mine)).OrderByDescending(s => s.Number)
+        var welcome = await db.KeySteps.Where(s => s.ConversationId == id && s.Number > joined && s.Added.Contains(mine)).OrderByDescending(s => s.Number)
             .Select(s => new { number = s.Number, welcome = s.Welcome }).FirstOrDefaultAsync(ct);
+        var stepAt = await db.KeySteps.Where(s => s.ConversationId == id).OrderByDescending(s => s.Number).Select(s => (DateTimeOffset?)s.CreatedAt).FirstOrDefaultAsync(ct);
         var members = await db.Members.Where(m => m.ConversationId == id).Select(m => m.UserId).ToListAsync(ct);
         var accounts = await db.AccountKeys.Where(k => members.Contains(k.UserId)).ToListAsync(ct);
         var retired = await db.RetiredAccountKeys.Where(k => members.Contains(k.UserId)).OrderBy(k => k.Generation).ToListAsync(ct);
         var devices = await db.Devices.Where(d => members.Contains(d.UserId)).OrderBy(d => d.CreatedAt).ToListAsync(ct);
-        var lacks = await HandoverEndpoints.Lacking(db, id, chat?.Number ?? 0, accounts, ct);
+        // Handing earlier keys over in a group is not built yet, so nobody is said to lack any there.
+        var lacks = group ? [] : await HandoverEndpoints.Lacking(db, id, chat?.Number ?? 0, accounts, ct);
+        var inKeys = chat?.Devices ?? [];
+        var wanted = group
+            ? await Wanted(db, devices, inKeys, options.Value, clock.GetUtcNow(), ct)
+            : devices.Where(d => d.RemovedAt is null && d.RetiredAt is null).Select(d => d.Id).ToHashSet();
         return Results.Ok(new
         {
             suite = chat?.Suite,
             number = chat?.Number ?? 0,
             groupInfo = chat?.GroupInfo,
-            stale = chat is not null && await Stale(db, chat, ct),
+            stale = chat is not null && await Stale(db, access.Kind, chat, ct),
+            // The first key number the caller is given steps after, and when the newest step was made.
+            from = joined + 1,
+            stepAt,
             steps,
             welcome,
             people = members.Select(person => new
@@ -108,34 +162,47 @@ public static class ChatKeyEndpoints
                 retiredKeys = retired.Where(k => k.UserId == person).Select(k => new { generation = k.Generation, publicKey = k.PublicKey }),
                 devices = devices.Where(d => d.UserId == person).Select(d => new
                 {
-                    id = d.Id, publicKey = d.PublicKey, certificate = d.Certificate, generation = d.Generation, keyPackage = d.KeyPackage,
+                    id = d.Id, publicKey = d.PublicKey, certificate = d.Certificate, generation = d.Generation,
+                    // In a group only what a step is to add with: 50 people's devices would otherwise send them all every time.
+                    keyPackage = !group || (wanted.Contains(d.Id) && !inKeys.Contains(d.Id)) ? d.KeyPackage : null,
                     live = d.RemovedAt is null && d.RetiredAt is null,
+                    wanted = wanted.Contains(d.Id),
                 }),
             }),
         });
     }
 
     private static async Task<IResult> Step(Guid id, int number, StepRequest request, HttpContext http, GomDbContext db, LiveDelivery live,
-        TimeProvider clock, CancellationToken ct)
+        IOptions<EncryptionOptions> options, IOptions<ChatOptions> chats, TimeProvider clock, CancellationToken ct)
     {
         var groupInfo = KeyEndpoints.Bytes(request.GroupInfo, 1, MaxGroupInfo);
         var commit = KeyEndpoints.Bytes(request.Commit, 1, MaxCommit);
         var welcomeBytes = KeyEndpoints.Bytes(request.Welcome, 1, MaxWelcome);
         var added = request.Added ?? [];
         var unusable = request.Unusable ?? [];
+        var maxDevices = Math.Max(MaxDirectDevices, chats.Value.MaxGroupMembers * options.Value.DevicesPerPerson);
         if (number < 1 || request.Suite is < 1 or > MaxSuite || groupInfo is null || (number == 1 ? request.Commit is not null : commit is null)
-            || request.Devices is not { Length: > 0 and <= MaxDevices } listed || listed.Distinct().Count() != listed.Length
+            || request.Devices is not { Length: > 0 } listed || listed.Length > maxDevices || listed.Distinct().Count() != listed.Length
             || (added.Length > 0) != (welcomeBytes is not null) || (request.Welcome is not null && welcomeBytes is null) || added.Except(listed).Any()
-            || unusable.Length > MaxDevices || unusable.Intersect(listed).Any())
+            || unusable.Length > maxDevices || unusable.Intersect(listed).Any())
             return Error("invalid_key_data");
         var me = GomClaims.User(http.User);
         var session = GomClaims.Session(http.User);
         await using var tx = await KeyEndpoints.Begin(db, me, session, ct);
         if (tx is null) return Results.Unauthorized();
-        if (await Access.Of(db, id, me, ct) is not { Kind: ConversationKind.Direct }) return Results.NotFound();
-        if (!await Friendships.StillFriends(db, id, me, ct)) return Error(StatusCodes.Status403Forbidden, "not_friends");
+        if (await Access.Of(db, id, me, ct) is not { Kind: ConversationKind.Direct or ConversationKind.Group } access) return Results.NotFound();
+        var group = access.Kind == ConversationKind.Group;
+        // Only a group's step says who it is for, each once.
+        var people = request.People ?? [];
+        if (group ? people.Length == 0 || people.Length > chats.Value.MaxGroupMembers || people.Distinct().Count() != people.Length
+                  : request.People is not null || listed.Length > MaxDirectDevices)
+            return Error("invalid_key_data");
+        if (!group && !await Friendships.StillFriends(db, id, me, ct)) return Error(StatusCodes.Status403Forbidden, "not_friends");
         if (await KeyEndpoints.MyDevice(db, me, session, ct) is not { } mine) return Error(StatusCodes.Status409Conflict, "no_keys");
         await Locks.Conversation(db, id, ct);
+        // Read under the lock, which a change of members takes too: someone removed while this waited is out.
+        var members = await db.Members.Where(m => m.ConversationId == id).Select(m => m.UserId).ToListAsync(ct);
+        if (!members.Contains(me)) return Results.NotFound();
         var chat = await db.ChatKeys.SingleOrDefaultAsync(c => c.ConversationId == id, ct);
         if (number != (chat?.Number ?? 0) + 1)
         {
@@ -145,12 +212,32 @@ public static class ChatKeyEndpoints
                 ? Results.NoContent() : Error(StatusCodes.Status409Conflict, "step_taken");
         }
         if (chat is not null && chat.Suite != request.Suite) return Error("invalid_key_data");
-        var members = await db.Members.Where(m => m.ConversationId == id).Select(m => m.UserId).ToListAsync(ct);
-        // A device since removed may still be listed: it is in the group until a step takes it out, and until then the keys are stale.
-        if (!listed.Contains(mine) || await db.Devices.CountAsync(d => listed.Contains(d.Id) && members.Contains(d.UserId), ct) != listed.Length)
-            return Error("invalid_key_data");
+        if (!listed.Contains(mine)) return Error("invalid_key_data");
+        if (!group)
+        {
+            // A device since removed may still be listed: it is in the group until a step takes it out, and until then the keys are stale.
+            if (await db.Devices.CountAsync(d => listed.Contains(d.Id) && members.Contains(d.UserId), ct) != listed.Length) return Error("invalid_key_data");
+        }
+        else
+        {
+            // Someone the last step did not list waits for one of those it did (E2E-35).
+            if (chat is not null && !chat.People.Contains(me)) return Error(StatusCodes.Status403Forbidden, "not_allowed");
+            if (chat is null || chat.Devices.Contains(mine))
+            {
+                if (!people.Contains(me) || people.Except(members).Any()
+                    || await db.Devices.CountAsync(d => listed.Contains(d.Id) && people.Contains(d.UserId), ct) != listed.Length)
+                    return Error("invalid_key_data");
+            }
+            // A device joining by itself changes nothing but its own place: the same people, and no device that was not there.
+            // What was there may by now be gone, the person with it; a member's next step takes it out.
+            else if (!people.ToHashSet().SetEquals(chat.People) || listed.Any(d => d != mine && !chat.Devices.Contains(d)))
+                return Error("invalid_key_data");
+            if (await db.Devices.Where(d => listed.Contains(d.Id) && d.RemovedAt == null && d.RetiredAt == null)
+                    .GroupBy(d => d.UserId).AnyAsync(own => own.Count() > options.Value.DevicesPerPerson, ct))
+                return Error("invalid_key_data");
+        }
         if (chat is null) db.ChatKeys.Add(chat = new ChatKeys { ConversationId = id, Suite = request.Suite });
-        (chat.Number, chat.GroupInfo, chat.Devices) = (number, groupInfo, listed);
+        (chat.Number, chat.GroupInfo, chat.Devices, chat.People, chat.Renew) = (number, groupInfo, listed, people, false);
         // A package the step could not use is dropped, or the keys would stay out of date for good; its device publishes another.
         if (unusable.Length > 0)
             await db.Devices.Where(d => unusable.Contains(d.Id) && members.Contains(d.UserId)).ExecuteUpdateAsync(s => s.SetProperty(d => d.KeyPackage, (byte[]?)null), ct);
