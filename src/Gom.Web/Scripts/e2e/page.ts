@@ -17,6 +17,8 @@ import { prepareMedia, type Media } from './media.js';
 import { pictureType } from './pictureinfo.js';
 import { canvasDraw, preparePicture, type Draw, type Picture } from './pictures.js';
 import { toBase64 } from '../keys/crypto.js';
+import { createChanges } from './changes.js';
+import { createPass } from './pass.js';
 import { searchOpened } from './search.js';
 import { createSession, type Opened, type Session } from './session.js';
 
@@ -90,7 +92,7 @@ export function wrap(api: Api, session: Session | null, unreadable: string, wait
 
   /** The message as it reads; one with nothing sealed in it is left alone. */
   async function message(m: ChatMessage): Promise<ChatMessage> {
-    let out: Shown = m;
+    let out: Shown = await changes.reactions(m);
     if (m.sealed && !m.deleted) {
       shown.set(m.id, m);
       const said = await content(m.conversationId, m.sender.id, m.clientId, m.sealed);
@@ -99,6 +101,7 @@ export function wrap(api: Api, session: Session | null, unreadable: string, wait
       if (m.attachments) out = { ...out, attachments: described(m.attachments, said?.files) };
       out = { ...out, noteWords: noteWords(said) };
     }
+    pass.saw(out.attachments);
     const reply = m.reply;
     if (reply?.sealed && reply.sender && reply.clientId) {
       const said = await content(m.conversationId, reply.sender.id, reply.clientId, reply.sealed);
@@ -166,8 +169,14 @@ export function wrap(api: Api, session: Session | null, unreadable: string, wait
     return map(await api.sendSealed(conversation, clientId, out.sealed, replyTo, files?.map((f) => f.id)), message);
   }
 
+  const changes = createChanges({ api, session, isDirect, content, shown: (id) => shown.get(id), waits });
+  const pass = createPass({ api, isDirect, upload: (to, file, poster) => wrapped.upload(to, file, () => undefined, poster) });
+
   const wrapped: Api = {
     ...api,
+    edit: changes.edit,
+    react: changes.react,
+    copyAttachment: pass.copy,
     conversations,
     upload: async (conversation, file, onProgress, poster) => {
       if (!await isDirect(conversation)) return api.upload(conversation, file, onProgress);
@@ -179,9 +188,11 @@ export function wrap(api: Api, session: Session | null, unreadable: string, wait
         return from === undefined ? undefined : [m.id, await content(conversation, from.sender.id, m.clientId, m.sealed)] as const;
       }))).filter((x) => x !== undefined));
       return { ...d, items: d.items.map((i) => {
-        if (!opened.has(i.messageId)) return i;
+        if (!opened.has(i.messageId)) { pass.saw([i.attachment]); return i; }
         const said = opened.get(i.messageId) ?? null;
-        return { ...i, body: said !== null && 'text' in said ? said.text : unreadable, attachment: described([i.attachment], said?.files)[0]! };
+        const attachment = described([i.attachment], said?.files)[0]!;
+        pass.saw([attachment]);
+        return { ...i, body: said !== null && 'text' in said ? said.text : unreadable, attachment };
       }) };
     }),
     history: async (conversation, before, to) => map(await api.history(conversation, before, to), async (d) => {

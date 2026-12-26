@@ -27,6 +27,12 @@ describe('the report sheet', () => {
     expect(text(q('[data-report]')!)).toContain('Đã gửi cho chủ Gom.');
   });
 
+  it('E2E-79: says before sending that the owner can read an encrypted message’s words, and not its files', () => {
+    open({ sealed: { keyNumber: 1 } });
+    expect(text(q('[data-report]')!)).toContain('Chủ Gom sẽ đọc được chữ của tin nhắn này. Tệp đính kèm vẫn được mã hóa.');
+    expect(text(q('[data-report]')!)).not.toContain('5 tin trước');
+  });
+
   it('RPT-4: blocks only with the tick, and offers it only where it can be done', async () => {
     const report = open();
     await click('[data-report-block]');
