@@ -48,7 +48,8 @@ internal class SettingsData(val api: SettingsApi) {
     }
 
     suspend fun load(gom: Gom, appearance: Appearance) {
-        val facts = withContext(Dispatchers.IO) { gom.client.read() }
+        // Asked at the start and when the socket connects, so what is kept is it.
+        val facts = withContext(Dispatchers.IO) { gom.client.kept() ?: gom.client.read() }
         limits = facts?.limits.orEmpty()
         release = facts?.release?.takeIf(String::isNotBlank)
         source = facts?.source?.takeIf(String::isNotBlank)

@@ -48,7 +48,11 @@ class Kept(folder: File) {
 
     @Synchronized
     private fun set(name: String, value: String?) {
-        file.writeText(read().put(name, value).toString())
+        // A copy of what the server holds, or a choice of looks: not worth ending the app when it cannot be written.
+        try {
+            file.writeText(read().put(name, value).toString())
+        } catch (_: IOException) {
+        }
     }
 
     private fun read(): JSONObject = try {
