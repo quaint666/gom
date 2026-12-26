@@ -24,7 +24,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.maxLength
+import androidx.compose.foundation.text.input.maxLengthTrim
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -115,7 +115,7 @@ fun SearchPanel(http: GomHttp, chat: String, me: String, now: Long, limits: Map<
             if (query.codePointCount(0, query.length) < AS_TYPED) return@LaunchedEffect
             delay(WAIT_MS)
         }
-        withContext(Dispatchers.IO) {
+        withContext<Unit>(Dispatchers.IO) {
             when (val searched = where()) {
                 SearchIn.Server -> answered = ask(http, chat, query)
                 is SearchIn.Nowhere -> answered = Answered(query, emptyList(), searched.why)
@@ -131,7 +131,6 @@ fun SearchPanel(http: GomHttp, chat: String, me: String, now: Long, limits: Map<
                     if (job.isActive) answered = Answered(query, sofar.messages, failure, device = true, reached = sofar.reached)
                 }
             }
-            Unit
         }
     }
     val focus = remember { FocusRequester() }
@@ -147,7 +146,7 @@ fun SearchPanel(http: GomHttp, chat: String, me: String, now: Long, limits: Map<
             textStyle = style(look.pair.text, 16),
             lineLimits = TextFieldLineLimits.SingleLine,
             cursorBrush = SolidColor(look.colour(look.pair.text)),
-            inputTransformation = if (most > 0) InputTransformation.maxLength(most) else null,
+            inputTransformation = if (most > 0) InputTransformation.maxLengthTrim(most) else null,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             onKeyboardAction = { entered = query },
             decorator = TextFieldDecorator { input ->
