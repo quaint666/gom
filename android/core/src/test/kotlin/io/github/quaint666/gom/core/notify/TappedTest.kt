@@ -49,6 +49,16 @@ class TappedTest {
         assertEquals(null, pushServer(Answer(200, "<html>")))
     }
 
+    // Requirement: NOT-23
+    @Test
+    fun a_friend_request_a_join_request_and_a_contact_message_each_name_their_screen() {
+        assertEquals(TappedPage.FRIEND_REQUESTS, tappedPage("/friends"))
+        assertEquals(TappedPage.JOIN_REQUESTS, tappedPage("/settings/requests"))
+        assertEquals(TappedPage.CONTACT_MESSAGES, tappedPage("/settings/contact"))
+        assertEquals(null, tappedPage("/settings"))
+        assertEquals(null, tappedPage("/"))
+    }
+
     // Requirement: NOT-25
     @Test
     fun reply_is_offered_only_where_the_words_are_shown() {
