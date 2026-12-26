@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { newIdentity, toBase64, type Bytes } from '../Scripts/keys/crypto.js';
 import { openBlob, sealBlob } from '../Scripts/e2e/blob.js';
-import { filesKey, openBox, sealBox, type FileLimits, type FileRef } from '../Scripts/e2e/box.js';
+import { CEILING, filesKey, openBox, sealBox, type FileRef } from '../Scripts/e2e/box.js';
 import { cleanName } from '../Scripts/e2e/filename.js';
 import { bound, messageKey, openMessage, openWithMessageKey, sealMessage, type Header } from '../Scripts/e2e/envelope.js';
 
@@ -12,7 +12,7 @@ const vectors = JSON.parse(readFileSync('../../tests/vectors/encrypted-files.jso
   blobs: { n: number; plainText?: string; length: number; sealed?: string; sha256: string; last24?: string }[];
   devicePublic: string; messageKey: string; filesKey: string; files: FileRef[];
   messages: { revision: number; text: string; boxNonce: string; box: string; plaintext: string; ciphertext: string; signature: string }[];
-  reader: { limits: FileLimits; cases: { says: string; given: unknown; read: FileRef[] | null }[] };
+  reader: { ceiling: { files: number; bytes: number }; cases: { says: string; given: unknown; read: FileRef[] | null }[] };
   names: [string, string][];
 };
 const { inputs } = vectors;
@@ -26,8 +26,6 @@ const patterned = (n: number): Bytes => Uint8Array.from({ length: n }, (_, i) =>
 
 const contentKey = bytes(inputs.contentKey);
 const header = (revision = 0): Header => ({ chat: inputs.chat, sender: inputs.sender, clientId: inputs.clientId, replyTo: inputs.replyTo, keyNumber: inputs.keyNumber, revision });
-const limits = vectors.reader.limits;
-const roomy: FileLimits = { attachments: 10, imageBytes: 1e7, videoBytes: 1e7, fileBytes: 1e7, posterBytes: 1e6 };
 
 describe('a sealed file', () => {
   // no requirement: that both clients make the same bytes (design §6.7)
@@ -95,7 +93,7 @@ describe('a message’s list of files', () => {
       expect(hex(sealed.ciphertext)).toBe(v.ciphertext);
       expect(hex(sealed.signature)).toBe(v.signature);
       expect(await openMessage(contentKey, header(v.revision), sealed, bytes(vectors.devicePublic))).toEqual({ text: v.text, box });
-      expect(await openBox(contentKey, header(v.revision), box, roomy)).toEqual(vectors.files);
+      expect(await openBox(contentKey, header(v.revision), box)).toEqual(vectors.files);
     }
   });
 
@@ -108,27 +106,42 @@ describe('a message’s list of files', () => {
     const key = await crypto.subtle.importKey('raw', reported, 'AES-GCM', false, ['decrypt']);
     // Bound as the list itself is, so only the key can be what is wrong.
     await expect(crypto.subtle.decrypt({ name: 'AES-GCM', iv: whole.slice(0, 12), additionalData: bound(header()) }, key, whole.slice(12))).rejects.toThrow();
-    expect(await openBox(reported, header(), box, roomy)).toBeNull();
+    expect(await openBox(reported, header(), box)).toBeNull();
+  });
+
+  it('E2E-98: is nothing when it does not open or is not a list, so no file of the message can be opened', async () => {
+    expect(await openBox(contentKey, header(), 'not a box')).toBeNull();
+    expect(await openBox(contentKey, header(), await sealBox(contentKey, header(), 'no list' as unknown as FileRef[]))).toBeNull();
   });
 
   it('E2E-49: opens only for the message it was sealed for', async () => {
     const box = await sealBox(contentKey, header(), vectors.files);
     for (const change of [{ chat: 'd' }, { sender: 't' }, { clientId: 'm2' }, { replyTo: 'r' }, { keyNumber: 4 }, { revision: 1 }])
-      expect(await openBox(contentKey, { ...header(), ...change }, box, roomy)).toBeNull();
-    expect(await openBox(contentKey, header(), 'not a box', roomy)).toBeNull();
+      expect(await openBox(contentKey, { ...header(), ...change }, box)).toBeNull();
+    expect(await openBox(contentKey, header(), 'not a box')).toBeNull();
   });
 
   for (const { says, given, read } of vectors.reader.cases) {
-    it(`E2E-49: reads only what Gom knows, within the limits: ${says}`, async () => {
+    it(`E2E-99: reads only what Gom knows, up to the format’s ceiling: ${says}`, async () => {
       const box = await sealBox(contentKey, header(), given as FileRef[]);
-      expect(await openBox(contentKey, header(), box, limits)).toEqual(read);
+      expect(await openBox(contentKey, header(), box)).toEqual(read);
     });
   }
+
+  it('E2E-99: holds at most the format’s own number of files, whatever a message may carry today', async () => {
+    expect(CEILING).toEqual(vectors.reader.ceiling);
+    expect(CEILING).toEqual({ files: 100, bytes: 268_435_456 });
+    const many = Array.from({ length: 101 }, (_, i) => ({ ...vectors.files[0]!, id: `${String(i).padStart(8, '0')}-0000-4000-8000-000000000000` }));
+    // The page's own sending limits are far lower: they are not asked.
+    document.body.dataset['limits'] = JSON.stringify({ attachments: 1, imageBytes: 1, videoBytes: 1, fileBytes: 1, posterBytes: 1 });
+    const read = await openBox(contentKey, header(), await sealBox(contentKey, header(), many));
+    expect(read!.map((f) => f.id)).toEqual(many.slice(0, 100).map((f) => f.id));
+  });
 
   it('E2E-75: a received name is cleaned of paths, hidden marks and excess, never cut inside a letter', async () => {
     for (const [given, cleaned] of vectors.names) expect(cleanName(given), JSON.stringify(given)).toBe(cleaned);
     const box = await sealBox(contentKey, header(), [{ ...vectors.files[0]!, name: '../a\u202eb.pdf' }]);
-    expect((await openBox(contentKey, header(), box, roomy))![0]!.name).toBe('ab.pdf');
+    expect((await openBox(contentKey, header(), box))![0]!.name).toBe('ab.pdf');
   });
 
   // no requirement: the key and the box travel as base64, which the reader checks the length of

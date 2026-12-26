@@ -92,12 +92,9 @@
   "bytes": "010000000000021111111111114111811111111111111120606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f00000001222222222222422282222222222222220000000004"
  },
  "reader": {
-  "limits": {
-   "attachments": 3,
-   "imageBytes": 1000,
-   "videoBytes": 2000,
-   "fileBytes": 500,
-   "posterBytes": 100
+  "ceiling": {
+   "files": 100,
+   "bytes": 268435456
   },
   "cases": [
    {
@@ -381,13 +378,13 @@
     "read": []
    },
    {
-    "says": "each kind has its own limit",
+    "says": "past the format's ceiling",
     "given": [
      {
       "id": "00000001-0000-4000-8000-000000000000",
       "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
       "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
-      "n": 501,
+      "n": 268435457,
       "kind": "file",
       "name": "a.pdf"
      },
@@ -395,7 +392,7 @@
       "id": "00000002-0000-4000-8000-000000000000",
       "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
       "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
-      "n": 1001,
+      "n": 268435457,
       "kind": "image",
       "name": "a.pdf"
      },
@@ -403,7 +400,7 @@
       "id": "00000003-0000-4000-8000-000000000000",
       "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
       "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
-      "n": 2001,
+      "n": 268435457,
       "kind": "video",
       "name": "a.pdf"
      }
@@ -411,13 +408,13 @@
     "read": []
    },
    {
-    "says": "at the limit of its kind",
+    "says": "at the format's ceiling",
     "given": [
      {
       "id": "00000001-0000-4000-8000-000000000000",
       "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
       "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
-      "n": 500,
+      "n": 268435456,
       "kind": "file",
       "name": "a.pdf"
      },
@@ -425,9 +422,14 @@
       "id": "00000002-0000-4000-8000-000000000000",
       "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
       "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
-      "n": 1000,
+      "n": 268435456,
       "kind": "image",
-      "name": "a.pdf"
+      "name": "a.pdf",
+      "t": {
+       "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+       "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+       "n": 268435456
+      }
      }
     ],
     "read": [
@@ -435,7 +437,7 @@
       "id": "00000001-0000-4000-8000-000000000000",
       "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
       "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
-      "n": 500,
+      "n": 268435456,
       "kind": "file",
       "name": "a.pdf"
      },
@@ -443,7 +445,40 @@
       "id": "00000002-0000-4000-8000-000000000000",
       "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
       "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
-      "n": 1000,
+      "n": 268435456,
+      "kind": "image",
+      "name": "a.pdf",
+      "t": {
+       "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+       "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+       "n": 268435456
+      }
+     }
+    ]
+   },
+   {
+    "says": "a small version past the ceiling",
+    "given": [
+     {
+      "id": "00000001-0000-4000-8000-000000000000",
+      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "n": 10,
+      "kind": "image",
+      "name": "a.pdf",
+      "t": {
+       "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+       "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+       "n": 268435457
+      }
+     }
+    ],
+    "read": [
+     {
+      "id": "00000001-0000-4000-8000-000000000000",
+      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "n": 10,
       "kind": "image",
       "name": "a.pdf"
      }
@@ -495,7 +530,7 @@
       "t": {
        "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
        "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
-       "n": 101
+       "n": 268435457
       }
      }
     ],
@@ -564,69 +599,6 @@
       "n": 10,
       "kind": "file",
       "name": "first"
-     }
-    ]
-   },
-   {
-    "says": "no more than a message may carry",
-    "given": [
-     {
-      "id": "00000001-0000-4000-8000-000000000000",
-      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
-      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
-      "n": 10,
-      "kind": "file",
-      "name": "a.pdf"
-     },
-     {
-      "id": "00000002-0000-4000-8000-000000000000",
-      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
-      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
-      "n": 10,
-      "kind": "file",
-      "name": "a.pdf"
-     },
-     {
-      "id": "00000003-0000-4000-8000-000000000000",
-      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
-      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
-      "n": 10,
-      "kind": "file",
-      "name": "a.pdf"
-     },
-     {
-      "id": "00000004-0000-4000-8000-000000000000",
-      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
-      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
-      "n": 10,
-      "kind": "file",
-      "name": "a.pdf"
-     }
-    ],
-    "read": [
-     {
-      "id": "00000001-0000-4000-8000-000000000000",
-      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
-      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
-      "n": 10,
-      "kind": "file",
-      "name": "a.pdf"
-     },
-     {
-      "id": "00000002-0000-4000-8000-000000000000",
-      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
-      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
-      "n": 10,
-      "kind": "file",
-      "name": "a.pdf"
-     },
-     {
-      "id": "00000003-0000-4000-8000-000000000000",
-      "k": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
-      "sha": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
-      "n": 10,
-      "kind": "file",
-      "name": "a.pdf"
      }
     ]
    }

@@ -545,6 +545,8 @@ These are decided but not built; no test is expected until they are, and the che
 - E2E-76 Forwarding anything, words as well as files, out of an encrypted chat into a chat that is not encrypted MUST first warn that the server will be able to read it, naming those chats, and MUST send nothing if cancelled. (H 2026-12-26)
 - E2E-97 [planned] Forwarding a file from or into an encrypted chat MUST seal it again for the chat it goes to. (H 2026-12-25)
 - E2E-96 A sealed reaction MUST be refused under the same conditions as an encrypted message (E2E-39), and in a chat that is not encrypted. (proposed)
+- E2E-98 A list of a message's files that does not open, or does not describe a listed file, MUST leave the words shown and that file unopenable. (H 2026-12-26)
+- E2E-99 The reader of that list MUST drop a file with a missing or wrong key, hash, length, id, kind or name, one past the format's own ceiling of files or bytes, which MUST NOT move with the server's sending limits, and a second one with the same id; a wrong optional value is left out. (H 2026-12-26)
 - ~~THR-4  [planned] Big rooms (up to 12) MUST go through a self-hosted media server over IPv6 only.~~ Dropped: rooms are peer to peer only, at most 6 (H 2026-12-23).
 - THR-5  [planned] One-to-one chats and the announcement channel MUST have no threads. Every group member MUST be able to read and write in every thread; a thread follows its group's settings. (threads-and-rooms Threads 1, 5)
 - THR-6  [planned] A thread's notifications MUST go only to people who wrote in it or are mentioned; a group's mute MUST cover its threads. A thread ends when its starter, the leader or a deputy closes it: read-only, can be reopened, never by itself. (threads-and-rooms Settled)

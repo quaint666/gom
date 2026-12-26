@@ -4,7 +4,6 @@
  * and no file. What opens is another person's input and goes through a strict reader.
  */
 import { fromBase64, toBase64, type Bytes } from '../keys/crypto.js';
-import type { Limits } from '../limits.js';
 import { bound, framed, type Header } from './envelope.js';
 import { cleanName } from './filename.js';
 
@@ -15,8 +14,11 @@ export interface FileRef extends SealedPart {
   id: string; kind: 'image' | 'video' | 'file'; name: string;
   w?: number; h?: number; ms?: number; anim?: true; t?: SealedPart;
 }
-/** The server's limits a list is held to. */
-export type FileLimits = Pick<Limits, 'attachments' | 'imageBytes' | 'videoBytes' | 'fileBytes' | 'posterBytes'>;
+/**
+ * The format's own ceiling: the most files one list holds, and the most bytes of one file or small version. It is not the server's
+ * sending limits, which may be lowered later without making a file already sent unopenable. The Android app holds the same.
+ */
+export const CEILING = { files: 100, bytes: 256 * 1024 * 1024 } as const;
 
 const NONCE = 12;
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -42,28 +44,27 @@ export async function sealBox(contentKey: Bytes, header: Header, files: FileRef[
 
 const count = (value: unknown, most: number): value is number => Number.isInteger(value) && (value as number) > 0 && (value as number) <= most;
 
-function part(value: Record<string, unknown>, most: number): SealedPart | null {
+function part(value: Record<string, unknown>): SealedPart | null {
   const { k, sha, n } = value;
-  return typeof k === 'string' && BYTES32.test(k) && typeof sha === 'string' && BYTES32.test(sha) && count(n, most) ? { k, sha, n } : null;
+  return typeof k === 'string' && BYTES32.test(k) && typeof sha === 'string' && BYTES32.test(sha) && count(n, CEILING.bytes) ? { k, sha, n } : null;
 }
 
 /**
  * Only what Gom knows is kept (E2E-5, E2E-49). A file with a required value that is missing or wrong is dropped, as is one past the
- * most a message may carry or with an id already taken; an optional value that is wrong is left out. Null: not a list at all.
+ * format's ceiling or with an id already taken; an optional value that is wrong is left out. Null: not a list at all.
  */
-function read(value: unknown, limits: FileLimits): FileRef[] | null {
+function read(value: unknown): FileRef[] | null {
   if (!Array.isArray(value)) return null;
-  const most = { image: limits.imageBytes, video: limits.videoBytes, file: limits.fileBytes };
   const files: FileRef[] = [];
   for (const one of value as unknown[]) {
-    if (files.length === limits.attachments) break;
+    if (files.length === CEILING.files) break;
     if (typeof one !== 'object' || one === null) continue;
     const given = one as Record<string, unknown>;
     const { id, kind, name, w, h, ms, anim, t } = given;
     if (kind !== 'image' && kind !== 'video' && kind !== 'file') continue;
-    const blob = part(given, most[kind]);
+    const blob = part(given);
     if (blob === null || typeof id !== 'string' || !ID.test(id) || typeof name !== 'string' || files.some((f) => f.id === id)) continue;
-    const small = typeof t === 'object' && t !== null ? part(t as Record<string, unknown>, limits.posterBytes) : null;
+    const small = typeof t === 'object' && t !== null ? part(t as Record<string, unknown>) : null;
     files.push({
       id, ...blob, kind, name: cleanName(name),
       ...(count(w, MOST) ? { w } : {}), ...(count(h, MOST) ? { h } : {}), ...(count(ms, MOST) ? { ms } : {}),
@@ -74,12 +75,12 @@ function read(value: unknown, limits: FileLimits): FileRef[] | null {
 }
 
 /** Null when it does not open for this message, or is not a list: the words are still shown, and no file of it can be opened. */
-export async function openBox(contentKey: Bytes, header: Header, box: string, limits: FileLimits): Promise<FileRef[] | null> {
+export async function openBox(contentKey: Bytes, header: Header, box: string): Promise<FileRef[] | null> {
   try {
     const whole = fromBase64(box);
     const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: whole.slice(0, NONCE), additionalData: bound(header) },
       await aes(await filesKey(contentKey, header.sender, header.clientId)), whole.slice(NONCE));
-    return read(JSON.parse(new TextDecoder().decode(plain)), limits);
+    return read(JSON.parse(new TextDecoder().decode(plain)));
   } catch {
     return null;
   }

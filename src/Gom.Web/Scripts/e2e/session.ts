@@ -11,7 +11,6 @@ import { newPackage, type Package } from './mls.js';
 import { encryptionKey, givable, openKey, sealKey } from './handover.js';
 import { openBox, sealBox, type FileRef } from './box.js';
 import { messageKey, sealMessage, type Content } from './envelope.js';
-import { limits } from '../limits.js';
 import { contentName, header, openSealed, signerOf, type Kept, type Meta, type Opened, type Signer } from './opening.js';
 import { createPins } from './pins.js';
 import { openRow, sealRow } from './rows.js';
@@ -288,7 +287,7 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
         if (device === null || key === null) return null;
         const said = await openSealed(key, device, chat, meta, sealed);
         if (said === null || !('text' in said) || said.box === undefined) return said;
-        return { ...said, files: await openBox(key, header(chat, meta, sealed.replyTo, sealed.keyNumber), said.box, limits()) };
+        return { ...said, files: await openBox(key, header(chat, meta, sealed.replyTo, sealed.keyNumber), said.box) };
       } catch {
         return null;
       }
