@@ -4,15 +4,20 @@
 //! taken it, and a refused one leaves nothing behind. OpenMLS has no callback that judges a credential, so every call that takes a
 //! group, a welcome or a step checks the resulting devices itself (`trust.rs`).
 
+mod list;
+mod rules;
 mod state;
 mod trust;
 
 use ed25519_dalek::{Signer, SigningKey};
+use list::LIST;
+pub use list::{Listed, MemberList, decode_list, encode_list};
 use openmls::group::LeafNodeLifetimePolicy;
 use openmls::prelude::tls_codec::{Deserialize as _, Serialize as _};
 use openmls::prelude::*;
 use openmls_basic_credential::SignatureKeyPair;
 use openmls_traits::OpenMlsProvider;
+use rules::{Change, View};
 use state::Provider;
 use std::time::{SystemTime, UNIX_EPOCH};
 pub use trust::{Leaf, Member, Person};
@@ -43,6 +48,16 @@ fn invalid<E: std::fmt::Debug>(e: E) -> MlsError {
     MlsError::Invalid { why: format!("{e:?}") }
 }
 
+/// The chat a call is about, as this device knows it.
+#[derive(uniffi::Record, Clone)]
+pub struct Chat {
+    pub id: String,
+    /// A group's keys carry a member list and are judged by it.
+    pub group: bool,
+    /// Its members now, as the server names them.
+    pub people: Vec<Person>,
+}
+
 /// This device: its ids, its signing key and its account key's certificate.
 #[derive(uniffi::Record)]
 pub struct Me {
@@ -65,6 +80,8 @@ pub struct Package {
 pub struct Joined {
     pub state: Vec<u8>,
     pub commit: Vec<u8>,
+    /// This device was in the keys already, and the commit takes its old place out.
+    pub resync: bool,
 }
 
 #[derive(uniffi::Record)]
@@ -126,8 +143,20 @@ pub fn suite() -> u16 {
     SUITE.into()
 }
 
+// Every device can be in a group: a group requires the member list's extension of each.
 fn capabilities() -> Capabilities {
-    Capabilities::new(None, Some(&[SUITE]), None, None, Some(&[CredentialType::Basic]))
+    let list = [ExtensionType::Unknown(LIST)];
+    Capabilities::new(None, Some(&[SUITE]), Some(&list), None, Some(&[CredentialType::Basic]))
+}
+
+/// What a group's context holds: the member list, and that every device must know it. A step replaces both at once.
+fn list_extensions(list: MemberList) -> Result<Extensions<GroupContext>> {
+    let required = RequiredCapabilitiesExtension::new(&[ExtensionType::Unknown(LIST)], &[], &[]);
+    Extensions::from_vec(vec![
+        Extension::RequiredCapabilities(required),
+        Extension::Unknown(LIST, UnknownExtension(encode_list(list)?)),
+    ])
+    .map_err(invalid)
 }
 
 /// How long a key package of this device lasts, as the web's: 83 days in all (OpenMLS's limit is 84), starting a day back for a
@@ -169,22 +198,154 @@ fn ours(group: &MlsGroup, chat: &str) -> Result<()> {
     Ok(())
 }
 
-/// A group of this device alone: step 1.
+/// The number messages are sealed under: the server's step number, the first being 1. A group's list says what its epochs count on
+/// from, which is not 0 once its keys have been started again.
+fn number(group: &MlsGroup) -> Result<u64> {
+    let base = match group.extensions().unknown(LIST) {
+        Some(list) => decode_list(list.0.clone())?.base,
+        None => 0,
+    };
+    Ok(u64::from(base) + group.epoch().as_u64() + 1)
+}
+
+fn leaf(node: &LeafNode) -> Result<Leaf> {
+    trust::leaf_of(node.credential(), node.signature_key().as_slice()).ok_or(MlsError::Refused)
+}
+
+fn leaves(members: impl Iterator<Item = openmls::prelude::Member>) -> Result<Vec<(u32, Leaf)>> {
+    members
+        .map(|m| {
+            let leaf = trust::leaf_of(&m.credential, &m.signature_key).ok_or(MlsError::Refused)?;
+            Ok((m.index.u32(), leaf))
+        })
+        .collect()
+}
+
+fn view(group: &MlsGroup) -> Result<View> {
+    Ok(View {
+        extensions: group.extensions().clone(),
+        members: leaves(group.members())?,
+        epoch: group.epoch().as_u64(),
+    })
+}
+
+/// A group of this device alone takes its own checks, and a group's maker is in its list with the key it holds.
+fn mine(me: &Me, chat: &Chat, view: &View) -> Result<()> {
+    if !chat.group {
+        return Ok(());
+    }
+    let list = rules::list_of(&view.extensions)?;
+    let own = Leaf {
+        user_id: me.user_id.clone(),
+        device_id: me.device_id.clone(),
+        public_key: me.device_public.clone(),
+        certificate: me.certificate.clone(),
+    };
+    let key = list.of(&me.user_id).and_then(|entry| entry.account_key.as_deref());
+    // Nothing is sent by a device whose person is not listed with the key it holds (E2E-84).
+    if key.is_some_and(|key| trust::certified(key, &own)) {
+        Ok(())
+    } else {
+        Err(MlsError::Refused)
+    }
+}
+
+/// A group of this device alone: step 1. `list`: a group's member list; a one-to-one chat has none.
 #[uniffi::export]
-pub fn create(me: Me, chat: String, people: Vec<Person>) -> Result<Vec<u8>> {
-    trust::unblocked(&people)?;
+pub fn create(me: Me, chat: Chat, list: Option<MemberList>) -> Result<Vec<u8>> {
+    trust::unblocked(&chat.people)?;
     let provider = Provider::default();
-    let config = MlsGroupCreateConfig::builder()
+    let mut config = MlsGroupCreateConfig::builder()
         .ciphersuite(SUITE)
         .wire_format_policy(PURE_PLAINTEXT_WIRE_FORMAT_POLICY)
         .use_ratchet_tree_extension(true)
         .capabilities(capabilities())
-        .lifetime(lifetime())
-        .build();
-    let id = GroupId::from_slice(chat.as_bytes());
-    let group = MlsGroup::new_with_group_id(&provider, &me.signer(), &config, id, me.credential()).map_err(invalid)?;
-    trust::check(&group, &people, &[])?;
+        .lifetime(lifetime());
+    if let Some(list) = list {
+        config = config.with_group_context_extensions(list_extensions(list)?);
+    }
+    let id = GroupId::from_slice(chat.id.as_bytes());
+    let group = MlsGroup::new_with_group_id(&provider, &me.signer(), &config.build(), id, me.credential()).map_err(invalid)?;
+    let made = view(&group)?;
+    rules::offered(&chat, &made)?;
+    mine(&me, &chat, &made)?;
     provider.save(Some(&group))
+}
+
+fn group_information(info: &[u8]) -> Result<openmls::messages::group_info::VerifiableGroupInfo> {
+    let MlsMessageBodyIn::GroupInfo(info) = read(info)? else {
+        return Err(invalid("not group information"));
+    };
+    Ok(info)
+}
+
+/// The group that group information offers, before this device is in it. OpenMLS shows a tree only to one who has joined, so a
+/// throwaway key joins it, and nothing of that is kept or sent.
+fn offer(chat_id: &str, info: &[u8]) -> Result<View> {
+    let provider = Provider::default();
+    let signer = SignatureKeyPair::new(SUITE.signature_algorithm()).map_err(invalid)?;
+    let probe = CredentialWithKey {
+        credential: BasicCredential::new(b"probe".to_vec()).into(),
+        signature_key: signer.public().into(),
+    };
+    let (group, _) = external(&provider, &signer, probe, group_information(info)?)?;
+    ours(&group, chat_id)?;
+    let own = group.own_leaf_index();
+    Ok(View {
+        extensions: group.extensions().clone(),
+        members: leaves(group.members().filter(|m| m.index != own))?,
+        // The probe's own commit is not part of what is offered.
+        epoch: group.epoch().as_u64() - 1,
+    })
+}
+
+/// An external commit into the offered group.
+fn external(
+    provider: &Provider,
+    signer: &SignatureKeyPair,
+    credential: CredentialWithKey,
+    info: openmls::messages::group_info::VerifiableGroupInfo,
+) -> Result<(MlsGroup, MlsMessageOut)> {
+    // Lifetimes are not judged in a group that is already there, as the web does not: a member's first one may long be over.
+    let (group, bundle) = MlsGroup::external_commit_builder()
+        .with_config(join_config())
+        .skip_lifetime_validation()
+        .build_group(provider, info, credential)
+        .map_err(invalid)?
+        .leaf_node_parameters(LeafNodeParameters::builder().with_capabilities(capabilities()).build())
+        .load_psks(provider.storage())
+        .map_err(invalid)?
+        .build(provider.rand(), provider.crypto(), signer, |_| true)
+        .map_err(invalid)?
+        .finalize(provider)
+        .map_err(invalid)?;
+    Ok((group, bundle.into_commit()))
+}
+
+/// The checks `join` makes of a group as it is offered, without joining it.
+pub fn check_offer(chat: Chat, info: Vec<u8>) -> Result<()> {
+    rules::offered(&chat, &offer(&chat.id, &info)?)
+}
+
+/// The member list group information says it holds, before anything is joined or checked against its members: by it a device
+/// knows whether it may come in yet. Nothing for a group that has none.
+#[uniffi::export]
+pub fn info_list(chat_id: String, info: Vec<u8>) -> Result<Option<MemberList>> {
+    let offered = offer(&chat_id, &info)?;
+    if offered.extensions.iter().next().is_none() {
+        return Ok(None);
+    }
+    rules::list_of(&offered.extensions).map(Some)
+}
+
+/// The member list of the saved group; nothing for one that has none.
+#[uniffi::export]
+pub fn member_list(state: Vec<u8>) -> Result<Option<MemberList>> {
+    let (_, group) = state::open(&state)?;
+    if group.extensions().iter().next().is_none() {
+        return Ok(None);
+    }
+    rules::list_of(group.extensions()).map(Some)
 }
 
 /// What another device needs to add itself.
@@ -194,32 +355,26 @@ pub fn group_info(me: Me, state: Vec<u8>) -> Result<Vec<u8>> {
     write(&group.export_group_info(provider.crypto(), &me.signer(), true).map_err(invalid)?)
 }
 
-/// This device adds itself from what the server holds (an external commit).
+/// This device adds itself from what the server holds (an external commit). One that is in the group already, as when its welcome
+/// is gone, takes its old place out in the same commit (`resync`). `floor`: the last key number this device held, 0 for none; a
+/// group that is not past it is an old one offered again.
 #[uniffi::export]
-pub fn join(me: Me, chat: String, info: Vec<u8>, people: Vec<Person>) -> Result<Joined> {
-    trust::unblocked(&people)?;
-    let MlsMessageBodyIn::GroupInfo(info) = read(&info)? else {
-        return Err(invalid("not group information"));
-    };
+pub fn join(me: Me, chat: Chat, info: Vec<u8>, floor: u64) -> Result<Joined> {
+    trust::unblocked(&chat.people)?;
+    let resync = offer(&chat.id, &info)?.leaves().any(|m| m.public_key == me.device_public);
     let provider = Provider::default();
-    // Lifetimes are not judged in a group that is already there, as the web does not: a member's first one may long be over.
-    let (group, bundle) = MlsGroup::external_commit_builder()
-        .with_config(join_config())
-        .skip_lifetime_validation()
-        .build_group(&provider, info, me.credential())
-        .map_err(invalid)?
-        .leaf_node_parameters(LeafNodeParameters::builder().with_capabilities(capabilities()).build())
-        .load_psks(provider.storage())
-        .map_err(invalid)?
-        .build(provider.rand(), provider.crypto(), &me.signer(), |_| true)
-        .map_err(invalid)?
-        .finalize(&provider)
-        .map_err(invalid)?;
-    ours(&group, &chat)?;
-    trust::check(&group, &people, &[])?;
+    let (group, commit) = external(&provider, &me.signer(), me.credential(), group_information(&info)?)?;
+    ours(&group, &chat.id)?;
+    let joined = view(&group)?;
+    rules::offered(&chat, &joined)?;
+    mine(&me, &chat, &joined)?;
+    if number(&group)? <= floor {
+        return Err(MlsError::Refused);
+    }
     Ok(Joined {
         state: provider.save(Some(&group))?,
-        commit: write(bundle.commit())?,
+        commit: write(&commit)?,
+        resync,
     })
 }
 
@@ -247,21 +402,51 @@ pub fn package_leaf(published: Vec<u8>) -> Option<Leaf> {
     trust::leaf_of(leaf.credential(), leaf.signature_key().as_slice())
 }
 
-/// A step of a device already in the group: new keys, without the members at `remove` and with those of the packages in `add`.
-/// The group it leaves may hold no device that nothing may be sealed to.
+/// Whether a published package can be added to a group: one made before groups cannot, and is replaced.
 #[uniffi::export]
-pub fn step(me: Me, state: Vec<u8>, remove: Vec<u32>, add: Vec<Vec<u8>>, people: Vec<Person>) -> Result<Step> {
-    trust::unblocked(&people)?;
+pub fn package_fits_groups(published: Vec<u8>) -> bool {
+    key_package(&Provider::default(), &published).is_ok_and(|package| {
+        package
+            .leaf_node()
+            .capabilities()
+            .extensions()
+            .contains(&ExtensionType::Unknown(LIST))
+    })
+}
+
+/// Nothing may be sealed to what the keys hold: every device is current, and a group lists nobody who has gone.
+fn all_current(chat: &Chat, group: &MlsGroup) -> Result<bool> {
+    let listed_are_members = !chat.group
+        || rules::list_of(group.extensions())?
+            .people
+            .iter()
+            .all(|entry| chat.people.iter().any(|p| p.user_id == entry.user_id));
+    Ok(listed_are_members && trust::all_current(group, &chat.people))
+}
+
+/// A step of a device already in the group: new keys, without the members at `remove`, with those of the packages in `add`, and
+/// with `list` in place of the group's when given. The group it leaves may hold no device that nothing may be sealed to, and the
+/// step is one the other devices will take.
+#[uniffi::export]
+pub fn step(me: Me, state: Vec<u8>, chat: Chat, remove: Vec<u32>, add: Vec<Vec<u8>>, list: Option<MemberList>) -> Result<Step> {
+    trust::unblocked(&chat.people)?;
     let (provider, mut group) = state::open(&state)?;
+    ours(&group, &chat.id)?;
+    let before = view(&group)?;
+    mine(&me, &chat, &before)?;
     let add = add
         .iter()
         .map(|published| key_package(&provider, published))
         .collect::<Result<Vec<_>>>()?;
     let adding = !add.is_empty();
-    let bundle = group
+    let mut commit = group
         .commit_builder()
         .propose_removals(remove.into_iter().map(LeafNodeIndex::new))
-        .propose_adds(add)
+        .propose_adds(add);
+    if let Some(list) = list {
+        commit = commit.propose_group_context_extensions(list_extensions(list)?).map_err(invalid)?;
+    }
+    let bundle = commit
         .load_psks(provider.storage())
         .map_err(invalid)?
         .build(provider.rand(), provider.crypto(), &me.signer(), |_| true)
@@ -273,10 +458,13 @@ pub fn step(me: Me, state: Vec<u8>, remove: Vec<u32>, add: Vec<Vec<u8>>, people:
         _ => None,
     };
     let commit = write(bundle.commit())?;
+    let change = change(&before, group.pending_commit().ok_or_else(|| invalid("no step"))?, false)?;
     group.merge_pending_commit(&provider).map_err(invalid)?;
-    if !trust::all_current(&group, &people) {
+    if !all_current(&chat, &group)? {
         return Err(MlsError::OutOfDate);
     }
+    let after = view(&group)?;
+    rules::step(&chat, &before, &after, &change)?;
     Ok(Step {
         state: provider.save(Some(&group))?,
         commit,
@@ -284,9 +472,9 @@ pub fn step(me: Me, state: Vec<u8>, remove: Vec<u32>, add: Vec<Vec<u8>>, people:
     })
 }
 
-/// Joins at the step that added this device.
+/// Joins at the step that added this device. `floor`: as `join`'s, so an old welcome offered again is refused.
 #[uniffi::export]
-pub fn welcomed(chat: String, welcome: Vec<u8>, package: Package, people: Vec<Person>) -> Result<Vec<u8>> {
+pub fn welcomed(chat: Chat, welcome: Vec<u8>, package: Package, floor: u64) -> Result<Vec<u8>> {
     let MlsMessageBodyIn::Welcome(welcome) = read(&welcome)? else {
         return Err(invalid("not a welcome"));
     };
@@ -298,16 +486,37 @@ pub fn welcomed(chat: String, welcome: Vec<u8>, package: Package, people: Vec<Pe
         .map_err(invalid)?
         .into_group(&provider)
         .map_err(invalid)?;
-    ours(&group, &chat)?;
-    trust::check(&group, &people, &[])?;
+    ours(&group, &chat.id)?;
+    rules::offered(&chat, &view(&group)?)?;
+    if number(&group)? <= floor {
+        return Err(MlsError::Refused);
+    }
     provider.save(Some(&group))
 }
 
-/// Another device's step. Fails when it does not follow this state or brings a device that is not accepted.
+/// What a commit does, read from the commit: the state of a device it takes out is left partly as it was.
+fn change(before: &View, staged: &StagedCommit, external: bool) -> Result<Change> {
+    Ok(Change {
+        external,
+        joiner: match (external, staged.update_path_leaf_node()) {
+            (true, Some(node)) => Some(leaf(node)?),
+            _ => None,
+        },
+        proposals: staged.queued_proposals().map(|p| p.proposal().proposal_type()).collect(),
+        removed: staged
+            .remove_proposals()
+            .map(|p| before.at(p.remove_proposal().removed().u32()))
+            .collect::<Result<Vec<_>>>()?,
+    })
+}
+
+/// Another device's step. Fails when it is not a commit, does not follow this state, brings a device that is not accepted or does
+/// what the rules do not allow, also when it takes this device out. Nothing of a refused one is kept.
 #[uniffi::export]
-pub fn apply(state: Vec<u8>, commit: Vec<u8>, people: Vec<Person>) -> Result<Applied> {
+pub fn apply(state: Vec<u8>, chat: Chat, commit: Vec<u8>) -> Result<Applied> {
     let (provider, mut group) = state::open(&state)?;
-    let before = trust::leaves(&group);
+    ours(&group, &chat.id)?;
+    let before = view(&group)?;
     let message = MlsMessageIn::tls_deserialize_exact(&commit)
         .map_err(invalid)?
         .try_into_protocol_message()
@@ -315,11 +524,35 @@ pub fn apply(state: Vec<u8>, commit: Vec<u8>, people: Vec<Person>) -> Result<App
     let processed = group
         .process_message_with_lifetime_policy(&provider, message, LeafNodeLifetimePolicy::Skip)
         .map_err(invalid)?;
+    let committer = match processed.sender() {
+        Sender::Member(index) => Some(index.u32()),
+        Sender::NewMemberCommit => None,
+        _ => return Err(invalid("not a step")),
+    };
     let ProcessedMessageContent::StagedCommitMessage(staged) = processed.into_content() else {
         return Err(invalid("not a step"));
     };
+    let change = change(&before, &staged, committer.is_none())?;
+    // The group the step would make, worked out before it is taken.
+    let gone: Vec<u32> = staged.remove_proposals().map(|p| p.remove_proposal().removed().u32()).collect();
+    let path = staged.update_path_leaf_node().map(leaf).transpose()?;
+    let mut members = before
+        .members
+        .iter()
+        .filter(|(index, _)| !gone.contains(index) && !(path.is_some() && committer == Some(*index)))
+        .map(|(_, leaf)| (u32::MAX, leaf.clone()))
+        .collect::<Vec<_>>();
+    for add in staged.add_proposals() {
+        members.push((u32::MAX, leaf(add.add_proposal().key_package().leaf_node())?));
+    }
+    members.extend(path.map(|leaf| (u32::MAX, leaf)));
+    let after = View {
+        extensions: staged.group_context().extensions().clone(),
+        members,
+        epoch: staged.group_context().epoch().as_u64(),
+    };
+    rules::step(&chat, &before, &after, &change)?;
     group.merge_staged_commit(&provider, *staged).map_err(invalid)?;
-    trust::check(&group, &people, &before)?;
     Ok(Applied {
         state: provider.save(Some(&group))?,
         active: group.is_active(),
@@ -347,7 +580,7 @@ pub fn active(state: Vec<u8>) -> Result<bool> {
 /// The number messages are sealed under: the server's step number, the first being 1.
 #[uniffi::export]
 pub fn key_number(state: Vec<u8>) -> Result<u64> {
-    Ok(state::open(&state)?.1.epoch().as_u64() + 1)
+    number(&state::open(&state)?.1)
 }
 
 fn exported(provider: &Provider, group: &MlsGroup) -> Result<Vec<u8>> {
@@ -367,15 +600,16 @@ pub fn content_key(state: Vec<u8>) -> Result<Vec<u8>> {
 
 /// The key new messages are sealed with, only while every device in the group may read them.
 #[uniffi::export]
-pub fn sealing_key(state: Vec<u8>, people: Vec<Person>) -> Result<SealingKey> {
-    trust::unblocked(&people)?;
+pub fn sealing_key(state: Vec<u8>, chat: Chat) -> Result<SealingKey> {
+    trust::unblocked(&chat.people)?;
     let (provider, group) = state::open(&state)?;
+    ours(&group, &chat.id)?;
     // This device among them: taken out, the library itself gives no key.
-    if !trust::all_current(&group, &people) {
+    if !all_current(&chat, &group)? {
         return Err(MlsError::OutOfDate);
     }
     Ok(SealingKey {
-        number: group.epoch().as_u64() + 1,
+        number: number(&group)?,
         key: exported(&provider, &group)?,
     })
 }

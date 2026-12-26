@@ -18,8 +18,9 @@ class MlsTest {
     }
 
     private val people = listOf("1" to 1, "2" to 2).map { (user, account) ->
-        Person(user, publicKey(key(account)), emptyList(), listOf("phone-$user"), false)
+        Person(user, publicKey(key(account)), emptyList(), listOf("phone-$user"), null)
     }
+    private val direct = Chat(chat, false, people)
 
     // no requirement: the emulator this runs on is the one it claims to be
     @Test
@@ -32,9 +33,9 @@ class MlsTest {
     fun twoDevicesReachTheSameKey() {
         val an = device("1", 11, 1)
         val package_ = newPackage(device("2", 21, 2))
-        val step = step(an, create(an, chat, people), emptyList(), listOf(package_.published), people)
-        val joined = welcomed(chat, step.welcome!!, package_, people)
-        assertArrayEquals(sealingKey(step.state, people).key, contentKey(joined))
+        val step = step(an, create(an, direct, null), direct, emptyList(), listOf(package_.published), null)
+        val joined = welcomed(direct, step.welcome!!, package_, 0uL)
+        assertArrayEquals(sealingKey(step.state, direct).key, contentKey(joined))
         assertEquals(2uL, keyNumber(joined))
         assertEquals(listOf("phone-1", "phone-2"), members(joined).map { it.leaf.deviceId })
     }
@@ -42,6 +43,17 @@ class MlsTest {
     // Requirement: E2E-44
     @Test
     fun anUncertifiedDeviceIsRefusedAsAnException() {
-        assertThrows(MlsException.Refused::class.java) { create(device("1", 11, 9), chat, people) }
+        assertThrows(MlsException.Refused::class.java) { create(device("1", 11, 9), direct, null) }
+    }
+
+    // no requirement: the binding of the member list; its rules are tested in rust/tests
+    @Test
+    fun aGroupsMemberListCrossesTheBinding() {
+        val an = "11111111-1111-4111-8111-111111111111"
+        val account = publicKey(key(1))
+        val group = Chat(chat, true, listOf(Person(an, account, emptyList(), listOf("phone-$an"), null)))
+        val list = MemberList(0u, listOf(Listed(an, account, 1u)))
+        val read = memberList(create(device(an, 11, 1), group, list))!!
+        assertArrayEquals(encodeList(list), encodeList(read))
     }
 }
