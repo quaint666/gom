@@ -1,0 +1,31 @@
+/**
+ * The words of an encrypted group's keys (docs/encryption.md §4), in their own file so that they come with e2e.js and not with every
+ * page: the language is the page's.
+ */
+const vi = {
+  waitingToBeLetIn: (name: string) => `${name} đang chờ được cho vào.`,
+  letIn: 'Cho vào',
+  youAreWaiting: 'Bạn đang chờ một thành viên cho vào. Tin nhắn mới chưa mở được.',
+  keysFor: (names: string) => `Khóa của nhóm được tạo cho: ${names}.`,
+  added: (by: string, names: string) => `${by} đã thêm ${names} vào khóa của nhóm.`,
+  tooManyDevices: (most: number) => `Bạn đã dùng ${most} thiết bị, nên thiết bị này chưa đọc được tin mới của nhóm. Hãy đăng xuất một thiết bị trong Cài đặt.`,
+  keysStuck: 'Khóa của nhóm bị kẹt, nên chưa gửi được.',
+  encryptedFromHere: 'Tin nhắn từ đây được mã hóa đầu cuối.',
+  approveInDirect: (name: string) => `Chấp nhận khóa mới trong trò chuyện riêng với ${name}.`,
+  someone: 'Ai đó',
+};
+
+const en: typeof vi = {
+  waitingToBeLetIn: (name) => `${name} is waiting to be let in.`,
+  letIn: 'Let in',
+  youAreWaiting: 'Waiting for a member to let you in. New messages can’t be opened yet.',
+  keysFor: (names) => `The group’s keys were made for: ${names}.`,
+  added: (by, names) => `${by} added ${names} to the group’s keys.`,
+  tooManyDevices: (most) => `You already use ${most} devices, so this one can’t read new group messages. Sign one out in Settings.`,
+  keysStuck: 'This group’s keys are stuck, so nothing can be sent.',
+  encryptedFromHere: 'Messages from here on are end-to-end encrypted.',
+  approveInDirect: (name) => `Accept the new key in your chat with ${name}.`,
+  someone: 'Someone',
+};
+
+export const groupWords = (): typeof vi => document.documentElement.lang === 'en' ? en : vi;

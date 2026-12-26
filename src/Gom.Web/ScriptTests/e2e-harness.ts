@@ -13,6 +13,8 @@ export class Server implements ChatServer {
   people = new Map<string, Person>();
   suite: number | null = null;
   groupInfo: string | null = null;
+  /** When the newest step was made, as the server says; null: not said. */
+  stepAt: string | null = null;
   steps: (NewStep & { number: number })[] = [];
 
   private welcomeFor(device: string | undefined): { number: number; welcome: string } | null {
@@ -35,7 +37,7 @@ export class Server implements ChatServer {
   /** `reader`: the device of the session asking, which the real server knows. */
   async read(_chat: string, after: number, reader?: string): Promise<ServerChat> {
     return structuredClone({
-      suite: this.suite, number: this.steps.length, groupInfo: this.groupInfo, welcome: this.welcomeFor(reader),
+      suite: this.suite, number: this.steps.length, groupInfo: this.groupInfo, stepAt: this.stepAt, welcome: this.welcomeFor(reader),
       steps: this.steps.filter((s) => s.number > after), people: [...this.people.values()].map((p) => ({ ...p, lacks: this.lacks(p.id) })),
     });
   }
@@ -140,7 +142,8 @@ export function owner(server: Server, id: string): Owner {
 
 export function box(): Box {
   const held = new Map<string, unknown>();
-  return { get: async <T>(name: string) => held.get(name) as T | undefined, put: async (name, value) => { held.set(name, value); } };
+  return { get: async <T>(name: string) => held.get(name) as T | undefined, put: async (name, value) => { held.set(name, value); },
+    drop: async (prefix) => { for (const name of [...held.keys()]) if (name.startsWith(prefix)) held.delete(name); } };
 }
 
 /** A device of this person with a session of its own, as the page makes one. */

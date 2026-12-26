@@ -1,11 +1,11 @@
 /**
  * Bringing this device up to a group's newest keys (docs/encryption.md §4). As chat.ts does for a one-to-one chat, with what a
  * group adds: its signed member list, who is waiting to be listed, which devices should be in it, and Gom's checks of every
- * change. No page calls it yet: a group gets no keys until people who come in can also be let into them.
+ * change. groups.ts is what the page sees of it.
  */
 import type { ClientState } from 'ts-mls';
 import { fromBase64, toBase64, type Bytes } from '../keys/crypto.js';
-import { adding, addable, fromWelcome, keepState, meet, oneAtATime, stepOf, Unanswered, type ChatStore, type NewStep, type ServerChat } from './chat.js';
+import { adding, addable, fromWelcome, keepState, meet, oneAtATime, stepOf, Unanswered, type ChatStore, type NewStep, type Old, type ServerChat } from './chat.js';
 import { encodeList, type MemberList } from './list.js';
 import * as mls from './mls.js';
 import { group, listOf, type Known, type Rules } from './rules.js';
@@ -32,7 +32,16 @@ export interface GroupDeps {
   store: Pick<ChatStore, 'state' | 'saveState' | 'keep' | 'pin' | 'savePin'>;
   self: mls.Self;
   mine?: mls.Package;
+  /** Whether a step made then is too old to seal under (E2E-88). */
+  old?: Old | undefined;
+  /** Members this device's person lets in: listed, from the key this step makes (E2E-83). */
+  letIn?: string[] | undefined;
+  /** A change to who the keys are for that this device made or checked (E2E-90, E2E-81). */
+  note?(note: Note): Promise<void>;
 }
+/** From key `number` on: `by` added these to the group's keys, or, with `first`, made the first keys for them. */
+export interface Note { number: number; by: string; added: string[]; first?: true }
+const newlyListed = (before: MemberList, after: MemberList) => [...after.people.keys()].filter((id) => !before.people.has(id));
 
 /**
  * As a one-to-one chat's `Sync`, and `waiting`: this device may not come in yet, because its person is not listed with the key it
@@ -54,7 +63,7 @@ const any = () => true;
 
 export const syncGroup = (deps: GroupDeps, chat: string): Promise<GroupSync> => oneAtATime(chat, () => sync(deps, chat));
 
-async function sync({ server, store, self, mine }: GroupDeps, chat: string): Promise<GroupSync> {
+async function sync({ server, store, self, mine, old, letIn, note }: GroupDeps, chat: string): Promise<GroupSync> {
   const changed: string[] = [];
   const own: Leaf = { userId: self.userId, deviceId: self.deviceId, publicKey: self.devicePublic, certificate: self.certificate };
   /** Listed, and under the account key this device holds. */
@@ -105,9 +114,13 @@ async function sync({ server, store, self, mine }: GroupDeps, chat: string): Pro
         for (const { commit, restart } of now.steps) {
           // A new start of the keys is not taken yet.
           if (restart === true || commit === null) return { state: 'refused', changed };
-          state = await mls.apply(state, fromBase64(commit), any, rules);
+          const before = listOf(state.groupContext.extensions);
+          let by: string | undefined;
+          state = await mls.apply(state, fromBase64(commit), any, { offered: rules.offered, step: (change) => { rules.step(change); by = change.committer?.userId; } });
           if (!mls.active(state)) break;
           await keep(state);
+          const added = newlyListed(before, listOf(state.groupContext.extensions));
+          if (by !== undefined && added.length > 0) await note?.({ number: mls.keyNumber(state), by, added });
         }
       }
 
@@ -127,7 +140,10 @@ async function sync({ server, store, self, mine }: GroupDeps, chat: string): Pro
           const list: MemberList = { base: 0, people: new Map(now.people.map((p) => [p.id, { key: pins.get(p.id)?.key ?? null, first: 1 }])) };
           if (!listsMe(list)) return { state: 'refused', changed };
           const people = [...list.people.keys()];
-          if (await publish(await mls.create(self, chat, any, encodeList(list)), null, people)) madeFor = people;
+          if (await publish(await mls.create(self, chat, any, encodeList(list)), null, people)) {
+            madeFor = people;
+            await note?.({ number: 1, by: self.userId, added: people, first: true });
+          }
           continue;
         }
         const info = fromBase64(now.groupInfo);
@@ -155,6 +171,10 @@ async function sync({ server, store, self, mine }: GroupDeps, chat: string): Pro
         people: new Map([...list.people].filter(([id]) => member(id) !== undefined)
           .map(([id, entry]) => [id, { ...entry, key: pins.get(id)?.key ?? entry.key }])),
       };
+      // Who a member lets in is listed from the number this step will make.
+      for (const id of letIn ?? []) {
+        if (member(id) !== undefined && !wanted.people.has(id)) wanted.people.set(id, { key: pins.get(id)?.key ?? null, first: mls.keyNumber(state) + 1 });
+      }
       const inGroup = mls.members(state);
       const unsafe = inGroup.filter((m) => !wanted.people.has(m.userId) || !current(m, member(m.userId), pins.get(m.userId)));
       if (unsafe.some((m) => m.deviceId === self.deviceId)) return { state: 'refused', changed };
@@ -165,7 +185,7 @@ async function sync({ server, store, self, mine }: GroupDeps, chat: string): Pro
       const missing = addable(listed, inGroup, pins);
       const bytes = encodeList(wanted);
       const rewrite = toBase64(bytes) !== toBase64(encodeList(list));
-      if (now.stale || unsafe.length > 0 || rewrite || missing.length > 0) {
+      if (now.stale || unsafe.length > 0 || rewrite || missing.length > 0 || old?.(now.stepAt) === true) {
         const from = state;
         const batch = missing.slice(0, MAX_ADDS);
         const { next, added } = await adding(batch, (add) => mls.step(from, [...unsafe, ...unused].map((m) => m.index), add, any, rewrite ? bytes : undefined));
@@ -175,6 +195,8 @@ async function sync({ server, store, self, mine }: GroupDeps, chat: string): Pro
           .map((d) => d.id).filter((id) => !missing.some((m) => m.id === id) || (batch.some((m) => m.id === id) && !added.includes(id)));
         if (!await publish(next.state, next.commit, [...wanted.people.keys()], next.welcome, added, unusable)) continue;
         state = next.state;
+        const entered = newlyListed(list, wanted);
+        if (entered.length > 0) await note?.({ number: mls.keyNumber(state), by: self.userId, added: entered });
         list = wanted;
         // The rest go in the next step, which is not a try lost.
         if (missing.length > batch.length && added.length > 0) { attempt--; continue; }

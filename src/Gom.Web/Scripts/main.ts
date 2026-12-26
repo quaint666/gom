@@ -304,7 +304,7 @@ async function mountChats(into: HTMLElement, keysMissing?: () => void): Promise<
   let encrypted;
   try {
     const e2e = await import(document.body.dataset['e2eScript']!) as typeof import('./e2e/page.js');
-    encrypted = await e2e.open(api, keyStore, { unreadable: say.chat.cannotOpen, changed: (conversation) => news(conversation, 'changed'), given: (conversation) => news(conversation, 'given'), locked: keysMissing !== undefined });
+    encrypted = await e2e.open(api, keyStore, { unreadable: say.chat.cannotOpen, changed: (conversation) => news(conversation, 'changed'), given: (conversation) => news(conversation, 'given'), locked: keysMissing !== undefined, words: { safety: say.safety, keyChanged: say.chat.keyChanged } });
   } catch {
     // The file did not come: Chats still opens, and the server takes nothing readable into a one-to-one chat.
     mountChat(into, api, go, { ...deps, encrypted: true });
@@ -313,6 +313,7 @@ async function mountChats(into: HTMLElement, keysMissing?: () => void): Promise<
   const { api: used, live, files } = encrypted;
   mountChat(into, used, go, {
     ...deps, encrypted: true, files, live: (handlers) => deps.live(live(handlers)), keyNews: (heard) => { news = heard; }, ...(encrypted.safety === undefined ? {} : { safety: encrypted.safety }),
+    ...(encrypted.groups === undefined ? {} : { sealedChats: encrypted.groups }),
     report: (target) => void legal().then((l) => l.openReport(used, target)),
   });
 }

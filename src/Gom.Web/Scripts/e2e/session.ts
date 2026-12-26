@@ -1,12 +1,14 @@
 /**
- * One device's encrypted one-to-one chats, for the page: seal a message under the newest keys, open one with whatever key it needs
+ * One device's encrypted chats, one-to-one and groups, for the page: seal a message under the newest keys, open one with whatever key it needs
  * (kept here, in the person's backup, or by catching up), and keep the backup up to date (docs/encryption.md §3, §4).
  */
 import type { Api, Failure, Sealed } from '../api.js';
 import { fromBase64, toBase64, type Bytes, type Identity } from '../keys/crypto.js';
 import { certify } from '../keys/crypto.js';
+import { limits } from '../limits.js';
 import type { Box } from '../keys/store.js';
 import { otherPerson, syncChat, Unanswered, type ChatStore, type Sync } from './chat.js';
+import { syncGroup, type GroupServer, type GroupSync, type Note } from './group.js';
 import { fitsGroups, newPackage, type Package } from './mls.js';
 import { encryptionKey, givable, openKey, sealKey } from './handover.js';
 import { openBox, sealBox, type FileRef } from './box.js';
@@ -15,7 +17,7 @@ import { contentName, header, openSealed, signerOf, type Kept, type Meta, type O
 import { createPins } from './pins.js';
 import { openRow, sealRow } from './rows.js';
 import { safetyNumber, type Safety } from './safety.js';
-import { approve, look, type Person, type Pin } from './trust.js';
+import { approve, look, type Person } from './trust.js';
 
 export type SessionApi = Pick<Api, 'chatKeys' | 'chatStep' | 'contentKeys' | 'addContentKeys' | 'setKeyPackage'
   | 'setEncryptionKey' | 'handKeys' | 'handovers' | 'keptPins' | 'keepPin'>;
@@ -24,7 +26,15 @@ export type { Meta, Opened } from './opening.js';
 export type Read = Opened & { files?: FileRef[] | null };
 export type Sealing =
   | { ok: true; sealed: { keyNumber: number; ciphertext: string; signature: string } }
-  | { ok: false; why: 'blocked' | 'refused' };
+  | { ok: false; why: 'blocked' | 'refused' | 'waiting' };
+/** What a group's chats take beside a one-to-one chat's; groups.ts gives it, and is told how its keys stand. */
+export interface GroupPort {
+  is(chat: string): Promise<boolean>;
+  synced(chat: string, result: GroupSync, people: Person[]): Promise<void>;
+  note(chat: string, note: Note): Promise<void>;
+}
+/** What is shown of one person's key: the safety number with it, and with the one waiting to be approved. */
+export type About = Safety;
 
 const DAY = 24 * 60 * 60 * 1000;
 /** A new key package after this long, and how long the private half of a replaced one is kept: as long as it can be used. */
@@ -36,7 +46,9 @@ const absentName = (chat: string, person: string) => `absent:${chat}:${person}`;
 export const packageName = (deviceId: string) => `package:${deviceId}`;
 export function createSession(deps: { api: SessionApi; identity: Identity; userId: string; box: Box; changed?: (chat: string, people: string[]) => void;
   /** Earlier keys of this chat were handed to this person: the others are told (E2E-11). */
-  given?: (chat: string, person: string) => void }) {
+  given?: (chat: string, person: string) => void;
+  /** Absent: every chat is one-to-one. */
+  groups?: GroupPort; now?: () => number }) {
   const { api, identity, userId, box } = deps;
   const self = {
     userId, deviceId: identity.deviceId, deviceSecret: identity.deviceSecret, devicePublic: identity.devicePublic,
@@ -45,7 +57,7 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
   /** Each chat's people as last read, to check a message's sender against. */
   const people = new Map<string, Person[]>();
   const pins = createPins({ api, identity, userId, box });
-  const running = new Map<string, Promise<Sync>>();
+  const running = new Map<string, Promise<Sync | GroupSync>>();
   const asked = new Map<string, Promise<void>>();
 
   /** Adds a key to the person's backup; one that could not be added is tried again at the next chance. */
@@ -75,6 +87,7 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
 
   /** Kept only when it is a list this chat can have (E2E-70): the senders and keys of messages are looked up here. */
   async function takePeople(chat: string, listed: Person[]): Promise<Person | null> {
+    if (await deps.groups?.is(chat)) { people.set(chat, listed); return null; }
     const other = await otherPerson(store, chat, userId, listed);
     if (other === null) people.delete(chat); else people.set(chat, listed);
     return other;
@@ -94,6 +107,10 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
       throw new Unreachable(sent);
     },
   };
+  /** A group's server is the same addresses, which answer more for a group. */
+  const groupServer = server as unknown as GroupServer;
+  /** A step made longer ago than the server's days is not sealed under (E2E-88). */
+  const old = (stepAt: string | null | undefined) => stepAt != null && (deps.now ?? Date.now)() - Date.parse(stepAt) > limits().keyRefreshDays * DAY;
 
   let package_: Promise<Package> | undefined;
   let renewAt = Infinity;
@@ -172,7 +189,7 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
   }
 
   /** The other person of a chat as the server describes them now, with what this device has pinned of them; null: no answer. */
-  async function otherOf(chat: string): Promise<{ id: string; pin: Pin | undefined } | null> {
+  async function otherOf(chat: string): Promise<{ id: string } | null> {
     // No steps are wanted, only the people.
     const read = await api.chatKeys(chat, 0x7fffffff);
     if (!read.ok) return null;
@@ -184,15 +201,14 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
     if (seen.pin !== undefined) await store.savePin(other.id, { ...seen.pin, chat });
     // Seen here first, so the next catching up would find nothing new to say.
     if (seen.change === 'changed') deps.changed?.(chat, [other.id]);
-    return { id: other.id, pin: seen.pin };
+    return { id: other.id };
   }
 
   const numberWith = (id: string, key: string) => safetyNumber({ id: userId, key: toBase64(identity.accountPublic) }, { id, key });
 
-  async function safety(chat: string): Promise<Safety | null> {
-    const other = await otherOf(chat);
-    if (other === null) return null;
-    const { id, pin } = other;
+  /** What this device has of a person's key, met or not. */
+  async function about(id: string): Promise<About> {
+    const pin = await store.pin(id);
     return {
       number: pin === undefined ? null : await numberWith(id, pin.key),
       verified: pin?.verified === true,
@@ -200,21 +216,53 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
     };
   }
 
-  /** Catches this device up with a chat, once at a time. */
-  function sync(chat: string): Promise<Sync> {
+  /** Marks a person verified, for the number that was compared; null takes the mark away (E2E-58). */
+  async function mark(id: string, number: string | null): Promise<void> {
+    const pin = await store.pin(id);
+    if (pin === undefined) return;
+    if (number === null) await store.savePin(id, { ...pin, verified: false, mark: (pin.mark ?? 0) + 1 });
+    else if (pin.waiting === undefined && await numberWith(id, pin.key) === number) await store.savePin(id, { ...pin, verified: true, mark: (pin.mark ?? 0) + 1 });
+  }
+
+  /** Takes a verified person's changed key, the one whose number was shown (E2E-59). */
+  async function take(id: string, number: string): Promise<void> {
+    const pin = await store.pin(id);
+    if (pin?.waiting !== undefined && await numberWith(id, pin.waiting) === number) await store.savePin(id, approve(pin));
+  }
+
+  async function safety(chat: string): Promise<Safety | null> {
+    const other = await otherOf(chat);
+    return other === null ? null : about(other.id);
+  }
+
+  /**
+   * Catches this device up with a chat, once at a time. `letIn`: a group's members to list as well (E2E-83), in a turn of its own.
+   * In a group with no keys yet this makes them: ask only to seal, or where keys are known to be.
+   */
+  function sync(chat: string, letIn?: string[]): Promise<Sync | GroupSync> {
     let now = running.get(chat);
-    if (now === undefined) {
-      now = published().then((mine) => syncChat({ server, store, self, mine }, chat)).then(async (result) => {
-        // Keys the backup did not take when they were made.
-        if (result.state === 'ready') for (let number = 1; number <= result.number; number++) await save(chat, number);
-        if (result.state === 'ready' && result.changed.length > 0) deps.changed?.(chat, result.changed);
-        // Not being able to hand keys over never stands in the way of sending.
-        if (result.state === 'ready') await handOver(chat).catch(() => undefined);
-        return result;
-      }).finally(() => running.delete(chat));
-      running.set(chat, now);
+    if (now === undefined || letIn !== undefined) {
+      const before = now?.catch(() => undefined) ?? Promise.resolve();
+      const next = before.then(() => catchUp(chat, letIn)).finally(() => { if (running.get(chat) === next) running.delete(chat); });
+      running.set(chat, now = next);
     }
     return now;
+  }
+
+  async function catchUp(chat: string, letIn?: string[]): Promise<Sync | GroupSync> {
+    const mine = await published();
+    const groups = deps.groups !== undefined && await deps.groups.is(chat) ? deps.groups : undefined;
+    const result = groups === undefined ? await syncChat({ server, store, self, mine, old }, chat)
+      : await syncGroup({ server: groupServer, store, self, mine, old, letIn, note: (note) => groups.note(chat, note) }, chat);
+    // Keys the backup did not take when they were made.
+    if (result.state === 'ready') for (let number = 1; number <= result.number; number++) await save(chat, number);
+    if (groups !== undefined) await groups.synced(chat, result as GroupSync, people.get(chat) ?? []);
+    else if (result.state === 'ready') {
+      if (result.changed.length > 0) deps.changed?.(chat, result.changed);
+      // Not being able to hand keys over never stands in the way of sending.
+      await handOver(chat).catch(() => undefined);
+    }
+    return result;
   }
 
   /** The keys of this chat that the person's other devices have put in their backup. */
@@ -241,7 +289,8 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
     let key = await read();
     if (key === null) { await fromBackup(chat); key = await read(); }
     if (key === null) { await fromHandover(chat); key = await read(); }
-    if (key === null) { await sync(chat); key = await read(); }
+    // A step that could not be made (E2E-88) may still have caught this device up.
+    if (key === null) { await sync(chat).catch(() => undefined); key = await read(); }
     return key;
   }
 
@@ -302,20 +351,18 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
 
     safety,
 
-    /** Marks the other verified, for the number the person compared; null takes the mark away (E2E-58). */
+    /** The other person of a one-to-one chat: verified, or a changed key taken. */
     async verify(chat: string, number: string | null): Promise<void> {
       const other = await otherOf(chat);
-      if (other?.pin === undefined) return;
-      const { id, pin } = other;
-      if (number === null) await store.savePin(id, { ...pin, verified: false, mark: (pin.mark ?? 0) + 1 });
-      else if (pin.waiting === undefined && await numberWith(id, pin.key) === number) await store.savePin(id, { ...pin, verified: true, mark: (pin.mark ?? 0) + 1 });
+      if (other !== null) await mark(other.id, number);
     },
-
-    /** Takes a verified person's changed key, the one whose number was shown (E2E-59). */
     async approve(chat: string, number: string): Promise<void> {
       const other = await otherOf(chat);
-      if (other?.pin?.waiting !== undefined && await numberWith(other.id, other.pin.waiting) === number) await store.savePin(other.id, approve(other.pin));
+      if (other !== null) await take(other.id, number);
     },
+
+    /** The same for a person of a group, whose pin this device already has. */
+    about, mark, take,
   };
 }
 
