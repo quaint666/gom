@@ -72,6 +72,18 @@ private const val TRIES = 4
 private class Met(val pins: Map<String, Pin>, val changed: List<String>, val blocked: List<String>)
 
 /**
+ * The other person of a one-to-one chat of [me]'s, or null when the server's list is not to be believed: it is exactly this person
+ * and one other, the one first seen for this chat (E2E-70). Nobody else is added, pinned or handed keys.
+ */
+internal fun otherPerson(store: ChatKeyStore, chat: String, me: String, people: List<ChatPerson>): ChatPerson? {
+    val other = people.singleOrNull { it.id != me }
+    if (people.size != 2 || other == null) return null
+    val first = store.peer(chat)
+    if (first == null) store.savePeer(chat, other.id) else if (first != other.id) return null
+    return other
+}
+
+/**
  * Brings this device up to a one-to-one chat's newest keys (docs/encryption.md §4; the web's `chat.ts`): apply the steps it has
  * not seen, or add itself, or make the group; then take out any device nothing may be sealed to and add those that are away. State
  * is saved only after the server has taken a step, and one thread at a time works on a chat. [old]: whether the newest step is
@@ -103,7 +115,7 @@ class ChatSync(private val server: KeyServer, private val store: ChatKeyStore, p
             /** The number this device last held: nothing it joins may be from before it (E2E-102). */
             val floor = state?.let(mls::keyNumber) ?: 0L
             val now = server.read(chat, floor) ?: return Sync.NoAnswer
-            if (otherPerson(chat, now.people) == null) return Sync.Refused
+            if (otherPerson(store, chat, self.userId, now.people) == null) return Sync.Refused
             val met = meet(chat, now.people) ?: return Sync.Refused
             changed += met.changed
             if (met.blocked.isNotEmpty()) return Sync.Blocked(met.blocked)
@@ -173,18 +185,6 @@ class ChatSync(private val server: KeyServer, private val store: ChatKeyStore, p
             return Sync.Ready(mls.keyNumber(state), mls.contentKey(state), changed.distinct())
         }
         return Sync.NoAnswer
-    }
-
-    /**
-     * The other person of the chat, or null when the server's list is not to be believed: it is exactly this person and one other,
-     * the one first seen for this chat (E2E-70). Nobody else is added or pinned.
-     */
-    private fun otherPerson(chat: String, people: List<ChatPerson>): ChatPerson? {
-        val other = people.singleOrNull { it.id != self.userId }
-        if (people.size != 2 || other == null) return null
-        val first = store.peer(chat)
-        if (first == null) store.savePeer(chat, other.id) else if (first != other.id) return null
-        return other
     }
 
     /** Pins each account key, or takes note that it changed (E2E-45). Null: this person is offered a key this device does not hold. */

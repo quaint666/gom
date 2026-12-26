@@ -12,6 +12,9 @@ import io.github.quaint666.gom.mls.certify as mlsCertify
 import io.github.quaint666.gom.mls.contentKey as mlsContentKey
 import io.github.quaint666.gom.mls.create as mlsCreate
 import io.github.quaint666.gom.mls.groupInfo as mlsGroupInfo
+import io.github.quaint666.gom.mls.hpkeOpen as mlsHpkeOpen
+import io.github.quaint666.gom.mls.hpkePublicKey as mlsHpkePublicKey
+import io.github.quaint666.gom.mls.hpkeSeal as mlsHpkeSeal
 import io.github.quaint666.gom.mls.join as mlsJoin
 import io.github.quaint666.gom.mls.keyNumber as mlsKeyNumber
 import io.github.quaint666.gom.mls.members as mlsMembers
@@ -65,6 +68,27 @@ object PhoneDeviceCrypto : DeviceCrypto {
     }
 
     override fun fitsGroups(published: ByteArray): Boolean = mlsPackageFitsGroups(published)
+}
+
+/** HPKE by the MLS library's Rust: Android has X25519 only from API 33. */
+object PhoneHpke : Hpke {
+    override fun publicKey(seed: ByteArray): ByteArray = checked { mlsHpkePublicKey(seed) }
+
+    override fun seal(recipient: ByteArray, info: ByteArray, plain: ByteArray): ByteArray = checked { mlsHpkeSeal(recipient, info, plain) }
+
+    override fun open(seed: ByteArray, info: ByteArray, sealed: ByteArray): ByteArray? = try {
+        mlsHpkeOpen(seed, info, sealed)
+    } catch (_: MlsException) {
+        null
+    }
+}
+
+/** The library as the encrypted chats use it. */
+object PhoneCrypto : E2eCrypto, DeviceCrypto by PhoneDeviceCrypto {
+    override val verify: Verify get() = phoneVerify
+    override val hpke: Hpke get() = PhoneHpke
+    override fun sign(secret: ByteArray): Sign = phoneSign(secret)
+    override fun mls(identity: Identity): ChatMls = PhoneMls(identity)
 }
 
 /** [ChatMls] on `android/mls/`, for the device [identity] names. */

@@ -64,17 +64,19 @@ private fun sends(event: KeyEvent): Boolean = event.keyCode in listOf(KeyEvent.K
 /** What answers or changes a message, the field and the send button. The button takes no focus, so that the keyboard stays up. */
 @Composable
 fun Composer(writing: Writing, me: String, upLast: () -> ThreadMessage?, send: (String) -> Unit, attach: Attach? = null,
-    recorder: Recorder? = null, smile: Smile? = null) {
+    recorder: Recorder? = null, smile: Smile? = null,
+    /** Nothing goes for now: what is typed stays. */
+    held: Boolean = false) {
     val words = LocalWords.current
     val look = LocalLook.current
     val draft = writing.draft
     // Pictures wait for the next new message, not for a change to one; it goes once all of them are up (MED-22).
     val files = if (writing.editing == null) attach?.items.orEmpty().filterNot { it.voice } else emptyList()
     val up = files.all { it.state == Upload.UP }
-    val ready = up && (draft.text.isNotBlank() || files.isNotEmpty())
+    val ready = !held && up && (draft.text.isNotBlank() || files.isNotEmpty())
     fun go() {
         val body = draft.text.toString().trim()
-        if (up && (body.isNotEmpty() || files.isNotEmpty())) send(body)
+        if (!held && up && (body.isNotEmpty() || files.isNotEmpty())) send(body)
     }
     val reply = writing.reply
     if (writing.editing != null) Bar(words.chat.editing, null, words.chat.cancelEdit, writing::cancel)
@@ -92,14 +94,14 @@ fun Composer(writing: Writing, me: String, upLast: () -> ThreadMessage?, send: (
     val voice = recorder?.takeIf { writing.editing == null && draft.text.isBlank() && files.isEmpty() }
     // For a moment after what was there has gone, a tap is the send's second one, not a recording.
     var sendable by remember { mutableStateOf(voice == null) }
-    var held by remember { mutableStateOf(false) }
+    var ignored by remember { mutableStateOf(false) }
     LaunchedEffect(voice == null) {
         if (voice != null && sendable) {
-            held = true
+            ignored = true
             delay(IGNORE_MS)
         }
         sendable = voice == null
-        held = false
+        ignored = false
     }
     Row(Modifier.fillMaxWidth().background(look.colour(look.pair.surface)).padding(horizontal = 12.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
@@ -148,7 +150,7 @@ fun Composer(writing: Writing, me: String, upLast: () -> ThreadMessage?, send: (
         )
         if (voice != null) Box(
             Modifier.size(48.dp).clip(CircleShape).background(look.colour(look.pair.btn))
-                .clickable(role = Role.Button) { if (!held) voice.record() }.semantics { contentDescription = words.chat.recordVoice },
+                .clickable(role = Role.Button) { if (!ignored) voice.record() }.semantics { contentDescription = words.chat.recordVoice },
             contentAlignment = Alignment.Center,
         ) { Icon(look.colour(Colours.onBtn), *MIC) }
         else Box(

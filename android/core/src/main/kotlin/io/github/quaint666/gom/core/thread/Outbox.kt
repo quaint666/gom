@@ -2,7 +2,9 @@ package io.github.quaint666.gom.core.thread
 
 import io.github.quaint666.gom.core.Answer
 import io.github.quaint666.gom.core.OutboxStore
+import io.github.quaint666.gom.core.e2e.Content
 import io.github.quaint666.gom.core.e2e.Readable
+import io.github.quaint666.gom.core.e2e.Sealing
 import io.github.quaint666.gom.core.items
 import io.github.quaint666.gom.core.live.Timers
 import io.github.quaint666.gom.core.text
@@ -20,13 +22,15 @@ private val AWAY = setOf(502, 503, 504, 530)
 /**
  * Messages on their way (`chat/outbox.ts`): one at a time for each conversation in the order written, kept on the phone until the
  * server answers, sent again with the same id (MSG-2, 7, 9, DLV-14). Nothing goes out while [pause]d, which is while the app is not
- * in front. [readable] is asked before each post: nothing readable goes into an encrypted chat (E2E-38). [send] posts a body to a conversation's messages; [sent] takes the server's answer; [changed] hears which conversation's
+ * in front. [readable] is asked before each post: nothing readable goes into an encrypted chat, where [seal] seals it (E2E-38). [send] posts a body to a conversation's messages; [sent] takes the server's answer; [changed] hears which conversation's
  * waiting messages are different. Blocks: never on the main thread.
  */
 class Outbox(private val me: String, private val name: String, private val store: OutboxStore, private val timers: Timers,
     private val send: (String, String) -> Answer, private val sent: (String, JSONObject) -> Unit, private val changed: (String) -> Unit,
     private val newId: () -> String = { UUID.randomUUID().toString() }, private val now: () -> Long = System::currentTimeMillis,
-    private val readable: (String) -> Readable) {
+    private val readable: (String) -> Readable,
+    /** Seals for a chat that takes nothing readable: the chat, the message's id, what it says and what it answers. */
+    private val seal: (String, String, Content, String?) -> Sealing = { _, _, _, _ -> Sealing.Refused("chat_encrypted") }) {
 
     private class Waiting(val chat: String, val item: JSONObject) {
         val clientId: String = item.getString("clientId")
@@ -156,15 +160,10 @@ class Outbox(private val me: String, private val name: String, private val store
                         ?.also { it.state = SendState.SENDING }
                 } ?: return
                 changed(chat)
-                val body = JSONObject().put("clientId", next.clientId).put("body", next.item.text("body").orEmpty())
-                next.item.optJSONObject("reply")?.let { body.put("replyTo", it.text("id")) }
-                next.item.text("sticker")?.let { body.put("sticker", it) }
-                val files = attachedOf(next.item)
-                if (files.isNotEmpty()) body.put("attachments", JSONArray(files.mapNotNull { it.id }))
                 val answer = when (readable(chat)) {
-                    Readable.YES -> send(chat, body.toString())
-                    // Refused here as the server would, before the words have left the phone.
-                    Readable.NO -> Answer(409, """{"error":"chat_encrypted"}""")
+                    Readable.YES -> send(chat, plain(next).toString())
+                    // Readable words never leave the phone for this chat: they go sealed, or not at all (E2E-38).
+                    Readable.NO -> sendSealed(next)
                     // Not known yet: it waits, as with no connection.
                     Readable.UNKNOWN -> Answer(0, "")
                 }
@@ -174,6 +173,33 @@ class Outbox(private val me: String, private val name: String, private val store
             synchronized(this) { flushing.remove(chat) }
         }
     }
+
+    private fun plain(next: Waiting): JSONObject {
+        val body = JSONObject().put("clientId", next.clientId).put("body", next.item.text("body").orEmpty())
+        next.item.optJSONObject("reply")?.let { body.put("replyTo", it.text("id")) }
+        next.item.text("sticker")?.let { body.put("sticker", it) }
+        val files = attachedOf(next.item)
+        if (files.isNotEmpty()) body.put("attachments", JSONArray(files.mapNotNull { it.id }))
+        return body
+    }
+
+    /** Sends [next] sealed; a file was not sealed for it, so it is not sent at all. */
+    private fun sendSealed(next: Waiting): Answer {
+        if (attachedOf(next.item).isNotEmpty()) return refusal("chat_encrypted")
+        val replyTo = next.item.optJSONObject("reply")?.text("id")
+        val content = next.item.text("sticker")?.let(Content::Sticker) ?: Content.Words(next.item.text("body").orEmpty())
+        return when (val out = seal(next.chat, next.clientId, content, replyTo)) {
+            is Sealing.Refused -> if (out.code == "network") Answer(0, "") else refusal(out.code)
+            is Sealing.Done -> {
+                val words = JSONObject().put("keyNumber", out.keyNumber).put("ciphertext", out.ciphertext).put("signature", out.signature)
+                val body = JSONObject().put("clientId", next.clientId).put("sealed", words)
+                if (replyTo != null) body.put("replyTo", replyTo)
+                send(next.chat, body.toString())
+            }
+        }
+    }
+
+    private fun refusal(code: String) = Answer(409, JSONObject().put("error", code).toString())
 
     /** Takes the server's answer to [item]; false when the conversation has to wait. */
     private fun settle(item: Waiting, answer: Answer): Boolean {
@@ -190,7 +216,8 @@ class Outbox(private val me: String, private val name: String, private val store
             else -> answer.error ?: if (answer.status == 401) "unauthorized" else if (answer.status >= 500) "server" else "unknown"
         }
         val goesOn = synchronized(this) {
-            val transient = code == "network" || code == "server" || code == "too_many_messages"
+            // "keys_stale": another step of the chat's keys came first; it is sealed again under the newest.
+            val transient = code == "network" || code == "server" || code == "too_many_messages" || code == "keys_stale"
             if (code != "network" && answer.status !in AWAY) item.tries++
             when {
                 // The sign-in is over, or this app is too old: it waits, kept, for what comes after.

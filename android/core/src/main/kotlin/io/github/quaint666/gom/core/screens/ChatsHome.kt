@@ -39,7 +39,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
+import io.github.quaint666.gom.core.e2e.Envelope64
+import io.github.quaint666.gom.core.e2e.Opened
 import io.github.quaint666.gom.core.e2e.ReadableWords
+import io.github.quaint666.gom.core.e2e.Sealing
 import io.github.quaint666.gom.core.Answer
 import io.github.quaint666.gom.core.Failure
 import io.github.quaint666.gom.core.Gom
@@ -60,6 +63,7 @@ import io.github.quaint666.gom.core.thread.Outbox
 import io.github.quaint666.gom.core.thread.Quote
 import io.github.quaint666.gom.core.thread.Reporting
 import io.github.quaint666.gom.shared.Colours
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -126,7 +130,7 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
         private set
 
     /** A conversation as it is opened: read afresh each time. */
-    fun show(chat: String): OpenThread = OpenThread(gom, chat).also {
+    fun show(chat: String): OpenThread = OpenThread(gom, chat, owner).also {
         it.pending = outbox.pending(chat)
         thread = it
     }
@@ -139,7 +143,11 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
     val readable: ReadableWords = ReadableWords(gom.kept, { gom.client.kept()?.let { it.limits["encryption"] == true } },
         { id -> list.state.chats?.firstOrNull { it.id == id } }, { gom.http.get(it) })
     val outbox: Outbox = Outbox(me.id, me.displayName, gom.chats, retries, ::post,
-        sent = ::sent, changed = ::waiting, readable = readable::judge)
+        sent = ::sent, changed = ::waiting, readable = readable::judge) { chat, clientId, content, replyTo ->
+        // Only a one-to-one chat is sealed by this app; a group's keys are judged otherwise.
+        if (list.state.chats?.firstOrNull { it.id == chat }?.kind != "direct") Sealing.Refused("chat_encrypted")
+        else gom.e2e?.seal(owner, chat, clientId, content, replyTo) ?: Sealing.Refused("chat_encrypted")
+    }
 
     private fun post(chat: String, body: String): Answer {
         val answer = gom.http.send("POST", "/api/conversations/${chat.filter { it.isLetterOrDigit() || it == '-' }}/messages", body)
@@ -224,6 +232,11 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
     val live: Live = Live(gom.http.dial(), timers, object : LiveListener {
         override fun ready() {
             work.launch { gom.notices.connected() }
+            // Whether the server still knows this device and its keys; one removed elsewhere wipes them (E2E-15).
+            work.launch {
+                gom.e2e?.start(owner)
+                thread?.words?.again()
+            }
             // The server may have been restarted with other limits, or serve this app no longer.
             gom.client.read()
             list.connected()
@@ -281,6 +294,13 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
     val chats = remember(me.id) { Chats(gom, me) }
     val list = chats.list
     var state by remember(list) { mutableStateOf(ChatList.State()) }
+    // The last lines of encrypted chats, opened on this phone and kept nowhere else.
+    var lines by remember(list) { mutableStateOf(emptyMap<String, Pair<Envelope64, Opened>>()) }
+    val unopened = remember(list, state.offline) { ConcurrentHashMap.newKeySet<Envelope64>() }
+    LaunchedEffect(state.chats) {
+        val all = state.chats ?: return@LaunchedEffect
+        lines = withContext(Dispatchers.IO) { previews(gom.e2e, me.id, all, unopened) }
+    }
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     var settings by rememberSaveable { mutableStateOf(false) }
     // Set when a new sign-in was answered "Not me": Settings then opens at the password.
@@ -483,7 +503,9 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
                 } else {
                     Column {
                         AccountNotices(gom, chats.news) { notMe = true; settings = true }
-                        ListTab(tab, gom, me, list, state.copy(offline = offline), now, chats::reconnect,
+                        val chars = gom.client.kept()?.limits?.number("listPreviewChars") ?: 0
+                        ListTab(tab, gom, me, list, state.copy(offline = offline, chats = state.chats?.map { it.reading(lines[it.id], chars) }),
+                            now, chats::reconnect,
                             addFriend = { contactsAt(ContactsPages.ADD) }) { open = it }
                     }
                 }

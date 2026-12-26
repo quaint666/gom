@@ -167,7 +167,8 @@ private fun spoken(row: ThreadRow.Said, context: RowsContext, words: Words, tick
         message.deleted -> listOf(goneLine(row, context.group, words))
         message.sealed -> listOf(words.chat.cannotOpen)
         else -> listOfNotNull(message.reply?.let { quoted(it.snippet, it.sticker, it.attachment, words).ifEmpty { null } }) +
-            carried(message, words) + message.body + message.reactions.map { "${it.emoji} ${it.users.size}" }
+            carried(message, words) + message.body + listOfNotNull(words.chat.unchecked.takeIf { message.unchecked }) +
+            message.reactions.map { "${it.emoji} ${it.users.size}" }
     }
     val state = when (tick) {
         Tick.SENT -> words.chat.sent
@@ -292,6 +293,8 @@ private fun Bubble(row: ThreadRow.Said, context: RowsContext, tick: Tick?) {
                     BasicText(line, style = style(ink, 15, FontWeight.SemiBold))
                 }
                 if (message.body.isNotEmpty()) BasicText(linked(message.body), style = style(ink, 15))
+                // Only the server vouches for whoever sent it (E2E-63).
+                if (message.unchecked) BasicText(words.chat.unchecked, style = style(faint, 13).copy(fontStyle = FontStyle.Italic))
             }
         }
         val edited = message.editedAt != null && !message.deleted

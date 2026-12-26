@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import io.github.quaint666.gom.core.calls.NoCalls
 import io.github.quaint666.gom.core.calls.PhoneCalls
+import io.github.quaint666.gom.core.e2e.E2e
 import io.github.quaint666.gom.core.e2e.PhoneKeys
 import io.github.quaint666.gom.core.notify.NoNotices
 import io.github.quaint666.gom.core.notify.PhoneNotices
@@ -39,6 +40,11 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
     val shares = Shares(File(kept.folder, "shares"), session = { account.session })
     val sharing = Sharing(shares)
     var shortcuts: ShortcutPlace = NoShortcuts
+    /** The encrypted chats; null where this phone keeps no keys. */
+    var e2e: E2e? = keys?.let {
+        E2e(it, send = { method, path, json -> http.send(method, path, json) },
+            refreshDays = { client.kept()?.limits?.get("keyRefreshDays") as? Long })
+    }
 
     /** The phone's notifications, as the app around the screens has them. */
     var notices: PhoneNotices = NoNotices
@@ -64,6 +70,7 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
             recents.forget()
             notices.wipe()
             calls.end()
+            e2e?.forget()
             keys?.wipe()
             sharing.cancel()
             shortcuts.clear()
@@ -76,7 +83,7 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
             val kept = Kept(context.noBackupFilesDir)
             val http = GomHttp(origin, release, Build.VERSION.RELEASE, cookies)
             val codes = phoneBackupCodes(context)
-            val chats = LocalCopies(context)
+            val chats = LocalCopies(context, seal = phoneOutboxSeal())
             val web = AndroidWebViewData(context)
             val account = Account(http, cookies, kept, web, codes, chats)
             val gom = Gom(origin.removeSuffix("/"), http, kept, account, chats, phoneKeys(context))

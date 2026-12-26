@@ -179,7 +179,10 @@ class ChatList(private val me: String, private val store: ChatStore, private val
                 if (seq > (row.number("lastReadSeq") ?: 0) && !mine && unread > 0) row.put("unread", unread - 1)
             }
             // A reaction or an edit: the words follow, nothing moves.
-            "updated" -> if (last?.number("seq") == seq) last.put("body", cut(message.text("body").orEmpty()))
+            "updated" -> if (last?.number("seq") == seq) {
+                last.put("body", cut(message.text("body").orEmpty()))
+                message.optJSONObject("sealed")?.let { last.put("sealed", it) }
+            }
             "created" -> said(row, message, mine)
         }
         return skipped
@@ -192,7 +195,7 @@ class ChatList(private val me: String, private val store: ChatStore, private val
         // A notice tells what happened; it is not what was last said, unless it is a call.
         if (notice != null && call == null) return
         val last = JSONObject().put("seq", message.opt("seq")).put("body", cut(message.text("body").orEmpty()))
-            .put("createdAt", message.opt("createdAt")).put("sender", message.opt("sender")).put("deleted", message.opt("deleted") == true)
+            .put("createdAt", message.opt("createdAt")).put("sender", message.opt("sender")).put("clientId", message.opt("clientId")).put("deleted", message.opt("deleted") == true)
             .put("attachment", message.optJSONArray("attachments")?.optJSONObject(0)?.opt("kind") ?: JSONObject.NULL)
             .put("sticker", message.opt("sticker") ?: JSONObject.NULL).put("call", call ?: JSONObject.NULL)
             .put("sealed", message.opt("sealed") ?: JSONObject.NULL)

@@ -65,6 +65,7 @@ import io.github.quaint666.gom.core.calls.offers
 import io.github.quaint666.gom.core.chats.Conversation
 import io.github.quaint666.gom.core.e2e.Readable
 import io.github.quaint666.gom.core.e2e.ReadableWords
+import io.github.quaint666.gom.core.e2e.Safety
 import io.github.quaint666.gom.core.say
 import io.github.quaint666.gom.core.thread.Reporting
 import io.github.quaint666.gom.core.thread.SendState
@@ -129,8 +130,8 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     var readable by remember(chat.id) { mutableStateOf<Readable?>(null) }
     // A readable reaction would reach the server too; taking one back says nothing new.
     fun react(message: String, emoji: String?) = ask { emoji?.let { readableWords.refusal(chat.id) } ?: actions.react(message, emoji) }
-    fun editable(message: ThreadMessage) = readable != Readable.NO && message.senderId == me.id && message.state == null && !message.deleted && message.notice == null &&
-        message.sticker == null && message.body.isNotEmpty() && (!chat.announcements || me.owner)
+    fun editable(message: ThreadMessage) = readable != Readable.NO && message.envelope == null && message.senderId == me.id &&
+        message.state == null && !message.deleted && message.notice == null && message.sticker == null && message.body.isNotEmpty() && (!chat.announcements || me.owner)
     val asks = MessageAsks(
         answerable = !chat.announcements,
         menu = { menu = it.id },
@@ -226,7 +227,33 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
         }
     }
     LaunchedEffect(state.messages) { if (state.messages != null) reached = open.thread.from }
-    val sealedSeen = state.messages?.any { it.sealed } == true
+    val sealedSeen = state.messages?.any { it.envelope != null || it.sealed } == true
+    // The messages as they read: an encrypted one with its words, once this phone has opened it.
+    val drawn = open.words.draw(state.messages, words.chat.cannotOpen, limits.number("quoteChars"))
+    LaunchedEffect(state.messages, open.words.tries) {
+        val all = state.messages ?: return@LaunchedEffect
+        withContext(Dispatchers.IO) { open.words.open(all) }
+    }
+    val secret = readable == Readable.NO || sealedSeen
+    // This app seals one-to-one chats, and only with this person's keys on the phone; other encrypted chats it only reads.
+    var holds by remember(chat.id) { mutableStateOf(false) }
+    var safety by remember(chat.id) { mutableStateOf<Safety?>(null) }
+    val sealable = secret && holds && chat.kind == "direct" && chat.peerId != null
+    val failed = open.pending.count { it.state == SendState.FAILED }
+    LaunchedEffect(chat.id, secret, sealedSeen, offline, failed) {
+        val e2e = gom.e2e ?: return@LaunchedEffect
+        if (!secret || chat.kind != "direct") return@LaunchedEffect
+        withContext(Dispatchers.IO) {
+            holds = e2e.holds(me.id)
+            if (!holds) return@withContext
+            // Opening a chat with messages is a chance to hand the other person what they lack (E2E-56); an empty one gets no
+            // keys until something is written.
+            val news = if (sealedSeen) e2e.sync(me.id, chat.id) else null
+            safety = e2e.safety(me.id, chat.id)
+            if (news?.given?.isNotEmpty() == true) note = words.chat.keysGiven(titleOf(chat))
+            if (news?.changed?.isNotEmpty() == true) note = words.chat.keyChanged(titleOf(chat))
+        }
+    }
     LaunchedEffect(chat.id, chat.lastMessage?.sealed, sealedSeen, offline) {
         readable = withContext(Dispatchers.IO) {
             if (sealedSeen) readableWords.sealed(chat.id)
@@ -246,7 +273,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
             Header(chat, gom, back, info, person, call = { gom.calls.call(chat) }.takeIf { gom.calls.offers(chat) })
         }
         if (offline) Offline(words.chat.offline, reconnect)
-        val messages = state.messages
+        val messages = drawn
         Column(Modifier.padding(horizontal = 12.dp)) {
             ErrorBox(state.failure?.takeIf { messages.isNullOrEmpty() }?.let { words.say(it) })
         }
@@ -270,15 +297,29 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
             }
         }
         note?.let { Toast(it) }
-        val writable = !(state.messages?.any { it.sealed } == true || (chat.announcements && !me.owner) ||
+        val writable = !((secret && !sealable) || (chat.announcements && !me.owner) ||
             (chat.kind == "direct" && chat.peerId == null) || state.gone)
+        val waiting = safety?.waiting?.takeIf { sealable }
+        if (waiting != null) {
+            KeyChanged(titleOf(chat), waiting) {
+                scope.launch(Dispatchers.IO) {
+                    gom.e2e?.approve(me.id, chat.id, waiting)
+                    safety = gom.e2e?.safety(me.id, chat.id)
+                }
+            }
+        }
         when {
-            // Encrypted chats are not written into by this app yet (E2E-38).
-            sealedSeen || readable == Readable.NO -> NoComposer(words.say(Failure("chat_encrypted")))
+            // An encrypted chat this app cannot seal for takes nothing from here (E2E-38).
+            secret && !sealable -> NoComposer(words.say(Failure("chat_encrypted")))
             chat.announcements && !me.owner -> NoComposer(words.chat.ownerOnlyPost)
             chat.kind == "direct" && chat.peerId == null -> NoComposer(words.chat.peerDeletedNote)
-            !state.gone -> Composer(writing, me.id, upLast = { state.messages?.lastOrNull(::editable) }, send = ::submit, attach = attach,
-                recorder = recorder, smile = panel.smile())
+            // Until it is known that the chat takes readable words, the keyboard learns nothing of them (MSG-68).
+            !state.gone -> NoLearning(readable != Readable.YES) {
+                // Files and voice are not sealed by this app yet; while a changed key waits, what was typed stays (E2E-59).
+                Composer(writing, me.id, upLast = { state.messages?.lastOrNull(::editable) }, send = ::submit,
+                    attach = attach.takeUnless { secret }, recorder = recorder.takeUnless { secret }, smile = panel.smile(),
+                    held = waiting != null)
+            }
         }
         if (writable && panel.open) PickerPanel(gom, me.id, panel, sticker = ::stick, emoji = { emoji ->
             writing.insert(emoji)
@@ -286,14 +327,15 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
         })
     }
 
-    fun message(id: String?) = state.messages?.firstOrNull { it.id == id && !it.deleted }
+    fun message(id: String?) = drawn?.firstOrNull { it.id == id && !it.deleted }
     message(menu)?.let { message ->
         val may = May(answer = !chat.announcements, edit = editable(message),
             remove = message.senderId != me.id && chat.group && (chat.role == "leader" || (me.owner && me.twoStep)),
             // A message with one picture or file offers to save it (MED-3).
             save = message.state == null && message.attachments.singleOrNull()?.let { it.id != null && !it.removed } == true,
             // Nothing of your own, nor of the announcements; an encrypted one needs a key this app does not hold (RPT-2).
-            report = message.senderId != me.id && !chat.announcements && message.notice == null && !message.sealed)
+            report = message.senderId != me.id && !chat.announcements && message.notice == null &&
+                message.envelope == null && !message.sealed)
         MessageMenu(message, me.id, reactions, may, close = { menu = null }, chosen = { choice ->
             menu = null
             when (choice) {
@@ -323,7 +365,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
         Reactors(message, me.id, remove = { named = null; ask { actions.react(message.id, null) } }, close = { named = null })
     }
     viewing?.let { at ->
-        val shown = viewable(state.messages.orEmpty() + open.pending)
+        val shown = viewable(drawn.orEmpty() + open.pending)
         // Taken back, removed or run out while it was open: the viewer closes (MED-23).
         if (shown.none { it.id == at }) {
             LaunchedEffect(at) { if (state.messages != null) viewing = null }
@@ -332,6 +374,18 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
                 name = { if (it.senderId == me.id) words.common.you else it.senderName },
                 goTo = { viewing = null; sought = it.id }, close = { viewing = null })
         }
+    }
+}
+
+/** A verified person's changed key: the number with the new one, and the way to take it (E2E-59). */
+@Composable
+private fun KeyChanged(name: String, number: String, approve: () -> Unit) {
+    val words = LocalWords.current
+    val look = LocalLook.current
+    Column(Modifier.fillMaxWidth().background(look.colour(look.pair.surface)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        BasicText(words.safety.waiting(name), Modifier.semantics { liveRegion = LiveRegionMode.Assertive }, style = style(look.pair.text, 14))
+        BasicText(number, style = style(look.pair.text, 16, FontWeight.SemiBold))
+        Button(words.safety.approve, act = approve)
     }
 }
 

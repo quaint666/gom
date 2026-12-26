@@ -378,7 +378,7 @@ shortcuts, and places in its share sheet (`res/xml/shortcuts.xml`), never a hidd
 again whenever the list changes and removed at sign-out, so a chat that goes while the app is closed keeps its shortcut until
 the list is next read.
 
-**The core's sealed formats** (`android/core/src/main/kotlin/io/github/quaint666/gom/core/e2e/`, no screen uses them yet) read and write an encrypted chat's bytes as
+**The core's sealed formats** (`android/core/src/main/kotlin/io/github/quaint666/gom/core/e2e/`; no screen uses the file ones yet) read and write an encrypted chat's bytes as
 the web does (`docs/encryption.md` §7): sealed files, messages, the list of a message's files with its strict reader and name
 cleaning, and reactions, checked against the web's own `tests/vectors/encrypted-files.json`. The JSON inside them has its own
 small reader and writer, so a unit test and a phone judge it alike. The device's Ed25519 signature is passed in, as Android
@@ -389,13 +389,23 @@ so the app asks itself before each waiting message is posted, and before an edit
 one-to-one chat, and in a group only while `GET /api/keys/chats/{id}` says it has no keys. While that cannot be told, a message
 waits. A chat seen to be encrypted is remembered on the phone and stays so, whatever the server says later.
 
-**A one-to-one chat's keys** (`e2e/ChatSync.kt`, not used by a screen yet) are the web's `chat.ts` and `trust.ts` in Kotlin:
-pin each person's account key, apply the steps, join or make the group, take out and add devices, and keep a step only once the
-server has taken it. The key API (`e2e/KeyServer.kt`), the store and the MLS library are passed in; on the phone the library is
-`android/mls/` (`e2e/PhoneMls.kt`, so building `core/` needs Rust and the NDK) and the store is `e2e/PhoneKeys.kt`: the person's
-and this device's keys, group states, content keys and pins, one file each, sealed with its name under an Android Keystore key,
-where no backup reaches (E2E-113); signing out wipes them. `e2e/DeviceKeys.kt` takes the person's keys onto the phone (its own
-certified device key, joined on the server) and keeps a key package published (E2E-71). No screen calls either yet.
+**A one-to-one chat's keys** (`e2e/ChatSync.kt`) are the web's `chat.ts` and `trust.ts` in Kotlin: pin each person's account
+key, apply the steps, join or make the group, take out and add devices, and keep a step only once the server has taken it. The key
+API (`e2e/KeyServer.kt`), the store and the MLS library are passed in; on the phone the library is `android/mls/`
+(`e2e/PhoneMls.kt`, so building `core/` needs Rust and the NDK) and the store is `e2e/PhoneKeys.kt`: the person's and this
+device's keys, group states, content keys and pins, one file each, sealed with its name under an Android Keystore key, where no
+backup reaches (E2E-113); signing out wipes them. `e2e/DeviceKeys.kt` takes the person's keys onto the phone (its own certified
+device key, joined on the server) and keeps a key package published (E2E-71); no screen gives the phone keys yet.
+
+**Sending and reading** (`e2e/E2e.kt`, `e2e/Session.kt`, the web's `session.ts`, `handing.ts` and `pins.ts`). At each start and
+each new connection the app asks whether the server still knows this device: one removed elsewhere wipes its keys, one whose keys
+no longer match keeps them unused. The outbox seals what goes into a one-to-one chat, stickers too; a group, a file or a voice
+message is refused there, never sent readable. Opening a message takes the key from the phone, the person's backup, a handover or
+by catching up, and the words stay in memory (`screens/OpenedWords.kt`): the phone's copies hold what the server holds, and the
+messages waiting to be sent are sealed under the Keystore key. The keyboard is asked not to learn what is typed there
+(`screens/NoLearning.kt`). Handing earlier keys on uses HPKE from the MLS library (`android/mls/rust/src/handover.rs`), as Android
+has X25519 only from API 33. Not in the app yet: sealed files, edits and reactions, groups, search, reporting an encrypted
+message, marking a person verified.
 
 **The native app's screens** (`android/core/src/main/kotlin/io/github/quaint666/gom/core/screens/`, Compose without Material, drawn in Gom's own look). `GomScreens` is the
 app from its first screen: signed out it is sign-in and nothing of anyone's (ACC-36), the code step and a new backup code after

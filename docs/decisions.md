@@ -631,3 +631,6 @@ One line each: the decision, then the reason.
 - 2026-12-26: in the native app a group's card and its information panel are one screen, opened from the conversation's header; its dialogs are sheets.
 - 2026-12-26: so that the update keeps notifications and what points into the app, the native app takes over the web view's sign-in from a push and from the update itself, not only at the first opening, and answers to the released app's names for the main screen and the notification receiver.
 - 2026-12-26: what another app shares is read and held by `android/shares/`, for both apps; the native app offers its four newest chats as Android shortcuts, with the app's icon rather than each chat's picture, and lets nothing of a share into a chat it cannot tell is unencrypted.
+- 2026-12-27 (H): the native app's words for phone notifications, the waiting reply and "Opens in the browser" are approved.
+- 2026-12-27: the native app's HPKE (X25519), for handing earlier keys on, is the MLS library's: Android has its own only from API 33.
+- 2026-12-27: the native app keeps opened words in memory only, and seals what waits to be sent, in every chat, under the chats' keys' Keystore key.

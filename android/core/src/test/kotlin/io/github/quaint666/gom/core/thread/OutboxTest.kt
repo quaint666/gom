@@ -3,6 +3,7 @@ package io.github.quaint666.gom.core.thread
 import io.github.quaint666.gom.core.Answer
 import io.github.quaint666.gom.core.OutboxStore
 import io.github.quaint666.gom.core.e2e.Readable
+import io.github.quaint666.gom.core.e2e.Sealing
 import io.github.quaint666.gom.core.live.FakeTimers
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -232,5 +233,36 @@ class OutboxTest {
 
         assertEquals(listOf("on my way"), taken)
         assertEquals(0, store.held.size)
+    }
+
+    // Requirement: E2E-38
+    @Test
+    fun an_encrypted_chat_is_sent_the_sealed_words_and_nothing_readable() {
+        judged = Readable.NO
+        val bodies = mutableListOf<String>()
+        val sends = Outbox("u1", "Minh", store, timers, { _, json ->
+            bodies.add(json)
+            Answer(200, "{}")
+        }, { _, _ -> }, {}, { "k1" }, { 1_000L }, { judged }) { _, _, _, _ -> Sealing.Done(3, "c2VhbGVk", "c2ln") }
+        sends.resume()
+
+        sends.post("c", "dinner at seven")
+
+        assertEquals(false, "dinner" in bodies.single())
+        assertEquals("c2VhbGVk", JSONObject(bodies.single()).getJSONObject("sealed").getString("ciphertext"))
+    }
+
+    // Requirement: E2E-45
+    @Test
+    fun a_message_nothing_may_be_sealed_for_is_not_sent_and_stays_as_failed() {
+        judged = Readable.NO
+        val sends = Outbox("u1", "Minh", store, timers, { _, _ -> error("sent") }, { _, _ -> }, {}, { "k1" }, { 1_000L }, { judged }) {
+            _, _, _, _ -> Sealing.Refused("chat_blocked")
+        }
+        sends.resume()
+
+        sends.post("c", "dinner at seven")
+
+        assertEquals("chat_blocked", sends.pending("c").single().error)
     }
 }
