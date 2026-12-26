@@ -60,7 +60,7 @@ private fun callLength(seconds: Long): String {
 /** A call this person missed: it rang out, or found them busy (only the person called misses a call). */
 fun missedBy(me: String, call: CallLine): Boolean = call.callerId != me && (call.outcome == "missed" || call.outcome == "busy")
 
-private fun callPreview(call: CallLine, me: String, words: Words): String {
+internal fun callPreview(call: CallLine, me: String, words: Words): String {
     val calls = words.calls
     val mine = call.callerId == me
     val kind = if (call.video) calls.videoCall else calls.voiceCall

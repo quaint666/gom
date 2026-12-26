@@ -63,8 +63,8 @@ class Phone(val server: Server = Server()) : AutoCloseable {
 
     override fun close() {
         server.close()
-        copies.close()
-        context.noBackupFilesDir.resolve(database).delete()
+        // The copies stay open: the screen is taken down only after this, and the app may still be writing what it was last told.
+        // Each phone has a database of its own name, and the test device is thrown away with it.
         folder.deleteRecursively()
     }
 }
