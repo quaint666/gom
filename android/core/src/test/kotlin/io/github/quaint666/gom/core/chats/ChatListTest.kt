@@ -97,4 +97,21 @@ class ChatListTest {
 
         assertNull(store.kept)
     }
+
+    // Requirement: MSG-64
+    @Test
+    fun fetching_again_keeps_what_is_shown_until_the_new_list_replaces_it() {
+        lateinit var chats: ChatList
+        var during: List<String?>? = null
+        chats = ChatList("me", store, { during = chats.state.chats?.map { it.lastMessage?.body }; answer }, FakeTimers(), {}, { 200 })
+        chats.refresh()
+        val seen = mutableListOf<List<String?>?>()
+        chats.listen { state -> seen.add(state.chats?.map { it.lastMessage?.body }) }
+        answer = Answer(200, list(chat("a") { last(said("new words")) }))
+
+        chats.refresh()
+
+        assertEquals(listOf("secret words one"), during)
+        assertEquals(listOf(listOf("secret words one"), listOf("new words")), seen)
+    }
 }

@@ -185,9 +185,9 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - MSG-59  [on: web, android] Every row of the chat list MUST offer a menu (button, right-click, finger held half a second) for that conversation alone, grouped, with only what it can do. (H 2026-12-18)
 - MSG-60  A group's leader, and the owner (with two-step sign-in on) in a group they are in, MUST be able to remove another person's message, after being asked; nobody else may: not a deputy, a member, or anyone in a one-to-one chat. (H 2026-12-24)
 - MSG-61  [on: server, web, android] A removed message MUST lose its words, sticker, files and pin for everyone, on every device and in the chat list, and MUST leave a line saying it was removed, not that its sender took it back. A notification that showed its words MUST be replaced. Removing it again changes nothing. (H 2026-12-24)
-- MSG-62  [on: android] The app MUST show the chat list it last had at once, also with no connection, and MUST say when it is not connected (PLT-17 then applies only when there is nothing kept to show). (H 2026-12-26)
+- MSG-62  [on: android] The app MUST show the chat list it last had at once, also with no connection, and MUST say when it is not connected, once that has lasted 1 second (PLT-17 then applies only when there is nothing kept to show). (H 2026-12-26)
 - MSG-63  [on: android] The list MUST keep its place when the person comes back from a conversation, and a new message MUST move its conversation up without moving what a person further down is reading. (H 2026-12-26)
-- MSG-64  [on: android] Pulling the list down MUST fetch it again (PLT-24's circle; nothing typed is lost). (H 2026-12-26)
+- MSG-64  [on: android] Pulling the list down MUST fetch it again (PLT-24's circle), in place: what is shown stays until the new list replaces it, and nothing typed is lost. (H 2026-12-26)
 
 ## DLV — Live delivery
 

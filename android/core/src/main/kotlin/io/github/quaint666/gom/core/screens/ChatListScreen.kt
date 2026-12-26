@@ -22,7 +22,6 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.semantics.heading
@@ -140,15 +139,9 @@ private fun Entries(entries: List<Entry>, context: RowContext, scroll: LazyListS
         }
         before[0] = keys
     }
-    // A finger held for half a second opens a row's menu; one that moves more than 10 is scrolling (CON-5, MSG-59).
+    // A finger held for half a second opens a row's menu (MSG-59).
     val device = LocalViewConfiguration.current
-    val slop = with(LocalDensity.current) { 10.dp.toPx() }
-    val held = remember(device, slop) {
-        object : ViewConfiguration by device {
-            override val longPressTimeoutMillis = 500L
-            override val touchSlop = slop
-        }
-    }
+    val held = remember(device) { object : ViewConfiguration by device { override val longPressTimeoutMillis = 500L } }
     CompositionLocalProvider(LocalViewConfiguration provides held) {
         LazyColumn(Modifier.fillMaxSize().testTag(CHATS), state = scroll) {
             // Something to scroll, so that an empty list can still be pulled.

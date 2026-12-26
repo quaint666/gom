@@ -38,6 +38,7 @@ class ChatListTest {
         phone.cookies.put("__Host-gom", "s1")
         server.route("GET /api/client", 503)
         server.route("GET /api/me", 200, ME)
+        server.connects()
     }
 
     @After

@@ -4,6 +4,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,7 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -50,6 +52,7 @@ import io.github.quaint666.gom.core.chats.preview
 import io.github.quaint666.gom.shared.Colours
 import io.github.quaint666.gom.shared.Tone
 import java.time.ZoneId
+import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -103,22 +106,32 @@ fun Avatar(name: String, id: String?, pictures: Pictures, size: Dp, square: Bool
     }
 }
 
-/** A tap opens the conversation; a finger held on it, or a right click, opens its menu (MSG-59). TalkBack offers both. */
+/** How far a finger may move and still be holding (CON-5). */
+private val HOLD_SLOP = 10.dp
+
+/**
+ * A tap opens the conversation; a finger held on it, or a right click, opens its menu (MSG-59). TalkBack offers both. A finger
+ * that goes sideways is neither: going up or down is the list's scrolling, which ends the press itself.
+ */
 @Composable
 private fun Modifier.presses(chat: Conversation, context: RowContext): Modifier {
     val label = LocalWords.current.chat.optionsFor(titleOf(chat))
-    val latest by rememberUpdatedState(chat to context)
+    val menu by rememberUpdatedState { context.menu(chat) }
     return pointerInput(chat.id) {
-        awaitPointerEventScope {
-            while (true) {
-                val event = awaitPointerEvent()
-                if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
-                    event.changes.forEach { it.consume() }
-                    latest.second.menu(latest.first)
-                }
-            }
+        val slop = HOLD_SLOP.toPx()
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            if (currentEvent.buttons.isSecondaryPressed) menu()
+            var sideways = currentEvent.buttons.isSecondaryPressed
+            do {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val moved = event.changes.firstOrNull { it.id == down.id }?.let { it.position - down.position }
+                if (moved != null && moved.getDistance() > slop && abs(moved.x) > abs(moved.y)) sideways = true
+                // Taken before the row's own tap and hold see it, so that neither happens.
+                if (sideways) event.changes.forEach { it.consume() }
+            } while (event.changes.any { it.pressed })
         }
-    }.combinedClickable(role = Role.Button, onLongClickLabel = label, onLongClick = { context.menu(chat) }) { context.open(chat) }
+    }.combinedClickable(role = Role.Button, onLongClickLabel = label, onLongClick = { menu() }) { context.open(chat) }
 }
 
 /** A friend the search found who has no conversation with you yet: a tap makes it and opens it. */

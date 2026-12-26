@@ -6,6 +6,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
@@ -33,6 +34,7 @@ class ChatMenuTest {
         phone.cookies.put("__Host-gom", "s1")
         server.route("GET /api/client", 503)
         server.route("GET /api/me", 200, ME)
+        server.connects()
     }
 
     @After
@@ -43,7 +45,7 @@ class ChatMenuTest {
         val gom = phone.gom()
         screen.setContent { GomScreens(gom, browse = {}, update = {}) }
         screen.await(chats.first().getString(if (chats.first().isNull("title")) "kind" else "title")
-            .let { if (it == "announce") "Announcements" else it })
+            .let { if (it == "announce") "Notice board" else it })
     }
 
     private fun row(name: String) = screen.onNode(hasText(name) and hasClickAction() and !hasSetTextAction())
@@ -74,6 +76,8 @@ class ChatMenuTest {
             up()
         }
         screen.words("Pin conversation").assertDoesNotExist()
+        // Nor was it a tap: the list is still there.
+        screen.onNodeWithContentDescription("Back").assertDoesNotExist()
         hold("Lan")
 
         screen.words("Pin conversation").assertIsDisplayed()
@@ -136,7 +140,7 @@ class ChatMenuTest {
     fun the_announcements_are_named_in_your_language_and_cannot_be_pinned_hidden_or_deleted() {
         open(chat("n", null, "announce"))
 
-        hold("Announcements")
+        hold("Notice board")
 
         screen.words("Mute notifications").assertIsDisplayed()
         for (words in listOf("Pin conversation", "Hide conversation", "Delete conversation", "Block", "Leave group")) {

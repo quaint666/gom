@@ -62,6 +62,20 @@ private const val GEAR = "M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1 -2.8 2.8l
     "a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8 -.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 -.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21" +
     "a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0 -1.5 1z M12 15a3 3 0 1 0 0 -6 3 3 0 0 0 0 6z"
 
+/** How long there has to be no connection before the list says so: a quick reconnect on coming back says nothing (MSG-62). */
+const val OFFLINE_AFTER_MS = 1_000L
+
+/** [on], but only once it has stayed so for [OFFLINE_AFTER_MS]; off at once. */
+@Composable
+internal fun lasting(on: Boolean): Boolean {
+    var lasted by remember { mutableStateOf(false) }
+    LaunchedEffect(on) {
+        if (on) delay(OFFLINE_AFTER_MS)
+        lasted = on
+    }
+    return on && lasted
+}
+
 /** How often the times of the rows are looked at again, and a mute that has run out ends. */
 private const val CLOCK_MS = 30_000L
 
@@ -147,6 +161,7 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
         if (state.ended || state.failure?.code == "app_update_required") ended()
     }
 
+    val offline = lasting(state.offline)
     val chat = open?.let { id -> state.chats?.firstOrNull { it.id == id } }
     val look = LocalLook.current
     Box(Modifier.fillMaxSize().background(look.colour(look.pair.bg))) {
@@ -160,7 +175,7 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
                     BackHandler { settings = false }
                     Account(me, signOut, signedOut)
                 } else {
-                    ListTab(tab, gom, me, list, state, now) { open = it }
+                    ListTab(tab, gom, me, list, state.copy(offline = offline), now) { open = it }
                 }
             }
             Tabs(settings) { settings = it }
