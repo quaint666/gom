@@ -25,10 +25,17 @@ export interface Acts {
 /** The twelve groups of digits, to be laid out in rows of four (the page's `.safety-number`). */
 const digits = (number: string) => number.split(' ').map((group, i) => <Fragment key={i}>{i === 0 ? '' : ' '}<span>{group}</span></Fragment>);
 
+/** Broken keys; the way on is named only where this device is offered it. */
+const stuck = (view: GroupView): string => {
+  const words = groupWords();
+  const why = view.direct ? words.chatKeysStuck : words.keysStuck;
+  return view.again === undefined ? why : `${why} ${words.restartToGoOn}`;
+};
+
 const standing = (view: GroupView, most: number): string | null => {
   const words = groupWords();
   return view.standing === 'unlisted' ? words.youAreWaiting : view.standing === 'devices' ? words.tooManyDevices(most)
-    : view.standing === 'stuck' ? (view.direct ? words.chatKeysStuck : words.keysStuck) : null;
+    : view.standing === 'stuck' ? stuck(view) : null;
 };
 
 /** A changed key of a verified person: its number, and, for one who is not a friend, the way to take it (E2E-59). */

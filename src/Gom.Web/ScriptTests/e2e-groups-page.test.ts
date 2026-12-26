@@ -101,7 +101,7 @@ describe('a group’s keys on the page', () => {
     group.lie = { number: 0, groupInfo: null, steps: [], welcome: null };
     await b.kept.put(`state:${b.identity.deviceId}:${CHAT}`, undefined);
     await b.open();
-    expect(b.bar.textContent).toBe('Khóa của nhóm bị kẹt, nên chưa gửi được.');
+    expect(b.bar.textContent).toBe('Khóa mã hóa của nhóm bị lỗi nên chưa gửi được.');
     expect(b.groups.chats.blocked(CHAT)).toBe(true);
     expect(a.groups.chats.blocked(CHAT)).toBe(false);
   });
@@ -121,11 +121,11 @@ describe('a group’s keys on the page', () => {
     const { group, a, b } = w;
     await spoiled(w);
     await b.open();
-    expect(b.bar.textContent).toBe('Khóa của nhóm bị kẹt, nên chưa gửi được.Tạo lại khóa');
+    expect(b.bar.textContent).toBe('Khóa mã hóa của nhóm bị lỗi nên chưa gửi được. Tạo lại khóa để nhắn tiếp.Tạo lại khóa');
     b.bar.querySelector<HTMLButtonElement>('[data-restart]')!.click();
     await vi.waitFor(() => expect(b.bar.textContent).toContain('Tạo lại khóa cho mọi người? Không hoàn tác được.'));
     b.bar.querySelector<HTMLButtonElement>('[data-restart-no]')!.click();
-    await vi.waitFor(() => expect(b.bar.textContent).toBe('Khóa của nhóm bị kẹt, nên chưa gửi được.Tạo lại khóa'));
+    await vi.waitFor(() => expect(b.bar.textContent).toBe('Khóa mã hóa của nhóm bị lỗi nên chưa gửi được. Tạo lại khóa để nhắn tiếp.Tạo lại khóa'));
     expect(group.steps.filter((s) => s.restart)).toHaveLength(0);
     b.bar.querySelector<HTMLButtonElement>('[data-restart]')!.click();
     await vi.waitFor(() => expect(b.bar.querySelector('[data-restart-yes]')).not.toBeNull());
@@ -176,7 +176,7 @@ describe('a group’s keys on the page', () => {
     server.groupInfo = junk;
 
     expect(await page.seal(CHAT, 'x', { text: 'chưa được' })).toEqual({ ok: false, why: 'refused' });
-    expect(bar.textContent).toBe('Khóa của cuộc trò chuyện bị kẹt, nên chưa gửi được.Tạo lại khóa');
+    expect(bar.textContent).toBe('Khóa mã hóa của cuộc trò chuyện này bị lỗi nên chưa gửi được. Tạo lại khóa để nhắn tiếp.Tạo lại khóa');
     expect(groups.chats.blocked(CHAT)).toBe(true);
     bar.querySelector<HTMLButtonElement>('[data-restart]')!.click();
     await vi.waitFor(() => expect(bar.querySelector('[data-restart-yes]')).not.toBeNull());

@@ -352,7 +352,7 @@ writes there as before until then.
 - **Joining again and starting again** (E2E-89; `chat.ts`, `group.ts`, `restart.ts`). A device that cannot apply a step, or meets
   a new start, drops nothing yet: it comes in by the welcome or the group information, judged by what it last held (`inPlaceOf`
   in `rules.ts`): the numbers carry on, and in a group nobody listed before reads more, and nobody is new up to the start. Where
-  that fails the chat says its keys are stuck and offers "Tạo lại khóa". A group's list for the new start is the one the device
+  that fails the chat says its encryption keys are broken and offers "Tạo lại khóa". A group's list for the new start is the one the device
   last held, or, for one that held none, what the group information says where it can be read; with nobody of that list left, any
   member, from the server's members, and is told so. A one-to-one chat's new group carries a list naming nobody, only the number
   it counts on from (E2E-101). A device that held no keys takes a new start as it takes any first group. Not covered: a new
