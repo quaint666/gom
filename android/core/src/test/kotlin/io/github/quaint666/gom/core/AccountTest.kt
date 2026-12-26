@@ -24,9 +24,12 @@ class AccountTest {
 
     private var copiesOf: String? = null
     private var wiped = false
+    private var me: String? = null
     private val copies = object : Copies {
         override fun belongTo(user: String) { copiesOf = user }
         override fun wipe() { wiped = true }
+        override fun keepMe(body: String) { me = body }
+        override fun keptMe() = me
     }
 
     private fun account() = Account(server.http(cookies), cookies, server.kept(folder.root), web, BackupCodes(File(folder.root, "code"), seal), copies)
@@ -107,5 +110,22 @@ class AccountTest {
         account().state()
 
         assertEquals("u2", copiesOf)
+    }
+
+    // Requirement: MSG-62
+    @Test
+    fun who_is_signed_in_is_known_again_without_the_server_but_only_a_member() {
+        cookies.put(SESSION_COOKIE, "s1")
+        server.answer(200, """{"id":"u1","gomId":"minh_tam","displayName":"Minh","standing":"member"}""")
+        account().state()
+        assertEquals("minh_tam", account().keptMe()?.gomId)
+
+        server.answer(200, """{"id":"u1","gomId":"minh_tam","displayName":"Minh","standing":"member","termsNeeded":true}""")
+        account().state()
+        assertNull(account().keptMe())
+
+        cookies.put(SESSION_COOKIE, null)
+        me = """{"id":"u1","gomId":"minh_tam","displayName":"Minh","standing":"member"}"""
+        assertNull(account().keptMe())
     }
 }
