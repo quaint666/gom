@@ -97,9 +97,9 @@ internal class Session(val identity: Identity, private val keys: PhoneKeys,
     fun publish() {
         val public = base64(crypto.hpke.publicKey(encryptionSeed(identity.accountSecret)))
         val certificate = crypto.sign(identity.accountSecret)(encryptionKeyClaim(userId, public))
-        send("PUT", "/api/keys/encryption",
-            JSONObject().put("accountKey", accountKey).put("publicKey", public).put("certificate", base64(certificate)).toString())
-        packages()
+        val body = JSONObject().put("accountKey", accountKey).put("publicKey", public).put("certificate", base64(certificate))
+        // Not taken: the next start publishes both again.
+        if (send("PUT", "/api/keys/encryption", body.toString()).ok) packages()
     }
 
     @Synchronized
@@ -206,7 +206,15 @@ internal class Session(val identity: Identity, private val keys: PhoneKeys,
         for (look in 0 until 2) {
             val person = people[chat]?.firstOrNull { it.id == sender }
             if (person != null && person.devices.any { it.id == device }) {
-                return signerOf(person, device, store.pin(sender), accountKey.takeIf { sender == userId }, crypto.verify)
+                val pin = store.pin(sender)
+                val own = accountKey.takeIf { sender == userId }
+                val signer = signerOf(person, device, pin, own, crypto.verify)
+                if (signer != null || person.accountKey == null || person.accountKey == pin?.key || person.accountKey == pin?.waiting) {
+                    return signer
+                }
+                // Their keys were replaced and this device has not caught up (E2E-45): catching up takes the new one, or has it wait.
+                sync(chat)
+                return signerOf(person, device, store.pin(sender), own, crypto.verify)
             }
             if (look == 0) server.read(chat, NO_STEPS)
         }
