@@ -1,13 +1,15 @@
 package io.github.quaint666.gom.core.screens
 
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
-import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.test.platform.app.InstrumentationRegistry
 import org.json.JSONArray
 import org.json.JSONObject
@@ -165,7 +167,8 @@ class OwnerTest {
         screen.await("1 waiting")
         press("Asking to join")
         screen.await(NOTE)
-        press("Back to Settings")
+        // The way back is an arrow: its words are for TalkBack only.
+        screen.onNode(hasContentDescription("Back to Settings")).performClick()
         press("Contact messages")
         screen.await(LETTER)
 
