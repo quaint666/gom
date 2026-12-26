@@ -103,18 +103,23 @@ private fun Gate() {
 }
 
 /** Gom's mark (`view/icons.tsx`): filled, its three dots holes. */
-private const val LOGO = "M24 18h52a12 12 0 0 1 12 12v32a12 12 0 0 1-12 12H46L30 86V74h-6a12 12 0 0 1-12-12V30a12 12 0 0 1 12-12zM24 47a9 9 0 1 0 18 0a9 9 0 1 0-18 0" +
+internal const val LOGO = "M24 18h52a12 12 0 0 1 12 12v32a12 12 0 0 1-12 12H46L30 86V74h-6a12 12 0 0 1-12-12V30a12 12 0 0 1 12-12zM24 47a9 9 0 1 0 18 0a9 9 0 1 0-18 0" +
     "zM46.5 48a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0-15 0zM65 49a6 6 0 1 0 12 0a6 6 0 1 0-12 0z"
 
 @Composable
-private fun Brand() {
+internal fun Brand(modifier: Modifier = Modifier.fillMaxWidth(), mark: Dp = 34.dp) {
     val look = LocalLook.current
-    val path = remember { PathParser().parsePathString(LOGO).toPath().apply { fillType = PathFillType.EvenOdd } }
-    val tint = look.colour(look.pair.link)
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-        Canvas(Modifier.size(34.dp)) { scale(size.minDimension / 100f, pivot = Offset.Zero) { drawPath(path, tint) } }
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+        Filled(look.colour(look.pair.link), LOGO, box = 100f, size = mark)
         BasicText("Gom", style = style(look.pair.text, 26, FontWeight.Bold))
     }
+}
+
+/** A filled picture of the pages, drawn in a [box]-unit square; what lies inside an inner outline is a hole. */
+@Composable
+internal fun Filled(tint: Color, shape: String, box: Float, size: Dp) {
+    val path = remember(shape) { PathParser().parsePathString(shape).toPath().apply { fillType = PathFillType.EvenOdd } }
+    Canvas(Modifier.size(size)) { scale(this.size.minDimension / box, pivot = Offset.Zero) { drawPath(path, tint) } }
 }
 
 /** An icon of the pages: strokes in a 24-unit square. An arc's two flags are written apart: Compose does not read them run together. */

@@ -35,8 +35,15 @@ class Account(private val http: GomHttp, private val cookies: CookieStore, priva
         kept.palette = me.palette
         // Another person's copies are not this one's to see.
         copies.belongTo(me.id)
+        copies.keepMe(answer.body)
         return State.SignedIn(me)
     }
+
+    /**
+     * Who was signed in when the server last answered, on a phone that still holds a sign-in: a member with nothing left to accept,
+     * whose chats may be shown before it is asked again (MSG-62). Null for anyone else.
+     */
+    fun keptMe(): Me? = if (!signedIn) null else copies.keptMe()?.let(Me::parse)?.takeIf { it.standing == "member" && !it.termsNeeded }
 
     sealed interface SignIn {
         data object Done : SignIn
