@@ -23,6 +23,12 @@ and the same with `gom.staging.`. Then `cd android && ./gradlew assembleStagingD
 
 **The requests** (`net/`) are what the app and the core both ask Gom with. **The native app** is being built beside the released one: `core/` holds the sealed sign-in, the carry-over from the web view, the reading of the server's answers and the screens (the chat list, and a conversation: reading, writing, replies, reactions and the message menu), and `native/` is the app around them, with its own id (`io.github.quaint666.gom.next`), never published. `./gradlew :native:assembleDebug -Pgom.native.baseUrl=https://…` builds it. Its words and colours come from `shared/`, so it needs Node too. `./gradlew :core:lintDebug :core:testDebugUnitTest` checks it on this machine; `./gradlew :core:phoneDebugAndroidTest` runs what needs a phone (Android Keystore, the web view's data, the screen) on an emulator Gradle makes.
 
+**Notifications in the native app.** The code that makes them is `notices/`, shared with the released app. A build gets push only
+when given the four values as `gom.native.firebase.projectId`, `appId`, `apiKey` and `senderId` (in `~/.gradle/gradle.properties`
+or with `-P`, never in the repository), from an Android app registered in the Firebase project under
+`io.github.quaint666.gom.next`; the server needs nothing new, as it sends with the project's service account. Without them
+Settings says the phone cannot receive notifications. Not yet tried on a phone.
+
 **The native app's Settings** (`core/`, `screens/Settings*.kt`) is a list of parts, each a screen of its own. What is kept on the server is asked for each time Settings comes to the front; light or dark, pure black and the depth of dark are kept on the phone. The chat backgrounds are the pages' own files (`wwwroot/patterns`), turned into Kotlin paths by the build. Signing out, deleting the account and a session the person ended go through one place (`Account.kt`) that removes what the phone holds of them; a later part that keeps more (notifications, shortcuts) removes it there.
 
 **The shared Kotlin** (`shared/`, not used by the released app yet) is written by the build from the web's sources, which needs Node and `npm ci` in `src/Gom.Web/`. `./gradlew :shared:testDebugUnitTest` writes it, compiles it and compares its words with what the TypeScript gives.

@@ -1,32 +1,32 @@
 package io.github.quaint666.gom
 
 import android.app.Application
-import android.app.NotificationChannel
-import android.app.NotificationManager
+import android.content.Context
+import android.content.Intent
 import android.os.Build
-import com.google.firebase.FirebaseApp
-import com.google.firebase.FirebaseOptions
+import androidx.core.net.toUri
 import io.github.quaint666.gom.calls.CallService
 import io.github.quaint666.gom.core.GomHttp
 import java.io.File
 
-/** Starts what the whole app shares: the server's origin rule, Firebase (when this build has its settings) and the channels. */
+/** Starts what the whole app shares: the server's origin rule, the notifications, their channels and Firebase. */
 class GomApp : Application() {
     override fun onCreate() {
         super.onCreate()
         shares = Shares(File(cacheDir, "shares"), session = { sessionOf(http.headers()["Cookie"]) })   // empties what a process that was stopped left
+        Notices.host = object : NoticeHost {
+            override fun get(path: String) = Requests.get(path)
+            override fun post(path: String, json: String) = Requests.post(path, json)
+            override fun open(context: Context, path: String) = Intent(context, MainActivity::class.java)
+                .setAction(Intent.ACTION_VIEW).setData(origins.page(path).toUri())
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            override val receiver = NoticeReceiver::class.java
+            override fun colour(context: Context) = context.getColor(R.color.gom)
+        }
         Notices.channels(this)
         CallService.channels(this)
-        if (push) {
-            // Started here rather than from google-services.json, so the values stay out of the repository (docs/android.md).
-            val options = FirebaseOptions.Builder()
-                .setProjectId(BuildConfig.FIREBASE_PROJECT_ID)
-                .setApplicationId(BuildConfig.FIREBASE_APP_ID)
-                .setApiKey(BuildConfig.FIREBASE_API_KEY)
-                .setGcmSenderId(BuildConfig.FIREBASE_SENDER_ID)
-                .build()
-            if (FirebaseApp.getApps(this).isEmpty()) FirebaseApp.initializeApp(this, options)
-        }
+        Registration.start(this, BuildConfig.FIREBASE_PROJECT_ID, BuildConfig.FIREBASE_APP_ID, BuildConfig.FIREBASE_API_KEY,
+            BuildConfig.FIREBASE_SENDER_ID)
     }
 
     companion object {
@@ -49,13 +49,4 @@ class GomApp : Application() {
         val push: Boolean = listOf(BuildConfig.FIREBASE_PROJECT_ID, BuildConfig.FIREBASE_APP_ID, BuildConfig.FIREBASE_API_KEY,
             BuildConfig.FIREBASE_SENDER_ID).all { it.isNotEmpty() }
     }
-}
-
-/** The two kinds of notification, each its own channel so a person can tune them apart in Android's settings. */
-internal fun Notices.channels(app: Application) {
-    val manager = app.getSystemService(NotificationManager::class.java)
-    manager.createNotificationChannel(
-        NotificationChannel(MESSAGES, app.getString(R.string.channel_messages), NotificationManager.IMPORTANCE_HIGH))
-    manager.createNotificationChannel(
-        NotificationChannel(OWNER, app.getString(R.string.channel_owner), NotificationManager.IMPORTANCE_DEFAULT))
 }

@@ -37,17 +37,36 @@ class Outbox(private val me: String, private val name: String, private val store
     private val retries = mutableMapOf<String, AutoCloseable>()
     private val failures = mutableMapOf<String, Int>()
     private var paused = true
-    private var restored = false
 
-    /** Puts back what was waiting when the app last ended (MSG-9). */
+    /**
+     * Puts back what was waiting when the app last ended (MSG-9), and takes what was kept since by another hand: a reply from a
+     * notification (NOT-24).
+     */
     fun restore() {
         val chats = synchronized(this) {
-            if (restored) return
-            restored = true
-            for ((chat, item) in store.outbox()) if (item.has("clientId")) waiting.add(Waiting(chat, item))
-            waiting.map { it.chat }.distinct()
+            val held = waiting.mapTo(mutableSetOf()) { it.clientId }
+            val found = store.outbox().filter { (_, item) -> item.has("clientId") && item.getString("clientId") !in held }
+            for ((chat, item) in found) waiting.add(Waiting(chat, item))
+            found.map { it.first }.distinct()
         }
         chats.forEach(changed)
+    }
+
+    /**
+     * A reply from a notification: kept as any message of yours before it is sent, and tried once, behind what already waits in
+     * [chat] (NOT-24, MSG-7). False when it still waits: it goes when the app is next in front.
+     */
+    fun postOnce(chat: String, body: String): Boolean {
+        restore()
+        val before = synchronized(this) { waiting.mapTo(mutableSetOf()) { it.clientId } }
+        val send = hold(chat, body)
+        val mine = synchronized(this) {
+            paused = false
+            waiting.first { it.clientId !in before }.clientId
+        }
+        send()
+        pause()
+        return synchronized(this) { waiting.none { it.clientId == mine } }
     }
 
     /** What is waiting in [chat], as the thread draws it. */

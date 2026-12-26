@@ -4,6 +4,8 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import androidx.core.content.edit
+import com.google.firebase.FirebaseApp
+import com.google.firebase.FirebaseOptions
 import com.google.firebase.messaging.FirebaseMessaging
 
 /**
@@ -16,6 +18,20 @@ object Registration {
     private const val FID = "fid"
     private const val ASKED = "asked"
     private val main = Handler(Looper.getMainLooper())
+
+    /** Whether this build was given all four Firebase values. */
+    private var configured = false
+
+    /**
+     * Starts Firebase when the build has its values: from the app's settings rather than google-services.json, so the values stay
+     * out of the repository (docs/android.md).
+     */
+    fun start(context: Context, projectId: String, appId: String, apiKey: String, senderId: String) {
+        configured = listOf(projectId, appId, apiKey, senderId).all { it.isNotEmpty() }
+        if (!configured || FirebaseApp.getApps(context).isNotEmpty()) return
+        val options = FirebaseOptions.Builder().setProjectId(projectId).setApplicationId(appId).setApiKey(apiKey).setGcmSenderId(senderId).build()
+        FirebaseApp.initializeApp(context, options)
+    }
 
     /** Waiting for the id that answers the page's "enable". */
     private var waiting: ((String?) -> Unit)? = null
@@ -31,7 +47,7 @@ object Registration {
 
     /** Asks FCM for an id; [done] gets it, or null when FCM refused or is not set up in this build. */
     fun register(context: Context, done: (String?) -> Unit) {
-        if (!GomApp.push) { done(null); return }
+        if (!configured) { done(null); return }
         waiting = done
         // On success FCM calls onRegistered with the current id, even one it gave before, so the answer comes from there.
         FirebaseMessaging.getInstance().register().addOnFailureListener { answer(null) }
@@ -39,11 +55,11 @@ object Registration {
 
     fun unregister(context: Context) {
         prefs(context).edit { remove(FID) }
-        if (GomApp.push) FirebaseMessaging.getInstance().unregister()
+        if (configured) FirebaseMessaging.getInstance().unregister()
     }
 
     /** From FCM, on a worker thread. */
-    internal fun registered(context: Context, id: String) {
+    fun registered(context: Context, id: String) {
         val changed = fid(context) != id
         prefs(context).edit { putString(FID, id) }
         main.post {

@@ -316,7 +316,7 @@ flowchart TB
   Nothing is sent by itself. A share nobody used is deleted after 15 minutes, and one made while signed in is not offered once
   that sign-in has ended (the app compares the session cookie). There is no web equivalent.
 - A message arrives as a data-only FCM push with ids; the app fetches the words with the web view's session
-  (`GET /api/push/notice`) and builds the notification itself (`PushService.kt`, `Notices.kt`).
+  (`GET /api/push/notice`) and builds the notification itself (`PushService.kt`, and `Notices.kt` of `android/notices/`).
 - A ring starts `CallService` as a foreground service registered with Android's call system (`CallsManager`), so the screen can
   come up over the lock screen and the microphone stays on in the background. The app opens its own socket only during a call
   (`CallSocket.kt`) and uses the web view's cookie, so there is no second sign-in (`CallServer.kt`). Since no socket is open while
@@ -380,6 +380,14 @@ the three kinds of link, only of the build's own server, and the activity keeps 
 terms' words and version are the server's (`/api/client`), so an acceptance names the words that were shown (TRM-5). `android/native/` is the app around them, under an id
 of its own (`io.github.quaint666.gom.next`), so it installs beside the released app; it is never published, and at the release the
 screens take the released app's id and signing key.
+
+**Notifications** (`android/notices/`, a module both apps are built on, needing no Node). `Notices` makes the notification from
+a push, `NoticeActions` answers its buttons and `Registration` holds the FCM address; each app gives them a `NoticeHost` (its
+requests, what a tap starts, the icon's colour) and its own reply. In the released app a failed reply stays in the notification.
+The native app (`native/`) keeps a reply with the unsent messages first, so it goes when the app is next in front (NOT-24), and
+offers Reply only at the level "words" for a chat whose words are not hidden (NOT-25), which it asks the chat list for. A tap
+opens the activity with the path the server named. The screens reach the phone through `PhoneNotices` (`android/core/src/main/kotlin/io/github/quaint666/gom/core/notify/`), so the
+core knows nothing of Firebase; Settings' part is `NotificationsSettings.kt`. It takes no calls yet: a ring is ignored.
 
 **The phone's copies** (`LocalCopies`, SQLite in the folder that is never backed up). Messages are kept as the server holds
 them, by the events of each chat, with the number of the last one taken; an encrypted message stays encrypted, and there is no way

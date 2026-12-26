@@ -36,10 +36,11 @@ private data class Shown(val state: Account.State, val backupCode: String? = nul
 
 /**
  * The native app, from the first screen: the doors (sign-in, joining, a link's screen) and a member's chats. [link] is the Gom link the app was opened with, until [linkDone]; [browse] opens an address outside the app, [update]
- * the app's page where a new release is.
+ * the app's page where a new release is. [tapped] is the path of the notification the app was opened by, until [tappedDone].
  */
 @Composable
-fun GomScreens(gom: Gom, browse: (Uri) -> Unit, update: () -> Unit, link: DoorLink? = null, linkDone: () -> Unit = {}) {
+fun GomScreens(gom: Gom, browse: (Uri) -> Unit, update: () -> Unit, link: DoorLink? = null, linkDone: () -> Unit = {},
+    tapped: String? = null, tappedDone: () -> Unit = {}) {
     val appearance = remember(gom) { Appearance(gom.kept) }
     var tooOld by remember { mutableStateOf(gom.http.tooOld) }
     /** How often a backup code has been said saved. */
@@ -74,6 +75,7 @@ fun GomScreens(gom: Gom, browse: (Uri) -> Unit, update: () -> Unit, link: DoorLi
     }
 
     fun signedOut() {
+        tappedDone()
         welcome = null
         shown = Shown(Account.State.SignedOut)
     }
@@ -195,7 +197,7 @@ fun GomScreens(gom: Gom, browse: (Uri) -> Unit, update: () -> Unit, link: DoorLi
                         BackHandler(onBack = ::closeLink)
                         kept.SaveableStateProvider(link.toString()) { AddScreen(gom, link.gomId, leave = ::closeLink) }
                     } else {
-                        ChatsHome(gom, state.me, gom.account::signOut, ::signedOut) { scope.launch { check() } }
+                        ChatsHome(gom, state.me, gom.account::signOut, ::signedOut, { scope.launch { check() } }, tapped, tappedDone)
                     }
                 }
             }

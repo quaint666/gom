@@ -18,28 +18,38 @@ class MainActivity : ComponentActivity() {
     /** The Gom link whose screen is still to be seen, as it was opened. */
     private var link by mutableStateOf<String?>(null)
 
+    /** The path the tapped notification names, until the screens have opened it. */
+    private var tapped by mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val gom = (application as NativeApp).gom
         // A screen redrawn after the app was ended finds the link it still had, not one already dealt with.
-        link = if (savedInstanceState == null) intent?.dataString else savedInstanceState.getString(LINK)
+        // Opened again from the recent apps, an old tap is not followed once more.
+        val fresh = savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0
+        tapped = if (fresh) intent.getStringExtra(TAPPED) else savedInstanceState?.getString(TAPPED)
+        link = if (savedInstanceState == null) intent?.dataString?.takeIf { intent.getStringExtra(TAPPED) == null }
+            else savedInstanceState.getString(LINK)
         setContent {
             GomScreens(
                 gom, browse = ::browse, update = { start(playStore(packageName.removeSuffix(".next"))) },
                 link = link?.let { DoorLink.of(gom.origin, it) }, linkDone = { link = null },
+                tapped = tapped, tappedDone = { tapped = null },
             )
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        intent.dataString?.let { link = it }
+        val path = intent.getStringExtra(TAPPED)
+        if (path != null) tapped = path else intent.dataString?.let { link = it }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString(LINK, link)
+        outState.putString(TAPPED, tapped)
     }
 
     private fun browse(address: Uri) {
