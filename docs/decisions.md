@@ -629,3 +629,4 @@ One line each: the decision, then the reason.
 - 2026-12-26: the report sheet's words moved from the legal pages' words to `Scripts/strings/`, so that the Android app's are generated from the same source.
 - 2026-12-26: calls are one module (`android/calls/`), moved out of the released app; both apps are built on it. The native screens ask it through an interface in the core, and place a call through the call's own screen, which asks for the microphone. Its words stay Android resources, so they follow the phone's language.
 - 2026-12-26: in the native app a group's card and its information panel are one screen, opened from the conversation's header; its dialogs are sheets.
+- 2026-12-26: so that the update keeps notifications and what points into the app, the native app takes over the web view's sign-in from a push and from the update itself, not only at the first opening, and answers to the released app's names for the main screen and the notification receiver.

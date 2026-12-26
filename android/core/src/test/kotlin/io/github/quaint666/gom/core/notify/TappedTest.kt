@@ -20,6 +20,35 @@ class TappedTest {
         assertEquals(null, tappedChat("/c/../settings"))
     }
 
+    // Requirement: PLT-55
+    @Test
+    fun a_notification_posted_before_the_update_still_opens_what_it_names() {
+        val gom = "https://gom.example"
+        assertEquals("/c/$chat", tappedPath(gom, null, "$gom/c/$chat"))
+        assertEquals("/friends", tappedPath(gom, null, "$gom/friends"))
+        assertEquals("/", tappedPath(gom, null, gom))
+        // The native app's own notification brings the path with it.
+        assertEquals("/c/$chat", tappedPath(gom, "/c/$chat", "$gom/c/$chat"))
+    }
+
+    // Requirement: PLT-55
+    @Test
+    fun an_invite_link_and_another_sites_address_are_no_tap() {
+        val gom = "https://gom.example"
+        assertEquals(null, tappedPath(gom, null, "$gom/join/#abc"))
+        assertEquals(null, tappedPath(gom, null, "$gom/join/abc"))
+        assertEquals(null, tappedPath(gom, null, "https://elsewhere.example/c/$chat"))
+        assertEquals(null, tappedPath(gom, null, null))
+    }
+
+    // Requirement: PLT-54
+    @Test
+    fun the_level_of_a_phone_that_had_notifications_on_is_the_servers() {
+        assertEquals(PushServer.Device(true, "name"), pushServer(Answer(200, """{"subscribed":true,"level":"name"}""")))
+        assertEquals(null, pushServer(Answer(0, "")))
+        assertEquals(null, pushServer(Answer(200, "<html>")))
+    }
+
     // Requirement: NOT-25
     @Test
     fun reply_is_offered_only_where_the_words_are_shown() {

@@ -1,8 +1,10 @@
 package io.github.quaint666.gom.core.notify
 
 import io.github.quaint666.gom.core.Answer
+import io.github.quaint666.gom.core.DoorLink
 import io.github.quaint666.gom.core.items
 import io.github.quaint666.gom.core.text
+import java.net.URI
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -21,6 +23,17 @@ fun tappedPage(path: String): TappedPage? = when (path) {
     "/settings/requests" -> TappedPage.JOIN_REQUESTS
     "/settings/contact" -> TappedPage.CONTACT_MESSAGES
     else -> null
+}
+
+/**
+ * The path a notification's tap names: [tapped], the native app's own, or for one the web-view app posted before the update, the
+ * path of the [address] it carries (PLT-55). Null for no tap, a link with a screen of its own ([DoorLink]) and another site's.
+ */
+fun tappedPath(origin: String, tapped: String?, address: String?): String? {
+    if (tapped != null || address == null || DoorLink.of(origin, address) != null) return tapped
+    val at = runCatching { URI(address) }.getOrNull() ?: return null
+    val gom = URI(origin)
+    return if (at.scheme == gom.scheme && at.rawAuthority == gom.rawAuthority) at.rawPath.orEmpty().ifEmpty { "/" } else null
 }
 
 /**

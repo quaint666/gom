@@ -11,11 +11,15 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.edit
 import androidx.core.net.toUri
 import io.github.quaint666.gom.NoticeHost
+import io.github.quaint666.gom.NoticeReceiver
 import io.github.quaint666.gom.Notices
 import io.github.quaint666.gom.Registration
 import io.github.quaint666.gom.core.Gom
 import io.github.quaint666.gom.core.notify.PhoneNotices
+import io.github.quaint666.gom.core.notify.PushServer
 import io.github.quaint666.gom.core.notify.mayReply as replyAllowed
+import io.github.quaint666.gom.core.notify.pushServer
+import io.github.quaint666.gom.notices.R
 import io.github.quaint666.gom.shared.Colours
 import io.github.quaint666.gom.shared.Lists
 
@@ -76,9 +80,10 @@ class NativeNotices(private val context: Context, private val gom: () -> Gom) : 
         prefs().edit { clear() }
     }
 
-    override fun get(path: String) = gom().http.get(path)
+    // Also the buttons of a notification posted before the update, which can be the first thing the app does.
+    override fun get(path: String) = gom().also { it.carryOver() }.http.get(path)
 
-    override fun post(path: String, json: String) = gom().http.send("POST", path, json)
+    override fun post(path: String, json: String) = gom().also { it.carryOver() }.http.send("POST", path, json)
 
     override fun open(context: Context, path: String): Intent = Intent(context, MainActivity::class.java)
         .setAction(Intent.ACTION_VIEW).setData((gom().origin + path).toUri()).putExtra(TAPPED, path)
@@ -89,8 +94,13 @@ class NativeNotices(private val context: Context, private val gom: () -> Gom) : 
     override fun colour(context: Context): Int =
         Colours.pairs.getValue(Lists.palettes.first()).btn.colour(isDark = false, pureBlack = false, lift = Lists.LIFT_DEFAULT)
 
-    override fun mayReply(conversation: String): Boolean =
-        replyAllowed(prefs().getString(LEVEL, null) ?: "words", conversation, get("/api/conversations"))
+    override fun mayReply(conversation: String): Boolean {
+        val level = prefs().getString(LEVEL, null) ?: serverLevel() ?: return false
+        return replyAllowed(level, conversation, get("/api/conversations"))
+    }
+
+    /** A phone updated from the web-view app has notifications on and has never been told their level: the server is asked. */
+    private fun serverLevel(): String? = (pushServer(get("/api/push")) as? PushServer.Device)?.level?.also(::level)
 
     private fun prefs() = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 }

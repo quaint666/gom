@@ -19,6 +19,18 @@ sealed interface PushServer {
     data class Device(val on: Boolean, val level: String) : PushServer
 }
 
+/** What the answer of `GET /api/push` says; null when the server did not say. */
+fun pushServer(answer: Answer): PushServer? {
+    if (answer.status == 404) return PushServer.Off
+    if (!answer.ok) return null
+    return try {
+        val said = JSONObject(answer.body)
+        PushServer.Device(said.getBoolean("subscribed"), said.getString("level"))
+    } catch (_: JSONException) {
+        null
+    }
+}
+
 /** What Settings shows of this phone's notifications. */
 sealed interface PushCard {
     /** It cannot get them: words and no switch (NOT-15); [noService]: the phone has no push service (NOT-10). */
@@ -38,17 +50,7 @@ enum class PushStep { READY, ASK, DENIED }
 class PushSetting(private val phone: PhoneNotices, private val timers: Timers, private val ask: (String, String, String?) -> Answer) {
 
     /** Null when the server did not say. Blocks. */
-    fun read(): PushServer? {
-        val answer = ask("GET", "/api/push", null)
-        if (answer.status == 404) return PushServer.Off
-        if (!answer.ok) return null
-        return try {
-            val said = JSONObject(answer.body)
-            PushServer.Device(said.getBoolean("subscribed"), said.getString("level")).also { phone.level(it.level) }
-        } catch (_: JSONException) {
-            null
-        }
-    }
+    fun read(): PushServer? = pushServer(ask("GET", "/api/push", null)).also { if (it is PushServer.Device) phone.level(it.level) }
 
     fun card(server: PushServer): PushCard {
         if (!phone.available || server !is PushServer.Device) return PushCard.Unavailable(noService = false)

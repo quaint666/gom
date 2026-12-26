@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import io.github.quaint666.gom.Registration
 import io.github.quaint666.gom.calls.Readiness
 import io.github.quaint666.gom.core.DoorLink
+import io.github.quaint666.gom.core.notify.tappedPath
 import io.github.quaint666.gom.core.playStore
 import io.github.quaint666.gom.core.screens.GomScreens
 
@@ -30,9 +31,9 @@ class MainActivity : ComponentActivity() {
         // A screen redrawn after the app was ended finds the link it still had, not one already dealt with.
         // Opened again from the recent apps, an old tap is not followed once more.
         val fresh = savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0
-        tapped = if (fresh) intent.getStringExtra(TAPPED) else savedInstanceState?.getString(TAPPED)
-        link = if (savedInstanceState == null) intent?.dataString?.takeIf { intent.getStringExtra(TAPPED) == null }
-            else savedInstanceState.getString(LINK)
+        val named = tappedPath(gom.origin, intent.getStringExtra(TAPPED), intent.dataString)
+        tapped = if (fresh) named else savedInstanceState?.getString(TAPPED)
+        link = if (savedInstanceState == null) intent.dataString?.takeIf { named == null } else savedInstanceState.getString(LINK)
         setContent {
             GomScreens(
                 gom, browse = ::browse, update = { start(playStore(packageName.removeSuffix(".next"))) },
@@ -51,7 +52,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        val path = intent.getStringExtra(TAPPED)
+        val path = tappedPath((application as NativeApp).gom.origin, intent.getStringExtra(TAPPED), intent.dataString)
         if (path != null) tapped = path else intent.dataString?.let { link = it }
     }
 

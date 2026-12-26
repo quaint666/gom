@@ -35,6 +35,13 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
     var notices: PhoneNotices = NoNotices
     /** The phone's calls, likewise. */
     var calls: PhoneCalls = NoCalls
+    /** What the web-view app left on the phone, where there was one. */
+    var upgrade: CarryOver? = null
+
+    /** Takes over the web-view app's sign-in, before anything asks whether this phone is signed in (ACC-35, PLT-54). Blocks. */
+    fun carryOver() {
+        upgrade?.run()
+    }
 
     init {
         // With the rest of what the person had here go their keys (E2E-15).
@@ -59,8 +66,10 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
             val http = GomHttp(origin, release, Build.VERSION.RELEASE, cookies)
             val codes = phoneBackupCodes(context)
             val chats = LocalCopies(context)
-            val account = Account(http, cookies, kept, AndroidWebViewData(context), codes, chats)
+            val web = AndroidWebViewData(context)
+            val account = Account(http, cookies, kept, web, codes, chats)
             val gom = Gom(origin.removeSuffix("/"), http, kept, account, chats, phoneKeys(context))
+            gom.upgrade = CarryOver(gom.origin, web, cookies, http, kept)
             val app = context.applicationContext
             gom.tray.kick = { scheduleUploads(app) }
             gom.stickers.bundled = { code -> app.assets.open("stickers/$code.webp") }

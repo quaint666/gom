@@ -1,16 +1,14 @@
-package io.github.quaint666.gom.nativeapp
+package io.github.quaint666.gom
 
 import android.content.Context
-import io.github.quaint666.gom.Expiry
-import io.github.quaint666.gom.NoticeActions
-import io.github.quaint666.gom.Notices
-import io.github.quaint666.gom.afterFailedReply
 import io.github.quaint666.gom.core.Gom
 import io.github.quaint666.gom.core.chats.Conversation
 import io.github.quaint666.gom.core.e2e.ReadableWords
 import io.github.quaint666.gom.core.live.Timers
 import io.github.quaint666.gom.core.thread.Outbox
 import io.github.quaint666.gom.core.wordsFor
+import io.github.quaint666.gom.nativeapp.NativeApp
+import io.github.quaint666.gom.notices.R
 import org.json.JSONArray
 import org.json.JSONException
 
@@ -34,9 +32,17 @@ private fun keptRow(gom: Gom, chat: String): Conversation? {
 class NoticeReceiver : NoticeActions() {
     override fun reply(context: Context, conversation: String, seq: Long, words: String) {
         val gom = (context.applicationContext as NativeApp).gom
+        gom.carryOver()
+        // Right after an update nothing has said whose the phone's copies are: asked now, as what waits with no owner is dropped.
+        if (gom.account.keptMe() == null) gom.account.state()
         // Signed out since the notification went up: nobody's reply to send.
         if (!gom.account.signedIn) {
             Notices.clear(context, conversation)
+            return
+        }
+        if (gom.account.keptMe() == null) {
+            val failed = context.getString(R.string.reply_failed)
+            afterFailedReply(words, failed, { Notices.addOwnLine(context, conversation, it) }) { Notices.restore(context, conversation) }
             return
         }
         var lifetime: Long? = null

@@ -45,7 +45,8 @@ fun GomScreens(gom: Gom, browse: (Uri) -> Unit, update: () -> Unit, link: DoorLi
     var tooOld by remember { mutableStateOf(gom.http.tooOld) }
     /** How often a backup code has been said saved. */
     var saves by remember { mutableIntStateOf(0) }
-    var shown by remember { mutableStateOf(if (gom.account.signedIn) null else Shown(Account.State.SignedOut)) }
+    // After an update from the web-view app the sign-in is still in its web view: nothing is shown until it has been looked for.
+    var shown by remember { mutableStateOf(if (gom.account.signedIn || gom.upgrade?.done == false) null else Shown(Account.State.SignedOut)) }
     var page by rememberSaveable { mutableStateOf<String?>(null) }
     var joining by rememberSaveable { mutableStateOf(false) }
     // The group of the welcome screen still to be seen, empty for none named; null when there is no welcome to show.
@@ -63,6 +64,7 @@ fun GomScreens(gom: Gom, browse: (Uri) -> Unit, update: () -> Unit, link: DoorLi
         }
         val before = saves
         var asked = withContext(Dispatchers.IO) {
+            gom.carryOver()
             val state = gom.account.state()
             Shown(state, (state as? Account.State.SignedIn)?.let { gom.account.backupCode(it.me.id) })
         }
