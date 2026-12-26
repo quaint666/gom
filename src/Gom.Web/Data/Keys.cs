@@ -58,6 +58,23 @@ public class KeyHandover
 }
 
 /// <summary>
+/// The same in a group, one for each device that handed it (E2E-86): a member who hands a wrong key does not take the place of
+/// another's right one. The receiver tries each.
+/// </summary>
+public class GroupHandover
+{
+    public Guid UserId { get; set; }
+    /// <summary>The <see cref="AccountKey.Generation"/> it was sealed for.</summary>
+    public int Generation { get; set; }
+    public Guid ConversationId { get; set; }
+    public int Number { get; set; }
+    /// <summary>The device that sealed and signed it.</summary>
+    public Guid DeviceId { get; set; }
+    public byte[] Sealed { get; set; } = [];
+    public byte[] Signature { get; set; } = [];
+}
+
+/// <summary>
 /// What a person's devices keep about one other person's account key, sealed under their backup key (E2E-60). The newest replaces
 /// the one before: the devices merge, so an older row does no harm.
 /// </summary>
@@ -91,7 +108,7 @@ public class ChatKeys
     public bool Renew { get; set; }
 }
 
-/// <summary>One step of a chat's keys. The first makes the group and carries no commit.</summary>
+/// <summary>One step of a chat's keys. The first makes the group and carries no commit; nor does one that starts them again.</summary>
 public class KeyStep
 {
     public Guid ConversationId { get; set; }
@@ -101,6 +118,8 @@ public class KeyStep
     public byte[]? Welcome { get; set; }
     /// <summary>The devices it adds that way.</summary>
     public Guid[] Added { get; set; } = [];
+    /// <summary>A new group of its maker's device alone, in place of one that is stuck (E2E-89).</summary>
+    public bool Restart { get; set; }
     public Guid DeviceId { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
 }

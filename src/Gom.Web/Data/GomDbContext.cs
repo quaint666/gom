@@ -13,6 +13,7 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
     public DbSet<RetiredAccountKey> RetiredAccountKeys => Set<RetiredAccountKey>();
     public DbSet<ContentKey> ContentKeys => Set<ContentKey>();
     public DbSet<KeyHandover> KeyHandovers => Set<KeyHandover>();
+    public DbSet<GroupHandover> GroupHandovers => Set<GroupHandover>();
     public DbSet<KeptPin> KeptPins => Set<KeptPin>();
     public DbSet<ChatKeys> ChatKeys => Set<ChatKeys>();
     public DbSet<KeyStep> KeySteps => Set<KeyStep>();
@@ -116,6 +117,15 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
             e.HasOne<Conversation>().WithMany().HasForeignKey(x => x.ConversationId).OnDelete(DeleteBehavior.Cascade);
         });
 
+        b.Entity<GroupHandover>(e =>
+        {
+            e.ToTable("group_handovers", t => t.HasCheckConstraint("ck_group_handovers_sizes", "length(sealed) = 80 AND length(signature) = 64 AND number > 0"));
+            e.HasKey(x => new { x.UserId, x.Generation, x.ConversationId, x.Number, x.DeviceId });
+            e.HasIndex(x => x.ConversationId);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Conversation>().WithMany().HasForeignKey(x => x.ConversationId).OnDelete(DeleteBehavior.Cascade);
+        });
+
         b.Entity<KeptPin>(e =>
         {
             e.ToTable("kept_pins", t => t.HasCheckConstraint("ck_kept_pins_sizes", "length(sealed) BETWEEN 29 AND 4096"));
@@ -136,9 +146,10 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
 
         b.Entity<KeyStep>(e =>
         {
-            e.ToTable("key_steps", t => t.HasCheckConstraint("ck_key_steps_commit", "number > 0 AND (number = 1) = (commit IS NULL)"));
+            e.ToTable("key_steps", t => t.HasCheckConstraint("ck_key_steps_commit", "number > 0 AND (number = 1 OR restart) = (commit IS NULL)"));
             e.HasKey(x => new { x.ConversationId, x.Number });
             e.Property(x => x.Added).HasDefaultValueSql("'{}'");
+            e.Property(x => x.Restart).HasDefaultValue(false);
             e.HasOne<ChatKeys>().WithMany().HasForeignKey(x => x.ConversationId).OnDelete(DeleteBehavior.Cascade);
         });
 
@@ -375,6 +386,7 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
             // Zero for everyone who was here before each column existed: the database says so, not only the C# default.
             e.Property(x => x.JoinedSeq).HasDefaultValue(0L);
             e.Property(x => x.JoinedKey).HasDefaultValue(0);
+            e.Property(x => x.Listed).HasDefaultValue(false);
             e.Property(x => x.ClearedSeq).HasDefaultValue(0L);
             e.Property(x => x.DeliveredSeq).HasDefaultValue(0L);
             e.Property(x => x.PinOrder).HasDefaultValue(0);

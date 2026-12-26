@@ -626,6 +626,12 @@ namespace Gom.Web.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("last_read_seq");
 
+                    b.Property<bool>("Listed")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("listed");
+
                     b.Property<bool>("MarkedUnread")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -951,6 +957,50 @@ namespace Gom.Web.Migrations
                     b.ToTable("group_bans", (string)null);
                 });
 
+            modelBuilder.Entity("Gom.Web.Data.GroupHandover", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<int>("Generation")
+                        .HasColumnType("integer")
+                        .HasColumnName("generation");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("conversation_id");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer")
+                        .HasColumnName("number");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("device_id");
+
+                    b.Property<byte[]>("Sealed")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("sealed");
+
+                    b.Property<byte[]>("Signature")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("signature");
+
+                    b.HasKey("UserId", "Generation", "ConversationId", "Number", "DeviceId")
+                        .HasName("pk_group_handovers");
+
+                    b.HasIndex("ConversationId")
+                        .HasDatabaseName("ix_group_handovers_conversation_id");
+
+                    b.ToTable("group_handovers", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_group_handovers_sizes", "length(sealed) = 80 AND length(signature) = 64 AND number > 0");
+                        });
+                });
+
             modelBuilder.Entity("Gom.Web.Data.InviteUse", b =>
                 {
                     b.Property<Guid>("LinkId")
@@ -1141,6 +1191,12 @@ namespace Gom.Web.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("device_id");
 
+                    b.Property<bool>("Restart")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("restart");
+
                     b.Property<byte[]>("Welcome")
                         .HasColumnType("bytea")
                         .HasColumnName("welcome");
@@ -1150,7 +1206,7 @@ namespace Gom.Web.Migrations
 
                     b.ToTable("key_steps", null, t =>
                         {
-                            t.HasCheckConstraint("ck_key_steps_commit", "number > 0 AND (number = 1) = (commit IS NULL)");
+                            t.HasCheckConstraint("ck_key_steps_commit", "number > 0 AND (number = 1 OR restart) = (commit IS NULL)");
                         });
                 });
 
@@ -2387,6 +2443,23 @@ namespace Gom.Web.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_group_bans_user_id");
+                });
+
+            modelBuilder.Entity("Gom.Web.Data.GroupHandover", b =>
+                {
+                    b.HasOne("Gom.Web.Data.Conversation", null)
+                        .WithMany()
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_group_handovers_conversation_id");
+
+                    b.HasOne("Gom.Web.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_group_handovers_user_id");
                 });
 
             modelBuilder.Entity("Gom.Web.Data.InviteUse", b =>

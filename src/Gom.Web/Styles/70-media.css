@@ -35,6 +35,11 @@
 .tray-play .i { inline-size: 18px; block-size: 18px; }
 .info-media .vtile { position: relative; background: var(--black); }
 .filecard.removed:hover { background: transparent; }
+/* A sealed picture on its way holds its place, at its own shape, with the words over it. */
+.pic:has(> .opening-words), .pic-open:has(> .opening-words), .vslide:has(> .opening-words) { position: relative; }
+.opening-words { position: absolute; inset: 0; display: grid; place-items: center; padding: 4px; font-size: 13px; color: var(--muted); text-align: center; pointer-events: none; }
+.pics.n1 .pic img.opening, .vimg.opening { aspect-ratio: var(--r, 1); }
+.tray-sealing { position: absolute; inset: 0; display: grid; place-items: center; padding: 4px; font-size: 13px; text-align: center; background: var(--border); }
 /* One picture at its own shape (--w, --r), so it has its place before it loads; without them, auto. */
 .pics.n1 .pic img { max-block-size: var(--pic-h); inline-size: min(var(--w), var(--media-w), calc(var(--pic-h) * var(--r))); max-inline-size: 100%; }
 .filecard { display: flex; align-items: center; gap: 10px; min-inline-size: 200px; padding: 8px 10px; margin-block: 2px; border-radius: 8px; background: color-mix(in srgb, var(--surface) 70%, transparent); color: var(--text); text-decoration: none; }
