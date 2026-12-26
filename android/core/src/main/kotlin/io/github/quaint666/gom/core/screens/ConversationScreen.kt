@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import io.github.quaint666.gom.core.thread.Quote
 import io.github.quaint666.gom.core.thread.MessageActions
 import io.github.quaint666.gom.core.number
@@ -66,6 +67,7 @@ import io.github.quaint666.gom.core.chats.Conversation
 import io.github.quaint666.gom.core.e2e.Readable
 import io.github.quaint666.gom.core.e2e.ReadableWords
 import io.github.quaint666.gom.core.say
+import io.github.quaint666.gom.shared.Lists
 import io.github.quaint666.gom.core.thread.Reporting
 import io.github.quaint666.gom.core.thread.SendState
 import io.github.quaint666.gom.core.thread.ThreadMessage
@@ -117,7 +119,6 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     // The message whose menu is open, the one whose reactions are named, and the one a quote is taking the person to.
     var menu by remember(chat.id) { mutableStateOf<String?>(null) }
     var named by remember(chat.id) { mutableStateOf<String?>(null) }
-    var sought by remember(chat.id) { mutableStateOf<String?>(null) }
     // Starts with what there is to tell about a share just put here.
     var note by remember(chat.id) { mutableStateOf(gom.sharing.takeNote()) }
     val limits = remember(open) { gom.client.kept()?.limits.orEmpty() }
@@ -144,10 +145,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
                 react(message.id, heart)
             }
         },
-        quote = { id ->
-            sought = id
-            if (open.state.messages?.none { it.id == id } == true) scope.launch(Dispatchers.IO) { open.thread.older(to = id) }
-        },
+        quote = { id -> open.sought = id },
         reactors = { named = it.id },
         view = { viewing = it },
         person = person,
@@ -224,10 +222,16 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
             open.thread.restore(reached)
             open.thread.load(chat.lastSeq)
             open.loadReads()
+            open.loadPins()
             if (chat.group) open.loadMembers()
         }
     }
     LaunchedEffect(state.messages) { if (state.messages != null) reached = open.thread.from }
+    // A message asked for that is further back than what is drawn: everything back to it (MSG-29).
+    LaunchedEffect(open.sought, state.fetched) {
+        val id = open.sought ?: return@LaunchedEffect
+        if (open.state.messages?.none { it.id == id } == true) withContext(Dispatchers.IO) { open.thread.older(to = id) }
+    }
     val sealedSeen = state.messages?.any { it.sealed } == true
     LaunchedEffect(chat.id, chat.lastMessage?.sealed, sealedSeen, offline) {
         readable = withContext(Dispatchers.IO) {
@@ -242,50 +246,57 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
         withContext(Dispatchers.IO) { open.thread.reread() }
     }
 
-    Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-        // A press on the messages or the name puts the panel away (MED-24).
-        Box(Modifier.closing(panel)) {
-            Header(chat, gom, back, info, person, call = { gom.calls.call(chat) }.takeIf { gom.calls.offers(chat) })
-        }
-        if (offline) Offline(words.chat.offline, reconnect)
-        val messages = state.messages
-        Column(Modifier.padding(horizontal = 12.dp)) {
-            ErrorBox(state.failure?.takeIf { messages.isNullOrEmpty() }?.let { words.say(it) })
-        }
-        Box(Modifier.weight(1f).fillMaxWidth().closing(panel)) {
-            // Composed once there is something to show, so that a redrawn screen finds the place it was reading (MSG-67).
-            if (messages != null) {
-                val context = RowsContext(me.id, chat.group, ZoneId.systemDefault(), gom.pictures, gom.attachments,
-                    avatarOf = { id -> if (id == chat.peerId) chat.avatar else open.avatars[id] },
-                    tick = tickOf(open, chat, me.id), retry = retry, discard = discard,
-                    why = { words.saySettings(Failure(it), limits) }, asks = asks, files = files, stickers = gom.stickers,
-                    pack = { panel.close(); pack = it },
-                    callBack = { video: Boolean -> gom.calls.call(chat, video) }.takeIf { gom.calls.offers(chat) })
-                val pending = open.pending
-                val rows = remember(messages, pending, words, now / 60_000) {
-                    threadRows(messages, pending, if (chat.announcements) "" else me.id, lastRead, unread, now, context.zone, words)
-                }
-                Messages(rows, context, chat, state.hasOlder, state.loadingOlder, fetched = state.fetched,
-                    sought = sought, found = { sought = null },
-                    older = { scope.launch(Dispatchers.IO) { open.thread.older() } },
-                    read = { upTo -> scope.launch(Dispatchers.IO) { reporting.read(chat.id, maxOf(upTo, chat.lastSeq)) } })
+    // This chat's colours and background, this person's own choice first; else the account's (SET-4, SET-7).
+    val look = chat.palette?.let { lookFor(it) } ?: LocalLook.current
+    val pattern = chat.ownPattern ?: chat.sharedPattern ?: LocalAppearance.current.pattern ?: Lists.patterns.first()
+    CompositionLocalProvider(LocalLook provides look) {
+        Column(Modifier.fillMaxSize().background(look.colour(look.pair.bg)).safeDrawingPadding()) {
+            // A press on the messages or the name puts the panel away (MED-24).
+            Box(Modifier.closing(panel)) {
+                Header(chat, gom, back, info, person, call = { gom.calls.call(chat) }.takeIf { gom.calls.offers(chat) })
             }
+            if (offline) Offline(words.chat.offline, reconnect)
+            PinBar(open.pins, me.id, now) { open.sought = it }
+            val messages = state.messages
+            Column(Modifier.padding(horizontal = 12.dp)) {
+                ErrorBox(state.failure?.takeIf { messages.isNullOrEmpty() }?.let { words.say(it) })
+            }
+            Box(Modifier.weight(1f).fillMaxWidth().background(look.colour(look.pair.wall)).closing(panel)) {
+                PatternDrawing(pattern, look.colour(look.pair.pat), zoom = 1f, Modifier.matchParentSize())
+                // Composed once there is something to show, so that a redrawn screen finds the place it was reading (MSG-67).
+                if (messages != null) {
+                    val context = RowsContext(me.id, chat.group, ZoneId.systemDefault(), gom.pictures, gom.attachments,
+                        avatarOf = { id -> if (id == chat.peerId) chat.avatar else open.avatars[id] },
+                        tick = tickOf(open, chat, me.id), retry = retry, discard = discard,
+                        why = { words.saySettings(Failure(it), limits) }, asks = asks, files = files, stickers = gom.stickers,
+                        pack = { panel.close(); pack = it },
+                        callBack = { video: Boolean -> gom.calls.call(chat, video) }.takeIf { gom.calls.offers(chat) })
+                    val pending = open.pending
+                    val rows = remember(messages, pending, words, now / 60_000) {
+                        threadRows(messages, pending, if (chat.announcements) "" else me.id, lastRead, unread, now, context.zone, words)
+                    }
+                    Messages(rows, context, chat, state.hasOlder, state.loadingOlder, fetched = state.fetched,
+                        sought = open.sought, found = { open.sought = null },
+                        older = { scope.launch(Dispatchers.IO) { open.thread.older() } },
+                        read = { upTo -> scope.launch(Dispatchers.IO) { reporting.read(chat.id, maxOf(upTo, chat.lastSeq)) } })
+                }
+            }
+            note?.let { Toast(it) }
+            val writable = !(state.messages?.any { it.sealed } == true || (chat.announcements && !me.owner) ||
+                (chat.kind == "direct" && chat.peerId == null) || state.gone)
+            when {
+                // Encrypted chats are not written into by this app yet (E2E-38).
+                sealedSeen || readable == Readable.NO -> NoComposer(words.say(Failure("chat_encrypted")))
+                chat.announcements && !me.owner -> NoComposer(words.chat.ownerOnlyPost)
+                chat.kind == "direct" && chat.peerId == null -> NoComposer(words.chat.peerDeletedNote)
+                !state.gone -> Composer(writing, me.id, upLast = { state.messages?.lastOrNull(::editable) }, send = ::submit, attach = attach,
+                    recorder = recorder, smile = panel.smile())
+            }
+            if (writable && panel.open) PickerPanel(gom, me.id, panel, sticker = ::stick, emoji = { emoji ->
+                writing.insert(emoji)
+                gom.recents.usedEmoji(me.id, emoji)
+            }, manage = myStickers)
         }
-        note?.let { Toast(it) }
-        val writable = !(state.messages?.any { it.sealed } == true || (chat.announcements && !me.owner) ||
-            (chat.kind == "direct" && chat.peerId == null) || state.gone)
-        when {
-            // Encrypted chats are not written into by this app yet (E2E-38).
-            sealedSeen || readable == Readable.NO -> NoComposer(words.say(Failure("chat_encrypted")))
-            chat.announcements && !me.owner -> NoComposer(words.chat.ownerOnlyPost)
-            chat.kind == "direct" && chat.peerId == null -> NoComposer(words.chat.peerDeletedNote)
-            !state.gone -> Composer(writing, me.id, upLast = { state.messages?.lastOrNull(::editable) }, send = ::submit, attach = attach,
-                recorder = recorder, smile = panel.smile())
-        }
-        if (writable && panel.open) PickerPanel(gom, me.id, panel, sticker = ::stick, emoji = { emoji ->
-            writing.insert(emoji)
-            gom.recents.usedEmoji(me.id, emoji)
-        }, manage = myStickers)
     }
 
     fun message(id: String?) = state.messages?.firstOrNull { it.id == id && !it.deleted }
@@ -295,7 +306,9 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
             // A message with one picture or file offers to save it (MED-3).
             save = message.state == null && message.attachments.singleOrNull()?.let { it.id != null && !it.removed } == true,
             // Nothing of your own, nor of the announcements; an encrypted one needs a key this app does not hold (RPT-2).
-            report = message.senderId != me.id && !chat.announcements && message.notice == null && !message.sealed)
+            report = message.senderId != me.id && !chat.announcements && message.notice == null && !message.sealed,
+            // In the announcements only the owner pins, as only the owner posts.
+            pinned = open.pins.any { it.id == message.id }.takeIf { message.state == null && message.notice == null && (!chat.announcements || me.owner) })
         MessageMenu(message, me.id, reactions, may, close = { menu = null }, chosen = { choice ->
             menu = null
             when (choice) {
@@ -311,6 +324,8 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
                 Choose.Hide -> ask { actions.hide(message.id) }
                 Choose.Remove -> ask { actions.remove(message.id) }
                 Choose.Report -> report(message)
+                // The server tells everyone; asked for here too, so that it does not wait for that.
+                is Choose.Pin -> ask { actions.pin(message.id, choice.on).also { open.loadPins() } }
             }
         })
     }
@@ -333,7 +348,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
         } else {
             PictureViewer(shown, at, moved = { viewing = it }, gom.attachments,
                 name = { if (it.senderId == me.id) words.common.you else it.senderName },
-                goTo = { viewing = null; sought = it.id }, close = { viewing = null })
+                goTo = { viewing = null; open.sought = it.id }, close = { viewing = null })
         }
     }
 }

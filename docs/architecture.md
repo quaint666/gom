@@ -411,6 +411,12 @@ terms' words and version are the server's (`/api/client`), so an acceptance name
 of its own (`io.github.quaint666.gom.next`), so it installs beside the released app; it is never published, and at the release the
 screens take the released app's id and signing key.
 
+A chat's information (`ChatInfo`) also holds its pins (`PinBar.kt`, under the header too), its lists of pictures and files
+(`ChatMedia.kt`, `thread/Media.kt`; held in memory, asked again when something new is said), its colours and background
+(`LookSheet.kt`, which the thread is drawn in) and a group's report. A picked profile, cover or group picture is placed under
+its window (`Cropping.kt`, the arithmetic in `Crop.kt`, the pages' own) and the part chosen goes in the upload's address, so
+the server cuts the original.
+
 **Notifications** (`android/notices/`, a module both apps are built on, needing no Node). `Notices` makes the notification from
 a push, `NoticeActions` answers its buttons and `Registration` holds the FCM address; each app gives them a `NoticeHost` (its
 requests, what a tap starts, the icon's colour) and its own reply. In the released app a failed reply stays in the notification.

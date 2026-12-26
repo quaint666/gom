@@ -119,31 +119,9 @@ internal fun AppearancePart(data: SettingsData, back: () -> Unit) {
         SectionTitle(words.chat.look)
         Preview(pattern)
         Hint("${paletteName(words, palette)} · ${patternName(words, pattern)}", centred = true)
-        FlowRow(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (code in Lists.palettes) {
-                val name = paletteName(words, code)
-                Box(
-                    Modifier.size(48.dp).clip(CircleShape).border(2.dp, if (code == palette) look.colour(look.pair.text) else Color.Transparent, CircleShape)
-                        .selectable(selected = code == palette, role = Role.RadioButton) {
-                            choose(code, palette, appearance::paint) { data.api.palette(code) }
-                        }.semantics { contentDescription = name }.padding(6.dp),
-                ) { Box(Modifier.fillMaxSize().clip(CircleShape).background(lookFor(code).let { it.colour(it.pair.btn) })) }
-            }
-        }
+        PaletteDots(palette) { code -> code?.let { choose(it, palette, appearance::paint) { data.api.palette(it) } } }
         Hint(words.settings.paletteNote)
-        FlowRow(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (code in Lists.patterns) {
-                val name = patternName(words, code)
-                val shape = RoundedCornerShape(8.dp)
-                Box(
-                    Modifier.size(72.dp).clip(shape).background(look.colour(look.pair.wall))
-                        .border(if (code == pattern) 2.dp else 1.dp, look.colour(if (code == pattern) look.pair.btn else look.pair.border), shape)
-                        .selectable(selected = code == pattern, role = Role.RadioButton) {
-                            choose(code, pattern, appearance::background) { data.api.pattern(code) }
-                        }.semantics { contentDescription = name },
-                ) { PatternDrawing(code, look.colour(look.pair.pat), zoom = 0.6f, Modifier.fillMaxSize()) }
-            }
-        }
+        PatternTiles(pattern) { code -> code?.let { choose(it, pattern, appearance::background) { data.api.pattern(it) } } }
         Hint(words.settings.patternNote)
 
         SectionTitle(words.settings.language)
@@ -154,9 +132,50 @@ internal fun AppearancePart(data: SettingsData, back: () -> Unit) {
     }
 }
 
+/** The colour pairs as dots, [chosen] ringed. With [each], a first dot of that name stands for none chosen (SET-7). */
+@Composable
+internal fun PaletteDots(chosen: String?, each: String? = null, choose: (String?) -> Unit) {
+    val words = LocalWords.current
+    val look = LocalLook.current
+    FlowRow(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val codes: List<String?> = if (each == null) Lists.palettes else listOf<String?>(null) + Lists.palettes
+        for (code in codes) {
+            val name = if (code == null) each.orEmpty() else paletteName(words, code)
+            Box(
+                Modifier.size(48.dp).clip(CircleShape).border(2.dp, if (code == chosen) look.colour(look.pair.text) else Color.Transparent, CircleShape)
+                    .selectable(selected = code == chosen, role = Role.RadioButton) { choose(code) }
+                    .semantics { contentDescription = name }.padding(6.dp),
+            ) {
+                val inside = Modifier.fillMaxSize().clip(CircleShape)
+                if (code == null) Box(inside.border(2.dp, look.colour(look.pair.edge), CircleShape))
+                else Box(inside.background(lookFor(code).let { it.colour(it.pair.btn) }))
+            }
+        }
+    }
+}
+
+/** The backgrounds as tiles. With [each], a first tile of that name stands for none chosen and draws [eachDraws], your own. */
+@Composable
+internal fun PatternTiles(chosen: String?, each: String? = null, eachDraws: String = Lists.patterns.first(), choose: (String?) -> Unit) {
+    val words = LocalWords.current
+    val look = LocalLook.current
+    FlowRow(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val codes: List<String?> = if (each == null) Lists.patterns else listOf<String?>(null) + Lists.patterns
+        for (code in codes) {
+            val name = if (code == null) each.orEmpty() else patternName(words, code)
+            val shape = RoundedCornerShape(8.dp)
+            Box(
+                Modifier.size(72.dp).clip(shape).background(look.colour(look.pair.wall))
+                    .border(if (code == chosen) 2.dp else 1.dp, look.colour(if (code == chosen) look.pair.btn else look.pair.border), shape)
+                    .selectable(selected = code == chosen, role = Role.RadioButton) { choose(code) }.semantics { contentDescription = name },
+            ) { PatternDrawing(code ?: eachDraws, look.colour(look.pair.pat), zoom = 0.6f, Modifier.fillMaxSize()) }
+        }
+    }
+}
+
 /** A short stretch of a conversation in the choice. */
 @Composable
-private fun Preview(pattern: String) {
+internal fun Preview(pattern: String) {
     val words = LocalWords.current
     val look = LocalLook.current
     val shape = RoundedCornerShape(12.dp)

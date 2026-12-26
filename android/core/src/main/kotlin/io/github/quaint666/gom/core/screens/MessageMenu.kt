@@ -40,14 +40,17 @@ sealed interface Choose {
     data object Hide : Choose
     data object Remove : Choose
     data object Report : Choose
+    data class Pin(val on: Boolean) : Choose
 }
 
 /** What this person may do with the message, beside copying it. */
-class May(val answer: Boolean, val edit: Boolean, val remove: Boolean, val save: Boolean = false, val report: Boolean = false)
+class May(val answer: Boolean, val edit: Boolean, val remove: Boolean, val save: Boolean = false, val report: Boolean = false,
+    /** Whether it is pinned now; null where pinning is not offered. */
+    val pinned: Boolean? = null)
 
 private enum class Asks { CHOICES, OWN, HIDE, REMOVE }
 
-/** The menu of one message (MSG-13, 15, 38, 56, 57, 60). [reactions] are the ones the server takes. */
+/** The menu of one message (MSG-13, 14, 15, 38, 56, 57, 60). [reactions] are the ones the server takes. */
 @Composable
 fun MessageMenu(message: ThreadMessage, me: String, reactions: List<String>, may: May, chosen: (Choose) -> Unit, close: () -> Unit) {
     val words = LocalWords.current
@@ -62,6 +65,7 @@ fun MessageMenu(message: ThreadMessage, me: String, reactions: List<String>, may
                 if (may.answer) Choice(said.reply) { chosen(Choose.Reply) }
                 if (message.body.isNotEmpty()) Choice(said.copy) { chosen(Choose.Copy) }
                 if (may.save) Choice(said.save) { chosen(Choose.Save) }
+                may.pinned?.let { pinned -> Choice(if (pinned) said.unpin else said.pin) { chosen(Choose.Pin(!pinned)) } }
                 if (may.edit) Choice(said.edit) { chosen(Choose.Edit) }
                 if (mine) Choice(said.removeMessage, Colours.errText) { asks = Asks.OWN }
                 else Choice(said.deleteForMe, Colours.errText) { asks = Asks.HIDE }

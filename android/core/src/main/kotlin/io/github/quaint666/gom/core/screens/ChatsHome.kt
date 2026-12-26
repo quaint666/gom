@@ -231,6 +231,7 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
             changes++
             // What the others have read and received may have moved while there was no connection.
             thread?.loadReads()
+            thread?.loadPins()
             // A conversation that could not be fetched when it was opened is fetched now.
             thread?.takeIf { it.thread.state.failure != null && !it.thread.state.fetched }?.let { open ->
                 open.thread.load(list.state.chats?.firstOrNull { it.id == open.chat }?.lastSeq ?: 0)
@@ -468,7 +469,9 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
                         MyStickersScreen(gom, editing.ifEmpty { null }, LocalWords.current.common.back, back = { packs = null })
                     }
                 } else if (info) {
-                    ChatInfo(gom, chat, chats.changes, now, ::reload, newGroup = { making = it }, close = { info = false })
+                    ChatInfo(gom, me, chat, shown, chats.changes, now, ::reload, newGroup = { making = it }, report = { title ->
+                        contacts.report = ReportTarget(title, canBlock = false, conversationId = chat.id)
+                    }, close = { info = false })
                 } else places.SaveableStateProvider(chat.id) {
                     ConversationScreen(gom, me, chat, shown, chats.readable, chats.reporting, offline, now,
                         writings.getOrPut(chat.id) { Writing() }, back = { show(null) }, retry = chats::retry, discard = chats::discard,
