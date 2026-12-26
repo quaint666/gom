@@ -30,10 +30,10 @@ class SettingsHarness(val phone: Phone) {
     }
 
     @Composable
-    fun Settings() {
+    fun Settings(start: String? = null) {
         CompositionLocalProvider(LocalAppearance provides appearance, LocalBrowse provides { address: Uri -> opened += address.toString() }) {
             GomLook(appearance.language, appearance.palette, appearance.shade) {
-                SettingsScreen(gom, Me("u1", "minh_tam", "Minh Tâm"), unsent = { 0 }, signOut = { null }, signedOut = { signedOut = true })
+                SettingsScreen(gom, Me("u1", "minh_tam", "Minh Tâm"), unsent = { 0 }, signOut = { null }, signedOut = { signedOut = true }, start = start)
             }
         }
     }
