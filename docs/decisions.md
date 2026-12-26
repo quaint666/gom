@@ -585,3 +585,4 @@ One line each: the decision, then the reason.
 - 2026-12-26 (H): testers get a native build for staging once chat works in it.
 - 2026-12-26 (H): the extra sign-in host (the sign-in gateway setting) is not supported in the native app or in the Linux app's bundled pages.
 - 2026-12-26 (H): passing anything, words as well as files, from an encrypted chat into one that is not warns first and can be cancelled, since the server will read it there.
+- 2026-12-26 (H): a device reading a message's list of files holds it to the format's own ceiling (100 files, 256 MiB each; a picture shown: 60 million pixels, 1,000 frames, 150 million pixels over all frames), not the server's sending limits, so lowering a limit never makes an old file unopenable.

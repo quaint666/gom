@@ -94,7 +94,10 @@
  "reader": {
   "ceiling": {
    "files": 100,
-   "bytes": 268435456
+   "bytes": 268435456,
+   "pixels": 60000000,
+   "frames": 1000,
+   "framePixels": 150000000
   },
   "cases": [
    {

@@ -264,6 +264,16 @@ describe('api: uploading a picture or a file', () => {
     expect(await pending).toEqual({ ok: false, status: 0, error: 'network' });
   });
 
+  it('E2E-73: a sealed upload says only its kind, no name, and its bytes come back as bytes', async () => {
+    const { x, api } = make();
+    void api.uploadSealed('c1', 'image', new Blob(['xx']), () => undefined);
+    expect(x.url).toBe('/api/conversations/c1/attachments?sealed=true&kind=image');
+    const fetch = vi.fn(async (_url: string) => new Response(new Uint8Array([1, 2, 3])));
+    const got = await createApi(fetch as unknown as typeof globalThis.fetch).sealedBytes('a1', true);
+    expect(got).toEqual({ ok: true, data: new Uint8Array([1, 2, 3]) });
+    expect(fetch.mock.calls[0]![0]).toBe('/api/attachments/a1/thumb');
+  });
+
   it('UX-17: gives up on an upload when nothing has moved for a minute, but not while it keeps moving', async () => {
     vi.useFakeTimers();
     try {

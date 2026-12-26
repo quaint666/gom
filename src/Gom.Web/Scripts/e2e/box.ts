@@ -15,10 +15,11 @@ export interface FileRef extends SealedPart {
   w?: number; h?: number; ms?: number; anim?: true; t?: SealedPart;
 }
 /**
- * The format's own ceiling: the most files one list holds, and the most bytes of one file or small version. It is not the server's
- * sending limits, which may be lowered later without making a file already sent unopenable. The Android app holds the same.
+ * The format's own ceiling: the most files one list holds, the most bytes of one file or small version, and the most pixels, frames
+ * and pixels over all frames of a picture a device shows. It is not the server's sending limits, which may be lowered later without
+ * making a file already sent unopenable. The Android app holds the same.
  */
-export const CEILING = { files: 100, bytes: 256 * 1024 * 1024 } as const;
+export const CEILING = { files: 100, bytes: 256 * 1024 * 1024, pixels: 60_000_000, frames: 1000, framePixels: 150_000_000 } as const;
 
 const NONCE = 12;
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

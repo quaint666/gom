@@ -12,7 +12,7 @@ const vectors = JSON.parse(readFileSync('../../tests/vectors/encrypted-files.jso
   blobs: { n: number; plainText?: string; length: number; sealed?: string; sha256: string; last24?: string }[];
   devicePublic: string; messageKey: string; filesKey: string; files: FileRef[];
   messages: { revision: number; text: string; boxNonce: string; box: string; plaintext: string; ciphertext: string; signature: string }[];
-  reader: { ceiling: { files: number; bytes: number }; cases: { says: string; given: unknown; read: FileRef[] | null }[] };
+  reader: { ceiling: typeof CEILING; cases: { says: string; given: unknown; read: FileRef[] | null }[] };
   names: [string, string][];
 };
 const { inputs } = vectors;
@@ -130,7 +130,7 @@ describe('a message’s list of files', () => {
 
   it('E2E-99: holds at most the format’s own number of files, whatever a message may carry today', async () => {
     expect(CEILING).toEqual(vectors.reader.ceiling);
-    expect(CEILING).toEqual({ files: 100, bytes: 268_435_456 });
+    expect(CEILING).toEqual({ files: 100, bytes: 268_435_456, pixels: 60_000_000, frames: 1000, framePixels: 150_000_000 });
     const many = Array.from({ length: 101 }, (_, i) => ({ ...vectors.files[0]!, id: `${String(i).padStart(8, '0')}-0000-4000-8000-000000000000` }));
     // The page's own sending limits are far lower: they are not asked.
     document.body.dataset['limits'] = JSON.stringify({ attachments: 1, imageBytes: 1, videoBytes: 1, fileBytes: 1, posterBytes: 1 });

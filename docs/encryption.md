@@ -285,7 +285,7 @@ and refuses an edit of a message sent readable. A reaction is 44 sealed bytes, w
 person's readable one. Both are refused under old keys as a message is. A report opens with the stored revision. Someone who signed
 a message, a reaction, a key step or a handover leaves their public keys behind, retired, when their account is deleted.
 
-**Sealed files (server built 2026-12-26; no client seals one yet).** An upload says `sealed=true` and its kind, and is streamed to disk:
+**Sealed files (server built 2026-12-26; the page seals pictures).** An upload says `sealed=true` and its kind, and is streamed to disk:
 no name, type, shape or length is kept, and the size may be the kind's limit plus one 16-byte tag for each 64 KiB begun. A sealed
 picture or video takes one sealed small version, stored unread. A sealed message names its sealed uploads, and its sealed words may be
 1,200 bytes longer for each file a message may carry, for the list of their keys, names and shapes. The media list carries the messages
@@ -307,21 +307,29 @@ away. A QR code for the number is not built.
 server's search does, stopping at 30 matches or when the field is closed. The server's search is not asked. A message that cannot be
 opened is found by nothing; nothing opened is kept. Going to a result uses the same jump as before, which reaches 2,000 messages
 back (MSG-29).
-**A sealed file (the formats, 2026-12-26; no screen sends or shows one yet).** A blob is the file in 64 KiB chunks, each AES-256-GCM
+**A sealed file (the formats, 2026-12-26).** A blob is the file in 64 KiB chunks, each AES-256-GCM
 under a key of that blob alone, with no header; the chunk's place and whether it is the last are its nonce, so one cut, moved or
 added fails (`Scripts/e2e/blob.ts`). What opens a message's files travels inside its signed words as a second sealed list, under a
 key made from the content key that the message's own key does not give, so a report opens the words and no file
-(`Scripts/e2e/box.ts`; the reader drops what it does not know, holds each file to the server's limits and cleans its name). A
+(`Scripts/e2e/box.ts`; the reader drops what it does not know and cleans names, and holds each file to the format's own ceiling
+(100 files, 256 MiB each) rather than the server's sending limits, which may be lowered later). A
 message still waiting to be sent keeps its file keys in the browser's outbox, and goes only sealed. Both clients make the same
 bytes: `tests/vectors/encrypted-files.json`.
-**Not built yet:** preparing, showing and saving files in an encrypted chat; opening a message for its notification in the Android app.
+**Pictures (2026-12-26).** In an encrypted chat the plus button offers pictures. The device makes one ready as the server does a
+readable one: a still picture is drawn again on a canvas (turned upright, scaled, WebP or JPEG), a moving one keeps its frames with
+everything else taken out, as the server takes it out (`Scripts/e2e/pictures.ts`, `strip.ts`, `tests/vectors/moving-pictures.json`).
+What is not a picture by its first bytes is not sent. A received one is fetched sealed, checked, opened, and refused if it is over
+60 million pixels, 1,000 frames or 150 million pixels over all frames, then shown from a `blob:` address held in the page's memory only,
+and let go when no message on the page holds it (`Scripts/e2e/files.ts`). The server cannot check any of this.
+**Not built yet:** video, voice and files in an encrypted chat; forwarding a sealed picture; opening a message for its notification
+in the Android app.
 
 ## 8. What changes
 
 - **Server:** tables for account keys, devices, key packages, MLS steps and group information, and wrapped backups; messages gain
   ciphertext, key number, device and signature, with an empty body; link requests are held in memory; answers to new-sign-in notices are kept. Search, previews and push words
   are left to earlier messages only.
-- **Page:** the MLS library, loaded as a separate file, `e2e.js` (the main script is about 191 KB compressed against the build's limit
+- **Page:** the MLS library, loaded as a separate file, `e2e.js` (the main script is about 193 KB compressed against the build's limit
   of 194,000 bytes, `build.mjs` **[verified 2026-12-26, local build]**); keys in IndexedDB; drawing and scanning QR codes (`qr`);
   the camera (the content policy and `Permissions-Policy` already allow Gom's own pages); no `'wasm-unsafe-eval'`, since the library
   chosen is not WebAssembly (section 10); `/privacy` says what the server keeps.
