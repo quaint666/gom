@@ -90,7 +90,7 @@ public partial class DocumentedValuesTests
 
         // The waits before trying again, one list each in the service worker's page, the Linux app and the Android app.
         var worker = Constant(@"STEPS = \[([\d, ]+)\]", "src", "Gom.Web", "wwwroot", "offline.js");
-        var app = Constant(@"STEPS = intArrayOf\(([\d, ]+)\)", "android", "app", "src", "main", "kotlin", "io", "github", "quaint666", "gom", "OfflineRules.kt");
+        var app = Constant(@"STEPS = intArrayOf\(([\d, ]+)\)", "android", "net", "src", "main", "kotlin", "io", "github", "quaint666", "gom", "core", "Retry.kt");
         var desktop = Constant(@"RETRY_STEPS[^=]*= \[([\d_, ]+)\]", "desktop", "src", "recovery.ts").Replace("_000", "", StringComparison.Ordinal);
         Says(architecture, $"after {Waits(worker)} s)");
         Says(Repo.Read("docs", "android.md"), $"after {Waits(app)} seconds");
