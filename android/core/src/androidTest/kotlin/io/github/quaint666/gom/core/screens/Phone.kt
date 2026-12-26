@@ -3,7 +3,6 @@ package io.github.quaint666.gom.core.screens
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -65,9 +64,12 @@ fun SemanticsNodeInteraction.drawn(): String {
 /** What the field with this label holds. */
 fun SemanticsNodeInteraction.holds(): String = fetchSemanticsNode().config[SemanticsProperties.EditableText].text
 
-/** Taps the button or link that reads [words]. */
+/**
+ * Taps the button or link that reads [words]: its click, not a touch at a place, which the keyboard coming up can move from under
+ * the finger.
+ */
 fun ComposeContentTestRule.tap(words: String) {
-    onNode(hasText(words) and hasClickAction() and !hasSetTextAction()).performScrollTo().performClick()
+    onNode(hasText(words) and hasClickAction() and !hasSetTextAction()).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
 }
 
 /** Waits for words to be on screen: the answer comes over a real connection. */
