@@ -342,8 +342,11 @@ A group's calls also take the member list's rules (`rules.rs`, the web's `rules.
 context extension `0xF0A0`, which every key package of the library says it has, and every step, welcome and group information
 is judged by it before it is kept, its own steps too. The caller says whether the chat is a group (`Chat`), so a server cannot
 offer a group without a list; a device joins nothing at a key number it has passed (`floor`). To read a group before joining it,
-a throwaway key joins it and nothing of that is kept, as OpenMLS shows the tree only to one inside. Taking a new start of a
-chat's keys is not built. `tests/vectors/group-keys.json` is the web's and the library's.
+a throwaway key joins it and nothing of that is kept, as OpenMLS shows the tree only to one inside. A device joining by itself
+takes out at most its own person's place, in a one-to-one chat too. Keys taken in place of ones the device held and could not
+follow, joined again or started again (E2E-89), are judged by the list it last held and the new start the server tells of
+(`Before`), as the web's `inPlaceOf` does; the app does not do either yet. `tests/vectors/group-keys.json` is the web's and the
+library's.
 
 **How the app asks Gom** (`android/net/`, a module of its own so that the released app needs no Node). `GomHttp` is the client:
 the server's own `Origin`, the app's release (`Gom-App-Version`, and `?app=` on a socket) and a user agent that names the Android

@@ -74,11 +74,11 @@ class PhoneMls(private val identity: Identity) : ChatMls {
     override fun create(chat: MlsChat): ByteArray = checked { mlsCreate(me(identity), direct(chat), null) }
 
     override fun join(chat: MlsChat, info: ByteArray, floor: Long): MlsJoined = checked {
-        mlsJoin(me(identity), direct(chat), info, floor.toULong()).let { MlsJoined(it.state, it.commit) }
+        mlsJoin(me(identity), direct(chat), info, floor.toULong(), null).let { MlsJoined(it.state, it.commit) }
     }
 
     override fun welcomed(chat: MlsChat, welcome: ByteArray, held: HeldPackage, floor: Long): ByteArray = checked {
-        mlsWelcomed(direct(chat), welcome, Package(held.published, held.secret), floor.toULong())
+        mlsWelcomed(direct(chat), welcome, Package(held.published, held.secret), floor.toULong(), null)
     }
 
     override fun apply(state: ByteArray, chat: MlsChat, commit: ByteArray): ByteArray =
