@@ -48,9 +48,11 @@ class GomHttp(origin: String, private val release: String, private val androidVe
 
     fun get(path: String): Answer = send("GET", path, null)
 
-    /** [path] is a path on Gom, such as `/api/me`; [json] the body, where there is one. */
-    fun send(method: String, path: String, json: String?): Answer {
-        val request = request(path).method(method, json?.toRequestBody(JSON) ?: EMPTY.takeIf { method == "POST" || method == "PUT" }).build()
+    /** [path] is a path on Gom, such as `/api/me`; [json] the body, where there is one; [headers] what this request alone carries. */
+    fun send(method: String, path: String, json: String?, headers: Map<String, String> = emptyMap()): Answer {
+        val built = request(path).method(method, json?.toRequestBody(JSON) ?: EMPTY.takeIf { method == "POST" || method == "PUT" })
+        headers.forEach { (name, value) -> built.header(name, value) }
+        val request = built.build()
         return try {
             execute(request).use { Answer(it.code, it.body.string(), it.header("Retry-After")?.toIntOrNull()) }
         } catch (_: IOException) {

@@ -108,6 +108,8 @@ export const vi = {
     agree: 'Tôi đã đọc và đồng ý Điều khoản sử dụng. Tôi từ đủ 16 tuổi, hoặc được cha mẹ đồng ý.',
     transfer: 'Tôi đồng ý để dữ liệu của tôi được lưu và xử lý ngoài Việt Nam, bởi những dịch vụ Gom dùng (xem chính sách quyền riêng tư).',
     read: 'Đọc Điều khoản sử dụng',
+    /** Said by the Android app when what was accepted is no longer the newest (TRM-5); a page reloads instead. */
+    changed: 'Điều khoản vừa thay đổi. Hãy đọc lại.',
   },
   appUpdate: {
     title: 'Hãy cập nhật Gom',

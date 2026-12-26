@@ -105,6 +105,8 @@ export const en: Strings = {
     agree: 'I have read and agree to the Terms of use. I am 16 or over, or a parent has approved.',
     transfer: 'I agree that my data is stored and processed outside Vietnam, by the services Gom uses (see the privacy policy).',
     read: 'Read the Terms of use',
+    /** Said by the Android app when what was accepted is no longer the newest (TRM-5); a page reloads instead. */
+    changed: 'The terms have changed. Please read them again.',
   },
   appUpdate: {
     title: 'Update Gom',

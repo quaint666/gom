@@ -49,7 +49,7 @@ class Account(private val http: GomHttp, private val cookies: CookieStore, priva
         val signedIn = runCatching { JSONObject(answer.body) }.getOrNull()
         val user = signedIn?.text("id")
         val next = signedIn?.text("backupCode")
-        if (user != null && next != null) codes.keep(user, next)
+        if (user != null && next != null) keepBackupCode(user, next)
         return SignIn.Done
     }
 
@@ -64,6 +64,12 @@ class Account(private val http: GomHttp, private val cookies: CookieStore, priva
     fun signOutResult(): SignOut.Result = SignOut(http, cookies, web).run()
 
     fun backupCode(user: String): String? = codes.of(user)
+
+    /** The code that replaces one just used (ACC-40). */
+    internal fun keepBackupCode(user: String, code: String) = codes.keep(user, code)
+
+    /** Drops the session cookie of an account that is no more. */
+    internal fun dropSession() = cookies.put(SESSION_COOKIE, null)
 
     fun backupCodeSaved() = codes.saved()
 }

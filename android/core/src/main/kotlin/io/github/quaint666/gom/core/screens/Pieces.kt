@@ -164,6 +164,20 @@ fun ErrorBox(text: String?) {
     }
 }
 
+/** A tinted box of words (`.note`), with a heading where it has one. */
+@Composable
+fun Note(text: String, more: String? = null) {
+    val look = LocalLook.current
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(look.colour(look.pair.tint)).padding(horizontal = 14.dp, vertical = 12.dp)
+            .semantics(mergeDescendants = true) {},
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        BasicText(text, style = style(look.pair.tintText, 14, if (more == null) FontWeight.Normal else FontWeight.SemiBold))
+        more?.let { BasicText(it, style = style(look.pair.tintText, 14)) }
+    }
+}
+
 /** A button as the pages draw one (`.btn`): 48 high, the width of the column. [secondary]: outlined, on the surface. */
 @Composable
 fun Button(label: String, secondary: Boolean = false, enabled: Boolean = true, act: () -> Unit) {

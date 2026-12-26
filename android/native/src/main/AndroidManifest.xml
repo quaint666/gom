@@ -25,6 +25,18 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Invite, reset and friend links of this build's server open the app (ACC-38). The server vouches for the released
+                 app's id only, so for this one the person, or `adb shell pm set-app-links`, chooses it. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="${gomHost}" />
+                <data android:pathPrefix="/join/" />
+                <data android:pathPrefix="/reset/" />
+                <data android:pathPrefix="/add/" />
+            </intent-filter>
         </activity>
     </application>
 </manifest>

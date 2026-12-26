@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.quaint666.gom.core.Account
+import io.github.quaint666.gom.core.DoorLink
 import io.github.quaint666.gom.core.Failure
 import io.github.quaint666.gom.core.Gom
 import io.github.quaint666.gom.core.Me
@@ -32,16 +33,20 @@ import kotlinx.coroutines.withContext
 private data class Shown(val state: Account.State, val backupCode: String? = null)
 
 /**
- * The native app, from the first screen: sign-in while signed out (ACC-36), and until the chats are built, who is signed in.
- * [browse] opens an address outside the app, [update] the app's page where a new release is.
+ * The native app, from the first screen: the doors (sign-in, joining, a link's screen) and, until the chats are built, who is
+ * signed in. [link] is the Gom link the app was opened with, until [linkDone]; [browse] opens an address outside the app, [update]
+ * the app's page where a new release is.
  */
 @Composable
-fun GomScreens(gom: Gom, browse: (Uri) -> Unit, update: () -> Unit) {
+fun GomScreens(gom: Gom, browse: (Uri) -> Unit, update: () -> Unit, link: DoorLink? = null, linkDone: () -> Unit = {}) {
     var language by remember { mutableStateOf(gom.kept.language) }
     var palette by remember { mutableStateOf(gom.kept.palette) }
     var tooOld by remember { mutableStateOf(gom.http.tooOld) }
     var shown by remember { mutableStateOf(if (gom.account.signedIn) null else Shown(Account.State.SignedOut)) }
     var page by rememberSaveable { mutableStateOf<String?>(null) }
+    var joining by rememberSaveable { mutableStateOf(false) }
+    // The group of the welcome screen still to be seen, empty for none named; null when there is no welcome to show.
+    var welcome by rememberSaveable { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val kept = rememberSaveableStateHolder()
 
@@ -55,20 +60,32 @@ fun GomScreens(gom: Gom, browse: (Uri) -> Unit, update: () -> Unit) {
         tooOld = gom.http.tooOld
     }
 
+    fun signedOut() {
+        welcome = null
+        shown = Shown(Account.State.SignedOut)
+    }
+
+    /** Asks again who is signed in; someone who was waiting and is now a member is welcomed (INV-11). */
+    suspend fun check() {
+        val waited = (shown?.state as? Account.State.SignedIn)?.me?.standing?.let { it != "member" } == true
+        refresh()
+        if (waited && (shown?.state as? Account.State.SignedIn)?.me?.standing == "member") welcome = ""
+    }
+
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) { gom.client.read() }
         tooOld = gom.http.tooOld
     }
     // On coming back: a session ended meanwhile leads to sign-in (ACC-36).
     LifecycleResumeEffect(Unit) {
-        val asked = scope.launch { refresh() }
+        val asked = scope.launch { check() }
         onPauseOrDispose { asked.cancel() }
     }
 
     GomLook(language, palette) {
         val words = LocalWords.current
         UpdateGate(tooOld, update = {
-            UpdateScreen(words, palette, gom.account::signOutResult, onSignedOut = { shown = Shown(Account.State.SignedOut) }, update)
+            UpdateScreen(words, palette, gom.account::signOutResult, onSignedOut = ::signedOut, update)
         }) {
             val open = page
             if (open != null) {
@@ -76,33 +93,90 @@ fun GomScreens(gom: Gom, browse: (Uri) -> Unit, update: () -> Unit) {
                 return@UpdateGate
             }
             val now = shown ?: return@UpdateGate
-            when (val state = now.state) {
-                Account.State.SignedOut -> kept.SaveableStateProvider("sign-in") {
-                    SignInScreen(
-                        { id, password, code -> gom.account.signIn(id, password, code).also { tooOld = gom.http.tooOld } },
-                        done = {
-                            // Nothing typed stays for the next person who signs out of this phone.
-                            kept.removeState("sign-in")
+            val foot = @Composable {
+                LanguageChoice(LocalLanguage.current) { gom.kept.language = it; language = it }
+                PublicLinks { page = it }
+            }
+            val me = (now.state as? Account.State.SignedIn)?.me
+
+            /** The link's screen has done its work, or the person leaves it. */
+            fun closeLink() {
+                link?.let { kept.removeState(it.toString()) }
+                linkDone()
+            }
+
+            /** In, by an invite or a reset link: nothing of the form stays. */
+            fun entered(group: String?, isNew: Boolean) {
+                closeLink()
+                kept.removeState("sign-in")
+                joining = false
+                if (isNew) welcome = group.orEmpty()
+                shown = null
+                scope.launch { refresh() }
+            }
+
+            // Someone waiting for the owner sees only that, whatever was opened (ACC-18).
+            if (me != null && me.standing != "member") {
+                WaitingScreen(gom, me, check = { check() }, gone = ::signedOut) { page = it }
+            } else if (link is DoorLink.Join) {
+                kept.SaveableStateProvider(link.toString()) {
+                    JoinScreen(gom, link.token, joined = { entered(it, isNew = true) }, signIn = ::closeLink, read = { page = it }, foot = foot)
+                }
+            } else if (link is DoorLink.Reset) {
+                kept.SaveableStateProvider(link.toString()) {
+                    ResetScreen(gom, link.token, saved = { entered(null, isNew = false) }, signIn = ::closeLink, foot = foot)
+                }
+            } else when (val state = now.state) {
+                Account.State.SignedOut -> if (joining) {
+                    kept.SaveableStateProvider("sign-up") {
+                        SignUpScreen(gom, sent = {
+                            joining = false
+                            kept.removeState("sign-up")
                             scope.launch { refresh() }
-                        },
-                    ) {
-                        LanguageChoice(LocalLanguage.current) { gom.kept.language = it; language = it }
-                        PublicLinks { page = it }
+                        }, back = { joining = false }, read = { page = it }, foot = foot)
+                    }
+                } else {
+                    kept.SaveableStateProvider("sign-in") {
+                        var open by remember { mutableStateOf(false) }
+                        LaunchedEffect(Unit) { open = withContext(Dispatchers.IO) { gom.doors.signUpOpen() } }
+                        SignInScreen(
+                            { id, password, code -> gom.account.signIn(id, password, code).also { tooOld = gom.http.tooOld } },
+                            done = {
+                                // Nothing typed stays for the next person who signs out of this phone.
+                                kept.removeState("sign-in")
+                                scope.launch { refresh() }
+                            },
+                        ) {
+                            if (open) {
+                                Hint(words.account.noAccount, centred = true)
+                                Button(words.account.askToJoin, secondary = true) { joining = true }
+                            } else {
+                                Hint(words.account.invitedOnly, centred = true)
+                            }
+                            foot()
+                        }
                     }
                 }
                 is Account.State.Unreachable -> Door(centred = true) {
                     ErrorBox(words.say(state.failure))
-                    Button(words.common.retry) { scope.launch { refresh() } }
+                    Button(words.common.retry) { scope.launch { check() } }
                 }
                 is Account.State.SignedIn -> {
                     val code = now.backupCode
+                    val into = welcome
                     if (code != null) {
                         BackupCodeScreen(code) {
                             gom.account.backupCodeSaved()
                             shown = now.copy(backupCode = null)
                         }
+                    } else if (state.me.termsNeeded) {
+                        TermsScreen(gom, accepted = { scope.launch { refresh() } }, gone = ::signedOut) { page = it }
+                    } else if (into != null) {
+                        WelcomeScreen(gom, state.me.displayName, into, help = { page = "help" }) { welcome = null }
+                    } else if (link is DoorLink.Add) {
+                        kept.SaveableStateProvider(link.toString()) { AddScreen(gom, link.gomId, leave = ::closeLink) }
                     } else {
-                        Home(state.me, gom.account::signOut) { shown = Shown(Account.State.SignedOut) }
+                        Home(state.me, gom.account::signOut, ::signedOut)
                     }
                 }
             }

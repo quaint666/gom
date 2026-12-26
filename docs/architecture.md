@@ -356,7 +356,11 @@ it, and until the chat list is built, who is signed in. It asks `Account`, which
 sealed under the cookies' Keystore key until the person says it is saved (ACC-40). What is typed is the screen's saved state,
 which Android holds in memory and never writes to disk (ACC-37), and the activity redraws itself for a turned screen, so a
 request under way goes on. The privacy, terms and help pages are a web view over the screen they were opened from, with no
-bridge and no cookie, which leaves for the browser anything else (ACC-39). `android/native/` is the app around them, under an id
+bridge and no cookie, which leaves for the browser anything else (ACC-39). The other doors are screens of the
+same kind: joining by invite and the welcome after it, asking to join and waiting, the terms gate, a reset link and a friend link.
+`Doors` sends what they send, an invite's or reset link's secret in the `Gom-Link` header as the pages do (INV-14). `DoorLink` reads
+the three kinds of link, only of the build's own server, and the activity keeps the link until its screen is done with (ACC-38). The
+terms' words and version are the server's (`/api/client`), so an acceptance names the words that were shown (TRM-5). `android/native/` is the app around them, under an id
 of its own (`io.github.quaint666.gom.next`), so it installs beside the released app; it is never published, and at the release the
 screens take the released app's id and signing key.
 

@@ -39,6 +39,7 @@ class Server : AutoCloseable {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val name = "${request.method} ${request.url.encodedPath}"
                 arrived += name to request.body?.utf8().orEmpty()
+                heard += request
                 val queue = routes[name] ?: return MockResponse.Builder().code(404).build()
                 return synchronized(queue) { if (queue.size > 1) queue.removeFirst() else queue.first() }
             }
@@ -52,6 +53,12 @@ class Server : AutoCloseable {
     fun forget(request: String) {
         routes.remove(request)
     }
+
+    private val heard = java.util.concurrent.CopyOnWriteArrayList<RecordedRequest>()
+
+    /** The whole address and the [header] of each request sent as "METHOD /path". */
+    fun addresses(request: String, header: String): List<Pair<String, String?>> =
+        heard.filter { "${it.method} ${it.url.encodedPath}" == request }.map { it.url.toString() to it.headers[header] }
 
     /** The bodies sent as "METHOD /path". */
     fun sent(request: String): List<String> = arrived.filter { it.first == request }.map { it.second }

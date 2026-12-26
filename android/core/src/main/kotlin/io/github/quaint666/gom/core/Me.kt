@@ -4,12 +4,17 @@ import org.json.JSONException
 import org.json.JSONObject
 
 /** The person signed in, as `GET /api/me` says: with their language and colour pair, which are the account's (ACC-14, SET-4). */
-data class Me(val id: String, val gomId: String, val displayName: String, val language: String? = null, val palette: String? = null) {
+data class Me(val id: String, val gomId: String, val displayName: String, val language: String? = null, val palette: String? = null,
+    /** "member", or for a request to join "pending" or "refused" (ACC-18). */
+    val standing: String = "member",
+    /** The terms, or their newest words, are still to be accepted (TRM-2). */
+    val termsNeeded: Boolean = false) {
     companion object {
         /** Null when [body] is not that answer. */
         fun parse(body: String): Me? = try {
             val me = JSONObject(body)
-            Me(me.getString("id"), me.getString("gomId"), me.getString("displayName"), me.text("language"), me.text("palette"))
+            Me(me.getString("id"), me.getString("gomId"), me.getString("displayName"), me.text("language"), me.text("palette"),
+                me.text("standing") ?: "member", me.opt("termsNeeded") == true)
         } catch (_: JSONException) {
             null
         }
