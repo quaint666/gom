@@ -335,6 +335,12 @@ library does it itself on every call that takes a group, a welcome or a step, an
 and `chat.ts` (E2E-44 to E2E-46), from the people and pinned keys the caller passes in. Lifetimes of key packages already in a group
 are not judged, as ts-mls does not. The saved state holds private keys; sealing it for the disk is the app's work, not yet built.
 `rust/tests/web-vectors.json` holds what the web's code made, which the library must still read and match.
+A group's calls also take the member list's rules (`rules.rs`, the web's `rules.ts`; `list.rs`, `list.ts`): the list is group
+context extension `0xF0A0`, which every key package of the library says it has, and every step, welcome and group information
+is judged by it before it is kept, its own steps too. The caller says whether the chat is a group (`Chat`), so a server cannot
+offer a group without a list; a device joins nothing at a key number it has passed (`floor`). To read a group before joining it,
+a throwaway key joins it and nothing of that is kept, as OpenMLS shows the tree only to one inside. Taking a new start of a
+chat's keys is not built. `tests/vectors/group-keys.json` is the web's and the library's.
 
 **How the app asks Gom** (`android/net/`, a module of its own so that the released app needs no Node). `GomHttp` is the client:
 the server's own `Origin`, the app's release (`Gom-App-Version`, and `?app=` on a socket) and a user agent that names the Android

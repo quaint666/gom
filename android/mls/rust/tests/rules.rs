@@ -52,12 +52,28 @@ fn person(user: &str, account: u8, live: &[&str]) -> Person {
         account_key: key(account),
         earlier_keys: vec![],
         live_devices: live.iter().map(|d| d.to_string()).collect(),
-        waiting: false,
+        waiting_key: None,
     }
 }
 
 fn people() -> Vec<Person> {
     vec![person("1", AN, &["an-phone", "an-laptop"]), person("2", BINH, &["binh-phone"])]
+}
+
+/// A one-to-one chat as a device knows it.
+fn chat(people: Vec<Person>) -> Chat {
+    Chat {
+        id: CHAT.into(),
+        group: false,
+        people,
+    }
+}
+
+fn elsewhere(people: Vec<Person>) -> Chat {
+    Chat {
+        id: "chat-2".into(),
+        ..chat(people)
+    }
 }
 
 /// The people as a member sees them who was given the forger's key for An's.
@@ -76,10 +92,10 @@ fn info(me: Me, state: &[u8]) -> Vec<u8> {
 
 /// An's group with Bình added to it: each one's state.
 fn two() -> (Vec<u8>, Vec<u8>) {
-    let alone = create(an(), CHAT.into(), people()).unwrap();
+    let alone = create(an(), chat(people()), None).unwrap();
     let package = new_package(binh()).unwrap();
-    let step = step(an(), alone, vec![], vec![package.published.clone()], people()).unwrap();
-    let joined = welcomed(CHAT.into(), step.welcome.unwrap(), package, people()).unwrap();
+    let step = step(an(), alone, chat(people()), vec![], vec![package.published.clone()], None).unwrap();
+    let joined = welcomed(chat(people()), step.welcome.unwrap(), package, 0).unwrap();
     (step.state, joined)
 }
 
@@ -108,32 +124,35 @@ fn both_sides_of_a_step_have_the_same_key() {
     let (a, b) = two();
     assert_eq!(content_key(a.clone()).unwrap(), content_key(b.clone()).unwrap());
     assert_eq!(key_number(b.clone()).unwrap(), 2);
-    assert_eq!(sealing_key(b, people()).unwrap().key, sealing_key(a, people()).unwrap().key);
+    assert_eq!(
+        sealing_key(b, chat(people())).unwrap().key,
+        sealing_key(a, chat(people())).unwrap().key
+    );
 }
 
 // Requirement: E2E-44
 #[test]
 fn a_step_that_brings_an_uncertified_device_is_refused() {
     let (a, _) = two();
-    let commit = join(forged(), CHAT.into(), info(an(), &a), fooled()).unwrap().commit;
-    assert!(refused(apply(a, commit, people())));
+    let commit = join(forged(), chat(fooled()), info(an(), &a), 0).unwrap().commit;
+    assert!(refused(apply(a, chat(people()), commit)));
 }
 
 // Requirement: E2E-44
 #[test]
 fn a_group_holding_an_uncertified_device_is_not_joined() {
     let (a, _) = two();
-    let with_it = join(forged(), CHAT.into(), info(an(), &a), fooled()).unwrap();
-    assert!(refused(join(an_laptop(), CHAT.into(), info(forged(), &with_it.state), people())));
+    let with_it = join(forged(), chat(fooled()), info(an(), &a), 0).unwrap();
+    assert!(refused(join(an_laptop(), chat(people()), info(forged(), &with_it.state), 0)));
 }
 
 // Requirement: E2E-44
 #[test]
 fn a_welcome_to_a_group_holding_an_uncertified_device_is_refused() {
-    let theirs = create(forged(), CHAT.into(), fooled()).unwrap();
+    let theirs = create(forged(), chat(fooled()), None).unwrap();
     let package = new_package(binh()).unwrap();
-    let step = step(forged(), theirs, vec![], vec![package.published.clone()], fooled()).unwrap();
-    assert!(refused(welcomed(CHAT.into(), step.welcome.unwrap(), package, people())));
+    let step = step(forged(), theirs, chat(fooled()), vec![], vec![package.published.clone()], None).unwrap();
+    assert!(refused(welcomed(chat(people()), step.welcome.unwrap(), package, 0)));
 }
 
 // Requirement: E2E-44
@@ -141,13 +160,13 @@ fn a_welcome_to_a_group_holding_an_uncertified_device_is_refused() {
 fn an_uncertified_device_is_not_added() {
     let (a, _) = two();
     let published = new_package(forged()).unwrap().published;
-    assert!(out_of_date(step(an(), a, vec![], vec![published], people())));
+    assert!(out_of_date(step(an(), a, chat(people()), vec![], vec![published], None)));
 }
 
 // Requirement: E2E-44
 #[test]
 fn an_uncertified_device_starts_no_group() {
-    assert!(refused(create(forged(), CHAT.into(), people())));
+    assert!(refused(create(forged(), chat(people()), None)));
 }
 
 // Requirement: E2E-44
@@ -155,7 +174,7 @@ fn an_uncertified_device_starts_no_group() {
 fn a_device_of_someone_outside_the_chat_is_refused() {
     let (a, _) = two();
     let only_binh = vec![person("2", BINH, &["binh-phone"])];
-    assert!(refused(join(binh(), CHAT.into(), info(an(), &a), only_binh)));
+    assert!(refused(join(binh(), chat(only_binh), info(an(), &a), 0)));
 }
 
 // Requirement: E2E-44
@@ -164,28 +183,28 @@ fn an_earlier_key_counts_only_for_a_device_since_removed_or_replaced() {
     let old = || device("1", "an-old", 13, AN_BEFORE);
     let mut before = people();
     before[0] = person("1", AN_BEFORE, &["an-old"]);
-    let theirs = create(old(), CHAT.into(), before).unwrap();
+    let theirs = create(old(), chat(before), None).unwrap();
     let offered = info(old(), &theirs);
     let mut now = people();
     now[0].earlier_keys = vec![key(AN_BEFORE)];
-    assert!(join(binh(), CHAT.into(), offered.clone(), now.clone()).is_ok(), "removed since");
+    assert!(join(binh(), chat(now.clone()), offered.clone(), 0).is_ok(), "removed since");
     now[0].live_devices.push("an-old".into());
-    assert!(refused(join(binh(), CHAT.into(), offered, now)), "still live");
+    assert!(refused(join(binh(), chat(now), offered, 0)), "still live");
 }
 
 // Requirement: E2E-44
 #[test]
 fn a_device_already_in_the_group_may_be_under_an_earlier_key() {
     let (a, b) = two();
-    let commit = step(an(), a, vec![], vec![], people()).unwrap().commit;
+    let commit = step(an(), a, chat(people()), vec![], vec![], None).unwrap().commit;
     // An's account key has been replaced since, and the server still lists the device: it is taken out before anything is sealed.
     let mut now = people();
     now[0] = Person {
         earlier_keys: vec![key(AN)],
         ..person("1", AN_BEFORE, &["an-phone"])
     };
-    let after = apply(b, commit, now.clone()).unwrap();
-    assert!(out_of_date(sealing_key(after.state, now)));
+    let after = apply(b, chat(now.clone()), commit).unwrap();
+    assert!(out_of_date(sealing_key(after.state, chat(now))));
 }
 
 // Requirement: E2E-46
@@ -194,7 +213,7 @@ fn nothing_is_sealed_while_a_removed_device_is_in_the_keys() {
     let (a, _) = two();
     let mut gone = people();
     gone[1].live_devices.clear();
-    assert!(out_of_date(sealing_key(a.clone(), gone.clone())));
+    assert!(out_of_date(sealing_key(a.clone(), chat(gone.clone()))));
     assert_eq!(
         outdated(a.clone(), gone.clone())
             .unwrap()
@@ -203,8 +222,8 @@ fn nothing_is_sealed_while_a_removed_device_is_in_the_keys() {
             .collect::<Vec<_>>(),
         ["binh-phone"]
     );
-    let without = step(an(), a.clone(), vec![index_of(&a, "binh-phone")], vec![], gone.clone()).unwrap();
-    assert!(sealing_key(without.state, gone).is_ok());
+    let without = step(an(), a.clone(), chat(gone.clone()), vec![index_of(&a, "binh-phone")], vec![], None).unwrap();
+    assert!(sealing_key(without.state, chat(gone)).is_ok());
 }
 
 // Requirement: E2E-46
@@ -213,7 +232,7 @@ fn a_step_must_leave_a_removed_device_out() {
     let (a, _) = two();
     let mut gone = people();
     gone[1].live_devices.clear();
-    assert!(out_of_date(step(an(), a, vec![], vec![], gone)));
+    assert!(out_of_date(step(an(), a, chat(gone), vec![], vec![], None)));
 }
 
 // Requirement: E2E-46
@@ -225,7 +244,7 @@ fn nothing_is_sealed_to_a_device_certified_under_an_earlier_key() {
         earlier_keys: vec![key(BINH)],
         ..person("2", AN_BEFORE, &["binh-phone"])
     };
-    assert!(out_of_date(sealing_key(a, now)));
+    assert!(out_of_date(sealing_key(a, chat(now))));
 }
 
 // Requirement: E2E-45
@@ -233,21 +252,21 @@ fn nothing_is_sealed_to_a_device_certified_under_an_earlier_key() {
 fn nothing_is_sent_while_a_changed_key_waits() {
     let (a, _) = two();
     let mut waiting = people();
-    waiting[1].waiting = true;
-    assert!(blocked(create(an(), CHAT.into(), waiting.clone())));
-    assert!(blocked(join(an_laptop(), CHAT.into(), info(an(), &a), waiting.clone())));
-    assert!(blocked(step(an(), a.clone(), vec![], vec![], waiting.clone())));
-    assert!(blocked(sealing_key(a, waiting)));
+    waiting[1].waiting_key = Some(key(MALLORY));
+    assert!(blocked(create(an(), chat(waiting.clone()), None)));
+    assert!(blocked(join(an_laptop(), chat(waiting.clone()), info(an(), &a), 0)));
+    assert!(blocked(step(an(), a.clone(), chat(waiting.clone()), vec![], vec![], None)));
+    assert!(blocked(sealing_key(a, chat(waiting))));
 }
 
-// no requirement: no line says it yet; a server could offer one chat's keys as another's
+// Requirement: E2E-72
 #[test]
 fn another_chats_group_is_refused() {
-    let alone = create(an(), CHAT.into(), people()).unwrap();
-    assert!(refused(join(an_laptop(), "chat-2".into(), info(an(), &alone), people())));
+    let alone = create(an(), chat(people()), None).unwrap();
+    assert!(refused(join(an_laptop(), elsewhere(people()), info(an(), &alone), 0)));
     let package = new_package(binh()).unwrap();
-    let step = step(an(), alone, vec![], vec![package.published.clone()], people()).unwrap();
-    assert!(refused(welcomed("chat-2".into(), step.welcome.unwrap(), package, people())));
+    let step = step(an(), alone, chat(people()), vec![], vec![package.published.clone()], None).unwrap();
+    assert!(refused(welcomed(elsewhere(people()), step.welcome.unwrap(), package, 0)));
 }
 
 // Requirement: E2E-44
@@ -266,7 +285,7 @@ fn a_package_with_a_credential_gom_did_not_write_is_not_added() {
         .build(suite, &provider, &signer, credential)
         .unwrap();
     let published = MlsMessageOut::from(package.key_package().clone()).tls_serialize_detached().unwrap();
-    assert!(out_of_date(step(an(), a, vec![], vec![published], people())));
+    assert!(out_of_date(step(an(), a, chat(people()), vec![], vec![published], None)));
 }
 
 // no requirement: what the app is told when its own device is taken out
@@ -275,11 +294,11 @@ fn a_removed_device_learns_it_and_seals_nothing_more() {
     let (a, b) = two();
     let mut gone = people();
     gone[1].live_devices.clear();
-    let without = step(an(), a.clone(), vec![index_of(&a, "binh-phone")], vec![], gone.clone()).unwrap();
-    let applied = apply(b, without.commit, gone).unwrap();
+    let without = step(an(), a.clone(), chat(gone.clone()), vec![index_of(&a, "binh-phone")], vec![], None).unwrap();
+    let applied = apply(b, chat(gone), without.commit).unwrap();
     assert!(!applied.active);
     assert!(!active(applied.state.clone()).unwrap());
-    assert!(sealing_key(applied.state, people()).is_err());
+    assert!(sealing_key(applied.state, chat(people())).is_err());
 }
 
 // no requirement: a chat's suite is fixed; the server could offer a group under a weaker one
@@ -305,16 +324,16 @@ fn a_group_under_another_suite_is_refused() {
         .unwrap()
         .tls_serialize_detached()
         .unwrap();
-    assert!(join(an_laptop(), CHAT.into(), offered, people()).is_err());
+    assert!(join(an_laptop(), chat(people()), offered, 0).is_err());
 }
 
 // no requirement: the library's own refusal, which the app relies on
 #[test]
 fn a_step_is_not_applied_twice() {
     let (a, b) = two();
-    let commit = step(an(), a, vec![], vec![], people()).unwrap().commit;
-    let once = apply(b, commit.clone(), people()).unwrap();
-    assert!(apply(once.state, commit, people()).is_err());
+    let commit = step(an(), a, chat(people()), vec![], vec![], None).unwrap().commit;
+    let once = apply(b, chat(people()), commit.clone()).unwrap();
+    assert!(apply(once.state, chat(people()), commit).is_err());
 }
 
 // no requirement: the web's lifetime (its E2E-71 is not in main yet); OpenMLS takes no more than 84 days
