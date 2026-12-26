@@ -131,7 +131,7 @@ internal val CHECKS = arrayOf("M2 12.5l4.5 4.5L16 7.5", "M12.5 16.5l.5.5 9.5-9.5
 internal val CLOCK = arrayOf("M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", "M12 7v5l3 2")
 
 /** What a message carried that this app does not show yet, in words. */
-private fun carried(message: ThreadMessage, words: Words): List<String> = buildList {
+internal fun carried(message: ThreadMessage, words: Words): List<String> = buildList {
     message.sticker?.let { add(words.common.stickerNamed(stickerName(it))) }
     for (attached in message.attachments) {
         add(when (attached.kind) {

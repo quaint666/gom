@@ -14,6 +14,9 @@ class MessageActions(private val chat: String, private val send: (String, String
         if (emoji == null) ask("DELETE", message, "/reaction") else ask("PUT", message, "/reaction", JSONObject().put("emoji", emoji))
 
     /** Takes back one of your own for everyone (MSG-10). */
+    /** Pins it for everyone, or takes the pin away (MSG-14). */
+    fun pin(message: String, on: Boolean) = ask(if (on) "PUT" else "DELETE", message, "/pin")
+
     fun recall(message: String) = ask("DELETE", message, "")
 
     /** Deletes it for yourself only (MSG-15). */

@@ -39,6 +39,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import io.github.quaint666.gom.core.Me
 import io.github.quaint666.gom.core.Doors
 import io.github.quaint666.gom.core.Gom
 import io.github.quaint666.gom.core.chats.ChatActions
@@ -64,11 +66,13 @@ private const val FIRST_MEMBERS = 5
 private const val MEMBERS = "members"
 private const val MANAGE = "manage"
 private const val DISAPPEAR = "disappear"
+private const val MEDIA = "media"
 
 /** The dialogs; the ones about a member are followed by ":" and their id. */
 private const val RENAME = "rename"
 private const val ADD = "add"
 private const val MUTE = "mute"
+private const val LOOK = "look"
 private const val LEAVE = "leave"
 private const val END = "end"
 private const val BLOCK = "block"
@@ -78,12 +82,14 @@ private const val HAND_OVER = "handOver"
 
 /**
  * A conversation's information, a screen over it (MSG-58, GRP-21): for a group its members and what each may do to it, for a
- * one-to-one chat the other person. Back goes from an inner view to it, then to the conversation. [news] counts what the server
+ * one-to-one chat the other person; for both the pins, the pictures and files, and its colours. [report] is of the group, by its
+ * name (RPT-1). Back goes from an inner view to it, then to the conversation. [news] counts what the server
  * said changed, so that what is open follows others (GRP-22); [reload] fetches the chat list again (it blocks). A group left,
  * ended or taken away leaves the list, and the caller then closes this.
  */
 @Composable
-fun ChatInfo(gom: Gom, chat: Conversation, news: Int, now: Long, reload: () -> Unit, newGroup: (String) -> Unit, close: () -> Unit) {
+fun ChatInfo(gom: Gom, me: Me, chat: Conversation, shown: OpenThread, news: Int, now: Long, reload: () -> Unit,
+    newGroup: (String) -> Unit, report: (String) -> Unit, close: () -> Unit) {
     val words = LocalWords.current
     val api = remember(gom) { GroupsApi(gom.http) }
     val actions = remember(gom) { ChatActions(gom.http) }
@@ -96,6 +102,15 @@ fun ChatInfo(gom: Gom, chat: Conversation, news: Int, now: Long, reload: () -> U
     var done by remember(chat.id) { mutableIntStateOf(0) }
     var asked by rememberSaveable(chat.id) { mutableStateOf(false) }
     val sending = rememberSending()
+
+    val media = rememberMedia(gom, chat, view == MEDIA)
+    // The pins may not have been asked for yet, where the screen was turned with the information open.
+    LaunchedEffect(shown) { withContext(Dispatchers.IO) { shown.loadPins() } }
+    /** Back in the conversation, at [message]. */
+    fun show(message: String) {
+        shown.sought = message
+        close()
+    }
 
     val role = members?.firstOrNull { it.isMe }?.role ?: chat.role
     val leads = chat.group && role == "leader"
@@ -140,11 +155,15 @@ fun ChatInfo(gom: Gom, chat: Conversation, news: Int, now: Long, reload: () -> U
     BackHandler { if (dialog != null) open(null) else back() }
 
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.safeDrawingPadding()) {
+        var note by remember { mutableStateOf<String?>(null) }
+        // Asked for before the page: what it asks before saving stands in a sheet, drawn over the page.
+        val files = rememberFiles(gom.player, gom.attachments) { note = it }
+        Box(Modifier.zIndex(-1f).safeDrawingPadding()) {
             val title = when (view) {
                 MEMBERS -> words.chat.membersHeading
                 MANAGE -> words.chat.manageGroup
                 DISAPPEAR -> words.chat.disappear
+                MEDIA -> words.chat.mediaRow
                 else -> words.chat.infoTitle
             }
             BackPage(title, ::back) {
@@ -174,6 +193,10 @@ fun ChatInfo(gom: Gom, chat: Conversation, news: Int, now: Long, reload: () -> U
                         }
                         if (leads) Choice(words.group.disband, danger = Colours.errText) { open(END) }
                     }
+                    MEDIA -> {
+                        note?.let { Hint(it) }
+                        MediaLists(media, gom, me.id, files)
+                    }
                     DISAPPEAR -> Disappearing(chat, edits || chat.kind == "direct", limits["disappearChoices"]) { seconds ->
                         change({ api.disappear(chat.id, seconds) })
                     }
@@ -200,18 +223,24 @@ fun ChatInfo(gom: Gom, chat: Conversation, news: Int, now: Long, reload: () -> U
                         }
                         if (chat.isMuted(now)) SettingsRow(words.common.unmute) { change({ answered(actions.unmute(chat.id)) }) }
                         else SettingsRow(words.common.mute) { open(MUTE) }
+                        if (!chat.announcements) SettingsRow(words.chat.look) { open(LOOK) }
+                        PinRows(shown.pins, me.id, now, ::show)
+                        SettingsRow(words.chat.mediaRow) { view = MEDIA }
                         if (!chat.announcements) {
                             SettingsRow(words.chat.disappear, lasts(chat.disappearSeconds)) { view = DISAPPEAR }
                         }
                         if (edits) {
                             SettingsRow(words.chat.manageGroup, waiting.size.takeIf { it > 0 }?.let(words.chat::waitingCount)) { view = MANAGE }
                         }
+                        if (chat.group) Choice(words.common.report) { report(name) }
                         if (chat.group) Choice(words.common.leaveGroup, danger = Colours.errText) { open(LEAVE) }
                         if (chat.kind == "direct" && chat.peerId != null) Choice(words.common.block, danger = Colours.errText) { open(BLOCK) }
                     }
                 }
             }
         }
+
+        MediaViewer(media, gom, me.id, files, ::show)
 
         val which = dialog?.substringBefore(':')
         val member = members?.firstOrNull { it.id == dialog?.substringAfter(':', "") }
@@ -245,6 +274,9 @@ fun ChatInfo(gom: Gom, chat: Conversation, news: Int, now: Long, reload: () -> U
                     asked = pending
                     dialog = null
                 }
+            }
+            which == LOOK && !chat.announcements -> LookSheet(chat, error, sending.busy, { open(null) }) { own, palette, pattern ->
+                change({ answered(actions.look(chat.id, own, palette, pattern)) }, closed)
             }
             which == MUTE -> Sheet(words.common.mute, { open(null) }) {
                 ErrorBox(error)
@@ -369,12 +401,11 @@ private fun GroupPicture(gom: Gom, chat: Conversation, sending: Sending, imageBy
     val context = LocalContext.current.applicationContext
     val api = remember(gom) { SettingsApi(gom.http) }
     val path = "/api/conversations/${chat.id.filter { it.isLetterOrDigit() || it == '-' }}/avatar"
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
-        if (uri != null) {
-            val most = imageBytes.takeIf { it > 0 } ?: MOST_PICTURE_BYTES
-            run { api.setPictureAt(path, context.contentResolver.getType(uri), { context.contentResolver.openInputStream(uri) }, most) }
-        }
+    val cropped = rememberCropping(ratio = 1f) { uri, crop ->
+        val most = imageBytes.takeIf { it > 0 } ?: MOST_PICTURE_BYTES
+        run { api.setPictureAt(path + crop?.query().orEmpty(), context.contentResolver.getType(uri), { context.contentResolver.openInputStream(uri) }, most) }
     }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? -> uri?.let(cropped) }
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
         LinkWords(if (chat.avatar == null) words.settings.choosePicture else words.settings.changePicture) {
             if (!sending.busy) picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))

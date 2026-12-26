@@ -74,12 +74,10 @@ class SettingsApi(private val http: GomHttp) {
     fun about(words: String) = ask("PUT", "/api/me/about", JSONObject().put("about", words))
 
     /**
-     * Sends [picture], the bytes of a picture of [type], as the profile picture or the cover; [most] is the largest one read, so that
-     * a huge file is refused before it is held in memory.
+     * Sends [picture], the bytes of a picture of [type], to [path]: a person's picture or cover, or a group's (GRP-12), with the
+     * part of it to keep where one was chosen; [most] is the largest one read, so that a huge file is refused before it is held in
+     * memory.
      */
-    fun setPicture(kind: PictureKind, type: String?, picture: () -> InputStream?, most: Int) = setPictureAt(kind.path, type, picture, most)
-
-    /** The picture at [path], a person's or a group's (GRP-12). */
     fun setPictureAt(path: String, type: String?, picture: () -> InputStream?, most: Int): Doors.Answered {
         val bytes = try {
             picture()?.use { read(it, most) } ?: return Doors.Answered.Refused(Failure("invalid_image"))

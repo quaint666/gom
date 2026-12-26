@@ -26,6 +26,11 @@ class OpenThread(private val gom: Gom, val chat: String) {
     /** A group's members' pictures, by their id. */
     var avatars by mutableStateOf(emptyMap<String, String>())
         private set
+    /** The pinned messages this person can see, the newest pin first (MSG-14). Not kept on the phone. */
+    var pins by mutableStateOf(emptyList<ThreadMessage>())
+        private set
+    /** The message a tap on a quote, a pin or a picture is taking the person to (MSG-29). */
+    var sought by mutableStateOf<String?>(null)
 
     init {
         thread.listen { state = it }
@@ -46,11 +51,24 @@ class OpenThread(private val gom: Gom, val chat: String) {
         avatars = members.mapNotNull { row -> row.text("id")?.let { id -> row.text("avatar")?.let { id to it } } }.toMap()
     }
 
+    fun loadPins() {
+        val answer = gom.http.get("$path/pins")
+        // As the pages: without an answer the bar stays as it is.
+        if (!answer.ok) return
+        val rows = try { JSONObject(answer.body).optJSONArray("pins")?.items() } catch (_: JSONException) { return }
+        pins = rows.orEmpty().filterIsInstance<JSONObject>().mapNotNull(ThreadMessage::of)
+    }
+
     /** A frame of the socket, after the list has taken it into the phone's copies. */
     fun frame(text: String) {
         val frame = try { JSONObject(text) } catch (_: JSONException) { return }
         if (frame.text("c") != chat) return
         synchronized(this) { reads = reads.take(frame) }
         thread.reread()
+        // Someone pinned or unpinned, or a pinned message was changed, taken back or deleted for this person.
+        val kind = frame.optJSONObject("event")?.text("kind")
+        if (frame.text("t") == "pins" || (pins.isNotEmpty() && (frame.text("t") == "hidden" || kind == "deleted" || kind == "updated"))) {
+            loadPins()
+        }
     }
 }
