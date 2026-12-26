@@ -33,7 +33,7 @@ class OpenThread(private val gom: Gom, val chat: String) {
     fun loadReads() {
         val answer = gom.http.get("$path/reads")
         // Only a nicety: without it your messages keep their one check.
-        if (answer.ok) Reads.parse(answer.body)?.let { reads = it }
+        if (answer.ok) Reads.parse(answer.body)?.let { synchronized(this) { reads = it.keeping(reads) } }
     }
 
     fun loadMembers() {

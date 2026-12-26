@@ -48,4 +48,14 @@ class ReceiptsTest {
 
         assertEquals(true, later.delivered(2, 2))
     }
+
+    // Requirement: MSG-36
+    @Test
+    fun an_answer_that_was_on_its_way_does_not_undo_what_the_socket_said_meanwhile() {
+        val heard = Reads().take(JSONObject("""{"t":"delivered","c":"c","u":"u2","seq":3}"""))
+
+        val answer = Reads.parse("""{"enabled":true,"reads":[],"delivered":[{"userId":"u2","seq":1}]}""")!!
+
+        assertEquals(true, answer.keeping(heard).delivered(3, 1))
+    }
 }

@@ -51,6 +51,15 @@ data class Reads(val read: Map<String, Long> = emptyMap(), val delivered: Map<St
         }
     }
 
+    /**
+     * This answer with what [heard] already knew: a frame that came while it was on its way may be newer than it is, and nothing
+     * here ever goes back.
+     */
+    fun keeping(heard: Reads): Reads {
+        fun Map<String, Long>.with(more: Map<String, Long>) = this + more.filter { (user, seq) -> seq > (get(user) ?: -1) }
+        return copy(read = if (enabled) read.with(heard.read) else read, delivered = delivered.with(heard.delivered))
+    }
+
     /** Whether all [others] have the message numbered [seq]: someone seen reading it has it, whatever their device has said. */
     fun delivered(seq: Long, others: Int): Boolean =
         (read.filterValues { it >= seq }.keys + delivered.filterValues { it >= seq }.keys).size >= others
