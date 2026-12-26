@@ -503,6 +503,8 @@ public class GomDbContext(DbContextOptions<GomDbContext> options) : DbContext(op
             e.Property(x => x.Name).HasMaxLength(Uploads.FileNames.MaxLength);
             e.Property(x => x.Position).HasDefaultValue(0);
             e.Property(x => x.Animated).HasDefaultValue(false);
+            // The default is for the version before, which does not write it (OPS-10).
+            e.Property(x => x.Sealed).HasDefaultValue(false);
             e.Property(x => x.Kind).HasConversion(Named<AttachmentKind>()).HasMaxLength(10);
             e.Property(x => x.ContentType).HasMaxLength(100);
             e.HasIndex(x => x.ConversationId);

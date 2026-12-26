@@ -275,9 +275,15 @@ message is read by a strict reader that drops what it does not know.
 **The server could still** hold back, reorder or delete messages, or show an older edit. Signatures stop it writing or altering them.
 
 **What the server refuses in an encrypted chat (H, 2026-12-24).** A chat is encrypted from the first step of its keys. From then:
-readable words, stickers and every file (until files are encrypted, phase 5), and every edit, of an older readable message too.
+readable words, stickers and every readable file, and every edit, of an older readable message too.
 A send names the key number it was sealed under; it is refused unless that is the newest, the sending device is in the keys and no
 listed device has since been removed or retired (the page then moves the keys on and sends again). Reactions stay readable for now.
+
+**Sealed files (server built 2026-12-26; no client seals one yet).** An upload says `sealed=true` and its kind, and is streamed to disk:
+no name, type, shape or length is kept, and the size may be the kind's limit plus one 16-byte tag for each 64 KiB begun. A sealed
+picture or video takes one sealed small version, stored unread. A sealed message names its sealed uploads, and its sealed words may be
+1,200 bytes longer for each file a message may carry, for the list of their keys, names and shapes. The media list carries the messages
+those files belong to, for a device to open. A sealed upload is never copied: a forward seals it again.
 
 **What the page does (2026-12-25).** `e2e.js`, loaded only with encryption on, stands between the page and the server: the same
 calls and live events, opened on the way in and sealed on the way out, so lists, quotes, pins and forwarding work on words as
