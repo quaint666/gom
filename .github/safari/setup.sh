@@ -16,7 +16,8 @@ else
   url=https://ftp.postgresql.org/pub/source/v$major.0/$source
   (cd "$work" && curl -fsSLO "$url" && curl -fsSLO "$url.sha256" && shasum -a 256 -c "$source.sha256" && tar -xjf "$source")
   (cd "$work/postgresql-$major.0" && ./configure --prefix="$work/pgsql" --without-icu --without-readline >/dev/null \
-    && make -s -j"$(sysctl -n hw.ncpu)" >/dev/null && make -s install >/dev/null)
+    && make -s -j"$(sysctl -n hw.ncpu)" >/dev/null && make -s install >/dev/null \
+    && make -s -C contrib/pg_trgm install >/dev/null && make -s -C contrib/unaccent install >/dev/null)   # the migrations ask for both
   bin=$work/pgsql/bin
 fi
 "$bin/initdb" -D "$work/pg" -U postgres --auth=trust --encoding=UTF8 --locale=C >/dev/null

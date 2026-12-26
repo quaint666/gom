@@ -156,7 +156,17 @@ async function open() {
 const run = (script, ...args) => at('POST', '/execute/sync', { script, args });
 const element = async (css) => Object.values(await until(css, () => at('POST', '/element', { using: 'css selector', value: css })))[0];
 const click = async (css) => at('POST', `/element/${await element(css)}/click`, {});
-const type = async (css, text) => at('POST', `/element/${await element(css)}/value`, { text, value: [...text] });
+/** Typed key by key; where the driver's keys do not arrive, set as a script can, and said in the log. */
+async function type(css, text) {
+  const id = await element(css);
+  await at('POST', `/element/${id}/value`, { text, value: [...text] });
+  if (await run('return document.querySelector(arguments[0]).value === arguments[1]', css, text)) return;
+  console.log(`keys did not arrive in ${css}: its value is set by script`);
+  await run(`const [css, text] = arguments;
+    const field = document.querySelector(css);
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value').set.call(field, text);
+    field.dispatchEvent(new Event('input', { bubbles: true }));`, css, text);
+}
 const seen = (css) => until(css, () => run('return document.querySelector(arguments[0]) !== null', css));
 const words = (text, where = '.thread-pane .txt') => until(`"${text}" on screen`, () => run('return [...document.querySelectorAll(arguments[0])].some((e) => e.textContent.includes(arguments[1]))', where, text));
 async function go(url) {
@@ -183,9 +193,6 @@ async function step(name, needs, body) {
   console.log(`== ${name}`);
   try {
     await body();
-    console.log(await run(`const box = (css) => { const e = document.querySelector(css); if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height), getComputedStyle(e).opacity]; };
-      return JSON.stringify({ window: [innerWidth, innerHeight, scrollX, scrollY], visible: document.visibilityState, app: box('#app'), first: box('#app > *'),
-        animations: document.getAnimations().map((a) => [a.animationName ?? a.transitionProperty ?? '', a.playState, a.currentTime]).slice(0, 8) });`));
     await shot(file);
     results.push({ name, result: 'passed', note: '' });
   } catch (error) {
@@ -216,23 +223,19 @@ async function write(text) {
 }
 /** A picture made in the page and given to the gallery field as a chosen file would be: the system's picker cannot be driven. */
 async function sendPicture(colour) {
-  const made = await run(`const [colour] = arguments;
+  await run(`const [colour] = arguments;
     const canvas = Object.assign(document.createElement('canvas'), { width: 640, height: 480 });
     const draw = canvas.getContext('2d');
     draw.fillStyle = colour; draw.fillRect(0, 0, 640, 480);
     draw.fillStyle = 'white'; draw.fillRect(160, 120, 320, 240);
-    return new Promise((done) => canvas.toBlob(done, 'image/jpeg', 0.9)).then((asked) => {
-      // Not the toBlob answer: a script run by a driver gets nothing from it in Safari.
-      const bytes = Uint8Array.from(atob(canvas.toDataURL('image/jpeg', 0.9).split(',')[1]), (c) => c.charCodeAt(0));
-      const blob = new Blob([bytes], { type: 'image/jpeg' });
+    return new Promise((done) => canvas.toBlob(done, 'image/jpeg', 0.9)).then((blob) => {
+      if (blob === null) throw new Error('canvas.toBlob gave nothing');
       const files = new DataTransfer();
       files.items.add(new File([blob], 'safari-check.jpg', { type: 'image/jpeg' }));
       const input = document.querySelector('input[name="gallery"]');
       input.files = files.files;
       input.dispatchEvent(new Event('change', { bubbles: true }));
-      return { toBlob: asked === null ? null : asked.size, sent: blob.size };
     });`, colour);
-  console.log(`picture made: ${JSON.stringify(made)}`);
   await seen('[data-tray-item].done');
   await click('form.composer button[type="submit"]');
 }
@@ -255,26 +258,6 @@ async function checks() {
   await serve(false);
   const { an, binh, chat } = await people();
   console.log(await open());
-  try {
-  // TEMPORARY probe: what this machine's Safari can draw.
-  await go(`${HERE}/sign-in`);
-  await sleep(3000);
-  console.log('PROBE', await run(`const out = {};
-    const c = document.createElement('canvas'); c.width = 64; c.height = 48; const d = c.getContext('2d'); out.context = d !== null;
-    if (d) { d.fillStyle = 'red'; d.fillRect(0, 0, 64, 48); out.pixel = [...d.getImageData(1, 1, 1, 1).data]; }
-    out.url = c.toDataURL('image/png').slice(0, 40); out.jpeg = c.toDataURL('image/jpeg').length; out.size = [c.width, c.height];
-    const mid = document.elementFromPoint(innerWidth / 2, innerHeight / 2); out.mid = mid && mid.tagName + '.' + mid.className;
-    const box = (css) => { const e = document.querySelector(css); if (!e) return null; const r = e.getBoundingClientRect(); return [css, r.x, r.y, r.width, r.height]; };
-    out.boxes = [box('html'), box('body'), box('.page'), box('#gom-id'), box('form button[type=submit]')];
-    return JSON.stringify(out);`));
-  console.log('PROBE toBlob', await run(`const c = document.createElement('canvas'); c.width = 64; c.height = 48; c.getContext('2d').fillRect(0, 0, 9, 9);
-    return new Promise((done) => c.toBlob((b) => done(String(b && b.size)), 'image/png'));`));
-  console.log('PROBE offscreen', await run(`const c = new OffscreenCanvas(64, 48); c.getContext('2d').fillRect(0, 0, 9, 9); return c.convertToBlob().then((b) => b.size, (e) => e.message);`));
-  await shot('00-probe-driver');
-  if (target === 'macos') spawn('screencapture', ['-x', join(shots, '00-probe-screen.png')], { stdio: 'inherit' });
-  else spawn('xcrun', ['simctl', 'io', 'booted', 'screenshot', join(shots, '00-probe-screen.png')], { stdio: 'inherit' });
-  await sleep(3000);
-  } catch (error) { console.log('PROBE failed', error.message); }
   const first = await at('GET', '/window');
   let second = first;
 
