@@ -26,14 +26,20 @@ const TYPES: Readonly<Record<string, string>> = {
 };
 export const typeOf = (path: string): string => TYPES[/\.[a-z0-9]+$/.exec(path)?.[0] ?? ''] ?? 'application/octet-stream';
 
+/** The one worker the pages may start, which decodes a HEIC picture (src/Gom.Web/Scripts/heic/worker.ts). */
+export const HEIC_WORKER = '/js/heic-worker.js';
+
+/** What that worker may do, as the server says it of its own (SecurityHeaders.cs): run its WebAssembly, and nothing else. */
+export const HEIC_WORKER_POLICY = "default-src 'none'; script-src 'wasm-unsafe-eval'";
+
 /**
- * The policy on everything the app makes: scripts, styles and fonts only from the bundle's folders, nothing inline, no worker and no
- * frame. `scripts`: the bundled scripts outside /js/, named one by one.
+ * The policy on everything the app makes: scripts, styles and fonts only from the bundle's folders, nothing inline, no frame and no
+ * worker but the HEIC decoder. `scripts`: the bundled scripts outside /js/, named one by one.
  */
 export function policyFor(origin: string, scripts: readonly string[]): string {
   const socket = origin.replace(/^http/, 'ws');
   return `default-src 'none'; script-src ${[`${origin}/js/`, ...scripts.map((p) => origin + p)].join(' ')}; style-src ${origin}/css/; img-src 'self' data: blob:; media-src 'self' blob:; `
-    + `font-src ${origin}/fonts/; connect-src 'self' ${socket}; manifest-src 'self'; worker-src 'none'; frame-src 'none'; object-src 'none'; form-action 'none'; `
+    + `font-src ${origin}/fonts/; connect-src 'self' ${socket}; manifest-src 'self'; worker-src ${origin}${HEIC_WORKER}; frame-src 'none'; object-src 'none'; form-action 'none'; `
     + `base-uri 'none'; frame-ancestors 'none'`;
 }
 

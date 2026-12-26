@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { MOVED, ROUTES, SHELL, decide, parseFacts, policyFor, refusedAnswer, renderShell } from '../src/bundle.js';
+import { HEIC_WORKER_POLICY, MOVED, ROUTES, SHELL, decide, parseFacts, policyFor, refusedAnswer, renderShell } from '../src/bundle.js';
 // @ts-expect-error the build's own module, plain JavaScript
 import { termsVersion } from '../web.mjs';
 
@@ -29,12 +29,17 @@ describe('what the app answers itself', () => {
     expect(refusedAnswer(304, 'XHR', '')).toBeNull();
   });
 
-  it('PLT-47: allows scripts only from the bundle\'s folders, nothing inline, no worker and no frame', () => {
+  it('PLT-47: allows scripts only from the bundle\'s folders, nothing inline, one worker and no frame', () => {
     const policy = policyFor('https://gom.example', ['/theme-init.js']);
     expect(policy).toContain("default-src 'none'; script-src https://gom.example/js/ https://gom.example/theme-init.js;");
     expect(policy).toContain("connect-src 'self' wss://gom.example;");
-    for (const part of ["worker-src 'none'", "frame-src 'none'", "object-src 'none'"]) expect(policy).toContain(part);
+    for (const part of ["worker-src https://gom.example/js/heic-worker.js;", "frame-src 'none'", "object-src 'none'"]) expect(policy).toContain(part);
     expect(policy).not.toContain('unsafe');
+  });
+
+  it('MED-30: lets the HEIC decoder\'s worker run its WebAssembly and nothing else, as the server does', () => {
+    expect(HEIC_WORKER_POLICY).toBe("default-src 'none'; script-src 'wasm-unsafe-eval'");
+    expect(read('src/Gom.Web/Auth/SecurityHeaders.cs')).toContain(`"${HEIC_WORKER_POLICY}"`);
   });
 
   // A picture of an encrypted chat is opened on this device and shown from an address the page made (blob:).

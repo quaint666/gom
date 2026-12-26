@@ -17,6 +17,7 @@
     "@hpke/hybridkem-x-wing": "0.7.1",
     "@noble/curves": "2.5.2",
     "@preact/signals": "2.12.0",
+    "libheif-js": "1.23.7",
     "mediabunny": "1.66.8",
     "preact": "11.3.0",
     "qr": "0.7.2",

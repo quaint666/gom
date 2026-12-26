@@ -13,7 +13,7 @@ export interface Drawn { bytes: Bytes; type: string; width: number; height: numb
 /** The picture (its first frame) no larger than `edge` on its longer side, written as `type` where the browser can; null when it cannot be read. */
 export type Draw = (source: Blob, edge: number, type: 'image/webp' | 'image/jpeg', quality: number) => Promise<Drawn | null>;
 
-export const canvasDraw: Draw = async (source, edge, type, quality) => {
+export const canvasDraw = async (source: Blob | ImageData, edge: number, type: 'image/webp' | 'image/jpeg', quality: number): Promise<Drawn | null> => {
   let bitmap: ImageBitmap;
   // It is turned upright as the file says.
   try { bitmap = await createImageBitmap(source); } catch { return null; }

@@ -5,7 +5,8 @@
 // format the server and encrypted chats cannot clean is drawn again as a JPEG, so those are here too.
 import { BlobSource, BufferTarget, CanvasSink, Conversion, Input, MATROSKA, MP4, Mp4OutputFormat, Output, QTFF, WEBM, type InputVideoTrack } from 'mediabunny';
 import { stripMp4 } from './e2e/mp4.js';
-import { canvasDraw, type Draw } from './e2e/pictures.js';
+import { canvasDraw } from './e2e/pictures.js';
+import { openHeic, type HeicLimits } from './heic/open.js';
 import type { PreparedVideo } from './pages/chat.js';
 import { videoPlan } from './videoPlan.js';
 
@@ -23,12 +24,18 @@ const stem = (name: string, otherwise: string): string => name.replace(/\.[^./]*
  * A picked file as it may go without a video being made ready: an AVIF, HEIC or TIFF drawn again as a JPEG (MED-27), an MP4 as it is,
  * any other video only as a clean copy (SEC-30). Null when it cannot go.
  */
-export async function asSent(file: File, limits: { imageEdge: number; imageQuality: number }, draw: Draw = canvasDraw): Promise<File | null> {
+export async function asSent(file: File, limits: { imageEdge: number; imageQuality: number } & HeicLimits, draw: typeof canvasDraw = canvasDraw, heic = openHeic): Promise<File | null> {
   if (/^image\//.test(file.type) || /\.(avif|hei[cf]|tiff?)$/i.test(file.name)) {
-    const drawn = await draw(file, limits.imageEdge, 'image/jpeg', limits.imageQuality / 100);
+    const jpeg = (source: Blob | ImageData) => draw(source, limits.imageEdge, 'image/jpeg', limits.imageQuality / 100);
+    let drawn = await jpeg(file);
+    // A HEIC this browser cannot read is decoded by the library Gom carries (MED-27).
+    if (drawn === null && (/^image\/hei/.test(file.type) || /\.hei[cf]$/i.test(file.name))) {
+      const pixels = await heic(file, limits);
+      if (pixels !== null) drawn = await jpeg(new ImageData(pixels.data, pixels.width, pixels.height));
+    }
     if (drawn !== null) return new File([drawn.bytes], `${stem(file.name, 'image')}.jpg`, { type: drawn.type });
-    // One this device cannot read goes as it is (a plain chat keeps it as a file, an encrypted one refuses it), except an AVIF.
-    return file.type === 'image/avif' || /\.avif$/i.test(file.name) ? null : file;
+    // A TIFF this device cannot read goes as it is (a plain chat keeps it as a file, an encrypted one refuses it); the others do not go.
+    return file.type === 'image/tiff' || /\.tiff?$/i.test(file.name) ? file : null;
   }
   // Source code is called video/mp2t by some systems: without a transport stream's first byte it is no video.
   const source = file.type === 'video/mp2t' && new Uint8Array(await file.slice(0, 1).arrayBuffer())[0] !== 0x47;
