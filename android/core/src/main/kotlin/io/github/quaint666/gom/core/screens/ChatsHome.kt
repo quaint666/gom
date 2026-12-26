@@ -1,0 +1,192 @@
+package io.github.quaint666.gom.core.screens
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import io.github.quaint666.gom.core.Failure
+import io.github.quaint666.gom.core.Gom
+import io.github.quaint666.gom.core.Me
+import io.github.quaint666.gom.core.chats.ChatList
+import io.github.quaint666.gom.core.say
+import java.time.ZoneId
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private const val GEAR = "M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1 -2.8 2.8l-.1-.1a1.7 1.7 0 0 0 -1.8 -.3 1.7 1.7 0 0 0 -1 1.5V21" +
+    "a2 2 0 1 1 -4 0v-.1a1.7 1.7 0 0 0 -1.1 -1.5 1.7 1.7 0 0 0 -1.8 .3l-.1.1a2 2 0 1 1 -2.8 -2.8l.1-.1a1.7 1.7 0 0 0 .3 -1.8 1.7 1.7 0 0 0 -1.5 -1H3" +
+    "a2 2 0 1 1 0 -4h.1a1.7 1.7 0 0 0 1.5 -1.1 1.7 1.7 0 0 0 -.3 -1.8l-.1-.1a2 2 0 1 1 2.8 -2.8l.1.1a1.7 1.7 0 0 0 1.8 .3H9a1.7 1.7 0 0 0 1 -1.5V3" +
+    "a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8 -.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 -.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21" +
+    "a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0 -1.5 1z M12 15a3 3 0 1 0 0 -6 3 3 0 0 0 0 6z"
+
+/** How often the times of the rows are looked at again, and a mute that has run out ends. */
+private const val CLOCK_MS = 30_000L
+
+/**
+ * What a signed-in member sees: their chats, a conversation opened from them, and Settings, which has only signing out until it
+ * is built. [ended]: the server no longer takes the sign-in.
+ */
+@Composable
+fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, ended: () -> Unit) {
+    val words = LocalWords.current
+    val scope = rememberCoroutineScope()
+    val list = remember(me.id) { ChatList(me.id, gom.chats) { gom.http.get("/api/conversations") } }
+    var state by remember(list) { mutableStateOf(ChatList.State()) }
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    var refreshing by remember { mutableStateOf(false) }
+    var settings by rememberSaveable { mutableStateOf(false) }
+    var open by rememberSaveable { mutableStateOf<String?>(null) }
+    val scroll = rememberLazyListState()
+
+    DisposableEffect(list) {
+        list.listen { state = it }
+        onDispose { list.close() }
+    }
+    // On coming back the list is asked for again, after what was kept is on screen.
+    LifecycleResumeEffect(list) {
+        val asked = scope.launch(Dispatchers.IO) {
+            list.restore()
+            list.refresh()
+        }
+        onPauseOrDispose { asked.cancel() }
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(CLOCK_MS)
+            now = System.currentTimeMillis()
+        }
+    }
+    LaunchedEffect(state) {
+        now = System.currentTimeMillis()
+        if (state.ended) ended()
+    }
+
+    val context = RowContext(me.id, now, ZoneId.systemDefault(), gom.pictures) { open = it.id }
+    val chat = open?.let { id -> state.chats?.firstOrNull { it.id == id } }
+    val look = LocalLook.current
+    Column(Modifier.fillMaxSize().background(look.colour(look.pair.bg)).safeDrawingPadding()) {
+        if (chat != null) {
+            ConversationStandIn(titleOf(chat)) { open = null }
+            return@Column
+        }
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            if (settings) {
+                BackHandler { settings = false }
+                Account(me, signOut, signedOut)
+            } else {
+                ChatListScreen(state, context, scroll, refreshing) {
+                    if (refreshing) return@ChatListScreen
+                    refreshing = true
+                    scope.launch {
+                        try {
+                            withContext(Dispatchers.IO) { list.refresh() }
+                        } finally {
+                            refreshing = false
+                        }
+                    }
+                }
+            }
+        }
+        Tabs(settings) { settings = it }
+    }
+}
+
+/** A conversation's name and the way back, until the chat screen is built. */
+@Composable
+private fun ConversationStandIn(title: String, back: () -> Unit) {
+    val words = LocalWords.current
+    val look = LocalLook.current
+    BackHandler { back() }
+    Row(Modifier.fillMaxWidth().background(look.colour(look.pair.surface)).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.size(48.dp).clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button, onClick = back)
+                .semantics { contentDescription = words.common.back },
+            contentAlignment = Alignment.Center,
+        ) { Icon(look.colour(look.pair.text), "M15 5l-7 7 7 7") }
+        BasicText(title, Modifier.weight(1f).semantics { heading() }, style = style(look.pair.text, 18, FontWeight.SemiBold), maxLines = 1,
+            overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** Who is signed in, and signing out. */
+@Composable
+private fun Account(me: Me, signOut: () -> Failure?, signedOut: () -> Unit) {
+    val words = LocalWords.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var failure by remember { mutableStateOf<Failure?>(null) }
+    Door(centred = true) {
+        Title(me.displayName)
+        Lead("@${me.gomId}", centred = true)
+        ErrorBox(failure?.let { words.say(it) })
+        Button(words.common.signOut, secondary = true, enabled = !busy) {
+            busy = true
+            failure = null
+            scope.launch {
+                val refused = withContext(Dispatchers.IO) { signOut() }
+                if (refused == null) signedOut() else { failure = refused; busy = false }
+            }
+        }
+    }
+}
+
+/** The places at the foot, the one you are in lit by a pill (`.tabbar`). */
+@Composable
+private fun Tabs(settings: Boolean, choose: (Boolean) -> Unit) {
+    val words = LocalWords.current
+    val look = LocalLook.current
+    Row(Modifier.fillMaxWidth().background(look.colour(look.pair.surface)).padding(horizontal = 8.dp, vertical = 4.dp).selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        for ((lit, label) in listOf(false to words.common.chats, true to words.common.settings)) {
+            val chosen = lit == settings
+            val tint = look.colour(if (chosen) look.pair.tintText else look.pair.muted)
+            val pill = RoundedCornerShape(16.dp)
+            Column(
+                Modifier.weight(1f).heightIn(min = 56.dp).clip(pill)
+                    .background(if (chosen) look.colour(look.pair.tint) else androidx.compose.ui.graphics.Color.Transparent)
+                    .selectable(selected = chosen, role = Role.Tab) { choose(lit) }.padding(vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (lit) Filled(tint, GEAR, box = 24f, size = 24.dp) else Filled(tint, LOGO, box = 100f, size = 24.dp)
+                BasicText(label, style = style(if (chosen) look.pair.tintText else look.pair.muted, 13, FontWeight.SemiBold, TextAlign.Center))
+            }
+        }
+    }
+}

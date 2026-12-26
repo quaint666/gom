@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
@@ -15,9 +16,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.quaint666.gom.core.Account
 import io.github.quaint666.gom.core.BackupCodes
 import io.github.quaint666.gom.core.CookieStore
-import io.github.quaint666.gom.core.Copies
 import io.github.quaint666.gom.core.Gom
 import io.github.quaint666.gom.core.Kept
+import io.github.quaint666.gom.core.LocalCopies
 import io.github.quaint666.gom.core.Server
 import io.github.quaint666.gom.core.WebViewData
 import io.github.quaint666.gom.core.testSeal
@@ -30,6 +31,9 @@ class Phone(val server: Server = Server()) : AutoCloseable {
     private val seal = testSeal()
     val cookies = CookieStore(File(folder, "session"), seal)
     val kept = Kept(folder)
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val database = "screens-${UUID.randomUUID()}.db"
+    val copies = LocalCopies(context, database)
 
     /** The app as a new start finds it. */
     fun gom(): Gom {
@@ -38,15 +42,14 @@ class Phone(val server: Server = Server()) : AutoCloseable {
             override fun cookies(origin: String): String? = null
             override fun delete() {}
         }
-        val copies = object : Copies {
-            override fun belongTo(user: String) {}
-            override fun wipe() {}
-        }
-        return Gom(server.origin, http, kept, Account(http, cookies, kept, web, BackupCodes(File(folder, "code"), seal), copies))
+        val account = Account(http, cookies, kept, web, BackupCodes(File(folder, "code"), seal), copies)
+        return Gom(server.origin, http, kept, account, copies)
     }
 
     override fun close() {
         server.close()
+        copies.close()
+        context.noBackupFilesDir.resolve(database).delete()
         folder.deleteRecursively()
     }
 }
@@ -80,4 +83,12 @@ fun ComposeContentTestRule.tap(words: String) {
 /** Waits for words to be on screen: the answer comes over a real connection. */
 fun ComposeContentTestRule.await(words: String) {
     waitUntil(10_000) { onAllNodes(hasText(words)).fetchSemanticsNodes().isNotEmpty() }
+}
+
+/** Waits for a member's chats, then looks in Settings for who they are. */
+fun ComposeContentTestRule.awaitSignedIn() {
+    val settings = hasText("Settings") and hasClickAction()
+    waitUntil(10_000) { onAllNodes(settings).fetchSemanticsNodes().isNotEmpty() }
+    onNode(settings).performClick()
+    await("@minh_tam")
 }

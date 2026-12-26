@@ -21,7 +21,6 @@ import io.github.quaint666.gom.core.Account
 import io.github.quaint666.gom.core.DoorLink
 import io.github.quaint666.gom.core.Failure
 import io.github.quaint666.gom.core.Gom
-import io.github.quaint666.gom.core.Me
 import io.github.quaint666.gom.core.UpdateGate
 import io.github.quaint666.gom.core.UpdateScreen
 import io.github.quaint666.gom.core.say
@@ -33,8 +32,7 @@ import kotlinx.coroutines.withContext
 private data class Shown(val state: Account.State, val backupCode: String? = null)
 
 /**
- * The native app, from the first screen: the doors (sign-in, joining, a link's screen) and, until the chats are built, who is
- * signed in. [link] is the Gom link the app was opened with, until [linkDone]; [browse] opens an address outside the app, [update]
+ * The native app, from the first screen: the doors (sign-in, joining, a link's screen) and a member's chats. [link] is the Gom link the app was opened with, until [linkDone]; [browse] opens an address outside the app, [update]
  * the app's page where a new release is.
  */
 @Composable
@@ -51,10 +49,19 @@ fun GomScreens(gom: Gom, browse: (Uri) -> Unit, update: () -> Unit, link: DoorLi
     val kept = rememberSaveableStateHolder()
 
     suspend fun refresh() {
-        shown = withContext(Dispatchers.IO) {
+        // A member's chats are on screen before the server is asked, or without it (MSG-62).
+        if (shown == null) {
+            shown = withContext(Dispatchers.IO) {
+                gom.account.keptMe()?.let { Shown(Account.State.SignedIn(it), gom.account.backupCode(it.id)) }
+            }
+            if (shown != null) language = gom.kept.language
+        }
+        val asked = withContext(Dispatchers.IO) {
             val state = gom.account.state()
             Shown(state, (state as? Account.State.SignedIn)?.let { gom.account.backupCode(it.me.id) })
         }
+        // With no answer, what is on screen from the phone stays; the list says that there is no connection.
+        if (asked.state !is Account.State.Unreachable || shown?.state !is Account.State.SignedIn) shown = asked
         language = gom.kept.language
         palette = gom.kept.palette
         tooOld = gom.http.tooOld
@@ -177,7 +184,7 @@ fun GomScreens(gom: Gom, browse: (Uri) -> Unit, update: () -> Unit, link: DoorLi
                     } else if (link is DoorLink.Add) {
                         kept.SaveableStateProvider(link.toString()) { AddScreen(gom, link.gomId, leave = ::closeLink) }
                     } else {
-                        Home(state.me, gom.account::signOut, ::signedOut)
+                        ChatsHome(gom, state.me, gom.account::signOut, ::signedOut) { scope.launch { check() } }
                     }
                 }
             }
@@ -193,27 +200,5 @@ private fun PublicLinks(open: (String) -> Unit) {
         LinkWords(words.help.link) { open("help") }
         LinkWords(words.account.policy) { open("privacy") }
         LinkWords(words.terms.link) { open("terms") }
-    }
-}
-
-/** Who is signed in, until the chat list is built. */
-@Composable
-private fun Home(me: Me, signOut: () -> Failure?, signedOut: () -> Unit) {
-    val words = LocalWords.current
-    val scope = rememberCoroutineScope()
-    var busy by remember { mutableStateOf(false) }
-    var failure by remember { mutableStateOf<Failure?>(null) }
-    Door(centred = true) {
-        Title(me.displayName)
-        Lead("@${me.gomId}", centred = true)
-        ErrorBox(failure?.let { words.say(it) })
-        Button(words.common.signOut, secondary = true, enabled = !busy) {
-            busy = true
-            failure = null
-            scope.launch {
-                val refused = withContext(Dispatchers.IO) { signOut() }
-                if (refused == null) signedOut() else { failure = refused; busy = false }
-            }
-        }
     }
 }
