@@ -199,7 +199,9 @@ fun GomScreens(gom: Gom, browse: (Uri) -> Unit, update: () -> Unit, link: DoorLi
                         BackHandler(onBack = ::closeLink)
                         kept.SaveableStateProvider(link.toString()) { AddScreen(gom, link.gomId, leave = ::closeLink) }
                     } else {
-                        ChatsHome(gom, state.me, gom.account::signOut, ::signedOut, { scope.launch { check() } }, tapped, tappedDone)
+                        KeyGate(gom, state.me, gom.account::signOut, ::signedOut) {
+                            ChatsHome(gom, state.me, gom.account::signOut, ::signedOut, { scope.launch { check() } }, tapped, tappedDone)
+                        }
                     }
                 }
             }

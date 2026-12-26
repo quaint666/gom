@@ -4,6 +4,7 @@
 //! taken it, and a refused one leaves nothing behind. OpenMLS has no callback that judges a credential, so every call that takes a
 //! group, a welcome or a step checks the resulting devices itself (`trust.rs`).
 
+mod link;
 mod list;
 mod rules;
 mod state;
@@ -11,6 +12,7 @@ mod trust;
 
 use ed25519_dalek::{Signer, SigningKey};
 use list::LIST;
+pub use link::{LinkPair, link_open, link_pair, link_seal};
 pub use list::{Listed, MemberList, decode_list, encode_list};
 use openmls::group::LeafNodeLifetimePolicy;
 use openmls::prelude::tls_codec::{Deserialize as _, Serialize as _};

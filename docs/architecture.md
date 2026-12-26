@@ -384,6 +384,11 @@ cleaning, and reactions, checked against the web's own `tests/vectors/encrypted-
 small reader and writer, so a unit test and a phone judge it alike. The device's Ed25519 signature is passed in, as Android
 has no Ed25519 of its own before API 33.
 
+**Recovery keys and linking in the app** (`e2e/KeyFlows.kt`, `screens/KeyGate.kt`, `screens/EncryptionSettings.kt`). With
+encryption on, a gate stands before the chats as the web's does; Settings › Encryption links a device, checks the recovery key and
+makes a new one. A new key lives in the app's memory only. Linking is sealed with HPKE in `android/mls/`, its code drawn and read
+with ZXing, the camera run with camera2. Replacing the keys for a lost device is not built in the app.
+
 **Nothing readable into an encrypted chat** (`e2e/Readable.kt`). The server's refusal would come after the words had reached it,
 so the app asks itself before each waiting message is posted, and before an edit or a reaction: with encryption on, never in a
 one-to-one chat, and in a group only while `GET /api/keys/chats/{id}` says it has no keys. While that cannot be told, a message

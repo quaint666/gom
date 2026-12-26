@@ -2,7 +2,8 @@
 import { APP_FILE_ENDINGS } from '../Scripts/appfiles.js';
 import { RECENT_EMOJI_MAX } from '../Scripts/emoji.js';
 import { EMOJI_GROUPS } from '../Scripts/emoji-data.js';
-import { AS_WRITTEN } from '../Scripts/keys/recovery.js';
+import { ALPHABET, AS_WRITTEN } from '../Scripts/keys/recovery.js';
+import { LINK_POLL_MS, PREFIX as LINK_CODE_PREFIX } from '../Scripts/link/code.js';
 import { CUSTOM_STICKER, PACK_UNDO_MS, RECENT_STICKERS_MAX, STICKER_PACKS } from '../Scripts/stickers.js';
 import { LIFT_DEFAULT, LIFT_MAX, LIFT_MIN, PALETTES, PATTERNS } from '../Scripts/theme.js';
 import { SOUND_SPEEDS, VOICE_RATE, VOICE_SECONDS } from '../Scripts/voice.js';
@@ -23,6 +24,13 @@ export function kotlinLists(): string {
     '',
     '    /** A recovery key exactly as Gom writes it, which is never sent as a password (E2E-18). */',
     `    const val RECOVERY_KEY_AS_WRITTEN = ${quoted(AS_WRITTEN.source)}`,
+    '',
+    '    /** The letters a recovery key is written in (Crockford base 32). */',
+    `    const val RECOVERY_ALPHABET = ${quoted(ALPHABET)}`,
+    '',
+    '    /** How a linking code begins, and how often the device showing one asks for the answer. */',
+    `    const val LINK_CODE_PREFIX = ${quoted(LINK_CODE_PREFIX)}`,
+    `    const val LINK_POLL_MS = ${LINK_POLL_MS}L`,
     '',
     '    /** The dark depth slider, in percent. */',
     `    const val LIFT_DEFAULT = ${LIFT_DEFAULT}`,
