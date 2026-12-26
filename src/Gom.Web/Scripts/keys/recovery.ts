@@ -25,7 +25,7 @@ export function newRecoveryKey(random: RandomBytes = randomBytes): string {
   return text.match(/.{4}/g)!.join('-');
 }
 
-const AS_WRITTEN = new RegExp(`^(?:[${ALPHABET}]{4}-){15}[${ALPHABET}]{4}$`);
+export const AS_WRITTEN = new RegExp(`^(?:[${ALPHABET}]{4}-){15}[${ALPHABET}]{4}$`);
 
 /**
  * Whether this is a key exactly as Gom writes it, as a password manager fills it in: such a thing is never sent as a password

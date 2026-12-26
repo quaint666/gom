@@ -128,4 +128,60 @@ class AccountTest {
         me = """{"id":"u1","gomId":"minh_tam","displayName":"Minh","standing":"member"}"""
         assertNull(account().keptMe())
     }
+
+    // Requirement: ACC-41
+    @Test
+    fun signing_out_leaves_no_backup_code_and_says_so_to_who_holds_more() {
+        cookies.put(SESSION_COOKIE, "s1")
+        server.answer(204)
+        val account = account()
+        var told = false
+        account.onWiped = { told = true }
+        account.keepBackupCode("u1", "NEWCODE")
+
+        account.signOut()
+
+        assertNull(account.backupCode("u1"))
+        assertTrue(wiped)
+        assertTrue(told)
+    }
+
+    // Requirement: ACC-41
+    @Test
+    fun a_deleted_account_leaves_nothing_of_the_person() {
+        cookies.put(SESSION_COOKIE, "s1")
+        val account = account()
+        account.keepBackupCode("u1", "NEWCODE")
+
+        account.deleted()
+
+        assertFalse(account.signedIn)
+        assertNull(account.backupCode("u1"))
+        assertTrue(webDeleted)
+        assertTrue(wiped)
+    }
+
+    // Requirement: ACC-41
+    @Test
+    fun a_session_the_person_ended_leaves_no_backup_code() {
+        cookies.put(SESSION_COOKIE, "s1")
+        server.answer(401, """{"error":"ended_by_you","user":"u1"}""")
+        val account = account()
+        account.keepBackupCode("u1", "NEWCODE")
+
+        account.state()
+
+        assertNull(account.backupCode("u1"))
+    }
+
+    // Requirement: E2E-18
+    @Test
+    fun a_recovery_key_typed_as_a_password_is_not_sent() {
+        val key = List(16) { "AB12" }.joinToString("-")
+
+        val answer = account().signIn("minh_tam", " $key ")
+
+        assertEquals("recovery_key", (answer as Account.SignIn.Refused).failure.code)
+        assertEquals(0, server.requests)
+    }
 }

@@ -9,6 +9,10 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
     val doors = Doors(http, account)
     val pictures = Pictures(http)
 
+    init {
+        account.onWiped = pictures::forget
+    }
+
     companion object {
         fun on(context: Context, origin: String, release: String): Gom {
             val cookies = phoneCookieStore(context)

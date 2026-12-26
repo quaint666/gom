@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -81,9 +82,20 @@ internal fun lasting(on: Boolean): Boolean {
 /** How often the times of the rows are looked at again, and a mute that has run out ends. */
 private const val CLOCK_MS = 30_000L
 
+/** Whether a frame says that the cards about the account are to be looked at again. */
+private fun isAccountNews(text: String): Boolean = try {
+    JSONObject(text).opt("t") == "notices"
+} catch (_: JSONException) {
+    false
+}
+
 /** The socket and the list it feeds, one pair for as long as the person's chats are on screen. */
 private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
     private val timers = PhoneTimers()
+    /** How often the server has said there is news of the account. */
+    var news by mutableIntStateOf(0)
+        private set
+
     val reporting = Reporting { path, body -> gom.http.send("POST", path, body).ok }
     /** The conversation on screen, which the socket's frames also go to. */
     @Volatile
@@ -163,7 +175,10 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
             work.launch { outbox.resume() }
         }
 
-        override fun frame(text: String) = take(text)
+        override fun frame(text: String) {
+            if (isAccountNews(text)) news++
+            take(text)
+        }
 
         override fun lost() = list.lost()
 
@@ -195,6 +210,8 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
     var state by remember(list) { mutableStateOf(ChatList.State()) }
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     var settings by rememberSaveable { mutableStateOf(false) }
+    // Set when a new sign-in was answered "Not me": Settings then opens at the password.
+    var notMe by rememberSaveable { mutableStateOf(false) }
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     val tab = rememberListTab()
 
@@ -256,13 +273,16 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
         } else Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (settings) {
-                    BackHandler { settings = false }
-                    SettingsScreen(gom, me, chats.outbox::count, signOut, signedOut)
+                    BackHandler { settings = false; notMe = false }
+                    SettingsScreen(gom, me, chats.outbox::count, signOut, signedOut, start = if (notMe) ACCOUNT else null, notMe = notMe)
                 } else {
-                    ListTab(tab, gom, me, list, state.copy(offline = offline), now) { open = it }
+                    Column {
+                        AccountNotices(gom, chats.news) { notMe = true; settings = true }
+                        ListTab(tab, gom, me, list, state.copy(offline = offline), now) { open = it }
+                    }
                 }
             }
-            Tabs(settings) { settings = it }
+            Tabs(settings) { settings = it; notMe = false }
         }
         if (chat == null && !settings) ListMenu(tab, gom, list, state, now)
     }

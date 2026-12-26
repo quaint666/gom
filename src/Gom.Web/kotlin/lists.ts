@@ -1,5 +1,6 @@
 // The fixed lists the pages have, as Kotlin: the values are read from the pages' own modules, so there is no second copy.
 import { EMOJI_GROUPS } from '../Scripts/emoji-data.js';
+import { AS_WRITTEN } from '../Scripts/keys/recovery.js';
 import { STICKER_PACKS } from '../Scripts/stickers.js';
 import { LIFT_DEFAULT, LIFT_MAX, LIFT_MIN, PALETTES, PATTERNS } from '../Scripts/theme.js';
 import { file, quoted } from './write.js';
@@ -16,6 +17,9 @@ export function kotlinLists(): string {
     'object Lists {',
     `    val palettes: List<String> = ${spaced(PALETTES)}`,
     `    val patterns: List<String> = ${spaced(PATTERNS)}`,
+    '',
+    '    /** A recovery key exactly as Gom writes it, which is never sent as a password (E2E-18). */',
+    `    const val RECOVERY_KEY_AS_WRITTEN = ${quoted(AS_WRITTEN.source)}`,
     '',
     '    /** The dark depth slider, in percent. */',
     `    const val LIFT_DEFAULT = ${LIFT_DEFAULT}`,

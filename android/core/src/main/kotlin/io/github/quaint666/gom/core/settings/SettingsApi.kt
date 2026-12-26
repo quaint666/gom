@@ -4,6 +4,7 @@ import io.github.quaint666.gom.core.Answer
 import io.github.quaint666.gom.core.Doors
 import io.github.quaint666.gom.core.Failure
 import io.github.quaint666.gom.core.GomHttp
+import io.github.quaint666.gom.core.carriesRecoveryKey
 import io.github.quaint666.gom.core.items
 import io.github.quaint666.gom.core.text
 import java.io.ByteArrayOutputStream
@@ -18,14 +19,17 @@ import org.json.JSONObject
 
 /** The signed-in person as Settings shows them: `GET /api/me`. */
 data class Profile(val gomId: String, val displayName: String, val owner: Boolean, val receipts: Boolean, val language: String?,
-    val palette: String?, val pattern: String?, val about: String? = null, val avatar: String? = null, val cover: String? = null) {
+    val palette: String?, val pattern: String?, val about: String? = null, val avatar: String? = null, val cover: String? = null, val twoStep: Boolean = false,
+    /** Too many wrong passwords: new devices are refused until opened again here. */
+    val signInClosed: Boolean = false) {
     companion object {
         /** Null when [body] is not that answer. */
         fun parse(body: String): Profile? = try {
             val me = JSONObject(body)
             Profile(me.getString("gomId"), me.getString("displayName"), me.opt("isOwner") == true, me.opt("readReceipts") == true,
                 me.text("language"), me.text("palette"), me.text("pattern"),
-                me.text("about"), me.text("avatar"), me.text("cover"))
+                me.text("about"), me.text("avatar"), me.text("cover"),
+                me.opt("twoStep") == true, me.opt("signInClosed") == true)
         } catch (_: JSONException) {
             null
         }
@@ -38,21 +42,20 @@ enum class PictureKind(val path: String) { AVATAR("/api/me/avatar"), COVER("/api
 /** Someone the person blocked: a name only, as they need not be friends. */
 data class Blocked(val id: String, val name: String)
 
+/** A device the person is signed in on; [signedInAt] and [seenAt] as the server writes times. */
+data class Session(val id: String, val device: String, val signedInAt: String, val seenAt: String, val current: Boolean)
+
+/** A new key for an authenticator app: typed, opened ([uri]) or scanned ([qr], a PNG as a data address). */
+data class TwoStepKey(val key: String, val uri: String, val qr: String)
+
+/** A card about the person's own account (ACC-25, ACC-28). */
+data class Notice(val id: String, val kind: String, val device: String, val at: String)
+
 /** What Settings asks of the server. Every call blocks: never on the main thread. */
 class SettingsApi(private val http: GomHttp) {
     fun profile(): Profile? = http.get("/api/me").let { if (it.ok) Profile.parse(it.body) else null }
 
-    fun blocked(): List<Blocked>? {
-        val answer = http.get("/api/blocks")
-        if (!answer.ok) return null
-        return try {
-            JSONArray(answer.body).items().filterIsInstance<JSONObject>().mapNotNull { row ->
-                row.text("id")?.let { Blocked(it, row.text("displayName") ?: "?") }
-            }
-        } catch (_: JSONException) {
-            null
-        }
-    }
+    fun blocked(): List<Blocked>? = list("/api/blocks") { row -> row.text("id")?.let { Blocked(it, row.text("displayName") ?: "?") } }
 
     fun language(code: String) = ask("PUT", "/api/me/language", JSONObject().put("language", code))
 
@@ -105,13 +108,65 @@ class SettingsApi(private val http: GomHttp) {
         return held.toByteArray()
     }
 
+    fun sessions(): List<Session>? = list("/api/sessions") { row ->
+        row.text("id")?.let {
+            Session(it, row.text("deviceLabel").orEmpty(), row.text("createdAt").orEmpty(), row.text("lastSeenAt").orEmpty(), row.opt("current") == true)
+        }
+    }
+
+    fun endSession(id: String, password: String) =
+        ask("DELETE", "/api/sessions/${id.filter { it.isLetterOrDigit() || it == '-' }}", JSONObject().put("password", password))
+
+    fun endOthers(password: String) = ask("POST", "/api/sessions/end-others", JSONObject().put("password", password))
+
+    fun reopenSignIn(password: String) = ask("POST", "/api/me/sign-in/reopen", JSONObject().put("password", password))
+
+    /** [code] is the 6-digit one or the backup code, wanted with two-step sign-in on. */
+    fun changePassword(current: String, password: String, code: String?) = ask("PUT", "/api/me/password",
+        JSONObject().put("current", current).put("password", password).also { if (code != null) it.put("code", code) })
+
+    fun newTwoStepKey() = ask("GET", "/api/me/two-step/new")
+
+    fun twoStepOn(key: String, code: String, password: String) =
+        ask("PUT", "/api/me/two-step", JSONObject().put("key", key).put("code", code).put("password", password))
+
+    fun twoStepOff(code: String, password: String) = ask("POST", "/api/me/two-step/off", JSONObject().put("code", code).put("password", password))
+
+    fun newBackupCode(code: String, password: String) =
+        ask("POST", "/api/me/two-step/backup-code", JSONObject().put("code", code).put("password", password))
+
+    fun deleteAccount(gomId: String, password: String) = ask("DELETE", "/api/me", JSONObject().put("gomId", gomId).put("password", password))
+
+    fun notices(): List<Notice>? = list("/api/me/notices") { row ->
+        val id = row.text("id")
+        val kind = row.text("kind")
+        if (id == null || kind == null) null else Notice(id, kind, row.text("device").orEmpty(), row.text("at").orEmpty())
+    }
+
+    fun dismissNotice(id: String) = ask("POST", "/api/me/notices/${id.filter { it.isLetterOrDigit() || it == '-' }}/ok")
+
+    fun notMe(id: String, password: String) =
+        ask("POST", "/api/me/notices/${id.filter { it.isLetterOrDigit() || it == '-' }}/not-me", JSONObject().put("password", password))
+
+    private fun <T : Any> list(path: String, read: (JSONObject) -> T?): List<T>? {
+        val answer = http.get(path)
+        if (!answer.ok) return null
+        return try {
+            JSONArray(answer.body).items().filterIsInstance<JSONObject>().mapNotNull(read)
+        } catch (_: JSONException) {
+            null
+        }
+    }
+
     private fun answered(answer: Answer): Doors.Answered {
         if (!answer.ok) return Doors.Answered.Refused(Failure.of(answer))
         return Doors.Answered.Ok(try { JSONObject(answer.body) } catch (_: JSONException) { JSONObject() })
     }
 
-    private fun ask(method: String, path: String, body: JSONObject? = null): Doors.Answered =
-        answered(http.send(method, path, body?.toString()))
+    private fun ask(method: String, path: String, body: JSONObject? = null): Doors.Answered {
+        if (carriesRecoveryKey(body)) return Doors.Answered.Refused(Failure("recovery_key"))
+        return answered(http.send(method, path, body?.toString()))
+    }
 
     private companion object {
         const val SLOW_SECONDS = 60L
