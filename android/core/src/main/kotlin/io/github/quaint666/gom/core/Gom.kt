@@ -2,15 +2,21 @@ package io.github.quaint666.gom.core
 
 import android.content.Context
 import android.os.Build
+import io.github.quaint666.gom.core.e2e.PhoneKeys
 
 /** One Gom server as this phone holds it: the requests, what is kept and the account. One for the whole app. */
-class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Account, val chats: PhoneStore) {
+class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Account, val chats: PhoneStore,
+    val keys: PhoneKeys? = null) {
     val client = ClientAddress(http, kept)
     val doors = Doors(http, account)
     val pictures = Pictures(http)
 
     init {
-        account.onWiped = pictures::forget
+        // With the rest of what the person had here go their keys (E2E-15).
+        account.onWiped = {
+            pictures.forget()
+            keys?.wipe()
+        }
     }
 
     companion object {
@@ -21,7 +27,7 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
             val codes = phoneBackupCodes(context)
             val chats = LocalCopies(context)
             val account = Account(http, cookies, kept, AndroidWebViewData(context), codes, chats)
-            return Gom(origin.removeSuffix("/"), http, kept, account, chats)
+            return Gom(origin.removeSuffix("/"), http, kept, account, chats, phoneKeys(context))
         }
     }
 }

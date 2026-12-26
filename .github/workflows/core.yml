@@ -1,6 +1,6 @@
 # Gom's native app core (android/core/): linted, unit-tested and built, then tested on an emulator, for what only a phone has
 # (Android Keystore, the web view's data, the screens). Its words and colours are android/shared/'s, written from the pages'
-# sources, and its tests read the recorded answers in tests/contract/. The app does not use it yet. No secrets.
+# sources, its encrypted chats are android/mls/'s (Rust, linked by the NDK), and its tests read the recorded answers in tests/contract/. The app does not use it yet. No secrets.
 
 name: core
 
@@ -9,6 +9,7 @@ on:
     paths:
       - "android/core/**"
       - "android/native/**"
+      - "android/mls/**"
       - "VERSION"
       - "android/net/**"
       - "android/shared/**"
@@ -31,6 +32,7 @@ on:
     paths:
       - "android/core/**"
       - "android/native/**"
+      - "android/mls/**"
       - "VERSION"
       - "android/net/**"
       - "android/shared/**"
@@ -74,6 +76,13 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      # The MLS library :core is built on: the Rust that rust-toolchain.toml names, and the NDK that libs.versions.toml names.
+      - run: rustup toolchain install
+        working-directory: android/mls/rust
+      - name: The NDK that libs.versions.toml names
+        run: |
+          ndk=$(sed -n 's/^ndk = "\(.*\)"$/\1/p' gradle/libs.versions.toml)
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$ndk" > /dev/null
       - name: Lint, unit tests and build
         run: ./gradlew --no-daemon :core:lintDebug :core:testDebugUnitTest :core:assembleRelease :native:lintDebug :native:assembleDebug
       - name: Let the emulator use the machine's virtualisation

@@ -327,13 +327,14 @@ flowchart TB
 - A page on a phone held sideways shows their shared screen at full height with a panel beside it (`Scripts/calls/sidepanel.tsx`);
   upright, a button turns the phone where the browser can lock the orientation (`turn.ts`).
 
-**The MLS library** (`android/mls/`, a Gradle module the app does not use yet; its first piece towards a Kotlin app with encryption).
+**The MLS library** (`android/mls/`, a Gradle module the released app does not use; the native app's `core/` is built on it).
 `rust/` wraps OpenMLS with a UniFFI interface that offers Kotlin what `Scripts/e2e/mls.ts` offers the page, on suite 0x0010
 (X-Wing, AES-128-GCM, SHA-256, Ed25519), with the RustCrypto provider. A group's state is a value: each call takes the saved bytes
 and gives new ones, so a refused or untaken step leaves nothing behind. OpenMLS has no callback that judges a credential, so the
 library does it itself on every call that takes a group, a welcome or a step, and on every one that sends: the rules of `trust.ts`
 and `chat.ts` (E2E-44 to E2E-46), from the people and pinned keys the caller passes in. Lifetimes of key packages already in a group
-are not judged, as ts-mls does not. The saved state holds private keys; sealing it for the disk is the app's work, not yet built.
+are not judged, as ts-mls does not. The saved state holds private keys, which the app seals for the disk (`e2e/PhoneKeys.kt`). It
+also signs and checks messages (Ed25519, which Android itself has only from API 33).
 `rust/tests/web-vectors.json` holds what the web's code made, which the library must still read and match.
 A group's calls also take the member list's rules (`rules.rs`, the web's `rules.ts`; `list.rs`, `list.ts`): the list is group
 context extension `0xF0A0`, which every key package of the library says it has, and every step, welcome and group information
@@ -374,8 +375,11 @@ waits. A chat seen to be encrypted is remembered on the phone and stays so, what
 
 **A one-to-one chat's keys** (`e2e/ChatSync.kt`, not used by a screen yet) are the web's `chat.ts` and `trust.ts` in Kotlin:
 pin each person's account key, apply the steps, join or make the group, take out and add devices, and keep a step only once the
-server has taken it. The key API (`e2e/KeyServer.kt`), the store and the MLS library are passed in; the last two have no
-implementation on the phone yet.
+server has taken it. The key API (`e2e/KeyServer.kt`), the store and the MLS library are passed in; on the phone the library is
+`android/mls/` (`e2e/PhoneMls.kt`, so building `core/` needs Rust and the NDK) and the store is `e2e/PhoneKeys.kt`: the person's
+and this device's keys, group states, content keys and pins, one file each, sealed with its name under an Android Keystore key,
+where no backup reaches (E2E-113); signing out wipes them. `e2e/DeviceKeys.kt` takes the person's keys onto the phone (its own
+certified device key, joined on the server) and keeps a key package published (E2E-71). No screen calls either yet.
 
 **The native app's screens** (`android/core/src/main/kotlin/io/github/quaint666/gom/core/screens/`, Compose without Material, drawn in Gom's own look). `GomScreens` is the
 app from its first screen: signed out it is sign-in and nothing of anyone's (ACC-36), the code step and a new backup code after

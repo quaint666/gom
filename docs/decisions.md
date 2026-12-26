@@ -617,3 +617,4 @@ One line each: the decision, then the reason.
 - 2026-12-26: the main script's limit is 196,000 bytes compressed (was 195,000): only the places an encrypted group's keys are drawn at are in it, 194,974 to about 195,500; the rest, words included, is in `e2e.js`.
 - 2026-12-26: a group gets its keys at the first send from a device with its person's keys, not by being opened; the server's refusal of readable things starts there.
 - 2026-12-26: the native app checks before it posts that a chat takes readable words, since the server's refusal comes after they have arrived; a chat once seen to be encrypted stays so on that phone, and while it cannot be told a message waits.
+- 2026-12-26: the native app's keys are one file each, sealed with AES-GCM under an Android Keystore key of their own in the folder no backup reaches, with no database or library for them; `android/core/` is built on `android/mls/`, so its CI needs Rust and the NDK, and Ed25519 is that library's.
