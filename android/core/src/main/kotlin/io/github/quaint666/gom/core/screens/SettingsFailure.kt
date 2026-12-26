@@ -1,0 +1,32 @@
+package io.github.quaint666.gom.core.screens
+
+import io.github.quaint666.gom.core.Failure
+import io.github.quaint666.gom.core.number
+import io.github.quaint666.gom.core.say
+import io.github.quaint666.gom.shared.Words
+import java.util.Locale
+
+/** What the pages say for the codes Settings can get (`Scripts/text.ts`), on top of [say]'s. */
+internal fun Words.saySettings(failure: Failure, limits: Map<String, Any> = emptyMap()): String = when (failure.code) {
+    "invalid_about" -> errors.invalidAbout(limits.number("aboutChars"), limits.number("aboutLines"))
+    "too_large" -> errors.tooLarge(size(limits.number("imageBytes")), size(limits.number("fileBytes")))
+    "animated_avatar_too_large" -> errors.animatedAvatarTooLarge(size(limits.number("avatarAnimatedBytes")))
+    "animated_cover" -> errors.animatedCover
+    "image_dimensions" -> errors.imageDimensions
+    "invalid_image" -> errors.invalidImage
+    "too_many_uploads" -> errors.tooManyUploads
+    "busy" -> errors.busy
+    "daily_upload_limit" -> errors.dailyUploadLimit(size(limits.number("uploadDailyBytes")))
+    "empty_upload" -> errors.emptyUpload
+    else -> say(failure, limits)
+}
+
+/** Bytes as the pages write them: a whole number, or one decimal. */
+internal fun size(bytes: Int): String {
+    fun number(value: Double) = if (value == Math.floor(value)) value.toLong().toString() else String.format(Locale.ROOT, "%.1f", value)
+    return when {
+        bytes < 1024 -> "$bytes B"
+        bytes < 1024 * 1024 -> "${number(bytes / 1024.0)} KB"
+        else -> "${number(bytes / (1024.0 * 1024.0))} MB"
+    }
+}

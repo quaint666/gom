@@ -1,0 +1,156 @@
+package io.github.quaint666.gom.core.screens
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.core.net.toUri
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import io.github.quaint666.gom.core.Failure
+import io.github.quaint666.gom.core.Gom
+import io.github.quaint666.gom.core.Me
+import io.github.quaint666.gom.core.say
+import io.github.quaint666.gom.core.settings.Blocked
+import io.github.quaint666.gom.core.settings.Profile
+import io.github.quaint666.gom.core.settings.SettingsApi
+import io.github.quaint666.gom.shared.Words
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private const val PROFILE = "profile"
+private const val APPEARANCE = "appearance"
+private const val PRIVACY = "privacy"
+
+/** What Settings has read of the server, asked again each time it comes to the front, so that each row says how it is set now. */
+@Stable
+internal class SettingsData(val api: SettingsApi) {
+    var profile by mutableStateOf<Profile?>(null)
+    var blocked by mutableStateOf<List<Blocked>?>(null)
+    /** The server's release and where its source is, each empty when not said (SET-11). */
+    var release by mutableStateOf<String?>(null)
+    var source by mutableStateOf<String?>(null)
+    /** The server's limits, as last heard. */
+    var limits by mutableStateOf<Map<String, Any>>(emptyMap())
+
+    suspend fun load(gom: Gom, appearance: Appearance) {
+        // Asked at the start and when the socket connects, so what is kept is it.
+        val facts = withContext(Dispatchers.IO) { gom.client.kept() ?: gom.client.read() }
+        limits = facts?.limits.orEmpty()
+        release = facts?.release?.takeIf(String::isNotBlank)
+        source = facts?.source?.takeIf(String::isNotBlank)
+        withContext(Dispatchers.IO) { api.profile() }?.let {
+            profile = it
+            appearance.paint(it.palette)
+            appearance.background(it.pattern)
+        }
+        withContext(Dispatchers.IO) { api.blocked() }?.let { blocked = it }
+    }
+}
+
+/**
+ * Settings: a list of parts, each a screen of its own with a way back, each row saying how that part is set now (SET-14). The
+ * owner's parts are the web's, opened in the browser, and only the owner is shown them (SET-3).
+ */
+@Composable
+fun SettingsScreen(gom: Gom, me: Me, unsent: () -> Int, signOut: () -> Failure?, signedOut: () -> Unit) {
+    val words = LocalWords.current
+    val appearance = LocalAppearance.current
+    val data = remember(me.id) { SettingsData(SettingsApi(gom.http)) }
+    var part by rememberSaveable { mutableStateOf<String?>(null) }
+    var page by rememberSaveable { mutableStateOf<String?>(null) }
+    val kept = rememberSaveableStateHolder()
+    val scope = rememberCoroutineScope()
+    LifecycleResumeEffect(data) {
+        val asked = scope.launch { data.load(gom, appearance) }
+        onPauseOrDispose { asked.cancel() }
+    }
+
+    val open = page
+    if (open != null) {
+        PublicPageScreen(gom.origin, open, LocalLanguage.current, close = { page = null }, LocalBrowse.current)
+        return
+    }
+    val shown = part
+    if (shown != null) BackHandler { part = null }
+    kept.SaveableStateProvider(shown ?: "menu") {
+        val back = { part = null }
+        when (shown) {
+            PROFILE -> ProfilePart(gom, data, back)
+            APPEARANCE -> AppearancePart(data, back)
+            PRIVACY -> PrivacyPart(data, back)
+            else -> SettingsPage(words.common.settings, back = null) {
+                Menu(gom, me, data, unsent, signOut, signedOut, choose = { part = it }, read = { page = it })
+            }
+        }
+    }
+}
+
+private fun schemeName(words: Words, scheme: String?) = when (scheme) {
+    "light" -> words.settings.schemeLight
+    "dark" -> words.settings.schemeDark
+    else -> words.settings.schemeSystem
+}
+
+@Composable
+private fun Menu(gom: Gom, me: Me, data: SettingsData, unsent: () -> Int, signOut: () -> Failure?, signedOut: () -> Unit, choose: (String) -> Unit,
+    read: (String) -> Unit) {
+    val words = LocalWords.current
+    val appearance = LocalAppearance.current
+    val browse = LocalBrowse.current
+    val profile = data.profile
+    SettingsRow(profile?.displayName ?: me.displayName, "@${me.gomId}") { choose(PROFILE) }
+    SettingsRow(words.settings.appearanceAndLanguage, listOf(
+        schemeName(words, appearance.shade.scheme), paletteName(words, appearance.palette),
+        if (LocalLanguage.current == "en") "English" else "Tiếng Việt",
+    ).joinToString(" · ")) { choose(APPEARANCE) }
+    SettingsRow(words.settings.privacy, profile?.let { words.settings.receiptsSummary(it.receipts) }) { choose(PRIVACY) }
+    if (profile?.owner == true) {
+        SectionTitle(words.settings.ownerHeading)
+        for ((section, title) in listOf(
+            "invites" to words.owner.invites, "requests" to words.owner.signUp, "members" to words.owner.members,
+            "stickers" to words.owner.stickers, "contact" to words.owner.contactHeading, "reports" to words.owner.reports,
+            "storage" to words.settings.storage,
+        )) SettingsRow(title) { browse("${gom.origin}/settings/$section".toUri()) }
+    }
+    SettingsRow(words.whatsNew.title, data.release?.let { words.whatsNew.latest(it) }) { read("whats-new") }
+    SettingsRow(words.help.link) { read("help") }
+    SettingsRow(words.settings.policyRow) { read("privacy") }
+    SettingsRow(words.terms.link) { read("terms") }
+    data.source?.let { source -> SettingsRow(words.settings.sourceRow) { browse(source.toUri()) } }
+    // The server's release, and the app's own, which may be behind it (PLT-2).
+    Hint(listOfNotNull(data.release?.let { "v$it" }, words.settings.appVersion(gom.http.release)).joinToString(" · "), centred = true)
+    SignOutButton(unsent, signOut, signedOut)
+}
+
+@Composable
+private fun SignOutButton(unsent: () -> Int, signOut: () -> Failure?, signedOut: () -> Unit) {
+    val words = LocalWords.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var failure by remember { mutableStateOf<Failure?>(null) }
+    /** How many unsent messages signing out would lose, once it has been said (ACC-27). */
+    var losing by remember { mutableStateOf<Int?>(null) }
+    ErrorBox(failure?.let { words.say(it) })
+    losing?.let { Note(words.common.unsentLost(it)) }
+    if (losing != null) Button(words.common.cancel, secondary = true) { losing = null }
+    Button(words.common.signOut, secondary = true, enabled = !busy) {
+        val count = unsent()
+        if (count > 0 && losing == null) {
+            losing = count
+            return@Button
+        }
+        busy = true
+        failure = null
+        scope.launch {
+            val refused = withContext(Dispatchers.IO) { signOut() }
+            if (refused == null) signedOut() else { failure = refused; busy = false }
+        }
+    }
+}

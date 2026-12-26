@@ -1,0 +1,86 @@
+package io.github.quaint666.gom.core.screens
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import io.github.quaint666.gom.shared.Colours
+import io.github.quaint666.gom.shared.Tone
+
+// A menu as the phone shows one (`.menu`), and what stands in it: the chat list's and a message's.
+
+/** A sheet at the foot, over a shade, named [title] for TalkBack. A press outside it or Back closes it. */
+@Composable
+fun Sheet(title: String, close: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val words = LocalWords.current
+    val look = LocalLook.current
+    BackHandler { close() }
+    Box(Modifier.fillMaxSize()) {
+        // The shade: a press on it closes; TalkBack has the Close button.
+        Box(Modifier.fillMaxSize().background(look.colour(Colours.scrim))
+            .clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = words.common.close, onClick = close))
+        Column(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
+                .background(look.colour(look.pair.surface)).clickable(remember { MutableInteractionSource() }, indication = null) {}
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+                .verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp).semantics { paneTitle = title },
+            content = content,
+        )
+    }
+}
+
+/** What a menu asks before something that cannot be taken back (UX-10). */
+@Composable
+internal fun Question(question: String, note: String?, yes: String, no: String, close: () -> Unit, confirmed: () -> Unit) {
+    Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        BasicText(question, style = style(LocalLook.current.pair.text, 16, FontWeight.SemiBold))
+        note?.let { Hint(it) }
+        Button(yes, act = confirmed)
+        Button(no, secondary = true, act = close)
+    }
+}
+
+@Composable
+internal fun Divider() {
+    val look = LocalLook.current
+    Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).heightIn(min = 1.dp).background(look.colour(look.pair.border)))
+}
+
+@Composable
+internal fun Choice(label: String, act: () -> Unit) = Choice(label, null, act)
+
+/** One row of a menu; [danger] is the colour of one that takes something away. */
+@Composable
+internal fun Choice(label: String, danger: Tone?, act: () -> Unit) {
+    Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = act)
+        .padding(horizontal = 8.dp, vertical = 8.dp), contentAlignment = Alignment.CenterStart) {
+        BasicText(label, style = style(danger ?: LocalLook.current.pair.text, 16))
+    }
+}
