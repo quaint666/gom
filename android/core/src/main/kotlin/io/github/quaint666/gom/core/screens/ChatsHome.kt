@@ -138,6 +138,24 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
         }
     }
 
+    private var voices: AutoCloseable? = null
+
+    /**
+     * A voice message goes by itself once it is up: its send was tapped (MSG-48). Only after the outbox has put back what it kept,
+     * so that none is there twice.
+     */
+    fun sendVoices() {
+        if (voices == null) voices = gom.tray.listen(::voicesUp)
+        voicesUp()
+    }
+
+    private fun voicesUp() {
+        work.launch(kept) {
+            gom.tray.takeVoices(owner) { chat, voice -> outbox.hold(chat, "", null, listOf(voice)) }
+                .forEach { flush -> work.launch { flush() } }
+        }
+    }
+
     fun retry(clientId: String) {
         work.launch { outbox.retry(clientId) }
     }
@@ -209,6 +227,7 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
     }
 
     override fun close() {
+        voices?.close()
         outbox.pause()
         work.cancel()
         retries.close()
@@ -245,8 +264,10 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
         val started = scope.launch(Dispatchers.IO) {
             // Another person's pictures are not this one's to send; what still waits goes on being sent.
             gom.tray.belongTo(me.id)
+            gom.voice.belongTo(me.id)
             gom.tray.wake()
             chats.outbox.restore()
+            chats.sendVoices()
             list.restore()
             chats.live.start()
         }

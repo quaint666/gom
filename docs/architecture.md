@@ -411,6 +411,14 @@ drawn again as a JPEG first) and goes up two at a time by a job of Android's `Jo
 after the app is left and is run again when the server was not reached. Once all are up, Send puts them in the outbox with the
 words, and the message names its uploads.
 
+**Files and voice messages in the app** (unencrypted chats). "+" offers Android's photo picker or its file picker; a file waits
+in the same tray. A received file is a card (`android/core/src/main/kotlin/io/github/quaint666/gom/core/screens/FileRows.kt`) and is written to the phone only when saved, streamed into a
+`Gom` folder chosen by its type (`screens/Saving.kt`); an app file is asked about first. A sound plays through one player for the
+whole app (`android/core/src/main/kotlin/io/github/quaint666/gom/core/sound/Player.kt`), from memory, and pauses when a call rings, another app takes the sound or headphones come out
+(`SoundFocus`). A voice message is recorded as the same 16 kHz WAV the pages make, into a private folder (`Voice`); leaving the
+screen or the app, or a call, stops the microphone and keeps it. Its Send puts it in the tray, and the chats' screen moves it to
+the outbox once it is up, without waiting for the words being typed.
+
 **Live delivery in the app** (`core/live/`). `Live` holds the socket while the app is in front and closes it on leaving; it replaces it after a minute of silence or on another network, tries again after 1, 2, 4 … 30 seconds, and stops for good on 4401 or 4426. On every connect the list is asked for again, and `CatchUp` asks, one chat at a time, for what the phone's copies of messages have missed; an event that skips a number is not kept but asked for. Events that arrive while the list is being fetched are laid over the answer, so an older answer cannot undo them.
 
 **The shared Kotlin** (`android/shared/`, a Gradle module the released app does not use yet; the core does). A native app has no page to take words, colours

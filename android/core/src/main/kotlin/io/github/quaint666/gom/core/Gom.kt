@@ -5,6 +5,11 @@ import android.os.Build
 import io.github.quaint666.gom.core.e2e.PhoneKeys
 import io.github.quaint666.gom.core.send.Tray
 import io.github.quaint666.gom.core.send.scheduleUploads
+import io.github.quaint666.gom.core.sound.AndroidMic
+import io.github.quaint666.gom.core.sound.AndroidSpeaker
+import io.github.quaint666.gom.core.sound.Player
+import io.github.quaint666.gom.core.sound.Voice
+import io.github.quaint666.gom.shared.Lists
 import java.io.File
 
 /** One Gom server as this phone holds it: the requests, what is kept and the account. One for the whole app. */
@@ -15,6 +20,8 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
     val pictures = Pictures(http)
     val attachments = AttachmentPictures(http)
     val tray = Tray(http, File(kept.folder, "tray"))
+    val player = Player()
+    val voice = Voice(File(kept.folder, "voice"), Lists.VOICE_RATE, Lists.VOICE_SECONDS)
 
     init {
         // With the rest of what the person had here go their keys (E2E-15).
@@ -22,6 +29,8 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
             pictures.forget()
             attachments.forget()
             tray.clear()
+            player.stop()
+            voice.clear()
             keys?.wipe()
         }
     }
@@ -37,6 +46,8 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
             val gom = Gom(origin.removeSuffix("/"), http, kept, account, chats, phoneKeys(context))
             val app = context.applicationContext
             gom.tray.kick = { scheduleUploads(app) }
+            gom.player.speaker = { AndroidSpeaker(app) }
+            gom.voice.mic = AndroidMic(app, Lists.VOICE_RATE)
             return gom
         }
     }

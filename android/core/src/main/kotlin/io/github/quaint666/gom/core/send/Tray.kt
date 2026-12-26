@@ -26,7 +26,9 @@ enum class Upload { WAITING, SENDING, UP, FAILED }
 
 /** A picture chosen for the next message of a chat. [error] is the server's code; [progress] goes from 0 to 1. */
 data class TrayItem(val key: String, val chat: String, val name: String, val state: Upload, val error: String? = null,
-    val progress: Float = 0f, val attached: Attached? = null)
+    val progress: Float = 0f, val attached: Attached? = null,
+    /** A voice message: its send was already tapped, so it goes by itself once it is up, apart from what else waits. */
+    val voice: Boolean = false)
 
 /** How many go up at the same time (MED-22). */
 private const val AT_ONCE = 2
@@ -38,7 +40,7 @@ private const val STEP = 0.05f
 private val OCTETS = "application/octet-stream".toMediaType()
 
 /**
- * The pictures chosen and not yet in a message (MED-22, MED-33): each copied into [folder], a private one that no backup reaches,
+ * The pictures and files chosen, and voice messages, not yet in a message (MED-22, MED-33): each copied into [folder], a private one that no backup reaches,
  * so that the screen turning, leaving the app or Android ending it loses none. [upload] sends up what waits; [kick] asks for it to
  * be run, which the app does as a background job of Android. Blocks: never on the main thread.
  */
@@ -69,8 +71,11 @@ class Tray(private val http: GomHttp, private val folder: File) {
     /** The file of a waiting one, for its preview. */
     fun file(key: String): File = File(folder, key)
 
-    /** Copies what was chosen into the tray. One over [most] bytes is not kept and says so; [most] of 0 sets no limit. */
-    fun add(owner: String, chat: String, name: String, most: Long, source: InputStream) {
+    /**
+     * Copies what was chosen into the tray. One over [most] bytes is not kept and says so; [most] of 0 sets no limit.
+     * True when it is kept to be sent up.
+     */
+    fun add(owner: String, chat: String, name: String, most: Long, source: InputStream, voice: Boolean = false): Boolean {
         val key = UUID.randomUUID().toString()
         folder.mkdirs()
         val fits = try {
@@ -87,14 +92,17 @@ class Tray(private val http: GomHttp, private val folder: File) {
             }
         } catch (_: IOException) {
             file(key).delete()
-            return fail(owner, chat, name, "invalid_attachment")
+            fail(owner, chat, name, "invalid_attachment")
+            return false
         }
         if (!fits) {
             file(key).delete()
-            return fail(owner, chat, name, "too_large")
+            fail(owner, chat, name, "too_large")
+            return false
         }
-        put(owner, TrayItem(key, chat, name, Upload.WAITING))
+        put(owner, TrayItem(key, chat, name, Upload.WAITING, voice = voice))
         wake()
+        return true
     }
 
     /** One that cannot be sent: it stays, saying why, until it is removed. */
@@ -117,8 +125,25 @@ class Tray(private val http: GomHttp, private val folder: File) {
     /** What the next message of [chat] carries, in the order chosen; null while one is not up, or has failed. */
     @Synchronized
     fun ready(owner: String, chat: String): List<Attached>? {
-        val items = items(owner, chat)
+        val items = items(owner, chat).filterNot { it.voice }
         return if (items.all { it.state == Upload.UP }) items.mapNotNull { it.attached } else null
+    }
+
+    /**
+     * Gives [owner]'s voice messages that are up to [take], each once, and lets go of them: what [take] gives back is what sends
+     * each.
+     */
+    fun <T> takeVoices(owner: String, take: (String, Attached) -> T): List<T> {
+        val taken = synchronized(this) {
+            val up = entries.filter { it.owner == owner && it.item.voice && it.item.state == Upload.UP && it.item.attached != null }
+            val taken = up.map { take(it.item.chat, it.item.attached!!) }
+            entries.removeAll(up)
+            for (entry in up) file(entry.item.key).delete()
+            if (up.isNotEmpty()) write()
+            taken
+        }
+        if (taken.isNotEmpty()) tell()
+        return taken
     }
 
     /** These are in a message now. */
@@ -266,7 +291,8 @@ class Tray(private val http: GomHttp, private val folder: File) {
         for (entry in entries) {
             val item = entry.item
             all.put(JSONObject().put("owner", entry.owner).put("key", item.key).put("chat", item.chat).put("name", item.name)
-                .put("state", item.state.name).put("error", item.error).put("attached", item.attached?.json()))
+                .put("state", item.state.name).put("error", item.error).put("attached", item.attached?.json())
+                .put("voice", item.voice))
         }
         try {
             folder.mkdirs()
@@ -293,7 +319,8 @@ class Tray(private val http: GomHttp, private val folder: File) {
                 json.text("name").orEmpty(),
                 // One that was on its way when the app ended goes again.
                 if (state == Upload.SENDING) Upload.WAITING else state,
-                json.text("error"), if (state == Upload.UP) 1f else 0f, json.optJSONObject("attached")?.let(Attached::of)))
+                json.text("error"), if (state == Upload.UP) 1f else 0f, json.optJSONObject("attached")?.let(Attached::of),
+                json.opt("voice") == true))
         }.toMutableList()
     }
 }

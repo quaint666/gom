@@ -2,6 +2,7 @@ package io.github.quaint666.gom.core.screens
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -141,22 +142,45 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
         view = { viewing = it },
     )
     val device = LocalContext.current
+    val files = rememberFiles(gom.player, gom.attachments) { note = it }
+    val recorder = rememberRecorder(gom, me.id, chat.id, limits.number("fileBytes").toLong()) { note = it }
+    // The "+" asks which: pictures, or files (MED-22).
+    var adding by remember(chat.id) { mutableStateOf(false) }
     val tray = rememberTray(gom.tray, me.id, chat.id)
-    val pick = rememberPicturePicker { chosen ->
+    fun add(chosen: List<Uri>) {
         note = null
         scope.launch {
             val most = limits.number("attachments")
-            val room = if (most > 0) (most - tray.size).coerceAtLeast(0) else chosen.size
+            val room = if (most > 0) (most - tray.count { !it.voice }).coerceAtLeast(0) else chosen.size
             if (chosen.size > room) note = words.errors.tooManyAttachments(most)
             withContext(Dispatchers.IO) {
-                gom.tray.addPicked(device.applicationContext, me.id, chat.id, chosen.take(room), limits["imageBytes"] as? Long ?: 0L,
-                    words.chat.fileFallbackName)
+                gom.tray.addPicked(device.applicationContext, me.id, chat.id, chosen.take(room), { type ->
+                    val limit = when (type.substringBefore('/')) {
+                        "image" -> "imageBytes"
+                        "video" -> "videoBytes"
+                        else -> "fileBytes"
+                    }
+                    limits.number(limit).toLong()
+                }, words.chat.fileFallbackName)
             }
         }
     }
-    val attach = Attach(tray, pick) { TrayStrip(tray, gom.tray) { words.saySettings(Failure(it), limits) } }
+    val pickPictures = rememberPicturePicker(::add)
+    val pickFiles = rememberFilePicker(::add)
+    val attach = Attach(tray, { adding = true }) { TrayStrip(tray, gom.tray) { words.saySettings(Failure(it), limits) } }
     // A conversation that is no longer the person's takes what was chosen for it (MED-39).
-    LaunchedEffect(state.gone) { if (state.gone) withContext(Dispatchers.IO) { gom.tray.forget(chat.id) } }
+    LaunchedEffect(state.gone) {
+        if (state.gone) withContext(Dispatchers.IO) {
+            gom.tray.forget(chat.id)
+            gom.voice.bin(me.id, chat.id)
+        }
+    }
+    // A sound whose message is taken back, removed or run out stops.
+    LaunchedEffect(state.messages) {
+        val heard = gom.player.now()?.id ?: return@LaunchedEffect
+        val all = state.messages ?: return@LaunchedEffect
+        if ((all + open.pending).none { m -> !m.deleted && m.attachments.any { it.id == heard } }) gom.player.stop()
+    }
     fun submit(body: String) {
         val editing = writing.editing
         note = null
@@ -215,7 +239,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
                 val context = RowsContext(me.id, chat.group, ZoneId.systemDefault(), gom.pictures, gom.attachments,
                     avatarOf = { id -> if (id == chat.peerId) chat.avatar else open.avatars[id] },
                     tick = tickOf(open, chat, me.id), retry = retry, discard = discard,
-                    why = { words.saySettings(Failure(it), limits) }, asks = asks)
+                    why = { words.saySettings(Failure(it), limits) }, asks = asks, files = files)
                 val pending = open.pending
                 val rows = remember(messages, pending, words, now / 60_000) {
                     threadRows(messages, pending, if (chat.announcements) "" else me.id, lastRead, unread, now, context.zone, words)
@@ -232,14 +256,17 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
             sealedSeen || readable == Readable.NO -> NoComposer(words.say(Failure("chat_encrypted")))
             chat.announcements && !me.owner -> NoComposer(words.chat.ownerOnlyPost)
             chat.kind == "direct" && chat.peerId == null -> NoComposer(words.chat.peerDeletedNote)
-            !state.gone -> Composer(writing, me.id, upLast = { state.messages?.lastOrNull(::editable) }, send = ::submit, attach = attach)
+            !state.gone -> Composer(writing, me.id, upLast = { state.messages?.lastOrNull(::editable) }, send = ::submit, attach = attach,
+                recorder = recorder)
         }
     }
 
     fun message(id: String?) = state.messages?.firstOrNull { it.id == id && !it.deleted }
     message(menu)?.let { message ->
         val may = May(answer = !chat.announcements, edit = editable(message),
-            remove = message.senderId != me.id && chat.group && (chat.role == "leader" || (me.owner && me.twoStep)))
+            remove = message.senderId != me.id && chat.group && (chat.role == "leader" || (me.owner && me.twoStep)),
+            // A message with one picture or file offers to save it (MED-3).
+            save = message.state == null && message.attachments.singleOrNull()?.let { it.id != null && !it.removed } == true)
         MessageMenu(message, me.id, reactions, may, close = { menu = null }, chosen = { choice ->
             menu = null
             when (choice) {
@@ -250,11 +277,16 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
                     device.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Gom", message.body))
                     note = words.chat.copied
                 }
+                Choose.Save -> message.attachments.singleOrNull()?.let(files.save)
                 Choose.Recall -> ask { actions.recall(message.id) }
                 Choose.Hide -> ask { actions.hide(message.id) }
                 Choose.Remove -> ask { actions.remove(message.id) }
             }
         })
+    }
+    if (adding) Sheet(words.chat.attach, { adding = false }) {
+        Choice(words.stickers.addPictures) { adding = false; pickPictures() }
+        Choice(words.common.file) { adding = false; pickFiles() }
     }
     message(named)?.takeIf { it.reactions.isNotEmpty() }?.let { message ->
         Reactors(message, me.id, remove = { named = null; ask { actions.react(message.id, null) } }, close = { named = null })
