@@ -268,15 +268,21 @@ async function checks() {
     await drawn(sent.id);
   });
   if (target === 'ios') {
-    await step('PLT-24: pulling the list down reloads', ['Sign in'], async () => {
+    await step('PLT-24: pulling the list down fetches it again in place', ['Sign in'], async () => {
       await go(`${HERE}/`);
       await seen(`[data-chat="${chat}"]`);
-      await run('window.__before = true');
+      // Kept by the page only while it is not loaded again. The circle and the request show that the pull did it.
+      await run(`window.__before = true;
+        new MutationObserver(() => { if (document.querySelector('[data-pull]')) window.__circle = true; }).observe(document.body, { childList: true, subtree: true });
+        performance.clearResourceTimings();`);
       const box = await run('const r = document.querySelector(".list-pane .items").getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + 20) }');
       const move = (y, duration) => ({ type: 'pointerMove', duration, x: box.x, y, origin: 'viewport' });
       await at('POST', '/actions', { actions: [{ type: 'pointer', id: 'finger', parameters: { pointerType: 'touch' },
         actions: [move(box.y, 0), { type: 'pointerDown', button: 0 }, move(box.y + 80, 200), move(box.y + 180, 200), move(box.y + 300, 200), { type: 'pointerUp', button: 0 }] }] });
-      await until('the page loads again', () => run('return window.__before === undefined && document.querySelector("[data-chat]") !== null'), 20_000);
+      await until('the list is fetched again', () => run('return performance.getEntriesByType("resource").some((e) => new URL(e.name).pathname === "/api/conversations")'), 20_000);
+      await until('the circle goes', () => run('return document.querySelector("[data-pull]") === null'), 20_000);
+      if (!(await run('return window.__circle === true'))) throw new Error('no circle followed the pull');
+      if (!(await run('return window.__before === true'))) throw new Error('the page was loaded again');
     });
   }
 
