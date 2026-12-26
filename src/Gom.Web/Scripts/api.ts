@@ -622,8 +622,11 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
   async function sealedBytes(attachment: string, small: boolean): Promise<Result<Uint8Array<ArrayBuffer>>> {
     try {
       const response = await fetchFn(`/api/attachments/${enc(attachment)}${small ? '/thumb' : ''}`,
-        { credentials: 'same-origin', headers: { [PAGE_VERSION_HEADER]: pageVersion() }, signal: AbortSignal.timeout(SLOW_REQUEST_TIMEOUT_MS) });
-      return response.ok ? { ok: true, data: new Uint8Array(await response.arrayBuffer()) } : await failure(response);
+        { credentials: 'same-origin', headers: versionHeaders(), signal: AbortSignal.timeout(SLOW_REQUEST_TIMEOUT_MS) });
+      if (response.ok) return { ok: true, data: new Uint8Array(await response.arrayBuffer()) };
+      const failed = await failure(response);
+      if (TOO_OLD.has(failed.error)) hooks.onTooOld?.();
+      return failed;
     } catch {
       return { ok: false, status: 0, error: 'network' };
     }
