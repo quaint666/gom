@@ -98,6 +98,12 @@ class E2e(private val keys: PhoneKeys, private val send: (method: String, path: 
 
     fun safety(userId: String, chat: String): Safety? = attempt(null) { session(userId)?.safety(chat) }
 
+    fun verify(userId: String, chat: String, number: String?) = attempt(Unit) { session(userId)?.verify(chat, number) ?: Unit }
+
+    /** Null when this phone cannot open the message: then there is nothing to report it with. */
+    fun reportKey(userId: String, chat: String, sender: String, clientId: String, sealed: Envelope64): String? =
+        attempt(null) { session(userId)?.reportKey(chat, sender, clientId, sealed) }
+
     fun approve(userId: String, chat: String, number: String) = attempt(Unit) { session(userId)?.approve(chat, number) ?: Unit }
 
     /** A key that cannot be read or written, or a library's refusal: nothing was done, and nothing is said of why. */

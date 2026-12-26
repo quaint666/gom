@@ -4,8 +4,10 @@ import android.content.Context
 import io.github.quaint666.gom.core.Gom
 import io.github.quaint666.gom.core.chats.Conversation
 import io.github.quaint666.gom.core.e2e.ReadableWords
+import io.github.quaint666.gom.core.e2e.Sealing
 import io.github.quaint666.gom.core.live.Timers
 import io.github.quaint666.gom.core.thread.Outbox
+import io.github.quaint666.gom.core.thread.Posted
 import io.github.quaint666.gom.core.wordsFor
 import io.github.quaint666.gom.nativeapp.NativeApp
 import io.github.quaint666.gom.notices.R
@@ -40,7 +42,8 @@ class NoticeReceiver : NoticeActions() {
             Notices.clear(context, conversation)
             return
         }
-        if (gom.account.keptMe() == null) {
+        val me = gom.account.keptMe()
+        if (me == null) {
             val failed = context.getString(R.string.reply_failed)
             afterFailedReply(words, failed, { Notices.addOwnLine(context, conversation, it) }) { Notices.restore(context, conversation) }
             return
@@ -49,18 +52,27 @@ class NoticeReceiver : NoticeActions() {
         // As in the app: nothing readable goes into an encrypted chat (E2E-38).
         val readable = ReadableWords(gom.kept, { gom.client.kept()?.let { it.limits["encryption"] == true } }, { keptRow(gom, it) },
             { gom.http.get(it) })
-        val outbox = Outbox("", "", gom.chats, NoRetry,
+        val outbox = Outbox(me.id, "", gom.chats, NoRetry,
             { chat, body -> gom.http.send("POST", "/api/conversations/$chat/messages", body) },
             sent = { chat, message ->
                 gom.chats.sent(chat, message)
                 lifetime = Expiry.lifetime(message.toString())
-            }, changed = {}, readable = readable::judge)
-        if (outbox.postOnce(conversation, words)) {
-            markRead(conversation, seq)
-            if (!Notices.addOwnLine(context, conversation, words, lifetime)) Notices.clear(context, conversation)
-        } else {
-            val note = wordsFor(gom.account.keptMe()?.language, context.resources.configuration.locales[0]).app.replyWaits
-            afterFailedReply(words, note, { Notices.addOwnLine(context, conversation, it) }) { Notices.restore(context, conversation) }
+            }, changed = {}, readable = readable::judge,
+            // Only a one-to-one chat is sealed by this app, as in the app.
+            seal = { chat, clientId, content, replyTo ->
+                val sealing = if (keptRow(gom, chat)?.kind == "direct") gom.e2e?.seal(me.id, chat, clientId, content, replyTo) else null
+                sealing ?: Sealing.Refused("chat_encrypted")
+            })
+        val note = when (outbox.postOnce(conversation, words)) {
+            Posted.SENT -> {
+                markRead(conversation, seq)
+                if (!Notices.addOwnLine(context, conversation, words, lifetime)) Notices.clear(context, conversation)
+                return
+            }
+            Posted.WAITS -> wordsFor(me.language, context.resources.configuration.locales[0]).app.replyWaits
+            // Not sealed, so not sent: the words are in the chat's message field, and this says it did not go (E2E-53).
+            Posted.IN_FIELD -> context.getString(R.string.reply_failed)
         }
+        afterFailedReply(words, note, { Notices.addOwnLine(context, conversation, it) }) { Notices.restore(context, conversation) }
     }
 }

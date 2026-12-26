@@ -55,6 +55,11 @@ import io.github.quaint666.gom.core.items
 import io.github.quaint666.gom.core.say
 import io.github.quaint666.gom.core.thread.ThreadMessage
 import io.github.quaint666.gom.core.thread.markedExcerpt
+import io.github.quaint666.gom.core.thread.searchOpened
+import io.github.quaint666.gom.core.number
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import kotlinx.coroutines.job
 import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -68,16 +73,30 @@ private const val AS_TYPED = 2
 
 private val CLOSE_ICON = arrayOf("M6 6l12 12M18 6L6 18")
 
-/** What one search said: the [messages] found for [query], or why there are none to show. */
-private class Answered(val query: String, val messages: List<ThreadMessage>, val failure: Failure? = null)
+/** Where a chat's words are searched. */
+sealed interface SearchIn {
+    data object Server : SearchIn
+
+    /** An encrypted chat: its words are opened and matched on this phone (E2E-8). */
+    class Device(val words: (ThreadMessage) -> String?) : SearchIn
+
+    class Nowhere(val why: Failure) : SearchIn
+}
 
 /**
- * Looking for words in the conversation [chat] (`chat/search.tsx`, MSG-17, 27): a field over the messages and what the server
- * found, newest first. [go] shows one in the thread.
+ * What one search said: the [messages] found for [query], or why there are none to show. A search on the phone ([device]) says
+ * how far back it has [reached], and whether it is still [looking].
+ */
+private class Answered(val query: String, val messages: List<ThreadMessage>, val failure: Failure? = null,
+    val device: Boolean = false, val reached: Long? = null, val looking: Boolean = false)
+
+/**
+ * Looking for words in the conversation [chat] (`chat/search.tsx`, MSG-17, 27): a field over the messages and what was found,
+ * newest first. [where] is asked, off the main thread, before each search; [go] shows one in the thread.
  */
 @Composable
-fun SearchPanel(http: GomHttp, chat: String, me: String, now: Long, limits: Map<String, Any>, most: Int, close: () -> Unit,
-    go: (String) -> Unit) {
+fun SearchPanel(http: GomHttp, chat: String, me: String, now: Long, limits: Map<String, Any>, most: Int, where: () -> SearchIn,
+    close: () -> Unit, go: (String) -> Unit) {
     val words = LocalWords.current
     val look = LocalLook.current
     val typed = rememberTextFieldState()
@@ -96,7 +115,24 @@ fun SearchPanel(http: GomHttp, chat: String, me: String, now: Long, limits: Map<
             if (query.codePointCount(0, query.length) < AS_TYPED) return@LaunchedEffect
             delay(WAIT_MS)
         }
-        answered = withContext(Dispatchers.IO) { ask(http, chat, query) }
+        withContext(Dispatchers.IO) {
+            when (val searched = where()) {
+                SearchIn.Server -> answered = ask(http, chat, query)
+                is SearchIn.Nowhere -> answered = Answered(query, emptyList(), searched.why)
+                is SearchIn.Device -> {
+                    // Closing the search, or a newer question, ends this one (E2E-61).
+                    val job = coroutineContext.job
+                    var sofar = Answered(query, emptyList(), device = true, looking = true)
+                    val failure = searchOpened({ http.get(it) }, chat, query, limits.number("searchResults"), searched.words,
+                        wanted = { job.isActive }) {
+                        sofar = Answered(query, it.messages, device = true, reached = it.reached, looking = true)
+                        if (job.isActive) answered = sofar
+                    }
+                    if (job.isActive) answered = Answered(query, sofar.messages, failure, device = true, reached = sofar.reached)
+                }
+            }
+            Unit
+        }
     }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
@@ -135,7 +171,18 @@ fun SearchPanel(http: GomHttp, chat: String, me: String, now: Long, limits: Map<
         val shown = answered ?: return@Column
         Column(Modifier.padding(horizontal = 12.dp)) {
             ErrorBox(shown.failure?.let { words.say(it, limits) })
-            if (shown.failure == null && shown.messages.isEmpty()) Hint(words.chat.noMessagesFound, centred = true)
+            if (shown.device && shown.failure == null) {
+                val back = shown.reached?.let { listTime(it, now, ZoneId.systemDefault(), words) }
+                Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                    Hint(when {
+                        back == null && !shown.looking -> words.chat.searchedAll
+                        back == null -> words.common.loading
+                        shown.looking -> words.chat.searching(back)
+                        else -> words.chat.searchedTo(back)
+                    }, centred = true)
+                }
+            }
+            if (shown.failure == null && shown.messages.isEmpty() && !shown.looking) Hint(words.chat.noMessagesFound, centred = true)
         }
         LazyColumn(Modifier.fillMaxSize()) {
             items(shown.messages, key = { it.id }) { message ->

@@ -161,4 +161,48 @@ class E2eTest {
         assertEquals(0L, number)
         assertNotNull(keys.identity())
     }
+
+    // Requirement: E2E-58
+    @Test
+    fun the_other_person_is_marked_verified_only_for_the_number_compared() {
+        val phone = phone()
+        val number = checkNotNull(phone.safety("me", "c")?.number)
+
+        phone.verify("me", "c", "another number")
+        assertEquals(false, phone.safety("me", "c")?.verified)
+
+        phone.verify("me", "c", number)
+        assertEquals(true, phone.safety("me", "c")?.verified)
+
+        phone.verify("me", "c", null)
+        assertEquals(false, phone.safety("me", "c")?.verified)
+    }
+
+    // Requirement: E2E-57
+    @Test
+    fun the_safety_number_changes_when_the_others_key_does() {
+        val phone = phone()
+        val before = phone.safety("me", "c")?.number
+        herAccount = b64("another account".encodeToByteArray())
+
+        val after = phone.safety("me", "c")?.number
+
+        assertNotNull(before)
+        assertNotNull(after)
+        assertTrue(before != after)
+    }
+
+    // Requirement: E2E-52
+    @Test
+    fun a_report_carries_the_key_of_that_message_alone() {
+        val first = send("dinner at seven") as Sealing.Done
+        val second = phone().seal("me", "c", "client-2", Content.Words("bring rice"), null) as Sealing.Done
+
+        val key = Base64.getDecoder().decode(checkNotNull(phone().reportKey("me", "c", "me", "client-1", envelope(first))))
+
+        fun opened(clientId: String, sealed: Sealing.Done) = openWithMessageKey(key,
+            Header("c", "me", clientId, "", sealed.keyNumber, 0), Base64.getDecoder().decode(sealed.ciphertext))
+        assertEquals(Content.Words("dinner at seven"), opened("client-1", first))
+        assertNull(opened("client-2", second))
+    }
 }

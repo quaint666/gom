@@ -319,6 +319,25 @@ internal class Session(val identity: Identity, private val keys: PhoneKeys,
         return Safety(numberWith(other, pin.key), pin.verified, pin.waiting?.let { numberWith(other, it) })
     }
 
+    /** Marks the other person verified, for the number that was compared; null takes the mark away (E2E-58). */
+    fun verify(chat: String, number: String?) {
+        val other = otherOf(chat) ?: return
+        val pin = store.pin(other) ?: return
+        if (number == null) store.savePin(other, pin.copy(verified = false, mark = pin.mark + 1))
+        else if (pin.waiting == null && numberWith(other, pin.key) == number) {
+            store.savePin(other, pin.copy(verified = true, mark = pin.mark + 1))
+        }
+    }
+
+    /** The key of one message, which opens it and no other, not its files: what a report hands over (E2E-52, E2E-79). */
+    fun reportKey(chat: String, sender: String, clientId: String, sealed: Envelope64): String? {
+        val signer = deviceKey(chat, sender, sealed.device) ?: return null
+        val key = contentKey(chat, sealed.keyNumber) {
+            openSealed(it, signer, chat, sender, clientId, sealed, crypto.verify) != null
+        } ?: return null
+        return base64(messageKey(key, sender, clientId))
+    }
+
     /** Takes a verified person's changed key, the one whose number was shown (E2E-59). */
     fun approve(chat: String, number: String) {
         val other = otherOf(chat) ?: return

@@ -50,6 +50,7 @@ import io.github.quaint666.gom.core.Gom
 import io.github.quaint666.gom.core.Me
 import io.github.quaint666.gom.core.chats.ChatList
 import io.github.quaint666.gom.core.contacts.ReportTarget
+import io.github.quaint666.gom.core.contacts.ReportedSealed
 import io.github.quaint666.gom.core.live.Live
 import io.github.quaint666.gom.core.live.LiveListener
 import io.github.quaint666.gom.core.live.PhoneTimers
@@ -519,7 +520,8 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
                         reconnect = chats::reconnect, sticker = { code, reply -> chats.sendSticker(chat.id, code, reply) },
                         info = { info = true }, myStickers = { packs = it.orEmpty() }, person = contacts::openCard, report = { said ->
                             val friend = contacts.lists?.friends?.any { it.id == said.senderId } == true
-                            contacts.report = ReportTarget(said.senderName, friend, conversationId = chat.id, messageId = said.id)
+                            contacts.report = ReportTarget(said.senderName, friend, conversationId = chat.id, messageId = said.id,
+                                sealed = said.envelope?.let { ReportedSealed(said.senderId, said.clientId, it) })
                         }, forwards = Forwards(state.chats.orEmpty(), chats::forward), typing = { chats.typing(chat.id) }) { body, reply, mentions ->
                             chats.send(chat.id, body, reply, mentions)
                         }

@@ -30,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -61,6 +62,7 @@ import io.github.quaint666.gom.core.text
 import io.github.quaint666.gom.shared.Colours
 import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
@@ -72,6 +74,7 @@ private const val MEMBERS = "members"
 private const val MANAGE = "manage"
 private const val DISAPPEAR = "disappear"
 private const val MEDIA = "media"
+private const val SAFETY = "safety"
 
 /** The dialogs; the ones about a member are followed by ":" and their id. */
 private const val RENAME = "rename"
@@ -108,6 +111,9 @@ fun ChatInfo(gom: Gom, me: Me, chat: Conversation, shown: OpenThread, news: Int,
     var done by remember(chat.id) { mutableIntStateOf(0) }
     var asked by rememberSaveable(chat.id) { mutableStateOf(false) }
     val sending = rememberSending()
+    val safety = remember(chat.id) { SafetyPart(gom, chat) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(chat.id, news) { withContext(Dispatchers.IO) { safety.load() } }
 
     val media = rememberMedia(gom, chat, view == MEDIA)
     // The pins may not have been asked for yet, where the screen was turned with the information open.
@@ -180,6 +186,7 @@ fun ChatInfo(gom: Gom, me: Me, chat: Conversation, shown: OpenThread, news: Int,
                 MANAGE -> words.chat.manageGroup
                 DISAPPEAR -> words.chat.disappear
                 MEDIA -> words.chat.mediaRow
+                SAFETY -> words.safety.title
                 else -> words.chat.infoTitle
             }
             BackPage(title, ::back) {
@@ -214,6 +221,9 @@ fun ChatInfo(gom: Gom, me: Me, chat: Conversation, shown: OpenThread, news: Int,
                         note?.let { Hint(it) }
                         MediaLists(media, gom, me.id, files)
                     }
+                    SAFETY -> safety.now?.let { shown ->
+                        SafetyView(titleOf(chat), shown) { number -> scope.launch(Dispatchers.IO) { safety.mark(number) } }
+                    }
                     DISAPPEAR -> Disappearing(chat, edits || chat.kind == "direct", limits["disappearChoices"]) { seconds ->
                         change({ api.disappear(chat.id, seconds) })
                     }
@@ -242,6 +252,9 @@ fun ChatInfo(gom: Gom, me: Me, chat: Conversation, shown: OpenThread, news: Int,
                             if (chat.kind == "direct" && chat.peerId != null && friend != null) {
                                 SettingsRow(words.chat.groupWith(name)) { newGroup(friend) }
                             }
+                        }
+                        safety.now?.let { shown ->
+                            SettingsRow(words.safety.title, if (shown.verified) words.safety.verified else null) { view = SAFETY }
                         }
                         if (chat.isMuted(now)) SettingsRow(words.common.unmute) { change({ answered(actions.unmute(chat.id)) }) }
                         else SettingsRow(words.common.mute) { open(MUTE) }

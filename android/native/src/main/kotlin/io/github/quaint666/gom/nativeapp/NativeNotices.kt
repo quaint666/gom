@@ -10,15 +10,20 @@ import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.edit
 import androidx.core.net.toUri
+import io.github.quaint666.gom.Notice
 import io.github.quaint666.gom.NoticeHost
 import io.github.quaint666.gom.NoticeReceiver
 import io.github.quaint666.gom.Notices
+import io.github.quaint666.gom.Push
 import io.github.quaint666.gom.Registration
 import io.github.quaint666.gom.core.Gom
 import io.github.quaint666.gom.core.notify.PhoneNotices
 import io.github.quaint666.gom.core.notify.PushServer
 import io.github.quaint666.gom.core.notify.mayReply as replyAllowed
 import io.github.quaint666.gom.core.notify.pushServer
+import io.github.quaint666.gom.core.notify.sealedNotice
+import io.github.quaint666.gom.core.number
+import io.github.quaint666.gom.core.wordsFor
 import io.github.quaint666.gom.notices.R
 import io.github.quaint666.gom.shared.Colours
 import io.github.quaint666.gom.shared.Lists
@@ -94,8 +99,29 @@ class NativeNotices(private val context: Context, private val gom: () -> Gom) : 
     override fun colour(context: Context): Int =
         Colours.pairs.getValue(Lists.palettes.first()).btn.colour(isDark = false, pureBlack = false, lift = Lists.LIFT_DEFAULT)
 
+    // The server has no words of an encrypted message and marks it "no reply": this phone opens it, and then both may be had.
+    override fun opened(push: Push.Message, notice: Notice): Notice {
+        if (!notice.noReply) return notice
+        val seq = notice.seq ?: return notice
+        val phone = gom().also { it.carryOver() }
+        val level = heldLevel() ?: return notice
+        val me = phone.account.keptMe() ?: return notice
+        val e2e = phone.e2e ?: return notice
+        val chars = phone.client.kept()?.limits?.number("quoteChars") ?: 0
+        val found = sealedNotice(level, push.conversation, push.message, seq, chars, get("/api/conversations"), ::get) { message, envelope ->
+            e2e.open(me.id, push.conversation, message.senderId, message.clientId, envelope)
+        } ?: return notice
+        val words = if (found.sticker) wordsFor(me.language, context.resources.configuration.locales[0]).chat.sentSticker else found.words
+        // Files alone: the server's line says what kind came.
+        if (words.isEmpty()) return notice.copy(noReply = !found.direct)
+        val body = if (notice.title == notice.sender) words else "${notice.sender}: $words"
+        return notice.copy(body = body, text = words, noReply = !found.direct)
+    }
+
+    private fun heldLevel(): String? = prefs().getString(LEVEL, null) ?: serverLevel()
+
     override fun mayReply(conversation: String): Boolean {
-        val level = prefs().getString(LEVEL, null) ?: serverLevel() ?: return false
+        val level = heldLevel() ?: return false
         return replyAllowed(level, conversation, get("/api/conversations"))
     }
 
