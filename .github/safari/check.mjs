@@ -255,6 +255,24 @@ async function checks() {
   await serve(false);
   const { an, binh, chat } = await people();
   console.log(await open());
+  // TEMPORARY probe: what this machine's Safari can draw.
+  await go(`${HERE}/sign-in`);
+  await sleep(3000);
+  console.log('PROBE', await run(`const out = {};
+    const c = document.createElement('canvas'); c.width = 64; c.height = 48; const d = c.getContext('2d'); out.context = d !== null;
+    if (d) { d.fillStyle = 'red'; d.fillRect(0, 0, 64, 48); out.pixel = [...d.getImageData(1, 1, 1, 1).data]; }
+    out.url = c.toDataURL('image/png').slice(0, 40); out.jpeg = c.toDataURL('image/jpeg').length; out.size = [c.width, c.height];
+    const mid = document.elementFromPoint(innerWidth / 2, innerHeight / 2); out.mid = mid && mid.tagName + '.' + mid.className;
+    const box = (css) => { const e = document.querySelector(css); if (!e) return null; const r = e.getBoundingClientRect(); return [css, r.x, r.y, r.width, r.height]; };
+    out.boxes = [box('html'), box('body'), box('.page'), box('#gom-id'), box('form button[type=submit]')];
+    return JSON.stringify(out);`));
+  console.log('PROBE toBlob', await run(`const c = document.createElement('canvas'); c.width = 64; c.height = 48; c.getContext('2d').fillRect(0, 0, 9, 9);
+    return new Promise((done) => c.toBlob((b) => done(String(b && b.size)), 'image/png'));`));
+  console.log('PROBE offscreen', await run(`const c = new OffscreenCanvas(64, 48); c.getContext('2d').fillRect(0, 0, 9, 9); return c.convertToBlob().then((b) => b.size, (e) => e.message);`));
+  await shot('00-probe-driver');
+  if (target === 'macos') spawn('screencapture', ['-x', join(shots, '00-probe-screen.png')], { stdio: 'inherit' });
+  else spawn('xcrun', ['simctl', 'io', 'booted', 'screenshot', join(shots, '00-probe-screen.png')], { stdio: 'inherit' });
+  await sleep(3000);
   const first = await at('GET', '/window');
   let second = first;
 
