@@ -7,8 +7,7 @@ use gom_mls::{hpke_open, hpke_public_key, hpke_seal};
 const SEED: &str = "okOEDBCb3/rP5kXX2s9/1UsySnfDGFLqJWKH88WyzgA=";
 const PUBLIC: &str = "H99L0nQESYxtCb9WhtkSQYBp/r3SI7QzgB8/b6xPfyc=";
 const INFO: &str = "AAAAD2dvbS9oYW5kb3Zlci92MQAAAAZjaGF0LTEAAAAIcGVyc29uLWIAAAABMw==";
-const SEALED: &str =
-    "6t3Ktt4bFVlHJtUuIHIHQrNmRB6uILu9AQIVa0CI6DwFovuI3hUqEEROLn1tAZhBitfYJF9B4YnG9LjGFatFrEDnG8UDnHQPCT/26RrlCCc=";
+const SEALED: &str = "6t3Ktt4bFVlHJtUuIHIHQrNmRB6uILu9AQIVa0CI6DwFovuI3hUqEEROLn1tAZhBitfYJF9B4YnG9LjGFatFrEDnG8UDnHQPCT/26RrlCCc=";
 
 fn bytes(text: &str) -> Vec<u8> {
     STANDARD.decode(text).unwrap()
