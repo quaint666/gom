@@ -369,7 +369,8 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
         val at = gom.sharing.wanted ?: return@LaunchedEffect
         settings = false
         notMe = false
-        open = at
+        people = false
+        show(at)
         gom.sharing.opened()
     }
     // On coming back the list is asked for again, after what was kept is on screen.
