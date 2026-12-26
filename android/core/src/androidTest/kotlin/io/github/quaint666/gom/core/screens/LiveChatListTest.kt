@@ -2,6 +2,8 @@ package io.github.quaint666.gom.core.screens
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.lifecycle.Lifecycle
 import io.github.quaint666.gom.core.chats.chat
@@ -85,13 +87,14 @@ class LiveChatListTest {
         val gom = phone.gom()
         screen.setContent { GomScreens(gom, browse = {}, update = {}) }
         screen.await("see you")
-        screen.await("Retry")
+        screen.await("Try again")
         server.socket(listener)
 
-        screen.tap("Retry")
+        // Not `tap`: the bar is not in anything that scrolls.
+        screen.onNode(hasText("Try again") and hasClickAction()).performClick()
 
         socket()
-        screen.waitUntil(10_000) { screen.onAllNodes(hasText("Retry")).fetchSemanticsNodes().isEmpty() }
+        screen.waitUntil(10_000) { screen.onAllNodes(hasText("Try again")).fetchSemanticsNodes().isEmpty() }
     }
 
     // Requirement: DLV-12
