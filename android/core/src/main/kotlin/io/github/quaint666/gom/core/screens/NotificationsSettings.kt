@@ -149,7 +149,7 @@ internal fun NotificationsPart(gom: Gom, back: () -> Unit) {
                 Button(words.app.phoneSettings, secondary = true, act = gom.notices::openSettings)
             }
             is PushCard.Switch -> {
-                Tick(words.settings.pushOn, card.on, ::turn)
+                Tick(words.settings.pushOn, card.on, set = ::turn)
                 if (card.blocked || (card.on && card.channelOff)) {
                     Hint(if (card.blocked) words.app.phoneBlocked else words.app.phoneChannelOff)
                     Button(words.app.phoneSettings, secondary = true, act = gom.notices::openSettings)
