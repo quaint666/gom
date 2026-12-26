@@ -11,6 +11,7 @@ import io.github.quaint666.gom.core.live.FakeTimers
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Messages on their way. */
@@ -277,7 +278,7 @@ class OutboxTest {
         fun sealing() = Outbox("u1", "Minh", store, timers, { chat, json ->
             posted.add("$chat $json")
             ok("")
-        }, { _, _ -> }, {}, { "k1" }, { 1_000L }, { judged }, { _, _, _, _, _ -> Sealing.Refused("chat_blocked") })
+        }, { _, _ -> }, {}, { "k1" }, { 1_000L }, { judged }, seal = { _, _, _, _, _ -> Sealing.Refused("chat_blocked") })
 
         assertEquals(Posted.IN_FIELD, sealing().postOnce("c", "on my way"))
         // The app's next start leaves it alone.
@@ -290,6 +291,37 @@ class OutboxTest {
 
     private val ref = FileRef("44444444-4444-4444-8444-444444444444", SealedPart("A".repeat(43) + "=", "B".repeat(43) + "=", 5), FileKind.Image,
         "cat.webp")
+
+    private fun sealingFirst(bodies: MutableList<String>) = Outbox("u1", "Minh", store, timers, { _, json ->
+        bodies.add(json)
+        Answer(200, "{}")
+    }, { _, _ -> }, {}, { "k${++ids}" }, { 1_000L }, { judged }, { true }) { _, _, _, _, _ ->
+        Sealing.Done(1, "c2VhbGVk", "c2ln")
+    }.also { it.resume() }
+
+    // Requirement: E2E-107
+    @Test
+    fun the_first_words_to_a_group_without_keys_go_sealed_from_a_phone_that_has_them() {
+        val bodies = mutableListOf<String>()
+
+        sealingFirst(bodies).post("c", "hello")
+
+        assertTrue(JSONObject(bodies.single()).has("sealed"))
+        assertEquals(false, "hello" in bodies.single())
+    }
+
+    // Requirement: MSG-23
+    @Test
+    fun whom_sealed_words_mention_travels_beside_them() {
+        judged = Readable.NO
+        val bodies = mutableListOf<String>()
+
+        sealingFirst(bodies).hold("c", "@Lan and @all, look", mentions = listOf("u2"))()
+
+        val sent = JSONObject(bodies.single())
+        assertEquals("u2", sent.getJSONArray("mentions").getString(0))
+        assertEquals(true, sent.getBoolean("mentionsAll"))
+    }
 
     // Requirement: E2E-73
     @Test

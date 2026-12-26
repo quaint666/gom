@@ -24,9 +24,9 @@ pages. Encryption stays off in production until then; the order of the release i
 
 **Left to build:**
 
-- Android: the app joins again after a step it cannot follow, but does not start stuck keys again. In groups it sends, reads, lets in
-  and hands keys on; it makes no group's first keys, shows no lines (who added whom, who was let out) and no member's safety
-  number, seals no mention, and marks no member verified **[inferred: written, not compiled or run]**.
+- Android: in groups the app makes the first keys, starts stuck ones again, shows the lines of the keys and members' safety numbers
+  and seals mentions **[inferred: written, not compiled or run]**. It does not seal a group's files, voice, edits or reactions,
+  and a reply from a group's notification is not sealed; its notification of a sealed message does not say you were mentioned.
 - Native app: encrypted chats, contacts, groups, media, stickers, QR and recovery-key screens, notifications with Reply, calls, sharing
   into the app, the owner's two screens, the upgrade from the web-view app. The requirement lines for these are approved (H, 2026-12-26)
   and join `docs/requirements.md` as each screen is built.

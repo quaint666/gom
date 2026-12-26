@@ -148,12 +148,25 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
     val readable: ReadableWords = ReadableWords(gom.kept, { gom.client.kept()?.let { it.limits["encryption"] == true } },
         { id -> list.state.chats?.firstOrNull { it.id == id } ?: gom.keptRow(id) }, { gom.http.get(it) })
     val outbox: Outbox = Outbox(me.id, me.displayName, gom.chats, retries, ::post,
-        sent = ::sent, changed = ::waiting, readable = readable::judge) { chat, clientId, content, replyTo, files ->
+        sent = ::sent, changed = ::waiting, readable = readable::judge, begins = ::begins) { chat, clientId, content, replyTo, files ->
         // The announcements are never sealed, and a chat this phone does not know the kind of is not guessed at. A group's files
         // are not sealed by this app yet: a message with any is not sent.
         val row = list.state.chats?.firstOrNull { it.id == chat }
         if (row == null || row.announcements || (row.group && files.isNotEmpty())) Sealing.Refused("chat_encrypted")
-        else gom.e2e?.seal(owner, chat, clientId, content, replyTo, files, group = row.group) ?: Sealing.Refused("chat_encrypted")
+        else {
+            val sealing = gom.e2e?.seal(owner, chat, clientId, content, replyTo, files, group = row.group)
+                ?: Sealing.Refused("chat_encrypted")
+            // A group's first keys may have just been made: nothing readable goes there from now on.
+            if (sealing is Sealing.Done) readable.sealed(chat)
+            sealing
+        }
+    }
+
+    /** A group without keys is sealed from the first thing sent from a phone with this person's keys (E2E-107). */
+    private fun begins(chat: String): Boolean {
+        val row = list.state.chats?.firstOrNull { it.id == chat } ?: return false
+        return row.group && !row.announcements && gom.client.kept()?.limits?.get("encryption") == true &&
+            gom.e2e?.holds(owner) == true
     }
 
     private fun post(chat: String, body: String): Answer {

@@ -193,6 +193,7 @@ fun ThreadRowView(row: ThreadRow, context: RowsContext) {
     when (row) {
         is ThreadRow.Day -> Pill(row.label, LocalLook.current.pair.surface, LocalLook.current.pair.muted)
         is ThreadRow.New -> Pill(words.chat.newMessages(row.count), LocalLook.current.pair.tint, LocalLook.current.pair.tintText)
+        is ThreadRow.Line -> Pill(row.text, LocalLook.current.pair.bg, LocalLook.current.pair.muted)
         is ThreadRow.Notice -> {
             val call = row.message.notice?.call
             if (call != null) CallCard(row.message, call, context)

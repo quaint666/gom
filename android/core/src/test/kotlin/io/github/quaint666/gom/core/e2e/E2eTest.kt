@@ -57,11 +57,11 @@ class E2eTest {
         override val suite = 16
         private fun state(number: Long, people: List<String>) = "$number;${people.joinToString(",")}".encodeToByteArray()
         private fun people(state: ByteArray) = state.decodeToString().substringAfter(';').split(',')
-        override fun create(chat: MlsChat) = state(1, listOf("me"))
+        override fun create(chat: MlsChat, list: KeyList?) = state(1, listOf("me"))
         override fun join(chat: MlsChat, info: ByteArray, floor: Long, before: Held?): MlsJoined = throw MlsRefused()
         override fun welcomed(chat: MlsChat, welcome: ByteArray, held: HeldPackage, floor: Long, before: Held?): ByteArray =
             throw MlsRefused()
-        override fun apply(state: ByteArray, chat: MlsChat, commit: ByteArray) = commit
+        override fun apply(state: ByteArray, chat: MlsChat, commit: ByteArray) = MlsApplied(commit, "lan")
         override fun step(state: ByteArray, chat: MlsChat, remove: List<Long>, add: List<ByteArray>, list: KeyList?) = MlsStep(
             state(keyNumber(state) + 1, people(state) + add.map { it.decodeToString() }), "step".encodeToByteArray(),
             "welcome".encodeToByteArray())

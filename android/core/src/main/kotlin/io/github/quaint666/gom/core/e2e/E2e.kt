@@ -121,13 +121,26 @@ class E2e(private val keys: PhoneKeys, private val send: (method: String, path: 
 
     /**
      * A group's keys, brought up to date, and where this device stands with them; [letIn]: members to list (E2E-83). Null when it
-     * cannot be told. Asked only of a group known to have keys: this makes none (E2E-107).
+     * cannot be told. This makes none: only sealing does (E2E-107).
      */
     fun group(userId: String, chat: String, letIn: List<String> = emptyList()): GroupKeys? = attempt(null) {
         val ready = session(userId) ?: return@attempt null
         ready.group(chat)
         ready.standing(chat, letIn)
     }
+
+    /** Starts a stuck chat's keys again, after the person has said they are sure (E2E-89). */
+    fun restart(userId: String, chat: String) = attempt(Unit) { session(userId)?.restart(chat) ?: Unit }
+
+    /** The lines a group's thread says, in no order. */
+    fun lines(userId: String, chat: String): List<KeyLine> = attempt(emptyList()) { session(userId)?.lines(chat).orEmpty() }
+
+    /** Whom a group's keys are for, with their safety numbers (E2E-105). */
+    fun members(userId: String, chat: String): List<Pair<String, Safety>> =
+        attempt(emptyList()) { session(userId)?.members(chat).orEmpty() }
+
+    /** Marks a person verified for the number compared; null takes the mark away. */
+    fun mark(userId: String, person: String, number: String?) = attempt(Unit) { session(userId)?.mark(person, number) ?: Unit }
 
     /** What [sync] has found to tell of a chat, taken. */
     fun news(chat: String): ChatNews = session?.news(chat) ?: ChatNews(emptyList(), emptyList())

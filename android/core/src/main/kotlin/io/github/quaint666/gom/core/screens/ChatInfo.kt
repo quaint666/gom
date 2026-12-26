@@ -112,8 +112,14 @@ fun ChatInfo(gom: Gom, me: Me, chat: Conversation, shown: OpenThread, news: Int,
     var asked by rememberSaveable(chat.id) { mutableStateOf(false) }
     val sending = rememberSending()
     val safety = remember(chat.id) { SafetyPart(gom, chat) }
+    val theirs = remember(chat.id) { MemberSafety(gom, chat) }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(chat.id, news) { withContext(Dispatchers.IO) { safety.load() } }
+    LaunchedEffect(chat.id, news) {
+        withContext(Dispatchers.IO) {
+            safety.load()
+            theirs.load()
+        }
+    }
 
     val media = rememberMedia(gom, chat, view == MEDIA)
     // The pins may not have been asked for yet, where the screen was turned with the information open.
@@ -225,8 +231,14 @@ fun ChatInfo(gom: Gom, me: Me, chat: Conversation, shown: OpenThread, news: Int,
                         note?.let { Hint(it) }
                         MediaLists(media, gom, me.id, files)
                     }
-                    SAFETY -> safety.now?.let { shown ->
-                        SafetyView(titleOf(chat), shown) { number -> scope.launch(Dispatchers.IO) { safety.mark(number) } }
+                    SAFETY -> if (chat.group) {
+                        MemberSafetyView(theirs.people, members.orEmpty(),
+                            mark = { person, number -> scope.launch(Dispatchers.IO) { theirs.mark(person, number) } },
+                            take = { person, number -> scope.launch(Dispatchers.IO) { theirs.take(person, number) } })
+                    } else {
+                        safety.now?.let { shown ->
+                            SafetyView(titleOf(chat), shown) { number -> scope.launch(Dispatchers.IO) { safety.mark(number) } }
+                        }
                     }
                     DISAPPEAR -> Disappearing(chat, edits || chat.kind == "direct", limits["disappearChoices"]) { seconds ->
                         change({ api.disappear(chat.id, seconds) })
@@ -260,6 +272,7 @@ fun ChatInfo(gom: Gom, me: Me, chat: Conversation, shown: OpenThread, news: Int,
                         safety.now?.let { shown ->
                             SettingsRow(words.safety.title, if (shown.verified) words.safety.verified else null) { view = SAFETY }
                         }
+                        if (theirs.people.isNotEmpty()) SettingsRow(words.safety.title) { view = SAFETY }
                         if (chat.isMuted(now)) SettingsRow(words.common.unmute) { change({ answered(actions.unmute(chat.id)) }) }
                         else SettingsRow(words.common.mute) { open(MUTE) }
                         SettingsRow(words.chat.searchMessages) { search() }
