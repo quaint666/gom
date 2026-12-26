@@ -35,6 +35,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
+import io.github.quaint666.gom.core.e2e.ReadableWords
+import io.github.quaint666.gom.core.Answer
 import io.github.quaint666.gom.core.Failure
 import io.github.quaint666.gom.core.Gom
 import io.github.quaint666.gom.core.Me
@@ -112,9 +114,17 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
     private val work = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     /** One at a time, so that messages are kept in the order they were written. */
     private val kept = Dispatchers.IO.limitedParallelism(1)
-    val outbox: Outbox = Outbox(me.id, me.displayName, gom.chats, retries,
-        { chat, body -> gom.http.send("POST", "/api/conversations/${chat.filter { it.isLetterOrDigit() || it == '-' }}/messages", body) },
-        sent = ::sent, changed = ::waiting)
+    /** Asked before anything readable is sent (E2E-38). */
+    val readable: ReadableWords = ReadableWords(gom.kept, { gom.client.kept()?.let { it.limits["encryption"] == true } },
+        { id -> list.state.chats?.firstOrNull { it.id == id } }, { gom.http.get(it) })
+    val outbox: Outbox = Outbox(me.id, me.displayName, gom.chats, retries, ::post,
+        sent = ::sent, changed = ::waiting, readable = readable::judge)
+
+    private fun post(chat: String, body: String): Answer {
+        val answer = gom.http.send("POST", "/api/conversations/${chat.filter { it.isLetterOrDigit() || it == '-' }}/messages", body)
+        if (answer.error == "chat_encrypted") readable.sealed(chat)
+        return answer
+    }
 
     fun send(chat: String, body: String, reply: Quote?) {
         work.launch(kept) {
@@ -273,7 +283,7 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
         // A conversation pads itself, so that its menu's shade reaches the edges.
         if (chat != null) {
             val shown = remember(chats, chat.id) { chats.show(chat.id) }
-            ConversationScreen(gom, me, chat, shown, chats.reporting, offline, now, writings.getOrPut(chat.id) { Writing() },
+            ConversationScreen(gom, me, chat, shown, chats.readable, chats.reporting, offline, now, writings.getOrPut(chat.id) { Writing() },
                 back = { open = null }, retry = chats::retry, discard = chats::discard, reconnect = chats::reconnect) { body, reply -> chats.send(chat.id, body, reply) }
         } else Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             Box(Modifier.weight(1f).fillMaxWidth()) {

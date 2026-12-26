@@ -2,6 +2,7 @@ package io.github.quaint666.gom.core.thread
 
 import io.github.quaint666.gom.core.Answer
 import io.github.quaint666.gom.core.OutboxStore
+import io.github.quaint666.gom.core.e2e.Readable
 import io.github.quaint666.gom.core.live.FakeTimers
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -24,6 +25,7 @@ class OutboxTest {
     private var answers: (String) -> Answer = { ok(it) }
     private val taken = mutableListOf<String>()
     private var ids = 0
+    private var judged = Readable.YES
 
     private fun ok(body: String) = Answer(200, JSONObject().put("id", "s${posted.size}").put("seq", posted.size).put("body", body).toString())
 
@@ -31,7 +33,7 @@ class OutboxTest {
         val message = JSONObject(json)
         posted.add("$chat ${message.getString("body")} ${message.getString("clientId")}")
         answers(message.getString("body"))
-    }, { _, message -> taken.add(message.getString("body")) }, {}, { "k${++ids}" }, { 1_000L })
+    }, { _, message -> taken.add(message.getString("body")) }, {}, { "k${++ids}" }, { 1_000L }, { judged })
 
     private val outbox = outbox().also { it.resume() }
 
@@ -141,5 +143,32 @@ class OutboxTest {
 
         assertEquals(5, posted.size)
         assertEquals(listOf("words FAILED"), states())
+    }
+
+    // Requirement: E2E-38
+    @Test
+    fun a_message_for_an_encrypted_chat_is_never_posted_and_says_why() {
+        judged = Readable.NO
+
+        outbox.post("c", "secret words")
+        outbox.retry("k1")
+
+        assertEquals(emptyList<String>(), posted)
+        assertEquals(listOf("secret words FAILED"), states())
+        assertEquals("chat_encrypted", outbox.pending("c").single().error)
+    }
+
+    // Requirement: E2E-38
+    @Test
+    fun a_message_waits_while_it_cannot_be_told_whether_its_chat_is_encrypted() {
+        judged = Readable.UNKNOWN
+
+        outbox.post("c", "hello")
+        assertEquals(emptyList<String>(), posted)
+        assertEquals(listOf("hello QUEUED"), states())
+
+        judged = Readable.YES
+        timers.pass(1_000)
+        assertEquals(listOf("c hello k1"), posted)
     }
 }

@@ -2,6 +2,7 @@ package io.github.quaint666.gom.core.thread
 
 import io.github.quaint666.gom.core.Answer
 import io.github.quaint666.gom.core.OutboxStore
+import io.github.quaint666.gom.core.e2e.Readable
 import io.github.quaint666.gom.core.live.Timers
 import io.github.quaint666.gom.core.text
 import java.util.UUID
@@ -17,12 +18,13 @@ private val AWAY = setOf(502, 503, 504, 530)
 /**
  * Messages on their way (`chat/outbox.ts`): one at a time for each conversation in the order written, kept on the phone until the
  * server answers, sent again with the same id (MSG-2, 7, 9, DLV-14). Nothing goes out while [pause]d, which is while the app is not
- * in front. [send] posts a body to a conversation's messages; [sent] takes the server's answer; [changed] hears which conversation's
+ * in front. [readable] is asked before each post: nothing readable goes into an encrypted chat (E2E-38). [send] posts a body to a conversation's messages; [sent] takes the server's answer; [changed] hears which conversation's
  * waiting messages are different. Blocks: never on the main thread.
  */
 class Outbox(private val me: String, private val name: String, private val store: OutboxStore, private val timers: Timers,
     private val send: (String, String) -> Answer, private val sent: (String, JSONObject) -> Unit, private val changed: (String) -> Unit,
-    private val newId: () -> String = { UUID.randomUUID().toString() }, private val now: () -> Long = System::currentTimeMillis) {
+    private val newId: () -> String = { UUID.randomUUID().toString() }, private val now: () -> Long = System::currentTimeMillis,
+    private val readable: (String) -> Readable) {
 
     private class Waiting(val chat: String, val item: JSONObject) {
         val clientId: String = item.getString("clientId")
@@ -131,7 +133,14 @@ class Outbox(private val me: String, private val name: String, private val store
                 changed(chat)
                 val body = JSONObject().put("clientId", next.clientId).put("body", next.item.text("body").orEmpty())
                 next.item.optJSONObject("reply")?.let { body.put("replyTo", it.text("id")) }
-                if (!settle(next, send(chat, body.toString()))) return
+                val answer = when (readable(chat)) {
+                    Readable.YES -> send(chat, body.toString())
+                    // Refused here as the server would, before the words have left the phone.
+                    Readable.NO -> Answer(409, """{"error":"chat_encrypted"}""")
+                    // Not known yet: it waits, as with no connection.
+                    Readable.UNKNOWN -> Answer(0, "")
+                }
+                if (!settle(next, answer)) return
             }
         } finally {
             synchronized(this) { flushing.remove(chat) }

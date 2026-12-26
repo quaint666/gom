@@ -367,6 +367,16 @@ cleaning, and reactions, checked against the web's own `tests/vectors/encrypted-
 small reader and writer, so a unit test and a phone judge it alike. The device's Ed25519 signature is passed in, as Android
 has no Ed25519 of its own before API 33.
 
+**Nothing readable into an encrypted chat** (`e2e/Readable.kt`). The server's refusal would come after the words had reached it,
+so the app asks itself before each waiting message is posted, and before an edit or a reaction: with encryption on, never in a
+one-to-one chat, and in a group only while `GET /api/keys/chats/{id}` says it has no keys. While that cannot be told, a message
+waits. A chat seen to be encrypted is remembered on the phone and stays so, whatever the server says later.
+
+**A one-to-one chat's keys** (`e2e/ChatSync.kt`, not used by a screen yet) are the web's `chat.ts` and `trust.ts` in Kotlin:
+pin each person's account key, apply the steps, join or make the group, take out and add devices, and keep a step only once the
+server has taken it. The key API (`e2e/KeyServer.kt`), the store and the MLS library are passed in; the last two have no
+implementation on the phone yet.
+
 **The native app's screens** (`android/core/src/main/kotlin/io/github/quaint666/gom/core/screens/`, Compose without Material, drawn in Gom's own look). `GomScreens` is the
 app from its first screen: signed out it is sign-in and nothing of anyone's (ACC-36), the code step and a new backup code after
 it, and until the chat list is built, who is signed in. It asks `Account`, which holds what each screen sends; a new backup code is

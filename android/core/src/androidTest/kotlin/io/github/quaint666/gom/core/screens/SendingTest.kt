@@ -27,6 +27,8 @@ import org.junit.Rule
 import org.junit.Test
 
 private const val SEND = "POST /api/conversations/c/messages"
+private const val FACTS = """{"release":"4.0.0","limits":{"encryption":false},"reactions":[]}"""
+private const val ENCRYPTING = """{"release":"4.0.0","limits":{"encryption":true},"reactions":[]}"""
 
 /** Writing in a conversation, against a server on the phone. */
 class SendingTest {
@@ -37,6 +39,8 @@ class SendingTest {
     @Before
     fun signedIn() {
         phone.kept.language = "en"
+        // Read before: without them a message would wait, as it cannot be told whether its chat is encrypted.
+        phone.kept.client = FACTS
         phone.cookies.put("__Host-gom", "s1")
         server.route("GET /api/client", 503)
         server.route("GET /api/me", 200, ME)
@@ -154,5 +158,18 @@ class SendingTest {
         assertEquals(emptyList<String>(), server.sent("DELETE /api/session"))
         screen.tap("Cancel")
         screen.onNode(hasText("1 unsent message will be deleted.")).assertDoesNotExist()
+    }
+
+    // Requirement: E2E-38
+    @Test
+    fun with_encryption_on_nothing_can_be_written_into_a_one_to_one_chat() {
+        phone.kept.client = ENCRYPTING
+        val gom = phone.gom()
+        screen.setContent { GomScreens(gom, browse = {}, update = {}) }
+        screen.await("the last one")
+        screen.onNode(hasText("Lan") and hasClickAction()).performClick()
+
+        screen.await("This chat is encrypted: that cannot be sent here yet.")
+        field().assertDoesNotExist()
     }
 }
