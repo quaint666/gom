@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.quaint666.gom.core.send.Upload
 import io.github.quaint666.gom.core.thread.ThreadMessage
 import io.github.quaint666.gom.shared.Colours
 
@@ -50,14 +51,17 @@ private fun sends(event: KeyEvent): Boolean = event.keyCode in listOf(KeyEvent.K
 
 /** What answers or changes a message, the field and the send button. The button takes no focus, so that the keyboard stays up. */
 @Composable
-fun Composer(writing: Writing, me: String, upLast: () -> ThreadMessage?, send: (String) -> Unit) {
+fun Composer(writing: Writing, me: String, upLast: () -> ThreadMessage?, send: (String) -> Unit, attach: Attach? = null) {
     val words = LocalWords.current
     val look = LocalLook.current
     val draft = writing.draft
-    val ready = draft.text.isNotBlank()
+    // Pictures wait for the next new message, not for a change to one; it goes once all of them are up (MED-22).
+    val files = if (writing.editing == null) attach?.items.orEmpty() else emptyList()
+    val up = files.all { it.state == Upload.UP }
+    val ready = up && (draft.text.isNotBlank() || files.isNotEmpty())
     fun go() {
         val body = draft.text.toString().trim()
-        if (body.isNotEmpty()) send(body)
+        if (up && (body.isNotEmpty() || files.isNotEmpty())) send(body)
     }
     val reply = writing.reply
     if (writing.editing != null) Bar(words.chat.editing, null, words.chat.cancelEdit, writing::cancel)
@@ -65,9 +69,11 @@ fun Composer(writing: Writing, me: String, upLast: () -> ThreadMessage?, send: (
         val who = if (reply.senderId == me) words.chat.yourself else reply.senderName.orEmpty()
         Bar(words.chat.replyingTo(who), quoted(reply.snippet, reply.sticker, reply.attachment, words), words.chat.cancelReply, writing::cancel)
     }
+    if (writing.editing == null) attach?.strip?.invoke()
     Row(Modifier.fillMaxWidth().background(look.colour(look.pair.surface)).padding(horizontal = 12.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
         val shape = RoundedCornerShape(24.dp)
+        if (writing.editing == null && attach != null) AddPictures(attach.pick)
         BasicTextField(
             draft,
             Modifier.weight(1f).heightIn(min = 44.dp).clip(shape).background(look.colour(look.pair.bg))

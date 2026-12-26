@@ -54,6 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.quaint666.gom.core.AttachmentPictures
 import io.github.quaint666.gom.core.Pictures
 import io.github.quaint666.gom.core.thread.Quote
 import io.github.quaint666.gom.core.thread.SendState
@@ -72,13 +73,14 @@ import java.time.ZoneId
 enum class Tick { SENT, DELIVERED }
 
 /** What the rows need beside their own message. */
-class RowsContext(val me: String, val group: Boolean, val zone: ZoneId, val pictures: Pictures, val avatarOf: (String) -> String?,
+class RowsContext(val me: String, val group: Boolean, val zone: ZoneId, val pictures: Pictures, val attached: AttachmentPictures,
+    val avatarOf: (String) -> String?,
     val tick: (ThreadMessage) -> Tick?, val retry: (String) -> Unit, val discard: (String) -> Unit, val why: (String) -> String,
     val asks: MessageAsks)
 
 /** What a message on screen can ask of the conversation; [answerable] where messages can be answered here. */
 class MessageAsks(val answerable: Boolean, val menu: (ThreadMessage) -> Unit, val reply: (ThreadMessage) -> Unit,
-    val heart: (ThreadMessage) -> Unit, val quote: (String) -> Unit, val reactors: (ThreadMessage) -> Unit)
+    val heart: (ThreadMessage) -> Unit, val quote: (String) -> Unit, val reactors: (ThreadMessage) -> Unit, val view: (String) -> Unit)
 
 /** How long a finger is held for a message's menu (MSG-56), and how far a drag goes before it answers (MSG-31). */
 private const val HOLD_MS = 450L
@@ -125,7 +127,7 @@ private fun carried(message: ThreadMessage, words: Words): List<String> = buildL
     if (message.sticker != null) add(words.common.sticker)
     for (attached in message.attachments) {
         add(when (attached.kind) {
-            "image" -> words.common.picture
+            "image" -> if (attached.removed) words.chat.pictureGone else words.common.picture
             "video" -> words.common.video
             else -> listOfNotNull(words.common.file, attached.name).joinToString(": ")
         })
@@ -256,7 +258,13 @@ private fun Bubble(row: ThreadRow.Said, context: RowsContext, tick: Tick?) {
             message.sealed -> BasicText(words.chat.cannotOpen, style = style(ink, 15).copy(fontStyle = FontStyle.Italic))
             else -> {
                 message.reply?.let { QuoteBox(it, row.mine, context.me, context.asks.quote) }
-                for (line in carried(message, words)) BasicText(line, style = style(ink, 15, FontWeight.SemiBold))
+                val drawn = message.attachments.filter { it.drawn() }
+                if (drawn.isNotEmpty()) {
+                    PictureGrid(drawn, context.attached, context.asks.view) { if (message.state == null) context.asks.menu(message) }
+                }
+                for (line in carried(message.copy(attachments = message.attachments - drawn.toSet()), words)) {
+                    BasicText(line, style = style(ink, 15, FontWeight.SemiBold))
+                }
                 if (message.body.isNotEmpty()) BasicText(linked(message.body), style = style(ink, 15))
             }
         }

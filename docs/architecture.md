@@ -403,6 +403,14 @@ everything; another person signing in does too. No screen reads the copies yet.
 
 **The chat list** (`core/chats/`, `screens/ChatListScreen.kt`). `ChatList` holds the rows of `GET /api/conversations` as the server wrote them: first the ones `LocalCopies` kept, then the server's, so the list is on screen with no connection (the screen says there is none). The kept rows carry no words for a chat whose words are hidden or whose messages disappear. A lazy list draws only the rows in view; a chat that moves up does not take along a person reading further down. A row's menu (held finger or right click) offers only what the app can do; each choice is a request, after which the list is read again. The search looks through chat names and friends on the phone, never messages. People's pictures are held in memory only. A conversation opens a stand-in until the chat screen is built.
 
+**Pictures in the app** (unencrypted chats). A message's pictures take their place from the size the server says, then load into
+memory only (`AttachmentPictures`): nothing received is written to the phone unless the person saves it, into `Pictures/Gom`.
+The viewer (`PictureViewer`) steps through the pictures of the messages loaded in the conversation. A picture picked with
+Android's photo picker is copied into a private folder that is never backed up (`Tray`, `android/core/src/main/kotlin/io/github/quaint666/gom/core/send/`; a HEIC, AVIF or TIFF is
+drawn again as a JPEG first) and goes up two at a time by a job of Android's `JobScheduler` (`UploadJob`), which carries on
+after the app is left and is run again when the server was not reached. Once all are up, Send puts them in the outbox with the
+words, and the message names its uploads.
+
 **Live delivery in the app** (`core/live/`). `Live` holds the socket while the app is in front and closes it on leaving; it replaces it after a minute of silence or on another network, tries again after 1, 2, 4 … 30 seconds, and stops for good on 4401 or 4426. On every connect the list is asked for again, and `CatchUp` asks, one chat at a time, for what the phone's copies of messages have missed; an event that skips a number is not kept but asked for. Events that arrive while the list is being fetched are laid over the answer, so an older answer cannot undo them.
 
 **The shared Kotlin** (`android/shared/`, a Gradle module the released app does not use yet; the core does). A native app has no page to take words, colours

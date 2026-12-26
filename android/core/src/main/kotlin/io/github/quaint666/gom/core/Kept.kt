@@ -10,7 +10,7 @@ import org.json.JSONObject
  * language, colour pair and background of the account; and how this device draws them (SET-5). Nothing secret: the sign-in is
  * [CookieStore]'s.
  */
-class Kept(folder: File) {
+class Kept(val folder: File) {
     private val file = File(folder, "kept.json")
 
     var client: String?

@@ -133,6 +133,24 @@ class OutboxTest {
         assertEquals(listOf("later QUEUED"), states())
     }
 
+    // Requirement: MED-22
+    @Test
+    fun a_message_names_its_uploads_in_the_order_chosen_also_after_the_app_ends() {
+        val named = mutableListOf<String>()
+        val sends = Outbox("u1", "Minh", store, timers, { _, json ->
+            named.add(JSONObject(json).getJSONArray("attachments").toString())
+            Answer(0, "")
+        }, { _, _ -> }, {}, { "k1" }, { 1_000L })
+        sends.hold("c", "", files = listOf(Attached("image", "b.webp", "a2"), Attached("image", "a.webp", "a1")))
+        val again = outbox()
+        again.restore()
+        assertEquals(listOf("a2", "a1"), again.pending("c").single().attachments.map { it.id })
+
+        sends.resume()
+
+        assertEquals(listOf("""["a2","a1"]"""), named)
+    }
+
     // Requirement: MSG-7
     @Test
     fun a_server_that_keeps_failing_is_given_up_on_after_five_tries() {

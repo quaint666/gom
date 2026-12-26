@@ -1,0 +1,154 @@
+package io.github.quaint666.gom.core.send
+
+import io.github.quaint666.gom.core.Server
+import java.io.File
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+private const val UP = "POST /api/conversations/c/attachments"
+private const val STORED = """{"id":"a1","kind":"image","name":"cat.webp","width":4,"height":3}"""
+
+/** The pictures chosen for a message, on their way up. */
+class TrayTest {
+    @get:Rule val folder = TemporaryFolder()
+    private val server = Server()
+    private val cookies by lazy { server.cookies(folder.root) }
+    private val http by lazy { server.http(cookies) }
+    private val kept by lazy { File(folder.root, "tray") }
+    private var asked = 0
+
+    /** The app as a new start finds it; nothing goes up until a test says so. */
+    private fun tray() = Tray(http, kept).also { it.kick = { asked++ } }
+
+    @Before
+    fun signedIn() = cookies.put("__Host-gom", "s1")
+
+    @After
+    fun stop() = server.close()
+
+    private fun Tray.choose(name: String = "cat.jpg", words: String = "pixels", most: Long = 1_000) =
+        add("u1", "c", name, most, words.byteInputStream())
+
+    private fun Tray.states() = items("u1", "c").map { it.state }
+
+    // Requirement: MED-33
+    @Test
+    fun a_chosen_picture_is_still_there_after_the_app_ends_and_then_goes_up() {
+        server.route(UP, 201, STORED)
+        tray().choose()
+
+        val again = tray()
+        assertEquals(listOf(Upload.WAITING), again.states())
+        again.upload()
+
+        assertEquals(listOf("pixels"), server.sent(UP))
+        assertEquals(listOf("a1"), again.ready("u1", "c")?.map { it.id })
+        assertEquals(1, asked)
+    }
+
+    // Requirement: MED-33
+    @Test
+    fun one_that_is_up_is_not_sent_again() {
+        server.route(UP, 201, STORED)
+        val tray = tray()
+        tray.choose()
+        tray.upload()
+
+        tray.upload()
+        tray().upload()
+
+        assertEquals(1, server.sent(UP).size)
+    }
+
+    // Requirement: MED-33
+    @Test
+    fun with_no_server_it_waits_and_asks_to_be_run_again() {
+        server.route(UP, 503)
+        server.route(UP, 201, STORED)
+        val tray = tray()
+        tray.choose()
+
+        assertTrue(tray.upload())
+        assertEquals(listOf(Upload.WAITING), tray.states())
+        assertNull(tray.ready("u1", "c"))
+
+        assertEquals(false, tray.upload())
+        assertEquals(listOf(Upload.UP), tray.states())
+    }
+
+    // Requirement: MED-22
+    @Test
+    fun a_refused_one_says_why_holds_the_message_back_and_can_be_tried_again() {
+        server.route(UP, 422, """{"error":"invalid_image"}""")
+        server.route(UP, 201, STORED)
+        val tray = tray()
+        tray.choose()
+
+        tray.upload()
+        assertEquals("invalid_image", tray.items("u1", "c").single().error)
+        assertNull(tray.ready("u1", "c"))
+
+        tray.retry(tray.items("u1", "c").single().key)
+        tray.upload()
+        assertEquals(listOf(Upload.UP), tray.states())
+    }
+
+    // Requirement: MED-33
+    @Test
+    fun one_taken_out_is_not_sent_and_leaves_no_copy() {
+        server.route(UP, 201, STORED)
+        val tray = tray()
+        tray.choose()
+        val key = tray.items("u1", "c").single().key
+
+        tray.remove(key)
+        tray.upload()
+
+        assertEquals(emptyList<String>(), server.sent(UP))
+        assertEquals(false, tray.file(key).exists())
+    }
+
+    // Requirement: MED-2
+    @Test
+    fun one_over_the_limit_is_not_sent() {
+        server.route(UP, 201, STORED)
+        val tray = tray()
+        tray.choose(words = "eleven byte", most = 10)
+
+        tray.upload()
+
+        assertEquals("too_large", tray.items("u1", "c").single().error)
+        assertEquals(emptyList<String>(), server.sent(UP))
+    }
+
+    // Requirement: ACC-41
+    @Test
+    fun signing_out_leaves_nothing_chosen_on_the_phone() {
+        val tray = tray()
+        tray.choose()
+
+        tray.clear()
+
+        assertEquals(false, kept.exists())
+        assertEquals(emptyList<Upload>(), tray().states())
+    }
+
+    // Requirement: ACC-41
+    @Test
+    fun another_persons_pictures_are_dropped() {
+        server.route(UP, 201, STORED)
+        val tray = tray()
+        tray.choose()
+
+        tray.belongTo("u2")
+        tray.upload()
+
+        assertEquals(emptyList<String>(), server.sent(UP))
+    }
+}
