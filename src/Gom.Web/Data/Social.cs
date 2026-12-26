@@ -83,7 +83,7 @@ public class ConversationMember
     public long JoinedSeq { get; set; }
     /// <summary>The chat's key number when this member joined: they are given no key step up to it. Zero where there were no keys.</summary>
     public int JoinedKey { get; set; }
-    /// <summary>A step of the group's keys has listed them since they joined: they may start the keys again (E2E-98).</summary>
+    /// <summary>A step of the group's keys has listed them since they joined: they may start the keys again (E2E-100).</summary>
     public bool Listed { get; set; }
     /// <summary>The creator of a group is its leader (one per group); the leader names deputies. See docs/decisions.md.</summary>
     public GroupRole Role { get; set; }

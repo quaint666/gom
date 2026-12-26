@@ -55,7 +55,7 @@ public class EncryptionRestartTests(EncryptionAppFixture app) : IClassFixture<En
 
     [Fact]
     [Trait("Requirement", "E2E-89")]
-    [Trait("Requirement", "E2E-98")]
+    [Trait("Requirement", "E2E-100")]
     public async Task Either_friend_starts_a_stuck_one_to_one_chats_keys_again_and_the_numbers_carry_on()
     {
         var (a, b, chat) = await Pair(app);
@@ -89,7 +89,7 @@ public class EncryptionRestartTests(EncryptionAppFixture app) : IClassFixture<En
     }
 
     [Fact]
-    [Trait("Requirement", "E2E-98")]
+    [Trait("Requirement", "E2E-100")]
     public async Task A_new_start_is_refused_as_a_first_step_with_more_than_its_maker_in_it_or_from_someone_who_is_no_friend()
     {
         var (a, b, chat) = await Pair(app);
@@ -121,7 +121,7 @@ public class EncryptionRestartTests(EncryptionAppFixture app) : IClassFixture<En
     }
 
     [Fact]
-    [Trait("Requirement", "E2E-98")]
+    [Trait("Requirement", "E2E-100")]
     public async Task A_step_that_drops_everyone_from_the_list_does_not_stop_a_listed_member_starting_again()
     {
         var t = await Group();
@@ -138,7 +138,7 @@ public class EncryptionRestartTests(EncryptionAppFixture app) : IClassFixture<En
     }
 
     [Fact]
-    [Trait("Requirement", "E2E-98")]
+    [Trait("Requirement", "E2E-100")]
     public async Task With_no_listed_person_left_any_member_starts_again_and_one_who_left_and_came_back_is_not_listed()
     {
         var t = await Group();
@@ -159,7 +159,7 @@ public class EncryptionRestartTests(EncryptionAppFixture app) : IClassFixture<En
     }
 
     [Fact]
-    [Trait("Requirement", "E2E-98")]
+    [Trait("Requirement", "E2E-100")]
     public async Task A_welcome_from_before_a_new_start_is_not_given()
     {
         var t = await Group();

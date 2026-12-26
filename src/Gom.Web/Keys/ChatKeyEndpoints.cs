@@ -197,7 +197,7 @@ public static class ChatKeyEndpoints
     }
 
     /// <summary>
-    /// Why the caller may not start a group's keys again listing these people, or null (E2E-98). The last step's own list is not
+    /// Why the caller may not start a group's keys again listing these people, or null (E2E-100). The last step's own list is not
     /// enough to go by, since a bad step may say anything there: whoever it lists, or a step listed since they joined, may, and
     /// with nobody of those left, any member. The new list holds only such people; whether it is right is for the devices to check.
     /// </summary>
