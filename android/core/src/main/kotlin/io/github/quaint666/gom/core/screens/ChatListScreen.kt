@@ -85,7 +85,8 @@ sealed interface ListShown {
  */
 @Composable
 fun ChatListScreen(state: ChatList.State, shown: ListShown, typed: TextFieldState, context: RowContext, scroll: LazyListState,
-    refreshing: Boolean, refresh: () -> Unit, filter: (Boolean) -> Unit, start: (Person) -> Unit, note: String?, retry: () -> Unit) {
+    refreshing: Boolean, refresh: () -> Unit, filter: (Boolean) -> Unit, start: (Person) -> Unit, note: String?, retry: () -> Unit,
+    addFriend: () -> Unit) {
     val words = LocalWords.current
     val look = LocalLook.current
     Column(Modifier.fillMaxSize()) {
@@ -111,7 +112,7 @@ fun ChatListScreen(state: ChatList.State, shown: ListShown, typed: TextFieldStat
             if (entries != null) {
                 val empty: @Composable (Modifier) -> Unit = { modifier ->
                     when (shown) {
-                        ListShown.Home -> Empty(modifier, said.emptyTitle, said.emptyLead)
+                        ListShown.Home -> Empty(modifier, said.emptyTitle, said.emptyLead, words.common.addFriends, addFriend)
                         ListShown.Unread -> Box(modifier.padding(24.dp)) { Hint(said.noUnread, centred = true) }
                         is ListShown.Search -> Box(modifier.padding(24.dp)) { Hint(said.noChatsFound, centred = true) }
                     }
@@ -169,12 +170,13 @@ private fun Heading(title: String) = BasicText(
 )
 
 @Composable
-private fun Empty(modifier: Modifier, title: String, lead: String) {
+private fun Empty(modifier: Modifier, title: String, lead: String, act: String, run: () -> Unit) {
     Column(modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally) {
         Filled(LocalLook.current.colour(LocalLook.current.pair.link), LOGO, box = 100f, size = 56.dp)
         BasicText(title, style = style(LocalLook.current.pair.text, 20, FontWeight.Bold, TextAlign.Center))
         Lead(lead, centred = true)
+        Button(act, act = run)
     }
 }
 

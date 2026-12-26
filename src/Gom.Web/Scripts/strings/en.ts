@@ -547,6 +547,17 @@ export const en: Strings = {
     leaveNote: 'You will no longer see the group\'s messages. A member can add you back, but you will only see what is said after that.',
     askedApproval: 'Request sent; waiting for the leader or a deputy to approve.',
   },
+  // The report sheet, here and not in legal/words.ts: the Android app shows it too.
+  report: {
+    title: (name: string) => `Report ${name}`,
+    note: 'Sent to the owner of this Gom. The person reported is not told.',
+    copyNote: 'This message and the 5 before it go with it, without pictures or files.',
+    wordsOnly: 'Gom’s owner will be able to read this message’s words. Its files stay encrypted.',
+    what: 'What is wrong? (optional)',
+    block: (name: string) => `Also block ${name}`,
+    send: 'Send report',
+    sent: 'Sent to the owner.',
+  },
   friends: {
     title: 'Contacts',
     plus: 'Add',

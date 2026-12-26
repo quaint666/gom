@@ -38,10 +38,11 @@ sealed interface Choose {
     data object Recall : Choose
     data object Hide : Choose
     data object Remove : Choose
+    data object Report : Choose
 }
 
 /** What this person may do with the message, beside copying it. */
-class May(val answer: Boolean, val edit: Boolean, val remove: Boolean)
+class May(val answer: Boolean, val edit: Boolean, val remove: Boolean, val report: Boolean = false)
 
 private enum class Asks { CHOICES, OWN, HIDE, REMOVE }
 
@@ -63,6 +64,7 @@ fun MessageMenu(message: ThreadMessage, me: String, reactions: List<String>, may
                 if (mine) Choice(said.removeMessage, Colours.errText) { asks = Asks.OWN }
                 else Choice(said.deleteForMe, Colours.errText) { asks = Asks.HIDE }
                 if (may.remove) Choice(said.removeForAll, Colours.errText) { asks = Asks.REMOVE }
+                if (may.report) Choice(words.common.report) { chosen(Choose.Report) }
                 Divider()
                 Choice(words.common.close, close)
             }

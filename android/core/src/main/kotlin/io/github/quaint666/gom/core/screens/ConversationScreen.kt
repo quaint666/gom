@@ -90,7 +90,8 @@ private const val NOTE_MS = 4_000L
 @Composable
 fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, reporting: Reporting, offline: Boolean, now: Long,
     writing: Writing, back: () -> Unit, retry: (String) -> Unit, discard: (String) -> Unit, reconnect: () -> Unit,
-    send: (String, Quote?) -> Unit) {
+    /** [person] opens someone's card (CON-10); [report] the report of a message (RPT-1). */
+    person: (String) -> Unit = {}, report: (ThreadMessage) -> Unit = {}, send: (String, Quote?) -> Unit) {
     val words = LocalWords.current
     val scope = rememberCoroutineScope()
     val state = open.state
@@ -129,6 +130,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
             if (open.state.messages?.none { it.id == id } == true) scope.launch(Dispatchers.IO) { open.thread.older(to = id) }
         },
         reactors = { named = it.id },
+        person = person,
     )
     fun submit(body: String) {
         val editing = writing.editing
@@ -169,7 +171,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     }
 
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-        Header(chat, gom, back)
+        Header(chat, gom, back, person)
         if (offline) Offline(words.chat.offline, reconnect)
         val messages = state.messages
         Column(Modifier.padding(horizontal = 12.dp)) {
@@ -206,7 +208,9 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     val device = LocalContext.current
     message(menu)?.let { message ->
         val may = May(answer = !chat.announcements, edit = editable(message),
-            remove = message.senderId != me.id && chat.group && (chat.role == "leader" || (me.owner && me.twoStep)))
+            remove = message.senderId != me.id && chat.group && (chat.role == "leader" || (me.owner && me.twoStep)),
+            // Nothing of your own, nor of the announcements; an encrypted one needs a key this app does not hold (RPT-2).
+            report = message.senderId != me.id && !chat.announcements && message.notice == null && !message.sealed)
         MessageMenu(message, me.id, reactions, may, close = { menu = null }, chosen = { choice ->
             menu = null
             when (choice) {
@@ -220,6 +224,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
                 Choose.Recall -> ask { actions.recall(message.id) }
                 Choose.Hide -> ask { actions.hide(message.id) }
                 Choose.Remove -> ask { actions.remove(message.id) }
+                Choose.Report -> report(message)
             }
         })
     }
@@ -252,7 +257,7 @@ private fun tickOf(open: OpenThread, chat: Conversation, me: String): (ThreadMes
 }
 
 @Composable
-private fun Header(chat: Conversation, gom: Gom, back: () -> Unit) {
+private fun Header(chat: Conversation, gom: Gom, back: () -> Unit, person: (String) -> Unit) {
     val words = LocalWords.current
     val look = LocalLook.current
     Row(Modifier.fillMaxWidth().background(look.colour(look.pair.surface)).padding(4.dp), verticalAlignment = Alignment.CenterVertically,
@@ -261,11 +266,16 @@ private fun Header(chat: Conversation, gom: Gom, back: () -> Unit) {
             Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = back).semantics { contentDescription = words.common.back },
             contentAlignment = Alignment.Center,
         ) { Icon(look.colour(look.pair.text), BACK) }
-        Avatar(chat, gom.pictures, 36.dp, square = chat.group)
         val name = titleOf(chat)
-        // A group is named with its size (MSG-54).
-        BasicText(if (chat.group) "$name (${chat.memberCount})" else name, Modifier.weight(1f).semantics { heading() },
-            style = style(look.pair.text, 18, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // In a one-to-one chat the name and picture open the other person's card (CON-10).
+        val peer = chat.peerId.takeIf { chat.kind == "direct" }
+        Row(Modifier.weight(1f).heightIn(min = 48.dp).then(if (peer == null) Modifier else Modifier.clickable(role = Role.Button) { person(peer) }),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Avatar(chat, gom.pictures, 36.dp, square = chat.group)
+            // A group is named with its size (MSG-54).
+            BasicText(if (chat.group) "$name (${chat.memberCount})" else name, Modifier.weight(1f).semantics { heading() },
+                style = style(look.pair.text, 18, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 
