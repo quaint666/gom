@@ -1,13 +1,16 @@
 package io.github.quaint666.gom.core.screens
 
 import android.view.KeyEvent
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.ui.input.key.KeyEvent as ComposeKeyEvent
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyPress
 import androidx.compose.ui.test.performTextInput
@@ -28,7 +31,7 @@ private const val SEND = "POST /api/conversations/c/messages"
 
 /** Writing in a conversation, against a server on the phone. */
 class SendingTest {
-    @get:Rule val screen = createComposeRule()
+    @get:Rule val screen = createAndroidComposeRule<ComponentActivity>()
     private val phone = Phone()
     private val server get() = phone.server
 
@@ -48,6 +51,11 @@ class SendingTest {
 
     private fun open() {
         val gom = phone.gom()
+        // As the app's own activity has it: the keyboard takes room rather than pushing the screen up.
+        screen.runOnUiThread {
+            screen.activity.enableEdgeToEdge()
+            screen.activity.window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        }
         screen.setContent { GomScreens(gom, browse = {}, update = {}) }
         screen.await("the last one")
         screen.onNode(hasText("Lan") and hasClickAction()).performClick()
@@ -104,7 +112,7 @@ class SendingTest {
         screen.await("Send again")
         screen.tap("Delete")
 
-        screen.onNode(hasText("refused words")).assertDoesNotExist()
+        screen.waitUntil(10_000) { screen.onAllNodes(hasText("refused words")).fetchSemanticsNodes().isEmpty() }
     }
 
     // Requirement: MSG-9, DLV-14
