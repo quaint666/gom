@@ -1,0 +1,162 @@
+package io.github.quaint666.gom.core.screens
+
+import android.content.ClipData
+import android.content.Intent
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import io.github.quaint666.gom.core.Gom
+import io.github.quaint666.gom.core.Me
+import io.github.quaint666.gom.core.chats.Person
+import io.github.quaint666.gom.core.chats.listTime
+import io.github.quaint666.gom.core.contacts.Card
+import io.github.quaint666.gom.core.say
+import java.time.ZoneId
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** One page of Contacts over the list (CON-3): adding a friend, the requests waiting, or a friend. */
+@Composable
+internal fun ContactsPage(gom: Gom, contacts: ContactsHolder, page: String, around: ContactsAround) {
+    val words = LocalWords.current
+    val friend = ContactsPages.friendOf(page)?.let { id -> contacts.lists?.friends?.firstOrNull { it.gomId == id } }
+    val title = when {
+        page == ContactsPages.ADD -> words.friends.addFriend
+        page == ContactsPages.REQUESTS -> words.friends.incoming
+        else -> friend?.name ?: words.friends.title
+    }
+    SettingsPage(title, { contacts.open(ContactsPages.LIST) }, words.common.back) {
+        ErrorBox(contacts.error?.let { words.say(it) })
+        when {
+            page == ContactsPages.ADD -> AddFriend(gom, contacts)
+            page == ContactsPages.REQUESTS -> Requests(gom, contacts)
+            friend != null -> FriendPage(gom, contacts, friend, around)
+            else -> Hint(words.common.loading)
+        }
+    }
+}
+
+/** Asking by Gom ID, and your own link to copy or send (CON-7, CON-11). */
+@Composable
+private fun AddFriend(gom: Gom, contacts: ContactsHolder) {
+    val words = LocalWords.current
+    val clipboard = LocalClipboard.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var copied by remember { mutableStateOf(false) }
+    // Who is signed in as the phone keeps it: the link names their ID.
+    val me by produceState<Me?>(null) { value = withContext(Dispatchers.IO) { gom.account.keptMe() } }
+    Field(words.friends.byGomId, contacts.friendId, ContentType.Username, KeyboardType.Email, prefix = "@", onDone = contacts::ask)
+    Button(words.friends.sendRequest, act = contacts::ask)
+    contacts.status?.let {
+        Lead(if (it.friends) words.friends.alreadyFriends(contacts.statusFor) else words.friends.requestSentTo(contacts.statusFor))
+    }
+    val mine = me ?: return
+    val link = "${gom.origin}/add/${mine.gomId}"
+    SectionTitle(words.friends.myLink)
+    Hint(link)
+    Hint(words.friends.myLinkNote)
+    Button(words.friends.copyLink, secondary = true) {
+        scope.launch {
+            clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(null, link)))
+            copied = true
+        }
+    }
+    Button(words.calls.share, secondary = true) {
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link)
+        context.startActivity(Intent.createChooser(send, null))
+    }
+    if (copied) Hint(words.friends.copied)
+}
+
+/** Who asked, each with accept and decline; a tap on the name opens their card (FRD-10). */
+@Composable
+private fun Requests(gom: Gom, contacts: ContactsHolder) {
+    val words = LocalWords.current
+    val look = LocalLook.current
+    val incoming = contacts.lists?.incoming.orEmpty()
+    if (incoming.isEmpty()) Hint(words.friends.noRequests)
+    for (request in incoming) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { contacts.error = null; contacts.request = request },
+                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Avatar(request.name, request.avatar, gom.pictures, 48.dp)
+                Column {
+                    BasicText(request.name, style = style(look.pair.text, 16, FontWeight.SemiBold))
+                    val at = request.at?.let { " · " + listTime(it, System.currentTimeMillis(), ZoneId.systemDefault(), words) }
+                    BasicText("@${request.gomId}${at.orEmpty()}", style = style(look.pair.muted, 14))
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.weight(1f)) { Button(words.friends.accept) { contacts.accept(request) } }
+                Box(Modifier.weight(1f)) { Button(words.friends.decline, secondary = true) { contacts.decline(request) } }
+            }
+        }
+    }
+}
+
+/** A friend: cover, picture, name, ID and what they say, a way to write, and apart from it the two that end things (CON-3). */
+@Composable
+private fun FriendPage(gom: Gom, contacts: ContactsHolder, friend: Person, around: ContactsAround) {
+    val words = LocalWords.current
+    // Read again when something changed elsewhere; what is shown stays meanwhile (CON-12).
+    var card by remember(friend.gomId) { mutableStateOf<Card?>(null) }
+    LaunchedEffect(friend.id, contacts.news) { withContext(Dispatchers.IO) { contacts.api.card(friend.id).first }?.let { card = it } }
+    PersonHead(gom, friend.name, card?.avatar ?: friend.avatar, card?.cover, "@${friend.gomId}")
+    card?.about?.let { Lead(it, centred = true) }
+    Button(words.chat.message) { around.message(friend.gomId) }
+    Divider()
+    Button(words.common.unfriend, secondary = true) { contacts.sure = Sure(friend, block = false) }
+    Button(words.common.block, secondary = true) { contacts.sure = Sure(friend, block = true) }
+}
+
+/** The cover (a plain band where there is none), the picture, the name and what is under it. */
+@Composable
+internal fun PersonHead(gom: Gom, name: String, avatar: String?, cover: String?, under: String?) {
+    val look = LocalLook.current
+    val picture by produceState<android.graphics.Bitmap?>(null, cover) {
+        value = cover?.let { withContext(Dispatchers.IO) { gom.pictures.load(it, "covers") } }
+    }
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.fillMaxWidth().height(120.dp).clip(RoundedCornerShape(12.dp)).background(look.colour(look.pair.tint))) {
+            picture?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+        }
+        Avatar(name, avatar, gom.pictures, 80.dp)
+        BasicText(name, Modifier.semantics { heading() }, style = style(look.pair.text, 20, FontWeight.Bold, TextAlign.Center))
+        under?.let { BasicText(it, style = style(look.pair.muted, 14, align = TextAlign.Center)) }
+    }
+}

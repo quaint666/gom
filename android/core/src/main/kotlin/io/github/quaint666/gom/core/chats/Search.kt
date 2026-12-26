@@ -23,7 +23,7 @@ fun friendsOf(body: String): List<Person> = try {
 private val MARKS = Regex("""\p{M}""")
 
 /** Text for comparing: no accents, no capitals ("Đào" and "dao" are the same word for a person typing quickly). */
-private fun fold(text: String): String =
+internal fun fold(text: String): String =
     Normalizer.normalize(text, Normalizer.Form.NFD).replace(MARKS, "").replace('đ', 'd').replace('Đ', 'd').lowercase(Locale.forLanguageTag("vi"))
 
 /** Whether every word typed appears in [text], in any order. */

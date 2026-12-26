@@ -78,7 +78,9 @@ class RowsContext(val me: String, val group: Boolean, val zone: ZoneId, val pict
 
 /** What a message on screen can ask of the conversation; [answerable] where messages can be answered here. */
 class MessageAsks(val answerable: Boolean, val menu: (ThreadMessage) -> Unit, val reply: (ThreadMessage) -> Unit,
-    val heart: (ThreadMessage) -> Unit, val quote: (String) -> Unit, val reactors: (ThreadMessage) -> Unit)
+    val heart: (ThreadMessage) -> Unit, val quote: (String) -> Unit, val reactors: (ThreadMessage) -> Unit,
+    /** Someone's card, by their id (CON-10). */
+    val person: (String) -> Unit = {})
 
 /** How long a finger is held for a message's menu (MSG-56), and how far a drag goes before it answers (MSG-31). */
 private const val HOLD_MS = 450L
@@ -219,7 +221,10 @@ private fun Said(row: ThreadRow.Said, context: RowsContext) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, if (row.mine) Alignment.End else Alignment.Start),
             verticalAlignment = Alignment.Bottom) {
             if (others) {
-                if (row.last) Avatar(message.senderName, context.avatarOf(message.senderId), context.pictures, 32.dp) else Spacer(Modifier.width(32.dp))
+                if (row.last) Box(Modifier.clickable(role = Role.Button) { context.asks.person(message.senderId) }
+                    .semantics { contentDescription = message.senderName }) {
+                    Avatar(message.senderName, context.avatarOf(message.senderId), context.pictures, 32.dp)
+                } else Spacer(Modifier.width(32.dp))
             }
             Column(Modifier.widthIn(max = most), horizontalAlignment = if (row.mine) Alignment.End else Alignment.Start) {
                 CompositionLocalProvider(LocalViewConfiguration provides held) {
@@ -249,7 +254,8 @@ private fun Bubble(row: ThreadRow.Said, context: RowsContext, tick: Tick?) {
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         if (context.group && !row.mine && row.first) {
-            BasicText(message.senderName, style = style(look.pair.tintText, 13, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(message.senderName, Modifier.clickable(role = Role.Button) { context.asks.person(message.senderId) },
+                style = style(look.pair.tintText, 13, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         when {
             message.deleted -> BasicText(goneLine(row, context.group, words), style = style(ink, 15).copy(fontStyle = FontStyle.Italic))
