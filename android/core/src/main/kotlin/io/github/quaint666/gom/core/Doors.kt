@@ -16,6 +16,7 @@ class Doors(private val http: GomHttp, private val account: Account) {
     }
 
     private fun ask(method: String, path: String, body: JSONObject? = null, link: String? = null): Answered {
+        if (carriesRecoveryKey(body)) return Answered.Refused(Failure("recovery_key"))
         val answer = http.send(method, path, body?.toString(), if (link == null) emptyMap() else mapOf("Gom-Link" to link))
         if (!answer.ok) return Answered.Refused(Failure.of(answer))
         return Answered.Ok(try { JSONObject(answer.body) } catch (_: JSONException) { JSONObject() })

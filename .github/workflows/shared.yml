@@ -14,9 +14,11 @@ on:
       - "src/Gom.Web/package-lock.json"
       - "src/Gom.Web/Styles/00-tokens.css"
       - "src/Gom.Web/Scripts/theme.ts"
+      - "src/Gom.Web/Scripts/keys/recovery.ts"
       - "src/Gom.Web/Scripts/emoji-data.ts"
       - "src/Gom.Web/Scripts/stickers.ts"
       - "src/Gom.Web/Scripts/strings/**"
+      - "src/Gom.Web/wwwroot/patterns/**"
   push:
     branches: [main]
     paths:
@@ -28,9 +30,11 @@ on:
       - "src/Gom.Web/package-lock.json"
       - "src/Gom.Web/Styles/00-tokens.css"
       - "src/Gom.Web/Scripts/theme.ts"
+      - "src/Gom.Web/Scripts/keys/recovery.ts"
       - "src/Gom.Web/Scripts/emoji-data.ts"
       - "src/Gom.Web/Scripts/stickers.ts"
       - "src/Gom.Web/Scripts/strings/**"
+      - "src/Gom.Web/wwwroot/patterns/**"
 
 permissions:
   contents: read

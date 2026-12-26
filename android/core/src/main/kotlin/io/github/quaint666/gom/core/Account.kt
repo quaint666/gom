@@ -6,6 +6,23 @@ import org.json.JSONObject
 class Account(private val http: GomHttp, private val cookies: CookieStore, private val kept: Kept, private val web: WebViewData,
     private val codes: BackupCodes, private val copies: Copies) {
 
+    /** Also told when what the person had here is removed, by whoever holds more of it (pictures in memory). */
+    var onWiped: () -> Unit = {}
+
+    /** Removes everything of the person's from this phone (ACC-41). */
+    private fun wipe() {
+        copies.wipe()
+        codes.saved()
+        onWiped()
+    }
+
+    /** The account was deleted: the server holds no session of it any more. */
+    fun deleted() {
+        dropSession()
+        web.delete()
+        wipe()
+    }
+
     /** How the person stands, as far as this phone and the server know. */
     sealed interface State {
         data object SignedOut : State
@@ -26,7 +43,7 @@ class Account(private val http: GomHttp, private val cookies: CookieStore, priva
             // Ended by the person from another device: what this one holds goes with it (ACC-31).
             if (answer.endedByYou != null) {
                 web.delete()
-                copies.wipe()
+                wipe()
             }
             return State.SignedOut
         }
@@ -55,6 +72,7 @@ class Account(private val http: GomHttp, private val cookies: CookieStore, priva
     fun signIn(gomId: String, password: String, code: String? = null): SignIn {
         val body = JSONObject().put("gomId", gomId).put("password", password)
         if (code != null) body.put("code", code)
+        if (carriesRecoveryKey(body)) return SignIn.Refused(Failure("recovery_key"))
         val answer = http.send("POST", "/api/session", body.toString())
         if (!answer.ok) return if (answer.error == "code_required") SignIn.CodeWanted else SignIn.Refused(Failure.of(answer))
         // The backup code was used: the one that replaces it is kept before anything else can end the app (ACC-40).
@@ -74,7 +92,7 @@ class Account(private val http: GomHttp, private val cookies: CookieStore, priva
     }
 
     /** A sign-out the server took leaves no copy of any chat on the phone; a session that only ran out keeps them. */
-    fun signOutResult(): SignOut.Result = SignOut(http, cookies, web).run().also { if (it == SignOut.Result.DONE) copies.wipe() }
+    fun signOutResult(): SignOut.Result = SignOut(http, cookies, web).run().also { if (it == SignOut.Result.DONE) wipe() }
 
     fun backupCode(user: String): String? = codes.of(user)
 

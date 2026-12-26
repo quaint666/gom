@@ -7,7 +7,8 @@ import org.json.JSONObject
 
 /**
  * What the app keeps of the server's answers, so that it knows them before it can ask again: the last `GET /api/client` and the
- * language and colour pair of the account. Nothing secret: the sign-in is [CookieStore]'s.
+ * language, colour pair and background of the account; and how this device draws them (SET-5). Nothing secret: the sign-in is
+ * [CookieStore]'s.
  */
 class Kept(folder: File) {
     private val file = File(folder, "kept.json")
@@ -24,12 +25,34 @@ class Kept(folder: File) {
         get() = get("palette")
         set(value) = set("palette", value)
 
+    var pattern: String?
+        get() = get("pattern")
+        set(value) = set("pattern", value)
+
+    /** "light" or "dark"; anything else follows Android. */
+    var scheme: String?
+        get() = get("scheme")
+        set(value) = set("scheme", value)
+
+    var black: Boolean
+        get() = get("black") == "1"
+        set(value) = set("black", if (value) "1" else null)
+
+    /** How deep dark is, in percent; null: the pair's own. */
+    var lift: Int?
+        get() = get("lift")?.toIntOrNull()
+        set(value) = set("lift", value?.toString())
+
     @Synchronized
     private fun get(name: String): String? = read().opt(name) as? String
 
     @Synchronized
     private fun set(name: String, value: String?) {
-        file.writeText(read().put(name, value).toString())
+        // A copy of what the server holds, or a choice of looks: not worth ending the app when it cannot be written.
+        try {
+            file.writeText(read().put(name, value).toString())
+        } catch (_: IOException) {
+        }
     }
 
     private fun read(): JSONObject = try {

@@ -8,6 +8,7 @@ import io.github.quaint666.gom.core.items
 import io.github.quaint666.gom.core.text
 import io.github.quaint666.gom.core.thread.ChatThread
 import io.github.quaint666.gom.core.thread.Reads
+import io.github.quaint666.gom.core.thread.ThreadMessage
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -20,6 +21,8 @@ class OpenThread(private val gom: Gom, val chat: String) {
         private set
     var reads by mutableStateOf(Reads())
         private set
+    /** What you wrote here that the server does not have yet. */
+    var pending by mutableStateOf(emptyList<ThreadMessage>())
     /** A group's members' pictures, by their id. */
     var avatars by mutableStateOf(emptyMap<String, String>())
         private set

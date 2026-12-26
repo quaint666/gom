@@ -68,7 +68,8 @@ fun Field(
         .onFocusChanged { focused = it.isFocused }.semantics { contentType = kind }
     val options = KeyboardOptions(
         capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, keyboardType = keyboard,
-        imeAction = if (onDone == null) ImeAction.Next else ImeAction.Done,
+        // In a field of several lines the keyboard's key makes a new line.
+        imeAction = if (lines > 1) ImeAction.Default else if (onDone == null) ImeAction.Next else ImeAction.Done,
     )
     val action = onDone?.let { done -> KeyboardActionHandler { done() } }
     val text = style(look.pair.text, 16)
