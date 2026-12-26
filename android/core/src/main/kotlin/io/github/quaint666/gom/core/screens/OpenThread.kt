@@ -32,9 +32,9 @@ class OpenThread(private val gom: Gom, val chat: String, me: String) {
     var pending by mutableStateOf(emptyList<ThreadMessage>())
     /** A group's members. */
     var members by mutableStateOf(emptyList<Member>())
+        private set
     /** How often the server has said that this chat's keys changed. */
     var keyNews by mutableIntStateOf(0)
-        private set
         private set
     /** Who is typing here, in the order they began (MSG-22). */
     var typers by mutableStateOf(emptyList<Typer>())
