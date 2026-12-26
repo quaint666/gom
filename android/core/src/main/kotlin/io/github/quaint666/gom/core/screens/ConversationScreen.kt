@@ -28,6 +28,10 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import io.github.quaint666.gom.core.thread.Quote
 import io.github.quaint666.gom.core.thread.MessageActions
+import io.github.quaint666.gom.core.thread.mentionedIds
+import io.github.quaint666.gom.core.thread.seen
+import io.github.quaint666.gom.shared.Colours
+import io.github.quaint666.gom.shared.Words
 import io.github.quaint666.gom.core.number
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -83,6 +87,10 @@ const val THREAD = "thread"
 private const val BACK = "M15 5l-7 7 7 7"
 private val INFO = arrayOf("M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18z", "M12 11v5", "M12 8h.01")
 private const val DOWN = "M5 9l7 7 7-7"
+private val MAGNIFIER = arrayOf("M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0 -14z", "M20 20l-4-4")
+
+/** The room under the newest message, where the typing line lies (MSG-22). */
+private val TYPING_ROOM = 24.dp
 
 /** How near the end still counts as looking at the newest message. */
 private val NEAR_END = 80.dp
@@ -101,7 +109,9 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     /** The chat's information (MSG-58, GRP-19). */
     info: () -> Unit,
     /** [person] opens someone's card (CON-10); [report] the report of a message (RPT-1). */
-    person: (String) -> Unit = {}, report: (ThreadMessage) -> Unit = {}, send: (String, Quote?) -> Unit) {
+    person: (String) -> Unit = {}, report: (ThreadMessage) -> Unit = {},
+    /** Says that this person is typing here (MSG-22). */
+    typing: () -> Unit = {}, send: (String, Quote?, List<String>) -> Unit) {
     val words = LocalWords.current
     val scope = rememberCoroutineScope()
     val state = open.state
@@ -110,6 +120,9 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     val lastRead by rememberSaveable(chat.id) { mutableLongStateOf(chat.lastReadSeq) }
     val unread by rememberSaveable(chat.id) { mutableStateOf(chat.unread) }
     BackHandler(onBack = back)
+    var searching by rememberSaveable(chat.id) { mutableStateOf(false) }
+    // The first unread message that mentions you, until it has been in view (MSG-26).
+    var mention by rememberSaveable(chat.id) { mutableStateOf(chat.firstMentionId.takeIf { chat.mentioned }) }
     // The picture the viewer shows: kept when the screen turns (MED-38).
     var viewing by rememberSaveable(chat.id) { mutableStateOf<String?>(null) }
     // The message whose menu is open, the one whose reactions are named, and the one a quote is taking the person to.
@@ -150,6 +163,12 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
         view = { viewing = it },
         person = person,
     )
+    // A picture to show for someone here, you among them.
+    fun avatarOf(id: String): String? = when (id) {
+        chat.peerId -> chat.avatar
+        me.id -> me.avatar
+        else -> open.members.firstOrNull { it.id == id }?.avatar
+    }
     val panel = rememberPanel(gom, me.id, chat.id)
     // The custom sticker whose pack is open.
     var pack by rememberSaveable(chat.id) { mutableStateOf<String?>(null) }
@@ -198,13 +217,14 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     fun submit(body: String) {
         val editing = writing.editing
         note = null
+        val mentions = mentionedIds(body, writing.mentions, open.members)
         if (editing == null) {
-            send(body, writing.reply)
+            send(body, writing.reply, mentions)
             writing.sent()
         } else {
             // What was typed stays when the server says no, so that it can be tried again.
             scope.launch {
-                val refused = withContext(Dispatchers.IO) { readableWords.refusal(chat.id) ?: actions.edit(editing, body) }
+                val refused = withContext(Dispatchers.IO) { readableWords.refusal(chat.id) ?: actions.edit(editing, body, mentions) }
                 if (refused == null) writing.cancel() else note = words.say(refused, limits)
             }
         }
@@ -240,10 +260,14 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
         withContext(Dispatchers.IO) { open.thread.reread() }
     }
 
+    SayTyping(writing, chat.id, allowed = open.reads.enabled && !chat.announcements, say = typing)
+
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         // A press on the messages or the name puts the panel away (MED-24).
         Box(Modifier.closing(panel)) {
-            Header(chat, gom, back, info, person, call = { gom.calls.call(chat) }.takeIf { gom.calls.offers(chat) })
+            // An encrypted chat's words are not on the server to be searched (E2E-61).
+            Header(chat, gom, back, info, person, call = { gom.calls.call(chat) }.takeIf { gom.calls.offers(chat) },
+                search = { panel.close(); searching = !searching }.takeUnless { sealedSeen || readable == Readable.NO })
         }
         if (offline) Offline(words.chat.offline, reconnect)
         val messages = state.messages
@@ -254,7 +278,9 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
             // Composed once there is something to show, so that a redrawn screen finds the place it was reading (MSG-67).
             if (messages != null) {
                 val context = RowsContext(me.id, chat.group, ZoneId.systemDefault(), gom.pictures, gom.attachments,
-                    avatarOf = { id -> if (id == chat.peerId) chat.avatar else open.avatars[id] },
+                    avatarOf = ::avatarOf,
+                    nameOf = { id -> if (id == me.id) me.displayName else open.members.firstOrNull { it.id == id }?.name },
+                    seen = seenMark(messages, open, chat, me.id, words),
                     tick = tickOf(open, chat, me.id), retry = retry, discard = discard,
                     why = { words.saySettings(Failure(it), limits) }, asks = asks, files = files, stickers = gom.stickers,
                     pack = { panel.close(); pack = it },
@@ -266,7 +292,15 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
                 Messages(rows, context, chat, state.hasOlder, state.loadingOlder, fetched = state.fetched,
                     sought = sought, found = { sought = null },
                     older = { scope.launch(Dispatchers.IO) { open.thread.older() } },
-                    read = { upTo -> scope.launch(Dispatchers.IO) { reporting.read(chat.id, maxOf(upTo, chat.lastSeq)) } })
+                    read = { upTo -> scope.launch(Dispatchers.IO) { reporting.read(chat.id, maxOf(upTo, chat.lastSeq)) } },
+                    mention = mention, mentionSeen = { mention = null }, toMention = { mention?.let(asks.quote) })
+                TypingLine(open, chat.kind == "direct", Modifier.align(Alignment.BottomStart))
+            }
+            if (searching) {
+                SearchPanel(gom.http, chat.id, me.id, now, limits, limits.number("searchChars"), close = { searching = false }) {
+                    searching = false
+                    asks.quote(it)
+                }
             }
         }
         note?.let { Toast(it) }
@@ -277,8 +311,13 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
             sealedSeen || readable == Readable.NO -> NoComposer(words.say(Failure("chat_encrypted")))
             chat.announcements && !me.owner -> NoComposer(words.chat.ownerOnlyPost)
             chat.kind == "direct" && chat.peerId == null -> NoComposer(words.chat.peerDeletedNote)
-            !state.gone -> Composer(writing, me.id, upLast = { state.messages?.lastOrNull(::editable) }, send = ::submit, attach = attach,
-                recorder = recorder, smile = panel.smile())
+            !state.gone -> {
+                // A one-to-one chat has no mentions (MSG-23).
+                val mentioning = if (chat.group) rememberMentioning(writing, open.members) else null
+                mentioning?.let { MentionList(it, gom.pictures) }
+                Composer(writing, me.id, upLast = { state.messages?.lastOrNull(::editable) }, send = ::submit, attach = attach,
+                    recorder = recorder, smile = panel.smile(), mentioning = mentioning)
+            }
         }
         if (writable && panel.open) PickerPanel(gom, me.id, panel, sticker = ::stick, emoji = { emoji ->
             writing.insert(emoji)
@@ -320,7 +359,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
         PackSheet(gom, code, limits, canSend = !chat.announcements || me.owner, send = { stick(it); pack = null }, close = { pack = null })
     }
     message(named)?.takeIf { it.reactions.isNotEmpty() }?.let { message ->
-        Reactors(message, me.id, remove = { named = null; ask { actions.react(message.id, null) } }, close = { named = null })
+        Reactors(message, me.id, gom.pictures, ::avatarOf, remove = { named = null; ask { actions.react(message.id, null) } }, close = { named = null })
     }
     viewing?.let { at ->
         val shown = viewable(state.messages.orEmpty() + open.pending)
@@ -359,7 +398,8 @@ private fun tickOf(open: OpenThread, chat: Conversation, me: String): (ThreadMes
 }
 
 @Composable
-private fun Header(chat: Conversation, gom: Gom, back: () -> Unit, info: () -> Unit, person: (String) -> Unit, call: (() -> Unit)?) {
+private fun Header(chat: Conversation, gom: Gom, back: () -> Unit, info: () -> Unit, person: (String) -> Unit, call: (() -> Unit)?,
+    search: (() -> Unit)?) {
     val words = LocalWords.current
     val look = LocalLook.current
     Row(Modifier.fillMaxWidth().background(look.colour(look.pair.surface)).padding(4.dp), verticalAlignment = Alignment.CenterVertically,
@@ -379,6 +419,13 @@ private fun Header(chat: Conversation, gom: Gom, back: () -> Unit, info: () -> U
             BasicText(if (chat.group) "$name (${chat.memberCount})" else name, Modifier.weight(1f).semantics { heading() },
                 style = style(look.pair.text, 18, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        search?.let {
+            Box(
+                Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = it)
+                    .semantics { contentDescription = words.chat.searchIn },
+                contentAlignment = Alignment.Center,
+            ) { Icon(look.colour(look.pair.text), *MAGNIFIER) }
+        }
         call?.let {
             Box(
                 Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = it).semantics { contentDescription = words.calls.call },
@@ -394,7 +441,8 @@ private fun Header(chat: Conversation, gom: Gom, back: () -> Unit, info: () -> U
 
 @Composable
 private fun Messages(rows: List<ThreadRow>, context: RowsContext, chat: Conversation, hasOlder: Boolean, loading: Boolean, fetched: Boolean,
-    sought: String?, found: () -> Unit, older: () -> Unit, read: (Long) -> Unit) {
+    sought: String?, found: () -> Unit, older: () -> Unit, read: (Long) -> Unit, mention: String?, mentionSeen: () -> Unit,
+    toMention: () -> Unit) {
     val words = LocalWords.current
     val list = rememberLazyListState()
     // Newest first, drawn from the bottom up: what is read stays put as older pages come in above it, and the keyboard taking room
@@ -436,9 +484,14 @@ private fun Messages(rows: List<ThreadRow>, context: RowsContext, chat: Conversa
     }
     LaunchedEffect(front, atEnd, newest, placed) { if (front && atEnd && placed && newest > 0) read(newest) }
 
+    // Once the message that mentions you is in view, there is nothing left to point to (MSG-26).
+    val mentionKey = shown.firstOrNull { it is ThreadRow.Said && it.message.id == mention }?.key
+    val inView by remember(list, mentionKey) { derivedStateOf { list.layoutInfo.visibleItemsInfo.any { it.key == mentionKey } } }
+    if (mention != null && placed && inView) SideEffect(mentionSeen)
+
     Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize().testTag(THREAD), state = list, reverseLayout = true,
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.Top)) {
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = TYPING_ROOM), verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.Top)) {
             items(shown, key = { it.key }, contentType = { it::class }) { ThreadRowView(it, context) }
             if (hasOlder) item(key = "older") {
                 Box(Modifier.fillMaxWidth().padding(bottom = 8.dp), contentAlignment = Alignment.Center) {
@@ -446,6 +499,7 @@ private fun Messages(rows: List<ThreadRow>, context: RowsContext, chat: Conversa
                 }
             }
         }
+        if (mention != null && !inView) ToMention(Modifier.align(Alignment.BottomEnd), toMention)
         if (!atEnd) {
             val below = if (seen == 0L) 0 else rows.count { it is ThreadRow.Said && !it.mine && it.message.seq > seen }
             ToNewest(below, Modifier.align(Alignment.BottomCenter), list)
@@ -481,6 +535,28 @@ private fun openAtUnread(list: LazyListState, shown: List<ThreadRow>, fetched: B
         placed = true
     }
     return placed
+}
+
+/** The way to the first unread message that mentions you (MSG-26). */
+@Composable
+private fun ToMention(modifier: Modifier, act: () -> Unit) {
+    val look = LocalLook.current
+    val said = LocalWords.current.chat.toMention
+    Box(
+        modifier.padding(8.dp).size(48.dp).clip(CircleShape).background(look.colour(Colours.gold)).clickable(role = Role.Button, onClick = act)
+            .semantics { contentDescription = said },
+        contentAlignment = Alignment.Center,
+    ) { BasicText("@", style = style(Colours.viewerBar, 20, FontWeight.SemiBold, TextAlign.Center)) }
+}
+
+/** The "seen" line as it is to be drawn: the reader's picture in a chat of two, the first faces and how many in a group. */
+private fun seenMark(messages: List<ThreadMessage>, open: OpenThread, chat: Conversation, me: String, words: Words): SeenMark? {
+    val seen = seen(messages, open.pending, open.reads, me) ?: return null
+    val readers = seen.readers.map { id ->
+        val member = open.members.firstOrNull { it.id == id }
+        if (id == chat.peerId) chat.peerName.orEmpty() to chat.avatar else (member?.name ?: "?") to member?.avatar
+    }
+    return SeenMark(seen.message.id, if (chat.group) words.chat.seenBy(seen.readers.size) else words.chat.seen, readers)
 }
 
 /** The way back to the newest, saying how many have arrived below (MSG-43). */

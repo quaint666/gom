@@ -35,6 +35,8 @@ data class Conversation(
     val disappearSeconds: Long? = null,
     /** In a group: whether a plain member's addition waits for the leader or a deputy (GRP-8). */
     val joinApproval: Boolean = false,
+    /** The first unread message that mentions this person (MSG-26). */
+    val firstMentionId: String? = null,
 ) {
     val announcements: Boolean get() = kind == "announce"
     val group: Boolean get() = kind == "group"
@@ -57,6 +59,7 @@ data class Conversation(
                 row.optJSONObject("lastMessage")?.let(::lastOf),
                 peer?.takeIf { it.opt("deleted") != true }?.text("id"), row.text("role"), (row.number("memberCount") ?: 0).toInt(),
                 row.number("deliveredSeq"), row.number("disappearSeconds"), row.opt("joinApproval") == true,
+                row.text("firstMentionId"),
             )
         }
 

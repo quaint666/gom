@@ -23,6 +23,14 @@ class Writing(text: String = "", reply: Quote? = null, editing: String? = null, 
     var editing by mutableStateOf(editing)
         private set
 
+    /** Who was chosen from the "@" list, or is named by the message being changed: ids, sent where still written (MSG-23). */
+    var mentions: Set<String> = emptySet()
+        private set
+
+    fun named(id: String) {
+        mentions = mentions + id
+    }
+
     /** The next message answers [message]; [chars] is how much of it the quote carries. */
     fun answer(message: ThreadMessage, chars: Int) {
         cancelEdit()
@@ -36,6 +44,7 @@ class Writing(text: String = "", reply: Quote? = null, editing: String? = null, 
         if (editing == null) stash = draft.text.toString()
         editing = message.id
         reply = null
+        mentions = mentions + message.mentions
         draft.setTextAndPlaceCursorAtEnd(message.body)
     }
 
@@ -54,6 +63,7 @@ class Writing(text: String = "", reply: Quote? = null, editing: String? = null, 
     fun sent() {
         draft.setTextAndPlaceCursorAtEnd("")
         reply = null
+        mentions = emptySet()
     }
 
     /** Puts [emoji] where the cursor was, in place of what was selected (MED-24). */
@@ -75,7 +85,7 @@ class Writing(text: String = "", reply: Quote? = null, editing: String? = null, 
     }
 
     private fun saved(chat: String): ArrayList<String?> = arrayListOf(chat, draft.text.toString(), editing, stash, reply?.id,
-        reply?.senderId, reply?.senderName, reply?.snippet, reply?.attachment, reply?.sticker?.toString())
+        reply?.senderId, reply?.senderName, reply?.snippet, reply?.attachment, reply?.sticker?.toString(), mentions.joinToString(","))
 
     companion object {
         /** Every chat's, kept while the app is, also when Android ends it (MSG-67). */
@@ -84,7 +94,9 @@ class Writing(text: String = "", reply: Quote? = null, editing: String? = null, 
             restore = { saved ->
                 saved.associateTo(mutableMapOf()) { of ->
                     val reply = of[4]?.let { Quote(it, of[5], of[6], of[7], of[9].toBoolean(), of[8]) }
-                    of[0].orEmpty() to Writing(of[1].orEmpty(), reply, of[2], of[3].orEmpty())
+                    val writing = Writing(of[1].orEmpty(), reply, of[2], of[3].orEmpty())
+                    of[10].orEmpty().split(',').filter(String::isNotEmpty).forEach(writing::named)
+                    of[0].orEmpty() to writing
                 }
             },
         )

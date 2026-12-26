@@ -64,7 +64,9 @@ private fun sends(event: KeyEvent): Boolean = event.keyCode in listOf(KeyEvent.K
 /** What answers or changes a message, the field and the send button. The button takes no focus, so that the keyboard stays up. */
 @Composable
 fun Composer(writing: Writing, me: String, upLast: () -> ThreadMessage?, send: (String) -> Unit, attach: Attach? = null,
-    recorder: Recorder? = null, smile: Smile? = null) {
+    recorder: Recorder? = null, smile: Smile? = null,
+    /** The "@" list, while one is open. */
+    mentioning: Mentioning? = null) {
     val words = LocalWords.current
     val look = LocalLook.current
     val draft = writing.draft
@@ -117,6 +119,7 @@ fun Composer(writing: Writing, me: String, upLast: () -> ThreadMessage?, send: (
                     when {
                         // A word still being composed is left to the keyboard.
                         draft.composition != null -> false
+                        mentioning?.takes(event) == true -> true
                         event.keyCode == KeyEvent.KEYCODE_ESCAPE && (writing.editing != null || writing.reply != null) -> {
                             if (down) writing.cancel()
                             true

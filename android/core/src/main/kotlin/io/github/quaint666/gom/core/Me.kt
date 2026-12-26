@@ -12,13 +12,15 @@ data class Me(val id: String, val gomId: String, val displayName: String, val la
     /** Who runs this Gom: only they write on the notice board. */
     val owner: Boolean = false,
     /** Two-step sign-in is on; the owner needs it to remove what others wrote (MSG-60). */
-    val twoStep: Boolean = false) {
+    val twoStep: Boolean = false,
+    /** Their picture. */
+    val avatar: String? = null) {
     companion object {
         /** Null when [body] is not that answer. */
         fun parse(body: String): Me? = try {
             val me = JSONObject(body)
             Me(me.getString("id"), me.getString("gomId"), me.getString("displayName"), me.text("language"), me.text("palette"),
-                me.text("standing") ?: "member", me.opt("termsNeeded") == true, me.opt("isOwner") == true, me.opt("twoStep") == true)
+                me.text("standing") ?: "member", me.opt("termsNeeded") == true, me.opt("isOwner") == true, me.opt("twoStep") == true, me.text("avatar"))
         } catch (_: JSONException) {
             null
         }
