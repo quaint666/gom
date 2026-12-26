@@ -30,6 +30,12 @@ android {
         disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion")
     }
 
+    // The server a test runs against, on this machine and on the emulator.
+    sourceSets {
+        getByName("test") { kotlin.directories.add("src/sharedTest/kotlin") }
+        getByName("androidTest") { kotlin.directories.add("src/sharedTest/kotlin") }
+    }
+
     // An emulator Gradle makes and removes itself, for what only a phone has (Android Keystore, the web view's data):
     // `./gradlew :core:phoneDebugAndroidTest`.
     testOptions {
@@ -64,6 +70,8 @@ dependencies {
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.foundation)
     implementation(libs.compose.ui)
+    // Back closing what is on top.
+    implementation(libs.androidx.activity.compose)
 
     testImplementation(libs.junit)
     // Android's own org.json is only a stub in local unit tests.
@@ -76,6 +84,9 @@ dependencies {
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.ui.test)
+    // The screens against a server on the phone itself.
+    androidTestImplementation(libs.okhttp.mockwebserver)
+    androidTestImplementation(libs.okhttp.tls)
     // The empty activity a screen is tested in.
     debugImplementation(platform(libs.compose.bom))
     debugImplementation(libs.compose.ui.test.manifest)

@@ -23,7 +23,11 @@ private const val DELETE_WAIT_SECONDS = 20L
 fun phoneCookieStore(context: Context, name: String = "session"): CookieStore =
     CookieStore(context.noBackupFilesDir.resolve("$name.sealed"), AesGcmSeal(::cookieKey))
 
-/** The key that seals the cookies: made the first time, and never leaving Android Keystore. */
+/** A backup code not yet saved, sealed under the same key as the cookies (ACC-40). */
+fun phoneBackupCodes(context: Context, name: String = "backup-code"): BackupCodes =
+    BackupCodes(context.noBackupFilesDir.resolve("$name.sealed"), AesGcmSeal(::cookieKey))
+
+/** The key that seals the cookies and a backup code: made the first time, and never leaving Android Keystore. */
 private fun cookieKey(): SecretKey {
     val keys = KeyStore.getInstance(KEYSTORE).apply { load(null) }
     (keys.getKey(COOKIE_KEY, null) as SecretKey?)?.let { return it }

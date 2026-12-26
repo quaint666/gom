@@ -24,3 +24,5 @@ include(":shared")
 include(":net")
 // The native app's core (sealed sign-in, carry-over, update screen). The app does not use it yet.
 include(":core")
+// The native app as far as it is built, under its own id: never published.
+include(":native")

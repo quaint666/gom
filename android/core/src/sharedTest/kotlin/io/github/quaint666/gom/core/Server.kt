@@ -4,19 +4,21 @@ import java.io.File
 import java.net.InetAddress
 import java.util.concurrent.TimeUnit
 import javax.crypto.KeyGenerator
+import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
 import okhttp3.OkHttpClient
 import okhttp3.tls.HandshakeCertificates
 import okhttp3.tls.HeldCertificate
 
-/** A software key in place of Android Keystore's, which only a phone has (SealedStoreTest, on the emulator, uses that one). */
+/** A software key in place of Android Keystore's (PhoneTest, on the emulator, uses that one). */
 fun testSeal(): Seal {
     val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
     return AesGcmSeal { key }
 }
 
-/** A Gom server on this machine, over https, that answers what a test queues. */
+/** A Gom server on this machine (or phone), over https, that answers what a test queues, or what it routes. */
 class Server : AutoCloseable {
     private val name = InetAddress.getByName("localhost").canonicalHostName
     private val certificate = HeldCertificate.Builder().addSubjectAlternativeName(name).build()
@@ -25,6 +27,34 @@ class Server : AutoCloseable {
         useHttps(HandshakeCertificates.Builder().heldCertificate(certificate).build().sslSocketFactory())
         start()
     }
+
+    /** Routed answers, for a screen whose requests come in no fixed order. */
+    private val routes = mutableMapOf<String, ArrayDeque<MockResponse>>()
+    /** What arrived, in order, as "METHOD /path" and the body; only once [route] has been used. */
+    val arrived = java.util.concurrent.CopyOnWriteArrayList<Pair<String, String>>()
+
+    /** The next answer to "METHOD /path"; the last one set stays for every request after it. Anything not routed is a 404. */
+    fun route(request: String, status: Int, body: String = "", vararg headers: Pair<String, String>) {
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val name = "${request.method} ${request.url.encodedPath}"
+                arrived += name to request.body?.utf8().orEmpty()
+                val queue = routes[name] ?: return MockResponse.Builder().code(404).build()
+                return synchronized(queue) { if (queue.size > 1) queue.removeFirst() else queue.first() }
+            }
+        }
+        val response = MockResponse.Builder().code(status).body(body)
+        for ((header, value) in headers) response.addHeader(header, value)
+        routes.getOrPut(request) { ArrayDeque() }.add(response.build())
+    }
+
+    /** Forgets what was routed to [request], so that the next [route] of it starts again. */
+    fun forget(request: String) {
+        routes.remove(request)
+    }
+
+    /** The bodies sent as "METHOD /path". */
+    fun sent(request: String): List<String> = arrived.filter { it.first == request }.map { it.second }
 
     val origin: String = "https://$name:${server.port}"
     val client: OkHttpClient = OkHttpClient.Builder().sslSocketFactory(trusted.sslSocketFactory(), trusted.trustManager).build()

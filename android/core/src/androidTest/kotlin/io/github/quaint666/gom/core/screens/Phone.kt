@@ -1,0 +1,78 @@
+package io.github.quaint666.gom.core.screens
+
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.test.platform.app.InstrumentationRegistry
+import io.github.quaint666.gom.core.Account
+import io.github.quaint666.gom.core.BackupCodes
+import io.github.quaint666.gom.core.CookieStore
+import io.github.quaint666.gom.core.Gom
+import io.github.quaint666.gom.core.Kept
+import io.github.quaint666.gom.core.Server
+import io.github.quaint666.gom.core.WebViewData
+import io.github.quaint666.gom.core.testSeal
+import java.io.File
+import java.util.UUID
+
+/** This phone against a server of the test's own: what a restart of the app finds again is [folder]. */
+class Phone(val server: Server = Server()) : AutoCloseable {
+    private val folder = File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "screens-${UUID.randomUUID()}").apply { mkdirs() }
+    private val seal = testSeal()
+    val cookies = CookieStore(File(folder, "session"), seal)
+    val kept = Kept(folder)
+
+    /** The app as a new start finds it. */
+    fun gom(): Gom {
+        val http = server.http(cookies)
+        val web = object : WebViewData {
+            override fun cookies(origin: String): String? = null
+            override fun delete() {}
+        }
+        return Gom(server.origin, http, kept, Account(http, cookies, kept, web, BackupCodes(File(folder, "code"), seal)))
+    }
+
+    override fun close() {
+        server.close()
+        folder.deleteRecursively()
+    }
+}
+
+val session = "Set-Cookie" to "__Host-gom=s1; path=/; secure; httponly; samesite=lax"
+const val ME = """{"id":"u1","gomId":"minh_tam","displayName":"Minh Tâm","language":"en","palette":"ngoc","standing":"member","termsNeeded":false}"""
+
+fun ComposeContentTestRule.words(words: String): SemanticsNodeInteraction = onNodeWithText(words)
+
+/** The field with this label. */
+fun ComposeContentTestRule.field(label: String): SemanticsNodeInteraction = onNode(hasText(label) and hasSetTextAction())
+
+/** What the field with this label draws: a hidden password's dots, not its letters. */
+fun SemanticsNodeInteraction.drawn(): String {
+    val layouts = mutableListOf<TextLayoutResult>()
+    performSemanticsAction(SemanticsActions.GetTextLayoutResult) { check(it(layouts)) }
+    return layouts.single().layoutInput.text.text
+}
+
+/** What the field with this label holds. */
+fun SemanticsNodeInteraction.holds(): String = fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+
+/**
+ * Taps the button or link that reads [words]: its click, not a touch at a place, which the keyboard coming up can move from under
+ * the finger.
+ */
+fun ComposeContentTestRule.tap(words: String) {
+    onNode(hasText(words) and hasClickAction() and !hasSetTextAction()).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+}
+
+/** Waits for words to be on screen: the answer comes over a real connection. */
+fun ComposeContentTestRule.await(words: String) {
+    waitUntil(10_000) { onAllNodes(hasText(words)).fetchSemanticsNodes().isNotEmpty() }
+}

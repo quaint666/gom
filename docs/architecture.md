@@ -348,7 +348,17 @@ socket's `Frame`s ignore a field they do not know, pass over a frame they do not
 tests decode every release folder of `tests/contract/`. Once the server's lowest release is above the app's, or a request is
 answered `app_update_required`, `GomHttp` sends only `GET /api/client` and the sign-out (PLT-38), and `UpdateGate` puts
 `UpdateScreen` in place of everything: Compose without Material, its words (`:shared`) in the account's language (ACC-14) and its
-colours in the account's pair. Nothing calls the core yet; the app's screens and socket will.
+colours in the account's pair.
+
+**The native app's screens** (`android/core/src/main/kotlin/io/github/quaint666/gom/core/screens/`, Compose without Material, drawn in Gom's own look). `GomScreens` is the
+app from its first screen: signed out it is sign-in and nothing of anyone's (ACC-36), the code step and a new backup code after
+it, and until the chat list is built, who is signed in. It asks `Account`, which holds what each screen sends; a new backup code is
+sealed under the cookies' Keystore key until the person says it is saved (ACC-40). What is typed is the screen's saved state,
+which Android holds in memory and never writes to disk (ACC-37), and the activity redraws itself for a turned screen, so a
+request under way goes on. The privacy, terms and help pages are a web view over the screen they were opened from, with no
+bridge and no cookie, which leaves for the browser anything else (ACC-39). `android/native/` is the app around them, under an id
+of its own (`io.github.quaint666.gom.next`), so it installs beside the released app; it is never published, and at the release the
+screens take the released app's id and signing key.
 
 **The shared Kotlin** (`android/shared/`, a Gradle module the released app does not use yet; the core does). A native app has no page to take words, colours
 and lists from, so the build writes them as Kotlin from the pages' own sources: `src/Gom.Web/kotlin/` reads `Styles/00-tokens.css`
@@ -707,7 +717,7 @@ flowchart LR
   PostgreSQL 19; `images` builds the image, runs the bundle twice against a throwaway database, checks that the site refuses to
   start with no connection string, smoke-tests a page, sign-in and a WebSocket, checks that the version production runs keeps
   working on the new database (below), scans the image, and pushes it from `main` only; `android`
-  lints, unit-tests and builds both flavours' debug builds with no secrets; `core` lints, tests and builds the native app's core, on this machine and on an emulator; `mls` runs the MLS library's Rust tests, builds it for arm64, 32-bit ARM and x86_64,
+  lints, unit-tests and builds both flavours' debug builds with no secrets; `core` lints, tests and builds the native app and its core, on this machine and on an emulator; `mls` runs the MLS library's Rust tests, builds it for arm64, 32-bit ARM and x86_64,
   runs its Kotlin tests on an emulator with 16 KB pages and checks the alignment; `shared` writes the shared Kotlin, then lints, tests
   and compiles it; `desktop` type-checks and tests the Linux app under a virtual
   display, builds its deb and rpm, installs each in clean Debian, Ubuntu and Fedora containers and the AUR package in Arch, and attaches them to a
