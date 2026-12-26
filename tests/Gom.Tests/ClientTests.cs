@@ -40,6 +40,32 @@ public class ClientTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "PLT-42")]
+    public async Task It_gives_the_rest_of_what_a_page_is_served_with_and_the_lowest_Linux_release()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var changed = app.Factory.WithWebHostBuilder(b =>
+        {
+            b.UseSetting("Site:Operator", " Someone <who> ");
+            b.UseSetting("Site:Proxy", " A proxy ");
+            b.UseSetting("Site:BackupKeepDays", "14");
+            b.UseSetting("AppLinks:AndroidPackage", "com.example.gom");
+            b.UseSetting("AppLinks:AndroidFingerprints:0", string.Join(':', Enumerable.Repeat("AB", 32)));
+        });
+        using var client = changed.CreateClient();
+
+        var answer = JsonDocument.Parse(await client.GetStringAsync("/api/client", ct)).RootElement;
+        var page = await client.GetStringAsync("/privacy", ct);
+
+        Assert.Equal(("Someone <who>", "A proxy", "14", "com.example.gom", "0.0.0"),
+            (Said(answer, "operator"), Said(answer, "proxy"), Said(answer, "backupDays"), Said(answer, "appPackage"), Said(answer, "minLinux")));
+        foreach (var (field, attribute) in new[] { ("operator", "operator"), ("proxy", "proxy"), ("backupDays", "backup-days"), ("appPackage", "app-package") })
+            Assert.Equal(WebUtility.HtmlDecode(Attribute(page, attribute)), Said(answer, field));
+    }
+
+    private static string Said(JsonElement answer, string field) => answer.GetProperty(field).GetString()!;
+
+    [Fact]
     public async Task It_lists_the_reactions()
     {
         var reactions = (await Read()).GetProperty("reactions").EnumerateArray().Select(e => e.GetString());
@@ -87,7 +113,7 @@ public class ClientTests(AppFixture app) : IClassFixture<AppFixture>
         var said = await visitor.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(said, await member.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
-        Assert.Equal(["release", "minApp", "source", "limits", "reactions", "terms"], JsonDocument.Parse(said).RootElement.EnumerateObject().Select(p => p.Name));
+        Assert.Equal(["release", "minApp", "minLinux", "source", "operator", "proxy", "backupDays", "appPackage", "limits", "reactions", "terms"], JsonDocument.Parse(said).RootElement.EnumerateObject().Select(p => p.Name));
         Assert.Equal("no-store", visitor.Headers.CacheControl!.ToString());
     }
 }

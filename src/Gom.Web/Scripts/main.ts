@@ -21,7 +21,8 @@ import { say } from './say.js';
 import { createKeyStore } from './keys/store.js';
 import { takesCallsHere } from './calls/here.js';
 import { appPort, createAppPusher, type AppPusher } from './app.js';
-import { openUnlessTooOld } from './appupdate.js';
+import { openUnlessTooOld, showUpdateScreen } from './appupdate.js';
+import { isBundled, openBundled } from './bundled.js';
 import { createDesktop, desktopPort } from './desktop.js';
 import { createCalls, type Calls, type PeerLike } from './calls/call.js';
 import type { FloatingWindows } from './calls/float.js';
@@ -90,7 +91,17 @@ let pageBusy = (): boolean => false;
 let keyShown = false;
 const fieldInUse = watchFields(document);
 const RELOADED_AT = 'gom-reloaded-at';
-const updates = watchForUpdate({
+// The pages the Linux app carries do not change with a deploy: nothing to watch for, and "too old" means the app is (PLT-44, PLT-45).
+let tooOldShown = false;
+const appTooOld = (): void => {
+  if (tooOldShown) return;
+  tooOldShown = true;
+  showUpdateScreen({
+    api, appPackage: '', go: (path) => location.assign(path), forgetKeys: async (user) => { if (encryption !== undefined) await forgetKeys(encryption, user); },
+    linux: { source: document.body.dataset['source'] ?? '', forgetEveryKey: async () => { await keyStore?.wipeOthers(''); } },
+  });
+};
+const updates = isBundled() ? { heard: () => undefined, tooOld: appTooOld } : watchForUpdate({
   probe: async () => {
     try {
       const response = await fetch(ownScript, { method: 'HEAD', cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
@@ -238,6 +249,12 @@ if (desktop !== undefined && webCalls !== undefined) {
   desktop.onCallAction((action) => { ({ answer: webCalls.answer, decline: webCalls.decline, mute: webCalls.mute, hangup: webCalls.hangUp })[action]?.(); });
 }
 
+/** The chat page's socket: what this page can do, and its code number where it came from the server (PLT-44). */
+function socketAddress(): string {
+  const asked = [...(isBundled() ? [] : [`page=${limits().pageVersion}`]), ...(webCalls === undefined ? [] : ['calls=3'])];
+  return `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/ws${asked.length === 0 ? '' : `?${asked.join('&')}`}`;
+}
+
 const chatDeps = (): ChatDeps => ({
   clearNotifications: (conversation, read) => pusher.clear(conversation, read),
   pusher,
@@ -249,7 +266,7 @@ const chatDeps = (): ChatDeps => ({
   // Voice messages, where this browser (or the app's web view) can record.
   ...(typeof MediaRecorder === 'function' && navigator.mediaDevices?.getUserMedia !== undefined ? { recordVoice } : {}),
   ...(calls === undefined ? {} : { calls }),
-  live: (handlers) => createLive(`${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/ws?page=${limits().pageVersion}${webCalls === undefined ? '' : '&calls=3'}`,
+  live: (handlers) => createLive(socketAddress(),
     { ...handlers, version: (v) => updates.heard(v), tooOld: () => { handlers.tooOld?.(); updates.tooOld(); } }),
   nav: { path: () => location.pathname, push: (path) => history.pushState(null, '', path), replace: (path) => history.replaceState(null, '', path), back: () => history.back(), onPop: (callback) => addEventListener('popstate', callback) },
   now: () => new Date(),
@@ -346,14 +363,20 @@ const open = (): void => {
     }
   }
 };
+// The Linux app's own page does first what the server does for one it sends (PLT-46).
+if (isBundled()) {
+  const page = document.body.dataset['page'] ?? '';
+  void openBundled(api, page, SHELL_PAGES.includes(page), open, (path) => location.replace(path));
+}
 // Inside an Android app too old for this server, the update screen is shown instead (PLT-39).
-openUnlessTooOld(appPusher, limits().minApp, open, {
+else openUnlessTooOld(appPusher, limits().minApp, open, {
   api, appPackage: document.body.dataset['appPackage'] ?? '', go: (path) => location.assign(path),
   forgetKeys: async (user) => { if (encryption !== undefined) await forgetKeys(encryption, user); },
 });
 
 // The app can be added to a home screen, and shows a "no connection" page instead of the browser's own. Browsers only allow this on https and on localhost.
-if ('serviceWorker' in navigator) {
+// Not inside the Linux app, which answers its page's requests itself and lets no worker run (PLT-44).
+if (!isBundled() && 'serviceWorker' in navigator) {
   void navigator.serviceWorker.register('/sw.js').catch(() => undefined);
   listenForTaps(navigator.serviceWorker, (path) => shell?.open(path) === true);
 }

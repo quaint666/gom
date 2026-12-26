@@ -53,8 +53,9 @@ public static class SocketEndpoint
             return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
         }
         using var _ = socket;
-        // An app older than the lowest release served (PLT-37): the same code as a page too old, with a reason of its own.
-        if (releases.TooOld(http.Request.Query["app"]))
+        // An app older than the lowest release served (PLT-37, PLT-43): the same code as a page too old, with a reason of its own. The
+        // Android app names itself in the address, the Linux app in the upgrade's header.
+        if (releases.TooOld(http.Request.Query["app"]) || releases.Refuses(http.Request.Headers))
         {
             await socket.CloseOutputAsync((WebSocketCloseStatus)4426, AppReleases.Refusal, CancellationToken.None);
             return Results.Empty;
