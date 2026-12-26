@@ -3,6 +3,7 @@ import type { Attachment, CallLine, ChatMessage, Conversation, GroupMember, Repl
 import { isAppFile } from '../appfiles.js';
 import { onlyEmoji } from '../emoji.js';
 import * as icons from '../view/icons.js';
+import { cannotOpen, isSealed, openingWords, pictureProps, pictureSrc } from './picture.js';
 import { Avatar } from '../view/ui.js';
 import { Kept } from '../view/kept.js';
 import { linkify } from '../linkify.js';
@@ -144,10 +145,12 @@ export function createMessages(page: Page, chat: MessagesContext) {
    */
   const movingPicture = (a: Attachment, i: number, of: number, open: () => void) => {
     const moving = isMoving(a.id);
+    const src = pictureSrc(page.deps.files, a, !moving);
+    if (src === false) return cannotOpen(a);
     return (
       <div key={a.id} class="pic moving" data-moving={a.id}>
         <button class="pic-open" type="button" data-pic={a.id} aria-label={say.chat.viewPicture(i + 1, of)} onClick={open}>
-          <img src={moving ? `/api/attachments/${a.id}` : `/api/attachments/${a.id}/thumb`} alt={a.name} decoding="async" width={a.width ?? undefined} height={a.height ?? undefined} ref={(el) => reserve(el, a)} /></button>
+          <img {...pictureProps(src, a.name)} decoding="async" width={a.width ?? undefined} height={a.height ?? undefined} ref={(el) => reserve(el, a)} />{openingWords(src)}</button>
         <button class="moving-toggle" type="button" data-moving-toggle="" aria-label={moving ? say.chat.pauseMoving : say.chat.playMoving}
           onClick={() => { movingChoice.set(a.id, !moving); }}>{moving ? icons.pause() : icons.play()}<span aria-hidden="true">GIF</span></button>
       </div>
@@ -162,7 +165,8 @@ export function createMessages(page: Page, chat: MessagesContext) {
    * Only its first moments are fetched before it is played, which also gives a picture to one without a still. One this browser
    * cannot play becomes a download.
    */
-  const videoView = (a: Attachment) => unplayable.has(a.id)
+  // A sealed video, sound or file is opened by none of this yet.
+  const videoView = (a: Attachment) => isSealed(a) ? cannotOpen(a) : unplayable.has(a.id)
     ? <a key={a.id} class="filecard" href={`/api/attachments/${a.id}`} download={a.name} data-video-download={a.id}>{icons.film()}
         <span class="fi"><b>{a.name}</b><small>{say.chat.videoCannotPlay}</small></span>{icons.download()}</a>
     : <div key={a.id} class="vid" data-video={a.id}>
@@ -185,6 +189,7 @@ export function createMessages(page: Page, chat: MessagesContext) {
 
   const fileView = (a: Attachment) => {
     if (a.removed) return <div key={a.id} class="filecard removed" data-file-removed={a.id}>{icons.file()}<span class="fi"><b>{say.chat.fileGone}</b><small>{a.name}</small></span></div>;
+    if (isSealed(a)) return cannotOpen(a);
     if (a.audio === true) return <AudioCard key={a.id} a={a} />;
     const app = isAppFile(a.name);
     const card = (
@@ -203,14 +208,21 @@ export function createMessages(page: Page, chat: MessagesContext) {
     const videos = all.filter((a) => a.kind === 'video');
     const files = all.filter((a) => a.kind === 'file');
     const view = (a: Attachment) => chat.view(m.conversationId, a.id, m.seq > 0 ? null : m.id);
+    const picture = (a: Attachment, i: number) => {
+      if (a.animated) return movingPicture(a, i, pictures.length, () => view(a));
+      const src = pictureSrc(page.deps.files, a, true);
+      if (src === false) return cannotOpen(a);
+      return (
+        <button key={a.id} class="pic" type="button" data-pic={a.id} aria-label={say.chat.viewPicture(i + 1, pictures.length)} onClick={() => view(a)}>
+          <img {...pictureProps(src, a.name)} loading="lazy" decoding="async" width={a.width ?? undefined} height={a.height ?? undefined} ref={(el) => reserve(el, a)} />{openingWords(src)}</button>
+      );
+    };
     return (
       <>
         {pictures.length === 0 ? null : <div class={`pics n${Math.min(pictures.length, 5)}`} data-pics="">{pictures.map((a, i) => a.removed
           // Trimmed by the owner: the place stays, saying so; nothing to open.
           ? <div key={a.id} class="pic removed" data-pic-removed={a.id}><span>{say.chat.pictureGone}</span></div>
-          : a.animated ? movingPicture(a, i, pictures.length, () => view(a))
-          : <button key={a.id} class="pic" type="button" data-pic={a.id} aria-label={say.chat.viewPicture(i + 1, pictures.length)} onClick={() => view(a)}>
-              <img src={`/api/attachments/${a.id}/thumb`} alt={a.name} loading="lazy" decoding="async" width={a.width ?? undefined} height={a.height ?? undefined} ref={(el) => reserve(el, a)} /></button>)}</div>}
+          : picture(a, i))}</div>}
         {videos.map((a) => a.removed
           ? <div key={a.id} class="pic removed vid" data-video-removed={a.id}><span>{say.chat.videoGone}</span></div>
           : videoView(a))}
@@ -317,6 +329,8 @@ export function createMessages(page: Page, chat: MessagesContext) {
       m.sticker ? chat.stickerGone(m.sticker) : false,
       // Which of its pictures move, and which of its videos would not play.
       (m.attachments ?? []).map((a) => a.animated ? String(isMoving(a.id)) : String(unplayable.has(a.id))).join(),
+      // And what each sealed picture is shown from, once it has come.
+      (m.attachments ?? []).map((a) => (isSealed(a) && !a.removed ? String(pictureSrc(page.deps.files, a, !(a.animated && isMoving(a.id)))) : '')).join(),
     ];
   };
 

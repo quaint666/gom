@@ -1,0 +1,50 @@
+{
+ "about": "What is taken out of a moving picture before it is stored or sealed (SEC-5): the server, the web and the Android app keep the same bytes. Base64; kept null: refused.",
+ "cases": [
+  {
+   "says": "a GIF keeps its frames, timing, loop and colour profile",
+   "given": "R0lGODlhAQABAIAAAAAAAP///yH/C05FVFNDQVBFMi4wAwEAAAAh/wtJQ0NSR0JHMTAxMgNpY2MAIfkEAAoAAAAsAAAAAAEAAQAAAgJEAQAh+QQACgAAACwAAAAAAQABAAACAkQBADs=",
+   "kept": "R0lGODlhAQABAIAAAAAAAP///yH/C05FVFNDQVBFMi4wAwEAAAAh/wtJQ0NSR0JHMTAxMgNpY2MAIfkEAAoAAAAsAAAAAAEAAQAAAgJEAQAh+QQACgAAACwAAAAAAQABAAACAkQBADs="
+  },
+  {
+   "says": "a GIF loses comments, text, other application blocks and what follows its end",
+   "given": "R0lGODlhAQABAIAAAAAAAP///yH+BUhhbm9pACH/C05FVFNDQVBFMi4wAwEAAAAh/wtYTVAgRGF0YVhNUAY8Z3BzLz4AIfkEAAoAAAAsAAAAAAEAAQAAAgJEAQAhAQNhYmMALAAAAAABAAEAAAICRAEAO0hhbm9p",
+   "kept": "R0lGODlhAQABAIAAAAAAAP///yH/C05FVFNDQVBFMi4wAwEAAAAh+QQACgAAACwAAAAAAQABAAACAkQBACwAAAAAAQABAAACAkQBADs="
+  },
+  {
+   "says": "a GIF with no end is given one",
+   "given": "R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAkQBAA==",
+   "kept": "R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAkQBADs="
+  },
+  {
+   "says": "a GIF cut in a block is refused",
+   "given": "R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAkQ=",
+   "kept": null
+  },
+  {
+   "says": "a GIF with a part that is none is refused",
+   "given": "R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAkQBAJk7",
+   "kept": null
+  },
+  {
+   "says": "a WebP keeps what draws it, inside frames too, and loses the rest",
+   "given": "UklGRtgAAABXRUJQVlA4WAoAAAAeAAAAAQAAAQAASUNDUAMAAABpY2MAQU5JTQYAAAAAAAAAAABBTk1GOgAAAAcHBwcHBwcHBwcHBwcHBwdBTFBIAQAAAGEAVlA4IAYAAABwaXhlbHNFWElGCgAAAEhhbm9pIDIwMjZBTk1GNAAAAAcHBwcHBwcHBwcHBwcHBwdWUDhMBAAAAG1vcmVBTklNBgAAAAAAAAAAAEdQUyABAAAAeABFWElGCgAAAEhhbm9pIDIwMjZYTVAgBgAAADxncHMvPkdQUyABAAAAeAA=",
+   "kept": "UklGRoQAAABXRUJQVlA4WAoAAAASAAAAAQAAAQAASUNDUAMAAABpY2MAQU5JTQYAAAAAAAAAAABBTk1GKAAAAAcHBwcHBwcHBwcHBwcHBwdBTFBIAQAAAGEAVlA4IAYAAABwaXhlbHNBTk1GHAAAAAcHBwcHBwcHBwcHBwcHBwdWUDhMBAAAAG1vcmU="
+  },
+  {
+   "says": "a WebP with a frame inside a frame loses the inner one",
+   "given": "UklGRmAAAABXRUJQVlA4WAoAAAACAAAAAQAAAQAAQU5NRkIAAAAHBwcHBwcHBwcHBwcHBwcHQU5NRh4AAAAHBwcHBwcHBwcHBwcHBwcHVlA4IAYAAABwaXhlbHNWUDhMBAAAAG1vcmU=",
+   "kept": "UklGRjoAAABXRUJQVlA4WAoAAAACAAAAAQAAAQAAQU5NRhwAAAAHBwcHBwcHBwcHBwcHBwcHVlA4TAQAAABtb3Jl"
+  },
+  {
+   "says": "a WebP chunk longer than what is left is refused",
+   "given": "UklGRhYAAABXRUJQVlA4WAoAAAACAAAAAQAAAQAAVlA4IGQAAAABAg==",
+   "kept": null
+  },
+  {
+   "says": "a WebP frame shorter than its header is refused",
+   "given": "UklGRiIAAABXRUJQVlA4WAoAAAACAAAAAQAAAQAAQU5NRgMAAAABAgMA",
+   "kept": null
+  }
+ ]
+}

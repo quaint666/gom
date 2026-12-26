@@ -309,9 +309,9 @@ async function mountChats(into: HTMLElement, keysMissing?: () => void): Promise<
     mountChat(into, api, go, { ...deps, encrypted: true });
     return;
   }
-  const { api: used, live } = encrypted;
+  const { api: used, live, files } = encrypted;
   mountChat(into, used, go, {
-    ...deps, encrypted: true, live: (handlers) => deps.live(live(handlers)), keyNews: (heard) => { news = heard; }, ...(encrypted.safety === undefined ? {} : { safety: encrypted.safety }),
+    ...deps, encrypted: true, files, live: (handlers) => deps.live(live(handlers)), keyNews: (heard) => { news = heard; }, ...(encrypted.safety === undefined ? {} : { safety: encrypted.safety }),
     report: (target) => void legal().then((l) => l.openReport(used, target)),
   });
 }
