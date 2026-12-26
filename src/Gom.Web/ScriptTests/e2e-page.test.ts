@@ -23,8 +23,10 @@ function pages() {
       conversations: vi.fn(async () => ok(list())),
       history: vi.fn(async () => ok({ messages: structuredClone(stored), hasMore: false, lastSeq: stored.length })),
       send: vi.fn(),
-      sendSealed: vi.fn(async (_c: string, clientId: string, sent: Omit<Sealed, 'device'>, replyTo?: string) => {
+      sendSealed: vi.fn(async (_c: string, clientId: string, sent: Omit<Sealed, 'device'>, replyTo?: string, attachments?: string[]) => {
         const message: ChatMessage = { ...msg(stored.length + 1, 'mom', '', undefined, 'c'), clientId, sender: { id, displayName: id }, sealed: { ...sent, device: device.id, replyTo: replyTo ?? null } };
+        // As the server lists a sealed upload: its kind and the bytes it holds, no name and no shape.
+        if (attachments) message.attachments = attachments.map((a) => ({ id: a, kind: 'image', name: '', size: 32, width: null, height: null }));
         stored.push(message);
         return ok(structuredClone(message));
       }),
@@ -50,6 +52,41 @@ describe('the page of an encrypted chat', () => {
     expect(read.ok && read.data.messages.map((m) => m.body)).toEqual(['chào Bình']);
     const chats = await p.b.api.conversations();
     expect(chats.ok && chats.data[0]!.lastMessage!.body).toBe('chào Bình');
+  });
+
+  const photo = { id: '55555555-5555-4555-8555-555555555555', k: 'A'.repeat(43) + '=', sha: 'B'.repeat(43) + '=', n: 16, kind: 'image' as const, name: 'biển.webp', w: 40, h: 30 };
+
+  it('E2E-73: a file’s key, name and shape travel only inside the message, and the other side reads them there', async () => {
+    const p = pages();
+    await p.start();
+    const sent = await p.a.api.sendFiles('c', 'k1', 'ảnh đây', [photo]);
+    expect(sent.ok && sent.data.attachments![0]).toMatchObject({ name: 'biển.webp', size: 16, sealed: photo });
+    expect(p.a.plain.sendSealed.mock.calls[0]![4]).toEqual([photo.id]);
+    for (const secret of [photo.k, photo.sha, 'biển']) expect(JSON.stringify(p.a.plain.sendSealed.mock.calls)).not.toContain(secret);
+    const read = await p.b.api.history('c');
+    expect(read.ok && read.data.messages[0]!.body).toBe('ảnh đây');
+    expect(read.ok && read.data.messages[0]!.attachments).toEqual([{ id: photo.id, kind: 'image', name: 'biển.webp', size: 16, width: 40, height: 30, durationMs: null, animated: false, sealed: photo }]);
+  });
+
+  // no requirement: a line is proposed to H, that a list which does not describe a file leaves the words and that file unopenable
+  it('shows the words, and nothing to open a file with, when the message does not describe it', async () => {
+    const p = pages();
+    await p.start();
+    await p.a.api.sendFiles('c', 'k1', 'chữ', [photo]);
+    p.stored[0]!.attachments![0]!.id = '66666666-6666-4666-8666-666666666666';
+    const read = await p.b.api.history('c');
+    expect(read.ok && read.data.messages[0]!.body).toBe('chữ');
+    expect(read.ok && read.data.messages[0]!.attachments![0]).toEqual(p.stored[0]!.attachments![0]);
+  });
+
+  it('E2E-38: files sealed for an encrypted chat are never sent to one that is not', async () => {
+    const plain = { conversations: async () => ok([chat('g', 'Nhóm', { kind: 'group' })]), send: vi.fn(), sendSealed: vi.fn() };
+    const device = { seal: vi.fn() };
+    const page = wrap(plain as unknown as Api, device as never, UNREADABLE);
+    expect(await page.api.sendFiles('g', 'k1', 'a', [photo])).toMatchObject({ ok: false, error: 'chat_encrypted' });
+    expect(plain.send).not.toHaveBeenCalled();
+    expect(plain.sendSealed).not.toHaveBeenCalled();
+    expect(device.seal).not.toHaveBeenCalled();
   });
 
   it('E2E-48: says a message that was altered on the way cannot be opened', async () => {
