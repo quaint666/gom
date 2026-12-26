@@ -29,6 +29,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.quaint666.gom.core.Pictures
 import io.github.quaint666.gom.core.thread.Quote
+import io.github.quaint666.gom.core.thread.SendState
 import io.github.quaint666.gom.core.thread.ThreadMessage
 import io.github.quaint666.gom.core.thread.ThreadRow
 import io.github.quaint666.gom.core.thread.clock
@@ -45,7 +46,7 @@ enum class Tick { SENT, DELIVERED }
 
 /** What the rows need beside their own message. */
 class RowsContext(val me: String, val group: Boolean, val zone: ZoneId, val pictures: Pictures, val avatarOf: (String) -> String?,
-    val tick: (ThreadMessage) -> Tick?)
+    val tick: (ThreadMessage) -> Tick?, val retry: (String) -> Unit, val discard: (String) -> Unit, val why: (String) -> String)
 
 private val CHECK = arrayOf("M5 12.5l4.5 4.5L19 7.5")
 private val CHECKS = arrayOf("M2 12.5l4.5 4.5L16 7.5", "M12.5 16.5l.5.5 9.5-9.5")
@@ -147,6 +148,7 @@ private fun Said(row: ThreadRow.Said, context: RowsContext) {
             Column(Modifier.widthIn(max = most), horizontalAlignment = if (row.mine) Alignment.End else Alignment.Start) {
                 Bubble(row, context, tick)
                 if (message.reactions.isNotEmpty()) Reactions(message)
+                Waiting(message, context)
             }
         }
     }
@@ -226,5 +228,24 @@ private fun Reactions(message: ThreadMessage) {
                     .padding(horizontal = 8.dp, vertical = 2.dp),
                 style = style(look.pair.text, 13))
         }
+    }
+}
+
+/** Under a message that has not gone: that it waits, or why it failed, with the two ways on (MSG-7, 8). */
+@Composable
+private fun Waiting(message: ThreadMessage, context: RowsContext) {
+    val words = LocalWords.current
+    val look = LocalLook.current
+    when (message.state) {
+        SendState.QUEUED -> BasicText(if (message.error == null || message.error == "network") words.chat.willSendOnline else words.chat.willRetry,
+            style = style(look.pair.muted, 13))
+        SendState.FAILED -> Column(horizontalAlignment = Alignment.End) {
+            ErrorBox(message.error?.let(context.why) ?: words.chat.notSent)
+            Row {
+                LinkWords(words.chat.resend) { context.retry(message.clientId) }
+                LinkWords(words.chat.discard) { context.discard(message.clientId) }
+            }
+        }
+        else -> {}
     }
 }

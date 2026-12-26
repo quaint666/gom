@@ -47,11 +47,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import io.github.quaint666.gom.core.Failure
 import io.github.quaint666.gom.core.Gom
 import io.github.quaint666.gom.core.Me
 import io.github.quaint666.gom.core.chats.Conversation
 import io.github.quaint666.gom.core.say
 import io.github.quaint666.gom.core.thread.Reporting
+import io.github.quaint666.gom.core.thread.SendState
 import io.github.quaint666.gom.core.thread.ThreadMessage
 import io.github.quaint666.gom.core.thread.ThreadRow
 import io.github.quaint666.gom.core.thread.threadRows
@@ -76,7 +78,7 @@ private val NEAR_END = 80.dp
  */
 @Composable
 fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, reporting: Reporting, offline: Boolean, now: Long,
-    back: () -> Unit) {
+    back: () -> Unit, retry: (String) -> Unit, discard: (String) -> Unit, composer: @Composable () -> Unit) {
     val words = LocalWords.current
     val scope = rememberCoroutineScope()
     val state = open.state
@@ -114,14 +116,23 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
             if (messages != null) {
                 val context = RowsContext(me.id, chat.group, ZoneId.systemDefault(), gom.pictures,
                     avatarOf = { id -> if (id == chat.peerId) chat.avatar else open.avatars[id] },
-                    tick = tickOf(open, chat, me.id))
-                val rows = remember(messages, words, now / 60_000) {
-                    threadRows(messages, emptyList(), if (chat.announcements) "" else me.id, lastRead, unread, now, context.zone, words)
+                    tick = tickOf(open, chat, me.id), retry = retry, discard = discard,
+                    why = { words.say(Failure(it), gom.client.kept()?.limits.orEmpty()) })
+                val pending = open.pending
+                val rows = remember(messages, pending, words, now / 60_000) {
+                    threadRows(messages, pending, if (chat.announcements) "" else me.id, lastRead, unread, now, context.zone, words)
                 }
                 Messages(rows, context, chat, state.hasOlder, state.loadingOlder, fetched = state.fetched,
                     older = { scope.launch(Dispatchers.IO) { open.thread.older() } },
                     read = { upTo -> scope.launch(Dispatchers.IO) { reporting.read(chat.id, maxOf(upTo, chat.lastSeq)) } })
             }
+        }
+        when {
+            // Encrypted chats are not opened by this app yet: nothing is written into one.
+            state.messages?.any { it.sealed } == true -> NoComposer(words.chat.cannotOpen)
+            chat.announcements && !me.owner -> NoComposer(words.chat.ownerOnlyPost)
+            chat.kind == "direct" && chat.peerId == null -> NoComposer(words.chat.peerDeletedNote)
+            !state.gone -> composer()
         }
     }
 }
@@ -168,18 +179,21 @@ private fun Messages(rows: List<ThreadRow>, context: RowsContext, chat: Conversa
     val near = with(LocalDensity.current) { NEAR_END.roundToPx() }
     val atEnd by remember(list) { derivedStateOf { list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset <= near } }
 
-    // While the newest is in view, a new one is brought into view; further up, nothing moves (MSG-42, 43).
+    // While the newest is in view, a new one is brought into view, and one you send always is (MSG-42 to 44).
     val before = remember(list) { arrayOf<String?>(null) }
     SideEffect {
         val newest = shown.firstOrNull()?.key
-        if (before[0] != null && before[0] != newest && list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset <= near) {
+        val sending = (shown.firstOrNull() as? ThreadRow.Said)?.message?.state == SendState.SENDING ||
+            (shown.firstOrNull() as? ThreadRow.Said)?.message?.state == SendState.QUEUED
+        if (before[0] != null && before[0] != newest &&
+            (sending || (list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset <= near))) {
             list.requestScrollToItem(0)
         }
         before[0] = newest
     }
     val placed = openAtUnread(list, shown, fetched)
 
-    val newest = rows.lastOrNull { it is ThreadRow.Said || it is ThreadRow.Notice }?.let { seqOf(it) } ?: 0
+    val newest = rows.maxOfOrNull(::seqOf) ?: 0L
     var seen by rememberSaveable { mutableLongStateOf(0) }
     if (atEnd) SideEffect { seen = maxOf(seen, newest) }
     // Read is: this chat open, the app in front, and its newest message on screen (MSG-20).
@@ -210,7 +224,7 @@ private fun Messages(rows: List<ThreadRow>, context: RowsContext, chat: Conversa
 private fun seqOf(row: ThreadRow): Long = when (row) {
     is ThreadRow.Said -> row.message.seq
     is ThreadRow.Notice -> row.message.seq
-    else -> 0
+    else -> 0L
 }
 
 /**
