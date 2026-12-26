@@ -2,17 +2,19 @@
  * One device's encrypted one-to-one chats, for the page: seal a message under the newest keys, open one with whatever key it needs
  * (kept here, in the person's backup, or by catching up), and keep the backup up to date (docs/encryption.md §3, §4).
  */
-import type { Api, Failure, Sealed } from '../api.js';
+import type { Api, Failure, Sealed, SealedEmoji, SealedReaction } from '../api.js';
 import { fromBase64, toBase64, type Bytes, type Identity } from '../keys/crypto.js';
 import { certify } from '../keys/crypto.js';
 import type { Box } from '../keys/store.js';
 import { otherPerson, syncChat, Unanswered, type ChatStore, type Sync } from './chat.js';
 import { fitsGroups, newPackage, type Package } from './mls.js';
 import { encryptionKey, givable, openKey, sealKey } from './handover.js';
+import { isCustomSticker, NOT_OFFERED, STICKERS } from '../stickers.js';
 import { openBox, sealBox, type FileRef } from './box.js';
 import { messageKey, sealMessage, type Content } from './envelope.js';
-import { contentName, header, openSealed, signerOf, type Kept, type Meta, type Opened, type Signer } from './opening.js';
+import { contentName, current, header, openSealed, seenName, signerOf, type Kept, type Seen, type Meta, type Opened, type Signer } from './opening.js';
 import { createPins } from './pins.js';
+import { openReaction, sealReaction } from './reaction.js';
 import { openRow, sealRow } from './rows.js';
 import { safetyNumber, type Safety } from './safety.js';
 import { approve, look, type Person, type Pin } from './trust.js';
@@ -31,6 +33,8 @@ const DAY = 24 * 60 * 60 * 1000;
 const RENEW = 7 * DAY, USABLE = 83 * DAY;
 /** The most keys one request hands over, as the server takes them. */
 const AT_ONCE = 100;
+/** The fixed list, the ones no longer offered too (MED-11, MED-17). */
+const LISTED = new Set([...STICKERS, ...NOT_OFFERED]);
 const absentName = (chat: string, person: string) => `absent:${chat}:${person}`;
 /** The name a device's key package, private half and all, is kept under. */
 export const packageName = (deviceId: string) => `package:${deviceId}`;
@@ -266,11 +270,11 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
     },
 
     /** A Failure: the server or the network, to be tried again. */
-    async seal(chat: string, clientId: string, content: Content, replyTo?: string, files?: FileRef[]): Promise<Sealing | Failure> {
+    async seal(chat: string, clientId: string, content: Content, replyTo?: string, files?: FileRef[], revision = 0): Promise<Sealing | Failure> {
       try {
         const now = await sync(chat);
         if (now.state !== 'ready') return { ok: false, why: now.state };
-        const head = header(chat, { sender: userId, clientId }, replyTo, now.number);
+        const head = header(chat, { sender: userId, clientId }, replyTo, now.number, revision);
         const whole = files === undefined || 'sticker' in content ? content : { ...content, box: await sealBox(now.key, head, files) };
         const sealed = await sealMessage(now.key, head, whole, identity.deviceSecret);
         return { ok: true, sealed: { keyNumber: now.number, ciphertext: toBase64(sealed.ciphertext), signature: toBase64(sealed.signature) } };
@@ -287,8 +291,42 @@ export function createSession(deps: { api: SessionApi; identity: Identity; userI
         const key = device === null ? null : await contentKeyFor(chat, sealed.keyNumber);
         if (device === null || key === null) return null;
         const said = await openSealed(key, device, chat, meta, sealed);
-        if (said === null || !('text' in said) || said.box === undefined) return said;
-        return { ...said, files: await openBox(key, header(chat, meta, sealed.replyTo, sealed.keyNumber), said.box) };
+        if (said === null || ('sticker' in said && !LISTED.has(said.sticker) && !isCustomSticker(said.sticker))) return null;
+        const revision = sealed.revision ?? 0;
+        const name = seenName(chat, meta);
+        const seen = await box.get<Seen>(name);
+        if (!current(said, revision, seen)) return null;
+        // Only what a later one is judged by is written down: an edit, and that it is a sticker.
+        if (revision > (seen?.n ?? 0) || ('sticker' in said && seen === undefined))
+          await box.put(name, { n: revision, ...('sticker' in said ? { sticker: true } : {}) } satisfies Seen);
+        if (!('text' in said) || said.box === undefined) return said;
+        return { ...said, files: await openBox(key, header(chat, meta, sealed.replyTo, sealed.keyNumber, revision), said.box) };
+      } catch {
+        return null;
+      }
+    },
+
+    /** This person's reaction to a message, under the newest keys, as a message is (E2E-78, E2E-96). */
+    async sealReaction(chat: string, messageId: string, emoji: string): Promise<{ ok: true; sealed: SealedEmoji } | Exclude<Sealing, { ok: true }> | Failure> {
+      try {
+        const now = await sync(chat);
+        if (now.state !== 'ready') return { ok: false, why: now.state };
+        const out = await sealReaction(now.key, { chat, messageId, reactor: userId, keyNumber: now.number }, emoji, identity.deviceSecret);
+        return { ok: true, sealed: { keyNumber: now.number, sealed: toBase64(out.sealed), signature: toBase64(out.signature) } };
+      } catch (e) {
+        if (e instanceof Unreachable) return e.failure;
+        throw e;
+      }
+    },
+
+    /** Null when it cannot be opened, is not what that person's device signed, or is none of the six. */
+    async openReaction(chat: string, messageId: string, reaction: SealedReaction): Promise<string | null> {
+      try {
+        const device = await deviceKey(chat, reaction.user.id, reaction.device);
+        const key = device === null ? null : await contentKeyFor(chat, reaction.keyNumber);
+        if (device === null || key === null) return null;
+        return await openReaction(key, { chat, messageId, reactor: reaction.user.id, keyNumber: reaction.keyNumber },
+          fromBase64(reaction.sealed), fromBase64(reaction.signature), device.key);
       } catch {
         return null;
       }

@@ -1,69 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Api, Attachment, ChatMessage, HeldAttachment, Conversation, ReportRequest, Sealed } from '../Scripts/api.js';
+import type { Api, ChatMessage, HeldAttachment } from '../Scripts/api.js';
 import { wrap } from '../Scripts/e2e/page.js';
 import { pictureInfo } from '../Scripts/e2e/pictureinfo.js';
 import type { Noted } from '../Scripts/chat/model.js';
 import { C1, chat, msg, startChat } from './chat-harness.js';
-import { owner, Server, session } from './e2e-harness.js';
+import { pages, UNREADABLE } from './e2e-pages-harness.js';
 import { flush, ok } from './helpers.js';
 import { openBlob } from '../Scripts/e2e/blob.js';
 import { fromBase64 } from '../Scripts/keys/crypto.js';
 import { png, webp } from './picture-fixtures.js';
 import { vector } from './mp4-fixtures.js';
-
-const UNREADABLE = 'không mở được';
-
-/** Alice's and Bob's pages over one server, which keeps the messages of one chat as it is sent them. */
-function pages() {
-  const server = new Server();
-  const [alice, bob] = [owner(server, 'alice'), owner(server, 'bob')];
-  const stored: ChatMessage[] = [];
-  const reported: ReportRequest[] = [];
-  /** The uploads as the server keeps them: bytes it cannot read. */
-  const held = new Map<string, Uint8Array<ArrayBuffer>>();
-  const kinds = new Map<string, Attachment['kind']>();
-  const uploads = {
-    uploadSealed: vi.fn(async (_c: string, kind: Attachment['kind'], sealed: Blob) => {
-      kinds.set(`77777777-7777-4777-8777-${String(held.size).padStart(12, '0')}`, kind);
-      const id = `77777777-7777-4777-8777-${String(held.size).padStart(12, '0')}`;
-      held.set(id, new Uint8Array(await sealed.arrayBuffer()));
-      return ok({ id, kind, name: '', size: sealed.size, width: null, height: null });
-    }),
-    setPoster: vi.fn(async (id: string, small: Blob) => { held.set(`${id}/thumb`, new Uint8Array(await small.arrayBuffer())); return ok(undefined); }),
-    sealedBytes: vi.fn(async (id: string, small: boolean) => ok(held.get(small ? `${id}/thumb` : id)!)),
-    upload: vi.fn(),
-    media: vi.fn(async () => ok({
-      items: stored.flatMap((m) => (m.attachments ?? []).map((attachment) => ({ attachment, messageId: m.id, seq: m.seq, createdAt: m.createdAt, sender: m.sender, body: '' }))),
-      hasMore: false, messages: stored.map((m) => ({ id: m.id, clientId: m.clientId, sealed: m.sealed! })),
-    })),
-  };
-  const draw = async (_source: Blob, edge: number) => ({ bytes: webp(edge, 1), type: 'image/webp', width: edge, height: 1 });
-  const list = (): Conversation[] => {
-    const last = stored.at(-1);
-    return [chat('c', 'Kia', last === undefined ? {} : { lastMessage: { seq: last.seq, body: '', createdAt: last.createdAt, sender: last.sender, clientId: last.clientId, sealed: last.sealed! } })];
-  };
-  const page = (id: string, device: ReturnType<typeof session>) => {
-    const plain = {
-      conversations: vi.fn(async () => ok(list())),
-      history: vi.fn(async () => ok({ messages: structuredClone(stored), hasMore: false, lastSeq: stored.length })),
-      send: vi.fn(),
-      sendSealed: vi.fn(async (_c: string, clientId: string, sent: Omit<Sealed, 'device'>, replyTo?: string, attachments?: string[]) => {
-        const message: ChatMessage = { ...msg(stored.length + 1, 'mom', '', undefined, 'c'), clientId, sender: { id, displayName: id }, sealed: { ...sent, device: device.id, replyTo: replyTo ?? null } };
-        // As the server lists a sealed upload: its kind and the bytes it holds, no name and no shape.
-        if (attachments) message.attachments = attachments.map((a) => ({ id: a, kind: kinds.get(a) ?? 'image', name: '', size: 32, width: null, height: null }));
-        stored.push(message);
-        return ok(structuredClone(message));
-      }),
-      report: vi.fn(async (what: ReportRequest) => { reported.push(what); return ok(undefined); }),
-      ...uploads,
-    };
-    return { plain, ...wrap(plain as unknown as Api, device, UNREADABLE, undefined, draw) };
-  };
-  const [a, b] = [session(server, alice), session(server, bob)];
-  /** Bob sets up only now, with a device that publishes what it needs. */
-  const comeLate = async () => { await session(server, owner(server, 'bob')).start(); };
-  return { server, stored, held, reported, a: page('alice', a), b: page('bob', b), start: () => b.start(), comeLate };
-}
 
 describe('the page of an encrypted chat', () => {
   it('E2E-38: sends nothing readable, and the other side reads the words in the thread and the list', async () => {
@@ -256,10 +202,23 @@ describe('what an encrypted chat offers', () => {
     await flush();
   };
 
-  it('E2E-51: no edit is offered in one', async () => {
+  it('E2E-41: no edit is offered of a message that was sent readable', async () => {
     await open(true);
     expect(root.querySelector('button[data-edit]')).toBeNull();
     expect(root.querySelector('button[data-recall]')).not.toBeNull();
+  });
+
+  it('E2E-77: what was sent sealed is offered to be edited, from its menu and with the up arrow', async () => {
+    const sealedOne = { ...msg(1, 'mom', 'chào'), sealed: { keyNumber: 1, device: 'd', ciphertext: '', signature: '' } };
+    startChat(root, { path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [sealedOne] }, encrypted: true });
+    await flush();
+    root.querySelector<HTMLTextAreaElement>('.composer textarea')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    await flush();
+    expect(root.querySelector('[data-editbar]')).not.toBeNull();
+    root.querySelector<HTMLButtonElement>('[data-cancel-edit]')!.click();
+    root.querySelector<HTMLButtonElement>('[data-msg="id1"] button[data-menu]')!.click();
+    await flush();
+    expect(root.querySelector('button[data-edit]')).not.toBeNull();
   });
 
   it('E2E-77: pictures, videos, files and voice messages are offered there as elsewhere', async () => {

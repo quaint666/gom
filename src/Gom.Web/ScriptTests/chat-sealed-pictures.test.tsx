@@ -65,18 +65,18 @@ describe('a picture in an encrypted chat', () => {
     expect(addresses(root).filter((x) => x.includes('/api/attachments'))).toEqual([]);
   });
 
-  it('E2E-77: is shown large, and saved, from what this device opened, with no forwarding', async () => {
+  it('E2E-97: is shown large, saved and forwarded as any picture is', async () => {
     const { files } = opened();
     const { root, press } = await page(picture([sealed('a')]), files, { media: async () => ok({ items: [], hasMore: false }) });
     await press('[data-pic="a"]');
     expect(root.querySelector('[data-viewer] img.vimg')!.getAttribute('src')).toBe('blob:a');
     expect(root.querySelector('[data-viewer-download]')!.getAttribute('href')).toBe('blob:a');
     expect(root.querySelector('[data-viewer-download]')!.getAttribute('download')).toBe('a.webp');
-    expect(root.querySelector('[data-viewer-forward]')).toBeNull();
+    expect(root.querySelector('[data-viewer-forward]')).not.toBeNull();
     await press('[data-viewer-close]');
     await press('[data-msg="id1"] button[data-menu]');
     expect(root.querySelector('[data-save]')!.getAttribute('href')).toBe('blob:a');
-    expect(root.querySelector('button[data-forward]')).toBeNull();
+    expect(root.querySelector('button[data-forward]')).not.toBeNull();
   });
 
   it('E2E-77: only the large pictures at hand are opened in the viewer', async () => {

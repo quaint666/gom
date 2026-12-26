@@ -7,7 +7,7 @@ import type { ChatMessage, ServerChatKeys } from '../api.js';
 import { toBase64 } from '../keys/crypto.js';
 import type { ChatBoxes, KeyStore } from '../keys/store.js';
 import { firstChars } from '../chars.js';
-import { contentName, openSealed, pinName, signerOf, type Kept } from './opening.js';
+import { contentName, current, openSealed, pinName, seenName, signerOf, type Kept, type Seen } from './opening.js';
 import type { Pin } from './trust.js';
 
 /** What the push says of a message it may show: where it is, how many characters, and what to call a sticker. */
@@ -39,7 +39,8 @@ export function createNotice(ask: typeof fetch, store: KeyStore & ChatBoxes) {
     const signer = signerOf(sender, found.sealed.device, await box.get<Pin>(pinName(sender.id)), null);
     if (signer === null || signer.unchecked) return null;
     const said = await openSealed(kept.key, signer, conversation, { sender: sender.id, clientId: found.clientId }, found.sealed);
-    return said === null ? null : 'sticker' in said ? sticker : firstChars(said.text, chars);
+    if (said === null || !current(said, found.sealed.revision ?? 0, await box.get<Seen>(seenName(conversation, { sender: sender.id, clientId: found.clientId })))) return null;
+    return 'sticker' in said ? sticker : firstChars(said.text, chars);
   }
 
   return (asked: Asked): Promise<string | null> => words(asked).catch(() => null);
