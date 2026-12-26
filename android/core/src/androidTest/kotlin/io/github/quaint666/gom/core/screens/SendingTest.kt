@@ -1,7 +1,6 @@
 package io.github.quaint666.gom.core.screens
 
 import android.view.KeyEvent
-import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.ui.input.key.KeyEvent as ComposeKeyEvent
@@ -51,11 +50,8 @@ class SendingTest {
 
     private fun open() {
         val gom = phone.gom()
-        // As the app's own activity has it: the keyboard takes room rather than pushing the screen up.
-        screen.runOnUiThread {
-            screen.activity.enableEdgeToEdge()
-            screen.activity.window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-        }
+        // As the app's own activity has it, so that the keyboard takes room from the screen.
+        screen.runOnUiThread { screen.activity.enableEdgeToEdge() }
         screen.setContent { GomScreens(gom, browse = {}, update = {}) }
         screen.await("the last one")
         screen.onNode(hasText("Lan") and hasClickAction()).performClick()
