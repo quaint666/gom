@@ -396,8 +396,10 @@ A received one is fetched sealed, checked, opened, and refused if it is over
 and let go when no message on the page holds it (`Scripts/e2e/files.ts`). The server cannot check any of this.
 **Video, voice and files (2026-12-26).** A video is converted as in any chat, then an MP4 is cleaned on the device as the server
 cleans one it can read, with the times it was made and changed zeroed too (`Scripts/e2e/mp4.ts`, `tests/vectors/mp4-location.json`).
-One that cannot be cleaned is not sent: a video that stayed WebM, Matroska or another format, an MP4 the cleaning cannot walk, a
-file that says it is an MP4 video and cannot be read as one, and HEIC, AVIF or TIFF photos. Anything else is a file as it is
+A video in another container that was not converted is first copied into a new MP4 (SEC-30), and a picked AVIF, HEIC or TIFF the
+device can read is drawn again as a JPEG, a HEIC by Gom's own decoder where the browser has none (MED-27, MED-30). One that cannot be cleaned is not sent: a video neither converted nor copied, an
+MP4 the cleaning cannot walk, a file that says it is an MP4 video and cannot be read as one, and HEIC or TIFF photos that cannot
+be read. Anything else is a file as it is
 (`media.ts`); its still picture is drawn again small and sealed beside it. Nothing of a received video or file is fetched until it
 is asked for; it is then opened whole, held in memory under a `blob:` address whose type comes from its first bytes alone (MP4,
 a sound of the list, else bytes to save: `sniff.ts`), and played or saved from there (`Scripts/chat/sealedmedia.tsx`). It is let

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -40,6 +41,8 @@ fun GomScreens(gom: Gom, browse: (Uri) -> Unit, update: () -> Unit, link: DoorLi
     var language by remember { mutableStateOf(gom.kept.language) }
     var palette by remember { mutableStateOf(gom.kept.palette) }
     var tooOld by remember { mutableStateOf(gom.http.tooOld) }
+    /** How often a backup code has been said saved. */
+    var saves by remember { mutableIntStateOf(0) }
     var shown by remember { mutableStateOf(if (gom.account.signedIn) null else Shown(Account.State.SignedOut)) }
     var page by rememberSaveable { mutableStateOf<String?>(null) }
     var joining by rememberSaveable { mutableStateOf(false) }
@@ -56,10 +59,13 @@ fun GomScreens(gom: Gom, browse: (Uri) -> Unit, update: () -> Unit, link: DoorLi
             }
             if (shown != null) language = gom.kept.language
         }
-        val asked = withContext(Dispatchers.IO) {
+        val before = saves
+        var asked = withContext(Dispatchers.IO) {
             val state = gom.account.state()
             Shown(state, (state as? Account.State.SignedIn)?.let { gom.account.backupCode(it.me.id) })
         }
+        // Said saved while this was on its way: what was read before that does not bring the code back (ACC-40).
+        if (saves != before) asked = asked.copy(backupCode = null)
         // With no answer, what is on screen from the phone stays; the list says that there is no connection.
         if (asked.state !is Account.State.Unreachable || shown?.state !is Account.State.SignedIn) shown = asked
         language = gom.kept.language
@@ -174,6 +180,7 @@ fun GomScreens(gom: Gom, browse: (Uri) -> Unit, update: () -> Unit, link: DoorLi
                     val into = welcome
                     if (code != null) {
                         BackupCodeScreen(code) {
+                            saves++
                             gom.account.backupCodeSaved()
                             shown = now.copy(backupCode = null)
                         }

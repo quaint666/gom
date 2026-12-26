@@ -19,11 +19,15 @@ import io.github.quaint666.gom.core.CookieStore
 import io.github.quaint666.gom.core.Gom
 import io.github.quaint666.gom.core.Kept
 import io.github.quaint666.gom.core.LocalCopies
+import io.github.quaint666.gom.core.Seal
 import io.github.quaint666.gom.core.Server
 import io.github.quaint666.gom.core.WebViewData
 import io.github.quaint666.gom.core.testSeal
 import java.io.File
 import java.util.UUID
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
 
 /** This phone against a server of the test's own: what a restart of the app finds again is [folder]. */
 class Phone(val server: Server = Server()) : AutoCloseable {
@@ -35,6 +39,17 @@ class Phone(val server: Server = Server()) : AutoCloseable {
     private val database = "screens-${UUID.randomUUID()}.db"
     val copies = LocalCopies(context, database)
 
+    /** Called, on the thread that asked, each time the backup code has been read from the disk. */
+    var codeRead: () -> Unit = {}
+
+    private val codes = BackupCodes(File(folder, "code"), object : Seal {
+        override fun seal(clear: ByteArray) = seal.seal(clear)
+        override fun open(sealed: ByteArray) = seal.open(sealed).also { codeRead() }
+    })
+
+    /** A backup code [user] has still to save. */
+    fun keepCode(user: String, code: String) = codes.keep(user, code)
+
     /** The app as a new start finds it. */
     fun gom(): Gom {
         val http = server.http(cookies)
@@ -42,7 +57,7 @@ class Phone(val server: Server = Server()) : AutoCloseable {
             override fun cookies(origin: String): String? = null
             override fun delete() {}
         }
-        val account = Account(http, cookies, kept, web, BackupCodes(File(folder, "code"), seal), copies)
+        val account = Account(http, cookies, kept, web, codes, copies)
         return Gom(server.origin, http, kept, account, copies)
     }
 
@@ -92,3 +107,13 @@ fun ComposeContentTestRule.awaitSignedIn() {
     onNode(settings).performClick()
     await("@minh_tam")
 }
+
+/**
+ * Lets the app's socket connect and stay, after the first route: without it the list says a second later that there is no
+ * connection, which moves every row down under a test's finger.
+ */
+fun Server.connects() = socket(object : WebSocketListener() {
+    override fun onOpen(webSocket: WebSocket, response: Response) {
+        webSocket.send("""{"t":"ready","v":null}""")
+    }
+})

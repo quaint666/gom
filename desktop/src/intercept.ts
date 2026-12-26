@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { BrowserWindow, Session } from 'electron';
-import { INERT_POLICY, SHELL, decide, parseFacts, policyFor, refusedAnswer, renderShell, typeOf, type Facts, type Manifest } from './bundle.js';
+import { HEIC_WORKER, HEIC_WORKER_POLICY, INERT_POLICY, SHELL, decide, parseFacts, policyFor, refusedAnswer, renderShell, typeOf, type Facts, type Manifest } from './bundle.js';
 
 /**
  * The server's origin, answered from the app's own copy of the pages (docs/desktop.md, "The app's own pages"). Two locks: the
@@ -128,7 +128,9 @@ export async function installPages(win: BrowserWindow, deps: PagesDeps): Promise
     const decision = decide({ path: url.pathname, method: request.method, type: resourceType }, bundle.files);
     switch (decision.do) {
       case 'network': await dbg.sendCommand('Fetch.continueRequest', { requestId, interceptResponse: true }); return;
-      case 'file': await fulfill(requestId, 200, typeOf(decision.path), bundle.read(decision.path)); return;
+      case 'file':
+        await fulfill(requestId, 200, typeOf(decision.path), bundle.read(decision.path), decision.path === HEIC_WORKER ? { 'Content-Security-Policy': HEIC_WORKER_POLICY } : {});
+        return;
       case 'moved': await fulfill(requestId, 302, 'text/plain', '', { Location: decision.to }); return;
       case 'refuse': deps.log(`refused: ${decision.why}`); await fail(requestId, 'BlockedByClient'); return;
       case 'missing': await plain(requestId, 404, 'not in this app'); return;

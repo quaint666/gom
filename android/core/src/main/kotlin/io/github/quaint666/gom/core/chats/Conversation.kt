@@ -24,6 +24,11 @@ data class Conversation(
     /** The pair this person sees it in: their own choice, else the chat's; null for their account's. */
     val palette: String?,
     val lastMessage: LastMessage?,
+    /** The other person of a one-to-one chat, unless their account is gone. */
+    val peerId: String? = null,
+    /** This person's place in a group: "leader", "deputy" or "member". */
+    val role: String? = null,
+    val memberCount: Int = 0,
 ) {
     val announcements: Boolean get() = kind == "announce"
     val group: Boolean get() = kind == "group"
@@ -44,6 +49,7 @@ data class Conversation(
                 row.opt("muted") == true, row.text("mutedUntil")?.let(::millis), row.opt("pinned") == true, row.opt("markedUnread") == true,
                 row.opt("hidden") == true, row.opt("wordsHidden") == true, row.text("myPalette") ?: row.text("palette"),
                 row.optJSONObject("lastMessage")?.let(::lastOf),
+                peer?.takeIf { it.opt("deleted") != true }?.text("id"), row.text("role"), (row.number("memberCount") ?: 0).toInt(),
             )
         }
 

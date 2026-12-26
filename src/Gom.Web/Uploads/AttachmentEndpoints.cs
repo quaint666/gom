@@ -262,6 +262,7 @@ public static class AttachmentEndpoints
         }
         else
         {
+            if (OtherVideo.Is(received)) return Error(StatusCodes.Status422UnprocessableEntity, "location_stays");
             main = received;
             attachment.Kind = AttachmentKind.File;
             attachment.Name = clean;

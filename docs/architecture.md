@@ -103,7 +103,12 @@ flowchart TB
   database: a message row names its files by id (`docs/operations.md`).
 - **Pages** are what a browser runs: one shell HTML per route with its page name and limits filled in, and one script bundle
   for all of them, plus a video converter that a page loads only when a video is picked (`Pages.cs`, `Assets.cs`,
-  `Scripts/main.ts`, `build.mjs`). A service worker (`wwwroot/sw.js`) keeps the static files, shows
+  `Scripts/main.ts`, `build.mjs`). The converter also copies a video it cannot convert into a clean MP4 and draws an AVIF, HEIC or
+  TIFF again as JPEG (`Scripts/video.ts`); its workers come from a file of their own (`video-worker.js`), as the content policy
+  runs none from `blob:` (the Linux app does not run this one, so a transparent video is copied there, not converted). A HEIC the
+  browser cannot read is decoded by libheif-js in `heic-worker.js` (`Scripts/heic/`), about 2 MB, fetched only then. A worker runs
+  under the policy of its own script, so `'wasm-unsafe-eval'` is given to that file alone (`SecurityHeaders.cs`, and the Linux app's
+  `bundle.ts`); it may make no request and load nothing. A service worker (`wwwroot/sw.js`) keeps the static files, shows
   the "no connection" page (`offline.html`, in the language the pages' own rule picks, with a button for the other, and trying again
   after 1, 5, 15 and then every 60 s) when a page cannot be fetched or the server answers 502, 503, 504 or 530, and shows
   notifications (to show an encrypted message's words it loads `notice.js` and reads `/api`, section 5.3); its cache never takes `/api`,
@@ -370,7 +375,7 @@ to put its words here. A message taken back, removed or run out keeps only who a
 deleted content is overwritten in the file and no write-ahead log keeps old pages. Sign-out and a session the person ended remove
 everything; another person signing in does too. No screen reads the copies yet.
 
-**The chat list** (`core/chats/`, `screens/ChatListScreen.kt`). `ChatList` holds the rows of `GET /api/conversations` as the server wrote them: first the ones `LocalCopies` kept, then the server's, so the list is on screen with no connection (the screen says there is none). The kept rows carry no words for a chat whose words are hidden or whose messages disappear. A lazy list draws only the rows in view; a chat that moves up does not take along a person reading further down. People's pictures are held in memory only. A conversation opens a stand-in until the chat screen is built.
+**The chat list** (`core/chats/`, `screens/ChatListScreen.kt`). `ChatList` holds the rows of `GET /api/conversations` as the server wrote them: first the ones `LocalCopies` kept, then the server's, so the list is on screen with no connection (the screen says there is none). The kept rows carry no words for a chat whose words are hidden or whose messages disappear. A lazy list draws only the rows in view; a chat that moves up does not take along a person reading further down. A row's menu (held finger or right click) offers only what the app can do; each choice is a request, after which the list is read again. The search looks through chat names and friends on the phone, never messages. People's pictures are held in memory only. A conversation opens a stand-in until the chat screen is built.
 
 **Live delivery in the app** (`core/live/`). `Live` holds the socket while the app is in front and closes it on leaving; it replaces it after a minute of silence or on another network, tries again after 1, 2, 4 … 30 seconds, and stops for good on 4401 or 4426. On every connect the list is asked for again, and `CatchUp` asks, one chat at a time, for what the phone's copies of messages have missed; an event that skips a number is not kept but asked for. Events that arrive while the list is being fetched are laid over the answer, so an older answer cannot undo them.
 

@@ -15,7 +15,7 @@ const SERVER_CODE_LIST = [
   'owner_only', 'invalid_title', 'no_members', 'group_too_big', 'already_member', 'group_full', 'not_a_group', 'not_your_message',
   'not_allowed', 'leader_must_hand_over', 'invalid_role', 'invalid_member', 'use_leave', 'invalid_reply', 'invalid_query',
   'pin_limit', 'invalid_reaction', 'banned', 'already_requested', 'invalid_setting',
-  'invalid_invite', 'too_large', 'animated_too_large', 'animated_avatar_too_large', 'invalid_crop', 'animated_cover', 'invalid_about', 'video_too_large', 'image_dimensions', 'invalid_image', 'busy', 'too_many_uploads', 'daily_upload_limit', 'empty_upload', 'invalid_attachment', 'too_many_attachments',
+  'invalid_invite', 'too_large', 'animated_too_large', 'animated_avatar_too_large', 'invalid_crop', 'animated_cover', 'invalid_about', 'video_too_large', 'image_dimensions', 'invalid_image', 'busy', 'too_many_uploads', 'daily_upload_limit', 'empty_upload', 'location_stays', 'invalid_attachment', 'too_many_attachments',
   'invalid_endpoint', 'invalid_keys', 'invalid_level', 'not_editable', 'invalid_sticker', 'invalid_mute', 'invalid_kind',
   'invalid_note', 'sign_up_closed', 'sign_up_full', 'pending_approval', 'not_a_request', 'invalid_language', 'invalid_palette', 'invalid_pattern',
   'update_required', 'app_update_required', 'invalid_contact', 'contact_full', 'pack_full', 'too_many_packs',
@@ -29,8 +29,6 @@ export type ErrorCode = (typeof SERVER_CODE_LIST)[number] | 'unauthorized' | 'fo
   | 'recovery_key'
   /** The page's own: nothing is sealed, as a key or a device does not check out (E2E-45). */
   | 'chat_blocked'
-  /** The page's own: a video whose location and times this device cannot take out is not sent into an encrypted chat (E2E-10). */
-  | 'location_stays'
   /** The page's own: a video over the limit that this device could not make smaller. */
   | 'video_cannot_shrink';
 

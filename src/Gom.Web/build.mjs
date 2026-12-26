@@ -13,12 +13,14 @@ import path from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { build, context, transform } from 'esbuild';
 
-// video.js (the video converter) is its own file: a page loads it only when a video is picked. keys.js (encryption's keys, with the
+// video.js (the video converter, and what redraws an AVIF, HEIC or TIFF) is its own file: a page loads it only when one is picked,
+// and video-worker.js (Mediabunny's workers, served from Gom so that the content policy need not allow blob:) only for a video that needs one, and
+// heic-worker.js (the HEIC decoder, about 2 MB) only for a HEIC the browser cannot read itself. keys.js (encryption's keys, with the
 // signing library) is loaded only where encryption is switched on, and so is e2e.js (encrypted chats, with the MLS library); link.js (linking a device by QR code, with the sealing and QR
 // libraries) only when a code is to be shown or scanned. legal.js
 // (reporting and the like) only when one of its screens is. notice.js is the service worker's own (encrypted notifications).
 const SHEET = 'wwwroot/css/gom.css';
-const FILES = ['wwwroot/js/main.js', 'wwwroot/js/video.js', 'wwwroot/js/keys.js', 'wwwroot/js/link.js', 'wwwroot/js/legal.js', 'wwwroot/js/e2e.js', SHEET, 'wwwroot/theme-init.js'];
+const FILES = ['wwwroot/js/main.js', 'wwwroot/js/video.js', 'wwwroot/js/video-worker.js', 'wwwroot/js/heic-worker.js', 'wwwroot/js/keys.js', 'wwwroot/js/link.js', 'wwwroot/js/legal.js', 'wwwroot/js/e2e.js', SHEET, 'wwwroot/theme-init.js'];
 /** The stylesheet's parts: each starts with a number, so the name order is the cascade order. */
 const STYLES = 'Styles';
 const LIST = 'wwwroot/assets.json';
@@ -51,6 +53,26 @@ const bundle = (watching) => ({
   outdir: 'wwwroot/js',
 });
 
+/** Mediabunny's own worker file, as it comes. */
+const videoWorker = () => copyFile('node_modules/mediabunny/dist/bundles/mediabunny.worker.js', 'wwwroot/js/video-worker.js');
+
+/** The HEIC decoder's worker: a script of its own, with its licence beside it (LGPL-3.0: it can be replaced by another build). */
+const heic = (watching) => ({ ...bundle(watching), entryPoints: { 'heic-worker': 'Scripts/heic/worker.ts' }, format: 'iife',
+  banner: { js: '/*! libheif-js (libheif, libde265), LGPL-3.0. Licence and source: /licenses/libheif.txt */' },
+});
+
+/** The licence of what heic-worker.js holds, from the package it was built from. */
+async function heicLicence() {
+  const { version } = JSON.parse(await readFile('node_modules/libheif-js/package.json', 'utf8'));
+  await mkdir('wwwroot/licenses', { recursive: true });
+  await writeFile('wwwroot/licenses/libheif.txt', [
+    `Gom's HEIC decoder (/js/heic-worker.js) is libheif-js ${version}, an unchanged WebAssembly build of libheif and libde265 (LGPL-3.0).`,
+    `Source: https://github.com/catdad-experiments/libheif-js/tree/v${version} , https://github.com/strukturag/libheif and https://github.com/strukturag/libde265 .`,
+    "It is a file of its own: build Gom with another libheif-js in its place (src/Gom.Web/package.json, then `npm run build`) to use your own.",
+    '', await readFile('node_modules/libheif-js/libheif-wasm/LICENSE', 'utf8'),
+  ].join('\n'));
+}
+
 /** notice.js, which the service worker loads by that plain name: a script of its own scope, not a module. */
 const notice = (watching) => ({ ...bundle(watching), entryPoints: { notice: 'Scripts/e2e/notice-worker.ts' }, format: 'iife' });
 
@@ -62,11 +84,17 @@ if (process.argv.includes('--watch')) {
   const watcher = await context(bundle(true));
   await watcher.watch();
   await (await context(notice(true))).watch();
+  await (await context(heic(true))).watch();
+  await heicLicence();
+  await videoWorker();
 } else {
   await sheet(process.argv.includes('--release'));
   await termsWords();
   await build(bundle(false));
   await build(notice(false));
+  await build(heic(false));
+  await heicLicence();
+  await videoWorker();
   // Preact's checks are for the watch build and the tests only: they are large, and slow every draw.
   if ((await readFile('wwwroot/js/main.js', 'utf8')).includes('Improper nesting of table')) throw new Error("wwwroot/js/main.js has preact/debug in it: only Scripts/dev.ts may import it.");
   const weight = gzipSync(await readFile('wwwroot/js/main.js')).length;
