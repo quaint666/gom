@@ -12,7 +12,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.test.performTextInput
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.quaint666.gom.core.Gom
 import io.github.quaint666.gom.core.chats.chat
@@ -125,9 +125,7 @@ class ThreadExtrasTest {
         open(message(1, "pass me on"))
         forwardFromMenu("pass me on")
         tick("Hoa")
-        screen.onNode(hasContentDescription("Note to send with it")).performSemanticsAction(SemanticsActions.SetText) {
-            it(AnnotatedString("and a note"))
-        }
+        screen.onNode(hasContentDescription("Note to send with it")).performTextInput("and a note")
 
         pressText("Forward (1)")
 
@@ -141,9 +139,7 @@ class ThreadExtrasTest {
         open(message(1, "pass me on"))
         forwardFromMenu("pass me on")
         screen.words("Secret").assertDoesNotExist()
-        screen.onNode(hasContentDescription("Search conversations") and hasSetTextAction()).performSemanticsAction(SemanticsActions.SetText) {
-            it(AnnotatedString("secr"))
-        }
+        screen.onNode(hasContentDescription("Search conversations") and hasSetTextAction()).performTextInput("secr")
         screen.await("Secret")
         tick("Secret")
 
