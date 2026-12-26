@@ -232,6 +232,18 @@ class ChatSyncTest {
         assertTrue(server.sent.isEmpty())
     }
 
+    // Requirement: E2E-65
+    @Test
+    fun a_group_kept_from_before_this_phones_keys_were_replaced_is_joined_as_the_new_device() {
+        store.states["c"] = group(2, "me-0", "lan-1")
+        server.number = 2
+        server.info = group(2, "me-0", "lan-1")
+
+        sync()
+
+        assertTrue("me-1" in sentDevices().first())
+    }
+
     // no requirement: with no answer there is nothing to judge
     @Test
     fun with_no_answer_nothing_is_judged() {

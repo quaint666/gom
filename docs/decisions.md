@@ -635,3 +635,4 @@ One line each: the decision, then the reason.
 - 2026-12-27: the native app's HPKE (X25519), for handing earlier keys on, is the MLS library's: Android has its own only from API 33.
 - 2026-12-27: the native app keeps opened words in memory only, and seals what waits to be sent, in every chat, under the chats' keys' Keystore key.
 - 2026-12-27: the native app draws and reads linking codes with ZXing core 3.6.0 (Apache 2.0) and runs the camera with Android's own camera2, no camera library; HPKE is in the MLS library's Rust, as Android has X25519 only from API 33. A new recovery key is offered to copy, not yet to a password manager: that needs `androidx.credentials`.
+- 2026-12-27: the native app replaces keys as the web does; where the pins kept on the server cannot be read it sends nothing, rather than leave verified marks behind.

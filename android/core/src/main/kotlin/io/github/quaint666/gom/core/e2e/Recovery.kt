@@ -55,7 +55,7 @@ fun parseRecoveryKey(typed: String): ByteArray? {
 
 class Backup(val wrappedKey: ByteArray, val data: ByteArray)
 
-class Opened(val accountSecret: ByteArray, val backupKey: ByteArray)
+class OpenedKeys(val accountSecret: ByteArray, val backupKey: ByteArray)
 
 /** The backup key sealed under the recovery key, and the account key sealed under the backup key; both bound to the person. */
 fun sealBackup(recovery: ByteArray, userId: String, backupKey: ByteArray, accountSecret: ByteArray, random: Random = secureRandom): Backup {
@@ -69,14 +69,14 @@ fun sealWrappedKey(recovery: ByteArray, userId: String, backupKey: ByteArray, ra
     sealWithNonce(hkdf(recovery, INFO), userId.encodeToByteArray(), backupKey, random)
 
 /** Null when the recovery key is not the one, the backup is another person's, or it has been altered. */
-fun openBackup(recovery: ByteArray, userId: String, backup: Backup): Opened? {
+fun openBackup(recovery: ByteArray, userId: String, backup: Backup): OpenedKeys? {
     val backupKey = openWithNonce(hkdf(recovery, INFO), userId.encodeToByteArray(), backup.wrappedKey) ?: return null
     if (backupKey.size != KEY_BYTES) return null
     val clear = openWithNonce(backupKey, userId.encodeToByteArray(), backup.data) ?: return null
     return try {
         val data = JSONObject(clear.decodeToString())
         val secret = Base64.getDecoder().decode(data.getString("accountKey"))
-        if (data.getInt("v") != 1 || secret.size != KEY_BYTES) null else Opened(secret, backupKey)
+        if (data.getInt("v") != 1 || secret.size != KEY_BYTES) null else OpenedKeys(secret, backupKey)
     } catch (_: JSONException) {
         null
     } catch (_: IllegalArgumentException) {

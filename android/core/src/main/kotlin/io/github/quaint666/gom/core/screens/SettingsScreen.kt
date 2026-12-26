@@ -111,7 +111,7 @@ fun SettingsScreen(gom: Gom, me: Me, unsent: () -> Int, signOut: () -> Failure?,
             PRIVACY -> PrivacyPart(data, back)
             NOTIFICATIONS -> NotificationsPart(gom, back)
             KEYS -> EncryptionPart(gom, me, back)
-            ACCOUNT -> AccountPart(gom, me, data, notMe, back, signedOut)
+            ACCOUNT -> AccountPart(gom, me, data, notMe, back, signedOut, replaceKeys = { part = KEYS })
             REQUESTS, CONTACT -> OwnerPart(shown.orEmpty(), data, owner, back, account = { part = ACCOUNT })
             else -> SettingsPage(words.common.settings, back = null) {
                 Menu(gom, me, data, owner, unsent, signOut, signedOut, choose = { part = it }, read = { page = it })

@@ -71,8 +71,10 @@ class E2e(private val keys: PhoneKeys, private val send: (method: String, path: 
 
     @Synchronized
     private fun session(userId: String): Session? {
-        if (session?.identity?.userId != userId) start(userId)
-        return session?.takeIf { holds(userId) }
+        val held = attempt(null) { DeviceKeys(keys, crypto, send, now).identity(userId) }
+        // Also after the keys were replaced: another device of the same person's.
+        if (held == null || session?.identity?.deviceId != held.deviceId || session?.identity?.userId != userId) start(userId)
+        return session?.takeIf { held != null && holds(userId) }
     }
 
     /** [code] is the failure to show or to wait on. */
@@ -95,6 +97,9 @@ class E2e(private val keys: PhoneKeys, private val send: (method: String, path: 
         ready.sync(chat)
         ready.news(chat)
     }
+
+    /** Catches up with a chat and leaves what there is to tell of it for the chat's own screen. */
+    fun catchUp(userId: String, chat: String): Unit = attempt(Unit) { session(userId)?.sync(chat) }
 
     fun safety(userId: String, chat: String): Safety? = attempt(null) { session(userId)?.safety(chat) }
 

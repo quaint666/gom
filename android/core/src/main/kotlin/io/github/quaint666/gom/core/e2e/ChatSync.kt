@@ -126,6 +126,9 @@ class ChatSync(private val server: KeyServer, private val store: ChatKeyStore, p
                 }
             })
 
+            /** Whether this device is in the group: one kept from before its keys were replaced holds another device. */
+            fun inside(group: ByteArray) = mls.active(group) && mls.members(group).any { it.leaf.deviceId == self.deviceId }
+
             if (state != null && mls.active(state)) {
                 for (commit in now.steps) {
                     val next = mls.apply(checkNotNull(state), facts, commit)
@@ -135,7 +138,7 @@ class ChatSync(private val server: KeyServer, private val store: ChatKeyStore, p
                 }
             }
             // Not in the group, or taken out of it: add itself, or make it.
-            if (state == null || !mls.active(state)) {
+            if (state == null || !inside(state)) {
                 val offered = now.welcome
                 if (offered != null && offered.number > notMine && packages.isNotEmpty()) {
                     val joined = fromWelcome(facts, offered.welcome, packages, floor)

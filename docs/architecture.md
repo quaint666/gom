@@ -387,7 +387,13 @@ has no Ed25519 of its own before API 33.
 **Recovery keys and linking in the app** (`e2e/KeyFlows.kt`, `screens/KeyGate.kt`, `screens/EncryptionSettings.kt`). With
 encryption on, a gate stands before the chats as the web's does; Settings › Encryption links a device, checks the recovery key and
 makes a new one. A new key lives in the app's memory only. Linking is sealed with HPKE in `android/mls/`, its code drawn and read
-with ZXing, the camera run with camera2. Replacing the keys for a lost device is not built in the app.
+with ZXing, the camera run with camera2.
+
+**Replacing the keys for a lost device in the app** (`e2e/Replace.kt`, `screens/ReplaceKeys.kt`), as the web's `replace.ts`:
+catch up, gather every key and pin from the backup, the handovers and the phone, seal them under new keys and send one request.
+The new keys are kept beside the old until the server's answer is known, and the recovery-key question at the next start settles
+a lost one. A replaced phone still holds each chat's group as the old device: it joins again as the new one, judging what it
+joins by the number it last held.
 
 **Nothing readable into an encrypted chat** (`e2e/Readable.kt`). The server's refusal would come after the words had reached it,
 so the app asks itself before each waiting message is posted, and before an edit or a reaction: with encryption on, never in a

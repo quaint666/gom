@@ -22,12 +22,15 @@ import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.launch
 
-/** What the part knows: when recovery was set up (null: never), and whether this phone holds the keys. */
-private class Standing(val since: Long?, val here: Boolean)
+/**
+ * What the part knows: when recovery was set up (null: never), whether this phone holds the keys, whether it has keys to replace a
+ * lost device's from (the person's own, or ones set aside, E2E-64), and whether a key saved for a replacement is not in use.
+ */
+private class Standing(val since: Long?, val here: Boolean, val holds: Boolean, val unused: Boolean)
 
 /**
- * Settings › Encryption (the web's `settings/encryption.tsx`): linking another device, checking a typed recovery key and making a
- * new one (E2E-9, E2E-17).
+ * Settings › Encryption (the web's `settings/encryption.tsx`): linking another device, checking a typed recovery key, making a
+ * new one and replacing the keys for a lost or stolen device (E2E-9, E2E-17, E2E-64).
  */
 @Composable
 internal fun EncryptionPart(gom: Gom, me: Me, back: () -> Unit) {
@@ -45,13 +48,15 @@ internal fun EncryptionPart(gom: Gom, me: Me, back: () -> Unit) {
     val password = remember { TextFieldState() }
 
     LaunchedEffect(round) {
+        // First: it takes in a replacement whose answer never came, which changes what is read next.
+        val state = withKeys(null) { flows.state(me.id) }
         val server = withKeys(null) { flows.current() }
         if (server == null) {
             failure = flows.lastFailure
             return@LaunchedEffect
         }
-        val here = withKeys(false) { flows.state(me.id) == KeyState.Ready }
-        standing = Standing(server.updatedAt?.let(::millis), here)
+        val holds = withKeys(false) { gom.keys?.identity()?.userId == me.id }
+        standing = Standing(server.updatedAt?.let(::millis), state == KeyState.Ready, holds, state == KeyState.Unused)
     }
 
     fun act(run: suspend () -> Unit) {
@@ -70,6 +75,17 @@ internal fun EncryptionPart(gom: Gom, me: Me, back: () -> Unit) {
     SettingsPage(words.keys.title, back) {
         // It takes a recovery key, or shows one.
         Hidden()
+        val replacing = screens.replacing
+        if (replacing != null) {
+            ReplaceContent(gom, me, replacing) { unused ->
+                screens.replacing = null
+                failure = null
+                status = if (unused) words.keys.unused else null
+                standing = null
+                round++
+            }
+            return@SettingsPage
+        }
         if (changing != null && screens.changePassword.isNotEmpty()) {
             NewKeyContent(changing, busy, failure) {
                 act {
@@ -109,6 +125,15 @@ internal fun EncryptionPart(gom: Gom, me: Me, back: () -> Unit) {
             Hint(words.keys.notYet)
             return@SettingsPage
         }
+        if (now.unused) {
+            ErrorBox(words.keys.unused)
+            Button(words.keys.understood, secondary = true) {
+                act {
+                    withKeys(Unit) { flows.discard() }
+                    round++
+                }
+            }
+        }
         if (now.here) {
             LinkDeviceCard(flows, me.id)
         } else {
@@ -141,6 +166,12 @@ internal fun EncryptionPart(gom: Gom, me: Me, back: () -> Unit) {
             }
             SecretField(words.keys.password, password, ::change)
             Button(words.keys.makeNew, secondary = true, enabled = !busy, act = ::change)
+        }
+        if (now.holds) {
+            DangerButton(words.keys.lostButton, solid = false, enabled = !busy) {
+                status = null
+                screens.replacing = Replacing()
+            }
         }
     }
 }
