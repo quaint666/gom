@@ -333,7 +333,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - MED-30 The HEIC decoder MUST be fetched only when a HEIC the browser cannot read is picked, MUST run in a worker of its own that alone may run WebAssembly and may do nothing else, and MUST make no pixel of a file over the size limit or of a picture over the pixel limit; one that fails or takes over a minute MUST be ended and the picture refused. Its licence MUST be served with it. (H 2026-12-26)
 - MED-29 A video with transparency MUST be converted like any other, with no content policy loosened for it. (H 2026-12-26)
 - MED-26  Knowing a custom sticker's id MUST be enough to send it and to open and save its pack. Where the owner removed the pack, its stickers MUST stop showing; the server cannot stop an encrypted message naming one. (H 2026-12-24, 2026-12-25)
-- MED-33  [on: android] A waiting picture or file MUST show its progress and be removable; the screen turning or leaving the app MUST NOT lose it. Each send MUST run as a background job of Android, so that it goes on after the app is left, and MUST NOT be sent twice. (H 2026-12-26)
+- MED-33  [on: android] A waiting picture or file MUST show its progress and be removable; the screen turning or leaving the app MUST NOT lose it. Its upload MUST run as a background job of Android, so that it goes on after the app is left; the message goes when the person taps Send, and MUST NOT be sent twice. (H 2026-12-26)
 - MED-38  [on: android] In the viewer a swipe MUST step to the next picture, and turning the screen MUST keep the picture open. (H 2026-12-26)
 
 ## SET — Settings and look
