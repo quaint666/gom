@@ -293,10 +293,10 @@ person's readable one. Both are refused under old keys as a message is. A report
 a message, a reaction, a key step or a handover leaves their public keys behind, retired, when their account is deleted.
 
 **Groups (server, 2026-12-26).** A group counts as encrypted once it has keys; until then it stays readable, so it is not left unable to
-write before the pages can give it keys. From then the server refuses there readable words, stickers, reactions (taking one away is
+write. From then the server refuses there readable words, stickers, reactions (taking one away is
 still allowed), edits, readable files and copies.
 
-**A group's keys on the server (2026-12-26; no page makes them yet).** A step says who it is for (`people`); the server cannot read
+**A group's keys on the server (2026-12-26).** A step says who it is for (`people`); the server cannot read
 the signed list inside the group, so it holds what the step's maker says. It takes a group's step only from a member the step before
 listed (anyone for the first). A device in the keys may list any current members and their devices; a device joining by itself (one not
 in them) lists the same people and no device but those already there and its own. No step holds more than
@@ -308,9 +308,10 @@ welcomes made after they joined. Each of their devices is marked `wanted`: in us
 for a wanted device not yet in the keys. `stepAt` is when the newest step was made, for the refresh after 7 days. A sealed message's
 mentions and "@all" travel beside it, and its notification offers no Reply.
 
-**A group's keys on a device (web, 2026-12-26; no page calls it yet).** `Scripts/e2e/group.ts` brings a device up to a group's
-keys. It is left out of the page until people who come in can also be let in: a group given keys refuses readable things, and
-someone not yet listed could neither read nor write there.
+**A group's keys on a device (web, 2026-12-26).** `Scripts/e2e/group.ts` brings a device up to a group's keys, and `groups.ts`
+with `groupviews.tsx` is what the page shows of it. A group gets its keys with the first thing sent there from a device that has
+its person's keys, never by being opened; from then the server takes nothing readable in it (section 7). A device without them
+writes there as before until then.
 
 - **The member list** (`list.ts`) is group context extension `0xF0A0` (private use). Data: `0x01`, base (u32), count (u16), then for
   each person by ascending id: id (16 bytes, its hex digits in order), key length (1 byte, 0 or 32), account key, first key number
@@ -328,8 +329,16 @@ someone not yet listed could neither read nor write there.
   taken off with their devices in the same step. A device whose person is not listed with the key it holds sends nothing and is
   told it waits, as is one past the limit of 5. A verified person's changed key: the step is applied, and nothing is made or
   sealed. A device from before its person left drops what it held and joins anew.
-- Not built here: letting someone in, the lines in the chat, approving from a group, the 7-day refresh, handover, joining again
-  when a device cannot follow, and taking a new start (a restart is refused).
+- **On the page.** Above the message field: who waits to be let in, with **Cho vào**, or why this device cannot send (it waits, it
+  is the sixth, or the keys are stuck), with what was typed kept. Adding or approving someone in the app lists them in the same act.
+  In the group's information: who the keys are for, with each one's safety number; a waiting key is approved there only for someone
+  who is not a friend. In the thread: where encryption starts, who the first keys were made for, who added whom, and a changed
+  key. A step older than 7 days (`Encryption__KeyRefreshDays`) is replaced before sealing, one-to-one too. A group gone from the
+  person's list, which the server answers as not theirs, has its keys deleted from the device.
+- Edits, reactions, forwarding and stickers work in a group with keys as in a one-to-one chat. In a group without keys an edit or a
+  reaction stays readable and makes none; a file passed on there is sealed, as anything sent there is.
+- Not built: handover and former members (so what someone who has left wrote no longer opens), joining again when a device cannot
+  follow, and taking a new start (a restart is refused).
 
 **Starting the keys again (server, 2026-12-26; no client does yet).** One bad step (junk from a member's device) would otherwise
 stop a chat for good: nobody can follow it, and the server cannot tell. A step with `restart: true` is a new MLS group of the
@@ -435,8 +444,8 @@ go as a picture is, also when the person is no longer in the chat; a new page ho
 | 2 | throwaway prototype: OpenMLS and ts-mls; QR scanning | **done 2026-12-06**: ts-mls chosen (section 10). Not yet measured on a real phone or in the app's own web view | done |
 | 3 | device keys, backup and the recovery-key screen (**built 2026-12-23**); the new-sign-in notice; then linking by QR code (**built 2026-12-24**; no real camera or phone tried) | a new device gets back its keys by both ways; the server's database holds no usable key | built |
 | 4 | encrypted one-to-one text, safety number, search on the device, notifications | two browsers talk; the database shows no words; a server-added device is refused | built in the browser; the Android app's notification words are not |
-| 5 | files, voice, video, reactions, edits | the untrusted-content rules have tests | built in the browser for one-to-one chats; not in the Android app |
-| 6 | groups | adds, removals and removed devices change the key | not built: groups are not encrypted |
+| 5 | files, voice, video, reactions, edits | the untrusted-content rules have tests | built in the browser, for one-to-one chats and groups that have keys; not in the Android app |
+| 6 | groups | adds, removals and removed devices change the key | web: a group gets keys at its first send, with letting in; not built: handover, former members, joining again, the Android app |
 | 7 | the Android app becomes a native app, the Linux app carries its own pages | both apps run without page code from the server | not built; the native app's MLS library and foundations are started (`android/mls/`, `android/core/`) |
 | 8 | our own review, written as an attacker | its findings answered | not done |
 

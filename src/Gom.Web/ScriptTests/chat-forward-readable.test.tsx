@@ -8,12 +8,15 @@ const C4 = '44444444-4444-4444-8444-444444444444';
 const chats = [chat(C1, 'Minh', { lastSeq: 1 }), chat(C2, 'Lan'), chat(C3, 'Cả nhà', { kind: 'group', peer: null }), chat(C4, 'Tổ', { kind: 'group', peer: null })];
 const text = (e: Element) => e.textContent!.replace(/\s+/g, ' ').trim();
 
+/** This device has its person's keys: what it sends to any group is sealed. */
+const groupKeys = { open: async () => undefined, listen: () => undefined, isSealed: () => false, blocked: () => false, lines: () => new Map<string, string[]>(), draw: () => undefined };
+
 /** The chat page with "Forward" chosen on the one message of this conversation. */
-async function forwarding({ from = C1, encrypted = true } = {}) {
+async function forwarding({ from = C1, encrypted = true, keys = false } = {}) {
   const root = document.createElement('div');
   document.body.replaceChildren(root);
   const send = vi.fn(async (conversation: string, clientId: string, body: string) => ok({ ...msg(1, 'mom', body, at(11), conversation), id: `fw-${clientId}`, clientId }));
-  startChat(root, { path: `/c/${from}`, chats, history: { [from]: [msg(1, 'minh', 'Tối nay ăn gì?', at(10), from)] }, encrypted, api: { send } });
+  startChat(root, { path: `/c/${from}`, chats, history: { [from]: [msg(1, 'minh', 'Tối nay ăn gì?', at(10), from)] }, encrypted, api: { send }, ...(keys ? { sealedChats: groupKeys } : {}) });
   await flush();
   const press = async (selector: string) => { root.querySelector<HTMLButtonElement>(selector)!.click(); await flush(); await flush(); };
   await press('[data-msg="id1"] button[data-menu]');
@@ -68,6 +71,7 @@ describe('passing a message on out of an encrypted chat', () => {
     ['into another encrypted chat', { to: C2 }],
     ['out of a chat that is not encrypted', { from: C3, to: C4 }],
     ['with encryption off', { encrypted: false, to: C3 }],
+    ['into a group this device seals what it sends to', { keys: true, to: C3 }],
   ])('E2E-76: does not ask %s', async (_, { to, ...where }) => {
     const { send, sendTo, question } = await forwarding(where);
     await sendTo(to);

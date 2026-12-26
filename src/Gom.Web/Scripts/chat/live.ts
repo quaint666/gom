@@ -52,6 +52,8 @@ export interface LiveHandlers {
   delivered?(conversation: string, userId: string, seq: number): void;
   /** You have read this conversation up to this number, here or on another of your devices. */
   readElsewhere?(conversation: string, seq: number): void;
+  /** A chat's keys moved a step. */
+  keys?(conversation: string): void;
   /** The pinned messages of this conversation changed: ask for them again. */
   pins(conversation: string): void;
   /** Someone is typing here (only sent if you and they both share your reading); it lasts a few seconds unless another comes. */
@@ -161,6 +163,7 @@ export function createLive(url: string, handlers: LiveHandlers, deps: LiveDeps =
       else if (frame.t === 'delivered' && typeof frame.c === 'string' && typeof frame.u === 'string' && typeof frame.seq === 'number') handlers.delivered?.(frame.c, frame.u, frame.seq);
       else if (frame.t === 'readMine' && typeof frame.c === 'string' && typeof frame.seq === 'number') handlers.readElsewhere?.(frame.c, frame.seq);
       else if (frame.t === 'pins' && typeof frame.c === 'string') handlers.pins(frame.c);
+      else if (frame.t === 'keys' && typeof frame.c === 'string') handlers.keys?.(frame.c);
       else if (frame.t === 'typing' && typeof frame.c === 'string' && typeof frame.u === 'string' && typeof frame.n === 'string') handlers.typing?.(frame.c, frame.u, frame.n);
       else if (frame.t === 'hidden' && typeof frame.c === 'string' && typeof frame.m === 'string') handlers.hidden(frame.c, frame.m);
       else if (frame.t === 'cleared' && typeof frame.c === 'string' && typeof frame.seq === 'number') handlers.cleared(frame.c, frame.seq);

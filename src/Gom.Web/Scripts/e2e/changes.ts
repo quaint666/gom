@@ -7,6 +7,8 @@ export interface ChangesDeps {
   /** Null while the person is without their keys. */
   session: Session | null;
   isDirect(conversation: string): Promise<boolean>;
+  /** A group that has keys, asked of the server where this device has not seen any; false without this device's keys. */
+  hasKeys(conversation: string): Promise<boolean>;
   content(conversation: string, sender: string, clientId: string, sealed: NonNullable<ChatMessage['sealed']>): Promise<Read | null>;
   /** The sealed message as the server last gave it. */
   shown(messageId: string): ChatMessage | undefined;
@@ -19,7 +21,7 @@ const refused = (error: ErrorCode): Failure => ({ ok: false, status: 409, error 
 export function createChanges(deps: ChangesDeps) {
   const { api, session } = deps;
   /** Why nothing was sealed; a Failure is passed on as it is. */
-  const unsealed = (conversation: string, out: { why: 'blocked' | 'refused' } | Failure): Failure => {
+  const unsealed = (conversation: string, out: { why: 'blocked' | 'refused' | 'waiting' } | Failure): Failure => {
     if (!('why' in out)) return out;
     if (out.why === 'blocked') deps.waits(conversation);
     return refused('chat_blocked');
@@ -27,9 +29,10 @@ export function createChanges(deps: ChangesDeps) {
 
   /** The new words go sealed under the next revision, with the same files sealed again beside them. */
   const edit: Api['edit'] = async (conversation, message, body, mentions) => {
-    if (typeof body !== 'string' || !await deps.isDirect(conversation)) return api.edit(conversation, message, body, mentions);
-    if (session === null) return refused('chat_encrypted');
     const m = deps.shown(message);
+    // In a group the message itself says: one sent sealed is edited sealed, and one sent before the group had keys as it was.
+    if (typeof body !== 'string' || (!await deps.isDirect(conversation) && !m?.sealed)) return api.edit(conversation, message, body, mentions);
+    if (session === null) return refused('chat_encrypted');
     if (!m?.sealed) return refused('not_editable');
     const said = await deps.content(conversation, m.sender.id, m.clientId, m.sealed);
     // One whose files cannot be opened is not edited: its list could not be sealed again.
@@ -40,7 +43,8 @@ export function createChanges(deps: ChangesDeps) {
   };
 
   const react: Api['react'] = async (conversation, message, emoji) => {
-    if (typeof emoji !== 'string' || !await deps.isDirect(conversation)) return api.react(conversation, message, emoji);
+    // A reaction never makes a group's keys: in one without any it stays readable.
+    if (typeof emoji !== 'string' || !(await deps.isDirect(conversation) || await deps.hasKeys(conversation))) return api.react(conversation, message, emoji);
     if (session === null) return refused('chat_encrypted');
     const out = await session.sealReaction(conversation, message, emoji);
     return out.ok ? api.react(conversation, message, out.sealed) : unsealed(conversation, out);

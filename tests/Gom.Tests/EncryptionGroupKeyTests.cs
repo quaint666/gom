@@ -16,6 +16,15 @@ public class EncryptionGroupKeyTests(EncryptionAppFixture app) : IClassFixture<E
         if (error is not null) Assert.Equal(error, (await AppFixture.Json(r)).GetProperty("error").GetString());
     }
 
+    [Fact]
+    [Trait("Requirement", "E2E-88")]
+    public void The_page_is_told_after_how_many_days_keys_are_replaced_and_how_many_devices_they_hold()
+    {
+        var limits = Gom.Web.Pages.Limits(new(), new(), new(), new());
+        Assert.Contains("\"keyRefreshDays\":7", limits, StringComparison.Ordinal);
+        Assert.Contains("\"devicesPerPerson\":5", limits, StringComparison.Ordinal);
+    }
+
     private sealed record Team(Keyed A, Keyed B, Keyed C, Guid Chat)
     {
         public Guid[] People => [A.User.Id, B.User.Id, C.User.Id];
