@@ -520,7 +520,11 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
                 } else if (info) {
                     ChatInfo(gom, me, chat, shown, chats.changes, now, ::reload, newGroup = { making = it }, report = { title ->
                         contacts.report = ReportTarget(title, canBlock = false, conversationId = chat.id)
-                    }, close = { info = false }, person = contacts::openCard)
+                    }, close = { info = false }, person = contacts::openCard,
+                        search = {
+                            shown.seeking = true
+                            info = false
+                        })
                 } else places.SaveableStateProvider(chat.id) {
                     ConversationScreen(gom, me, chat, shown, chats.readable, chats.reporting, offline, now,
                         writings.getOrPut(chat.id) { Writing() }, back = { show(null) }, retry = chats::retry, discard = chats::discard,

@@ -44,6 +44,8 @@ class OpenThread(private val gom: Gom, val chat: String, me: String) {
         private set
     /** The message a tap on a quote, a pin or a picture is taking the person to (MSG-29). */
     var sought by mutableStateOf<String?>(null)
+    /** The search was asked for from the chat's information (MSG-58). */
+    var seeking by mutableStateOf(false)
 
     init {
         thread.listen { state = it }

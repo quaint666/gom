@@ -135,6 +135,12 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     val unread by rememberSaveable(chat.id) { mutableStateOf(chat.unread) }
     BackHandler(onBack = back)
     var searching by rememberSaveable(chat.id) { mutableStateOf(false) }
+    LaunchedEffect(open.seeking) {
+        if (open.seeking) {
+            searching = true
+            open.seeking = false
+        }
+    }
     // The first unread message that mentions you, until it has been in view (MSG-26).
     var mention by rememberSaveable(chat.id) { mutableStateOf(chat.firstMentionId.takeIf { chat.mentioned }) }
     // The picture the viewer shows: kept when the screen turns (MED-38).

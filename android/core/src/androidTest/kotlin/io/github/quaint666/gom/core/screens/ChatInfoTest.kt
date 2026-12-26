@@ -90,6 +90,17 @@ class ChatInfoTest {
         return server.sent(request).first()
     }
 
+    // Requirement: MSG-58
+    @Test
+    fun the_information_offers_the_search_of_the_chat() {
+        open()
+        information()
+
+        screen.tap("Search messages")
+
+        screen.waitUntil(10_000) { screen.onAllNodes(hasContentDescription("Search words")).fetchSemanticsNodes().isNotEmpty() }
+    }
+
     // Requirement: MSG-14
     @Test
     fun a_message_is_pinned_from_its_menu_and_then_shows_under_the_header() {

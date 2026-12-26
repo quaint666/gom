@@ -98,7 +98,7 @@ private const val HAND_OVER = "handOver"
 @Composable
 fun ChatInfo(gom: Gom, me: Me, chat: Conversation, shown: OpenThread, news: Int, now: Long, reload: () -> Unit,
     newGroup: (String) -> Unit, report: (String) -> Unit, close: () -> Unit,
-    person: (String) -> Unit) {
+    person: (String) -> Unit, search: () -> Unit) {
     val words = LocalWords.current
     val api = remember(gom) { GroupsApi(gom.http) }
     val actions = remember(gom) { ChatActions(gom.http) }
@@ -262,6 +262,7 @@ fun ChatInfo(gom: Gom, me: Me, chat: Conversation, shown: OpenThread, news: Int,
                         }
                         if (chat.isMuted(now)) SettingsRow(words.common.unmute) { change({ answered(actions.unmute(chat.id)) }) }
                         else SettingsRow(words.common.mute) { open(MUTE) }
+                        SettingsRow(words.chat.searchMessages) { search() }
                         if (!chat.announcements) SettingsRow(words.chat.look) { open(LOOK) }
                         PinRows(shown.pins, me.id, now, ::show)
                         SettingsRow(words.chat.mediaRow) { view = MEDIA }
