@@ -268,9 +268,6 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
     }
 }
 
-    }
-}
-
 /** The places at the foot, the one you are in lit by a pill (`.tabbar`). */
 @Composable
 private fun Tabs(settings: Boolean, choose: (Boolean) -> Unit) {
