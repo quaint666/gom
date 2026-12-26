@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Api, ChatMessage, Conversation, ReportRequest, Sealed } from '../Scripts/api.js';
+import type { Api, ChatMessage, HeldAttachment, Conversation, ReportRequest, Sealed } from '../Scripts/api.js';
 import { wrap } from '../Scripts/e2e/page.js';
+import { pictureInfo } from '../Scripts/e2e/pictureinfo.js';
 import type { Noted } from '../Scripts/chat/model.js';
 import { C1, chat, msg, startChat } from './chat-harness.js';
 import { owner, Server, session } from './e2e-harness.js';
 import { flush, ok } from './helpers.js';
+import { png, webp } from './picture-fixtures.js';
 
 const UNREADABLE = 'không mở được';
 
@@ -14,6 +16,23 @@ function pages() {
   const [alice, bob] = [owner(server, 'alice'), owner(server, 'bob')];
   const stored: ChatMessage[] = [];
   const reported: ReportRequest[] = [];
+  /** The uploads as the server keeps them: bytes it cannot read. */
+  const held = new Map<string, Uint8Array<ArrayBuffer>>();
+  const uploads = {
+    uploadSealed: vi.fn(async (_c: string, kind: string, sealed: Blob) => {
+      const id = `77777777-7777-4777-8777-${String(held.size).padStart(12, '0')}`;
+      held.set(id, new Uint8Array(await sealed.arrayBuffer()));
+      return ok({ id, kind, name: '', size: sealed.size, width: null, height: null });
+    }),
+    setPoster: vi.fn(async (id: string, small: Blob) => { held.set(`${id}/thumb`, new Uint8Array(await small.arrayBuffer())); return ok(undefined); }),
+    sealedBytes: vi.fn(async (id: string, small: boolean) => ok(held.get(small ? `${id}/thumb` : id)!)),
+    upload: vi.fn(),
+    media: vi.fn(async () => ok({
+      items: stored.flatMap((m) => (m.attachments ?? []).map((attachment) => ({ attachment, messageId: m.id, seq: m.seq, createdAt: m.createdAt, sender: m.sender, body: '' }))),
+      hasMore: false, messages: stored.map((m) => ({ id: m.id, clientId: m.clientId, sealed: m.sealed! })),
+    })),
+  };
+  const draw = async (_source: Blob, edge: number) => ({ bytes: webp(edge, 1), type: 'image/webp', width: edge, height: 1 });
   const list = (): Conversation[] => {
     const last = stored.at(-1);
     return [chat('c', 'Kia', last === undefined ? {} : { lastMessage: { seq: last.seq, body: '', createdAt: last.createdAt, sender: last.sender, clientId: last.clientId, sealed: last.sealed! } })];
@@ -31,13 +50,14 @@ function pages() {
         return ok(structuredClone(message));
       }),
       report: vi.fn(async (what: ReportRequest) => { reported.push(what); return ok(undefined); }),
+      ...uploads,
     };
-    return { plain, ...wrap(plain as unknown as Api, device, UNREADABLE) };
+    return { plain, ...wrap(plain as unknown as Api, device, UNREADABLE, undefined, draw) };
   };
   const [a, b] = [session(server, alice), session(server, bob)];
   /** Bob sets up only now, with a device that publishes what it needs. */
   const comeLate = async () => { await session(server, owner(server, 'bob')).start(); };
-  return { server, stored, reported, a: page('alice', a), b: page('bob', b), start: () => b.start(), comeLate };
+  return { server, stored, held, reported, a: page('alice', a), b: page('bob', b), start: () => b.start(), comeLate };
 }
 
 describe('the page of an encrypted chat', () => {
@@ -68,15 +88,14 @@ describe('the page of an encrypted chat', () => {
     expect(read.ok && read.data.messages[0]!.attachments).toEqual([{ id: photo.id, kind: 'image', name: 'biển.webp', size: 16, width: 40, height: 30, durationMs: null, animated: false, sealed: photo }]);
   });
 
-  // no requirement: a line is proposed to H, that a list which does not describe a file leaves the words and that file unopenable
-  it('shows the words, and nothing to open a file with, when the message does not describe it', async () => {
+  it('E2E-98: shows the words, and nothing to open a file with, when the message does not describe it', async () => {
     const p = pages();
     await p.start();
     await p.a.api.sendFiles('c', 'k1', 'chữ', [photo]);
     p.stored[0]!.attachments![0]!.id = '66666666-6666-4666-8666-666666666666';
     const read = await p.b.api.history('c');
     expect(read.ok && read.data.messages[0]!.body).toBe('chữ');
-    expect(read.ok && read.data.messages[0]!.attachments![0]).toEqual(p.stored[0]!.attachments![0]);
+    expect(read.ok && read.data.messages[0]!.attachments![0]).toEqual({ ...p.stored[0]!.attachments![0], sealed: null });
   });
 
   it('E2E-38: files sealed for an encrypted chat are never sent to one that is not', async () => {
@@ -87,6 +106,38 @@ describe('the page of an encrypted chat', () => {
     expect(plain.send).not.toHaveBeenCalled();
     expect(plain.sendSealed).not.toHaveBeenCalled();
     expect(device.seal).not.toHaveBeenCalled();
+  });
+
+  it('E2E-73: a picture goes up sealed, with a small version under a key of its own, and the other side opens both', async () => {
+    URL.createObjectURL = (blob: Blob) => `blob:${blob.type}:${blob.size}`;
+    const p = pages();
+    await p.start();
+    const up = await p.a.api.upload('c', new File([png(9, 9)], 'biển.png'), () => undefined);
+    if (!up.ok) throw new Error(up.error);
+    const ref = (up.data as HeldAttachment).sealed!;
+    expect(up.data).toMatchObject({ name: 'biển.webp', width: 1600, height: 1 });
+    expect(ref.t!.k).not.toBe(ref.k);
+    expect(p.a.plain.upload).not.toHaveBeenCalled();
+    expect(p.a.plain.uploadSealed.mock.calls[0]!.slice(0, 2)).toEqual(['c', 'image']);
+    // What the server holds is no picture, and is as long as its bytes and their tags.
+    expect([...p.held.values()].map((b) => [pictureInfo(b), b.length])).toEqual([[null, ref.n + 16], [null, ref.t!.n + 16]]);
+    await p.a.api.sendFiles('c', 'k1', 'xem', [ref]);
+    const read = await p.b.api.history('c');
+    const got = read.ok ? read.data.messages[0]!.attachments![0]! : null;
+    p.b.files.url(got!, false);
+    p.b.files.url(got!, true);
+    await vi.waitFor(() => expect([p.b.files.url(got!, false), p.b.files.url(got!, true)]).toEqual([`blob:image/webp:${ref.n}`, `blob:image/webp:${ref.t!.n}`]));
+    // The panel's list reads the same from the messages listed with it.
+    const media = await p.b.api.media('c', 'image');
+    expect(media.ok && media.data.items[0]).toMatchObject({ body: 'xem', attachment: { name: 'biển.webp', sealed: ref } });
+  });
+
+  it('E2E-10: a file that is no picture sends nothing', async () => {
+    const p = pages();
+    await p.start();
+    expect(await p.a.api.upload('c', new File(['%PDF-1.7 ..............'], 'a.png'), () => undefined)).toMatchObject({ ok: false, error: 'chat_encrypted' });
+    expect(p.a.plain.uploadSealed).not.toHaveBeenCalled();
+    expect(p.a.plain.upload).not.toHaveBeenCalled();
   });
 
   it('E2E-48: says a message that was altered on the way cannot be opened', async () => {
@@ -170,8 +221,19 @@ describe('what an encrypted chat offers', () => {
 
   it('E2E-51: no file, voice message or edit is offered in one', async () => {
     await open(true);
-    for (const control of ['[data-plus]', '[data-voice]', 'input[type="file"]', 'button[data-edit]']) expect(root.querySelector(control), control).toBeNull();
+    for (const control of ['[data-voice]', 'input[name="files"]', 'button[data-edit]']) expect(root.querySelector(control), control).toBeNull();
     expect(root.querySelector('button[data-recall]')).not.toBeNull();
+  });
+
+  it('E2E-77: the plus button opens the chooser for pictures, and no menu of other things', async () => {
+    await open(true);
+    const chooser = root.querySelector<HTMLInputElement>('input[name="gallery"]')!;
+    expect(chooser.accept).toBe('image/*');
+    const chosen = vi.spyOn(chooser, 'click');
+    root.querySelector<HTMLButtonElement>('[data-plus]')!.click();
+    await flush();
+    expect(chosen).toHaveBeenCalledTimes(1);
+    expect(root.querySelector('.attach-menu')).toBeNull();
   });
 
   // no requirement: the control for the test above, that these are there without encryption

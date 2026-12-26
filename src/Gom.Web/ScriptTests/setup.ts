@@ -56,7 +56,7 @@ if (typeof window.matchMedia !== 'function') {
 // Every page the server sends carries its limits (Pages.Limits). Written out here, not read from the code, so a changed value
 // shows up as a failing test.
 document.body.dataset['limits'] = JSON.stringify({
-  messageChars: 4000, attachments: 10, imageBytes: 10 * 1024 * 1024, fileBytes: 25 * 1024 * 1024, videoBytes: 45 * 1024 * 1024, posterBytes: 1024 * 1024, pins: 3, nameChars: 60,
+  messageChars: 4000, attachments: 10, imageBytes: 10 * 1024 * 1024, fileBytes: 25 * 1024 * 1024, videoBytes: 45 * 1024 * 1024, posterBytes: 1024 * 1024, animatedBytes: 8 * 1024 * 1024, imagePixels: 60_000_000, animatedFrames: 1000, animatedPixels: 150_000_000, imageEdge: 1600, thumbEdge: 400, imageQuality: 80, thumbQuality: 70, pins: 3, nameChars: 60,
   passwordMin: 15, passwordMinTwoStep: 10, passwordMax: 128, gomIdMin: 3, gomIdMax: 20, searchChars: 100, searchResults: 30, quoteChars: 100, listPreviewChars: 200, noteChars: 200, aboutChars: 200, aboutLines: 5, coverWidth: 1600, coverHeight: 600,
   inviteDays: 30, inviteUses: 100, inviteDefaultDays: 7, inviteDefaultUses: 10, pageVersion: 1, termsVersion: '2026-12-24', minApp: '0.0.0', encryption: false,
   reportNoteChars: 500, reportBefore: 5, reportKeepDays: 180, contactChars: 2000, contactReplyChars: 200, contactKeepDays: 180,

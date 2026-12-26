@@ -140,9 +140,10 @@ export interface ServerChatKeys {
  */
 /** `durationMs`: how long a video plays. A video's `/thumb` is its still picture, when its sender's browser made one. */
 export interface Attachment { id: string; kind: 'image' | 'video' | 'file'; name: string; size: number; width: number | null; height: number | null; removed?: boolean; animated?: boolean; durationMs?: number | null; audio?: boolean }
-/** A file as the page holds it. `sealed` is never the server's: what opens a file of an encrypted chat (e2e/box.ts), kept with a message still waiting to be sent. */
-export interface HeldAttachment extends Attachment { sealed?: FileRef }
+/** A file as the page holds it. `sealed` is never the server's: what opens a file of an encrypted chat (e2e/box.ts), kept with a message still waiting to be sent; null when its message does not say, so it cannot be opened. */
+export interface HeldAttachment extends Attachment { sealed?: FileRef | null }
 /** A picture, video or file of a conversation, with the message it came in: who sent it and its words (the viewer shows them under the picture). */
+export interface MediaMessage { id: string; clientId: string; sealed: Sealed }
 export interface MediaItem { attachment: Attachment; messageId: string; seq: number; createdAt: string; sender: Sender; body: string }
 /**
  * A line in a thread that says what happened (who was added or taken out, who left, a new name; or, in any conversation, that the
@@ -423,13 +424,18 @@ export interface Api {
   sendSticker(conversation: string, clientId: string, sticker: string, replyTo?: string): Promise<Result<ChatMessage>>;
   /** The pictures ("image") or files ("file") of a conversation, newest first; `before` is the seq of the last item of the page you have. */
   /** A page of pictures or files; with `to`, every one from that picture's message on, so the viewer can open on it (one answer, one drawing). */
-  media(conversation: string, kind: 'image' | 'file', before?: number, to?: string): Promise<Result<{ items: MediaItem[]; hasMore: boolean }>>;
+  /** `messages`: the encrypted ones the sealed items belong to, for this device to open them (e2e/page.ts). */
+  media(conversation: string, kind: 'image' | 'file', before?: number, to?: string): Promise<Result<{ items: MediaItem[]; hasMore: boolean; messages?: MediaMessage[] | null }>>;
   /** Copies a picture or file you may see into another conversation as a new upload of yours (not yet in a message): this is how it is forwarded. */
   copyAttachment(conversation: string, from: string): Promise<Result<Attachment>>;
   /** A video's still picture, made on this device, sent after the video and before the message. */
   setPoster(attachment: string, picture: Blob): Promise<Result<void>>;
   /** Sends one picture or file to a conversation (not yet in a message). `onProgress` gets 0 to 1 while the bytes go up. */
   upload(conversation: string, file: Blob & { name?: string }, onProgress: (fraction: number) => void): Promise<Result<Attachment>>;
+  /** A file sealed on this device goes up as bytes the server cannot read; its small version follows with `setPoster`. */
+  uploadSealed(conversation: string, kind: Attachment['kind'], sealed: Blob, onProgress: (fraction: number) => void): Promise<Result<Attachment>>;
+  /** The sealed bytes of one, or of its small version. */
+  sealedBytes(attachment: string, small: boolean): Promise<Result<Uint8Array<ArrayBuffer>>>;
   markRead(conversation: string, seq: number): Promise<Result<void>>;
   /** This device has the conversation up to here. */
   markDelivered(conversation: string, seq: number): Promise<Result<void>>;
@@ -583,10 +589,10 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
   const linked = <T>(method: string, path: string, link: string, body?: unknown) => call<T>(method, path, body, REQUEST_TIMEOUT_MS, false, link);
 
   /** fetch cannot tell how much of an upload has gone, so uploads use XMLHttpRequest. */
-  function upload(conversation: string, file: Blob & { name?: string }, onProgress: (fraction: number) => void): Promise<Result<Attachment>> {
+  function upload(conversation: string, file: Blob, query: string, onProgress: (fraction: number) => void): Promise<Result<Attachment>> {
     return new Promise((resolve) => {
       const xhr = makeXhr();
-      xhr.open('POST', `/api/conversations/${encodeURIComponent(conversation)}/attachments?name=${encodeURIComponent(file.name ?? say.chat.fileFallbackName)}`);
+      xhr.open('POST', `/api/conversations/${encodeURIComponent(conversation)}/attachments?${query}`);
       xhr.withCredentials = true;
       xhr.setRequestHeader('Content-Type', 'application/octet-stream');
       for (const [name, value] of Object.entries(versionHeaders())) xhr.setRequestHeader(name, value);
@@ -612,8 +618,24 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
   }
 
   const enc = encodeURIComponent;
+  /** An answer that is a file, not JSON. */
+  async function sealedBytes(attachment: string, small: boolean): Promise<Result<Uint8Array<ArrayBuffer>>> {
+    try {
+      const response = await fetchFn(`/api/attachments/${enc(attachment)}${small ? '/thumb' : ''}`,
+        { credentials: 'same-origin', headers: versionHeaders(), signal: AbortSignal.timeout(SLOW_REQUEST_TIMEOUT_MS) });
+      if (response.ok) return { ok: true, data: new Uint8Array(await response.arrayBuffer()) };
+      const failed = await failure(response);
+      if (TOO_OLD.has(failed.error)) hooks.onTooOld?.();
+      return failed;
+    } catch {
+      return { ok: false, status: 0, error: 'network' };
+    }
+  }
+
   return {
-    upload,
+    upload: (conversation, file, onProgress) => upload(conversation, file, `name=${enc(file.name ?? say.chat.fileFallbackName)}`, onProgress),
+    uploadSealed: (conversation, kind, sealed, onProgress) => upload(conversation, sealed, `sealed=true&kind=${kind}`, onProgress),
+    sealedBytes,
     me: async () => {
       const result = await call<User>('GET', '/api/me');
       if (result.ok && result.data.language !== undefined && result.data.language !== language) hooks.onLanguage?.(result.data.language);

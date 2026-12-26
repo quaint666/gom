@@ -32,7 +32,7 @@ export const typeOf = (path: string): string => TYPES[/\.[a-z0-9]+$/.exec(path)?
  */
 export function policyFor(origin: string, scripts: readonly string[]): string {
   const socket = origin.replace(/^http/, 'ws');
-  return `default-src 'none'; script-src ${[`${origin}/js/`, ...scripts.map((p) => origin + p)].join(' ')}; style-src ${origin}/css/; img-src 'self' data:; media-src 'self'; `
+  return `default-src 'none'; script-src ${[`${origin}/js/`, ...scripts.map((p) => origin + p)].join(' ')}; style-src ${origin}/css/; img-src 'self' data: blob:; media-src 'self' blob:; `
     + `font-src ${origin}/fonts/; connect-src 'self' ${socket}; manifest-src 'self'; worker-src 'none'; frame-src 'none'; object-src 'none'; form-action 'none'; `
     + `base-uri 'none'; frame-ancestors 'none'`;
 }

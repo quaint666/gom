@@ -926,7 +926,8 @@ plus 16 bytes for each 64 KiB begun (`SealedUploads.Most`), one rule for every k
 bytes are added to the upload's size, so a flood of them still meets the day's limit. An encrypted message takes only sealed uploads and
 any other message none; a sealed one is not copied, since its key is inside its own message. The media list answers with the encrypted
 messages its sealed files belong to, each once (`messages`), rather than repeating one on every file. The content policy lets a page show
-and play what it opened itself (`blob:`). Costs: the server cannot check what a file is, that it was stripped, or its pixels; a sealed
+and play what it opened itself (`blob:`). The page does this for pictures so far (`Scripts/e2e/pictures.ts` prepares, `files.ts` opens and holds what
+it opened in memory only, letting go with the message). Costs: the server cannot check what a file is, that it was stripped, or its pixels; a sealed
 moving picture's own lower limit is the sender's to keep.
 
 ## 8. What this design does not give
