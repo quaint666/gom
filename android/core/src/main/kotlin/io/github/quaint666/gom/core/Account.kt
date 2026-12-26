@@ -1,0 +1,69 @@
+package io.github.quaint666.gom.core
+
+import org.json.JSONObject
+
+/** The person's sign-in as the screens ask for it. Every call blocks: never on the main thread. */
+class Account(private val http: GomHttp, private val cookies: CookieStore, private val kept: Kept, private val web: WebViewData,
+    private val codes: BackupCodes) {
+
+    /** How the person stands, as far as this phone and the server know. */
+    sealed interface State {
+        data object SignedOut : State
+        /** Signed in, as far as this phone knows, but Gom did not answer. */
+        data class Unreachable(val failure: Failure) : State
+        data class SignedIn(val me: Me) : State
+    }
+
+    /** Whether this phone holds a sign-in, which the server may still refuse. */
+    val signedIn: Boolean get() = cookies[SESSION_COOKIE] != null
+
+    /** Asks who is signed in. With no session cookie nothing is sent (ACC-36). */
+    fun state(): State {
+        if (!signedIn) return State.SignedOut
+        val answer = http.get("/api/me")
+        if (answer.status == 401) {
+            cookies.put(SESSION_COOKIE, null)
+            // Ended by the person from another device: what this one holds goes with it (ACC-31).
+            if (answer.endedByYou != null) web.delete()
+            return State.SignedOut
+        }
+        val me = (if (answer.ok) Me.parse(answer.body) else null) ?: return State.Unreachable(Failure.of(answer))
+        kept.language = me.language
+        kept.palette = me.palette
+        return State.SignedIn(me)
+    }
+
+    sealed interface SignIn {
+        data object Done : SignIn
+        /** The password was right and two-step sign-in is on: ask for the code, and send the password again with it (ACC-11). */
+        data object CodeWanted : SignIn
+        data class Refused(val failure: Failure) : SignIn
+    }
+
+    fun signIn(gomId: String, password: String, code: String? = null): SignIn {
+        val body = JSONObject().put("gomId", gomId).put("password", password)
+        if (code != null) body.put("code", code)
+        val answer = http.send("POST", "/api/session", body.toString())
+        if (!answer.ok) return if (answer.error == "code_required") SignIn.CodeWanted else SignIn.Refused(Failure.of(answer))
+        // The backup code was used: the one that replaces it is kept before anything else can end the app (ACC-40).
+        val signedIn = runCatching { JSONObject(answer.body) }.getOrNull()
+        val user = signedIn?.text("id")
+        val next = signedIn?.text("backupCode")
+        if (user != null && next != null) codes.keep(user, next)
+        return SignIn.Done
+    }
+
+    /** Null when signed out; otherwise why not, with nothing changed. */
+    fun signOut(): Failure? = when (signOutResult()) {
+        SignOut.Result.DONE -> null
+        SignOut.Result.NO_CONNECTION -> Failure("network")
+        SignOut.Result.SERVER -> Failure("server")
+        SignOut.Result.OTHER -> Failure("unknown")
+    }
+
+    fun signOutResult(): SignOut.Result = SignOut(http, cookies, web).run()
+
+    fun backupCode(user: String): String? = codes.of(user)
+
+    fun backupCodeSaved() = codes.saved()
+}

@@ -3,8 +3,8 @@ package io.github.quaint666.gom.core
 import org.json.JSONException
 import org.json.JSONObject
 
-/** What the server answered. [status] is 0 when it was not reached. */
-class Answer(val status: Int, val body: String) {
+/** What the server answered. [status] is 0 when it was not reached; [retryAfter] is the wait it asks for, in seconds. */
+class Answer(val status: Int, val body: String, val retryAfter: Int? = null) {
     val ok: Boolean get() = status in 200..299
 
     private val json: JSONObject? by lazy { try { JSONObject(body) } catch (_: JSONException) { null } }

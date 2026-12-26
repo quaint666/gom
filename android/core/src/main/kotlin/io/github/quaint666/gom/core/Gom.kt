@@ -1,0 +1,19 @@
+package io.github.quaint666.gom.core
+
+import android.content.Context
+import android.os.Build
+
+/** One Gom server as this phone holds it: the requests, what is kept and the account. One for the whole app. */
+class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Account) {
+    val client = ClientAddress(http, kept)
+
+    companion object {
+        fun on(context: Context, origin: String, release: String): Gom {
+            val cookies = phoneCookieStore(context)
+            val kept = Kept(context.noBackupFilesDir)
+            val http = GomHttp(origin, release, Build.VERSION.RELEASE, cookies)
+            val codes = phoneBackupCodes(context)
+            return Gom(origin.removeSuffix("/"), http, kept, Account(http, cookies, kept, AndroidWebViewData(context), codes))
+        }
+    }
+}

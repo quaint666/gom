@@ -42,6 +42,7 @@ public class BackupCodeTests(AppFixture app) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    [Trait("Requirement", "ACC-40")]
     public async Task It_signs_in_however_it_is_typed_and_a_new_one_is_shown()
     {
         var (gomId, _, _, backup) = await WithTwoStep();
