@@ -328,7 +328,7 @@ take it is each device's to check. Two at once: the server takes one.
 - **Welcomes** are deleted `Encryption__WelcomeDays` (83) after their step, hourly. A device that missed one joins by itself from the
   group information.
 
-**Sealed files (server built 2026-12-26; the page seals pictures).** An upload says `sealed=true` and its kind, and is streamed to disk:
+**Sealed files (2026-12-26).** An upload says `sealed=true` and its kind, and is streamed to disk:
 no name, type, shape or length is kept, and the size may be the kind's limit plus one 16-byte tag for each 64 KiB begun. A sealed
 picture or video takes one sealed small version, stored unread. A sealed message names its sealed uploads, and its sealed words may be
 1,200 bytes longer for each file a message may carry, for the list of their keys, names and shapes. The media list carries the messages
@@ -358,13 +358,21 @@ key made from the content key that the message's own key does not give, so a rep
 (100 files, 256 MiB each) rather than the server's sending limits, which may be lowered later). A
 message still waiting to be sent keeps its file keys in the browser's outbox, and goes only sealed. Both clients make the same
 bytes: `tests/vectors/encrypted-files.json`.
-**Pictures (2026-12-26).** In an encrypted chat the plus button offers pictures. The device makes one ready as the server does a
+**Pictures (2026-12-26).** The device makes one ready as the server does a
 readable one: a still picture is drawn again on a canvas (turned upright, scaled, WebP or JPEG), a moving one keeps its frames with
 everything else taken out, as the server takes it out (`Scripts/e2e/pictures.ts`, `strip.ts`, `tests/vectors/moving-pictures.json`).
-What is not a picture by its first bytes is not sent. A received one is fetched sealed, checked, opened, and refused if it is over
+A received one is fetched sealed, checked, opened, and refused if it is over
 60 million pixels, 1,000 frames or 150 million pixels over all frames, then shown from a `blob:` address held in the page's memory only,
 and let go when no message on the page holds it (`Scripts/e2e/files.ts`). The server cannot check any of this.
-**Not built yet:** video, voice and files in an encrypted chat; forwarding a sealed picture; opening a message for its notification
+**Video, voice and files (2026-12-26).** A video is converted as in any chat, then an MP4 is cleaned on the device as the server
+cleans one it can read, with the times it was made and changed zeroed too (`Scripts/e2e/mp4.ts`, `tests/vectors/mp4-location.json`).
+One that cannot be cleaned is not sent: a video that stayed WebM, Matroska or another format, an MP4 the cleaning cannot walk, a
+file that says it is an MP4 video and cannot be read as one, and HEIC, AVIF or TIFF photos. Anything else is a file as it is
+(`media.ts`); its still picture is drawn again small and sealed beside it. Nothing of a received video or file is fetched until it
+is asked for; it is then opened whole, held in memory under a `blob:` address whose type comes from its first bytes alone (MP4,
+a sound of the list, else bytes to save: `sniff.ts`), and played or saved from there (`Scripts/chat/sealedmedia.tsx`). It is let
+go as a picture is, also when the person is no longer in the chat; a new page holds nothing.
+**Not built yet:** forwarding a sealed file; opening a message for its notification
 in the Android app.
 
 ## 8. What changes
@@ -372,8 +380,8 @@ in the Android app.
 - **Server:** tables for account keys, devices, key packages, MLS steps and group information, and wrapped backups; messages gain
   ciphertext, key number, device and signature, with an empty body; link requests are held in memory; answers to new-sign-in notices are kept. Search, previews and push words
   are left to earlier messages only.
-- **Page:** the MLS library, loaded as a separate file, `e2e.js` (the main script is about 193 KB compressed against the build's limit
-  of 194,000 bytes, `build.mjs` **[verified 2026-12-26, local build]**); keys in IndexedDB; drawing and scanning QR codes (`qr`);
+- **Page:** the MLS library, loaded as a separate file, `e2e.js` (the main script is about 194 KB compressed against the build's limit
+  of 195,000 bytes, `build.mjs` **[verified 2026-12-26, local build]**); keys in IndexedDB; drawing and scanning QR codes (`qr`);
   the camera (the content policy and `Permissions-Policy` already allow Gom's own pages); no `'wasm-unsafe-eval'`, since the library
   chosen is not WebAssembly (section 10); `/privacy` says what the server keeps.
 - **Android:** the web view lets Gom's own pages use the camera (the app already has the permission, for calls; **built**, video only,

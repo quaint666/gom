@@ -4,6 +4,7 @@ import { isAppFile } from '../appfiles.js';
 import { onlyEmoji } from '../emoji.js';
 import * as icons from '../view/icons.js';
 import { cannotOpen, isSealed, openingWords, pictureProps, pictureSrc } from './picture.js';
+import { sealedFile, sealedVideo } from './sealedmedia.js';
 import { Avatar } from '../view/ui.js';
 import { Kept } from '../view/kept.js';
 import { linkify } from '../linkify.js';
@@ -165,8 +166,7 @@ export function createMessages(page: Page, chat: MessagesContext) {
    * Only its first moments are fetched before it is played, which also gives a picture to one without a still. One this browser
    * cannot play becomes a download.
    */
-  // A sealed video, sound or file is opened by none of this yet.
-  const videoView = (a: Attachment) => isSealed(a) ? cannotOpen(a) : unplayable.has(a.id)
+  const videoView = (a: Attachment) => isSealed(a) ? page.deps.files === undefined ? cannotOpen(a) : sealedVideo(page.deps.files, a, chat.appFile, (el) => reserve(el, a)) : unplayable.has(a.id)
     ? <a key={a.id} class="filecard" href={`/api/attachments/${a.id}`} download={a.name} data-video-download={a.id}>{icons.film()}
         <span class="fi"><b>{a.name}</b><small>{say.chat.videoCannotPlay}</small></span>{icons.download()}</a>
     : <div key={a.id} class="vid" data-video={a.id}>
@@ -189,7 +189,7 @@ export function createMessages(page: Page, chat: MessagesContext) {
 
   const fileView = (a: Attachment) => {
     if (a.removed) return <div key={a.id} class="filecard removed" data-file-removed={a.id}>{icons.file()}<span class="fi"><b>{say.chat.fileGone}</b><small>{a.name}</small></span></div>;
-    if (isSealed(a)) return cannotOpen(a);
+    if (isSealed(a)) return page.deps.files === undefined ? cannotOpen(a) : sealedFile(page.deps.files, a, chat.appFile);
     if (a.audio === true) return <AudioCard key={a.id} a={a} />;
     const app = isAppFile(a.name);
     const card = (
@@ -330,7 +330,7 @@ export function createMessages(page: Page, chat: MessagesContext) {
       // Which of its pictures move, and which of its videos would not play.
       (m.attachments ?? []).map((a) => a.animated ? String(isMoving(a.id)) : String(unplayable.has(a.id))).join(),
       // And what each sealed picture is shown from, once it has come.
-      (m.attachments ?? []).map((a) => (isSealed(a) && !a.removed ? String(pictureSrc(page.deps.files, a, !(a.animated && isMoving(a.id)))) : '')).join(),
+      (m.attachments ?? []).map((a) => (isSealed(a) && !a.removed ? `${pictureSrc(page.deps.files, a, !(a.animated && isMoving(a.id)))} ${page.deps.files?.opened(a)}` : '')).join(),
     ];
   };
 

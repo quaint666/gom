@@ -1,12 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Api, ChatMessage, HeldAttachment, Conversation, ReportRequest, Sealed } from '../Scripts/api.js';
+import type { Api, Attachment, ChatMessage, HeldAttachment, Conversation, ReportRequest, Sealed } from '../Scripts/api.js';
 import { wrap } from '../Scripts/e2e/page.js';
 import { pictureInfo } from '../Scripts/e2e/pictureinfo.js';
 import type { Noted } from '../Scripts/chat/model.js';
 import { C1, chat, msg, startChat } from './chat-harness.js';
 import { owner, Server, session } from './e2e-harness.js';
 import { flush, ok } from './helpers.js';
+import { openBlob } from '../Scripts/e2e/blob.js';
+import { fromBase64 } from '../Scripts/keys/crypto.js';
 import { png, webp } from './picture-fixtures.js';
+import { vector } from './mp4-fixtures.js';
 
 const UNREADABLE = 'không mở được';
 
@@ -18,8 +21,10 @@ function pages() {
   const reported: ReportRequest[] = [];
   /** The uploads as the server keeps them: bytes it cannot read. */
   const held = new Map<string, Uint8Array<ArrayBuffer>>();
+  const kinds = new Map<string, Attachment['kind']>();
   const uploads = {
-    uploadSealed: vi.fn(async (_c: string, kind: string, sealed: Blob) => {
+    uploadSealed: vi.fn(async (_c: string, kind: Attachment['kind'], sealed: Blob) => {
+      kinds.set(`77777777-7777-4777-8777-${String(held.size).padStart(12, '0')}`, kind);
       const id = `77777777-7777-4777-8777-${String(held.size).padStart(12, '0')}`;
       held.set(id, new Uint8Array(await sealed.arrayBuffer()));
       return ok({ id, kind, name: '', size: sealed.size, width: null, height: null });
@@ -45,7 +50,7 @@ function pages() {
       sendSealed: vi.fn(async (_c: string, clientId: string, sent: Omit<Sealed, 'device'>, replyTo?: string, attachments?: string[]) => {
         const message: ChatMessage = { ...msg(stored.length + 1, 'mom', '', undefined, 'c'), clientId, sender: { id, displayName: id }, sealed: { ...sent, device: device.id, replyTo: replyTo ?? null } };
         // As the server lists a sealed upload: its kind and the bytes it holds, no name and no shape.
-        if (attachments) message.attachments = attachments.map((a) => ({ id: a, kind: 'image', name: '', size: 32, width: null, height: null }));
+        if (attachments) message.attachments = attachments.map((a) => ({ id: a, kind: kinds.get(a) ?? 'image', name: '', size: 32, width: null, height: null }));
         stored.push(message);
         return ok(structuredClone(message));
       }),
@@ -132,10 +137,42 @@ describe('the page of an encrypted chat', () => {
     expect(media.ok && media.data.items[0]).toMatchObject({ body: 'xem', attachment: { name: 'biển.webp', sealed: ref } });
   });
 
-  it('E2E-10: a file that is no picture sends nothing', async () => {
+  it('E2E-77: a file goes up sealed, under no name the server sees, and the other side opens it when asked', async () => {
+    URL.createObjectURL = (blob: Blob) => `blob:${blob.type}:${blob.size}`;
     const p = pages();
     await p.start();
-    expect(await p.a.api.upload('c', new File(['%PDF-1.7 ..............'], 'a.png'), () => undefined)).toMatchObject({ ok: false, error: 'chat_encrypted' });
+    const up = await p.a.api.upload('c', new File(['%PDF-1.7 ..............'], 'sổ.pdf'), () => undefined);
+    if (!up.ok) throw new Error(up.error);
+    expect(p.a.plain.uploadSealed.mock.calls[0]![1]).toBe('file');
+    expect(p.a.plain.upload).not.toHaveBeenCalled();
+    expect(p.a.plain.setPoster).not.toHaveBeenCalled();
+    await p.a.api.sendFiles('c', 'k1', '', [(up.data as HeldAttachment).sealed!]);
+    const read = await p.b.api.history('c');
+    const got = read.ok ? read.data.messages[0]!.attachments![0]! : null;
+    expect(got).toMatchObject({ name: 'sổ.pdf', size: 23 });
+    expect(await p.b.files.open(got!)).toEqual({ url: 'blob:application/octet-stream:23', type: 'application/octet-stream' });
+  });
+
+  it('E2E-10: a video goes up cleaned of where and when, its still picture sealed beside it', async () => {
+    URL.createObjectURL = (blob: Blob) => `blob:${blob.type}:${blob.size}`;
+    const p = pages();
+    await p.start();
+    const clip = vector('a phone video');
+    const up = await p.a.api.upload('c', new File([clip.given], 'clip.mp4', { type: 'video/mp4' }), () => undefined, new Blob([png(4, 4)]));
+    if (!up.ok) throw new Error(up.error);
+    const ref = (up.data as HeldAttachment).sealed!;
+    expect(up.data).toMatchObject({ kind: 'video', width: 720, height: 1280, durationMs: 4200 });
+    const sealed = p.held.get(ref.id)!;
+    expect(await openBlob(sealed, fromBase64(ref.k), fromBase64(ref.sha), ref.n)).toEqual(clip.client);
+    const small = await openBlob(p.held.get(`${ref.id}/thumb`)!, fromBase64(ref.t!.k), fromBase64(ref.t!.sha), ref.t!.n);
+    expect(small).toEqual(webp(400, 1));
+  });
+
+  it('E2E-10: a video its location cannot be taken out of sends nothing', async () => {
+    const p = pages();
+    await p.start();
+    const webm = new File([Uint8Array.of(0x1a, 0x45, 0xdf, 0xa3, 1, 2, 3, 4)], 'clip.webm', { type: 'video/webm' });
+    expect(await p.a.api.upload('c', webm, () => undefined)).toMatchObject({ ok: false, error: 'location_stays' });
     expect(p.a.plain.uploadSealed).not.toHaveBeenCalled();
     expect(p.a.plain.upload).not.toHaveBeenCalled();
   });
@@ -219,21 +256,19 @@ describe('what an encrypted chat offers', () => {
     await flush();
   };
 
-  it('E2E-51: no file, voice message or edit is offered in one', async () => {
+  it('E2E-51: no edit is offered in one', async () => {
     await open(true);
-    for (const control of ['[data-voice]', 'input[name="files"]', 'button[data-edit]']) expect(root.querySelector(control), control).toBeNull();
+    expect(root.querySelector('button[data-edit]')).toBeNull();
     expect(root.querySelector('button[data-recall]')).not.toBeNull();
   });
 
-  it('E2E-77: the plus button opens the chooser for pictures, and no menu of other things', async () => {
+  it('E2E-77: pictures, videos, files and voice messages are offered there as elsewhere', async () => {
     await open(true);
-    const chooser = root.querySelector<HTMLInputElement>('input[name="gallery"]')!;
-    expect(chooser.accept).toBe('image/*');
-    const chosen = vi.spyOn(chooser, 'click');
+    expect(root.querySelector<HTMLInputElement>('input[name="gallery"]')!.accept).toBe('image/*,video/*');
+    for (const control of ['[data-voice]', 'input[name="files"]']) expect(root.querySelector(control), control).not.toBeNull();
     root.querySelector<HTMLButtonElement>('[data-plus]')!.click();
     await flush();
-    expect(chosen).toHaveBeenCalledTimes(1);
-    expect(root.querySelector('.attach-menu')).toBeNull();
+    expect([...root.querySelectorAll('.attach-menu [role="menuitem"]')]).toHaveLength(2);
   });
 
   // no requirement: the control for the test above, that these are there without encryption

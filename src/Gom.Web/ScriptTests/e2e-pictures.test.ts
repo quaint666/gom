@@ -45,7 +45,7 @@ describe('a picture made ready for an encrypted chat', () => {
 
   it('E2E-10: what is not a picture by its first bytes, whatever its name, is not sent', async () => {
     const draw = canvas();
-    expect(await preparePicture(file(new TextEncoder().encode('%PDF-1.7 ...............'), 'a.png'), limits, draw)).toBe('chat_encrypted');
+    expect(await preparePicture(file(new TextEncoder().encode('%PDF-1.7 ...............'), 'a.png'), limits, draw)).toBe('invalid_image');
     expect(draw).not.toHaveBeenCalled();
   });
 

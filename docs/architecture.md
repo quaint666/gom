@@ -228,7 +228,7 @@ What each part is for, and the file that shows it:
   whose they are, never signatures. Every write holds the person's lock and looks at the session again. Ending a session removes its
   device; deleting an account removes all three, except that someone with encrypted messages stored keeps the public halves, retired
   (E2E-19). With it on, what is said in one-to-one chats is encrypted; reactions, groups and the announcement channel are not, and
-  the page sends no files there yet. Section 5.5 follows the keys.
+  what the page sends there it seals first (`encryption.md` §7). Section 5.5 follows the keys.
 - **Calls** (`Chat/Call*.cs`, `Chat/Turn.cs`, `Push/CallPusher.cs`). Section 5.4 follows one. Video: the server decides when a
   call may carry a picture and passes on each camera going on or off (`Chat/CallVideo.cs`); the page films and shows
   (`Scripts/calls/video.ts`), and so does the app (`calls/WebRtcMedia.kt`, `calls/CallScreen.kt`). Screen sharing: a second video

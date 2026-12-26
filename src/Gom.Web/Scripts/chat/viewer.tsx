@@ -2,6 +2,7 @@ import type { ComponentChildren } from 'preact';
 import type { Attachment, MediaItem } from '../api.js';
 import * as icons from '../view/icons.js';
 import { cannotOpen, isSealed, openingWords, pictureProps, pictureSrc } from './picture.js';
+import { sealedVideo } from './sealedmedia.js';
 import { say } from '../say.js';
 import { createZoomer, ZoomControls } from '../zoom.js';
 import { clock, listTime, playLength, type Shown } from './model.js';
@@ -22,6 +23,7 @@ export interface ViewerContext {
   media(conversation: string): { image: { items: MediaItem[]; hasMore: boolean; loaded: boolean } };
   loadMedia(conversation: string, kind: 'image', older?: boolean, to?: string): Promise<void>;
   forward(attachment: Attachment): void;
+  appFile(a: Attachment): void;
   reveal(message: string, conversation: string): void;
   /** A caption's words, with its links. */
   words(body: string): ComponentChildren;
@@ -167,13 +169,16 @@ export function createViewer(page: Page, chat: ViewerContext) {
     if (current === undefined) return null;   // its message was taken back or deleted for you
     const list = chat.media(v.conversation).image;
     const older = v.local === null && list.hasMore && slides.length === list.items.length;
-    const save = isSealed(current.attachment) ? pictureSrc(deps.files, current.attachment, false) : `/api/attachments/${current.attachment.id}`;
+    // A sealed video is saved once it has been opened to play.
+    const save = !isSealed(current.attachment) ? `/api/attachments/${current.attachment.id}`
+      : current.attachment.kind === 'video' ? (deps.files?.opened(current.attachment) || null)?.url ?? null : pictureSrc(deps.files, current.attachment, false);
     // Only the pictures at hand are asked for: a sealed one is opened whole, in memory.
     const full = (s: Slide, k: number) => {
       if (isSealed(s.attachment) && (s.attachment.kind !== 'image' || Math.abs(k - i) > 1)) return s.attachment.kind === 'image' ? null : false;
       return pictureSrc(deps.files, s.attachment, false);
     };
     const still = (s: Slide, k: number) => {
+      if (s.attachment.kind === 'video' && isSealed(s.attachment) && deps.files !== undefined) return sealedVideo(deps.files, s.attachment, chat.appFile, undefined, 'vimg');
       const src = full(s, k);
       if (src === false) return cannotOpen(s.attachment);
       return <><img {...pictureProps(src, s.attachment.name, 'vimg')} loading="lazy" decoding="async"
