@@ -133,7 +133,9 @@ export interface SealedEmoji { keyNumber: number; sealed: string; signature: str
 /** A chat's keys as the server holds them (docs/encryption.md §4); the bytes in base64. */
 export interface ServerChatKeys {
   suite: number | null; number: number; groupInfo: string | null;
-  steps: { number: number; commit: string | null }[];
+  steps: { number: number; commit: string | null; restart?: boolean }[];
+  /** The newest start again of the chat's keys, and the device that made it. */
+  restart?: { number: number; device: string } | null;
   welcome?: { number: number; welcome: string | null } | null;
   people: { id: string; accountKey: string | null; retiredKeys: { publicKey: string }[]; devices: { id: string; publicKey: string; certificate: string; live: boolean; keyPackage?: string | null; wanted?: boolean }[] }[];
   /** A group's: the first key number this member is given steps from, and whether a step is needed before anything is sealed. */
@@ -260,7 +262,7 @@ export interface Api {
   openLink(): Promise<Result<{ id: string; seconds: number }>>;
   chatKeys(conversation: string, after: number): Promise<Result<ServerChatKeys>>;
   /** 409 `step_taken`: another device's step got this number first. */
-  chatStep(conversation: string, number: number, step: { suite: number; commit: string | null; groupInfo: string; devices: string[]; welcome?: string; added?: string[]; unusable?: string[]; people?: string[] }): Promise<Result<void>>;
+  chatStep(conversation: string, number: number, step: { suite: number; commit: string | null; groupInfo: string; devices: string[]; welcome?: string; added?: string[]; unusable?: string[]; people?: string[]; restart?: true }): Promise<Result<void>>;
   /** Publishes this device's key package (MLS). */
   setKeyPackage(keyPackage: string): Promise<Result<void>>;
   /** This person's own content keys for a chat, each sealed under their backup key. */

@@ -98,3 +98,20 @@ describe('the safety number on the chat page', () => {
     expect(send).toHaveBeenCalledOnce();
   });
 });
+
+describe('a one-to-one chat’s stuck keys on the chat page', () => {
+  it('E2E-89: what the keeper offers is drawn above the message field, and nothing typed is sent', async () => {
+    const root = document.createElement('div');
+    document.body.replaceChildren(root);
+    const sealedChats = {
+      open: async () => undefined, listen: () => undefined, isSealed: () => false, blocked: () => true, lines: () => new Map(),
+      draw: (into: HTMLElement) => { into.textContent = 'Tạo lại khóa'; },
+    };
+    const send = vi.fn();
+    startChat(root, { path: `/c/${C1}`, chats: [chat(C1, 'Minh')], history: { [C1]: [msg(1, 'minh')] }, encrypted: true, sealedChats, api: { send } });
+    await flush();
+    expect(shown(root, '[data-group-keys="bar"]')).toBe('Tạo lại khóa');
+    await type(root, 'chưa gửi được');
+    expect(send).not.toHaveBeenCalled();
+  });
+});

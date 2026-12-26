@@ -216,7 +216,7 @@ describe('a group’s keys on its members’ devices', () => {
     const made = await mls.create(fake.self, CHAT, () => true, encodeList(list));
     group.lie = { groupInfo: toBase64(await mls.groupInfo(made)), number: 3, welcome: null, steps: [] };
     b.held.states.delete(CHAT);
-    expect(await b.sync()).toEqual({ state: 'refused', changed: [] });
+    expect(await b.sync()).toEqual({ state: 'refused', changed: [], again: 'listed' });
   });
 });
 

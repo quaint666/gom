@@ -1,6 +1,7 @@
 /** A server that keeps a group's key steps and judges them as the real one does, and members' devices with real keys. */
 import { toBase64 } from '../Scripts/keys/crypto.js';
-import { syncGroup, type GroupStep, type ServerGroup } from '../Scripts/e2e/group.js';
+import { syncGroup, type GroupStep, type Note, type ServerGroup } from '../Scripts/e2e/group.js';
+import { restartGroup } from '../Scripts/e2e/restart.js';
 import * as mls from '../Scripts/e2e/mls.js';
 import type { Person } from '../Scripts/e2e/trust.js';
 import { CHAT, device, Server, type Device } from './e2e-harness.js';
@@ -17,7 +18,9 @@ export class Group {
   readonly accounts = new Server();
   members = new Map<string, number>();
   chat: Kept | null = null;
-  steps: (GroupStep & { number: number })[] = [];
+  steps: (GroupStep & { number: number; by: string })[] = [];
+  /** Everyone a step has listed, as the real server marks them. */
+  private listed = new Set<string>();
   /** Set to have the server say every member lacks every key, listed or not and whenever they came in. */
   lacksAll = false;
   /** Devices not used for 30 days. */
@@ -40,6 +43,7 @@ export class Group {
     this.join(id);
   }
   join(id: string): void {
+    this.listed.delete(id);
     this.members.set(id, this.chat?.number ?? 0);
     if (this.chat) this.chat.renew = true;
   }
@@ -75,7 +79,8 @@ export class Group {
   read(after: number, reader: string): ServerGroup {
     const me = this.of(reader).id;
     const joined = this.members.get(me)!;
-    const offered = this.steps.findLast((s) => s.number > joined && s.added?.includes(reader) && s.welcome !== undefined);
+    const restart = this.steps.findLast((s) => s.number > joined && s.restart);
+    const offered = this.steps.findLast((s) => s.number > Math.max(joined, restart?.number ?? 0) && s.added?.includes(reader) && s.welcome !== undefined);
     const chat = this.chat;
     return structuredClone({
       suite: chat?.suite ?? null, number: chat?.number ?? 0, groupInfo: chat?.groupInfo ?? null, from: joined + 1,
@@ -83,6 +88,7 @@ export class Group {
       stale: this.stale || (chat !== null && (chat.renew || chat.devices.some((d) => !this.live(d) || !this.members.has(this.of(d).id))
         || chat.people.some((p) => !this.members.has(p)))),
       steps: this.steps.filter((s) => s.number > Math.max(after, joined)),
+      restart: restart === undefined ? null : { number: restart.number, device: restart.by },
       welcome: offered === undefined ? null : { number: offered.number, welcome: offered.welcome! },
       people: [...this.members.keys()].map((id) => {
         const person = this.accounts.people.get(id)!;
@@ -100,8 +106,12 @@ export class Group {
     const chat = this.chat;
     const refuse = (why: string) => { throw new Error(`server: ${why}`); };
     if (!step.devices.includes(sender)) refuse('its maker is left out');
-    if (chat !== null && !chat.people.includes(me)) refuse('not listed');
-    if (chat === null || chat.devices.includes(sender)) {
+    if (step.restart) {
+      const listed = [...this.members.keys()].filter((p) => this.listed.has(p) || chat!.people.includes(p));
+      const may = listed.length > 0 ? listed : [...this.members.keys()];
+      if (step.devices.length !== 1 || !may.includes(me) || !step.people.includes(me) || step.people.some((p) => !may.includes(p))) refuse('not to restart');
+    } else if (chat !== null && !chat.people.includes(me)) refuse('not listed');
+    else if (chat === null || chat.devices.includes(sender)) {
       if (!step.people.includes(me) || step.people.some((p) => !this.members.has(p)) || step.devices.some((d) => !step.people.includes(this.of(d).id)))
         refuse('people or devices');
     } else if (step.people.length !== chat.people.length || step.people.some((p) => !chat.people.includes(p))
@@ -111,7 +121,8 @@ export class Group {
     for (const person of this.accounts.people.values())
       for (const d of person.devices) if (step.unusable?.includes(d.id)) delete d.keyPackage;
     this.chat = { suite: step.suite, number, groupInfo: step.groupInfo, devices: step.devices, people: step.people, renew: false };
-    this.steps.push({ ...step, number });
+    this.steps.push({ ...step, number, by: sender });
+    for (const p of step.people) this.listed.add(p);
     return true;
   }
 
@@ -120,10 +131,12 @@ export class Group {
     const d: Device = device(this.accounts, person);
     const mine = await mls.newPackage(d.self);
     this.accounts.people.get(person.id)!.devices.find((x) => x.id === d.self.deviceId)!.keyPackage = toBase64(mine.published);
-    const sync = () => syncGroup({
-      server: { read: async (_chat, after) => this.read(after, d.self.deviceId), step: async (_chat, number, step) => this.step(number, step, d.self.deviceId) },
-      store: d.deps.store, self: d.self, mine,
-    }, CHAT);
-    return { ...d, id: d.self.deviceId, mine, sync };
+    const notes: Note[] = [];
+    const deps = {
+      server: { read: async (_chat: string, after: number) => this.read(after, d.self.deviceId), step: async (_chat: string, number: number, step: GroupStep) => this.step(number, step, d.self.deviceId) },
+      store: d.deps.store, self: d.self, mine, note: async (note: Note) => { notes.push(note); },
+    };
+    const sync = () => syncGroup(deps, CHAT);
+    return { ...d, id: d.self.deviceId, mine, notes, sync, restart: () => restartGroup(deps, CHAT), server: deps.server };
   }
 }

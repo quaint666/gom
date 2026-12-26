@@ -618,3 +618,4 @@ One line each: the decision, then the reason.
 - 2026-12-26: a group gets its keys at the first send from a device with its person's keys, not by being opened; the server's refusal of readable things starts there.
 - 2026-12-26: a key handed to a device is kept only once it opens something of its number, in one-to-one chats as in groups; keys handed by someone who has left are not taken, since other members hand the same numbers.
 - 2026-12-26: the push of a group's encrypted message carries the words to stand before the opened ones ("An: ", and that you are named), so a browser notification still says who wrote and claims a mention only when the words hold it.
+- 2026-12-26: a device that cannot follow a chat's keys joins again by what it last held and offers "Tạo lại khóa" only where that fails; keys handed for a number that differ are carried into a replacement only if one opens a message of that number.

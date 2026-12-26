@@ -5,20 +5,20 @@
  */
 import type { ClientState } from 'ts-mls';
 import { fromBase64, toBase64, type Bytes } from '../keys/crypto.js';
-import { adding, addable, fromWelcome, keepState, meet, oneAtATime, stepOf, Unanswered, type ChatStore, type NewStep, type Old, type ServerChat } from './chat.js';
+import { adding, addable, fromWelcome, keepState, meet, oneAtATime, restartSince, stepOf, Unanswered, type ChatStore, type NewStep, type Old, type ServerChat } from './chat.js';
 import { encodeList, type MemberList } from './list.js';
 import * as mls from './mls.js';
-import { group, listOf, type Known, type Rules } from './rules.js';
+import { group, inPlaceOf, listOf, type Known, type Rules } from './rules.js';
+import { restartable, type Again } from './restart.js';
 import { current, vouchedBy, type Leaf, type Person, type PublicDevice } from './trust.js';
 
 /** A member of a group as the server describes them: `wanted` marks the devices its keys should hold. */
 export type GroupPerson = Omit<Person, 'lacks' | 'devices'> & { devices: (PublicDevice & { wanted: boolean })[] };
-export interface ServerGroup extends Omit<ServerChat, 'people' | 'steps'> {
+export interface ServerGroup extends Omit<ServerChat, 'people'> {
   /** The first key number this member is given steps from: more than 1 for one who came in later. */
   from: number;
   /** A step is needed before anything is sealed. */
   stale: boolean;
-  steps: { number: number; commit: string | null; restart?: boolean }[];
   people: GroupPerson[];
 }
 export interface GroupStep extends NewStep { people: string[] }
@@ -39,20 +39,23 @@ export interface GroupDeps {
   /** A change to who the keys are for that this device made or checked (E2E-90, E2E-81). */
   note?(note: Note): Promise<void>;
 }
-/** From key `number` on: `by` added these to the group's keys, or, with `first`, made the first keys for them. */
-export interface Note { number: number; by: string; added: string[]; first?: true }
-const newlyListed = (before: MemberList, after: MemberList) => [...after.people.keys()].filter((id) => !before.people.has(id));
+/**
+ * From key number `number` on: `by` added these to the group's keys, or, with `first`, made the first keys for them, or, with
+ * `left`, started the keys again, leaving these members out.
+ */
+export interface Note { number: number; by: string; added: string[]; first?: true; left?: string[] }
+export const newlyListed = (before: MemberList, after: MemberList) => [...after.people.keys()].filter((id) => !before.people.has(id));
 
 /**
  * As a one-to-one chat's `Sync`, and `waiting`: this device may not come in yet, because its person is not listed with the key it
  * holds (`unlisted`) or has as many devices in the keys as one person may (`devices`). `madeFor`: this device made the group's
- * first keys, for these people.
+ * first keys, for these people. `again`: the keys may be started again from here (E2E-89).
  */
 export type GroupSync =
   | { state: 'ready'; number: number; key: Bytes; changed: string[]; list: MemberList; madeFor?: string[] }
   | { state: 'blocked'; people: string[] }
-  | { state: 'waiting'; why: 'unlisted' | 'devices' }
-  | { state: 'refused'; changed: string[] };
+  | { state: 'waiting'; why: 'unlisted' | 'devices'; again?: Again }
+  | { state: 'refused'; changed: string[]; again?: Again };
 
 /** The most devices one step adds. */
 export const MAX_ADDS = 25;
@@ -61,7 +64,14 @@ const TRIES = 4;
 /** Whether a device may be in the group is judged on the whole of what a step or group brings, by the rules. */
 const any = () => true;
 
-export const syncGroup = (deps: GroupDeps, chat: string): Promise<GroupSync> => oneAtATime(chat, () => sync(deps, chat));
+export const syncGroup = (deps: GroupDeps, chat: string): Promise<GroupSync> => oneAtATime(chat, async () => {
+  const result = await sync(deps, chat);
+  const stuck = result.state === 'refused' || (result.state === 'waiting' && result.why === 'unlisted');
+  if (!stuck) return result;
+  const again = await restartable(deps, chat);
+  // One who only waits is offered a new start where nobody listed is left to let them in.
+  return again === undefined || (result.state === 'waiting' && again.how !== 'trusting') ? result : { ...result, again: again.how };
+});
 
 async function sync({ server, store, self, mine, old, letIn, note }: GroupDeps, chat: string): Promise<GroupSync> {
   const changed: string[] = [];
@@ -79,6 +89,8 @@ async function sync({ server, store, self, mine, old, letIn, note }: GroupDeps, 
     const held = saved === null ? null : mls.loadState(saved);
     /** The number this device last held: nothing it joins may be from before it. */
     const floor = held === null ? 0 : mls.keyNumber(held);
+    /** The last state kept, by which keys offered in its place are judged. */
+    let last = held;
     const now = await server.read(chat, floor);
     const met = await meet(store, self, now.people);
     if (met === null) return { state: 'refused', changed };
@@ -110,26 +122,43 @@ async function sync({ server, store, self, mine, old, letIn, note }: GroupDeps, 
       if (now.suite !== null && now.suite !== mls.SUITE) return { state: 'refused', changed };
       // Left and came in again: what it held is of no use to follow, only to know how far it had got.
       let state = held !== null && floor >= now.from - 1 ? held : null;
+      // A step this device cannot take, or a new start of the keys: it comes in again (E2E-89).
+      let lost = false;
       if (state !== null && mls.active(state)) {
         for (const { commit, restart } of now.steps) {
-          // A new start of the keys is not taken yet.
-          if (restart === true || commit === null) return { state: 'refused', changed };
+          if (restart === true || commit === null) { lost = true; break; }
           const before = listOf(state.groupContext.extensions);
           let by: string | undefined;
-          state = await mls.apply(state, fromBase64(commit), any, { offered: rules.offered, step: (change) => { rules.step(change); by = change.committer?.userId; } });
+          try {
+            state = await mls.apply(state, fromBase64(commit), any, { offered: rules.offered, step: (change) => { rules.step(change); by = change.committer?.userId; } });
+          } catch { lost = true; break; }
           if (!mls.active(state)) break;
           await keep(state);
+          last = state;
           const added = newlyListed(before, listOf(state.groupContext.extensions));
           if (by !== undefined && added.length > 0) await note?.({ number: mls.keyNumber(state), by, added });
         }
       }
 
-      if (state === null || !mls.active(state)) {
+      if (lost || state === null || !mls.active(state)) {
+        // What was held before this person left is nothing to compare with.
+        const mineStill = last !== null && floor >= now.from - 1 ? last : null;
+        const reached = last === null ? 0 : mls.keyNumber(last);
+        const restart = restartSince(now, reached);
+        const judged = mineStill === null ? rules
+          : inPlaceOf(rules, { extensions: mineStill.groupContext.extensions, number: reached }, restart, true);
+        /** A new start come into is said, with who it left out. */
+        const came = async (next: ClientState) => {
+          if (restart === undefined || mineStill === null) return;
+          const list = listOf(next.groupContext.extensions);
+          const left = [...listOf(mineStill.groupContext.extensions).people.keys()].filter((id) => !list.people.has(id) && member(id) !== undefined);
+          await note?.({ number: restart.number, by: restart.by ?? '', added: [], left });
+        };
         const offered = now.welcome;
         if (mine !== undefined && offered?.welcome != null && offered.number > notMine) {
-          const joined = await fromWelcome(chat, offered.welcome, mine, any, floor, rules);
+          const joined = await fromWelcome(chat, offered.welcome, mine, any, reached, judged);
           if (joined === null) notMine = offered.number;
-          else { await keep(joined); attempt--; }
+          else { await keep(joined); await came(joined); attempt--; }
           continue;
         }
         // Joining or making a group is a step of this device's own, and nothing is sealed to a key that waits.
@@ -150,10 +179,10 @@ async function sync({ server, store, self, mine, old, letIn, note }: GroupDeps, 
         const list = listOf(mls.infoExtensions(chat, info));
         if (!listsMe(list)) return { state: 'waiting', why: 'unlisted' };
         if (member(self.userId)?.devices.find((d) => d.id === self.deviceId)?.wanted === false) return { state: 'waiting', why: 'devices' };
-        const joined = await mls.join(self, chat, info, any, rules);
-        if (mls.keyNumber(joined.state) <= floor) return { state: 'refused', changed };
+        const joined = await mls.join(self, chat, info, any, judged);
+        if (mls.keyNumber(joined.state) <= reached) return { state: 'refused', changed };
         // To the server, a device already in the keys steps as a member, who lists nobody that has gone.
-        await publish(joined.state, joined.commit, [...list.people.keys()].filter((id) => !joined.resync || member(id) !== undefined));
+        if (await publish(joined.state, joined.commit, [...list.people.keys()].filter((id) => !joined.resync || member(id) !== undefined))) await came(joined.state);
         continue;
       }
       // Behind still (more steps than one answer holds); with none that moved it on, the server's number is not to be followed.

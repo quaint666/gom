@@ -1,7 +1,13 @@
 /** A group's keys as the page meets them: the wrapped `Api` and what groups.ts draws, over a server that judges steps. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { msg } from './chat-harness.js';
-import { CHAT } from './e2e-harness.js';
+import type { Api } from '../Scripts/api.js';
+import { createGroups } from '../Scripts/e2e/groups.js';
+import { createSession } from '../Scripts/e2e/session.js';
+import { toBase64 } from '../Scripts/keys/crypto.js';
+import { say } from '../Scripts/say.js';
+import { chat, msg } from './chat-harness.js';
+import { box, CHAT, owner, Server, session, sessionApi } from './e2e-harness.js';
+import { ok } from './helpers.js';
 import { DAY, NOW, pageDefaults, two, world } from './e2e-group-page-harness.js';
 import { ALICE, BOB, CAROL } from './e2e-group-harness.js';
 
@@ -89,7 +95,7 @@ describe('a group’s keys on the page', () => {
     expect(sixth.bar.textContent).toBe('Bạn đã dùng 5 thiết bị, nên thiết bị này chưa đọc được tin mới của nhóm. Hãy đăng xuất một thiết bị trong Cài đặt.');
   });
 
-  // no requirement: joining again and starting the keys over (E2E-89) are not built; this is only the words a stuck group shows
+  // no requirement: a group a device can neither follow nor read the list of offers no new start, only the words
   it('a group whose keys this device cannot follow says so, and takes nothing typed', async () => {
     const { group, a, b } = await two();
     group.lie = { number: 0, groupInfo: null, steps: [], welcome: null };
@@ -98,6 +104,75 @@ describe('a group’s keys on the page', () => {
     expect(b.bar.textContent).toBe('Khóa của nhóm bị kẹt, nên chưa gửi được.');
     expect(b.groups.chats.blocked(CHAT)).toBe(true);
     expect(a.groups.chats.blocked(CHAT)).toBe(false);
+  });
+
+  /** An makes a step the server takes and nothing can follow or join by. */
+  async function spoiled(w: Awaited<ReturnType<typeof two>>) {
+    w.group.stale = true;
+    await w.a.open();
+    w.group.stale = false;
+    const junk = toBase64(new Uint8Array(40));
+    w.group.steps.at(-1)!.commit = junk;
+    w.group.chat!.groupInfo = junk;
+  }
+
+  it('E2E-89: a stuck group offers to start the keys again; one tap does it, a second adds nothing, and both write on', async () => {
+    const w = await two();
+    const { group, a, b } = w;
+    await spoiled(w);
+    await b.open();
+    expect(b.bar.textContent).toBe('Khóa của nhóm bị kẹt, nên chưa gửi được.Tạo lại khóa');
+    const button = b.bar.querySelector<HTMLButtonElement>('[data-restart]')!;
+    button.click();
+    button.click();
+    await vi.waitFor(() => expect(b.bar.textContent).toBe(''));
+    await a.open();
+    expect(group.steps.filter((s) => s.restart)).toHaveLength(1);
+    expect(await a.lines()).toContain('Bình đã tạo lại khóa của nhóm.');
+    await a.say('chào lại');
+    expect((await b.thread()).map((m) => m.body)).toEqual(['chào cả nhà', 'chào lại']);
+  });
+
+  it('E2E-89: with nobody listed left, one who waits is told a new start trusts the server, and may make one', async () => {
+    const { group, page } = await two();
+    const c = await page(CAROL);
+    group.leave(ALICE);
+    group.leave(BOB);
+    await c.open();
+    expect(c.bar.textContent).toContain('Không còn ai trong danh sách ở trong nhóm. Tạo lại khóa sẽ tin danh sách thành viên của máy chủ.');
+    c.tap(c.bar, '[data-restart]');
+    await vi.waitFor(() => expect(c.bar.textContent).toBe(''));
+    expect(group.chat!.people).toEqual([CAROL]);
+  });
+
+  it('E2E-89: a stuck one-to-one chat offers the same, and sends again after it', async () => {
+    const server = new Server();
+    const [alice, bob] = [owner(server, ALICE), owner(server, BOB)];
+    const b = session(server, bob);
+    await b.start();
+    const api = {
+      conversations: async () => ok([{ ...chat(CHAT, 'Bình'), kind: 'direct' as const }]),
+      chatKeys: async (_c: string, after: number) => ok(await server.read(CHAT, after)),
+    };
+    const groups = createGroups({ api: api as unknown as Api, box: box(), userId: ALICE, deviceId: 'a', words: { safety: say.safety, keyChanged: say.chat.keyChanged } });
+    const a = session(server, alice);
+    const page = createSession({ api: sessionApi(server, alice.backup, { device: a.id, person: ALICE }), identity: a.identity, userId: ALICE, box: a.kept, groups: groups.port });
+    groups.use(page);
+    const bar = document.createElement('div');
+    groups.chats.listen(() => groups.chats.draw(bar, CHAT, 'bar'));
+    await page.sync(CHAT);
+    await b.sync(CHAT);
+    const junk = toBase64(new Uint8Array(40));
+    server.steps.push({ ...server.steps.at(-1)!, number: server.steps.length + 1, commit: junk });
+    server.groupInfo = junk;
+
+    expect(await page.seal(CHAT, 'x', { text: 'chưa được' })).toEqual({ ok: false, why: 'refused' });
+    expect(bar.textContent).toBe('Khóa của cuộc trò chuyện bị kẹt, nên chưa gửi được.Tạo lại khóa');
+    expect(groups.chats.blocked(CHAT)).toBe(true);
+    bar.querySelector<HTMLButtonElement>('[data-restart]')!.click();
+    await vi.waitFor(() => expect(bar.textContent).toBe(''));
+    expect((await page.seal(CHAT, 'y', { text: 'được rồi' })).ok).toBe(true);
+    expect(groups.chats.blocked(CHAT)).toBe(false);
   });
 
   it('E2E-83: a step made elsewhere, or the line coming back, brings the open group up to date', async () => {

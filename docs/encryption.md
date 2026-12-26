@@ -71,8 +71,8 @@ chat's group has nothing in its context, and a step or group that puts something
 **Never backwards.** The libraries cannot tell an old welcome or old group information from a new one, so a device joins only at a
 key number past the last it held (E2E-102).
 
-**Joining again.** A device that is in the tree already, as when its welcome has been deleted, adds itself in its old place (an
-external commit with resync).
+**Joining again.** A device that is in the tree already, as when its welcome has been deleted or it cannot apply a step, adds itself
+in its old place (an external commit with resync). In a one-to-one chat too it may take out no device of the other person.
 
 **Who is in it (2026-12-25).** A device takes the server's list only when it is two people, itself and the one first seen for that
 chat; otherwise nothing is added, pinned, handed or sealed. Who was first seen travels with that person's sealed pin, so the
@@ -349,9 +349,17 @@ writes there as before until then.
 - **Search** in a group with keys reads and opens the history on the device, as in a one-to-one chat.
 - **Notifications** of a group say before the opened words who wrote, and that this person is named where the words hold it; the
   push carries those leading words (`sealed.plain`, `sealed.lead`), since the server knows the language and the sender.
-- Not built: joining again when a device cannot follow, and taking a new start (a restart is refused).
+- **Joining again and starting again** (E2E-89; `chat.ts`, `group.ts`, `restart.ts`). A device that cannot apply a step, or meets
+  a new start, drops nothing yet: it comes in by the welcome or the group information, judged by what it last held (`inPlaceOf`
+  in `rules.ts`): the numbers carry on, and in a group nobody listed before reads more, and nobody is new up to the start. Where
+  that fails the chat says its keys are stuck and offers "Tạo lại khóa". A group's list for the new start is the one the device
+  last held, or, for one that held none, what the group information says where it can be read; with nobody of that list left, any
+  member, from the server's members, and is told so. A one-to-one chat's new group carries a list naming nobody, only the number
+  it counts on from (E2E-101). A device that held no keys takes a new start as it takes any first group. Not covered: a new
+  device whose group information cannot be read offers no new start in a group; and a device that was away while someone was let in
+  and the keys then started again refuses that start, if it could not follow the steps up to it.
 
-**Starting the keys again (server, 2026-12-26; no client does yet).** One bad step (junk from a member's device) would otherwise
+**Starting the keys again (2026-12-26; the server and the web page, not yet the app).** One bad step (junk from a member's device) would otherwise
 stop a chat for good: nobody can follow it, and the server cannot tell. A step with `restart: true` is a new MLS group of the
 restarting device alone: the next number, no commit, no welcome, `devices` that one device; numbers carry on, so earlier messages
 stay readable. In a one-to-one chat either friend may send it. In a group, a current member whom the newest step lists, or whom a

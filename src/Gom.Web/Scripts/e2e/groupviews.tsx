@@ -17,7 +17,7 @@ export interface Words {
 }
 export interface Acts {
   words: Words; most: number;
-  letIn(id: string): void; verify(id: string, number: string | null): void; approve(id: string, number: string): void;
+  letIn(id: string): void; restart(): void; verify(id: string, number: string | null): void; approve(id: string, number: string): void;
 }
 
 /** The twelve groups of digits, to be laid out in rows of four (the page's `.safety-number`). */
@@ -26,7 +26,7 @@ const digits = (number: string) => number.split(' ').map((group, i) => <Fragment
 const standing = (view: GroupView, most: number): string | null => {
   const words = groupWords();
   return view.standing === 'unlisted' ? words.youAreWaiting : view.standing === 'devices' ? words.tooManyDevices(most)
-    : view.standing === 'stuck' ? words.keysStuck : null;
+    : view.standing === 'stuck' ? (view.direct ? words.chatKeysStuck : words.keysStuck) : null;
 };
 
 /** A changed key of a verified person: its number, and, for one who is not a friend, the way to take it (E2E-59). */
@@ -45,6 +45,11 @@ export function drawBar(into: Element, view: GroupView | undefined, acts: Acts):
   render(view === undefined ? null : (
     <>
       {why === null ? null : <p class="closed-note" role="status" data-group-standing={view.standing}>{why}</p>}
+      {view.again === undefined ? null : (
+        <div class="safety-waiting" data-group-again={view.again}>
+          {view.again === 'trusting' ? <p>{words.restartTrusts}</p> : null}
+          <button class="btn small" type="button" data-restart="" onClick={() => acts.restart()}>{words.restartKeys}</button>
+        </div>)}
       {view.standing === 'blocked' ? view.people.filter((p) => p.waiting !== null).map((p) => waiting(p, acts)) : null}
       {view.waiting.map((p) => (
         <div class="safety-waiting" role="status" data-group-waiting={p.id} key={p.id}>
