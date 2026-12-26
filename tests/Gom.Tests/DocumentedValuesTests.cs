@@ -86,7 +86,7 @@ public partial class DocumentedValuesTests
         Says(architecture, $"at most {ConnectionSettings.DefaultMaxPoolSize} connections");
         Says(architecture, $"{new AuthOptions().SessionDays} days after its last use");
         Says(architecture, $"messages every {Disappearing.Every.TotalSeconds} seconds");
-        Says(architecture, $"share nobody used is deleted after {Constant(@"KEEP_MS = (\d+) \* 60", "android", "app", "src", "main", "kotlin", "io", "github", "quaint666", "gom", "Shares.kt")} minutes");
+        Says(architecture, $"share nobody used is deleted after {Constant(@"KEEP_MS = (\d+) \* 60", "android", "shares", "src", "main", "kotlin", "io", "github", "quaint666", "gom", "Shares.kt")} minutes");
 
         // The waits before trying again, one list each in the service worker's page, the Linux app and the Android app.
         var worker = Constant(@"STEPS = \[([\d, ]+)\]", "src", "Gom.Web", "wwwroot", "offline.js");
