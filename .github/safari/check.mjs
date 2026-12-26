@@ -131,23 +131,24 @@ async function wd(method, path, body) {
 const at = (method, path, body) => wd(method, `/session/${session}${path}`, body);
 
 async function open() {
-  if (!process.env.WEBDRIVER_URL) {
-    driver = spawn('safaridriver', ['-p', '4444'], { stdio: 'inherit' });
-    await until('safaridriver listens', async () => (await wd('GET', '/status')) !== undefined);
-  }
   const caps = process.env.WEBDRIVER_CAPS ? JSON.parse(process.env.WEBDRIVER_CAPS)
     : target === 'ios' ? { browserName: 'safari', platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceUDID': process.env.SIMULATOR_UDID }
     : { browserName: 'safari' };
-  // The first session on a simulator that has just booted often fails.
+  // The first session on a simulator that has just booted often fails, and can take safaridriver with it: each try has its own.
   for (let attempt = 1; ; attempt++) {
     try {
+      if (!process.env.WEBDRIVER_URL) {
+        driver?.kill();
+        driver = spawn('safaridriver', ['-p', '4444'], { stdio: 'inherit' });
+        await until('safaridriver listens', async () => (await wd('GET', '/status')) !== undefined);
+      }
       const made = await wd('POST', '/session', { capabilities: { alwaysMatch: caps } });
       session = made.sessionId;
       return `${made.capabilities.browserName} ${made.capabilities.browserVersion} on ${made.capabilities.platformName} ${made.capabilities['safari:platformVersion'] ?? ''}`.trim();
     } catch (error) {
-      if (attempt === 3) throw error;
+      if (attempt === 4) throw error;
       console.log(`no session yet (${error.message}); trying again`);
-      await sleep(15_000);
+      await sleep(20_000);
     }
   }
 }
@@ -182,6 +183,9 @@ async function step(name, needs, body) {
   console.log(`== ${name}`);
   try {
     await body();
+    console.log(await run(`const box = (css) => { const e = document.querySelector(css); if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height), getComputedStyle(e).opacity]; };
+      return JSON.stringify({ window: [innerWidth, innerHeight, scrollX, scrollY], visible: document.visibilityState, app: box('#app'), first: box('#app > *'),
+        animations: document.getAnimations().map((a) => [a.animationName ?? a.transitionProperty ?? '', a.playState, a.currentTime]).slice(0, 8) });`));
     await shot(file);
     results.push({ name, result: 'passed', note: '' });
   } catch (error) {
@@ -212,18 +216,23 @@ async function write(text) {
 }
 /** A picture made in the page and given to the gallery field as a chosen file would be: the system's picker cannot be driven. */
 async function sendPicture(colour) {
-  await run(`const [colour] = arguments;
+  const made = await run(`const [colour] = arguments;
     const canvas = Object.assign(document.createElement('canvas'), { width: 640, height: 480 });
     const draw = canvas.getContext('2d');
     draw.fillStyle = colour; draw.fillRect(0, 0, 640, 480);
     draw.fillStyle = 'white'; draw.fillRect(160, 120, 320, 240);
-    return new Promise((done) => canvas.toBlob(done, 'image/jpeg', 0.9)).then((blob) => {
+    return new Promise((done) => canvas.toBlob(done, 'image/jpeg', 0.9)).then((asked) => {
+      // Not the toBlob answer: a script run by a driver gets nothing from it in Safari.
+      const bytes = Uint8Array.from(atob(canvas.toDataURL('image/jpeg', 0.9).split(',')[1]), (c) => c.charCodeAt(0));
+      const blob = new Blob([bytes], { type: 'image/jpeg' });
       const files = new DataTransfer();
       files.items.add(new File([blob], 'safari-check.jpg', { type: 'image/jpeg' }));
       const input = document.querySelector('input[name="gallery"]');
       input.files = files.files;
       input.dispatchEvent(new Event('change', { bubbles: true }));
+      return { toBlob: asked === null ? null : asked.size, sent: blob.size };
     });`, colour);
+  console.log(`picture made: ${JSON.stringify(made)}`);
   await seen('[data-tray-item].done');
   await click('form.composer button[type="submit"]');
 }

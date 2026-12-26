@@ -57,6 +57,10 @@ jobs:
             | jq -er --arg runtime "iOS-${sdk//./-}" '[.devices | to_entries[] | select(.key | endswith($runtime)) | .value[] | select(.name | startswith("iPhone"))][0].udid')
           xcrun simctl bootstatus "$udid" -b
           xcrun simctl keychain "$udid" add-root-cert "$SAFARI_WORK/ca.pem"
+          # safaridriver gives up if it has to start the Simulator app and Safari itself.
+          open -a Simulator --args -CurrentDeviceUDID "$udid"
+          xcrun simctl launch "$udid" com.apple.mobilesafari
+          sleep 30
           echo "SIMULATOR_UDID=$udid" >> "$GITHUB_ENV"
       - name: Check in Safari
         run: node .github/safari/check.mjs ${{ matrix.target }}
