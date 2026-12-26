@@ -187,6 +187,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - MSG-61  [on: server, web, android] A removed message MUST lose its words, sticker, files and pin for everyone, on every device and in the chat list, and MUST leave a line saying it was removed, not that its sender took it back. A notification that showed its words MUST be replaced. Removing it again changes nothing. (H 2026-12-24)
 - MSG-62  [on: android] The app MUST show the chat list it last had at once, also with no connection, and MUST say when it is not connected, once that has lasted 1 second (PLT-17 then applies only when there is nothing kept to show). (H 2026-12-26)
 - MSG-63  [on: android] The list MUST keep its place when the person comes back from a conversation, and a new message MUST move its conversation up without moving what a person further down is reading. (H 2026-12-26)
+- MSG-67  [on: android] Leaving the app, the screen turning or Android ending the app MUST NOT lose the conversation open, what was typed, what a message answers, or the place being read. (H 2026-12-26)
 - MSG-65  [on: android] Messages kept on the phone MUST be shown at once on opening a conversation, then brought up to date; a message taken back, removed or run out, or a conversation the person is no longer in, MUST leave the phone's copy when the app learns of it, and sign-out MUST remove every copy. (H 2026-12-26)
 - MSG-64  [on: android] Pulling the list down MUST fetch it again (PLT-24's circle), in place: what is shown stays until the new list replaces it, and nothing typed is lost. (H 2026-12-26)
 
@@ -204,6 +205,7 @@ What Gom must do, and what it must not. One place, so that every test can be tra
 - DLV-10  [on: server, web, android] A message MUST count as read only when its conversation is open, the window in front and the newest message on screen; the server MUST then tell the reader's other devices so they drop the badge and the notification. A device MUST report what it has received, and others MUST see it as delivered, whatever the read-receipts switch says. (architecture §5.2)
 - DLV-11  [on: server, web, android] Making a group, or adding someone to one, MUST tell each affected person's open pages to reload their list, and nobody else's. (H 2026-12-18)
 - DLV-12  [on: android] The app MUST hold its socket while it is in front and close it after leaving; a call keeps its own. On coming back it MUST reconnect at once and ask for everything after its last number. (H 2026-12-26)
+- DLV-14  [on: android] A message written with no connection MUST go out when the app next has one while it is in front. It MUST NOT be said to be sent before the server answers. (H 2026-12-26)
 - DLV-13  [on: android] With silence for 60 seconds, or the network changing, the app MUST reconnect, after 1, 2, 4 … up to 30 seconds; told its session ended (4401) it MUST go to sign-in; too old (4426) it MUST show the update screen (PLT-38). (H 2026-12-26)
 
 ## SEC — Security and privacy
