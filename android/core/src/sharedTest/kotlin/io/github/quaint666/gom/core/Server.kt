@@ -49,6 +49,11 @@ class Server : AutoCloseable {
         routes.getOrPut(request) { ArrayDeque() }.add(response.build())
     }
 
+    /** Answers "GET /ws" with a socket, told of to [listener]; after [route] has been used. */
+    fun socket(listener: okhttp3.WebSocketListener) {
+        routes.getOrPut("GET /ws") { ArrayDeque() }.add(MockResponse.Builder().webSocketUpgrade(listener).build())
+    }
+
     /** Forgets what was routed to [request], so that the next [route] of it starts again. */
     fun forget(request: String) {
         routes.remove(request)

@@ -370,6 +370,10 @@ to put its words here. A message taken back, removed or run out keeps only who a
 deleted content is overwritten in the file and no write-ahead log keeps old pages. Sign-out and a session the person ended remove
 everything; another person signing in does too. No screen reads the copies yet.
 
+**The chat list** (`core/chats/`, `screens/ChatListScreen.kt`). `ChatList` holds the rows of `GET /api/conversations` as the server wrote them: first the ones `LocalCopies` kept, then the server's, so the list is on screen with no connection (the screen says there is none). The kept rows carry no words for a chat whose words are hidden or whose messages disappear. A lazy list draws only the rows in view; a chat that moves up does not take along a person reading further down. People's pictures are held in memory only. A conversation opens a stand-in until the chat screen is built.
+
+**Live delivery in the app** (`core/live/`). `Live` holds the socket while the app is in front and closes it on leaving; it replaces it after a minute of silence or on another network, tries again after 1, 2, 4 … 30 seconds, and stops for good on 4401 or 4426. On every connect the list is asked for again, and `CatchUp` asks, one chat at a time, for what the phone's copies of messages have missed; an event that skips a number is not kept but asked for. Events that arrive while the list is being fetched are laid over the answer, so an older answer cannot undo them.
+
 **The shared Kotlin** (`android/shared/`, a Gradle module the released app does not use yet; the core does). A native app has no page to take words, colours
 and lists from, so the build writes them as Kotlin from the pages' own sources: `src/Gom.Web/kotlin/` reads `Styles/00-tokens.css`
 (every colour in light, dark and pure black, and which dark ones the depth slider mixes) and the modules that hold the colour pairs,
