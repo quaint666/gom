@@ -634,3 +634,4 @@ One line each: the decision, then the reason.
 - 2026-12-27 (H): the native app's words for phone notifications, the waiting reply and "Opens in the browser" are approved.
 - 2026-12-27: the native app's HPKE (X25519), for handing earlier keys on, is the MLS library's: Android has its own only from API 33.
 - 2026-12-27: the native app keeps opened words in memory only, and seals what waits to be sent, in every chat, under the chats' keys' Keystore key.
+- 2026-12-27: the MLS library judges keys taken in place of held ones by the member list and last number the app passes (`Before`, `floor`), not by a saved state, so a device can go by them after dropping a state, and the web and the library share the cases (`tests/vectors/group-keys.json`).

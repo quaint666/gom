@@ -54,7 +54,7 @@ fn welcomed_from_web() -> Vec<u8> {
         published: vector("package"),
         secret: vector("packageSecret"),
     };
-    welcomed(chat(), vector("welcome"), package, 0).unwrap()
+    welcomed(chat(), vector("welcome"), package, 0, None).unwrap()
 }
 
 // no requirement: the two clients must sign the same bytes
@@ -82,7 +82,7 @@ fn a_web_step_gives_the_webs_key() {
 // no requirement: interop with the web
 #[test]
 fn a_web_group_is_joined() {
-    let joined = join(me("1", "an-phone", 15, 1), chat(), vector("groupInfo"), 0).unwrap();
+    let joined = join(me("1", "an-phone", 15, 1), chat(), vector("groupInfo"), 0, None).unwrap();
     assert_eq!(members(joined.state).unwrap().len(), 3);
 }
 

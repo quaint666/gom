@@ -359,7 +359,7 @@ writes there as before until then.
   device whose group information cannot be read offers no new start in a group; and a device that was away while someone was let in
   and the keys then started again refuses that start, if it could not follow the steps up to it.
 
-**Starting the keys again (2026-12-26; the server and the web page, not yet the app).** One bad step (junk from a member's device) would otherwise
+**Starting the keys again (2026-12-26; the server and the web page; the app's MLS library judges one, the app does not yet start or take one).** One bad step (junk from a member's device) would otherwise
 stop a chat for good: nobody can follow it, and the server cannot tell. A step with `restart: true` is a new MLS group of the
 restarting device alone: the next number, no commit, no welcome, `devices` that one device; numbers carry on, so earlier messages
 stay readable. In a one-to-one chat either friend may send it. In a group, a current member whom the newest step lists, or whom a

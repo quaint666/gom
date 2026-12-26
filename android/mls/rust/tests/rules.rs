@@ -95,7 +95,7 @@ fn two() -> (Vec<u8>, Vec<u8>) {
     let alone = create(an(), chat(people()), None).unwrap();
     let package = new_package(binh()).unwrap();
     let step = step(an(), alone, chat(people()), vec![], vec![package.published.clone()], None).unwrap();
-    let joined = welcomed(chat(people()), step.welcome.unwrap(), package, 0).unwrap();
+    let joined = welcomed(chat(people()), step.welcome.unwrap(), package, 0, None).unwrap();
     (step.state, joined)
 }
 
@@ -134,7 +134,7 @@ fn both_sides_of_a_step_have_the_same_key() {
 #[test]
 fn a_step_that_brings_an_uncertified_device_is_refused() {
     let (a, _) = two();
-    let commit = join(forged(), chat(fooled()), info(an(), &a), 0).unwrap().commit;
+    let commit = join(forged(), chat(fooled()), info(an(), &a), 0, None).unwrap().commit;
     assert!(refused(apply(a, chat(people()), commit)));
 }
 
@@ -142,8 +142,8 @@ fn a_step_that_brings_an_uncertified_device_is_refused() {
 #[test]
 fn a_group_holding_an_uncertified_device_is_not_joined() {
     let (a, _) = two();
-    let with_it = join(forged(), chat(fooled()), info(an(), &a), 0).unwrap();
-    assert!(refused(join(an_laptop(), chat(people()), info(forged(), &with_it.state), 0)));
+    let with_it = join(forged(), chat(fooled()), info(an(), &a), 0, None).unwrap();
+    assert!(refused(join(an_laptop(), chat(people()), info(forged(), &with_it.state), 0, None)));
 }
 
 // Requirement: E2E-44
@@ -152,7 +152,7 @@ fn a_welcome_to_a_group_holding_an_uncertified_device_is_refused() {
     let theirs = create(forged(), chat(fooled()), None).unwrap();
     let package = new_package(binh()).unwrap();
     let step = step(forged(), theirs, chat(fooled()), vec![], vec![package.published.clone()], None).unwrap();
-    assert!(refused(welcomed(chat(people()), step.welcome.unwrap(), package, 0)));
+    assert!(refused(welcomed(chat(people()), step.welcome.unwrap(), package, 0, None)));
 }
 
 // Requirement: E2E-44
@@ -174,7 +174,7 @@ fn an_uncertified_device_starts_no_group() {
 fn a_device_of_someone_outside_the_chat_is_refused() {
     let (a, _) = two();
     let only_binh = vec![person("2", BINH, &["binh-phone"])];
-    assert!(refused(join(binh(), chat(only_binh), info(an(), &a), 0)));
+    assert!(refused(join(binh(), chat(only_binh), info(an(), &a), 0, None)));
 }
 
 // Requirement: E2E-44
@@ -187,9 +187,9 @@ fn an_earlier_key_counts_only_for_a_device_since_removed_or_replaced() {
     let offered = info(old(), &theirs);
     let mut now = people();
     now[0].earlier_keys = vec![key(AN_BEFORE)];
-    assert!(join(binh(), chat(now.clone()), offered.clone(), 0).is_ok(), "removed since");
+    assert!(join(binh(), chat(now.clone()), offered.clone(), 0, None).is_ok(), "removed since");
     now[0].live_devices.push("an-old".into());
-    assert!(refused(join(binh(), chat(now), offered, 0)), "still live");
+    assert!(refused(join(binh(), chat(now), offered, 0, None)), "still live");
 }
 
 // Requirement: E2E-44
@@ -254,7 +254,7 @@ fn nothing_is_sent_while_a_changed_key_waits() {
     let mut waiting = people();
     waiting[1].waiting_key = Some(key(MALLORY));
     assert!(blocked(create(an(), chat(waiting.clone()), None)));
-    assert!(blocked(join(an_laptop(), chat(waiting.clone()), info(an(), &a), 0)));
+    assert!(blocked(join(an_laptop(), chat(waiting.clone()), info(an(), &a), 0, None)));
     assert!(blocked(step(an(), a.clone(), chat(waiting.clone()), vec![], vec![], None)));
     assert!(blocked(sealing_key(a, chat(waiting))));
 }
@@ -263,10 +263,10 @@ fn nothing_is_sent_while_a_changed_key_waits() {
 #[test]
 fn another_chats_group_is_refused() {
     let alone = create(an(), chat(people()), None).unwrap();
-    assert!(refused(join(an_laptop(), elsewhere(people()), info(an(), &alone), 0)));
+    assert!(refused(join(an_laptop(), elsewhere(people()), info(an(), &alone), 0, None)));
     let package = new_package(binh()).unwrap();
     let step = step(an(), alone, chat(people()), vec![], vec![package.published.clone()], None).unwrap();
-    assert!(refused(welcomed(elsewhere(people()), step.welcome.unwrap(), package, 0)));
+    assert!(refused(welcomed(elsewhere(people()), step.welcome.unwrap(), package, 0, None)));
 }
 
 // Requirement: E2E-44
@@ -324,7 +324,7 @@ fn a_group_under_another_suite_is_refused() {
         .unwrap()
         .tls_serialize_detached()
         .unwrap();
-    assert!(join(an_laptop(), chat(people()), offered, 0).is_err());
+    assert!(join(an_laptop(), chat(people()), offered, 0, None).is_err());
 }
 
 // no requirement: the library's own refusal, which the app relies on
