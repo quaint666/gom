@@ -204,7 +204,10 @@ class ChatList(private val me: String, private val store: ChatStore, private val
             else !mine && message.opt("deleted") != true
         if (toRead) row.put("unread", (row.number("unread") ?: 0) + 1)
         val named = message.opt("mentionsAll") == true || message.optJSONArray("mentions")?.items()?.contains(me) == true
-        if (toRead && named) row.put("mentioned", true)
+        if (toRead && named) {
+            if (row.opt("mentioned") != true) row.put("firstMentionId", message.opt("id"))
+            row.put("mentioned", true)
+        }
         moveUp(row)
     }
 

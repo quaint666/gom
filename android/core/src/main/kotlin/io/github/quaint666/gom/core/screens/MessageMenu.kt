@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import io.github.quaint666.gom.core.Pictures
 import io.github.quaint666.gom.core.thread.ThreadMessage
 import io.github.quaint666.gom.shared.Colours
 
@@ -101,15 +102,20 @@ private fun Emojis(reactions: List<String>, yours: String?, choose: (String) -> 
 
 /** Who chose what on a message; your own row takes yours back (MSG-33). */
 @Composable
-fun Reactors(message: ThreadMessage, me: String, remove: () -> Unit, close: () -> Unit) {
+fun Reactors(message: ThreadMessage, me: String, pictures: Pictures, avatarOf: (String) -> String?, remove: () -> Unit,
+    close: () -> Unit) {
     val words = LocalWords.current
     Sheet(words.chat.react, close) {
         for (reaction in message.reactions) {
             BasicText("${reaction.emoji} ${reaction.users.size}", Modifier.padding(8.dp).semantics { heading() },
                 style = style(LocalLook.current.pair.text, 18))
             for ((id, name) in reaction.users) {
-                if (id == me) Choice("${words.common.you} · ${words.chat.tapToRemove}", remove)
-                else BasicText(name, Modifier.padding(8.dp), style = style(LocalLook.current.pair.text, 16))
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Avatar(name, avatarOf(id), pictures, 32.dp)
+                    if (id == me) Choice("${words.common.you} · ${words.chat.tapToRemove}", remove)
+                    else BasicText(name, Modifier.padding(horizontal = 8.dp), style = style(LocalLook.current.pair.text, 16))
+                }
             }
         }
         Divider()

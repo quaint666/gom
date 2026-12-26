@@ -66,7 +66,9 @@ private fun sends(event: KeyEvent): Boolean = event.keyCode in listOf(KeyEvent.K
 fun Composer(writing: Writing, me: String, upLast: () -> ThreadMessage?, send: (String) -> Unit, attach: Attach? = null,
     recorder: Recorder? = null, smile: Smile? = null,
     /** Nothing goes for now: what is typed stays. */
-    held: Boolean = false) {
+    held: Boolean = false,
+    /** The "@" list, while one is open. */
+    mentioning: Mentioning? = null) {
     val words = LocalWords.current
     val look = LocalLook.current
     val draft = writing.draft
@@ -119,6 +121,7 @@ fun Composer(writing: Writing, me: String, upLast: () -> ThreadMessage?, send: (
                     when {
                         // A word still being composed is left to the keyboard.
                         draft.composition != null -> false
+                        mentioning?.takes(event) == true -> true
                         event.keyCode == KeyEvent.KEYCODE_ESCAPE && (writing.editing != null || writing.reply != null) -> {
                             if (down) writing.cancel()
                             true
