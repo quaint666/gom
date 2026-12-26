@@ -240,8 +240,8 @@ class ChatSync(private val server: KeyServer, private val store: ChatKeyStore, p
         } catch (_: MlsRefused) {
             val good = missing.filter {
                 try {
-                    take(listOf(it))
-                    true
+                    // Only whether it is refused matters here; the step itself is made again below.
+                    take(listOf(it)).let { true }
                 } catch (_: MlsRefused) {
                     false
                 }
