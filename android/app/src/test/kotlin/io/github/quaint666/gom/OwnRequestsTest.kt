@@ -74,7 +74,13 @@ class OwnRequestsTest {
     // Requirement: PLT-37
     @Test
     fun the_call_socket_names_the_apps_release_in_its_address() {
-        server.enqueue(MockResponse.Builder().webSocketUpgrade(object : WebSocketListener() {}).build())
+        // The server answers the close, and the test waits for both ends to be done: MockWebServer cannot shut down around a
+        // socket that was closed on one side only.
+        val closed = CountDownLatch(1)
+        server.enqueue(MockResponse.Builder().webSocketUpgrade(object : WebSocketListener() {
+            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) { webSocket.close(1000, null) }
+            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = closed.countDown()
+        }).build())
         val socket = CallSocket(http, scope, onFrame = {}, onOpen = {})
 
         socket.open()
@@ -83,6 +89,7 @@ class OwnRequestsTest {
         assertEquals("/ws?app=4.0.0", request.url.encodedPath + "?" + request.url.encodedQuery)
         assertEquals("__Host-gom=s1", request.headers["Cookie"])
         socket.close()
+        assertTrue(closed.await(5, TimeUnit.SECONDS))
     }
 
     // Requirement: PLT-37
