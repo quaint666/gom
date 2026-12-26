@@ -20,12 +20,12 @@ class PhoneKeysTest {
 
     private fun keys() = PhoneKeys(dir, seal)
 
-    private fun identity() = Identity("person-one", "d1", "device secret".encodeToByteArray(), "device public".encodeToByteArray(),
+    private fun anIdentity() = Identity("person-one", "d1", "device secret".encodeToByteArray(), "device public".encodeToByteArray(),
         "certificate".encodeToByteArray(), "account secret".encodeToByteArray(), "backup secret".encodeToByteArray())
 
     private fun filled() = keys().apply {
         belongTo("person-one")
-        saveIdentity(identity())
+        saveIdentity(anIdentity())
         saveState("c", "group state".encodeToByteArray())
         keep("c", 1, "content key".encodeToByteArray())
         savePackages(listOf(MadePackage(HeldPackage("published".encodeToByteArray(), "private half".encodeToByteArray()), 7)))
