@@ -24,6 +24,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private const val PROFILE = "profile"
 private const val APPEARANCE = "appearance"
 private const val PRIVACY = "privacy"
 
@@ -35,9 +36,12 @@ internal class SettingsData(val api: SettingsApi) {
     /** The server's release and where its source is, each empty when not said (SET-11). */
     var release by mutableStateOf<String?>(null)
     var source by mutableStateOf<String?>(null)
+    /** The server's limits, as last heard. */
+    var limits by mutableStateOf<Map<String, Any>>(emptyMap())
 
     suspend fun load(gom: Gom, appearance: Appearance) {
         val facts = withContext(Dispatchers.IO) { gom.client.read() }
+        limits = facts?.limits.orEmpty()
         release = facts?.release?.takeIf(String::isNotBlank)
         source = facts?.source?.takeIf(String::isNotBlank)
         withContext(Dispatchers.IO) { api.profile() }?.let {
@@ -77,6 +81,7 @@ fun SettingsScreen(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> U
     kept.SaveableStateProvider(shown ?: "menu") {
         val back = { part = null }
         when (shown) {
+            PROFILE -> ProfilePart(gom, data, back)
             APPEARANCE -> AppearancePart(data, back)
             PRIVACY -> PrivacyPart(data, back)
             else -> SettingsPage(words.common.settings, back = null) {
@@ -99,8 +104,7 @@ private fun Menu(gom: Gom, me: Me, data: SettingsData, signOut: () -> Failure?, 
     val appearance = LocalAppearance.current
     val browse = LocalBrowse.current
     val profile = data.profile
-    Title(profile?.displayName ?: me.displayName)
-    Lead("@${me.gomId}", centred = true)
+    SettingsRow(profile?.displayName ?: me.displayName, "@${me.gomId}") { choose(PROFILE) }
     SettingsRow(words.settings.appearanceAndLanguage, listOf(
         schemeName(words, appearance.shade.scheme), paletteName(words, appearance.palette),
         if (LocalLanguage.current == "en") "English" else "Tiếng Việt",
