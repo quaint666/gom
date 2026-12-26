@@ -135,7 +135,11 @@ export interface ServerChatKeys {
   suite: number | null; number: number; groupInfo: string | null;
   steps: { number: number; commit: string | null }[];
   welcome?: { number: number; welcome: string | null } | null;
-  people: { id: string; accountKey: string | null; retiredKeys: { publicKey: string }[]; devices: { id: string; publicKey: string; certificate: string; live: boolean; keyPackage?: string | null }[] }[];
+  people: { id: string; accountKey: string | null; retiredKeys: { publicKey: string }[]; devices: { id: string; publicKey: string; certificate: string; live: boolean; keyPackage?: string | null; wanted?: boolean }[] }[];
+  /** A group's: the first key number this member is given steps from, and whether a step is needed before anything is sealed. */
+  from?: number; stale?: boolean;
+  /** When the newest step was made. */
+  stepAt?: string | null;
 }
 /**
  * A picture or a file in a message. Fetch it at /api/attachments/{id}; a picture also has a small version at /api/attachments/{id}/thumb.
@@ -251,7 +255,7 @@ export interface Api {
   openLink(): Promise<Result<{ id: string; seconds: number }>>;
   chatKeys(conversation: string, after: number): Promise<Result<ServerChatKeys>>;
   /** 409 `step_taken`: another device's step got this number first. */
-  chatStep(conversation: string, number: number, step: { suite: number; commit: string | null; groupInfo: string; devices: string[]; welcome?: string; added?: string[]; unusable?: string[] }): Promise<Result<void>>;
+  chatStep(conversation: string, number: number, step: { suite: number; commit: string | null; groupInfo: string; devices: string[]; welcome?: string; added?: string[]; unusable?: string[]; people?: string[] }): Promise<Result<void>>;
   /** Publishes this device's key package (MLS). */
   setKeyPackage(keyPackage: string): Promise<Result<void>>;
   /** This person's own content keys for a chat, each sealed under their backup key. */

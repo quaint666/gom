@@ -13,6 +13,8 @@ export interface View { extensions: GroupContextExtension[]; members: Leaf[]; ep
 /** One commit, seen before it is taken. `external`: a device adding itself; `joiner` is then its leaf. */
 export interface Change {
   before: View; after: View; external: boolean; joiner: Leaf | null;
+  /** The member's device that made it; null for a device adding itself. */
+  committer: Leaf | null;
   proposals: number[]; removed: Leaf[];
 }
 export interface Rules {

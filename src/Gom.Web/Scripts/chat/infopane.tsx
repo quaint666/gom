@@ -218,6 +218,7 @@ export function createInfoPane(ctx: InfoPaneContext) {
         <ul class="nav gnav" data-group-rows="">
           {row('members', icons.users(), say.chat.membersHeading, String(members?.length ?? c.memberCount ?? 0), () => { sub$.value = 'members'; })}
           {row('media', icons.image(), say.chat.mediaRow, null, () => { sub$.value = 'media'; })}
+          {ctx.safetyLabel(c) === undefined ? null : row('safety', icons.shield(), say.safety.title, null, () => { sub$.value = 'safety'; })}
           {row('disappear', icons.clock(), say.chat.disappear, off ? say.chat.disappearOffChoice : say.chat.lasts(c.disappearSeconds!), () => { sub$.value = 'disappear'; })}
           {mayEdit(c.id) ? row('manage', icons.shield(), say.chat.manageGroup, null, () => { sub$.value = 'manage'; }, false, requests$.value.length) : null}
           {row('leave', icons.signOut(), say.common.leaveGroup, null, () => { dialog$.value = { kind: 'leave' }; error$.value = null; }, true)}

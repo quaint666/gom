@@ -324,7 +324,8 @@ var limits = Pages.Limits(
     app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<ContactOptions>>().Value,
     app.Services.GetRequiredService<IOptions<Gom.Web.Keys.EncryptionOptions>>().Value.Enabled,
     app.Services.GetRequiredService<IOptions<ReportOptions>>().Value,
-    releases.Lowest);
+    releases.Lowest,
+    app.Services.GetRequiredService<IOptions<Gom.Web.Keys.EncryptionOptions>>().Value);
 var site = app.Configuration.GetSection("Site").Get<SiteOptions>() ?? new SiteOptions();
 var appPackage = app.Services.GetRequiredService<IOptions<AppLinksOptions>>().Value.AndroidPackage;
 app.MapClient(limits, site, releases, app.Environment.WebRootFileProvider, appPackage);

@@ -8,7 +8,8 @@ import { openBlob } from './blob.js';
 
 export interface PassDeps {
   api: Api;
-  isDirect(conversation: string): Promise<boolean>;
+  /** What goes there is sealed: a one-to-one chat, and, with this device's keys, a group. */
+  isSealed(conversation: string): Promise<boolean>;
   /** Sends a file into a conversation as one the person picked, sealing it where that chat is encrypted. */
   upload(conversation: string, file: File, poster: Blob | null): Promise<Result<Attachment>>;
 }
@@ -33,7 +34,7 @@ export function createPass(deps: PassDeps) {
     copy: async (conversation: string, from: string): Promise<Result<Attachment>> => {
       const source = known.get(from);
       // Readable into readable: the server copies it.
-      if (source === undefined || (!await deps.isDirect(conversation) && !('sealed' in source))) return api.copyAttachment(conversation, from);
+      if (source === undefined || (!await deps.isSealed(conversation) && !('sealed' in source))) return api.copyAttachment(conversation, from);
       const main = await bytes(source, false);
       if (!main.ok) return main;
       // A video's still picture goes with it; without one it is passed on all the same.
