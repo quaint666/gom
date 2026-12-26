@@ -4,7 +4,7 @@ import org.json.JSONObject
 
 /** The person's sign-in as the screens ask for it. Every call blocks: never on the main thread. */
 class Account(private val http: GomHttp, private val cookies: CookieStore, private val kept: Kept, private val web: WebViewData,
-    private val codes: BackupCodes) {
+    private val codes: BackupCodes, private val copies: Copies) {
 
     /** How the person stands, as far as this phone and the server know. */
     sealed interface State {
@@ -24,12 +24,17 @@ class Account(private val http: GomHttp, private val cookies: CookieStore, priva
         if (answer.status == 401) {
             cookies.put(SESSION_COOKIE, null)
             // Ended by the person from another device: what this one holds goes with it (ACC-31).
-            if (answer.endedByYou != null) web.delete()
+            if (answer.endedByYou != null) {
+                web.delete()
+                copies.wipe()
+            }
             return State.SignedOut
         }
         val me = (if (answer.ok) Me.parse(answer.body) else null) ?: return State.Unreachable(Failure.of(answer))
         kept.language = me.language
         kept.palette = me.palette
+        // Another person's copies are not this one's to see.
+        copies.belongTo(me.id)
         return State.SignedIn(me)
     }
 
@@ -61,7 +66,8 @@ class Account(private val http: GomHttp, private val cookies: CookieStore, priva
         SignOut.Result.OTHER -> Failure("unknown")
     }
 
-    fun signOutResult(): SignOut.Result = SignOut(http, cookies, web).run()
+    /** A sign-out the server took leaves no copy of any chat on the phone; a session that only ran out keeps them. */
+    fun signOutResult(): SignOut.Result = SignOut(http, cookies, web).run().also { if (it == SignOut.Result.DONE) copies.wipe() }
 
     fun backupCode(user: String): String? = codes.of(user)
 

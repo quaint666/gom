@@ -14,7 +14,8 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
             val kept = Kept(context.noBackupFilesDir)
             val http = GomHttp(origin, release, Build.VERSION.RELEASE, cookies)
             val codes = phoneBackupCodes(context)
-            return Gom(origin.removeSuffix("/"), http, kept, Account(http, cookies, kept, AndroidWebViewData(context), codes))
+            val account = Account(http, cookies, kept, AndroidWebViewData(context), codes, LocalCopies(context))
+            return Gom(origin.removeSuffix("/"), http, kept, account)
         }
     }
 }

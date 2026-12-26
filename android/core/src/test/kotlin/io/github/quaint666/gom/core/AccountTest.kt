@@ -22,7 +22,14 @@ class AccountTest {
         override fun delete() { webDeleted = true }
     }
 
-    private fun account() = Account(server.http(cookies), cookies, server.kept(folder.root), web, BackupCodes(File(folder.root, "code"), seal))
+    private var copiesOf: String? = null
+    private var wiped = false
+    private val copies = object : Copies {
+        override fun belongTo(user: String) { copiesOf = user }
+        override fun wipe() { wiped = true }
+    }
+
+    private fun account() = Account(server.http(cookies), cookies, server.kept(folder.root), web, BackupCodes(File(folder.root, "code"), seal), copies)
 
     @After
     fun stop() = server.close()
@@ -70,5 +77,35 @@ class AccountTest {
         assertEquals(Account.State.SignedOut, account().state())
         assertFalse(account().signedIn)
         assertTrue(webDeleted)
+        assertTrue(wiped)
+    }
+
+    // no requirement: sign-out removing the phone's copies (MSG-65 of the native plan), in the requirements with the chat screen
+    @Test
+    fun signing_out_removes_the_copies_and_a_sign_out_not_taken_keeps_them() {
+        cookies.put(SESSION_COOKIE, "s1")
+        server.answer(503)
+        account().signOut()
+        assertFalse(wiped)
+
+        server.answer(204)
+        account().signOut()
+
+        assertTrue(wiped)
+    }
+
+    // no requirement: the copies of one person at a time (MSG-65 of the native plan), in the requirements with the chat screen
+    @Test
+    fun a_session_that_ran_out_keeps_the_copies_for_whoever_signs_in_to_claim() {
+        cookies.put(SESSION_COOKIE, "s1")
+        server.answer(401, """{"error":"unauthorized"}""")
+        account().state()
+        assertFalse(wiped)
+
+        cookies.put(SESSION_COOKIE, "s2")
+        server.answer(200, """{"id":"u2","gomId":"lan","displayName":"Lan"}""")
+        account().state()
+
+        assertEquals("u2", copiesOf)
     }
 }
