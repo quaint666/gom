@@ -24,6 +24,8 @@ private const val SEND = "POST /api/conversations/c/messages"
 private val PACK = "b".repeat(32)
 private const val PACKS = "GET /api/sticker-packs"
 
+private const val FACTS = """{"release":"4.0.0","limits":{"encryption":false},"reactions":[]}"""
+
 /** Stickers in a conversation, against a server on the phone. */
 class StickerTest {
     @get:Rule val screen = createComposeRule()
@@ -38,6 +40,8 @@ class StickerTest {
     @Before
     fun signedIn() {
         phone.kept.language = "en"
+        // Read before: without them a message would wait, as it cannot be told whether its chat is encrypted.
+        phone.kept.client = FACTS
         phone.cookies.put("__Host-gom", "s1")
         server.route("GET /api/client", 503)
         server.route("GET /api/me", 200, ME)
