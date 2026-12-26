@@ -11,6 +11,9 @@ private const val MOST_BYTES = 48 * 1024 * 1024
 /** A picture of a message as the server sends it: its bytes and their type. */
 class Fetched(val bytes: ByteArray, val type: String)
 
+/** A piece of a file: [total] is the whole file's length, [whole] when the piece is all of it. */
+class Ranged(val bytes: ByteArray, val total: Long, val whole: Boolean)
+
 /**
  * The pictures of messages, asked from Gom with the sign-in and held in memory only: none is written to the phone, so none is left
  * behind a message that is gone, or after a sign-out (MED-39). Blocks: never on the main thread.
@@ -51,6 +54,22 @@ class AttachmentPictures(private val http: GomHttp) {
     /** A file as it arrives, never all of it in memory: [take] gets its type and its bytes. False when it could not be had. */
     fun stream(id: String, play: Boolean, take: (String, InputStream) -> Boolean): Boolean =
         ask(id, if (play) "?play=true" else "", take)
+
+    /** Bytes [from] to [to] of a file, for a video played as it arrives; null when they cannot be had. */
+    fun range(id: String, from: Long, to: Long): Ranged? {
+        if (!id.all { it.isLetterOrDigit() || it == '-' }) return null
+        val request = http.request("/api/attachments/$id").header("Accept", "*/*").header("Range", "bytes=$from-$to").build()
+        return try {
+            http.execute(request).use { answer ->
+                if (!answer.isSuccessful) return null
+                val bytes = answer.body.bytes()
+                val total = answer.header("Content-Range")?.substringAfterLast('/')?.toLongOrNull()
+                if (answer.code == 206 && total != null) Ranged(bytes, total, false) else Ranged(bytes, bytes.size.toLong(), true)
+            }
+        } catch (_: IOException) {
+            null
+        }
+    }
 
     private fun ask(id: String, rest: String, take: (String, InputStream) -> Boolean): Boolean {
         // An id is a name, never a path.

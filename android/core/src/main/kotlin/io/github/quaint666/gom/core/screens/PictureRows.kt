@@ -9,21 +9,28 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.quaint666.gom.core.AttachmentPictures
 import io.github.quaint666.gom.core.thread.Attached
+import io.github.quaint666.gom.shared.Colours
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -31,8 +38,11 @@ private val ALONE = 224.dp
 private val TILE = 110.dp
 private val GAP = 4.dp
 
-/** Whether this one is drawn as a picture: the others are said in words. */
-internal fun Attached.drawn(): Boolean = kind == "image" && !removed && id != null
+/** Whether this one is drawn as a picture, a video by its still one: the others are said in words. */
+internal fun Attached.drawn(): Boolean = (kind == "image" || kind == "video") && !removed && id != null
+
+/** How long a video plays, as a player says it; nothing when it is not known. */
+internal fun playLength(ms: Long?): String = if (ms == null || ms <= 0) "" else timeOf(((ms + 500) / 1000).toInt())
 
 /** A picture of a message once it is here; null until then. */
 @Composable
@@ -74,9 +84,19 @@ private fun Tile(picture: Attached, number: Int, of: Int, pictures: AttachmentPi
     val look = LocalLook.current
     val id = picture.id ?: return
     val bitmap = loaded(pictures, id, small = true)
+    val video = picture.kind == "video"
+    val length = playLength(picture.durationMs)
+    val said = if (video) words.chat.videoLabel(picture.name.orEmpty(), length) else words.chat.viewPicture(number, of)
     Box(modifier.clip(RoundedCornerShape(10.dp)).background(look.colour(look.pair.tint))
         .combinedClickable(role = Role.Button, onLongClick = hold) { view(id) }
-        .semantics { contentDescription = words.chat.viewPicture(number, of) }) {
+        .semantics { contentDescription = said }) {
         if (bitmap != null) Image(bitmap.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        if (video) {
+            Box(Modifier.align(Alignment.Center).size(48.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.5f)),
+                contentAlignment = Alignment.Center) { Icon(Color.White, PLAY) }
+            if (length.isNotEmpty()) BasicText(length, Modifier.align(Alignment.BottomEnd).padding(4.dp).clip(RoundedCornerShape(6.dp))
+                .background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 6.dp, vertical = 1.dp).clearAndSetSemantics {},
+                style = style(Colours.onBtn, 12))
+        }
     }
 }

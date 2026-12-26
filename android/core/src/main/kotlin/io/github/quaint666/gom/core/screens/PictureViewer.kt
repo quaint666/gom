@@ -1,5 +1,6 @@
 package io.github.quaint666.gom.core.screens
 
+import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -43,6 +44,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -65,7 +67,7 @@ class Viewed(val picture: Attached, val message: ThreadMessage) {
     val id: String get() = picture.id.orEmpty()
 }
 
-/** The pictures of [messages], oldest first and each message's in the sender's order. */
+/** The pictures and videos of [messages], oldest first and each message's in the sender's order. */
 fun viewable(messages: List<ThreadMessage>): List<Viewed> =
     messages.filterNot { it.deleted }.flatMap { message -> message.attachments.filter { it.drawn() }.map { Viewed(it, message) } }
 
@@ -82,7 +84,8 @@ private val OUT = arrayOf("M5 12h14")
 
 /**
  * The pictures shown large over everything (MED-19, MED-23): a swipe steps through them, older to the left (MED-38), with one zoom
- * up to four times; a zoomed picture is not swiped on. [at] is the one shown, [moved] tells of another; [name] is who sent it.
+ * up to four times; a zoomed picture is not swiped on. A video plays in its place, over the whole screen when the phone is on its
+ * side (MED-37). [at] is the one shown, [moved] tells of another; [name] is who sent it.
  */
 @Composable
 internal fun PictureViewer(shown: List<Viewed>, at: String, moved: (String) -> Unit, pictures: AttachmentPictures,
@@ -109,6 +112,9 @@ internal fun PictureViewer(shown: List<Viewed>, at: String, moved: (String) -> U
     BackHandler(onBack = close)
     val index = pager.currentPage.coerceIn(0, shown.lastIndex)
     val current = shown[index]
+    val video = current.picture.kind == "video"
+    // A video on a phone held sideways is given the height the rows below would take.
+    val wide = video && LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     // Black in every look, and nothing under it is touched.
     Column(Modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) { detectTapGestures {} }.safeDrawingPadding()
@@ -118,10 +124,18 @@ internal fun PictureViewer(shown: List<Viewed>, at: String, moved: (String) -> U
             Spacer(Modifier.weight(1f))
             Act(words.chat.save, SAVE) {
                 scope.launch {
+                    val name = current.picture.name ?: "gom"
                     val saved = withContext(Dispatchers.IO) {
-                        pictures.fetch(current.id)?.let { savePicture(context, current.picture.name ?: "gom", it) } == true
+                        // A video goes to the phone as it arrives, never all of it in memory (MED-32).
+                        if (video) pictures.stream(current.id, play = false) { type, bytes ->
+                            saveCopy(context, name, type) { bytes.copyTo(it) }
+                        } else pictures.fetch(current.id)?.let { savePicture(context, name, it) } == true
                     }
-                    note = if (saved) words.settings.pictureSaved else words.errors.other
+                    note = when {
+                        !saved -> words.errors.other
+                        video -> words.settings.saved
+                        else -> words.settings.pictureSaved
+                    }
                 }
             }
             if (current.message.state == null) Act(words.chat.goToMessage, GO_TO) { goTo(current.message) }
@@ -130,6 +144,10 @@ internal fun PictureViewer(shown: List<Viewed>, at: String, moved: (String) -> U
         Box(Modifier.weight(1f).fillMaxWidth()) {
             HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = zoom == 1f, key = { list[it].id }) { page ->
                 val viewed = list[page]
+                if (viewed.picture.kind == "video") {
+                    VideoPage(viewed.picture, pictures, active = page == pager.settledPage)
+                    return@HorizontalPager
+                }
                 // The small one stands in until the whole one is here.
                 val bitmap = loaded(pictures, viewed.id, small = false) ?: pictures.held(viewed.id, small = true)
                 val chosen = page == pager.currentPage
@@ -162,10 +180,16 @@ internal fun PictureViewer(shown: List<Viewed>, at: String, moved: (String) -> U
                 }
             }
         }
+        if (wide) {
+            note?.let { BasicText(it, Modifier.fillMaxWidth(), style = style(WHITE, 14, align = TextAlign.Center)) }
+            return@Column
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
             Act(words.chat.previousPicture, EARLIER, enabled = index > 0) { scope.launch { pager.animateScrollToPage(index - 1) } }
-            Act(words.chat.zoomOut, OUT, enabled = zoom > 1f) { zoomTo(zoom / ZOOM_STEP) }
-            Act(words.chat.zoomIn, IN, enabled = zoom < MOST_ZOOM) { zoomTo(zoom * ZOOM_STEP) }
+            if (!video) {
+                Act(words.chat.zoomOut, OUT, enabled = zoom > 1f) { zoomTo(zoom / ZOOM_STEP) }
+                Act(words.chat.zoomIn, IN, enabled = zoom < MOST_ZOOM) { zoomTo(zoom * ZOOM_STEP) }
+            }
             Act(words.chat.nextPicture, LATER, enabled = index < shown.lastIndex) { scope.launch { pager.animateScrollToPage(index + 1) } }
         }
         val zone = ZoneId.systemDefault()

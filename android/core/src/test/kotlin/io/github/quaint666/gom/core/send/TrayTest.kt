@@ -1,6 +1,10 @@
 package io.github.quaint666.gom.core.send
 
 import io.github.quaint666.gom.core.Server
+import io.github.quaint666.gom.core.video.FakeCodec
+import io.github.quaint666.gom.core.video.VideoFacts
+import io.github.quaint666.gom.core.video.VideoMaker
+import io.github.quaint666.gom.core.video.mp4
 import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -23,8 +27,11 @@ class TrayTest {
     private val kept by lazy { File(folder.root, "tray") }
     private var asked = 0
 
+    /** One second without sound: what 100,000 bytes can hold. */
+    private val codec = FakeCodec(VideoFacts(1920, 1080, 1.0, false))
+
     /** The app as a new start finds it; nothing goes up until a test says so. */
-    private fun tray() = Tray(http, kept).also { it.kick = { asked++ } }
+    private fun tray() = Tray(http, kept, VideoMaker(codec)).also { it.kick = { asked++ } }
 
     @Before
     fun signedIn() = cookies.put("__Host-gom", "s1")
@@ -168,5 +175,40 @@ class TrayTest {
         assertEquals(listOf("v1"), tray.takeVoices("u1") { _, file -> file.id })
         assertEquals(emptyList<String?>(), tray.takeVoices("u1") { _, file -> file.id })
         assertEquals(emptyList<Upload>(), tray().states())
+    }
+
+    private fun Tray.chooseVideo(most: Long = 100_000) =
+        add("u1", "c", "clip.mov", most, mp4(200_000).inputStream(), isVideo = true)
+
+    // Requirement: MED-9
+    @Test
+    fun a_video_over_the_limit_is_made_smaller_before_it_goes_up_and_its_still_follows() {
+        server.route(UP, 201, """{"id":"a1","kind":"video","name":"clip.mp4","durationMs":60000}""")
+        server.route("PUT /api/attachments/a1/poster", 204)
+        tray().chooseVideo()
+
+        val again = tray()
+        again.upload()
+
+        assertEquals(32, server.sent(UP).single().length)
+        assertEquals(1, server.sent("PUT /api/attachments/a1/poster").size)
+        assertEquals("clip.mp4", again.items("u1", "c").single().name)
+        assertEquals(listOf(60_000L), again.ready("u1", "c")?.map { it.durationMs })
+    }
+
+    // Requirement: MED-9
+    @Test
+    fun a_video_too_long_is_said_so_in_the_tray_and_is_not_sent() {
+        server.route(UP, 201, STORED)
+        codec.facts = VideoFacts(1920, 1080, 600.0, true)
+        codec.made = null
+        val tray = tray()
+        tray.chooseVideo()
+
+        tray.upload()
+
+        assertEquals("video_too_large", tray.items("u1", "c").single().error)
+        assertNull(tray.ready("u1", "c"))
+        assertEquals(emptyList<String>(), server.sent(UP))
     }
 }
