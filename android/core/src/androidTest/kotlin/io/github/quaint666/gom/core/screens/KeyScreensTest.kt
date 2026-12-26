@@ -217,7 +217,8 @@ class KeyScreensTest {
     fun keys_are_sent_only_after_the_other_device_is_named_and_the_person_agrees() {
         server.route("GET /api/keys/link/$LINK_ID/device", 200, """{"device":"Firefox"}""")
         server.route("PUT /api/keys/link/$LINK_ID", 204)
-        val code = "GOM LINK 1 $LINK_ID " + "A".repeat(43)
+        // X25519's base point: a key of zeros is one nothing can be sealed to.
+        val code = "GOM LINK 1 $LINK_ID CQ" + "A".repeat(41)
         settings { found, _ -> LaunchedEffect(Unit) { found(code) } }
 
         screen.tap("Scan the code")
