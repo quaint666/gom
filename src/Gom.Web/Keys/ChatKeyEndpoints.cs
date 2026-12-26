@@ -23,6 +23,8 @@ public static class ChatKeyEndpoints
     internal const int MaxCommit = 1 << 20, MaxWelcome = 1 << 20, MaxGroupInfo = 1 << 20;
     /// <summary><see cref="MaxDirectDevices"/> is a one-to-one chat's; a group's is its member limit times the devices of each.</summary>
     private const int MaxDirectDevices = 64, MaxSteps = 200, MaxSuite = 0xffff;
+    /// <summary>The most bytes of commits one read gives; the device asks again from the last step it has (E2E-92).</summary>
+    private const int StepsPageBytes = 4 << 20;
 
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     public sealed record StepRequest(int Suite, string? Commit, string? GroupInfo, Guid[]? Devices, string? Welcome = null, Guid[]? Added = null, Guid[]? Unusable = null, Guid[]? People = null);
@@ -34,6 +36,7 @@ public static class ChatKeyEndpoints
         app.MapPut("/api/keys/package", Package).RequireAuthorization();
         app.MapGet("/api/keys/chats/{id:guid}", Read).RequireAuthorization();
         app.MapPut("/api/keys/chats/{id:guid}/steps/{number:int}", Step).RequireAuthorization();
+        app.MapFormerMembers();
     }
 
     /// <summary>
@@ -123,19 +126,19 @@ public static class ChatKeyEndpoints
         // The key number there was when the caller came in (0 in a one-to-one chat): nothing before it is theirs (E2E-91).
         var joined = await db.Members.Where(m => m.ConversationId == id && m.UserId == me).Select(m => m.JoinedKey).SingleOrDefaultAsync(ct);
         var from = Math.Max(after ?? 0, joined);
-        var steps = await db.KeySteps.Where(s => s.ConversationId == id && s.Number > from).OrderBy(s => s.Number).Take(MaxSteps)
-            .Select(s => new { number = s.Number, commit = s.Commit }).ToListAsync(ct);
+        var (steps, more) = await Page(db, id, from, ct);
         // The newest step that added the caller's own device: where it joins, if it is not in the group yet.
         var mine = await KeyEndpoints.MyDevice(db, me, GomClaims.Session(http.User), ct) ?? Guid.Empty;
-        var welcome = await db.KeySteps.Where(s => s.ConversationId == id && s.Number > joined && s.Added.Contains(mine)).OrderByDescending(s => s.Number)
+        var welcome = await db.KeySteps.Where(s => s.ConversationId == id && s.Number > joined && s.Added.Contains(mine) && s.Welcome != null).OrderByDescending(s => s.Number)
             .Select(s => new { number = s.Number, welcome = s.Welcome }).FirstOrDefaultAsync(ct);
         var stepAt = await db.KeySteps.Where(s => s.ConversationId == id).OrderByDescending(s => s.Number).Select(s => (DateTimeOffset?)s.CreatedAt).FirstOrDefaultAsync(ct);
         var members = await db.Members.Where(m => m.ConversationId == id).Select(m => m.UserId).ToListAsync(ct);
         var accounts = await db.AccountKeys.Where(k => members.Contains(k.UserId)).ToListAsync(ct);
         var retired = await db.RetiredAccountKeys.Where(k => members.Contains(k.UserId)).OrderBy(k => k.Generation).ToListAsync(ct);
         var devices = await db.Devices.Where(d => members.Contains(d.UserId)).OrderBy(d => d.CreatedAt).ToListAsync(ct);
-        // Handing earlier keys over in a group is not built yet, so nobody is said to lack any there.
+        // A one-to-one chat's as numbers, a group's as ranges of them.
         var lacks = group ? [] : await HandoverEndpoints.Lacking(db, id, chat?.Number ?? 0, accounts, ct);
+        var lacksInGroup = group && chat is not null ? await HandoverEndpoints.LackingInGroup(db, me, chat, accounts, ct) : [];
         var inKeys = chat?.Devices ?? [];
         var wanted = group
             ? await Wanted(db, devices, inKeys, options.Value, clock.GetUtcNow(), ct)
@@ -149,7 +152,9 @@ public static class ChatKeyEndpoints
             // The first key number the caller is given steps after, and when the newest step was made.
             from = joined + 1,
             stepAt,
-            steps,
+            steps = steps.Select(s => new { number = s.Number, commit = s.Commit }),
+            // There are steps after the last one given.
+            more,
             welcome,
             people = members.Select(person => new
             {
@@ -158,7 +163,7 @@ public static class ChatKeyEndpoints
                 generation = accounts.SingleOrDefault(k => k.UserId == person)?.Generation,
                 encryptionKey = accounts.SingleOrDefault(k => k.UserId == person)?.EncryptionKey,
                 encryptionCertificate = accounts.SingleOrDefault(k => k.UserId == person)?.EncryptionCertificate,
-                lacks = lacks.GetValueOrDefault(person, []),
+                lacks = group ? (object)lacksInGroup.GetValueOrDefault(person, []) : lacks.GetValueOrDefault(person, []),
                 retiredKeys = retired.Where(k => k.UserId == person).Select(k => new { generation = k.Generation, publicKey = k.PublicKey }),
                 devices = devices.Where(d => d.UserId == person).Select(d => new
                 {
@@ -170,6 +175,19 @@ public static class ChatKeyEndpoints
                 }),
             }),
         });
+    }
+
+    /// <summary>The steps after <paramref name="from"/>, as many as one read holds and at least one, and whether there are more.</summary>
+    private static async Task<(List<KeyStep> Steps, bool More)> Page(GomDbContext db, Guid conversation, int from, CancellationToken ct)
+    {
+        var after = db.KeySteps.AsNoTracking().Where(s => s.ConversationId == conversation && s.Number > from);
+        var sizes = await after.OrderBy(s => s.Number).Take(MaxSteps + 1).Select(s => new { s.Number, Bytes = s.Commit == null ? 0 : s.Commit.Length }).ToListAsync(ct);
+        int fit = 0, bytes = 0;
+        while (fit < sizes.Count && fit < MaxSteps && (fit == 0 || bytes + sizes[fit].Bytes <= StepsPageBytes)) bytes += sizes[fit++].Bytes;
+        if (fit == 0) return ([], false);
+        var last = sizes[fit - 1].Number;
+        var steps = await after.Where(s => s.Number <= last).OrderBy(s => s.Number).Select(s => new KeyStep { Number = s.Number, Commit = s.Commit }).ToListAsync(ct);
+        return (steps, fit < sizes.Count);
     }
 
     private static async Task<IResult> Step(Guid id, int number, StepRequest request, HttpContext http, GomDbContext db, LiveDelivery live,

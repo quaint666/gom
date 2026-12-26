@@ -136,6 +136,7 @@ builder.Services.AddSingleton(sp =>
     return new TurnLimiter(new SendLimiter(sp.GetRequiredService<TimeProvider>(), o.CallBurst, 1.0 / Math.Max(1, o.SecondsBetweenCalls)));
 });
 builder.Services.AddHostedService<ContactJanitor>();
+builder.Services.AddHostedService<Gom.Web.Keys.WelcomeJanitor>();
 builder.Services.AddHostedService<EndedJanitor>();
 builder.Services.AddHostedService<Gom.Web.Data.ConsistencyJanitor>();
 builder.Services.AddSingleton<PushQueue>();
