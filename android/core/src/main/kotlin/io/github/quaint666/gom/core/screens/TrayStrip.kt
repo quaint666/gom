@@ -73,7 +73,9 @@ private val REDRAWN = setOf("image/heic", "image/heif", "image/avif", "image/tif
 private const val JPEG_QUALITY = 90
 
 /** What the field needs of the tray. */
-class Attach(val items: List<TrayItem>, val pick: () -> Unit, val strip: @Composable () -> Unit)
+class Attach(val items: List<TrayItem>, val pick: () -> Unit,
+    /** Pictures that were pasted, dropped or given by the keyboard (MED-22). */
+    val given: (List<Uri>) -> Unit = {}, val strip: @Composable () -> Unit)
 
 /** [owner]'s tray of [chat], as it changes. */
 @Composable

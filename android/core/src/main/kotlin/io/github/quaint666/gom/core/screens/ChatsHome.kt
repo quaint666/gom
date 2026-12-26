@@ -56,7 +56,10 @@ import io.github.quaint666.gom.core.notify.tappedChat
 import io.github.quaint666.gom.core.notify.tappedPage
 import io.github.quaint666.gom.core.number
 import io.github.quaint666.gom.core.say
+import io.github.quaint666.gom.core.thread.Forwarder
 import io.github.quaint666.gom.core.thread.Outbox
+import io.github.quaint666.gom.core.thread.Passed
+import io.github.quaint666.gom.core.thread.Passing
 import io.github.quaint666.gom.core.thread.Quote
 import io.github.quaint666.gom.core.thread.Reporting
 import io.github.quaint666.gom.shared.Colours
@@ -183,6 +186,14 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
                 .forEach { flush -> work.launch { flush() } }
         }
     }
+
+    private val forwarder = Forwarder(outbox, { target, from ->
+        gom.http.send("POST", "/api/conversations/${target.filter { it.isLetterOrDigit() || it == '-' }}/attachments/copy",
+            JSONObject().put("from", from).toString())
+    })
+
+    /** Passes a message on to [chat], with [note] after it (MSG-49). Blocks. */
+    fun forward(what: Passing, chat: String, note: String): Passed = forwarder.send(what, chat, note)
 
     fun retry(clientId: String) {
         work.launch { outbox.retry(clientId) }
@@ -467,7 +478,7 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
                         info = { info = true }, person = contacts::openCard, report = { said ->
                             val friend = contacts.lists?.friends?.any { it.id == said.senderId } == true
                             contacts.report = ReportTarget(said.senderName, friend, conversationId = chat.id, messageId = said.id)
-                        }) { body, reply -> chats.send(chat.id, body, reply) }
+                        }, forwards = Forwards(state.chats.orEmpty(), chats::forward)) { body, reply -> chats.send(chat.id, body, reply) }
                 }
             }
         } else Column(Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -483,6 +494,7 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
                 } else {
                     Column {
                         AccountNotices(gom, chats.news) { notMe = true; settings = true }
+                        PushOffer(gom)
                         ListTab(tab, gom, me, list, state.copy(offline = offline), now, chats::reconnect,
                             addFriend = { contactsAt(ContactsPages.ADD) }) { open = it }
                     }

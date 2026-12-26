@@ -411,6 +411,12 @@ terms' words and version are the server's (`/api/client`), so an acceptance name
 of its own (`io.github.quaint666.gom.next`), so it installs beside the released app; it is never published, and at the release the
 screens take the released app's id and signing key.
 
+**Passing on and moving pictures in the native app.** `core/thread/Forward.kt` passes a message on as the pages do: the server copies its
+pictures and files for each chosen chat, then the message and the note go through the outbox, and one refused for good is taken
+out and named with why (MSG-49). A moving picture's small version is still; the whole one is fetched into memory only once it is to
+move (MED-8, MED-42). Pasted and keyboard-given pictures join the tray as picked ones do (MED-22). The chat list offers
+notifications once per device and again for a lost registration (`PushOffer`, NOT-1).
+
 **Notifications** (`android/notices/`, a module both apps are built on, needing no Node). `Notices` makes the notification from
 a push, `NoticeActions` answers its buttons and `Registration` holds the FCM address; each app gives them a `NoticeHost` (its
 requests, what a tap starts, the icon's colour) and its own reply. In the released app a failed reply stays in the notification.

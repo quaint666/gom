@@ -35,6 +35,7 @@ sealed interface Choose {
     data object Reply : Choose
     data object Copy : Choose
     data object Save : Choose
+    data object Forward : Choose
     data object Edit : Choose
     data object Recall : Choose
     data object Hide : Choose
@@ -43,7 +44,8 @@ sealed interface Choose {
 }
 
 /** What this person may do with the message, beside copying it. */
-class May(val answer: Boolean, val edit: Boolean, val remove: Boolean, val save: Boolean = false, val report: Boolean = false)
+class May(val answer: Boolean, val edit: Boolean, val remove: Boolean, val save: Boolean = false, val report: Boolean = false,
+    val forward: Boolean = false)
 
 private enum class Asks { CHOICES, OWN, HIDE, REMOVE }
 
@@ -61,6 +63,7 @@ fun MessageMenu(message: ThreadMessage, me: String, reactions: List<String>, may
                 Emojis(reactions, yours) { chosen(Choose.React(if (it == yours) null else it)) }
                 if (may.answer) Choice(said.reply) { chosen(Choose.Reply) }
                 if (message.body.isNotEmpty()) Choice(said.copy) { chosen(Choose.Copy) }
+                if (may.forward) Choice(said.forward) { chosen(Choose.Forward) }
                 if (may.save) Choice(said.save) { chosen(Choose.Save) }
                 if (may.edit) Choice(said.edit) { chosen(Choose.Edit) }
                 if (mine) Choice(said.removeMessage, Colours.errText) { asks = Asks.OWN }

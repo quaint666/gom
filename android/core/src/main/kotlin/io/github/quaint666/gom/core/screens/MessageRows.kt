@@ -53,13 +53,13 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.layout.layout
 import io.github.quaint666.gom.core.AttachmentPictures
 import io.github.quaint666.gom.core.Pictures
 import io.github.quaint666.gom.core.stickers.StickerArt
 import io.github.quaint666.gom.core.stickers.stickerName
-import io.github.quaint666.gom.core.chats.CallLine
-import io.github.quaint666.gom.core.chats.missedBy
 import io.github.quaint666.gom.core.thread.Quote
 import io.github.quaint666.gom.core.thread.SendState
 import io.github.quaint666.gom.core.thread.ThreadMessage
@@ -185,15 +185,9 @@ fun ThreadRowView(row: ThreadRow, context: RowsContext) {
         is ThreadRow.Day -> Pill(row.label, LocalLook.current.pair.surface, LocalLook.current.pair.muted)
         is ThreadRow.New -> Pill(words.chat.newMessages(row.count), LocalLook.current.pair.tint, LocalLook.current.pair.tintText)
         is ThreadRow.Notice -> {
-            Pill(noticeText(row.message, context.me, context.zone, words), LocalLook.current.pair.bg, LocalLook.current.pair.muted)
-            // Only a missed call offers to call back, and only to the one who missed it (CAL-7).
             val call = row.message.notice?.call
-            val back = context.callBack
-            if (call != null && back != null && missedBy(context.me, CallLine(call.callerId, call.outcome, call.video, call.seconds))) {
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    LinkWords(words.calls.callBack, strong = true) { back(call.video) }
-                }
-            }
+            if (call != null) CallCard(row.message, call, context)
+            else Pill(noticeText(row.message, context.me, context.zone, words), LocalLook.current.pair.bg, LocalLook.current.pair.muted)
         }
         is ThreadRow.Said -> Said(row, context)
     }
@@ -250,11 +244,30 @@ private fun Said(row: ThreadRow.Said, context: RowsContext) {
                         if (sticker != null) StickerMessage(row, sticker, context, tick) else Bubble(row, context, tick)
                     }
                 }
-                if (message.reactions.isNotEmpty()) Reactions(message, context)
+                if (message.reactions.isNotEmpty()) {
+                    // The left corner of your own, the right of another's: on the corner of a bubble, else below the time (MSG-32).
+                    Box(Modifier.align(if (row.mine) Alignment.Start else Alignment.End).padding(horizontal = 10.dp)
+                        .then(if (bare(message)) Modifier else Modifier.raised(OVERLAP))) { Reactions(message, context) }
+                }
                 Waiting(message, context)
             }
         }
     }
+}
+
+/** How far a reaction stands up over its bubble's corner, and the room a bubble leaves under its time for that. */
+private val OVERLAP = 8.dp
+private val UNDER_REACTION = 14.dp
+
+/** A sticker or pictures alone: nothing may stand over the time under them (MSG-32). */
+private fun bare(message: ThreadMessage): Boolean = !message.deleted && !message.sealed &&
+    (message.sticker != null || (message.body.isEmpty() && message.attachments.isNotEmpty() && message.attachments.all { it.drawn() }))
+
+/** Drawn [by] higher than its place, taking that much less room. */
+private fun Modifier.raised(by: Dp): Modifier = layout { measurable, constraints ->
+    val placed = measurable.measure(constraints)
+    val up = by.roundToPx()
+    layout(placed.width, (placed.height - up).coerceAtLeast(0)) { placed.place(0, -up) }
 }
 
 @Composable
@@ -270,7 +283,8 @@ private fun Bubble(row: ThreadRow.Said, context: RowsContext, tick: Tick?) {
     val edge = look.colour(if (plain || !row.mine) look.pair.border else look.pair.out)
     Column(
         Modifier.clip(shape).background(if (plain) look.colour(look.pair.bg) else fill).border(1.dp, edge, shape)
-            .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 6.dp).width(IntrinsicSize.Max),
+            .padding(start = 12.dp, end = 12.dp, top = 8.dp,
+                bottom = if (message.reactions.isNotEmpty() && !bare(message)) UNDER_REACTION else 6.dp).width(IntrinsicSize.Max),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         if (context.group && !row.mine && row.first) {

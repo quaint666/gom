@@ -87,8 +87,11 @@ class Outbox(private val me: String, private val name: String, private val store
      * Keeps a message of yours for [chat], as the answer to [reply] where one is being written. What it gives back sends it: kept
      * in one step and sent in another, so that a slow send does not hold back the next one written.
      */
-    fun hold(chat: String, body: String, reply: Quote? = null, files: List<Attached> = emptyList(), sticker: String? = null): () -> Unit {
-        val item = JSONObject().put("clientId", newId()).put("body", body).put("createdAt", now())
+    fun hold(chat: String, body: String, reply: Quote? = null, files: List<Attached> = emptyList(), sticker: String? = null,
+        clientId: String = newId(), passedOn: Boolean = false): () -> Unit {
+        val item = JSONObject().put("clientId", clientId).put("body", body).put("createdAt", now())
+        // Passed-on words mention nobody, "@all" included (MSG-25).
+        if (passedOn && '@' in body) item.put("noMentions", true)
         // Already uploaded: the message names them, in the order chosen (MED-22).
         if (files.isNotEmpty()) item.put("attachments", JSONArray(files.map(Attached::json)))
         if (reply != null) item.put("reply", quoteJson(reply))
@@ -159,6 +162,7 @@ class Outbox(private val me: String, private val name: String, private val store
                 val body = JSONObject().put("clientId", next.clientId).put("body", next.item.text("body").orEmpty())
                 next.item.optJSONObject("reply")?.let { body.put("replyTo", it.text("id")) }
                 next.item.text("sticker")?.let { body.put("sticker", it) }
+                if (next.item.opt("noMentions") == true) body.put("noMentions", true)
                 val files = attachedOf(next.item)
                 if (files.isNotEmpty()) body.put("attachments", JSONArray(files.mapNotNull { it.id }))
                 val answer = when (readable(chat)) {

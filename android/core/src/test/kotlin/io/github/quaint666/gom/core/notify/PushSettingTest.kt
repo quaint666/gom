@@ -131,4 +131,23 @@ class PushSettingTest {
         assertEquals(null, setting.off())
         assertEquals(1, phone.forgotten)
     }
+
+    // Requirement: NOT-1
+    @Test
+    fun the_chat_list_offers_them_only_where_they_can_work_and_are_not_on_and_again_when_a_registration_is_lost() {
+        assertEquals(true, setting.offers(off))
+        val on = PushServer.Device(on = true, level = "words")
+        assertEquals(false, setting.offers(on))
+        // The server says on and the phone holds no address any more.
+        phone.address = null
+        assertEquals(true, setting.offers(on))
+        // Refused in Android, with no question left to put.
+        phone.question = false
+        assertEquals(false, setting.offers(off))
+        phone.allowed = true
+        assertEquals(true, setting.offers(off))
+        phone.service = false
+        assertEquals(false, setting.offers(off))
+        assertEquals(false, setting.offers(PushServer.Off))
+    }
 }

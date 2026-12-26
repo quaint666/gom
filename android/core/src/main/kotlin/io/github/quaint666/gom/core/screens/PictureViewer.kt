@@ -1,5 +1,7 @@
 package io.github.quaint666.gom.core.screens
 
+import android.animation.ValueAnimator
+import android.widget.ImageView
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -73,6 +75,7 @@ private val WHITE = Colours.onBtn
 private const val MOST_ZOOM = 4f
 private const val ZOOM_STEP = 1.5f
 private val CLOSE = arrayOf("M6 6l12 12M18 6L6 18")
+private val FORWARD = arrayOf("M14 8l5 4-5 4", "M19 12h-9a5 5 0 0 0-5 5v2")
 private val SAVE = arrayOf("M12 4v11M7 11l5 5 5-5", "M5 20h14")
 private val GO_TO = arrayOf("M10 8L5 12l5 4", "M5 12h9a5 5 0 0 1 5 5v2")
 private val EARLIER = arrayOf("M15 5l-7 7 7 7")
@@ -86,7 +89,7 @@ private val OUT = arrayOf("M5 12h14")
  */
 @Composable
 internal fun PictureViewer(shown: List<Viewed>, at: String, moved: (String) -> Unit, pictures: AttachmentPictures,
-    name: (ThreadMessage) -> String, goTo: (ThreadMessage) -> Unit, close: () -> Unit) {
+    name: (ThreadMessage) -> String, goTo: (ThreadMessage) -> Unit, close: () -> Unit, forward: ((Viewed) -> Unit)? = null) {
     val words = LocalWords.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -124,6 +127,7 @@ internal fun PictureViewer(shown: List<Viewed>, at: String, moved: (String) -> U
                     note = if (saved) words.settings.pictureSaved else words.errors.other
                 }
             }
+            if (current.message.state == null) forward?.let { pass -> Act(words.chat.forwardPicture, FORWARD) { pass(current) } }
             if (current.message.state == null) Act(words.chat.goToMessage, GO_TO) { goTo(current.message) }
             Act(words.common.close, CLOSE, act = close)
         }
@@ -150,15 +154,20 @@ internal fun PictureViewer(shown: List<Viewed>, at: String, moved: (String) -> U
                         } while (event.changes.any { it.pressed })
                     }
                 }, contentAlignment = Alignment.Center) {
-                    if (bitmap == null) BasicText(words.chat.opening, style = style(WHITE, 14))
-                    else Image(bitmap.asImageBitmap(), viewed.picture.name, Modifier.fillMaxSize().graphicsLayer {
+                    val zoomed = Modifier.fillMaxSize().graphicsLayer {
                         if (chosen) {
                             scaleX = zoom
                             scaleY = zoom
                             translationX = shift.x
                             translationY = shift.y
                         }
-                    }, contentScale = ContentScale.Fit)
+                    }
+                    if (bitmap == null) BasicText(words.chat.opening, style = style(WHITE, 14))
+                    else Image(bitmap.asImageBitmap(), viewed.picture.name, zoomed, contentScale = ContentScale.Fit)
+                    // A moving one plays over its still, unless Android's animations are off (MED-42).
+                    if (viewed.picture.animated && ValueAnimator.areAnimatorsEnabled()) {
+                        Moving(viewed.id, pictures, ImageView.ScaleType.FIT_CENTER, zoomed)
+                    }
                 }
             }
         }

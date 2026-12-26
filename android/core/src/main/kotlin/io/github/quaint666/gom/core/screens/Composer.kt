@@ -1,5 +1,13 @@
 package io.github.quaint666.gom.core.screens
 
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.foundation.content.hasMediaType
+import androidx.compose.foundation.content.contentReceiver
+import androidx.compose.foundation.content.consume
+import androidx.compose.foundation.content.ReceiveContentListener
+import androidx.compose.foundation.content.MediaType
+import androidx.compose.foundation.ExperimentalFoundationApi
+import android.net.Uri
 import android.view.KeyEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -62,12 +70,16 @@ private fun sends(event: KeyEvent): Boolean = event.keyCode in listOf(KeyEvent.K
     !event.isShiftPressed && event.flags and KeyEvent.FLAG_SOFT_KEYBOARD == 0
 
 /** What answers or changes a message, the field and the send button. The button takes no focus, so that the keyboard stays up. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun Composer(writing: Writing, me: String, upLast: () -> ThreadMessage?, send: (String) -> Unit, attach: Attach? = null,
     recorder: Recorder? = null, smile: Smile? = null) {
     val words = LocalWords.current
     val look = LocalLook.current
     val draft = writing.draft
+    // A change to a message takes no pictures: they are left to the keyboard or the clipboard.
+    val receive by rememberUpdatedState(attach?.given.takeIf { writing.editing == null })
+    val pictures = remember { pictureReceiver { receive } }
     // Pictures wait for the next new message, not for a change to one; it goes once all of them are up (MED-22).
     val files = if (writing.editing == null) attach?.items.orEmpty().filterNot { it.voice } else emptyList()
     val up = files.all { it.state == Upload.UP }
@@ -108,7 +120,7 @@ fun Composer(writing: Writing, me: String, upLast: () -> ThreadMessage?, send: (
         if (smile != null) SmileButton(smile)
         BasicTextField(
             draft,
-            Modifier.weight(1f).heightIn(min = 44.dp).onFocusChanged { if (it.isFocused) smile?.typing?.invoke() }
+            Modifier.weight(1f).heightIn(min = 44.dp).contentReceiver(pictures).onFocusChanged { if (it.isFocused) smile?.typing?.invoke() }
                 .clip(shape).background(look.colour(look.pair.bg))
                 .border(1.dp, look.colour(look.pair.edge), shape)
                 .onPreviewKeyEvent { pressed ->
@@ -156,6 +168,18 @@ fun Composer(writing: Writing, me: String, upLast: () -> ThreadMessage?, send: (
                 .clickable(enabled = ready, role = Role.Button) { go() }.semantics { contentDescription = words.chat.send },
             contentAlignment = Alignment.Center,
         ) { Icon(look.colour(Colours.onBtn), *SEND) }
+    }
+}
+
+/** Takes the pictures out of what is pasted or given by the keyboard; words are left to the field. */
+@OptIn(ExperimentalFoundationApi::class)
+private fun pictureReceiver(to: () -> ((List<Uri>) -> Unit)?) = ReceiveContentListener { content ->
+    val give = to()
+    if (give == null || !content.hasMediaType(MediaType.Image)) content else {
+        val given = mutableListOf<Uri>()
+        val rest = content.consume { item -> item.uri?.also(given::add) != null }
+        if (given.isNotEmpty()) give(given)
+        rest
     }
 }
 

@@ -7,6 +7,7 @@ import java.io.IOException
 import java.io.InputStream
 
 private const val MOST_BYTES = 48 * 1024 * 1024
+private const val MOST_MOVING_BYTES = 24 * 1024 * 1024
 
 /** A picture of a message as the server sends it: its bytes and their type. */
 class Fetched(val bytes: ByteArray, val type: String)
@@ -19,6 +20,13 @@ class AttachmentPictures(private val http: GomHttp) {
     private val cache = object : LruCache<String, Bitmap>(MOST_BYTES) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
     }
+
+    private val movingCache = object : LruCache<String, ByteArray>(MOST_MOVING_BYTES) {
+        override fun sizeOf(key: String, value: ByteArray): Int = value.size
+    }
+
+    /** The bytes of a moving picture, whole, as each place that shows it decodes them itself; null when they cannot be had now. */
+    fun moving(id: String): ByteArray? = movingCache.get(id) ?: fetch(id)?.bytes?.also { movingCache.put(id, it) }
 
     fun held(id: String, small: Boolean): Bitmap? = cache.get(key(id, small))
 
@@ -64,7 +72,10 @@ class AttachmentPictures(private val http: GomHttp) {
         }
     }
 
-    fun forget() = cache.evictAll()
+    fun forget() {
+        cache.evictAll()
+        movingCache.evictAll()
+    }
 
     private fun key(id: String, small: Boolean) = if (small) "$id/thumb" else id
 }

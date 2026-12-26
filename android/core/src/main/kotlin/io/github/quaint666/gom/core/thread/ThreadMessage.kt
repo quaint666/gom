@@ -17,16 +17,18 @@ data class Reaction(val emoji: String, val users: List<Pair<String, String>>)
 
 /** A picture, video or file of a message. [audio]: a file the server found to be sound. */
 data class Attached(val kind: String, val name: String?, val id: String? = null, val width: Int? = null, val height: Int? = null,
-    val removed: Boolean = false, val size: Long? = null, val audio: Boolean = false) {
+    val removed: Boolean = false, val size: Long? = null, val audio: Boolean = false,
+    /** A picture that moves: the whole one plays, its small version is still (MED-8). */
+    val animated: Boolean = false) {
 
     /** As the server writes one, for what is kept on the phone until it is sent. */
     fun json(): JSONObject = JSONObject().put("id", id).put("kind", kind).put("name", name).put("width", width).put("height", height)
-        .put("size", size).put("audio", audio)
+        .put("size", size).put("audio", audio).put("animated", animated)
 
     companion object {
         fun of(json: JSONObject): Attached? = json.text("kind")?.let {
             Attached(it, json.text("name"), json.text("id"), json.number("width")?.toInt(), json.number("height")?.toInt(),
-                json.opt("removed") == true, json.number("size"), json.opt("audio") == true)
+                json.opt("removed") == true, json.number("size"), json.opt("audio") == true, json.opt("animated") == true)
         }
     }
 }
