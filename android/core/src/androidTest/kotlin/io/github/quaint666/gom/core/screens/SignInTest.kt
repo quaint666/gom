@@ -17,9 +17,13 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -276,6 +280,32 @@ class SignInTest {
         screen.await("ABCD EFGH JKMN PQRS TVWX YZ0")
         restarts.emulateSavedInstanceStateRestore()
         screen.await("ABCD EFGH JKMN PQRS TVWX YZ0")
+        screen.tap("Done")
+
+        screen.awaitSignedIn()
+        screen.words("ABCD EFGH JKMN PQRS TVWX YZ0").assertDoesNotExist()
+    }
+
+    // Requirement: ACC-40
+    @Test
+    fun a_code_said_saved_while_gom_is_still_being_asked_does_not_come_back() {
+        phone.cookies.put("__Host-gom", "s1")
+        phone.copies.belongTo("u1")
+        phone.copies.keepMe(ME)
+        phone.keepCode("u1", "ABCDEFGHJKMNPQRSTVWXYZ0")
+        // The first read is for what the phone kept; the second goes with the server's answer, and is slow to arrive.
+        val reads = AtomicInteger()
+        val answering = CountDownLatch(1)
+        phone.codeRead = {
+            if (reads.incrementAndGet() == 2) {
+                answering.countDown()
+                Thread.sleep(2_000)
+            }
+        }
+        open()
+        screen.await("ABCD EFGH JKMN PQRS TVWX YZ0")
+        assertTrue(answering.await(10, TimeUnit.SECONDS))
+
         screen.tap("Done")
 
         screen.awaitSignedIn()

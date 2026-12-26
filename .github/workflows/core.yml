@@ -79,3 +79,15 @@ jobs:
         run: >
           ./gradlew --no-daemon :core:phoneDebugAndroidTest
           -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
+      # Gradle only points at a report on the runner: the log says which tests failed, and why.
+      - name: Which tests failed
+        if: failure()
+        run: |
+          python3 - <<'EOF'
+          import glob, xml.etree.ElementTree as xml
+          for report in glob.glob("core/build/outputs/androidTest-results/**/*.xml", recursive=True):
+              for case in xml.parse(report).getroot().iter("testcase"):
+                  for failure in case.findall("failure"):
+                      print("FAILED", case.get("classname"), case.get("name"))
+                      print("\n".join((failure.text or "").splitlines()[:30]))
+          EOF
