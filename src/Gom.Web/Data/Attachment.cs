@@ -37,4 +37,7 @@ public class Attachment
     /// or a file was here. Never fetched, forwarded or listed again.
     /// </summary>
     public DateTimeOffset? RemovedAt { get; set; }
+    /// <summary>Sealed on the sender's device (<see cref="Uploads.SealedUploads"/>): unread bytes, with no name or shape; <see cref="Size"/>
+    /// counts its sealed small version too.</summary>
+    public bool Sealed { get; set; }
 }

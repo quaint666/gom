@@ -114,6 +114,7 @@ export const vi = {
     /** The Kotlin app's own screen (PLT-38); no page shows it. */
     note: 'Bản Gom này đã cũ. Cập nhật từ Google Play để dùng tiếp. Tin chưa gửi vẫn được giữ.',
     webViewNote: 'Bản Gom này đã cũ. Cập nhật từ Google Play để dùng tiếp. Tin chưa gửi và chữ đang soạn trong bản này sẽ mất.',
+    linuxNote: 'Bản Gom này đã cũ. Cập nhật bằng trình cập nhật phần mềm của máy tính để dùng tiếp. Tin chưa gửi và chữ đang soạn được giữ.',
     update: 'Cập nhật',
   },
   common: {
@@ -183,6 +184,7 @@ export const vi = {
     keysStale: 'Khóa của trò chuyện vừa đổi. Hãy thử lại.',
     chatBlocked: 'Chưa gửi: một khóa hoặc thiết bị trong trò chuyện này không được xác nhận.',
     chatEncrypted: 'Trò chuyện này được mã hóa: chưa gửi được thứ này ở đây.',
+    revisionTaken: 'Tin nhắn vừa được sửa trên thiết bị khác. Hãy thử lại.',
     stepTaken: 'Thiết bị khác vừa làm trước. Hãy thử lại.',
     keysExist: 'Tài khoản này đã có khóa mã hóa. Hãy nhập khóa khôi phục.',
     noKeys: 'Tài khoản này chưa có khóa mã hóa.',
@@ -276,6 +278,7 @@ export const vi = {
     invalidPalette: 'Gom chưa có màu này.',
     invalidPattern: 'Gom chưa có hình nền này.',
     updateRequired: 'Gom vừa được cập nhật. Tải lại trang để dùng tiếp.',
+    appUpdateRequired: 'Bản Gom này đã cũ. Cập nhật để dùng tiếp.',
     tooManyAttachments: (max: number) => `Mỗi tin nhắn có tối đa ${max} tệp.`,
     cannotTakeCalls: 'Người này đang không mở Gom nên chưa nhận được cuộc gọi. Hãy thử lại sau.',
     inCall: 'Bạn đang trong một cuộc gọi khác.',
@@ -1040,6 +1043,8 @@ export const vi = {
     pinned: 'Tin đã ghim',
     pinCount: (n: number) => `${n} tin`,
     // forwarding
+    forwardReadableQ: 'Chuyển tiếp ra ngoài mã hóa?',
+    forwardReadable: (n: number) => `${n === 1 ? 'Cuộc' : 'Các cuộc'} trò chuyện đó không mã hóa: máy chủ sẽ đọc được.`,
     forwardMax: (n: number) => `Chọn tối đa ${n} cuộc trò chuyện mỗi lần.`,
     forwardNote: 'Lời nhắn kèm theo',
     forwardNotePlaceholder: 'Nhập lời nhắn (không bắt buộc)',

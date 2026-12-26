@@ -113,7 +113,8 @@ public class StickerPackTests(AppFixture app) : IClassFixture<AppFixture>
 
     [Fact]
     [Trait("Requirement", "MED-16")]
-    public async Task Taken_out_of_the_pack_it_cannot_be_sent_any_more_but_one_already_sent_still_draws()
+    [Trait("Requirement", "MED-26")]
+    public async Task Taken_out_of_the_pack_it_leaves_the_picker_but_still_draws_and_can_be_passed_on()
     {
         var (a, ca) = await app.Member(); var (b, _) = await app.Member();
         await app.Befriend(a, b);
@@ -126,12 +127,12 @@ public class StickerPackTests(AppFixture app) : IClassFixture<AppFixture>
         using (var r = await app.Call(Delete, $"/api/stickers/{goneId}", cookie: ca)) Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
         var stickers = (await Listed(ca)).Single(p => p.GetProperty("id").GetGuid() == pack).GetProperty("stickers").EnumerateArray().Select(s => s.GetProperty("id").GetGuid());
         Assert.Equal([keptId], stickers);
-        using (var after = await SendSticker(ca, chat, goneCode)) Assert.Equal("invalid_sticker", Error(await AppFixture.Json(after)));
+        using (var after = await SendSticker(ca, chat, goneCode)) Assert.Equal(HttpStatusCode.OK, after.StatusCode);
         using (var still = await app.Call(Get, $"/api/stickers/{goneId}", cookie: ca)) Assert.Equal(HttpStatusCode.OK, still.StatusCode);
 
         using (var r = await app.Call(Delete, $"/api/sticker-packs/{pack}", cookie: ca)) Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
         Assert.DoesNotContain(await Listed(ca), p => p.GetProperty("id").GetGuid() == pack);
-        using (var packGone = await SendSticker(ca, chat, keptCode)) Assert.Equal("invalid_sticker", Error(await AppFixture.Json(packGone)));
+        using (var packGone = await SendSticker(ca, chat, keptCode)) Assert.Equal(HttpStatusCode.OK, packGone.StatusCode);
         using (var notThere = await SendSticker(ca, chat, StickerPacks.CodeOf(Guid.NewGuid()))) Assert.Equal("invalid_sticker", Error(await AppFixture.Json(notThere)));
         using (var goes = await app.Call(Get, $"/api/stickers/{keptId}", cookie: ca)) Assert.Equal(HttpStatusCode.OK, goes.StatusCode);   // sent ones still draw
     }
@@ -210,22 +211,18 @@ public class StickerPackTests(AppFixture app) : IClassFixture<AppFixture>
         using (var r = await app.Call(Get, "/api/sticker-packs")) Assert.Equal(HttpStatusCode.Unauthorized, r.StatusCode);
     }
 
-    /// <summary>A pack is found by being sent one of its stickers: shown, and saved, only to someone who can see that message.</summary>
+    /// <summary>In an encrypted chat the server cannot see which sticker was sent, so the id is all it asks for.</summary>
     [Fact]
-    [Trait("Requirement", "MED-16")]
-    public async Task A_pack_is_shown_and_saved_from_a_message_the_person_can_see_and_then_it_is_in_their_picker()
+    [Trait("Requirement", "MED-26")]
+    public async Task Whoever_knows_a_stickers_id_may_see_its_pack_and_save_it_and_then_it_is_in_their_picker()
     {
-        var (a, ca) = await app.Member(); var (b, cb) = await app.Member(); var (_, stranger) = await app.Member();
-        await app.Befriend(a, b);
+        var (a, ca) = await app.Member(); var (_, cb) = await app.Member();
         var pack = await NewPack(ca, "Mèo nhà");
         var (s1, code1) = await Added(ca, pack, TestImages.Png(50, 50));
-        var (s2, _) = await Added(ca, pack, TestImages.Png(60, 60));
-        var other = await NewPack(ca, "Chó nhà");
-        var (otherSticker, _) = await Added(ca, other, TestImages.Png(50, 50));
-        var chat = await app.OpenChat(ca, b.GomId);
-        var message = await Sent(ca, chat, code1);
+        await Added(ca, pack, TestImages.Png(60, 60));
+        var (otherSticker, _) = await Added(ca, await NewPack(ca, "Chó nhà"), TestImages.Png(50, 50));
 
-        using (var shown = await app.Call(Get, $"/api/stickers/{s1}/pack?message={message}", cookie: cb))
+        using (var shown = await app.Call(Get, $"/api/stickers/{s1}/pack", cookie: cb))
         {
             Assert.Equal(HttpStatusCode.OK, shown.StatusCode);
             var json = await AppFixture.Json(shown);
@@ -235,60 +232,29 @@ public class StickerPackTests(AppFixture app) : IClassFixture<AppFixture>
             Assert.False(json.GetProperty("mine").GetBoolean());
             Assert.Equal(2, json.GetProperty("stickers").GetArrayLength());
         }
-        using (var no = await app.Call(Get, $"/api/stickers/{s1}/pack?message={message}", cookie: stranger)) Assert.Equal(HttpStatusCode.NotFound, no.StatusCode);   // not in that chat
-        using (var other2 = await app.Call(Get, $"/api/stickers/{otherSticker}/pack?message={message}", cookie: cb)) Assert.Equal(HttpStatusCode.NotFound, other2.StatusCode);   // not the sticker of that message
-        using (var noSave = await app.Call(Put, $"/api/sticker-packs/{pack}/saved?sticker={s1}&message={message}", cookie: stranger)) Assert.Equal(HttpStatusCode.NotFound, noSave.StatusCode);
-        Assert.DoesNotContain(await Listed(stranger), p => p.GetProperty("id").GetGuid() == pack);
+        using (var other = await app.Call(Put, $"/api/sticker-packs/{pack}/saved?sticker={otherSticker}", cookie: cb)) Assert.Equal(HttpStatusCode.NotFound, other.StatusCode);   // not a sticker of that pack
+        using (var signedOut = await app.Call(Get, $"/api/stickers/{s1}/pack")) Assert.Equal(HttpStatusCode.Unauthorized, signedOut.StatusCode);
 
-        using (var save = await app.Call(Put, $"/api/sticker-packs/{pack}/saved?sticker={s2}&message={message}", cookie: cb)) Assert.Equal(HttpStatusCode.NotFound, save.StatusCode);   // s2 was not sent in it
-        using (var save = await app.Call(Put, $"/api/sticker-packs/{pack}/saved?sticker={s1}&message={message}", cookie: cb)) Assert.Equal(HttpStatusCode.NoContent, save.StatusCode);
-        using (var again = await app.Call(Put, $"/api/sticker-packs/{pack}/saved?sticker={s1}&message={message}", cookie: cb)) Assert.Equal(HttpStatusCode.NoContent, again.StatusCode);
+        using (var save = await app.Call(Put, $"/api/sticker-packs/{pack}/saved?sticker={s1}", cookie: cb)) Assert.Equal(HttpStatusCode.NoContent, save.StatusCode);
+        using (var again = await app.Call(Put, $"/api/sticker-packs/{pack}/saved?sticker={s1}", cookie: cb)) Assert.Equal(HttpStatusCode.NoContent, again.StatusCode);
         var saved = (await Listed(cb)).Single(p => p.GetProperty("id").GetGuid() == pack);
         Assert.True(saved.GetProperty("saved").GetBoolean());
         Assert.False(saved.GetProperty("mine").GetBoolean());
-        using (var mine = await SendSticker(cb, chat, code1)) Assert.Equal(HttpStatusCode.OK, mine.StatusCode);   // saved: now sendable
 
         using (var un = await app.Call(Delete, $"/api/sticker-packs/{pack}/saved", cookie: cb)) Assert.Equal(HttpStatusCode.NoContent, un.StatusCode);
         Assert.DoesNotContain(await Listed(cb), p => p.GetProperty("id").GetGuid() == pack);
-        // Sent to them, so still theirs to pass on (MED-26); the other sticker of the pack, never sent to them, is not.
-        using (var gone = await SendSticker(cb, chat, StickerPacks.CodeOf(s2))) Assert.Equal("invalid_sticker", Error(await AppFixture.Json(gone)));
     }
 
     [Fact]
     [Trait("Requirement", "MED-16")]
-    public async Task A_pack_is_not_shown_from_a_deleted_message_or_after_the_maker_deletes_it()
+    public async Task A_pack_is_not_shown_or_saved_after_its_maker_deletes_it()
     {
-        var (a, ca) = await app.Member(); var (b, cb) = await app.Member();
-        await app.Befriend(a, b);
+        var (_, ca) = await app.Member(); var (_, cb) = await app.Member();
         var pack = await NewPack(ca);
-        var (s1, code1) = await Added(ca, pack, TestImages.Png(50, 50));
-        var chat = await app.OpenChat(ca, b.GomId);
-        var first = await Sent(ca, chat, code1);
-        var second = await Sent(ca, chat, code1);
-        using (var del = await app.Call(Delete, $"/api/conversations/{chat}/messages/{first}", cookie: ca)) Assert.True(del.IsSuccessStatusCode);
-        using (var gone = await app.Call(Get, $"/api/stickers/{s1}/pack?message={first}", cookie: cb)) Assert.Equal(HttpStatusCode.NotFound, gone.StatusCode);
-        using (var there = await app.Call(Get, $"/api/stickers/{s1}/pack?message={second}", cookie: cb)) Assert.Equal(HttpStatusCode.OK, there.StatusCode);
+        var (s1, _) = await Added(ca, pack, TestImages.Png(50, 50));
         using (var r = await app.Call(Delete, $"/api/sticker-packs/{pack}", cookie: ca)) Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
-        using (var after = await app.Call(Get, $"/api/stickers/{s1}/pack?message={second}", cookie: cb)) Assert.Equal(HttpStatusCode.NotFound, after.StatusCode);
-    }
-
-    [Fact]
-    [Trait("Requirement", "MED-16")]
-    public async Task A_pack_is_not_shown_from_a_message_sent_before_the_person_joined()
-    {
-        var (a, ca) = await app.Member(); var (b, _) = await app.Member(); var (c, cc) = await app.Member();
-        await app.Befriend(a, b); await app.Befriend(a, c);
-        var pack = await NewPack(ca);
-        var (sticker, code) = await Added(ca, pack, TestImages.Png(50, 50));
-        using var made = await app.Call(Post, "/api/conversations/group", new { title = "Nhà", members = new[] { b.GomId } }, ca);
-        var group = (await AppFixture.Json(made)).GetProperty("id").GetGuid();
-        var before = await Sent(ca, group, code);
-        using (var add = await app.Call(Post, $"/api/conversations/{group}/members", new { gomId = c.GomId }, ca)) Assert.True(add.IsSuccessStatusCode);
-        var after = await Sent(ca, group, code);
-
-        using (var old = await app.Call(Get, $"/api/stickers/{sticker}/pack?message={before}", cookie: cc)) Assert.Equal(HttpStatusCode.NotFound, old.StatusCode);
-        using (var save = await app.Call(Put, $"/api/sticker-packs/{pack}/saved?sticker={sticker}&message={before}", cookie: cc)) Assert.Equal(HttpStatusCode.NotFound, save.StatusCode);
-        using (var seen = await app.Call(Get, $"/api/stickers/{sticker}/pack?message={after}", cookie: cc)) Assert.Equal(HttpStatusCode.OK, seen.StatusCode);
+        using (var after = await app.Call(Get, $"/api/stickers/{s1}/pack", cookie: cb)) Assert.Equal(HttpStatusCode.NotFound, after.StatusCode);
+        using (var save = await app.Call(Put, $"/api/sticker-packs/{pack}/saved?sticker={s1}", cookie: cb)) Assert.Equal(HttpStatusCode.NotFound, save.StatusCode);
     }
 
     [Fact]
@@ -391,23 +357,17 @@ public class StickerPackTests(AppFixture app) : IClassFixture<AppFixture>
 
     [Fact]
     [Trait("Requirement", "MED-26")]
-    public async Task A_sticker_someone_sent_you_can_be_passed_on_without_saving_its_pack_and_one_you_cannot_see_cannot()
+    public async Task A_sticker_is_sent_by_anyone_who_knows_its_id_without_having_saved_its_pack()
     {
-        var (maker, cm) = await app.Member(); var (got, cg) = await app.Member(); var (next, _) = await app.Member(); var (outsider, co) = await app.Member();
-        await app.Befriend(maker, got); await app.Befriend(got, next); await app.Befriend(outsider, next);
+        var (_, cm) = await app.Member(); var (other, co) = await app.Member(); var (next, _) = await app.Member();
+        await app.Befriend(other, next);
         var pack = await NewPack(cm);
         var (_, code) = await Added(cm, pack, TestImages.Png(50, 50));
-        var from = await app.OpenChat(cm, got.GomId);
-        var on = await app.OpenChat(cg, next.GomId);
-        var elsewhere = await app.OpenChat(co, next.GomId);
-        var message = await Sent(cm, from, code);
+        var chat = await app.OpenChat(co, next.GomId);
 
-        using (var forwarded = await SendSticker(cg, on, code)) Assert.Equal(HttpStatusCode.OK, forwarded.StatusCode);
-        using (var unseen = await SendSticker(co, elsewhere, code)) Assert.Equal("invalid_sticker", Error(await AppFixture.Json(unseen)));
-        Assert.DoesNotContain(await Listed(cg), p => p.GetProperty("id").GetGuid() == pack);
-
-        using (var hide = await app.Call(Put, $"/api/conversations/{from}/messages/{message}/hidden", cookie: cg)) Assert.Equal(HttpStatusCode.NoContent, hide.StatusCode);
-        using (var hidden = await SendSticker(cg, on, code)) Assert.Equal("invalid_sticker", Error(await AppFixture.Json(hidden)));
+        using (var sent = await SendSticker(co, chat, code)) Assert.Equal(HttpStatusCode.OK, sent.StatusCode);
+        using (var unknown = await SendSticker(co, chat, StickerPacks.CodeOf(Guid.NewGuid()))) Assert.Equal("invalid_sticker", Error(await AppFixture.Json(unknown)));
+        Assert.DoesNotContain(await Listed(co), p => p.GetProperty("id").GetGuid() == pack);
     }
 
     [Fact]

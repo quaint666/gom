@@ -48,6 +48,7 @@ export function errorText(failure: Failure): string {
     case 'link_gone': return say.errors.linkGone;
     case 'keys_stale': return say.errors.keysStale;
     case 'chat_encrypted': return say.errors.chatEncrypted;
+    case 'revision_taken': return say.errors.revisionTaken;
     case 'step_taken': return say.errors.stepTaken;
     case 'cannot_disable_owner': return say.errors.cannotDisableOwner;
     case 'confirm_mismatch': return say.errors.confirmMismatch;
@@ -123,6 +124,7 @@ export function errorText(failure: Failure): string {
     case 'invalid_palette': return say.errors.invalidPalette;
     case 'invalid_pattern': return say.errors.invalidPattern;
     case 'update_required': return say.errors.updateRequired;
+    case 'app_update_required': return say.errors.appUpdateRequired;
     case 'invalid_endpoint': return say.errors.invalidEndpoint;
     case 'invalid_keys': return say.errors.invalidKeys;
     case 'cannot_take_calls': return say.errors.cannotTakeCalls;

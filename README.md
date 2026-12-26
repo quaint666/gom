@@ -39,7 +39,7 @@ Or the same by hand:
 
 The first start asks for your Gom's address (or paste an invite link). To update, run `sudo apt update && sudo apt full-upgrade`, `sudo dnf upgrade --refresh` or `sudo pacman -Syu`; Settings in the app says when a newer version is out. Older versions still in the apt and dnf sources (the newest three; Arch has only the newest) install with `sudo apt install gom-desktop=VERSION` or `sudo dnf install gom-desktop-VERSION` (for `VERSION`, one of the numbers the source still holds). The install page, <https://quaint666.github.io/gom/>, has the same steps and the key's fingerprint.
 
-Without the package source: download the `.deb` or `.rpm` from the [latest release](https://github.com/quaint666/gom/releases/latest) and run `sudo apt install ./gom-desktop_*.deb` or `sudo dnf install ./gom-desktop-*.rpm` (a downloaded file does not update by itself). On another system, build it: `git clone` this repository, then `cd desktop && npm ci && npm run package` writes both packages into `desktop/release/` (the `rpm` tools are needed), or `npm run build && npx electron .` runs it from the source. An AUR package (`desktop/aur/`) is written and waits for the AUR to take new accounts. Details: `docs/desktop.md`.
+Without the package source: download the `.deb` or `.rpm` from the [latest release](https://github.com/quaint666/gom/releases/latest) and run `sudo apt install ./gom-desktop_*.deb` or `sudo dnf install ./gom-desktop-*.rpm` (a downloaded file does not update by itself). On another system, build it: `git clone` this repository, then `npm ci --prefix src/Gom.Web`, and `cd desktop && npm ci && npm run package` writes both packages into `desktop/release/` (the `rpm` tools are needed), or `npm run build && npx electron .` runs it from the source. An AUR package (`desktop/aur/`) is written and waits for the AUR to take new accounts. Details: `docs/desktop.md`.
 
 **Running your own Gom** (a server, a database and a proxy in front): `docs/operations.md` and `docs/configuration.md`.
 
@@ -82,7 +82,7 @@ Then open http://127.0.0.1:5080 and sign in. Uploads, notifications, calls and e
 | Running it on a server (proxies, limits, backups) | [`docs/operations.md`](docs/operations.md) |
 | Building the Android app | [`docs/android.md`](docs/android.md) |
 | Getting, building and understanding the Linux app | [`docs/desktop.md`](docs/desktop.md) |
-| How end-to-end encryption is planned (not built yet) | [`docs/encryption.md`](docs/encryption.md) |
+| How end-to-end encryption works, and how much of it is built (off unless `Encryption__Enabled`) | [`docs/encryption.md`](docs/encryption.md) |
 | What a tester should try on the current release | [`docs/testing.md`](docs/testing.md) |
 | How voice calls work, and why | [`docs/voice-calls.md`](docs/voice-calls.md) |
 | The version number, how a release is made, what each brought | [`docs/releases.md`](docs/releases.md) |

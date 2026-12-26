@@ -9,6 +9,8 @@ const SERVER = 'https://gom.example';
 
 const world = vi.hoisted(() => ({
   dir: '', windows: [] as any[], switches: [] as string[], notes: [] as any[], app: null as any, ipc: null as any, trayMenu: [] as any[],
+  /** What was given to the pages' guards. */
+  cleared: [] as any[],
   /** The page objects to being unloaded, as it does while a call is on. */
   holds: false,
 }));
@@ -22,14 +24,22 @@ vi.mock('electron', async () => {
     getVersion: () => '0.0.0', isPackaged: false, isReady: () => true, whenReady: () => Promise.resolve(), getAppMetrics: () => [],
     quit() { app.emit('before-quit'); for (const w of [...world.windows]) if (!w.destroyed) w.close(); },
   });
+  const defaultSession = {
+    setPermissionRequestHandler() {}, setPermissionCheckHandler() {}, setDisplayMediaRequestHandler() {},
+    webRequest: { onBeforeSendHeaders() {}, onHeadersReceived() {} },
+    clearStorageData: async (options: unknown) => { world.cleared.push(options); },
+  };
   class BrowserWindow extends Emitter {
     destroyed = false; visible = false; url = ''; loads: string[] = []; title = '';
     webContents = Object.assign(new Emitter(), {
       setWindowOpenHandler: () => undefined, getURL: () => this.url,
-      mainFrame: { origin: SERVER, send: () => undefined },
+      mainFrame: { origin: SERVER, send: () => undefined }, session: defaultSession,
+      debugger: Object.assign(new Emitter(), { attach: () => undefined, sendCommand: async () => ({}) }),
     });
     constructor() { super(); world.windows.push(this); }
-    loadURL(url: string) { this.url = url; this.loads.push(url); return Promise.resolve(); }
+    // The empty page the guard is set up on is not a load anyone asked for.
+    loadURL(url: string) { if (url !== 'about:blank') { this.url = url; this.loads.push(url); } return Promise.resolve(); }
+    destroy() { this.destroyed = true; this.emit('closed'); }
     show() { this.visible = true; } hide() { this.visible = false; } focus() {} restore() {}
     isDestroyed() { return this.destroyed; } isMinimized() { return false; } isVisible() { return this.visible; } isFocused() { return false; }
     setTitle(title: string) { this.title = title; }
@@ -61,7 +71,7 @@ vi.mock('electron', async () => {
     app, BrowserWindow, Notification, Tray, ipcMain: world.ipc,
     Menu: { buildFromTemplate: (t: unknown) => t, setApplicationMenu: () => undefined },
     nativeImage: { createFromPath: () => ({}) }, dialog: {}, shell: {},
-    session: { defaultSession: { setPermissionRequestHandler() {}, setPermissionCheckHandler() {}, setDisplayMediaRequestHandler() {} } },
+    session: { defaultSession },
   };
 });
 
@@ -71,6 +81,9 @@ beforeEach(() => {
   mkdirSync(join(world.dir, 'userData'), { recursive: true });
   writeFileSync(join(world.dir, 'userData', 'config.json'), JSON.stringify({ server: SERVER, closeAsked: true, closeToTray: true }));
   vi.stubEnv('GOM_SERVER', '');
+  world.cleared = [];
+  writeFileSync(join(world.dir, 'bundle.json'), JSON.stringify({ files: [], terms: '2026-01-01' }));
+  vi.stubEnv('GOM_BUNDLE', world.dir);
   vi.resetModules();
 });
 afterEach(() => { world.app?.removeAllListeners(); world.ipc?.removeAllListeners(); vi.unstubAllEnvs(); rmSync(world.dir, { recursive: true, force: true }); });
@@ -78,9 +91,10 @@ afterEach(() => { world.app?.removeAllListeners(); world.ipc?.removeAllListeners
 async function start(): Promise<any> {
   const { startShell } = await import('../src/shell.js');
   startShell();
-  await new Promise((r) => setTimeout(r, 0));
+  await settled();
   return world.windows[0];
 }
+const settled = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 const quitFromTray = (): void => world.trayMenu.find((item) => item.label === 'Quit').click();
 const say = (message: object): void => { world.ipc.emit('gom:desktop', { senderFrame: { origin: SERVER } }, JSON.stringify(message)); };
 const at = (win: any, path: string): void => { win.url = SERVER + path; win.loads.length = 0; };
@@ -119,9 +133,50 @@ describe('quitting while the page holds on (a call)', () => {
     win.destroyed = true;
     win.emit('closed');
     world.app.emit('second-instance', {}, []);
+    await settled();
     expect(world.windows).toHaveLength(2);
     expect(world.windows[1].loads).toEqual([SERVER]);
     expect(world.windows[1].visible).toBe(true);
+  });
+});
+
+describe('the pages the app carries', () => {
+  it('PLT-47: takes away what an earlier version kept of the server\'s code, before the server is loaded', async () => {
+    const win = await start();
+    expect(world.cleared).toEqual([{ origin: SERVER, storages: ['serviceworkers', 'cachestorage'] }]);
+    expect(win.loads).toEqual([SERVER]);
+  });
+
+  it('PLT-47: loads nothing into a window it could not guard, and says it cannot connect', async () => {
+    const win = await start();
+    win.destroyed = true;
+    win.emit('closed');
+    const proto = Object.getPrototypeOf(win);
+    const load = proto.loadURL;
+    vi.spyOn(proto, 'loadURL').mockImplementation(function (this: any, ...args: unknown[]) {
+      const url = String(args[0]);
+      return url === 'about:blank' ? Promise.reject(new Error('no page process')) : load.call(this, url);
+    });
+    world.app.emit('second-instance', {}, []);
+    await settled();
+    await settled();
+    expect(world.windows[1].loads).toHaveLength(1);
+    expect(world.windows[1].loads[0]).toMatch(/^data:text\/html/);
+  });
+
+  it('PLT-20: after its page\'s process dies, loads it again in a new window', async () => {
+    vi.useFakeTimers();
+    try {
+      const { startShell } = await import('../src/shell.js');
+      startShell();
+      await vi.advanceTimersByTimeAsync(0);
+      const first = world.windows[0];
+      first.webContents.emit('render-process-gone', {}, { reason: 'killed' });
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(first.destroyed).toBe(true);
+      expect(world.windows).toHaveLength(2);
+      expect(world.windows[1].loads).toEqual([SERVER]);
+    } finally { vi.useRealTimers(); }
   });
 });
 
@@ -131,6 +186,7 @@ describe('closing to the tray', () => {
     for (const path of ['/privacy', '/help', '/whatsnew', '/groups/new']) {
       at(win, path);
       win.close();
+      await settled();
       expect(win.loads, path).toEqual([SERVER]);
     }
   });

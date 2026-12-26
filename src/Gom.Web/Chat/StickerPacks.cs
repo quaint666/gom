@@ -11,8 +11,8 @@ namespace Gom.Web.Chat;
 /// <summary>
 /// Sticker packs anyone makes from their own pictures (H), no approval. A still picture is made a WebP at most <see cref="Edge"/> pixels on its
 /// longer side, keeping its transparency; a moving GIF or WebP is checked frame by frame and kept as sent. A sticker's code in a message is "c-"
-/// and its id; one taken out of its pack, or a pack its maker deleted, still draws where it was sent. A pack is found by being sent one of its
-/// stickers: the server shows it (and lets it be saved) only to someone who can see that message. A person's picker is the packs they made, the
+/// and its id; one taken out of its pack, or a pack its maker deleted, still draws where it was sent. A pack is found by one of its stickers:
+/// whoever knows a sticker's id may send it, see its pack and save it. A person's picker is the packs they made, the
 /// ones they saved and, after Gom's own, the owner's standard ones they did not hide. The owner sees every pack and its maker (not who saved or
 /// sent it), may remove one entirely (its pictures then stop being served) and may make one standard.
 /// </summary>
@@ -53,24 +53,12 @@ public static class StickerPacks
         Live(db).Where(p => p.Standard || p.MakerId == me || (owner && p.MakerId == null) || db.StickerPackSaved.Any(x => x.PackId == p.Id && x.UserId == me));
 
     /// <summary>
-    /// Gom's own, a sticker of a pack in this person's picker, or one somebody else sent them in a message they can still see (so it
-    /// can be passed on), unless the owner removed its pack.
+    /// Gom's own, or anyone's custom sticker by its id (in an encrypted chat the server cannot see which is sent, so knowing the id
+    /// is enough everywhere, MED-26), unless the owner removed its pack.
     /// </summary>
-    public static async Task<bool> MaySend(GomDbContext db, string code, Guid me, bool owner, CancellationToken ct) =>
+    public static async Task<bool> MaySend(GomDbContext db, string code, CancellationToken ct) =>
         Stickers.Allowed.Contains(code)
-        || (IdOf(code) is { } id && (await db.CustomStickers.AnyAsync(s => s.Id == id && s.DeletedAt == null && For(db, me, owner).Any(p => p.Id == s.PackId), ct)
-            || await Received(db, id, me, ct)));
-
-    private static async Task<bool> Received(GomDbContext db, Guid sticker, Guid me, CancellationToken ct)
-    {
-        var code = CodeOf(sticker);
-        return await db.CustomStickers.AnyAsync(s => s.Id == sticker && db.StickerPacks.Any(p => p.Id == s.PackId && p.RemovedAt == null), ct)
-            && await (from m in db.Messages
-                      join c in db.Members on m.ConversationId equals c.ConversationId
-                      where c.UserId == me && m.Sticker == code && m.SenderId != me && m.DeletedAt == null && m.Seq > c.JoinedSeq && m.Seq > c.ClearedSeq
-                          && !db.Hides.Any(h => h.UserId == me && h.MessageId == m.Id)
-                      select m.Id).AnyAsync(ct);
-    }
+        || (IdOf(code) is { } id && await db.CustomStickers.AnyAsync(s => s.Id == id && db.StickerPacks.Any(p => p.Id == s.PackId && p.RemovedAt == null), ct));
 
     public static void MapStickerPacks(this IEndpointRouteBuilder app)
     {
@@ -125,13 +113,13 @@ public static class StickerPacks
     }
 
     /// <summary>
-    /// The pack a sticker in a message belongs to, for someone who can see that message (a member, after they joined and cleared, the message not
-    /// deleted): its name, its maker and its stickers, and whether they have saved it. Anyone else, or a pack that is gone, finds nothing.
+    /// The pack a sticker belongs to, for anyone signed in who knows the sticker's id: its name, its maker and its stickers, and
+    /// whether they have saved it. A pack that is gone finds nothing.
     /// </summary>
-    private static async Task<IResult> PackOf(Guid id, Guid message, HttpContext http, GomDbContext db, CancellationToken ct)
+    private static async Task<IResult> PackOf(Guid id, HttpContext http, GomDbContext db, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
-        var pack = await PackSeenIn(db, id, message, me, ct);
+        var pack = await LivePackOf(db, id, ct);
         if (pack is null) return Results.NotFound();
         var owner = IsOwner(http);
         var maker = pack.MakerId is { } m ? await db.Users.Where(u => u.Id == m).Select(u => u.DisplayName).SingleOrDefaultAsync(ct) : null;
@@ -144,24 +132,15 @@ public static class StickerPacks
         });
     }
 
-    /// <summary>The live pack of a sticker that is the one sticker of a message this person can see; null otherwise.</summary>
-    private static async Task<StickerPack?> PackSeenIn(GomDbContext db, Guid sticker, Guid message, Guid me, CancellationToken ct)
-    {
-        var code = CodeOf(sticker);
-        var seen = await (from m in db.Messages
-                          join c in db.Members on m.ConversationId equals c.ConversationId
-                          where m.Id == message && m.Sticker == code && m.DeletedAt == null && c.UserId == me
-                              && m.Seq > c.JoinedSeq && m.Seq > c.ClearedSeq
-                          select m.Id).AnyAsync(ct);
-        if (!seen) return null;
-        return await Live(db).Where(p => db.CustomStickers.Any(s => s.Id == sticker && s.PackId == p.Id)).SingleOrDefaultAsync(ct);
-    }
+    /// <summary>The live pack of a sticker; null when there is none.</summary>
+    private static async Task<StickerPack?> LivePackOf(GomDbContext db, Guid sticker, CancellationToken ct) =>
+        await Live(db).Where(p => db.CustomStickers.Any(s => s.Id == sticker && s.PackId == p.Id)).SingleOrDefaultAsync(ct);
 
-    /// <summary>Saves a pack to this person's picker; for a pack found in a message they can see (<c>?message=</c>), and not their own or a standard one.</summary>
-    private static async Task<IResult> Save(Guid id, Guid sticker, Guid message, HttpContext http, GomDbContext db, TimeProvider clock, CancellationToken ct)
+    /// <summary>Saves a pack to this person's picker, found by one of its stickers (<c>?sticker=</c>).</summary>
+    private static async Task<IResult> Save(Guid id, Guid sticker, HttpContext http, GomDbContext db, TimeProvider clock, CancellationToken ct)
     {
         var me = GomClaims.User(http.User);
-        var pack = await PackSeenIn(db, sticker, message, me, ct);
+        var pack = await LivePackOf(db, sticker, ct);
         if (pack is null || pack.Id != id) return Results.NotFound();
         if (!await db.StickerPackSaved.AnyAsync(x => x.PackId == id && x.UserId == me, ct))
         {

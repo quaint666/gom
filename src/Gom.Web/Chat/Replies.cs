@@ -26,7 +26,7 @@ public static class Replies
         var wanted = replies.Select(m => m.ReplyToId!.Value).Distinct().ToList();
         var parents = await (from p in db.Messages.AsNoTracking() where wanted.Contains(p.Id)
                              join u in db.Users on p.SenderId equals u.Id
-                             select new { p.Id, p.Seq, p.Body, p.Sticker, p.DeletedAt, p.ClientId, p.ReplyToId, p.KeyNumber, p.DeviceId, p.Ciphertext, p.Signature, Sender = new PersonDto(u.Id, u.DisplayName),
+                             select new { p.Id, p.Seq, p.Body, p.Sticker, p.DeletedAt, p.ClientId, p.ReplyToId, p.KeyNumber, p.DeviceId, p.Ciphertext, p.Signature, p.Revision, Sender = new PersonDto(u.Id, u.DisplayName),
                                  Attached = db.Attachments.Where(a => a.MessageId == p.Id).OrderBy(a => a.Position).Select(a => (AttachmentKind?)a.Kind).FirstOrDefault() }).ToDictionaryAsync(p => p.Id, ct);
 
         var mine = (await db.Hides.AsNoTracking().Where(h => h.UserId == reader && wanted.Contains(h.MessageId)).Select(h => h.MessageId).ToListAsync(ct)).ToHashSet();
@@ -37,7 +37,7 @@ public static class Replies
             if (!parents.TryGetValue(id, out var p) || p.DeletedAt is not null || p.Seq <= readerSeesAfter || mine.Contains(id)) return Hidden(id);
             return new ReplyDto(id, p.Sender, Snippet(p.Body), p.Sticker, p.Attached is { } kind ? Uploads.AttachmentDto.KindName(kind) : null,
                 // An encrypted message has no words here: the reader's device cuts the quote from what it opens, so it needs all of it.
-                p.ClientId, SealedDto.From(p.KeyNumber, p.DeviceId, p.Ciphertext, p.Signature, p.ReplyToId));
+                p.ClientId, SealedDto.From(p.KeyNumber, p.DeviceId, p.Ciphertext, p.Signature, p.ReplyToId, p.Revision));
         });
     }
 

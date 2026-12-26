@@ -115,12 +115,12 @@ flowchart TB
   voice calls with Android's own call system (`docs/voice-calls.md`, section 1), its own "can't reach Gom" screen over the page, and
   https App Links for invite links (the server vouches for the app in `/.well-known/assetlinks.json`, from settings). The web view loads
   only Gom's own origin.
-- **The desktop app** (`desktop/`, for Linux) is the same pages in an Electron window, plus a tray icon and desktop notifications, an alert for
+- **The desktop app** (`desktop/`, for Linux) is the same pages, carried in the app, in an Electron window, plus a tray icon and desktop notifications, an alert for
   a ringing call with Mute and Hang up in the tray (and `gom-desktop --toggle-mute` for a key the person binds), its own "cannot connect"
   page and a page that loads again by itself when its process dies, and a pasted invite that lands on the join page. A
   desktop window has no push service, so the page, which holds the live connection, asks the app to show each notification through a
-  small bridge (`Scripts/desktop.ts` is its side, `desktop/src/protocol.ts` the app's). The window loads only the server's own origin
-  and, if a sign-in in front of it needs one, one more; `docs/desktop.md` says how it works and what it does not do.
+  small bridge (`Scripts/desktop.ts` is its side, `desktop/src/protocol.ts` the app's). The window shows only the server's own origin, and
+  the app answers its pages and files from its own copy, so only `/api` and the socket reach the server; `docs/desktop.md` says how it works and what it does not do.
 
 ## 3. The server's components
 
@@ -224,9 +224,11 @@ What each part is for, and the file that shows it:
   request path. Section 5.3 follows one.
 - **Encryption's keys** (`Keys/`, off unless `Encryption__Enabled`; `encryption.md`). Its tables: `account_keys` (the public half
   of each person's account key), `devices` (each browser or app that holds the keys, its certificate and its session) and
-  `key_backups` (what a new device needs, sealed on the person's own devices; the server cannot open it). `content_keys` holds each chat's content keys as add-only sealed rows per person, generation, chat and key number (`ContentKeyEndpoints.cs`); `retired_account_keys` and `devices.retired_at` keep what a start-over or a replacement replaced, so old signatures can still be checked. `ReplaceEndpoints.cs` replaces a person's keys and password for a lost or stolen device in one transaction (`encryption.md` §6); the page's side is `Scripts/e2e/replace.ts`. `chat_keys` and `key_steps` hold each one-to-one chat's MLS steps in one order (`ChatKeyEndpoints.cs`). A step names the key packages it could not use (`unusable`), which the server drops. From a chat's first step the server takes only ciphertext there (`messages.ciphertext`, `key_number`, `device_id`, `signature`), no files and no edits; `EncryptionSwitchStartup` keeps the setting on once one is stored. On the page `Scripts/e2e/` (its own file, `e2e.js`, with the MLS library) seals and opens; `devices.key_package` and `key_steps.welcome` let a device be added while it is away. `account_keys.encryption_key` (certified by the account key) and the add-only `key_handovers` carry earlier keys to a friend who set up later (`HandoverEndpoints.cs`, `Scripts/e2e/handover.ts`). The safety number and the verified mark are the session's (`Scripts/e2e/safety.ts`), drawn by `Scripts/chat/safety.tsx`. `kept_pins` holds the pins and marks each person's devices share, sealed under the backup key (`PinEndpoints.cs`, `Scripts/e2e/pins.ts`). Search in an encrypted chat is `Scripts/e2e/search.ts`, over the ordinary history requests. The server checks sizes and
+  `key_backups` (what a new device needs, sealed on the person's own devices; the server cannot open it). `content_keys` holds each chat's content keys as add-only sealed rows per person, generation, chat and key number (`ContentKeyEndpoints.cs`); `retired_account_keys` and `devices.retired_at` keep what a start-over or a replacement replaced, so old signatures can still be checked. `ReplaceEndpoints.cs` replaces a person's keys and password for a lost or stolen device in one transaction (`encryption.md` §6); the page's side is `Scripts/e2e/replace.ts`. `chat_keys` and `key_steps` hold each one-to-one chat's MLS steps in one order (`ChatKeyEndpoints.cs`). A step names the key packages it could not use (`unusable`), which the server drops. With encryption on the server takes only ciphertext in a one-to-one chat (`messages.ciphertext`, `key_number`, `device_id`, `signature`), only sealed edits (each the next `messages.revision`), only sealed reactions (`sealed_reactions`, deleted with their message by the database, so the version before can still trim), and only files sealed on the sender's device (`attachments.sealed`, `Uploads/SealedUploads.cs`, section 7.25); `EncryptionSwitchStartup` keeps the setting on once one is stored. On the page `Scripts/e2e/` (its own file, `e2e.js`, with the MLS library) seals and opens (files by `blob.ts`, their keys and names by `box.ts`, inside the message); `devices.key_package` and `key_steps.welcome` let a device be added while it is away. `account_keys.encryption_key` (certified by the account key) and the add-only `key_handovers` carry earlier keys to a friend who set up later (`HandoverEndpoints.cs`, `Scripts/e2e/handover.ts`). The safety number and the verified mark are the session's (`Scripts/e2e/safety.ts`), drawn by `Scripts/chat/safety.tsx`. `kept_pins` holds the pins and marks each person's devices share, sealed under the backup key (`PinEndpoints.cs`, `Scripts/e2e/pins.ts`). Search in an encrypted chat is `Scripts/e2e/search.ts`, over the ordinary history requests. The server checks sizes and
   whose they are, never signatures. Every write holds the person's lock and looks at the session again. Ending a session removes its
-  device; deleting an account removes all three. No message is encrypted yet. Section 5.5 follows the keys.
+  device; deleting an account removes all three, except that someone with encrypted messages stored keeps the public halves, retired
+  (E2E-19). With it on, what is said in one-to-one chats is encrypted; reactions, groups and the announcement channel are not, and
+  the page sends no files there yet. Section 5.5 follows the keys.
 - **Calls** (`Chat/Call*.cs`, `Chat/Turn.cs`, `Push/CallPusher.cs`). Section 5.4 follows one. Video: the server decides when a
   call may carry a picture and passes on each camera going on or off (`Chat/CallVideo.cs`); the page films and shows
   (`Scripts/calls/video.ts`), and so does the app (`calls/WebRtcMedia.kt`, `calls/CallScreen.kt`). Screen sharing: a second video
@@ -476,15 +478,20 @@ Where: `Chat/Live/SocketEndpoint.cs`, `Connection.cs`, `LiveDelivery.cs`, `Conne
   so a page left open across a change of the words reloads instead of recording words nobody saw.
 - **A client without a page** (`ClientFacts.cs`): `GET /api/client` gives anyone what a page reads from its HTML: the same
   `data-limits` text, the release, the lowest Android app release served, the source address, the reactions, and the terms'
-  version with the gate's words in both languages. The web build writes those words from the pages' TypeScript to
+  version with the gate's words in both languages, and, for the Linux app's own copy of the pages, the lowest Linux release
+  served, the operator, the proxy, the backup days and the Android app's package. The web build writes those words from the pages' TypeScript to
   `terms-words.json` (`Scripts/legal/gatewords.ts`), which the server reads at start, so it does not start without a
   web build. So a change of the terms needs no app update, and nothing about a person is in the answer.
 - **Old apps** (`AppReleases.cs`): the Android app names its release (`Gom-App-Version`, `/ws?app=`), and one older than
   `LowestServed` (`minApp`, now 0.0.0, so none) gets 409 `app_update_required`, or 4426 on the socket; `GET /api/client` and
-  signing out still answer. Naming nothing is let through, so this is no security control. The web-view app names nothing, so
+  signing out still answer. The Linux app has a minimum of its own (`LowestLinuxServed`), named in `Gom-Linux-Version` on
+  requests and the socket. Naming nothing is let through, so this is no security control. The web-view app names nothing, so
   only its page can stop it: it compares the release in the app's `hello` with `minApp` from `data-limits` and shows the update
   screen instead of Gom (`Scripts/appupdate.tsx`), with a link to the Google Play page of `AppLinks:AndroidPackage`. It waits
   at most 2 s for the `hello` before it opens Gom anyway.
+- **Pages the Linux app carries** (`Scripts/bundled.ts`): the same scripts, marked `data-bundled`. They register no service
+  worker, watch for no new version and send no page version; they do the server's signed-out redirect themselves; and a refusal as
+  too old shows the update screen (`appupdate.tsx`) with a link to the package page. A browser's page is unchanged.
 - **What an app may rely on** (`tests/contract/`): for each app release still served, what it sends and what it was answered.
   A test sends those requests again and fails when a recorded field is gone, is null or has another type. It covers what the
   recorded conversation touches: an address the app starts to use is added there.
@@ -710,7 +717,7 @@ flowchart LR
   PostgreSQL 19; `images` builds the image, runs the bundle twice against a throwaway database, checks that the site refuses to
   start with no connection string, smoke-tests a page, sign-in and a WebSocket, checks that the version production runs keeps
   working on the new database (below), scans the image, and pushes it from `main` only; `android`
-  lints, unit-tests and builds both flavours' debug builds with no secrets; `core` lints, tests and builds the native app and its core, on this machine and on an emulator; `mls` runs the MLS library's Rust tests, builds it for arm64 and x86_64,
+  lints, unit-tests and builds both flavours' debug builds with no secrets; `core` lints, tests and builds the native app and its core, on this machine and on an emulator; `mls` runs the MLS library's Rust tests, builds it for arm64, 32-bit ARM and x86_64,
   runs its Kotlin tests on an emulator with 16 KB pages and checks the alignment; `shared` writes the shared Kotlin, then lints, tests
   and compiles it; `desktop` type-checks and tests the Linux app under a virtual
   display, builds its deb and rpm, installs each in clean Debian, Ubuntu and Fedora containers and the AUR package in Arch, and attaches them to a
@@ -721,7 +728,9 @@ flowchart LR
   write and delete. `PROD_TAG` and `PROD_APP_DIGEST` say what production runs, and the check fails without them. It drives
   sign-in, a page, the WebSocket, messages, requests to join, joining by an invite, a group with a file and a reaction, and a
   notification subscription, so a change that breaks something else for the previous
-  version is not caught. To run it again for an image already published, start `images` by hand with its tag.
+  version is not caught. To run it again for an image already published, start `images` by hand with its tag. A second script
+  (`.github/upgrade-encryption-test.sh`, on a database of its own) switches encryption on after the upgrade, stores keys and
+  encrypted messages, and compares them row by row over a restart, a rollback and the upgrade again.
 - **The image scan** (Trivy, pinned by version and digest in `.github/pins/Dockerfile`) stops the build on a HIGH or CRITICAL
   finding that has a fix, so a newly published one can stop a build that changed no code. Fix it where possible; otherwise add it
   to `.trivyignore.yaml` with a statement and an `expired_at` date, after which it stops the build again. The `scan`
@@ -910,8 +919,25 @@ outage, with nothing of Gom's loaded yet, still shows Cloudflare's own page (sec
 Chosen (H, 2026-12-15): Electron, not Tauri (WebKitGTK has no `RTCPeerConnection`, so no calls), as a deb and an rpm attached to each GitHub
 release, the AUR package built from the deb, and a build from source for anything else. Why: the complaint was a browser's memory on weak
 computers, and the app is the same pages in one window. An `apt` and `dnf` repository on GitHub Pages, signed with a key kept as a secret of an Actions environment that asks the owner (H, 2026-12-17), brings updates through the system's own
-update (`docs/desktop.md`); the AUR upload waits for AUR registration to reopen. Costs: about 89 MB a
-package and 268 MB installed (`docs/desktop.md`).
+update (`docs/desktop.md`); the AUR upload waits for AUR registration to reopen. Costs: about 97 MB a
+package and 288 MB installed (`docs/desktop.md`).
+
+The app carries the pages (H, 2026-12-23, built 2026-12-26) and answers the server origin's requests for them through the DevTools
+protocol's `Fetch` domain, with a second check on every response: a server taken over cannot change the code, which a page from the
+server could not promise. `protocol.handle('https')` was tried first and drops `Origin`, cookies and upload progress. Costs: the pages
+change only with an app update, so the server must keep answering older releases or raise the Linux minimum; a gate in front of the
+server is not supported.
+
+### 7.25 A sealed file is bytes to the server
+Chosen (H, 2026-12-25): in an encrypted chat the sender's device prepares, strips and encrypts each file and its small version, and the
+server streams the bytes to disk. It is told the kind (picture, video or file), which limits, the storage page and trims go by, and it
+keeps no name, type, shape or length (`ContentType` is `application/octet-stream`, the name empty). The size bound is the kind's limit
+plus 16 bytes for each 64 KiB begun (`SealedUploads.Most`), one rule for every kind. The small version is kept unread, once, and its
+bytes are added to the upload's size, so a flood of them still meets the day's limit. An encrypted message takes only sealed uploads and
+any other message none; a sealed one is not copied, since its key is inside its own message. The media list answers with the encrypted
+messages its sealed files belong to, each once (`messages`), rather than repeating one on every file. The content policy lets a page show
+and play what it opened itself (`blob:`). Costs: the server cannot check what a file is, that it was stripped, or its pixels; a sealed
+moving picture's own lower limit is the sender's to keep.
 
 ## 8. What this design does not give
 

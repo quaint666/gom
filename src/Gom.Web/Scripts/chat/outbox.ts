@@ -1,4 +1,4 @@
-import type { Attachment, ChatEvent, Failure, User } from '../api.js';
+import type { Attachment, ChatEvent, Failure, HeldAttachment, User } from '../api.js';
 import type { ChatDeps, OutboxItem } from '../pages/chat.js';
 import type { Page } from './page.js';
 import type { Shown } from './model.js';
@@ -74,7 +74,10 @@ export function createOutbox(page: Page, chat: OutboxContext) {
         if (p === undefined) return;
         setPending(t, p.clientId, 'sending');
         const files = p.attachments?.map((a) => a.id) ?? [];
-        const result = p.sticker ? await api.sendSticker(id, p.clientId, p.sticker, p.reply?.id)
+        // Files of an encrypted chat carry their keys, which go sealed inside the message and never as they are.
+        const sealed = (p.attachments as HeldAttachment[] | undefined)?.flatMap((a) => (a.sealed ? [a.sealed] : [])) ?? [];
+        const result = sealed.length > 0 ? await api.sendFiles(id, p.clientId, p.body, sealed, p.reply?.id)
+          : p.sticker ? await api.sendSticker(id, p.clientId, p.sticker, p.reply?.id)
           : p.noMentions ? await api.send(id, p.clientId, p.body, p.reply?.id, files.length > 0 ? files : undefined, undefined, true)
           : p.mentions && p.mentions.length > 0 ? await api.send(id, p.clientId, p.body, p.reply?.id, files.length > 0 ? files : undefined, p.mentions)
           : files.length > 0 ? await api.send(id, p.clientId, p.body, p.reply?.id, files) : await api.send(id, p.clientId, p.body, p.reply?.id);
@@ -87,7 +90,7 @@ export function createOutbox(page: Page, chat: OutboxContext) {
         }
         if (result.error === 'unauthorized') { setPending(t, p.clientId, 'queued'); chat.signIn(); return; }
         // The server wants a newer page: it waits, kept in the outbox, and goes once the page has reloaded.
-        if (result.error === 'update_required') { setPending(t, p.clientId, 'queued', result); note(id, p.clientId); return; }
+        if (result.error === 'update_required' || result.error === 'app_update_required') { setPending(t, p.clientId, 'queued', result); note(id, p.clientId); return; }
 
         const transient = result.error === 'network' || result.error === 'server' || result.error === 'too_many_messages';
         const tries = (t.attempts.get(p.clientId) ?? 0) + (result.error === 'network' || AWAY.includes(result.status) ? 0 : 1);

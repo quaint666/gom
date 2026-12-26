@@ -111,6 +111,7 @@ export const en: Strings = {
     /** The Kotlin app's own screen (PLT-38); no page shows it. */
     note: 'This version of Gom is too old. Update it from Google Play to go on. Unsent messages are kept.',
     webViewNote: 'This version of Gom is too old. Update it from Google Play to go on. Unsent messages and drafts in this version will be lost.',
+    linuxNote: 'This version of Gom is too old. Update it with your computer\'s software updates to go on. Unsent messages and drafts are kept.',
     update: 'Update',
   },
   common: {
@@ -179,6 +180,7 @@ export const en: Strings = {
     keysStale: 'The chat’s keys changed. Try again.',
     chatBlocked: 'Not sent: a key or a device in this chat did not check out.',
     chatEncrypted: 'This chat is encrypted: that cannot be sent here yet.',
+    revisionTaken: 'This message was just edited on another device. Try again.',
     stepTaken: 'Another device got there first. Try again.',
     keysExist: 'This account already has encryption keys. Enter your recovery key.',
     noKeys: 'This account has no encryption keys yet.',
@@ -272,6 +274,7 @@ export const en: Strings = {
     invalidPalette: 'Gom does not have this colour.',
     invalidPattern: 'Gom does not have this background.',
     updateRequired: 'Gom has been updated. Reload the page to carry on.',
+    appUpdateRequired: 'This version of Gom is too old. Update it to go on.',
     tooManyAttachments: (max: number) => `A message can carry at most ${count(max, 'file', 'files')}.`,
     cannotTakeCalls: "They don't have Gom open, so they can't take a call now. Try again later.",
     inCall: "You're already in another call.",
@@ -1029,6 +1032,8 @@ export const en: Strings = {
     foundGroups: 'Groups',
     pinned: 'Pinned messages',
     pinCount: (n: number) => `${n} ${n === 1 ? 'message' : 'messages'}`,
+    forwardReadableQ: 'Forward out of encryption?',
+    forwardReadable: (n: number) => n === 1 ? 'That chat isn’t encrypted: the server will be able to read this.' : 'Those chats aren’t encrypted: the server will be able to read this.',
     forwardMax: (n: number) => `Choose at most ${count(n, 'conversation', 'conversations')} at a time.`,
     forwardNote: 'Note to send with it',
     forwardNotePlaceholder: 'Add a note (optional)',

@@ -2,13 +2,13 @@ namespace Gom.Web.Auth;
 
 /// <summary>
 /// Headers on every response. The policy lets the page run only its own script and styles (no inline), talk only to
-/// itself, and never be framed. Pages and API answers are never cached (except a picture, which says so itself, privately), and no page leaks its address (it can contain
+/// itself (and, for what it opened of an encrypted chat, show and play what it made: blob:), and never be framed. Pages and API answers are never cached (except a picture, which says so itself, privately), and no page leaks its address (it can contain
 /// an invite token) through the Referer header.
 /// </summary>
 public sealed class SecurityHeaders(RequestDelegate next)
 {
     private const string Policy =
-        "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; font-src 'self'; connect-src 'self'; " +
+        "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; " +
         "form-action 'self'; base-uri 'none'; frame-ancestors 'none'; manifest-src 'self'; worker-src 'self'";
 
     public Task Invoke(HttpContext context)
