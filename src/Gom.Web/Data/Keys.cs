@@ -85,6 +85,10 @@ public class ChatKeys
     public byte[] GroupInfo { get; set; } = [];
     /// <summary>The devices in the group, as the device that made the last step says.</summary>
     public Guid[] Devices { get; set; } = [];
+    /// <summary>A group's people as the last step lists them; none for a one-to-one chat.</summary>
+    public Guid[] People { get; set; } = [];
+    /// <summary>Someone has come or gone since the last step, so the next message needs a new one.</summary>
+    public bool Renew { get; set; }
 }
 
 /// <summary>One step of a chat's keys. The first makes the group and carries no commit.</summary>

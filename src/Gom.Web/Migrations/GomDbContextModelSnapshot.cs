@@ -388,6 +388,19 @@ namespace Gom.Web.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("number");
 
+                    b.PrimitiveCollection<Guid[]>("People")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("people")
+                        .HasDefaultValueSql("'{}'");
+
+                    b.Property<bool>("Renew")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("renew");
+
                     b.Property<int>("Suite")
                         .HasColumnType("integer")
                         .HasColumnName("suite");
@@ -596,6 +609,12 @@ namespace Gom.Web.Migrations
                     b.Property<DateTimeOffset>("JoinedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("joined_at");
+
+                    b.Property<int>("JoinedKey")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("joined_key");
 
                     b.Property<long>("JoinedSeq")
                         .ValueGeneratedOnAdd()
