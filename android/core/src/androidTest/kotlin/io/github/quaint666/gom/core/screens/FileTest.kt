@@ -36,6 +36,8 @@ import org.junit.Test
 private const val SEND = "POST /api/conversations/c/messages"
 private const val UP = "POST /api/conversations/c/attachments"
 
+private const val FACTS = """{"release":"4.0.0","limits":{"encryption":false},"reactions":[]}"""
+
 /** Files and voice messages in a conversation, against a server on the phone and a microphone fed by the test. */
 class FileTest {
     @get:Rule val screen = createComposeRule()
@@ -68,6 +70,8 @@ class FileTest {
     @Before
     fun signedIn() {
         phone.kept.language = "en"
+        // Read before: without them a message would wait, as it cannot be told whether its chat is encrypted.
+        phone.kept.client = FACTS
         phone.cookies.put("__Host-gom", "s1")
         server.route("GET /api/client", 503)
         server.route("GET /api/me", 200, ME)
