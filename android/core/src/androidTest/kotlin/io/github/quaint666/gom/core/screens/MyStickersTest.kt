@@ -6,6 +6,7 @@ import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
@@ -80,8 +81,12 @@ class MyStickersTest {
 
         screen.await("Cats")
         screen.await("You can make 9 more.")
+        // The list as it is after: a second tap is not heard until it has been read.
+        server.forget(LIST)
+        server.route(LIST, 200, JSONArray(listOf(pack("p1", "Cats"), pack("p3", "Home", mine = false, hidden = true))).toString())
         screen.press("Unsave")
         sent("DELETE /api/sticker-packs/p2/saved")
+        screen.waitUntil(10_000) { screen.onAllNodes(hasText("Meals")).fetchSemanticsNodes().isEmpty() }
         screen.press("Show again")
 
         sent("DELETE /api/sticker-packs/p3/hidden")
