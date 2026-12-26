@@ -1,0 +1,33 @@
+package io.github.quaint666.gom.core.thread
+
+import io.github.quaint666.gom.core.Answer
+import io.github.quaint666.gom.core.Failure
+import org.json.JSONObject
+
+/**
+ * What a person does to a message that is there (`MessageActions.cs`). Each answers null when done, else why not; the change itself
+ * comes back through the socket. [send] is a request on Gom: method, path, body. Blocks: never on the main thread.
+ */
+class MessageActions(private val chat: String, private val send: (String, String, String?) -> Answer) {
+    /** Puts [emoji] on the message in place of any other of yours; null takes yours back (MSG-13). */
+    fun react(message: String, emoji: String?): Failure? =
+        if (emoji == null) ask("DELETE", message, "/reaction") else ask("PUT", message, "/reaction", JSONObject().put("emoji", emoji))
+
+    /** Takes back one of your own for everyone (MSG-10). */
+    fun recall(message: String) = ask("DELETE", message, "")
+
+    /** Deletes it for yourself only (MSG-15). */
+    fun hide(message: String) = ask("PUT", message, "/hidden")
+
+    /** Removes someone else's, as a group's leader or the owner may (MSG-60). */
+    fun remove(message: String) = ask("POST", message, "/remove")
+
+    fun edit(message: String, body: String) = ask("PATCH", message, "", JSONObject().put("body", body))
+
+    private fun ask(method: String, message: String, what: String, body: JSONObject? = null): Failure? {
+        val answer = send(method, "/api/conversations/${safe(chat)}/messages/${safe(message)}$what", body?.toString())
+        return if (answer.ok) null else Failure.of(answer)
+    }
+
+    private fun safe(id: String) = id.filter { it.isLetterOrDigit() || it == '-' }
+}

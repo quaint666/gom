@@ -42,6 +42,46 @@ interface ChatStore : Copies {
     fun forget(chat: String)
 }
 
+/** The messages written and not yet taken by the server (MSG-9). */
+interface OutboxStore {
+    /** What is waiting, in the order written: the conversation and what was kept of the message. */
+    fun outbox(): List<Pair<String, JSONObject>>
+
+    fun hold(chat: String, clientId: String, item: JSONObject)
+
+    /** Writes how a waiting one now stands; one that has gone is not brought back. */
+    fun note(clientId: String, item: JSONObject)
+
+    fun drop(clientId: String)
+}
+
+/** Everything the phone keeps of the chats. */
+interface PhoneStore : ThreadStore, OutboxStore
+
+/** The copies an open conversation reads and keeps. */
+interface ThreadStore : ChatStore {
+    /** The number of the last event taken of [chat]: a catch-up asks for what comes after it. */
+    fun cursor(chat: String): Long
+
+    /** Starts taking [chat]'s events, after number [at] where none has been taken yet. */
+    fun begin(chat: String, at: Long)
+
+    /**
+     * Takes a page of [chat]'s history, as true as event [asOf]: the messages before [before] (the newest, when null), with
+     * [hasMore] still older than them. What is held in the page's reach and is not in it has been taken away.
+     */
+    fun page(chat: String, messages: List<JSONObject>, asOf: Long, before: Long?, hasMore: Boolean)
+
+    /** A message of yours as the server answered its sending. It does not move the chat's number: the stream does that. */
+    fun sent(chat: String, message: JSONObject)
+
+    /** [chat]'s messages from number [from] on, oldest first. */
+    fun messages(chat: String, from: Long = 0): List<JSONObject>
+
+    /** The number of the oldest of the [count] newest messages held before [below]; null when none is held there. */
+    fun startOf(chat: String, count: Int, below: Long): Long?
+}
+
 /**
  * The messages kept on the phone, as the server holds them (an encrypted one stays encrypted: there is no way to put its words
  * here), in a database no backup reaches. A message taken back, removed or run out leaves it with its words, also where another
@@ -49,7 +89,7 @@ interface ChatStore : Copies {
  * Blocks: never on the main thread.
  */
 class LocalCopies(context: Context, name: String = "chats.db", private val now: () -> Long = System::currentTimeMillis) :
-    SQLiteOpenHelper(context, context.noBackupFilesDir.resolve(name).path, null, 2), ChatStore {
+    SQLiteOpenHelper(context, context.noBackupFilesDir.resolve(name).path, null, 3), PhoneStore {
 
     override fun onConfigure(db: SQLiteDatabase) {
         // No second file that keeps old pages.
@@ -64,9 +104,15 @@ class LocalCopies(context: Context, name: String = "chats.db", private val now: 
             "expires INTEGER, json TEXT NOT NULL, PRIMARY KEY (chat, id))")
         db.execSQL("CREATE TABLE cursors (chat TEXT PRIMARY KEY, seq INTEGER NOT NULL)")
         createHome(db)
+        createOutbox(db)
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = createHome(db)
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) createHome(db)
+        if (oldVersion < 3) createOutbox(db)
+    }
+
+    private fun createOutbox(db: SQLiteDatabase) = db.execSQL("CREATE TABLE outbox (client TEXT PRIMARY KEY, chat TEXT NOT NULL, json TEXT NOT NULL)")
 
     /** What the first screen shows: who is signed in, and their list of chats. */
     private fun createHome(db: SQLiteDatabase) = db.execSQL("CREATE TABLE home (name TEXT PRIMARY KEY, json TEXT NOT NULL)")
@@ -96,7 +142,7 @@ class LocalCopies(context: Context, name: String = "chats.db", private val now: 
         .use { if (it.moveToFirst()) it.getString(0) else null }
 
     private fun empty(db: SQLiteDatabase) {
-        for (table in listOf("owner", "messages", "cursors", "home")) db.delete(table, null, null)
+        for (table in listOf("owner", "messages", "cursors", "home", "outbox")) db.delete(table, null, null)
     }
 
     /**
@@ -108,35 +154,72 @@ class LocalCopies(context: Context, name: String = "chats.db", private val now: 
             val number = event.number("seq") ?: continue
             keepCursor(db, chat, number)
             val message = event.optJSONObject("message") ?: continue
-            val id = message.text("id") ?: continue
-            val seq = message.number("seq") ?: continue
-            val held = db.rawQuery("SELECT event FROM messages WHERE chat = ? AND id = ?", arrayOf(chat, id))
-                .use { if (it.moveToFirst()) it.getLong(0) else null }
-            if (held != null && held > number) continue
-            val gone = event.text("kind") == "deleted" || message.opt("deleted") == true || message.opt("removed") == true
-            val kept = if (gone) tombstone(message) else message
-            db.insertWithOnConflict("messages", null, ContentValues().apply {
-                put("chat", chat)
-                put("id", id)
-                put("seq", seq)
-                put("event", number)
-                put("expires", message.text("expiresAt")?.let(::millis))
-                put("json", kept.toString())
-            }, SQLiteDatabase.CONFLICT_REPLACE)
-            if (gone) unquote(db, chat, setOf(id))
+            // A change to a message from before the oldest one held is not kept alone: it would leave a hole behind it.
+            val alone = event.text("kind") != "created" && held(db, chat, message.text("id")) == null &&
+                oldest(db, chat)?.let { (message.number("seq") ?: 0) < it } == true
+            if (!alone) keep(db, chat, message, number, event.text("kind") == "deleted")
         }
     }
 
-    /** [chat]'s messages, oldest first. */
-    fun messages(chat: String): List<JSONObject> {
+    override fun begin(chat: String, at: Long) = write { db ->
+        db.execSQL("INSERT OR IGNORE INTO cursors (chat, seq) VALUES (?, ?)", arrayOf<Any>(chat, at))
+    }
+
+    override fun page(chat: String, messages: List<JSONObject>, asOf: Long, before: Long?, hasMore: Boolean) = write { db ->
+        val ids = messages.mapNotNull { it.text("id") }.toSet()
+        val lowest = messages.mapNotNull { it.number("seq") }.minOrNull() ?: 0
+        val from = if (hasMore) lowest else 0
+        val held = db.rawQuery("SELECT id, seq, event FROM messages WHERE chat = ?", arrayOf(chat)).use { rows ->
+            buildList { while (rows.moveToNext()) add(Triple(rows.getString(0), rows.getLong(1), rows.getLong(2))) }
+        }
+        // The newest page that shares nothing with what is held leaves a hole under it: what is older is asked for again.
+        val apart = before == null && hasMore && held.none { it.first in ids }
+        val gone = held.filter { (id, seq, event) ->
+            id !in ids && event <= asOf && ((seq >= from && (before == null || seq < before)) || (apart && seq < lowest))
+        }.map { it.first }.toSet()
+        for (id in gone) db.delete("messages", "chat = ? AND id = ?", arrayOf(chat, id))
+        unquote(db, chat, gone)
+        for (message in messages) keep(db, chat, message, asOf, deleted = false)
+    }
+
+    /** Keeps [message] as it was at event [number], unless a later one already wrote it. */
+    private fun keep(db: SQLiteDatabase, chat: String, message: JSONObject, number: Long, deleted: Boolean) {
+        val id = message.text("id") ?: return
+        val seq = message.number("seq") ?: return
+        if ((held(db, chat, id) ?: 0) > number) return
+        val gone = deleted || message.opt("deleted") == true || message.opt("removed") == true
+        db.insertWithOnConflict("messages", null, ContentValues().apply {
+            put("chat", chat)
+            put("id", id)
+            put("seq", seq)
+            put("event", number)
+            put("expires", message.text("expiresAt")?.let(::millis))
+            put("json", (if (gone) tombstone(message) else message).toString())
+        }, SQLiteDatabase.CONFLICT_REPLACE)
+        if (gone) unquote(db, chat, setOf(id))
+    }
+
+    /** The number of the event that last wrote the row, or null when the message is not held. */
+    private fun held(db: SQLiteDatabase, chat: String, id: String?): Long? = id?.let {
+        db.rawQuery("SELECT event FROM messages WHERE chat = ? AND id = ?", arrayOf(chat, it)).use { rows -> if (rows.moveToFirst()) rows.getLong(0) else null }
+    }
+
+    private fun oldest(db: SQLiteDatabase, chat: String): Long? = db.rawQuery("SELECT min(seq) FROM messages WHERE chat = ?", arrayOf(chat))
+        .use { if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else null }
+
+    override fun messages(chat: String, from: Long): List<JSONObject> {
         endExpired()
-        return readableDatabase.rawQuery("SELECT json FROM messages WHERE chat = ? ORDER BY seq", arrayOf(chat)).use { rows ->
+        return readableDatabase.rawQuery("SELECT json FROM messages WHERE chat = ? AND seq >= ? ORDER BY seq", arrayOf(chat, from.toString())).use { rows ->
             buildList { while (rows.moveToNext()) add(JSONObject(rows.getString(0))) }
         }
     }
 
-    /** The number of the last event taken of [chat]: a catch-up asks for what comes after it. */
-    fun cursor(chat: String): Long = readableDatabase.rawQuery("SELECT seq FROM cursors WHERE chat = ?", arrayOf(chat))
+    override fun startOf(chat: String, count: Int, below: Long): Long? = readableDatabase.rawQuery(
+        "SELECT min(seq) FROM (SELECT seq FROM messages WHERE chat = ? AND seq < ? ORDER BY seq DESC LIMIT ?)",
+        arrayOf(chat, below.toString(), count.toString()),
+    ).use { if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else null }
+
+    override fun cursor(chat: String): Long = readableDatabase.rawQuery("SELECT seq FROM cursors WHERE chat = ?", arrayOf(chat))
         .use { if (it.moveToFirst()) it.getLong(0) else 0 }
 
     override fun cursors(): Map<String, Long> = readableDatabase.rawQuery("SELECT chat, seq FROM cursors", null).use { rows ->
@@ -151,6 +234,24 @@ class LocalCopies(context: Context, name: String = "chats.db", private val now: 
     override fun forget(chat: String) = write { db ->
         db.delete("messages", "chat = ?", arrayOf(chat))
         db.delete("cursors", "chat = ?", arrayOf(chat))
+        db.delete("outbox", "chat = ?", arrayOf(chat))
+    }
+
+    override fun sent(chat: String, message: JSONObject) = write { db -> keep(db, chat, message, message.number("seq") ?: 0, deleted = false) }
+
+    override fun outbox(): List<Pair<String, JSONObject>> = readableDatabase.rawQuery("SELECT chat, json FROM outbox ORDER BY rowid", null)
+        .use { rows -> buildList { while (rows.moveToNext()) add(rows.getString(0) to JSONObject(rows.getString(1))) } }
+
+    override fun hold(chat: String, clientId: String, item: JSONObject) = write { db ->
+        db.execSQL("INSERT OR IGNORE INTO outbox (client, chat, json) VALUES (?, ?, ?)", arrayOf(clientId, chat, item.toString()))
+    }
+
+    override fun note(clientId: String, item: JSONObject) = write { db ->
+        db.execSQL("UPDATE outbox SET json = ? WHERE client = ?", arrayOf(item.toString(), clientId))
+    }
+
+    override fun drop(clientId: String) = write { db ->
+        db.delete("outbox", "client = ?", arrayOf(clientId))
     }
 
     /** Removes what has run out; done on every read, and by whoever keeps time while a chat is shown. */

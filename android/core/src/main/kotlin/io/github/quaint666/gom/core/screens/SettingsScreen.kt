@@ -69,7 +69,8 @@ internal class SettingsData(val api: SettingsApi) {
  * [notMe] says that a sign-in was just answered with "Not me", which leads to the password (ACC-26).
  */
 @Composable
-fun SettingsScreen(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, start: String? = null, notMe: Boolean = false) {
+fun SettingsScreen(gom: Gom, me: Me, unsent: () -> Int, signOut: () -> Failure?, signedOut: () -> Unit, start: String? = null,
+    notMe: Boolean = false) {
     val words = LocalWords.current
     val appearance = LocalAppearance.current
     val data = remember(me.id) { SettingsData(SettingsApi(gom.http)) }
@@ -97,7 +98,7 @@ fun SettingsScreen(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> U
             PRIVACY -> PrivacyPart(data, back)
             ACCOUNT -> AccountPart(gom, me, data, notMe, back, signedOut)
             else -> SettingsPage(words.common.settings, back = null) {
-                Menu(gom, me, data, signOut, signedOut, choose = { part = it }, read = { page = it })
+                Menu(gom, me, data, unsent, signOut, signedOut, choose = { part = it }, read = { page = it })
             }
         }
     }
@@ -110,7 +111,7 @@ private fun schemeName(words: Words, scheme: String?) = when (scheme) {
 }
 
 @Composable
-private fun Menu(gom: Gom, me: Me, data: SettingsData, signOut: () -> Failure?, signedOut: () -> Unit, choose: (String) -> Unit,
+private fun Menu(gom: Gom, me: Me, data: SettingsData, unsent: () -> Int, signOut: () -> Failure?, signedOut: () -> Unit, choose: (String) -> Unit,
     read: (String) -> Unit) {
     val words = LocalWords.current
     val appearance = LocalAppearance.current
@@ -138,17 +139,26 @@ private fun Menu(gom: Gom, me: Me, data: SettingsData, signOut: () -> Failure?, 
     data.source?.let { source -> SettingsRow(words.settings.sourceRow) { browse(source.toUri()) } }
     // The server's release, and the app's own, which may be behind it (PLT-2).
     Hint(listOfNotNull(data.release?.let { "v$it" }, words.settings.appVersion(gom.http.release)).joinToString(" · "), centred = true)
-    SignOutButton(signOut, signedOut)
+    SignOutButton(unsent, signOut, signedOut)
 }
 
 @Composable
-private fun SignOutButton(signOut: () -> Failure?, signedOut: () -> Unit) {
+private fun SignOutButton(unsent: () -> Int, signOut: () -> Failure?, signedOut: () -> Unit) {
     val words = LocalWords.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var failure by remember { mutableStateOf<Failure?>(null) }
+    /** How many unsent messages signing out would lose, once it has been said (ACC-27). */
+    var losing by remember { mutableStateOf<Int?>(null) }
     ErrorBox(failure?.let { words.say(it) })
+    losing?.let { Note(words.common.unsentLost(it)) }
+    if (losing != null) Button(words.common.cancel, secondary = true) { losing = null }
     Button(words.common.signOut, secondary = true, enabled = !busy) {
+        val count = unsent()
+        if (count > 0 && losing == null) {
+            losing = count
+            return@Button
+        }
         busy = true
         failure = null
         scope.launch {
