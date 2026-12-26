@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The notifications' words, for both Android apps. Vietnamese first, English in values-en. -->
+<resources>
+    <string name="channel_messages">Tin nhắn</string>
+    <string name="channel_owner">Thông báo</string>
+    <string name="new_message">Tin nhắn mới</string>
+    <string name="new_notice">Có thông báo mới</string>
+    <string name="account_sign_in">Có thiết bị mới đăng nhập</string>
+    <string name="account_password_changed">Mật khẩu của bạn đã được đổi</string>
+    <string name="account_password_reset">Mật khẩu của bạn đã được đặt lại</string>
+    <string name="account_two_step_on">Đã bật xác minh hai bước</string>
+    <string name="account_two_step_off">Đã tắt xác minh hai bước</string>
+    <string name="account_reset_link">Có người vừa tạo liên kết đặt lại mật khẩu cho bạn</string>
+    <string name="account_encryption_device">Thiết bị vừa nhận khóa mã hóa của bạn</string>
+    <string name="account_keys_replaced">Khóa mã hóa đã được tạo lại từ đầu</string>
+    <string name="account_recovery_key_changed">Khóa khôi phục đã được đổi</string>
+    <string name="channel_missed_calls">Cuộc gọi nhỡ</string>
+    <string name="reply">Trả lời</string>
+    <string name="mark_read">Đánh dấu đã đọc</string>
+    <string name="reply_failed">Không gửi được câu trả lời. Hãy thử lại.</string>
+    <string name="you">Bạn</string>
+</resources>

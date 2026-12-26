@@ -22,6 +22,8 @@ include(":mls")
 include(":shared")
 // How the app asks Gom (requests, cookies): the app and :core are built on it.
 include(":net")
+// The notifications: made from a push, with Reply and "Mark as read": both apps are built on it (it needs no Node).
+include(":notices")
 // The native app's core (sealed sign-in, carry-over, update screen). The app does not use it yet.
 include(":core")
 // The native app as far as it is built, under its own id: never published.

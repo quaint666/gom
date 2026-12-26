@@ -210,4 +210,27 @@ class OutboxTest {
         assertEquals("", sent.last().getString("body"))
         assertEquals(0, store.held.size)
     }
+
+    // Requirement: NOT-24, MSG-7
+    @Test
+    fun a_reply_from_a_notification_that_cannot_go_waits_and_goes_when_the_app_is_in_front() {
+        answers = { Answer(0, "") }
+        assertEquals(false, outbox().postOnce("c", "from the shade"))
+
+        answers = { ok(it) }
+        outbox.restore()
+        outbox.resume()
+
+        assertEquals(listOf("from the shade"), taken)
+        assertEquals("c from the shade k1", posted.last())
+    }
+
+    // Requirement: NOT-24
+    @Test
+    fun a_reply_from_a_notification_that_goes_leaves_nothing_waiting() {
+        assertEquals(true, outbox().postOnce("c", "on my way"))
+
+        assertEquals(listOf("on my way"), taken)
+        assertEquals(0, store.held.size)
+    }
 }

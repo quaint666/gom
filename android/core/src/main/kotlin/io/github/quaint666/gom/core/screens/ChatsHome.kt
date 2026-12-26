@@ -46,6 +46,7 @@ import io.github.quaint666.gom.core.live.LiveListener
 import io.github.quaint666.gom.core.live.PhoneTimers
 import io.github.quaint666.gom.core.live.dial
 import io.github.quaint666.gom.core.live.watchNetwork
+import io.github.quaint666.gom.core.notify.tappedChat
 import io.github.quaint666.gom.core.number
 import io.github.quaint666.gom.core.say
 import io.github.quaint666.gom.core.thread.Outbox
@@ -203,6 +204,7 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
         { gom.client.kept()?.limits?.number("listPreviewChars") ?: 0 })
     val live: Live = Live(gom.http.dial(), timers, object : LiveListener {
         override fun ready() {
+            work.launch { gom.notices.connected() }
             // The server may have been restarted with other limits, or serve this app no longer.
             gom.client.read()
             list.connected()
@@ -249,7 +251,8 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
  * What a signed-in member sees: their chats, a conversation opened from them, and Settings. [ended]: the server no longer takes the sign-in, or this app.
  */
 @Composable
-fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, ended: () -> Unit) {
+fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, ended: () -> Unit, tapped: String? = null,
+    tappedDone: () -> Unit = {}) {
     val words = LocalWords.current
     val scope = rememberCoroutineScope()
     val chats = remember(me.id) { Chats(gom, me) }
@@ -261,6 +264,20 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
     var notMe by rememberSaveable { mutableStateOf(false) }
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     val tab = rememberListTab()
+
+    // A tapped notification: its conversation, else Chats; Back then leads to Chats (NOT-23).
+    LaunchedEffect(tapped) {
+        if (tapped == null) return@LaunchedEffect
+        settings = false
+        notMe = false
+        open = tappedChat(tapped)
+        tappedDone()
+    }
+    // Looked at only while the app is in front (PLT-9, NOT-9).
+    LifecycleResumeEffect(open) {
+        gom.notices.viewing(open)
+        onPauseOrDispose { gom.notices.viewing(null) }
+    }
 
     DisposableEffect(chats) {
         list.listen { state = it }

@@ -29,6 +29,7 @@ import androidx.lifecycle.lifecycleScope
 import io.github.quaint666.gom.GomApp
 import io.github.quaint666.gom.Notices
 import io.github.quaint666.gom.R
+import io.github.quaint666.gom.notices.R as NoticesR
 import java.util.UUID
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -357,10 +358,10 @@ class CallService : LifecycleService() {
         val hidden = locked.value
         val phoneLocked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
         val name = ringingName(peer.name, hidden, phoneLocked, getString(R.string.call_voice))
-        val public = NotificationCompat.Builder(this, CALLS).setSmallIcon(R.drawable.ic_notification)
+        val public = NotificationCompat.Builder(this, CALLS).setSmallIcon(NoticesR.drawable.ic_notification)
             .setContentTitle(hidden ?: getString(R.string.call_voice)).setContentText(getString(R.string.call_incoming)).build()
         return NotificationCompat.Builder(this, CALLS)
-            .setSmallIcon(R.drawable.ic_notification)
+            .setSmallIcon(NoticesR.drawable.ic_notification)
             .setColor(getColor(R.color.gom))
             .setContentTitle(name)
             .setContentText(getString(if (engine.view.value?.videoCall == true) R.string.call_incoming_video else R.string.call_incoming))
@@ -380,7 +381,7 @@ class CallService : LifecycleService() {
 
     /** A call going on, silent but for the one post that says their share has begun ([alert]). */
     private fun ongoing(v: CallView, alert: Boolean = false): Notification = NotificationCompat.Builder(this, CALLS)
-        .setSmallIcon(R.drawable.ic_notification)
+        .setSmallIcon(NoticesR.drawable.ic_notification)
         .setColor(getColor(R.color.gom))
         .setContentTitle(v.peer.name)
         .setContentText(when {
@@ -410,7 +411,7 @@ class CallService : LifecycleService() {
         if (v == null) return manager.cancel(SHARE_ID)
         if (!manager.areNotificationsEnabled()) return
         val notification = NotificationCompat.Builder(this, CALLS)
-            .setSmallIcon(R.drawable.ic_notification)
+            .setSmallIcon(NoticesR.drawable.ic_notification)
             .setColor(getColor(R.color.gom))
             .setContentTitle(getString(R.string.call_sharing))
             // Public, or Android blanks it, button and all, while the whole screen is shared. So it names nobody: it can be read locked.
@@ -425,7 +426,7 @@ class CallService : LifecycleService() {
 
     /** The call is over and its ending shows on the call screen: no "Hang up" any more, a tap opens the ending. */
     private fun ended(v: CallView): Notification = NotificationCompat.Builder(this, CALLS)
-        .setSmallIcon(R.drawable.ic_notification)
+        .setSmallIcon(NoticesR.drawable.ic_notification)
         .setColor(getColor(R.color.gom))
         .setContentTitle(v.peer.name)
         .setContentText(getString(if (v.ending?.problem == true || v.ending == Ending.Failed) R.string.call_failed else R.string.call_ended))
@@ -479,7 +480,7 @@ class CallService : LifecycleService() {
     companion object {
         /** The call notifications' channel, silent: the [Ringer] rings. ("calls", which rang by itself, is removed.) */
         const val CALLS = "ringing"
-        const val MISSED_CALLS = "missed_calls"
+        const val MISSED_CALLS = Notices.MISSED_CALLS
         private const val OLD_CALLS = "calls"
         private const val CALL_ID = 2
         /** The sharing notification's; 3 and 4 are the call screen's pending intents. */
@@ -602,7 +603,7 @@ class CallService : LifecycleService() {
                 enableVibration(false)
                 lockscreenVisibility = Notification.VISIBILITY_PRIVATE
             })
-            manager.createNotificationChannel(android.app.NotificationChannel(MISSED_CALLS, context.getString(R.string.channel_missed_calls),
+            manager.createNotificationChannel(android.app.NotificationChannel(MISSED_CALLS, context.getString(NoticesR.string.channel_missed_calls),
                 NotificationManager.IMPORTANCE_HIGH))
         }
     }

@@ -3,6 +3,8 @@ package io.github.quaint666.gom.core
 import android.content.Context
 import android.os.Build
 import io.github.quaint666.gom.core.e2e.PhoneKeys
+import io.github.quaint666.gom.core.notify.NoNotices
+import io.github.quaint666.gom.core.notify.PhoneNotices
 import io.github.quaint666.gom.core.send.Tray
 import io.github.quaint666.gom.core.send.scheduleUploads
 import io.github.quaint666.gom.core.sound.AndroidMic
@@ -27,6 +29,9 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
     val recents = Recents(File(kept.folder, "recents.json"))
     val voice = Voice(File(kept.folder, "voice"), Lists.VOICE_RATE, Lists.VOICE_SECONDS)
 
+    /** The phone's notifications, as the app around the screens has them. */
+    var notices: PhoneNotices = NoNotices
+
     init {
         // With the rest of what the person had here go their keys (E2E-15).
         account.onWiped = {
@@ -37,6 +42,7 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
             voice.clear()
             stickers.forget()
             recents.forget()
+            notices.wipe()
             keys?.wipe()
         }
     }

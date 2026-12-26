@@ -28,6 +28,7 @@ import kotlinx.coroutines.withContext
 private const val PROFILE = "profile"
 private const val APPEARANCE = "appearance"
 private const val PRIVACY = "privacy"
+private const val NOTIFICATIONS = "notifications"
 internal const val ACCOUNT = "account"
 
 /** What Settings has read of the server, asked again each time it comes to the front, so that each row says how it is set now. */
@@ -96,6 +97,7 @@ fun SettingsScreen(gom: Gom, me: Me, unsent: () -> Int, signOut: () -> Failure?,
             PROFILE -> ProfilePart(gom, data, back)
             APPEARANCE -> AppearancePart(data, back)
             PRIVACY -> PrivacyPart(data, back)
+            NOTIFICATIONS -> NotificationsPart(gom, back)
             ACCOUNT -> AccountPart(gom, me, data, notMe, back, signedOut)
             else -> SettingsPage(words.common.settings, back = null) {
                 Menu(gom, me, data, unsent, signOut, signedOut, choose = { part = it }, read = { page = it })
@@ -123,6 +125,7 @@ private fun Menu(gom: Gom, me: Me, data: SettingsData, unsent: () -> Int, signOu
         if (LocalLanguage.current == "en") "English" else "Tiếng Việt",
     ).joinToString(" · ")) { choose(APPEARANCE) }
     SettingsRow(words.settings.privacy, profile?.let { words.settings.receiptsSummary(it.receipts) }) { choose(PRIVACY) }
+    NotificationsRow(gom) { choose(NOTIFICATIONS) }
     SettingsRow(words.settings.account, data.sessions?.let { words.settings.accountSummary(it.size) }) { choose(ACCOUNT) }
     if (profile?.owner == true) {
         SectionTitle(words.settings.ownerHeading)

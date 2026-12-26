@@ -166,6 +166,8 @@ dependencies {
     implementation(libs.okhttp)
     // How the app asks Gom: the same headers and cookie rules as the native app.
     implementation(project(":net"))
+    // The notifications, the same as the native app's.
+    implementation(project(":notices"))
     implementation(libs.webrtc)
     // The call screens (6c): Compose without Material, drawn in Gom's own look.
     implementation(platform(libs.compose.bom))

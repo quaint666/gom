@@ -2,6 +2,7 @@ package io.github.quaint666.gom
 
 import android.app.AlarmManager
 import android.app.Notification
+import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
@@ -11,18 +12,40 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.Person
 import androidx.core.app.RemoteInput
 import androidx.core.net.toUri
-import io.github.quaint666.gom.calls.CallService
+import io.github.quaint666.gom.core.Answer
+import io.github.quaint666.gom.notices.R
+
+/** What the app around the notifications gives them: each app sets it in `Application.onCreate`, before any push or tap. */
+interface NoticeHost {
+    /** Gom asked with this app's sign-in. Blocks. */
+    fun get(path: String): Answer
+
+    fun post(path: String, json: String): Answer
+
+    /** What a tap on a notification naming [path] (a path on Gom) starts. */
+    fun open(context: Context, path: String): Intent
+
+    /** The app's [NoticeActions]. */
+    val receiver: Class<out NoticeActions>
+
+    /** The colour of the notification's icon. */
+    fun colour(context: Context): Int
+
+    /** Whether Reply may be offered for this chat: the native app asks (NOT-25). Blocks. */
+    fun mayReply(conversation: String): Boolean = true
+}
 
 /**
  * The app's notifications, made as the page's service worker makes a browser's (`wwwroot/sw.js`): one per conversation, the words from
  * the server, and a tap that opens the conversation. A conversation's messages stack in one notification (a messaging style: who said
- * what, the person's own words as "Bạn"), with Reply and "Đánh dấu đã đọc" ([NoticeReceiver]); each new message sounds. The server is told
+ * what, the person's own words as "Bạn"), with Reply and "Đánh dấu đã đọc" ([NoticeActions]); each new message sounds. The server is told
  * a message was delivered as soon as its notification is up, so the sender's tick does not wait for the page. A disappearing message's
  * line goes when its time runs out ([Expiry]): Android takes a whole notification down, an alarm has single lines taken out.
  */
 object Notices {
     const val MESSAGES = "messages"
     const val OWNER = "owner"
+    const val MISSED_CALLS = "missed_calls"
     private const val ID = 1
     private const val MESSAGE_ID = "gom.m"
     /** The newest message number a notification shows (how far "mark as read" goes), in its extras. */
@@ -36,7 +59,18 @@ object Notices {
     /** How many messages one conversation's notification keeps. */
     private const val KEEP = 8
 
-    /** The conversation the open page shows and the person is looking at (the page says so, [FromPage.Viewing]); its messages are not announced. */
+    lateinit var host: NoticeHost
+
+    /** The kinds of notification the app always has, each its own channel so a person can tune them apart in Android's settings. */
+    fun channels(context: Context) {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(
+            NotificationChannel(MESSAGES, context.getString(R.string.channel_messages), NotificationManager.IMPORTANCE_HIGH))
+        manager.createNotificationChannel(
+            NotificationChannel(OWNER, context.getString(R.string.channel_owner), NotificationManager.IMPORTANCE_DEFAULT))
+    }
+
+    /** The conversation on screen, which the person is looking at (the page or the native screen says so); its messages are not announced. */
     @Volatile var viewing: String? = null
 
     /** A message, an owner's notice, a friend request or word about the account: worded by the server, or the app's own plain line when it cannot be (a 404, no network). */
@@ -73,7 +107,7 @@ object Notices {
     }
 
     /** Tells the server the message reached this phone (the sender's tick), though the page is not open. */
-    private fun delivered(conversation: String, seq: Long) { Requests.post("/api/conversations/$conversation/delivered", """{"seq":$seq}""") }
+    private fun delivered(conversation: String, seq: Long) { host.post("/api/conversations/$conversation/delivered", """{"seq":$seq}""") }
 
     /**
      * A message was taken back. Its line in the notification, if still shown, now says so, without a sound; the other lines of the
@@ -144,8 +178,8 @@ object Notices {
         if (!Push.isId(conversation)) return
         builder.setTimeoutAfter(Expiry.timeout(until, now))
         val at = Expiry.redrawAt(until, now) ?: return
-        val alarm = PendingIntent.getBroadcast(context, 0, Intent(context, NoticeReceiver::class.java).setAction(NoticeReceiver.EXPIRE)
-            .setData("gom-expire:$conversation".toUri()).putExtra(NoticeReceiver.CONVERSATION, conversation), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val alarm = PendingIntent.getBroadcast(context, 0, Intent(context, host.receiver).setAction(NoticeActions.EXPIRE)
+            .setData("gom-expire:$conversation".toUri()).putExtra(NoticeActions.CONVERSATION, conversation), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         // Not exact, which needs a permission of its own: a line may stay some minutes past its time on a sleeping phone.
         context.getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, alarm)
     }
@@ -164,7 +198,7 @@ object Notices {
 
     /** FCM dropped what it held for this phone: asks which chats have nothing unread and closes theirs. Blocks. */
     fun catchUp(context: Context) {
-        val answer = Requests.get("/api/conversations")
+        val answer = host.get("/api/conversations")
         if (!answer.ok) return
         try {
             val chats = org.json.JSONArray(answer.body)
@@ -178,7 +212,7 @@ object Notices {
     /** A call nobody answered here (a `call-end` push said "missed" or "busy"): worded by the server, a tap opening the chat. */
     fun missedCall(context: Context, call: String) {
         val notice = words("/api/push/notice?call=$call") ?: return
-        post(context, notice, CallService.MISSED_CALLS, null, silent = false, fresh = true)
+        post(context, notice, MISSED_CALLS, null, silent = false, fresh = true)
     }
 
     private fun active(context: Context, tag: String) = NotificationManagerCompat.from(context).activeNotifications.firstOrNull { it.tag == tag && it.id == ID }
@@ -196,16 +230,16 @@ object Notices {
         return style
     }
 
-    /** Reply (the words go through [NoticeReceiver]) and "Đánh dấu đã đọc" (up to the newest message the notification shows). */
+    /** Reply (the words go through [NoticeActions]) and "Đánh dấu đã đọc" (up to the newest message the notification shows). */
     private fun actions(context: Context, conversation: String, seq: Long, reply: Boolean): List<NotificationCompat.Action> {
-        fun intent(action: String) = Intent(context, NoticeReceiver::class.java).setAction(action)
-            .putExtra(NoticeReceiver.CONVERSATION, conversation).putExtra(NoticeReceiver.SEQ, seq)
+        fun intent(action: String) = Intent(context, host.receiver).setAction(action)
+            .putExtra(NoticeActions.CONVERSATION, conversation).putExtra(NoticeActions.SEQ, seq)
         val answer = NotificationCompat.Action.Builder(R.drawable.ic_notification, context.getString(R.string.reply),
-            PendingIntent.getBroadcast(context, conversation.hashCode(), intent(NoticeReceiver.REPLY), PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
-            .addRemoteInput(RemoteInput.Builder(NoticeReceiver.TEXT).setLabel(context.getString(R.string.reply)).build())
+            PendingIntent.getBroadcast(context, conversation.hashCode(), intent(NoticeActions.REPLY), PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            .addRemoteInput(RemoteInput.Builder(NoticeActions.TEXT).setLabel(context.getString(R.string.reply)).build())
             .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY).setShowsUserInterface(false).setAllowGeneratedReplies(true).build()
         val read = NotificationCompat.Action.Builder(R.drawable.ic_notification, context.getString(R.string.mark_read),
-            PendingIntent.getBroadcast(context, conversation.hashCode() + 1, intent(NoticeReceiver.READ), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            PendingIntent.getBroadcast(context, conversation.hashCode() + 1, intent(NoticeActions.READ), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ).setShowsUserInterface(false).build()
         return if (reply) listOf(answer, read) else listOf(read)
     }
@@ -213,9 +247,7 @@ object Notices {
     private fun post(context: Context, notice: Notice, channel: String, message: String?, silent: Boolean, fresh: Boolean, keep: Boolean = false) {
         val manager = NotificationManagerCompat.from(context)
         if (!manager.areNotificationsEnabled()) return
-        val open = Intent(context, MainActivity::class.java)
-            .setAction(Intent.ACTION_VIEW).setData(GomApp.origins.page(notice.url).toUri())
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val open = host.open(context, notice.url)
         val tap = PendingIntent.getActivity(context, notice.tag.hashCode(), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val stacked = channel == MESSAGES && notice.sender != null && notice.text != null
         val now = System.currentTimeMillis()
@@ -242,7 +274,7 @@ object Notices {
         }
         val builder = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notification)
-            .setColor(context.getColor(R.color.gom))
+            .setColor(host.colour(context))
             .setContentTitle(notice.title)
             .setContentText(notice.text ?: notice.body)
             .setStyle(if (stacked) messaging(context, notice, lines) else NotificationCompat.BigTextStyle().bigText(notice.body))
@@ -251,7 +283,7 @@ object Notices {
             .setAutoCancel(true)
             .setSilent(silent)
             .setContentIntent(tap)
-        if (channel == MESSAGES && notice.seq != null && Push.isId(notice.tag)) actions(context, notice.tag, notice.seq, reply = !notice.noReply).forEach { builder.addAction(it) }
+        if (channel == MESSAGES && notice.seq != null && Push.isId(notice.tag)) actions(context, notice.tag, notice.seq, reply = !notice.noReply && host.mayReply(notice.tag)).forEach { builder.addAction(it) }
         builder.addExtras(android.os.Bundle().apply {
             if (message != null) putString(MESSAGE_ID, message)
             if (stacked) putStringArray(LINES, ids.toTypedArray())
@@ -296,7 +328,7 @@ object Notices {
 
     /** The words, asked for with the app's sign-in (and any sign-in in front of the server). Blocks: not on the main thread. */
     fun words(path: String): Notice? {
-        val answer = Requests.get(path)
+        val answer = host.get(path)
         return if (answer.status == 200) Notice.parse(answer.body) else null
     }
 }

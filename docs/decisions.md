@@ -616,6 +616,7 @@ One line each: the decision, then the reason.
 - 2026-12-26: the main script's limit is 196,000 bytes compressed (was 195,000, with 194,995 used): saying that a video cannot play, and three smaller fixes, took about 200 bytes.
 - 2026-12-26: the main script's limit is 196,000 bytes compressed (was 195,000): only the places an encrypted group's keys are drawn at are in it, 194,974 to about 195,500; the rest, words included, is in `e2e.js`.
 - 2026-12-26: a group gets its keys at the first send from a device with its person's keys, not by being opened; the server's refusal of readable things starts there.
+- 2026-12-26: both Android apps make notifications with one module (`android/notices/`), moved out of the released app; each app gives it its own requests, tap and reply. The native app keeps a reply with its unsent messages before sending it, and asks for the chat list to know whether a chat's words are hidden before offering Reply.
 - 2026-12-26 (H): words only the Android app shows are in `strings/app.ts`, so no browser downloads them, and the main script's limit is 200,000 bytes.
 - 2026-12-26: a key handed to a device is kept only once it opens something of its number, in one-to-one chats as in groups; keys handed by someone who has left are not taken, since other members hand the same numbers.
 - 2026-12-26: the push of a group's encrypted message carries the words to stand before the opened ones ("An: ", and that you are named), so a browser notification still says who wrote and claims a mention only when the words hold it.

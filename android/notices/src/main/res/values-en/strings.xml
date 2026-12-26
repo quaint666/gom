@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_messages">Messages</string>
+    <string name="channel_owner">Notices</string>
+    <string name="new_message">New message</string>
+    <string name="new_notice">New notice</string>
+    <string name="account_sign_in">A new sign-in</string>
+    <string name="account_password_changed">Your password was changed</string>
+    <string name="account_password_reset">Your password was reset</string>
+    <string name="account_two_step_on">Two-step sign-in was turned on</string>
+    <string name="account_two_step_off">Two-step sign-in was turned off</string>
+    <string name="account_reset_link">A password reset link was made for you</string>
+    <string name="account_encryption_device">A device just received your encryption keys</string>
+    <string name="account_keys_replaced">Your encryption keys were started over</string>
+    <string name="account_recovery_key_changed">Your recovery key was changed</string>
+    <string name="channel_missed_calls">Missed calls</string>
+    <string name="reply">Reply</string>
+    <string name="mark_read">Mark as read</string>
+    <string name="reply_failed">Could not send your reply. Try again.</string>
+    <string name="you">You</string>
+</resources>

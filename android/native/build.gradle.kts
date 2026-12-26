@@ -13,6 +13,10 @@ val release: String = rootDir.resolve("../VERSION").readText().trim()
 /** The server's address, from ~/.gradle/gradle.properties or -P, never from the repository; unset, a name that is never a real site. */
 val baseUrl: String = providers.gradleProperty("gom.native.baseUrl").orNull?.trim()?.takeIf(String::isNotEmpty) ?: "https://gom.example"
 
+/** A Firebase value from the same place, or empty: a build without all four has notifications off. Never from the repository. */
+fun firebase(name: String): String = providers.gradleProperty("gom.native.firebase.$name").orNull?.trim().orEmpty()
+    .replace("\\", "\\\\").replace("\"", "\\\"")
+
 android {
     namespace = "io.github.quaint666.gom.nativeapp"
     compileSdk { version = release(libs.versions.compileSdk.get().toInt()) { minorApiLevel = libs.versions.compileSdkMinor.get().toInt() } }
@@ -25,6 +29,10 @@ android {
         versionName = release
         manifestPlaceholders["gomHost"] = runCatching { URI(baseUrl).host }.getOrNull() ?: "gom.example"
         buildConfigField("String", "BASE_URL", "\"" + baseUrl.replace("\\", "\\\\").replace("\"", "\\\"") + "\"")
+        buildConfigField("String", "FIREBASE_PROJECT_ID", "\"${firebase("projectId")}\"")
+        buildConfigField("String", "FIREBASE_APP_ID", "\"${firebase("appId")}\"")
+        buildConfigField("String", "FIREBASE_API_KEY", "\"${firebase("apiKey")}\"")
+        buildConfigField("String", "FIREBASE_SENDER_ID", "\"${firebase("senderId")}\"")
     }
 
     buildFeatures {
@@ -53,6 +61,14 @@ kotlin {
 
 dependencies {
     implementation(project(":core"))
+    implementation(project(":notices"))
+    // The colour of the notification's icon.
+    implementation(project(":shared"))
+    implementation(libs.androidx.core)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
+    // Firebase brings an old androidx.fragment, which lint refuses beside the screens' permission question.
+    constraints { implementation(libs.androidx.fragment) }
     implementation(libs.androidx.activity)
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.compose.bom))

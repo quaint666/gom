@@ -2,6 +2,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- To say when the phone has no push service (NOT-10). -->
+    <queries>
+        <package android:name="com.google.android.gms" />
+    </queries>
 
     <!-- No backup: a session copied to another phone would sign it in. -->
     <application
@@ -12,6 +18,24 @@
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.Native">
+
+        <!-- As the released app: FCM addresses the app by its installation id, registers only when notifications are turned on. -->
+        <meta-data android:name="firebase_messaging_installation_id_enabled" android:value="true" />
+        <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false" />
+        <meta-data android:name="firebase_analytics_collection_enabled" android:value="false" />
+
+        <!-- Reply and "Mark as read" on a message notification: only the app's own notifications can send to it. -->
+        <receiver
+            android:name=".NoticeReceiver"
+            android:exported="false" />
+
+        <service
+            android:name=".PushService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
 
         <!-- The screen turning, the window resizing or the dark theme coming on redraws the screens and keeps what is under way
              (ACC-37). -->
