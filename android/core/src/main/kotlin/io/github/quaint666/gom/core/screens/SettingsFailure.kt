@@ -19,6 +19,7 @@ internal fun Words.saySettings(failure: Failure, limits: Map<String, Any> = empt
     "too_large" -> errors.tooLarge(size(limits.number("imageBytes")), size(limits.number("fileBytes")))
     "animated_avatar_too_large" -> errors.animatedAvatarTooLarge(size(limits.number("avatarAnimatedBytes")))
     "animated_cover" -> errors.animatedCover
+    "animated_too_large" -> errors.animatedTooLarge(size(limits.number("animatedBytes")))
     "image_dimensions" -> errors.imageDimensions
     "invalid_image" -> errors.invalidImage
     "too_many_uploads" -> errors.tooManyUploads

@@ -28,6 +28,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import io.github.quaint666.gom.core.thread.Quote
 import io.github.quaint666.gom.core.thread.MessageActions
+import io.github.quaint666.gom.core.thread.Changes
 import io.github.quaint666.gom.core.number
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -128,10 +129,8 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     }
     // Null until it has been looked at; the outbox asks again for itself before anything goes.
     var readable by remember(chat.id) { mutableStateOf<Readable?>(null) }
-    // A readable reaction would reach the server too; taking one back says nothing new.
-    fun react(message: String, emoji: String?) = ask { emoji?.let { readableWords.refusal(chat.id) } ?: actions.react(message, emoji) }
-    fun editable(message: ThreadMessage) = readable != Readable.NO && message.envelope == null && message.senderId == me.id &&
-        message.state == null && !message.deleted && message.notice == null && message.sticker == null && message.body.isNotEmpty() && (!chat.announcements || me.owner)
+    val changes = remember(open) { Changes(me.id, chat.id, chat.kind == "direct", actions, readableWords, gom.e2e) }
+    fun react(message: String, emoji: String?) = ask { changes.react(message, emoji) }
     val asks = MessageAsks(
         answerable = !chat.announcements,
         menu = { menu = it.id },
@@ -204,8 +203,9 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
             writing.sent()
         } else {
             // What was typed stays when the server says no, so that it can be tried again.
+            val target = state.messages?.firstOrNull { it.id == editing }
             scope.launch {
-                val refused = withContext(Dispatchers.IO) { readableWords.refusal(chat.id) ?: actions.edit(editing, body) }
+                val refused = withContext(Dispatchers.IO) { if (target == null) Failure("not_editable") else changes.edit(target, body) }
                 if (refused == null) writing.cancel() else note = words.say(refused, limits)
             }
         }
@@ -239,6 +239,16 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     var holds by remember(chat.id) { mutableStateOf(false) }
     var safety by remember(chat.id) { mutableStateOf<Safety?>(null) }
     val sealable = secret && holds && chat.kind == "direct" && chat.peerId != null
+    // One sent sealed is changed only where this app seals, and one sent readable only where the chat takes readable words.
+    fun editable(message: ThreadMessage) = message.senderId == me.id && message.state == null && !message.deleted &&
+        message.notice == null && message.sticker == null && message.body.isNotEmpty() && (!chat.announcements || me.owner) &&
+        (if (message.envelope == null) readable != Readable.NO else sealable && !message.sealed && message.attachments.none { it.shut })
+    // What opens a sealed file is held only while its message is on screen or waiting to go (E2E-80).
+    for (waits in open.pending) waits.attachments.forEach(gom.attachments::hold)
+    val held = if (state.gone) emptySet() else drawn?.let { all ->
+        (all + open.pending).filterNot { it.deleted }.flatMap { m -> m.attachments.mapNotNull { it.sealed?.id } }.toSet()
+    }
+    LaunchedEffect(held) { held?.let(gom.attachments::keepSealed) }
     val failed = open.pending.count { it.state == SendState.FAILED }
     LaunchedEffect(chat.id, secret, sealedSeen, offline, failed) {
         val e2e = gom.e2e ?: return@LaunchedEffect
@@ -315,9 +325,9 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
             chat.kind == "direct" && chat.peerId == null -> NoComposer(words.chat.peerDeletedNote)
             // Until it is known that the chat takes readable words, the keyboard learns nothing of them (MSG-68).
             !state.gone -> NoLearning(readable != Readable.YES) {
-                // Files and voice are not sealed by this app yet; while a changed key waits, what was typed stays (E2E-59).
-                Composer(writing, me.id, upLast = { state.messages?.lastOrNull(::editable) }, send = ::submit,
-                    attach = attach.takeUnless { secret }, recorder = recorder.takeUnless { secret }, smile = panel.smile(),
+                // Voice is not sealed by this app yet; while a changed key waits, what was typed stays (E2E-59).
+                Composer(writing, me.id, upLast = { drawn?.lastOrNull(::editable) }, send = ::submit,
+                    attach = attach, recorder = recorder.takeUnless { secret }, smile = panel.smile(),
                     held = waiting != null)
             }
         }
@@ -332,7 +342,8 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
         val may = May(answer = !chat.announcements, edit = editable(message),
             remove = message.senderId != me.id && chat.group && (chat.role == "leader" || (me.owner && me.twoStep)),
             // A message with one picture or file offers to save it (MED-3).
-            save = message.state == null && message.attachments.singleOrNull()?.let { it.id != null && !it.removed } == true,
+            save = message.state == null &&
+                message.attachments.singleOrNull()?.let { it.id != null && !it.removed && !it.shut } == true,
             // Nothing of your own, nor of the announcements; an encrypted one needs a key this app does not hold (RPT-2).
             report = message.senderId != me.id && !chat.announcements && message.notice == null &&
                 message.envelope == null && !message.sealed)
@@ -356,7 +367,8 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     }
     if (adding) Sheet(words.chat.attach, { adding = false }) {
         Choice(words.stickers.addPictures) { adding = false; pickPictures() }
-        Choice(words.common.file) { adding = false; pickFiles() }
+        // An encrypted chat takes pictures only, for now.
+        if (!secret) Choice(words.common.file) { adding = false; pickFiles() }
     }
     pack?.let { code ->
         PackSheet(gom, code, limits, canSend = !chat.announcements || me.owner, send = { stick(it); pack = null }, close = { pack = null })

@@ -2,6 +2,13 @@ package io.github.quaint666.gom.core.send
 
 import io.github.quaint666.gom.core.Answer
 import io.github.quaint666.gom.core.GomHttp
+import io.github.quaint666.gom.core.e2e.FileKind
+import io.github.quaint666.gom.core.e2e.FileRef
+import io.github.quaint666.gom.core.e2e.Readable
+import io.github.quaint666.gom.core.e2e.SealedBlob
+import io.github.quaint666.gom.core.e2e.SealedPart
+import io.github.quaint666.gom.core.e2e.pictureType
+import io.github.quaint666.gom.core.e2e.sealBlob
 import io.github.quaint666.gom.core.items
 import io.github.quaint666.gom.core.text
 import io.github.quaint666.gom.core.thread.Attached
@@ -9,13 +16,16 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.net.URLEncoder
+import java.util.Base64
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import okhttp3.MediaType
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Request
 import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import okio.BufferedSink
 import org.json.JSONArray
 import org.json.JSONException
@@ -55,6 +65,15 @@ class Tray(private val http: GomHttp, private val folder: File) {
 
     @Volatile
     private var stopped = false
+
+    /**
+     * Whether readable bytes may go up to a chat (E2E-38), asked before each upload; the app sets it. A chat that takes none gets
+     * the picture sealed (E2E-73).
+     */
+    var judge: (String) -> Readable = { Readable.YES }
+
+    /** Makes a picture ready to be sealed; the app sets it. */
+    var picture: (ByteArray, String) -> Prepared = { _, _ -> Prepared.Refused("chat_encrypted") }
 
     /** Asks for [upload] to be run. */
     var kick: () -> Unit = { thread { upload() } }
@@ -207,16 +226,63 @@ class Tray(private val http: GomHttp, private val folder: File) {
     /** Sends one. Null when it is settled; otherwise it waits, and whether trying again by itself can help. */
     private fun send(key: String): Boolean? {
         val item = synchronized(this) { entries.firstOrNull { it.item.key == key }?.item } ?: return null
-        val name = URLEncoder.encode(item.name, "UTF-8")
         val chat = item.chat.filter { it.isLetterOrDigit() || it == '-' }
-        val request = http.request("/api/conversations/$chat/attachments?name=$name").post(body(key)).build()
+        val path = "/api/conversations/$chat/attachments"
+        return when (judge(item.chat)) {
+            // Not known yet: it waits, as with no connection.
+            Readable.UNKNOWN -> settle(key, Answer(0, ""), null)
+            Readable.YES -> {
+                val name = URLEncoder.encode(item.name, "UTF-8")
+                val file = file(key)
+                val answer = ask(http.request("$path?name=$name").post(body(key, file.length()) { file.inputStream() }).build())
+                settle(key, answer, attachedIn(answer))
+            }
+            Readable.NO -> sendSealed(item, path)
+        }
+    }
+
+    /** Sends one sealed: the picture and then its small version, neither readable to anything on the way (E2E-73). */
+    private fun sendSealed(item: TrayItem, path: String): Boolean? {
+        val key = item.key
+        val bytes = try { file(key).readBytes() } catch (_: IOException) { return failed(key, "invalid_attachment") }
+        // Files, videos and sound are not sealed by this app yet: none goes up readable instead.
+        if (pictureType(bytes) == null) return failed(key, "chat_encrypted")
+        val made = when (val result = picture(bytes, item.name)) {
+            is Prepared.Refused ->
+                return if (result.code == "network") settle(key, Answer(0, ""), null) else failed(key, result.code)
+            is Prepared.Picture -> result
+        }
+        val main = sealBlob(made.main)
+        val small = sealBlob(made.small)
+        val up = ask(http.request("$path?sealed=true&kind=image").post(body(key, main.sealed.size.toLong()) { main.sealed.inputStream() })
+            .build())
+        val stored = attachedIn(up) ?: return settle(key, up, null)
+        val id = stored.id?.filter { it.isLetterOrDigit() || it == '-' } ?: return settle(key, Answer(0, ""), null)
+        val poster = ask(http.request("/api/attachments/$id/poster").put(small.sealed.toRequestBody(OCTETS)).build())
+        if (!poster.ok) return settle(key, poster, null)
+        fun part(blob: SealedBlob, n: Int) =
+            SealedPart(Base64.getEncoder().encodeToString(blob.key), Base64.getEncoder().encodeToString(blob.sha), n)
+        val ref = FileRef(id, part(main, made.main.size), FileKind.Image, made.name, w = made.width, h = made.height,
+            anim = made.anim, t = part(small, made.small.size))
+        return settle(key, up, Attached("image", made.name, id, made.width, made.height, size = made.main.size.toLong(), sealed = ref))
+    }
+
+    private fun ask(request: Request): Answer {
         val client = http.client.newBuilder().writeTimeout(STILL_SECONDS, TimeUnit.SECONDS).readTimeout(STILL_SECONDS, TimeUnit.SECONDS).build()
-        val answer = try {
+        return try {
             http.execute(request, client).use { Answer(it.code, it.body.string()) }
         } catch (_: IOException) {
             Answer(0, "")
         }
-        val attached = if (answer.ok) try { Attached.of(JSONObject(answer.body)) } catch (_: JSONException) { null } else null
+    }
+
+    private fun attachedIn(answer: Answer): Attached? =
+        if (answer.ok) try { Attached.of(JSONObject(answer.body)) } catch (_: JSONException) { null } else null
+
+    private fun failed(key: String, code: String): Boolean? = settle(key, Answer(400, JSONObject().put("error", code).toString()), null)
+
+    /** Takes the server's answer to one, [attached] being what is now up; gives back what [send] does. */
+    private fun settle(key: String, answer: Answer, attached: Attached?): Boolean? {
         // No connection, or a server that is busy or away, is waited out; a sign-in or an app that is over waits for what comes after.
         val away = answer.status == 0 || answer.status == 429 || answer.status >= 500 || (answer.ok && attached == null)
         val over = answer.status == 401 || answer.appTooOld
@@ -233,15 +299,14 @@ class Tray(private val http: GomHttp, private val folder: File) {
         return if (away) true else if (over) false else null
     }
 
-    private fun body(key: String): RequestBody = object : RequestBody() {
-        private val source = file(key)
+    /** [bytes] are what goes up for [key]: its file, or that file sealed. */
+    private fun body(key: String, length: Long, bytes: () -> InputStream): RequestBody = object : RequestBody() {
         override fun contentType(): MediaType = OCTETS
-        override fun contentLength(): Long = source.length()
+        override fun contentLength(): Long = length
         override fun writeTo(sink: BufferedSink) {
-            val total = contentLength()
             var written = 0L
             var told = 0f
-            source.inputStream().use { input ->
+            bytes().use { input ->
                 val buffer = ByteArray(CHUNK)
                 while (true) {
                     val read = input.read(buffer)
@@ -250,7 +315,7 @@ class Tray(private val http: GomHttp, private val folder: File) {
                     if (stopped || synchronized(this@Tray) { entries.none { it.item.key == key } }) throw IOException("stopped")
                     sink.write(buffer, 0, read)
                     written += read
-                    val part = written.toFloat() / total
+                    val part = written.toFloat() / length
                     if (part - told >= STEP) {
                         told = part
                         progress(key, part)

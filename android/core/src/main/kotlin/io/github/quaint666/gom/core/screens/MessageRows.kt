@@ -134,7 +134,7 @@ internal val CLOCK = arrayOf("M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", "M12 7v5l3 
 private fun carried(message: ThreadMessage, words: Words): List<String> = buildList {
     message.sticker?.let { add(words.common.stickerNamed(stickerName(it))) }
     for (attached in message.attachments) {
-        add(when (attached.kind) {
+        add(if (attached.shut) words.chat.cannotOpen else when (attached.kind) {
             "image" -> if (attached.removed) words.chat.pictureGone else words.common.picture
             "video" -> if (attached.removed) words.chat.videoGone else words.common.video
             else -> if (attached.removed) words.chat.fileGone else listOfNotNull(words.common.file, attached.name).joinToString(": ")

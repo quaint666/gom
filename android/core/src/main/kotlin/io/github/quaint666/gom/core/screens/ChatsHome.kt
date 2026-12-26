@@ -141,12 +141,12 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
     private val kept = Dispatchers.IO.limitedParallelism(1)
     /** Asked before anything readable is sent (E2E-38). */
     val readable: ReadableWords = ReadableWords(gom.kept, { gom.client.kept()?.let { it.limits["encryption"] == true } },
-        { id -> list.state.chats?.firstOrNull { it.id == id } }, { gom.http.get(it) })
+        { id -> list.state.chats?.firstOrNull { it.id == id } ?: gom.keptRow(id) }, { gom.http.get(it) })
     val outbox: Outbox = Outbox(me.id, me.displayName, gom.chats, retries, ::post,
-        sent = ::sent, changed = ::waiting, readable = readable::judge) { chat, clientId, content, replyTo ->
+        sent = ::sent, changed = ::waiting, readable = readable::judge) { chat, clientId, content, replyTo, files ->
         // Only a one-to-one chat is sealed by this app; a group's keys are judged otherwise.
         if (list.state.chats?.firstOrNull { it.id == chat }?.kind != "direct") Sealing.Refused("chat_encrypted")
-        else gom.e2e?.seal(owner, chat, clientId, content, replyTo) ?: Sealing.Refused("chat_encrypted")
+        else gom.e2e?.seal(owner, chat, clientId, content, replyTo, files) ?: Sealing.Refused("chat_encrypted")
     }
 
     private fun post(chat: String, body: String): Answer {
@@ -301,6 +301,8 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
         val all = state.chats ?: return@LaunchedEffect
         lines = withContext(Dispatchers.IO) { previews(gom.e2e, me.id, all, unopened) }
     }
+    // A picture chosen before its chat was in the list could not be judged, and waited (E2E-38).
+    LaunchedEffect(state.chats) { if (state.chats != null) withContext(Dispatchers.IO) { gom.tray.wake() } }
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     var settings by rememberSaveable { mutableStateOf(false) }
     // Set when a new sign-in was answered "Not me": Settings then opens at the password.

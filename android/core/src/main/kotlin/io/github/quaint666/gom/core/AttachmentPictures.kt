@@ -3,21 +3,61 @@ package io.github.quaint666.gom.core
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
+import io.github.quaint666.gom.core.e2e.FileKind
+import io.github.quaint666.gom.core.e2e.FileRef
+import io.github.quaint666.gom.core.e2e.openBlob
+import io.github.quaint666.gom.core.e2e.pictureInfo
+import io.github.quaint666.gom.core.e2e.says
+import io.github.quaint666.gom.core.thread.Attached
+import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.io.InputStream
+import java.util.Base64
+import java.util.concurrent.ConcurrentHashMap
 
 private const val MOST_BYTES = 48 * 1024 * 1024
 
 /** A picture of a message as the server sends it: its bytes and their type. */
 class Fetched(val bytes: ByteArray, val type: String)
 
+/** The formats a decrypted picture is shown as (E2E-5). */
+private val SHOWN = listOf("image/webp", "image/jpeg", "image/gif")
+
+/**
+ * What an opened file is, by its first bytes alone (E2E-5): a picture of the list within the limits (E2E-10), an MP4 video, or
+ * else bytes to save. Null: a picture that is not to be shown.
+ */
+internal fun shownType(kind: FileKind, plain: ByteArray): String? = when {
+    kind == FileKind.Image -> pictureInfo(plain)?.takeIf { it.type in SHOWN && it.within() }?.type
+    kind == FileKind.Video && plain.says(4, "ftyp") -> "video/mp4"
+    else -> "application/octet-stream"
+}
+
 /**
  * The pictures of messages, asked from Gom with the sign-in and held in memory only: none is written to the phone, so none is left
- * behind a message that is gone, or after a sign-out (MED-39). Blocks: never on the main thread.
+ * behind a message that is gone, or after a sign-out (MED-39). A sealed file is checked and opened here, with keys held in memory
+ * alone (E2E-74, E2E-80). Blocks: never on the main thread.
  */
 class AttachmentPictures(private val http: GomHttp) {
     private val cache = object : LruCache<String, Bitmap>(MOST_BYTES) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
+    }
+
+    /** What opens each sealed file now drawn. */
+    private val sealed = ConcurrentHashMap<String, FileRef>()
+
+    /** A file that is about to be drawn: a sealed one is fetched and opened by what its message said of it. */
+    fun hold(file: Attached) {
+        file.sealed?.let { sealed[it.id] = it }
+    }
+
+    /** Only these are still on screen: the others' keys and pictures are let go (E2E-80). */
+    fun keepSealed(ids: Set<String>) {
+        for (id in sealed.keys.filterNot { it in ids }) {
+            sealed.remove(id)
+            cache.remove(id)
+            cache.remove(key(id, true))
+        }
     }
 
     fun held(id: String, small: Boolean): Bitmap? = cache.get(key(id, small))
@@ -53,6 +93,22 @@ class AttachmentPictures(private val http: GomHttp) {
         ask(id, if (play) "?play=true" else "", take)
 
     private fun ask(id: String, rest: String, take: (String, InputStream) -> Boolean): Boolean {
+        val file = sealed[id] ?: return server(id, rest, take)
+        // One with no small version is its own.
+        val small = file.t.takeIf { rest == "/thumb" }
+        val part = small ?: file.part
+        var plain: ByteArray? = null
+        server(id, if (small != null) "/thumb" else "") { _, bytes ->
+            plain = openBlob(bytes.readBytes(), Base64.getDecoder().decode(part.k), Base64.getDecoder().decode(part.sha), part.n)
+            true
+        }
+        val opened = plain ?: return false
+        // A still picture is a picture, whatever it is the picture of.
+        val type = shownType(if (small != null) FileKind.Image else file.kind, opened) ?: return false
+        return take(type, ByteArrayInputStream(opened))
+    }
+
+    private fun server(id: String, rest: String, take: (String, InputStream) -> Boolean): Boolean {
         // An id is a name, never a path.
         if (!id.all { it.isLetterOrDigit() || it == '-' }) return false
         return try {
@@ -64,7 +120,10 @@ class AttachmentPictures(private val http: GomHttp) {
         }
     }
 
-    fun forget() = cache.evictAll()
+    fun forget() {
+        sealed.clear()
+        cache.evictAll()
+    }
 
     private fun key(id: String, small: Boolean) = if (small) "$id/thumb" else id
 }

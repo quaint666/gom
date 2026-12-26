@@ -24,6 +24,14 @@ class MessageActions(private val chat: String, private val send: (String, String
 
     fun edit(message: String, body: String) = ask("PATCH", message, "", JSONObject().put("body", body))
 
+    /** The sealed form of each, for a chat that takes nothing readable. */
+    fun reactSealed(message: String, keyNumber: Long, sealed: String, signature: String) =
+        ask("PUT", message, "/reaction", JSONObject().put("keyNumber", keyNumber).put("sealed", sealed).put("signature", signature))
+
+    fun editSealed(message: String, keyNumber: Long, ciphertext: String, signature: String, revision: Int) =
+        ask("PATCH", message, "", JSONObject().put("sealed", JSONObject().put("keyNumber", keyNumber).put("ciphertext", ciphertext)
+            .put("signature", signature).put("revision", revision)))
+
     private fun ask(method: String, message: String, what: String, body: JSONObject? = null): Failure? {
         val answer = send(method, "/api/conversations/${safe(chat)}/messages/${safe(message)}$what", body?.toString())
         return if (answer.ok) null else Failure.of(answer)

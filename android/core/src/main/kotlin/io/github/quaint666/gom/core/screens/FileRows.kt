@@ -64,7 +64,7 @@ private const val LOOK_MS = 200L
 class Files(val player: Player, val play: (String) -> Unit, val save: (Attached) -> Unit)
 
 /** Whether this one is shown as a card: a picture is drawn, and one that is gone is said in words. */
-internal fun Attached.carded(): Boolean = (kind == "file" || kind == "video") && !removed && id != null
+internal fun Attached.carded(): Boolean = (kind == "file" || kind == "video") && !removed && !shut && id != null
 
 /** A time as a player shows it: "0:07", "3:24", "1:02:03". */
 internal fun timeOf(seconds: Int): String {

@@ -378,7 +378,7 @@ shortcuts, and places in its share sheet (`res/xml/shortcuts.xml`), never a hidd
 again whenever the list changes and removed at sign-out, so a chat that goes while the app is closed keeps its shortcut until
 the list is next read.
 
-**The core's sealed formats** (`android/core/src/main/kotlin/io/github/quaint666/gom/core/e2e/`; no screen uses the file ones yet) read and write an encrypted chat's bytes as
+**The core's sealed formats** (`android/core/src/main/kotlin/io/github/quaint666/gom/core/e2e/`) read and write an encrypted chat's bytes as
 the web does (`docs/encryption.md` §7): sealed files, messages, the list of a message's files with its strict reader and name
 cleaning, and reactions, checked against the web's own `tests/vectors/encrypted-files.json`. The JSON inside them has its own
 small reader and writer, so a unit test and a phone judge it alike. The device's Ed25519 signature is passed in, as Android
@@ -399,13 +399,23 @@ device key, joined on the server) and keeps a key package published (E2E-71); no
 
 **Sending and reading** (`e2e/E2e.kt`, `e2e/Session.kt`, the web's `session.ts`, `handing.ts` and `pins.ts`). At each start and
 each new connection the app asks whether the server still knows this device: one removed elsewhere wipes its keys, one whose keys
-no longer match keeps them unused. The outbox seals what goes into a one-to-one chat, stickers too; a group, a file or a voice
-message is refused there, never sent readable. Opening a message takes the key from the phone, the person's backup, a handover or
+no longer match keeps them unused. The outbox seals what goes into a one-to-one chat, stickers and pictures too; a group, a
+file or a voice message is refused there, never sent readable. Opening a message takes the key from the phone, the person's backup, a handover or
 by catching up, and the words stay in memory (`screens/OpenedWords.kt`): the phone's copies hold what the server holds, and the
 messages waiting to be sent are sealed under the Keystore key. The keyboard is asked not to learn what is typed there
 (`screens/NoLearning.kt`). Handing earlier keys on uses HPKE from the MLS library (`android/mls/rust/src/handover.rs`), as Android
-has X25519 only from API 33. Not in the app yet: sealed files, edits and reactions, groups, search, reporting an encrypted
-message, marking a person verified.
+has X25519 only from API 33. Not in the app yet: sending files, video or voice sealed, forwarding into or out of an encrypted
+chat, groups, search, reporting an encrypted message, marking a person verified.
+
+**Changing what was sent** (`thread/Changes.kt`, the web's `changes.ts`): an edit of a sealed message is sealed again under the
+newest key as the next revision, with the same list of files, and a reaction is sealed for its message and person. The server's
+sealed reactions are opened with the messages and put with the readable ones.
+
+**Sealed pictures.** The upload tray asks `ReadableWords` before each upload: for a chat that takes nothing readable it draws a
+still picture again (`send/SealedPicture.kt`), or takes what is beside its frames out of a moving one (`e2e/MovingStrip.kt`,
+checked against `tests/vectors/moving-pictures.json`), seals it and its small version, and sends only those. Receiving, what opens
+each file comes from inside its message and is held in memory by `AttachmentPictures`, which fetches, checks and opens it; a
+video or file received this way can be saved. Those keys are let go with the message, at sign-out and with the app.
 
 **The native app's screens** (`android/core/src/main/kotlin/io/github/quaint666/gom/core/screens/`, Compose without Material, drawn in Gom's own look). `GomScreens` is the
 app from its first screen: signed out it is sign-in and nothing of anyone's (ACC-36), the code step and a new backup code after

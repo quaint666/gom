@@ -27,8 +27,11 @@ data class Envelope64(val keyNumber: Long, val device: String, val ciphertext: S
     }
 }
 
-/** A message opened; [unchecked]: its sender is vouched for by the server alone (E2E-63). */
-data class Opened(val content: Content, val unchecked: Boolean)
+/**
+ * A message opened; [unchecked]: its sender is vouched for by the server alone (E2E-63). [files]: its list of files, null where
+ * there is none or it does not open (E2E-98).
+ */
+data class Opened(val content: Content, val unchecked: Boolean, val files: List<FileRef>? = null)
 
 class Signer(val key: ByteArray, val unchecked: Boolean)
 
@@ -52,5 +55,7 @@ fun openSealed(contentKey: ByteArray, signer: Signer, chat: String, sender: Stri
     verify: Verify): Opened? {
     val header = Header(chat, sender, clientId, sealed.replyTo.orEmpty(), sealed.keyNumber, sealed.revision)
     val envelope = Envelope(unbase64(sealed.ciphertext) ?: return null, unbase64(sealed.signature) ?: return null)
-    return openMessage(contentKey, header, envelope, signer.key, verify)?.let { Opened(it, signer.unchecked) }
+    val content = openMessage(contentKey, header, envelope, signer.key, verify) ?: return null
+    val files = (content as? Content.Words)?.box?.let { openFiles(contentKey, header, it) }
+    return Opened(content, signer.unchecked, files)
 }

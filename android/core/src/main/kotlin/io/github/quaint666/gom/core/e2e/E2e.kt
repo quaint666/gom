@@ -76,11 +76,22 @@ class E2e(private val keys: PhoneKeys, private val send: (method: String, path: 
     }
 
     /** [code] is the failure to show or to wait on. */
-    fun seal(userId: String, chat: String, clientId: String, content: Content, replyTo: String?): Sealing =
-        attempt<Sealing>(Sealing.Refused("chat_blocked")) {
-            val ready = session(userId) ?: return@attempt Sealing.Refused(if (holds(userId)) "network" else "chat_encrypted")
-            ready.seal(chat, clientId, content, replyTo)
-        }
+    fun seal(userId: String, chat: String, clientId: String, content: Content, replyTo: String?,
+        files: List<FileRef> = emptyList(), revision: Int = 0): Sealing =
+        sealing(userId) { it.seal(chat, clientId, content, replyTo, files, revision) }
+
+    fun sealReaction(userId: String, chat: String, messageId: String, emoji: String): Sealing =
+        sealing(userId) { it.sealReaction(chat, messageId, emoji) }
+
+    fun openReaction(userId: String, chat: String, messageId: String, reactor: String, keyNumber: Long, device: String,
+        sealed: String, signature: String, allowed: List<String>): String? = attempt(null) {
+        session(userId)?.openReaction(chat, messageId, reactor, keyNumber, device, sealed, signature, allowed)
+    }
+
+    private fun sealing(userId: String, work: (Session) -> Sealing): Sealing = attempt<Sealing>(Sealing.Refused("chat_blocked")) {
+        val ready = session(userId) ?: return@attempt Sealing.Refused(if (holds(userId)) "network" else "chat_encrypted")
+        work(ready)
+    }
 
     /** Without waiting for anything: it is read as a screen is drawn. */
     fun peek(userId: String, chat: String, sender: String, clientId: String, sealed: Envelope64): Opened? =

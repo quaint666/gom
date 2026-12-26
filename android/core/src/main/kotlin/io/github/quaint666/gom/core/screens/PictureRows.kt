@@ -32,7 +32,7 @@ private val TILE = 110.dp
 private val GAP = 4.dp
 
 /** Whether this one is drawn as a picture: the others are said in words. */
-internal fun Attached.drawn(): Boolean = kind == "image" && !removed && id != null
+internal fun Attached.drawn(): Boolean = kind == "image" && !removed && !shut && id != null
 
 /** A picture of a message once it is here; null until then. */
 @Composable

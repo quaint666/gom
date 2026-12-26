@@ -634,3 +634,4 @@ One line each: the decision, then the reason.
 - 2026-12-27 (H): the native app's words for phone notifications, the waiting reply and "Opens in the browser" are approved.
 - 2026-12-27: the native app's HPKE (X25519), for handing earlier keys on, is the MLS library's: Android has its own only from API 33.
 - 2026-12-27: the native app keeps opened words in memory only, and seals what waits to be sent, in every chat, under the chats' keys' Keystore key.
+- 2026-12-27: the native app judges at each upload whether a chat takes readable bytes, and until it can tell, the picture waits; for now it seals pictures only, and refuses any other file into an encrypted chat.

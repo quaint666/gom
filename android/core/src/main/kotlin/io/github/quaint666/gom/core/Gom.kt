@@ -4,8 +4,10 @@ import android.content.Context
 import android.os.Build
 import io.github.quaint666.gom.core.calls.NoCalls
 import io.github.quaint666.gom.core.calls.PhoneCalls
+import io.github.quaint666.gom.core.chats.Conversation
 import io.github.quaint666.gom.core.e2e.E2e
 import io.github.quaint666.gom.core.e2e.PhoneKeys
+import io.github.quaint666.gom.core.e2e.ReadableWords
 import io.github.quaint666.gom.core.notify.NoNotices
 import io.github.quaint666.gom.core.notify.PhoneNotices
 import io.github.quaint666.gom.Shares
@@ -14,6 +16,7 @@ import io.github.quaint666.gom.core.share.PhoneShortcuts
 import io.github.quaint666.gom.core.share.Sharing
 import io.github.quaint666.gom.core.share.ShortcutPlace
 import io.github.quaint666.gom.core.send.Tray
+import io.github.quaint666.gom.core.send.preparePicture
 import io.github.quaint666.gom.core.send.scheduleUploads
 import io.github.quaint666.gom.core.sound.AndroidMic
 import io.github.quaint666.gom.core.sound.AndroidSpeaker
@@ -23,6 +26,8 @@ import io.github.quaint666.gom.core.stickers.Recents
 import io.github.quaint666.gom.core.stickers.StickerArt
 import io.github.quaint666.gom.shared.Lists
 import java.io.File
+import org.json.JSONArray
+import org.json.JSONException
 
 /** One Gom server as this phone holds it: the requests, what is kept and the account. One for the whole app. */
 class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Account, val chats: PhoneStore,
@@ -58,7 +63,17 @@ class Gom(val origin: String, val http: GomHttp, val kept: Kept, val account: Ac
         upgrade?.run()
     }
 
+    /** The chat's row as the phone last kept the list, for what runs with no screen. */
+    fun keptRow(chat: String): Conversation? {
+        val list = account.keptMe()?.let { chats.keptList(it.id) } ?: return null
+        val rows = try { JSONArray(list) } catch (_: JSONException) { return null }
+        return (0 until rows.length()).firstNotNullOfOrNull { at -> rows.optJSONObject(at)?.let(Conversation::of)?.takeIf { it.id == chat } }
+    }
+
     init {
+        // Nothing readable goes up to an encrypted chat (E2E-38): each upload asks first.
+        tray.judge = ReadableWords(kept, { client.kept()?.let { it.limits["encryption"] == true } }, ::keptRow, { http.get(it) })::judge
+        tray.picture = { bytes, name -> preparePicture(bytes, name, client.kept()?.limits.orEmpty()) }
         // With the rest of what the person had here go their keys (E2E-15).
         account.onWiped = {
             pictures.forget()

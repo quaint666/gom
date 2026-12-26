@@ -108,6 +108,15 @@ private fun read(value: Any?): List<FileRef>? {
     return files.values.toList()
 }
 
+/** One file as the phone keeps it until its message is sent: the list's own JSON, read back by the list's own strict reader. */
+internal fun fileText(file: FileRef): String = StrictJson.write(fileValues(file))
+
+internal fun fileOf(text: String): FileRef? = try {
+    read(StrictJson.parse("[$text]"))?.firstOrNull()
+} catch (_: StrictJson.NotJson) {
+    null
+}
+
 /** Null when it does not open for this message, or is not a list: the words are still shown, and no file of it can be opened. */
 fun openFiles(contentKey: ByteArray, header: Header, box: String): List<FileRef>? {
     val whole = try {

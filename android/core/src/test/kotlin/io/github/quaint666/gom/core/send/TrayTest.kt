@@ -1,6 +1,7 @@
 package io.github.quaint666.gom.core.send
 
 import io.github.quaint666.gom.core.Server
+import io.github.quaint666.gom.core.e2e.Readable
 import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -168,5 +169,47 @@ class TrayTest {
         assertEquals(listOf("v1"), tray.takeVoices("u1") { _, file -> file.id })
         assertEquals(emptyList<String?>(), tray.takeVoices("u1") { _, file -> file.id })
         assertEquals(emptyList<Upload>(), tray().states())
+    }
+
+    private val gif = "GIF89a pixels"
+
+    /** A tray of a chat that takes nothing readable, or of one not yet known. */
+    private fun secret(judged: Readable = Readable.NO) = tray().also {
+        it.judge = { judged }
+        it.picture = { _, name -> Prepared.Picture("redrawn".encodeToByteArray(), "small".encodeToByteArray(), 4, 3, false, name) }
+    }
+
+    // Requirement: E2E-73
+    @Test
+    fun a_picture_for_an_encrypted_chat_goes_up_sealed_with_its_small_version() {
+        server.route(UP, 201, """{"id":"a1","kind":"image","name":"","size":23}""")
+        server.route("PUT /api/attachments/a1/poster", 204)
+        val tray = secret()
+        tray.choose(words = gif)
+
+        tray.upload()
+
+        val sent = server.sent(UP) + server.sent("PUT /api/attachments/a1/poster")
+        assertEquals(2, sent.size)
+        assertTrue(sent.none { "redrawn" in it || "small" in it || "pixels" in it })
+        val up = tray.ready("u1", "c")!!.single()
+        assertEquals(listOf("a1", "cat.jpg"), listOf(up.id, up.sealed?.name))
+    }
+
+    // Requirement: E2E-38
+    @Test
+    fun nothing_goes_up_to_a_chat_not_yet_known_nor_a_file_that_cannot_be_sealed() {
+        val waiting = secret(Readable.UNKNOWN)
+        waiting.choose(words = gif)
+        assertTrue(waiting.upload())
+        assertEquals(listOf(Upload.WAITING), waiting.states())
+        waiting.clear()
+
+        val tray = secret()
+        tray.choose(name = "notes.txt", words = "plain words")
+        tray.upload()
+
+        assertEquals("chat_encrypted", tray.items("u1", "c").single().error)
+        assertTrue(server.sent(UP).isEmpty())
     }
 }

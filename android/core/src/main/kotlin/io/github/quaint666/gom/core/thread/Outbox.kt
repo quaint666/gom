@@ -3,6 +3,7 @@ package io.github.quaint666.gom.core.thread
 import io.github.quaint666.gom.core.Answer
 import io.github.quaint666.gom.core.OutboxStore
 import io.github.quaint666.gom.core.e2e.Content
+import io.github.quaint666.gom.core.e2e.FileRef
 import io.github.quaint666.gom.core.e2e.Readable
 import io.github.quaint666.gom.core.e2e.Sealing
 import io.github.quaint666.gom.core.items
@@ -29,8 +30,9 @@ class Outbox(private val me: String, private val name: String, private val store
     private val send: (String, String) -> Answer, private val sent: (String, JSONObject) -> Unit, private val changed: (String) -> Unit,
     private val newId: () -> String = { UUID.randomUUID().toString() }, private val now: () -> Long = System::currentTimeMillis,
     private val readable: (String) -> Readable,
-    /** Seals for a chat that takes nothing readable: the chat, the message's id, what it says and what it answers. */
-    private val seal: (String, String, Content, String?) -> Sealing = { _, _, _, _ -> Sealing.Refused("chat_encrypted") }) {
+    /** Seals for a chat that takes nothing readable: the chat, the message's id, what it says, what it answers and its files. */
+    private val seal: (String, String, Content, String?, List<FileRef>) -> Sealing =
+        { _, _, _, _, _ -> Sealing.Refused("chat_encrypted") }) {
 
     private class Waiting(val chat: String, val item: JSONObject) {
         val clientId: String = item.getString("clientId")
@@ -183,17 +185,19 @@ class Outbox(private val me: String, private val name: String, private val store
         return body
     }
 
-    /** Sends [next] sealed; a file was not sealed for it, so it is not sent at all. */
+    /** Sends [next] sealed; with a file that was not sealed for it, it is not sent at all. */
     private fun sendSealed(next: Waiting): Answer {
-        if (attachedOf(next.item).isNotEmpty()) return refusal("chat_encrypted")
+        val files = attachedOf(next.item)
+        if (files.any { it.sealed == null }) return refusal("chat_encrypted")
         val replyTo = next.item.optJSONObject("reply")?.text("id")
         val content = next.item.text("sticker")?.let(Content::Sticker) ?: Content.Words(next.item.text("body").orEmpty())
-        return when (val out = seal(next.chat, next.clientId, content, replyTo)) {
+        return when (val out = seal(next.chat, next.clientId, content, replyTo, files.mapNotNull { it.sealed })) {
             is Sealing.Refused -> if (out.code == "network") Answer(0, "") else refusal(out.code)
             is Sealing.Done -> {
                 val words = JSONObject().put("keyNumber", out.keyNumber).put("ciphertext", out.ciphertext).put("signature", out.signature)
                 val body = JSONObject().put("clientId", next.clientId).put("sealed", words)
                 if (replyTo != null) body.put("replyTo", replyTo)
+                if (files.isNotEmpty()) body.put("attachments", JSONArray(files.mapNotNull { it.id }))
                 send(next.chat, body.toString())
             }
         }
