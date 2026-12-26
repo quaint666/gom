@@ -13,12 +13,9 @@ const val FORWARD_MOST = 5
 /** What is being passed on: a message's words, pictures and files, or its sticker. */
 data class Passing(val body: String, val attachments: List<Attached>, val sticker: String?)
 
-/**
- * Whether [message] may be passed on. One that came sealed may not: the app has no warning before words leave an encrypted chat
- * (E2E-76), so none of them leave it.
- */
+/** Whether [message] may be passed on: one that came sealed, only once it has opened here. */
 fun forwardable(message: ThreadMessage): Boolean =
-    message.state == null && !message.sealed && message.envelope == null && message.notice == null &&
+    message.state == null && !message.sealed && message.notice == null &&
         (message.body.isNotEmpty() || message.sticker != null || message.attachments.any { it.id != null && !it.removed && !it.shut })
 
 /** How passing on to one conversation went. */
@@ -32,24 +29,29 @@ sealed interface Passed {
 
 /**
  * Passing a message on (MSG-16, 25, 49): a new message from this person, with nothing saying who wrote it first. Pictures and files
- * are copied by the server first; the messages then use the same queue as writing. [copy] asks for a copy of an upload for a
- * conversation. Blocks: never on the main thread.
+ * are copied by the server first, or where the server cannot, sent up again by this phone; the messages then use the same queue
+ * as writing. [copy] asks for a copy of an upload for a conversation. Blocks: never on the main thread.
  */
 class Forwarder(private val outbox: Outbox, private val copy: (String, String) -> Answer,
     /** Whether a chat takes readable things: a copy of a picture or file is one (E2E-38). */
     private val readable: (String) -> Readable,
-    private val newId: () -> String = { UUID.randomUUID().toString() }) {
+    private val newId: () -> String = { UUID.randomUUID().toString() },
+    /** Fetches a file, opening a sealed one, and sends it up again for a conversation, sealed where that one is (E2E-97). */
+    private val resend: (String, Attached) -> Answer = { _, _ -> Answer(409, """{"error":"chat_encrypted"}""") }) {
 
     /** To one conversation, and then [note] after it, unless what it is about was refused. */
     fun send(what: Passing, target: String, note: String): Passed {
-        // What came sealed is not copied anywhere, and nothing is copied for a chat that is not known to take readable things.
+        // The server copies only what it can read, for a chat it can read (E2E-93).
+        var again = false
         if (what.attachments.isNotEmpty()) {
-            val judged = if (what.attachments.any { it.sealed != null }) Readable.NO else readable(target)
-            if (judged != Readable.YES) return Passed.Failed(Failure(if (judged == Readable.NO) "chat_encrypted" else "network"))
+            val judged = readable(target)
+            if (judged == Readable.UNKNOWN) return Passed.Failed(Failure("network"))
+            again = judged == Readable.NO || what.attachments.any { it.sealed != null }
         }
         val copies = mutableListOf<Attached>()
         for (attached in what.attachments) {
-            val answer = copy(target, attached.id ?: continue)
+            val from = attached.id ?: continue
+            val answer = if (again) resend(target, attached) else copy(target, from)
             if (answer.status == 401) return Passed.SignedOut
             val made = if (!answer.ok) null else try { Attached.of(JSONObject(answer.body)) } catch (_: JSONException) { null }
             // Nothing is sent when a file cannot be copied.

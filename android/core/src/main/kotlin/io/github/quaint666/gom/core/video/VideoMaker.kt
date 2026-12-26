@@ -37,6 +37,9 @@ sealed interface Ready {
  * is written where a still could be taken.
  */
 class VideoMaker(private val codec: VideoCodec) {
+    /** A video's size, as shown, and length; null when the phone cannot read it. */
+    fun facts(file: File): VideoFacts? = codec.facts(file)
+
     fun make(source: File, out: File, picture: File, most: Long, progress: (Float) -> Unit, stopped: () -> Boolean): Ready {
         fun fits(file: File) = most <= 0 || file.length() <= most
         val facts = codec.facts(source)

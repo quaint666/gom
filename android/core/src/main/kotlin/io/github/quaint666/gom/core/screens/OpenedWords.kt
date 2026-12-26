@@ -9,12 +9,15 @@ import io.github.quaint666.gom.core.chats.Conversation
 import io.github.quaint666.gom.core.e2e.Content
 import io.github.quaint666.gom.core.e2e.E2e
 import io.github.quaint666.gom.core.e2e.Envelope64
+import io.github.quaint666.gom.core.e2e.FileKind
 import io.github.quaint666.gom.core.e2e.Opened
 import io.github.quaint666.gom.core.thread.Attached
 import io.github.quaint666.gom.core.thread.Quote
 import io.github.quaint666.gom.core.thread.Reaction
 import io.github.quaint666.gom.core.thread.SealedBy
 import io.github.quaint666.gom.core.thread.ThreadMessage
+
+private val SOUND = Regex("""\.(mp3|m4a|aac|ogg|oga|opus|flac|wav)$""", RegexOption.IGNORE_CASE)
 
 /** An encrypted message by everything its signature covers. */
 data class Locked(val sender: String, val clientId: String, val envelope: Envelope64)
@@ -36,8 +39,9 @@ private fun Attached.described(said: Opened): Attached {
     if (removed) return this
     val ref = said.files?.firstOrNull { it.id == id && it.kind.word == kind } ?: return copy(shut = true)
     return copy(name = ref.name, width = ref.w, height = ref.h, size = ref.part.n.toLong(), sealed = ref,
-        // A sound is known only by its bytes: it is saved, not played.
-        audio = false, shut = false, animated = ref.anim)
+        durationMs = ref.ms?.toLong(),
+        // Drawn as a sound by its name, before it is opened; its bytes decide what it is when it is played (E2E-5).
+        audio = ref.kind == FileKind.File && SOUND.containsMatchIn(ref.name), shut = false, animated = ref.anim)
 }
 
 /** The opened reactions put with the readable ones, one for each person. */

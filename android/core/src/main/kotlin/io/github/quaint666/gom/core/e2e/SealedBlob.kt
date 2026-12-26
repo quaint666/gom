@@ -1,9 +1,13 @@
 package io.github.quaint666.gom.core.e2e
 
+import java.io.DataInputStream
+import java.io.File
+import java.security.MessageDigest
+
 /**
  * One sealed file (docs/encryption.md §7), the same bytes as the web's `blob.ts`: the file in chunks, each sealed under a key of
  * this blob's own, with no header. A chunk's nonce is its place and whether it is the last, so chunks cannot be left out, added
- * or moved. Held whole in memory, as the web does.
+ * or moved. A file sent from here is sealed chunk by chunk, so that a video is never held whole in memory.
  */
 class SealedBlob(val sealed: ByteArray, val key: ByteArray, val sha: ByteArray)
 
@@ -33,6 +37,31 @@ fun sealBlob(plain: ByteArray, random: Random = secureRandom): SealedBlob {
         chunk.copyInto(sealed, at * (CHUNK + TAG))
     }
     return SealedBlob(sealed, key, sha256(sealed))
+}
+
+/** A file sealed into another: what opens it, its SHA-256 as sealed, and its length before. */
+class SealedFile(val key: ByteArray, val sha: ByteArray, val n: Int)
+
+/** [sealBlob] from file to file, a chunk at a time: the same bytes. */
+fun sealFile(source: File, out: File, random: Random = secureRandom): SealedFile {
+    val n = Math.toIntExact(source.length())
+    require(n > 0) { "An empty file is not sealed." }
+    val key = random(32)
+    val sha = MessageDigest.getInstance("SHA-256")
+    val count = chunks(n)
+    val buffer = ByteArray(CHUNK)
+    DataInputStream(source.inputStream()).use { input ->
+        out.outputStream().use { output ->
+            for (at in 0 until count) {
+                val length = minOf(CHUNK, n - at * CHUNK)
+                input.readFully(buffer, 0, length)
+                val chunk = encrypt(key, chunkNonce(at, at == count - 1), AAD, buffer, 0, length)
+                sha.update(chunk)
+                output.write(chunk)
+            }
+        }
+    }
+    return SealedFile(key, sha.digest(), n)
 }
 
 /**

@@ -178,6 +178,21 @@ class SealedFormatsTest {
         for (json in refused) assertNull(json.take(60), opened(json))
     }
 
+    // Requirement: E2E-74, E2E-77
+    @Test
+    fun a_file_sealed_into_another_opens_as_one_sealed_in_memory() {
+        // Three chunks, the last one short.
+        val plain = ByteArray(150_000) { (it % 251).toByte() }
+        val source = File.createTempFile("plain", null).apply { writeBytes(plain) }
+        val out = File.createTempFile("sealed", null)
+
+        val made = sealFile(source, out)
+
+        assertArrayEquals(plain, openBlob(out.readBytes(), made.key, made.sha, made.n))
+        source.delete()
+        out.delete()
+    }
+
     // Requirement: E2E-79
     @Test
     fun the_key_a_report_carries_opens_the_words_and_not_the_list_of_files() {

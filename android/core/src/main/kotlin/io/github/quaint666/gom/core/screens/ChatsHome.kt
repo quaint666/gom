@@ -42,6 +42,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
 import io.github.quaint666.gom.core.e2e.Envelope64
 import io.github.quaint666.gom.core.e2e.Opened
+import io.github.quaint666.gom.core.e2e.Readable
 import io.github.quaint666.gom.core.e2e.ReadableWords
 import io.github.quaint666.gom.core.e2e.Sealing
 import io.github.quaint666.gom.core.Answer
@@ -61,6 +62,7 @@ import io.github.quaint666.gom.core.notify.tappedChat
 import io.github.quaint666.gom.core.notify.tappedPage
 import io.github.quaint666.gom.core.number
 import io.github.quaint666.gom.core.say
+import io.github.quaint666.gom.core.thread.Attached
 import io.github.quaint666.gom.core.thread.Forwarder
 import io.github.quaint666.gom.core.thread.Outbox
 import io.github.quaint666.gom.core.thread.Passed
@@ -149,10 +151,9 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
         { id -> list.state.chats?.firstOrNull { it.id == id } ?: gom.keptRow(id) }, { gom.http.get(it) })
     val outbox: Outbox = Outbox(me.id, me.displayName, gom.chats, retries, ::post,
         sent = ::sent, changed = ::waiting, readable = readable::judge) { chat, clientId, content, replyTo, files ->
-        // The announcements are never sealed, and a chat this phone does not know the kind of is not guessed at. A group's files
-        // are not sealed by this app yet: a message with any is not sent.
+        // The announcements are never sealed, and a chat this phone does not know the kind of is not guessed at.
         val row = list.state.chats?.firstOrNull { it.id == chat }
-        if (row == null || row.announcements || (row.group && files.isNotEmpty())) Sealing.Refused("chat_encrypted")
+        if (row == null || row.announcements) Sealing.Refused("chat_encrypted")
         else gom.e2e?.seal(owner, chat, clientId, content, replyTo, files, group = row.group) ?: Sealing.Refused("chat_encrypted")
     }
 
@@ -207,7 +208,26 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
     private val forwarder = Forwarder(outbox, { target, from ->
         gom.http.send("POST", "/api/conversations/${target.filter { it.isLetterOrDigit() || it == '-' }}/attachments/copy",
             JSONObject().put("from", from).toString())
-    }, readable::judge)
+    }, readable::judge, resend = ::resend)
+
+    /** A file passed on by way of this phone: fetched, opened where sealed, and sent up as one picked for [target] (E2E-97). */
+    private fun resend(target: String, file: Attached): Answer {
+        val id = file.id ?: return Answer(0, "")
+        gom.attachments.hold(file)
+        // A video's still picture goes with it; without one it is passed on all the same.
+        val still = if (file.kind == "video" && file.sealed?.let { it.t != null } != false) {
+            gom.attachments.fetch(id, small = true)?.bytes
+        } else null
+        var answer = Answer(0, "")
+        gom.attachments.stream(id, play = false) { _, bytes ->
+            answer = gom.tray.passOn(owner, target, file.name.orEmpty(), bytes, still)
+            true
+        }
+        return answer
+    }
+
+    /** Whether [chat] takes readable things, so that what leaves an encrypted chat for it is warned about (E2E-76). Blocks. */
+    fun takesReadable(chat: String): Boolean = readable.judge(chat) != Readable.NO
 
     /** Passes a message on to [chat], with [note] after it (MSG-49). Blocks. */
     fun forward(what: Passing, chat: String, note: String): Passed = forwarder.send(what, chat, note)
@@ -533,7 +553,8 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
                             val friend = contacts.lists?.friends?.any { it.id == said.senderId } == true
                             contacts.report = ReportTarget(said.senderName, friend, conversationId = chat.id, messageId = said.id,
                                 sealed = said.envelope?.let { ReportedSealed(said.senderId, said.clientId, it) })
-                        }, forwards = Forwards(state.chats.orEmpty(), chats::forward), typing = { chats.typing(chat.id) }) { body, reply, mentions ->
+                        }, forwards = Forwards(state.chats.orEmpty(), chats::forward, chats::takesReadable),
+                            typing = { chats.typing(chat.id) }) { body, reply, mentions ->
                             chats.send(chat.id, body, reply, mentions)
                         }
                 }

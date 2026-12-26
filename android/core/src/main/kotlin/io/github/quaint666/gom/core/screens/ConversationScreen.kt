@@ -164,7 +164,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     }
     // Null until it has been looked at; the outbox asks again for itself before anything goes.
     var readable by remember(chat.id) { mutableStateOf<Readable?>(null) }
-    val changes = remember(open) { Changes(me.id, chat.id, chat.kind == "direct", actions, readableWords, gom.e2e) }
+    val changes = remember(open) { Changes(me.id, chat.id, chat.group, actions, readableWords, gom.e2e) }
     fun react(message: String, emoji: String?) = ask { changes.react(message, emoji) }
     val asks = MessageAsks(
         answerable = !chat.announcements,
@@ -218,7 +218,6 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
         }
     }
     val pickPictures = rememberPicturePicker(videos = true, picked = ::add)
-    val pickStill = rememberPicturePicker(picked = ::add)
     val pickFiles = rememberFilePicker(::add)
     val attach = Attach(tray, { adding = true }, given = ::add) { TrayStrip(tray, gom.tray) { words.saySettings(Failure(it), limits) } }
     // A conversation that is no longer the person's takes what was chosen for it (MED-39).
@@ -297,7 +296,7 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     fun editable(message: ThreadMessage) = message.senderId == me.id && message.state == null && !message.deleted &&
         message.notice == null && message.sticker == null && message.body.isNotEmpty() && (!chat.announcements || me.owner) &&
         (if (message.envelope == null) readable != Readable.NO
-        else sealable && chat.kind == "direct" && !message.sealed && message.attachments.none { it.shut })
+        else sealable && !message.sealed && message.attachments.none { it.shut })
     // What opens a sealed file is held only while its message is on screen or waiting to go (E2E-80).
     for (waits in open.pending) waits.attachments.forEach(gom.attachments::hold)
     val held = if (state.gone) emptySet() else drawn?.let { all ->
@@ -426,10 +425,9 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
                     // A one-to-one chat has no mentions (MSG-23).
                     val mentioning = if (chat.group) rememberMentioning(writing, open.members) else null
                     mentioning?.let { MentionList(it, gom.pictures) }
-                    // Voice is not sealed by this app yet; while a changed key waits, what was typed stays (E2E-59).
+                    // While a changed key waits, what was typed stays (E2E-59).
                     Composer(writing, me.id, upLast = { drawn?.lastOrNull(::editable) }, send = ::submit,
-                        // A group's files are not sealed by this app yet.
-                        attach = attach.takeUnless { secret && chat.group }, recorder = recorder.takeUnless { secret }, smile = panel.smile(),
+                        attach = attach, recorder = recorder, smile = panel.smile(),
                         mentioning = mentioning, held = waiting != null || (chat.group && secret && group.stopped))
                 }
             }
@@ -477,12 +475,8 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
         })
     }
     if (adding) Sheet(words.chat.attach, { adding = false }) {
-        // An encrypted chat takes pictures only, for now.
-        if (secret) Choice(words.stickers.addPictures) { adding = false; pickStill() }
-        else {
-            Choice(words.chat.picturesAndVideos) { adding = false; pickPictures() }
-            Choice(words.common.file) { adding = false; pickFiles() }
-        }
+        Choice(words.chat.picturesAndVideos) { adding = false; pickPictures() }
+        Choice(words.common.file) { adding = false; pickFiles() }
     }
     pack?.let { code ->
         PackSheet(gom, code, limits, canSend = !chat.announcements || me.owner, send = { stick(it); pack = null }, edit = myStickers,
@@ -509,9 +503,11 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     }
     val passed = message(passing)
     if (forwards != null && passed != null && forwardable(passed)) {
-        val kept = passed.attachments.filter { it.id != null && !it.removed }
+        val kept = passed.attachments.filter { it.id != null && !it.removed && !it.shut }
         val what = passingPicture?.let { id -> Passing("", kept.filter { it.id == id }, null) } ?: Passing(passed.body, kept, passed.sticker)
-        ForwardSheet(gom, what, forwards.chats, me.owner, limits, passingNow, close = { passing = null }) { targets, added ->
+        // Out of an encrypted chat, what goes where the server can read it is asked about first (E2E-76).
+        ForwardSheet(gom, what, forwards.chats, me.owner, limits, passingNow, close = { passing = null },
+            readable = forwards.readable.takeIf { secret || passed.envelope != null }) { targets, added ->
             if (passingNow) return@ForwardSheet
             passingNow = true
             note = null

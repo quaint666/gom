@@ -34,9 +34,14 @@ class MessageActions(private val chat: String, private val send: (String, String
     fun reactSealed(message: String, keyNumber: Long, sealed: String, signature: String) =
         ask("PUT", message, "/reaction", JSONObject().put("keyNumber", keyNumber).put("sealed", sealed).put("signature", signature))
 
-    fun editSealed(message: String, keyNumber: Long, ciphertext: String, signature: String, revision: Int) =
+    /** Who is named goes beside the sealed words, which the server cannot read (MSG-23). */
+    fun editSealed(message: String, keyNumber: Long, ciphertext: String, signature: String, revision: Int,
+        mentions: List<String> = emptyList(), all: Boolean = false) =
         ask("PATCH", message, "", JSONObject().put("sealed", JSONObject().put("keyNumber", keyNumber).put("ciphertext", ciphertext)
-            .put("signature", signature).put("revision", revision)))
+            .put("signature", signature).put("revision", revision)).apply {
+            if (mentions.isNotEmpty()) put("mentions", JSONArray(mentions))
+            if (all) put("mentionsAll", true)
+        })
 
     private fun ask(method: String, message: String, what: String, body: JSONObject? = null): Failure? {
         val answer = send(method, "/api/conversations/${safe(chat)}/messages/${safe(message)}$what", body?.toString())

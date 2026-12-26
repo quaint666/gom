@@ -430,16 +430,22 @@ its history back on the phone and matches there (`thread/OpenedSearch.kt`); whet
 so the words go to the server only for one that is. A notification of an encrypted message is opened by the app
 (`notify/SealedNotice.kt`), at the level "words" only; Reply is offered only when its words are shown and the chat is one-to-one,
 and is sealed as any message. One that is refused is not sent: its words are kept under the Keystore key until the chat is next
-opened, and put in its message field. Not in the app yet: sending files,
-video or voice sealed, forwarding out of an encrypted chat, and groups' keys.
+opened, and put in its message field. Not in the app yet: making a group's first keys, mentions beside a new sealed message,
+playing a sealed video (it is saved), and sharing from another app into an encrypted chat.
 
 **Changing what was sent** (`thread/Changes.kt`, the web's `changes.ts`): an edit of a sealed message is sealed again under the
-newest key as the next revision, with the same list of files, and a reaction is sealed for its message and person. The server's
+newest key as the next revision, with the same list of files, and a reaction is sealed for its message and person, in a
+one-to-one chat and in a group with keys alike. The server's
 sealed reactions are opened with the messages and put with the readable ones.
 
-**Sealed pictures.** The upload tray asks `ReadableWords` before each upload: for a chat that takes nothing readable it draws a
+**Sealed uploads.** The upload tray asks `ReadableWords` before each upload. For a chat that takes nothing readable it first
+catches up with the chat's keys, so that one nothing can be sealed for is refused before a file is read or a video made ready.
+It then draws a
 still picture again (`send/SealedPicture.kt`), or takes what is beside its frames out of a moving one (`e2e/MovingStrip.kt`,
-checked against `tests/vectors/moving-pictures.json`), seals it and its small version, and sends only those. Receiving, what opens
+checked against `tests/vectors/moving-pictures.json`), seals it and its small version, and sends only those. A video is first
+made ready as for any chat (below); it and any other file have their location taken out or are refused (`send/SealedMedia.kt`,
+the web's `media.ts`), and are sealed into a second file a chunk at a time, so that they are never held whole in memory.
+Receiving, what opens
 each file comes from inside its message and is held in memory by `AttachmentPictures`, which fetches, checks and opens it; a
 video or file received this way can be saved. Those keys are let go with the message, at sign-out and with the app.
 
@@ -465,7 +471,9 @@ the server cuts the original.
 
 **Passing on and moving pictures in the native app.** `core/thread/Forward.kt` passes a message on as the pages do: the server copies its
 pictures and files for each chosen chat, then the message and the note go through the outbox, and one refused for good is taken
-out and named with why (MSG-49). A moving picture's small version is still; the whole one is fetched into memory only once it is to
+out and named with why (MSG-49). Where a file is sealed, or the chat it goes to is encrypted, the server cannot copy it: the app
+fetches it, opens it and sends it up again as one picked for that chat (E2E-97). Out of an encrypted chat, the chosen chats that
+are not encrypted are named and asked about before anything goes (E2E-76). A moving picture's small version is still; the whole one is fetched into memory only once it is to
 move (MED-8, MED-42). Pasted and keyboard-given pictures join the tray as picked ones do (MED-22). The chat list offers
 notifications once per device and again for a lost registration (`PushOffer`, NOT-1).
 
@@ -508,7 +516,7 @@ drawn again as a JPEG first) and goes up two at a time by a job of Android's `Jo
 after the app is left and is run again when the server was not reached. Once all are up, Send puts them in the outbox with the
 words, and the message names its uploads.
 
-**Video in the app** (unencrypted chats; `android/core/src/main/kotlin/io/github/quaint666/gom/core/video/`). A picked video is
+**Video in the app** ( `android/core/src/main/kotlin/io/github/quaint666/gom/core/video/`). A picked video is
 copied whole into the tray and made ready by the upload job, one at a time, before it goes up (`VideoMaker`): planned by its
 length as the pages plan it (`VideoPlan.kt`), then decoded, drawn smaller with OpenGL and encoded again with Android's own codecs
 (`AndroidVideoCodec`; AAC sound is copied as it is). Where the phone cannot, the original goes if it fits, one that is not an MP4

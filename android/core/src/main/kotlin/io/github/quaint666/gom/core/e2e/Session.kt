@@ -188,6 +188,9 @@ internal class Session(val identity: Identity, private val keys: PhoneKeys,
         is Sync.Blocked, is Sync.Waiting, Sync.Refused -> Sealing.Refused("chat_blocked")
     }
 
+    /** Whether something can be sealed for [chat] now: what is [Sealing.Done] carries nothing. */
+    fun ready(chat: String): Sealing = newest(chat) { Sealing.Done(it.number, "", "") }
+
     /** [files] are sealed into the message's box; [revision] is how many times its words have been changed (E2E-41). */
     fun seal(chat: String, clientId: String, content: Content, replyTo: String?, files: List<FileRef> = emptyList(),
         revision: Int = 0): Sealing = newest(chat) { ready ->
