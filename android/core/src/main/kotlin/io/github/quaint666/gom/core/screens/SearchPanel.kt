@@ -71,8 +71,6 @@ import org.json.JSONObject
 private const val WAIT_MS = 300L
 private const val AS_TYPED = 2
 
-private val CLOSE_ICON = arrayOf("M6 6l12 12M18 6L6 18")
-
 /** Where a chat's words are searched. */
 sealed interface SearchIn {
     data object Server : SearchIn

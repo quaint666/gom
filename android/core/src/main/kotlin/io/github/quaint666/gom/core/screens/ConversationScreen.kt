@@ -296,6 +296,8 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
     }
     LaunchedEffect(held) { held?.let(gom.attachments::keepSealed) }
     val failed = open.pending.count { it.state == SendState.FAILED }
+    // Read here: what is launched cannot read the words.
+    val title = titleOf(chat)
     LaunchedEffect(chat.id, secret, sealedSeen, offline, failed) {
         val e2e = gom.e2e ?: return@LaunchedEffect
         if (!secret) return@LaunchedEffect
@@ -306,8 +308,8 @@ fun ConversationScreen(gom: Gom, me: Me, chat: Conversation, open: OpenThread, r
             // keys until something is written.
             val news = if (sealedSeen) e2e.sync(me.id, chat.id) else null
             safety = e2e.safety(me.id, chat.id)
-            if (news?.given?.isNotEmpty() == true) note = words.chat.keysGiven(titleOf(chat))
-            if (news?.changed?.isNotEmpty() == true) note = words.chat.keyChanged(titleOf(chat))
+            if (news?.given?.isNotEmpty() == true) note = words.chat.keysGiven(title)
+            if (news?.changed?.isNotEmpty() == true) note = words.chat.keyChanged(title)
         }
     }
     LaunchedEffect(chat.id, chat.lastMessage?.sealed, sealedSeen, offline) {
