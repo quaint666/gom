@@ -12,6 +12,12 @@ export const vi = {
     phoneFailed: 'Không bật được thông báo. Hãy thử lại.',
     replyWaits: 'chưa gửi, Gom sẽ gửi khi bạn mở lại',
     keyByHand: 'Sao chép khóa rồi tự dán vào trình quản lý mật khẩu của bạn, hoặc chép ra giấy.',
+    offlineNetworkTitle: 'Chưa có mạng',
+    offlineNetworkText: 'Gom cần mạng để mở tin nhắn. Kiểm tra kết nối rồi thử lại.',
+    offlineServerTitle: 'Gom đang nghỉ một chút',
+    offlineServerText: 'Máy chủ chưa trả lời, có thể đang bảo trì.',
+    offlineRetryIn: (seconds: number) => `Tự thử lại sau ${seconds} giây`,
+    offlineTrying: 'Đang thử lại…',
   },
   settings: {
     /** Under an owner's row of the Android app's Settings whose part is the web's. */
@@ -29,6 +35,12 @@ export const en: typeof vi = {
     phoneFailed: 'Could not turn notifications on. Try again.',
     replyWaits: 'not sent, Gom sends it when you open the app',
     keyByHand: 'Copy the key and paste it into your password manager yourself, or write it down.',
+    offlineNetworkTitle: 'No connection',
+    offlineNetworkText: 'Gom needs a network to open your messages. Check your connection and try again.',
+    offlineServerTitle: 'Gom is taking a short rest',
+    offlineServerText: 'The server is not answering. It may be down for maintenance.',
+    offlineRetryIn: (seconds: number) => seconds === 1 ? `Trying again in ${seconds} second` : `Trying again in ${seconds} seconds`,
+    offlineTrying: 'Trying again…',
   },
   settings: {
     /** Under an owner's row of the Android app's Settings whose part is the web's. */

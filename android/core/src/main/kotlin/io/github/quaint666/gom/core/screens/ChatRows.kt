@@ -1,5 +1,7 @@
 package io.github.quaint666.gom.core.screens
 
+import android.animation.ValueAnimator
+import android.widget.ImageView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -23,6 +25,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,6 +48,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import io.github.quaint666.gom.core.Pictures
 import io.github.quaint666.gom.core.chats.Conversation
 import io.github.quaint666.gom.core.chats.Person
@@ -53,6 +57,9 @@ import io.github.quaint666.gom.core.chats.initials
 import io.github.quaint666.gom.core.chats.listTime
 import io.github.quaint666.gom.core.chats.missedBy
 import io.github.quaint666.gom.core.chats.preview
+import io.github.quaint666.gom.core.stickers.Art
+import io.github.quaint666.gom.core.stickers.decodeSticker
+import io.github.quaint666.gom.core.stickers.play
 import io.github.quaint666.gom.shared.Colours
 import io.github.quaint666.gom.shared.Tone
 import java.time.ZoneId
@@ -115,8 +122,10 @@ fun Avatar(name: String, id: String?, pictures: Pictures, size: Dp, square: Bool
         5 -> Colours.av5Bg to Colours.av5Ink
         else -> Colours.av6Bg to Colours.av6Ink
     }
-    val picture by produceState(id?.let(pictures::held), id) {
-        if (value == null && id != null) value = withContext(Dispatchers.IO) { pictures.load(id) }
+    // A moving one moves, unless the phone asks for less motion (MED-13).
+    val moves = ValueAnimator.areAnimatorsEnabled()
+    val picture by produceState(id?.let { pictures.heldFace(it, moves) }, id, moves) {
+        if (id != null) value = withContext(Dispatchers.IO) { pictures.face(id, moves) } ?: value
     }
     val shape = if (square) RoundedCornerShape(8.dp) else CircleShape
     // Decoration: the name beside it says who it is.
@@ -124,7 +133,15 @@ fun Avatar(name: String, id: String?, pictures: Pictures, size: Dp, square: Bool
         val shown = picture
         when {
             megaphone -> Icon(look.colour(ink), *MEGAPHONE, size = size / 2)
-            shown != null -> Image(shown.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            shown is Art.Still -> Image(shown.bitmap.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            shown is Art.Moving -> {
+                val drawable = remember(shown) { decodeSticker(shown.bytes) }
+                // A moving one is kept as sent, so it is cut to the circle here.
+                AndroidView({ ImageView(it).apply { scaleType = ImageView.ScaleType.CENTER_CROP } }, Modifier.fillMaxSize(), update = { view ->
+                    view.setImageDrawable(drawable)
+                    play(drawable)
+                })
+            }
             else -> BasicText(initials(name), style = style(ink, if (size > 40.dp) 16 else 15, FontWeight.SemiBold), maxLines = 1, softWrap = false)
         }
     }

@@ -16,6 +16,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -305,7 +306,7 @@ private class Chats(private val gom: Gom, me: Me) : AutoCloseable {
  */
 @Composable
 fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, ended: () -> Unit, tapped: String? = null,
-    tappedDone: () -> Unit = {}) {
+    tappedDone: () -> Unit = {}, toPicture: Boolean = false, atPicture: () -> Unit = {}) {
     val words = LocalWords.current
     val scope = rememberCoroutineScope()
     val chats = remember(me.id) { Chats(gom, me) }
@@ -319,7 +320,7 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
         lines = withContext(Dispatchers.IO) { previews(gom.e2e, me.id, all, unopened) }
     }
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
-    var settings by rememberSaveable { mutableStateOf(false) }
+    var settings by rememberSaveable { mutableStateOf(toPicture) }
     // Set when a new sign-in was answered "Not me": Settings then opens at the password.
     var notMe by rememberSaveable { mutableStateOf(false) }
     var open by rememberSaveable { mutableStateOf<String?>(null) }
@@ -331,7 +332,8 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
     // A new group being made: the Gom ID of the friend it was begun from, or empty; null when none is.
     var making by rememberSaveable { mutableStateOf<String?>(null) }
     // The part of Settings a tapped notification names (NOT-23).
-    var settingsAt by rememberSaveable { mutableStateOf<String?>(null) }
+    var settingsAt by rememberSaveable { mutableStateOf(if (toPicture) PROFILE else null) }
+    LaunchedEffect(Unit) { atPicture() }
     // The open conversation's place, kept while its information covers it.
     val places = rememberSaveableStateHolder()
     /** Another conversation, or none: nothing of the one before stays over it. */
@@ -477,7 +479,10 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
         if (chat != null) there = chat.id else if (open != null && open == there) show(null)
     }
     fun reload() = list.refresh()
-    Box(Modifier.fillMaxSize().background(look.colour(look.pair.bg))) {
+    // A profile, cover or group picture being looked at, over everything (MED-19).
+    var large by remember { mutableStateOf<LargePicture?>(null) }
+    val enlarge = remember { { picture: LargePicture -> large = picture } }
+    CompositionLocalProvider(LocalLarge provides enlarge) { Box(Modifier.fillMaxSize().background(look.colour(look.pair.bg))) {
         // What another app shared is asked about first, in place of whatever was open (PLT-51).
         val sharing = gom.sharing.waiting
         // A conversation pads itself, so that its menu's shade reaches the edges.
@@ -507,7 +512,7 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
                 } else if (info) {
                     ChatInfo(gom, me, chat, shown, chats.changes, now, ::reload, newGroup = { making = it }, report = { title ->
                         contacts.report = ReportTarget(title, canBlock = false, conversationId = chat.id)
-                    }, close = { info = false })
+                    }, close = { info = false }, person = contacts::openCard)
                 } else places.SaveableStateProvider(chat.id) {
                     ConversationScreen(gom, me, chat, shown, chats.readable, chats.reporting, offline, now,
                         writings.getOrPut(chat.id) { Writing() }, back = { show(null) }, retry = chats::retry, discard = chats::discard,
@@ -521,6 +526,8 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
                 }
             }
         } else Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+            // The chat list draws its own; this is for the other two places.
+            if (offline && (settings || people)) Offline(words.chat.offline, chats::reconnect)
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (settings) {
                     BackHandler { settings = false; settingsAt = null; notMe = false }
@@ -552,7 +559,8 @@ fun ChatsHome(gom: Gom, me: Me, signOut: () -> Failure?, signedOut: () -> Unit, 
         if (!sharing && chat == null && !settings && !people && making == null) ListMenu(tab, gom, list, state, now) { making = it }
         ContactOverlays(gom, contacts, state.chats.orEmpty().map { it.id to it.memberCount }, open = { show(it) },
             message = { message(it) }, requests = { contactsAt(ContactsPages.REQUESTS) }, call = call)
-    }
+        large?.let { LargeViewer(gom.pictures, it) { large = null } }
+    } }
 }
 
 private enum class Place { CHATS, CONTACTS, SETTINGS }

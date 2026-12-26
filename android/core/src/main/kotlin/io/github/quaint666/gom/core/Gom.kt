@@ -12,7 +12,6 @@ import io.github.quaint666.gom.core.notify.PhoneNotices
 import io.github.quaint666.gom.core.send.Tray
 import io.github.quaint666.gom.core.send.scheduleUploads
 import io.github.quaint666.gom.core.screens.KeyScreens
-import io.github.quaint666.gom.Shares
 import io.github.quaint666.gom.core.share.NoShortcuts
 import io.github.quaint666.gom.core.share.PhoneShortcuts
 import io.github.quaint666.gom.core.share.Sharing

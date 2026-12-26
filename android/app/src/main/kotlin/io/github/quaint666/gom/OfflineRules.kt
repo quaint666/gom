@@ -1,12 +1,14 @@
 package io.github.quaint666.gom
 
+import io.github.quaint666.gom.core.RETRY_STEPS
+
 /**
  * The "can't reach Gom" screen's rules, apart from the views so they can be tested. The web page (`offline.js`) and the Linux app
  * (`recovery.ts`) say the same things: the same steps, the same list of answers that mean the server is away.
  */
 object OfflineRules {
     /** Seconds to wait before each try; the last step repeats for as long as it goes on failing. */
-    val STEPS = intArrayOf(1, 5, 15, 60)
+    val STEPS = RETRY_STEPS
 
     /** What a proxy or the server itself says when Gom's server is not there: Cloudflare says 530 with its tunnel down and 502 with the app down. */
     val AWAY = setOf(502, 503, 504, 530)

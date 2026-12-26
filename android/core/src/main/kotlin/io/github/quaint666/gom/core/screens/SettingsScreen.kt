@@ -27,7 +27,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private const val PROFILE = "profile"
+internal const val PROFILE = "profile"
 private const val APPEARANCE = "appearance"
 private const val PRIVACY = "privacy"
 private const val NOTIFICATIONS = "notifications"
